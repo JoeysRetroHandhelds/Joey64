@@ -429,6 +429,12 @@ class LibraryDb private constructor(context: Context) :
         }
     }
 
+    /** Each game's files' names (game id, file name), for counting their saves (LibraryModel's save counts). */
+    fun gameFileNames(): List<Pair<Long, String>> =
+        readableDatabase.rawQuery("SELECT game_id, name FROM files WHERE game_id IS NOT NULL", null).use { c ->
+            buildList { while (c.moveToNext()) add(c.getLong(0) to c.getString(1)) }
+        }
+
     /** Every file the library knows, for the scan to compare against (ScanPlanner). */
     fun knownFiles(): List<KnownFile> =
         readableDatabase.rawQuery("SELECT uri, tree_uri, size, modified, game_id, reread FROM files", null).use { c ->

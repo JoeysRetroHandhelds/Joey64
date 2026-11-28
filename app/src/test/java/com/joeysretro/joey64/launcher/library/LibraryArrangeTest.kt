@@ -2,6 +2,7 @@ package com.joeysretro.joey64.launcher.library
 
 import com.joeysretro.joey64.launcher.data.LibraryGame
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -127,6 +128,34 @@ class LibraryArrangeTest {
         // The Versions order doesn't move with the pick.
         assertEquals(listOf(4L, 3L, 50L), ids(arrange(picked, ootU2, played).versions.getValue(3L).copies))
         assertEquals(3L, arrange(picked, ootU2, played).versions.getValue(50L).plays.id)
+    }
+
+    // Queue 5s (Joey 2026-11-26/27): the most saves and states plays, only when no copy was last played or picked.
+    @Test fun theCopyWithTheMostSavesPlaysWhenNoneWasPlayedOrPicked() {
+        val gc = g(50, "Legend of Zelda, The - Ocarina of Time (USA) (GameCube)", 'E', "CZLE", rev = 15)
+        fun plays(saves: Map<Long, Int>, vararg gs: LibraryGame) =
+            LibraryArrange.arrange(gs.toList(), every, true, gs.filter { it.md5.startsWith("l") }.map { it.md5 }.toSet(), saves = saves)
+                .versions.getValue(gs.first().id).plays.id
+        assertEquals(4L, plays(emptyMap(), ootU0, ootU2, gc))
+        assertEquals(3L, plays(mapOf(3L to 2), ootU0, ootU2, gc))                       // only states count too
+        assertEquals(50L, plays(mapOf(3L to 2, 50L to 5), ootU0, ootU2, gc))           // the most wins, a port included
+        assertEquals(4L, plays(mapOf(3L to 2, 4L to 2), ootU0, ootU2, gc))             // a tie: today's order
+        assertEquals(4L, plays(mapOf(3L to 0), ootU0, ootU2, gc))                      // none: today's order
+        assertEquals(50L, plays(mapOf(3L to 9), ootU0, ootU2, gc.copy(lastPlayedAt = 1)))  // played wins
+        assertEquals(4L, plays(mapOf(3L to 9), ootU0, ootU2.copy(pickedAt = 1), gc))      // picked wins
+        // The Versions order doesn't move with it.
+        assertEquals(listOf(4L, 3L, 50L), ids(LibraryArrange.arrange(listOf(ootU0, ootU2, gc), every, true,
+            setOf(ootU0.md5, ootU2.md5, gc.md5), saves = mapOf(50L to 3)).versions.getValue(50L).copies))
+        // An early copy with saves plays too (With the game).
+        assertEquals(6L, plays(mapOf(6L to 1), ootU0, ootU2, ootBeta))
+    }
+
+    @Test fun saveFilesCountForTheirGame() {
+        val n = "Mario Tennis (USA) (Rev 1)"
+        for (f in listOf("$n.srm", "$n.state", "$n.state3", "$n.state.auto", "$n.state.auto4", "$n.ndd.disk_save"))
+            assertEquals(f, n, LibraryArrange.saveFileOf(f))
+        for (f in listOf("$n.state.png", "$n.state.auto.png", "$n.gb.sav", "$n.p2.gb.sav", "$n.state.auto.new", "$n.txt"))
+            assertNull(f, LibraryArrange.saveFileOf(f))
     }
 
     @Test fun versionTagsCountBeforeTheHeaderRevision() {

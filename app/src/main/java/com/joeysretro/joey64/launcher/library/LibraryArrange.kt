@@ -113,10 +113,12 @@ object LibraryArrange {
      *    copies, go with the game of the same short name only: their header codes are often another game's (007's v2
      *    beta has Mortal Kombat 4's). Hidden leaves the early copies out; On their own gives each its own tile.
      *  - Everything else (hacks, unlisted homebrew, 64DD disks) has its own tile: hacks keep the original's code.
-     * The tile plays the copy played or picked (Versions) last; never played, the first in [order].
+     * The tile plays the copy played or picked (Versions) last; with none, the copy with the most saves and states
+     * ([saves]: game id to its in-game saves plus states, [saveFileOf]; Joey 2026-11-26/27, queue 5s: "only when no copy
+     * was last played or picked"), a tie or none going to the first in [order]; never played and no saves, the first in [order].
      */
     fun arrange(games: List<LibraryGame>, regions: Set<RegionGroup>, oneVersion: Boolean, listed: Set<String>,
-                betas: BetaMode = BetaMode.WithGame): Arranged {
+                betas: BetaMode = BetaMode.WithGame, saves: Map<Long, Int> = emptyMap()): Arranged {
         val inRegion = games.filter { g -> regionsOf(g.region).any { it in regions } }
         if (!oneVersion) return Arranged(inRegion, emptyMap())
         val pool = if (betas == BetaMode.Hidden) inRegion.filterNot { early(it) } else inRegion
@@ -163,7 +165,9 @@ object LibraryArrange {
             if (copies.size < 2) continue
             val sorted = copies.sortedWith(order)
             val last = copies.filter { latest(it) != null }.maxWithOrNull(compareBy<LibraryGame> { latest(it) }.thenComparator { a, b -> order.compare(b, a) })
-            val v = Versions(last ?: sorted.first(), sorted)
+            val most = if (last != null) null else copies.filter { (saves[it.id] ?: 0) > 0 }
+                .maxWithOrNull(compareBy<LibraryGame> { saves[it.id] ?: 0 }.thenComparator { a, b -> order.compare(b, a) })
+            val v = Versions(last ?: most ?: sorted.first(), sorted)
             for (g in copies) { versions[g.id] = v; if (g.id != v.plays.id) drop += g.id }
         }
         return Arranged(pool.filter { it.id !in drop }, versions)
@@ -181,6 +185,15 @@ object LibraryArrange {
             .thenBy { port(it) }
             .thenComparator { a, b -> compareVersions(b, a) }
             .thenBy { it.id }
+
+    private val SAVE_FILE = Regex("""^(.+)\.(srm|ndd\.disk_save|d64\.disk_save|state\d*|state\.auto\d*)$""")
+
+    /**
+     * The save name a file in the data folder's saves/ or states/ counts for ([arrange]'s saves): the game's own save
+     * (.srm, a 64DD disk save) and each state (.state, .stateN, .state.auto, .state.autoN); null for anything else
+     * (the states' pictures, Transfer Pak .gb.sav copies, staged .new files).
+     */
+    fun saveFileOf(fileName: String): String? = SAVE_FILE.matchEntire(fileName)?.groupValues?.get(1)
 
     /** When the copy was last played or picked in Versions; null: neither. */
     private fun latest(g: LibraryGame): Long? = listOfNotNull(g.lastPlayedAt, g.pickedAt).maxOrNull()

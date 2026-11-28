@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import com.joeysretro.joey64.launcher.library.LibraryArrange
@@ -142,6 +143,38 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     var searchQuery = ""
     var searchFocus: Long? = null
     fun forgetSearch() { searchQuery = ""; searchFocus = null }
+    /**
+     * Each game's saves and states in the data folder (its .srm or disk save, plus states; [LibraryArrange.saveFileOf]), for
+     * which copy a folded game's tile plays when none was played or picked (queue 5s). Counted again whenever the
+     * library's games change (a scan, a play), off the main thread, from one listing of saves/ and states/.
+     */
+    private val _saveCounts = MutableStateFlow<Map<Long, Int>>(emptyMap())
+    init {
+        viewModelScope.launch {
+            _all.collectLatest { all ->
+                if (all == null) return@collectLatest
+                val n = withContext(Dispatchers.IO) {
+                    try { countSaves() } catch (e: Exception) { JLog.e(TAG, "save counts: $e"); null }
+                }
+                if (n != null && n != _saveCounts.value) _saveCounts.value = n
+            }
+        }
+    }
+
+    private fun countSaves(): Map<Long, Int> {
+        val folder = com.joeysretro.joey64.launcher.storage.DataFolders.current(getApplication())
+        val byName = HashMap<String, Int>()
+        for (kind in listOf(com.joeysretro.joey64.launcher.storage.DataKind.Saves, com.joeysretro.joey64.launcher.storage.DataKind.States))
+            for (e in folder.list(kind)) LibraryArrange.saveFileOf(e.name)?.let { byName[it] = (byName[it] ?: 0) + 1 }
+        val out = HashMap<Long, Int>()
+        if (byName.isEmpty()) return out
+        for ((id, file) in db.gameFileNames()) {
+            val n = byName[GameStates.saveNameOf(file)] ?: continue
+            if (n > (out[id] ?: 0)) out[id] = n
+        }
+        return out
+    }
+
     private val _collections = MutableStateFlow<List<com.joeysretro.joey64.launcher.data.GameCollection>>(emptyList())
     val collections: StateFlow<List<com.joeysretro.joey64.launcher.data.GameCollection>> = _collections
     private val _facts = MutableStateFlow<com.joeysretro.joey64.launcher.library.LibraryFacts?>(null)
@@ -153,8 +186,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
      * with the betas as Regions › Betas and demos says, and each folded game's copies (Versions, approved mockup 3,
      * 2026-11-11).
      */
-    val arranged: StateFlow<LibraryArrange.Arranged?> = combine(games, settings.settings, _facts) { g, s, f ->
-        g?.let { LibraryArrange.arrange(it, s.regions, s.oneVersion, f?.listed.orEmpty(), s.betas) }
+    val arranged: StateFlow<LibraryArrange.Arranged?> = combine(games, settings.settings, _facts, _saveCounts) { g, s, f, n ->
+        g?.let { LibraryArrange.arrange(it, s.regions, s.oneVersion, f?.listed.orEmpty(), s.betas, n) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** What the library grid lays out before its view (All games, a collection, a filter). */

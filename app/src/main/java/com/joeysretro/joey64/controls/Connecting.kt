@@ -19,7 +19,7 @@ enum class BuiltInTaken(val label: String, val detail: String) {
     Off("Turn off", "Only the controller plays · no stray presses on the device"),
 }
 
-data class ConnectSettings(val ask: AskWhen = AskWhen.Once, val builtIn: BuiltInTaken = BuiltInTaken.Move) {
+data class ConnectSettings(val ask: AskWhen = AskWhen.Every, val builtIn: BuiltInTaken = BuiltInTaken.Move) {
     fun toJson(): JSONObject = JSONObject().put("ask", ask.name).put("builtIn", builtIn.name)
 
     companion object {
@@ -28,7 +28,7 @@ data class ConnectSettings(val ask: AskWhen = AskWhen.Once, val builtIn: BuiltIn
         const val TAB_HELP = "What happens when a controller connects, on this device for every game."
 
         fun fromJson(o: JSONObject) = ConnectSettings(
-            AskWhen.entries.firstOrNull { it.name == o.optString("ask") } ?: AskWhen.Once,
+            AskWhen.entries.firstOrNull { it.name == o.optString("ask") } ?: AskWhen.Every,
             BuiltInTaken.entries.firstOrNull { it.name == o.optString("builtIn") } ?: BuiltInTaken.Move)
     }
 }

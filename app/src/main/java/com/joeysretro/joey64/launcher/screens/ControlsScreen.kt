@@ -547,7 +547,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     when (val p = popup) {
         null -> {}
         Popup.ResetConnecting -> ResetTabPopup("Reset Connecting?", "When a controller connects and Built-in controls go back to " +
-            "Ask once and Move to the next free player. Players keep their controllers.", "Keep my settings", "Reset to defaults", close) {
+            "Ask every time and Move to the next free player. Players keep their controllers.", "Keep my settings", "Reset to defaults", close) {
             store.saveConnecting(com.joeysretro.joey64.controls.ConnectSettings()); connectVer++; close() }
         Popup.Controller -> ControllerPopup(player, shown.players.map { it.device }, pads, close) { choice, d ->
             edit { editor.setDevice(player, choice, PadDevices.autoSetup(d, choice, keep = setup)) }
