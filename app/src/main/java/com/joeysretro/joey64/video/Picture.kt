@@ -29,16 +29,16 @@ object Shaders {
     val SMOOTH = ShaderDef("smooth", 2, "Smooth", "A soft picture, with the pixels' edges blended.", emptyList())
     val CRT_LIGHT = ShaderDef("crt_light", 3, "CRT light", "Soft scanlines and a little glow, like a good TV.", listOf(
         ShaderParam("Scanlines", "How dark the lines between rows are", 30, PCT),
-        ShaderParam("Glow", "Bright parts bleed light", 10, PCT)))
+        ShaderParam("Glow", "Bright parts bleed light.", 10, PCT)))
     val CRT_HEAVY = ShaderDef("crt_heavy", 4, "CRT heavy", "Strong scanlines, a shadow mask and rounded corners, like a TV from the 90s.", listOf(
         ShaderParam("Scanlines", "How dark the lines between rows are", 60, PCT),
         ShaderParam("Mask", "The TV's coloured dot pattern", 0, listOf(0, 1, 2), listOf("Aperture grille", "Slot", "Off")),
         ShaderParam("Curve", "Rounded screen glass", 1, listOf(0, 1, 2), listOf("Off", "Low", "High")),
-        ShaderParam("Glow", "Bright parts bleed light", 20, PCT),
-        ShaderParam("Brightness", "Makes up for the darker lines", 10, (0..30 step 5).toList(), signed = true)))
+        ShaderParam("Glow", "Bright parts bleed light.", 20, PCT),
+        ShaderParam("Brightness", "Makes up for the darker lines.", 10, (0..30 step 5).toList(), signed = true)))
     val LCD = ShaderDef("lcd", 5, "LCD grid", "A handheld's screen: thin lines between the pixels.", listOf(
         ShaderParam("Grid", "How dark the lines between pixels are", 50, PCT),
-        ShaderParam("Ghosting", "Moving things leave a short trail", 30, PCT)))
+        ShaderParam("Ghosting", "Moving things leave a short trail.", 30, PCT)))
     val NTSC = ShaderDef("ntsc", 6, "NTSC composite", "The soft picture and bleeding colours of a composite cable.", listOf(
         ShaderParam("Blur", "How soft the picture is along each line", 50, PCT),
         ShaderParam("Colour bleed", "How far colours run into each other", 50, PCT)))

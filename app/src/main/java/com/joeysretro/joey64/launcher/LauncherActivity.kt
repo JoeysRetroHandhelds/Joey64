@@ -576,5 +576,5 @@ private fun UpdateChecks(updates: UpdateModel) {
 private fun UpdatedToast(updates: UpdateModel, modifier: Modifier) {
     val version = updates.updated.collectAsStateWithLifecycle().value ?: return
     LaunchedEffect(version) { delay(5_000L); updates.toastShown() }
-    JoeyToast(R.drawable.ic_circle_check, "Updated", "Joey64 is now $version", "What's new is in Settings \u203a About", modifier)
+    JoeyToast(R.drawable.ic_circle_check, "Updated", "Joey64 is now $version", "What's new is in Settings \u203a About.", modifier)
 }

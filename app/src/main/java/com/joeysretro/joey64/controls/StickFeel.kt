@@ -10,15 +10,15 @@ import kotlin.math.sqrt
 
 /** Controls › Stick feel's Response curve (approved mockup 2026-11-07, screen 3). */
 enum class StickCurve(val label: String, val detail: String, val power: Float) {
-    Linear("Linear", "The game gets what you tilt", 1f),
-    Precise("Precise", "Small tilts move less: easier to walk and aim", 1.8f),
-    Quick("Quick", "Small tilts move more: less tilt to run", 0.6f),
+    Linear("Linear", "The game gets what you tilt.", 1f),
+    Precise("Precise", "Small tilts move less: easier to walk and aim.", 1.8f),
+    Quick("Quick", "Small tilts move more: less tilt to run.", 0.6f),
 }
 
 /** Controls › Stick feel's Invert (screen 5). */
 enum class StickInvert(val label: String, val detail: String?, val x: Boolean, val y: Boolean) {
     Off("Off", null, false, false),
-    UpDown("Up/down", "Push up to go down, as flight games' option", false, true),
+    UpDown("Up/down", "Push up to go down, as flight games' option.", false, true),
     LeftRight("Left/right", null, true, false),
     Both("Both", null, true, true),
 }

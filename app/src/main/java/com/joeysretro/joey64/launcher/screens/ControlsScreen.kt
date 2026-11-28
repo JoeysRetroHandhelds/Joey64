@@ -639,7 +639,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 // Transfer Pak is set for one game: each game needs its own Game Boy game (screen 2).
                 val oneGame = it == Pak.Transfer && target == null
                 val noRumble = it == Pak.Rumble && cpOnly
-                Choice(pakValue(it, autoPak), if (oneGame) "For one game: pick it in the chip" else if (noRumble) NO_RUMBLE else pakDetail(it),
+                Choice(pakValue(it, autoPak), if (oneGame) "For one game: pick it in the chip." else if (noRumble) NO_RUMBLE else pakDetail(it),
                     it == setup.pak, enabled = !oneGame && !noRumble)
             }, close) { i ->
             val pak = Pak.entries[i]
@@ -880,13 +880,13 @@ private fun holdChoices(setup: PlayerSetup): List<Choice> {
         val takers = N64Button.entries.filter { it !in N64Button.C && (setup.buttons[it] as? PadInput.Key)?.code == code }
         if (takers.isEmpty() || code == now) return "Not used by anything else" + if (code == AutoMap.C_HOLD) " (recommended)" else ""
         val who = takers.joinToString(" and ") { it.label }
-        return if (now != null) "$who moves to ${InputNames.key(now, null)}" else "Takes it from $who"
+        return if (now != null) "$who moves to ${InputNames.key(now, null)}." else "Takes it from $who."
     }
     return listOf(
         Choice("R2", detail(KeyEvent.KEYCODE_BUTTON_R2), now == KeyEvent.KEYCODE_BUTTON_R2),
         Choice("L2", detail(KeyEvent.KEYCODE_BUTTON_L2), now == KeyEvent.KEYCODE_BUTTON_L2),
         Choice("Press a button…", "Any button on the controller", now != null && now != KeyEvent.KEYCODE_BUTTON_R2 && now != KeyEvent.KEYCODE_BUTTON_L2),
-        Choice("None", "C buttons get buttons of their own", now == null),
+        Choice("None", "C buttons get buttons of their own.", now == null),
     )
 }
 
@@ -932,13 +932,13 @@ private fun rumbleStrengthWorks(context: android.content.Context, dev: android.v
 }
 
 /** A Controller-Pak-only game's greyed Rumble Pak (PakDb.resolve). */
-internal const val NO_RUMBLE ="This game has no Rumble Pak support: it gets the Controller Pak"
+internal const val NO_RUMBLE ="This game has no Rumble Pak support: it gets the Controller Pak."
 
 internal fun pakDetail(p: Pak) = when (p) {
     Pak.Auto -> "The Rumble Pak for games that use one, the Transfer Pak for Pokémon Stadium, else the Controller Pak"
     Pak.Controller -> "For games that save to the pak"
-    Pak.Rumble -> "Vibrates the controller, or this device"
-    Pak.Transfer -> "Reads a Game Boy game, for the Pokémon Stadium games"
+    Pak.Rumble -> "Vibrates the controller, or this device."
+    Pak.Transfer -> "Reads a Game Boy game, for the Pokémon Stadium games."
     Pak.None -> "Nothing in the back of the controller"
 }
 
@@ -1137,7 +1137,7 @@ private fun hotkeyPopupLine(a: HotkeyAction): String = when (a) {
 private fun NeedsHotkeyRow(h: Hotkeys, a: HotkeyAction, start: Boolean, onRow: () -> Unit, onSet: (Hotkeys) -> Unit) {
     val alone = h.isAlone(a)
     JoeyRow("Needs the hotkey button", Modifier.initialFocus(start), value = if (alone) "Off" else "On",
-        detail = if (alone) "Off: the button does it on its own" else "On: hold ${hotkeyKey(h.button)}, then press the button",
+        detail = if (alone) "Off: the button does it on its own." else "On: hold ${hotkeyKey(h.button)}, then press the button.",
         onFocused = { if (it) onRow() }) { onSet(h.withAlone(a, !alone)) }
 }
 
@@ -1279,7 +1279,7 @@ private fun RewindPopup(editor: ControlsEditor, version: Int, startRow: String, 
             JoeyRow("Button", Modifier.initialFocus(startRow == "button"), value = hotkeyValue(h, a) + "  ›", onFocused = { if (it) row = "button" }, onClick = onButton)
             NeedsHotkeyRow(h, a, startRow == "alone", { row = "alone" }, onSet)
             JoeyRow("Rewind", Modifier.initialFocus(startRow == "on"), value = if (h.rewindOn) "On" else "Off",
-                detail = if (h.rewindOn) "Records while you play" else "Not recording",
+                detail = if (h.rewindOn) "Records while you play." else "Not recording",
                 onFocused = { if (it) row = "on" }) { onSet(h.copy(rewindOn = !h.rewindOn)) }
             JoeyRow("How far back", Modifier.initialFocus(startRow == "back"), value = Hotkeys.rewindSecondsLabel(h.rewindSeconds) + "  ›",
                 onFocused = { if (it) row = "back" }, onClick = onBack)
@@ -1374,7 +1374,7 @@ private fun ControllerPopup(player: Int, devices: List<DeviceChoice>, pads: List
                     trailing = if (on) { _ -> Tick() } else null) { onPick(choice, d) }
             }
             PopupDivider()
-            JoeyRow("None", Modifier.initialFocus(mine == DeviceChoice.None), detail = "Player ${player + 1} isn't plugged in",
+            JoeyRow("None", Modifier.initialFocus(mine == DeviceChoice.None), detail = "Player ${player + 1} isn't plugged in.",
                 trailing = if (mine == DeviceChoice.None) { _ -> Tick() } else null) { onPick(DeviceChoice.None, null) }
         }
     }
@@ -1431,7 +1431,7 @@ private fun OnePressPopup(name: String, onResult: (Int?) -> Unit) {
     JoeyDialog(onDismiss = { finish(null) }, hints = listOf(Hint("", "Any button you press is used")), dismissible = false, width = 400.dp) {
         CaptureInput(active = !done) { input, _ -> if (input is PadInput.Key) finish(input.code) }
         Column(Modifier.padding(horizontal = 8.dp)) {
-            PressBody("Auto map $name", "Press A on the controller", "")
+            PressBody("Auto map $name", "Press A on the controller.", "")
             Box(Modifier.padding(horizontal = 10.dp)) { TimeBar { finish(null) } }
             PopupNote("Several controllers share this one's ID. The button you press tells Joey64 which one it is.")
         }
@@ -1452,24 +1452,24 @@ private fun RemapPopup(target: Target, setup: PlayerSetup, editor: ControlsEdito
             val names = ins.map { InputNames.of(it, face) }
             when (val slot = target.slot) {
                 // Add a button (approved multimap mockup 3): "Adds it: A and R2 stay".
-                ADD -> Triple(name, "Press another button", when (names.size) {
-                    0 -> "Stays not set if you don't press anything"
-                    1 -> "Adds it: ${names[0]} stays"
-                    else -> "Adds it: ${names.dropLast(1).joinToString(", ")} and ${names.last()} stay"
+                ADD -> Triple(name, "Press another button.", when (names.size) {
+                    0 -> "Stays not set if you don't press anything."
+                    1 -> "Adds it: ${names[0]} stays."
+                    else -> "Adds it: ${names.dropLast(1).joinToString(", ")} and ${names.last()} stay."
                 })
-                null -> Triple(name, "Press a button", if (ins.isEmpty()) "Stays not set if you don't press anything"
-                    else "Keeps ${InputNames.list(ins, face)} if you don't press anything")
-                else -> Triple(name, "Press a button", "Keeps ${names.getOrElse(slot) { InputNames.NOT_SET }} if you don't press anything")
+                null -> Triple(name, "Press a button.", if (ins.isEmpty()) "Stays not set if you don't press anything."
+                    else "Keeps ${InputNames.list(ins, face)} if you don't press anything.")
+                else -> Triple(name, "Press a button.", "Keeps ${names.getOrElse(slot) { InputNames.NOT_SET }} if you don't press anything.")
             }
         }
-        Target.CHold -> Triple("Hold for C buttons", "Press the button to hold for the C buttons",
-            setup.cHold?.let { "Keeps ${InputNames.key(it.code, null)} if you don't press anything" } ?: "Stays None if you don't press anything")
-        Target.HotkeyButton -> Triple("Hotkey button", "Press the button to hold for hotkeys",
+        Target.CHold -> Triple("Hold for C buttons", "Press the button to hold for the C buttons.",
+            setup.cHold?.let { "Keeps ${InputNames.key(it.code, null)} if you don't press anything." } ?: "Stays None if you don't press anything.")
+        Target.HotkeyButton -> Triple("Hotkey button", "Press the button to hold for hotkeys.",
             "Keeps ${hotkeyKey(h.button)} if you don't press anything. The game won't see the button you pick, so choose one it doesn't need.")
         is Target.Hotkey -> {
             val now = h.keys[target.action]
-            Triple(target.action.label, if (h.isAlone(target.action)) "Press a button" else "Press the button to use with ${hotkeyKey(h.button)}",
-                if (now == null) "Stays not set if you don't press anything" else "Keeps ${hotkeyKey(now)} if you don't press anything")
+            Triple(target.action.label, if (h.isAlone(target.action)) "Press a button." else "Press the button to use with ${hotkeyKey(h.button)}.",
+                if (now == null) "Stays not set if you don't press anything." else "Keeps ${hotkeyKey(now)} if you don't press anything.")
         }
     }
     JoeyDialog(onDismiss = { finish(null, null) }, hints = listOf(Hint("", "Any button you press is used, even B")), dismissible = false, width = 380.dp) {

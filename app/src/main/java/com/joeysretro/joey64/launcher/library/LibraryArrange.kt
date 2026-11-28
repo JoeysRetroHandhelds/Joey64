@@ -30,7 +30,7 @@ enum class CoverSize(val label: String, val delta: Int) { Small("Small", 1), Med
 enum class NamesMode(val label: String, val detail: String) {
     Off("Off", "The cover alone"),
     Under("Under the cover", "Every game's name under its cover"),
-    NoArt("Only without box art", "A game with no cover shows its name");
+    NoArt("Only without box art", "A game with no cover shows its name.");
 
     companion object {
         /** Under the cover (Joey 2026-11-08, after a mockup with names on every cover; the mockup had drawn Off). */
@@ -48,13 +48,13 @@ enum class NameStyle(val label: String) { Short("Short"), Full("Full") }
  */
 enum class BetaMode(val label: String, val detail: String) {
     WithGame("With the game", "In the game's Versions, not a tile of their own"),
-    OwnTile("On their own", "Each one has its own tile"),
+    OwnTile("On their own", "Each one has its own tile."),
     Hidden("Hidden", "Only in Search"),
 }
 
 /** Look for new games: when Joey64 starts (a quick check of sizes and dates, as before), once a day, or only on Look now. */
 enum class LookFor(val label: String, val detail: String) {
-    Start("When Joey64 starts", "A quick check each time; new and changed files are read"),
+    Start("When Joey64 starts", "A quick check each time; new and changed files are read."),
     Daily("Once a day", "The first start each day"),
     Asked("Only when I ask", "Look now on this page"),
 }

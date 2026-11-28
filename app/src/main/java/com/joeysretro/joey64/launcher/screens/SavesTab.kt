@@ -141,7 +141,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(label(it), detail(it), it == cur) }) { i -> set(all[i]) }
     val info = when (focused) {
         "cont" -> pick(ContinueOnPlay.entries, o.continueOnPlay, { it.label }, { it.detail }) { set(o.copy(continueOnPlay = it)) }
-        "keep" -> pick(SavesOptions.QUIT_SAVES, o.quitSaves, { "$it" }, { if (it == 1) "Each quit replaces the last" else null }) { set(o.copy(quitSaves = it)) }
+        "keep" -> pick(SavesOptions.QUIT_SAVES, o.quitSaves, { "$it" }, { if (it == 1) "Each quit replaces the last." else null }) { set(o.copy(quitSaves = it)) }
         "rec" -> pick(SavesOptions.RECOVERY_MINUTES, o.recoveryMinutes, { recoveryLabel(it) }, { null }) { set(o.copy(recoveryMinutes = it)) }
         "bk" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
             lines = listOf("When" to o.backups.label, "Copies to keep" to "${o.backupsKeep}"))
@@ -177,7 +177,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     when (popup) {
         "cont" -> ChoiceList("Continue on Play", ContinueOnPlay.entries.map { Triple(it.label, it.detail, it == o.continueOnPlay) }, close,
             sub = "When a game has an auto save state, Play:") { set(o.copy(continueOnPlay = ContinueOnPlay.entries[it])); popup = null }
-        "keep" -> ChoiceList("Auto save states to keep", SavesOptions.QUIT_SAVES.map { Triple("$it", if (it == 1) "Each quit replaces the last" else null, it == o.quitSaves) }, close,
+        "keep" -> ChoiceList("Auto save states to keep", SavesOptions.QUIT_SAVES.map { Triple("$it", if (it == 1) "Each quit replaces the last." else null, it == o.quitSaves) }, close,
             sub = "Each quit keeps the ones before, newest first. Continue loads the newest.") { set(o.copy(quitSaves = SavesOptions.QUIT_SAVES[it])); popup = null }
         // Copies to keep's B or pick comes back to its row ("bkback", A8 2026-11-12; it landed on On start).
         "bk", "bkback" -> BackupsPopup(o, popup == "bkback", close, { set(o.copy(backups = it)); popup = null }) { popup = "bkkeep" }

@@ -24,10 +24,10 @@ fun PlayFromStateCard(state: String, onAnswer: (HardcoreStart?) -> Unit) {
     JoeyDialog(onDismiss = { onAnswer(null) }, hints = listOf(Hint("A", "Select"), Hint("B", "Cancel")), width = 470.dp) {
         Column {
             PopupTitle("Play from this state?", "Hardcore doesn't load states. $state")
-            JoeyRow("Play from here in Casual", Modifier.initialFocus(), detail = "This play only; Hardcore stays on for the next") {
+            JoeyRow("Play from here in Casual", Modifier.initialFocus(), detail = "This play only; Hardcore stays on for the next.") {
                 onAnswer(HardcoreStart.Casual)
             }
-            JoeyRow("Start fresh in Hardcore", detail = "From power-on; in-game saves still load") { onAnswer(HardcoreStart.Fresh) }
+            JoeyRow("Start fresh in Hardcore", detail = "From power-on; in-game saves still load.") { onAnswer(HardcoreStart.Fresh) }
             JoeyRow("Cancel") { onAnswer(null) }
         }
     }

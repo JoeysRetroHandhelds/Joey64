@@ -223,7 +223,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                 } else {
                     // The save the three rows act on (a 64DD disk game's disk save on a line of its own).
                     Text("In-game save", style = JoeyTheme.type.rowBold, color = c.text)
-                    if (!hasSave) Text("None yet: $name hasn't saved", style = JoeyTheme.type.note, color = c.textSecondary)
+                    if (!hasSave) Text("None yet: $name hasn't saved.", style = JoeyTheme.type.note, color = c.textSecondary)
                     for (sv in d.saves) {
                         Text((if (d.saves.size > 1) "${sv.label}: " else "") + "${SaveManager.sizeLabel(sv.size)} · ${SlotDates.withTime(sv.modified, now)}",
                             style = JoeyTheme.type.note, color = c.textSecondary)
@@ -295,7 +295,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         is SvPopup.StateOptions -> JoeyDialog(onDismiss = { popup = null }, hints = hints, width = 330.dp) {
             Column {
                 PopupTitle(SaveManager.stateLabel(p.state.slot))
-                JoeyRow("Play from here", Modifier.initialFocus(!p.fromDelete), detail = "Starts the game from this save state") {
+                JoeyRow("Play from here", Modifier.initialFocus(!p.fromDelete), detail = "Starts the game from this save state.") {
                     if (com.joeysretro.joey64.achievements.RaHardcore.wanted(context)) { popup = SvPopup.HardcoreState(p.state); return@JoeyRow }
                     popup = null
                     onPlay(stateLoad(p.state.slot), false)

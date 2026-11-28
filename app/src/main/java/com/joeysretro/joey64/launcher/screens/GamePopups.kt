@@ -125,7 +125,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
         else { PaksPopup(n, com.joeysretro.joey64.launcher.components.gameName(game.title)) { paksOpen = false; paksBack = true }; return }
     }
     if (naming) {
-        NamePopup("New collection", "", "${com.joeysretro.joey64.launcher.components.gameName(game.title)} goes in it", null, model, onDismiss = { naming = false; backToNew = true }) { name ->
+        NamePopup("New collection", "", "${com.joeysretro.joey64.launcher.components.gameName(game.title)} goes in it.", null, model, onDismiss = { naming = false; backToNew = true }) { name ->
             model.newCollection(name, game)
         }
         return

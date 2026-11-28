@@ -7,9 +7,9 @@ import java.io.File
 
 /** Settings › Saves › Continue on Play (approved Saves mockup, 2026-11-07: scratchpad build_saves.py). */
 enum class ContinueOnPlay(val label: String, val detail: String) {
-    Never("Never", "Starts the game from the beginning"),
-    Ask("Ask", "Asks each time"),
-    Always("Always", "Goes on from the auto save state"),
+    Never("Never", "Starts the game from the beginning."),
+    Ask("Ask", "Asks each time."),
+    Always("Always", "Goes on from the auto save state."),
 }
 
 /** Settings › Saves › Back up saves: when a game's save RAM is copied into `backups/`. */

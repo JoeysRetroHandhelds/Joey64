@@ -374,14 +374,14 @@ internal fun PicturePreview(spec: PreviewSpec, store: PictureStore, label: Strin
 private fun slangPreview(context: Context, value: String, params: Map<String, Float>, src: LookPreview.Img): Pair<LookPreview.Img?, String?> {
     val store = SlangStore(context)
     store.ensure(value)?.let { return null to it }
-    if (!slangAvailable()) return null to "librashader isn't in this build"
+    if (!slangAvailable()) return null to "librashader isn't in this build."
     val names = params.keys.toTypedArray()
     val values = FloatArray(names.size) { params.getValue(names[it]) }
     val err = arrayOfNulls<String>(1)
     val out = try {
         com.joeysretro.joey64.NativeBridge.slangPreview(store.localFile(value).path, names, values, src.px, src.w, src.h, 640, 480, err)
     } catch (e: LinkageError) { null }
-    return if (out != null) LookPreview.Img(out, 640, 480) to null else null to (err[0] ?: "librashader couldn't draw it")
+    return if (out != null) LookPreview.Img(out, 640, 480) to null else null to (err[0] ?: "librashader couldn't draw it.")
 }
 
 /** Whether this build has librashader (its .so is built separately); false when the host lib isn't there either. */

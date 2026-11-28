@@ -49,9 +49,9 @@ object NetplayWords {
 
     /** Screen 2: the line under the pauser's menu title. [others]: the other players, when known (the host knows them). */
     fun waitingForYou(others: List<Int>): String = when (others.size) {
-        0 -> "The other players are waiting for you"
-        1 -> "Player ${others[0]} is waiting for you"
-        else -> players(others) + " are waiting for you"
+        0 -> "The other players are waiting for you."
+        1 -> "Player ${others[0]} is waiting for you."
+        else -> players(others) + " are waiting for you."
     }
 
     /** Screen 1: "Player 2 paused the game". */
@@ -61,7 +61,7 @@ object NetplayWords {
 
     /** Screen 3: "Waiting for Player 3" / "Player 3's connection is slow". */
     fun waitingTitle(player: Int) = "Waiting for Player $player"
-    fun slowLine(player: Int, name: String? = null) = "${name ?: "Player $player"}'s connection is slow"
+    fun slowLine(player: Int, name: String? = null) = "${name ?: "Player $player"}'s connection is slow."
 
     /** Screen 6: the pop-up and greyed rows. */
     const val BLOCKED = "Not in a netplay room"
@@ -71,15 +71,15 @@ object NetplayWords {
      * works in a room. Pause works: it pauses everyone, as the pause menu does.
      */
     fun blockedLine(action: HotkeyAction): String? = when (action) {
-        HotkeyAction.Save, HotkeyAction.Load, HotkeyAction.UndoLoad, HotkeyAction.UndoSave -> "Save states wait until you leave"
-        HotkeyAction.Reset -> "Reset waits until you leave"
-        HotkeyAction.FastForward -> "Fast-forward waits until you leave"
-        HotkeyAction.SlowMotion -> "Slow motion waits until you leave"
-        HotkeyAction.Rewind -> "Rewind waits until you leave"
-        HotkeyAction.FrameAdvance -> "Frame advance waits until you leave"
-        HotkeyAction.GameShark -> "The GameShark button waits until you leave"
+        HotkeyAction.Save, HotkeyAction.Load, HotkeyAction.UndoLoad, HotkeyAction.UndoSave -> "Save states wait until you leave."
+        HotkeyAction.Reset -> "Reset waits until you leave."
+        HotkeyAction.FastForward -> "Fast-forward waits until you leave."
+        HotkeyAction.SlowMotion -> "Slow motion waits until you leave."
+        HotkeyAction.Rewind -> "Rewind waits until you leave."
+        HotkeyAction.FrameAdvance -> "Frame advance waits until you leave."
+        HotkeyAction.GameShark -> "The GameShark button waits until you leave."
         // A room renders at 1x (Joey 2026-11-10: "Keep netplay to 1x only, same way we turn off runahead").
-        HotkeyAction.UpscaleUp, HotkeyAction.UpscaleDown -> "Upscaling waits until you leave"
+        HotkeyAction.UpscaleUp, HotkeyAction.UpscaleDown -> "Upscaling waits until you leave."
         else -> null
     }
 

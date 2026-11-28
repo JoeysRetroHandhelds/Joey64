@@ -365,8 +365,8 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
         "snd" -> o.unlockSound.label; "off" -> OfflineRoute.rowValue(o.offlineBy, proxyRunning, waiting); else -> null
     }
     val info = if (focused == "hc" && hcAvailable) com.joeysretro.joey64.launcher.components.PanelInfo("Hardcore", HARDCORE_TEXT,
-        listOf(com.joeysretro.joey64.launcher.components.PanelChoice("On", "Unlocks count as Hardcore", on = o.hardcore),
-            com.joeysretro.joey64.launcher.components.PanelChoice("Off", "Casual: everything is allowed, unlocks count as softcore", on = !o.hardcore))) { i ->
+        listOf(com.joeysretro.joey64.launcher.components.PanelChoice("On", "Unlocks count as Hardcore.", on = o.hardcore),
+            com.joeysretro.joey64.launcher.components.PanelChoice("Off", "Casual: everything is allowed, unlocks count as softcore.", on = !o.hardcore))) { i ->
         RaSettings.setHardcore(context, i == 0)
     } else com.joeysretro.joey64.launcher.components.PanelInfo(title, text, lines = listOfNotNull(now?.let { "Now" to it }))
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
@@ -427,7 +427,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
                 com.joeysretro.joey64.launcher.components.PopupTitle("Hardcore", HARDCORE_TEXT)
                 for (on in listOf(true, false)) com.joeysretro.joey64.launcher.components.JoeyRow(if (on) "On" else "Off",
                     if (on == o.hardcore) Modifier.initialFocus() else Modifier,
-                    detail = if (on) "Unlocks count as Hardcore" else "Casual: everything is allowed, unlocks count as softcore") {
+                    detail = if (on) "Unlocks count as Hardcore." else "Casual: everything is allowed, unlocks count as softcore.") {
                     RaSettings.setHardcore(context, on); picker = null
                 }
             }
@@ -452,8 +452,8 @@ private fun OfflinePicker(current: OfflineBy, proxyRunning: Boolean, onDismiss: 
                 JoeyRow(by.label,
                     modifier = if (on) Modifier.initialFocus() else Modifier,
                     detail = when (by) {
-                        OfflineBy.Joey64 -> "Joey64 keeps them and sends them once you're back online"
-                        OfflineBy.Proxy -> "A separate app. Its games also load their achievements offline"
+                        OfflineBy.Joey64 -> "Joey64 keeps them and sends them once you're back online."
+                        OfflineBy.Proxy -> "A separate app. Its games also load their achievements offline."
                     },
                     value = if (by == OfflineBy.Proxy) (if (proxyRunning) "Running" else "Not running") else null,
                     trailing = { f ->
@@ -637,7 +637,7 @@ private fun SoundPicker(current: UnlockSoundChoice, volume: Int, onDismiss: () -
     }
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Pick"), Hint("B", "Close"))) {
         Column {
-            PopupTitle("Unlock sound", "Each one plays as you move to it")
+            PopupTitle("Unlock sound", "Each one plays as you move to it.")
             for (s in UnlockSoundChoice.entries) {
                 val own = s == UnlockSoundChoice.Own
                 TickOption(if (own) "Your own sound ›" else s.label, s == current,

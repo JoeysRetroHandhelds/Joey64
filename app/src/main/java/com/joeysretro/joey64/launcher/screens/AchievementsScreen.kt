@@ -630,7 +630,7 @@ private fun LeaderboardDetail(board: com.joeysretro.joey64.achievements.RaBoard,
             com.joeysretro.joey64.launcher.components.SectionLabel("Around you")
             val a = around
             val you = a?.you
-            if (a == null || you == null) Empty("You have no entry on this board yet")
+            if (a == null || you == null) Empty("You have no entry on this board yet.")
             else {
                 a.entries.forEachIndexed { i, e -> EntryRow(e, you = a.userIndex == i, now = now, first = top?.entries.isNullOrEmpty() && i == 0) }
                 com.joeysretro.joey64.launcher.components.SectionLabel("Your entry")

@@ -308,5 +308,5 @@ private fun ChooseFileRow(games: Boolean, onPicked: (GameBoyFiles.Found) -> Unit
         catch (e: Exception) { JLog.w("Joey64GameBoy", "no lasting permission for $name: $e") }
         onPicked(GameBoyFiles.Found(uri.toString(), name))
     }
-    JoeyRow("Choose a file", detail = wrong?.let { "$it isn't a Game Boy ${if (games) "game" else "save"}" }, detailWarn = true) { picker.launch(arrayOf("*/*")) }
+    JoeyRow("Choose a file", detail = wrong?.let { "$it isn't a Game Boy ${if (games) "game" else "save"}." }, detailWarn = true) { picker.launch(arrayOf("*/*")) }
 }

@@ -30,9 +30,9 @@ class NetplayInGameTest {
         assertEquals("Player 2", NetplayWords.players(listOf(2)))
         assertEquals("Players 1 and 3", NetplayWords.players(listOf(1, 3)))
         assertEquals("Players 1, 2 and 4", NetplayWords.players(listOf(1, 2, 4)))
-        assertEquals("Players 1 and 3 are waiting for you", NetplayWords.waitingForYou(listOf(1, 3)))
-        assertEquals("Player 3 is waiting for you", NetplayWords.waitingForYou(listOf(3)))
-        assertEquals("The other players are waiting for you", NetplayWords.waitingForYou(emptyList()))
+        assertEquals("Players 1 and 3 are waiting for you.", NetplayWords.waitingForYou(listOf(1, 3)))
+        assertEquals("Player 3 is waiting for you.", NetplayWords.waitingForYou(listOf(3)))
+        assertEquals("The other players are waiting for you.", NetplayWords.waitingForYou(emptyList()))
         // No em or en dashes in what the screens say.
         val all = listOf(NetplayWords.PAUSED_TEXT, NetplayWords.OUT_OF_STEP_TEXT, NetplayWords.leftText(2), NetplayWords.slowLine(3)) +
             HotkeyAction.entries.mapNotNull { NetplayWords.blockedLine(it) }
@@ -44,7 +44,7 @@ class NetplayInGameTest {
             HotkeyAction.Rewind, HotkeyAction.FrameAdvance, HotkeyAction.GameShark, HotkeyAction.UndoLoad, HotkeyAction.UndoSave,
             HotkeyAction.UpscaleUp, HotkeyAction.UpscaleDown))
             assertTrue(a.name, NetplayWords.blockedLine(a) != null)
-        assertEquals("Save states wait until you leave", NetplayWords.blockedLine(HotkeyAction.Save))
+        assertEquals("Save states wait until you leave.", NetplayWords.blockedLine(HotkeyAction.Save))
         for (a in listOf(HotkeyAction.PauseMenu, HotkeyAction.Pause, HotkeyAction.Screenshot, HotkeyAction.VolumeUp, HotkeyAction.Quit))
             assertNull(a.name, NetplayWords.blockedLine(a))
     }
@@ -61,7 +61,7 @@ class NetplayInGameTest {
         assertEquals(emptyList<NetPlayer>(), NetPlayers.parse(""))
         assertEquals(listOf(NetPlayer(1, "Odin3", 5), NetPlayer(2, "Odin2 Portal", 118)), NetPlayers.parse("2|Odin2 Portal|118;1|Odin3|5"))
         assertEquals(listOf(NetPlayer(3, "Player 3", 0)), NetPlayers.parse("3||;9|x|1;junk"))
-        assertEquals("Sam (Odin 3)'s connection is slow", NetplayWords.slowLine(2, "Sam (Odin 3)"))
+        assertEquals("Sam (Odin 3)'s connection is slow.", NetplayWords.slowLine(2, "Sam (Odin 3)"))
         assertEquals("Player 2 left the game", NetplayWords.leftTitle(2))
     }
 }

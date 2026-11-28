@@ -113,20 +113,20 @@ object VideoChoices {
         VideoChoice("auto", "Auto", "4:3, or 16:9 when Widescreen is on"),
         VideoChoice("4:3", "4:3", "The N64's own shape"),
         VideoChoice("16:9", "16:9", "For widescreen cheats and hacks"),
-        VideoChoice("stretch", "Stretch to the screen", "Fills the screen, the picture is pulled wider"))
+        VideoChoice("stretch", "Stretch to the screen", "Fills the screen, the picture is pulled wider."))
     val onOff = listOf(VideoChoice("off", "Off"), VideoChoice("on", "On"))
     val orientation = listOf(
         VideoChoice("landscape", "Landscape"), VideoChoice("portrait", "Portrait", "For phones held upright"),
-        VideoChoice("auto", "Follow the device", "Turns with the device"))
+        VideoChoice("auto", "Follow the device", "Turns with the device."))
     val sharpen = listOf(
-        VideoChoice("off", "Off"), VideoChoice("cas", "CAS", "Light, works at any resolution"),
+        VideoChoice("off", "Off"), VideoChoice("cas", "CAS", "Light, works at any resolution."),
         VideoChoice("fsr", "FSR", "Stronger, best with Resolution 2x or more"))
     val renderer = listOf(
-        VideoChoice("auto", "Auto", "Picks by GPU and game"),
-        VideoChoice("parallel", "parallel-RDP", "Draws like the real N64. Needs Vulkan"),
+        VideoChoice("auto", "Auto", "Picks by GPU and game."),
+        VideoChoice("parallel", "parallel-RDP", "Draws like the real N64. Needs Vulkan."),
         VideoChoice("gliden64", "GLideN64", "The fallback for GPUs that can't run parallel-RDP"))
     val driver = listOf(
-        VideoChoice("auto", "Auto", "Picks by GPU; on a GPU it hasn't run, tries the next driver until one shows a picture"),
+        VideoChoice("auto", "Auto", "Picks by GPU; on a GPU it hasn't run, tries the next driver until one shows a picture."),
         VideoChoice("bundled", "Joey64's Turnip", "Adreno GPUs only"),
         // Every bundled driver by name (2026-11-15, the driver trial's list: GpuRules.Driver), for testers to pick one.
         VideoChoice("turnip", "Turnip Gen8", "Adreno 6xx-8xx"),
@@ -143,15 +143,15 @@ object VideoChoices {
         VideoChoice("panvk", "PanVK", "Mali GPUs, Android 15 and up"),
         VideoChoice("system", "The system driver", "The one the device came with"))
     val pacing = listOf(
-        VideoChoice("lowest", "Lowest lag", "Each frame shows as soon as it's ready"),
-        VideoChoice("steady", "Steady", "Each frame shows for the same time on 120 Hz screens. More lag"),
+        VideoChoice("lowest", "Lowest lag", "Each frame shows as soon as it's ready."),
+        VideoChoice("steady", "Steady", "Each frame shows for the same time on 120 Hz screens. More lag."),
         // No Experimental tag since it became the 120 Hz default (Joey 2026-11-25, "Yes, drop the tag").
         VideoChoice("timed", "Steady, less lag", "Steady, with frames timed to the screen"))
     val look = listOf(
         VideoChoice("auto", "Auto", "Sharp at 2x and up, Original at Native"),
         VideoChoice("original", "Original", "The N64's own soft picture"),
         VideoChoice("sharp", "Sharp", "Edge smoothing and soft scaling off"),
-        VideoChoice("sharper", "Sharper", "Dither smoothing off too, so the dither grain shows"))
+        VideoChoice("sharper", "Sharper", "Dither smoothing off too, so the dither grain shows."))
     val deinterlace = listOf(VideoChoice("bob", "Bob", "Smooth, a little flicker"), VideoChoice("weave", "Weave", "Sharp, combing on movement"))
     /** All games' Widescreen and 60 fps (a game's own popup lists its versions instead). */
     val extrasAll = listOf(VideoChoice("off", "Off", "Only games you turn it on for"), VideoChoice("auto", "When a game has one"))

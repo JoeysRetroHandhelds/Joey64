@@ -467,7 +467,7 @@ private fun extraText(k: ExtraKind, hardcore: Boolean, none: Boolean): String = 
 }
 
 /** All games' "When a game has one": how many games the downloaded lists have codes for. */
-private fun countsLine(c: Pair<Int, Int>?): String? = c?.let { (ws, fps) -> "$ws games have a widescreen code, $fps have 60 fps" }
+private fun countsLine(c: Pair<Int, Int>?): String? = c?.let { (ws, fps) -> "$ws games have a widescreen code, $fps have 60 fps." }
 
 /** Where a game's codes came from, in small type (approved version A, screen 2). */
 private fun credit(source: String?): String? = when (source) {

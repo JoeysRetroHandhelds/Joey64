@@ -77,7 +77,7 @@ object UnlockSound {
         val part = File(target.parentFile, target.name + ".part")
         try {
             target.parentFile?.mkdirs()
-            val input = context.contentResolver.openInputStream(uri) ?: return "Joey64 can't open that file"
+            val input = context.contentResolver.openInputStream(uri) ?: return "Joey64 can't open that file."
             var size = 0L
             input.use { inp ->
                 part.outputStream().use { out ->
@@ -86,7 +86,7 @@ object UnlockSound {
                         val n = inp.read(buf)
                         if (n < 0) break
                         size += n
-                        if (size > MAX_BYTES) return "That file is too big: unlock sounds can be up to 5 MB"
+                        if (size > MAX_BYTES) return "That file is too big: unlock sounds can be up to 5 MB."
                         out.write(buf, 0, n)
                     }
                 }
@@ -95,12 +95,12 @@ object UnlockSound {
                 MediaPlayer().run { try { setDataSource(part.path); prepare(); duration } finally { release() } }
                 true
             } catch (e: Exception) { false }
-            if (!playable) return "Joey64 can't play that file. Try a .wav, .ogg or .mp3"
-            if (!part.renameTo(target)) { target.delete(); if (!part.renameTo(target)) return "Joey64 couldn't keep a copy" }
+            if (!playable) return "Joey64 can't play that file. Try a .wav, .ogg or .mp3."
+            if (!part.renameTo(target)) { target.delete(); if (!part.renameTo(target)) return "Joey64 couldn't keep a copy." }
             return null
         } catch (e: Exception) {
             JLog.e(TAG, "own sound import failed: $e")
-            return "Joey64 couldn't keep a copy"
+            return "Joey64 couldn't keep a copy."
         } finally {
             part.delete()
         }

@@ -21,7 +21,7 @@ class NewPadCardTest {
         assertEquals(listOf(0, 1, 2, 3), c.rows.map { it.player })
         assertEquals("You play on it · the built-in controls move to Player 2", c.rows[0].detail)
         assertEquals("Built-in controls", c.rows[0].who)
-        assertEquals("Plays alongside the built-in controls", c.rows[1].detail)
+        assertEquals("Plays alongside the built-in controls.", c.rows[1].detail)
         assertEquals("Free", c.rows[1].who)
         assertEquals(1, c.movesTo(0))
     }
@@ -50,7 +50,7 @@ class NewPadCardTest {
         assertEquals(2, c.focus)
         assertEquals(listOf(2, 0, 1, 3), c.rows.map { it.player })
         assertEquals("The next free player", c.rows[0].detail)
-        assertEquals("Takes it from 8BitDo 64 BT, which moves to Player 3", c.rows[1].detail)
+        assertEquals("Takes it from 8BitDo 64 BT, which moves to Player 3.", c.rows[1].detail)
     }
 
     @Test fun aControllerSeenBeforeFocusesItsLastPlayer() {
@@ -60,7 +60,7 @@ class NewPadCardTest {
         assertEquals(2, c.current)
         assertEquals(2, c.focus)
         assertEquals("Last time", c.rows[0].detail)
-        assertEquals("Leave it unused this time", c.notNowDetail)
+        assertEquals("Leave it unused this time.", c.notNowDetail)
         assertEquals(set, c.pick(2, fresh()))
     }
 

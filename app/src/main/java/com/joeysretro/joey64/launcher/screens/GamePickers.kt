@@ -152,7 +152,7 @@ fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? 
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
         Column {
             PopupTitle("Pick a game", subtitle)
-            cantRead?.let { PopupNote("$it: its ROMs folder can't be reached") }
+            cantRead?.let { PopupNote("$it: its ROMs folder can't be reached.") }
             val list = games
             when {
                 list == null -> PopupNote("Reading the library")

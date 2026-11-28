@@ -68,9 +68,9 @@ sealed interface PadInput {
 /** What moves the N64 stick. With the D-pad on the stick (either D-pad choice) the D-pad no longer presses the N64 D-pad. */
 enum class StickSource(val label: String, val detail: String? = null, val usesDPad: Boolean = false) {
     LeftStick("Left stick"), RightStick("Right stick"),
-    DPad("D-pad · digital", "The D-pad moves the stick, full tilt", usesDPad = true),
+    DPad("D-pad · digital", "The D-pad moves the stick, full tilt.", usesDPad = true),
     /** Stick feel mockup screen 8 (2026-11-07): both move it, the D-pad at full tilt while held. */
-    LeftStickDPad("Left stick and D-pad", "Both move it; the D-pad no longer works as the N64 D-pad", usesDPad = true),
+    LeftStickDPad("Left stick and D-pad", "Both move it; the D-pad no longer works as the N64 D-pad.", usesDPad = true),
 }
 
 /**
@@ -85,9 +85,9 @@ enum class Pak(val label: String, val core: String?) {
 
 /** Where a player's Rumble Pak shakes (approved paks mockup 2026-11-08, screen 3). */
 enum class RumbleOn(val label: String, val detail: String) {
-    Controller("Controller", "Its own motor. Built-in controls shake this device"),
-    Device("This device", "The handheld shakes, whichever controller you hold"),
-    Off("Off", "No shaking. The game still sees a Rumble Pak"),
+    Controller("Controller", "Its own motor. Built-in controls shake this device."),
+    Device("This device", "The handheld shakes, whichever controller you hold."),
+    Off("Off", "No shaking. The game still sees a Rumble Pak."),
 }
 
 /** Which controller a player plays with. */
@@ -342,21 +342,21 @@ enum class HotkeyAction(val label: String, /** null: not set until the user pick
 
 /** How the fast-forward hotkey works (approved fast-forward popup, 2026-11-07). */
 enum class FastForwardMode(val label: String, val detail: String, val experimental: Boolean = false) {
-    Toggle("Toggle", "Press once to start, again to stop"),
+    Toggle("Toggle", "Press once to start, again to stop."),
     Hold("Hold", "Only while you hold the button"),
-    Adaptive("Adaptive", "Press harder to go faster. Needs a trigger, like L2 or R2", experimental = true),
+    Adaptive("Adaptive", "Press harder to go faster. Needs a trigger, like L2 or R2.", experimental = true),
 }
 
 /** How the slow motion hotkey works (approved Slow motion and Rewind mockup, 2026-11-08): no Adaptive. */
 enum class SlowMode(val label: String, val detail: String) {
-    Toggle("Toggle", "Press once to start, again to stop"),
+    Toggle("Toggle", "Press once to start, again to stop."),
     Hold("Hold", "Only while you hold the button"),
 }
 
 /** Where Quit game goes after the auto slot is written (approved Quit game popup, 2026-11-07). */
 enum class QuitTo(val label: String, val detail: String, val menuRow: String) {
     Library("Library", "Back to the Joey64 library", "Quit to library"),
-    Exit("Exit Joey64", "Closes Joey64, back to your frontend or home screen", "Quit and exit Joey64"),
+    Exit("Exit Joey64", "Closes Joey64, back to your frontend or home screen.", "Quit and exit Joey64"),
 }
 
 /** The hotkey button (held) and each hotkey's second button; null is cleared. */

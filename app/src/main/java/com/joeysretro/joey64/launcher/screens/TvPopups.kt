@@ -50,7 +50,7 @@ internal fun NeedsControllerPopup(model: LibraryModel) {
         Column {
             PopupTitle("Connect a controller",
                 "N64 games need a controller. Pair one in the TV's Bluetooth settings, and ${ask.game.title} starts as soon as it connects.")
-            JoeyRow("Bluetooth settings", Modifier.initialFocus(), detail = "Opens the TV's settings to pair a controller") {
+            JoeyRow("Bluetooth settings", Modifier.initialFocus(), detail = "Opens the TV's settings to pair a controller.") {
                 val opened = listOf(Settings.ACTION_BLUETOOTH_SETTINGS, Settings.ACTION_SETTINGS).any { action ->
                     try { context.startActivity(Intent(action)); true } catch (e: Exception) { false }
                 }

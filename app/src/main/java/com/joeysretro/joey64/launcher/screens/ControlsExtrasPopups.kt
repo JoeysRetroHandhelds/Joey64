@@ -196,8 +196,8 @@ internal fun MacrosPopup(player: Int, macros: List<Macro>, hotkeys: Hotkeys, onS
         is MacroPage.Held -> {
             val m = macros.getOrNull(p.index) ?: run { page = MacroPage.List(); return }
             ChoicePopup("While held", null, listOf(
-                Choice("Once", "Plays it once per press", !m.repeat),
-                Choice("Repeat", "Plays it again and again while held", m.repeat),
+                Choice("Once", "Plays it once per press.", !m.repeat),
+                Choice("Repeat", "Plays it again and again while held.", m.repeat),
             ), { page = MacroPage.Edit(p.index, "held") }) { i -> setMacro(p.index, m.copy(repeat = i == 1)); page = MacroPage.Edit(p.index, "held") }
         }
         is MacroPage.Step -> {
@@ -295,11 +295,11 @@ private fun MacroButtonPopup(m: Macro, h: Hotkeys, onResult: (Int?, Boolean) -> 
             if (!withHotkey && code == h.button) withHotkey = true else finish(code, withHotkey)
         }
         Column(Modifier.padding(horizontal = 8.dp)) {
-            PressBody("Button", if (withHotkey) "Now press the button to use with ${hotkeyKey(h.button)}" else "Press a button, or ${hotkeyKey(h.button)} and then a button", "")
+            PressBody("Button", if (withHotkey) "Now press the button to use with ${hotkeyKey(h.button)}." else "Press a button, or ${hotkeyKey(h.button)} and then a button.", "")
             // A new bar once the hotkey button is pressed.
             if (withHotkey) Box(Modifier.padding(horizontal = 10.dp)) { TimeBar { finish(null, false) } }
             else Box(Modifier.padding(horizontal = 10.dp)) { TimeBar { finish(null, false) } }
-            PopupNote(if (now == null) "Stays not set if you don't press anything" else "Keeps ${macroKeyLabel(m)} if you don't press anything")
+            PopupNote(if (now == null) "Stays not set if you don't press anything." else "Keeps ${macroKeyLabel(m)} if you don't press anything.")
         }
     }
 }
@@ -359,7 +359,7 @@ internal fun NameEntryPopup(title: String, initial: String, note: String?, taken
             PopupTitle(title)
             ControllerTextField(name, { name = it; clash = null }, "Name", Modifier.initialFocus().padding(horizontal = 4.dp),
                 startTyping = true, onSubmit = ::save)
-            val line = clash?.let { "There's already one called $it" } ?: note
+            val line = clash?.let { "There's already one called $it." } ?: note
             if (line != null) Text(line, style = JoeyTheme.type.small, color = if (clash != null) c.error else c.textDim,
                 modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, top = 6.dp))
         }

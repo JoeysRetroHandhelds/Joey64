@@ -144,7 +144,7 @@ private fun CollectionOptionsPopup(col: GameCollection, model: LibraryModel, onD
         Column {
             PopupTitle(col.name)
             JoeyOption("Rename", modifier = Modifier.initialFocus()) { renaming = true }
-            JoeyRow("Delete", detail = "Deleting keeps the games") { model.deleteCollection(col.id); onDismiss() }
+            JoeyRow("Delete", detail = "Deleting keeps the games.") { model.deleteCollection(col.id); onDismiss() }
         }
     }
 }
@@ -202,7 +202,7 @@ fun NamePopup(title: String, initial: String, note: String?, renaming: Long?, mo
             PopupTitle(title)
             ControllerTextField(name, { name = it; taken = null }, "Name", Modifier.initialFocus().padding(horizontal = 4.dp),
                 startTyping = true, onSubmit = ::save)
-            val line = taken?.let { "There's already one called $it" } ?: note
+            val line = taken?.let { "There's already one called $it." } ?: note
             if (line != null) Text(line, style = JoeyTheme.type.small, color = if (taken != null) c.error else c.textDim,
                 modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, top = 6.dp))
         }

@@ -422,9 +422,9 @@ private fun AddControlPopup(onDismiss: () -> Unit, onPick: (TouchKind) -> Unit) 
         Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
             PopupTitle("Add a control", "Added controls appear in the middle, ready to drag.")
             JoeyRow("D-pad", Modifier.initialFocus(), detail = "For the few games that use it") { onPick(TouchKind.DPad) }
-            JoeyRow("Fast-forward", detail = "Tap to turn on or off, hold for while held") { onPick(TouchKind.FastForward) }
-            JoeyRow("Save state", detail = "Saves to the current slot, like the Save state hotkey") { onPick(TouchKind.SaveState) }
-            JoeyRow("Load state", detail = "Loads the current slot, like the Load state hotkey") { onPick(TouchKind.LoadState) }
+            JoeyRow("Fast-forward", detail = "Tap to turn on or off, hold for while held.") { onPick(TouchKind.FastForward) }
+            JoeyRow("Save state", detail = "Saves to the current slot, like the Save state hotkey.") { onPick(TouchKind.SaveState) }
+            JoeyRow("Load state", detail = "Loads the current slot, like the Load state hotkey.") { onPick(TouchKind.LoadState) }
             JoeyRow("Screenshot") { onPick(TouchKind.Screenshot) }
             JoeyRow("Macro", detail = "One of Player 1's macros, as its own button") { onPick(TouchKind.Macro) }
         }

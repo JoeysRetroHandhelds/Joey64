@@ -83,7 +83,7 @@ internal fun feelChoices(f: StickFeel, row: String): List<Pair<Choice, StickFeel
     StickFeel.CURVE -> StickCurve.entries.map { Choice(it.label, it.detail, it == f.curve) to f.copy(curve = it) }
     StickFeel.GATE -> listOf(
         Choice("Off", "Round, as your stick", !f.gate) to f.copy(gate = false),
-        Choice("On", "Diagonals reach as far as on an N64 stick", f.gate) to f.copy(gate = true))
+        Choice("On", "Diagonals reach as far as on an N64 stick.", f.gate) to f.copy(gate = true))
     StickFeel.INVERT -> StickInvert.entries.map { Choice(it.label, it.detail, it == f.invert) to f.copy(invert = it) }
     else -> listOf(Choice("Off", null, !f.swap) to f.copy(swap = false), Choice("On", "Up/down and left/right swapped", f.swap) to f.copy(swap = true))
 }
@@ -146,7 +146,7 @@ private fun StickPreview(setup: PlayerSetup, axes: FloatArray, modifier: Modifie
     val (ox, oy) = if (setup.stick == StickSource.DPad) 0f to 0f else setup.feel.apply(rx, ry, setup.deadZone)
     Column(modifier.background(c.page, RoundedCornerShape(10.dp)).border(1.dp, c.separator, RoundedCornerShape(10.dp)).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(if (setup.stick == StickSource.DPad) "The D-pad moves the stick at full tilt" else "Move the stick to try it",
+        Text(if (setup.stick == StickSource.DPad) "The D-pad moves the stick at full tilt." else "Move the stick to try it.",
             style = JoeyTheme.type.small, color = c.textDim, textAlign = TextAlign.Center)
         Canvas(Modifier.size(180.dp).padding(top = 4.dp)) {
             val mid = Offset(size.width / 2, size.height / 2)

@@ -139,7 +139,7 @@ class SaveManager(private val context: Context, val saveName: String) {
             val runs = mutableListOf<IntRange>()
             for (n in empty) if (runs.isNotEmpty() && runs.last().last == n - 1) runs[runs.lastIndex] = runs.last().first..n else runs += n..n
             val text = runs.joinToString(", ") { if (it.first == it.last) "${it.first}" else "${it.first}-${it.last}" }
-            return if (empty.size == 1) "Slot $text is empty" else "Slots $text are empty"
+            return if (empty.size == 1) "Slot $text is empty." else "Slots $text are empty."
         }
     }
 }

@@ -45,12 +45,12 @@ data class EmuChoice(val value: String, val label: String, val detail: String? =
 
 object EmuChoices {
     val overclock = listOf(
-        EmuChoice("auto", "Auto", "Joey64 picks per game"),
+        EmuChoice("auto", "Auto", "Joey64 picks per game."),
         EmuChoice("normal", "Normal", "The speed of a real N64"),
         EmuChoice("2x", "2x", "Less slowdown in busy scenes"),
-        EmuChoice("4x", "4x", "Needs a strong device; can break a game's timing"))
+        EmuChoice("4x", "4x", "Needs a strong device; can break a game's timing."))
     val cpuCore = listOf(
-        EmuChoice("auto", "Auto", "Joey64 picks per game"),
+        EmuChoice("auto", "Auto", "Joey64 picks per game."),
         EmuChoice("recompiler", "Recompiler", "Fast. Right for almost every game."),
         EmuChoice("interpreter", "Interpreter", "Slower, for a game that crashes or glitches with the recompiler"))
     val expansionPak = listOf(
@@ -58,7 +58,7 @@ object EmuChoices {
         EmuChoice("off", "Off", "Can help speed in a few games. Games that need it won't run."))
     val thermal = listOf(
         EmuChoice("off", "Off"),
-        EmuChoice("on", "On", "Lowers the fast-forward speed as the device gets hot"))
+        EmuChoice("on", "On", "Lowers the fast-forward speed as the device gets hot."))
     val runAhead = listOf(
         EmuChoice("off", "Off", "The N64's own timing"),
         EmuChoice("1", "1 frame", "About 17 ms less lag"),
@@ -66,8 +66,8 @@ object EmuChoices {
         EmuChoice("3", "3 frames", "About 50 ms less; strong devices only"),
         EmuChoice("4", "4 frames", "About 67 ms less; strong devices only"))
     val frameSkip = listOf(
-        EmuChoice("off", "Off", "Every picture drawn; a slow game runs slow"),
-        EmuChoice("behind", "When behind", "Skips only while the game falls behind"),
+        EmuChoice("off", "Off", "Every picture drawn; a slow game runs slow."),
+        EmuChoice("behind", "When behind", "Skips only while the game falls behind."),
         EmuChoice("every_other", "Every other frame", "Always half the pictures; for very slow devices"))
 
     fun of(k: EmuKey): List<EmuChoice> = when (k) {

@@ -73,7 +73,7 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
         Column {
             PopupTitle("Send reports", "Helps find the best driver and settings for each device, the games that need box art, and crashes to fix.")
-            JoeyRow("Off", Modifier.initialFocus(!fromSent && !on), detail = "Joey64 sends nothing",
+            JoeyRow("Off", Modifier.initialFocus(!fromSent && !on), detail = "Joey64 sends nothing.",
                 trailing = if (!on) { _ -> PickerTick() } else null) { onSet(false) }
             JoeyRow("On", Modifier.initialFocus(!fromSent && on), detail = "At most once a day, when the library opens",
                 trailing = if (on) { _ -> PickerTick() } else null) { onSet(true) }
@@ -88,7 +88,7 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
             var resultLine by remember { mutableStateOf<String?>(null) }
             androidx.compose.runtime.LaunchedEffect(result) { if (result != null && result != "Sending…") { kotlinx.coroutines.delay(4_000L); result = null; resultLine = null } }
             JoeyRow("Send now", enabled = on, value = result,
-                detail = if (!on) "Turn reports on first" else resultLine ?: if (sentAt == 0L) sentDay?.let { "Last sent $it" } ?: "Nothing sent yet"
+                detail = if (!on) "Turn reports on first." else resultLine ?: if (sentAt == 0L) sentDay?.let { "Last sent $it" } ?: "Nothing sent yet"
                     else "Last sent " + com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(sentAt, System.currentTimeMillis())
                         .replaceFirstChar { it.lowercase() }) {
                 if (on && result != "Sending…") {
@@ -97,8 +97,8 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
                         val out = com.joeysretro.joey64.reports.ReportSender.maybeSend(ctx, force = true)
                         sentAt = com.joeysretro.joey64.reports.ReportPrefs.lastSentAt(ctx)
                         resultLine = when (out) {
-                            com.joeysretro.joey64.reports.ReportSender.Outcome.DayLimit -> "The rest go tomorrow"
-                            com.joeysretro.joey64.reports.ReportSender.Outcome.SlowDown -> "Try again in a minute"
+                            com.joeysretro.joey64.reports.ReportSender.Outcome.DayLimit -> "The rest go tomorrow."
+                            com.joeysretro.joey64.reports.ReportSender.Outcome.SlowDown -> "Try again in a minute."
                             else -> null
                         }
                         result = when (out) {

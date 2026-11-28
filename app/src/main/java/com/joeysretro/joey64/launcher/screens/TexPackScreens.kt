@@ -166,7 +166,7 @@ private fun TexConvBar(s: TexState, p: TexPack) {
                     else "Making the pack file · ${"%,d".format(cur.done)} of ${"%,d".format(cur.total)} textures",
                     style = JoeyTheme.type.small, color = c.textDim, modifier = pad)
                 if (cur.playing != null) Text("Waiting: you're playing ${cur.playing}", style = JoeyTheme.type.small, color = c.accent, modifier = pad)
-                else Text("Stops while you play, then goes on", style = JoeyTheme.type.small, color = c.textDim, modifier = pad)
+                else Text("Stops while you play, then goes on.", style = JoeyTheme.type.small, color = c.textDim, modifier = pad)
             }
             room != null -> Text("Needs ${TexPacks.sizeLabel(room.first)}, ${TexPacks.sizeLabel(room.second)} free. Goes on by itself once there's room.",
                 style = JoeyTheme.type.small, color = c.warn, modifier = pad)
@@ -182,15 +182,15 @@ private fun gb(bytes: Long): String = if (bytes >= 1L shl 30) String.format(java
 /** The All games panel (screen 1): On / Off, then PACK FOLDERS with each folder and Add a folder. */
 fun texAllPanel(s: TexState, value: String, onSet: (String) -> Unit, onFolder: (TexPackStore.Folder) -> Unit, onAdd: () -> Unit): PanelInfo {
     val choices = ArrayList<PanelChoice>()
-    choices.add(PanelChoice("On", "Every game with a pack uses it", on = value != "off"))
-    choices.add(PanelChoice("Off", "Every game uses its own textures", on = value == "off"))
+    choices.add(PanelChoice("On", "Every game with a pack uses it.", on = value != "off"))
+    choices.add(PanelChoice("Off", "Every game uses its own textures.", on = value == "off"))
     for ((i, f) in s.folders.withIndex()) {
         val packs = s.index.filter { it.folder == f.uri }
         val mine = packs.count { s.gameFor(it) != null }
         choices.add(PanelChoice(f.name, "${packs.size} ${if (packs.size == 1) "pack" else "packs"}, $mine for your games",
             section = if (i == 0) "Pack folders" else null, value = "›"))
     }
-    choices.add(PanelChoice("Add a folder", "HTS packs are read where they are; PNG packs are copied once to convert", section = if (s.folders.isEmpty()) "Pack folders" else null))
+    choices.add(PanelChoice("Add a folder", "HTS packs are read where they are; PNG packs are copied once to convert.", section = if (s.folders.isEmpty()) "Pack folders" else null))
     return PanelInfo("Texture packs", "HD textures made for one game, drawn in place of its own. Joey64 reads GLideN64 packs (.hts, or a folder of PNGs) " +
         "from folders you pick and finds each game's by its name. parallel-RDP only. Applies when the game next starts.", choices) { i: Int ->
         when {
@@ -295,7 +295,7 @@ fun TexFolderPopup(s: TexState, folder: TexPackStore.Folder, onDismiss: () -> Un
                     trailing = { _ -> Text(game ?: "No game in your library", style = JoeyTheme.type.small,
                         color = if (game != null) c.accent else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }) {}
             }
-            JoeyRow("Remove this folder", Modifier.initialFocus(packs.isEmpty()), detail = "The packs stay in this folder") { asking = true }
+            JoeyRow("Remove this folder", Modifier.initialFocus(packs.isEmpty()), detail = "The packs stay in this folder.") { asking = true }
         }
     }
 }
@@ -375,8 +375,8 @@ fun TexNotifyAsk(p: TexPack, onShow: () -> Unit, onNotNow: () -> Unit) {
             PopupTitle("Converting ${p.shown}", "A folder of PNGs (${TexPacks.sizeLabel(p.size)}) is made into one pack file in Joey64's storage, " +
                 "once. It takes a while and keeps going after you leave Joey64. It stops while you play and goes on after. " +
                 "Joey64 can show how it's going in your notifications.")
-            JoeyRow("Show it in notifications", Modifier.initialFocus(true), detail = "Then Android asks to allow Joey64's notifications") { onShow() }
-            JoeyRow("Not now", detail = "It still converts: Settings › Video › Texture pack shows how far") { onNotNow() }
+            JoeyRow("Show it in notifications", Modifier.initialFocus(true), detail = "Then Android asks to allow Joey64's notifications.") { onShow() }
+            JoeyRow("Not now", detail = "It still converts: Settings › Video › Texture pack shows how far.") { onNotNow() }
         }
     }
 }

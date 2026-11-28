@@ -230,7 +230,7 @@ internal fun RaOverlayPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
                                 OvRow.Divider -> PopupDivider()
                                 OvRow.Pick -> JoeyRow("Pick a folder", m, detail = "Android's folder picker", value = "›", sideways = true,
                                     onFocused = { if (it) focused = r }) { picker.launch(null) }
-                                OvRow.Match -> JoeyRow("Match each game", m, detail = "$matches of your ${games?.size ?: 0} games " + (if (matches == 1) "has" else "have") + " one",
+                                OvRow.Match -> JoeyRow("Match each game", m, detail = "$matches of your ${games?.size ?: 0} games " + (if (matches == 1) "has" else "have") + " one.",
                                     value = if (matchOn) "On" else "Off", onFocused = { if (it) focused = r }) {
                                     ctx.set(if (matchOn) mapOf(VideoKey.SidesRa to "") else mapOf(VideoKey.Sides to "retroarch", VideoKey.SidesRa to store.matchValue()))
                                 }

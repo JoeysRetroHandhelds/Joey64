@@ -238,7 +238,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                     }
                 }
                 PopupDivider()
-                JoeyRow("One version per game", detail = "Several regions or revisions of a game: show one", value = if (s.oneVersion) "On" else "Off",
+                JoeyRow("One version per game", detail = "Several regions or revisions of a game: show one.", value = if (s.oneVersion) "On" else "Off",
                     sideways = true) { set { setOneVersion(!s.oneVersion) } }
                 // Approved mockup 1A (2026-11-11): what One version per game does with betas and demos; with it Off,
                 // every copy has its own tile, so the row is grey.
@@ -277,7 +277,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                         sideways = true) { removing = tree }
                 }
                 PopupDivider()
-                JoeyRow("Add a folder", detail = "Pick a folder with N64 games", value = addStatus ?: "›", sideways = true) {
+                JoeyRow("Add a folder", detail = "Pick a folder with N64 games.", value = addStatus ?: "›", sideways = true) {
                     if (addStatus != "Looking…") picker.launch(RomFolders.initialPickerUri(context))
                 }
             }

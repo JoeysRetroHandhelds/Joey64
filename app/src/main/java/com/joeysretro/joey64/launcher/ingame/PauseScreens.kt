@@ -281,7 +281,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
             Column {
                 PopupTitle("Turn on Hardcore?", "${com.joeysretro.joey64.launcher.components.gameName(title)} restarts from the start. " +
                     "Anything not saved in the game is lost. Your save states stay.")
-                com.joeysretro.joey64.launcher.components.JoeyRow("Cancel", Modifier.initialFocus(), detail = "Keep playing in Casual") { actions.hardcoreOn(false) }
+                com.joeysretro.joey64.launcher.components.JoeyRow("Cancel", Modifier.initialFocus(), detail = "Keep playing in Casual.") { actions.hardcoreOn(false) }
                 com.joeysretro.joey64.launcher.components.JoeyRow("Restart in Hardcore") { actions.hardcoreOn(true) }
             }
         }
@@ -395,8 +395,8 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
             } else Column {
                 PopupTitle("Restart to use the new settings?", screen.subtitle)
                 com.joeysretro.joey64.launcher.components.JoeyRow("Restart now", Modifier.initialFocus(),
-                    detail = "Keeps where you are, then starts again from there") { actions.restartNow() }
-                com.joeysretro.joey64.launcher.components.JoeyRow("Later", detail = "Keep playing as it is") { actions.restartLater() }
+                    detail = "Keeps where you are, then starts again from there.") { actions.restartNow() }
+                com.joeysretro.joey64.launcher.components.JoeyRow("Later", detail = "Keep playing as it is.") { actions.restartLater() }
             }
             is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn,
             is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
@@ -452,7 +452,7 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
             com.joeysretro.joey64.launcher.components.JoeyRow(
                 if (picker.save) "Undo save state" else "Undo load state",
                 value = picker.undo,
-                detail = if (picker.save) "Puts back the save this slot had before" else "Back to where you were before loading",
+                detail = if (picker.save) "Puts back the save this slot had before." else "Back to where you were before loading",
                 // The header keeps the last slot focused (mockup screen 3): only the hints change.
                 onFocused = { if (it) onFocus(PauseScreen.Picker.UNDO_ROW) },
                 onClick = onUndo,

@@ -173,7 +173,7 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
         lists = when (val r = CheatLists(context).forGame(game.keys, download)) {
             is CheatLists.Outcome.Found -> Lists.Ready(CheatLogic.tree(r.cheats))
             CheatLists.Outcome.None -> Lists.Empty("No cheats for this game yet")
-            CheatLists.Outcome.Offline -> Lists.Empty(if (download) "Go online to get this game's cheats" else "Downloading cheats is off in Settings › Library")
+            CheatLists.Outcome.Offline -> Lists.Empty(if (download) "Go online to get this game's cheats." else "Downloading cheats is off in Settings › Library.")
         }
         landTick++
     }
@@ -390,9 +390,9 @@ private fun AddCodePopup(editing: OwnCode?, taken: Set<String>, onDismiss: () ->
         val n = name.trim()
         val codes = CheatLogic.parseTyped(code)
         error = when {
-            n.isEmpty() -> "Give it a name"
-            n in taken -> "There's already one called $n"
-            codes == null -> "Codes look like 8018ED10 0001, one per line"
+            n.isEmpty() -> "Give it a name."
+            n in taken -> "There's already one called $n."
+            codes == null -> "Codes look like 8018ED10 0001, one per line."
             else -> null
         }
         if (error == null && codes != null) onSave(n, codes)

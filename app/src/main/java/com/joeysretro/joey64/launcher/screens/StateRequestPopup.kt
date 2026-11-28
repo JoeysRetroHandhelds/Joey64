@@ -93,7 +93,7 @@ private data class AnswerRow(val answer: Answer, val icon: Int, val label: Strin
 
 private val ROWS = listOf(
     AnswerRow(Answer.Yes, R.drawable.ic_send, "Yes, send it", "About 2 MB, in the background"),
-    AnswerRow(Answer.No, R.drawable.ic_x, "Not now", "We may ask after another play"),
+    AnswerRow(Answer.No, R.drawable.ic_x, "Not now", "We may ask after another play."),
     AnswerRow(Answer.NotThisGame, R.drawable.ic_eye_off, "Don't ask for this game", null),
     AnswerRow(Answer.Never, R.drawable.ic_bell_off, "Don't ask again", "For any game"),
 )

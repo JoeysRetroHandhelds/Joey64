@@ -184,7 +184,7 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
         // The actions row.
         Row(Modifier.padding(horizontal = margin).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // A popup closing lands on the card that opened it (A8, Thor 2026-11-12: Your name's Cancel went to Host a room).
-            ActionCard(R.drawable.ic_plus, "Host a room", "Pick one of your games", Modifier.initialFocus(back == "host"), onFocused = { focusKey = "host" }) { cardBack = "host"; picking = true }
+            ActionCard(R.drawable.ic_plus, "Host a room", "Pick one of your games.", Modifier.initialFocus(back == "host"), onFocused = { focusKey = "host" }) { cardBack = "host"; picking = true }
             ActionCard(R.drawable.ic_keyboard, "Join by code", "8 letters from the host", Modifier.initialFocus(back == "code"), onFocused = { focusKey = "code" }) { cardBack = "code"; joinCode = true }
             ActionCard(R.drawable.ic_user, "Your name", me.name, Modifier.initialFocus(back == "name"), onFocused = { focusKey = "name" }) { cardBack = "name"; naming = true }
         }
@@ -504,7 +504,7 @@ fun NetplayGamePopup(model: LibraryModel) {
             val most = model.netPlaces(game)
             Text("Up to $most players. Everyone needs Joey64 and the same copy of the game.", style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim,
                 modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp))
-            NetOption("Host a room", Modifier.initialFocus(!backToCode), detail = "On this Wi-Fi it shows up by itself. Anywhere else, share the room code") { model.netplayHost(game) }
+            NetOption("Host a room", Modifier.initialFocus(!backToCode), detail = "On this Wi-Fi it shows up by itself. Anywhere else, share the room code.") { model.netplayHost(game) }
             SectionLabel("Rooms on this Wi-Fi")
             if (wifi.isEmpty()) RoomsEmpty("No rooms on this Wi-Fi.", onPage = false)
             for (r in wifi) {
@@ -630,11 +630,11 @@ private fun ReachLine(reach: PlayTogether.Reach) {
     val c = JoeyTheme.colors
     val (icon, tint, text) = when (reach) {
         PlayTogether.Reach.Looking -> Triple(R.drawable.ic_loader, c.textDim, "Opening a way in for players outside this Wi-Fi…")
-        PlayTogether.Reach.Anywhere -> Triple(R.drawable.ic_world_check, c.good, "Players anywhere can join with the code")
-        PlayTogether.Reach.RouterSaidNo -> Triple(R.drawable.ic_world_off, c.warn, "Only players on this Wi-Fi can join. Your router didn't let Joey64 open a way in")
-        PlayTogether.Reach.SharedAddress -> Triple(R.drawable.ic_world_off, c.warn, "Only players on this Wi-Fi can join. Your internet provider shares your address, so players outside can't reach you")
+        PlayTogether.Reach.Anywhere -> Triple(R.drawable.ic_world_check, c.good, "Players anywhere can join with the code.")
+        PlayTogether.Reach.RouterSaidNo -> Triple(R.drawable.ic_world_off, c.warn, "Only players on this Wi-Fi can join. Your router didn't let Joey64 open a way in.")
+        PlayTogether.Reach.SharedAddress -> Triple(R.drawable.ic_world_off, c.warn, "Only players on this Wi-Fi can join. Your internet provider shares your address, so players outside can't reach you.")
         // Not drawn in a mockup; wording approved by Joey 2026-11-10 ("Keep it").
-        PlayTogether.Reach.AllPortsTaken -> Triple(R.drawable.ic_world_off, c.warn, "Only players on this Wi-Fi can join. Eight rooms on this Wi-Fi are already open to players outside")
+        PlayTogether.Reach.AllPortsTaken -> Triple(R.drawable.ic_world_off, c.warn, "Only players on this Wi-Fi can join. Eight rooms on this Wi-Fi are already open to players outside.")
     }
     Row(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(16.dp).padding(end = 6.dp))
@@ -705,7 +705,7 @@ private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
                     modifier = Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
                     Text("Room code", style = JoeyTheme.type.small, color = c.textDim)
-                    Text("On this Wi-Fi, it shows up by itself", style = JoeyTheme.type.small, color = c.textDim)
+                    Text("On this Wi-Fi, it shows up by itself.", style = JoeyTheme.type.small, color = c.textDim)
                 }
             }
             ReachLine(s.reach)
@@ -722,14 +722,14 @@ private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
                 }
             }, right = {
                 com.joeysretro.joey64.launcher.components.SectionLabel("Room")
-                JoeyRow("Start the game", land("start"), detail = "Everyone plays with your save and settings", sideways = true, onFocused = seen("start")) {
+                JoeyRow("Start the game", land("start"), detail = "Everyone plays with your save and settings.", sideways = true, onFocused = seen("start")) {
                     model.netplayStartHosted { context.startActivity(it) }
                 }
                 val canList = s.reach == PlayTogether.Reach.Anywhere
                 when {
                     s.reach == PlayTogether.Reach.Looking -> JoeyRow("Who can join", land("who"), detail = "Waiting for the router…", value = if (s.public) "Public" else "Private", enabled = false, sideways = true, onFocused = seen("who"))
-                    !canList -> JoeyRow("Who can join", land("who"), detail = "Only this Wi-Fi: Netplay can't list it", value = "This Wi-Fi", enabled = false, sideways = true, onFocused = seen("who"))
-                    else -> JoeyRow("Who can join", land("who"), detail = if (s.public) "Anyone can join from Netplay" else "Listed as private: players need the code",
+                    !canList -> JoeyRow("Who can join", land("who"), detail = "Only this Wi-Fi: Netplay can't list it.", value = "This Wi-Fi", enabled = false, sideways = true, onFocused = seen("who"))
+                    else -> JoeyRow("Who can join", land("who"), detail = if (s.public) "Anyone can join from Netplay." else "Listed as private: players need the code.",
                         value = if (s.public) "Public" else "Private", sideways = true, onFocused = seen("who")) { PlayTogether.setPublic(!s.public) }
                 }
                 JoeyRow("Close the room", land("close"), sideways = true, onFocused = seen("close")) { askClose = true }
@@ -765,7 +765,7 @@ private fun TheirRoom(s: PlayTogether.InRoom, places: Int) {
                     Icon(painterResource(R.drawable.ic_hourglass), null, tint = c.gold, modifier = Modifier.size(16.dp).padding(end = 6.dp))
                     Text("Waiting for $host to start the game", style = JoeyTheme.type.small, color = c.textSecondary)
                 }
-                Text("You'll play with $host's save and settings", style = JoeyTheme.type.small, color = c.textDim,
+                Text("You'll play with $host's save and settings.", style = JoeyTheme.type.small, color = c.textDim,
                     modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH + 22.dp, bottom = 6.dp))
                 JoeyRow("Leave the room", Modifier.initialFocus(), sideways = true) { PlayTogether.leave() }
             })

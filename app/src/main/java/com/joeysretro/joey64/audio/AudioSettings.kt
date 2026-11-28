@@ -33,19 +33,19 @@ data class AudioChoice(val value: String, val label: String, val detail: String?
 object AudioChoices {
     val volumeSteps: List<Int> = (0..100 step 5).toList()
     private val onOff = listOf(AudioChoice("off", "Off"), AudioChoice("on", "On"))
-    val mute = listOf(AudioChoice("off", "Off"), AudioChoice("on", "On", "Silent, the game still runs at its own speed"))
-    val mono = listOf(AudioChoice("off", "Off", "Stereo"), AudioChoice("on", "On", "Both sides play the same sound"))
+    val mute = listOf(AudioChoice("off", "Off"), AudioChoice("on", "On", "Silent, the game still runs at its own speed."))
+    val mono = listOf(AudioChoice("off", "Off", "Stereo"), AudioChoice("on", "On", "Both sides play the same sound."))
     val apps = listOf(
-        AudioChoice("off", "Off", "A game pauses other apps' sound"),
-        AudioChoice("on", "On", "Other apps keep playing, mixed with the game"))
+        AudioChoice("off", "Off", "A game pauses other apps' sound."),
+        AudioChoice("on", "On", "Other apps keep playing, mixed with the game."))
     val ffSound = listOf(
         AudioChoice("mute", "Mute", "Silent while fast-forwarding"),
         AudioChoice("quieter", "Quieter", "Half volume, sped up"),
         AudioChoice("full", "Full", "Full volume, sped up"))
     val latency = listOf(
-        AudioChoice("auto", "Auto", "Small, grows only when the sound breaks up"),
-        AudioChoice("low", "Low", "Smallest, may crackle in heavy games", experimental = true),
-        AudioChoice("safe", "Safe", "Larger, sound never breaks up, a little behind"))
+        AudioChoice("auto", "Auto", "Small, grows only when the sound breaks up."),
+        AudioChoice("low", "Low", "Smallest, may crackle in heavy games.", experimental = true),
+        AudioChoice("safe", "Safe", "Larger, sound never breaks up, a little behind."))
 
     fun of(key: AudioKey): List<AudioChoice> = when (key) {
         AudioKey.Mute -> mute

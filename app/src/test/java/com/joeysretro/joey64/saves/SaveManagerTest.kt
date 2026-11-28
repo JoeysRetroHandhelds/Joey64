@@ -8,10 +8,10 @@ import org.junit.Test
 
 /** The Saves and Screenshots pages' pure parts (approved mockup 2026-11-08). */
 class SaveManagerTest {
-    @Test fun emptyAll() = assertEquals("Slots 1-10 are empty", SaveManager.emptySlots(emptySet()))
-    @Test fun emptyRun() = assertEquals("Slots 3-10 are empty", SaveManager.emptySlots(setOf(0, 1, 2)))
-    @Test fun emptyGaps() = assertEquals("Slots 2, 4-10 are empty", SaveManager.emptySlots(setOf(1, 3, 11)))
-    @Test fun emptyOne() = assertEquals("Slot 10 is empty", SaveManager.emptySlots((1..9).toSet()))
+    @Test fun emptyAll() = assertEquals("Slots 1-10 are empty.", SaveManager.emptySlots(emptySet()))
+    @Test fun emptyRun() = assertEquals("Slots 3-10 are empty.", SaveManager.emptySlots(setOf(0, 1, 2)))
+    @Test fun emptyGaps() = assertEquals("Slots 2, 4-10 are empty.", SaveManager.emptySlots(setOf(1, 3, 11)))
+    @Test fun emptyOne() = assertEquals("Slot 10 is empty.", SaveManager.emptySlots((1..9).toSet()))
     @Test fun emptyNone() = assertNull(SaveManager.emptySlots((1..10).toSet() + SaveManager.RECOVERY))
 
     @Test fun sizes() {
