@@ -4467,6 +4467,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     "nospace-save" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.GameSave, 290 * 1024L, devFree = 100 * 1024L)
                     // The crash flush's Java path: an uncaught exception on the main thread (the log shows the flush).
                     "crash-java" -> throw RuntimeException("PROBLEM crash-java (debug)")
+                    // Black frame insertion turned on / off mid-game, as Game settings › Video does (5j), nothing saved.
+                    "bfi-on", "bfi-off" -> {
+                        val (aw, ah) = com.joeysretro.joey64.video.VideoApply.aspect(video, extrasOn.shape)
+                        NativeBridge.setDisplay(aw, ah, video.on(com.joeysretro.joey64.video.VideoKey.Integer), i.getStringExtra("what") == "bfi-on")
+                    }
                     // The netplay cards without a room (F2 step 2 checks): another player's menu is open, the games are
                     // out of step, a player left. Their room-only buttons (Leave) quit to the library as in a room.
                     "net-paused" -> overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.NetPaused(2, i.getStringExtra("name") ?: "Sam")

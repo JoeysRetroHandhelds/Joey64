@@ -61,6 +61,7 @@ public:
     void showAgain();
     // Fast-forward: present without vsync. Applied (swapchain rebuilt) at the next beginFrame.
     void setUnthrottled(bool on) { wantUnthrottled_ = on; }
+    void setSlowed(bool on) { slowed_ = on; } // slow motion: no black frame insertion (endFrame)
     // The GPU stopped answering: a submit failed, VK_ERROR_DEVICE_LOST, or a frame's work wasn't done in 5 s (code audit
     // 3, M12: the next frame waited for its fence for good, then the main thread's stop for the emulation thread).
     // beginFrame then refuses every frame; the host stops the game.
@@ -153,6 +154,11 @@ private:
     // Default (N64_SKIP_DUPES=0 turns it off): frames start without a swapchain image; present acquires one only for a new frame
     // (or repaint_: the last image must go on a new swapchain), so repeat frames aren't presented.
     bool skipDupes_ = false, needAcquire_ = false, repaint_ = true;
+    // skipDupesWanted_: N64_SKIP_DUPES; bfiOn_: black frame insertion as the frames last saw it. BFI presents every
+    // refresh, so skipDupes_ = skipDupesWanted_ && !bfiOn_, followed at each frame start (Game settings turns it on and off live).
+    bool skipDupesWanted_ = false, bfiOn_ = false;
+    bool slowed_ = false;
+    bool timedSent_ = false; // a present carried a desired time: later ones without one send AUTO (present())
     bool black_ = false; // this present is black frame insertion's black refresh
     // N64_EARLY_ACQUIRE=<n> (default 30 on Mali, set by MainActivity; off elsewhere): with skipDupes_, once n frames in a row were new images the next one acquires
     // at frame start like the plain path, so a blocking acquire waits before the input poll (games that draw every

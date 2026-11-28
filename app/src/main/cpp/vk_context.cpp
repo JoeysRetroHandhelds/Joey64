@@ -377,9 +377,10 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
         vkQueueWaitIdle(queue_);
     });
     const char* dupes = getenv("N64_SKIP_DUPES");
-    skipDupes_ = !(dupes && *dupes == '0');
+    skipDupesWanted_ = !(dupes && *dupes == '0');
     // Black frame insertion presents every refresh (a frame, then black), so repeats can't be skipped.
-    if (Display::opts().bfi) skipDupes_ = false;
+    bfiOn_ = Display::opts().bfi;
+    skipDupes_ = skipDupesWanted_ && !bfiOn_;
     const char* early = getenv("N64_EARLY_ACQUIRE");
     earlyAcquire_ = early ? atoi(early) : 0; // new frames in a row before acquiring early (2 = first try)
     if (earlyAcquire_ > 0) LOGI("vulkan: early acquire after %d new frames in a row", earlyAcquire_);
@@ -597,6 +598,16 @@ bool VkContext::waitFrameFence(uint32_t i) {
 
 bool VkContext::beginFrame(bool show) {
     if (!swapchain_ || lost_) return false;
+    if (const bool b = Display::opts().bfi; b != bfiOn_) { // turned on or off mid-game (Game settings › Video)
+        // Repeats must be presented while it's on, and the interval (2 at 120 Hz) and pacing change with it now,
+        // not at the next 128-present re-read (5j, 2026-11-28: before, a skipped repeat put no black after it, so in a
+        // 30 fps game FIFO kept the last black image up for the repeat's refreshes too; found by reading).
+        bfiOn_ = b;
+        skipDupes_ = skipDupesWanted_ && !b;
+        newStreak_ = 0;
+        updateSwapInterval();
+        LOGI("vulkan: black frame insertion %s mid-game, repeats %s", b ? "on" : "off", skipDupes_ ? "skipped" : "presented");
+    }
     if (wantUnthrottled_ != unthrottled_) { // a failed rebuild leaves no swapchain to acquire from (run loop retries)
         vkDeviceWaitIdle(device_); destroySwapchain();
         if (!createSwapchain()) return false;
@@ -808,7 +819,7 @@ void VkContext::endFrame() {
     if (acquired_ && !presented_) present(false); // an acquired image must be presented
     // Black frame insertion (Settings › Video): on a screen at a whole multiple of the game's rate, the
     // frame's spare refreshes are presented black, for less motion blur. Off while unthrottled.
-    bool bfi = Display::opts().bfi && swapInterval_ >= 2 && !unthrottled_;
+    bool bfi = Display::opts().bfi && swapInterval_ >= 2 && !unthrottled_ && !slowed_; // not in slow motion
     bool shown = begun && !skip_ && (swapMode_ == 1 || bfi) && !needAcquire_; // not a skipped repeat
     acquired_ = false;
     needAcquire_ = false;
@@ -1083,7 +1094,17 @@ void VkContext::present(bool newImage) {
     VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
     pi.waitSemaphoreCount = 1; pi.pWaitSemaphores = &renderDone_[index_];
     pi.swapchainCount = 1; pi.pSwapchains = &swapchain_; pi.pImageIndices = &index_;
-    VkPresentTimeGOOGLE when{++presentId_, desiredNs_};
+    // Once a present has carried a desired time (timed pacing), 0 no longer means "none": Android's swapchain then sets no
+    // timestamp and the window keeps the last one, so every later buffer is queued with that old, non-auto time, and
+    // SurfaceFlinger drops queued buffers whose time has passed (BufferQueueConsumer::acquireBuffer, skipped only for
+    // auto timestamps). Black frame insertion turned on after timed pacing showed ~65 of 120 presents a second, the
+    // monitor counting pictures dropped (5j, Odin 3 Portal 2026-11-28); auto pacing's way back to Steady has it too.
+    // NATIVE_WINDOW_TIMESTAMP_AUTO (INT64_MIN) is non-zero as a desired time, so it reaches the window and puts it back
+    // on auto timestamps.
+    uint64_t desired = desiredNs_;
+    if (desired) timedSent_ = true;
+    else if (timedSent_) desired = (uint64_t)INT64_MIN;
+    VkPresentTimeGOOGLE when{++presentId_, desired};
     desiredNs_ = 0;
     if (frameStartNs_ > 0) { // track how long frames take, for the pacing budget
         // N64_PACE_DECAY (dev, 2026-11-22): how fast the work peak falls back per frame (0.995: half in ~2.3 s).
@@ -1118,7 +1139,7 @@ void VkContext::present(bool newImage) {
         if (s != VK_SUCCESS) { markLost("vkQueueSubmit", s); r = s; }
         else r = vkQueuePresentKHR(queue_, &pi);
     }
-    if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR) hitch::presented(when.presentID, newImage, monoNs(), (int64_t)when.desiredPresentTime);
+    if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR) hitch::presented(when.presentID, newImage, monoNs(), desired == (uint64_t)INT64_MIN ? 0 : (int64_t)desired);
     if (r == VK_ERROR_DEVICE_LOST && !lost_) markLost("vkQueuePresentKHR", r);
     waitSems_.clear(); coreCmds_.clear(); signalSem_ = VK_NULL_HANDLE;
     presented_ = true;
@@ -1152,6 +1173,8 @@ void VkContext::collectTiming() {
     uint32_t n = 8;
     if (getPastTiming_(device_, swapchain_, &n, past) < 0) return;
     ++dbgCalls_; dbgEntries_ += (int)n;
+    for (uint32_t i = 0; i < n; ++i)
+        if (past[i].desiredPresentTime == (uint64_t)INT64_MIN) past[i].desiredPresentTime = 0; // our AUTO (present()): none
     for (uint32_t i = 0; i < n; ++i) {
         hitch::shown(past[i].presentID, (int64_t)past[i].actualPresentTime, (int64_t)past[i].earliestPresentTime, refreshNs_);
         if (presentId_ - past[i].presentID < kTimingRing && past[i].actualPresentTime) {

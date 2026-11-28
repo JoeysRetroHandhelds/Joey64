@@ -1882,6 +1882,10 @@ void runLoop() {
         bool ff = g_fastForward && !rewinding;
         const bool slow = slowPct > 0 && !ff && !rewinding && !g_bench;
         g_slowNow = slow ? slowPct / 100.0 : 0.0;
+        // Black frame insertion's black refresh stays up until the next frame, so below full speed it would cover most
+        // refreshes (5j, Odin 3 Portal 2026-11-28, SM64 at 50%: each frame shown 1 refresh, then 1-3 black): off then.
+        static const bool devSlow = getenv("N64_SLOW_PCT") && atoi(getenv("N64_SLOW_PCT")) < 100;
+        if (g_vulkan) g_vk.setSlowed(slow || devSlow);
         const bool catchUp = g_netplay && g_catchUpAsked && !ff && !slow && !rewinding && !g_bench && !g_paused;
         g_catchUpNow = catchUp ? kCatchUpSpeed : 0.0;
         if (catchUp != catchUpApplied) {
