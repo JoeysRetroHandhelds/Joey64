@@ -418,6 +418,16 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
                 else gridState.scrollToItem(if (up) to else maxOf(0, to - cols * maxOf(1, visible.size / cols - 1)))
             }
         }
+        // A tile counts as shown only when the whole of it is: back from a game the grid kept its scroll while Recently
+        // played moved the game to the first tile, which then sat under the filter chips with focus on it, partly
+        // "visible" (Joey 2026-11-26; Odin 3 Portal 2026-11-27, 2048 from the fourth row).
+        fun wholeOnScreen(index: Int): Boolean {
+            val info = gridState.layoutInfo
+            val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
+            return item.offset.y >= 0 && item.offset.y + item.size.height <= info.viewportEndOffset - info.afterContentPadding
+        }
+        /** Puts [index]'s row at the top; the first row scrolls the grid right back to its start. */
+        suspend fun showRow(index: Int) = gridState.scrollToItem(if (index < cols) 0 else index - index % cols)
         androidx.compose.runtime.SideEffect {
             pageBy[0] = { dir ->
                 val from = currentFocused?.let { f -> listNow.indexOfFirst { it.id == f.id } } ?: -1
@@ -433,14 +443,17 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         LaunchedEffect(list) {
             val g = currentFocused ?: return@LaunchedEffect
             val index = listNow.indexOfFirst { it.id == g.id }
-            if (index < 0 || gridState.layoutInfo.visibleItemsInfo.any { it.index == index }) return@LaunchedEffect
+            if (index < 0 || wholeOnScreen(index)) return@LaunchedEffect
+            showRow(index)
             goTo(index, up = true)
         }
         LaunchedEffect(closedOn) {
             val c = closedOn ?: return@LaunchedEffect
             closedOn = null
             val index = listNow.indexOfFirst { it.id == c }
-            if (index >= 0 && currentFocused?.id != c) goTo(index, up = true)
+            if (index < 0) return@LaunchedEffect
+            if (!wholeOnScreen(index)) showRow(index)
+            if (currentFocused?.id != c) goTo(index, up = true)
         }
         // The game to land on is off screen (the list changed while away: Recently played puts the game just played
         // first): its row is scrolled in, and focus lands on it as it's composed.
