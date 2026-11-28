@@ -205,7 +205,9 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onSearch: 
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { model.chipFocused.value = false; model.searchChipFocused.value = false } }
         // The filter chip, and at the right end of its line (Joey 2026-11-07) covers downloading, the same
         // progress line as reading, or why they paused.
-        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 12.dp),
+        // 6 dp under the chips is outside the grid, so covers scrolled up stop there instead of running into the chips
+        // (Joey 2026-11-26, Odin 3 Portal); the grid keeps 8 dp (the focus ring), so the first row sits where it did.
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 12.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
             com.joeysretro.joey64.launcher.components.PageChip(view.label, com.joeysretro.joey64.R.drawable.ic_filter,
                 on = view != com.joeysretro.joey64.launcher.library.LibraryView.All,
@@ -451,7 +453,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         LazyVerticalGrid(
             columns = GridCells.Fixed(cols),
             state = gridState,
-            contentPadding = PaddingValues(horizontal = JoeyTheme.spacing.margin, vertical = 14.dp),
+            contentPadding = PaddingValues(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 8.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize()
