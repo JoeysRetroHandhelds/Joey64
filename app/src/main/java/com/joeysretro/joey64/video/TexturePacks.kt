@@ -142,6 +142,14 @@ object TexPacks {
         bytes >= 1L shl 20 -> "${bytes shr 20} MB"
         else -> "${maxOf(1L, bytes shr 10)} KB"
     }
+
+    /**
+     * The core's replacement image in MB (N64_RDP_TEXPACK_MB) for a device with [totalMemMb] of RAM: 512 from 8 GB
+     * devices (they report ~7.3-7.6 GB), else the core's 256. 5u, Odin 3 Portal 2026-11-28, Mario Kart 64 with an
+     * 11.2 GB pack: at 256 MB the races' textures didn't fit and replacements used 8 frames before were evicted over and
+     * over (3443 in 2 minutes, flickering between the pack's and the N64's); 512 with the core's row reclaim: 383.
+     */
+    fun bufferMb(totalMemMb: Long): Int = if (totalMemMb >= 7000) 512 else 256
 }
 
 /**

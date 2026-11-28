@@ -1236,6 +1236,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val p = when (ready) {
             is com.joeysretro.joey64.video.TexPackStore.Ready -> {
                 android.system.Os.setenv("N64_RDP_TEXPACK", ready.dir.path, true)
+                if (devString("env")?.contains("N64_RDP_TEXPACK_MB=") != true) {
+                    val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+                    val mem = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem shr 20
+                    android.system.Os.setenv("N64_RDP_TEXPACK_MB", com.joeysretro.joey64.video.TexPacks.bufferMb(mem).toString(), true)
+                }
                 texPack = pick
                 val building = pick.png && !store.isConverted(pick)
                 val playsSize = if (pick.png) store.converted(pick)?.length() ?: pick.size else pick.size

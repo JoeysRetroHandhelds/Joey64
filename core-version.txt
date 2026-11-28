@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 21914ae18d107a252751610463cd2020c91998b3 2026-11-25 08:45:07 -0600 Rollback mode 3: with smart sync, a rollback state's RDRAM is copied by a worker after the ta
+commit: 2cc6ff621b38393629024e5c7b0f5049dad40613 2026-11-28 17:46:35 -0600 Texture packs: a height class short of rows takes them from neighbouring shelves no draw used
 uncommitted: none
-built: 2026-11-25 10:02
-md5: d607f8df7145ba718969e6f56778f42d
+built: 2026-11-28 17:36
+md5: f74eb902e9833377d4b039b3ddbf0b13
