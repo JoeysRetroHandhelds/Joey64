@@ -204,7 +204,9 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
             }
             .focusRequester(state.list).focusRestorer().focusGroup()
             .verticalScroll(listScroll)) { androidx.compose.runtime.CompositionLocalProvider(LocalListPanel provides state) { list() } }
-        Panel(state, shownInfo, Modifier.weight(0.44f).fillMaxHeight().padding(bottom = 6.dp))
+        // Its top lines up with the list's first section label, a gap under a chip row above (Joey 2026-11-26: on Controls
+        // the panel ran up into the Auto map / Touch controls chips).
+        Panel(state, shownInfo, Modifier.weight(0.44f).fillMaxHeight().padding(top = 8.dp, bottom = 6.dp))
     }
 }
 
