@@ -68,8 +68,6 @@ sealed interface PauseScreen {
             const val UNDO_ROW = -2
         }
     }
-    /** Controls over the paused game (Phase 4, mockup 11), set to the game [saveName]. B goes back to the menu. */
-    data class Controls(val saveName: String) : PauseScreen
     /** Paks over the paused game (approved paksmenu mockup 2026-11-17, screen 6), set to [saveName]. B goes back to the menu. */
     data class Paks(val saveName: String) : PauseScreen
     /** Cheats over the paused game (Phase 6) for [game]. B goes back to the menu; the game takes the changes on resume. */
@@ -157,7 +155,7 @@ object GpuTrialCard {
 /** What the Controller disconnected popup's rows do. */
 enum class DisconnectChoice { BuiltIn, Touch, WithoutThem, Quit }
 
-enum class MenuRow { Resume, Save, Load, GameSettings, Controls, Paks, Cheats, Hardcore, Achievements }
+enum class MenuRow { Resume, Save, Load, GameSettings, Paks, Cheats, Hardcore, Achievements }
 
 /** One cell of the slot picker. [savedAt] null: nothing in the slot. [picture]: the PNG beside the state, if any. */
 data class SlotView(val slot: Int, val name: String, val savedAt: Long?, val picture: ImageBitmap?)
@@ -176,15 +174,12 @@ interface PauseActions {
     val gameSettingsLabel: String get() = ""
     fun restartNow()
     fun restartLater()
-    fun openControls()
     /** Paks (approved paksmenu mockup 2026-11-17, screens 5-6): the card over the paused game. */
     fun openPaks() {}
     /** Back from Paks to the menu; Controller, Rumble Pak and None take effect when the game resumes. */
     fun closePaks() {}
     /** The menu's Paks value: "Rumble Pak", or "P1 Rumble · P2 Transfer". */
     val paksLabel: String get() = ""
-    /** Back from Controls to the menu; what changed there takes effect when the game resumes. */
-    fun closeControls()
     fun openCheats()
     /** Back from Cheats to the menu; the cheats on now are what the game runs. */
     fun closeCheats()
@@ -251,10 +246,6 @@ interface PauseActions {
 fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Long, actions: PauseActions) {
     if (screen is PauseScreen.GameSettings) {
         com.joeysretro.joey64.launcher.screens.InGameGameSettings(com.joeysretro.joey64.launcher.gamesettings.GameRef(screen.saveName, title), onPictureChanged = { actions.pictureChanged() }) { actions.closeGameSettings() }
-        return
-    }
-    if (screen is PauseScreen.Controls) {
-        com.joeysretro.joey64.launcher.screens.InGameControls(screen.saveName, title) { actions.closeControls() }
         return
     }
     if (screen is PauseScreen.Paks) {
@@ -361,8 +352,8 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 PopupDivider()
                 JoeyOption("Game settings", Modifier.initialFocus(screen.from == MenuRow.GameSettings),
                     value = androidx.compose.runtime.remember(screen) { actions.gameSettingsLabel } + "  ›") { actions.openGameSettings() }
-                JoeyOption("Controls", Modifier.initialFocus(screen.from == MenuRow.Controls), value = "›") { actions.openControls() }
-                // Approved paksmenu mockup 2026-11-17, screen 5: after Controls; nothing else moves.
+                // No Controls row of its own (Joey 2026-11-27, 5o: "Keep Game settings only"): Game settings › Controls.
+                // Approved paksmenu mockup 2026-11-17, screen 5: Paks came after Controls; nothing else moves.
                 JoeyOption("Paks", Modifier.initialFocus(screen.from == MenuRow.Paks),
                     value = androidx.compose.runtime.remember(screen) { actions.paksLabel } + "  ›") { actions.openPaks() }
                 if (room) NetBlockedRow("Cheats")
@@ -407,7 +398,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                     detail = "Keeps where you are, then starts again from there") { actions.restartNow() }
                 com.joeysretro.joey64.launcher.components.JoeyRow("Later", detail = "Keep playing as it is") { actions.restartLater() }
             }
-            is PauseScreen.Controls, is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn,
+            is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn,
             is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
             is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn -> {}
         }

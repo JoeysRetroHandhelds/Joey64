@@ -103,8 +103,8 @@ import kotlinx.coroutines.withContext
  * its dead zone and the pak. The chips at the top: All games or one game, Hotkeys, Auto map, View
  * controller. Everything is saved as it changes (`files/controls/`, [ControlsStore]).
  *
- * Hosted by the launcher's rail ([ControlsScreen]) and, over the paused game, by the pause menu
- * ([InGameControls]), which opens it set to that game. The host passes the launcher's buttons in
+ * Hosted by the launcher's rail ([ControlsScreen]) and by Game settings ([GameControlsPage]), in the
+ * library or over the paused game, set to that game. The host passes the launcher's buttons in
  * through [ControlsSink] (X, Y, L / R) and asks it about B first.
  */
 class ControlsSink {
@@ -128,26 +128,11 @@ fun ControlsScreen(onHints: (List<Hint>) -> Unit, onClose: () -> Unit) {
     ControlsContent(game = null, gameTitle = null, inGame = false, sink = sink, onHints = onHints)
 }
 
-/** Controls over the paused game (mockup 11): the page without the rail, set to [saveName]. B goes back to the pause menu. */
+/** Controls set to one game, opened from Game settings at [player] (a changed "Player 2 · ..." row). B there goes back to Game settings.
+ *  [inGame]: over the paused game (the pause menu's Game settings), so the touch editor shows the paused frame. */
 @Composable
-fun InGameControls(saveName: String, title: String, onClose: () -> Unit) {
-    val sink = remember { ControlsSink() }
-    var hints by remember { mutableStateOf(emptyList<Hint>()) }
-    JoeyDialog(
-        onDismiss = onClose,
-        hints = hints,
-        fullScreen = true,
-        interceptBack = { sink.onBack() },
-        onPadButton = { code -> com.joeysretro.joey64.launcher.controls.Controls.intentFor(code)?.let { sink.onControl(it) } },
-    ) {
-        ControlsContent(game = saveName, gameTitle = title, inGame = true, sink = sink, onHints = { hints = it })
-    }
-}
-
-/** Controls set to one game, opened from Game settings at [player] (a changed "Player 2 · ..." row). B there goes back to Game settings. */
-@Composable
-fun GameControlsPage(saveName: String, title: String, player: Int, sink: ControlsSink, onHints: (List<Hint>) -> Unit) =
-    ControlsContent(game = saveName, gameTitle = title, inGame = false, sink = sink, onHints = onHints, startPlayer = player)
+fun GameControlsPage(saveName: String, title: String, player: Int, sink: ControlsSink, onHints: (List<Hint>) -> Unit, inGame: Boolean = false) =
+    ControlsContent(game = saveName, gameTitle = title, inGame = inGame, sink = sink, onHints = onHints, startPlayer = player)
 
 private sealed interface Popup {
     data object Controller : Popup
@@ -369,7 +354,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     }
 
     // ---- hints ----
-    val backLabel = if (inGame) "Back to the pause menu" else "Back"
+    val backLabel = "Back"
     val ctlHints = (when {
             focused == "chipTouch" -> listOf(Hint("A", "Open"), Hint("B", backLabel))
             focused == "tabs" -> listOf(Hint("A", "Open"), Hint("B", backLabel))

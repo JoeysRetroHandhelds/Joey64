@@ -2659,10 +2659,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun restartLater() = closeMenu()
         override fun openSave() = openPicker(save = true)
         override fun openLoad() = openPicker(save = false)
-        override fun openControls() {
-            val st = states ?: return
-            overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Controls(st.saveName)
-        }
         override fun openCheats() {
             val st = states ?: return
             val gsKeys = hotkeys.keys[HotkeyAction.GameShark]?.let {
@@ -2690,10 +2686,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             gameSharkButton(true)
             fpsHandler.removeCallbacks(gameSharkUp)
             fpsHandler.postDelayed(gameSharkUp, GAMESHARK_PRESS_MS)
-        }
-        override fun closeControls() {
-            reloadControls()
-            if (menuOpen) overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu(com.joeysretro.joey64.launcher.ingame.MenuRow.Controls)
         }
         override fun openPaks() {
             val st = states ?: return
@@ -4086,6 +4078,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         macroKeys.clear()
     }
 
+    /** Hotkey button + Y went down on a pad with no Back: Y's release opens the pause menu. */
+    private var pauseYDown = false
+    /** Pads already logged by [pauseByY], by descriptor. */
+    private val noBackLogged = HashSet<String>()
+
+    /**
+     * Whether hotkey button + Y opens the pause menu on [device] (queue 5n): it has no Back key ([InputDevice.hasKeys]),
+     * the Pause menu hotkey is still its default (Back on its own), and no hotkey is on hotkey button + Y.
+     */
+    private fun pauseByY(device: InputDevice?): Boolean {
+        if (device == null || device.hasKeys(KeyEvent.KEYCODE_BACK)[0]) return false
+        if (!hotkeys.isAlone(HotkeyAction.PauseMenu) || hotkeys.keys[HotkeyAction.PauseMenu] != KeyEvent.KEYCODE_BACK) return false
+        if (hotkeys.actionFor(KeyEvent.KEYCODE_BUTTON_Y, alone = false) != null) return false
+        if (noBackLogged.add(device.descriptor)) JLog.i(TAG, "pad ${device.name}: no Back key, hotkey button + Y opens the pause menu")
+        return true
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // The release of a button the Controls remap popup took (it closed on the press).
         if (com.joeysretro.joey64.launcher.controls.PadCapture.swallowRelease(event)) return true
@@ -4099,6 +4108,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The pause menu's button on its own (Back by default) opens it on release (the menu's window would get the release otherwise).
         if (inGame && hotkeys.isAlone(HotkeyAction.PauseMenu) && code == hotkeys.keys[HotkeyAction.PauseMenu]) {
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled && !quitting && !menuOpen) openMenu()
+            return true
+        }
+        // Y let go after hotkey button + Y on a pad with no Back (queue 5n).
+        if (pauseYDown && code == KeyEvent.KEYCODE_BUTTON_Y && (event.action == KeyEvent.ACTION_UP || event.repeatCount > 0)) {
+            if (event.action == KeyEvent.ACTION_UP) { pauseYDown = false; if (inGame && !event.isCanceled && !quitting && !menuOpen) openMenu() }
             return true
         }
         // A macro's button let go (the hotkey button may already be up).
@@ -4124,6 +4138,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // Then a macro on hotkey button + this button.
             val hp = playerFor(event.device, event.deviceId)
             if (hp >= 0 && macroKey(hp, code, event, withHotkey = true)) return true
+            // A pad with no Back key: hotkey button + Y opens the pause menu (Joey 2026-11-27, queue 5n: "Select + Y";
+            // + X is the stats overlay), while the Pause menu hotkey is still Back on its own and no hotkey has + Y.
+            // It opens on Y's release (as the pause menu hotkey does), which may come after the hotkey button's.
+            if (code == KeyEvent.KEYCODE_BUTTON_Y && down && pauseByY(event.device)) { pauseYDown = true; return true }
         }
         val p = playerFor(event.device, event.deviceId)
         if (KeyEvent.isGamepadButton(code) || p >= 0) usePad(event.device, event.deviceId)

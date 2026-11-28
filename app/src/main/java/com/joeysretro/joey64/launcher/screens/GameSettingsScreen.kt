@@ -178,7 +178,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
         }
         is GsView.Tabs -> GameTabs(game, v, onHints, { tabControl = it }, onPicturePanel, { tabsFocused = it }) { show(GsView.Tabs(it, null)) }
         is GsView.Controls -> Column(Modifier.fillMaxSize()) {
-            GameControlsPage(game.saveName, game.title, v.player, inner, onHints)
+            GameControlsPage(game.saveName, game.title, v.player, inner, onHints, inGame)
         }
     }
     copied?.let { title ->
