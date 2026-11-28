@@ -112,4 +112,7 @@ class RaListsTest {
         assertEquals(2, c[AchFilter.All]); assertEquals(1, c[AchFilter.Unlocked])
         assertEquals(2, RaLists.counted(list))
     }
+
+    /** rc_client gives the warning this id (rc_client.c RC_CLIENT_ACHIEVEMENT_WARNING_ID); 101000000 let it count. */
+    @Test fun theWarningIdIsRcClients() = assertEquals(101000001, RaAchievement.WARNING_ID)
 }

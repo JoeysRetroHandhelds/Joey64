@@ -42,7 +42,7 @@ data class RaAchievement(
 
     companion object {
         const val TYPE_MISSABLE = 1
-        const val WARNING_ID = 101000000
+        const val WARNING_ID = 101000001 // rcheevos RC_CLIENT_ACHIEVEMENT_WARNING_ID (was 101000000, so the warning counted: 2026-11-27)
         // rc_client's buckets (RC_CLIENT_ACHIEVEMENT_BUCKET_*).
         const val LOCKED = 1; const val UNLOCKED = 2; const val UNSUPPORTED = 3; const val UNOFFICIAL = 4
         const val RECENTLY_UNLOCKED = 5; const val ACTIVE_CHALLENGE = 6; const val ALMOST_THERE = 7; const val UNSYNCED = 8
