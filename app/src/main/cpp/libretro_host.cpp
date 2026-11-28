@@ -2637,7 +2637,17 @@ JNIEXPORT void JNICALL JNI(setDisplay)(JNIEnv*, jobject, jint aspW, jint aspH, j
 
 // Settings › Video › Crop edges: lines of the N64's 240 off every edge, 0 off (display_opts.h cropOf).
 JNIEXPORT void JNICALL JNI(setCrop)(JNIEnv*, jobject, jint lines) {
-    Display::opts().crop = std::max(0, std::min(64, (int)lines));
+    auto& o = Display::opts();
+    for (auto& e : o.edges) e = 0;
+    o.crop = std::max(0, std::min(64, (int)lines));
+}
+
+// A game's own crop for each edge (display_opts.h edges): left, top, right, bottom in tenths of a line of 240; all 0
+// goes back to setCrop's same amount on every edge.
+JNIEXPORT void JNICALL JNI(setCropEdges)(JNIEnv*, jobject, jint l, jint t, jint r, jint b) {
+    auto& o = Display::opts();
+    const jint v[4] = {l, t, r, b};
+    for (int i = 0; i < 4; ++i) o.edges[i] = std::max(0, std::min(640, (int)v[i]));
 }
 
 // Crop edges › Trim the game's border: off shows the border the game leaves around its picture (display_opts.h cutOf).

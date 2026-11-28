@@ -236,8 +236,14 @@ internal fun CropPanel(saveName: String, onDone: () -> Unit) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.joeysretro.joey64.video.GameCrop.codeFor(context, saveName) }
     }
     val current = if (allGames) v.int(VideoKey.Crop) else com.joeysretro.joey64.video.GameCrop.of(gameCode, v)
+    // A game with its own crop for each edge (Wave Race) shows that while its unset value is focused.
+    val edges = if (allGames) null else com.joeysretro.joey64.video.GameCrop.edges(gameCode, v)
     fun show(n: Int) {
-        try { com.joeysretro.joey64.NativeBridge.setCrop(n); com.joeysretro.joey64.NativeBridge.showAgain() } catch (e: LinkageError) {}
+        try {
+            com.joeysretro.joey64.NativeBridge.setCrop(n)
+            if (edges != null && n == current) com.joeysretro.joey64.NativeBridge.setCropEdges(edges[0], edges[1], edges[2], edges[3])
+            com.joeysretro.joey64.NativeBridge.showAgain()
+        } catch (e: LinkageError) {}
     }
     val trim = v.on(VideoKey.Trim)
     fun showTrim(on: Boolean) {
@@ -260,7 +266,7 @@ internal fun CropPanel(saveName: String, onDone: () -> Unit) {
     DisposableEffect(Unit) { onDispose {
         val kept = store.forGame(saveName)
         showTrim(kept.on(VideoKey.Trim))
-        show(com.joeysretro.joey64.video.GameCrop.of(gameCode, kept))
+        try { com.joeysretro.joey64.video.GameCrop.send(gameCode, kept); com.joeysretro.joey64.NativeBridge.showAgain() } catch (e: LinkageError) {}
     } }
     // The whole picture in the space left of the panel while it's up (Joey 2026-11-12: "Yes, shrink it"), so every
     // edge the crop takes off shows; full size again when it closes.

@@ -38,7 +38,6 @@ object GameCrop {
     private val GAMES = mapOf(
         "CZL" to 8, "NZL" to 8, // Ocarina of Time
         "NDO" to 8, // Donkey Kong 64
-        "N2V" to 8, // Chameleon Twist 2 (Europe)
         "N4W" to 8, // 40 Winks (USA) (Aftermarket) (Unl)
         "NAB" to 8, // Air Boarder 64 (Japan)
         "NAL" to 4, // Super Smash Bros. (Australia)
@@ -148,7 +147,6 @@ object GameCrop {
         "NUTJ" to 8, // Nushi Zuri 64 (Japan) (Rev 1)
         "NWGJ" to 8, // Wayne Gretzky's 3D Hockey (Japan)
         "NWME" to 16, // WCW Mayhem (USA)
-        "NWRP" to 8, // Wave Race 64 - Kawasaki Jet Ski (Europe) (En,De)
         "NWVE" to 16, // WCW Backstage Assault (USA)
     )
 
@@ -172,6 +170,26 @@ object GameCrop {
         "a74738d03aca4e51690408d203e86d49" to 16, // Twintris (World) (Demo) (Presence of Mind '98) (Unl)
     )
 
+    /**
+     * Per-edge crop (Joey 2026-11-28: "Per-edge crop"): games whose border is thicker at the top and bottom than at
+     * the sides, so the same amount on every edge either leaves border or cuts picture. Left, top, right, bottom in
+     * tenths of a line of 240 of the whole picture (the sides a share of the width), by the full code first, then the
+     * code without its region letter. Measured 2026-11-28 on the Odin 3 Portal at 1x with Crop 0 and Trim off, in the
+     * core frame's own pixels (the host's "picture:" log line gives the frame, its cut and where it is on screen;
+     * attract scene and title the same; joey64-notes docs/crop/edges-2026-11-28.tsv); each value cuts exactly the
+     * black: Wave Race 64's NTSC copies (USA, Rev 1, LodgeNet, Japan, Rev 1, Shindou) 15 / 20 / 18 / 21 of 640x240,
+     * Europe 15 / 33 / 18 / 37 of 640x288 (its Normal 8 cut 3 px of picture at the left); Chameleon Twist 2's USA and
+     * Japan (NV2J, which the old "N2V" default never reached) 35 / 18 / 36 / 18 of 640x240, Europe 35 / 21 / 36 / 21
+     * of 640x288.
+     */
+    private val EDGES = mapOf(
+        "NWR" to intArrayOf(56, 200, 68, 210), // Wave Race 64 (USA, Japan, Shindou, LodgeNet)
+        "NWRP" to intArrayOf(56, 275, 68, 309), // Wave Race 64 (Europe) (En,De): PAL, 288 lines
+        "N2V" to intArrayOf(131, 180, 135, 180), // Chameleon Twist 2 (USA)
+        "NV2" to intArrayOf(131, 180, 135, 180), // Chameleon Twist 2 (Japan)
+        "N2VP" to intArrayOf(131, 175, 135, 175), // Chameleon Twist 2 (Europe): PAL, 288 lines
+    )
+
     private const val MD5 = "md5:"
 
     /** The key [lines] takes: "md5:<md5>" for a game listed by its MD5, else its header [gameCode]. */
@@ -185,14 +203,31 @@ object GameCrop {
         else gameCode?.takeIf { it.length >= 4 }?.let { GAMES4[it.take(4).uppercase()] }
             ?: gameCode?.takeIf { it.length >= 3 }?.let { GAMES[it.take(3).uppercase()] }
 
+    /** [gameCode]'s own crop for each edge ([EDGES]: left, top, right, bottom), or null when it has none or [v] sets Crop edges. */
+    fun edges(gameCode: String?, v: VideoSettings): IntArray? =
+        if (VideoKey.Crop in v.values || gameCode == null || gameCode.startsWith(MD5)) null
+        else gameCode.takeIf { it.length >= 4 }?.let { EDGES[it.take(4).uppercase()] }
+            ?: gameCode.takeIf { it.length >= 3 }?.let { EDGES[it.take(3).uppercase()] }
+
+    /** What the game plays with to the host: its own edges ([edges]), else the lines ([of]). */
+    fun send(gameCode: String?, v: VideoSettings) {
+        val e = edges(gameCode, v)
+        com.joeysretro.joey64.NativeBridge.setCrop(if (e != null) 0 else of(gameCode, v))
+        if (e != null) com.joeysretro.joey64.NativeBridge.setCropEdges(e[0], e[1], e[2], e[3])
+    }
+
     /** The lines to crop: [v]'s Crop edges, or [gameCode]'s default when [v] doesn't set it. */
     fun of(gameCode: String?, v: VideoSettings): Int = lines(gameCode, v) ?: v.int(VideoKey.Crop)
 
     /** The Crop edges row's value for [gameCode] (Joey 2026-11-12: "Yes, show the default"): "Normal (this game's
      *  default)" while the game's default applies, else the setting's own label. */
     fun label(gameCode: String?, v: VideoSettings): String =
-        lines(gameCode, v)?.let { "${VideoChoices.label(VideoKey.Crop, it.toString())} (this game's default)" }
+        edges(gameCode, v)?.let { "$EDGES_LABEL (this game's default)" }
+            ?: lines(gameCode, v)?.let { "${VideoChoices.label(VideoKey.Crop, it.toString())} (this game's default)" }
             ?: VideoChoices.label(VideoKey.Crop, v[VideoKey.Crop])
+
+    /** The row's word for [EDGES] (UI words wait on Joey's OK). */
+    const val EDGES_LABEL = "Each edge"
 
     /** The game's [keyOf] key for [saveName] from the library, off the main thread; null when it isn't there. */
     fun codeFor(context: android.content.Context, saveName: String): String? = try {

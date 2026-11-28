@@ -803,7 +803,7 @@
     {
       "id": "N2V", "crc": "07A69D019A7D41A1", "title": "Chameleon Twist 2 (Europe)",
       "settings": [
-        {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt (code N2V: every region, revision and hack)", "why": "junk in the border a TV hid, seen in play: the smallest border over the crop sheet's shots is 11.5 lines, and Normal is the largest size that cuts no picture (joey64-notes docs/crop/crop-joey.tsv, f0153 f0153_b9000.png); Joey 2026-11-16 \"51, not menu-only\""}
+        {"what": "Crop edges per edge by default (left, top, right, bottom: 35 / 18 / 36 / 18 px of 640x240, Europe 35 / 21 / 36 / 21 of 640x288), while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt EDGES (codes N2V and NV2: USA, Japan; N2VP: Europe)", "why": "its border is thicker at the sides than at the top and bottom, so one amount on every edge either left border or cut picture (Normal left 11 px of border at the sides; Japan's NV2J was never reached). Measured in frame pixels on the Odin 3 Portal 2026-11-28 (joey64-notes docs/crop/edges-2026-11-28.tsv); with them nothing dark is left and no picture is cut. Joey 2026-11-28: \"Per-edge crop\""}
       ]
     },
     {
@@ -1337,7 +1337,7 @@
     {
       "id": "NWR", "crc": "650EFA9630DDF9A7", "title": "Wave Race 64 - Kawasaki Jet Ski (Europe) (En,De)",
       "settings": [
-        {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NWRP: this region's every revision and hack)", "why": "a border on both crop-pass shots (7 s and 30 s into the attract scene), and Normal is the largest size that cuts no picture (joey64-notes docs/crop/crop8-sum.tsv, f1155); Joey 2026-11-22 \"Yes, all of them\""}
+        {"what": "Crop edges per edge by default (left, top, right, bottom: 15 / 33 / 18 / 37 px of 640x288; USA, Japan, Shindou and LodgeNet 15 / 20 / 18 / 21 of 640x240), while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt EDGES (code NWR: the NTSC copies; NWRP: Europe)", "why": "its border is thicker at the top and bottom than at the sides, so Normal (8 lines on every edge) cut 3 px of picture at the left and left border at the top and bottom. Measured in frame pixels on the Odin 3 Portal 2026-11-28 (joey64-notes docs/crop/edges-2026-11-28.tsv); with them nothing dark is left and no picture is cut. Joey 2026-11-28: \"Per-edge crop\""}
       ]
     },
     {

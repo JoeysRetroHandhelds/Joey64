@@ -76,4 +76,23 @@ class GameCropTest {
         assertEquals("Off", GameCrop.label("CZLE", VideoSettings.resolve(mapOf(VideoKey.Crop to "0"), null)))
         assertEquals("Wide", GameCrop.label("NZLP", VideoSettings.resolve(emptyMap(), mapOf(VideoKey.Crop to "12"))))
     }
+    @Test fun waveRaceAndChameleonTwist2CropEachEdge() {
+        // The host cuts round(size * tenths / 2400) of the frame (display_opts.h cutOf): each must be the black measured.
+        fun px(code: String, w: Int, h: Int) = GameCrop.edges(code, unset)!!.mapIndexed { i, e ->
+            Math.round((if (i % 2 == 0) w else h) * e / 2400.0).toInt() }
+        for (code in listOf("NWRE", "NWRJ", "NWRG")) assertEquals(code, listOf(15, 20, 18, 21), px(code, 640, 240))
+        assertEquals(listOf(15, 33, 18, 37), px("NWRP", 640, 288))
+        for (code in listOf("N2VE", "NV2J")) assertEquals(code, listOf(35, 18, 36, 18), px(code, 640, 240))
+        assertEquals(listOf(35, 21, 36, 21), px("N2VP", 640, 288))
+        // Not also a same-on-every-edge default, and the row says so.
+        for (code in listOf("NWRE", "NWRP", "N2VE", "NV2J", "N2VP")) assertNull(code, GameCrop.lines(code, unset))
+        assertEquals("Each edge (this game's default)", GameCrop.label("NWRE", unset))
+    }
+
+    @Test fun anyCropEdgesChoiceWinsOverTheEdges() {
+        val off = VideoSettings.resolve(mapOf(VideoKey.Crop to "0"), null)
+        assertNull(GameCrop.edges("NWRE", off))
+        assertEquals(0, GameCrop.of("NWRE", off))
+        assertNull("a game with none", GameCrop.edges("NSME", unset))
+    }
 }

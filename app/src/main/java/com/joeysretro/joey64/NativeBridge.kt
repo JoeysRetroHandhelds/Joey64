@@ -67,6 +67,8 @@ object NativeBridge {
 
     /** Settings › Video › Crop edges: lines of the N64's 240 off every edge (0 off); the next present shows it. */
     external fun setCrop(lines: Int)
+    /** A game's own crop for each edge (video/GameCrop.kt EDGES): tenths of a line of 240; all 0 leaves [setCrop]'s. */
+    external fun setCropEdges(left: Int, top: Int, right: Int, bottom: Int)
 
     /** Crop edges › Trim the game's border: on cuts off the black a game leaves around its own picture; the next present shows it. */
     external fun setTrim(on: Boolean)

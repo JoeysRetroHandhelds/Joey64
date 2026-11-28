@@ -1768,7 +1768,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val v = video
         val (aw, ah) = com.joeysretro.joey64.video.VideoApply.aspect(v, extrasOn.shape)
         NativeBridge.setDisplay(aw, ah, v.on(com.joeysretro.joey64.video.VideoKey.Integer), v.on(com.joeysretro.joey64.video.VideoKey.Bfi))
-        NativeBridge.setCrop(com.joeysretro.joey64.video.GameCrop.of(gameCode, v)) // a game's default when Crop edges isn't set (OoT)
+        com.joeysretro.joey64.video.GameCrop.send(gameCode, v) // a game's default when Crop edges isn't set (OoT; Wave Race's edges)
         NativeBridge.setTrim(v.on(com.joeysretro.joey64.video.VideoKey.Trim))
         NativeBridge.setColour(v.int(com.joeysretro.joey64.video.VideoKey.Brightness), v.int(com.joeysretro.joey64.video.VideoKey.Contrast), v.int(com.joeysretro.joey64.video.VideoKey.Saturation), v.int(com.joeysretro.joey64.video.VideoKey.Gamma))
         NativeBridge.setSharpen(when (v[com.joeysretro.joey64.video.VideoKey.Sharpen]) { "cas" -> 1; "fsr" -> 2; else -> 0 }, v.int(com.joeysretro.joey64.video.VideoKey.SharpenStrength))
@@ -2139,7 +2139,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Settings › Emulation: Overclock, CPU core, Expansion Pak (never Off for a game that needs it). --es opts wins.
         val code = romGameCode(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom)
         gameCode = com.joeysretro.joey64.video.GameCrop.keyOf(code, gameMd5) // header code, or the MD5 key of a game with none
-        com.joeysretro.joey64.video.GameCrop.lines(gameCode, video)?.let { JLog.i(TAG, "crop edges: this game's default, $it lines"); applyVideoDisplay() }
+        com.joeysretro.joey64.video.GameCrop.edges(gameCode, video)?.let { JLog.i(TAG, "crop edges: this game's default, each edge ${it.joinToString(" ")} tenths of a line"); applyVideoDisplay() }
+            ?: com.joeysretro.joey64.video.GameCrop.lines(gameCode, video)?.let { JLog.i(TAG, "crop edges: this game's default, $it lines"); applyVideoDisplay() }
         // Hardcore plays run at Normal speed whatever Overclock says (approved mockup hardcore-overclock A and A,
         // 2026-11-17): its own pop-up, after the cheats one.
         val hc = com.joeysretro.joey64.achievements.RaHardcore.on()

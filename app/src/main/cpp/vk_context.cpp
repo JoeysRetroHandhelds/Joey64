@@ -881,6 +881,15 @@ void VkContext::present(bool newImage) {
         int32_t winW = (int32_t)dstExtent.width, winH = (int32_t)dstExtent.height;
         int32_t x, y, dstW, dstH;
         Display::fit(winW, winH, (int)cropW, (int)cropH, x, y, dstW, dstH, shape);
+        { // what goes off the picture and where it goes, once each time either changes (crop checks)
+            static int last[10] = {-1};
+            const int now[10] = {(int)imageW_, (int)imageH_, cut0.l, cut0.t, cut0.r, cut0.b, x, y, dstW, dstH};
+            if (memcmp(last, now, sizeof now) != 0) {
+                memcpy(last, now, sizeof now);
+                LOGI("picture: %dx%d, cut l %d t %d r %d b %d, shape %.4f, at %d,%d %dx%d", now[0], now[1], cut0.l, cut0.t,
+                     cut0.r, cut0.b, shape, x, y, dstW, dstH);
+            }
+        }
         // Colour or sharpening changed: the compute pass (vk_post.cpp) samples the picture into an
         // image at the shown size, which is copied in; else the plain blit (no extra cost).
         // Your own RetroArch preset (libra.h): Colour first at the game's size (no Sharpening), then the

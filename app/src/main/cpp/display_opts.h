@@ -40,6 +40,13 @@ struct Opts {
     // Crop edges (approved mockup 2026-11-09): lines of the N64's 240 cut off every edge, the same share of the
     // width and the height, so the picture keeps its shape (0 = off).
     std::atomic<int> crop{0};     // touch controls in portrait: the picture's top, per mille of the height (-1: centred)
+    // A game's own crop for each edge (Joey 2026-11-28: "Per-edge crop", for borders thicker at the top and bottom
+    // than at the sides: Wave Race 64, Chameleon Twist 2): left, top, right, bottom in tenths of a line of 240 of the
+    // whole picture (a share of the width for the sides, of the height for the top and bottom). Used instead of
+    // [crop] while any is set; each edge loses the larger of the game's border (Trim) and its amount, and the kept
+    // part is shown at its own shape.
+    std::atomic<int> edges[4] = {};
+    bool edgesOn() const { for (auto& e : edges) if (e > 0) return true; return false; }
     bool shaderOn() const { for (auto& i : ids) if (i) return true; return false; }
     // sharpBlit: the renderer draws Sharp pixels on its own with its blit (Vulkan's two-step blit, or its
     // colour pass), so Sharp pixels alone needs no Picture pass there.
@@ -74,7 +81,11 @@ inline bool cutOf(int w, int h, Cut& c, const int* given = nullptr) {
         c.t = (int)std::lround(h * (v[1] / 10000.0)); c.b = (int)std::lround(h * (v[3] / 10000.0));
     }
     int n = opts().crop;
-    if (n > 0) {
+    if (opts().edgesOn()) { // of the whole picture, so each edge loses the larger of the game's border and its amount
+        const auto& e = opts().edges;
+        c.l = std::max(c.l, (int)std::lround(w * e[0] / 2400.0)); c.t = std::max(c.t, (int)std::lround(h * e[1] / 2400.0));
+        c.r = std::max(c.r, (int)std::lround(w * e[2] / 2400.0)); c.b = std::max(c.b, (int)std::lround(h * e[3] / 2400.0));
+    } else if (n > 0) {
         int kw = w - c.l - c.r, kh = h - c.t - c.b;
         int cx = (int)std::lround(kw * n / 240.0), cy = (int)std::lround(kh * n / 240.0);
         c.l += cx; c.r += cx; c.t += cy; c.b += cy;
@@ -85,12 +96,19 @@ inline bool cutOf(int w, int h, Cut& c, const int* given = nullptr) {
 
 // The kept part's shape next to the whole picture's, for fit(): the game's border goes, so a 4:3 picture whose
 // border is wider than it is tall is shown a little narrower than 4:3 (Crop edges keeps the shape on its own).
+// A game's own crop for each edge changes the shape the same way.
 inline double cutShape(int w, int h, const Cut& c, const int* given = nullptr) {
-    if (!opts().trim) return 1.0;
-    int v[4];
-    for (int i = 0; i < 4; ++i) v[i] = given ? given[i] : viTrim()[i].load();
-    double kw = 1.0 - (v[0] + v[2]) / 10000.0, kh = 1.0 - (v[1] + v[3]) / 10000.0;
-    if (w <= 0 || h <= 0 || (c.l + c.r) * 2 >= w || kw <= 0.5 || kh <= 0.5) return 1.0;
+    if (w <= 0 || h <= 0 || (c.l + c.r) * 2 >= w) return 1.0;
+    double kw, kh;
+    if (opts().edgesOn()) { // what cutOf kept: the larger of the border and the amount on each edge
+        kw = (double)(w - c.l - c.r) / w; kh = (double)(h - c.t - c.b) / h;
+    } else {
+        if (!opts().trim) return 1.0;
+        int v[4];
+        for (int i = 0; i < 4; ++i) v[i] = given ? given[i] : viTrim()[i].load();
+        kw = 1.0 - (v[0] + v[2]) / 10000.0; kh = 1.0 - (v[1] + v[3]) / 10000.0;
+    }
+    if (kw <= 0.5 || kh <= 0.5) return 1.0;
     return kw / kh;
 }
 
