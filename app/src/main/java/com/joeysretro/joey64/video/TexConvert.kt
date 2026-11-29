@@ -27,18 +27,22 @@ object TexConvert {
 
     fun refresh(context: Context) { status.value = TexConvStatus.read(TexPackStore(context)) }
 
-    /** The PNG and .htc packs for library games that aren't made into a .hts yet (nor left for the game to make, with an older core). */
+    /**
+     * The added packs not in Joey64's storage yet (queue 5ad: every one, with or without a library game): .hts to copy or
+     * take out, PNG and .htc packs to make into one (nor left for the game to make, with an older core). Named after the
+     * library game's header name when there is one, else the pack's.
+     */
     fun pending(context: Context): List<TexJob> {
         val store = TexPackStore(context)
         val index = store.index() ?: return emptyList()
-        if (index.none { it.converts }) return emptyList()
+        val todo = index.filter { it.converts && !store.isConverted(it) && !store.isCopied(it) }
+        if (todo.isEmpty()) return emptyList()
         val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(context)
         val games = try { db.libraryGames().filter { !it.packName.isNullOrEmpty() && it.hiddenAt == null }.groupBy { it.packName!!.uppercase() } }
-            catch (e: Exception) { return emptyList() }
+            catch (e: Exception) { emptyMap() }
         val launcher by lazy { com.joeysretro.joey64.launcher.library.GameLauncher(context, db) }
-        return index.filter { it.converts }.mapNotNull { p ->
-            val g = games[p.packName.uppercase()]?.firstOrNull() ?: return@mapNotNull null
-            if (store.isConverted(p) || store.isCopied(p)) return@mapNotNull null
+        return todo.map { p ->
+            val g = games[p.packName.uppercase()]?.firstOrNull() ?: return@map TexJob(p, p.packName, null, p.shown)
             TexJob(p, g.packName!!, try { launcher.saveNameFor(g) } catch (e: Exception) { null }, g.title)
         }
     }
@@ -72,17 +76,17 @@ object TexConvert {
     } catch (e: Exception) { false }
 
     /**
-     * A pack folder is being removed: a conversion of one of its packs stops now (its process is ended; the next scan
-     * deletes what it made, and [kick] goes on with the rest).
+     * A pack is being removed (card 3): its copy or conversion stops now (the process is ended; TexPackStore.tidy deletes
+     * what it wrote after, and [kick] goes on with the rest).
      */
-    fun stopFor(context: Context, folderUri: String) {
+    fun stopFor(context: Context, packId: String) {
         val store = TexPackStore(context)
         val st = TexConvStatus.read(store)?.takeIf { it.fresh } ?: return
         val id = st.cur?.id ?: return
-        if (store.index()?.firstOrNull { it.id == id }?.folder != folderUri) return
+        if (id != packId) return
         val am = context.getSystemService(android.app.ActivityManager::class.java)
         am.runningAppProcesses?.firstOrNull { it.processName.endsWith(":texconv") }?.let { proc ->
-            JLog.i(TAG, "texture packs: stopping the conversion of ${st.cur.shown} (its folder was removed)")
+            JLog.i(TAG, "texture packs: stopping the conversion of ${st.cur.shown} (it was removed)")
             android.os.Process.killProcess(proc.pid)
         }
         store.statusFile.delete()

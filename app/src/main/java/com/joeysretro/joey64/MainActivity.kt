@@ -1227,7 +1227,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (gone) JLog.w(TAG, "texture packs: the pack picked for $name isn't in the pack folders any more, using Auto's")
         val pick = com.joeysretro.joey64.video.TexPacks.pick(index, name, choice) ?: run {
             if (gone) {
-                val p = note("Texture pack not found", "Its folder was removed or moved. Pick another in Settings › Video › Texture pack.")
+                val p = note("Texture pack not found", "It was removed. Pick another in Settings › Video › Texture pack.")
                 overlay?.show(p) ?: earlyPops.add(p)
             }
             return
@@ -1259,6 +1259,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     val room = st?.room?.get(pick.id)
                     val why = st?.failed?.get(pick.id)
                     val cur = st?.cur?.takeIf { st.fresh && it.id == pick.id }
+                    val doing = if (pick.copies) "Copying it" else if (pick.takenOut) "Taking it out" else "Converting it"
                     JLog.w(TAG, "texture packs: ${pick.shown} isn't converted yet" + (cur?.let { " (${it.percent}%)" } ?: room?.let { " (waits for room)" }
                         ?: why?.let { " ($it)" } ?: "") + ", playing without it")
                     // It starts (or goes on) after this game: the conversion waits while a game is played.
@@ -1268,8 +1269,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                             "${com.joeysretro.joey64.video.TexPacks.sizeLabel(room.second)} free")
                         why != null && why.startsWith("Can't") -> note("Texture pack can't be used", why.substringAfter(": "))
                         why != null -> note("Texture pack can't be converted", why)
-                        cur != null -> note("Texture pack isn't ready yet", "${if (pick.takenOut) "Taking it out" else "Converting it"}: ${cur.percent}%. It waits while you play.")
-                        else -> note("Texture pack isn't ready yet", if (pick.takenOut) "Taking it out after you play" else "Converting it after you play")
+                        cur != null -> note("Texture pack isn't ready yet", "${doing}: ${cur.percent}%. It waits while you play.")
+                        else -> note("Texture pack isn't ready yet", "$doing after you play")
                     }
                 }
                 com.joeysretro.joey64.video.TexPackStore.Why.NotAPack -> {

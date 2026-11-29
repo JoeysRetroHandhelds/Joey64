@@ -37,7 +37,8 @@ data class TexConvStatus(
 ) {
     /**
      * [step] 1 copies (bytes), 2 makes the pack file (textures), 3 makes the pack file from a .htc (its one step, bytes
-     * read), 4 takes a pack out of a .zip or .7z (bytes; queue 5t); [playing] is the game being played while it waits.
+     * read), 4 takes a pack out of a .zip or .7z (bytes; queue 5t), 5 copies a .hts in (bytes; queue 5ad); [playing] is
+     * the game being played while it waits.
      */
     data class Cur(val id: String, val shown: String, val step: Int, val done: Long, val total: Long, val playing: String?) {
         val percent get() = if (total <= 0) 0 else ((done * 100) / total).toInt().coerceIn(0, 99)
@@ -149,7 +150,7 @@ class TexConvertService : Service() {
                 }
                 failed.remove(job.pack.id)
                 val why = convert(job, jobs.size - 1, room, failed)
-                if (why == null) ready.add(job) else { failed[job.pack.id] = why; JLog.w(TAG, "texture packs: ${job.pack.shown} not converted: $why") }
+                if (why == null) { ready.add(job); store.releaseIfDone(job.pack.folder) } else { failed[job.pack.id] = why; JLog.w(TAG, "texture packs: ${job.pack.shown} not converted: $why") }
             }
         } catch (e: TimedOut) {
             JLog.i(TAG, "texture packs: stopped for Android's time limit")
@@ -174,6 +175,7 @@ class TexConvertService : Service() {
         val p = job.pack
         fun cur(step: Int, done: Long, total: Long) = TexConvStatus.Cur(p.id, p.shown, step, done, total, playingTitle)
         nm.cancel(resultId(p.id)) // a note from an earlier conversion of this pack ("is ready") no longer holds
+        if (p.copies) return copyIn(job, after, room, failed)
         if (p.takenOut) return takeOut(job, after, room, failed)
         if (p.htc) return convertHtc(job, after, room, failed)
         publish(TexConvStatus(cur(1, 0, p.size), after, room, failed, 0), force = true)
@@ -263,6 +265,54 @@ class TexConvertService : Service() {
         return null
     }
 
+    /**
+     * A plain .hts (queue 5ad): copied into `conv/<key>/<romName>_HIRESTEXTURES.hts` through `.part`, picking up where it
+     * left off (Joey64 closed, Android's time limit), waiting while a game is played; step 5.
+     */
+    private fun copyIn(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, String>): String? {
+        val p = job.pack
+        fun cur(done: Long) = TexConvStatus.Cur(p.id, p.shown, 5, done, p.size, playingTitle)
+        publish(TexConvStatus(cur(0), after, room, failed, 0), force = true)
+        awake(true)
+        hold(job, after)
+        if (timedOut) throw TimedOut()
+        val dir = store.convDir(p)
+        dir.mkdirs()
+        val out = File(dir, job.romName + TexPacks.SUFFIX)
+        val part = dir.listFiles { f -> f.name.endsWith(".part") }?.firstOrNull() ?: File(out.path + ".part")
+        dir.listFiles()?.forEach { if (it != part) it.deleteRecursively() }
+        val t0 = System.currentTimeMillis()
+        val pfd = try { contentResolver.openFileDescriptor(android.net.Uri.parse(p.id), "r") } catch (e: Exception) { null }
+            ?: return "the file can't be read"
+        try {
+            pfd.use { fd ->
+                java.io.FileInputStream(fd.fileDescriptor).channel.use { src ->
+                    java.io.FileOutputStream(part, true).channel.use { dst ->
+                        val total = src.size()
+                        var pos = dst.size()
+                        if (pos > total) { dst.truncate(0); pos = 0 }
+                        if (pos > 0) JLog.i(TAG, "texture packs: going on with ${p.shown} at ${TexPacks.sizeLabel(pos)}")
+                        while (pos < total) {
+                            val n = src.transferTo(pos, minOf(16L shl 20, total - pos), dst)
+                            if (n <= 0) break
+                            pos += n
+                            publish(status.copy(cur = cur(pos)))
+                            hold(job, after)
+                            if (timedOut) throw TimedOut()
+                        }
+                        if (pos < total) return "the file can't be read"
+                    }
+                }
+            }
+        } catch (e: TimedOut) { throw e } catch (e: Exception) {
+            JLog.w(TAG, "texture packs: copying ${p.shown}: $e"); return "the file can't be read"
+        }
+        if (!part.renameTo(out)) { dir.deleteRecursively(); return "the pack couldn't be copied" }
+        if (!TexPacks.htsWhole(out)) { dir.deleteRecursively(); return "the pack in it isn't whole" }
+        JLog.i(TAG, "texture packs: ${p.shown} copied in (${TexPacks.sizeLabel(out.length())}) in ${(System.currentTimeMillis() - t0) / 1000} s")
+        return null
+    }
+
     /** Takes [job]'s entry out of its archive to [to] (step 4), through `.part`. Null when it's out, else why not. */
     private fun takeOutEntry(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, String>, to: File): String? {
         val p = job.pack
@@ -347,11 +397,11 @@ class TexConvertService : Service() {
         val c = status.cur ?: return
         if (!force && now - lastNote < 1000) return
         lastNote = now
-        val stepText = when (c.step) { 1 -> "Step 1 of 2 · Copying the PNGs"; 2 -> "Step 2 of 2 · Making the pack file"; 4 -> "Taking the pack out"; else -> "Making the pack file" }
+        val stepText = when (c.step) { 1 -> "Step 1 of 2 · Copying the PNGs"; 2 -> "Step 2 of 2 · Making the pack file"; 4 -> "Taking the pack out"; 5 -> "Copying the pack"; else -> "Making the pack file" }
         val more = if (status.after > 0) " · ${status.after} more after it" else ""
         val n = if (c.playing != null) note("${c.shown} waits while you play",
                 (if (c.step >= 3) "" else "Step ${c.step} of 2 · ") + "${c.percent}% · goes on when you stop$more", c.percent, ongoing = true)
-            else note(if (c.step == 4) "Taking out ${c.shown}" else "Converting ${c.shown}", "$stepText · ${c.percent}%$more", c.percent, ongoing = true)
+            else note(when (c.step) { 4 -> "Taking out ${c.shown}"; 5 -> "Copying ${c.shown}"; else -> "Converting ${c.shown}" }, "$stepText · ${c.percent}%$more", c.percent, ongoing = true)
         nm.notify(RUNNING_ID, n)
     }
 

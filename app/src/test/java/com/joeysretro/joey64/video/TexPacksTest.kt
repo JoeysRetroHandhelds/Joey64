@@ -122,4 +122,27 @@ class TexPacksTest {
         assertEquals(256, TexPacks.bufferMb(5_600)) // 6 GB
         assertEquals(256, TexPacks.bufferMb(3_700)) // 4 GB
     }
+
+    @Test fun addedPacksQueue5ad() {
+        val hts = TexPack("a", "t", "PAPER MARIO", "PAPER MARIO", "PAPER MARIO_HIRESTEXTURES.hts", 58L shl 20, false, copy = true)
+        assertTrue(hts.converts && hts.copies)
+        assertEquals("PAPER MARIO_HIRESTEXTURES.hts", hts.source)
+        val inZip = TexPack("z!x.hts", "t", "MARIOKART64", "MARIOKART64", "MARIOKART64_HIRESTEXTURES.hts", 1, false, archiveUri = "z", archive = "MK64 4K.7z", entry = "x.hts", copy = false)
+        assertFalse(inZip.copies)
+        assertEquals("MK64 4K.7z", inZip.source)
+        val old = hts.copy(copy = false)
+        assertFalse(old.converts)
+        // Already added: the same name (any case) and size.
+        assertTrue(TexPacks.same(hts, hts.copy(id = "b", packName = "paper mario")))
+        assertFalse(TexPacks.same(hts, hts.copy(size = 1)))
+        assertEquals("the .zip is damaged", TexPacks.leftOutWhy(TexArchives.damaged("broken.zip")))
+    }
+
+    @Test fun cardFourAddsTheOnesThatFit() {
+        val gb = 1L shl 30
+        assertEquals(setOf(1, 2), TexPacks.fits(listOf(11 * gb, 58L shl 20, 1L shl 20), 6 * gb))
+        assertEquals(setOf(0, 1, 2), TexPacks.fits(listOf(1, 2, 3), 6))
+        assertEquals(emptySet<Int>(), TexPacks.fits(listOf(10, 20), 5))
+        assertEquals(setOf(0, 2), TexPacks.fits(listOf(3, 5, 2), 6)) // smallest first: 2, then 3
+    }
 }
