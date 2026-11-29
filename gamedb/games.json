@@ -1571,6 +1571,12 @@
       "fixed": [
         {"devices": "Mali (RG 476H, RG477M; Adreno is sync by default)", "what": "the title shows, then ~5 s in the VI goes off (1x1) and the log repeats Unaligned dword write 800cbc84: black for good, the game running at full speed; Europe and USA alike, on the bundled core 3f575ae and with the dynarec fix c44e2d7", "fix": "added to kSyncRdpGames (2026-11-29, local)", "evidence": "scratchpad blk1-gp3 (RG477M, all three copies black), blk1-keA/keB (RG 476H, both cores), blk1-keD (Odin 3 Portal, sync: 640x240, no unaligned writes), blk3-keE (RG 476H, --es opts mupen64plus-parallel-rdp-synchronous=True: USA 640x240, Europe 640x288, none)"}
       ]
+    },
+    {
+      "id": "NQ9", "title": "NFL Quarterback Club 99 (Europe), (USA)",
+      "fixed": [
+        {"devices": "every GPU (Flip, Pocket Block, Odin 3 Portal)", "what": "black screen the whole time on the recompiler, the game running (51 emu fps, no errors); fine on the cached interpreter = mupen64plus-core issue 923", "fix": "core 20e62ad (merge of qb99wb c44e2d7, upstream WIP fix 036c5e3: the read/write/cop stubs wrote back the block-entry dirty registers before the interrupt jump, losing registers written in the block), bundled 2026-11-29", "evidence": "scratchpad cr11 / cr12 (both copies play: team select, games, attract demo; Odin 3 Portal, RG 55G1), compat short-qb99a (23/23 on seven devices, RG353P 22/23 with a one-off DK64 GPU loss, 12/12 DK64 boots after)"}
+      ]
     }
   ]
 }

@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 3f575ae209a4756c2ef3d3a0df2bf277b1314907 2026-11-29 03:17:04 -0600 Merge dpsync: DP interrupt only after SYNC_FULL, keep RSP-task SP interrupts (libdragon jam R
+commit: 20e62adca75943f8dbcbe28ccaa1d82da23b5d0a 2026-11-29 09:01:55 -0600 Merge qb99wb: new_dynarec stub write-back fix (NFL Quarterback Club 99 plays; short compat 23
 uncommitted: none
-built: 2026-11-29 03:17
-md5: 0a3b66df8a02d00b35702283c0c04a80
+built: 2026-11-29 06:24
+md5: ef6c8f0409a6fe52657147f04badf836
