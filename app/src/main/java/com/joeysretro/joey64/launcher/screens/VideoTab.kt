@@ -187,6 +187,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     // Older folders asked about in this look (Not now leaves their packs read in place until the next one).
     val texOldAsked = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     var texPopup by remember { mutableStateOf(false) }
+    // Global's Texture packs popup (approved texpopup mockup 2026-11-29): open while a card or picker over it runs, so it comes back.
+    var texAll by remember { mutableStateOf(false) }
     // The panel choice a card was opened from: closing the popup lands back on it (queue 5ac;
     // a pick leaves the panel, so B went to the list's Texture packs row). Cleared once focus leaves the panel again.
     var texBack by remember { mutableStateOf<Int?>(null) }
@@ -262,10 +264,10 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     androidx.compose.runtime.LaunchedEffect(drvVersion, drvLand) {
         if (drvLand != null) { kotlinx.coroutines.delay(200); panel.enter() }
     }
-    androidx.compose.runtime.LaunchedEffect(texCard, texBack) { if (!texCard && texBack != null && !panel.isInside) panel.enter() }
+    androidx.compose.runtime.LaunchedEffect(texCard, texBack) { if (target != null && !texCard && texBack != null && !panel.isInside) panel.enter() }
     androidx.compose.runtime.LaunchedEffect(panel.isInside) { if (!panel.isInside && !texCard) texBack = null }
     // Folders picked before queue 5ad: the first time Texture packs is opened (each look), card 2 asks once for each.
-    val texLooking = target == null && focused == "tex" && (panel.isInside || texPopup)
+    val texLooking = target == null && focused == "tex" && (panel.isInside || texPopup || texAll)
     androidx.compose.runtime.LaunchedEffect(texLooking, tex.old, texCard) {
         if (texLooking && !texCard) tex.old.firstOrNull { it.uri !in texOldAsked }?.let { texLook = it }
     }
@@ -341,7 +343,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 VideoSettings.colourLabel(k, v.int(k)) })
         focused == "shp" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOf("Sharpening" to sharpenValue(v)))
         focused == "filt" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOf("Look" to lookLabel(v, at = true)))
-        focused == "tex" -> texInfo
+        focused == "tex" -> if (target == null) com.joeysretro.joey64.launcher.components.PanelInfo(texInfo.title, texInfo.help) else texInfo
         focused == "crop" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOf("Trim the game's border" to VideoChoices.label(VideoKey.Trim, v[VideoKey.Trim]),
             "Crop edges" to com.joeysretro.joey64.video.GameCrop.label(gameCode, v)))
         else -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help)
@@ -389,7 +391,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             JoeyRow(if (target == null) "Texture packs" else "Texture pack", Modifier.initialFocus(startRow == "tex"),
                 value = texRowValue(tex, v[VideoKey.TexPack], target != null) + "  ›", sideways = true, dot = dot(VideoKey.TexPack),
                 onFocused = { if (it) focused = "tex" }) {
-                if (onPicturePanel != null) onPicturePanel("tex") else if (!panel.enter()) texPopup = true
+                if (onPicturePanel != null) onPicturePanel("tex") else if (target == null) texAll = true else if (!panel.enter()) texPopup = true
             }
             JoeyRow("Sides of the picture", Modifier.initialFocus(startRow == "sd"), value = com.joeysretro.joey64.video.Picture.sidesLabel(v, widescreenOn) + "  ›",
                 sideways = true, dot = dot(*SIDES_KEYS.toTypedArray()), onFocused = { if (it) focused = "sd" }) {
@@ -428,7 +430,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     }
     // The list and panel aren't drawn under a card, so focus is put back on the panel row it was opened from (or the
     // panel's ticked one) when it closes; adding or removing redraws the panel's rows, so again after that.
-    val texBackIn = { panel.enter(); Unit }
+    val texBackIn = { if (target != null) panel.enter(); Unit }
     texLook?.let { l ->
         TexAddPopup(tex, l, onAdd = { list ->
             if (l.old) texOldAsked.add(l.uri)
@@ -438,7 +440,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 withContext(Dispatchers.IO) { com.joeysretro.joey64.video.TexPackStore(context).add(l, list); com.joeysretro.joey64.video.TexConvert.kick(context) }
                 texVersion++
                 kotlinx.coroutines.delay(300)
-                panel.enter()
+                if (target != null) panel.enter()
             }
         }) { if (l.old) texOldAsked.add(l.uri); texLook = null; texBackIn() }
         return
@@ -446,11 +448,12 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     texPackOpen?.let { p ->
         TexPackPopup(tex, p, onDismiss = { texPackOpen = null; texBackIn() }) {
             texPackOpen = null
-            removeTexPack(context, p) { texVersion++; texScope.launch { kotlinx.coroutines.delay(300); panel.enter() } }
+            removeTexPack(context, p) { texVersion++; texScope.launch { kotlinx.coroutines.delay(300); if (target != null) panel.enter() } }
         }
         return
     }
     if (texPopup) { TexInfoPopup(texInfo) { texPopup = false }; return }
+    if (texAll) { TexPacksPopup(texInfo) { texAll = false; texBack = null }; return }
     drvCard?.let { d ->
         UserDriverCard(d, onUse = { drvCard = null; set(VideoKey.Driver, d.value); panel.enter() },
             onRemove = { drvCard = null; com.joeysretro.joey64.video.UserDrivers.remove(context, d); drvVersion++; version++; panel.enter() },

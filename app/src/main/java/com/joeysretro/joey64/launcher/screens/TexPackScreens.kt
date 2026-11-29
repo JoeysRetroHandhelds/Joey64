@@ -6,6 +6,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -426,6 +430,47 @@ fun TexInfoPopup(info: PanelInfo, onDismiss: () -> Unit) {
             for ((label, value) in info.lines) Text("$label: $value", style = JoeyTheme.type.small, color = c.textDim,
                 modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 2.dp))
             info.bottom?.invoke()
+        }
+    }
+}
+
+/**
+ * Global's Texture packs as a popup (Joey 2026-11-29: "it's too long for the side"; approved mockup joey64-notes
+ * docs/img/texpopup.png, "Approve as drawn"): the Shader popup's frame, [info] from [texAllPanel]. Left: On, Off, a divider,
+ * Add packs from a folder, Add a pack file; right: YOUR PACKS · total and each pack (A opens card 3); the panel's help
+ * under both, after the choice in use. Focus lands on [info]'s landAt (the row a card was opened from), else the ticked choice.
+ */
+@Composable
+fun TexPacksPopup(info: PanelInfo, onDismiss: () -> Unit) {
+    val c = JoeyTheme.colors
+    val land = info.landAt ?: info.choices.indexOfFirst { it.on }.coerceAtLeast(0)
+    @Composable
+    fun row(i: Int) {
+        val ch = info.choices[i]
+        // sideways: ◀ ▶ move between the two columns (a plain row cancels them).
+        JoeyRow(ch.label, Modifier.initialFocus(i == land), detail = ch.detail, sideways = true,
+            trailing = if (ch.on) { _ -> PickerTick() } else ch.value?.let { v -> { _ -> Text(v, style = JoeyTheme.type.body, color = c.textDim) } }) { info.onPick?.invoke(i) }
+    }
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Pick"), Hint("B", "Close")), width = 720.dp) {
+        Column {
+            PopupTitle(info.title, "Global")
+            Row(Modifier.weight(1f, fill = false), verticalAlignment = androidx.compose.ui.Alignment.Top) {
+                Column(Modifier.weight(1.3f).heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                    for (i in 0 until minOf(4, info.choices.size)) {
+                        if (i == 2) com.joeysretro.joey64.launcher.components.PopupDivider()
+                        row(i)
+                    }
+                }
+                androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f).heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                    val first = info.choices.getOrNull(4)
+                    com.joeysretro.joey64.launcher.components.SectionLabel((first?.section ?: "Your packs").uppercase())
+                    for (i in 4 until info.choices.size) row(i)
+                }
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
+            // As drawn: the setting in use, "On · <help>" (a pack's name there pushed the help past the line's two lines).
+            com.joeysretro.joey64.launcher.components.DescriptionLine(info.choices.firstOrNull { it.on }?.label ?: info.title, info.help)
         }
     }
 }
