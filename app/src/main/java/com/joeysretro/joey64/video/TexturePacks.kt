@@ -159,6 +159,22 @@ object TexPacks {
     /** The same pack added twice (queue 5ad, "already added"): its name and size. */
     fun same(a: TexPack, b: TexPack) = a.packName.equals(b.packName, ignoreCase = true) && a.size == b.size
 
+    /**
+     * A .hts and a .htc of one game (Joey 2026-11-29, "Fold into one"): the same pack in GLideN64's two forms, so only one
+     * is added. A pick's .hts goes in before its .htc ([pickOrder]); one already added keeps its place.
+     */
+    fun twin(a: TexPack, b: TexPack) = !a.png && !b.png && a.htc != b.htc && a.packName.equals(b.packName, ignoreCase = true)
+
+    /** Which of a pick's packs, in [found]'s order, are added: one already in [have] or earlier in the pick ([same] or [twin]) is left out. */
+    fun pickOrder(found: List<TexPack>, have: List<TexPack>): Pair<List<TexPack>, List<TexPack>> {
+        val add = ArrayList<TexPack>()
+        val out = ArrayList<TexPack>()
+        for (p in found.sortedBy { it.htc }) {
+            if ((have + add).any { same(it, p) || twin(it, p) }) out.add(p) else add.add(p)
+        }
+        return add to out
+    }
+
     /** Card 2's reason a file is left out, from the archives' sentences: "the .zip is damaged". */
     fun leftOutWhy(why: String) = why.substringAfter(": ")
 
@@ -309,12 +325,10 @@ class TexPackStore(private val context: Context) {
         }
         // A plain .hts is copied in (queue 5ad); the rest are taken out or made into one, as before.
         val have = index().orEmpty()
-        val packs = ArrayList<TexPack>()
-        for (p in found.map { it.copy(copy = !it.converts, addedFrom = it.archive ?: it.file, addedAt = now) }) {
-            if (have.any { TexPacks.same(it, p) } || packs.any { TexPacks.same(it, p) }) {
-                if (leftOut.none { it.first == p.source }) leftOut.add(p.source to "already added")
-            } else packs.add(p)
-        }
+        // The same pack twice, or a .htc beside its game's .hts (queue: fold into one), is left out as already added.
+        val (packs, dupes) = TexPacks.pickOrder(found.map { it.copy(copy = !it.converts, addedFrom = it.archive ?: it.file, addedAt = now) }, have)
+        // A .htc folded into its .hts from the same pick (one archive holding both) isn't named: that file is being added.
+        for (p in dupes) if (packs.none { it.source == p.source } && leftOut.none { it.first == p.source }) leftOut.add(p.source to "already added")
         JLog.i(TAG, "texture packs: ${packs.size} to add from $name" + if (leftOut.isEmpty()) "" else ", left out: ${leftOut.joinToString { it.first + " (" + it.second + ")" }}")
         return Look(key, name, file, packs, packs.map { room(it).first }, freeSpace(), leftOut)
     }

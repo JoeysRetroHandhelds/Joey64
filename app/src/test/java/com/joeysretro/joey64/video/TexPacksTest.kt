@@ -55,6 +55,23 @@ class TexPacksTest {
         assertEquals(packs.first { !it.htc }, TexPacks.pick(packs, "PAPER MARIO", "on"))
     }
 
+    @Test fun htsAndHtcOfOneGameFoldIntoOne() {
+        // One pick with both (Joey 2026-11-29, "Fold into one"): the .hts is added, the .htc left out, whichever comes first.
+        val packs = find(seen("Paper Mario/PAPER MARIO_HIRESTEXTURES.htc", 60), seen("PAPER MARIO_HIRESTEXTURES.hts", 61))
+        val (add, out) = TexPacks.pickOrder(packs.sortedByDescending { it.htc }, emptyList())
+        assertEquals(listOf(false), add.map { it.htc })
+        assertEquals(listOf(true), out.map { it.htc })
+        // Added before: a .htc later (or a .hts after a .htc) stays out; another game's pack and a PNG folder don't.
+        val hts = add.single()
+        val htc = out.single()
+        assertEquals(emptyList<TexPack>(), TexPacks.pickOrder(listOf(htc), listOf(hts)).first)
+        assertEquals(emptyList<TexPack>(), TexPacks.pickOrder(listOf(hts), listOf(htc)).first)
+        val other = htc.copy(id = "x", packName = "GOLDENEYE")
+        assertEquals(listOf(other), TexPacks.pickOrder(listOf(other), listOf(hts)).first)
+        val png = TexPack("p", "t", "PAPER MARIO", "PM PNGs", "PAPER MARIO", 5, true)
+        assertEquals(listOf(png), TexPacks.pickOrder(listOf(png), listOf(hts)).first)
+    }
+
     @Test fun pickAutoPrefersHtsAndFallsBack() {
         val hts = TexPack("a", "t", "GOLDENEYE", "GoldenEye HD", "GOLDENEYE_HIRESTEXTURES.hts", 1, false)
         val png = TexPack("b", "t", "GOLDENEYE", "GoldenEye 4K", "GOLDENEYE", 2, true)
