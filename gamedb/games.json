@@ -651,6 +651,48 @@
       ]
     },
     {
+      "id": "NKAP", "crc": "36F1C74BF2029939", "title": "Fighters Destiny (Europe)",
+      "settings": [
+        {"what": "Crop edges Each edge by default: 11.7 lines left, 24.7 top, 13.3 right, 24.7 bottom, while neither Global nor the game sets Crop edges", "where": "video/GameCrop.kt EDGES (code NKAP; not NKA's Thin 4, which USA and Fighting Cup keep)", "why": "a border steady in fights (2026-11-29 recheck, three shots at 30/60/90 s, Crop edges off, 1x) that Thin 4 mostly left and Wide 12 would cut into at the left; Joey 2026-11-29 \"Yes, each edge\""}
+      ]
+    },
+    {
+      "id": "NKAF", "crc": "0C41F9C201717A0D", "title": "Fighters Destiny (France)",
+      "settings": [
+        {"what": "Crop edges Each edge by default: 11.7 lines left, 24.7 top, 13.3 right, 24.7 bottom, while neither Global nor the game sets Crop edges", "where": "video/GameCrop.kt EDGES (code NKAF; not NKA's Thin 4, which USA and Fighting Cup keep)", "why": "a border steady in fights (2026-11-29 recheck, three shots at 30/60/90 s, Crop edges off, 1x) that Thin 4 mostly left and Wide 12 would cut into at the left; Joey 2026-11-29 \"Yes, each edge\""}
+      ]
+    },
+    {
+      "id": "NKAD", "crc": "FE94E570E4873A9C", "title": "Fighters Destiny (Germany)",
+      "settings": [
+        {"what": "Crop edges Each edge by default: 11.7 lines left, 24.7 top, 13.3 right, 24.7 bottom, while neither Global nor the game sets Crop edges", "where": "video/GameCrop.kt EDGES (code NKAD; not NKA's Thin 4, which USA and Fighting Cup keep)", "why": "a border steady in fights (2026-11-29 recheck, three shots at 30/60/90 s, Crop edges off, 1x) that Thin 4 mostly left and Wide 12 would cut into at the left; Joey 2026-11-29 \"Yes, each edge\""}
+      ]
+    },
+    {
+      "id": "NQBP", "crc": "88BD5A9EE81FDFBF", "title": "NFL Quarterback Club 2000 (Europe)",
+      "settings": [
+        {"what": "Crop edges Each edge by default: 8.6 lines left, 21 top, 3.5 right, 25 bottom, while neither Global nor the game sets Crop edges", "where": "video/GameCrop.kt EDGES (code NQBP)", "why": "the border measured steady in play (2026-11-29 recheck, shots at 30/60/90 s, Crop edges off, 1x); the USA copy's Normal 8 (NQB) cut ~4.5 columns of picture at the right; Joey 2026-11-29 standing rule \"cut as long as it doesn't cut real picture\""}
+      ]
+    },
+    {
+      "id": "NDEP", "crc": "630AA37D896BD7DB", "title": "Destruction Derby 64 (Europe) (En,Fr,De)",
+      "settings": [
+        {"what": "Crop edges Each edge by default: 18.8 lines top, 19 bottom, none at the sides, while neither Global nor the game sets Crop edges", "where": "video/GameCrop.kt EDGES (code NDEP)", "why": "PAL bars and no side border (2026-11-29 recheck); the USA copy's Thin 4 (NDE) cut ~4 columns of picture at the sides; Joey 2026-11-29 standing rule \"cut as long as it doesn't cut real picture\""}
+      ]
+    },
+    {
+      "id": "NQ9P", "crc": "52A3CF474EC13BFC", "title": "NFL Quarterback Club 99 (Europe)",
+      "settings": [
+        {"what": "Crop edges Each edge by default: 8.0 lines left, 22.9 top, 7.3 right, 25.3 bottom, while neither Global nor the game sets Crop edges", "where": "video/GameCrop.kt EDGES (code NQ9P)", "why": "the border measured in play once the game drew (core 20e62ad, 2026-11-29); Joey 2026-11-29 standing rule \"cut as long as it doesn't cut real picture\""}
+      ]
+    },
+    {
+      "id": "NQ9E", "crc": "BE76EDFF20452D09", "title": "NFL Quarterback Club 99 (USA)",
+      "settings": [
+        {"what": "Crop edges Each edge by default: 8.0 lines left, 3.3 top, 7.3 right, 6.4 bottom, while neither Global nor the game sets Crop edges", "where": "video/GameCrop.kt EDGES (code NQ9E)", "why": "the border measured in play once the game drew (core 20e62ad, 2026-11-29); Joey 2026-11-29 standing rule \"cut as long as it doesn't cut real picture\""}
+      ]
+    },
+    {
       "id": "NSI", "crc": "F774EAEEF0D8B13E", "title": "Fushigi no Dungeon - Fuurai no Shiren 2 - Oni Shuurai! Shiren Jou! (Japan)",
       "settings": [
         {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt (code NSI: every region, revision and hack)", "why": "junk in the border a TV hid, seen in play: the smallest border over the crop sheet's shots is 7.0 lines, and Thin is the largest size that cuts no picture (joey64-notes docs/crop/crop-joey.tsv, f0331 f0331_base.png); Joey 2026-11-16 \"51, not menu-only\""}
@@ -827,7 +869,7 @@
     {
       "id": "NNLP", "crc": "EB499C8FCD4567B6", "title": "NBA Live 2000 (Europe) (En,Fr,De,Es)",
       "settings": [
-        {"what": "Crop edges Each edge by default: 12 lines top and bottom, none at the sides, while neither Global nor the game sets Crop edges", "where": "video/GameCrop.kt EDGES (code NNLP)", "why": "PAL bars 13.8 lines top and 12 bottom and no side border (5w regions check, steady shots on four devices), so the USA copy's Normal 8 cut 8 columns of picture at the sides; Joey 2026-11-29 \"Yes, set it\""}
+        {"what": "Crop edges Each edge by default: 13.8 lines top, 12 bottom, none at the sides, while neither Global nor the game sets Crop edges", "where": "video/GameCrop.kt EDGES (code NNLP)", "why": "PAL bars 13.8 lines top and 12 bottom and no side border (5w regions check, steady shots on four devices), so the USA copy's Normal 8 cut 8 columns of picture at the sides; Joey 2026-11-29 \"Yes, set it\"; top 13.8 by the Joey 2026-11-29 standing rule \"cut as long as it doesn't cut real picture\""}
       ]
     },
     {

@@ -227,8 +227,20 @@ object GameCrop {
         // border (5w regions sheet, f0912: none), so it gets no default.
         "NCYP" to intArrayOf(0, 160, 0, 160),
         // NBA Live 2000 (Europe) (Joey 2026-11-29: "Yes, set it"): PAL bars 13.8 lines top and 12 bottom, no side border
-        // (5w regions check), so Normal 8 cut 8 columns of picture at the sides: 12 top and bottom, sides 0.
-        "NNLP" to intArrayOf(0, 120, 0, 120),
+        // (5w regions check), so Normal 8 cut 8 columns of picture at the sides: the bars exactly, sides 0.
+        "NNLP" to intArrayOf(0, 138, 0, 120),
+        // From here the standing rule (Joey 2026-11-29: "Standing rule that you should cut as long as it doesn't cut real
+        // picture"): each copy's measured border exactly (2026-11-29 recheck, steady shots at 30/60/90 s, Crop edges off, 1x).
+        "NQBP" to intArrayOf(86, 210, 35, 250), // NFL Quarterback Club 2000 (Europe): NQB's Normal 8 cut ~4.5 columns at the right
+        "NDEP" to intArrayOf(0, 188, 0, 190), // Destruction Derby 64 (Europe): PAL bars, no side border; NDE's Thin 4 cut ~4 columns at the sides
+        "NQ9P" to intArrayOf(80, 229, 73, 253), // NFL Quarterback Club 99 (Europe), in play (no default before: black until core 20e62ad)
+        "NQ9E" to intArrayOf(80, 33, 73, 64), // NFL Quarterback Club 99 (USA), in play
+        // Fighters Destiny (Europe, France, Germany) (Joey 2026-11-29: "Yes, each edge"): a border of 11.7 / 24.7 / 13.3 /
+        // 24.7 lines steady in fights (2026-11-29 recheck, three shots at 30/60/90 s), which NKA's Thin 4 mostly left and
+        // Wide 12 would cut into at the left; USA and Japan's Fighting Cup keep Thin 4.
+        "NKAP" to intArrayOf(117, 247, 133, 247),
+        "NKAF" to intArrayOf(117, 247, 133, 247),
+        "NKAD" to intArrayOf(117, 247, 133, 247),
     )
 
     private const val MD5 = "md5:"
@@ -240,13 +252,17 @@ object GameCrop {
     /** The lines [gameCode] ("CZLE" or "CZL", or a [keyOf] key) crops by default, or null when it has none or [v] sets Crop edges. */
     fun lines(gameCode: String?, v: VideoSettings): Int? =
         if (VideoKey.Crop in v.values) null
+        else if (edgesOf(gameCode) != null) null // a copy with its own edges (Fighters Destiny Europe) has no lines default too
         else if (gameCode != null && gameCode.startsWith(MD5)) BY_MD5[gameCode.removePrefix(MD5)]?.takeIf { it > 0 }
         else gameCode?.takeIf { it.length >= 4 }?.let { GAMES4[it.take(4).uppercase()] }
             ?: gameCode?.takeIf { it.length >= 3 }?.let { GAMES[it.take(3).uppercase()] }
 
     /** [gameCode]'s own crop for each edge ([EDGES]: left, top, right, bottom), or null when it has none or [v] sets Crop edges. */
     fun edges(gameCode: String?, v: VideoSettings): IntArray? =
-        if (VideoKey.Crop in v.values || gameCode == null || gameCode.startsWith(MD5)) null
+        if (VideoKey.Crop in v.values) null else edgesOf(gameCode)
+
+    private fun edgesOf(gameCode: String?): IntArray? =
+        if (gameCode == null || gameCode.startsWith(MD5)) null
         else gameCode.takeIf { it.length >= 4 }?.let { EDGES[it.take(4).uppercase()] }
             ?: gameCode.takeIf { it.length >= 3 }?.let { EDGES[it.take(3).uppercase()] }
 

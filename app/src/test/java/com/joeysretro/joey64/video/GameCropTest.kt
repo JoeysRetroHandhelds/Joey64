@@ -125,6 +125,24 @@ class GameCropTest {
         assertEquals("Off", GameCrop.label("NCYE", unset))
     }
 
+    @Test fun fightersDestinyEuropeCropsEachEdgeOthersKeepThin() {
+        for (code in listOf("NKAP", "NKAF", "NKAD")) {
+            assertEquals(code, listOf(117, 247, 133, 247), GameCrop.edges(code, unset)!!.toList())
+            assertNull(code, GameCrop.lines(code, unset)) // the edges, not also NKA's Thin
+            assertEquals(code, 0, GameCrop.of(code, unset)) // so the popups tick the setting's own value, as for Wave Race
+        }
+        for (code in listOf("NKAE", "NKAJ")) { assertEquals(code, 4, GameCrop.lines(code, unset)); assertNull(code, GameCrop.edges(code, unset)) }
+    }
+
+    @Test fun measuredBordersCutExactlyAndTheOtherCopiesKeepTheirs() {
+        assertEquals(listOf(86, 210, 35, 250), GameCrop.edges("NQBP", unset)!!.toList())
+        assertEquals(8, GameCrop.lines("NQBE", unset)); assertNull(GameCrop.lines("NQBP", unset))
+        assertEquals(listOf(0, 188, 0, 190), GameCrop.edges("NDEP", unset)!!.toList())
+        assertEquals(4, GameCrop.lines("NDEE", unset)); assertNull(GameCrop.lines("NDEP", unset))
+        assertEquals(listOf(80, 229, 73, 253), GameCrop.edges("NQ9P", unset)!!.toList())
+        assertEquals(listOf(80, 33, 73, 64), GameCrop.edges("NQ9E", unset)!!.toList())
+    }
+
     @Test fun virtualChess64HasNoDefault() {
         // Joey 2026-11-29 "Yes, no crop": no real border (the title fills the frame), Thin only trimmed the title.
         for (code in listOf("NVCE", "NVCP", "NVCG")) {
@@ -133,7 +151,7 @@ class GameCropTest {
     }
 
     @Test fun nbaLive2000EuropeCropsTopAndBottomOnlyAndUsaKeepsNormal() {
-        assertEquals(listOf(0, 120, 0, 120), GameCrop.edges("NNLP", unset)!!.toList())
+        assertEquals(listOf(0, 138, 0, 120), GameCrop.edges("NNLP", unset)!!.toList())
         assertNull(GameCrop.lines("NNLP", unset))
         assertNull(GameCrop.edges("NNLE", unset))
         assertEquals(8, GameCrop.lines("NNLE", unset))
