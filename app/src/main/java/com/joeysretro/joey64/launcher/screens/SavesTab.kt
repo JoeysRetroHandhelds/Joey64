@@ -217,7 +217,7 @@ private const val TAG = "Joey64SavesTab"
 private fun recoveryLabel(min: Int) = if (min == 0) "Off" else "Every $min min"
 
 private fun folderLabel(context: android.content.Context, tree: String?): String =
-    if (tree == null) "Joey64's own" else try { FolderNames.of(context, tree.toUri()).folders.lastOrNull() ?: FolderNames.of(context, tree.toUri()).place } catch (e: Exception) { "Picked folder" }
+    if (tree == null) "App storage" else try { FolderNames.of(context, tree.toUri()).folders.lastOrNull() ?: FolderNames.of(context, tree.toUri()).place } catch (e: Exception) { "Picked folder" }
 
 /** The Data folder row's value after a move. A file that couldn't be moved stays where it was, and the row says how many. */
 private fun moveText(o: DataFolderMove.Outcome): String = when (o) {
@@ -310,7 +310,7 @@ private fun FolderPopup(own: Boolean, onDismiss: () -> Unit, onPick: (Boolean) -
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
         Column {
             PopupTitle("Data folder", "Saves, save states, screenshots, cheats, save backups, BIOS files and a copy of your settings. Moving copies them all, then removes the old ones.")
-            JoeyRow("Joey64's own", Modifier.initialFocus(own), detail = "Internal storage. Deleted if Joey64 is uninstalled",
+            JoeyRow("App storage", Modifier.initialFocus(own), detail = "Internal storage. Deleted if Joey64 is uninstalled",
                 trailing = if (own) { _ -> PickerTick() } else null) { onPick(false) }
             JoeyRow("Pick a folder", Modifier.initialFocus(!own), value = "›", detail = "For example on the SD card. Kept if Joey64 is uninstalled",
                 trailing = if (!own) { _ -> PickerTick() } else null) { onPick(true) }
