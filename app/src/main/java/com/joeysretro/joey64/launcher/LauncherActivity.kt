@@ -306,6 +306,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             var fzAgain by remember { mutableStateOf(false) }
             var fzFirst by remember { mutableStateOf(false) }
             var fromFz by remember { mutableStateOf(false) }
+            // First run, Back on the data folder step: the ROMs step again with the folders in use.
+            var backToRoms by remember { mutableStateOf(false) }
             var importRow by remember { mutableStateOf("import") }
             var settingsTab by remember { mutableStateOf(com.joeysretro.joey64.launcher.screens.SettingsTab.entries.first()) }
             // A texture pack notification tapped (approved mockup texpacks4): its game's Texture pack row in Settings › Video.
@@ -435,6 +437,13 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                 debugPage == "data" -> com.joeysretro.joey64.launcher.screens.DataFolderStep(debugOnly = true) { model.debugSetupPage(null) }
                                 debugPage == "import" -> ImportScreen(importModel, s.dataFolder, debugOnly = true, firstRun = true) { model.debugSetupPage(null) }
                                 debugPage == "ra-setup" -> com.joeysretro.joey64.launcher.screens.RaSetupStep(debugOnly = true) { model.debugSetupPage(null) }
+                                !s.setupDone && backToRoms && folders.isNotEmpty() -> FirstRunScreen(model, initial = folders) { trees ->
+                                    scope.launch {
+                                        for (tree in trees) if (tree !in folders) { RomFolders.keep(context, tree, write = false); store.addRomFolder(tree.toString()) }
+                                        for (old in folders) if (old !in trees) { store.removeRomFolder(old.toString()); RomFolders.releaseIfUnused(context, old.toString()) }
+                                        backToRoms = false
+                                    }
+                                }
                                 folders.isEmpty() -> FirstRunScreen(model) { trees ->
                                     scope.launch {
                                         for (tree in trees) {
@@ -444,11 +453,11 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                     }
                                 }
                                 // Then where saves go (screens 3-4), then Import from RetroArch, offered once; Skip or Continue finishes first run.
-                                !s.setupDone && !s.dataAsked -> com.joeysretro.joey64.launcher.screens.DataFolderStep { scope.launch { store.setDataAsked() } }
+                                !s.setupDone && !s.dataAsked -> com.joeysretro.joey64.launcher.screens.DataFolderStep(current = s.dataFolder, onBack = { backToRoms = true }) { scope.launch { store.setDataAsked() } }
                                 // One page offers RetroArch and M64Plus FZ (approved FZ import mockup 2026-11-13); each Done offers the other.
                                 !s.setupDone && !s.importAsked && fzFirst -> com.joeysretro.joey64.launcher.screens.FzImportScreen(fzModel, s.dataFolder, firstRun = true,
                                     onBack = { fzFirst = false; fromFz = true }, onRetroArch = { importModel.restart(); fzFirst = false; fromFz = false }) { scope.launch { store.setImportAsked() } }
-                                !s.setupDone && !s.importAsked -> ImportScreen(importModel, s.dataFolder, firstRun = true, onFz = { fzModel.restart(); fzFirst = true }, fromFz = fromFz) { scope.launch { store.setImportAsked() } }
+                                !s.setupDone && !s.importAsked -> ImportScreen(importModel, s.dataFolder, firstRun = true, onFz = { fzModel.restart(); fzFirst = true }, fromFz = fromFz, onBack = { scope.launch { store.clearDataAsked() } }) { scope.launch { store.setImportAsked() } }
                                 // Last, Sign in to RetroAchievements (approved D3 2026-11-11, rasetup1_mock.png); signed in already, it goes straight on.
                                 !s.setupDone -> com.joeysretro.joey64.launcher.screens.RaSetupStep { scope.launch { store.setSetupDone() } }
                                 fzAgain -> {

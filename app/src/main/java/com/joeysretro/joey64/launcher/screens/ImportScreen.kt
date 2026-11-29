@@ -67,15 +67,26 @@ import java.time.ZoneId
  */
 @Composable
 fun ImportScreen(model: ImportModel, dataFolder: String?, debugOnly: Boolean = false, firstRun: Boolean = false, onFz: (() -> Unit)? = null,
-                 fromFz: Boolean = false, onDone: () -> Unit) {
+                 fromFz: Boolean = false, onBack: (() -> Unit)? = null, onDone: () -> Unit) {
     val step by model.step.collectAsStateWithLifecycle()
     val landing = LocalFocusLanding.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) landing?.arm() else model.look(uri, dataFolder)
     }
     // The SHOW broadcast's copy (debug builds): looks only, so choosing a folder just closes it.
-    val choose = { if (debugOnly) onDone() else picker.launch(model.pickerUri()) }
+    // The offer lands on the button pressed last: From M64Plus FZ when back from its pages ([fromFz]), else From RetroArch.
+    var lastFz by remember { mutableStateOf(fromFz) }
+    val choose = { lastFz = false; if (debugOnly) onDone() else picker.launch(model.pickerUri()) }
     BackHandler(enabled = step is ImportStep.Found) { model.back() }
+    // First run (Joey 2026-11-29, "Previous page"): Back on the offer goes to the data folder step ([onBack]); on Looking or
+    // Done back to the offer; Copying ignores it (the copy goes on).
+    BackHandler(enabled = onBack != null && step !is ImportStep.Found) {
+        when (step) {
+            ImportStep.Offer -> onBack?.invoke()
+            is ImportStep.Copying -> {}
+            else -> model.restart()
+        }
+    }
 
     // The clash being asked about, and the answers so far; null while no popup is up.
     var asking by remember(step) { mutableStateOf<Asking?>(null) }
@@ -91,8 +102,8 @@ fun ImportScreen(model: ImportModel, dataFolder: String?, debugOnly: Boolean = f
                 SetupBody("Joey64 can copy your N64 saves and save states from RetroArch or M64Plus FZ, so you carry on where you left off.")
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
                     // Back from FZ's pages lands on its button, where the user came from (TV audit 2026-11-29).
-                    JoeyButton("From RetroArch", primary = true, modifier = Modifier.initialFocus(!fromFz), onClick = choose)
-                    JoeyButton("From M64Plus FZ", primary = false, modifier = Modifier.initialFocus(fromFz), onClick = onFz)
+                    JoeyButton("From RetroArch", primary = true, modifier = Modifier.initialFocus(!lastFz), onClick = choose)
+                    JoeyButton("From M64Plus FZ", primary = false, modifier = Modifier.initialFocus(lastFz), onClick = onFz)
                     JoeyButton("Skip", primary = false, onClick = onDone)
                 }
                 if (firstRun) SetupSmall("You can do this later in Settings › Saves.")

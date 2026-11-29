@@ -125,6 +125,8 @@ class SettingsStore(context: Context) {
     suspend fun setBoxArtLow(on: Boolean) = store.edit { it[BOX_ART_LOW] = on }
     suspend fun setSetupDone() = store.edit { it[SETUP_DONE] = true }
     suspend fun setDataAsked() = store.edit { it[DATA_ASKED] = true }
+    /** First run's Back from the import offer: the data folder step shows again. */
+    suspend fun clearDataAsked() = store.edit { it[DATA_ASKED] = false }
     suspend fun setImportAsked() = store.edit { it[IMPORT_ASKED] = true }
     suspend fun setSortBy(v: SortBy) = store.edit { it[SORT_BY] = v.name }
     suspend fun setFavouritesFirst(on: Boolean) = store.edit { it[FAV_FIRST] = on }

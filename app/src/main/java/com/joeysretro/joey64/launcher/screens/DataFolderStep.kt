@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -46,11 +47,11 @@ import androidx.core.net.toUri
  * [debugOnly] (the SHOW broadcast's "data"): a pick shows screen 4 without moving anything.
  */
 @Composable
-fun DataFolderStep(debugOnly: Boolean = false, onDone: () -> Unit) {
+fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: (() -> Unit)? = null, onDone: () -> Unit) {
     val context = LocalContext.current
     val landing = LocalFocusLanding.current
-    // null: the question; else the folder in use (screen 4).
-    var using by remember { mutableStateOf<FolderName?>(null) }
+    // null: the question; else the folder in use (screen 4). Come back to with a folder already picked ([current]), screen 4 shows it.
+    var using by remember { mutableStateOf<FolderName?>(current?.let { t -> try { FolderNames.of(context, t.toUri()) } catch (e: Exception) { null } }) }
     var failed by remember { mutableStateOf(false) }
     // The move runs on its own (code audit 3, M5), so leaving this page doesn't cut it off; its outcome comes back here.
     val move by DataFolderMove.state.collectAsState()
@@ -79,6 +80,14 @@ fun DataFolderStep(debugOnly: Boolean = false, onDone: () -> Unit) {
         DataFolderMove.start(context, uri.toString())
     }
     val choose = { picker.launch(null) }
+    // Back (Joey 2026-11-29, "Previous page"): to the ROMs step; from "Couldn't use that folder" to the question; not while moving.
+    BackHandler(enabled = onBack != null) {
+        when {
+            moving -> {}
+            failed -> { failed = false; landing?.arm() }
+            else -> onBack?.invoke()
+        }
+    }
     // Coming from the ROMs step, the button A pressed is gone: land on this step's first button
     // (as ImportScreen does), or nothing is highlighted and the first key only brings it back.
     LaunchedEffect(Unit) { landing?.arm() }

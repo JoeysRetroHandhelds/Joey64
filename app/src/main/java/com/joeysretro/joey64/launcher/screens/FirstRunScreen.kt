@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
  * Screens 3-4 (where saves go) follow: [DataFolderStep].
  */
 @Composable
-fun FirstRunScreen(model: LibraryModel, onUse: (List<Uri>) -> Unit) {
+fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse: (List<Uri>) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val landing = LocalFocusLanding.current
@@ -76,6 +76,14 @@ fun FirstRunScreen(model: LibraryModel, onUse: (List<Uri>) -> Unit) {
         }
     }
     val choose = { picker.launch(RomFolders.initialPickerUri(context)) }
+    // Back from the data folder step (Joey 2026-11-29, "Previous page"): the folders already in use, as picked.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (initial.isEmpty()) return@LaunchedEffect
+        looking = true
+        for (u in initial) picked += try { model.look(u) } catch (e: Exception) { FolderLook(u, 0, "", emptyList()) }
+        looking = false
+        landing?.arm()
+    }
 
     BackHandler(enabled = picked.isNotEmpty() || empty != null) {
         if (empty != null) empty = null else picked.removeAt(picked.lastIndex)

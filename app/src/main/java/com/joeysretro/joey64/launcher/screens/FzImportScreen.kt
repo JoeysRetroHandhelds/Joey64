@@ -73,6 +73,10 @@ fun FzImportScreen(model: FzImportModel, dataFolder: String?, firstRun: Boolean,
     }
     val choose = { if (debugOnly) onDone() else picker.launch(model.pickerUri()) }
     BackHandler(enabled = step is FzStep.Offer || step is FzStep.Found) { if (step is FzStep.Offer) onBack() else model.back() }
+    // First run (Joey 2026-11-29, "Previous page"): Looking and Done go back to FZ's first page; Copying ignores Back.
+    BackHandler(enabled = firstRun && (step is FzStep.Looking || step is FzStep.Copying || step is FzStep.Done)) {
+        if (step !is FzStep.Copying) model.restart()
+    }
 
     var asking by remember(step) { mutableStateOf<FzAsking?>(null) }
     LaunchedEffect(step) { landing?.arm() }
