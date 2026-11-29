@@ -383,8 +383,8 @@ fun TexAddPopup(s: TexState, look: TexPackStore.Look, onAdd: (List<TexPack>) -> 
 }
 
 /**
- * Card 3 (mockup teximport5ad): A on a pack. Its game, what it takes and what it was added from; Remove this pack deletes
- * Joey64's copy only. While it isn't in yet, how far it is under it.
+ * Card 3 (mockup teximport5ad): A on a pack. Its game, what it takes and what it was added from; Cancel (focused, mockup
+ * texcancel 2026-11-29), then Remove this pack, which deletes Joey64's copy only. While it isn't in yet, how far it is under it.
  */
 @Composable
 fun TexPackPopup(s: TexState, p: TexPack, onDismiss: () -> Unit, onRemove: () -> Unit) {
@@ -395,7 +395,9 @@ fun TexPackPopup(s: TexState, p: TexPack, onDismiss: () -> Unit, onRemove: () ->
             PopupTitle(p.shown, if (p.converts) "For $game · $size in Joey64's storage · added from ${addedFrom(s, p)}"
                 else "For $game · $size · read from ${addedFrom(s, p)}")
             if (s.converting(p)) TexConvBar(s, p)
-            JoeyRow("Remove this pack", Modifier.initialFocus(true), detail = if (p.converts)
+            // Cancel first and focused, B the same (approved texcancel mockup 2026-11-29, "Approve as drawn"; TV audit).
+            JoeyRow("Cancel", Modifier.initialFocus(true)) { onDismiss() }
+            JoeyRow("Remove this pack", detail = if (p.converts)
                 "Deletes Joey64's copy and frees $size. ${p.source} isn't touched, wherever it is."
                 else "Games stop using it. ${p.file} isn't touched, wherever it is.") { onRemove() }
         }
