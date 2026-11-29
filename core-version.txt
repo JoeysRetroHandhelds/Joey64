@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 5d220ded7ec106527d21c8c55d45a93df4e056a0 2026-11-29 13:08:56 -0600 RSP: leave the CPU's pending SP interrupt visible during the run (hiding it broke Alien Sun's
+commit: 2d28a245d9a2647e69a3b218d48ce99c3ecf8de0 2026-11-29 17:41:50 -0600 Texture packs: carved columns and doubling shelf heights
 uncommitted: none
-built: 2026-11-29 13:06
-md5: 6d6df0d1837c121f73607a1fba480af2
+built: 2026-11-29 17:50
+md5: 6233fc2a8b5a18cee3ddf1b557cc54d7
