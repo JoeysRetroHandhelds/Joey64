@@ -2444,7 +2444,9 @@ void runLoop() {
             if (ramDump && dumpFrom < 0) sscanf(ramDump, "%255[^:]:%d:%d", dumpDir, &dumpFrom, &dumpTo) == 3 || (dumpFrom = dumpTo = -2);
             if (ramDump && hashFrame >= dumpFrom && hashFrame <= dumpTo) {
                 char path[320]; snprintf(path, sizeof path, "%s/ram%d.bin", dumpDir, hashFrame);
-                if (FILE* f = fopen(path, "wb")) { fwrite(mem, 4, words, f); fclose(f); }
+                // Through a user-space copy, as the DUMP broadcast below: write() from smart sync's protected pages fails.
+                std::vector<uint32_t> copy(mem, mem + (mem ? words : 0));
+                if (FILE* f = fopen(path, "wb")) { fwrite(copy.data(), 4, copy.size(), f); fclose(f); }
             }
         }
         {
@@ -2452,9 +2454,12 @@ void runLoop() {
             if (!g_dumpPath.empty()) {
                 auto* mem = static_cast<const uint8_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM));
                 size_t size = core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
+                // Copied in user space first: smart sync keeps RDRAM pages protected, and write() straight from them
+                // fails with EFAULT in the kernel (no fault for smart sync's handler to take), which left 0-byte dumps.
+                std::vector<uint8_t> copy(mem ? mem : nullptr, mem ? mem + size : nullptr);
                 if (FILE* f = mem ? fopen(g_dumpPath.c_str(), "wb") : nullptr) {
-                    fwrite(mem, 1, size, f); fclose(f);
-                    LOGI("dump: wrote %zu bytes of RDRAM to %s", size, g_dumpPath.c_str());
+                    size_t n = fwrite(copy.data(), 1, copy.size(), f); fclose(f);
+                    LOGI("dump: wrote %zu of %zu bytes of RDRAM to %s", n, size, g_dumpPath.c_str());
                 }
                 g_dumpPath.clear();
             }
