@@ -1,6 +1,6 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: audit029
+branch: main
 commit: 5d220ded7ec106527d21c8c55d45a93df4e056a0 2026-11-29 13:08:56 -0600 RSP: leave the CPU's pending SP interrupt visible during the run (hiding it broke Alien Sun's
 uncommitted: none
 built: 2026-11-29 13:06
