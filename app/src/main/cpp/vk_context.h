@@ -160,6 +160,8 @@ private:
     bool slowed_ = false;
     bool timedSent_ = false; // a present carried a desired time: later ones without one send AUTO (present())
     bool black_ = false; // this present is black frame insertion's black refresh
+    uint32_t bfiRepeat_ = 0; // black frame insertion with timed pacing: the k-th black refresh after the picture (paceFrame)
+    uint64_t picTargetNs_ = 0; // this frame's picture slot (paceFrame), 0 when it had none
     // N64_EARLY_ACQUIRE=<n> (default 30 on Mali, set by MainActivity; off elsewhere): with skipDupes_, once n frames in a row were new images the next one acquires
     // at frame start like the plain path, so a blocking acquire waits before the input poll (games that draw every
     // refresh, e.g. Smash on the Flip: poll->display 58 ms skipping vs 40 ms not). A repeat ends the streak.
@@ -206,6 +208,7 @@ private:
     int64_t pollNs_ = 0, presentPollNs_[kTimingRing] = {};
     int64_t presentCallNs_[kTimingRing] = {};
     uint8_t aimOdd_[kTimingRing] = {}; // 0 unknown, 1 aimed even, 2 aimed odd
+    uint8_t bfiPicAt_[kTimingRing] = {}; uint32_t lastSeenId_ = 0; // black frame insertion: timed pictures, the last present reported
     uint8_t behindAt_[kTimingRing] = {}; bool behind_ = false; // catch-up: the frame started behind its slot (no lead for its lateness)
     uint32_t presentId_ = 0, leadHoldId_ = 0; // leadHoldId_: late reports up to this present add no more lead
     double latSumMs_ = 0, latMaxMs_ = 0;

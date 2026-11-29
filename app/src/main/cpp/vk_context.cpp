@@ -547,7 +547,12 @@ void VkContext::updateSwapInterval() {
         autoPace_ = swapMode_ == 3;
         if (autoPace_) swapMode_ = autoTimed_ && !autoBack_ ? 2 : 1;
         if (swapMode_ == 2 && !getPastTiming_) swapMode_ = 0; // timed pacing needs display timing
-        if (Display::opts().bfi) swapMode_ = 0; // black frames take the spare refreshes
+        // Black frames take the spare refreshes. Plain FIFO filled the swapchain queue (every refresh presented, the
+        // game running ahead until acquire blocked): ~35 ms queue to screen against ~4 ms off (5j, Odin 3 Portal SM64,
+        // 2026-11-28). With display timing the picture is timed as timed pacing does and each black one asks for
+        // the refresh after it (paceFrame), so the game starts just in time. N64_BFI_TIMED=0 gives plain FIFO.
+        static const bool bfiTimed = !(getenv("N64_BFI_TIMED") && *getenv("N64_BFI_TIMED") == '0');
+        if (Display::opts().bfi) swapMode_ = bfiTimed && getPastTiming_ ? 2 : 0;
         if (swapMode_ == 0 && !Display::opts().bfi) interval = 1;
         if (interval != swapInterval_)
             LOGI("vulkan: refresh %.1f Hz, game %.2f fps: swap interval %u%s", 1e9 / (double)rc.refreshDuration,
@@ -682,6 +687,14 @@ void VkContext::videoRefresh(const void* data, unsigned w, unsigned h) {
 // of refreshes without presenting twice, and the queue stays short.
 void VkContext::paceFrame() {
     frameStartNs_ = 0;
+    // A black refresh: the one after this frame's picture slot, no sleep. Only when the picture had a slot: a black one
+    // aimed after an older target (the first frames, before any display time) was already due with the picture still
+    // queued, and SurfaceFlinger dropped the picture (15 in the first 10 s of SM64, 2026-11-28).
+    if (bfiRepeat_) {
+        if (swapMode_ == 2 && picTargetNs_ && refreshNs_) desiredNs_ = picTargetNs_ + bfiRepeat_ * refreshNs_ - refreshNs_ / 2;
+        return;
+    }
+    picTargetNs_ = 0;
     if (swapMode_ != 2 || swapInterval_ < 2 || unthrottled_ || !refreshNs_) return;
     uint64_t anchor; double extra;
     {
@@ -778,6 +791,7 @@ void VkContext::paceFrame() {
     if (autoTimed_) aimNext_ = (int)(((target - anchor + refreshNs_ / 2) / refreshNs_) & 1);
     if (lastTargetNs_ && target > lastTargetNs_) stepSumNs_ += (double)(target - lastTargetNs_);
     lastTargetNs_ = target;
+    picTargetNs_ = target;
     behind_ = catchUp && earliest > target; // starts with less than its budget: a miss here isn't a lead problem
     desiredNs_ = target - refreshNs_ / 2; // half a refresh early: the compositor rounds up to the slot
     struct timespec ts{(time_t)((target - budget) / 1000000000ull), (long)((target - budget) % 1000000000ull)};
@@ -829,7 +843,10 @@ void VkContext::endFrame() {
     int64_t poll = pollNs_;
     pollNs_ = 0; // latency is measured on the frame's first present
     for (uint32_t k = 1; k < swapInterval_; ++k) {
-        if (!beginFrame(true)) break;
+        bfiRepeat_ = bfi ? k : 0;
+        bool ok = beginFrame(true);
+        bfiRepeat_ = 0;
+        if (!ok) break;
         repaint_ = true; // the repeat is the point here
         black_ = bfi;
         present(false);
@@ -1119,6 +1136,7 @@ void VkContext::present(bool newImage) {
         presentCallNs_[presentId_ % kTimingRing] = monoNs();
         aimOdd_[presentId_ % kTimingRing] = (uint8_t)(aimNext_ + 1);
         behindAt_[presentId_ % kTimingRing] = behind_;
+        bfiPicAt_[presentId_ % kTimingRing] = (uint8_t)(desired && desired != (uint64_t)INT64_MIN && !black_ && Display::opts().bfi);
         aimNext_ = -1;
         times.swapchainCount = 1; times.pTimes = &when;
         pi.pNext = &times;
@@ -1177,6 +1195,24 @@ void VkContext::collectTiming() {
         if (past[i].desiredPresentTime == (uint64_t)INT64_MIN) past[i].desiredPresentTime = 0; // our AUTO (present()): none
     for (uint32_t i = 0; i < n; ++i) {
         hitch::shown(past[i].presentID, (int64_t)past[i].actualPresentTime, (int64_t)past[i].earliestPresentTime, refreshNs_);
+        // Black frame insertion: a picture that missed its slot isn't shown late, it's dropped (the black one queued
+        // behind it is due at the same refresh, and SurfaceFlinger shows the newest), so no timing comes back for it and
+        // the lead never grew: SM64's intro at 4x dropped every new picture for ~3 s (Odin 3 Portal, 2026-11-28). A timed
+        // picture missing between two reported presents counts as a late one.
+        if (const uint32_t id = past[i].presentID; id > lastSeenId_) {
+            if (swapMode_ == 2 && lastSeenId_ && id - lastSeenId_ < kTimingRing && presentId_ - id < kTimingRing) {
+                static const bool holdB = !(getenv("N64_LEAD_HOLD") && *getenv("N64_LEAD_HOLD") == '0');
+                for (uint32_t k = lastSeenId_ + 1; k < id; ++k) {
+                    const uint32_t s = k % kTimingRing;
+                    if (!bfiPicAt_[s] || behindAt_[s]) continue;
+                    ++lateN_; ++fastLate_;
+                    if (holdB && k <= leadHoldId_) continue;
+                    leadHoldId_ = presentId_;
+                    extraLeadNs_ = std::min(extraLeadNs_ + refreshNs_ / 2.0, 2.0 * refreshNs_);
+                }
+            }
+            lastSeenId_ = id;
+        }
         if (presentId_ - past[i].presentID < kTimingRing && past[i].actualPresentTime) {
             const uint32_t slot = past[i].presentID % kTimingRing;
             // Auto pacing: Steady's queue has backed up when the present call to display averages over 4 refreshes
