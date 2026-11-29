@@ -729,6 +729,12 @@
       ]
     },
     {
+      "id": "NQ8", "crc": "D89BE2F899C97ADF", "md5": "709f966c30ce6df1833e95740a5a2ab2", "title": "NFL Quarterback Club 98 (USA)",
+      "settings": [
+        {"what": "No Crop edges default (the Thin 4 lines its code NQ8E gets are left out)", "where": "video/GameCrop.kt BY_MD5 (this dump, MD5 709f966c30ce6df1833e95740a5a2ab2, as 0)", "why": "it shares the code NQ8 with a copy that has a border, but its picture has none (f0671, Odin Portal shots in play 2026-11-29: 0.4 / 0 lines top / bottom, 0.4 at the sides, the scoreboard on the top line), so 4 lines cut picture; the rule of Joey 2026-11-28 \"Yes, no crop\""}
+      ]
+    },
+    {
       "id": "NPW", "crc": "09CC4801E42EE491", "title": "Pilotwings 64 (Japan)",
       "settings": [
         {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt (code NPW: every region, revision and hack)", "why": "junk in the border a TV hid, seen in play: the smallest border over the crop sheet's shots is 5.5 lines, and Thin is the largest size that cuts no picture (joey64-notes docs/crop/crop-joey.tsv, f0739 f0739_b9000.png); Joey 2026-11-16 \"51, not menu-only\""}
@@ -870,6 +876,18 @@
       "id": "NDN", "crc": "A273AB56DA33DB9A", "title": "Duke Nukem 64 (USA)",
       "settings": [
         {"what": "Crop edges Wide (12 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt (code NDN: every region, revision and hack)", "why": "junk in the border a TV hid, seen in play: the smallest border over the crop sheet's shots is 14.0 lines, and Wide is the largest size that cuts no picture (joey64-notes docs/crop/crop-joey.tsv, f0253 f0253_b120.png); Joey 2026-11-16 \"51, not menu-only\""}
+      ]
+    },
+    {
+      "id": "NDN", "crc": "1E12883DD3B92718", "md5": "e2e79c7167bdb26e176d220904739c91", "title": "Duke Nukem 64 (France)",
+      "settings": [
+        {"what": "No Crop edges default (the Wide 12 lines its code NDNF gets are left out)", "where": "video/GameCrop.kt BY_MD5 (this dump, MD5 e2e79c7167bdb26e176d220904739c91, as 0)", "why": "it shares the code NDN with a copy that has a border, but its picture has none (f0252, Odin Portal shots in play 2026-11-29: 0 / 5 lines top / bottom, 0 at the sides), so 12 lines cut picture; the rule of Joey 2026-11-28 \"Yes, no crop\""}
+      ]
+    },
+    {
+      "id": "NDN", "crc": "57BFF74DDE747743", "md5": "8657cba95c409b74c1f5632cbc36643f", "title": "Duke Nukem 64 (Europe)",
+      "settings": [
+        {"what": "No Crop edges default (the Wide 12 lines its code NDNP gets are left out)", "where": "video/GameCrop.kt BY_MD5 (this dump, MD5 8657cba95c409b74c1f5632cbc36643f, as 0)", "why": "it shares the code NDN with a copy that has a border, but its picture has none (f0251, Odin Portal shots in play 2026-11-29: 0 / 5 lines top / bottom, 0 at the sides, the weapon name at the top), so 12 lines cut picture; the rule of Joey 2026-11-28 \"Yes, no crop\""}
       ]
     },
     {

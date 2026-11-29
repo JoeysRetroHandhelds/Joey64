@@ -201,6 +201,9 @@ object GameCrop {
         "6b2bafe540e0af052a78e85b992be999" to 0, // Diddy Kong Racing (Europe) (En,Fr,De) (Rev 1): no border, the original NDYP has 8 (Joey 2026-11-28 "Yes, no crop")
         "d40fb0e87996af902eff9c194027fc3b" to 0, // Mario Tennis (Europe) (Wii Virtual Console): no border, its code NM8P has 8 (Joey 2026-11-28 "Yes, no crop")
         "7f919d2e35cbe561e139ae8fe93aca86" to 0, // Star Wars - Rogue Squadron (Europe) (En,Fr,De): no border, its code NRSP has 8 (Joey 2026-11-28 "Yes, no crop")
+        "709f966c30ce6df1833e95740a5a2ab2" to 0, // NFL Quarterback Club 98 (USA): no border, its code NQ8E has 4 (2026-11-29, the rule of Joey 2026-11-28 "Yes, no crop")
+        "8657cba95c409b74c1f5632cbc36643f" to 0, // Duke Nukem 64 (Europe): no border, its code NDNP has 12 (2026-11-29, the rule of Joey 2026-11-28 "Yes, no crop")
+        "e2e79c7167bdb26e176d220904739c91" to 0, // Duke Nukem 64 (France): no border, its code NDNF has 12 (2026-11-29, the rule of Joey 2026-11-28 "Yes, no crop")
     )
 
     /**

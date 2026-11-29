@@ -60,6 +60,12 @@ class GameCropTest {
         // Joey 2026-11-28 "Yes, no crop": copies with no border that share a cropped code
         assertNull("Mario Tennis (Europe) (Wii Virtual Console) has no border", GameCrop.lines(GameCrop.keyOf("NM8P", "d40fb0e87996af902eff9c194027fc3b"), unset))
         assertEquals(8, GameCrop.of("NM8P", unset)) // its code's other copies keep Normal 8
+        assertNull("NFL Quarterback Club 98 (USA) has no border", GameCrop.lines(GameCrop.keyOf("NQ8E", "709f966c30ce6df1833e95740a5a2ab2"), unset))
+        assertEquals(4, GameCrop.of("NQ8E", unset)) // its code's other copies keep Thin 4
+        assertNull("Duke Nukem 64 (Europe) has no border", GameCrop.lines(GameCrop.keyOf("NDNP", "8657cba95c409b74c1f5632cbc36643f"), unset))
+        assertEquals(12, GameCrop.of("NDNP", unset)) // its code's other copies keep Wide 12
+        assertNull("Duke Nukem 64 (France) has no border", GameCrop.lines(GameCrop.keyOf("NDNF", "e2e79c7167bdb26e176d220904739c91"), unset))
+        assertEquals(12, GameCrop.of("NDNF", unset)) // its code's other copies keep Wide 12
         assertNull("Star Wars - Rogue Squadron (Europe) (En,Fr,De) has no border", GameCrop.lines(GameCrop.keyOf("NRSP", "7f919d2e35cbe561e139ae8fe93aca86"), unset))
         assertEquals(8, GameCrop.of("NRSP", unset)) // its code's other copies keep Normal 8
     }
