@@ -143,6 +143,9 @@ class LauncherActivity : ComponentActivity() {
     // goes on, and PNG packs still to convert start (a pack that waited for room is tried again).
     override fun onResume() {
         super.onResume()
+        // Again on every resume (Joey 2026-11-29: devices with a 60/120 Hz switch): a rate changed in the system's settings
+        // while Joey64 was in the background reaches Frame pacing's Auto and Black frame insertion's greying.
+        com.joeysretro.joey64.video.ScreenRefresh.update(this)
         InputTrace.mark("resume")
         val app = applicationContext
         Thread {

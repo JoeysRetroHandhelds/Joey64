@@ -251,7 +251,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     LaunchedEffect(target) {
         onControl { ctl -> if (ctl == Control.Search) onY() else false }
     }
-    val hints = listOf(Hint("A", "Change"), Hint("Y", if (target == null) "Reset to default" else "Use global"), Hint("B", "Back"))
+    // A greyed row (a focus stop where A does nothing) has no "A Change": BFI with no 120 Hz mode, Sharpening under a RetroArch preset.
+    val greyed = (focused == "bfi" && !VideoKey.bfiScreen) || (focused == "shp" && com.joeysretro.joey64.video.Slang.isSlang(v[VideoKey.Shader]))
+    val hints = listOfNotNull(Hint("A", "Change").takeIf { !greyed }, Hint("Y", if (target == null) "Reset to default" else "Use global"), Hint("B", "Back"))
 
     // One list with the panel beside it (approved 2026-11-11, setlist_mock.png): Picture, then Look, then Advanced.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
@@ -285,6 +287,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         .let { h -> if (focused != "drv" || v[VideoKey.Driver] != "auto") h else speedLine(speedTried)?.let { "$h $it" } ?: h }
     val choiceKey = mapOf("res" to VideoKey.Resolution, "asp" to VideoKey.Aspect, "int" to VideoKey.Integer, "ori" to VideoKey.Orientation,
         "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "rend" to VideoKey.Renderer, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
+        ?.takeIf { it != VideoKey.Bfi || VideoKey.bfiScreen } // greyed on a 60 Hz screen: its help only, no choices
     val info = when {
         choiceKey == VideoKey.Driver -> {
             @Suppress("UNUSED_EXPRESSION") userDrivers
@@ -396,7 +399,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 dot = dot(*OVERLAY_KEYS.toTypedArray()), onFocused = { if (it) focused = "ov" }) {
                 if (onPicturePanel != null) onPicturePanel("ov") else popup = VPopup.Picture(PicPage.Overlay)
             }
-            JoeyRow("Black frame insertion", Modifier.initialFocus(startRow == "bfi"), value = VideoChoices.label(VideoKey.Bfi, v[VideoKey.Bfi]), sideways = true, dot = dot(VideoKey.Bfi), experimental = true,
+            JoeyRow("Black frame insertion", Modifier.initialFocus(startRow == "bfi"),
+                value = if (VideoKey.bfiScreen) VideoChoices.label(VideoKey.Bfi, v[VideoKey.Bfi]) else BFI_NEEDS, enabled = VideoKey.bfiScreen,
+                sideways = true, dot = dot(VideoKey.Bfi), experimental = true,
                 onFocused = { if (it) focused = "bfi" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Bfi, row = "bfi") }
             SectionLabel("Advanced")
             // On the tab, each with its choices in the panel (Joey 2026-11-13; they were a popup of their own).
@@ -526,7 +531,9 @@ private fun describe(row: String, v: VideoSettings): Pair<String, String> = when
     "sh" -> "Shader" to "How the picture is drawn on your screen: sharp pixels, a TV's scanlines, a handheld's LCD grid."
     "sd" -> "Sides of the picture" to "What fills the screen beside the picture: the game blurred, the Joey64 frame or your own image."
     "ov" -> "Overlay" to "An image drawn over the game and its shader, such as a screen-glass or grid PNG."
-    "bfi" -> "Black frame insertion" to "Experimental. On 120 Hz screens, a black frame between pictures: less motion blur, a darker picture and a little more lag. Does nothing on 60 Hz screens."
+    "bfi" -> "Black frame insertion" to (if (VideoKey.bfiScreen)
+        "Experimental. On 120 Hz screens, a black frame between pictures: less motion blur, a darker picture and a little more lag."
+        else "$BFI_NEEDS: this screen runs at ${VideoKey.refreshHz} Hz, so there's no spare refresh for a black frame between pictures.")
     "rend" -> "Renderer" to "parallel-RDP draws like the real N64. GLideN64 is the fallback for GPUs that can't run it. Auto picks by GPU and game. Applies when the game next starts."
     "drv" -> "GPU driver" to "Joey64's Turnip fixes parallel-RDP on Adreno GPUs. A driver picked here that doesn't load or can't run parallel-RDP gives way to Auto's pick, with a pop-up. Applies when the game next starts."
     "pace" -> "Frame pacing" to "Auto picks by this screen's refresh rate. Lowest lag shows each frame as soon as it's ready. Steady shows each for the same time, with a little more lag. Applies when the game next starts."
@@ -567,6 +574,8 @@ private fun title(k: VideoKey) = when (k) {
     else -> k.key
 }
 
+/** Black frame insertion's row on a screen with no 120 Hz mode at all ([VideoKey.bfiScreen]; a 60/120 Hz switch keeps it). */
+private const val BFI_NEEDS = "Needs a 120 Hz screen"
 private const val FPS_NOTE = "The game runs at 60 frames a second instead of 30. Joey64 also runs the N64's CPU faster for it, so a weaker device may slow down."
 
 /** The line under the focused Widescreen / 60 fps row (approved version A, screens 1, 3, 5 and 6). */

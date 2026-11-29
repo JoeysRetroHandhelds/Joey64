@@ -14,8 +14,12 @@ object ScreenRefresh {
     fun update(ctx: Context) {
         val d = ctx.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
         val now = d?.mode
-        val hz = d?.supportedModes?.filter { now == null || (it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight) }
-            ?.maxOfOrNull { it.refreshRate } ?: d?.refreshRate ?: 0f
+        val modes = d?.supportedModes?.filter { now == null || (it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight) }
+        val hz = modes?.maxOfOrNull { it.refreshRate } ?: d?.refreshRate ?: 0f
+        // Every rate the screen offers at this size, alternatives included (the Odin 2 Portal lists 60 with 120 as its alternative).
+        val rates = modes?.flatMap { m -> listOf(m.refreshRate) + (if (android.os.Build.VERSION.SDK_INT >= 31) m.alternativeRefreshRates.toList() else emptyList()) }
+            ?: listOf(hz)
+        VideoKey.bfiModes = rates.any { VideoKey.bfiRate(it) }
         VideoKey.highRefresh = hz >= 100f
         if (hz > 0f) VideoKey.refreshHz = Math.round(hz)
     }

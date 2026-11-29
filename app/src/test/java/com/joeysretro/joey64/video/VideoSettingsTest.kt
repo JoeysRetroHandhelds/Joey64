@@ -100,6 +100,13 @@ class VideoSettingsTest {
         assertEquals(null, VideoApply.of(VideoSettings(mapOf(VideoKey.Pacing to "auto")), true).env["N64_SWAP_INTERVAL"])
     }
 
+    // Joey 2026-11-29 "Yes, grey it": Black frame insertion greyed only on a screen with no 120 Hz mode. refreshHz is the
+    // fastest mode the screen has, so a 60/120 Hz switch set to 60 still counts as 120.
+    @Test fun bfiRate() {
+        for (hz in listOf(60f, 61f, 90f, 100f, 144f, 165f)) assertEquals("$hz Hz", false, VideoKey.bfiRate(hz))
+        for (hz in listOf(120.00001f, 119.88f, 180f, 240f)) assertEquals("$hz Hz", true, VideoKey.bfiRate(hz))
+    }
+
     @Test fun aspectChoices() {
         fun asp(s: String, ws: Pair<Int, Int>? = null) = VideoApply.aspect(VideoSettings(mapOf(VideoKey.Aspect to s)), ws)
         assertEquals(16 to 9, asp("auto", ws = 16 to 9))

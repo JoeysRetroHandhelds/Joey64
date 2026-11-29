@@ -91,6 +91,14 @@ enum class VideoKey(val key: String, private val base: String) {
         @Volatile var highRefresh = false
         /** The screen's fastest rate at its size, rounded (Frame pacing's Auto line: "on this 120 Hz screen"). */
         @Volatile var refreshHz = 60
+        /** Black frame insertion can work here: a screen at a whole multiple of 60 Hz from 120 up (the host shows a black
+         *  refresh between pictures only then). Off it, the row is greyed "Needs a 120 Hz screen" (Joey 2026-11-29: "Yes, grey it"). */
+        val bfiScreen: Boolean get() = bfiModes
+        /** Some mode of the screen at its size is a BFI rate (set by [ScreenRefresh.update] from every mode, so a 60/120 Hz
+         *  switch set to 60, or a 144 Hz screen that also has 120, keeps the row). */
+        @Volatile var bfiModes = false
+        /** A rate black frame insertion works at: a whole multiple of 60 Hz from 120 up. */
+        fun bfiRate(hz: Float): Boolean = Math.round(hz).let { it >= 118 && (it % 60).let { r -> r <= 2 || r >= 58 } }
         /** What Frame pacing's Auto plays with on this screen: Steady, less lag at 100 Hz and up, else Lowest lag. */
         val pacingAuto: String get() = if (highRefresh) "timed" else "lowest"
         /** A Frame pacing value with Auto resolved. */
