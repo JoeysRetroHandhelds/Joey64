@@ -32,7 +32,7 @@ package com.joeysretro.joey64.video
  * sides, the largest of Thin 4 / Normal 8 / Wide 12 / Widest 16 that cuts no picture. Many are PAL bars, which the
  * other regions' versions don't have, so these go by the full code with its region letter ([GAMES4], checked first).
  * Protos, betas and demos go by their dump's MD5: some share the retail game's code (GT 64, Road Rash, Frogger 2, Tony
- * Hawk's), and Twintris (homebrew) carries Super Mario 64 USA's NSME.
+ * Hawk's), and Twintris (homebrew) carries Super Mario 64 USA's NSME, which has Thin since 2026-11-28.
  */
 object GameCrop {
     private val GAMES = mapOf(
@@ -160,6 +160,7 @@ object GameCrop {
         "NRSP" to 8, // Star Wars - Rogue Squadron (Europe) (En,Fr,De) (Rev 1)
         "NSAJ" to 12, // Sonic Wings Assault (Japan)
         "NSAP" to 16, // AeroFighters Assault (Europe) (En,Fr,De)
+        "NSME" to 4, // Super Mario 64 (USA) (Joey 2026-11-28: "Yes, Thin"; Twintris carries NSME and goes by MD5)
         "NSMJ" to 4, // Super Mario 64 (Japan) (Rev 3) (Shindou Edition)
         "NT2X" to 16, // Turok 2 - Seeds of Evil (Europe) (En,Fr,Es,It)
         "NTBJ" to 4, // Transformers - Beast Wars Metals 64 (Japan)

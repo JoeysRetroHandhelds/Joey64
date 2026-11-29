@@ -1251,6 +1251,12 @@
       ]
     },
     {
+      "id": "NSM", "crc": "635A2BFF8B022326", "title": "Super Mario 64 (USA)",
+      "settings": [
+        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NSME: this region's every revision and hack; Twintris, which carries NSME, goes by its MD5)", "why": "its border is like Shindou's, which has Thin; the 2026-11-28 regions sheet measured 6 / 5 / 2 / 2 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0975), so Thin cuts no picture; Joey 2026-11-28 \"Yes, Thin\""}
+      ]
+    },
+    {
       "id": "", "md5": "fc32007ba03ff2510020e979c7bdad4f", "title": "Sydney 2000 (Europe) (Proto)",
       "settings": [
         {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt BY_MD5 (this dump only, MD5 fc32007ba03ff2510020e979c7bdad4f)", "why": "a border on both crop-pass shots (7 s and 30 s into the attract scene), and Thin is the largest size that cuts no picture (joey64-notes docs/crop/crop8-sum.tsv, f0992); Joey 2026-11-22 \"Yes, all of them\""}

@@ -38,7 +38,7 @@ class GameCropTest {
         assertEquals(8, GameCrop.of("NABJ", unset))
         assertEquals(8, GameCrop.of("NHOE", unset)) // NHL Blades of Steel '99 (USA) and NHL Pro 99 (Europe) share NHO
         assertEquals(4, GameCrop.of("NHOP", unset))
-        assertNull("Super Mario 64 (USA): Twintris carries its code, so Twintris goes by MD5", GameCrop.lines("NSME", unset))
+        assertEquals("Super Mario 64 (USA): Thin, like Shindou (Joey 2026-11-28)", 4, GameCrop.of("NSME", unset))
         assertEquals(16, GameCrop.of(GameCrop.keyOf("NSME", "a74738d03aca4e51690408d203e86d49"), unset))
         assertEquals(4, GameCrop.of("NSMJ", unset)) // Super Mario 64 (Japan) (Shindou Edition): Thin
     }
@@ -65,8 +65,8 @@ class GameCropTest {
     }
 
     @Test fun otherGamesKeepCropOff() {
-        assertNull(GameCrop.lines("NSME", unset))
-        assertEquals(0, GameCrop.of("NSME", unset))
+        assertNull(GameCrop.lines("NKTE", unset))
+        assertEquals(0, GameCrop.of("NKTE", unset))
         assertEquals(0, GameCrop.of(null, unset))
         assertEquals(0, GameCrop.of("", unset))
     }
@@ -82,7 +82,8 @@ class GameCropTest {
 
     @Test fun theRowShowsTheGamesDefault() {
         assertEquals("Normal (this game's default)", GameCrop.label("CZLE", unset))
-        assertEquals("Off", GameCrop.label("NSME", unset))
+        assertEquals("Off", GameCrop.label("NKTE", unset))
+        assertEquals("Thin (this game's default)", GameCrop.label("NSME", unset))
         assertEquals("Off", GameCrop.label("CZLE", VideoSettings.resolve(mapOf(VideoKey.Crop to "0"), null)))
         assertEquals("Wide", GameCrop.label("NZLP", VideoSettings.resolve(emptyMap(), mapOf(VideoKey.Crop to "12"))))
     }
@@ -103,6 +104,6 @@ class GameCropTest {
         val off = VideoSettings.resolve(mapOf(VideoKey.Crop to "0"), null)
         assertNull(GameCrop.edges("NWRE", off))
         assertEquals(0, GameCrop.of("NWRE", off))
-        assertNull("a game with none", GameCrop.edges("NSME", unset))
+        assertNull("a game with none", GameCrop.edges("NKTE", unset))
     }
 }
