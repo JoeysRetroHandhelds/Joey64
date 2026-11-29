@@ -2810,8 +2810,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val undo = if (save) st.undoSavePending()?.let { u -> slotName(u.slot) + " · " + (u.savedAt?.let { slotDate(it) } ?: "empty") }
                 else if (com.joeysretro.joey64.achievements.RaHardcore.on()) null
                 else st.undoLoadSlot()?.let { "Before " + slotName(it).lowercase() }
+            // The slot the undo is about: the header names it while the undo row has focus (Joey 2026-11-29: "Yes, fix it").
+            val undoSlot = if (undo == null) null else if (save) st.undoSavePending()?.slot else st.undoLoadSlot()
             runOnUiThread {
-                if (menuOpen && overlay?.screen != null) overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Picker(save, views, focus, undo)
+                if (menuOpen && overlay?.screen != null) overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Picker(save, views, focus, undo, undoSlot)
             }
         }
     }

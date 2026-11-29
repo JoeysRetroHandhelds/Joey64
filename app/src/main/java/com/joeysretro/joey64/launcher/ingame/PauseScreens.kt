@@ -62,7 +62,7 @@ sealed interface PauseScreen {
      * The slot picker, for Save state ([save]) or Load state, over [slots] (Auto first, then Slots 1-10). [undo]: the undo
      * row's value under the slots (approved undomenu2 mockup 2026-11-23), null with nothing to undo (no row).
      */
-    data class Picker(val save: Boolean, val slots: List<SlotView>, val focus: Int, val undo: String? = null) : PauseScreen {
+    data class Picker(val save: Boolean, val slots: List<SlotView>, val focus: Int, val undo: String? = null, val undoSlot: Int? = null) : PauseScreen {
         companion object {
             /** The picker's focus on the undo row (no slot has this number). */
             const val UNDO_ROW = -2
@@ -453,8 +453,9 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
                 if (picker.save) "Undo save state" else "Undo load state",
                 value = picker.undo,
                 detail = if (picker.save) "Puts back the save this slot had before." else "Back to where you were before loading",
-                // The header keeps the last slot focused (mockup screen 3): only the hints change.
-                onFocused = { if (it) onFocus(PauseScreen.Picker.UNDO_ROW) },
+                // The header names the slot being undone (Joey 2026-11-29: "Yes, fix it"; mockup screen 3 kept the last slot
+                // passed in the grid, Slot 9 after going down through it). The hints change too.
+                onFocused = { if (it) { picker.undoSlot?.let { s -> focused = s }; onFocus(PauseScreen.Picker.UNDO_ROW) } },
                 onClick = onUndo,
             )
         }
