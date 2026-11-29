@@ -604,6 +604,10 @@ private fun LeaderboardDetail(board: com.joeysretro.joey64.achievements.RaBoard,
         around = com.joeysretro.joey64.achievements.RaLeaderboards.entries(board.id, around = true, count = 5)
         done = true
     }
+    // "Getting the scores…" took the landing; once the rows are there it lands again, on Top 10's first (TV audit 2026-11-29:
+    // Top scores opened with nothing focused, the first press only lit row 1).
+    val landing = LocalFocusLanding.current
+    LaunchedEffect(done) { if (done) landing?.arm() }
     val total = top?.total ?: around?.total
     val now = System.currentTimeMillis()
     Column(Modifier.fillMaxWidth()) {
@@ -624,7 +628,8 @@ private fun LeaderboardDetail(board: com.joeysretro.joey64.achievements.RaBoard,
         com.joeysretro.joey64.launcher.components.TwoColumns(Modifier.fillMaxWidth().padding(top = 10.dp), left = {
             com.joeysretro.joey64.launcher.components.SectionLabel("Top 10")
             val t = top?.entries.orEmpty()
-            if (t.isEmpty()) Empty("No entries yet")
+            // With no rows on either side the words hold focus (else nothing is focused).
+            if (t.isEmpty()) Empty("No entries yet", holdFocus = around?.you == null)
             t.forEachIndexed { i, e -> EntryRow(e, you = top?.userIndex == i, now = now, first = i == 0) }
         }, right = {
             com.joeysretro.joey64.launcher.components.SectionLabel("Around you")
@@ -634,7 +639,8 @@ private fun LeaderboardDetail(board: com.joeysretro.joey64.achievements.RaBoard,
             else {
                 a.entries.forEachIndexed { i, e -> EntryRow(e, you = a.userIndex == i, now = now, first = top?.entries.isNullOrEmpty() && i == 0) }
                 com.joeysretro.joey64.launcher.components.SectionLabel("Your entry")
-                JoeyRow("Best · ${you.display}", detail = "Hardcore · ${SlotDates.label(you.submitted * 1000, now)}", value = rankLine(you, a.total))
+                JoeyRow("Best · ${you.display}", detail = "Hardcore · ${SlotDates.label(you.submitted * 1000, now)}", value = rankLine(you, a.total),
+                    sideways = true)
             }
         })
     }
@@ -644,7 +650,8 @@ private fun LeaderboardDetail(board: com.joeysretro.joey64.achievements.RaBoard,
 @Composable
 private fun EntryRow(e: com.joeysretro.joey64.achievements.RaEntry, you: Boolean, now: Long, first: Boolean) {
     val c = JoeyTheme.colors
-    JoeyRow(e.user, Modifier.initialFocus(first), value = e.display,
+    // sideways: ◀ ▶ cross between Top 10 and Around you (a plain row cancels them; TV audit 2026-11-29).
+    JoeyRow(e.user, Modifier.initialFocus(first), value = e.display, sideways = true,
         detail = if (you) "You · ${SlotDates.label(e.submitted * 1000, now)}" else null,
         leading = {
             Text("${e.rank}", style = JoeyTheme.type.rowBold, color = if (you) c.gold else c.textDim,

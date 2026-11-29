@@ -305,6 +305,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             // Settings › Saves › Import from M64Plus FZ (approved mockup 2026-11-13 screen 7), and the first run's FZ pages.
             var fzAgain by remember { mutableStateOf(false) }
             var fzFirst by remember { mutableStateOf(false) }
+            var fromFz by remember { mutableStateOf(false) }
             var importRow by remember { mutableStateOf("import") }
             var settingsTab by remember { mutableStateOf(com.joeysretro.joey64.launcher.screens.SettingsTab.entries.first()) }
             // A texture pack notification tapped (approved mockup texpacks4): its game's Texture pack row in Settings › Video.
@@ -446,8 +447,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                 !s.setupDone && !s.dataAsked -> com.joeysretro.joey64.launcher.screens.DataFolderStep { scope.launch { store.setDataAsked() } }
                                 // One page offers RetroArch and M64Plus FZ (approved FZ import mockup 2026-11-13); each Done offers the other.
                                 !s.setupDone && !s.importAsked && fzFirst -> com.joeysretro.joey64.launcher.screens.FzImportScreen(fzModel, s.dataFolder, firstRun = true,
-                                    onBack = { fzFirst = false }, onRetroArch = { importModel.restart(); fzFirst = false }) { scope.launch { store.setImportAsked() } }
-                                !s.setupDone && !s.importAsked -> ImportScreen(importModel, s.dataFolder, firstRun = true, onFz = { fzModel.restart(); fzFirst = true }) { scope.launch { store.setImportAsked() } }
+                                    onBack = { fzFirst = false; fromFz = true }, onRetroArch = { importModel.restart(); fzFirst = false; fromFz = false }) { scope.launch { store.setImportAsked() } }
+                                !s.setupDone && !s.importAsked -> ImportScreen(importModel, s.dataFolder, firstRun = true, onFz = { fzModel.restart(); fzFirst = true }, fromFz = fromFz) { scope.launch { store.setImportAsked() } }
                                 // Last, Sign in to RetroAchievements (approved D3 2026-11-11, rasetup1_mock.png); signed in already, it goes straight on.
                                 !s.setupDone -> com.joeysretro.joey64.launcher.screens.RaSetupStep { scope.launch { store.setSetupDone() } }
                                 fzAgain -> {

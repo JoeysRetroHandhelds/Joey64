@@ -67,7 +67,7 @@ import java.time.ZoneId
  */
 @Composable
 fun ImportScreen(model: ImportModel, dataFolder: String?, debugOnly: Boolean = false, firstRun: Boolean = false, onFz: (() -> Unit)? = null,
-                 onDone: () -> Unit) {
+                 fromFz: Boolean = false, onDone: () -> Unit) {
     val step by model.step.collectAsStateWithLifecycle()
     val landing = LocalFocusLanding.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -90,8 +90,9 @@ fun ImportScreen(model: ImportModel, dataFolder: String?, debugOnly: Boolean = f
                 SetupHeading("Copy your saves from another emulator?")
                 SetupBody("Joey64 can copy your N64 saves and save states from RetroArch or M64Plus FZ, so you carry on where you left off.")
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton("From RetroArch", primary = true, modifier = Modifier.initialFocus(), onClick = choose)
-                    JoeyButton("From M64Plus FZ", primary = false, onClick = onFz)
+                    // Back from FZ's pages lands on its button, where the user came from (TV audit 2026-11-29).
+                    JoeyButton("From RetroArch", primary = true, modifier = Modifier.initialFocus(!fromFz), onClick = choose)
+                    JoeyButton("From M64Plus FZ", primary = false, modifier = Modifier.initialFocus(fromFz), onClick = onFz)
                     JoeyButton("Skip", primary = false, onClick = onDone)
                 }
                 if (firstRun) SetupSmall("You can do this later in Settings › Saves.")

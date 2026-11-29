@@ -202,6 +202,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     var drvAlready by remember { mutableStateOf<String?>(null) }
     var drvLand by remember { mutableStateOf<String?>(null) }
     val drvPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        // Cancelled: back on Add a driver…, where the user came from (TV audit 2026-11-29).
+        if (uri == null) drvLand = DRV_ADD_ROW
         if (uri != null) texScope.launch {
             when (val r = withContext(Dispatchers.IO) { com.joeysretro.joey64.video.UserDrivers.add(context, uri) }) {
                 is com.joeysretro.joey64.video.UserDrivers.Result.Added -> { drvAlready = null; drvLand = r.d.value; drvVersion++ }
@@ -265,7 +267,11 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         if (drvLand != null) { kotlinx.coroutines.delay(200); panel.enter() }
     }
     androidx.compose.runtime.LaunchedEffect(texCard, texBack) { if (target != null && !texCard && texBack != null && !panel.isInside) panel.enter() }
-    androidx.compose.runtime.LaunchedEffect(panel.isInside) { if (!panel.isInside && !texCard) texBack = null }
+    androidx.compose.runtime.LaunchedEffect(panel.isInside) {
+        if (!panel.isInside && !texCard) texBack = null
+        // A driver landing is used once (TV audit 2026-11-29: it stayed and every later ▶ landed on the added driver).
+        if (!panel.isInside && drvCard == null && drvBad == null) drvLand = null
+    }
     // Folders picked before queue 5ad: the first time Texture packs is opened (each look), card 2 asks once for each.
     val texLooking = target == null && focused == "tex" && (panel.isInside || texPopup || texAll)
     androidx.compose.runtime.LaunchedEffect(texLooking, tex.old, texCard) {
@@ -306,7 +312,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             } + com.joeysretro.joey64.launcher.components.PanelChoice(ADD_DRIVER,
                 if (drvAdreno.first) ADD_DRIVER_LINE else addDriverOff(drvAdreno.second), enabled = drvAdreno.first, lock = !drvAdreno.first)
             com.joeysretro.joey64.launcher.components.PanelInfo(title, help, choices = rows,
-                landAt = drvLand?.let { l -> chs.indexOfFirst { it.value == l }.takeIf { it >= 0 } }) { i ->
+                landAt = drvLand?.let { l -> if (l == DRV_ADD_ROW) chs.size else chs.indexOfFirst { it.value == l }.takeIf { it >= 0 } }) { i ->
                 drvLand = null
                 when {
                     i == chs.size -> if (drvAdreno.first) pickDriver()
@@ -439,8 +445,6 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             texScope.launch {
                 withContext(Dispatchers.IO) { com.joeysretro.joey64.video.TexPackStore(context).add(l, list); com.joeysretro.joey64.video.TexConvert.kick(context) }
                 texVersion++
-                kotlinx.coroutines.delay(300)
-                if (target != null) panel.enter()
             }
         }) { if (l.old) texOldAsked.add(l.uri); texLook = null; texBackIn() }
         return
@@ -448,7 +452,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     texPackOpen?.let { p ->
         TexPackPopup(tex, p, onDismiss = { texPackOpen = null; texBackIn() }) {
             texPackOpen = null
-            removeTexPack(context, p) { texVersion++; texScope.launch { kotlinx.coroutines.delay(300); if (target != null) panel.enter() } }
+            removeTexPack(context, p) { texVersion++ }
         }
         return
     }
@@ -461,7 +465,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         return
     }
     drvBad?.let { why ->
-        NotADriverCard(why, onAgain = { drvBad = null; pickDriver() }, onDismiss = { drvBad = null; panel.enter() })
+        NotADriverCard(why, onAgain = { drvBad = null; pickDriver() }, onDismiss = { drvBad = null; drvLand = DRV_ADD_ROW; panel.enter() })
         return
     }
     when (val p = popup) {
@@ -907,3 +911,5 @@ private fun LookPopup(current: String, onDismiss: () -> Unit, onPick: (String) -
     }
 }
 
+/** drvLand for the Add a driver… row (not a driver value). */
+private const val DRV_ADD_ROW = "+add"
