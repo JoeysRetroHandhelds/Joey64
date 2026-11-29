@@ -1562,6 +1562,15 @@
       "settings": [
         {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt BY_MD5 (this dump, MD5 40246128052b0aa0fffc7a06a72930f2: it shares code NMGE with Monaco Grand Prix (USA), which has no border)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Thin is the largest size under the smallest border, 6.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0292)"}
       ]
+    },
+    {
+      "id": "NKE", "title": "Knife Edge - Nose Gunner (Europe, Japan, USA)",
+      "settings": [
+        {"what": "synchronous parallel-RDP on every GPU, also in fast-forward (when parallel-RDP is picked in Settings)", "where": "kSyncRdpGames", "why": "async on Mali: black from ~5 s in"}
+      ],
+      "fixed": [
+        {"devices": "Mali (RG 476H, RG477M; Adreno is sync by default)", "what": "the title shows, then ~5 s in the VI goes off (1x1) and the log repeats Unaligned dword write 800cbc84: black for good, the game running at full speed; Europe and USA alike, on the bundled core 3f575ae and with the dynarec fix c44e2d7", "fix": "added to kSyncRdpGames (2026-11-29, local)", "evidence": "scratchpad blk1-gp3 (RG477M, all three copies black), blk1-keA/keB (RG 476H, both cores), blk1-keD (Odin 3 Portal, sync: 640x240, no unaligned writes), blk3-keE (RG 476H, --es opts mupen64plus-parallel-rdp-synchronous=True: USA 640x240, Europe 640x288, none)"}
+      ]
     }
   ]
 }
