@@ -1,4 +1,4 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
   - name: Game compatibility list
     url: https://joeysretrohandhelds.github.io/joey64-data/compat/

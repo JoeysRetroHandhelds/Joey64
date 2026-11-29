@@ -1,0 +1,21 @@
+name: Idea or request
+description: Something Joey64 doesn't do yet that you'd like it to.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you'd like
+      description: What it should do, and where in Joey64 you'd look for it.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What you're trying to do that it would help with. Another emulator that does it well is useful to know.
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: The handheld or phone you play on, e.g. "Retroid Pocket 5".

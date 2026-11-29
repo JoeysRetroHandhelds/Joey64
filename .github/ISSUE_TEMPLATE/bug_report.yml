@@ -34,7 +34,9 @@ body:
       label: Logs
       description: >-
         Settings › About › Share logs makes a zip of the last sessions' logs: your settings and how the games ran.
-        Drag the zip in here.
+        Pick "Save" or a files app in the share menu, then drag the zip in here. Without logs we can't tell what went wrong.
+    validations:
+      required: true
   - type: dropdown
     id: again
     attributes:
