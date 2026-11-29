@@ -557,7 +557,7 @@ private fun NetBlockedRow(label: String) =
  *  - **Getting parallel-RDP going on this device** (screens 1-2): which driver didn't start and which one the game screen
  *    restarts with, the list with each driver's result, and a bar. Nothing to press; B quits to the library.
  *  - **parallel-RDP can't run on this device yet** (3b-3c): every driver failed, so GLideN64; Start with GLideN64, and with
- *    Send reports off also Send what happened, then start (this one report only).
+ *    Send reports off also Send what happened, then start (this one report only). B starts with GLideN64 (Joey 2026-11-29).
  */
 @Composable
 private fun GpuTrialPopup(screen: PauseScreen, actions: PauseActions) {
@@ -587,7 +587,8 @@ private fun GpuTrialPopup(screen: PauseScreen, actions: PauseActions) {
                 Box(Modifier.size(1.dp).initialFocus().clearAndSetSemantics { }.pressable(rememberFocusState().first, onClick = {}))
             }
         }
-        is PauseScreen.GpuNone -> JoeyDialog(onDismiss = {}, hints = listOf(Hint("A", if (screen.reportsOn) "Start" else "Select")), width = 470.dp) {
+        // B = Start with GLideN64, the safe answer (Joey 2026-11-29, TV audit: the card swallowed Back).
+        is PauseScreen.GpuNone -> JoeyDialog(onDismiss = { actions.gpuStart(false) }, hints = listOf(Hint("A", if (screen.reportsOn) "Start" else "Select")), width = 470.dp) {
             Column {
                 PopupTitle(GpuTrialCard.NONE_TITLE)
                 com.joeysretro.joey64.launcher.components.PromptText(buildAnnotatedString {
