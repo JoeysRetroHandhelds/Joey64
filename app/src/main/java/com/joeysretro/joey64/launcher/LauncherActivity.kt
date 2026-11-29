@@ -534,7 +534,18 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             val searchChip by model.searchChipFocused.collectAsStateWithLifecycle()
             // The debug setup pages get the first run's row, not the library's under them.
             val setupShown by model.debugSetup.collectAsStateWithLifecycle()
+            // First run after the ROMs step: Back goes to the previous page (Joey 2026-11-29), so the row says so (Joey:
+            // "Yes, add B Back"); not while saves are copying (Back waits) or on Sign in, where B is Skip (approved D3).
+            val importStep by importModel.step.collectAsStateWithLifecycle()
+            val fzStep by fzModel.step.collectAsStateWithLifecycle()
+            val setupBack = setupShown == null && !s.setupDone && folders.isNotEmpty() && !backToRoms && when {
+                !s.dataAsked -> true
+                !s.importAsked && fzFirst -> (fzStep !is FzStep.Copying)
+                !s.importAsked -> (importStep !is ImportStep.Copying)
+                else -> false
+            }
             HintRow(when {
+                setupBack -> listOf(Hint("A", "Select"), Hint("B", "Back"))
                 !home || setupShown != null -> listOf(Hint("A", "Select"))
                 importAgain || fzAgain -> listOf(Hint("A", "Select"), Hint("B", "Back"))
                 onRail -> listOf(Hint("A", "Open"))
