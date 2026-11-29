@@ -94,6 +94,15 @@ class CheatLists(private val context: Context) {
         ws to fps
     } catch (e: Exception) { null }
 
+    /** Each kept index key's extras ("widescreen", "60fps"), for the library's Has widescreen / Has 60 fps filters (queue
+     *  5aa); empty before the index is downloaded. A flag in the index always has a code Joey64 can run (2026-11-28). */
+    fun extrasByKey(): Map<String, Set<String>> = try {
+        val games = org.json.JSONObject(File(dir, INDEX).readText()).getJSONObject("games")
+        buildMap {
+            for (k in games.keys()) games.getJSONObject(k).optJSONArray("extras")?.let { a -> put(k, (0 until a.length()).map { a.getString(it) }.toSet()) }
+        }
+    } catch (e: Exception) { emptyMap() }
+
     /** The scan's pass: every game's lists fetched ahead, so Cheats opens at once and works offline. */
     suspend fun prefetch(games: Collection<List<String>>) = withContext(Dispatchers.IO) {
         val index = try { index(true) } catch (e: IOException) { JLog.w(TAG, "cheats: no index: $e"); return@withContext } ?: return@withContext

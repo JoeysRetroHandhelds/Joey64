@@ -204,13 +204,43 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** The Library's Search chip has focus: the hint row says A Search. */
     val searchChipFocused = MutableStateFlow(false)
 
-    /** The hint row's right end on a tile that stands for several copies (approved mockup 2A): "Plays USA · 4 versions". */
-    val tileEnd: StateFlow<String?> = combine(focusedTile, arranged) { id, a ->
-        val v = id?.let { a?.versions?.get(it) }?.takeIf { it.plays.id == id } ?: return@combine null
-        val label = versionLabels(v)[v.copies.indexOf(v.plays)]
-        listOfNotNull(label.takeIf { it.isNotEmpty() }?.let { "Plays $it" }, "${v.copies.size} versions")
-            .joinToString(com.joeysretro.joey64.launcher.library.CopyLabels.SEPARATOR)
+    /** The focused tile's game and what it has (queue 5aa, approved mockup widescreen5aa.png): "Widescreen code", "Own
+     *  16:9 mode", "60 fps code", "(WIP)" after a code whose versions are all marked WIP; the 60 fps filter puts its own first. */
+    private val tileExtras = MutableStateFlow<Pair<Long, String?>?>(null)
+
+    /** The hint row's right end on a tile: what it has (5aa), then for one that stands for several copies (approved
+     *  mockup 2A) "Plays USA · 4 versions". */
+    val tileEnd: StateFlow<String?> = combine(focusedTile, arranged, tileExtras) { id, a, ex ->
+        val extras = ex?.takeIf { it.first == id }?.second
+        val v = id?.let { a?.versions?.get(it) }?.takeIf { it.plays.id == id }
+        val versions = v?.let {
+            val label = versionLabels(it)[it.copies.indexOf(it.plays)]
+            listOfNotNull(label.takeIf { l -> l.isNotEmpty() }?.let { l -> "Plays $l" }, "${it.copies.size} versions")
+        }.orEmpty()
+        (listOfNotNull(extras) + versions).takeIf { it.isNotEmpty() }?.joinToString(com.joeysretro.joey64.launcher.library.CopyLabels.SEPARATOR)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** [game]'s part of [tileEnd]: the kept index says which it has, its kept lists whether they're only WIP. */
+    private suspend fun extrasLine(game: LibraryGame, view: com.joeysretro.joey64.launcher.library.LibraryView,
+                                   facts: com.joeysretro.joey64.launcher.library.LibraryFacts): String? {
+        val ex = com.joeysretro.joey64.launcher.library.LibraryViews.extrasOf(game, facts)
+        val own = com.joeysretro.joey64.video.OwnWidescreen.where(game.headerId) != null
+        if (ex.isEmpty() && !own) return null
+        val keys = com.joeysretro.joey64.cheats.CheatLogic.keys(game.headerKey)
+        val x = if (ex.isEmpty()) null else try {
+            cheatLists.sourcesForGame(keys, download = false)?.let { com.joeysretro.joey64.video.GameExtras.from(it, keys.firstOrNull()) }
+        } catch (e: Exception) { JLog.w(TAG, "can't read ${game.title}'s lists: $e"); null }
+        fun wip(vs: List<com.joeysretro.joey64.video.ExtraVersion>?) = if (!vs.isNullOrEmpty() && vs.all { it.wip }) " (WIP)" else ""
+        val ws = when {
+            "widescreen" in ex -> "Widescreen code" + wip(x?.widescreen)
+            own -> "Own 16:9 mode"
+            else -> null
+        }
+        val fps = if ("60fps" in ex) "60 fps code" + wip(x?.fps) else null
+        val fpsFirst = view == com.joeysretro.joey64.launcher.library.LibraryView.Filter(com.joeysretro.joey64.launcher.library.AutoFilter.HasFps)
+        return (if (fpsFirst) listOfNotNull(fps, ws) else listOfNotNull(ws, fps))
+            .joinToString(com.joeysretro.joey64.launcher.library.CopyLabels.SEPARATOR).takeIf { it.isNotEmpty() }
+    }
 
     /** Versions › Select: [copy] is what its game's tile plays from now on (until another copy is played or picked). */
     fun useVersion(copy: LibraryGame, onDone: () -> Unit = {}) {
@@ -296,6 +326,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             listed = com.joeysretro.joey64.launcher.boxart.BoxArtTable.get(app).keys,
             members = db.collectionGames(),
             withSets = com.joeysretro.joey64.achievements.RaGameList.hashes(app).orEmpty(),
+            extras = com.joeysretro.joey64.cheats.CheatLists(app).extrasByKey(),
         )
         if (games) _all.value = db.libraryGames()
         // A collection that's gone (deleted) or renamed: the button follows.
@@ -345,6 +376,13 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     suspend fun nameFree(name: String, except: Long? = null) = name.isNotBlank() && withContext(Dispatchers.IO) { !db.nameTaken(name, except) }
 
     init {
+        viewModelScope.launch {
+            combine(focusedTile, _view, _facts) { id, v, f -> Triple(id, v, f) }.collectLatest { (id, v, f) ->
+                if (id == null || f == null) return@collectLatest
+                val game = _all.value?.firstOrNull { it.id == id } ?: return@collectLatest
+                tileExtras.value = id to withContext(Dispatchers.IO) { extrasLine(game, v, f) }
+            }
+        }
         viewModelScope.launch {
             _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
             try { reloadCollections() } catch (e: Exception) { JLog.e(TAG, "can't read collections" + "\n" + Log.getStackTraceString(e)) }
@@ -873,7 +911,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         if (!settings.settings.first().downloadCheats) return
         val keys = _all.value.orEmpty().mapNotNull { g -> com.joeysretro.joey64.cheats.CheatLogic.keys(g.headerKey).takeIf { it.isNotEmpty() } }
         if (keys.isEmpty()) return
-        cheats = viewModelScope.launch { cheatLists.prefetch(keys) }
+        // The pass may have fetched a new index: the Has widescreen / Has 60 fps filters read it again.
+        cheats = viewModelScope.launch { cheatLists.prefetch(keys); reloadCollections() }
     }
 
     private val _cheatsFor = MutableStateFlow<com.joeysretro.joey64.launcher.screens.CheatsGame?>(null)

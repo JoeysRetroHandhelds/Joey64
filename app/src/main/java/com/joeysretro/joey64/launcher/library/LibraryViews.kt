@@ -13,6 +13,11 @@ enum class AutoFilter(val label: String) {
     NeverPlayed("Never played"),
     /** Games with a RetroAchievements set ([com.joeysretro.joey64.achievements.RaGameList]); listed while signed in. */
     HasAchievements("Has achievements"),
+    /** A widescreen code in the game's cheat lists (the kept index's flags), or a 16:9 mode of its own
+     *  ([com.joeysretro.joey64.video.OwnWidescreen]). Queue 5aa, approved mockup widescreen5aa.png. */
+    HasWidescreen("Has widescreen"),
+    /** A 60 fps code in the game's cheat lists. */
+    HasFps("Has 60 fps"),
 }
 
 /** What the library shows: one at a time, named on the Filter button (blue when it isn't All games). */
@@ -36,6 +41,8 @@ class LibraryFacts(
     val members: Map<Long, Set<Long>>,
     /** RetroAchievements hashes (lower case) of games with achievements; empty until the list is fetched. */
     val withSets: Set<String> = emptySet(),
+    /** The cheat index's key ("CRC1-CRC2-CC" or "CRC1-CRC2") to its extras ("widescreen", "60fps"); empty until it's downloaded. */
+    val extras: Map<String, Set<String>> = emptyMap(),
 )
 
 object LibraryViews {
@@ -74,8 +81,18 @@ object LibraryViews {
             AutoFilter.Hacks -> game.md5 !in facts.listed
             AutoFilter.NeverPlayed -> !game.played
             AutoFilter.HasAchievements -> game.md5.lowercase() in facts.withSets
+            AutoFilter.HasWidescreen -> hasWidescreen(game, facts)
+            AutoFilter.HasFps -> "60fps" in extrasOf(game, facts)
         }
     }
+
+    /** [game]'s extras in the cheat index, under either of its keys. */
+    fun extrasOf(game: LibraryGame, facts: LibraryFacts): Set<String> =
+        com.joeysretro.joey64.cheats.CheatLogic.keys(game.headerKey).flatMapTo(HashSet()) { facts.extras[it].orEmpty() }
+
+    /** A widescreen code, or a 16:9 mode of its own (what Widescreen's "When a game has one" uses). */
+    fun hasWidescreen(game: LibraryGame, facts: LibraryFacts): Boolean =
+        "widescreen" in extrasOf(game, facts) || com.joeysretro.joey64.video.OwnWidescreen.where(game.headerId) != null
 
     /**
      * The most players [game] takes: by its CRC, else by its header's game code (a hack, translation

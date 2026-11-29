@@ -33,8 +33,9 @@ class LibraryViewsTest {
 
     @Test fun countsListFavouritesThenCollectionsThenFilters() {
         val counts = LibraryViews.counts(games, listOf(GameCollection(7, "Party games")), facts)
-        assertEquals(listOf("All games", "Favourites", "Party games", "4 players", "Hacks and translations", "Never played", "Has achievements"), counts.keys.map { it.label })
-        assertEquals(listOf(3, 1, 2, 1, 1, 2, 2), counts.values.toList())
+        assertEquals(listOf("All games", "Favourites", "Party games", "4 players", "Hacks and translations", "Never played", "Has achievements",
+            "Has widescreen", "Has 60 fps"), counts.keys.map { it.label })
+        assertEquals(listOf(3, 1, 2, 1, 1, 2, 2, 0, 0), counts.values.toList())
     }
 
     @Test fun searchMatchesEveryWordAnyCaseWithoutAccents() {
@@ -64,6 +65,23 @@ class LibraryViewsTest {
         assertEquals(1, LibraryViews.playersOf(starRoad, facts))
         assertEquals(null, LibraryViews.playersOf(unknown, facts))
         assertEquals(listOf(9L), LibraryViews.show(listOf(remix, starRoad, unknown), LibraryView.Filter(AutoFilter.FourPlayers), facts).map { it.id })
+    }
+
+    @Test fun widescreenAnd60FpsFromTheIndexAndOwnModes() {
+        // Queue 5aa: the index's extras under either key ("CRC1-CRC2-CC" or "CRC1-CRC2"), or a 16:9 mode of its own.
+        val facts = LibraryFacts(players = emptyMap(), listed = emptySet(), members = emptyMap(), extras = mapOf(
+            "3E5055B6-2E92DA52-45" to setOf("widescreen", "60fps"), // Mario Kart 64 (USA)
+            "AAAAAAAA-BBBBBBBB" to setOf("widescreen"),            // a list with no country
+        ))
+        val mk = LibraryGame(1, "Mario Kart 64", "a".repeat(32), headerKey = "3E5055B6-2E92DA52-45", headerId = "NKTE")
+        val noCountry = LibraryGame(2, "Some game", "b".repeat(32), headerKey = "AAAAAAAA-BBBBBBBB-50")
+        val pd = LibraryGame(3, "Perfect Dark", "c".repeat(32), headerKey = "11111111-22222222-45", headerId = "NPDE")
+        val none = LibraryGame(4, "Snap", "d".repeat(32), headerKey = "CFE2CB31-00000000-45", headerId = "NPFE")
+        val unread = LibraryGame(5, "Not read yet", "e".repeat(32))
+        val all = listOf(mk, noCountry, pd, none, unread)
+        assertEquals(listOf(1L, 2L, 3L), LibraryViews.show(all, LibraryView.Filter(AutoFilter.HasWidescreen), facts).map { it.id })
+        assertEquals(listOf(1L), LibraryViews.show(all, LibraryView.Filter(AutoFilter.HasFps), facts).map { it.id })
+        assertEquals(emptySet<String>(), LibraryViews.extrasOf(unread, facts))
     }
 
     @Test fun viewKeysReadBack() {
