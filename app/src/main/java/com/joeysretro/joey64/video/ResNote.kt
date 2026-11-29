@@ -16,7 +16,8 @@ import java.io.File
  * - A GPU in the middle tier: an Adreno 730-749 (8 Gen 1, 8 Gen 2; Joey 2026-11-17 "If 8 Gen 2 can't run 4x we
  *   should have the same warning ... 2x+sharp as it looks just as good as 4x"; Thor reports 53-57 4x: Mario Tennis
  *   51.3 fps with 320 slow frames in 72 s, Smash 50.8): [GPU4X], with "Use 2x and the Sharp look" in the box
- *   (approved resnote2 mockup A). The 750 isn't measured, so it has none; the Odin 3's 830 holds 4x.
+ *   (approved resnote2 mockup A). The 750 isn't measured, so it has none.
+ * - An Adreno 830 (the Odin 3s): 4x holds full speed, 8x doesn't: [GPU8X] (Joey 2026-11-29, the same box).
  * - None of these: no note.
  *
  * The launcher doesn't open Vulkan, so the GPU comes from what the game screen found at its last start ([remember],
@@ -27,6 +28,9 @@ object ResNote {
     const val GPU = "On this device 2x and higher can run below full speed in heavier games."
     const val RAM = "This device has 2 GB of memory: 4x and 8x may not start, and 2x runs below full speed in most games."
     const val GPU4X = "On this device 4x and higher can run below full speed in heavier games. 2x with the Sharp look is almost as crisp."
+    /** Adreno 830 (Odin 3, Odin 3 Portal; Joey 2026-11-29 "Keep 8x + warning", wording "Yes, that wording"): at 8x 9 of 10
+     *  test games ran under full speed (Majora's Mask 38.8 fps, Perfect Dark 22.2), 4x holds full speed. */
+    const val GPU8X = "On this device 8x runs below full speed in most games. 4x holds full speed."
     const val SHARP_LINK = "Use 2x and the Sharp look"
     /**
      * Settings › Emulation › Run-ahead's note (approved runahead mockup screen 2, Joey 2026-11-17 "Yes, show it"): the
@@ -36,6 +40,9 @@ object ResNote {
 
     /** Run-ahead's note for this device's Resolution [note], or null. */
     fun runAhead(note: String?): String? = if (note == GPU || note == RAM) RUN_AHEAD else null
+
+    /** Whether the GPU of [familyKey] is an Adreno 830 (the only 8xx measured; an 840 or 850 gets no note until measured). */
+    fun gpu830(familyKey: String?): Boolean = familyKey == "adreno830"
 
     /** Whether the GPU of [familyKey] is in the middle tier (8 Gen 1 / 8 Gen 2: 4x slows in heavier games). */
     fun midGpu(familyKey: String?): Boolean {
@@ -67,6 +74,7 @@ object ResNote {
         totalMem in 1..RAM_LIMIT -> RAM
         lowGpu(familyKey) -> GPU
         midGpu(familyKey) -> GPU4X
+        gpu830(familyKey) -> GPU8X
         else -> null
     }
 
