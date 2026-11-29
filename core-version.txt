@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: htc
-commit: 97a28ff0ec3c3a1cf8e58b0390174d8a516be5b7 2026-11-28 19:26:08 -0600 Texture packs: joey64_texpack_htc makes a .hts from a GLideN64 .htc (queue 5ab)
+branch: main
+commit: aff9fa4311419dbbc9919b4fb4d1d055f4af9430 2026-11-29 00:43:50 -0600 Merge wdc5ae: no keep-running RSP resume on cxd4 (queue 5ae)
 uncommitted: none
-built: 2026-11-28 19:25
-md5: 33140993593952bc92816b3d9bcd760d
+built: 2026-11-29 00:39
+md5: 9320f539631c6556ca29c57291a972bf
