@@ -3535,7 +3535,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onWindowFocusChanged(hasFocus)
         // The hotkey button's release goes to whichever window has focus (the menu, the notification
         // shade): let go of it here, or B alone would quit to the library afterwards.
-        if (!hasFocus) { hotkeyHeld = false; fastForwardRelease(); slowMotionRelease(); rewindRelease(); if (!menuOpen) gameSharkButton(false); return }
+        if (!hasFocus) { hotkeyHeld = false; pauseYDown = false; fastForwardRelease(); slowMotionRelease(); rewindRelease(); if (!menuOpen) gameSharkButton(false); return }
         requestUnbufferedJoystick()
         hideSystemBars()
     }
@@ -3805,6 +3805,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun padGone(id: Int) {
+        // A hotkey button + Y whose Y release went with the pad (audit 0.2.9 item 10): never a pause waiting on it.
+        pauseYDown = false
         newPadQueue.removeAll { it.first == id }
         if (newPadShown?.first == id) {
             JLog.i(TAG, "controls: ${newPadShown?.second?.pad?.name} went while its card was up")
@@ -4135,6 +4137,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (inGame && hotkeys.isAlone(HotkeyAction.PauseMenu) && code == hotkeys.keys[HotkeyAction.PauseMenu]) {
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled && !quitting && !menuOpen) openMenu()
             return true
+        }
+        // A fresh Y press while a pause waits on Y's release: that release was lost (the pad dropped or re-enumerated,
+        // AYN's Xbox/Odin switch), so the wait ends and this press is an ordinary one (audit 0.2.9 item 10: its release
+        // opened the menu and the game kept Y held). Hotkey button + Y below sets it again.
+        if (pauseYDown && code == KeyEvent.KEYCODE_BUTTON_Y && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            JLog.i(TAG, "hotkey button + Y: its release never came, the pause wait is dropped")
+            pauseYDown = false
         }
         // Y let go after hotkey button + Y on a pad with no Back (queue 5n).
         if (pauseYDown && code == KeyEvent.KEYCODE_BUTTON_Y && (event.action == KeyEvent.ACTION_UP || event.repeatCount > 0)) {
