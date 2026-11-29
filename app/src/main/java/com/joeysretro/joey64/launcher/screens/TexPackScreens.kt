@@ -214,8 +214,8 @@ private fun gb(bytes: Long): String = if (bytes >= 1L shl 30) String.format(java
  * The All games panel (screen 1): On / Off, then PACK FOLDERS with each folder, PACK FILES with each picked file (queue
  * 5t, mockup texzip5t screen 1), Add a folder and Add a pack file.
  */
-fun texAllPanel(s: TexState, value: String, onSet: (String) -> Unit, onFolder: (TexPackStore.Folder) -> Unit, onAdd: () -> Unit,
-                onAddFile: () -> Unit): PanelInfo {
+fun texAllPanel(s: TexState, value: String, onSet: (String) -> Unit, onFolder: (TexPackStore.Folder, Int) -> Unit, onAdd: () -> Unit,
+                onAddFile: () -> Unit, landAt: Int? = null): PanelInfo {
     val choices = ArrayList<PanelChoice>()
     choices.add(PanelChoice("On", "Every game with a pack uses it.", on = value != "off"))
     choices.add(PanelChoice("Off", "Every game uses its own textures.", on = value == "off"))
@@ -232,11 +232,12 @@ fun texAllPanel(s: TexState, value: String, onSet: (String) -> Unit, onFolder: (
     choices.add(PanelChoice("Add a folder", "HTS packs are read where they are; PNG and HTC packs are converted once.", section = if (listed.isEmpty()) "Pack folders" else null))
     choices.add(PanelChoice("Add a pack file", "A .zip, .7z, .hts or .htc file. A pack inside a .zip or .7z is taken out once."))
     return PanelInfo("Texture packs", "HD textures made for one game, drawn in place of its own. Joey64 reads GLideN64 packs (.hts, .htc, or a folder of PNGs) " +
-        "from folders you pick and finds each game's by its name. parallel-RDP only. Applies when the game next starts.", choices) { i: Int ->
+        "from folders you pick and finds each game's by its name. parallel-RDP only. Applies when the game next starts.", choices,
+        landAt = landAt?.coerceAtMost(choices.lastIndex)) { i: Int ->
         when {
             i == 0 -> onSet("on")
             i == 1 -> onSet("off")
-            i - 2 < listed.size -> onFolder(listed[i - 2])
+            i - 2 < listed.size -> onFolder(listed[i - 2], i)
             i - 2 == listed.size -> onAdd()
             else -> onAddFile()
         }
@@ -317,13 +318,15 @@ private fun TexPictures(context: Context, target: String, p: TexPack) {
 fun TexFolderPopup(s: TexState, folder: TexPackStore.Folder, onDismiss: () -> Unit, onRemove: () -> Unit) {
     val c = JoeyTheme.colors
     var asking by remember { mutableStateOf(false) }
+    // Keep it / B on the question comes back to the Remove row (popup rule F2: back to the row it was opened from).
+    var backToRemove by remember { mutableStateOf(false) }
     val kind = if (TexArchives.isArchive(folder.name)) TexArchives.kind(folder.name) else "." + folder.name.substringAfterLast('.', "file").lowercase()
     val removeRow = if (folder.file) "Remove this file" else "Remove this folder"
     if (asking) {
-        JoeyDialog(onDismiss = { asking = false }, hints = listOf(Hint("A", "Select"), Hint("B", "Back")), width = 470.dp) {
+        JoeyDialog(onDismiss = { backToRemove = true; asking = false }, hints = listOf(Hint("A", "Select"), Hint("B", "Back")), width = 470.dp) {
             Column {
                 PopupTitle("Remove ${folder.name}?", if (folder.file) "The $kind stays where it is. Games stop using it." else "The packs stay in this folder. Games stop using them.")
-                JoeyRow("Keep it", Modifier.initialFocus(true)) { asking = false }
+                JoeyRow("Keep it", Modifier.initialFocus(true)) { backToRemove = true; asking = false }
                 JoeyRow(removeRow) { onRemove() }
             }
         }
@@ -340,7 +343,7 @@ fun TexFolderPopup(s: TexState, folder: TexPackStore.Folder, onDismiss: () -> Un
                 modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 6.dp))
             for ((i, p) in packs.withIndex()) {
                 val game = s.gameFor(p)
-                JoeyRow(p.shown, Modifier.initialFocus(i == 0), detail = texPackLine(s, p, inFile = folder.file), enabled = game != null,
+                JoeyRow(p.shown, Modifier.initialFocus(i == 0 && !backToRemove), detail = texPackLine(s, p, inFile = folder.file), enabled = game != null,
                     trailing = { _ -> Text(game ?: "No game in your library", style = JoeyTheme.type.small,
                         color = if (game != null) c.accent else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }) {}
             }
@@ -349,7 +352,7 @@ fun TexFolderPopup(s: TexState, folder: TexPackStore.Folder, onDismiss: () -> Un
                 packs.any { it.archiveUri != null } -> "The $kind stays where it is. The copy taken out of it is deleted."
                 else -> "The $kind stays where it is."
             }
-            JoeyRow(removeRow, Modifier.initialFocus(packs.isEmpty()), detail = removeDetail) { asking = true }
+            JoeyRow(removeRow, Modifier.initialFocus(packs.isEmpty() || backToRemove), detail = removeDetail) { asking = true }
         }
     }
 }

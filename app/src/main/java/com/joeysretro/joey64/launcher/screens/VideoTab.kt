@@ -178,6 +178,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     }
     var texFolder by remember { mutableStateOf<com.joeysretro.joey64.video.TexPackStore.Folder?>(null) }
     var texPopup by remember { mutableStateOf(false) }
+    // The panel choice a pack folder's or file's popup was opened from: closing the popup lands back on it (queue 5ac;
+    // a pick leaves the panel, so B went to the list's Texture packs row). Cleared once focus leaves the panel again.
+    var texBack by remember { mutableStateOf<Int?>(null) }
     val texPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) { com.joeysretro.joey64.video.TexPackStore(context).addFolder(uri); texVersion++ }
     }
@@ -201,8 +204,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         if (texConverting.isNotEmpty() && withContext(Dispatchers.IO) { com.joeysretro.joey64.video.TexConvert.shouldAsk(context) }) texAsk = true
     }
     val notifyAsk = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
-    val texInfo = if (target == null) texAllPanel(tex, v[VideoKey.TexPack], { set(VideoKey.TexPack, it) }, { texFolder = it }, { texPicker.launch(null) },
-            { texFilePicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/x-7z-compressed", "application/octet-stream")) })
+    val texInfo = if (target == null) texAllPanel(tex, v[VideoKey.TexPack], { set(VideoKey.TexPack, it) }, { f, i -> texBack = i; texFolder = f }, { texPicker.launch(null) },
+            { texFilePicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/x-7z-compressed", "application/octet-stream")) }, texBack)
         else texGamePanel(context, tex, v[VideoKey.TexPack], target) { set(VideoKey.TexPack, it) }
 
     val rowKeys: Map<String, List<VideoKey>> = mapOf(
@@ -223,6 +226,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
 
     // One list with the panel beside it (approved 2026-11-11, setlist_mock.png): Picture, then Look, then Advanced.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
+    androidx.compose.runtime.LaunchedEffect(texFolder == null, texBack) { if (texFolder == null && texBack != null && !panel.isInside) panel.enter() }
+    androidx.compose.runtime.LaunchedEffect(panel.isInside) { if (!panel.isInside && texFolder == null) texBack = null }
     val failedDrivers = remember { failedDrivers(context) }
     val resNote = remember { com.joeysretro.joey64.video.ResNote.of(context) }
     // 8 Gen 2's note: "Use 2x and the Sharp look" sets both (approved resnote2 A, Joey 2026-11-17), hidden once they're set.
