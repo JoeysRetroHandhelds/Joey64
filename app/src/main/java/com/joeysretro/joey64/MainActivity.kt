@@ -1234,7 +1234,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // other pack for the game, the orange pop-up says so (Duo 2026-11-16: it started without a word).
         val gone = choice.startsWith(com.joeysretro.joey64.video.TexPacks.PICK) &&
             index.none { it.id == choice.removePrefix(com.joeysretro.joey64.video.TexPacks.PICK) }
-        if (gone) JLog.w(TAG, "texture packs: the pack picked for $name isn't in the pack folders any more, using Auto's")
+        if (gone) JLog.w(TAG, "texture packs: the pack picked for $name isn't in your packs any more, using Auto's")
         val pick = com.joeysretro.joey64.video.TexPacks.pick(index, name, choice, store::playable) ?: run {
             if (gone) {
                 val p = note("Texture pack not found", "It was removed. Pick another in Settings › Video › Texture pack.")
