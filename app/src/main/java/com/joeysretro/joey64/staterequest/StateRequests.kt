@@ -151,6 +151,26 @@ object StateRequests {
     }
 
     /** The host's ring for [md5] (its stateRingDir). */
+    /** Waits for the ring's meta.json to be renamed into place with a quitAt, up to [maxMs]; the ring then, else null. */
+    private fun awaitQuit(ctx: Context, md5: String, maxMs: Long = 5000): Ring? {
+        val dir = ringDir(ctx, md5)
+        val renamed = java.util.concurrent.LinkedBlockingQueue<Unit>()
+        @Suppress("DEPRECATION")
+        val watch = object : android.os.FileObserver(dir.path, MOVED_TO or CLOSE_WRITE) {
+            override fun onEvent(event: Int, path: String?) { if (path == "meta.json") renamed.offer(Unit) }
+        }
+        watch.startWatching()
+        try {
+            val end = android.os.SystemClock.elapsedRealtime() + maxMs
+            while (true) {
+                // Read after watching starts, so a rename between the first read and the watch isn't missed.
+                ringOf(ctx, md5)?.takeIf { it.quitAt > 0 }?.let { return it }
+                val left = end - android.os.SystemClock.elapsedRealtime()
+                if (left <= 0 || renamed.poll(left, java.util.concurrent.TimeUnit.MILLISECONDS) == null) return null
+            }
+        } finally { watch.stopWatching() }
+    }
+
     fun ringDir(ctx: Context, md5: String) = File(File(File(ctx.filesDir, "states"), "ring"), md5.lowercase())
 
     /**
@@ -203,11 +223,11 @@ object StateRequests {
         val wanted = wanted(ctx)
         if (md5.lowercase() !in wanted) return null
         // The launcher comes back before the game screen has ended its session: meta.json gets its quitAt about 70 ms
-        // after (Thor 2026-11-12, the first end-to-end run asked nothing). Wait up to 5 s for it; a game that crashed
-        // never writes one, and then nothing is asked.
+        // after (Thor 2026-11-12, the first end-to-end run asked nothing). The host renames meta.json into place when
+        // the session ends, so this waits for that rename (a FileObserver, no polling), 5 s at most: a game that
+        // crashed never writes one, and then nothing is asked.
         var ring = ringOf(ctx, md5)
-        var waited = 0
-        while (ring != null && ring.quitAt <= 0 && waited < 5000) { Thread.sleep(250); waited += 250; ring = ringOf(ctx, md5) }
+        if (ring != null && ring.quitAt <= 0) ring = awaitQuit(ctx, md5) ?: ring
         val ask = decide(md5, wanted, prefsOf(ctx, wanted), ring)
         JLog.i(TAG, "state request for $md5: ${if (ask == null) "nothing to ask" else "ask (${ask.wanted.kind}, ${ask.state.path})"}")
         // Nothing to ask: its ring is no use (code audit 4, C-M1).

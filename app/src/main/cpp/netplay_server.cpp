@@ -2,6 +2,7 @@
 #include "netplay_server.h"
 #include "joeylog.h"
 #include "upnp.h"
+#include "host_events.h"
 #include "utf16.h"
 
 #include <arpa/inet.h>
@@ -1055,6 +1056,7 @@ bool start(int port, int players, int delay) {
     g_regMask = 0; g_status = 0;
     g_closing = false;
     g_running = true;
+    HostEvents::bump(HostEvents::RoomServer);
     g_thread = std::thread([room] { room->loop(); });
     NLOGI("netplay server: room open on port %d for %d players, input delay %d%s", port, room->players, room->delay,
           room->adaptive ? " (adaptive)" : "");
@@ -1078,6 +1080,7 @@ void stopLocked() {
         std::this_thread::sleep_for(std::chrono::milliseconds(400));
     }
     if (!g_running.exchange(false)) return;
+    HostEvents::bump(HostEvents::RoomServer);
     if (g_wake[1] >= 0) { char c = 0; (void)!write(g_wake[1], &c, 1); }
     if (g_thread.joinable()) g_thread.join();
     close(g_room->tcp); close(g_room->udp);

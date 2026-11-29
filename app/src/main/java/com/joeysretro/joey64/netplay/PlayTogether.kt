@@ -265,13 +265,17 @@ object PlayTogether {
 
     private suspend fun routerLoop() {
         while (true) {
+            // The count before the read: an answer between the two still wakes the wait below.
+            val seen = NativeBridge.hostEvent(NativeBridge.EVENT_UPNP)
             val (st, outside) = NativeBridge.netplayOutside().split(' ', limit = 2).let { (debugRouterState ?: it.getOrNull(0)?.toIntOrNull() ?: 0) to it.getOrNull(1).orEmpty().trim() }
             val r = when (st) { 1 -> Reach.Looking; 2 -> Reach.Anywhere; 5 -> Reach.SharedAddress; 6 -> Reach.AllPortsTaken; 0 -> Reach.Looking; else -> Reach.RouterSaidNo }
             // The router may give another outside port than the room's own (another room on this network holds it).
             if (r == Reach.Anywhere) outsideCode = RoomCode.encode(outside.substringBeforeLast(':'), outside.substringAfterLast(':').toIntOrNull() ?: hostPort)
             if (r != reach) { reach = r; JLog.i(TAG, "the router: $r" + if (r == Reach.Anywhere) " (${com.joeysretro.joey64.LogMask.addresses(outside)})" else ""); publishHost() }
             if (st != 1 && st != 0) return
-            delay(250)
+            // Woken when the router's answer changes (HostEvents Upnp; closing the room sets it Off), not read every
+            // 250 ms. 60 s at most, so a room closed some other way doesn't keep a thread.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { NativeBridge.waitHostEvent(NativeBridge.EVENT_UPNP, seen + 1, 60_000) }
         }
     }
 
@@ -468,8 +472,15 @@ object PlayTogether {
         scope.launch {
             for ((j, _) in joiners) j.send(LobbyLines.line("START", keys[j]!!))
             val t0 = System.currentTimeMillis()
-            // The game's room server is up when the bridge says this device hosts a room.
-            while (System.currentTimeMillis() - t0 < SERVER_WAIT_MS && NativeBridge.netplayInfo().getOrElse(1) { 0 } == 0) delay(100)
+            // The game's room server is up when the bridge says this device hosts a room: woken when it opens
+            // (HostEvents RoomServer), [SERVER_WAIT_MS] at most.
+            while (NativeBridge.netplayInfo().getOrElse(1) { 0 } == 0) {
+                val seen = NativeBridge.hostEvent(NativeBridge.EVENT_ROOM_SERVER)
+                if (NativeBridge.netplayInfo().getOrElse(1) { 0 } != 0) break
+                val left = SERVER_WAIT_MS - (System.currentTimeMillis() - t0)
+                if (left <= 0) break
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { NativeBridge.waitHostEvent(NativeBridge.EVENT_ROOM_SERVER, seen + 1, left.toInt()) }
+            }
             val up = NativeBridge.netplayInfo().getOrElse(1) { 0 } != 0
             JLog.i(TAG, if (up) "the game's room is open after ${System.currentTimeMillis() - t0} ms: telling the others" else "the game's room didn't open: closing")
             for ((j, slot) in joiners) {

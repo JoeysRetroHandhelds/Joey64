@@ -561,6 +561,15 @@ fun PopupBackButton(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * A popup's rows under its title: they scroll when the card would be taller than the screen (TV audit 2026-11-29: the
+ * GPU driver list at 640x480 ran off the bottom, the focused row out of sight); a short list is as tall as its rows.
+ */
+@Composable
+fun androidx.compose.foundation.layout.ColumnScope.PopupRows(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()), content = content)
+}
+
 /** A popup's title and the grey line under it. */
 @Composable
 fun PopupTitle(title: String, subtitle: String? = null) {

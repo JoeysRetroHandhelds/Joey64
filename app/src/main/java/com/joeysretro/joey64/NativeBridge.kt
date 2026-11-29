@@ -223,6 +223,16 @@ object NativeBridge {
     /** Blocks until the motors on ([rumble]'s bits) are no longer [wasMask], or [timeoutMs] passes; returns them. */
     external fun waitRumble(wasMask: Int, timeoutMs: Int): Int
 
+    /** HostEvents kinds (host_events.h): the host counts each; the app waits for a count instead of polling. */
+    const val EVENT_SLANG = 0
+    const val EVENT_UPNP = 1
+    const val EVENT_ROOM_SERVER = 2
+    const val EVENT_FRAME = 3
+    /** How many of [kind] so far. */
+    external fun hostEvent(kind: Int): Long
+    /** Blocks (off the main thread) until [kind]'s count reaches [until], [timeoutMs] at most; the count then. */
+    external fun waitHostEvent(kind: Int, until: Long, timeoutMs: Int): Long
+
     /**
      * The core's save state (its own data, before RetroArch's wrapping: StateFiles), taken between
      * frames, also while paused. Null if the game isn't running or it took over [timeoutMs].

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -468,7 +469,8 @@ private fun Picture(file: File?, size: Dp) {
     val bmp = rememberBadge(file)
     val shape = RoundedCornerShape(6.dp)
     if (bmp != null) Image(bmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size).clip(shape))
-    else Box(Modifier.size(size).background(c.chip, shape))
+    // An outline, so the empty square still shows on a focused row, whose fill is the same colour (found 2026-11-29).
+    else Box(Modifier.size(size).background(c.chip, shape).border(1.dp, c.border, shape))
 }
 
 @Composable

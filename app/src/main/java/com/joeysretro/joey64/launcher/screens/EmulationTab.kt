@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.PopupRows
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -289,6 +290,7 @@ private fun EmuChoicePopup(k: EmuKey, current: String, autoGives: String?, note:
             if (k == EmuKey.RunAhead) { val ctx = LocalContext.current
                 remember { com.joeysretro.joey64.video.ResNote.runAhead(com.joeysretro.joey64.video.ResNote.of(ctx)) }
                     ?.let { com.joeysretro.joey64.launcher.components.DeviceNote(it) } }
+            PopupRows {
             note?.let { com.joeysretro.joey64.launcher.components.DeviceNote(it) }
             for (ch in EmuChoices.of(k)) {
                 val on = ch.value == current
@@ -296,6 +298,7 @@ private fun EmuChoicePopup(k: EmuKey, current: String, autoGives: String?, note:
                     trailing = if (on) { _ -> PickerTick() } else null) { onPick(ch.value) }
             }
             com.joeysretro.joey64.launcher.components.PopupNote("Applies when the game next starts.")
+            }
         }
     }
 }

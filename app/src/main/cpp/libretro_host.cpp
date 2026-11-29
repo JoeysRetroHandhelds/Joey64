@@ -1,6 +1,7 @@
 // Minimal libretro frontend: dlopen the core, answer environment calls,
 // provide a GLES3 or Vulkan HW render context, and run retro_run on a dedicated thread.
 #include "joeylog.h"
+#include "host_events.h"
 #include <adrenotools/driver.h>
 #include "perf_hint.h"
 #include "gpu_clock_pin.h"
@@ -1112,6 +1113,7 @@ void logStats() {
     static clock::time_point start = clock::now();
     ++g_statRuns;
     ++g_framesRun;
+    HostEvents::bump(HostEvents::Frame);
     double secs = std::chrono::duration<double>(clock::now() - start).count();
     if (secs < 5.0) return;
     char lat[256] = "";
@@ -3269,6 +3271,14 @@ JNIEXPORT void JNICALL JNI(setAudio)(JNIEnv*, jobject, jint volume, jboolean mut
     g_audio.setMix((int)volume, mute, mono);
     g_audio.setLatencyMode(std::clamp((int)latency, 0, 2));
     g_ffSound = std::clamp((int)ffSound, 0, 2);
+}
+
+// HostEvents (host_events.h): the count of one kind so far, and a wait until it reaches [until] (timeoutMs at most).
+JNIEXPORT jlong JNICALL JNI(hostEvent)(JNIEnv*, jobject, jint kind) {
+    return (jlong)HostEvents::seq((HostEvents::Kind)kind);
+}
+JNIEXPORT jlong JNICALL JNI(waitHostEvent)(JNIEnv*, jobject, jint kind, jlong until, jint timeoutMs) {
+    return (jlong)HostEvents::wait((HostEvents::Kind)kind, (uint64_t)until, (int)timeoutMs);
 }
 
 JNIEXPORT jint JNICALL JNI(rumble)(JNIEnv*, jobject) {

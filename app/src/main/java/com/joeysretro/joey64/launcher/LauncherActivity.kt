@@ -208,8 +208,11 @@ class LauncherActivity : ComponentActivity() {
         // signed-in RetroAchievements tab with a made-up account (no sign-in, nothing sent).
         if (com.joeysretro.joey64.BuildConfig.DEBUG) {
             val receiver = object : android.content.BroadcastReceiver() {
-                override fun onReceive(c: android.content.Context, i: android.content.Intent) =
-                    com.joeysretro.joey64.achievements.RaBridge.debugFakeAccount(i.getBooleanExtra("on", true))
+                override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+                    // --ez hold true|false alone: sign-in waits at "Signing in…" and sends nothing.
+                    if (i.hasExtra("hold")) com.joeysretro.joey64.achievements.RaBridge.debugHoldSignIn = i.getBooleanExtra("hold", false)
+                    else com.joeysretro.joey64.achievements.RaBridge.debugFakeAccount(i.getBooleanExtra("on", true))
+                }
             }
             val filter = android.content.IntentFilter("com.joeysretro.joey64.RA_FAKE")
             if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, android.content.Context.RECEIVER_EXPORTED)
@@ -386,14 +389,15 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                     heldPage = runCatching { pageLayer.toImageBitmap() }.getOrNull()
                     model.onOptionsDrawn = { heldPage = null }
                     close()
-                    // Never left up: if the options don't draw (the game went), the library shows after half a second.
-                    delay(500L); heldPage = null; model.onOptionsDrawn = null
+                    // Let go when the options have drawn, or when the library knows they won't (the game went, nothing
+                    // to reopen: LibraryScreen calls optionsDrawn then too), or when the place changes; no timer.
                 }
             }
             // The place whose tab on the bar has focus, null while the bar hasn't: the page's panel shows its help (F5).
             var barPlace by remember { mutableStateOf<RailPlace?>(null) }
             // Cheats opens over the library or Search results (a game's options), and B goes back there; going anywhere on the rail closes it.
             LaunchedEffect(place) {
+                if (heldPage != null && place != RailPlace.Library) { heldPage = null; model.onOptionsDrawn = null }
                 model.closeCheats(); model.closeAchievements(); model.closeGameSettings(); model.closeSaves(); model.closeScreenshots()
                 if (place != RailPlace.Search) model.forgetSearch()
                 // Left Search another way (L1 / R1): the chip's landing is only for B.

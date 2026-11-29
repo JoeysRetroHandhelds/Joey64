@@ -1,8 +1,13 @@
 package com.joeysretro.joey64.launcher.components
 
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -96,6 +101,14 @@ class ListPanelState {
      * back to it. The list's focusRestorer didn't (A8 2026-11-12, Thor: focus went to the tab's first row).
      */
     internal var lastRow: FocusRequester? = null
+    /** The panel is taller than its room (a short screen): a row with no choices can go in to scroll it. */
+    internal var overflows by mutableStateOf(false)
+    /** The focused row steps its value with ◀ ▶ (its hints have "◀▶"): ▶ stays the row's. */
+    internal var rowSteps = false
+    /** The panel itself, focused while reading one with no choices. */
+    internal val reader = FocusRequester()
+    /** Inside to read and scroll (no choices), not to pick. */
+    val canRead get() = wide && info?.pickable != true && overflows && !rowSteps
     /** The panel choice that has focus while [inside] (X on a button's input removes that one). */
     var focusedChoice by mutableStateOf(-1)
         internal set
@@ -106,10 +119,11 @@ class ListPanelState {
 
     /** Into the panel's choices; false on a narrow screen (no panel there: the row opens its popup) or with no choices. */
     fun enter(): Boolean {
-        if (!wide || info?.pickable != true) return false
-        inside = true
-        landing.arm()
-        return true
+        if (wide && info?.pickable == true) { inside = true; landing.arm(); return true }
+        // Short screens (TV audit 2026-11-29, Joey: "Fix the short screen cutoffs"): a panel with lines or a list
+        // under its help and no choices is read by going in and scrolling it with Up / Down.
+        if (canRead) { inside = true; return true }  // the panel takes focus once it's focusable (Panel's effect)
+        return false
     }
 
     internal fun leave() {
@@ -180,10 +194,13 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
     val tracked = Modifier
         .onFocusChanged { state.listFocused = it.hasFocus }
         .onSizeChanged { state.viewport = it.height }
-    LaunchedEffect(inside, hints, wide, info.pickable, state.focusedChoice, info.insideHints, info.enterLabel) {
+    state.rowSteps = hints.any { it.key == "◀▶" }
+    LaunchedEffect(inside, hints, wide, info.pickable, state.focusedChoice, info.insideHints, info.enterLabel, state.overflows) {
         onHints(when {
+            inside && !info.pickable -> listOf(Hint("▲▼", "Scroll"), Hint("◀", "Back to the list"), Hint("B", "Back"))
             inside -> info.insideHints?.invoke(state.focusedChoice) ?: listOf(Hint("A", "Pick"), Hint("◀", "Back to the list"), Hint("B", "Back"))
             wide && info.pickable && hints.none { it.key == "◀▶" } -> hints.take(1) + Hint("▶", info.enterLabel) + hints.drop(1)
+            state.canRead -> (if (hints.firstOrNull()?.key == "A") 1 else 0).let { at -> hints.take(at) + Hint("▶", "More") + hints.drop(at) }
             else -> hints
         })
     }
@@ -202,7 +219,7 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
                 // ▶ on a row with choices goes into them; rows that step with ◀ ▶ have none, so their own handler gets it.
                 val n = e.nativeKeyEvent
                 if (n.keyCode != KeyEvent.KEYCODE_DPAD_RIGHT || state.inside) return@onPreviewKeyEvent false
-                if (n.action == KeyEvent.ACTION_DOWN) state.enter() else info.pickable
+                if (n.action == KeyEvent.ACTION_DOWN) state.enter() else (info.pickable || state.canRead)
             }
             .focusRequester(state.list).focusRestorer().focusGroup()
             .verticalScroll(listScroll)) { androidx.compose.runtime.CompositionLocalProvider(LocalListPanel provides state) { list() } }
@@ -217,6 +234,33 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
     val c = JoeyTheme.colors
     val inside = state.inside
     val shown = info.choices
+    // Lines and a bar under the last choice take no focus, so on a short screen they stayed cut off (TV audit 2026-11-29):
+    // with the last choice focused the panel scrolls to its end, as long as that choice stays in view.
+    val panelScroll = rememberScrollState()
+    // Where the last choice was laid out (-1 until it has been): the scroll runs once it's known, no wait.
+    var lastRowY by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
+    val below = info.lines.isNotEmpty() || info.bottom != null
+    // Only the row's own panel counts (the tab's or place's help is shown while the list hasn't focus).
+    val overflows = panelScroll.maxValue > 0
+    androidx.compose.runtime.SideEffect { if (info === state.info) state.overflows = overflows }
+    val reading = inside && !info.pickable
+    val scrollStep = with(androidx.compose.ui.platform.LocalDensity.current) { 120.dp.toPx() }
+    val panelScope = androidx.compose.runtime.rememberCoroutineScope()
+    // Going in to read: focus moves to the panel once this composition made it focusable.
+    LaunchedEffect(reading) { if (reading && runCatching { state.reader.requestFocus() }.isFailure) state.inside = false }
+    // Back at the top for each row's panel, and on coming back out of one.
+    LaunchedEffect(info.title, inside) { if (!inside) panelScroll.scrollTo(0) }
+    androidx.compose.runtime.LaunchedEffect(inside, state.focusedChoice, shown.size, below, lastRowY) {
+        if (inside && below && lastRowY >= 0 && shown.isNotEmpty() && state.focusedChoice == shown.lastIndex) {
+            // Above the focus's own bring-into-view scroll, which would cancel a plain animateScrollTo; that one
+            // only scrolls while the choice is out of view, and here it stays in view.
+            panelScroll.scroll(androidx.compose.foundation.MutatePriority.PreventUserInput) {
+                var at = panelScroll.value.toFloat()
+                val to = minOf(panelScroll.maxValue, (lastRowY - 8).coerceAtLeast(panelScroll.value)).toFloat()
+                androidx.compose.animation.core.animate(at, to) { v, _ -> scrollBy(v - at); at = v }
+            }
+        }
+    }
     Column(modifier
         .background(c.surface, RoundedCornerShape(10.dp))
         .onPreviewKeyEvent { e ->
@@ -225,10 +269,18 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
             if (n.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || n.keyCode == KeyEvent.KEYCODE_BACK) {
                 if (n.action == KeyEvent.ACTION_DOWN) state.leave()
                 true
+            } else if (reading && (n.keyCode == KeyEvent.KEYCODE_DPAD_UP || n.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) {
+                if (n.action == KeyEvent.ACTION_DOWN)
+                    panelScope.launch { panelScroll.animateScrollBy(if (n.keyCode == KeyEvent.KEYCODE_DPAD_UP) -scrollStep else scrollStep) }
+                true
             } else false
         }
+        .focusRequester(state.reader)
+        .focusProperties { canFocus = reading }
+        .then(if (reading) Modifier.border(2.dp, c.accent, RoundedCornerShape(10.dp)) else Modifier)
+        .focusable(reading)
         .focusGroup()
-        .verticalScroll(rememberScrollState())
+        .verticalScroll(panelScroll)
         .padding(horizontal = 6.dp, vertical = 10.dp)) {
         Text(info.title, style = JoeyTheme.type.popupTitle, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH))
@@ -250,6 +302,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
             JoeyRow(ch.label,
                 Modifier
                     .landFocus(state.landing, enabled = inside && i == firstAt)
+                    .then(if (i == shown.lastIndex) Modifier.onGloballyPositioned { lastRowY = it.positionInParent().y.toInt() } else Modifier)
                     .focusProperties {
                         canFocus = inside
                         if (i == 0 && noteAction == null) up = FocusRequester.Cancel

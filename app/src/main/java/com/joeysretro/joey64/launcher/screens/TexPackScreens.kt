@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import androidx.compose.ui.focus.focusProperties
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -450,7 +451,12 @@ fun TexPacksPopup(info: PanelInfo, onDismiss: () -> Unit) {
     fun row(i: Int) {
         val ch = info.choices[i]
         // sideways: ◀ ▶ move between the two columns (a plain row cancels them).
-        JoeyRow(ch.label, Modifier.initialFocus(i == land), detail = ch.detail, sideways = true,
+        // Down stops at each column's end: with 4+ packs the right column reaches below Add a pack file, and Down there
+        // jumped into it (TV audit 2026-11-29).
+        val end = i == minOf(4, info.choices.size) - 1 || i == info.choices.lastIndex
+        JoeyRow(ch.label, Modifier.initialFocus(i == land)
+            .then(if (end) Modifier.focusProperties { down = androidx.compose.ui.focus.FocusRequester.Cancel } else Modifier),
+            detail = ch.detail, sideways = true,
             trailing = if (ch.on) { _ -> PickerTick() } else ch.value?.let { v -> { _ -> Text(v, style = JoeyTheme.type.body, color = c.textDim) } }) { info.onPick?.invoke(i) }
     }
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Pick"), Hint("B", "Close")), width = 720.dp) {
@@ -490,15 +496,17 @@ internal fun TexPanel(saveName: String, onDone: () -> Unit) {
     var version by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     @Suppress("UNUSED_EXPRESSION") version
     val cur = remember(version) { com.joeysretro.joey64.video.VideoSettings.resolve(store.all(), store.game(saveName))[com.joeysretro.joey64.video.VideoKey.TexPack] }
-    val s by produceState(TexState.EMPTY, saveName) { value = withContext(Dispatchers.IO) { readTexState(context, saveName, rescan = false) } }
-    val info = texGamePanel(context, s, cur, saveName) { v ->
+    // Null until the packs are read: rows drawn from an empty state took the landing first (Auto, or the first pack with None
+    // picked), and the real rows came in under it (TV audit 2026-11-29).
+    val s by produceState<TexState?>(null, saveName) { value = withContext(Dispatchers.IO) { readTexState(context, saveName, rescan = false) } }
+    val info = s?.let { st -> texGamePanel(context, st, cur, saveName) { v ->
         store.saveGame(saveName, (store.game(saveName) ?: emptyMap()) + (com.joeysretro.joey64.video.VideoKey.TexPack to v)); version++
-    }
+    } }
     val c = JoeyTheme.colors
     JoeyDialog(onDismiss = onDone, sidePanel = true, width = 300.dp, hints = listOf(Hint("A", "Pick"), Hint("B", "Done"))) {
         Column {
             PopupTitle("Texture pack", "Game settings › Video · This game")
-            for ((i, ch) in info.choices.withIndex()) {
+            if (info != null) for ((i, ch) in info.choices.withIndex()) {
                 JoeyRow(ch.label, Modifier.initialFocus(ch.on), detail = ch.detail,
                     trailing = if (ch.on) { _ -> PickerTick() } else null) { info.onPick?.invoke(i) }
             }

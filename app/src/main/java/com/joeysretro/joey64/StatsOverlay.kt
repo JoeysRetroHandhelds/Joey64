@@ -73,7 +73,9 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT)).apply {
             gravity = (if (o.corner.top) Gravity.TOP else Gravity.BOTTOM) or (if (o.corner.left) Gravity.START else Gravity.END)
-            x = (4 * dp).toInt(); y = (2 * dp).toInt() // tucked into the corner (Joey, 2026-11-04)
+            // tucked into the corner (Joey, 2026-11-04); on a TV inside the safe area (TV audit 2026-11-29)
+            val safe = com.joeysretro.joey64.launcher.layout.Tv.safePx(activity)
+            x = (4 * dp).toInt() + safe.first; y = (2 * dp).toInt() + safe.second
             token = activity.window.decorView.windowToken
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.PopupRows
 import com.joeysretro.joey64.launcher.components.TwoColumns
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
@@ -1346,10 +1347,10 @@ internal fun ChoicePopup(title: String, subtitle: String?, choices: List<Choice>
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
         Column {
             PopupTitle(title, subtitle)
-            choices.forEachIndexed { i, ch ->
+            PopupRows { choices.forEachIndexed { i, ch ->
                 JoeyRow(ch.label, Modifier.initialFocus(ch.on), value = ch.value, detail = ch.detail, experimental = ch.experimental,
                     enabled = ch.enabled, trailing = if (ch.on) { _ -> Tick() } else null) { if (ch.enabled) onPick(i) }
-            }
+            } }
         }
     }
 }

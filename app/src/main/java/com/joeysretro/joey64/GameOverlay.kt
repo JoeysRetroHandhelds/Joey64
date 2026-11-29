@@ -1,5 +1,6 @@
 package com.joeysretro.joey64
 
+import androidx.compose.foundation.layout.padding
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -296,8 +297,11 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
             PopupSpot.TopRight, PopupSpot.BottomRight -> Alignment.CenterEnd
             else -> Alignment.CenterStart
         }
-        Box(Modifier.fillMaxWidth(), contentAlignment = align) { content() }
+        // On a TV, inside the safe area (TV audit 2026-11-29); the window itself spans the screen.
+        val pad = if (tv) Modifier.padding(horizontal = com.joeysretro.joey64.launcher.layout.Tv.SAFE_SIDES, vertical = com.joeysretro.joey64.launcher.layout.Tv.SAFE_ENDS) else Modifier
+        Box(Modifier.fillMaxWidth().then(pad), contentAlignment = align) { content() }
     }
+    private val tv by lazy { com.joeysretro.joey64.launcher.layout.Tv.isTv(activity) }
 
     /**
      * Adds [v]'s panel window at [spot], or moves it there when the setting changed since. Null when

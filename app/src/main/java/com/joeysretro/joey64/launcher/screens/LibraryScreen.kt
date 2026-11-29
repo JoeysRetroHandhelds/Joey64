@@ -308,6 +308,8 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
     var focusedGame by remember { mutableStateOf<LibraryGame?>(null) }
     // B on a game's page opened from its options opens them again on that row (A8); the grid is made again under them.
     val optionsBack = remember { model.takeOptionsBack() }
+    // No options to open again: the page picture the launcher holds over the library can go now (A8).
+    if (optionsBack == null) androidx.compose.runtime.SideEffect { model.optionsDrawn() }
     var popup by remember { mutableStateOf(optionsBack?.let { it.first to GamePopup.Options }) }
     var backRow by remember { mutableStateOf(optionsBack?.second) }
     // The same for a popup over the library (a game's Netplay): B there opens the options again on its row.
@@ -349,7 +351,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
     }
     popup?.let { (id, which) ->
         val g = list.firstOrNull { it.id == id } ?: model.games.value?.firstOrNull { it.id == id }
-        if (g == null) popup = null
+        if (g == null) { popup = null; androidx.compose.runtime.SideEffect { model.optionsDrawn() } }
         else GamePopups(g, which, model,
             onPopup = { next ->
                 popup = next?.let { id to it }

@@ -158,14 +158,18 @@ private fun SignInPopup(onDismiss: () -> Unit) {
     val busyFocus = remember { FocusRequester() }
     val busy = state == RaBridge.SignInState.Busy
     LaunchedEffect(Unit) { RaBridge.clearSignInError() }
-    LaunchedEffect(state) {
-        if (state == RaBridge.SignInState.Wrong) { password = ""; passwordFocus.requestFocus() }
-        if (state == RaBridge.SignInState.Busy) runCatching { busyFocus.requestFocus() }
-    }
     fun submit() { if (!busy && user.isNotBlank() && password.isNotEmpty()) RaBridge.signIn(user, password) }
     fun close() { RaBridge.cancelSignIn(); onDismiss() }
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     val keyboardUp = androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible
+    LaunchedEffect(state) {
+        if (state == RaBridge.SignInState.Wrong) { password = ""; passwordFocus.requestFocus() }
+    }
+    // "Signing in…" is drawn only once the keyboard is down: the keyboard's Done signs in with it still up (TV audit
+    // 2026-11-29: the request ran then, failed in the runCatching, and nothing was focused).
+    LaunchedEffect(state, keyboardUp) {
+        if (state == RaBridge.SignInState.Busy && !keyboardUp) { androidx.compose.runtime.withFrameNanos { }; runCatching { busyFocus.requestFocus() } }
+    }
 
     JoeyDialog(
         onDismiss = ::close,
@@ -246,9 +250,14 @@ fun RaSetupStep(debugOnly: Boolean = false, onDone: () -> Unit) {
     val landing = com.joeysretro.joey64.launcher.components.LocalFocusLanding.current
     LaunchedEffect(Unit) { RaBridge.clearSignInError(); landing?.arm() }
     LaunchedEffect(account) { if (account != null && !debugOnly) onDone() }
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    val keyboardUp = androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible
     LaunchedEffect(state, fakeWrong) {
         if (state == RaBridge.SignInState.Wrong || fakeWrong) { password = ""; runCatching { passwordFocus.requestFocus() } }
-        if (state == RaBridge.SignInState.Busy) runCatching { busyFocus.requestFocus() }
+    }
+    // As the Settings popup: the busy stop is there only once the keyboard is down.
+    LaunchedEffect(state, keyboardUp) {
+        if (state == RaBridge.SignInState.Busy && !keyboardUp) { androidx.compose.runtime.withFrameNanos { }; runCatching { busyFocus.requestFocus() } }
     }
     fun submit() {
         if (busy || user.isBlank() || password.isEmpty()) return
@@ -256,8 +265,6 @@ fun RaSetupStep(debugOnly: Boolean = false, onDone: () -> Unit) {
     }
     fun skip() { RaBridge.cancelSignIn(); onDone() }
     androidx.activity.compose.BackHandler { if (busy) RaBridge.cancelSignIn() else skip() }
-    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    val keyboardUp = androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible
 
     com.joeysretro.joey64.launcher.components.SetupPage {
         com.joeysretro.joey64.launcher.components.SetupHeading("Sign in to RetroAchievements")

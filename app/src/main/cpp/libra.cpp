@@ -1,5 +1,6 @@
 #include "libra.h"
 #include "joeylog.h"
+#include "host_events.h"
 #include <EGL/egl.h>
 #include <dlfcn.h>
 #include <cstdlib>
@@ -62,6 +63,7 @@ void setStatus(const std::string& path, const std::string& status) {
     auto& s = Libra::setting();
     std::lock_guard<std::mutex> lk(s.m);
     s.status = status; s.statusPath = path;
+    HostEvents::bump(HostEvents::Slang);
 }
 
 std::vector<std::pair<std::string, float>> currentParams() {

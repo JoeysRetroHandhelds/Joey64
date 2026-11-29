@@ -2,6 +2,7 @@
 // miniupnpc 2.3.3 (BSD-3-Clause, third_party/miniupnpc), as M64Plus AE does for its rooms.
 #include "upnp.h"
 #include "joeylog.h"
+#include "host_events.h"
 
 #include "miniupnpc.h"
 #include "upnpcommands.h"
@@ -32,6 +33,8 @@ std::condition_variable g_cv;
 bool g_run = false;
 int g_port = 0; // the port asked for while g_run
 std::atomic<int> g_state{Off};
+// Every change goes through here, so the app's wait on HostEvents::Upnp sees it.
+void setState(int v) { if (g_state.exchange(v) != v) HostEvents::bump(HostEvents::Upnp); }
 std::string g_outside;
 // Short, so a room that crashed (no close) frees its outside port soon: another room on this network may want it.
 constexpr int kLeaseSeconds = 120;
@@ -141,7 +144,7 @@ void work(int port) {
                 }
                 if (viaNatpmp) {
                     { std::lock_guard<std::mutex> lk(g_mutex); g_outside = std::string(ext) + ":" + extStr; }
-                    g_state = isPrivate(resp.pnu.publicaddress.addr) ? DoubleNat : Open;
+                    setState(isPrivate(resp.pnu.publicaddress.addr) ? DoubleNat : Open);
                 }
             }
             if (!viaNatpmp) { closenatpmp(&np); np.s = -1; }
@@ -186,20 +189,20 @@ void work(int port) {
             r = addBoth();
         }
         if (r == 718) {
-            g_state = AllTaken;
+            setState(AllTaken);
             ULOGI("netplay: UPnP: every outside port a room code can hold (%d-%d) is held by other rooms", kCodeBase, kCodeBase + kCodePorts - 1);
         } else if (r == UPNPCOMMAND_SUCCESS) {
             char ext[64] = "";
             if (UPNP_GetExternalIPAddress(urls.controlURL, data.first.servicetype, ext) != UPNPCOMMAND_SUCCESS || !*ext)
                 snprintf(ext, sizeof ext, "%s", wan);
             { std::lock_guard<std::mutex> lk(g_mutex); g_outside = std::string(ext) + ":" + extStr; }
-            g_state = igd == UPNP_PRIVATEIP_IGD ? DoubleNat : Open;
+            setState(igd == UPNP_PRIVATEIP_IGD ? DoubleNat : Open);
         } else {
-            g_state = Refused;
+            setState(Refused);
             ULOGI("netplay: UPnP: the router refused port %d: %s (%d)", port, strupnperror(r) ? strupnperror(r) : "?", r);
         }
     } else {
-        g_state = NoRouter;
+        setState(NoRouter);
     }
     long ms = (long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
     ULOGI("netplay: %s: %s (router answer %d, this device %s, outside %s) in %ld ms", viaNatpmp ? "NAT-PMP" : "UPnP",
@@ -267,7 +270,7 @@ void closeNow() {
     { std::lock_guard<std::mutex> lk(g_mutex); g_run = false; }
     g_cv.notify_all();
     if (g_thread.joinable()) g_thread.join();
-    g_state = Off;
+    setState(Off);
     std::lock_guard<std::mutex> lk(g_mutex); g_outside.clear();
 }
 
@@ -277,7 +280,7 @@ void openNow(int port) {
     { std::lock_guard<std::mutex> lk(g_mutex); if (g_run && g_port == port) return; }
     closeNow();
     { std::lock_guard<std::mutex> lk(g_mutex); g_run = true; g_port = port; g_outside.clear(); }
-    g_state = Looking;
+    setState(Looking);
     g_thread = std::thread(work, port);
 }
 } // namespace
@@ -286,7 +289,7 @@ void open(int port) { post([port] { openNow(port); }); }
 
 // Off at once, so a new room's router line doesn't read the old room's mapping while this one is still being removed.
 void close() {
-    g_state = Off;
+    setState(Off);
     { std::lock_guard<std::mutex> lk(g_mutex); g_outside.clear(); }
     post([] { closeNow(); });
 }

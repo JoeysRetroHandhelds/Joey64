@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.PopupRows
 import com.joeysretro.joey64.launcher.components.TwoColumns
 import android.content.Context
 import android.graphics.Bitmap
@@ -264,7 +265,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val texCard = texPackOpen != null || texLook != null
     // A driver just added (or one already there): the panel opens on it.
     androidx.compose.runtime.LaunchedEffect(drvVersion, drvLand) {
-        if (drvLand != null) { kotlinx.coroutines.delay(200); panel.enter() }
+        if (drvLand != null) panel.enter()
     }
     androidx.compose.runtime.LaunchedEffect(texCard, texBack) { if (target != null && !texCard && texBack != null && !panel.isInside) panel.enter() }
     androidx.compose.runtime.LaunchedEffect(panel.isInside) {
@@ -470,11 +471,15 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     }
     when (val p = popup) {
         null -> {}
-        is VPopup.Choice -> ChoicePopup(p.key, v[p.key], sub = p.row?.let { describe(it, v).second },
-            onAddDriver = if (drvAdreno.first) { { popup = p.back; pickDriver() } } else null, addDriverOff = drvAdreno.second,
-            onUserDriver = { value -> popup = p.back; drvCard = userDrivers.firstOrNull { it.value == value } },
+        // Keyed by the driver landing: back from the picker or a card, the popup opens again on the added or picked driver.
+        is VPopup.Choice -> androidx.compose.runtime.key(if (p.key == VideoKey.Driver) "$drvLand|$drvVersion" else "") { ChoicePopup(p.key, v[p.key], sub = p.row?.let { describe(it, v).second },
+            land = if (p.key == VideoKey.Driver) drvLand else null, already = if (p.key == VideoKey.Driver) drvAlready else null,
+            // The choices stay open under the picker and the driver card (narrow screens; TV audit 2026-11-29: they closed and
+            // B from the card landed on the list row), as Texture packs' popup does.
+            onAddDriver = if (drvAdreno.first) { { pickDriver() } } else null, addDriverOff = drvAdreno.second,
+            onUserDriver = { value -> drvCard = userDrivers.firstOrNull { it.value == value } },
             noteAction = if (p.key == VideoKey.Resolution) sharpLink?.let { (l, act) -> l to { act(); popup = p.back } } else null,
-            onDismiss = { popup = p.back }) { set(p.key, it); popup = p.back }
+            onDismiss = { popup = p.back; drvLand = null }) { set(p.key, it); popup = p.back; drvLand = null } }
         VPopup.Crop -> CropPopup(com.joeysretro.joey64.video.GameCrop.of(gameCode, v), target ?: "Global",
             trim = v.on(VideoKey.Trim), onTrim = { set(VideoKey.Trim, if (it) "on" else "off") }, onDismiss = { popup = null }) { set(VideoKey.Crop, it.toString()) }
         VPopup.Colour -> ColourPopup(context, v, onDismiss = { popup = null }, onSet = { k, n -> set(k, n) },
@@ -634,7 +639,7 @@ private fun ExtraPopup(title: String, subtitle: String?, options: List<ExtraOpti
 @Composable
 private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteAction: Pair<String, () -> Unit>? = null,
                         onAddDriver: (() -> Unit)? = null, addDriverOff: String? = null, onUserDriver: ((String) -> Unit)? = null,
-                        onDismiss: () -> Unit, onPick: (String) -> Unit) {
+                        land: String? = null, already: String? = null, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val choices = VideoChoices.of(k)
     val failed = if (k == VideoKey.Driver) failedDrivers(LocalContext.current) else emptyMap()
     val tried = if (k == VideoKey.Driver) speedTried(LocalContext.current) else emptyList()
@@ -644,6 +649,7 @@ private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteA
             if (k == VideoKey.Resolution) { val ctx = LocalContext.current; remember { com.joeysretro.joey64.video.ResNote.of(ctx) }?.let { DeviceNote(it, action = noteAction?.let { (l, act) -> { JoeyRow(l,
                 trailing = { _ -> androidx.compose.material3.Text("›", style = com.joeysretro.joey64.launcher.theme.JoeyTheme.type.row,
                     color = com.joeysretro.joey64.launcher.theme.JoeyTheme.colors.textDim) }) { act() } } }) } }
+            PopupRows {
             for (ch in choices) {
                 val on = ch.value == current
                 val bad = com.joeysretro.joey64.GpuRules.failedLabel(failed[ch.value])
@@ -651,13 +657,16 @@ private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteA
                 val user = k == VideoKey.Driver && ch.value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX)
                 if (user && choices.first { it.value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) } == ch)
                     com.joeysretro.joey64.launcher.components.SectionLabel("Added by you")
-                JoeyRow(ch.label, Modifier.initialFocus(on), detail = bad ?: fastest ?: ch.detail, detailWarn = bad != null, experimental = ch.experimental,
+                val lands = if (land != null && land != DRV_ADD_ROW && choices.any { it.value == land }) ch.value == land else on && land != DRV_ADD_ROW
+                JoeyRow(ch.label, Modifier.initialFocus(lands), detail = bad ?: (if (user && ch.value == already) "Already added" else null) ?: fastest ?: ch.detail,
+                    detailWarn = bad != null, experimental = ch.experimental,
                     value = if (user && !on) "added" else null,
                     trailing = if (on) { _ -> PickerTick() } else null) { if (user && onUserDriver != null) onUserDriver(ch.value) else onPick(ch.value) }
             }
             // Queue 5k: Add a driver…, always last; greyed with a lock off Adreno (screen 6).
-            if (k == VideoKey.Driver) JoeyRow(ADD_DRIVER, detail = if (onAddDriver != null) ADD_DRIVER_LINE else addDriverOff(addDriverOff),
+            if (k == VideoKey.Driver) JoeyRow(ADD_DRIVER, Modifier.initialFocus(land == DRV_ADD_ROW), detail = if (onAddDriver != null) ADD_DRIVER_LINE else addDriverOff(addDriverOff),
                 enabled = onAddDriver != null, lock = onAddDriver == null) { onAddDriver?.invoke() }
+            }
         }
     }
 }

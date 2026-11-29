@@ -50,7 +50,8 @@ class NetChip(private val activity: Activity, private val wm: WindowManager) {
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT).apply {
             gravity = (if (bottom) Gravity.BOTTOM else Gravity.TOP) or Gravity.END
-            x = (8 * dp).toInt(); y = (10 * dp).toInt()
+            val safe = com.joeysretro.joey64.launcher.layout.Tv.safePx(activity)   // a TV's safe area (TV audit 2026-11-29)
+            x = (8 * dp).toInt() + safe.first; y = (10 * dp).toInt() + safe.second
             token = activity.window.decorView.windowToken
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }

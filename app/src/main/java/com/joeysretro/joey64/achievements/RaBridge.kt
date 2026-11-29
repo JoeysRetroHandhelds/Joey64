@@ -122,6 +122,8 @@ object RaBridge {
     fun signIn(user: String, password: String) {
         JLog.i(TAG, "signing in (password)")
         _signIn.value = SignInState.Busy
+        // Debug builds (RA_FAKE --ez hold true): stays at "Signing in…" and sends nothing, for focus checks.
+        if (com.joeysretro.joey64.BuildConfig.DEBUG && debugHoldSignIn) { JLog.i(TAG, "sign-in held (debug)"); return }
         login = Login.Password
         loginWithPassword(user.trim(), password)
     }
@@ -131,6 +133,9 @@ object RaBridge {
         if (_signIn.value == SignInState.Busy) login = Login.Cancelled
         _signIn.value = SignInState.Idle
     }
+
+    /** Debug builds (RA_FAKE --ez hold true): sign-in waits at Busy without sending anything. */
+    @Volatile var debugHoldSignIn = false
 
     /** Debug builds (RA_EVENT --ez expired): as if the kept sign-in were refused, without touching the account. */
     fun debugExpired(on: Boolean) { _expired.value = on }

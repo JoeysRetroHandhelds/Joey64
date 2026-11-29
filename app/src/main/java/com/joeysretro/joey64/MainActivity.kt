@@ -1719,22 +1719,34 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (err != null) { slangFailed(value, err); return@runOnUiThread }
                 NativeBridge.setSlang(file.path, names, values)
                 NativeBridge.showAgain()
-                if (newPreset) checkSlang(value, file.path, 0)
+                if (newPreset) checkSlang(value, file.path)
             }
         }
     }
 
-    /** Polls the host's word on [path] (its chain is made at the next frame drawn) for up to 5 s. */
-    private fun checkSlang(value: String, path: String, tries: Int) {
-        window.decorView.postDelayed({
-            if (destroyed || slangKey?.substringBefore('|') != value) return@postDelayed
-            val st = NativeBridge.slangStatus().split('\n', limit = 3)
-            when {
-                st.size >= 2 && st[1] == path && st[0] == "ok" -> com.joeysretro.joey64.video.SlangStore(this).loaded(value)
-                st.size >= 3 && st[1] == path && st[0] == "error" -> slangFailed(value, st[2])
-                tries < 20 -> checkSlang(value, path, tries + 1)
+    /**
+     * Waits for the host's word on [path] (its chain is made at the next frame drawn; the host signals it,
+     * HostEvents Slang), 5 s at most, on its own thread; the answer is handled on the main thread.
+     */
+    private fun checkSlang(value: String, path: String) {
+        Thread({
+            val end = android.os.SystemClock.elapsedRealtime() + 5000
+            while (true) {
+                // The count first, then the status: a chain made between the two still wakes the wait.
+                val seen = NativeBridge.hostEvent(NativeBridge.EVENT_SLANG)
+                val st = NativeBridge.slangStatus().split('\n', limit = 3)
+                if (st.size >= 2 && st[1] == path && (st[0] == "ok" || (st[0] == "error" && st.size >= 3))) {
+                    runOnUiThread {
+                        if (destroyed || slangKey?.substringBefore('|') != value) return@runOnUiThread
+                        if (st[0] == "ok") com.joeysretro.joey64.video.SlangStore(this).loaded(value) else slangFailed(value, st[2])
+                    }
+                    return@Thread
+                }
+                val left = end - android.os.SystemClock.elapsedRealtime()
+                if (left <= 0 || destroyed) return@Thread
+                NativeBridge.waitHostEvent(NativeBridge.EVENT_SLANG, seen + 1, left.toInt())
             }
-        }, 250)
+        }, "joey64-slang").start()
     }
 
     private fun slangFailed(value: String, message: String) {
@@ -3239,7 +3251,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.i(TAG, "Hardcore: pause held for $wait frames")
         val r = Runnable { pauseHeld = null; if (!destroyed && !pauseHeldBack(retry)) retry() }
         pauseHeld = r
-        fpsHandler.postDelayed(r, wait * 17L)
+        // Those frames counted as the host runs them (HostEvents Frame), not guessed as 17 ms each; 10 s at most, for
+        // a game that stops running frames (then rc_client is asked again).
+        val until = NativeBridge.hostEvent(NativeBridge.EVENT_FRAME) + wait
+        Thread({ NativeBridge.waitHostEvent(NativeBridge.EVENT_FRAME, until, 10_000); fpsHandler.post(r) }, "joey64-pausehold").start()
         return true
     }
     private var pauseHeld: Runnable? = null

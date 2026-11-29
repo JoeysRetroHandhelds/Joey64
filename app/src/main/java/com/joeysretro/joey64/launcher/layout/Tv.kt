@@ -55,6 +55,16 @@ object Tv {
     /** Android TV's overscan-safe margins: 5% in from each edge of a 960 x 540 dp screen. */
     val SAFE_SIDES = 48.dp
     val SAFE_ENDS = 27.dp
+
+    /**
+     * The safe area in pixels for the game's panel windows (pop-ups, badges, stats, the netplay chip), sides and ends;
+     * 0, 0 off a TV (TV audit 2026-11-29: those windows sat in the overscan zone a TV can cut off).
+     */
+    fun safePx(ctx: Context): Pair<Int, Int> {
+        if (!isTv(ctx)) return 0 to 0
+        val d = ctx.resources.displayMetrics.density
+        return (SAFE_SIDES.value * d).toInt() to (SAFE_ENDS.value * d).toInt()
+    }
 }
 
 /** On a TV, [content] inside the safe area, the edges [edge] (mockup screen 4); elsewhere just [content]. */
