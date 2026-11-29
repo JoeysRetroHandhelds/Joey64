@@ -4477,6 +4477,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         val (aw, ah) = com.joeysretro.joey64.video.VideoApply.aspect(video, extrasOn.shape)
                         NativeBridge.setDisplay(aw, ah, video.on(com.joeysretro.joey64.video.VideoKey.Integer), i.getStringExtra("what") == "bfi-on")
                     }
+                    // A live pak swap as the Paks card makes one (5a): --ei player 1-4 --es pak memory|rumble|none, nothing saved.
+                    "pak" -> NativeBridge.setOptionsLive(arrayOf("mupen64plus-pak${i.getIntExtra("player", 1)}"), arrayOf(i.getStringExtra("pak") ?: "memory"))
                     // The netplay cards without a room (F2 step 2 checks): another player's menu is open, the games are
                     // out of step, a player left. Their room-only buttons (Leave) quit to the library as in a room.
                     "net-paused" -> overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.NetPaused(2, i.getStringExtra("name") ?: "Sam")
