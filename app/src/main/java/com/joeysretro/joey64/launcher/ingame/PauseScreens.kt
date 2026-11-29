@@ -588,7 +588,7 @@ private fun GpuTrialPopup(screen: PauseScreen, actions: PauseActions) {
             }
         }
         // B = Start with GLideN64, the safe answer (Joey 2026-11-29, TV audit: the card swallowed Back).
-        is PauseScreen.GpuNone -> JoeyDialog(onDismiss = { actions.gpuStart(false) }, hints = listOf(Hint("A", if (screen.reportsOn) "Start" else "Select")), width = 470.dp) {
+        is PauseScreen.GpuNone -> JoeyDialog(onDismiss = { actions.gpuStart(false) }, hints = listOf(Hint("A", if (screen.reportsOn) "Start" else "Select"), Hint("B", "Start")), width = 470.dp) {
             Column {
                 PopupTitle(GpuTrialCard.NONE_TITLE)
                 com.joeysretro.joey64.launcher.components.PromptText(buildAnnotatedString {

@@ -544,8 +544,11 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                 !s.importAsked -> (importStep !is ImportStep.Copying)
                 else -> false
             }
+            // Sign in to RetroAchievements: B is Skip (approved D3), and the row says so (Joey 2026-11-29, "Yes, both").
+            val setupSkip = setupShown == null && !s.setupDone && folders.isNotEmpty() && !backToRoms && s.dataAsked && s.importAsked
             HintRow(when {
                 setupBack -> listOf(Hint("A", "Select"), Hint("B", "Back"))
+                setupSkip -> listOf(Hint("A", "Select"), Hint("B", "Skip"))
                 !home || setupShown != null -> listOf(Hint("A", "Select"))
                 importAgain || fzAgain -> listOf(Hint("A", "Select"), Hint("B", "Back"))
                 onRail -> listOf(Hint("A", "Open"))
