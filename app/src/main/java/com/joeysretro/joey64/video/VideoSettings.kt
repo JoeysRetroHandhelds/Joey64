@@ -54,7 +54,8 @@ enum class VideoKey(val key: String, private val base: String) {
     Bfi("bfi", "off"),
     Renderer("renderer", "auto"),
     Driver("driver", "auto"),
-    Pacing("pacing", "lowest"),
+    /** "auto" (queue 5l, approved mockup pacingauto 2026-11-28): [VideoKey.pacingAuto] at each game start. */
+    Pacing("pacing", "auto"),
     // "auto" (Look Auto, the default since 2026-11-17, Joey: "Yes" to Sharp when upscaled): off at 2x and up, on at
     // Native (1x); [VideoSettings.filterOn] / [VideoApply.of] resolve it. "on" / "off" are a pick (Original, Sharp, a row).
     ViAa("vi_aa", "auto"),
@@ -76,18 +77,24 @@ enum class VideoKey(val key: String, private val base: String) {
     TexPack("texpack", "on");
 
     /**
-     * The value a row has when nobody set it. Frame pacing is Steady on a screen running at 120 Hz (Joey 2026-11-15:
+     * The value a row has when nobody set it. Frame pacing's Auto (queue 5l) picks [pacingAuto]: Steady on a screen running at 120 Hz (Joey 2026-11-15:
      * RG477M, Paper Mario at 30 fps: Lowest lag showed 9-14% of frames for 3 refreshes instead of 4, Steady none,
      * at the same poll-to-display, 19-33 ms); 60 Hz screens keep Lowest lag (Steady costs 8-16 ms there).
      * Since 0.2.8 the 120 Hz default is Steady, less lag (Joey 2026-11-25, "Yes, with limit 8": 22/22 short compat on all
      * four 120 Hz devices; 10 minutes of DK64 upscaled 191 -> 13, 21 -> 0, 131 -> 1 stutters; Odin 2 Portal Smash 4x
      * 56.6 -> 60.3 fps; 0-9 ms more lag), with a 40 ms audio start (audio_out.cpp) and 8 missed slots allowed (vk_context.cpp).
      */
-    val default: String get() = if (this == Pacing && highRefresh) "timed" else base
+    val default: String get() = base
 
     companion object {
         /** The screen runs at 100 Hz or more (set by [ScreenRefresh.update] when an activity starts). */
         @Volatile var highRefresh = false
+        /** The screen's fastest rate at its size, rounded (Frame pacing's Auto line: "on this 120 Hz screen"). */
+        @Volatile var refreshHz = 60
+        /** What Frame pacing's Auto plays with on this screen: Steady, less lag at 100 Hz and up, else Lowest lag. */
+        val pacingAuto: String get() = if (highRefresh) "timed" else "lowest"
+        /** A Frame pacing value with Auto resolved. */
+        fun pacing(value: String): String = if (value == "auto") pacingAuto else value
         fun of(key: String) = entries.firstOrNull { it.key == key }
         /** The rows the N64 video filters' Look preset sets. */
         val LOOK_KEYS = listOf(ViAa, ViBilinear, DitherFilter, Divot, GammaDither)
@@ -102,6 +109,7 @@ enum class VideoKey(val key: String, private val base: String) {
 data class VideoChoice(val value: String, val label: String, val detail: String? = null, val experimental: Boolean = false)
 
 object VideoChoices {
+    private val PACING_NAMES = mapOf("lowest" to "Lowest lag", "steady" to "Steady", "timed" to "Steady, less lag")
     val resolution = listOf(
         // Each line names the size most games draw at (320 x 240 at native) and the screen it suits: the biggest scale
         // that still fits under that screen's height (Joey 2026-11-11: "show the resolutions / say best for 1080p / best for 4k").
@@ -125,7 +133,9 @@ object VideoChoices {
         VideoChoice("auto", "Auto", "Picks by GPU and game."),
         VideoChoice("parallel", "parallel-RDP", "Draws like the real N64. Needs Vulkan."),
         VideoChoice("gliden64", "GLideN64", "The fallback for GPUs that can't run parallel-RDP"))
-    val driver = listOf(
+    /** The bundled drivers, then the ones the user added (queue 5k, [UserDrivers.listed]) as "user:<key>". */
+    val driver get() = DRIVERS + UserDrivers.listed.map { VideoChoice(it.value, it.name, it.line) }
+    private val DRIVERS = listOf(
         VideoChoice("auto", "Auto", "Picks by GPU; on a GPU it hasn't run, tries the next driver until one shows a picture."),
         VideoChoice("bundled", "Joey64's Turnip", "Adreno GPUs only"),
         // Every bundled driver by name (2026-11-15, the driver trial's list: GpuRules.Driver), for testers to pick one.
@@ -142,9 +152,11 @@ object VideoChoices {
         VideoChoice("malisx2", "malisx2", "Mali GPUs"),
         VideoChoice("panvk", "PanVK", "Mali GPUs, Android 15 and up"),
         VideoChoice("system", "The system driver", "The one the device came with"))
-    val pacing = listOf(
+    /** Auto first (queue 5l): its line says what it picks on this screen, so Steady's line no longer names 120 Hz screens. */
+    val pacing get() = listOf(
+        VideoChoice("auto", "Auto", "${PACING_NAMES[VideoKey.pacingAuto]} on this ${VideoKey.refreshHz} Hz screen"),
         VideoChoice("lowest", "Lowest lag", "Each frame shows as soon as it's ready."),
-        VideoChoice("steady", "Steady", "Each frame shows for the same time on 120 Hz screens. More lag."),
+        VideoChoice("steady", "Steady", "Each frame shows for the same time. More lag."),
         // No Experimental tag since it became the 120 Hz default (Joey 2026-11-25, "Yes, drop the tag").
         VideoChoice("timed", "Steady, less lag", "Steady, with frames timed to the screen"))
     val look = listOf(
@@ -182,8 +194,10 @@ object VideoChoices {
     }
 
     fun label(key: VideoKey, value: String): String = of(key).firstOrNull { it.value == value }?.label
+        // An added driver that isn't there any more runs as Auto (MainActivity.setupGpu).
+        ?: if (key == VideoKey.Driver && value.startsWith(UserDriver.PREFIX)) "Auto"
         // A game's own Widescreen / 60 fps: the version's cheat name, as its popup names it.
-        ?: if (key == VideoKey.Widescreen || key == VideoKey.Fps) GameExtras.fpsLabel(value)
+        else if (key == VideoKey.Widescreen || key == VideoKey.Fps) GameExtras.fpsLabel(value)
         else if (key == VideoKey.Crop) "Exact, $value lines" else value
 }
 
@@ -272,7 +286,7 @@ data class VideoApply(
             val env = LinkedHashMap<String, String>()
             // Steady on a 120 Hz screen is auto (3): Steady until the swapchain queue backs up, then timed pacing
             // (Joey 2026-11-17, "Yes, limit 4": game 59 45-52 -> 13-16 ms poll->display, other games unchanged).
-            when (v[VideoKey.Pacing]) {
+            when (VideoKey.pacing(v[VideoKey.Pacing])) {
                 "steady" -> env["N64_SWAP_INTERVAL"] = if (VideoKey.highRefresh) "3" else "1"
                 "timed" -> env["N64_SWAP_INTERVAL"] = "2"
             }

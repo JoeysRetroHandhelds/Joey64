@@ -87,6 +87,19 @@ class VideoSettingsTest {
         assertEquals(null, VideoApply.of(VideoSettings.DEFAULTS, true).env["N64_SWAP_INTERVAL"])
     }
 
+    // Queue 5l: Auto is the default and first, resolved at game start; its line names what it picks on this screen.
+    @Test fun pacingAuto() {
+        assertEquals("auto", VideoKey.Pacing.default)
+        assertEquals("auto", VideoChoices.pacing.first().value)
+        VideoKey.highRefresh = true; VideoKey.refreshHz = 120
+        try {
+            assertEquals("Steady, less lag on this 120 Hz screen", VideoChoices.pacing.first().detail)
+            assertEquals("2", VideoApply.of(VideoSettings(mapOf(VideoKey.Pacing to "auto")), true).env["N64_SWAP_INTERVAL"])
+        } finally { VideoKey.highRefresh = false; VideoKey.refreshHz = 60 }
+        assertEquals("Lowest lag on this 60 Hz screen", VideoChoices.pacing.first().detail)
+        assertEquals(null, VideoApply.of(VideoSettings(mapOf(VideoKey.Pacing to "auto")), true).env["N64_SWAP_INTERVAL"])
+    }
+
     @Test fun aspectChoices() {
         fun asp(s: String, ws: Pair<Int, Int>? = null) = VideoApply.aspect(VideoSettings(mapOf(VideoKey.Aspect to s)), ws)
         assertEquals(16 to 9, asp("auto", ws = 16 to 9))

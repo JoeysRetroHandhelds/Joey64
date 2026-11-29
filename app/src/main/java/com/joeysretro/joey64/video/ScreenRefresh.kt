@@ -17,5 +17,6 @@ object ScreenRefresh {
         val hz = d?.supportedModes?.filter { now == null || (it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight) }
             ?.maxOfOrNull { it.refreshRate } ?: d?.refreshRate ?: 0f
         VideoKey.highRefresh = hz >= 100f
+        if (hz > 0f) VideoKey.refreshHz = Math.round(hz)
     }
 }

@@ -201,6 +201,8 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
 
     /** Shows [p] at Pop-up place (after the one showing, unless it's about the same thing). Main thread. */
     fun show(p: InGamePopup) {
+        // Settings › On screen › Pop-ups: every pop-up goes through here (queue 5m).
+        if (!onScreen.shows(p)) return
         val o = RaSettings.current(activity)
         popups.stayMs = o.popSeconds * 1_000L
         val place = onScreen.popupSpot(o.popPlace)

@@ -201,6 +201,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         parallel = renderer == "parallel"
         NativeBridge.setRenderer(renderer == "parallel")
         onScreen = onScreenStore.read()
+        overlay?.onScreen = onScreen
         // Settings > About shows the renderer the last game started with (the launcher can't probe Vulkan itself).
         getSharedPreferences("device", MODE_PRIVATE).edit().putString("renderer", renderer).apply()
         // The switches that differ by GPU (early acquire, single-threaded commands, lazy RDP worker, compile thread,
@@ -367,7 +368,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         onScreen = onScreenStore.update { it.copy(stats = it.stats.next) }
         overlay?.onScreen = onScreen
         stats?.apply(onScreen)
-        if (onScreen.popHotkeys) overlay?.show(InGamePopup("stats", InGamePopup.Kind.Stats, "Stats overlay", onScreen.stats.label, onScreen.stats.detail, stayMs = 2_000))
+        overlay?.show(InGamePopup("stats", InGamePopup.Kind.Stats, "Stats overlay", onScreen.stats.label, onScreen.stats.detail, stayMs = 2_000))
     }
 
     // ---- Rumble Pak ---------------------------------------------------------------------------
@@ -656,10 +657,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val auto = GpuRules.autoDriver(systemFamily, upscale)
         // Every driver Auto tries on this GPU, best first (GpuRules.chain; Joey 2026-11-15)
         val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, upscale)
+        // A driver the user added (queue 5k) is "user:<key>"; one that isn't there any more runs as Auto.
+        val userPick = com.joeysretro.joey64.video.UserDrivers.byValue(this, video[com.joeysretro.joey64.video.VideoKey.Driver])
         val videoDriver = when (val v = video[com.joeysretro.joey64.video.VideoKey.Driver]) {
             "auto", null, "" -> null
             "bundled" -> auto.value.id.takeIf { auto.value != GpuRules.Driver.SYSTEM } ?: "turnip"
-            else -> v
+            else -> if (v.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) && userPick == null) null else v
         }
         val dev = devDriver()
         // A driver picked in Settings that didn't work here before (approved drvnote mockup 2026-11-15): this start runs
@@ -719,7 +722,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val trialOn = trialPick != null && gameDrv == null
         val stepDriver: GpuRules.Driver = autoInstead ?: GpuRules.Driver.byId(devString("driver") ?: videoDriver)
             ?: gameDrv?.value ?: chain.value.getOrNull(runLevel) ?: GpuRules.Driver.SYSTEM
-        val lib = dev ?: stepDriver.asset?.let { bundledDriver(it) }
+        // Settings' added driver, unless it failed here before (then Auto's pick runs, as for a bundled one).
+        val userDriver = userPick?.takeIf { dev == null && devString("driver") == null && autoInstead == null }
+        userDriver?.let { JLog.i(TAG, "GPU: user driver ${it.name} ${it.version} (${it.library}, md5 ${it.md5}, from ${it.from})") }
+        val lib = dev ?: userDriver?.lib ?: stepDriver.asset?.let { bundledDriver(it) }
         if (speedTry != null && stepDriver.asset != null && lib == null) { speedFailNow("not in this build"); return "gliden64" }
         // A bundled driver this build doesn't have: the trial moves on (no game start spent on it)
         if (dev == null && trialOn && !trialPick!!.good && level < chain.value.size && stepDriver.asset != null && lib == null) {
@@ -734,7 +740,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         // Settings' pick, tried for the first time on this install: it didn't load, or can't run parallel-RDP. Noted, and
         // the game screen starts again in a fresh process (a driver once loaded stays loaded) with Auto's pick.
-        if (pickChecked && pickFailed == null && stepDriver != GpuRules.Driver.SYSTEM) {
+        if (pickChecked && pickFailed == null && (userDriver != null || stepDriver != GpuRules.Driver.SYSTEM)) {
             val why = when {
                 custom == null -> GpuRules.LOAD
                 !custom.canParallel -> GpuRules.PRDP
@@ -742,8 +748,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
             if (why != null) {
                 devicePrefs.edit().putString("driver_failed",
-                    GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, stepDriver.id, why)).commit()
-                JLog.w(TAG, "GPU driver ${stepDriver.shown} picked in Settings: ${GpuRules.failedLabel(why)}; starting again with Auto's pick")
+                    GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, userDriver?.value ?: stepDriver.id, why)).commit()
+                JLog.w(TAG, "GPU driver ${userDriver?.name ?: stepDriver.shown} picked in Settings: ${GpuRules.failedLabel(why)}; starting again with Auto's pick")
                 trialRestarting = true
                 finish()
                 RestartActivity.restart(this, trialNextStart())
@@ -756,7 +762,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         speedStartPopup(speedGone)
         if (autoInstead != null) {
-            val picked = GpuRules.Driver.byId(videoDriver)?.shown ?: videoDriver.orEmpty()
+            val picked = GpuRules.Driver.byId(videoDriver)?.shown ?: userPick?.name ?: videoDriver.orEmpty()
             JLog.w(TAG, "GPU driver $picked picked in Settings: ${GpuRules.failedLabel(pickFailed)} before; using Auto's pick ${autoInstead.shown}")
             val p = InGamePopup("gpupick", InGamePopup.Kind.GpuNote,
                 if (pickFailed == GpuRules.PRDP) "$picked can't run parallel-RDP here" else "$picked didn't load on this GPU",
@@ -781,8 +787,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         gpuFamily = GpuRules.family(gpu?.vendor ?: 0, gpuName, kgsl)
         storageRangeMb = gpu?.storageRangeMb ?: 0
         customDriverInUse = custom != null
-        statsDriver = statsDriverName(lib?.takeIf { custom != null }, dev != null, gpu?.driver.orEmpty())
-        driverIdNow = when { custom == null -> "system"; dev != null -> "custom"; else -> stepDriver.id }
+        statsDriver = if (userDriver != null && custom != null) "Your driver ${userDriver.name} ${userDriver.version}".trim().take(96)
+            else statsDriverName(lib?.takeIf { custom != null }, dev != null, gpu?.driver.orEmpty())
+        driverIdNow = when { custom == null -> "system"; dev != null -> "custom"; userDriver != null -> "user"; else -> stepDriver.id }
+        userDriverNow = userDriver?.takeIf { custom != null }
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (e: Exception) { null }
         val rendererPick = GpuRules.autoRenderer(gpu != null && gpu.vulkan11, gpu != null && gpu.canParallel, custom != null, gpuFamily,
             GpuRules.littleCoresOnly(cpuinfo), upscale, tryStock = trialPick != null && level < chain.value.size)
@@ -947,6 +955,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val workBase = DoubleArray(2)
     /** This start's driver for reports: a [GpuRules.Driver] id, "system" or "custom" (a dev driver). */
     private var driverIdNow = "system"
+    /** The user's added driver this start runs (queue 5k). */
+    private var userDriverNow: com.joeysretro.joey64.video.UserDriver? = null
     private var speedLast: DoubleArray? = null
     private var speedAcc = GpuSpeed.Measure(0.0, 0, 0, 0)
     private var speedFlushAt = 0L
@@ -3179,18 +3189,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun pop(key: String, kind: InGamePopup.Kind, label: String, name: String, line: String, bar: Float? = null) {
         if (destroyed) return
-        // Settings › On screen › Pop-ups (problems always show).
-        val off = when (kind) {
-            InGamePopup.Kind.Saved, InGamePopup.Kind.Loaded, InGamePopup.Kind.Slot -> !onScreen.popStates
-            InGamePopup.Kind.Undo -> !onScreen.popStates && name != NOTHING_TO_UNDO
-            InGamePopup.Kind.Screenshot -> !onScreen.popScreenshots
-            InGamePopup.Kind.Reset -> !onScreen.popReset
-            InGamePopup.Kind.Volume, InGamePopup.Kind.Mute, InGamePopup.Kind.Resolution, InGamePopup.Kind.Shader -> !onScreen.popHotkeys
-            InGamePopup.Kind.Turbo, InGamePopup.Kind.TurboOff -> !onScreen.popHotkeys && name != "No turbo buttons"
-            else -> false
-        }
-        if (off) return
+        // Settings › On screen › Pop-ups: read in GameOverlay.show (OnScreen.shows), and here for the ones held until it's up.
         val p = InGamePopup(key, kind, label, name, line, bar = bar)
+        if (!onScreen.shows(p)) return
         // Before the game is up (a RetroArch preset that didn't load at start): shown once the overlay is there.
         overlay?.show(p) ?: earlyPops.add(p)
     }
@@ -4541,7 +4542,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     companion object {
         /** The environment keys Settings set at the last game start (not --es env's), cleared at the next one. */
         private val settingsEnvKeys = HashSet<String>()
-        private const val NOTHING_TO_UNDO = "Nothing to undo"
+        private const val NOTHING_TO_UNDO = com.joeysretro.joey64.onscreen.OnScreen.NOTHING_TO_UNDO
         /** A core in one frame this long is stuck (a frame takes ms): no quit save is taken from it. */
         private const val STUCK_MS = 2000L
         /**

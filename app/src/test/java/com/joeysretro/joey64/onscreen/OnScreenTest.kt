@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.onscreen
 
+import com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind as K
 import com.joeysretro.joey64.achievements.PopupSpot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -127,5 +128,32 @@ class OnScreenTest {
         assertEquals(21.0, mean, 1e-6); assertEquals(30.0, slowest, 1e-6)
         assertTrue(StatsText.slow(30f)); assertFalse(StatsText.slow(17.5f))
         assertNull(StatsText.frameSummary(FloatArray(0), 0))
+    }
+
+    // Queue 5m: every pop-up kind is on a switch or on the Always shown list (PopSwitch.of has no else), as drawn.
+    @Test fun everyPopupKindHasASwitch() {
+        val always = PopSwitch.always.toSet()
+        assertEquals(12, always.size)
+        assertEquals(setOf(K.Problem, K.Paused, K.Held, K.NetWait, K.NetBlocked, K.Hardcore, K.HardcoreOff, K.Account,
+            K.AchievementsOff, K.NoAchievements, K.TexPackNote, K.GpuNote), always)
+        assertEquals(PopSwitch.Hotkeys, PopSwitch.of(K.DPadSwap))
+        assertEquals(PopSwitch.Speed, PopSwitch.of(K.Rewind))
+        assertEquals(PopSwitch.Gpu, PopSwitch.of(K.GpuBack))
+        assertEquals(PopSwitch.StartUp, PopSwitch.of(K.TexPack))
+    }
+
+    @Test fun switchesOffHideTheirsButNotTheAnswers() {
+        fun p(k: com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind, name: String = "x", warn: Boolean = false) =
+            com.joeysretro.joey64.launcher.ingame.InGamePopup("k", k, "", name, "", warn = warn)
+        val off = OnScreen(popStates = false, popScreenshots = false, popReset = false, popHotkeys = false, popSpeed = false,
+            popPads = false, popStartup = false, popGpu = false)
+        for (k in K.entries) if (PopSwitch.of(k) in setOf(PopSwitch.Always, PopSwitch.RetroAchievements)) assertTrue(off.shows(p(k)))
+        else { assertFalse(k.name, off.shows(p(k))); assertTrue(OnScreen().shows(p(k))) }
+        assertTrue(off.shows(p(K.Undo, OnScreen.NOTHING_TO_UNDO)))
+        assertTrue(off.shows(p(K.Turbo, OnScreen.NO_TURBO)))
+        assertTrue(off.shows(p(K.DPadSwap, OnScreen.NO_STICK_ON_DPAD)))
+        assertTrue(off.shows(p(K.Rewind, "Can't go further back", warn = true)))
+        val back = OnScreen.fromJson(off.toJson())
+        assertEquals(off, back)
     }
 }

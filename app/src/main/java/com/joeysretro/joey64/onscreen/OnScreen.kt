@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.onscreen
 
+import com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind as K
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.achievements.PopupSpot
@@ -71,7 +72,32 @@ data class OnScreen(
     val popReset: Boolean = true,
     /** The volume, mute, resolution and stats overlay pop-ups when their hotkeys are used (approved hotkeys mockup 2026-11-07). */
     val popHotkeys: Boolean = true,
+    /** Queue 5m (approved mockup popups5m 2026-11-28): the slow motion, fast forward and rewind boxes. */
+    val popSpeed: Boolean = true,
+    /** A known controller connecting ("Controller connected · Player 1"). */
+    val popPads: Boolean = true,
+    /** The notes a game can show as it starts: texture pack, sides of the picture, Continue on Play, no sticks. */
+    val popStartup: Boolean = true,
+    /** What Auto's driver trial and speed check say. */
+    val popGpu: Boolean = true,
 ) {
+    /**
+     * False when the switch [p]'s kind is on is off (queue 5m). What has no switch ([PopSwitch.Always]) and the cases
+     * that answer a press or say something didn't work always show; RetroAchievements' own switches are read where
+     * those pop-ups are made (RaPopups).
+     */
+    fun shows(p: com.joeysretro.joey64.launcher.ingame.InGamePopup): Boolean = when (PopSwitch.of(p.kind)) {
+        PopSwitch.States -> popStates || p.name == NOTHING_TO_UNDO
+        PopSwitch.Screenshots -> popScreenshots
+        PopSwitch.Reset -> popReset
+        PopSwitch.Hotkeys -> popHotkeys || p.name == NO_TURBO || p.name == NO_STICK_ON_DPAD
+        PopSwitch.Speed -> popSpeed || p.warn
+        PopSwitch.Pads -> popPads
+        PopSwitch.StartUp -> popStartup
+        PopSwitch.Gpu -> popGpu
+        PopSwitch.RetroAchievements, PopSwitch.Always -> true
+    }
+
     /** The lines the overlay shows now (none when Off). */
     val lines: Set<StatsLine> get() = when (stats) {
         StatsMode.Off -> emptySet()
@@ -101,9 +127,15 @@ data class OnScreen(
         put("layout", layout.name); put("graph", graph.name)
         put("custom", JSONArray(StatsLine.entries.filter { it in custom }.map { it.name }))
         put("popStates", popStates); put("popScreenshots", popScreenshots); put("popReset", popReset); put("popHotkeys", popHotkeys)
+        put("popSpeed", popSpeed); put("popPads", popPads); put("popStartup", popStartup); put("popGpu", popGpu)
     }
 
     companion object {
+        /** The pop-ups that answer a press with nothing done, shown with their switch off. */
+        const val NOTHING_TO_UNDO = "Nothing to undo"
+        const val NO_TURBO = "No turbo buttons"
+        const val NO_STICK_ON_DPAD = "The D-pad is the N64 D-pad"
+
         fun fromJson(o: JSONObject): OnScreen {
             val d = OnScreen()
             fun <E : Enum<E>> pick(entries: List<E>, key: String, def: E) = entries.firstOrNull { it.name == o.optString(key) } ?: def
@@ -119,8 +151,41 @@ data class OnScreen(
                 popScreenshots = o.optBoolean("popScreenshots", d.popScreenshots),
                 popReset = o.optBoolean("popReset", d.popReset),
                 popHotkeys = o.optBoolean("popHotkeys", d.popHotkeys),
+                popSpeed = o.optBoolean("popSpeed", d.popSpeed),
+                popPads = o.optBoolean("popPads", d.popPads),
+                popStartup = o.optBoolean("popStartup", d.popStartup),
+                popGpu = o.optBoolean("popGpu", d.popGpu),
             )
         }
+    }
+}
+
+/**
+ * The On screen switch each pop-up kind is on (approved mockup popups5m 2026-11-28, screen 6). The `when` has no else,
+ * so a new kind can't be added without a place here; [Always] is the "Always shown" row's list.
+ */
+enum class PopSwitch {
+    States, Screenshots, Reset, Hotkeys, Speed, Pads, StartUp, Gpu, RetroAchievements, Always;
+
+    companion object {
+        fun of(k: com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind): PopSwitch {
+            return when (k) {
+                K.Saved, K.Loaded, K.Slot, K.Undo -> States
+                K.Screenshot -> Screenshots
+                K.Reset -> Reset
+                K.Volume, K.Mute, K.Resolution, K.Shader, K.Turbo, K.TurboOff, K.Stats, K.DPadSwap -> Hotkeys
+                K.SlowMotion, K.FastForward, K.Rewind -> Speed
+                K.PadConnected -> Pads
+                K.TexPack, K.Sides, K.PlayNote, K.NoSticks -> StartUp
+                K.GpuOk, K.GpuFaster, K.GpuBack -> Gpu
+                K.Achievement, K.Game, K.Progress, K.ChallengeFailed, K.Leaderboard, K.LeaderboardResult -> RetroAchievements
+                K.Problem, K.Paused, K.Held, K.NetWait, K.NetBlocked, K.Hardcore, K.HardcoreOff, K.Account, K.AchievementsOff,
+                K.NoAchievements, K.TexPackNote, K.GpuNote -> Always
+            }
+        }
+
+        /** The kinds with no switch (the "Always shown" row's count). */
+        val always get() = com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind.entries.filter { of(it) == Always }
     }
 }
 

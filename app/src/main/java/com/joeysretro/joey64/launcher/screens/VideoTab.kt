@@ -190,6 +190,25 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     // The panel choice a card was opened from: closing the popup lands back on it (queue 5ac;
     // a pick leaves the panel, so B went to the list's Texture packs row). Cleared once focus leaves the panel again.
     var texBack by remember { mutableStateOf<Int?>(null) }
+    // GPU driver › Add a driver… (queue 5k, approved mockup drivers5k): the zip is checked and copied in, then the new
+    // driver is focused in the panel; A on an added one opens its card, a zip that isn't a driver gets the card that says why.
+    var drvVersion by remember { mutableIntStateOf(0) }
+    val userDrivers = remember(drvVersion) { com.joeysretro.joey64.video.UserDrivers.load(context) }
+    val drvAdreno = remember { com.joeysretro.joey64.video.UserDrivers.adreno(context) }
+    var drvCard by remember { mutableStateOf<com.joeysretro.joey64.video.UserDriver?>(null) }
+    var drvBad by remember { mutableStateOf<String?>(null) }
+    var drvAlready by remember { mutableStateOf<String?>(null) }
+    var drvLand by remember { mutableStateOf<String?>(null) }
+    val drvPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) texScope.launch {
+            when (val r = withContext(Dispatchers.IO) { com.joeysretro.joey64.video.UserDrivers.add(context, uri) }) {
+                is com.joeysretro.joey64.video.UserDrivers.Result.Added -> { drvAlready = null; drvLand = r.d.value; drvVersion++ }
+                is com.joeysretro.joey64.video.UserDrivers.Result.Already -> { drvAlready = r.d.value; drvLand = r.d.value; drvVersion++ }
+                is com.joeysretro.joey64.video.UserDrivers.Result.Bad -> drvBad = r.why
+            }
+        }
+    }
+    fun pickDriver() = drvPicker.launch(arrayOf("application/zip", "application/x-zip-compressed"))
     // Add packs from a folder / Add a pack file (queue 5ad): the pick is looked through, then card 2 asks before anything is copied.
     val texPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) texLookAt(uri, false)
@@ -237,6 +256,10 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     // One list with the panel beside it (approved 2026-11-11, setlist_mock.png): Picture, then Look, then Advanced.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val texCard = texPackOpen != null || texLook != null
+    // A driver just added (or one already there): the panel opens on it.
+    androidx.compose.runtime.LaunchedEffect(drvVersion, drvLand) {
+        if (drvLand != null) { kotlinx.coroutines.delay(200); panel.enter() }
+    }
     androidx.compose.runtime.LaunchedEffect(texCard, texBack) { if (!texCard && texBack != null && !panel.isInside) panel.enter() }
     androidx.compose.runtime.LaunchedEffect(panel.isInside) { if (!panel.isInside && !texCard) texBack = null }
     // Folders picked before queue 5ad: the first time Texture packs is opened (each look), card 2 asks once for each.
@@ -263,6 +286,30 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val choiceKey = mapOf("res" to VideoKey.Resolution, "asp" to VideoKey.Aspect, "int" to VideoKey.Integer, "ori" to VideoKey.Orientation,
         "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "rend" to VideoKey.Renderer, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
     val info = when {
+        choiceKey == VideoKey.Driver -> {
+            @Suppress("UNUSED_EXPRESSION") userDrivers
+            val chs = VideoChoices.of(VideoKey.Driver)
+            val firstUser = chs.indexOfFirst { it.value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) }
+            val rows = chs.mapIndexed { i, it ->
+                val bad = com.joeysretro.joey64.GpuRules.failedLabel(failedDrivers[it.value])
+                val fastest = if (it.value == "auto") speedDetail(speedTried) else null
+                val user = i >= firstUser && firstUser >= 0
+                val already = if (user && it.value == drvAlready) "Already added" else null
+                com.joeysretro.joey64.launcher.components.PanelChoice(it.label, bad ?: already ?: fastest ?: it.detail, it.value == v[VideoKey.Driver],
+                    it.experimental, detailWarn = bad != null, section = if (i == firstUser) "Added by you" else null,
+                    value = if (user) "added" else null)
+            } + com.joeysretro.joey64.launcher.components.PanelChoice(ADD_DRIVER,
+                if (drvAdreno.first) ADD_DRIVER_LINE else addDriverOff(drvAdreno.second), enabled = drvAdreno.first, lock = !drvAdreno.first)
+            com.joeysretro.joey64.launcher.components.PanelInfo(title, help, choices = rows,
+                landAt = drvLand?.let { l -> chs.indexOfFirst { it.value == l }.takeIf { it >= 0 } }) { i ->
+                drvLand = null
+                when {
+                    i == chs.size -> if (drvAdreno.first) pickDriver()
+                    chs[i].value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) -> drvCard = userDrivers.firstOrNull { it.value == chs[i].value }
+                    else -> set(VideoKey.Driver, chs[i].value)
+                }
+            }
+        }
         choiceKey != null -> VideoChoices.of(choiceKey).let { chs ->
             com.joeysretro.joey64.launcher.components.PanelInfo(title, help, note = if (choiceKey == VideoKey.Resolution) resNote else null,
                 noteAction = sharpLink.takeIf { choiceKey == VideoKey.Resolution }, choices =
@@ -357,7 +404,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             val renderer = when (lastPick(context, "auto_renderer")) { "parallel" -> "parallel-RDP"; "gliden64" -> "GLideN64"; else -> null }
             val driver = when (val d = lastPick(context, "driver")) { "system" -> "System"; "custom" -> "Your own"; else -> com.joeysretro.joey64.GpuRules.Driver.byId(d)?.shown }
             for ((id, k, label) in listOf(Triple("rend", VideoKey.Renderer, "Renderer"), Triple("drv", VideoKey.Driver, "GPU driver"), Triple("pace", VideoKey.Pacing, "Frame pacing"))) {
-                JoeyRow(label, Modifier.initialFocus(startRow == id), value = auto(k, if (k == VideoKey.Renderer) renderer else if (k == VideoKey.Driver) driver else null),
+                val pace = VideoChoices.label(VideoKey.Pacing, VideoKey.pacingAuto)
+                JoeyRow(label, Modifier.initialFocus(startRow == id), value = auto(k, when (k) { VideoKey.Renderer -> renderer; VideoKey.Driver -> driver; else -> pace }),
                     sideways = true, dot = dot(k), experimental = VideoChoices.of(k).any { it.value == v[k] && it.experimental },
                     onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Choice(k, row = id) }
             }
@@ -398,9 +446,21 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         return
     }
     if (texPopup) { TexInfoPopup(texInfo) { texPopup = false }; return }
+    drvCard?.let { d ->
+        UserDriverCard(d, onUse = { drvCard = null; set(VideoKey.Driver, d.value); panel.enter() },
+            onRemove = { drvCard = null; com.joeysretro.joey64.video.UserDrivers.remove(context, d); drvVersion++; version++; panel.enter() },
+            onDismiss = { drvCard = null; drvLand = d.value; panel.enter() })
+        return
+    }
+    drvBad?.let { why ->
+        NotADriverCard(why, onAgain = { drvBad = null; pickDriver() }, onDismiss = { drvBad = null; panel.enter() })
+        return
+    }
     when (val p = popup) {
         null -> {}
         is VPopup.Choice -> ChoicePopup(p.key, v[p.key], sub = p.row?.let { describe(it, v).second },
+            onAddDriver = if (drvAdreno.first) { { popup = p.back; pickDriver() } } else null, addDriverOff = drvAdreno.second,
+            onUserDriver = { value -> popup = p.back; drvCard = userDrivers.firstOrNull { it.value == value } },
             noteAction = if (p.key == VideoKey.Resolution) sharpLink?.let { (l, act) -> l to { act(); popup = p.back } } else null,
             onDismiss = { popup = p.back }) { set(p.key, it); popup = p.back }
         VPopup.Crop -> CropPopup(com.joeysretro.joey64.video.GameCrop.of(gameCode, v), target ?: "Global",
@@ -469,7 +529,7 @@ private fun describe(row: String, v: VideoSettings): Pair<String, String> = when
     "bfi" -> "Black frame insertion" to "Experimental. On 120 Hz screens, a black frame between pictures: less motion blur, a darker picture and a little more lag. Does nothing on 60 Hz screens."
     "rend" -> "Renderer" to "parallel-RDP draws like the real N64. GLideN64 is the fallback for GPUs that can't run it. Auto picks by GPU and game. Applies when the game next starts."
     "drv" -> "GPU driver" to "Joey64's Turnip fixes parallel-RDP on Adreno GPUs. A driver picked here that doesn't load or can't run parallel-RDP gives way to Auto's pick, with a pop-up. Applies when the game next starts."
-    "pace" -> "Frame pacing" to "Lowest lag shows each frame as soon as it's ready. Steady shows each one for the same time on 120 Hz screens, for a little more lag. Steady, less lag is experimental. Applies when the game next starts."
+    "pace" -> "Frame pacing" to "Auto picks by this screen's refresh rate. Lowest lag shows each frame as soon as it's ready. Steady shows each for the same time, with a little more lag. Applies when the game next starts."
     else -> "N64 video filters" to "The N64's own picture filters, for parallel-RDP."
 }
 
@@ -557,6 +617,7 @@ private fun ExtraPopup(title: String, subtitle: String?, options: List<ExtraOpti
 /** The approved small popup: a title and the choices with their lines, the tick on the one in use. */
 @Composable
 private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteAction: Pair<String, () -> Unit>? = null,
+                        onAddDriver: (() -> Unit)? = null, addDriverOff: String? = null, onUserDriver: ((String) -> Unit)? = null,
                         onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val choices = VideoChoices.of(k)
     val failed = if (k == VideoKey.Driver) failedDrivers(LocalContext.current) else emptyMap()
@@ -571,9 +632,16 @@ private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteA
                 val on = ch.value == current
                 val bad = com.joeysretro.joey64.GpuRules.failedLabel(failed[ch.value])
                 val fastest = if (k == VideoKey.Driver && ch.value == "auto") speedDetail(tried) else null
+                val user = k == VideoKey.Driver && ch.value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX)
+                if (user && choices.first { it.value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) } == ch)
+                    com.joeysretro.joey64.launcher.components.SectionLabel("Added by you")
                 JoeyRow(ch.label, Modifier.initialFocus(on), detail = bad ?: fastest ?: ch.detail, detailWarn = bad != null, experimental = ch.experimental,
-                    trailing = if (on) { _ -> PickerTick() } else null) { onPick(ch.value) }
+                    value = if (user && !on) "added" else null,
+                    trailing = if (on) { _ -> PickerTick() } else null) { if (user && onUserDriver != null) onUserDriver(ch.value) else onPick(ch.value) }
             }
+            // Queue 5k: Add a driver…, always last; greyed with a lock off Adreno (screen 6).
+            if (k == VideoKey.Driver) JoeyRow(ADD_DRIVER, detail = if (onAddDriver != null) ADD_DRIVER_LINE else addDriverOff(addDriverOff),
+                enabled = onAddDriver != null, lock = onAddDriver == null) { onAddDriver?.invoke() }
         }
     }
 }

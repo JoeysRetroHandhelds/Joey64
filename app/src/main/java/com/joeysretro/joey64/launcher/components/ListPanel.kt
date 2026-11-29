@@ -45,7 +45,9 @@ class PanelChoice(val label: String, val detail: String? = null, val on: Boolean
                   /** A group heading drawn above this choice (texture packs' PACK FOLDERS, approved mockup 2026-11-15). */
                   val section: String? = null,
                   /** Shown at the row's end when it isn't the one in use ("›" for a choice that opens a popup). */
-                  val value: String? = null)
+                  val value: String? = null,
+                  /** A padlock after the label (Add a driver… on a GPU that can't take one, approved drivers5k screen 6). */
+                  val lock: Boolean = false)
 
 /**
  * What the panel shows for the focused row (approved list + panel, Joey 2026-11-11, scratchpad setlist_mock.png): its
@@ -253,7 +255,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
                         if (i == 0 && noteAction == null) up = FocusRequester.Cancel
                         if (i == shown.lastIndex) down = FocusRequester.Cancel
                     },
-                detail = ch.detail, detailWarn = ch.detailWarn, enabled = ch.enabled, experimental = ch.experimental,
+                detail = ch.detail, detailWarn = ch.detailWarn, enabled = ch.enabled, experimental = ch.experimental, lock = ch.lock,
                 onFocused = { if (it) state.focusedChoice = i },
                 trailing = if (ch.on) { _ -> com.joeysretro.joey64.launcher.screens.PickerTick() }
                     else ch.value?.let { v -> { _ -> Text(v, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1) } }) {
