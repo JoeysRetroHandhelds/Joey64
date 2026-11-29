@@ -125,6 +125,13 @@ class GameCropTest {
         assertEquals("Off", GameCrop.label("NCYE", unset))
     }
 
+    @Test fun nbaLive2000EuropeCropsTopAndBottomOnlyAndUsaKeepsNormal() {
+        assertEquals(listOf(0, 120, 0, 120), GameCrop.edges("NNLP", unset)!!.toList())
+        assertNull(GameCrop.lines("NNLP", unset))
+        assertNull(GameCrop.edges("NNLE", unset))
+        assertEquals(8, GameCrop.lines("NNLE", unset))
+    }
+
     @Test fun anyCropEdgesChoiceWinsOverTheEdges() {
         val off = VideoSettings.resolve(mapOf(VideoKey.Crop to "0"), null)
         assertNull(GameCrop.edges("NWRE", off))

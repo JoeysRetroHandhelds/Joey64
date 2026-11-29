@@ -825,9 +825,15 @@
       ]
     },
     {
-      "id": "NNL", "crc": "5F25B0EE6227C1DB", "title": "NBA Live 2000 (USA) (En,Fr,De,Es)",
+      "id": "NNLE", "crc": "5F25B0EE6227C1DB", "title": "NBA Live 2000 (USA) (En,Fr,De,Es)",
       "settings": [
-        {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt (code NNL: every region, revision and hack)", "why": "junk in the border a TV hid, seen in play: the smallest border over the crop sheet's shots is 10.5 lines, and Normal is the largest size that cuts no picture (joey64-notes docs/crop/crop-joey.tsv, f0650 f0650_b120.png); Joey 2026-11-16 \"51, not menu-only\""}
+        {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NNLE; was NNL for every region until 2026-11-29, when Europe got its own edges)", "why": "junk in the border a TV hid, seen in play: the smallest border over the crop sheet's shots is 10.5 lines, and Normal is the largest size that cuts no picture (joey64-notes docs/crop/crop-joey.tsv, f0650 f0650_b120.png); Joey 2026-11-16 \"51, not menu-only\""}
+      ]
+    },
+    {
+      "id": "NNLP", "crc": "EB499C8FCD4567B6", "title": "NBA Live 2000 (Europe) (En,Fr,De,Es)",
+      "settings": [
+        {"what": "Crop edges Each edge by default: 12 lines top and bottom, none at the sides, while neither Global nor the game sets Crop edges", "where": "video/GameCrop.kt EDGES (code NNLP)", "why": "PAL bars 13.8 lines top and 12 bottom and no side border (5w regions check, steady shots on four devices), so the USA copy's Normal 8 cut 8 columns of picture at the sides; Joey 2026-11-29 \"Yes, set it\""}
       ]
     },
     {

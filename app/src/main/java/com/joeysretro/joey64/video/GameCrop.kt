@@ -60,7 +60,6 @@ object GameCrop {
         "NKA" to 4, // Fighters Destiny (USA)
         "NL2" to 8, // Top Gear Rally 2 (Japan)
         "NME" to 4, // Mace - The Dark Age (USA)
-        "NNL" to 8, // NBA Live 2000 (USA) (En,Fr,De,Es)
         "NNS" to 14, // Beetle Adventure Racing! (USA, Europe)
         "NP2" to 4, // Chou Kuukan Nighter Pro Yakyuu King 2 (Japan)
         "NP6" to 4, // Jikkyou Powerful Pro Yakyuu 6 (Japan) (Rev 1)
@@ -148,6 +147,7 @@ object GameCrop {
         "NMGD" to 4, // Racing Simulation 2 (Germany)
         "NMGP" to 4, // Monaco Grand Prix - Racing Simulation 2 (Europe) (En,Fr,Es,It)
         "NMXE" to 12, // Excitebike 64 (USA)
+        "NNLE" to 8, // NBA Live 2000 (USA) (En,Fr,De,Es) (was "NNL", every region, until Europe got its own edges 2026-11-29)
         "NMXG" to 12, // Excitebike 64 (USA) (LodgeNet)
         "NOBE" to 16, // Ogre Battle 64 - Person of Lordly Caliber (USA) (Rev 1)
         "NOBJ" to 16, // Ogre Battle 64 - Person of Lordly Caliber (Japan) (Rev 1)
@@ -227,6 +227,9 @@ object GameCrop {
         // 16 lines there and none at the sides (it was Wide 12 on every edge for every region); the USA copy has no
         // border (5w regions sheet, f0912: none), so it gets no default.
         "NCYP" to intArrayOf(0, 160, 0, 160),
+        // NBA Live 2000 (Europe) (Joey 2026-11-29: "Yes, set it"): PAL bars 13.8 lines top and 12 bottom, no side border
+        // (5w regions check), so Normal 8 cut 8 columns of picture at the sides: 12 top and bottom, sides 0.
+        "NNLP" to intArrayOf(0, 120, 0, 120),
     )
 
     private const val MD5 = "md5:"
