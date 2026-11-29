@@ -759,12 +759,6 @@
       ]
     },
     {
-      "id": "NVC", "crc": "7468EACEED32A09F", "title": "Virtual Chess 64 (USA) (En,Fr,Es) (LodgeNet)",
-      "settings": [
-        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt (code NVC: every region, revision and hack)", "why": "junk in the border a TV hid, seen in play: the smallest border over the crop sheet's shots is 5.0 lines, and Thin is the largest size that cuts no picture (joey64-notes docs/crop/crop-joey.tsv, f1116 f1116_b9000.png); Joey 2026-11-16 \"51, not menu-only\""}
-      ]
-    },
-    {
       "id": "NW8", "crc": "5A9D385997AAE710", "title": "Wayne Gretzky's 3D Hockey '98 (USA)",
       "settings": [
         {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt (code NW8: every region, revision and hack)", "why": "junk in the border a TV hid, seen in play: the smallest border over the crop sheet's shots is 7.0 lines, and Thin is the largest size that cuts no picture (joey64-notes docs/crop/crop-joey.tsv, f1163 f1163_base.png); Joey 2026-11-16 \"51, not menu-only\""}

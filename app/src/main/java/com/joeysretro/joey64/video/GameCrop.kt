@@ -75,7 +75,6 @@ object GameCrop {
         "NSO" to 4, // NBA Showtime - NBA on NBC (USA)
         "NSU" to 8, // Rocket - Robot on Wheels (USA)
         "NTM" to 8, // Mischief Makers (USA) (Rev 1)
-        "NVC" to 4, // Virtual Chess 64 (USA) (En,Fr,Es) (LodgeNet)
         "NW8" to 4, // Wayne Gretzky's 3D Hockey '98 (USA)
         "NWD" to 8, // WinBack (Japan) (Rev 1) / WinBack - Covert Operations (USA)
         "NWT" to 4, // Wetrix (Europe) (En,Fr,De,Es,It,Nl)

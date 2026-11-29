@@ -125,6 +125,13 @@ class GameCropTest {
         assertEquals("Off", GameCrop.label("NCYE", unset))
     }
 
+    @Test fun virtualChess64HasNoDefault() {
+        // Joey 2026-11-29 "Yes, no crop": no real border (the title fills the frame), Thin only trimmed the title.
+        for (code in listOf("NVCE", "NVCP", "NVCG")) {
+            assertNull(code, GameCrop.lines(code, unset)); assertNull(code, GameCrop.edges(code, unset))
+        }
+    }
+
     @Test fun nbaLive2000EuropeCropsTopAndBottomOnlyAndUsaKeepsNormal() {
         assertEquals(listOf(0, 120, 0, 120), GameCrop.edges("NNLP", unset)!!.toList())
         assertNull(GameCrop.lines("NNLP", unset))
