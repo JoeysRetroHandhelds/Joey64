@@ -254,7 +254,7 @@ private fun describe(row: String, o: SavesOptions): Pair<String, String> = when 
     "restore" -> "Restore a backup" to "Brings back a Joey64 backup. Files with the same name are replaced; the rest stay."
     "import" -> "Import from RetroArch" to "Copies RetroArch's N64 saves and save states into Joey64. RetroArch's own files aren't changed."
     "fzimport" -> "Import from M64Plus FZ" to "Copies M64Plus FZ's N64 saves and save states into Joey64, from its game data folder or an exported copy. M64Plus FZ's own files aren't changed."
-    "folder" -> "Data folder" to "Where saves, save states, screenshots, cheats, save backups and settings live."
+    "folder" -> "Data folder" to "Where your saves, save states, screenshots, the cheats you turn on, save backups, BIOS files and a copy of your settings live. Box art and texture packs stay in Joey64's own storage."
     else -> "Recovery state" to "Saved every few minutes while you play, and offered if Joey64 closes by itself. Off: no crash question."
 }
 
@@ -309,7 +309,7 @@ private fun RestorePopup(info: BackupInfo, onDismiss: () -> Unit, onPick: (Set<B
 private fun FolderPopup(own: Boolean, onDismiss: () -> Unit, onPick: (Boolean) -> Unit) {
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
         Column {
-            PopupTitle("Data folder", "Saves, save states, screenshots, cheats, save backups and settings. Moving copies them all, then removes the old ones.")
+            PopupTitle("Data folder", "Saves, save states, screenshots, cheats, save backups, BIOS files and a copy of your settings. Moving copies them all, then removes the old ones.")
             JoeyRow("Joey64's own", Modifier.initialFocus(own), detail = "Internal storage. Deleted if Joey64 is uninstalled",
                 trailing = if (own) { _ -> PickerTick() } else null) { onPick(false) }
             JoeyRow("Pick a folder", Modifier.initialFocus(!own), value = "›", detail = "For example on the SD card. Kept if Joey64 is uninstalled",

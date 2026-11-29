@@ -13,6 +13,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextAlign
+import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import androidx.compose.foundation.layout.padding
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.components.ButtonRow
@@ -34,7 +37,7 @@ import androidx.core.net.toUri
  * First run, screens 3-4 (Play-safe first run, approved by Joey 2026-11-05: scratchpad build_first2.py;
  * built 2026-11-07), between the ROMs folder and Import from RetroArch:
  *  3. "Where should Joey64 keep saves, states and screenshots?": Choose folder (Android's picker) or
- *     Keep them in Joey64.
+ *     Use app storage.
  *  4. "Saves, states and screenshots go here" with the folder: Continue, or Choose another folder.
  * A picked folder is used as Settings › Saves › Data folder does ([DataFolderMove]): anything Joey64
  * already has moves there. One change from the mockup: its "later in Settings › Library" line says
@@ -83,27 +86,29 @@ fun DataFolderStep(debugOnly: Boolean = false, onDone: () -> Unit) {
     SetupPage {
         val u = using
         when {
-            moving -> SetupHeading("Moving your saves, save states and screenshots")
+            moving -> SetupHeading("Moving your data")
             failed -> {
                 SetupHeading("Couldn't use that folder")
-                SetupBody("Joey64 couldn't write there. Pick another folder, or keep them in Joey64 for now.")
+                SetupBody("Joey64 couldn't write there. Pick another folder, or use app storage for now.")
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
                     JoeyButton("Choose another folder", primary = true, modifier = Modifier.initialFocus(), onClick = choose)
-                    JoeyButton("Keep them in Joey64", primary = false, onClick = onDone)
+                    JoeyButton("Use app storage", primary = false, onClick = onDone)
                 }
             }
             u == null -> {
-                SetupHeading("Where should Joey64 keep saves, save states and screenshots?")
-                SetupBody("Pick a folder you can reach from a file manager or a sync app, like a Joey64 folder on internal storage or your SD card.")
+                SetupHeading("Where should Joey64 keep your data?")
+                SetupBody("Your saves, save states, screenshots, the cheats you turn on, save backups, BIOS files and a copy of your settings. Pick a folder you can reach from a file manager or a sync app, like a Joey64 folder on internal storage or your SD card.")
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
                     JoeyButton("Choose folder", primary = true, modifier = Modifier.initialFocus(), onClick = choose)
-                    JoeyButton("Keep them in Joey64", primary = false, onClick = onDone)
+                    JoeyButton("Use app storage", primary = false, onClick = onDone)
                 }
-                SetupSmall("You can change this later in Settings › Saves.")
+                SetupSmall("Box art and texture packs stay in Joey64. You can change this later in Settings › Saves.")
             }
             else -> {
-                SetupHeading("Saves, save states and screenshots go here")
-                FolderBox(u.place, u.folders, Modifier.padding(top = 16.dp), subs = "saves · states · screenshots")
+                SetupHeading("Your data goes here")
+                FolderBox(u.place, u.folders, Modifier.padding(top = 16.dp))
+                Text("saves · states · screenshots · cheats · backups · bios · settings", style = JoeyTheme.type.small,
+                    color = JoeyTheme.colors.textDim, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
                     JoeyButton("Continue", primary = true, modifier = Modifier.initialFocus(), onClick = onDone)
                     JoeyButton("Choose another folder", primary = false, onClick = choose)

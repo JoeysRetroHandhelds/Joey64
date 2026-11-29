@@ -8,7 +8,7 @@ import androidx.core.net.toUri
 
 /**
  * Where saves, states and screenshots live: Joey64's own storage until the user picks a folder
- * ("Keep them in Joey64"), then that folder. Same subfolders either way, with RetroArch's file
+ * ("Use app storage"), then that folder. Same subfolders either way, with RetroArch's file
  * names. Joey64's own storage is the app's files dir, so the saves the emulator already writes to
  * `files/saves/` are the data that moves when a folder is picked.
  *
