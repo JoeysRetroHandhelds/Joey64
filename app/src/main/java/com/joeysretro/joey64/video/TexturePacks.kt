@@ -38,16 +38,30 @@ data class TexPack(
     val png: Boolean,
     /** A .htc, GLideN64's zlib cache (queue 5ab, Joey 2026-11-28): converted once into a .hts, entry by entry. */
     val htc: Boolean = false,
+    /**
+     * In a .zip or .7z (queue 5t): the archive's document URI. Then [id] is "<archive URI>!<entry>", [file] the entry's
+     * own name, [size] its size unpacked (a PNG pack's: its PNGs'), and the pack is taken out once ([converts]).
+     */
+    val archiveUri: String? = null,
+    /** The archive's file name ("Paper Mario HD.zip"). */
+    val archive: String? = null,
+    /** The entry's path in the archive (a .hts or .htc), or a PNG pack's folder there ending in "/" ("" at the top). */
+    val entry: String? = null,
 ) {
-    /** Played from a .hts Joey64 makes from it once ([png] or [htc]), not read where it is. */
-    val converts get() = png || htc
+    /** Played from a .hts Joey64 makes from it once ([png], [htc], or one in an archive), not read where it is. */
+    val converts get() = png || htc || archiveUri != null
+
+    /** A .hts in an archive: taken out as it is (no conversion). */
+    val takenOut get() = archiveUri != null && !png && !htc
 
     fun toJson(): JSONObject = JSONObject().put("id", id).put("folder", folder).put("packName", packName).put("shown", shown)
         .put("file", file).put("size", size).put("png", png).put("htc", htc)
+        .apply { if (archiveUri != null) put("archiveUri", archiveUri).put("archive", archive).put("entry", entry) }
 
     companion object {
         fun of(o: JSONObject) = TexPack(o.getString("id"), o.getString("folder"), o.getString("packName"), o.getString("shown"),
-            o.getString("file"), o.optLong("size"), o.optBoolean("png"), o.optBoolean("htc"))
+            o.getString("file"), o.optLong("size"), o.optBoolean("png"), o.optBoolean("htc"),
+            o.optString("archiveUri").ifEmpty { null }, o.optString("archive").ifEmpty { null }, if (o.has("entry")) o.getString("entry") else null)
     }
 }
 
@@ -93,6 +107,23 @@ object TexPacks {
             out.add(TexPack(dir, folder, root.last(), root.dropLast(1).lastOrNull() ?: root.last(), root.last(), size, png = true))
         }
         return out.sortedWith(compareBy({ it.shown.lowercase(Locale.ROOT) }, { it.file.lowercase(Locale.ROOT) }))
+    }
+
+    /**
+     * The packs in an archive (queue 5t) found in [folder] (a pack folder, or the picked file itself): [find] over its
+     * entries, each pack keyed "<archive URI>!<entry>" (a PNG pack's folder ends in "/"). Pure, for tests.
+     */
+    fun findInArchive(entries: List<TexArchives.Entry>, folder: String, archiveUri: String, archive: String): List<TexPack> {
+        val seen = entries.map { Seen(it.path, it.path.joinToString("/"), it.size) }
+        return find(seen, folder, { it }, { root -> root.joinToString("/") + "/" }).map { p ->
+            val entry = if (p.png) p.id.removeSuffix("/").let { if (it.isEmpty()) "" else "$it/" } else p.id
+            p.copy(id = "$archiveUri!$entry", archiveUri = archiveUri, archive = archive, entry = entry)
+        }
+    }
+
+    /** The archive's entries a PNG pack takes out: its PNGs under its folder. */
+    fun pngsOf(p: TexPack, name: String): Boolean = p.entry != null && name.replace('\\', '/').let { n ->
+        n.startsWith(p.entry) && n.endsWith(".png", ignoreCase = true) && '#' in n.substringAfterLast('/')
     }
 
     /** The packs for a game filed under [packName] (GLideN64 matches the name as it is; folders differ only in case on SD cards). */
@@ -175,11 +206,42 @@ class TexPackStore(private val context: Context) {
     private val indexFile = File(dir, "index.json")
     val shots = File(dir, "shots")
 
-    data class Folder(val uri: String, val name: String)
+    /** A picked pack folder, or (queue 5t) a picked pack file ([file]: a .zip, .7z, .hts or .htc, its [size]). */
+    data class Folder(val uri: String, val name: String, val file: Boolean = false, val size: Long = 0)
 
     fun folders(): List<Folder> = readJson(foldersFile)?.optJSONArray("folders")?.let { a ->
-        (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o -> Folder(o.optString("uri"), o.optString("name")) }?.takeIf { it.uri.isNotEmpty() } }
+        (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o ->
+            Folder(o.optString("uri"), o.optString("name"), o.optBoolean("file"), o.optLong("size")) }?.takeIf { it.uri.isNotEmpty() } }
     } ?: emptyList()
+
+    /**
+     * Keeps [uri]'s read grant and adds it as a pack file (queue 5t), when it's a .zip, .7z, .hts or .htc (Android's
+     * picker can't filter by extension); false otherwise. Then [scan].
+     */
+    fun addFile(uri: Uri): Boolean {
+        var name: String? = null
+        var size = 0L
+        try {
+            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst()) { name = c.getString(0); size = if (c.isNull(1)) 0 else c.getLong(1) }
+            }
+        } catch (e: Exception) { JLog.w(TAG, "texture packs: can't read the picked file's name: $e") }
+        val n = name ?: return false
+        if (!TexArchives.isArchive(n) && !n.endsWith(".hts", ignoreCase = true) &&
+            !n.endsWith(".htc", ignoreCase = true)) { JLog.w(TAG, "texture packs: $n isn't a .zip, .7z, .hts or .htc"); return false }
+        try {
+            context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (e: Exception) { JLog.e(TAG, "can't keep the file's permission: $e") }
+        val list = folders()
+        if (list.any { it.uri == uri.toString() }) return true
+        writeFolders(list + Folder(uri.toString(), n, file = true, size = size))
+        return true
+    }
+
+    /** Why a picked pack file can't be used, by its URI (the last scan's; mockup 5t screen 4). */
+    fun problems(): Map<String, String> = readJson(indexFile)?.optJSONObject("problems")?.let { o ->
+        o.keys().asSequence().associateWith { o.getString(it) }
+    } ?: emptyMap()
 
     /** Keeps [uri]'s read grant and adds it (a folder already listed isn't added twice). Then [scan]. */
     fun addFolder(uri: Uri) {
@@ -221,7 +283,9 @@ class TexPackStore(private val context: Context) {
         val old = index().orEmpty()
         val out = ArrayList<TexPack>()
         val unreadable = ArrayList<String>()
+        val problems = HashMap<String, String>()
         for (f in folders()) {
+            if (f.file) { scanFile(f, old, out, problems, unreadable); continue }
             val tree = Uri.parse(f.uri)
             val space = try { com.joeysretro.joey64.launcher.storage.TreeSpace(context.contentResolver, tree) } catch (e: Exception) { null }
             val walked = try { space?.walkOrNull(maxDepth = 6) } catch (e: Exception) { null }
@@ -230,8 +294,18 @@ class TexPackStore(private val context: Context) {
             JLog.i(TAG, "texture packs: ${seen.size} files in ${f.name}")
             out.addAll(TexPacks.find(seen, f.uri, { id -> DocumentsContract.buildDocumentUriUsingTree(tree, id).toString() },
                 { p -> space.uriOf(p)?.toString() }))
+            // Packs inside the folder's archives too (queue 5t); one that can't be used is left out, said in the log.
+            for ((path, e) in walked) {
+                if (e.second.isDir || !TexArchives.isArchive(path.last())) continue
+                val uri = space.documentUri(e.first)
+                val l = TexArchives.list(context, uri, path.last())
+                val found = if (l.problem == null) TexPacks.findInArchive(l.entries, f.uri, uri.toString(), path.last()) else emptyList()
+                if (l.problem != null) JLog.w(TAG, "texture packs: ${path.joinToString("/")}: ${l.problem}")
+                else if (found.isNotEmpty()) JLog.i(TAG, "texture packs: ${found.size} in ${path.joinToString("/")}")
+                out.addAll(found)
+            }
         }
-        writeIndex(out)
+        writeIndex(out, problems)
         // Packs gone from their folders (deleted or moved on the SD card) leave their conversions and pictures behind.
         val ids = out.map { it.id }.toSet()
         for (p in old) if (p.id !in ids) forget(p)
@@ -252,12 +326,13 @@ class TexPackStore(private val context: Context) {
     /** The PNG copy is in place (the core builds the .hts from it at the game's next start). */
     fun isCopied(p: TexPack) = File(convDir(p), "copied").isFile
 
-    /**
-     * The room [p]'s conversion still needs (the PNGs not copied yet, then the .hts, about the pack's size; a .htc only
-     * the .hts, a little bigger than it) and the room free.
+    /** The room [p]'s conversion still needs (the PNGs not copied yet, then the .hts, about the pack's size; a .htc only
+     *  the .hts, a little bigger than it; one in an archive also the .htc taken out first; a .hts in an archive itself)
+     *  and the room free.
      */
     fun room(p: TexPack): Pair<Long, Long> {
-        if (p.htc) return (p.size + p.size / 20 + (64L shl 20)) to dir.apply { mkdirs() }.usableSpace
+        if (p.takenOut) return (p.size + (64L shl 20)) to dir.apply { mkdirs() }.usableSpace
+        if (p.htc) return (p.size + p.size / 20 + (if (p.archiveUri != null) p.size else 0L) + (64L shl 20)) to dir.apply { mkdirs() }.usableSpace
         val copied = convDir(p).walkTopDown().filter { it.isFile && it.name.endsWith(".png", ignoreCase = true) }.sumOf { it.length() }
         val need = (p.size - copied).coerceAtLeast(0) + p.size + (64L shl 20)
         return need to dir.apply { mkdirs() }.usableSpace
@@ -398,8 +473,36 @@ class TexPackStore(private val context: Context) {
         com.joeysretro.joey64.controls.ControlsStore.safe(p.packName) + "-" + which + ".png")
 
     private fun writeFolders(list: List<Folder>) = writeJson(foldersFile, JSONObject().put("folders",
-        JSONArray(list.map { JSONObject().put("uri", it.uri).put("name", it.name) })))
-    private fun writeIndex(list: List<TexPack>) = writeJson(indexFile, JSONObject().put("packs", JSONArray(list.map { it.toJson() })))
+        JSONArray(list.map { f -> JSONObject().put("uri", f.uri).put("name", f.name).apply { if (f.file) put("file", true).put("size", f.size) } })))
+    private fun writeIndex(list: List<TexPack>, problems: Map<String, String> = problems()) = writeJson(indexFile,
+        JSONObject().put("packs", JSONArray(list.map { it.toJson() })).put("problems", JSONObject(problems as Map<*, *>)))
+
+    /**
+     * A picked pack file (queue 5t): a .hts or .htc is one pack, read where it is (a .htc converted once); a .zip or .7z
+     * is listed ([TexArchives.list]). A file that can't be read keeps the packs it had; one that can't be used is a
+     * problem with no packs.
+     */
+    private fun scanFile(f: Folder, old: List<TexPack>, out: MutableList<TexPack>, problems: MutableMap<String, String>, unreadable: MutableList<String>) {
+        val uri = Uri.parse(f.uri)
+        if (TexArchives.isArchive(f.name)) {
+            val readable = try { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } == true } catch (e: Exception) { false }
+            if (!readable) { unreadable.add(f.uri); out.addAll(old.filter { it.folder == f.uri }); return }
+            val l = TexArchives.list(context, uri, f.name)
+            val found = if (l.problem == null) TexPacks.findInArchive(l.entries, f.uri, f.uri, f.name) else emptyList()
+            val why = l.problem ?: if (found.isEmpty()) TexArchives.NO_PACK else null
+            if (why != null) { problems[f.uri] = why; JLog.w(TAG, "texture packs: ${f.name}: $why") }
+            else JLog.i(TAG, "texture packs: ${found.size} in ${f.name}")
+            out.addAll(found)
+            return
+        }
+        val htc = f.name.endsWith(TexPacks.HTC_SUFFIX, ignoreCase = true)
+        val suffix = if (htc) TexPacks.HTC_SUFFIX else TexPacks.SUFFIX
+        if (!f.name.endsWith(suffix, ignoreCase = true) || f.name.length == suffix.length) {
+            problems[f.uri] = TexArchives.NO_PACK; return
+        }
+        val name = f.name.dropLast(suffix.length)
+        out.add(TexPack(f.uri, f.uri, name, name, f.name, f.size, png = false, htc = htc))
+    }
 
     private fun displayName(uri: Uri): String? = StoreFiles.treeName(context, uri)
     private fun readJson(f: File): JSONObject? = StoreFiles.readJson(f)

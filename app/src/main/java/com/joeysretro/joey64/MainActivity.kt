@@ -1266,9 +1266,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     when {
                         room != null -> note("Texture pack waits for room", "Needs ${com.joeysretro.joey64.video.TexPacks.sizeLabel(room.first)}, " +
                             "${com.joeysretro.joey64.video.TexPacks.sizeLabel(room.second)} free")
+                        why != null && why.startsWith("Can't") -> note("Texture pack can't be used", why.substringAfter(": "))
                         why != null -> note("Texture pack can't be converted", why)
-                        cur != null -> note("Texture pack isn't ready yet", "Converting it: ${cur.percent}%. It waits while you play.")
-                        else -> note("Texture pack isn't ready yet", "Converting it after you play")
+                        cur != null -> note("Texture pack isn't ready yet", "${if (pick.takenOut) "Taking it out" else "Converting it"}: ${cur.percent}%. It waits while you play.")
+                        else -> note("Texture pack isn't ready yet", if (pick.takenOut) "Taking it out after you play" else "Converting it after you play")
                     }
                 }
                 com.joeysretro.joey64.video.TexPackStore.Why.NotAPack -> {

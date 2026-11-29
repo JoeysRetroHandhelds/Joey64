@@ -181,6 +181,11 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val texPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) { com.joeysretro.joey64.video.TexPackStore(context).addFolder(uri); texVersion++ }
     }
+    // Add a pack file (queue 5t): a .zip, .7z, .hts or .htc; the picker shows archives and plain binary files (it can't
+    // filter by extension, and .rar's own types are left out), and anything else picked isn't added.
+    val texFilePicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { if (com.joeysretro.joey64.video.TexPackStore(context).addFile(uri)) texVersion++ }
+    }
     // PNG packs converting in the background (approved mockup texpacks4): their bars move while shown, and the first time
     // one starts, notifications are asked for once (screen 1).
     val texConverting = tex.index.filter { tex.converting(it) }
@@ -196,7 +201,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         if (texConverting.isNotEmpty() && withContext(Dispatchers.IO) { com.joeysretro.joey64.video.TexConvert.shouldAsk(context) }) texAsk = true
     }
     val notifyAsk = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
-    val texInfo = if (target == null) texAllPanel(tex, v[VideoKey.TexPack], { set(VideoKey.TexPack, it) }, { texFolder = it }, { texPicker.launch(null) })
+    val texInfo = if (target == null) texAllPanel(tex, v[VideoKey.TexPack], { set(VideoKey.TexPack, it) }, { texFolder = it }, { texPicker.launch(null) },
+            { texFilePicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/x-7z-compressed", "application/octet-stream")) })
         else texGamePanel(context, tex, v[VideoKey.TexPack], target) { set(VideoKey.TexPack, it) }
 
     val rowKeys: Map<String, List<VideoKey>> = mapOf(

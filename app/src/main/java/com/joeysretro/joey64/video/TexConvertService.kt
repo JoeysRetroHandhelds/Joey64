@@ -37,7 +37,7 @@ data class TexConvStatus(
 ) {
     /**
      * [step] 1 copies (bytes), 2 makes the pack file (textures), 3 makes the pack file from a .htc (its one step, bytes
-     * read); [playing] is the game being played while it waits.
+     * read), 4 takes a pack out of a .zip or .7z (bytes; queue 5t); [playing] is the game being played while it waits.
      */
     data class Cur(val id: String, val shown: String, val step: Int, val done: Long, val total: Long, val playing: String?) {
         val percent get() = if (total <= 0) 0 else ((done * 100) / total).toInt().coerceIn(0, 99)
@@ -174,10 +174,12 @@ class TexConvertService : Service() {
         val p = job.pack
         fun cur(step: Int, done: Long, total: Long) = TexConvStatus.Cur(p.id, p.shown, step, done, total, playingTitle)
         nm.cancel(resultId(p.id)) // a note from an earlier conversion of this pack ("is ready") no longer holds
+        if (p.takenOut) return takeOut(job, after, room, failed)
         if (p.htc) return convertHtc(job, after, room, failed)
         publish(TexConvStatus(cur(1, 0, p.size), after, room, failed, 0), force = true)
         awake(true)
-        val copied = store.copyPngs(p, job.romName, { d, t -> publish(status.copy(cur = cur(1, d, t))) }, { hold(job, after); if (timedOut) throw TimedOut() })
+        val copied = if (p.archiveUri != null) pngsFromArchive(job, after) { d, t -> publish(status.copy(cur = cur(1, d, t))) }
+            else store.copyPngs(p, job.romName, { d, t -> publish(status.copy(cur = cur(1, d, t))) }, { hold(job, after); if (timedOut) throw TimedOut() })
         if (timedOut) throw TimedOut()
         if (copied.why != null) return copied.why
         // Step 2: the core makes the .hts, outside play.
@@ -209,20 +211,29 @@ class TexConvertService : Service() {
 
     /**
      * A .htc (queue 5ab): the core reads it through the folder's grant (/proc/self/fd) and writes
-     * `conv/<key>/<romName>_HIRESTEXTURES.hts` entry by entry; one step, waiting while a game is played.
+     * `conv/<key>/<romName>_HIRESTEXTURES.hts` entry by entry; one step, waiting while a game is played. One in a .zip or
+     * .7z (queue 5t) is taken out first (`conv/<key>/source.htc`) and that copy deleted after.
      */
     private fun convertHtc(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, String>): String? {
         val p = job.pack
         fun cur(done: Long) = TexConvStatus.Cur(p.id, p.shown, 3, done, p.size, playingTitle)
         val core = TexBuild.corePath(applicationContext)
+        val dir = store.convDir(p)
+        val source = File(dir, "source.htc")
+        if (p.archiveUri != null) {
+            takeOutEntry(job, after, room, failed, source)?.let { return it }
+        } else dir.deleteRecursively()
         publish(TexConvStatus(cur(0), after, room, failed, 0), force = true)
         awake(true)
         hold(job, after)
         if (timedOut) throw TimedOut()
-        val dir = store.convDir(p).apply { deleteRecursively(); mkdirs() }
+        dir.mkdirs()
+        dir.listFiles()?.forEach { if (it != source) it.deleteRecursively() }
         val out = File(dir, job.romName + TexPacks.SUFFIX)
-        val pfd = try { contentResolver.openFileDescriptor(android.net.Uri.parse(p.id), "r") } catch (e: Exception) { null }
-            ?: return "the file can't be read"
+        val pfd = try {
+            if (p.archiveUri != null) android.os.ParcelFileDescriptor.open(source, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+            else contentResolver.openFileDescriptor(android.net.Uri.parse(p.id), "r")
+        } catch (e: Exception) { null } ?: return "the file can't be read"
         val t0 = System.currentTimeMillis()
         building = true
         val n = try {
@@ -234,10 +245,61 @@ class TexConvertService : Service() {
             }
         } finally { building = false }
         if (timedOut) throw TimedOut()
+        source.delete()
         if (n == -1) return "this version of Joey64 can't read HTC packs"
         if (n <= 0 || !out.isFile || !TexPacks.htsWhole(out)) { dir.deleteRecursively(); return "the pack file couldn't be made" }
         JLog.i(TAG, "texture packs: ${p.shown} (${p.file}) made into ${out.name} (${TexPacks.sizeLabel(out.length())}, $n textures) in ${(System.currentTimeMillis() - t0) / 1000} s")
         return null
+    }
+
+    /** A .hts in a .zip or .7z (queue 5t): taken out once as `conv/<key>/<romName>_HIRESTEXTURES.hts`; one step. */
+    private fun takeOut(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, String>): String? {
+        val p = job.pack
+        val out = File(store.convDir(p), job.romName + TexPacks.SUFFIX)
+        val t0 = System.currentTimeMillis()
+        takeOutEntry(job, after, room, failed, out)?.let { return it }
+        if (!TexPacks.htsWhole(out)) { store.convDir(p).deleteRecursively(); return "the pack in it isn't whole" }
+        JLog.i(TAG, "texture packs: ${p.shown} taken out of ${p.archive} (${TexPacks.sizeLabel(out.length())}) in ${(System.currentTimeMillis() - t0) / 1000} s")
+        return null
+    }
+
+    /** Takes [job]'s entry out of its archive to [to] (step 4), through `.part`. Null when it's out, else why not. */
+    private fun takeOutEntry(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, String>, to: File): String? {
+        val p = job.pack
+        fun cur(done: Long) = TexConvStatus.Cur(p.id, p.shown, 4, done, p.size, playingTitle)
+        publish(TexConvStatus(cur(0), after, room, failed, 0), force = true)
+        awake(true)
+        hold(job, after)
+        if (timedOut) throw TimedOut()
+        val dir = store.convDir(p)
+        dir.deleteRecursively(); dir.mkdirs()
+        val why = TexArchives.extract(applicationContext, android.net.Uri.parse(p.archiveUri), p.archive ?: "", p.size,
+            want = { name -> if (name.replace('\\', '/') == p.entry) to else null },
+            progress = { d, _ -> publish(status.copy(cur = cur(d))) },
+            hold = { hold(job, after); if (timedOut) throw TimedOut() })
+        if (timedOut) throw TimedOut()
+        if (why != null) { dir.deleteRecursively(); return why }
+        if (!to.isFile) { dir.deleteRecursively(); return TexArchives.NO_PACK }
+        return null
+    }
+
+    /**
+     * Step 1 for a PNG pack in a .zip or .7z (queue 5t): its PNGs are taken out into the conversion folder as
+     * `<romName>/<path below the pack's folder>`, picking up where it left off as the folder copy does.
+     */
+    private fun pngsFromArchive(job: TexJob, after: Int, progress: (Long, Long) -> Unit): TexPackStore.Copied {
+        val p = job.pack
+        val out = File(store.convDir(p), job.romName)
+        var n = 0
+        val why = TexArchives.extract(applicationContext, android.net.Uri.parse(p.archiveUri), p.archive ?: "", p.size.coerceAtLeast(1),
+            want = { name -> if (TexPacks.pngsOf(p, name)) { n++; File(out, name.replace('\\', '/').removePrefix(p.entry ?: "")) } else null },
+            progress = progress,
+            hold = { hold(job, after); if (timedOut) throw TimedOut() })
+        if (timedOut) throw TimedOut()
+        if (why != null) return TexPackStore.Copied(n, why)
+        if (n == 0) return TexPackStore.Copied(0, "no PNGs found in it")
+        JLog.i(TAG, "texture packs: $n PNGs of ${p.shown} taken out of ${p.archive} for converting")
+        return TexPackStore.Copied(n, null)
     }
 
     /** Waits here while a game is played (the game screen's process is alive and its file is there); no CPU held meanwhile. */
@@ -285,11 +347,11 @@ class TexConvertService : Service() {
         val c = status.cur ?: return
         if (!force && now - lastNote < 1000) return
         lastNote = now
-        val stepText = when (c.step) { 1 -> "Step 1 of 2 · Copying the PNGs"; 2 -> "Step 2 of 2 · Making the pack file"; else -> "Making the pack file" }
+        val stepText = when (c.step) { 1 -> "Step 1 of 2 · Copying the PNGs"; 2 -> "Step 2 of 2 · Making the pack file"; 4 -> "Taking the pack out"; else -> "Making the pack file" }
         val more = if (status.after > 0) " · ${status.after} more after it" else ""
         val n = if (c.playing != null) note("${c.shown} waits while you play",
-                (if (c.step == 3) "" else "Step ${c.step} of 2 · ") + "${c.percent}% · goes on when you stop$more", c.percent, ongoing = true)
-            else note("Converting ${c.shown}", "$stepText · ${c.percent}%$more", c.percent, ongoing = true)
+                (if (c.step >= 3) "" else "Step ${c.step} of 2 · ") + "${c.percent}% · goes on when you stop$more", c.percent, ongoing = true)
+            else note(if (c.step == 4) "Taking out ${c.shown}" else "Converting ${c.shown}", "$stepText · ${c.percent}%$more", c.percent, ongoing = true)
         nm.notify(RUNNING_ID, n)
     }
 
