@@ -101,8 +101,22 @@ object RemoteKeys {
     /** A controller's stick moved: back to the controller's hints. */
     fun padMoved() { if (active) active = false }
 
-    /** The hint row for the remote: A, Start and B renamed, the D-pad's arrows kept, the rest left out. */
-    fun hints(hints: List<Hint>): List<Hint> = hints.mapNotNull { h ->
+    /**
+     * The hint row for the remote: A, Start and B renamed, the D-pad's arrows kept, the rest left out. A row with X / Y
+     * actions shows "Hold OK · Options" in Start's place (or before Back), since Hold OK opens its options popup
+     * (`RowActions`, review sheet M30); Joey 2026-11-29: "Yes, Options" (it read "Reset tab" there).
+     */
+    fun hints(hints: List<Hint>): List<Hint> {
+        val remote = plain(hints)
+        if (com.joeysretro.joey64.launcher.components.RowActions.of(hints).none { it.key != "Start" }) return remote
+        val options = Hint("Hold OK", "Options")
+        val start = remote.indexOfFirst { it.key == "Hold OK" }
+        if (start >= 0) return remote.toMutableList().also { it[start] = options }
+        val back = remote.indexOfFirst { it.key == "Back" }
+        return remote.toMutableList().also { it.add(if (back >= 0) back else it.size, options) }
+    }
+
+    private fun plain(hints: List<Hint>): List<Hint> = hints.mapNotNull { h ->
         when (h.key) {
             "A" -> h.copy(key = "OK")
             "Start" -> h.copy(key = "Hold OK")

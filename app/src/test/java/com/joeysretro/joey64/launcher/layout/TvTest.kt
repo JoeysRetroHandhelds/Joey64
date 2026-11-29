@@ -15,8 +15,17 @@ class TvTest {
     /** Mockup screen 5: a popup's. Keys a remote doesn't have go; the D-pad's arrows stay. */
     @Test fun popupHintsForTheRemote() {
         assertEquals(listOf(Hint("OK", "Select"), Hint("Back", "Close")), RemoteKeys.hints(listOf(Hint("A", "Select"), Hint("B", "Close"))))
-        assertEquals(listOf(Hint("◀▶", "Adjust"), Hint("Back", "Back")),
+        // A row with an X / Y action: Hold OK opens its options (Joey 2026-11-29, "Yes, Options").
+        assertEquals(listOf(Hint("◀▶", "Adjust"), Hint("Hold OK", "Options"), Hint("Back", "Back")),
             RemoteKeys.hints(listOf(Hint("◀▶", "Adjust"), Hint("Y", "Reset to default"), Hint("L/R", "Player"), Hint("B", "Back"))))
+    }
+
+    /** A Settings row with Reset to default: Hold OK reads Options in Reset tab's place; Start alone keeps Reset tab. */
+    @Test fun rowWithActionsSaysOptions() {
+        assertEquals(listOf(Hint("OK", "Change"), Hint("Hold OK", "Options"), Hint("Back", "Back")),
+            RemoteKeys.hints(listOf(Hint("A", "Change"), Hint("Y", "Reset to default"), Hint("Start", "Reset tab"), Hint("B", "Back"))))
+        assertEquals(listOf(Hint("OK", "Change"), Hint("Hold OK", "Reset tab"), Hint("Back", "Back")),
+            RemoteKeys.hints(listOf(Hint("A", "Change"), Hint("Start", "Reset tab"), Hint("B", "Back"))))
     }
 
     @Test fun shortOkIsAPressOnRelease() {
