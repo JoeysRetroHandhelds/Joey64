@@ -117,6 +117,14 @@ class GameCropTest {
         assertEquals("Each edge (this game's default)", GameCrop.label("NWRE", unset))
     }
 
+    @Test fun southParkEuropeCropsTopAndBottomOnlyAndUsaNothing() {
+        assertEquals(listOf(0, 160, 0, 160), GameCrop.edges("NCYP", unset)!!.toList())
+        assertNull(GameCrop.lines("NCYP", unset))
+        assertNull(GameCrop.edges("NCYE", unset))
+        assertNull(GameCrop.lines("NCYE", unset))
+        assertEquals("Off", GameCrop.label("NCYE", unset))
+    }
+
     @Test fun anyCropEdgesChoiceWinsOverTheEdges() {
         val off = VideoSettings.resolve(mapOf(VideoKey.Crop to "0"), null)
         assertNull(GameCrop.edges("NWRE", off))

@@ -47,7 +47,6 @@ object GameCrop {
         "NBL" to 4, // Buck Bumble (Japan)
         "NBS" to 12, // All-Star Baseball 99 (Europe)
         "NCT" to 8, // Chameleon Twist (Japan)
-        "NCY" to 12, // South Park - Chef's Luv Shack (Europe)
         "NDE" to 4, // Destruction Derby 64 (USA)
         "NDF" to 4, // Dance Dance Revolution - Disney Dancing Museum (Japan)
         "NDN" to 12, // Duke Nukem 64 (USA)
@@ -224,6 +223,10 @@ object GameCrop {
         "N2V" to intArrayOf(131, 180, 135, 180), // Chameleon Twist 2 (USA)
         "NV2" to intArrayOf(131, 180, 135, 180), // Chameleon Twist 2 (Japan)
         "N2VP" to intArrayOf(131, 175, 135, 175), // Chameleon Twist 2 (Europe): PAL, 288 lines
+        // South Park - Chef's Luv Shack (Europe) (Joey 2026-11-29: "Yes, set those"): its border is top and bottom only, so
+        // 16 lines there and none at the sides (it was Wide 12 on every edge for every region); the USA copy has no
+        // border (5w regions sheet, f0912: none), so it gets no default.
+        "NCYP" to intArrayOf(0, 160, 0, 160),
     )
 
     private const val MD5 = "md5:"

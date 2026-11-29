@@ -915,9 +915,9 @@
       ]
     },
     {
-      "id": "NCY", "crc": "C00CA9488E60D34B", "title": "South Park - Chef's Luv Shack (Europe)",
+      "id": "NCYP", "crc": "C00CA9488E60D34B", "title": "South Park - Chef's Luv Shack (Europe)",
       "settings": [
-        {"what": "Crop edges Wide (12 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt (code NCY: every region, revision and hack)", "why": "junk in the border a TV hid, seen in play: the smallest border over the crop sheet's shots is 13.0 lines, and Wide is the largest size that cuts no picture (joey64-notes docs/crop/crop-joey.tsv, f0911 f0911_b120.png); Joey 2026-11-16 \"51, not menu-only\""}
+        {"what": "Crop edges Each edge by default: 16 lines top and bottom, none at the sides (Europe only; the USA copy gets no default), while neither Global nor the game sets Crop edges", "where": "video/GameCrop.kt EDGES (code NCYP)", "why": "the Europe copy's border is top and bottom only (crop sheet f0911, smallest 13.0 lines; Wide 12 on every edge cut picture at the sides), the USA copy has none (5w regions sheet, f0912); Joey 2026-11-29 \"Yes, set those\" (was Wide 12 for every region since 2026-11-16)"}
       ]
     },
     {
