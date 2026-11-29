@@ -789,6 +789,12 @@
       ]
     },
     {
+      "id": "NAY", "crc": "112051D268BEF8AC", "md5": "e8cddf0c52b72453d52da385322dfe15", "title": "Aidyn Chronicles - The First Mage (USA) (Rev 1)",
+      "settings": [
+        {"what": "No Crop edges default (the Normal 8 lines its code NAYE gets are left out)", "where": "video/GameCrop.kt BY_MD5 (this dump, MD5 e8cddf0c52b72453d52da385322dfe15, as 0)", "why": "it shares the code NAYE with a copy that has a border, but its picture has none (joey64-notes docs/crop/regions-2026-11-28.tsv, f0037), so 8 lines cut picture; Joey 2026-11-28 \"Yes, no crop\""}
+      ]
+    },
+    {
       "id": "NAB", "crc": "6C45B60CDCE50E30", "title": "Air Boarder 64 (Japan)",
       "settings": [
         {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt (code NAB: every region, revision and hack)", "why": "junk in the border a TV hid, seen in play: the smallest border over the crop sheet's shots is 10.0 lines, and Normal is the largest size that cuts no picture (joey64-notes docs/crop/crop-joey.tsv, f0039 f0039_base.png); Joey 2026-11-16 \"51, not menu-only\""}
@@ -1119,6 +1125,12 @@
       ]
     },
     {
+      "id": "NMF", "crc": "D48944D1B0D93A0E", "md5": "cd87ba2998d63c13b4366eb2c54e1eb6", "title": "Mario Golf 64 (Japan)",
+      "settings": [
+        {"what": "No Crop edges default (the Thin 4 lines its code NMFJ gets are left out)", "where": "video/GameCrop.kt BY_MD5 (this dump, MD5 cd87ba2998d63c13b4366eb2c54e1eb6, as 0)", "why": "it shares the code NMFJ with a copy that has a border, but its picture has none (joey64-notes docs/crop/regions-2026-11-28.tsv, f0557), so 4 lines cut picture; Joey 2026-11-28 \"Yes, no crop\""}
+      ]
+    },
+    {
       "id": "NKT", "crc": "2577C7D4D18FAAAE", "title": "Mario Kart 64 (Europe) (Rev 1)",
       "settings": [
         {"what": "Crop edges Widest (16 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NKTP: this region's every revision and hack)", "why": "a border on both crop-pass shots (7 s and 30 s into the attract scene), and Widest is the largest size that cuts no picture (joey64-notes docs/crop/crop8-sum.tsv, f0558); Joey 2026-11-22 \"Yes, all of them\""}
@@ -1128,6 +1140,12 @@
       "id": "NM8", "crc": "839F3AD5406D15FA", "title": "Mario Tennis (Europe)",
       "settings": [
         {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NM8P: this region's every revision and hack)", "why": "a border on both crop-pass shots (7 s and 30 s into the attract scene), and Normal is the largest size that cuts no picture (joey64-notes docs/crop/crop8-sum.tsv, f0580); Joey 2026-11-22 \"Yes, all of them\""}
+      ]
+    },
+    {
+      "id": "NM8", "crc": "839F3AD5406D15FA", "md5": "d40fb0e87996af902eff9c194027fc3b", "title": "Mario Tennis (Europe) (Wii Virtual Console)",
+      "settings": [
+        {"what": "No Crop edges default (the Normal 8 lines its code NM8P gets are left out)", "where": "video/GameCrop.kt BY_MD5 (this dump, MD5 d40fb0e87996af902eff9c194027fc3b, as 0)", "why": "it shares the code NM8P with a copy that has a border, but its picture has none (joey64-notes docs/crop/regions-2026-11-28.tsv, f0579), so 8 lines cut picture; Joey 2026-11-28 \"Yes, no crop\""}
       ]
     },
     {
@@ -1242,6 +1260,12 @@
       "id": "NRS", "crc": "219191C133183C61", "title": "Star Wars - Rogue Squadron (Europe) (En,Fr,De) (Rev 1)",
       "settings": [
         {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NRSP: this region's every revision and hack)", "why": "a border on both crop-pass shots (7 s and 30 s into the attract scene), and Normal is the largest size that cuts no picture (joey64-notes docs/crop/crop8-sum.tsv, f0938); Joey 2026-11-22 \"Yes, all of them\""}
+      ]
+    },
+    {
+      "id": "NRS", "crc": "7EE0E8BB49E411AA", "md5": "7f919d2e35cbe561e139ae8fe93aca86", "title": "Star Wars - Rogue Squadron (Europe) (En,Fr,De)",
+      "settings": [
+        {"what": "No Crop edges default (the Normal 8 lines its code NRSP gets are left out)", "where": "video/GameCrop.kt BY_MD5 (this dump, MD5 7f919d2e35cbe561e139ae8fe93aca86, as 0)", "why": "it shares the code NRSP with a copy that has a border, but its picture has none (joey64-notes docs/crop/regions-2026-11-28.tsv, f0939), so 8 lines cut picture; Joey 2026-11-28 \"Yes, no crop\""}
       ]
     },
     {

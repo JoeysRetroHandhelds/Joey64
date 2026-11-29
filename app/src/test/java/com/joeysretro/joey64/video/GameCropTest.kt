@@ -57,6 +57,15 @@ class GameCropTest {
         assertEquals("Off", GameCrop.label(dkrRev1, unset))
         assertEquals(12, GameCrop.of(dkrRev1, VideoSettings.resolve(mapOf(VideoKey.Crop to "12"), null)))
         assertEquals(8, GameCrop.of(GameCrop.keyOf("NDYP", "0f0b7b78b345fbf2581d834cb4a81245"), unset)) // the original keeps Normal
+        // Joey 2026-11-28 "Yes, no crop": copies with no border that share a cropped code
+        assertNull("Mario Tennis (Europe) (Wii Virtual Console) has no border", GameCrop.lines(GameCrop.keyOf("NM8P", "d40fb0e87996af902eff9c194027fc3b"), unset))
+        assertEquals(8, GameCrop.of("NM8P", unset)) // its code's other copies keep Normal 8
+        assertNull("Mario Golf 64 (Japan) has no border", GameCrop.lines(GameCrop.keyOf("NMFJ", "cd87ba2998d63c13b4366eb2c54e1eb6"), unset))
+        assertEquals(4, GameCrop.of("NMFJ", unset)) // its code's other copies keep Thin 4
+        assertNull("Star Wars - Rogue Squadron (Europe) (En,Fr,De) has no border", GameCrop.lines(GameCrop.keyOf("NRSP", "7f919d2e35cbe561e139ae8fe93aca86"), unset))
+        assertEquals(8, GameCrop.of("NRSP", unset)) // its code's other copies keep Normal 8
+        assertNull("Aidyn Chronicles - The First Mage (USA) (Rev 1) has no border", GameCrop.lines(GameCrop.keyOf("NAYE", "e8cddf0c52b72453d52da385322dfe15"), unset))
+        assertEquals(8, GameCrop.of("NAYE", unset)) // its code's other copies keep Normal 8
     }
 
     @Test fun gamesWithNoCodeGoByMd5() {
