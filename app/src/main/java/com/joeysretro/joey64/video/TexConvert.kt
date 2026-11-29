@@ -27,16 +27,16 @@ object TexConvert {
 
     fun refresh(context: Context) { status.value = TexConvStatus.read(TexPackStore(context)) }
 
-    /** The PNG packs for library games that aren't made into a .hts yet (nor left for the game to make, with an older core). */
+    /** The PNG and .htc packs for library games that aren't made into a .hts yet (nor left for the game to make, with an older core). */
     fun pending(context: Context): List<TexJob> {
         val store = TexPackStore(context)
         val index = store.index() ?: return emptyList()
-        if (index.none { it.png }) return emptyList()
+        if (index.none { it.converts }) return emptyList()
         val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(context)
         val games = try { db.libraryGames().filter { !it.packName.isNullOrEmpty() && it.hiddenAt == null }.groupBy { it.packName!!.uppercase() } }
             catch (e: Exception) { return emptyList() }
         val launcher by lazy { com.joeysretro.joey64.launcher.library.GameLauncher(context, db) }
-        return index.filter { it.png }.mapNotNull { p ->
+        return index.filter { it.converts }.mapNotNull { p ->
             val g = games[p.packName.uppercase()]?.firstOrNull() ?: return@mapNotNull null
             if (store.isConverted(p) || store.isCopied(p)) return@mapNotNull null
             TexJob(p, g.packName!!, try { launcher.saveNameFor(g) } catch (e: Exception) { null }, g.title)

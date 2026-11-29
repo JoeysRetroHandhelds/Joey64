@@ -35,7 +35,10 @@ data class TexConvStatus(
     val failed: Map<String, String>,
     val at: Long,
 ) {
-    /** [step] 1 copies (bytes), 2 makes the pack file (textures); [playing] is the game being played while it waits. */
+    /**
+     * [step] 1 copies (bytes), 2 makes the pack file (textures), 3 makes the pack file from a .htc (its one step, bytes
+     * read); [playing] is the game being played while it waits.
+     */
     data class Cur(val id: String, val shown: String, val step: Int, val done: Long, val total: Long, val playing: String?) {
         val percent get() = if (total <= 0) 0 else ((done * 100) / total).toInt().coerceIn(0, 99)
     }
@@ -171,6 +174,7 @@ class TexConvertService : Service() {
         val p = job.pack
         fun cur(step: Int, done: Long, total: Long) = TexConvStatus.Cur(p.id, p.shown, step, done, total, playingTitle)
         nm.cancel(resultId(p.id)) // a note from an earlier conversion of this pack ("is ready") no longer holds
+        if (p.htc) return convertHtc(job, after, room, failed)
         publish(TexConvStatus(cur(1, 0, p.size), after, room, failed, 0), force = true)
         awake(true)
         val copied = store.copyPngs(p, job.romName, { d, t -> publish(status.copy(cur = cur(1, d, t))) }, { hold(job, after); if (timedOut) throw TimedOut() })
@@ -200,6 +204,39 @@ class TexConvertService : Service() {
         if (n <= 0 || hts == null || !TexPacks.htsWhole(hts)) return "the pack file couldn't be made"
         store.dropPngs(p)
         JLog.i(TAG, "texture packs: ${p.shown} made into ${hts.name} (${TexPacks.sizeLabel(hts.length())}, $n textures) in ${(System.currentTimeMillis() - t0) / 1000} s")
+        return null
+    }
+
+    /**
+     * A .htc (queue 5ab): the core reads it through the folder's grant (/proc/self/fd) and writes
+     * `conv/<key>/<romName>_HIRESTEXTURES.hts` entry by entry; one step, waiting while a game is played.
+     */
+    private fun convertHtc(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, String>): String? {
+        val p = job.pack
+        fun cur(done: Long) = TexConvStatus.Cur(p.id, p.shown, 3, done, p.size, playingTitle)
+        val core = TexBuild.corePath(applicationContext)
+        publish(TexConvStatus(cur(0), after, room, failed, 0), force = true)
+        awake(true)
+        hold(job, after)
+        if (timedOut) throw TimedOut()
+        val dir = store.convDir(p).apply { deleteRecursively(); mkdirs() }
+        val out = File(dir, job.romName + TexPacks.SUFFIX)
+        val pfd = try { contentResolver.openFileDescriptor(android.net.Uri.parse(p.id), "r") } catch (e: Exception) { null }
+            ?: return "the file can't be read"
+        val t0 = System.currentTimeMillis()
+        building = true
+        val n = try {
+            pfd.use { fd ->
+                TexBuild.htc(core, "/proc/self/fd/${fd.fd}", out.path) { kb ->
+                    publish(status.copy(cur = cur(kb.toLong() shl 10)))
+                    hold(job, after)
+                }
+            }
+        } finally { building = false }
+        if (timedOut) throw TimedOut()
+        if (n == -1) return "this version of Joey64 can't read HTC packs"
+        if (n <= 0 || !out.isFile || !TexPacks.htsWhole(out)) { dir.deleteRecursively(); return "the pack file couldn't be made" }
+        JLog.i(TAG, "texture packs: ${p.shown} (${p.file}) made into ${out.name} (${TexPacks.sizeLabel(out.length())}, $n textures) in ${(System.currentTimeMillis() - t0) / 1000} s")
         return null
     }
 
@@ -248,9 +285,10 @@ class TexConvertService : Service() {
         val c = status.cur ?: return
         if (!force && now - lastNote < 1000) return
         lastNote = now
-        val stepText = if (c.step == 1) "Step 1 of 2 · Copying the PNGs" else "Step 2 of 2 · Making the pack file"
+        val stepText = when (c.step) { 1 -> "Step 1 of 2 · Copying the PNGs"; 2 -> "Step 2 of 2 · Making the pack file"; else -> "Making the pack file" }
         val more = if (status.after > 0) " · ${status.after} more after it" else ""
-        val n = if (c.playing != null) note("${c.shown} waits while you play", "Step ${c.step} of 2 · ${c.percent}% · goes on when you stop$more", c.percent, ongoing = true)
+        val n = if (c.playing != null) note("${c.shown} waits while you play",
+                (if (c.step == 3) "" else "Step ${c.step} of 2 · ") + "${c.percent}% · goes on when you stop$more", c.percent, ongoing = true)
             else note("Converting ${c.shown}", "$stepText · ${c.percent}%$more", c.percent, ongoing = true)
         nm.notify(RUNNING_ID, n)
     }
@@ -258,7 +296,7 @@ class TexConvertService : Service() {
     private fun channel() {
         if (nm.getNotificationChannel(CHANNEL) == null)
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Texture packs", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Converting texture packs made of PNGs"
+                description = "Converting texture packs made of PNGs or HTC files"
             })
     }
 

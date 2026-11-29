@@ -44,6 +44,30 @@ extern "C" JNIEXPORT jint JNICALL Java_com_joeysretro_joey64_video_TexBuild_buil
     return n;
 }
 
+// A .htc made into a .hts (queue 5ab): the core's joey64_texpack_htc, the KB read so far to the listener. -1: no such
+// call in this core, -2: the core can't be opened; else the textures written (0: nothing made).
+extern "C" JNIEXPORT jint JNICALL Java_com_joeysretro_joey64_video_TexBuild_htc(JNIEnv* env, jclass, jstring corePath,
+                                                                                  jstring htc, jstring out, jobject listener) {
+    const char* p = env->GetStringUTFChars(corePath, nullptr);
+    void* h = dlopen(p, RTLD_NOW | RTLD_LOCAL);
+    if (!h) LOGE("texture packs: dlopen %s: %s", p, dlerror());
+    env->ReleaseStringUTFChars(corePath, p);
+    if (!h) return -2;
+    auto conv = reinterpret_cast<int (*)(const char*, const char*, int (*)(int))>(dlsym(h, "joey64_texpack_htc"));
+    if (!conv) return -1;
+    g_env = env;
+    g_listener = listener;
+    g_onTexture = env->GetMethodID(env->GetObjectClass(listener), "onTexture", "(I)V");
+    const char* i = env->GetStringUTFChars(htc, nullptr);
+    const char* o = env->GetStringUTFChars(out, nullptr);
+    const int n = conv(i, o, on_texture);
+    env->ReleaseStringUTFChars(htc, i);
+    env->ReleaseStringUTFChars(out, o);
+    g_env = nullptr;
+    g_listener = nullptr;
+    return n;
+}
+
 // Whether the core at corePath has the build call (without running anything): the app falls back to the game making
 // the .hts at its start with an older core.
 extern "C" JNIEXPORT jboolean JNICALL Java_com_joeysretro_joey64_video_TexBuild_supported(JNIEnv* env, jclass, jstring corePath) {

@@ -36,18 +36,24 @@ data class TexPack(
     val size: Long,
     /** A folder of PNGs (needs converting once). */
     val png: Boolean,
+    /** A .htc, GLideN64's zlib cache (queue 5ab, Joey 2026-11-28): converted once into a .hts, entry by entry. */
+    val htc: Boolean = false,
 ) {
+    /** Played from a .hts Joey64 makes from it once ([png] or [htc]), not read where it is. */
+    val converts get() = png || htc
+
     fun toJson(): JSONObject = JSONObject().put("id", id).put("folder", folder).put("packName", packName).put("shown", shown)
-        .put("file", file).put("size", size).put("png", png)
+        .put("file", file).put("size", size).put("png", png).put("htc", htc)
 
     companion object {
         fun of(o: JSONObject) = TexPack(o.getString("id"), o.getString("folder"), o.getString("packName"), o.getString("shown"),
-            o.getString("file"), o.optLong("size"), o.optBoolean("png"))
+            o.getString("file"), o.optLong("size"), o.optBoolean("png"), o.optBoolean("htc"))
     }
 }
 
 object TexPacks {
     const val SUFFIX = "_HIRESTEXTURES.hts"
+    const val HTC_SUFFIX = "_HIRESTEXTURES.htc"
     /** A game's own choice of pack: "pack:<id>". "on" is Auto (All games' On), "off" None. */
     const val PICK = "pack:"
 
@@ -55,7 +61,7 @@ object TexPacks {
     data class Seen(val path: List<String>, val docId: String, val size: Long)
 
     /**
-     * The packs among [seen] (everything below one pack folder): every `*_HIRESTEXTURES.hts`, and every folder of
+     * The packs among [seen] (everything below one pack folder): every `*_HIRESTEXTURES.hts` and `.htc`, and every folder of
      * GLideN64 PNGs (Rice names, `<NAME>#<crc>#...png`) whose own name is that NAME, its size the PNGs'. Pure, for tests.
      */
     fun find(seen: List<Seen>, folder: String, docUri: (String) -> String, dirUri: (List<String>) -> String?): List<TexPack> {
@@ -65,6 +71,12 @@ object TexPacks {
             val name = s.path.last().dropLast(SUFFIX.length)
             if (name.isEmpty()) continue
             out.add(TexPack(docUri(s.docId), folder, name, s.path.dropLast(1).lastOrNull() ?: name, s.path.last(), s.size, png = false))
+        }
+        for (s in seen) {
+            if (!s.path.last().endsWith(HTC_SUFFIX, ignoreCase = true)) continue
+            val name = s.path.last().dropLast(HTC_SUFFIX.length)
+            if (name.isEmpty()) continue
+            out.add(TexPack(docUri(s.docId), folder, name, s.path.dropLast(1).lastOrNull() ?: name, s.path.last(), s.size, png = false, htc = true))
         }
         // PNG packs: the folder named as the PNGs' NAME, nearest above them.
         val sizes = LinkedHashMap<List<String>, Long>()
@@ -89,26 +101,26 @@ object TexPacks {
 
     /**
      * The pack a game plays with: [value] is VideoKey.TexPack's ("on" Auto, "off" None, "pack:<id>"). Auto takes a .hts
-     * before a PNG folder, then the first by name. A picked pack that isn't found any more falls back to Auto.
+     * before a pack that converts (a PNG folder, a .htc), then the first by name. A picked pack that isn't found any more falls back to Auto.
      */
     fun pick(index: List<TexPack>, packName: String?, value: String): TexPack? {
         if (value == "off") return null
         val mine = forGame(index, packName)
         if (value.startsWith(PICK)) mine.firstOrNull { it.id == value.removePrefix(PICK) }?.let { return it }
-        return mine.firstOrNull { !it.png } ?: mine.firstOrNull()
+        return mine.firstOrNull { !it.converts } ?: mine.firstOrNull()
     }
 
     /**
      * Whether the .hts at [f] is whole: GLideN64 writes -1 where the index's place goes while it's still adding (TxCache.cpp
      * TxFileStorage::add, "prevent attempts to load unsaved storage file") and the real place once saved. After the
-     * format version and the options (two ints).
+     * format version and the options (two ints), or in a file of the layout before the version (one made from an old
+     * .htc keeps it, joey64_texpack_htc) after the options alone.
      */
     fun htsWhole(f: File): Boolean = try {
         if (!f.isFile || f.length() < 16) false else RandomAccessFile(f, "r").use { r ->
-            r.seek(8)
-            val b = ByteArray(8); r.readFully(b)
-            var pos = 0L
-            for (i in 7 downTo 0) pos = (pos shl 8) or (b[i].toLong() and 0xFF) // little-endian (arm64)
+            val b = ByteArray(16); r.readFully(b)
+            val bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            val pos = if (bb.getInt(0) == FORMAT_VERSION) bb.getLong(8) else bb.getLong(4)
             pos > 0
         }
     } catch (e: Exception) { false }
@@ -189,7 +201,7 @@ class TexPackStore(private val context: Context) {
     }
 
     private fun forget(p: TexPack) {
-        if (p.png) convDir(p).deleteRecursively()
+        if (p.converts) convDir(p).deleteRecursively()
         // Its "is ready" / "waits for room" note goes too (Pocket Block 2026-11-16: it stayed after the folder was removed).
         try { context.getSystemService(android.app.NotificationManager::class.java)?.cancel(TexConvertService.resultId(p.id)) }
         catch (e: Exception) { }
@@ -215,6 +227,7 @@ class TexPackStore(private val context: Context) {
             val walked = try { space?.walkOrNull(maxDepth = 6) } catch (e: Exception) { null }
             if (space == null || walked == null) { unreadable.add(f.uri); out.addAll(old.filter { it.folder == f.uri }); continue }
             val seen = walked.map { (path, e) -> TexPacks.Seen(path, e.first, e.second.size) }
+            JLog.i(TAG, "texture packs: ${seen.size} files in ${f.name}")
             out.addAll(TexPacks.find(seen, f.uri, { id -> DocumentsContract.buildDocumentUriUsingTree(tree, id).toString() },
                 { p -> space.uriOf(p)?.toString() }))
         }
@@ -223,7 +236,7 @@ class TexPackStore(private val context: Context) {
         val ids = out.map { it.id }.toSet()
         for (p in old) if (p.id !in ids) forget(p)
         // And anything a stopped conversion wrote after its pack went (the conversion process is stopped, not waited for).
-        val keep = out.filter { it.png }.map { convDir(it).name }.toSet()
+        val keep = out.filter { it.converts }.map { convDir(it).name }.toSet()
         File(dir, "conv").listFiles()?.forEach { if (it.isDirectory && it.name !in keep) it.deleteRecursively() }
         JLog.i(TAG, "texture packs: ${out.size} in ${folders().size} folders" + if (unreadable.isEmpty()) "" else ", ${unreadable.size} can't be read")
         return out to unreadable
@@ -239,8 +252,12 @@ class TexPackStore(private val context: Context) {
     /** The PNG copy is in place (the core builds the .hts from it at the game's next start). */
     fun isCopied(p: TexPack) = File(convDir(p), "copied").isFile
 
-    /** The room [p]'s conversion still needs (the PNGs not copied yet, then the .hts, about the pack's size) and the room free. */
+    /**
+     * The room [p]'s conversion still needs (the PNGs not copied yet, then the .hts, about the pack's size; a .htc only
+     * the .hts, a little bigger than it) and the room free.
+     */
     fun room(p: TexPack): Pair<Long, Long> {
+        if (p.htc) return (p.size + p.size / 20 + (64L shl 20)) to dir.apply { mkdirs() }.usableSpace
         val copied = convDir(p).walkTopDown().filter { it.isFile && it.name.endsWith(".png", ignoreCase = true) }.sumOf { it.length() }
         val need = (p.size - copied).coerceAtLeast(0) + p.size + (64L shl 20)
         return need to dir.apply { mkdirs() }.usableSpace
@@ -338,7 +355,7 @@ class TexPackStore(private val context: Context) {
         Unreachable,
         /** The .hts isn't one the core can load (another format, or one GLideN64 never finished writing). */
         NotAPack,
-        /** A PNG pack whose copy isn't done (or failed: TexConvert.failed says why). */
+        /** A PNG pack whose copy isn't done, or a .htc not converted yet (or failed: TexConvert.failed says why). */
         NotCopied,
     }
 
@@ -351,9 +368,9 @@ class TexPackStore(private val context: Context) {
      */
     fun prepare(p: TexPack, romName: String): Prep {
         release()
-        if (p.png) {
+        if (p.converts) {
             nameFor(p, romName)
-            return if (isConverted(p) || isCopied(p)) Ready(convDir(p), p) else NotReady(Why.NotCopied)
+            return if (isConverted(p) || (p.png && isCopied(p))) Ready(convDir(p), p) else NotReady(Why.NotCopied)
         }
         val run = File(dir, "run")
         run.deleteRecursively(); run.mkdirs()

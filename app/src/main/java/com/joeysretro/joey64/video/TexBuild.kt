@@ -19,6 +19,13 @@ object TexBuild {
 
     @JvmStatic external fun supported(corePath: String): Boolean
 
+    /**
+     * A .htc made into a .hts ([out]) by the core's joey64_texpack_htc (queue 5ab); [listener] gets the KB of [htc] read.
+     * -1: the core has no such call (an older core: the pack can't be played), -2: the core can't be opened; else the
+     * textures written (0: nothing made, [out] removed).
+     */
+    @JvmStatic external fun htc(corePath: String, htc: String, out: String, listener: Listener): Int
+
     /** The bundled core (as MainActivity finds it; older test builds carry it under upstream's file names). */
     fun corePath(context: Context): String =
         listOf("libjoey64_libretro_android.so", "libmupen64plus_next_libretro_android.so", "mupen64plus_next_libretro_android.so")

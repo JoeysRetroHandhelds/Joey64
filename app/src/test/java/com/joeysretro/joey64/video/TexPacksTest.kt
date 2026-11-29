@@ -41,6 +41,20 @@ class TexPacksTest {
         assertEquals("dir:SM64 Reloaded/SUPER MARIO 64", p.id)
     }
 
+    @Test fun htcPacksConvert() {
+        val packs = find(seen("Paper Mario/PAPER MARIO_HIRESTEXTURES.htc", 60), seen("PAPER MARIO_HIRESTEXTURES.hts", 61))
+        assertEquals(2, packs.size)
+        val htc = packs.first { it.htc }
+        assertEquals("PAPER MARIO", htc.packName)
+        assertEquals("Paper Mario", htc.shown)
+        assertFalse(htc.png)
+        assertTrue(htc.converts)
+        assertFalse(packs.first { !it.htc }.converts)
+        assertEquals(htc, TexPack.of(htc.toJson())) // kept in index.json
+        // Auto plays a .hts as it is before one to convert.
+        assertEquals(packs.first { !it.htc }, TexPacks.pick(packs, "PAPER MARIO", "on"))
+    }
+
     @Test fun pickAutoPrefersHtsAndFallsBack() {
         val hts = TexPack("a", "t", "GOLDENEYE", "GoldenEye HD", "GOLDENEYE_HIRESTEXTURES.hts", 1, false)
         val png = TexPack("b", "t", "GOLDENEYE", "GoldenEye 4K", "GOLDENEYE", 2, true)
@@ -63,6 +77,13 @@ class TexPacksTest {
         assertTrue(TexPacks.htsWhole(file(123456)))
         assertFalse(TexPacks.htsWhole(file(-1)))
         assertFalse(TexPacks.htsWhole(File("no such file")))
+        // The layout before the version (a .hts made from an old .htc): the options, then the index's place.
+        fun old(pos: Long): File = File.createTempFile("pack", ".hts").apply {
+            deleteOnExit()
+            writeBytes(ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN).putInt(0x40820000).putLong(pos).putInt(640).array())
+        }
+        assertTrue(TexPacks.htsWhole(old(61_838_079)))
+        assertFalse(TexPacks.htsWhole(old(-1)))
     }
 
     @Test fun htsLoadableAsTheCoreLoadsIt() {

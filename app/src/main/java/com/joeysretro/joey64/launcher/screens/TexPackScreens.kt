@@ -85,7 +85,7 @@ fun readTexState(context: Context, target: String?, rescan: Boolean): TexState {
     // PNG packs for library games are converted in the background (approved mockup texpacks4).
     TexConvert.kick(context)
     TexConvert.refresh(context)
-    val conv = index.filter { it.png }.associate { p ->
+    val conv = index.filter { it.converts }.associate { p ->
         val hts = store.converted(p)?.takeIf { TexPacks.htsWhole(it) }
         p.id to TexConv(hts?.name, hts?.length(), store.isCopied(p))
     }
@@ -93,7 +93,7 @@ fun readTexState(context: Context, target: String?, rescan: Boolean): TexState {
 }
 
 /** Whether [p] is a PNG pack for a library game still to be converted (its bar shows; the screens poll the status meanwhile). */
-fun TexState.converting(p: TexPack) = p.png && gameFor(p) != null && conv[p.id]?.let { it.htsSize == null && !it.gameMakesIt } != false
+fun TexState.converting(p: TexPack) = p.converts && gameFor(p) != null && conv[p.id]?.let { it.htsSize == null && !it.gameMakesIt } != false
 
 /** Polls the conversion's status while shown (once a second), so its bar and lines move. */
 @Composable
@@ -124,9 +124,9 @@ fun texConvShort(s: TexState, p: TexPack): String? {
  * .hts it plays, not the PNGs' size), "· Converting · 42%" while it is, else the PNGs' size.
  */
 fun texPackLine(s: TexState, p: TexPack): String {
-    if (!p.png) return "${p.file} · ${TexPacks.sizeLabel(p.size)}"
+    if (!p.converts) return "${p.file} · ${TexPacks.sizeLabel(p.size)}"
     val made = s.conv[p.id]?.htsSize
-    return "A folder of PNGs · " + when {
+    return (if (p.htc) "An HTC pack · " else "A folder of PNGs · ") + when {
         made != null -> "Converted · ${TexPacks.sizeLabel(made)}"
         else -> texConvShort(s, p) ?: TexPacks.sizeLabel(p.size)
     }
@@ -134,9 +134,11 @@ fun texPackLine(s: TexState, p: TexPack): String {
 
 /** A pack's File line: a PNG pack's .hts once made (texpacks4 screen 2), else the folder of PNGs, or the .hts as it is. */
 private fun fileLine(s: TexState, p: TexPack): String {
-    if (!p.png) return "${p.file} · ${TexPacks.sizeLabel(p.size)}"
+    if (!p.converts) return "${p.file} · ${TexPacks.sizeLabel(p.size)}"
     val c = s.conv[p.id]
-    return if (c?.htsName != null && c.htsSize != null) "${c.htsName} · ${TexPacks.sizeLabel(c.htsSize)}, made from the PNG folder"
+    val from = if (p.htc) "made from ${p.file}" else "made from the PNG folder"
+    return if (c?.htsName != null && c.htsSize != null) "${c.htsName} · ${TexPacks.sizeLabel(c.htsSize)}, $from"
+        else if (p.htc) "${p.file} · ${TexPacks.sizeLabel(p.size)}"
         else "A folder of PNGs · ${TexPacks.sizeLabel(p.size)}"
 }
 
@@ -156,13 +158,14 @@ private fun TexConvBar(s: TexState, p: TexPack) {
         when {
             cur != null -> {
                 Text(androidx.compose.ui.text.buildAnnotatedString {
-                    append("Converting · step ${cur.step} of 2 · ")
+                    append(if (cur.step == 3) "Converting · " else "Converting · step ${cur.step} of 2 · ")
                     pushStyle(androidx.compose.ui.text.SpanStyle(color = c.accent)); append("${cur.percent}%"); pop()
                 }, style = JoeyTheme.type.small, color = c.text, modifier = pad)
                 Box(pad.padding(vertical = 3.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(c.separator)) {
                     Box(Modifier.fillMaxWidth(cur.percent / 100f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(c.accent))
                 }
-                Text(if (cur.step == 1) "Copying the PNGs · ${gb(cur.done)} of ${gb(cur.total)}"
+                Text(if (cur.step == 3) "Making the pack file · ${gb(cur.done)} of ${gb(cur.total)} read"
+                    else if (cur.step == 1) "Copying the PNGs · ${gb(cur.done)} of ${gb(cur.total)}"
                     else "Making the pack file · ${"%,d".format(cur.done)} of ${"%,d".format(cur.total)} textures",
                     style = JoeyTheme.type.small, color = c.textDim, modifier = pad)
                 if (cur.playing != null) Text("Waiting: you're playing ${cur.playing}", style = JoeyTheme.type.small, color = c.accent, modifier = pad)
@@ -190,8 +193,8 @@ fun texAllPanel(s: TexState, value: String, onSet: (String) -> Unit, onFolder: (
         choices.add(PanelChoice(f.name, "${packs.size} ${if (packs.size == 1) "pack" else "packs"}, $mine for your games",
             section = if (i == 0) "Pack folders" else null, value = "›"))
     }
-    choices.add(PanelChoice("Add a folder", "HTS packs are read where they are; PNG packs are copied once to convert.", section = if (s.folders.isEmpty()) "Pack folders" else null))
-    return PanelInfo("Texture packs", "HD textures made for one game, drawn in place of its own. Joey64 reads GLideN64 packs (.hts, or a folder of PNGs) " +
+    choices.add(PanelChoice("Add a folder", "HTS packs are read where they are; PNG and HTC packs are converted once.", section = if (s.folders.isEmpty()) "Pack folders" else null))
+    return PanelInfo("Texture packs", "HD textures made for one game, drawn in place of its own. Joey64 reads GLideN64 packs (.hts, .htc, or a folder of PNGs) " +
         "from folders you pick and finds each game's by its name. parallel-RDP only. Applies when the game next starts.", choices) { i: Int ->
         when {
             i == 0 -> onSet("on")
