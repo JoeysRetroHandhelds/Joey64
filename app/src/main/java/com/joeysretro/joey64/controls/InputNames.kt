@@ -12,10 +12,28 @@ object InputNames {
     /** A cleared row. No dash glyph: UI strings have no em or en dashes (Joey's rule). */
     const val NOT_SET = "Not set"
 
-    fun of(input: PadInput?, face: AutoMap.FaceCodes?): String = when (input) {
+    /** [c]: the pad's C buttons by input ([cNames]); those read "C ↑" rather than "R stick ↑". */
+    fun of(input: PadInput?, face: AutoMap.FaceCodes?, c: Map<PadInput, N64Button>? = null): String = when (input) {
         null -> NOT_SET
-        is PadInput.Key -> key(input.code, face)
-        is PadInput.Axis -> axis(input)
+        else -> c?.get(input)?.let { cName(it) } ?: when (input) {
+            is PadInput.Key -> key(input.code, face)
+            is PadInput.Axis -> axis(input)
+        }
+    }
+
+    /**
+     * N64-shaped pads Auto map knows whose C buttons are stick directions (8BitDo 64, 8BitDo N64 Mod Kit, the Hyperkin and
+     * Mayflash N64 adapters): each of those directions by the C button printed on the pad, so the Controls page says "C ↑"
+     * where other pads say "R stick ↑" (5g option A, Joey 2026-11-28). Null for every other pad.
+     */
+    fun cNames(layout: AutoMap.Layout?): Map<PadInput, N64Button>? {
+        val c = layout?.buttons?.filterKeys { it in N64Button.C } ?: return null
+        if (c.size != 4 || c.values.any { it !is PadInput.Axis } || c.values.toSet().size != 4) return null
+        return c.entries.associate { (b, x) -> x to b }
+    }
+
+    private fun cName(b: N64Button) = "C " + when (b) {
+        N64Button.CUp -> "↑"; N64Button.CDown -> "↓"; N64Button.CLeft -> "←"; else -> "→"
     }
 
     fun key(code: Int, face: AutoMap.FaceCodes?): String {
@@ -56,8 +74,8 @@ object InputNames {
      * Everything that presses one N64 button, as its row says it: "A", "A or R2", "A, R2 or Y", "A or 3 more" (approved
      * multimap mockup; "or", Joey 2026-11-17: "+" is a hotkey's or Hold for C buttons' press-together).
      */
-    fun list(inputs: List<PadInput>, face: AutoMap.FaceCodes?): String {
-        val n = inputs.map { of(it, face) }
+    fun list(inputs: List<PadInput>, face: AutoMap.FaceCodes?, c: Map<PadInput, N64Button>? = null): String {
+        val n = inputs.map { of(it, face, c) }
         return when (n.size) {
             0 -> NOT_SET
             1 -> n[0]
@@ -67,10 +85,14 @@ object InputNames {
         }
     }
 
-    /** A group's value when its four directions are one thing ("D-pad", "Right stick"), or null (then "Split"). */
-    fun group(setup: PlayerSetup, dirs: List<N64Button>): String? {
+    /**
+     * A group's value when its four directions are one thing ("D-pad", "Right stick", or "C ↑↓←→" when each C button is the
+     * pad's own, [c]), or null (then "Split").
+     */
+    fun group(setup: PlayerSetup, dirs: List<N64Button>, c: Map<PadInput, N64Button>? = null): String? {
         if (dirs.any { setup.extra[it].orEmpty().isNotEmpty() }) return null
         val v = dirs.map { setup.buttons[it] }
+        if (dirs == N64Button.C && c != null && dirs.indices.all { i -> v[i]?.let { c[it] } == dirs[i] }) return "C ↑↓←→"
         if (dirs == N64Button.C && v == N64Button.C.map { PadInput.RIGHT_STICK[it] }) return "Right stick"
         if (dirs == N64Button.DPAD && v == N64Button.DPAD.map { PadInput.DPAD_KEYS[it] }) return "D-pad"
         if (dirs == N64Button.C && v == N64Button.C.map { PadInput.DPAD_KEYS[N64Button.DPAD[N64Button.C.indexOf(it)]] }) return "D-pad"

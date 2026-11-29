@@ -44,11 +44,12 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
  * the left, Start in the middle, the stick below it; B, A and the four C buttons on the right.
  */
 @Composable
-fun ControllerDiagram(player: Int, name: String, setup: PlayerSetup, face: AutoMap.FaceCodes?) {
+fun ControllerDiagram(player: Int, name: String, setup: PlayerSetup, face: AutoMap.FaceCodes?,
+                      cn: Map<com.joeysretro.joey64.controls.PadInput, N64Button>? = null) {
     val c = JoeyTheme.colors
     // Hold for C buttons (stickless pads, 2026-11-13): the C buttons read as the Controls rows do, "R2 + Y".
     val hold = setup.cHold?.let { InputNames.key(it.code, face) + " + " } ?: ""
-    fun v(b: N64Button) = (if (b in N64Button.C && setup.buttons[b] != null) hold else "") + InputNames.list(setup.inputs(b), face)
+    fun v(b: N64Button) = (if (b in N64Button.C && setup.buttons[b] != null) hold else "") + InputNames.list(setup.inputs(b), face, cn)
     val screen = LocalScreenLayout.current
     Column {
         PopupTitle("Player ${player + 1} · $name", "N64 button, and what it's mapped to. Not set: not mapped")
