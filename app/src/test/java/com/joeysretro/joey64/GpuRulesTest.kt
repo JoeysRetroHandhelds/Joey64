@@ -282,6 +282,9 @@ class GpuRulesTest {
         assertEquals(mapOf("k11" to "load", "apex" to "prdp"), GpuRules.failedPicks(p2, "1"))
         assertTrue(GpuRules.failedPicks(p2, "2").isEmpty())                          // an update tries them again
         assertEquals(mapOf("r2" to "load"), GpuRules.failedPicks(GpuRules.withFailedPick(p2, "2", "r2", GpuRules.LOAD), "2"))
+        val u = GpuRules.withFailedPick(p2, "1", "user:abc123", GpuRules.LOAD)          // a user driver's id has a ':'
+        assertEquals(mapOf("k11" to "load", "apex" to "prdp", "user:abc123" to "load"), GpuRules.failedPicks(u, "1"))
+        assertEquals("load", GpuRules.failedPicks(GpuRules.withFailedPick(u, "1", "k11", GpuRules.PRDP), "1")["user:abc123"])
         assertEquals("Didn't load", GpuRules.failedLabel(GpuRules.LOAD))
         assertNull(GpuRules.failedLabel(null))
     }

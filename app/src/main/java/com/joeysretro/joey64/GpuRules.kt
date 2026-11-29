@@ -79,7 +79,9 @@ object GpuRules {
     fun failedPicks(pref: String?, install: String): Map<String, String> {
         val (inst, rest) = pref?.split('|', limit = 2)?.takeIf { it.size == 2 } ?: return emptyMap()
         if (inst != install) return emptyMap()
-        return rest.split(',').mapNotNull { e -> e.split(':').takeIf { it.size == 2 && it[0].isNotEmpty() }?.let { it[0] to it[1] } }.toMap()
+        // At the last ':' (audit 0.2.9 H1): a user driver's id is "user:<key>", so a split at every ':' dropped it and
+        // the game screen restarted on that driver forever.
+        return rest.split(',').mapNotNull { e -> val i = e.lastIndexOf(':'); if (i > 0 && i < e.length - 1) e.take(i) to e.substring(i + 1) else null }.toMap()
     }
 
     fun withFailedPick(pref: String?, install: String, id: String, why: String): String =

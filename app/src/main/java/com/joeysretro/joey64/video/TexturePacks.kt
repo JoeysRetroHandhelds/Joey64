@@ -338,6 +338,7 @@ class TexPackStore(private val context: Context) {
      * grant is kept until they're in ([releaseIfDone]). An older folder's packs ([Look.old]) are copied in from then on.
      */
     fun add(look: Look, packs: List<TexPack>) {
+        if (indexFile.exists() && index() == null) setAsideIndex()
         try {
             context.contentResolver.takePersistableUriPermission(Uri.parse(look.uri), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (e: Exception) { JLog.e(TAG, "texture packs: can't keep the pick's permission: $e") }
@@ -351,6 +352,7 @@ class TexPackStore(private val context: Context) {
 
     /** Card 3's Remove: Joey64's copy goes, with its pictures and notes; the pick's grant once nothing reads through it. */
     fun remove(p: TexPack) {
+        if (indexFile.exists() && index() == null) setAsideIndex()
         val index = index().orEmpty().filter { it.id != p.id }
         writeIndex(index)
         if (index.none { it.folder == p.folder && !it.converts }) folders().let { l -> if (l.any { it.uri == p.folder }) writeFolders(l.filter { it.uri != p.folder }) }
@@ -386,7 +388,12 @@ class TexPackStore(private val context: Context) {
      */
     fun migrate() {
         val o = readJson(indexFile)
-        if (o == null) { if (folders().isEmpty()) writeIndex(emptyList()); return }
+        if (o == null) {
+            // There but unreadable (audit 0.2.9 H2): set aside, never written over as "no list yet".
+            if (indexFile.exists()) { setAsideIndex(); return }
+            if (folders().isEmpty()) writeIndex(emptyList())
+            return
+        }
         if (o.optInt("v") >= 2) return
         val now = System.currentTimeMillis()
         val packs = index().orEmpty().map { p ->
@@ -404,7 +411,11 @@ class TexPackStore(private val context: Context) {
     /** [migrate], then deletes what no pack owns in conv/ (a stopped conversion of a removed pack writes on for a moment). */
     fun tidy() {
         migrate()
-        val keep = index().orEmpty().filter { it.converts }.map { convDir(it).name }.toSet()
+        // Only with a list that was read (audit 0.2.9 H2): a missing or unreadable one deleted every converted pack. Not
+        // while an unreadable list is set aside either: what it listed may still be in conv/.
+        val list = index() ?: return
+        if (dir.listFiles()?.any { it.name.startsWith("index.json.bad") } == true) return
+        val keep = list.filter { it.converts }.map { convDir(it).name }.toSet()
         File(dir, "conv").listFiles()?.forEach { if (it.isDirectory && it.name !in keep) it.deleteRecursively() }
     }
 
@@ -419,6 +430,13 @@ class TexPackStore(private val context: Context) {
     }
 
     /** The packs added (queue 5ad), or null before there's a list. */
+    /** An index.json that can't be read is renamed index.json.bad-<time> (kept for a report), so Add and Remove start a new one. */
+    private fun setAsideIndex() {
+        val bad = File(dir, "index.json.bad-${System.currentTimeMillis()}")
+        JLog.e(TAG, "texture packs: index.json can't be read (${indexFile.length()} bytes), kept as ${bad.name}; converted packs are kept")
+        if (!indexFile.renameTo(bad)) JLog.e(TAG, "texture packs: can't set index.json aside")
+    }
+
     fun index(): List<TexPack>? = readJson(indexFile)?.optJSONArray("packs")?.let { a ->
         (0 until a.length()).mapNotNull { i -> try { TexPack.of(a.getJSONObject(i)) } catch (e: Exception) { null } }
     }

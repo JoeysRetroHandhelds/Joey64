@@ -19,13 +19,19 @@ internal object StoreFiles {
 
     fun readJson(f: File): JSONObject? = try { if (f.isFile) JSONObject(f.readText()) else null } catch (e: Exception) { null }
 
-    /** Writes [o] to [f] through `.part` and a rename, so a crash mid-write leaves the old file. */
+    /**
+     * Writes [o] to [f] through a `.part` file and a rename, so a crash mid-write leaves the old file. Each write has its
+     * own `.part` (two at once mixed theirs), and a rename that fails keeps the old file instead of deleting it first
+     * (audit 0.2.9: a missing texture pack list then deleted every converted pack).
+     */
     fun writeJson(f: File, o: JSONObject, tag: String) {
+        var part: File? = null
         try {
             f.parentFile?.mkdirs()
-            val part = File(f.parentFile, f.name + ".part")
+            part = File(f.parentFile, "${f.name}.${android.os.Process.myPid()}-${Thread.currentThread().id}-${System.nanoTime()}.part")
             part.writeText(o.toString())
-            if (!part.renameTo(f)) { f.delete(); part.renameTo(f) }
+            if (!part.renameTo(f)) JLog.e(tag, "can't write ${f.name}: the rename failed, the old one is kept")
         } catch (e: Exception) { JLog.e(tag, "can't write ${f.name}: $e") }
+        finally { part?.takeIf { it.exists() }?.delete() }
     }
 }

@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: main
-commit: 20e62adca75943f8dbcbe28ccaa1d82da23b5d0a 2026-11-29 09:01:55 -0600 Merge qb99wb: new_dynarec stub write-back fix (NFL Quarterback Club 99 plays; short compat 23
+branch: audit029
+commit: 86368cf6edb995327d46b1e76ce16dd3cd3caa73 2026-11-29 12:55:42 -0600 RSP: keep an SP interrupt the CPU hasn't cleared; task interrupt flag kept with run-ahead and
 uncommitted: none
-built: 2026-11-29 06:24
-md5: ef6c8f0409a6fe52657147f04badf836
+built: 2026-11-29 12:55
+md5: 46735ccea24db6300d811b0c1baf18e0
