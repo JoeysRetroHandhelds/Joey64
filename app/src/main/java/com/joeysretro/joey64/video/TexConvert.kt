@@ -59,7 +59,12 @@ object TexConvert {
      */
     fun kick(context: Context) {
         val app = context.applicationContext
-        val running = converterAlive(app) && TexConvStatus.read(TexPackStore(app))?.let { it.fresh && it.cur != null } == true
+        val store = TexPackStore(app)
+        // Grants of packs now in are given back here, in Joey64's own process (audit 0.2.9): :texconv read the settings
+        // through its own cache, which may not have a folder picked since.
+        try { store.index()?.map { it.folder }?.distinct()?.forEach { store.releaseIfDone(it) } }
+        catch (e: Exception) { JLog.w(TAG, "texture packs: giving grants back: $e") }
+        val running = converterAlive(app) && TexConvStatus.read(store)?.let { it.fresh && it.cur != null } == true
         if (running) return
         val jobs = pending(app)
         if (jobs.isEmpty()) return

@@ -86,6 +86,20 @@ class TexPacksTest {
         assertNull(TexPacks.pick(index, null, "on"))
     }
 
+    @Test fun pickAutoTakesAPackThatPlaysNow() {
+        // Audit 0.2.9: a .hts still in its .zip won over a converted PNG pack, so the game played with none.
+        val zipped = TexPack("z!GOLDENEYE_HIRESTEXTURES.hts", "t", "GOLDENEYE", "GoldenEye HD", "GOLDENEYE_HIRESTEXTURES.hts", 1, false,
+            archiveUri = "z", archive = "ge.zip", entry = "GOLDENEYE_HIRESTEXTURES.hts")
+        val png = TexPack("b", "t", "GOLDENEYE", "GoldenEye 4K", "GOLDENEYE", 2, true)
+        val index = listOf(zipped, png)
+        assertEquals(png, TexPacks.pick(index, "GOLDENEYE", "on") { it == png })
+        assertEquals(zipped, TexPacks.pick(index, "GOLDENEYE", "on") { true })
+        // Nothing ready: as before, the .hts first (the game start then says it isn't ready).
+        assertEquals(zipped, TexPacks.pick(index, "GOLDENEYE", "on") { false })
+        // A pick of the user's own stays theirs.
+        assertEquals(zipped, TexPacks.pick(index, "GOLDENEYE", "pack:" + zipped.id) { it == png })
+    }
+
     @Test fun htsWholeReadsTheIndexPlace() {
         fun file(pos: Long): File = File.createTempFile("pack", ".hts").apply {
             deleteOnExit()

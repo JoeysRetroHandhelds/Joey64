@@ -147,13 +147,16 @@ object TexPacks {
     /**
      * The pack a game plays with: [value] is VideoKey.TexPack's ("on" Auto, "off" None, "pack:<id>"). Auto takes a .hts
      * (read, copied or taken out) before a pack made into one (a PNG folder, a .htc), then the first by name. A picked
-     * pack that isn't found any more falls back to Auto.
+     * pack that isn't found any more falls back to Auto. [ready] (the game start's TexPackStore.playable) puts the packs
+     * that can play now first (audit 0.2.9: a .hts not taken out of its .zip yet won over a converted PNG pack, so the
+     * game played with none).
      */
-    fun pick(index: List<TexPack>, packName: String?, value: String): TexPack? {
+    fun pick(index: List<TexPack>, packName: String?, value: String, ready: (TexPack) -> Boolean = { true }): TexPack? {
         if (value == "off") return null
         val mine = forGame(index, packName)
         if (value.startsWith(PICK)) mine.firstOrNull { it.id == value.removePrefix(PICK) }?.let { return it }
-        return mine.firstOrNull { !it.png && !it.htc } ?: mine.firstOrNull()
+        val now = mine.filter(ready)
+        return now.firstOrNull { !it.png && !it.htc } ?: now.firstOrNull() ?: mine.firstOrNull { !it.png && !it.htc } ?: mine.firstOrNull()
     }
 
     /** The same pack added twice (queue 5ad, "already added"): its name and size. */
@@ -348,8 +351,11 @@ class TexPackStore(private val context: Context) {
         val now = System.currentTimeMillis()
         val ids = packs.map { it.id }.toSet()
         val added = if (look.old) packs.map { it.copy(copy = true, addedAt = now) } else packs
-        writeIndex(index().orEmpty().filter { it.id !in ids } + added)
-        if (look.old) writeFolders(folders().filter { it.uri != look.uri })
+        val list = index().orEmpty().filter { it.id !in ids } + added
+        writeIndex(list)
+        // Only once none of its packs is read in place any more (audit 0.2.9: adding only the packs that fit dropped the
+        // folder, so the rest were never offered again).
+        if (look.old && list.none { it.folder == look.uri && !it.converts }) writeFolders(folders().filter { it.uri != look.uri })
         JLog.i(TAG, "texture packs: added ${added.size} from ${look.name}: ${added.joinToString { it.shown }}")
     }
 
@@ -454,6 +460,9 @@ class TexPackStore(private val context: Context) {
     /** The PNG copy is in place (the core builds the .hts from it at the game's next start). */
     fun isCopied(p: TexPack) = File(convDir(p), "copied").isFile
 
+    /** [p] can play now: read in place (a .hts still being copied in is read where it is meanwhile), or its copy is made. */
+    fun playable(p: TexPack) = !p.converts || (p.copies && !isConverted(p)) || isConverted(p) || (p.png && isCopied(p))
+
     /** The room [p]'s conversion still needs (the PNGs not copied yet, then the .hts, about the pack's size; a .htc only
      *  the .hts, a little bigger than it; one in an archive also the .htc taken out first; a .hts in an archive itself)
      *  and the room free.
@@ -494,6 +503,12 @@ class TexPackStore(private val context: Context) {
             val (path, e) = f
             if (n % 256 == 255 && index().orEmpty().none { it.id == p.id }) return Copied(pngs.size, "it was removed")
             val to = File(out, (listOf(romName) + path).joinToString("/"))
+            // Display names come from the documents provider (audit 0.2.9): one that is "..", or holds a '/', must not
+            // write outside the conversion folder.
+            if (path.any { it.isEmpty() || it == "." || it == ".." || '/' in it || '\\' in it } ||
+                !to.canonicalPath.startsWith(out.canonicalPath + File.separator)) {
+                failed++; JLog.w(TAG, "texture packs: left out a file with an unsafe name: ${e.second.name}"); continue
+            }
             if (!(to.isFile && to.length() == e.second.size)) {
                 hold()
                 to.parentFile?.mkdirs()
@@ -600,8 +615,11 @@ class TexPackStore(private val context: Context) {
                 convDir(p).deleteRecursively()
                 return NotReady(Why.NotCopied)
             }
+            // Renamed only once it's made (audit 0.2.9): a header name differing in case renamed the folder the
+            // converter was copying PNGs into.
+            if (!playable(p)) return NotReady(Why.NotCopied)
             nameFor(p, romName)
-            return if (isConverted(p) || (p.png && isCopied(p))) Ready(convDir(p), p) else NotReady(Why.NotCopied)
+            return Ready(convDir(p), p)
         }
         val run = File(dir, "run")
         run.deleteRecursively(); run.mkdirs()

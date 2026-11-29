@@ -91,6 +91,13 @@ class TexConvertService : Service() {
 
     /** Android's time limit for this kind of service ran out (release audit 2026-11-17): the worker stops at its next step. */
     private class TimedOut : RuntimeException()
+    /** The pack being converted was removed (audit 0.2.9): it stops at its next step; TexPackStore.tidy deletes what it wrote. */
+    private class Removed : RuntimeException()
+    /** The pack on now, for the notifications (audit 0.2.9: they looked it up in the library database every second). */
+    @Volatile private var curJob: TexJob? = null
+    /** The newest start command, and the one the worker had seen when it last read the list (audit 0.2.9 [runAll]). */
+    private var lastStart = 0
+    @Volatile private var startSeen = 0
     /** Failures tried again at the next run (the file or storage, not the pack); the rest are kept ([TexPackStore.noteFailure]). */
     private val RETRIED = setOf("the file can't be read", "the pack couldn't be copied", "a file couldn't be written", TexArchives.NO_ROOM)
     @Volatile private var timedOut = false
@@ -128,7 +135,10 @@ class TexConvertService : Service() {
         } catch (e: Exception) {
             JLog.e(TAG, "texture packs: can't run in the background: $e"); stopSelf(); return START_NOT_STICKY
         }
-        if (worker == null) worker = Thread({ runAll() }, "texconv").apply { priority = Thread.MIN_PRIORITY; start() }
+        synchronized(this) {
+            lastStart = startId
+            if (worker == null) worker = Thread({ runAll() }, "texconv").apply { priority = Thread.MIN_PRIORITY; start() }
+        }
         return START_NOT_STICKY
     }
 
@@ -140,6 +150,7 @@ class TexConvertService : Service() {
         val ready = ArrayList<TexJob>()
         try {
             while (!timedOut) {
+                synchronized(this) { startSeen = lastStart }
                 val jobs = TexConvert.pending(applicationContext).filter { it.pack.id !in done }
                 val job = jobs.firstOrNull() ?: break
                 done.add(job.pack.id)
@@ -158,10 +169,16 @@ class TexConvertService : Service() {
                 failed.remove(job.pack.id)
                 // One pack's crash (an out-of-memory error unpacking a .7z) ends only that pack (audit 0.2.9): it ended the
                 // run before, unrecorded, and came first again next time, so the packs after it never went.
-                val why = try { convert(job, jobs.size - 1, room, failed) } catch (e: TimedOut) { throw e } catch (e: Throwable) {
+                curJob = job
+                val why = try { convert(job, jobs.size - 1, room, failed) } catch (e: TimedOut) { throw e } catch (e: Removed) {
+                    JLog.i(TAG, "texture packs: ${job.pack.shown} was removed, stopped"); store.tidy(); continue
+                } catch (e: Throwable) {
                     JLog.e(TAG, "texture packs: ${job.pack.shown} stopped: $e"); "it couldn't be converted (${e.javaClass.simpleName})"
-                }
-                if (why == null) { ready.add(job); store.noteFailure(job.pack, null); store.releaseIfDone(job.pack.folder) }
+                } finally { curJob = null }
+                // Removed meanwhile (a step that swallows [hold]'s Removed comes back with a reason): nothing is noted.
+                if (!stillListed(job)) { JLog.i(TAG, "texture packs: ${job.pack.shown} was removed, stopped"); store.tidy(); continue }
+                // Its grant is given back by Joey64's own process (TexConvert.kick), which reads the settings fresh.
+                if (why == null) { ready.add(job); store.noteFailure(job.pack, null) }
                 else {
                     failed[job.pack.id] = why
                     if (why !in RETRIED) store.noteFailure(job.pack, why)
@@ -181,10 +198,24 @@ class TexConvertService : Service() {
                 nm.notify(resultId(id), note("${j.pack.shown} waits for room",
                     "Needs ${TexPacks.sizeLabel(r.first)}, ${TexPacks.sizeLabel(r.second)} free. Goes on by itself once there's room.", null, ongoing = false, job = j))
             }
-            worker = null
-            stopSelf()
+            // A start that came after the list was last read (a pack added as this run ended) gets a run of its own
+            // (audit 0.2.9: it was taken by this run and lost).
+            synchronized(this) {
+                if (lastStart != startSeen && !timedOut) {
+                    JLog.i(TAG, "texture packs: asked again as the run ended, going on")
+                    try {
+                        val n = note("Converting texture packs", "Getting ready", null, ongoing = true)
+                        if (Build.VERSION.SDK_INT >= 29) startForeground(RUNNING_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                        else startForeground(RUNNING_ID, n)
+                        worker = Thread({ runAll() }, "texconv").apply { priority = Thread.MIN_PRIORITY; start() }
+                    } catch (e: Exception) { JLog.e(TAG, "texture packs: can't go on: $e"); worker = null; stopSelf() }
+                } else { worker = null; stopSelf() }
+            }
         }
     }
+
+    /** [job]'s pack is still on the list (not removed while it was converted). */
+    private fun stillListed(job: TexJob) = store.index()?.any { it.id == job.pack.id } != false
 
     /** One pack: copy, then build. Null when it's ready, else why not. */
     private fun convert(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, String>): String? {
@@ -374,6 +405,14 @@ class TexConvertService : Service() {
         val now = System.currentTimeMillis()
         if (now - lastPlayCheck < 1000) return
         lastPlayCheck = now
+        // Removed: stop at once, whatever the status says (audit 0.2.9: TexConvert.stopFor ends this process only when a
+        // fresh status names the pack, so a removed pack could finish copying).
+        if (!stillListed(job)) {
+            // The core's build calls this from native code, where an exception can't stop it: this process (:texconv,
+            // holding nothing else) ends, as for Android's time limit.
+            if (building) { JLog.i(TAG, "texture packs: ${job.pack.shown} was removed while being made, this process ends"); android.os.Process.killProcess(android.os.Process.myPid()) }
+            throw Removed()
+        }
         var waited = false
         while (!timedOut) {
             val game = playing() ?: break
@@ -431,7 +470,7 @@ class TexConvertService : Service() {
 
     /** A notification; tapping it opens the game's Texture pack panel (Settings › Video with the game's chip), when [job] is known. */
     private fun note(title: String, text: String, percent: Int?, ongoing: Boolean, job: TexJob? = null): Notification {
-        val j = job ?: status.cur?.id?.let { TexConvert.jobFor(applicationContext, it) }
+        val j = job ?: status.cur?.id?.let { id -> curJob?.takeIf { it.pack.id == id } ?: TexConvert.jobFor(applicationContext, id) }
         val open = Intent().setClassName(this, "com.joeysretro.joey64.launcher.LauncherActivity")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         if (j?.save != null) open.putExtra(TexConvert.EXTRA_SAVE, j.save).putExtra(TexConvert.EXTRA_TITLE, j.title)

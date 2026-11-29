@@ -1235,7 +1235,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val gone = choice.startsWith(com.joeysretro.joey64.video.TexPacks.PICK) &&
             index.none { it.id == choice.removePrefix(com.joeysretro.joey64.video.TexPacks.PICK) }
         if (gone) JLog.w(TAG, "texture packs: the pack picked for $name isn't in the pack folders any more, using Auto's")
-        val pick = com.joeysretro.joey64.video.TexPacks.pick(index, name, choice) ?: run {
+        val pick = com.joeysretro.joey64.video.TexPacks.pick(index, name, choice, store::playable) ?: run {
             if (gone) {
                 val p = note("Texture pack not found", "It was removed. Pick another in Settings › Video › Texture pack.")
                 overlay?.show(p) ?: earlyPops.add(p)
