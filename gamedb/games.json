@@ -981,6 +981,12 @@
       ]
     },
     {
+      "id": "NDY", "crc": "596E145BF7D9879F", "title": "Diddy Kong Racing (Europe) (En,Fr,De) (Rev 1)",
+      "settings": [
+        {"what": "No Crop edges default (the original Europe copy's Normal 8 lines is left out)", "where": "video/GameCrop.kt BY_MD5 (this dump, MD5 6b2bafe540e0af052a78e85b992be999, as 0)", "why": "it shares the code NDYP with the original Europe copy, but its picture has no border (joey64-notes docs/crop/regions-2026-11-28.tsv, f0208), so 8 lines cut picture; Joey 2026-11-28 \"Yes, no crop\""}
+      ]
+    },
+    {
       "id": "NDR", "crc": "BFF7B1C2AEBF148E", "title": "Doraemon - Nobita to 3tsu no Seireiseki (Japan)",
       "settings": [
         {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NDRJ: this region's every revision and hack)", "why": "a border on both crop-pass shots (7 s and 30 s into the attract scene), and Normal is the largest size that cuts no picture (joey64-notes docs/crop/crop8-sum.tsv, f0230); Joey 2026-11-22 \"Yes, all of them\""}

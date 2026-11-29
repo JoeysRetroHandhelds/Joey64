@@ -51,6 +51,12 @@ class GameCropTest {
         assertEquals(12, GameCrop.of("NB9P", unset)) // NBA Jam 99 (Europe): the copy Joey measured keeps Wide
         assertEquals(4, GameCrop.of(GameCrop.keyOf("NMGE", "40246128052b0aa0fffc7a06a72930f2"), unset)) // F1 Racing Championship (USA) (Beta)
         assertNull("Monaco Grand Prix (USA) shares NMGE and has no border", GameCrop.lines("NMGE", unset))
+        val dkrRev1 = GameCrop.keyOf("NDYP", "6b2bafe540e0af052a78e85b992be999")
+        assertNull("Diddy Kong Racing (Europe) (Rev 1) has no border (Joey 2026-11-28)", GameCrop.lines(dkrRev1, unset))
+        assertEquals(0, GameCrop.of(dkrRev1, unset))
+        assertEquals("Off", GameCrop.label(dkrRev1, unset))
+        assertEquals(12, GameCrop.of(dkrRev1, VideoSettings.resolve(mapOf(VideoKey.Crop to "12"), null)))
+        assertEquals(8, GameCrop.of(GameCrop.keyOf("NDYP", "0f0b7b78b345fbf2581d834cb4a81245"), unset)) // the original keeps Normal
     }
 
     @Test fun gamesWithNoCodeGoByMd5() {

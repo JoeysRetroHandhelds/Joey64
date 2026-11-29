@@ -178,7 +178,8 @@ object GameCrop {
         "NWVE" to 16, // WCW Backstage Assault (USA)
     )
 
-    /** The games with no game code in their header, by the ROM's MD5 (the library's, of the .z64 bytes). */
+    /** The games with no game code in their header, by the ROM's MD5 (the library's, of the .z64 bytes); also a copy
+     *  that shares a cropped game's code but has no border of its own: 0 = no default crop. */
     private val BY_MD5 = mapOf(
         "ada39573b25804610d8fafaff741b088" to 4, // Jikkyou Powerful Pro Yakyuu 4 (Japan) (Beta) (1996-11-30)
         "d0da4da6aeaca000e26b86ff7b0f20cd" to 4, // Lunar Assault 64 (World) (v1.0) (N64brew Game Jam 2020) (NTSC)
@@ -197,6 +198,7 @@ object GameCrop {
         "975d01545d0803f20d1ee61385c28eed" to 8, // Top Gear Overdrive (USA) (Beta)
         "a74738d03aca4e51690408d203e86d49" to 16, // Twintris (World) (Demo) (Presence of Mind '98) (Unl)
         "40246128052b0aa0fffc7a06a72930f2" to 4, // F1 Racing Championship (USA) (Beta)
+        "6b2bafe540e0af052a78e85b992be999" to 0, // Diddy Kong Racing (Europe) (En,Fr,De) (Rev 1): no border, the original NDYP has 8 (Joey 2026-11-28 "Yes, no crop")
     )
 
     /**
@@ -228,7 +230,7 @@ object GameCrop {
     /** The lines [gameCode] ("CZLE" or "CZL", or a [keyOf] key) crops by default, or null when it has none or [v] sets Crop edges. */
     fun lines(gameCode: String?, v: VideoSettings): Int? =
         if (VideoKey.Crop in v.values) null
-        else if (gameCode != null && gameCode.startsWith(MD5)) BY_MD5[gameCode.removePrefix(MD5)]
+        else if (gameCode != null && gameCode.startsWith(MD5)) BY_MD5[gameCode.removePrefix(MD5)]?.takeIf { it > 0 }
         else gameCode?.takeIf { it.length >= 4 }?.let { GAMES4[it.take(4).uppercase()] }
             ?: gameCode?.takeIf { it.length >= 3 }?.let { GAMES[it.take(3).uppercase()] }
 
