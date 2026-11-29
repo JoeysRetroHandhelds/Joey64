@@ -43,6 +43,16 @@ class GameCropTest {
         assertEquals(4, GameCrop.of("NSMJ", unset)) // Super Mario 64 (Japan) (Shindou Edition): Thin
     }
 
+    @Test fun otherRegionsOfCroppedGames() {
+        assertEquals(8, GameCrop.of("NK4E", unset)) // Kirby 64 (USA), like Europe and Japan
+        assertEquals(12, GameCrop.of("NMXE", unset)) // Excitebike 64 (USA), like its LodgeNet copy
+        assertEquals(16, GameCrop.of("NPWP", unset)) // Pilotwings 64 (Europe): PAL bars over the NPW Thin
+        assertEquals(4, GameCrop.of("NPWE", unset))
+        assertEquals(12, GameCrop.of("NB9P", unset)) // NBA Jam 99 (Europe): the copy Joey measured keeps Wide
+        assertEquals(4, GameCrop.of(GameCrop.keyOf("NMGE", "40246128052b0aa0fffc7a06a72930f2"), unset)) // F1 Racing Championship (USA) (Beta)
+        assertNull("Monaco Grand Prix (USA) shares NMGE and has no border", GameCrop.lines("NMGE", unset))
+    }
+
     @Test fun gamesWithNoCodeGoByMd5() {
         val toonPanic = "b6fd2a048d1f4f324cebc97ba09872bb"
         assertEquals("md5:$toonPanic", GameCrop.keyOf(null, toonPanic.uppercase()))

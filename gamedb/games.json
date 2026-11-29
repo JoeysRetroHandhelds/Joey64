@@ -1,6 +1,6 @@
 {
   "about": "Joey64 per-game database: what each game needs, what is wrong with it and where, and what was fixed. Seed for the M3 profile DB. Rules: gamedb/README.md. Update this file in the same commit as any change to a game's status (new problem found, fixed, regressed, setting added or dropped).",
-  "updated": "2026-11-24",
+  "updated": "2026-11-28",
   "games": [
     {
       "id": "NPF", "title": "Pokemon Snap",
@@ -1363,6 +1363,162 @@
       "title": "Mario Party 3",
       "fixed": [
         {"what": "Star Lift mini-game: the star blew up (the rounding mode went stale in memory after CTC1, and the dynarec's cvt.w/l helpers read it there; reported and fixed by dento, not reproduced here)", "fix": "core 7001e72 (dento 45de646), app 7b9b568; the short list + this game 22/22 on RG477M, RG 476H, Pocket Block, Flip"}
+      ]
+    },
+    {
+      "id": "NBA", "crc": "6A121930665CC274", "title": "NBA in the Zone '98 (USA)",
+      "settings": [
+        {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NBAE: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Normal is the largest size under the smallest border, 9.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0657)"}
+      ]
+    },
+    {
+      "id": "NBL", "crc": "D5B2339CCABCCAED", "title": "Buck Bumble (Europe) (En,Fr,De,Es,It)",
+      "settings": [
+        {"what": "Crop edges Widest (16 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NBLP: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Widest is the largest size under the smallest border, 19.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0121)"}
+      ]
+    },
+    {
+      "id": "NBY", "crc": "DFF227D90D4D8169", "title": "Bug's Life, A (Germany)",
+      "settings": [
+        {"what": "Crop edges Widest (16 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NBYD: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Widest is the largest size under the smallest border, 19.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0127)"}
+      ]
+    },
+    {
+      "id": "NBY", "crc": "F63B89CE4582D57D", "title": "Bug's Life, A (Italy)",
+      "settings": [
+        {"what": "Crop edges Widest (16 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NBYI: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Widest is the largest size under the smallest border, 19.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0128)"}
+      ]
+    },
+    {
+      "id": "NCT", "crc": "B9AF8CC6DEC9F19F", "title": "Chameleon Twist (Europe)",
+      "settings": [
+        {"what": "Crop edges Widest (16 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NCTP: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Widest is the largest size under the smallest border, 26.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0149)"}
+      ]
+    },
+    {
+      "id": "NEP", "crc": "72F703986556A98B", "title": "Star Wars Episode I - Racer (USA)",
+      "settings": [
+        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NEPE: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Thin is the largest size under the smallest border, 5.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0957)"}
+      ]
+    },
+    {
+      "id": "NEP", "crc": "61F5B152046122AB", "title": "Star Wars Episode I - Racer (Japan)",
+      "settings": [
+        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NEPJ: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Thin is the largest size under the smallest border, 5.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0955)"}
+      ]
+    },
+    {
+      "id": "NFW", "crc": "CC3CC8B30EC405A4", "title": "F-1 World Grand Prix (USA)",
+      "settings": [
+        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NFWE: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Thin is the largest size under the smallest border, 7.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0281)"}
+      ]
+    },
+    {
+      "id": "NFW", "crc": "64BF47C4F4BD22BA", "title": "F-1 World Grand Prix (Japan)",
+      "settings": [
+        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NFWJ: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Thin is the largest size under the smallest border, 7.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0280)"}
+      ]
+    },
+    {
+      "id": "NFZ", "crc": "482A696FD6F934E5", "title": "F-Zero X (USA) (LodgeNet)",
+      "settings": [
+        {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NFZG: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Normal is the largest size under the smallest border, 8.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0286)"}
+      ]
+    },
+    {
+      "id": "NH9", "crc": "441768D07D73F24F", "title": "NHL Breakaway 99 (USA)",
+      "settings": [
+        {"what": "Crop edges Widest (16 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NH9E: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Widest is the largest size under the smallest border, 18.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0680)"}
+      ]
+    },
+    {
+      "id": "NHN", "crc": "90F430375C5370F5", "title": "Olympic Hockey 98 (Japan)",
+      "settings": [
+        {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NHNJ: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Normal is the largest size under the smallest border, 9.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0713)"}
+      ]
+    },
+    {
+      "id": "NK4", "crc": "46039FB40337822C", "title": "Kirby 64 - The Crystal Shards (USA)",
+      "settings": [
+        {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NK4E: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Normal is the largest size under the smallest border, 8.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0478)"}
+      ]
+    },
+    {
+      "id": "NK4", "crc": "E628AABEAB1B7AAB", "title": "Kirby 64 - The Crystal Shards (USA) (LodgeNet)",
+      "settings": [
+        {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NK4G: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Normal is the largest size under the smallest border, 8.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0477)"}
+      ]
+    },
+    {
+      "id": "NLR", "crc": "60460680305F0E72", "title": "Lode Runner 3-D (Europe) (En,Fr,De,Es,It)",
+      "settings": [
+        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NLRP: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Thin is the largest size under the smallest border, 6.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0517)"}
+      ]
+    },
+    {
+      "id": "NMF", "crc": "664BA3D4678A80B7", "title": "Mario Golf (USA)",
+      "settings": [
+        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NMFE: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Thin is the largest size under the smallest border, 6.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0555)"}
+      ]
+    },
+    {
+      "id": "NMF", "crc": "D563C370F3589C74", "title": "Mario Golf (USA) (LodgeNet)",
+      "settings": [
+        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NMFG: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Thin is the largest size under the smallest border, 6.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0554)"}
+      ]
+    },
+    {
+      "id": "NMX", "crc": "07861842A12EBC9F", "title": "Excitebike 64 (USA)",
+      "settings": [
+        {"what": "Crop edges Wide (12 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NMXE: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Wide is the largest size under the smallest border, 14.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0269)"}
+      ]
+    },
+    {
+      "id": "NOB", "crc": "0ADAECA7B17F9795", "title": "Ogre Battle 64 - Person of Lordly Caliber (USA) (Rev 1)",
+      "settings": [
+        {"what": "Crop edges Widest (16 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NOBE: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Widest is the largest size under the smallest border, 17.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0709)"}
+      ]
+    },
+    {
+      "id": "NPW", "crc": "1AA05AD546F52D80", "title": "Pilotwings 64 (Europe) (En,Fr,De)",
+      "settings": [
+        {"what": "Crop edges Widest (16 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NPWP: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Widest is the largest size under the smallest border, 21.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0738)"}
+      ]
+    },
+    {
+      "id": "NSA", "crc": "62F6BE95F102D6D6", "title": "AeroFighters Assault (Europe) (En,Fr,De)",
+      "settings": [
+        {"what": "Crop edges Widest (16 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NSAP: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Widest is the largest size under the smallest border, 30.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0025)"}
+      ]
+    },
+    {
+      "id": "NTF", "crc": "204EC022B119D185", "title": "Tony Hawk's Pro Skater (USA)",
+      "settings": [
+        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NTFE: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Thin is the largest size under the smallest border, 7.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f1031)"}
+      ]
+    },
+    {
+      "id": "NTR", "crc": "7F43E701536328D1", "title": "Top Gear Rally (Europe)",
+      "settings": [
+        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NTRP: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Thin is the largest size under the smallest border, 5.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f1048)"}
+      ]
+    },
+    {
+      "id": "NTX", "crc": "6C2C6C499BE5CA66", "title": "Taz Express (USA) (Proto) (2000-05-15)",
+      "settings": [
+        {"what": "Crop edges Widest (16 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NTXE: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Widest is the largest size under the smallest border, 18.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f1003)"}
+      ]
+    },
+    {
+      "id": "NWG", "crc": "6B45223FF00E5C56", "title": "Wayne Gretzky's 3D Hockey (USA)",
+      "settings": [
+        {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NWGE: this region's every revision and hack)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Normal is the largest size under the smallest border, 8.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f1167)"}
+      ]
+    },
+    {
+      "id": "NMG", "crc": "20EC5CAB0A027F26", "title": "F1 Racing Championship (USA) (Beta)",
+      "settings": [
+        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt BY_MD5 (this dump, MD5 40246128052b0aa0fffc7a06a72930f2: it shares code NMGE with Monaco Grand Prix (USA), which has no border)", "why": "the other regions of games crop pass 3 measured (5w, Joey 2026-11-26: \"add crop other regions to queue for existing crops\"): a steady border on every shot of this copy (crop pass 3's shots, or 5w's three shots on the Odin 3 / Odin 2 Portal at 1x with Crop edges off), the picture sharp inside it; Thin is the largest size under the smallest border, 6.0 lines (joey64-notes docs/crop/regions-2026-11-28.tsv, f0292)"}
       ]
     }
   ]
