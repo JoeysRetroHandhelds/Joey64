@@ -224,6 +224,9 @@ object TexPacks {
         java.nio.ByteBuffer.wrap(n).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(0) > 0
     }
 
+    /** [htsLoadable] for a file that may be missing or unreadable (false then). */
+    fun htsLoads(f: File): Boolean = try { f.isFile && htsLoadable(f) } catch (e: Exception) { false }
+
     /** "593 MB", "3.6 GB". */
     fun sizeLabel(bytes: Long): String = when {
         bytes >= 1L shl 30 -> String.format(Locale.ROOT, "%.1f GB", bytes / (1L shl 30).toDouble())
@@ -526,6 +529,24 @@ class TexPackStore(private val context: Context) {
     /** What the conversion process is doing, for the screens in Joey64's own process (TexConvertService writes it). */
     val statusFile = File(dir, "status.json")
 
+    /**
+     * Packs whose conversion failed for a reason that would come again (audit 0.2.9: a cut-short 11 GB .hts was copied in
+     * full at every start): id -> why, kept while the pack is the same (its size and when it was added). A read failure
+     * (a card taken out) isn't kept, so it's tried again; Remove and Add again tries it again too.
+     */
+    private val failuresFile = File(dir, "failures.json")
+    private fun failKey(p: TexPack) = "${p.size}:${p.addedAt}"
+
+    fun lastingFailure(p: TexPack): String? =
+        readJson(failuresFile)?.optJSONObject(p.id)?.takeIf { it.optString("key") == failKey(p) }?.optString("why")?.ifEmpty { null }
+
+    @Synchronized fun noteFailure(p: TexPack, why: String?) {
+        val o = readJson(failuresFile) ?: JSONObject()
+        if (why == null) { if (!o.has(p.id)) return; o.remove(p.id) }
+        else o.put(p.id, JSONObject().put("key", failKey(p)).put("why", why))
+        writeJson(failuresFile, o)
+    }
+
     /** Names [p]'s PNG copy and .hts after [romName] exactly (a game whose header name differs in case from the pack's). */
     private fun nameFor(p: TexPack, romName: String) {
         convDir(p).listFiles()?.forEach { f ->
@@ -571,6 +592,14 @@ class TexPackStore(private val context: Context) {
         release()
         // A .hts still being copied in (queue 5ad) is read where it is meanwhile; its pick's grant is held until it's in.
         if (p.converts && !(p.copies && !isConverted(p))) {
+            // A copied or taken-out .hts the core can't load whole is never handed over (audit 0.2.9: GLideN64 writes an
+            // empty cache over a pack it can't load, and conv/ is writable): it goes, so it's copied again.
+            val made = converted(p)
+            if (made != null && !p.png && TexPacks.htsWhole(made) && !TexPacks.htsLoads(made)) {
+                JLog.w(TAG, "texture packs: ${made.name} of ${p.shown} doesn't load whole, made again")
+                convDir(p).deleteRecursively()
+                return NotReady(Why.NotCopied)
+            }
             nameFor(p, romName)
             return if (isConverted(p) || (p.png && isCopied(p))) Ready(convDir(p), p) else NotReady(Why.NotCopied)
         }

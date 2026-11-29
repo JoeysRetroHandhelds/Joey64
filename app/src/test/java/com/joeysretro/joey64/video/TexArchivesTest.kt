@@ -119,4 +119,38 @@ class TexArchivesTest {
         val f = zip("photos.zip", mapOf("a.png" to png, "b/readme.txt" to ByteArray(2)))
         assertTrue(TexPacks.findInArchive(list(f).entries, "t", "u", "photos.zip").isEmpty())
     }
+
+    // Audit 0.2.9: in a solid .7z the entries before the wanted one are unpacked inside the library's read; [hold] (which
+    // waits while a game is played) is called during that too, not only between files.
+    @Test fun solid7zSkipCallsHold() {
+        // src/test/resources/solid.7z (7-Zip -ms=on, one LZMA2 block): big.bin, 200 KB of random bytes, then this test's hts
+        // (commons-compress writes each file in its own block, where a skip reads nothing).
+        val f = File(tmp, "solid.7z").also { o -> javaClass.classLoader!!.getResourceAsStream("solid.7z")!!.use { i -> o.outputStream().use { i.copyTo(it) } } }
+        val out = File(tmp, "out.hts")
+        var holds = 0
+        val why = RandomAccessFile(f, "r").channel.use { ch ->
+            TexArchives.extractChannel(ch, f.name, hts.size.toLong(), { n -> if (n.replace('\\', '/') == "P/P_HIRESTEXTURES.hts") out else null },
+                { _, _ -> }, { holds++ }, tickEvery = 32L shl 10)
+        }
+        assertNull(why)
+        assertTrue(out.readBytes().contentEquals(hts))
+        assertTrue("holds $holds", holds >= 2) // one before the file, at least one while big.bin was skipped
+    }
+
+    // Audit 0.2.9: an entry that unpacks to more than the zip says it holds stops there (a deflate bomb filled storage).
+    @Test fun zipEntryLargerThanItSaysStops() {
+        val f = zip("liar.zip", mapOf("P/P_HIRESTEXTURES.hts" to hts))
+        // The central directory's uncompressed size (offset 24 of its entry) says 100 bytes.
+        val b = f.readBytes()
+        var at = -1
+        for (k in 0 until b.size - 4) if (b[k] == 0x50.toByte() && b[k + 1] == 0x4b.toByte() && b[k + 2] == 1.toByte() && b[k + 3] == 2.toByte()) { at = k; break }
+        assertTrue(at >= 0)
+        java.nio.ByteBuffer.wrap(b, at + 24, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(100)
+        f.writeBytes(b)
+        val out = File(tmp, "liar.hts")
+        val why = extract(f, 100) { out }
+        assertEquals(TexArchives.damaged(f.name), why)
+        assertFalse(out.exists())
+        assertFalse(File(out.path + ".part").exists())
+    }
 }

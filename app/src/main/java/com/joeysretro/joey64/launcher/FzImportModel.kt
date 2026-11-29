@@ -43,17 +43,21 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
     private val _step = MutableStateFlow<FzStep>(FzStep.Offer)
     val step: StateFlow<FzStep> = _step
 
-    fun restart() { _step.value = FzStep.Offer }
+    fun restart() { lookJob?.cancel(); _step.value = FzStep.Offer }
 
     /** From Found or Nothing found back to the first page. */
-    fun back() { if (_step.value is FzStep.Found) _step.value = FzStep.Offer }
+    fun back() { lookJob?.cancel(); if (_step.value is FzStep.Found) _step.value = FzStep.Offer }
 
     /** The picker opens at internal storage's M64Plus folder, where FZ's guides put the external game data. */
     fun pickerUri(): Uri = DocumentsContract.buildDocumentUri(RomFolders.EXTERNAL_STORAGE, RomFolderRules.PRIMARY + ":M64Plus")
 
+    /** The look in progress: Back or a new pick cancels it, so an abandoned folder's result can't land later (audit 0.2.9). */
+    private var lookJob: kotlinx.coroutines.Job? = null
+
     fun look(tree: Uri, dataFolder: String?) {
+        lookJob?.cancel()
         _step.value = FzStep.Looking
-        viewModelScope.launch {
+        lookJob = viewModelScope.launch {
             val app = getApplication<Application>()
             _step.value = withContext(Dispatchers.IO) {
                 val name = FolderNames.of(app, tree)

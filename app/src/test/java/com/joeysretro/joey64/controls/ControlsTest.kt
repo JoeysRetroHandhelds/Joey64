@@ -277,6 +277,8 @@ class ControlsTest {
         // The handheld's own pad in both toggle positions stays the handheld's.
         assertFalse(AutoMap.passedOn(0x2020, 0x0111, "Odin Controller"))
         assertFalse(AutoMap.passedOn(0x2020, 0x0112, "Xbox Wireless Controller"))
+        // A paired Xbox pad passed on in the Odin position's ID is not the handheld's (audit 0.2.9).
+        assertTrue(AutoMap.passedOn(0x2020, 0x0111, "Xbox Wireless Controller"))
         assertTrue(AutoMap.layoutsFor(0x2020, 0x0111, "Odin Controller", allKeys, hasRx = false).isEmpty())
     }
 

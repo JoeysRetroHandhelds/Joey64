@@ -48,13 +48,16 @@ object TexArchives {
     const val PASSWORD = "Can't open it: it needs a password"
     const val NO_PACK = "Can't use it: there's no texture pack in it"
     const val OUTSIDE = "Can't use it: a name in it points outside the pack"
+    /** Taking a file out stopped with less than [MIN_ROOM] left on Joey64's storage. */
+    const val NO_ROOM = "there isn't room for it"
+    private const val MIN_ROOM = 64L shl 20
 
     /** Lists the archive at [uri] (named [name]). */
     fun list(context: Context, uri: Uri, name: String): Listing = try {
         context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
             FileInputStream(pfd.fileDescriptor).channel.use { ch -> listChannel(ch, name) }
         } ?: Listing(emptyList(), damaged(name))
-    } catch (e: Exception) {
+    } catch (e: Throwable) { // an out-of-memory error from a .7z's dictionary too (audit 0.2.9: it ended the launcher)
         JLog.w(TAG, "texture packs: can't list $name: $e")
         Listing(emptyList(), if (passwordError(e)) PASSWORD else damaged(name))
     }
@@ -108,8 +111,20 @@ object TexArchives {
         if (passwordError(e)) PASSWORD else damaged(name)
     }
 
+    /** [ch], calling [tick] after each [every] bytes read. */
+    private class Ticking(private val ch: SeekableByteChannel, private val every: Long, private val tick: () -> Unit) : SeekableByteChannel by ch {
+        private var since = 0L
+        override fun read(dst: java.nio.ByteBuffer): Int {
+            val n = ch.read(dst)
+            if (n > 0) { since += n; if (since >= every) { since = 0; tick() } }
+            return n
+        }
+        override fun position(newPosition: Long): SeekableByteChannel { ch.position(newPosition); return this }
+        override fun truncate(size: Long): SeekableByteChannel { ch.truncate(size); return this }
+    }
+
     fun extractChannel(ch: SeekableByteChannel, name: String, total: Long, want: (String) -> File?,
-                       progress: (Long, Long) -> Unit, hold: () -> Unit): String? {
+                       progress: (Long, Long) -> Unit, hold: () -> Unit, tickEvery: Long = 4L shl 20): String? {
         var done = 0L
         fun take(entryName: String, size: Long, open: () -> InputStream): String? {
             if (unsafe(entryName)) return OUTSIDE
@@ -118,25 +133,41 @@ object TexArchives {
             hold()
             to.parentFile?.mkdirs()
             val part = File(to.path + ".part")
-            open().use { i ->
+            // Never more than the entry says it holds, and never the storage's last 64 MB (audit 0.2.9: a zip that
+            // unpacks to more than it claims filled internal storage, then read as "damaged").
+            var wrote = 0L
+            val why = open().use { i ->
                 part.outputStream().use { o ->
                     val buf = ByteArray(1 shl 16)
                     var sinceHold = 0L
+                    var why: String? = null
                     while (true) {
                         val n = i.read(buf)
                         if (n < 0) break
+                        wrote += n
+                        if (size > 0 && wrote > size) { why = damaged(name); break }
                         o.write(buf, 0, n)
                         done += n; sinceHold += n
-                        if (sinceHold >= 4L shl 20) { sinceHold = 0; progress(done, total); hold() }
+                        if (sinceHold >= 4L shl 20) {
+                            sinceHold = 0
+                            if ((part.parentFile?.usableSpace ?: Long.MAX_VALUE) < MIN_ROOM) { why = NO_ROOM; break }
+                            progress(done, total); hold()
+                        }
                     }
+                    why
                 }
             }
+            if (why != null) { JLog.w(TAG, "texture packs: $entryName in $name: $why"); part.delete(); return why }
             if (!(part.renameTo(to) || run { to.delete(); part.renameTo(to) })) { part.delete(); return "a file couldn't be written" }
             progress(done, total)
             return null
         }
         if (is7z(name)) {
-            SevenZFile.builder().setSeekableByteChannel(ch).get().use { z ->
+            // Entries before the wanted one in a solid block are unpacked inside the library's next read, with no callback
+            // (audit 0.2.9: LZMA ran on during play, the bar sat at 0%, and the status went stale so Remove couldn't stop
+            // it): every 4 MB read from the file calls [hold] and refreshes [progress].
+            val ticked = Ticking(ch, tickEvery) { progress(done, total); hold() }
+            SevenZFile.builder().setSeekableByteChannel(ticked).get().use { z ->
                 // A 7z is read in order (a solid block can't be entered in the middle).
                 while (true) {
                     val e = z.nextEntry ?: break

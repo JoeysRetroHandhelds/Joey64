@@ -153,6 +153,9 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         viewModelScope.launch {
             _all.collectLatest { all ->
                 if (all == null) return@collectLatest
+                // Not during a scan (audit 0.2.9): the list is set every 6 files then, and each count lists saves/ and
+                // states/ (about 200 listings in a 1,200-game first scan). The scan's end sets the list once more.
+                if (_reading.value != null) return@collectLatest
                 val n = withContext(Dispatchers.IO) {
                     try { countSaves() } catch (e: Exception) { JLog.e(TAG, "save counts: $e"); null }
                 }

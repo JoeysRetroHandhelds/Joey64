@@ -74,9 +74,13 @@ class ImportModel(app: Application) : AndroidViewModel(app) {
         return DocumentsContract.buildDocumentUri(RomFolders.EXTERNAL_STORAGE, RomFolderRules.PRIMARY + ":RetroArch")
     }
 
+    /** The look in progress: Back or a new pick cancels it, so an abandoned folder's result can't land later (audit 0.2.9). */
+    private var lookJob: kotlinx.coroutines.Job? = null
+
     fun look(tree: Uri, dataFolder: String?) {
+        lookJob?.cancel()
         _step.value = ImportStep.Looking
-        viewModelScope.launch {
+        lookJob = viewModelScope.launch {
             val app = getApplication<Application>()
             _step.value = withContext(Dispatchers.IO) {
                 val name = FolderNames.of(app, tree)
@@ -102,9 +106,10 @@ class ImportModel(app: Application) : AndroidViewModel(app) {
 
     /** Back from the Found screen to the offer. */
     /** From the start again (Settings › Saves › Import from RetroArch). */
-    fun restart() { _step.value = ImportStep.Offer }
+    fun restart() { lookJob?.cancel(); _step.value = ImportStep.Offer }
 
     fun back() {
+        lookJob?.cancel()
         if (_step.value is ImportStep.Found) _step.value = ImportStep.Offer
     }
 

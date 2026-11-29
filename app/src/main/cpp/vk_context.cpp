@@ -821,11 +821,20 @@ void VkContext::paceFrame() {
     frameStartNs_ = -1; // set once the image is acquired: work excludes swapchain waits
 }
 
-void VkContext::showAgain() {
+void VkContext::showAgain(bool paused) {
+    // paused (audit 0.2.9): with black frame insertion the last image queued is a black repeat, so a paused game (pause
+    // menu, Pause hotkey, the in-game Picture and Crop panels) went black; the paused picture goes up with no black after it.
+    if (paused && !Display::opts().bfi) paused = false;
     if (!hasWindow() || !haveImage_ || !beginFrame(true)) return;
     repaint_ = true;
     present(false);
+    pausedShow_ = paused;
     endFrame();
+    pausedShow_ = false;
+}
+
+void VkContext::showPaused() {
+    if (Display::opts().bfi) showAgain(true);
 }
 
 void VkContext::endFrame() {
@@ -833,7 +842,7 @@ void VkContext::endFrame() {
     if (acquired_ && !presented_) present(false); // an acquired image must be presented
     // Black frame insertion (Settings › Video): on a screen at a whole multiple of the game's rate, the
     // frame's spare refreshes are presented black, for less motion blur. Off while unthrottled.
-    bool bfi = Display::opts().bfi && swapInterval_ >= 2 && !unthrottled_ && !slowed_; // not in slow motion
+    bool bfi = Display::opts().bfi && swapInterval_ >= 2 && !unthrottled_ && !slowed_ && !pausedShow_; // not in slow motion or paused
     bool shown = begun && !skip_ && (swapMode_ == 1 || bfi) && !needAcquire_; // not a skipped repeat
     acquired_ = false;
     needAcquire_ = false;

@@ -91,6 +91,8 @@ class TexConvertService : Service() {
 
     /** Android's time limit for this kind of service ran out (release audit 2026-11-17): the worker stops at its next step. */
     private class TimedOut : RuntimeException()
+    /** Failures tried again at the next run (the file or storage, not the pack); the rest are kept ([TexPackStore.noteFailure]). */
+    private val RETRIED = setOf("the file can't be read", "the pack couldn't be copied", "a file couldn't be written", TexArchives.NO_ROOM)
     @Volatile private var timedOut = false
 
     /**
@@ -141,6 +143,11 @@ class TexConvertService : Service() {
                 val jobs = TexConvert.pending(applicationContext).filter { it.pack.id !in done }
                 val job = jobs.firstOrNull() ?: break
                 done.add(job.pack.id)
+                store.lastingFailure(job.pack)?.let { why ->
+                    failed[job.pack.id] = why
+                    JLog.i(TAG, "texture packs: ${job.pack.shown} not tried again: $why (Remove and Add it to try again)")
+                    continue
+                }
                 val (need, free) = store.room(job.pack)
                 if (free < need) {
                     JLog.w(TAG, "texture packs: ${job.pack.shown} waits for room: needs ${TexPacks.sizeLabel(need)}, ${TexPacks.sizeLabel(free)} free")
@@ -149,8 +156,17 @@ class TexConvertService : Service() {
                     continue
                 }
                 failed.remove(job.pack.id)
-                val why = convert(job, jobs.size - 1, room, failed)
-                if (why == null) { ready.add(job); store.releaseIfDone(job.pack.folder) } else { failed[job.pack.id] = why; JLog.w(TAG, "texture packs: ${job.pack.shown} not converted: $why") }
+                // One pack's crash (an out-of-memory error unpacking a .7z) ends only that pack (audit 0.2.9): it ended the
+                // run before, unrecorded, and came first again next time, so the packs after it never went.
+                val why = try { convert(job, jobs.size - 1, room, failed) } catch (e: TimedOut) { throw e } catch (e: Throwable) {
+                    JLog.e(TAG, "texture packs: ${job.pack.shown} stopped: $e"); "it couldn't be converted (${e.javaClass.simpleName})"
+                }
+                if (why == null) { ready.add(job); store.noteFailure(job.pack, null); store.releaseIfDone(job.pack.folder) }
+                else {
+                    failed[job.pack.id] = why
+                    if (why !in RETRIED) store.noteFailure(job.pack, why)
+                    JLog.w(TAG, "texture packs: ${job.pack.shown} not converted: $why")
+                }
             }
         } catch (e: TimedOut) {
             JLog.i(TAG, "texture packs: stopped for Android's time limit")
@@ -205,7 +221,7 @@ class TexConvertService : Service() {
         } finally { building = false }
         if (timedOut) throw TimedOut()
         val hts = store.converted(p)
-        if (n <= 0 || hts == null || !TexPacks.htsWhole(hts)) return "the pack file couldn't be made"
+        if (n <= 0 || hts == null || !TexPacks.htsLoads(hts)) return "the pack file couldn't be made"
         store.dropPngs(p)
         JLog.i(TAG, "texture packs: ${p.shown} made into ${hts.name} (${TexPacks.sizeLabel(hts.length())}, $n textures) in ${(System.currentTimeMillis() - t0) / 1000} s")
         return null
@@ -249,7 +265,7 @@ class TexConvertService : Service() {
         if (timedOut) throw TimedOut()
         source.delete()
         if (n == -1) return "this version of Joey64 can't read HTC packs"
-        if (n <= 0 || !out.isFile || !TexPacks.htsWhole(out)) { dir.deleteRecursively(); return "the pack file couldn't be made" }
+        if (n <= 0 || !out.isFile || !TexPacks.htsLoads(out)) { dir.deleteRecursively(); return "the pack file couldn't be made" }
         JLog.i(TAG, "texture packs: ${p.shown} (${p.file}) made into ${out.name} (${TexPacks.sizeLabel(out.length())}, $n textures) in ${(System.currentTimeMillis() - t0) / 1000} s")
         return null
     }
@@ -260,7 +276,8 @@ class TexConvertService : Service() {
         val out = File(store.convDir(p), job.romName + TexPacks.SUFFIX)
         val t0 = System.currentTimeMillis()
         takeOutEntry(job, after, room, failed, out)?.let { return it }
-        if (!TexPacks.htsWhole(out)) { store.convDir(p).deleteRecursively(); return "the pack in it isn't whole" }
+        // Loads whole, not only a header (audit 0.2.9): a file cut after its header passed, and its pick was given back.
+        if (!TexPacks.htsLoads(out)) { store.convDir(p).deleteRecursively(); return "the pack in it isn't whole" }
         JLog.i(TAG, "texture packs: ${p.shown} taken out of ${p.archive} (${TexPacks.sizeLabel(out.length())}) in ${(System.currentTimeMillis() - t0) / 1000} s")
         return null
     }
@@ -308,7 +325,7 @@ class TexConvertService : Service() {
             JLog.w(TAG, "texture packs: copying ${p.shown}: $e"); return "the file can't be read"
         }
         if (!part.renameTo(out)) { dir.deleteRecursively(); return "the pack couldn't be copied" }
-        if (!TexPacks.htsWhole(out)) { dir.deleteRecursively(); return "the pack in it isn't whole" }
+        if (!TexPacks.htsLoads(out)) { dir.deleteRecursively(); return "the pack in it isn't whole" }
         JLog.i(TAG, "texture packs: ${p.shown} copied in (${TexPacks.sizeLabel(out.length())}) in ${(System.currentTimeMillis() - t0) / 1000} s")
         return null
     }

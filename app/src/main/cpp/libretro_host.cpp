@@ -1799,7 +1799,11 @@ void runLoop() {
         }
         // Paused: the monitor's open window isn't a frame (release audit 2026-11-17: a pause over 0.5 s logged a HANG).
         const bool wasPaused = g_paused;
-        if (wasPaused) { flushSave(); hitch::unmeasured(); }
+        if (wasPaused) {
+            flushSave(); hitch::unmeasured();
+            // Black frame insertion: the last frame before the pause ends on a black repeat (audit 0.2.9).
+            if (g_vulkan) g_vk.showPaused();
+        }
         {
             std::unique_lock<std::mutex> lk(g_pauseMutex);
             for (;;) {
@@ -1815,7 +1819,7 @@ void runLoop() {
                     lk.unlock();
                     applySurfaceIfChanged();
                     retrySwapchainIfDue();
-                    if (g_vulkan) g_vk.showAgain();
+                    if (g_vulkan) g_vk.showAgain(true);
                     else if (g_egl.hasWindow() && g_lastW && g_lastH) g_egl.present((int)g_lastW, (int)g_lastH, g_hw.bottom_left_origin);
                     lk.lock();
                     continue;
