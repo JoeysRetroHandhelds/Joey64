@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: aff9fa4311419dbbc9919b4fb4d1d055f4af9430 2026-11-29 00:43:50 -0600 Merge wdc5ae: no keep-running RSP resume on cxd4 (queue 5ae)
+commit: 3f575ae209a4756c2ef3d3a0df2bf277b1314907 2026-11-29 03:17:04 -0600 Merge dpsync: DP interrupt only after SYNC_FULL, keep RSP-task SP interrupts (libdragon jam R
 uncommitted: none
-built: 2026-11-29 00:39
-md5: 9320f539631c6556ca29c57291a972bf
+built: 2026-11-29 03:17
+md5: 0a3b66df8a02d00b35702283c0c04a80
