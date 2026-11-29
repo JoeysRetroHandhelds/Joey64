@@ -474,6 +474,14 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     val artOffline: StateFlow<Boolean> = _artOffline
 
     /** Debug builds (SHOW boxart-reset): look every downloaded and not-found cover up again. */
+    /** Debug builds only (SHOW art-line / art-busy / art-offline / art-off): the box art line with made-up state, nothing
+     * fetched: 51 of 1228 started 68 s ago (about 27 min left), ScreenScraper busy, no internet, or none (5e checks). */
+    fun debugArtLine(what: String) {
+        _art.value = if (what == "art-line") Progress(51, 1228, android.os.SystemClock.elapsedRealtime() - 68_000) else null
+        _artPaused.value = what == "art-busy"
+        _artOffline.value = what == "art-offline"
+    }
+
     fun debugResetArt() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { db.debugForgetArt() }

@@ -217,6 +217,7 @@ class LauncherActivity : ComponentActivity() {
             // mode). update, update-downloading, update-permission, update-failed (add -testing for a
             // testing build): the updater's prompts, whose buttons only close them. first-run, data, import:
             // the setup pages, shown over the library (nothing on them is kept); none goes back.
+            // art-line, art-busy, art-offline, art-off: the Library's box art line with made-up state (nothing fetched).
             // boxart-reset: every downloaded or not-found cover is looked up again now (custom and
             // hidden ones stay), for checking the box-art source; the old files are overwritten as found.
             // size: the launcher laid out at another screen's size, `--es size 512x384` (dp; off goes back).
@@ -233,6 +234,7 @@ class LauncherActivity : ComponentActivity() {
                     val what = i.getStringExtra("what") ?: return
                     if (what == "size") com.joeysretro.joey64.launcher.layout.DevScreen.size = com.joeysretro.joey64.launcher.layout.DevScreen.parse(i.getStringExtra("size"))
                     else if (what == "boxart-reset") model.debugResetArt()
+                    else if (what.startsWith("art-")) model.debugArtLine(what)
                     else if (what == "reports-ask") model.debugAskReports()
                     else if (what == "state-ask" || what == "state-ask-problem") model.debugAskState(what.endsWith("problem"))
                     else if (what == "reports-send") model.debugSendReports()

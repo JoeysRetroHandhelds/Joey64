@@ -222,14 +222,21 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onSearch: 
             com.joeysretro.joey64.launcher.components.PageChip("Search", com.joeysretro.joey64.R.drawable.ic_rail_search,
                 modifier = Modifier.padding(start = 8.dp).initialFocus(chipBack),
                 onFocused = { searchChipFocused = it; model.searchChipFocused.value = it }) { model.searchFromChip = true; onSearch() }
-            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-            art?.takeIf { reading == null && !artOffline }?.let { a ->
-                ProgressLine(a, width = 160.dp, label = "Getting box art")
-            }
-            if (artOffline && reading == null) {
-                Text("Box art paused · No internet. Joey64 will try again when it's back.", style = JoeyTheme.type.note, color = c.textDim)
-            } else if (artPaused && art == null && reading == null) {
-                Text("Box art paused · ScreenScraper is busy. Joey64 will try again later.", style = JoeyTheme.type.note, color = c.textDim)
+        }
+        // Box art progress, or why it paused, on its own line under the chips while it shows (5e option A, Joey 2026-11-28):
+        // on the chip row it had no room on narrow screens (it started at the Search chip and the count wrapped). Right-aligned,
+        // one line; short of room, the time goes first, then the bar shortens; a paused note says the short reason.
+        val boxArt = art?.takeIf { reading == null && !artOffline }
+        val boxNote = when {
+            artOffline && reading == null -> "Box art paused · No internet. Joey64 will try again when it's back." to "Box art paused · No internet"
+            artPaused && art == null && reading == null -> "Box art paused · ScreenScraper is busy. Joey64 will try again later." to "Box art paused · ScreenScraper is busy"
+            else -> null
+        }
+        if (boxArt != null || boxNote != null) {
+            Box(Modifier.fillMaxWidth().padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, bottom = 4.dp).height(18.dp),
+                contentAlignment = Alignment.CenterEnd) {
+                if (boxArt != null) ProgressLine(boxArt, Modifier.fillMaxWidth(), width = 120.dp, label = "Getting box art", fit = true)
+                else if (boxNote != null) FitNote(boxNote.first, boxNote.second)
             }
         }
         val f = facts
@@ -725,5 +732,15 @@ private fun RecoveryPopup(offer: LibraryModel.RecoveryOffer, onAnswer: (Boolean?
             JoeyOption("Continue", modifier = Modifier.initialFocus()) { onAnswer(true) }
             JoeyOption("Delete it") { onAnswer(false) }
         }
+    }
+}
+
+/** One line of note text, right-aligned: [full] when it fits the width, else [short] (5e, the box art line). */
+@Composable
+private fun FitNote(full: String, short: String) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        val fits = measurer.measure(full, JoeyTheme.type.note).size.width <= constraints.maxWidth
+        Text(if (fits) full else short, style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim, maxLines = 1, softWrap = false)
     }
 }
