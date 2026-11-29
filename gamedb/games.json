@@ -789,12 +789,6 @@
       ]
     },
     {
-      "id": "NAY", "crc": "112051D268BEF8AC", "md5": "e8cddf0c52b72453d52da385322dfe15", "title": "Aidyn Chronicles - The First Mage (USA) (Rev 1)",
-      "settings": [
-        {"what": "No Crop edges default (the Normal 8 lines its code NAYE gets are left out)", "where": "video/GameCrop.kt BY_MD5 (this dump, MD5 e8cddf0c52b72453d52da385322dfe15, as 0)", "why": "it shares the code NAYE with a copy that has a border, but its picture has none (joey64-notes docs/crop/regions-2026-11-28.tsv, f0037), so 8 lines cut picture; Joey 2026-11-28 \"Yes, no crop\""}
-      ]
-    },
-    {
       "id": "NAB", "crc": "6C45B60CDCE50E30", "title": "Air Boarder 64 (Japan)",
       "settings": [
         {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt (code NAB: every region, revision and hack)", "why": "junk in the border a TV hid, seen in play: the smallest border over the crop sheet's shots is 10.0 lines, and Normal is the largest size that cuts no picture (joey64-notes docs/crop/crop-joey.tsv, f0039 f0039_base.png); Joey 2026-11-16 \"51, not menu-only\""}
@@ -1122,12 +1116,6 @@
       "id": "NMF", "crc": "734F816BC6A6EB67", "title": "Mario Golf 64 (Japan) (Rev 1)",
       "settings": [
         {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NMFJ: this region's every revision and hack)", "why": "a border on both crop-pass shots (7 s and 30 s into the attract scene), and Thin is the largest size that cuts no picture (joey64-notes docs/crop/crop8-sum.tsv, f0556); Joey 2026-11-22 \"Yes, all of them\""}
-      ]
-    },
-    {
-      "id": "NMF", "crc": "D48944D1B0D93A0E", "md5": "cd87ba2998d63c13b4366eb2c54e1eb6", "title": "Mario Golf 64 (Japan)",
-      "settings": [
-        {"what": "No Crop edges default (the Thin 4 lines its code NMFJ gets are left out)", "where": "video/GameCrop.kt BY_MD5 (this dump, MD5 cd87ba2998d63c13b4366eb2c54e1eb6, as 0)", "why": "it shares the code NMFJ with a copy that has a border, but its picture has none (joey64-notes docs/crop/regions-2026-11-28.tsv, f0557), so 4 lines cut picture; Joey 2026-11-28 \"Yes, no crop\""}
       ]
     },
     {

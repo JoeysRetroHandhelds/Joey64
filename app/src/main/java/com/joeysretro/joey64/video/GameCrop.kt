@@ -200,9 +200,7 @@ object GameCrop {
         "40246128052b0aa0fffc7a06a72930f2" to 4, // F1 Racing Championship (USA) (Beta)
         "6b2bafe540e0af052a78e85b992be999" to 0, // Diddy Kong Racing (Europe) (En,Fr,De) (Rev 1): no border, the original NDYP has 8 (Joey 2026-11-28 "Yes, no crop")
         "d40fb0e87996af902eff9c194027fc3b" to 0, // Mario Tennis (Europe) (Wii Virtual Console): no border, its code NM8P has 8 (Joey 2026-11-28 "Yes, no crop")
-        "cd87ba2998d63c13b4366eb2c54e1eb6" to 0, // Mario Golf 64 (Japan): no border, its code NMFJ has 4 (Joey 2026-11-28 "Yes, no crop")
         "7f919d2e35cbe561e139ae8fe93aca86" to 0, // Star Wars - Rogue Squadron (Europe) (En,Fr,De): no border, its code NRSP has 8 (Joey 2026-11-28 "Yes, no crop")
-        "e8cddf0c52b72453d52da385322dfe15" to 0, // Aidyn Chronicles - The First Mage (USA) (Rev 1): no border, its code NAYE has 8 (Joey 2026-11-28 "Yes, no crop")
     )
 
     /**
