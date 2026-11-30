@@ -661,7 +661,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val upscale = wantedUpscale()
         val auto = GpuRules.autoDriver(systemFamily, upscale)
         // Every driver Auto tries on this GPU, best first (GpuRules.chain; Joey 2026-11-15)
-        val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, upscale)
+        val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, upscale,
+            try { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) } catch (e: Exception) { 4096L })
         // A driver the user added (queue 5k) is "user:<key>"; one that isn't there any more runs as Auto.
         val userPick = com.joeysretro.joey64.video.UserDrivers.byValue(this, video[com.joeysretro.joey64.video.VideoKey.Driver])
         val videoDriver = when (val v = video[com.joeysretro.joey64.video.VideoKey.Driver]) {

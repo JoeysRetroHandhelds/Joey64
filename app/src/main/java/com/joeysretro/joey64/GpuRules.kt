@@ -46,7 +46,9 @@ object GpuRules {
      * builds (MIT) or malisx2 (MIT): Qualcomm's own drivers can't be bundled (Joey 2026-11-15: "Let's try everything",
      * from his Snapdragon and Mali driver pages).
      */
-    enum class Driver(val id: String, val asset: String?, val shown: String, val minSdk: Int = 0, val mali: Boolean = false) {
+    enum class Driver(val id: String, val asset: String?, val shown: String, val minSdk: Int = 0, val mali: Boolean = false,
+                      /** Its .so has 4 KB-aligned LOAD segments, so a phone with 16 KB pages can't load it (checked 2026-11-30). */
+                      val pages4k: Boolean = false) {
         TURNIP("turnip", "libvulkan_freedreno.so", "Turnip Gen8"),
         FAUX123("faux123", "faux123/libvulkan_freedreno.so", "Turnip faux123"),
         R2("r2", "r2/libvulkan_freedreno.so", "Turnip R2"),
@@ -54,9 +56,9 @@ object GpuRules {
         PURPLE("purple", "purple/vulkan.purple.so", "Mr Purple T30", minSdk = 30),
         // T19 (2025, Mesa 25.1): the build that showed 8-bit storage on the Adreno 650 and ran parallel-RDP there (RP Mini V2
         // and Flip 2 testers 2026-11-08); T30 shows none on the 650 (RP Mini V2 log 2026-11-16). Joey 2026-11-16: "Yes, download T19".
-        PURPLE19("purple19", "purple19/vulkan.purple.so", "Mr Purple T19", minSdk = 30),
+        PURPLE19("purple19", "purple19/vulkan.purple.so", "Mr Purple T19", minSdk = 30, pages4k = true),
         DUO("duo", "duo/libvulkan_freedreno.so", "Turnip Duo"),
-        TURNIPZ("turnipz", "turnipz/libvulkan_freedreno.so", "TurnipZ", minSdk = 30),
+        TURNIPZ("turnipz", "turnipz/libvulkan_freedreno.so", "TurnipZ", minSdk = 30, pages4k = true),
         K11("k11", "k11/vulkan.ad07xx.so", "K11MCH1 Turnip"),
         ARMSX2("armsx2", "armsx2/libvulkan_freedreno.so", "ARMSX2 Turnip"),
         MALISX2("malisx2", "malisx2/libvulkan_malisx2.so", "malisx2", mali = true),
@@ -99,7 +101,8 @@ object GpuRules {
      * parallel-RDP; after the last, GLideN64 on the system driver. The first is [autoDriver]'s pick, the fastest measured on that GPU
      * (Joey 2026-11-15: "Auto should be reordered when we get findings, it should put the best first"). Drivers whose [Driver.minSdk] is above [sdk] are left out.
      */
-    fun chain(f: Family, sdk: Int, upscale: Int = 1): Pick<List<Driver>> {
+    /** [pageSize] is the device's memory page size: on 16 KB pages a driver built for 4 KB ones ([Driver.pages4k]) is left out. */
+    fun chain(f: Family, sdk: Int, upscale: Int = 1, pageSize: Long = 4096): Pick<List<Driver>> {
         val first = autoDriver(f, upscale)
         val rest: List<Driver> = when {
             // Adreno 8xx: the stock driver runs parallel-RDP (Odin 3: 82/82 at every resolution), then Turnip. Order by the
@@ -137,7 +140,7 @@ object GpuRules {
             f.vendor == Vendor.MALI -> listOf(Driver.SYSTEM, Driver.MALISX2, Driver.PANVK)
             else -> emptyList()
         }
-        val list = (listOf(first.value) + rest).distinct().filter { sdk >= it.minSdk }
+        val list = (listOf(first.value) + rest).distinct().filter { sdk >= it.minSdk && !(it.pages4k && pageSize > 4096) }
         return Pick(list, first.rule + if (list.size > 1) ", then " + list.drop(1).joinToString(", ") { it.shown } else "")
     }
 

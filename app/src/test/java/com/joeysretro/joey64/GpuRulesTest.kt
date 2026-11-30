@@ -238,6 +238,10 @@ class GpuRulesTest {
         // below Android 11 TurnipZ (and Mr Purple) are left out: ARMSX2 still first
         assertEquals(GpuRules.Driver.ARMSX2, names(GpuRules.family(adreno, "Adreno (TM) 650", null), 29).first())
         assertEquals(GpuRules.Driver.SYSTEM, a650.last())
+        // 16 KB pages: TurnipZ and Mr Purple T19 (4 KB-aligned) are left out, the rest keep their order
+        val a650p16 = GpuRules.chain(GpuRules.family(adreno, "Adreno (TM) 650", null), 35, pageSize = 16384).value
+        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.FAUX123), a650p16.take(2))
+        assertFalse(GpuRules.Driver.TURNIPZ in a650p16 || GpuRules.Driver.PURPLE19 in a650p16)
         assertEquals(a650.size, a650.distinct().size)
         // a driver above the Android version is left out
         assertFalse(GpuRules.Driver.APEX in names(GpuRules.family(adreno, "Adreno (TM) 740", null), 32))
