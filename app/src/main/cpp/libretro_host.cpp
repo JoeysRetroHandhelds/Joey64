@@ -1151,6 +1151,9 @@ void logStats() {
             double gpuMs = -1;
             // A count lower than the last one (the core loaded again in this process starts its total at 0) is all new.
             if (g_rdpWaitNs) { const uint64_t n = g_rdpWaitNs(); gpuMs = (n >= gpuNsBefore ? n - gpuNsBefore : n) / 1e6 / g_statRuns; gpuNsBefore = n; }
+            // Our own frame-fence waits are GPU time too (the RG 55G1's GoldenEye waits there, read 0.01 without them).
+            static uint64_t fenceNsBefore = 0;
+            { const uint64_t f = g_vk.fenceWaitNs(); const double fMs = (f >= fenceNsBefore ? f - fenceNsBefore : f) / 1e6 / g_statRuns; fenceNsBefore = f; gpuMs = (gpuMs < 0 ? 0 : gpuMs) + fMs; }
             if (gpuMs >= 0) snprintf(split, sizeof split, " (emulation %.2f of it GPU %.2f, present %.2f)", g_statEmuMs / g_statRuns, gpuMs, g_statPresentMs / g_statRuns);
             else snprintf(split, sizeof split, " (emulation %.2f, present %.2f)", g_statEmuMs / g_statRuns, g_statPresentMs / g_statRuns);
         }

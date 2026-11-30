@@ -91,12 +91,16 @@ public:
     std::string takeCadence();
 
     const retro_hw_render_interface_vulkan* iface() const { return &iface_; }
+    // All the time spent in waitFrameFence (our frame fences: the core's wait_sync_index and beginFrame), in ns;
+    // the core's joey64_rdp_wait_ns doesn't count these, so the stats line adds it to "GPU".
+    uint64_t fenceWaitNs() const { return fenceWaitNs_.load(std::memory_order_relaxed); }
     void destroy();
 
 private:
     void markLost(const char* what, VkResult r);
     bool waitFrameFence(uint32_t i);
     std::atomic<bool> lost_{false};
+    std::atomic<uint64_t> fenceWaitNs_{0};
     bool createSwapchain();
     void startSwapchain();
     void destroySwapchain();

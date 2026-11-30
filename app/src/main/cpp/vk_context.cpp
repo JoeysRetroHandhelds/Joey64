@@ -596,6 +596,7 @@ bool VkContext::waitFrameFence(uint32_t i) {
             if (early.fetch_add(1) == 0) LOGI("Vulkan: a fence wait returned early (%.1f s left), waiting again", left / 1e9);
         }
     }
+    fenceWaitNs_.fetch_add(nowNs() - (end - 5000000000ull), std::memory_order_relaxed);
     if (r == VK_SUCCESS) return true;
     markLost(r == VK_TIMEOUT ? "a frame's GPU work wasn't done in 5 s" : "vkWaitForFences", r);
     return false;
