@@ -193,8 +193,11 @@ private:
     // once, asking for a display time (VK_GOOGLE_display_timing) on a fixed grid of every
     // swapInterval_-th refresh, and start each frame just early enough to make its slot.
     int swapMode_ = 0;
-    // N64_PACE60=1 (dev, 2026-11-29): timed pacing at swap interval 1 (a 60 Hz screen, repeats skipped); see updateSwapInterval.
+    // 60 Hz timed pacing (the default since 2026-11-30, N64_PACE60=0 off): timed pacing at swap interval 1 (a screen within
+    // 1% of the game's rate, repeats skipped); see updateSwapInterval. Stepped aside while the game runs behind (paceFrame).
     bool timed1_ = false;
+    bool pace60Want_ = false, pace60Aside_ = false;
+    int p60Frames_ = 0, p60Asides_ = 0, p60Begun_ = 0; int64_t p60From_ = 0;
     uint64_t refreshNs_ = 0;
     int64_t frameStartNs_ = 0;   // when the current frame's work began (after the pacing sleep)
     double extraLeadNs_ = 0;     // timed pacing: lead added after missed slots (timingMutex_)

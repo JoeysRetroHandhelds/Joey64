@@ -384,6 +384,9 @@ class ControlsTest {
         assertEquals(Pak.Rumble, PakDb.auto(rumble, emptySet(), "5BD1FE107BF8106B2AB6650ABECD54D6"))
         assertEquals(Pak.Controller, PakDb.auto(rumble, emptySet(), "3a67d9986f54eb282924fca4cd5f6dff"))
         assertEquals(Pak.Controller, PakDb.auto(rumble, emptySet(), null))
+        // Pro Mahjong Kiwame 64, both revisions: no pak (a Controller Pak stops it on a blue screen)
+        assertEquals(Pak.None, PakDb.auto(rumble, emptySet(), "7995D76F4CE236B0F0289F47AE523D32"))
+        assertEquals(Pak.None, PakDb.auto(rumble, emptySet(), "b42f62483f7ca2aac5af911175463db8"))
     }
 
     @Test fun autoPakIsTheTransferPakForTheTransferList() {

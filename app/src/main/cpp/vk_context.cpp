@@ -203,6 +203,18 @@ std::string VkContext::probe(bool custom) {
                 driver = std::string(dp.driverName) + (dp.driverInfo[0] ? std::string(", ") + dp.driverInfo : "");
                 for (char& c : driver) if (c == '|' || c == '\n') c = ' ';
             }
+            // A custom .so that isn't a driver can still "load" through adrenotools and hand back the phone's own driver
+            // (Odin 3 Portal 2026-11-29: a garbage user driver probed as the Qualcomm one, so the pick was never marked
+            // "Didn't load"). The custom probe naming the system probe's driver and version = it didn't load.
+            static std::string systemDriver;
+            if (!custom) systemDriver = driver;
+            else if (!driver.empty() && driver == systemDriver) {
+                LOGE("vulkan probe (custom): %s is the phone's own driver (%s): the custom driver didn't load",
+                     g_driverName.c_str(), driver.c_str());
+                destroyInst(inst, nullptr);
+                g_customFailed = true; g_customLib = nullptr; g_customGipa = nullptr;
+                return "";
+            }
             char buf[640];
             // The 4th field, maxStorageBufferRange in MB, caps parallel-RDP's upscaling (MainActivity.capUpscaling).
             snprintf(buf, sizeof buf, "%u|%u.%u|%d|%u|%s|%s", props.vendorID, VK_VERSION_MAJOR(props.apiVersion),
@@ -561,11 +573,22 @@ void VkContext::updateSwapInterval() {
         // phase drifted (Flip Banjo-Kazooie: 244-280 stutters in 90 s, all "ready late" 3-refresh gaps after a 1-refresh
         // one; presenting repeats too gave 0 at 44.5 ms poll to display against 28). Timed pacing aims every frame at a
         // refresh and asks for it, so a picture can't come a refresh early, and starts the frame just in time.
+        // The 60 Hz default since 2026-11-30 (Joey: "Yes, default"; N64_PACE60=0 off). Flip 90 s: Banjo 111 -> 22 stutters,
+        // DK64 161 -> 19; RP5 DK64 10 min 685 -> 81 with 6 ms less lag; 3-6 ms more lag on the Flip, Pocket Block and RG353P
+        // (queue: PACE60's extra lag). Only within 1% of the game's rate: the audio drain may play at most 1% fast, so a
+        // panel further off (RG 55G1, 60.9 Hz for a 60.0 fps game: 1.4%) left the audio clock behind the grid and frames
+        // missed their slots (2026-11-25: 17-34 stutters against 2-3 free-running). Steps aside in paceFrame while the game
+        // runs behind.
         static DevEnv ePace60("N64_PACE60");
-        const bool t1 = ePace60.is('1') && interval == 1 && swapMode_ != 1 && skipDupes_ && getPastTiming_ && !Display::opts().bfi;
-        if (t1 != timed1_) LOGI("vulkan: timed pacing at swap interval 1 %s", t1 ? "on (N64_PACE60)" : "off");
-        timed1_ = t1;
-        if (timed1_) swapMode_ = 2;
+        const bool near = std::abs(ratio - 1.0) < 0.01;
+        const bool want = !ePace60.is('0') && near && interval == 1 && swapMode_ != 1 && skipDupes_ && getPastTiming_ &&
+                          !Display::opts().bfi;
+        if (want != pace60Want_)
+            LOGI("vulkan: 60 Hz timed pacing %s (refresh %.2f Hz, game %.2f fps, %.2f%% off)", want ? "on" : "off",
+                 1e9 / (double)rc.refreshDuration, contentHz_, (ratio - 1.0) * 100.0);
+        pace60Want_ = want;
+        timed1_ = want && !pace60Aside_;
+        if (want) swapMode_ = 2;
         if (interval != swapInterval_)
             LOGI("vulkan: refresh %.1f Hz, game %.2f fps: swap interval %u%s", 1e9 / (double)rc.refreshDuration,
                  contentHz_, interval, swapMode_ == 2 ? " (timed)" : "");
@@ -708,6 +731,32 @@ void VkContext::paceFrame() {
         return;
     }
     picTargetNs_ = 0;
+    // 60 Hz timed pacing steps aside while the game runs behind (prototype d, 2026-11-25; N64_PACE60_BEHIND=0 never): below
+    // full speed the timed lead only adds lag and uneven pictures (RG353P OoT 57 fps: 25-29 -> 45-50 stutters, 35 -> 51 ms;
+    // Conker 49 fps 53-61 -> 140-145). Speed is frames begun per 2 s window against the game's rate: under 97% free-running,
+    // at 99.5% or more paced again; after 3 step-asides past the first 600 frames (a load's slow seconds) it stays off.
+    static const bool behindOk = !(getenv("N64_PACE60_BEHIND") && *getenv("N64_PACE60_BEHIND") == '0');
+    if (pace60Want_ && behindOk && !unthrottled_ && contentHz_ > 0) {
+        const int64_t t = monoNs();
+        ++p60Frames_; ++p60Begun_;
+        if (!p60From_) p60From_ = t;
+        else if (t - p60From_ >= 2000000000ll) {
+            const double dt = (double)(t - p60From_);
+            const double speed = p60Frames_ / (dt / 1e9) / contentHz_;
+            if (dt < 2500000000.0) { // a longer window had a pause or a stall in it: not the game's speed
+                if (!pace60Aside_ && speed < 0.97) {
+                    pace60Aside_ = true;
+                    if (p60Begun_ >= 600) ++p60Asides_;
+                    LOGI("pacing: 60 Hz timed pacing off while the game runs behind (%.1f%% speed)", speed * 100.0);
+                } else if (pace60Aside_ && speed >= 0.995 && p60Asides_ < 3) {
+                    pace60Aside_ = false; lastTargetNs_ = 0;
+                    LOGI("pacing: 60 Hz timed pacing back on (%.1f%% speed)", speed * 100.0);
+                }
+            }
+            p60From_ = t; p60Frames_ = 0;
+        }
+        timed1_ = !pace60Aside_;
+    }
     if (swapMode_ != 2 || (swapInterval_ < 2 && !timed1_) || unthrottled_ || !refreshNs_) return;
     uint64_t anchor; double extra;
     {
@@ -750,7 +799,9 @@ void VkContext::paceFrame() {
         if (lateLog) LOGI("pacing: fast window, %d slots missed in 300", late);
         if (late > lateMax) { fastPace_ = false; LOGI("pacing: %d slots missed in 300, back to the longer lead for this game", late); }
     }
-    const uint64_t oldBase = autoTimed_ ? 12000000ull : 2 * refreshNs_ + 1000000;
+    // At one refresh a frame (60 Hz timed pacing) the longer lead is 14 ms, not two refreshes (34 ms at 60 Hz: Flip Conker
+    // poll->display 40 -> 58 ms once fast pacing gave up; a fixed 14 ms gave 49, Pocket Block Banjo 55 -> 45, 2026-11-25).
+    const uint64_t oldBase = autoTimed_ ? 12000000ull : timed1_ && swapInterval_ < 2 ? 14000000ull : 2 * refreshNs_ + 1000000;
     uint64_t budget = (uint64_t)(std::min(workMaxNs_, (double)period) + extra)
         + (baseUs >= 0 ? (uint64_t)baseUs * 1000ull : fastPace_ ? std::min<uint64_t>(13500000ull, oldBase) : oldBase);
     uint64_t earliest = (uint64_t)now + budget;

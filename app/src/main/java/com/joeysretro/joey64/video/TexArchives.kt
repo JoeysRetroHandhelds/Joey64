@@ -46,6 +46,8 @@ object TexArchives {
     /** The problem lines (mockup 5t screen 4 and its caption), whole sentences without the period. */
     fun damaged(archive: String) = "Can't open it: the ${kind(archive)} is damaged"
     const val PASSWORD = "Can't open it: it needs a password"
+    /** The added file was deleted (a lasting failure, not tried again). */
+    const val GONE = "Can't open it: the file isn't there any more"
     const val NO_PACK = "Can't use it: there's no texture pack in it"
     const val OUTSIDE = "Can't use it: a name in it points outside the pack"
     /** Taking a file out stopped with less than [MIN_ROOM] left on Joey64's storage. */
@@ -105,7 +107,11 @@ object TexArchives {
         // Denial: opening provider") or a file gone was "the .7z is damaged", kept as a lasting failure; "can't be read" is
         // tried again at the next run. extractChannel's null means done, so a missing descriptor is caught here too (an
         // elvis after use{} made every finished take-out a failure).
-        val pfd = try { context.contentResolver.openFileDescriptor(uri, "r") } catch (e: Exception) {
+        // A file deleted since it was added fails for good (audit 0.2.10 Low 4: it was tried again every run); a refused
+        // grant (SecurityException) and other errors are still tried again.
+        val pfd = try { context.contentResolver.openFileDescriptor(uri, "r") } catch (e: java.io.FileNotFoundException) {
+            JLog.e(TAG, "texture packs: $name is gone: $e"); return GONE
+        } catch (e: Exception) {
             JLog.e(TAG, "texture packs: can't open $name: $e"); null
         } ?: return "the file can't be read"
         return try {

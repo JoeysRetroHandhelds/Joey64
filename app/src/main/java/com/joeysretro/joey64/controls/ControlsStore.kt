@@ -205,9 +205,20 @@ object PakDb {
         JLog.e("Joey64Controls", "can't read tpakauto.tsv: $e"); emptySet()
     }.also { transferAuto = it }
 
+    /**
+     * Games Auto gives no pak, by ROM MD5 (Joey 2026-11-30, "Yes, None for now"): Pro Mahjong Kiwame 64 (Japan) and its
+     * Rev 1 stop on a bare blue background after Start with a Controller Pak in (ares issue 2321, gopher64 1452) and
+     * play with none; until the real fix (queue: kiwame-rompatch) lands. A pak picked by the user still wins.
+     */
+    val NONE_AUTO = setOf(
+        "7995d76f4ce236b0f0289f47ae523d32", // Pro Mahjong Kiwame 64 (Japan)
+        "b42f62483f7ca2aac5af911175463db8", // Pro Mahjong Kiwame 64 (Japan) (Rev 1)
+    )
+
     /** The pak Auto picks for the game with [md5] (null: unknown, the Controller Pak). */
     fun auto(rumbleGames: Set<String>, transferGames: Set<String>, md5: String?): Pak = when {
         md5 == null -> Pak.Controller
+        md5.lowercase() in NONE_AUTO -> Pak.None
         md5.lowercase() in transferGames -> Pak.Transfer
         md5.lowercase() in rumbleGames -> Pak.Rumble
         else -> Pak.Controller

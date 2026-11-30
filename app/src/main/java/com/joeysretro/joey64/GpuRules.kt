@@ -242,14 +242,23 @@ object GpuRules {
     )
 
     /**
+     * Chain levels the speed check never tries on [f] (Joey 2026-11-30, "(b) Skip it on weak"): malisx2 on a Mali with a
+     * model number under 600 (G52/G57 class), where it is slower than stock (~14% on the G52) and a try froze 5 s once
+     * per game. It stays in [chain] as the trial's fallback when the system driver fails.
+     */
+    fun speedSkip(f: Family, chain: List<Driver>): Set<Int> =
+        if (f.vendor == Vendor.MALI && f.model in 1 until 600) chain.indices.filter { chain[it] == Driver.MALISX2 }.toSet() else emptySet()
+
+    /**
      * GPUs we run ourselves (Joey 2026-11-15 night: "where we have the devices to test on, we choose the best driver
      * to use and it shouldn't change unless a game is broken"): Auto's pick there is our measured best, so the speed
      * check and the reports' list leave them alone; a broken game gets a [gameDriver] rule. Thor and Odin 2 Portal
-     * (Adreno 740), Duo (722), Odin 3 and Odin 3 Portal (830), RG477M (Mali-G615), Flip and Pocket Block (Mali-G52).
+     * (Adreno 740), Duo (722), Odin 3 and Odin 3 Portal (830), Retroid Pocket 5 (650), RG 55G1 (613; both since 2026-11-30,
+     * Joey: "Yes, add both"), RG477M (Mali-G615), Flip and Pocket Block (Mali-G52).
      * The trial still steps down from a driver that doesn't load. A new test device's GPU joins once measured.
      */
     fun tested(f: Family): Boolean = when (f.vendor) {
-        Vendor.ADRENO -> f.model in setOf(740, 722, 830)
+        Vendor.ADRENO -> f.model in setOf(740, 722, 830, 650, 613)
         Vendor.MALI -> f.model in setOf(615, 52)
         Vendor.OTHER -> false
     }

@@ -227,12 +227,14 @@ object LogFiles {
     internal fun zipTo(share: File, logs: File, now: Long): File {
         share.mkdirs()
         share.listFiles().orEmpty()
-            .filter { it.name.startsWith("joey64-logs") && (it.name.endsWith(".part") || now - it.lastModified() > ZIP_KEEP_MS) }
+            // A .part another zip is still writing stays (audit 0.2.10 Low 1): only ones left from a call that died.
+            .filter { it.name.startsWith("joey64-logs") && now - it.lastModified() > (if (it.name.endsWith(".part")) PART_STALE_MS else ZIP_KEEP_MS) }
             .forEach { it.delete() }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(now))
         var out = File(share, "joey64-logs-$stamp.zip")
         var n = 2
-        while (out.exists()) out = File(share, "joey64-logs-$stamp-${n++}.zip")
+        // Two calls in one second (debug LOGS + Share logs) each claim their own name: the .part is created atomically.
+        while (out.exists() || !File(share, out.name + ".part").createNewFile()) out = File(share, "joey64-logs-$stamp-${n++}.zip")
         val part = File(share, out.name + ".part")
         ZipOutputStream(part.outputStream()).use { z ->
             logs.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }.forEach { f ->
@@ -248,4 +250,6 @@ object LogFiles {
     }
 
     private const val ZIP_KEEP_MS = 24 * 60 * 60 * 1000L
+    /** A .part this old was left by a zip that died (a whole zip takes seconds). */
+    private const val PART_STALE_MS = 10 * 60 * 1000L
 }

@@ -271,7 +271,8 @@ data class VideoApply(
 ) {
     companion object {
         /** [scale]: the resolution the game plays at (a netplay room plays at 1x), for Look Auto. */
-        fun of(v: VideoSettings, parallel: Boolean, scale: Int = v.int(VideoKey.Resolution)): VideoApply {
+        /** [audioLow]: Settings › Audio's Latency is Low for this game (Steady, less lag then plays Steady). */
+        fun of(v: VideoSettings, parallel: Boolean, scale: Int = v.int(VideoKey.Resolution), audioLow: Boolean = false): VideoApply {
             val opts = LinkedHashMap<String, String>()
             fun tf(k: VideoKey) = if (v.filterOn(k, scale)) "True" else "False"
             if (parallel) {
@@ -296,7 +297,10 @@ data class VideoApply(
             // (Joey 2026-11-17, "Yes, limit 4": game 59 45-52 -> 13-16 ms poll->display, other games unchanged).
             when (VideoKey.pacing(v[VideoKey.Pacing])) {
                 "steady" -> env["N64_SWAP_INTERVAL"] = if (VideoKey.highRefresh) "3" else "1"
-                "timed" -> env["N64_SWAP_INTERVAL"] = "2"
+                // Settings › Audio's Latency Low (10 ms, never grows) crackles under timed pacing's 40 ms-start
+                // audio, so on a 120 Hz screen it plays Steady (auto) instead (Joey 2026-11-30, "Yes, use Steady";
+                // Odin 3 Portal Low + Steady: 0 underruns in Banjo and Paper Mario).
+                "timed" -> env["N64_SWAP_INTERVAL"] = if (audioLow && VideoKey.highRefresh) "3" else "2"
             }
             // Look's Sharp preset no longer turns on the sharp-pixels drawing (Picture mockup's Q1, 2026-11-08):
             // that is Shader's Sharp pixels now (Auto gives it at Native on most screens).

@@ -208,8 +208,10 @@ class TexConvertService : Service() {
                         if (Build.VERSION.SDK_INT >= 29) startForeground(RUNNING_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
                         else startForeground(RUNNING_ID, n)
                         worker = Thread({ runAll() }, "texconv").apply { priority = Thread.MIN_PRIORITY; start() }
-                    } catch (e: Exception) { JLog.e(TAG, "texture packs: can't go on: $e"); worker = null; stopSelf() }
-                } else { worker = null; stopSelf() }
+                    } catch (e: Exception) { JLog.e(TAG, "texture packs: can't go on: $e"); worker = null; stopSelfResult(lastStart) }
+                // With the last start's id: a start Android has issued but not yet delivered keeps the service (audit
+                // 0.2.10 Low 3: a plain stopSelf() could stop it under that start's new worker).
+                } else { worker = null; stopSelfResult(lastStart) }
             }
         }
     }

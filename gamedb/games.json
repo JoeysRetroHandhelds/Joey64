@@ -1,6 +1,6 @@
 {
   "about": "Joey64 per-game database: what each game needs, what is wrong with it and where, and what was fixed. Seed for the M3 profile DB. Rules: gamedb/README.md. Update this file in the same commit as any change to a game's status (new problem found, fixed, regressed, setting added or dropped).",
-  "updated": "2026-11-28",
+  "updated": "2026-11-30",
   "games": [
     {
       "id": "NPF", "title": "Pokemon Snap",
@@ -1618,6 +1618,24 @@
       "id": "NQ9", "title": "NFL Quarterback Club 99 (Europe), (USA)",
       "fixed": [
         {"devices": "every GPU (Flip, Pocket Block, Odin 3 Portal)", "what": "black screen the whole time on the recompiler, the game running (51 emu fps, no errors); fine on the cached interpreter = mupen64plus-core issue 923", "fix": "core 20e62ad (merge of qb99wb c44e2d7, upstream WIP fix 036c5e3: the read/write/cop stubs wrote back the block-entry dirty registers before the interrupt jump, losing registers written in the block), bundled 2026-11-29", "evidence": "scratchpad cr11 / cr12 (both copies play: team select, games, attract demo; Odin 3 Portal, RG 55G1), compat short-qb99a (23/23 on seven devices, RG353P 22/23 with a one-off DK64 GPU loss, 12/12 DK64 boots after)"}
+      ]
+    },
+    {
+      "md5": "7995d76f4ce236b0f0289f47ae523d32", "title": "Pro Mahjong Kiwame 64 (Japan)",
+      "settings": [
+        {"what": "Auto pak: None", "where": "controls/ControlsStore.kt PakDb.NONE_AUTO", "why": "with a Controller Pak it stops on a bare blue background after Start (ares issue 2321, gopher64 1452); with none it plays (scratch kiw1 / kiw2, Odin 3 Portal, RG477M); Joey 2026-11-30: \"Yes, None for now\""}
+      ],
+      "issues": [
+        {"status": "open", "devices": "all", "what": "no Controller Pak saves until the real fix: gopher64's ROM patch runs on the cached interpreter but the dynarec stays blue, and the interpreter stops at the Pak's data select", "evidence": "joey64 branch kiwame-rompatch 89bb2a5 (local); queue Kiwame line; scratch kiw5"}
+      ]
+    },
+    {
+      "md5": "b42f62483f7ca2aac5af911175463db8", "title": "Pro Mahjong Kiwame 64 (Japan) (Rev 1)",
+      "settings": [
+        {"what": "Auto pak: None", "where": "controls/ControlsStore.kt PakDb.NONE_AUTO", "why": "with a Controller Pak it stops on a bare blue background after Start (ares issue 2321, gopher64 1452); with none it plays (scratch kiw1 / kiw2, Odin 3 Portal, RG477M); Joey 2026-11-30: \"Yes, None for now\""}
+      ],
+      "issues": [
+        {"status": "open", "devices": "all", "what": "no Controller Pak saves until the real fix: gopher64's ROM patch runs on the cached interpreter but the dynarec stays blue, and the interpreter stops at the Pak's data select", "evidence": "joey64 branch kiwame-rompatch 89bb2a5 (local); queue Kiwame line; scratch kiw5"}
       ]
     }
   ]

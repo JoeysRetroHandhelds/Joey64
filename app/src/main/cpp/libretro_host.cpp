@@ -35,6 +35,8 @@
 #include <fcntl.h>
 #include <GLES3/gl3.h>
 #include <mutex>
+#include <deque>
+#include <map>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -1153,9 +1155,12 @@ void logStats() {
             // A count lower than the last one (the core loaded again in this process starts its total at 0) is all new.
             if (g_rdpWaitNs) { const uint64_t n = g_rdpWaitNs(); gpuMs = (n >= gpuNsBefore ? n - gpuNsBefore : n) / 1e6 / g_statRuns; gpuNsBefore = n; }
             // Our own frame-fence waits are GPU time too (the RG 55G1's GoldenEye waits there, read 0.01 without them).
-            gpuMs = (gpuMs < 0 ? 0 : gpuMs) + g_statFenceMs / g_statRuns;
-            if (gpuMs >= 0) snprintf(split, sizeof split, " (emulation %.2f of it GPU %.2f, present %.2f)", g_statEmuMs / g_statRuns, gpuMs, g_statPresentMs / g_statRuns);
-            else snprintf(split, sizeof split, " (emulation %.2f, present %.2f)", g_statEmuMs / g_statRuns, g_statPresentMs / g_statRuns);
+            // A core without joey64_rdp_wait_ns has only our fence waits: said so, not read as all the GPU time (audit
+            // 0.2.10 Low 5: the old "(emulation X, present Y)" branch could no longer be reached).
+            if (gpuMs >= 0) snprintf(split, sizeof split, " (emulation %.2f of it GPU %.2f, present %.2f)", g_statEmuMs / g_statRuns,
+                                     gpuMs + g_statFenceMs / g_statRuns, g_statPresentMs / g_statRuns);
+            else snprintf(split, sizeof split, " (emulation %.2f of it frame fence %.2f, present %.2f)", g_statEmuMs / g_statRuns,
+                          g_statFenceMs / g_statRuns, g_statPresentMs / g_statRuns);
         }
     }
     LOGI("stats: %.1f emu fps, %.1f presented, %.1f dupes (%ux%u), run %.2f ms%s, wait %.2f ms, "
@@ -2569,6 +2574,10 @@ std::atomic<uint32_t> gen{0};
 static std::mutex g_mutex;
 static std::string g_pending;
 static std::atomic<bool> g_queued{false};
+// Mid-game values by name (nullptr: unset); the strings live in g_values for the process, so a pointer DevEnv holds
+// stays good after a later change.
+static std::map<std::string, const char*> g_over;
+static std::deque<std::string> g_values;
 void queue(const char* kvs) {
     std::lock_guard<std::mutex> lk(g_mutex);
     if (!g_pending.empty()) g_pending += ',';
@@ -2586,10 +2595,24 @@ void applyQueued() {
         const size_t eq = kv.find('=');
         if (eq == std::string::npos || eq == 0) { if (!kv.empty()) LOGE("dev env: \"%s\" isn't KEY=value", kv.c_str()); continue; }
         const std::string k = kv.substr(0, eq), v = kv.substr(eq + 1);
-        if (v.empty()) unsetenv(k.c_str()); else setenv(k.c_str(), v.c_str(), 1);
+        // Kept in our own table, not setenv()'d (audit 0.2.10 Low 6: setenv on the game thread raced getenv on the
+        // audio, core and driver threads); only DevEnv reads change mid-game, and they read this table first.
+        {
+            std::lock_guard<std::mutex> lk(g_mutex);
+            if (v.empty()) g_over[k] = nullptr;
+            else { g_values.push_back(v); g_over[k] = g_values.back().c_str(); }
+        }
         LOGI("dev env (mid-game): %s=%s", k.c_str(), v.empty() ? "(unset)" : v.c_str());
     }
     gen.fetch_add(1, std::memory_order_release);
+}
+const char* get(const char* name) {
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        auto it = g_over.find(name);
+        if (it != g_over.end()) return it->second;
+    }
+    return getenv(name);
 }
 }
 

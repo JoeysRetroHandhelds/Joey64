@@ -38,10 +38,12 @@ class LogZipTest {
         val now = 1_764_400_000_000L
         val old = File(share, "joey64-logs-20261127-000000.zip").apply { writeText("x"); setLastModified(now - 25 * 3600_000L) }
         val young = File(share, "joey64-logs-20261129-000000.zip").apply { writeText("x"); setLastModified(now - 3600_000L) }
-        val part = File(share, "joey64-logs-20261129-000001.zip.part").apply { writeText("x"); setLastModified(now - 60_000L) }
+        val part = File(share, "joey64-logs-20261129-000001.zip.part").apply { writeText("x"); setLastModified(now - 11 * 60_000L) }
+        // A .part another call is still writing stays (audit 0.2.10 Low 1)
+        val writing = File(share, "joey64-logs-20261129-000002.zip.part").apply { writeText("x"); setLastModified(now - 5_000L) }
         val legacy = File(share, "joey64-logs.zip").apply { writeText("x"); setLastModified(now - 48 * 3600_000L) }
         LogFiles.zipTo(share, logs, now)
         assertFalse(old.exists()); assertFalse(part.exists()); assertFalse(legacy.exists())
-        assertTrue(young.exists())
+        assertTrue(young.exists()); assertTrue(writing.exists())
     }
 }

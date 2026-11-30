@@ -189,7 +189,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyGpuSettings(GpuRules.beforeDriver(Build.MODEL))
         // Frame pacing (Settings › Video), Thermal fallback and Run-ahead (Settings › Emulation) are read by the host
         // from the environment; --es env wins.
-        for ((k, v) in com.joeysretro.joey64.video.VideoApply.of(video, true).env + com.joeysretro.joey64.emulation.EmuApply.of(emuAtStart, true).env)
+        val audioLow = com.joeysretro.joey64.audio.AudioStore(this).forGame(earlySaveName()).latencyMode == 1
+        for ((k, v) in com.joeysretro.joey64.video.VideoApply.of(video, true, audioLow = audioLow).env +com.joeysretro.joey64.emulation.EmuApply.of(emuAtStart, true).env)
             if (android.system.Os.getenv(k) == null) {
                 android.system.Os.setenv(k, v, true)
                 settingsEnvKeys.add(k)
@@ -989,7 +990,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val md5 = speedMd5 ?: return
         val m = speedAcc; speedAcc = GpuSpeed.Measure(0.0, 0, 0, 0)
         sp.measure(md5, speedLevel, m)
-        val skip = trialInfo?.history?.map { it.first }?.toSet().orEmpty()
+        val skip = trialInfo?.history?.map { it.first }?.toSet().orEmpty() + GpuRules.speedSkip(gpuFamily, trialChain)
         when (val v = sp.judge(md5, speedLevel, speedGood, NativeBridge.contentFps(), skip)) {
             is GpuSpeed.Verdict.Next -> JLog.i(TAG, "GPU speed: ${chainName(speedGood)} is slow in this game, ${chainName(v.level)} next start")
             is GpuSpeed.Verdict.Kept -> {
@@ -1876,7 +1877,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun resolveRom(): Pair<String, String>? {
         // Handed over by switchGame from the process before this one: the ROM is already unpacked.
         if (launcherString(EXTRA_ROM_PATH) != null) return handedRom()
-        intent?.data?.let { uri ->
+        intent?.data?.let { given ->
+            // A file:// path (GammaOS Nano's intent template): read through a granted folder that holds it, else ask
+            // for that folder once (fileNeedsFolder, after prepareGame).
+            val uri = if (given.scheme != "file") given else {
+                val path = given.path.orEmpty()
+                val trees = contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }
+                com.joeysretro.joey64.launcher.storage.FileLaunch.documentFor(trees, path)
+                    ?.also { JLog.i(TAG, "ROM file path read through a granted folder") }
+                    ?: run {
+                        JLog.w(TAG, "ROM file path in no granted folder: asking for its folder")
+                        fileNeedsFolder = path; return null
+                    }
+            }
             val shown = displayName(uri)
             val inner = copyToCache(uri, shown) ?: run { JLog.e(TAG, "No N64 ROM in $uri"); return null }
             if (inner.isNotEmpty()) JLog.i(TAG, "ROM $inner from archive $uri")
@@ -2015,6 +2028,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             runOnUiThread {
                 preparing = false
                 if (destroyed) return@runOnUiThread
+                if (p == null && fileNeedsFolder != null) { askFileFolder(fileNeedsFolder!!); return@runOnUiThread }
                 if (p == null) { reportGameState(loading = false); notStarted(cart = cartFailed, why = com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable); return@runOnUiThread }
                 prepared = p
                 if (surfaceUp) launchGame(p)
@@ -3265,7 +3279,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
     private var pauseHeld: Runnable? = null
     /** One thread for every held pause (audit 0.2.9 low: a game that stopped running frames started a new one each 10 s). */
-    private val pauseHoldThread by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "joey64-pausehold").apply { isDaemon = true } } }
+    private val pauseHoldLazy = lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "joey64-pausehold").apply { isDaemon = true } } }
+    private val pauseHoldThread by pauseHoldLazy
 
     /**
      * Quit to library: the game is paused, the auto slot written (Continue starts from it) and the
@@ -4285,8 +4300,46 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         focusRequest = null
     }
 
+    /** A file:// game in no granted folder (set on [gameIo] by [resolveRom]). */
+    @Volatile private var fileNeedsFolder: String? = null
+
+    /**
+     * Asks once for the folder of a file:// game (GammaOS Nano; Joey 2026-11-30, "Ask for the folder"): Android's folder
+     * picker opens at that folder; a grant that holds the file starts the game again through it, anything else closes
+     * the game screen as a start that couldn't read its ROM.
+     */
+    private fun askFileFolder(path: String) {
+        val pick = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE)
+        com.joeysretro.joey64.launcher.storage.FileLaunch.pickerStart(path)?.let { pick.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, it) }
+        try { @Suppress("DEPRECATION") startActivityForResult(pick, REQ_FILE_FOLDER) }
+        catch (e: Exception) {
+            JLog.e(TAG, "no folder picker for the ROM's folder: $e")
+            reportGameState(loading = false); notStarted(cart = false, why = com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
+        }
+    }
+
+    private fun fileFolderPicked(resultCode: Int, data: android.content.Intent?) {
+        val path = fileNeedsFolder.orEmpty()
+        val tree = data?.data?.takeIf { resultCode == RESULT_OK }
+        if (tree != null) {
+            try { contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            catch (e: Exception) { JLog.e(TAG, "can't keep the ROM folder's grant: $e") }
+            if (com.joeysretro.joey64.launcher.storage.FileLaunch.documentFor(listOf(tree), path) != null) {
+                JLog.i(TAG, "ROM folder granted: starting the game again")
+                finish()
+                // Explicit, so the file:// data never counts as leaving the app (FileUriExposedException).
+                RestartActivity.restart(this, android.content.Intent(intent).setClass(this, MainActivity::class.java))
+                return
+            }
+            JLog.w(TAG, "the folder picked doesn't hold the ROM")
+        } else JLog.w(TAG, "no folder picked for the ROM")
+        reportGameState(loading = false)
+        notStarted(cart = false, why = com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        if (requestCode == REQ_FILE_FOLDER) { fileFolderPicked(resultCode, data); return }
         // A picker opened from the pause menu (GameOverlay.results).
         if (overlay?.results?.dispatchResult(requestCode, resultCode, data) != true) super.onActivityResult(requestCode, resultCode, data)
     }
@@ -4386,6 +4439,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     override fun onDestroy() {
+        // The Hardcore pause-hold thread, if one was made (audit 0.2.10 Low 2: one idle thread per game screen otherwise).
+        if (pauseHoldLazy.isInitialized()) pauseHoldThread.shutdownNow()
         if (trialRestarting) { super.onDestroy(); return }
         held?.hide(); held = null
         if (isFinishing) {
@@ -4590,6 +4645,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val NOTHING_TO_UNDO = com.joeysretro.joey64.onscreen.OnScreen.NOTHING_TO_UNDO
         /** A core in one frame this long is stuck (a frame takes ms): no quit save is taken from it. */
         private const val STUCK_MS = 2000L
+        /** The folder picker for a file:// game ([askFileFolder]); GameOverlay's registry codes start at 0x10000. */
+        private const val REQ_FILE_FOLDER = 4201
         /**
          * The instance whose surface, pause and stop calls reach the native side: the one that loaded the game. A ROM
          * handed over while the game screen is already open makes a second instance; the first one's surfaceDestroyed,

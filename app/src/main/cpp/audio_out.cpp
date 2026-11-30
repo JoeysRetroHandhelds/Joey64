@@ -94,7 +94,12 @@ bool AudioOut::openStream() {
     // RG 476H 151-161 -> 38-42, RG477M 42-49 -> 13-17; 50 ms the same as 40; poll->display unchanged).
     const char* si = getenv("N64_SWAP_INTERVAL");
     // Not in a netplay room (release audit 0.2.8): rooms keep 20 ms, as with run-ahead; timed pacing there wasn't measured.
-    const bool timed = (si && atoi(si) == 2) || (getenv("N64_PACE60") && *getenv("N64_PACE60") == '1'); // 60 Hz timed (dev)
+    // 60 Hz timed pacing is the default since 2026-11-30 (N64_PACE60=0 off): with Lowest lag (no N64_SWAP_INTERVAL) the
+    // start is 40 ms too (Flip b14end: 0 underruns either way). The stream opens before the swapchain says whether the
+    // panel is within 1% of the game's rate, so Lowest lag on a screen that stays free-running (RG 55G1, or a 120 Hz screen
+    // set to Lowest lag) also starts at 40 ms: up to 20 ms more sound latency there, no picture lag.
+    const bool pace60 = !(getenv("N64_PACE60") && *getenv("N64_PACE60") == '0') && (!si || atoi(si) == 0);
+    const bool timed = (si && atoi(si) == 2) || pace60;
     const int autoStart = sm && atoi(sm) > 0 ? std::min(atoi(sm), (int)kMaxTargetMs)
                         : ((ra && atoi(ra) > 0) || timed) && !netplay ? std::min(40, (int)kMaxTargetMs) : kTargetMs;
     // N64_AUDIO_LOW_MS=<ms> (dev, 2026-11-30): Low's fixed target. 10 ms is under one video frame of audio (16.7 ms), and

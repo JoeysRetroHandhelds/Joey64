@@ -73,12 +73,20 @@ class GpuRulesTest {
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(GpuRules.family(arm, "Mali-G52 MC2", null)).value)
     }
 
+    @Test fun speedSkipsMalisx2OnWeakMali() {
+        val chain = listOf(GpuRules.Driver.SYSTEM, GpuRules.Driver.MALISX2, GpuRules.Driver.PANVK)
+        assertEquals(setOf(1), GpuRules.speedSkip(GpuRules.family(arm, "Mali-G57 MC2", null), chain))
+        assertEquals(setOf(1), GpuRules.speedSkip(GpuRules.family(arm, "Mali-G52 MC2", null), chain))
+        assertEquals(emptySet<Int>(), GpuRules.speedSkip(GpuRules.family(arm, "Mali-G615 MC6", null), chain))
+        assertEquals(emptySet<Int>(), GpuRules.speedSkip(GpuRules.family(adreno, "Adreno (TM) 650", null), chain))
+    }
+
     @Test fun testedGpus() {
-        for (n in listOf("Adreno (TM) 740", "Turnip Adreno (TM) 722", "Adreno (TM) 830"))
+        for (n in listOf("Adreno (TM) 740", "Turnip Adreno (TM) 722", "Adreno (TM) 830", "Adreno (TM) 650", "Adreno (TM) 613"))
             assertTrue(n, GpuRules.tested(GpuRules.family(adreno, n, null)))
         assertTrue(GpuRules.tested(GpuRules.family(arm, "Mali-G615 MC6", null)))
         assertTrue(GpuRules.tested(GpuRules.family(arm, "Mali-G52 MC2", null)))
-        for (n in listOf("Adreno (TM) 750", "Adreno (TM) 650", "Adreno (TM) A32"))
+        for (n in listOf("Adreno (TM) 750", "Adreno (TM) 660", "Adreno (TM) A32"))
             assertFalse(n, GpuRules.tested(GpuRules.family(adreno, n, null)))
         assertFalse(GpuRules.tested(GpuRules.family(arm, "Mali-G57 MC2", null)))
         assertFalse(GpuRules.tested(GpuRules.family(0x10DE, "Tegra", null)))
