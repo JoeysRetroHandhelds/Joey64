@@ -1134,7 +1134,11 @@ void logStats() {
     // Reports: underruns and lag from the third window on. The first 10 s are the boot and the audio buffer
     // settling (Super Mario 64 on the Thor 2026-11-08: 89 + 40 underruns and a 486 ms lag max, then none).
     static int windows = 0;
-    const bool settled = ++windows > 2;
+    // Only windows at the game's own speed: fast-forward drops sound by design, and rewind / slow motion empty the ring
+    // (refill), so their underruns aren't the player's crackle (player reports 161 + 176, 2026-11-30, Star Fox 64:
+    // 1331 underruns in one fast-forward window, 0 in every normal one; the session read as crackling at full speed).
+    const bool normalSpeed = !g_fastForward && refill == 0 && g_statRuns / secs <= 1.05 * g_av.timing.fps;
+    const bool settled = ++windows > 2 && normalSpeed;
     if (settled) g_sessUnderruns += underruns;
     if (settled && lat[0]) {
         g_sessLatSum = g_sessLatSum.load() + latMean; ++g_sessLatWindows;
