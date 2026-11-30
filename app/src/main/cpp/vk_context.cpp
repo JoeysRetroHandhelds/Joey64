@@ -555,6 +555,17 @@ void VkContext::updateSwapInterval() {
         static const bool bfiTimed = !(getenv("N64_BFI_TIMED") && *getenv("N64_BFI_TIMED") == '0');
         if (Display::opts().bfi) swapMode_ = bfiTimed && getPastTiming_ ? 2 : 0;
         if (swapMode_ == 0 && !Display::opts().bfi) interval = 1;
+        // N64_PACE60=1 (dev, 2026-11-29): on a screen at the game's rate (interval 1) with repeats skipped, plain FIFO shows
+        // a new picture at the first refresh after its present, and the loop is paced by audio (present calls sd 2.4-2.6 ms):
+        // a 30 fps game whose presents sit near a refresh's latch showed pictures 1 then 3 refreshes apart in bursts as the
+        // phase drifted (Flip Banjo-Kazooie: 244-280 stutters in 90 s, all "ready late" 3-refresh gaps after a 1-refresh
+        // one; presenting repeats too gave 0 at 44.5 ms poll to display against 28). Timed pacing aims every frame at a
+        // refresh and asks for it, so a picture can't come a refresh early, and starts the frame just in time.
+        static DevEnv ePace60("N64_PACE60");
+        const bool t1 = ePace60.is('1') && interval == 1 && swapMode_ != 1 && skipDupes_ && getPastTiming_ && !Display::opts().bfi;
+        if (t1 != timed1_) LOGI("vulkan: timed pacing at swap interval 1 %s", t1 ? "on (N64_PACE60)" : "off");
+        timed1_ = t1;
+        if (timed1_) swapMode_ = 2;
         if (interval != swapInterval_)
             LOGI("vulkan: refresh %.1f Hz, game %.2f fps: swap interval %u%s", 1e9 / (double)rc.refreshDuration,
                  contentHz_, interval, swapMode_ == 2 ? " (timed)" : "");
@@ -697,7 +708,7 @@ void VkContext::paceFrame() {
         return;
     }
     picTargetNs_ = 0;
-    if (swapMode_ != 2 || swapInterval_ < 2 || unthrottled_ || !refreshNs_) return;
+    if (swapMode_ != 2 || (swapInterval_ < 2 && !timed1_) || unthrottled_ || !refreshNs_) return;
     uint64_t anchor; double extra;
     {
         std::lock_guard<std::mutex> lk(timingMutex_);

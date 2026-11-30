@@ -46,7 +46,7 @@ public:
     // Timed pacing pacing frames: the display grid paces them, not audio. paceFrame's own test: at one refresh a frame
     // (a 60 Hz panel, PAL on 60/120 Hz) or uncapped it returns at once and audio paces (release audit 0.2.7: the drain
     // then ran the game and its sound 1% fast for the rest of the play)
-    bool timedPacing() const { return swapMode_ == 2 && swapInterval_ >= 2 && !unthrottled_ && refreshNs_; }
+    bool timedPacing() const { return swapMode_ == 2 && (swapInterval_ >= 2 || timed1_) && !unthrottled_ && refreshNs_; }
 
     // Around retro_run: acquire a swapchain image (= sync index) and present it afterwards.
     // endFrame re-presents the last image if the core produced no new one.
@@ -192,6 +192,8 @@ private:
     // once, asking for a display time (VK_GOOGLE_display_timing) on a fixed grid of every
     // swapInterval_-th refresh, and start each frame just early enough to make its slot.
     int swapMode_ = 0;
+    // N64_PACE60=1 (dev, 2026-11-29): timed pacing at swap interval 1 (a 60 Hz screen, repeats skipped); see updateSwapInterval.
+    bool timed1_ = false;
     uint64_t refreshNs_ = 0;
     int64_t frameStartNs_ = 0;   // when the current frame's work began (after the pacing sleep)
     double extraLeadNs_ = 0;     // timed pacing: lead added after missed slots (timingMutex_)
