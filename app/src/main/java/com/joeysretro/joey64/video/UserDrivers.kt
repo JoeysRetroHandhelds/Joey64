@@ -63,7 +63,13 @@ object UserDrivers {
     private fun read(d: File): UserDriver? = try {
         val meta = JSONObject(File(d, "meta.json").readText())
         val info = JSONObject(File(d, "info.json").readText())
-        val lib = meta.optString("libraryName")
+        var lib = meta.optString("libraryName")
+        // One added before the rename in [check] existed: moved once, the same way.
+        if (clashes(lib) && File(d, lib).isFile && !File(d, RENAMED).exists() && File(d, lib).renameTo(File(d, RENAMED))) {
+            File(d, "meta.json").writeText(meta.put("libraryName", RENAMED).put("originalLibraryName", lib).toString())
+            JLog.i(TAG, "user driver ${d.name}: $lib kept as $RENAMED (a system driver's name)")
+            lib = RENAMED
+        }
         if (lib.isEmpty() || !File(d, lib).isFile) null
         else UserDriver(d.name, meta.optString("name").ifEmpty { info.optString("from") }, meta.optString("driverVersion"),
             meta.optString("author"), meta.optInt("minApi", 0), lib, info.optString("from"), info.optLong("addedAt"), info.optString("md5"), d)
@@ -155,8 +161,26 @@ object UserDrivers {
         if (unsafe(lib) || '/' in lib || !File(tmp, lib).isFile) return Result.Bad(name, "Its meta.json names <b>$lib</b>, which isn't in the zip.")
         val minApi = meta.optInt("minApi", 0)
         if (minApi > sdk) return Result.Bad(name, "It needs Android ${android(minApi)} (meta.json minApi $minApi). This device has Android ${android(sdk)}.")
-        return Ok(md5(File(tmp, lib)))
+        // A library with a system driver's file name (Qualcomm's own packs ship vulkan.adreno.so) gets the system driver
+        // back from the linker, so the "user driver" was the phone's own (RG 55G1 2026-11-23, K11MCH1 v819.1: as
+        // vulkan.adreno.so Granite saw 512.615.91, the system's; as vulkan.k819.so it loaded 512.819.1). Kept under
+        // [RENAMED] with meta.json pointing there; its helper libraries keep their names (the driver asks for them by name).
+        var used = lib
+        if (clashes(lib)) {
+            if (File(tmp, RENAMED).exists()) return Result.Bad(name, "Its meta.json names <b>$lib</b>, which isn't in the zip.")
+            if (!File(tmp, lib).renameTo(File(tmp, RENAMED))) return Result.Bad(name, "It couldn't be copied.")
+            metaFile.writeText(meta.put("libraryName", RENAMED).put("originalLibraryName", lib).toString())
+            used = RENAMED
+        }
+        return Ok(md5(File(tmp, used)))
     }
+
+    /** What a library named like a system driver is kept as ([clashes]). */
+    internal const val RENAMED = "vulkan.joey64user.so"
+
+    /** File names Android's Vulkan loader gives system drivers: a copy under one of these loads the system driver. */
+    internal fun clashes(lib: String) = lib != RENAMED && lib.equals("libvulkan.so", ignoreCase = true) ||
+        lib != RENAMED && Regex("""vulkan\.[A-Za-z0-9_-]+\.so""", RegexOption.IGNORE_CASE).matches(lib)
 
     /** A name that would land outside the driver's folder. */
     internal fun unsafe(n: String) = n.startsWith("/") || n.startsWith("\\") || '\\' in n || n.split('/').any { it == ".." } || ':' in n

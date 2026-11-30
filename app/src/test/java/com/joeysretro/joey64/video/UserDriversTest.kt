@@ -32,6 +32,21 @@ class UserDriversTest {
         assertTrue(r !is UserDrivers.Result)
     }
 
+    @Test fun aSystemDriverNameIsKeptUnderAnother() {
+        val dir = tmp.newFolder()
+        val qc = meta.replace("libvulkan_freedreno.so", "vulkan.adreno.so")
+        val r = UserDrivers.check("k819.zip", 0, ByteArrayInputStream(zip("meta.json" to qc, "vulkan.adreno.so" to "ELF", "notadreno_utils.so" to "x")), dir, 34)
+        assertTrue(r !is UserDrivers.Result)
+        assertTrue(java.io.File(dir, UserDrivers.RENAMED).isFile)
+        assertTrue(!java.io.File(dir, "vulkan.adreno.so").exists())
+        assertTrue(java.io.File(dir, "notadreno_utils.so").isFile)
+        val m = org.json.JSONObject(java.io.File(dir, "meta.json").readText())
+        assertEquals(UserDrivers.RENAMED, m.getString("libraryName"))
+        assertEquals("vulkan.adreno.so", m.getString("originalLibraryName"))
+        assertTrue(UserDrivers.clashes("libvulkan.so") && UserDrivers.clashes("vulkan.adreno.so"))
+        assertTrue(!UserDrivers.clashes("libvulkan_freedreno.so") && !UserDrivers.clashes(UserDrivers.RENAMED))
+    }
+
     @Test fun eachReasonHasItsWords() {
         assertEquals("<b>turnip_v26.7z</b> isn't a .zip file.", why(check("turnip_v26.7z", zip("meta.json" to meta))))
         assertTrue(why(check("turnip_v26.zip", zip("libvulkan_freedreno.so" to "ELF"))).startsWith("<b>turnip_v26.zip</b> has no meta.json."))
