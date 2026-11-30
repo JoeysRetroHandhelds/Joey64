@@ -16,10 +16,13 @@ import("./test/fixture.js").then(async ({ good }) => {
   for (const [n, b] of [["good", good()], ["bad json", "{x"], ["bad md5", { ...good(), events: [{ type: "nocover", md5: "zz" }] }]]) {
     const r = await post(b); console.log(n, r.status, (await r.text()).slice(0, 60));
   }
+  const lib = { type: "library", folders: 1, foldersSkipped: 0, files: 3, games: 2, notRoms: 1, failed: 0, otherFiles: 1,
+    names: JSON.stringify({ other: ["Zelda OoT.rar"], dirs: [], notRom: ["Ocarina.z64"], failed: [] }) };
+  { const r = await post(good([lib])); console.log("library", r.status, (await r.text()).slice(0, 60)); }
   const codes = []; for (let i = 0; i < 12; i++) codes.push((await post(good())).status); console.log("repeats", codes.join(" "));
 })'
 kill $DEV 2>/dev/null; sleep 2
-for t in reports sessions covers crashes days posters; do
+for t in reports sessions covers crashes library_scans days posters; do
   echo "$t: $($W d1 execute joey64-reports --local --json --command "select count(*) n from $t" 2>/dev/null | grep -o '"n": [0-9]*')"
 done
 $W d1 execute joey64-reports --local --json --command "select md5, kind, title, cover from covers limit 2" 2>/dev/null | grep -E '"(md5|kind|title|cover)"'

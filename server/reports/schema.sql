@@ -147,3 +147,16 @@ CREATE TABLE IF NOT EXISTS logs_sent (
   who TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS logs_sent_day ON logs_sent (day, who);
+
+-- The library scan (migrations/0010-library.sql): counts and the names of what it left out, file names only.
+CREATE TABLE IF NOT EXISTS library_scans (
+  report          INTEGER NOT NULL REFERENCES reports (id),
+  folders         INTEGER,  -- ROM folders picked
+  folders_skipped INTEGER,  -- of those, not readable this scan (permission gone, card out)
+  files           INTEGER,  -- files with ROM names (.z64 .n64 .v64 .ndd .d64 .zip .7z)
+  games           INTEGER,  -- games in the library
+  not_roms        INTEGER,  -- files read that aren't N64 ROMs
+  failed          INTEGER,  -- files that couldn't be read
+  other_files     INTEGER,  -- files without a ROM name, left out
+  names           TEXT      -- JSON: {"other": [...], "dirs": [...], "notRom": [...], "failed": [...]}, 30 names each at most
+);
