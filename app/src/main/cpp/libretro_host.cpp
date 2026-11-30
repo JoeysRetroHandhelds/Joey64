@@ -42,6 +42,7 @@
 
 #include "libretro.h"   // from libretro-common, see README
 #include "egl_context.h"
+#include "dev_env.h"
 #include "vk_context.h"
 #include "audio_out.h"
 #include "achievements.h"
@@ -575,7 +576,7 @@ unsigned g_lastW = 0, g_lastH = 0;
 int g_statRuns = 0, g_statPresents = 0, g_statDupes = 0; // emulation thread only
 double g_statRunMs = 0, g_statWaitMs = 0;                 // time in retro_run / beginFrame
 // run split (report idea 2, 2026-11-16): retro_run (emulation), endFrame (present), and the core's GPU waits inside it
-double g_statEmuMs = 0, g_statPresentMs = 0;
+double g_statEmuMs = 0, g_statPresentMs = 0, g_statFenceMs = 0; // fence: our frame-fence waits inside retro_run
 double g_statAudioWaitMs = 0;                             // audio sync before each frame
 // Hitches: the slowest frame (beginFrame + retro_run + endFrame; no speed cap, audio wait or pause) and the
 // frames over 33 ms, which skip a frame even at normal speed: what averages hide, such as a shader compile.
@@ -1152,8 +1153,7 @@ void logStats() {
             // A count lower than the last one (the core loaded again in this process starts its total at 0) is all new.
             if (g_rdpWaitNs) { const uint64_t n = g_rdpWaitNs(); gpuMs = (n >= gpuNsBefore ? n - gpuNsBefore : n) / 1e6 / g_statRuns; gpuNsBefore = n; }
             // Our own frame-fence waits are GPU time too (the RG 55G1's GoldenEye waits there, read 0.01 without them).
-            static uint64_t fenceNsBefore = 0;
-            { const uint64_t f = g_vk.fenceWaitNs(); const double fMs = (f >= fenceNsBefore ? f - fenceNsBefore : f) / 1e6 / g_statRuns; fenceNsBefore = f; gpuMs = (gpuMs < 0 ? 0 : gpuMs) + fMs; }
+            gpuMs = (gpuMs < 0 ? 0 : gpuMs) + g_statFenceMs / g_statRuns;
             if (gpuMs >= 0) snprintf(split, sizeof split, " (emulation %.2f of it GPU %.2f, present %.2f)", g_statEmuMs / g_statRuns, gpuMs, g_statPresentMs / g_statRuns);
             else snprintf(split, sizeof split, " (emulation %.2f, present %.2f)", g_statEmuMs / g_statRuns, g_statPresentMs / g_statRuns);
         }
@@ -1181,7 +1181,7 @@ void logStats() {
     }
     g_statRuns = g_statPresents = g_statDupes = 0;
     g_statRunMs = g_statWaitMs = g_statAudioWaitMs = g_statSlowestMs = 0;
-    g_statEmuMs = g_statPresentMs = 0;
+    g_statEmuMs = g_statPresentMs = g_statFenceMs = 0;
     g_statSlowFrames = 0;
     start = clock::now();
 }
@@ -1847,6 +1847,7 @@ void runLoop() {
         if (g_portsChanged.exchange(false)) applyPorts(); // a controller given to a player mid-game
         if (g_cheatsChanged.exchange(false)) applyCheats(); // the Cheats page, from the pause menu
         if (g_liveOptionsChanged.exchange(false)) applyLiveOptions(); // Game settings, from the pause menu
+        if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
         applySurfaceIfChanged();
         bool hasWindow = g_vulkan ? g_vk.hasWindow() : g_egl.hasWindow();
         if (!hasWindow) { retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
@@ -1893,7 +1894,8 @@ void runLoop() {
         g_slowNow = slow ? slowPct / 100.0 : 0.0;
         // Black frame insertion's black refresh stays up until the next frame, so below full speed it would cover most
         // refreshes (5j, Odin 3 Portal 2026-11-28, SM64 at 50%: each frame shown 1 refresh, then 1-3 black): off then.
-        static const bool devSlow = getenv("N64_SLOW_PCT") && atoi(getenv("N64_SLOW_PCT")) < 100;
+        static DevEnv eDevSlow("N64_SLOW_PCT");
+        const bool devSlow = eDevSlow.get() && atoi(eDevSlow.get()) < 100;
         if (g_vulkan) g_vk.setSlowed(slow || devSlow);
         const bool catchUp = g_netplay && g_catchUpAsked && !ff && !slow && !rewinding && !g_bench && !g_paused;
         g_catchUpNow = catchUp ? kCatchUpSpeed : 0.0;
@@ -2059,7 +2061,8 @@ void runLoop() {
             // of audio pacing and rate control.
             auto now = std::chrono::steady_clock::now();
             // Dev: N64_SLOW_PCT=<n> caps the game at n% of full speed, as a device that can't keep up (time stretch test).
-            static const double capSpeed = getenv("N64_SLOW_PCT") ? std::clamp(atoi(getenv("N64_SLOW_PCT")), 10, 100) / 100.0 : 1.02;
+            static DevEnv eSlow("N64_SLOW_PCT"); // dev_env.h: changes mid-game
+            const double capSpeed = eSlow.get() ? std::clamp(atoi(eSlow.get()), 10, 100) / 100.0 : 1.02;
             capNext += std::chrono::microseconds((long long)(1e6 / (g_av.timing.fps * (slow ? slowPct / 100.0 : catchUp ? kCatchUpSpeed : capSpeed))));
             if (capNext > now) { hitch::Span span(hitch::PACE); std::this_thread::sleep_until(capNext); }
             else if (now - capNext > std::chrono::milliseconds(50)) capNext = now; // behind: don't sprint
@@ -2080,8 +2083,12 @@ void runLoop() {
                 }
                 auto t1 = std::chrono::steady_clock::now();
                 const int presentsBefore = g_statPresents;
+                const uint64_t presentNsBefore = g_vk.presentNs(), fenceNsBefore = g_vk.fenceWaitNs();
                 runCoreFrame();
                 auto t3 = std::chrono::steady_clock::now();
+                // The core's own present (video_refresh inside retro_run) is present time, not emulation.
+                const double presentInRunMs = (g_vk.presentNs() - presentNsBefore) / 1e6;
+                const double fenceInRunMs = (g_vk.fenceWaitNs() - fenceNsBefore) / 1e6; // the core's wait_sync_index
                 if (pinOnWaits && g_rdpWaits) {
                     const int64_t nowMs = steadyMs();
                     if (nowMs - pinCheckAt >= 1000) {
@@ -2106,8 +2113,9 @@ void runLoop() {
                 g_vk.endFrame();
                 {
                     auto t4 = std::chrono::steady_clock::now();
-                    g_statEmuMs += std::chrono::duration<double, std::milli>(t3 - t1).count();
-                    g_statPresentMs += std::chrono::duration<double, std::milli>(t4 - t3).count();
+                    g_statEmuMs += std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs;
+                    g_statPresentMs += std::chrono::duration<double, std::milli>(t4 - t3).count() + presentInRunMs;
+                    g_statFenceMs += fenceInRunMs;
                 }
                 g_statWaitMs += std::chrono::duration<double, std::milli>(t1 - t0).count();
                 auto t2 = std::chrono::steady_clock::now();
@@ -2553,6 +2561,36 @@ std::string romSummary(const std::vector<uint8_t>& rom) {
              romGameId(rom).c_str(), at(0x3F), be32(0x10), be32(0x14), rom.size(),
              rom[0] == 0x37 ? "v64 (byte-swapped)" : rom[0] == 0x40 ? "n64 (little-endian)" : rom[0] == 0x80 ? "z64" : "unknown byte order");
     return out;
+}
+
+// dev_env.h: the debug ENV broadcast's switches, applied by the game thread between frames.
+namespace devenv {
+std::atomic<uint32_t> gen{0};
+static std::mutex g_mutex;
+static std::string g_pending;
+static std::atomic<bool> g_queued{false};
+void queue(const char* kvs) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    if (!g_pending.empty()) g_pending += ',';
+    g_pending += kvs;
+    g_queued = true;
+}
+bool queued() { return g_queued.load(std::memory_order_relaxed); }
+void applyQueued() {
+    std::string all;
+    { std::lock_guard<std::mutex> lk(g_mutex); all.swap(g_pending); g_queued = false; }
+    size_t at = 0;
+    while (at <= all.size()) {
+        size_t end = all.find(',', at); if (end == std::string::npos) end = all.size();
+        const std::string kv = all.substr(at, end - at); at = end + 1;
+        const size_t eq = kv.find('=');
+        if (eq == std::string::npos || eq == 0) { if (!kv.empty()) LOGE("dev env: \"%s\" isn't KEY=value", kv.c_str()); continue; }
+        const std::string k = kv.substr(0, eq), v = kv.substr(eq + 1);
+        if (v.empty()) unsetenv(k.c_str()); else setenv(k.c_str(), v.c_str(), 1);
+        LOGI("dev env (mid-game): %s=%s", k.c_str(), v.empty() ? "(unset)" : v.c_str());
+    }
+    gen.fetch_add(1, std::memory_order_release);
+}
 }
 
 extern "C" {
@@ -3552,6 +3590,10 @@ JNIEXPORT void JNICALL JNI(setTurbo)(JNIEnv*, jobject, jint port, jint mask, jin
 }
 
 JNIEXPORT void JNICALL JNI(setTurboOn)(JNIEnv*, jobject, jboolean on) { g_turboOn = on; }
+JNIEXPORT void JNICALL JNI(setDevEnv)(JNIEnv* env, jobject, jstring kvs) {
+    const char* s = env->GetStringUTFChars(kvs, nullptr);
+    if (s) { devenv::queue(s); env->ReleaseStringUTFChars(kvs, s); }
+}
 
 JNIEXPORT void JNICALL JNI(setAnalog)(JNIEnv*, jobject, jint port, jint i, jint x, jint y) {
     if (port < 0 || port >= kPorts || i < 0 || i > 1) return;

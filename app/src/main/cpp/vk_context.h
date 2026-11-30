@@ -94,6 +94,9 @@ public:
     // All the time spent in waitFrameFence (our frame fences: the core's wait_sync_index and beginFrame), in ns;
     // the core's joey64_rdp_wait_ns doesn't count these, so the stats line adds it to "GPU".
     uint64_t fenceWaitNs() const { return fenceWaitNs_.load(std::memory_order_relaxed); }
+    // All the time in present()'s submit + vkQueuePresentKHR, in ns. The core presents from inside retro_run
+    // (video_refresh), so the stats line moves this out of "emulation" into "present" (the RG 55G1 waits 10-13 ms here).
+    uint64_t presentNs() const { return presentNs_.load(std::memory_order_relaxed); }
     void destroy();
 
 private:
@@ -101,6 +104,7 @@ private:
     bool waitFrameFence(uint32_t i);
     std::atomic<bool> lost_{false};
     std::atomic<uint64_t> fenceWaitNs_{0};
+    std::atomic<uint64_t> presentNs_{0};
     bool createSwapchain();
     void startSwapchain();
     void destroySwapchain();

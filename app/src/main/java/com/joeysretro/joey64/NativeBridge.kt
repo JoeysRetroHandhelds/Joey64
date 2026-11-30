@@ -303,6 +303,9 @@ object NativeBridge {
     /** The Turbo hotkey: every player's turbo off for this play, or on again. Any thread. */
     external fun setTurboOn(on: Boolean)
 
+    /** Debug ENV broadcast: "KEY=value,KEY2=" dev switches the game thread sets between frames (dev_env.h). Any thread. */
+    external fun setDevEnv(kvs: String)
+
     /** Analog sticks in libretro range -32768..32767 for [port]. index 0 = left, 1 = right (C-buttons). */
     external fun setAnalog(port: Int, index: Int, x: Int, y: Int)
 

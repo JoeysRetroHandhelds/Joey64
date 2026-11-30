@@ -1,5 +1,6 @@
 #include <vector>
 #include "joeylog.h"
+#include "dev_env.h"
 #include "vk_context.h"
 #include "display_opts.h"
 #include "hitch_monitor.h"
@@ -713,15 +714,16 @@ void VkContext::paceFrame() {
     // Steady's backed-up queue 45-52 ms -> 13-16 ms with it, 2026-11-17, 0-24 uneven frames).
     // The work stays capped at one period: two (so a 20-30 fps game's long new picture starts in time) cost 2.5-6 ms more
     // poll to display for no fewer late pictures (2026-11-22, RG 476H and Odin 2 Portal at 2x, games 01 24 81).
-    static const bool catchUp = !(getenv("N64_PACE_CATCHUP") && *getenv("N64_PACE_CATCHUP") == '0');
+    static DevEnv eCatchUp("N64_PACE_CATCHUP"), eBaseUs("N64_PACE_BASE_US"), eFast("N64_PACE_FAST"); // dev_env.h: change mid-game
+    const bool catchUp = !eCatchUp.is('0');
     // N64_PACE_BASE_US (dev, 2026-11-22): the fixed part of the lead in microseconds, for the lag hunt.
-    static const int64_t baseUs = getenv("N64_PACE_BASE_US") ? atoll(getenv("N64_PACE_BASE_US")) : -1;
+    const int64_t baseUs = eBaseUs.get() ? atoll(eBaseUs.get()) : -1;
     // Fast pacing (2026-11-22, N64_PACE_FAST=0 off): a 13.5 ms lead (at most; auto pacing's is 12) and a work peak that falls
     // back 2% a frame, until the game misses its slots, then the old lead and 0.5% for the rest of the play. Measured,
     // poll to display: Odin 2 / Odin 3 Portal ~21 -> ~14.5 ms (Conker 46-50 -> 38-40) with 0-6 slots missed; but on the RG
     // 476H at 2x Ocarina of Time missed 625-675 slots of ~4200 against 117-161 for no less lag, while Conker there gained
     // 7 ms: a 300-frame window with more than 2 slots missed (not after a long frame) turns it off.
-    static const bool fastOk = !(getenv("N64_PACE_FAST") && *getenv("N64_PACE_FAST") == '0') && baseUs < 0;
+    const bool fastOk = !eFast.is('0') && baseUs < 0; // once off, fast pacing stays off for the play
     if (!fastOk) fastPace_ = false;
     if (fastPace_ && ++fastN_ >= 300) {
         int late;
@@ -730,9 +732,10 @@ void VkContext::paceFrame() {
         // N64_PACE_FAST_LATE (dev, 2026-11-22): how many missed slots in a window turn it off. 8 with Steady, less lag
         // (Joey 2026-11-25, "Yes, with limit 8": upscaled, 2 tripped in DK64 / Conker on three of the four 120 Hz devices
         // and cost 3-5 ms of lag; 8 kept it on, 20 added nothing), 2 for Steady's auto pacing (not measured at 8).
-        static const char* lateEnv = getenv("N64_PACE_FAST_LATE");
+        static DevEnv eLate("N64_PACE_FAST_LATE"), eLateLog("N64_PACE_LOG");
+        const char* lateEnv = eLate.get();
         const int lateMax = lateEnv ? atoi(lateEnv) : autoPace_ ? 2 : 8;
-        static const bool lateLog = getenv("N64_PACE_LOG") && *getenv("N64_PACE_LOG") == '1';
+        const bool lateLog = eLateLog.is('1');
         if (lateLog) LOGI("pacing: fast window, %d slots missed in 300", late);
         if (late > lateMax) { fastPace_ = false; LOGI("pacing: %d slots missed in 300, back to the longer lead for this game", late); }
     }
@@ -752,7 +755,8 @@ void VkContext::paceFrame() {
     // slips behind by a little each frame; under 50 ms the catch-up kept aiming at the old grid for good, so no frame slept
     // and every third present missed its slot from then on (RG 476H Conker, Odin 2 Portal Paper Mario: 12 -> 0 ms sleep over
     // ~20 s, then 100 of 300 slots missed). A second with no frame able to sleep drops the debt and aims from now.
-    static const bool reanchor = !(getenv("N64_PACE_REANCHOR") && *getenv("N64_PACE_REANCHOR") == '0');
+    static DevEnv eReanchor("N64_PACE_REANCHOR");
+    const bool reanchor = !eReanchor.is('0');
     if (reanchor && catchUp && noSleepRun_ >= 60) { start = earliest; noSleepRun_ = 0; ++reanchorN_; }
     if (autoTimed_) {
         // Learned grid step: aim at the first refresh at or after the earliest start and half a refresh before the
@@ -781,7 +785,8 @@ void VkContext::paceFrame() {
         // target and the game lost the time (RG 476H game 24: frame gaps 15/27/8 ms with a lost refresh every few cycles, 56.2
         // emu fps, 199 underruns in 600 frames). Now the next target is the last target + a period, on the refresh grid, as
         // auto pacing aims. RG 476H judder set: OoT 56.3 -> 60.0, Paper Mario 58.8 -> 60.0, Conker 56.4 -> 60.1 emu fps.
-        static const bool grid = !(getenv("N64_PACE_GRID") && *getenv("N64_PACE_GRID") == '0');
+        static DevEnv eGrid("N64_PACE_GRID");
+        const bool grid = !eGrid.is('0');
         if (grid && lastTargetNs_) {
             uint64_t want = std::max(start, lastTargetNs_ + period - refreshNs_ / 2);
             target = anchor + (want > anchor ? (want - anchor + refreshNs_ - 1) / refreshNs_ : 0) * refreshNs_;
@@ -801,7 +806,8 @@ void VkContext::paceFrame() {
         pacedNs_ += monoNs() - now; // not the frame's work (takePacedMs)
     }
     else ++noSleepRun_;
-    static const bool paceLog = getenv("N64_PACE_LOG") && *getenv("N64_PACE_LOG") == '1';
+    static DevEnv ePaceLog("N64_PACE_LOG");
+    const bool paceLog = ePaceLog.is('1');
     if (paceLog) {
         if ((int64_t)(target - budget) > now) sleepSumNs_ += (int64_t)(target - budget) - now;
         else ++noSleepN_;
@@ -1135,7 +1141,8 @@ void VkContext::present(bool newImage) {
     desiredNs_ = 0;
     if (frameStartNs_ > 0) { // track how long frames take, for the pacing budget
         // N64_PACE_DECAY (dev, 2026-11-22): how fast the work peak falls back per frame (0.995: half in ~2.3 s).
-        static const double decayEnv = getenv("N64_PACE_DECAY") ? atof(getenv("N64_PACE_DECAY")) : -1;
+        static DevEnv eDecay("N64_PACE_DECAY");
+        const double decayEnv = eDecay.get() ? atof(eDecay.get()) : -1;
         const double decay = decayEnv > 0 ? decayEnv : fastPace_ ? 0.98 : 0.995;
         workMaxNs_ = std::max((double)(monoNs() - frameStartNs_), workMaxNs_ * decay);
         frameStartNs_ = 0;
@@ -1161,11 +1168,13 @@ void VkContext::present(bool newImage) {
     VkResult r;
     {
         hitch::Span span(hitch::PRESENT);
+        const int64_t p0 = monoNs();
         std::lock_guard<std::mutex> lk(queueMutex_);
         // A failed submit signals neither the fence nor the semaphore the present would wait for.
         VkResult s = vkQueueSubmit(queue_, 1, &si, frameFences_[sync_]);
         if (s != VK_SUCCESS) { markLost("vkQueueSubmit", s); r = s; }
         else r = vkQueuePresentKHR(queue_, &pi);
+        presentNs_.fetch_add((uint64_t)(monoNs() - p0), std::memory_order_relaxed);
     }
     if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR) hitch::presented(when.presentID, newImage, monoNs(), desired == (uint64_t)INT64_MIN ? 0 : (int64_t)desired);
     if (r == VK_ERROR_DEVICE_LOST && !lost_) markLost("vkQueuePresentKHR", r);

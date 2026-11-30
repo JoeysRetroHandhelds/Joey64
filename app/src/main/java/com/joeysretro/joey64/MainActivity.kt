@@ -4411,6 +4411,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         debugProblem?.let { unregisterReceiver(it) }
         debugRaEvent?.let { unregisterReceiver(it) }
         debugHardcore?.let { unregisterReceiver(it) }
+        debugEnv?.let { unregisterReceiver(it) }
         destroyed = true
         stats?.destroy()
         netChip?.remove()
@@ -4456,6 +4457,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var debugProblem: BroadcastReceiver? = null
     private var debugRaEvent: BroadcastReceiver? = null
     private var debugHardcore: BroadcastReceiver? = null
+    private var debugEnv: BroadcastReceiver? = null
 
     private fun registerDebugStick() {
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
@@ -4561,9 +4563,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 runOnUiThread { hardcoreMidGame(on) }
             }
         }
+        // adb shell am broadcast -a com.joeysretro.joey64.ENV --es set "N64_PACE_GRID=0,N64_PACE_LOG=1"  -> dev switches changed
+        // mid-game, for A/B runs without a relaunch ("KEY=" unsets; only the switches dev_env.h lists change live).
+        debugEnv = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, i: Intent) {
+                val kvs = i.getStringExtra("set") ?: run { JLog.w(TAG, "ENV: no --es set"); return }
+                NativeBridge.setDevEnv(kvs)
+            }
+        }
         for ((receiver, action) in listOf(debugStick to "com.joeysretro.joey64.STICK", debugButtons to "com.joeysretro.joey64.BUTTONS", debugDump to "com.joeysretro.joey64.DUMP",
                 debugLogs to "com.joeysretro.joey64.LOGS", debugRaEvent to "com.joeysretro.joey64.RA_EVENT",
-                debugProblem to "com.joeysretro.joey64.PROBLEM", debugHardcore to "com.joeysretro.joey64.HARDCORE")) {
+                debugProblem to "com.joeysretro.joey64.PROBLEM", debugHardcore to "com.joeysretro.joey64.HARDCORE",
+                debugEnv to "com.joeysretro.joey64.ENV")) {
             val filter = IntentFilter(action)
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
             else registerReceiver(receiver, filter)
