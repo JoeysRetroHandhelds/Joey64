@@ -1,4 +1,13 @@
-# Joey64
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/joey64/out/joey64-wordmark-dark.svg">
+    <img alt="Joey64" src="branding/joey64/out/joey64-wordmark.svg" width="60%">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://joeysrh.link/discord"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the Discord"></a>
+</p>
 
 A Nintendo 64 emulator for Android handhelds. It runs its own N64 core,
 [joey64-core](https://github.com/JoeysRetroHandhelds/joey64-core) (a fork of Mupen64Plus-Next, changed for handhelds),
