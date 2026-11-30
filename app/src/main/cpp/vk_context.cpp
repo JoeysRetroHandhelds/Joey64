@@ -411,7 +411,7 @@ void VkContext::attachWindow(ANativeWindow* win) {
     surfaceLost_ = false;
     swapFails_ = 0;
     if (surface_) {
-        vkDeviceWaitIdle(device_);
+        waitIdle();
         destroySwapchain();
         vkDestroySurfaceKHR(instance_, surface_, nullptr);
         surface_ = VK_NULL_HANDLE;
@@ -435,7 +435,7 @@ void VkContext::startSwapchain() {
 
 void VkContext::resizeSwapchain() {
     if (!surface_) return;
-    vkDeviceWaitIdle(device_);
+    waitIdle();
     destroySwapchain();
     startSwapchain();
 }
@@ -627,7 +627,7 @@ bool VkContext::beginFrame(bool show) {
         LOGI("vulkan: black frame insertion %s mid-game, repeats %s", b ? "on" : "off", skipDupes_ ? "skipped" : "presented");
     }
     if (wantUnthrottled_ != unthrottled_) { // a failed rebuild leaves no swapchain to acquire from (run loop retries)
-        vkDeviceWaitIdle(device_); destroySwapchain();
+        waitIdle(); destroySwapchain();
         if (!createSwapchain()) return false;
     }
     skip_ = !show;
@@ -677,7 +677,7 @@ bool VkContext::acquireImage() {
         acqSumNs_ += a; acqMaxNs_ = std::max(acqMaxNs_, a); ++acqN_;
     }
     if (r == VK_ERROR_OUT_OF_DATE_KHR) {
-        vkDeviceWaitIdle(device_); destroySwapchain(); createSwapchain();
+        waitIdle(); destroySwapchain(); createSwapchain();
         return false;
     }
     if (r == VK_ERROR_SURFACE_LOST_KHR) { loseSurface("vkAcquireNextImageKHR"); return false; }
@@ -1196,7 +1196,7 @@ void VkContext::present(bool newImage) {
     // SUBOPTIMAL is returned every frame on Android when preTransform != currentTransform
     // (we pick identity on purpose), so only OUT_OF_DATE triggers a rebuild.
     if (r == VK_ERROR_OUT_OF_DATE_KHR) {
-        vkDeviceWaitIdle(device_); destroySwapchain(); createSwapchain();
+        waitIdle(); destroySwapchain(); createSwapchain();
     } else if (r == VK_ERROR_SURFACE_LOST_KHR) loseSurface("vkQueuePresentKHR");
 }
 
@@ -1204,7 +1204,7 @@ void VkContext::present(bool newImage) {
 // surface again from the window it holds, every 250 ms while that fails (code audit 3, p5 L1).
 void VkContext::loseSurface(const char* where) {
     LOGE("vulkan: %s: the surface was lost, making it again", where);
-    vkDeviceWaitIdle(device_);
+    waitIdle();
     destroySwapchain();
     surfaceLost_ = true;
 }
@@ -1429,7 +1429,7 @@ void VkContext::submitSkipped(bool newImage) {
 
 void VkContext::destroy() {
     if (!instance_) return;
-    if (device_) vkDeviceWaitIdle(device_);
+    if (device_) waitIdle();
     post_.destroy();
     look_.destroy();
     libra_.destroy();
@@ -1684,6 +1684,14 @@ void VkContext::setCommandBuffers(void* h, uint32_t n, const VkCommandBuffer* cm
 void VkContext::waitSyncIndex(void* h) {
     auto* self = static_cast<VkContext*>(h);
     self->waitFrameFence(self->sync_);
+}
+// vkDeviceWaitIdle needs every queue of the device externally synchronized, and parallel-RDP submits on our queue from
+// its own thread under lock_queue: waiting without the lock raced those submits (found 2026-11-29 in the watch-list
+// sweep: RetroArch e37b011fa fixed the same race). Swapchain rebuilds (netplay catch-up, unthrottle, a lost surface) wait
+// here. Callers must not hold queueMutex_.
+void VkContext::waitIdle() {
+    std::lock_guard<std::mutex> lk(queueMutex_);
+    vkDeviceWaitIdle(device_);
 }
 void VkContext::lockQueue(void* h) { static_cast<VkContext*>(h)->queueMutex_.lock(); }
 void VkContext::unlockQueue(void* h) { static_cast<VkContext*>(h)->queueMutex_.unlock(); }

@@ -42,6 +42,7 @@ public:
     bool needsSwapchain() const { return surface_ != VK_NULL_HANDLE && swapchain_ == VK_NULL_HANDLE && !lost_; }
     bool surfaceLost() const { return surfaceLost_; }
     void retrySwapchain();
+    void waitIdle();                       // vkDeviceWaitIdle under queueMutex_ (never call holding it)
     uint64_t refreshNs() const { return refreshNs_; } // panel refresh period (display timing), 0 = unknown
     // Timed pacing pacing frames: the display grid paces them, not audio. paceFrame's own test: at one refresh a frame
     // (a 60 Hz panel, PAL on 60/120 Hz) or uncapped it returns at once and audio paces (release audit 0.2.7: the drain
