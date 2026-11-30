@@ -17,7 +17,8 @@ class ResNoteTest {
         assertFalse("Thor / Odin 2 Portal", ResNote.lowGpu("adreno740"))
         assertFalse("Odin 3", ResNote.lowGpu("adreno830"))
         // The 8x note: the 830, 840 and 850 (Joey 2026-11-30), not an unmeasured 8xx.
-        for (k in listOf("adreno830", "adreno840", "adreno850")) org.junit.Assert.assertEquals(k, ResNote.GPU8X, ResNote.text(12L shl 30, k))
+        org.junit.Assert.assertEquals(ResNote.GPU8X, ResNote.text(12L shl 30, "adreno830"))
+        for (k in listOf("adreno840", "adreno850")) org.junit.Assert.assertEquals(k, ResNote.GPU8X_HEAVIER, ResNote.text(12L shl 30, k))
         org.junit.Assert.assertEquals(null, ResNote.text(12L shl 30, "adreno825"))
         assertFalse(ResNote.lowGpu("adreno730"))
         assertFalse("RG477M", ResNote.lowGpu("mali615"))
@@ -35,7 +36,7 @@ class ResNoteTest {
         assertEquals("8 Gen 1", ResNote.GPU4X, ResNote.text(8_000 * mb, "adreno730"))
         assertNull("8 Gen 3 not measured", ResNote.text(12_000 * mb, "adreno750"))
         assertEquals("Odin 3", ResNote.GPU8X, ResNote.text(12_000 * mb, "adreno830"))
-        assertEquals("840 (Joey 2026-11-30)", ResNote.GPU8X, ResNote.text(12_000 * mb, "adreno840"))
+        assertEquals("840 (Joey 2026-11-30)", ResNote.GPU8X_HEAVIER, ResNote.text(12_000 * mb, "adreno840"))
         assertFalse("no Sharp link with the 8x note", ResNote.sharpLink(ResNote.GPU8X, "8", "original"))
         assertNull("no run-ahead note on the 830", ResNote.runAhead(ResNote.GPU8X))
         assertEquals("2 GB wins over the 740", ResNote.RAM, ResNote.text(1934 * mb, "adreno740"))
