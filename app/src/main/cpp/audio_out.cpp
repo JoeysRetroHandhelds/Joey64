@@ -246,9 +246,13 @@ void AudioOut::waitForRoom() {
     // missed). There a full ring is drained by playing up to 1% faster, the integral learning from it too.
     static const bool drain = !(getenv("N64_AUDIO_DRAIN") && *getenv("N64_AUDIO_DRAIN") == '0');
     const bool displayPaces = drain && displayPaces_;
+    // N64_AUDIO_DRIFT=<fraction> (dev, Run 2 Batch 1x idea (c), 2026-11-30): how far the resampler may move (0.01, 17 cents),
+    // so the sound can follow a panel up to that far from the game's rate (RG 55G1: 1.4%) with N64_PACE60_NEAR.
+    static const double drift = getenv("N64_AUDIO_DRIFT") && atof(getenv("N64_AUDIO_DRIFT")) > 0
+        ? std::min(0.03, atof(getenv("N64_AUDIO_DRIFT"))) : 0.01;
     if (waited && !displayPaces) { drcI_ *= 0.95; err = std::min(err, 0.0); }
-    else if (err > -0.75 && (err < 0.75 || displayPaces)) drcI_ = std::max(-0.01, std::min(0.01, drcI_ + 0.0001 * err));
-    step_ = baseStep_ * (1.0 + std::max(-0.01, std::min(0.01, 0.005 * err + drcI_)));
+    else if (err > -0.75 && (err < 0.75 || displayPaces)) drcI_ = std::max(-drift, std::min(drift, drcI_ + 0.0001 * err));
+    step_ = baseStep_ * (1.0 + std::max(-drift, std::min(drift, 0.005 * err + drcI_)));
 }
 
 double AudioOut::outputLatencyMs() {

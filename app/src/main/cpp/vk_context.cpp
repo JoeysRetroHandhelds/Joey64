@@ -580,7 +580,11 @@ void VkContext::updateSwapInterval() {
         // missed their slots (2026-11-25: 17-34 stutters against 2-3 free-running). Steps aside in paceFrame while the game
         // runs behind.
         static DevEnv ePace60("N64_PACE60");
-        const bool near = std::abs(ratio - 1.0) < 0.01;
+        // N64_PACE60_NEAR=<percent> (dev, Run 2 Batch 1x idea (c), hakuX's vblank lock, 2026-11-30): how far the panel may
+        // be from the game's rate (1%); pair with N64_AUDIO_DRIFT so the audio can follow a panel further off.
+        static DevEnv eNear("N64_PACE60_NEAR");
+        const double nearPct = eNear.get() && atof(eNear.get()) > 0 ? atof(eNear.get()) : 1.0;
+        const bool near = std::abs(ratio - 1.0) < nearPct / 100.0;
         const bool want = !ePace60.is('0') && near && interval == 1 && swapMode_ != 1 && skipDupes_ && getPastTiming_ &&
                           !Display::opts().bfi;
         if (want != pace60Want_)
@@ -660,6 +664,18 @@ bool VkContext::beginFrame(bool show) {
         acquired_ = true;
         presented_ = false;
         return true;
+    }
+    // N64_FENCE_AHEAD=1|2 (dev, Run 2 Batch 1x idea (a), 2026-11-30; Swappy's fence half, as flycast / Android Frame
+    // Pacing do): before pacing and the input poll, wait until the GPU is done with the frame 1 or 2 back, so frames
+    // don't pile up in the GPU and compositor queue (the Flip shows a picture ~32 ms after its present). The sync
+    // fences are created signalled and reset only right before their submit, so a wait never hangs on one not sent.
+    {
+        static DevEnv eAhead("N64_FENCE_AHEAD");
+        const int k = eAhead.get() ? atoi(eAhead.get()) : 0;
+        if (k == 1 || k == 2) {
+            const uint32_t i = (sync_ + kSyncFrames + 1 - (uint32_t)k) % kSyncFrames; // the next sync_ is sync_+1
+            if (!waitFrameFence(i)) return false;
+        }
     }
     paceFrame();
     if (skipDupes_ && earlyAcquire_ > 0 && newStreak_ >= earlyAcquire_) {
@@ -804,6 +820,17 @@ void VkContext::paceFrame() {
     const uint64_t oldBase = autoTimed_ ? 12000000ull : timed1_ && swapInterval_ < 2 ? 14000000ull : 2 * refreshNs_ + 1000000;
     uint64_t budget = (uint64_t)(std::min(workMaxNs_, (double)period) + extra)
         + (baseUs >= 0 ? (uint64_t)baseUs * 1000ull : fastPace_ ? std::min<uint64_t>(13500000ull, oldBase) : oldBase);
+    // N64_PACE_MARGIN=1 (dev, Run 2, PACE60 lag idea (3), 2026-11-30): take off the lead the compositor didn't need, from
+    // display timing's presentMargin (how long before its slot it had the frame): collectTiming learns marginTrimNs_.
+    {
+        static DevEnv eMargin("N64_PACE_MARGIN");
+        if (eMargin.is('1')) {
+            double trim;
+            { std::lock_guard<std::mutex> lk(timingMutex_); trim = marginTrimNs_; }
+            const uint64_t t = (uint64_t)trim, floor = 4000000ull + (uint64_t)std::min(workMaxNs_, (double)period);
+            budget = budget > t + floor ? budget - t : std::min(budget, floor);
+        }
+    }
     uint64_t earliest = (uint64_t)now + budget;
     uint64_t k = earliest > anchor ? (earliest - anchor + period - 1) / period : 0;
     uint64_t target = anchor + k * period;
@@ -1404,7 +1431,28 @@ void VkContext::collectTiming() {
             }
             if (late && hold && past[i].presentID <= leadHoldId_) late = false;
             else if (late) leadHoldId_ = presentId_;
-            extraLeadNs_ = late ? std::min(extraLeadNs_ + refreshNs_ / 2.0, 2.0 * refreshNs_) : extraLeadNs_ * 0.995;
+            // N64_PACE_LEAD_MAX / _LEAD_STEP / _LEAD_DECAY (dev, Run 2, PACE60 lag ideas (1) and (2), 2026-11-30): the most
+            // lead missed slots may add, in refreshes (2), what one late frame adds (0.5), and how fast it falls back a
+            // frame (0.995); the Flip's 6 ms of extra lag was this lead grown to 16-17 ms.
+            static DevEnv eLeadMax("N64_PACE_LEAD_MAX"), eLeadStep("N64_PACE_LEAD_STEP"), eLeadDecay("N64_PACE_LEAD_DECAY");
+            const double leadMax = eLeadMax.get() ? atof(eLeadMax.get()) : 2.0;
+            const double leadStep = eLeadStep.get() ? atof(eLeadStep.get()) : 0.5;
+            const double leadDecay = eLeadDecay.get() && atof(eLeadDecay.get()) > 0 ? atof(eLeadDecay.get()) : 0.995;
+            extraLeadNs_ = late ? std::min(extraLeadNs_ + refreshNs_ * leadStep, leadMax * refreshNs_) : extraLeadNs_ * leadDecay;
+            // N64_PACE_MARGIN's learning: every 60 timed frames, half of the smallest margin above 2 ms comes off the lead
+            // (up to 12 ms); a missed slot halves what was taken off.
+            static DevEnv eMarginL("N64_PACE_MARGIN");
+            if (eMarginL.is('1')) {
+                marginMinNs_ = std::min(marginMinNs_, (double)past[i].presentMargin);
+                if (missed && !behind) ++marginLate_;
+                if (++marginN_ >= 60) {
+                    if (marginLate_) marginTrimNs_ *= 0.5;
+                    else if (marginMinNs_ < 1e17) marginTrimNs_ = std::max(0.0, std::min(12e6, marginTrimNs_ + 0.5 * (marginMinNs_ - 2e6)));
+                    static int logN = 0;
+                    if (++logN % 5 == 0) LOGI("pacing: margin trim %.1f ms (window min margin %.1f ms, %d missed)", marginTrimNs_ / 1e6, marginMinNs_ / 1e6, marginLate_);
+                    marginN_ = 0; marginLate_ = 0; marginMinNs_ = 1e18;
+                }
+            }
         }
         // Steady (swap mode 1) presents each frame twice and only the first carries its poll (skipped above), so
         // there the frame before is two presents back (2026-11-21: the counter read 0/0/0/0 in Steady).
