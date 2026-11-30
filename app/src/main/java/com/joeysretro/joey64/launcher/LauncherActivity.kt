@@ -184,6 +184,8 @@ class LauncherActivity : ComponentActivity() {
         com.joeysretro.joey64.video.ScreenRefresh.update(this)
         super.onCreate(savedInstanceState)
         com.joeysretro.joey64.Controllers.init(this)
+        // Analog-only triggers press L2 / R2 for the library's pages (TriggerKeys.Callback).
+        window.callback = com.joeysretro.joey64.controls.TriggerKeys.Callback(window.callback)
         // The session log (files/logs) starts here when the app opens to the launcher, so first run, the
         // import and library reads are in what a tester sends, not only what happens once a game is up.
         LogFiles.start(this, intent)

@@ -1,6 +1,9 @@
 package com.joeysretro.joey64.controls
 
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.Window
 
 /**
  * Analog triggers as L2 / R2 presses for the hotkeys, on pads that send a trigger only as an axis (2026-11-30: a tester's
@@ -53,5 +56,31 @@ class TriggerKeys {
     companion object {
         const val ON = 0.5f
         const val OFF = 0.3f
+        /** The one the launcher's window and every popup window share (a press in one window, its release in the next). */
+        val ui = TriggerKeys()
+    }
+
+    /**
+     * [inner] (a window's callback) with analog-only triggers as L2 / R2 key presses, so every screen that reads L2 / R2
+     * keys works on a pad on Analog (Joey 2026-11-30 on the Duo: "l2/r2 not working to cycle between tabs"): the library,
+     * Settings, every popup and the in-game pause menu. On Both, a key coming after its axis already gave the press is
+     * dropped, so a press is never seen twice. In a game, MainActivity's own window does this for the hotkeys itself.
+     */
+    class Callback(private val inner: Window.Callback, private val t: TriggerKeys = ui) : Window.Callback by inner {
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+            if (t.key(event.deviceId, event.keyCode) && event.action == KeyEvent.ACTION_DOWN) return true
+            return inner.dispatchKeyEvent(event)
+        }
+
+        override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+            if (event.isFromSource(InputDevice.SOURCE_JOYSTICK) && event.action == MotionEvent.ACTION_MOVE) {
+                val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
+                val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
+                for ((code, down) in t.axes(event.deviceId, lt, rt))
+                    inner.dispatchKeyEvent(KeyEvent(event.eventTime, event.eventTime,
+                        if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, code, 0, 0, event.deviceId, 0, 0, InputDevice.SOURCE_GAMEPAD))
+            }
+            return inner.dispatchGenericMotionEvent(event)
+        }
     }
 }
