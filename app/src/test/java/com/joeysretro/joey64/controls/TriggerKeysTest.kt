@@ -35,7 +35,8 @@ class TriggerKeysTest {
     @Test fun keyAfterAxisPressTakesOver() {
         val t = TriggerKeys()
         assertEquals(listOf(r2 to true), t.axes(3, 0f, 1f))
-        t.key(3, r2)
+        assertTrue(t.key(3, r2))      // the axis had the press: the caller drops the key's press
+        assertFalse(t.key(3, r2))     // later keys are ordinary
         assertFalse(t.heldByAxis(3, r2))
         assertEquals(emptyList<Pair<Int, Boolean>>(), t.axes(3, 0f, 0f))
     }

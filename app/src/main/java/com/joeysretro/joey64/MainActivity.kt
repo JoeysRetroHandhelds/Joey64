@@ -4237,7 +4237,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         Controllers.faceSeenLine(event)?.let { JLog.i(TAG, it) }
         val code = Controllers.faceKey(event.device, event.keyCode)
         val down = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
-        triggerKeys.key(event.deviceId, code)
+        // A pad on Both whose trigger axis came first already pressed this hotkey: the key's press is that same press
+        // (its release, as a key, lets the hotkey go).
+        if (triggerKeys.key(event.deviceId, code) && axisHotkeys.remove(code) && event.action == KeyEvent.ACTION_DOWN) return true
         // The pause menu's button on its own (Back by default) opens it on the press (queue "After 0.2.9: menus act only on
         // a release whose press they saw"); its release, here or in the menu's window, does nothing.
         if (inGame && hotkeys.isAlone(HotkeyAction.PauseMenu) && code == hotkeys.keys[HotkeyAction.PauseMenu]) {

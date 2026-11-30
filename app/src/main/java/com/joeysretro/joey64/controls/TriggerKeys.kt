@@ -15,12 +15,17 @@ class TriggerKeys {
     /** Per input device: bit 1 L2 held by its axis, bit 2 R2. */
     private val held = HashMap<Int, Int>()
 
-    /** A key event from [device]: an L2 / R2 key means that trigger's presses come as keys. */
-    fun key(device: Int, code: Int) {
-        val bit = bitOf(code) ?: return
+    /**
+     * A key event from [device]: an L2 / R2 key means that trigger's presses come as keys. True when its axis had
+     * already given the press (a pad on Both whose axis came first): the key takes over and its release comes as a key,
+     * so the caller must not hand the hotkeys this press again (in Toggle mode it would switch straight back).
+     */
+    fun key(device: Int, code: Int): Boolean {
+        val bit = bitOf(code) ?: return false
         keySeen[device] = (keySeen[device] ?: 0) or bit
-        // An axis press already given for it ends here: the key takes over (its release comes as a key).
+        val had = (held[device] ?: 0) and bit != 0
         held[device] = (held[device] ?: 0) and bit.inv()
+        return had
     }
 
     /**
