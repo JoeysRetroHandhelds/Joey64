@@ -98,7 +98,11 @@ object UserDrivers {
             }
         } catch (e: Exception) { JLog.w(TAG, "user driver: can't read the file's name: $e") }
         val root = dir(context)
-        val tmp = File(root, ".incoming")
+        // Each add unpacks into its own folder (audit 0.2.9 low: two adds at once shared one ".incoming" and deleted each
+        // other's files); ones left by an add that never finished (the process ended) go once they're an hour old.
+        root.listFiles { f -> f.name.startsWith(".incoming") && System.currentTimeMillis() - f.lastModified() > 3_600_000L }
+            ?.forEach { it.deleteRecursively() }
+        val tmp = File(root, ".incoming-${System.nanoTime()}")
         tmp.deleteRecursively()
         val r = try {
             cr.openInputStream(uri)?.use { check(name, size, it, tmp, sdk) } ?: Result.Bad(name, "It can't be read.")
@@ -137,7 +141,7 @@ object UserDrivers {
                     while (true) {
                         val k = z.read(buf); if (k < 0) break
                         total += k
-                        if (total > MAX_UNPACKED) return Result.Bad(name, "It's over 64 MB, too big for a GPU driver.")
+                        if (total > MAX_UNPACKED) return Result.Bad(name, "It unpacks to over 256 MB, too big for a GPU driver.")
                         o.write(buf, 0, k)
                     }
                 }

@@ -38,15 +38,27 @@ struct Opts {
     // Crop edges › Trim the game's border (Joey 2026-11-12: a setting, on by default): off shows the game's border.
     std::atomic<bool> trim{true};
     // Crop edges (approved mockup 2026-11-09): lines of the N64's 240 cut off every edge, the same share of the
-    // width and the height, so the picture keeps its shape (0 = off).
-    std::atomic<int> crop{0};     // touch controls in portrait: the picture's top, per mille of the height (-1: centred)
+    // width and the height, so the picture keeps its shape (0 = off): cropWord's lines, below.
     // A game's own crop for each edge (Joey 2026-11-28: "Per-edge crop", for borders thicker at the top and bottom
     // than at the sides: Wave Race 64, Chameleon Twist 2): left, top, right, bottom in tenths of a line of 240 of the
     // whole picture (a share of the width for the sides, of the height for the top and bottom). Used instead of
     // [crop] while any is set; each edge loses the larger of the game's border (Trim) and its amount, and the kept
     // part is shown at its own shape.
-    std::atomic<int> edges[4] = {};
-    bool edgesOn() const { for (auto& e : edges) if (e > 0) return true; return false; }
+    // Both (the lines and the edges) live in one word (audit 0.2.9 low: read as five atomics, a frame could mix the old and the new crop):
+    // bits 0-6 the lines of [crop] (0-64), then left, top, right, bottom 10 bits each (0-640). One load is a whole crop.
+    std::atomic<uint64_t> cropWord{0};
+    struct Crop { int lines = 0; int edges[4] = {}; bool edgesOn() const { return edges[0] > 0 || edges[1] > 0 || edges[2] > 0 || edges[3] > 0; } };
+    Crop cropNow() const {
+        const uint64_t w = cropWord.load(std::memory_order_acquire);
+        Crop c; c.lines = (int)(w & 0x7f);
+        for (int i = 0; i < 4; ++i) c.edges[i] = (int)((w >> (7 + 10 * i)) & 0x3ff);
+        return c;
+    }
+    static uint64_t cropPack(int lines, const int e[4]) {
+        uint64_t w = (uint64_t)(lines & 0x7f);
+        for (int i = 0; i < 4; ++i) w |= (uint64_t)(e[i] & 0x3ff) << (7 + 10 * i);
+        return w;
+    }
     bool shaderOn() const { for (auto& i : ids) if (i) return true; return false; }
     // sharpBlit: the renderer draws Sharp pixels on its own with its blit (Vulkan's two-step blit, or its
     // colour pass), so Sharp pixels alone needs no Picture pass there.
@@ -80,9 +92,10 @@ inline bool cutOf(int w, int h, Cut& c, const int* given = nullptr) {
         c.l = (int)std::lround(w * (v[0] / 10000.0)); c.r = (int)std::lround(w * (v[2] / 10000.0));
         c.t = (int)std::lround(h * (v[1] / 10000.0)); c.b = (int)std::lround(h * (v[3] / 10000.0));
     }
-    int n = opts().crop;
-    if (opts().edgesOn()) { // of the whole picture, so each edge loses the larger of the game's border and its amount
-        const auto& e = opts().edges;
+    const Opts::Crop cr = opts().cropNow();
+    int n = cr.lines;
+    if (cr.edgesOn()) { // of the whole picture, so each edge loses the larger of the game's border and its amount
+        const int* e = cr.edges;
         c.l = std::max(c.l, (int)std::lround(w * e[0] / 2400.0)); c.t = std::max(c.t, (int)std::lround(h * e[1] / 2400.0));
         c.r = std::max(c.r, (int)std::lround(w * e[2] / 2400.0)); c.b = std::max(c.b, (int)std::lround(h * e[3] / 2400.0));
     } else if (n > 0) {
@@ -100,7 +113,7 @@ inline bool cutOf(int w, int h, Cut& c, const int* given = nullptr) {
 inline double cutShape(int w, int h, const Cut& c, const int* given = nullptr) {
     if (w <= 0 || h <= 0 || (c.l + c.r) * 2 >= w) return 1.0;
     double kw, kh;
-    if (opts().edgesOn()) { // what cutOf kept: the larger of the border and the amount on each edge
+    if (opts().cropNow().edgesOn()) { // what cutOf kept: the larger of the border and the amount on each edge
         kw = (double)(w - c.l - c.r) / w; kh = (double)(h - c.t - c.b) / h;
     } else {
         if (!opts().trim) return 1.0;

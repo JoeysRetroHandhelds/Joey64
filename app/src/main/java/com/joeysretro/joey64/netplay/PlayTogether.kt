@@ -274,8 +274,14 @@ object PlayTogether {
             if (r != reach) { reach = r; JLog.i(TAG, "the router: $r" + if (r == Reach.Anywhere) " (${com.joeysretro.joey64.LogMask.addresses(outside)})" else ""); publishHost() }
             if (st != 1 && st != 0) return
             // Woken when the router's answer changes (HostEvents Upnp; closing the room sets it Off), not read every
-            // 250 ms. 60 s at most, so a room closed some other way doesn't keep a thread.
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { NativeBridge.waitHostEvent(NativeBridge.EVENT_UPNP, seen + 1, 60_000) }
+            // 250 ms. 60 s at most, in 2 s steps that stop once the room's scope is gone (audit 0.2.9 low: the native
+            // wait can't be cancelled, so leaving held an IO thread up to 60 s).
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                var left = 60_000
+                while (left > 0 && kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive != false &&
+                    NativeBridge.waitHostEvent(NativeBridge.EVENT_UPNP, seen + 1, 2_000) < seen + 1) left -= 2_000
+            }
+            kotlinx.coroutines.yield() // cancelled meanwhile: stop here
         }
     }
 

@@ -3259,10 +3259,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Those frames counted as the host runs them (HostEvents Frame), not guessed as 17 ms each; 10 s at most, for
         // a game that stops running frames (then rc_client is asked again).
         val until = NativeBridge.hostEvent(NativeBridge.EVENT_FRAME) + wait
-        Thread({ NativeBridge.waitHostEvent(NativeBridge.EVENT_FRAME, until, 10_000); fpsHandler.post(r) }, "joey64-pausehold").start()
+        pauseHoldThread.execute { NativeBridge.waitHostEvent(NativeBridge.EVENT_FRAME, until, 10_000); fpsHandler.post(r) }
         return true
     }
     private var pauseHeld: Runnable? = null
+    /** One thread for every held pause (audit 0.2.9 low: a game that stopped running frames started a new one each 10 s). */
+    private val pauseHoldThread by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "joey64-pausehold").apply { isDaemon = true } } }
 
     /**
      * Quit to library: the game is paused, the auto slot written (Continue starts from it) and the
