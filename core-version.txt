@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: b7ce9eeeadf60852fbdc0a9188d9becfb37c74c8 2026-11-29 18:37:49 -0600 Merge strongcrc: texture packs try GLideN64's strong CRC when the Rice key isn't in the pack 
+commit: ce4f5e06baadcd1644288d6ffe5170c345174b8c 2026-11-30 01:12:09 -0600 r4300: Cause keeps its ExcCode when an interrupt line is set, and its IP bits on exceptions; 
 uncommitted: none
-built: 2026-11-29 18:37
-md5: 56db3ab39220106dd009a02921ea4674
+built: 2026-11-30 08:53
+md5: e3c9cda27a75433e83800a59ad365088
