@@ -116,6 +116,20 @@ class TouchTest {
         assertNull(t.stick())
     }
 
+    /** The D-pad in the default layouts (approved touch-dpad mockup 2026-11-30): where it's drawn, and it presses the N64 D-pad. */
+    @Test fun defaultDPad() {
+        val d = placedOf(TouchKind.DPad, 832f, 374f); near(d.cx, 100f); near(d.cy, 142f); near(d.w, 84f)
+        val u = 1080f / 374f
+        val pd = placedOf(TouchKind.DPad, 1080f, 2400f, portrait = true); near(pd.cx, 80f * u, 0.5f); near(pd.cy, 438f * u, 0.5f)
+        for (stick in TouchStick.entries) {
+            val (t, _) = input(TouchSettings(stick = stick))
+            t.down(0, 100f, 142f - 30f)   // the D-pad's up arm
+            assertEquals("$stick", bit(N64Button.DUp), t.buttonBits())
+            assertNull("$stick", t.stick())
+            t.up(0)
+        }
+    }
+
     @Test fun recentreMakesTheTouchTheCentre() {
         val (t, _) = input(TouchSettings(stick = TouchStick.Recentre))
         t.down(0, 130f, 262f)   // right of the stick's centre

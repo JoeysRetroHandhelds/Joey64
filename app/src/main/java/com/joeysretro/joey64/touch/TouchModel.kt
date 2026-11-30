@@ -99,11 +99,17 @@ object TouchLayouts {
     /** Right side of the 832-unit drawing: kept from the right edge. */
     private fun r(kind: TouchKind, x: Float, y: Float, w: Float, h: Float) = TouchControl(kind, 832f - x, y, w, h, fromRight = true)
 
-    /** The approved landscape layout (mockup screen 1, in the 832x374 drawing's units; centres). */
+    /**
+     * The approved landscape layout (mockup screen 1, in the 832x374 drawing's units; centres). The D-pad is in it since
+     * 2026-11-30 (approved touch-dpad mockup, joey64-notes docs/img/touch-dpad.png, Joey: "Approve as drawn"): Pokemon
+     * Stadium's menus take the D-pad only, and a player on touch controls couldn't move them (report 223). A layout never
+     * edited is the default, so it gets the D-pad; a saved one keeps its own until Reset layouts.
+     */
     val LANDSCAPE: List<TouchControl> = listOf(
         l(TouchKind.L, 12f + 58f, 12f + 17f, 116f, 34f),
         l(TouchKind.Start, 14f + 36f, 58f + 14f, 72f, 28f),
         l(TouchKind.Menu, 112f, 72f, 36f, 36f),
+        l(TouchKind.DPad, 100f, 142f, 84f, 84f),
         l(TouchKind.Stick, 100f, 262f, 150f, 150f),
         r(TouchKind.R, 704f + 58f, 12f + 17f, 116f, 34f),
         r(TouchKind.C, 752f, 134f, 92f, 92f),
@@ -119,6 +125,7 @@ object TouchLayouts {
         p(TouchKind.L, 14f + 55f, 336f + 17f, 110f, 34f),
         p(TouchKind.R, 250f + 55f, 336f + 17f, 110f, 34f),
         p(TouchKind.C, 300f, 438f, 92f, 92f),
+        p(TouchKind.DPad, 80f, 438f, 84f, 84f),
         p(TouchKind.Stick, 100f, 560f, 150f, 150f),
         p(TouchKind.B, 262f, 540f, 56f, 56f),
         p(TouchKind.A, 322f, 590f, 66f, 66f),
