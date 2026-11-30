@@ -244,6 +244,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         devString("opts")?.split(',')?.forEach { kv ->
             val (k, v) = kv.split('=', limit = 2).takeIf { it.size == 2 } ?: return@forEach
             NativeBridge.setOption(k.trim(), capUpscaling(k.trim(), v.trim()))
+            // The overlay says the resolution this start runs at, not the saved one (it said 1x on 2x bench starts).
+            if (k.trim() == UPSCALE_KEY && parallel && !room1x) {
+                val up = capUpscaling(UPSCALE_KEY, v.trim())
+                statsRenderer = "parallel-RDP $up"; playUpscale = up
+            }
         }
         // Dev: --es cheats "D11E3184 2881,811E3184 2001;<next cheat>"
         devString("cheats")?.split(';')?.filter { it.isNotBlank() }?.forEach { NativeBridge.addCheat(it) }

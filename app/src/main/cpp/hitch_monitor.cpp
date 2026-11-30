@@ -607,9 +607,12 @@ void shown(uint32_t presentId, int64_t actualNs, int64_t earliestNs, uint64_t re
     // stutter; by less, a slip (counted).
     const double perFrame = std::max(1.0, g_frameMs.load() / g_refreshMs.load());
     const int nWin = (int)std::min<uint64_t>(r.win - prev.win, 600);
-    const double due = std::max<double>(cad, nWin * perFrame);
-    if (iv <= std::lround(due)) { ++g_gameRate; return; }
-    if (iv < due + perFrame - 0.01) { ++g_slips; return; }
+    // In whole refreshes: with the fractions a 3-refresh picture was a slip on one 60 Hz screen and a stutter on
+    // another (perFrame 1.004 against 0.987 for the same game), so devices' counts couldn't be compared.
+    const long dueR = std::max<long>(cad, std::lround(nWin * perFrame));
+    const long perFrameR = std::max<long>(1, std::lround(perFrame));
+    if (iv <= dueR) { ++g_gameRate; return; }
+    if (iv < dueR + perFrameR) { ++g_slips; return; }
     // A whole frame late: whose fault. The longest emulated frame since the last picture first.
     const Win* worst = nullptr;
     for (const Win& w : g_wins)
