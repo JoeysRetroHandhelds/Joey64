@@ -1910,7 +1910,11 @@ void runLoop() {
         g_catchUpNow = catchUp ? kCatchUpSpeed : 0.0;
         if (catchUp != catchUpApplied) {
             catchUpApplied = catchUp;
-            if (g_vulkan) g_vk.setUnthrottled(catchUp);
+            // N64_CATCHUP_KEEPSWAP=1 (dev, Run 3 row 35, the 0.2.8 leftover (3)): catch up on the speed cap alone, the
+            // swapchain kept (unthrottling rebuilds it on every catch-up, a stall each way).
+            static const bool keepSwap = getenv("N64_CATCHUP_KEEPSWAP") && *getenv("N64_CATCHUP_KEEPSWAP") == '1';
+            if (g_vulkan && keepSwap) g_vk.setPaceOff(catchUp);
+            else if (g_vulkan) g_vk.setUnthrottled(catchUp);
             else g_egl.setSwapInterval(catchUp ? 0 : 1);
             if (catchUp) ++catchUps;
         }

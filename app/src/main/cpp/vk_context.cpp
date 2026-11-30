@@ -593,6 +593,13 @@ void VkContext::updateSwapInterval() {
         pace60Want_ = want;
         timed1_ = want && !pace60Aside_;
         if (want) swapMode_ = 2;
+        static DevEnv eFrac("N64_PACE_FRAC");
+        const bool frac = eFrac.is('1') && swapMode_ == 2 && interval == 1 && !want && ratio > 1.5 && getPastTiming_ &&
+                          !Display::opts().bfi;
+        if (frac != fracTimed_)
+            LOGI("vulkan: fractional timed pacing %s (refresh %.2f Hz, game %.2f fps, %.2f refreshes a frame)", frac ? "on" : "off",
+                 1e9 / (double)rc.refreshDuration, contentHz_, ratio);
+        fracTimed_ = frac; fracIdealNs_ = 0;
         if (interval != swapInterval_)
             LOGI("vulkan: refresh %.1f Hz, game %.2f fps: swap interval %u%s", 1e9 / (double)rc.refreshDuration,
                  contentHz_, interval, swapMode_ == 2 ? " (timed)" : "");
@@ -773,7 +780,10 @@ void VkContext::paceFrame() {
         }
         timed1_ = !pace60Aside_;
     }
-    if (swapMode_ != 2 || (swapInterval_ < 2 && !timed1_) || unthrottled_ || !refreshNs_) return;
+    if (swapMode_ != 2 || (swapInterval_ < 2 && !timed1_ && !fracTimed_) || unthrottled_ || paceOff_ || !refreshNs_) {
+        if (paceOff_) lastTargetNs_ = 0; // aim from now when pacing comes back
+        return;
+    }
     uint64_t anchor; double extra;
     {
         std::lock_guard<std::mutex> lk(timingMutex_);
@@ -781,7 +791,7 @@ void VkContext::paceFrame() {
     }
     int64_t now = monoNs();
     if (!anchor) { frameStartNs_ = -1; return; } // no display time seen yet
-    uint64_t period = refreshNs_ * swapInterval_;
+    uint64_t period = fracTimed_ && contentHz_ > 0 ? (uint64_t)(1e9 / contentHz_) : refreshNs_ * swapInterval_;
     // The compositor needs a present about two refreshes before display (measured on the Portal;
     // earliestPresentTime can't be used for this: it includes our own queued frames, and feeding
     // it back made the budget run away). GPU time after the present call isn't in workMaxNs_, so
@@ -903,7 +913,15 @@ void VkContext::paceFrame() {
             target = anchor + (want > anchor ? (want - anchor + refreshNs_ - 1) / refreshNs_ : 0) * refreshNs_;
         }
     }
-    if (lastTargetNs_ && target + refreshNs_ / 2 < lastTargetNs_ + period)
+    if (fracTimed_) {
+        // The ideal clock moves on a frame period each frame; the target is the refresh nearest it, so the gaps run 2,2,3,2,3
+        // refreshes at 50 fps on 120 Hz. A frame that can't make it (or the first) starts the clock over from its target.
+        fracIdealNs_ = fracIdealNs_ ? fracIdealNs_ + period : target;
+        uint64_t near = anchor + (fracIdealNs_ > anchor ? (fracIdealNs_ - anchor + refreshNs_ / 2) / refreshNs_ : 0) * refreshNs_;
+        if (near < earliest && catchUp && earliest > near + 50000000ull) { fracIdealNs_ = target; near = target; }
+        if (lastTargetNs_ && near < lastTargetNs_ + refreshNs_ / 2) near = lastTargetNs_ + refreshNs_;
+        target = near;
+    } else if (lastTargetNs_ && target + refreshNs_ / 2 < lastTargetNs_ + period)
         target = lastTargetNs_ + period; // never two frames in one slot
     if (autoTimed_) aimNext_ = (int)(((target - anchor + refreshNs_ / 2) / refreshNs_) & 1);
     if (lastTargetNs_ && target > lastTargetNs_) stepSumNs_ += (double)(target - lastTargetNs_);

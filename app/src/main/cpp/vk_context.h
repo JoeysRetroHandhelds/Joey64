@@ -63,6 +63,9 @@ public:
     void showPaused(); // with black frame insertion on: the picture again, with no black frame after it
     // Fast-forward: present without vsync. Applied (swapchain rebuilt) at the next beginFrame.
     void setUnthrottled(bool on) { wantUnthrottled_ = on; }
+    // Netplay catch-up without a swapchain rebuild (dev N64_CATCHUP_KEEPSWAP=1, Run 3 row 35): timed pacing steps aside,
+    // the present mode stays FIFO, so the speed cap alone sets the pace.
+    void setPaceOff(bool on) { paceOff_ = on; }
     void setSlowed(bool on) { slowed_ = on; } // slow motion: no black frame insertion (endFrame)
     // The GPU stopped answering: a submit failed, VK_ERROR_DEVICE_LOST, or a frame's work wasn't done in 5 s (code audit
     // 3, M12: the next frame waited for its fence for good, then the main thread's stop for the emulation thread).
@@ -187,6 +190,11 @@ private:
     // (2 on a 120 Hz screen). Vulkan has no swap interval; like RetroArch, we present the frame again.
     PFN_vkGetRefreshCycleDurationGOOGLE getRefreshCycle_ = nullptr;
     double contentHz_ = 60.0;
+    // N64_PACE_FRAC=1 (dev, Run 3 row 3): timed pacing on a screen that isn't a whole multiple of the game's rate (PAL 50 fps
+    // on 120 Hz): each frame aims at the refresh nearest an ideal clock of the game's frame period (2,2,3,2,3 at 120 Hz).
+    bool fracTimed_ = false;
+    bool paceOff_ = false;
+    uint64_t fracIdealNs_ = 0;
     uint32_t swapInterval_ = 1;
     void updateSwapInterval();
     // N64_SWAP_INTERVAL: 1 = present each frame swapInterval_ times; 2 = timed pacing: present

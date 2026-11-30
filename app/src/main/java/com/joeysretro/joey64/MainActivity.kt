@@ -1371,6 +1371,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         @Suppress("DEPRECATION") val d = windowManager.defaultDisplay ?: return null
         val now = d.mode
         val same = d.supportedModes.filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+        // Dev (Run 3 row 4, 60 Hz panel mode against timed pacing on a 120 Hz screen): `--es env N64_REFRESH=60` asks
+        // for the mode nearest that rate at the current size instead of the fastest.
+        devString("env")?.let { Regex("N64_REFRESH=([0-9]+)").find(it) }?.groupValues?.get(1)?.toFloatOrNull()?.let { hz ->
+            return same.minByOrNull { kotlin.math.abs(it.refreshRate - hz) }
+        }
         // only a whole multiple of 60 Hz (120, 180, 240): a 90, 144 or 165 Hz mode shows 60 fps unevenly (release audit
         // 2026-11-22), so a screen without one is left as it is
         val fits = same.filter { val k = Math.round(it.refreshRate / 60f); k >= 1 && kotlin.math.abs(it.refreshRate - 60f * k) < 1f }
