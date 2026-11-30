@@ -113,6 +113,14 @@ class RaListsTest {
         assertEquals(2, RaLists.counted(list))
     }
 
+    /** Report 176: two sets' Unknown Emulator warnings share an id; the list (keyed by id) shows it once. */
+    @Test fun aRepeatedIdShowsOnce() {
+        val list = listOf(ach(RaAchievement.WARNING_ID), ach(1), ach(RaAchievement.WARNING_ID), ach(2))
+        val shown = RaLists.achievements(list, AchFilter.All, AchSort.RaOrder, live = true)
+        assertEquals(shown.map { it.id }.distinct(), shown.map { it.id })
+        assertEquals(3, shown.size)
+    }
+
     /** rc_client gives the warning this id (rc_client.c RC_CLIENT_ACHIEVEMENT_WARNING_ID); 101000000 let it count. */
     @Test fun theWarningIdIsRcClients() = assertEquals(101000001, RaAchievement.WARNING_ID)
 }

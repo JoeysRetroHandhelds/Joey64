@@ -179,7 +179,10 @@ object RaLists {
     }
 
     fun achievements(list: List<RaAchievement>, f: AchFilter, s: AchSort, live: Boolean): List<RaAchievement> {
-        val ordered = order(list, live)
+        // Each id once: rc_client gives every set its own Unknown Emulator warning, all with id 101000001, and the
+        // list's rows are keyed by id (player report 176, 2026-11-30: Star Fox 64 (USA) (LodgeNet), the in-game
+        // Achievements page crashed with "Key 101000001 was already used"). Lists kept from before can still have it.
+        val ordered = order(list.distinctBy { it.id }, live)
         val kept = ordered.filter { matches(it, f) }
         return when (s) {
             AchSort.RaOrder -> kept

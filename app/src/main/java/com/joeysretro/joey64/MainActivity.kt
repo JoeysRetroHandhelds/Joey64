@@ -1097,6 +1097,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         sessionEnd = "next"
         keepRecovery = true
         stateHandler.removeCallbacks(recoveryTick)
+        endSession()
         if (owner === this) { NativeBridge.stop(); owner = null }
         finish()
         RestartActivity.restart(this, trialNextStart())
@@ -1529,6 +1530,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             putExtra(EXTRA_HARDCORE_PLAY, true)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        endSession()
         if (owner === this) { NativeBridge.stop(); owner = null }
         finish()
         RestartActivity.restart(this, next)
@@ -1569,6 +1571,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     putExtra(EXTRA_WAS_HARDCORE, saved && com.joeysretro.joey64.achievements.RaHardcore.on())
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
+                endSession()
                 if (owner === this) { NativeBridge.stop(); owner = null }
                 finish()
                 RestartActivity.restart(this, next)
@@ -3586,7 +3589,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val closing = owner?.states?.saveName
         // The process is ended for the new game before the old screen's onDestroy runs: a start that hadn't shown a
         // picture yet is let off here (it was counted as one that died, and the trial stepped down).
-        owner?.let { it.sessionEnd = "next"; it.cancelTrial(); NativeBridge.stop(); it.finish() }
+        owner?.let { it.sessionEnd = "next"; it.cancelTrial(); it.endSession(); NativeBridge.stop(); it.finish() }
         owner = null
         // Unpacking the new ROM (up to 64 MB, or a zip / 7z) runs on gameIo, as prepareGame does for the first game: on
         // the main thread it risked an ANR, and a missing file or a full disk crashed the app (code audit 3, H2).
@@ -4407,6 +4410,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             catch (e: Exception) { JLog.e(TAG, "can't keep the ROM folder's grant: $e") }
             if (com.joeysretro.joey64.launcher.storage.FileLaunch.documentFor(listOf(tree), path) != null) {
                 JLog.i(TAG, "ROM folder granted: starting the game again")
+                sessionEnd = "next"; endSession()
                 finish()
                 // Explicit, so the file:// data never counts as leaving the app (FileUriExposedException).
                 RestartActivity.restart(this, android.content.Intent(intent).setClass(this, MainActivity::class.java))
@@ -4519,6 +4523,27 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
     }
 
+    /**
+     * The play's session written with its ending ([sessionEnd]), once. onDestroy calls it, and so does each restart right
+     * before [RestartActivity.restart]: RestartActivity ends this process before onDestroy runs, so a planned restart's
+     * session was left open and the next start sent it as Android's "signal" (player reports 157, 170, 171, 186, 187,
+     * 2026-11-30: settings and GPU trial restarts shown as problems).
+     */
+    private fun endSession() {
+        session?.let { s ->
+            netStats.json()?.let { s.put("netplay", it) }
+            if (netNames.isNotEmpty()) s.put("maskNames", org.json.JSONArray(netNames.values.toList()))
+            // The mean work a frame (not fast-forward) for the reports' driver ranking (approved drvspeed, screen 4)
+            NativeBridge.workTotals(speedBuf)
+            val wf = speedBuf[1] - workBase[1]
+            if (wf > 0) s.put("workMs", Math.round((speedBuf[0] - workBase[0]) / wf * 100) / 100.0)
+            // A core stuck in a frame (endStuckProcess follows): its own ending, not a quit.
+            if (gameLoaded && NativeBridge.coreStuckMs() > STUCK_MS) sessionEnd = "stuck"
+            s.finish(sessionEnd)
+        }
+        session = null
+    }
+
     override fun onDestroy() {
         // The Hardcore pause-hold thread, if one was made (audit 0.2.10 Low 2: one idle thread per game screen otherwise).
         if (pauseHoldLazy.isInitialized()) pauseHoldThread.shutdownNow()
@@ -4527,18 +4552,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (isFinishing) {
             com.joeysretro.joey64.video.TexConvert.playing(this, null)
             fpsHandler.removeCallbacks(sessionTick)
-            session?.let { s ->
-                netStats.json()?.let { s.put("netplay", it) }
-                if (netNames.isNotEmpty()) s.put("maskNames", org.json.JSONArray(netNames.values.toList()))
-                // The mean work a frame (not fast-forward) for the reports' driver ranking (approved drvspeed, screen 4)
-                NativeBridge.workTotals(speedBuf)
-                val wf = speedBuf[1] - workBase[1]
-                if (wf > 0) s.put("workMs", Math.round((speedBuf[0] - workBase[0]) / wf * 100) / 100.0)
-                // A core stuck in a frame (endStuckProcess follows): its own ending, not a quit.
-                if (gameLoaded && NativeBridge.coreStuckMs() > STUCK_MS) sessionEnd = "stuck"
-                s.finish(sessionEnd)
-            }
-            session = null
+            endSession()
         }
         fpsHandler.removeCallbacks(saveRamWatch)
         getSystemService(android.hardware.input.InputManager::class.java)?.unregisterInputDeviceListener(padListener)

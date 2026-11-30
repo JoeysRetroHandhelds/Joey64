@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "joeylog.h"
 
@@ -526,9 +527,13 @@ JNIEXPORT jstring JNICALL RAJNI(achievementList)(JNIEnv* env, jclass) {
         }
         rc_client_achievement_list_t* list = rc_client_create_achievement_list(g_client,
             RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE_AND_UNOFFICIAL, RC_CLIENT_ACHIEVEMENT_LIST_GROUPING_PROGRESS);
+        // Each id once: every set has its own Unknown Emulator warning (RC_CLIENT_ACHIEVEMENT_WARNING_ID), the same id
+        // in each, and the Achievements page keys its rows by id (player report 176, 2026-11-30: a crash).
+        std::unordered_set<uint32_t> seen;
         for (uint32_t b = 0; list && b < list->num_buckets; b++) {
             const auto& bucket = list->buckets[b];
             for (uint32_t i = 0; i < bucket.num_achievements; i++) {
+                if (!seen.insert(bucket.achievements[i]->id).second) continue;
                 if (out.size() > 1) out += ',';
                 std::string a = achievementJson(bucket.achievements[i]);
                 a.pop_back();
