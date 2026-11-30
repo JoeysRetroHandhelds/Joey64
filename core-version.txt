@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 2d28a245d9a2647e69a3b218d48ce99c3ecf8de0 2026-11-29 17:41:50 -0600 Texture packs: carved columns and doubling shelf heights
+commit: b7ce9eeeadf60852fbdc0a9188d9becfb37c74c8 2026-11-29 18:37:49 -0600 Merge strongcrc: texture packs try GLideN64's strong CRC when the Rice key isn't in the pack 
 uncommitted: none
-built: 2026-11-29 17:50
-md5: 6233fc2a8b5a18cee3ddf1b557cc54d7
+built: 2026-11-29 18:37
+md5: 56db3ab39220106dd009a02921ea4674
