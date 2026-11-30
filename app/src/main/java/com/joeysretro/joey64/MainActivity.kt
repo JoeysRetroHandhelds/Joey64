@@ -4237,6 +4237,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         Controllers.faceSeenLine(event)?.let { JLog.i(TAG, it) }
         val code = Controllers.faceKey(event.device, event.keyCode)
         val down = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+        triggerKeys.key(event.deviceId, code)
         // The pause menu's button on its own (Back by default) opens it on the press (queue "After 0.2.9: menus act only on
         // a release whose press they saw"); its release, here or in the menu's window, does nothing.
         if (inGame && hotkeys.isAlone(HotkeyAction.PauseMenu) && code == hotkeys.keys[HotkeyAction.PauseMenu]) {
@@ -4299,6 +4300,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** Per input device: bit 1 its left trigger's axis has moved, bit 2 its right one's (a pad's key copies are then left out). */
     private val analogTriggers = HashMap<Int, Int>()
+    /** Triggers as L2 / R2 presses for the hotkeys on pads that send no trigger keys. */
+    private val triggerKeys = com.joeysretro.joey64.controls.TriggerKeys()
+    /** L2 / R2 key codes whose axis press is a hotkey now (released through the axis; the game doesn't see them meanwhile). */
+    private val axisHotkeys = HashSet<Int>()
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK ||
@@ -4322,6 +4327,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
         val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
         triggerDepth[0] = lt; triggerDepth[1] = rt
+        // A pad whose triggers come only as axes (AYN and Retroid's trigger setting on Analog; a tester's Nova, 2026-11-30)
+        // presses hotkey button + R2 / L2 through them (TriggerKeys); while one is a hotkey the game doesn't see it.
+        val inGameNow = states != null && overlay != null && mine
+        for ((tcode, tdown) in triggerKeys.axes(event.deviceId, lt, rt)) {
+            if (!tdown) {
+                if (axisHotkeys.remove(tcode)) hotkeys.actionFor(tcode, alone = false).let { a1 ->
+                    (a1 ?: hotkeys.actionFor(tcode, alone = true))?.let { hotkeyEdge(it, KeyEvent(KeyEvent.ACTION_UP, tcode), false) } }
+                continue
+            }
+            if (!inGameNow) continue
+            val action = (if (hotkeyHeld) hotkeys.actionFor(tcode, alone = false) else null) ?: hotkeys.actionFor(tcode, alone = true)
+            if (action != null) { axisHotkeys += tcode; hotkeyEdge(action, KeyEvent(KeyEvent.ACTION_DOWN, tcode), true) }
+        }
         val moved = (if (lt > 0.05f) 1 else 0) or (if (rt > 0.05f) 2 else 0)
         val was = analogTriggers[event.deviceId] ?: 0
         if (moved and was.inv() != 0) {
@@ -4334,7 +4352,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Adaptive fast-forward: the speed follows the trigger, which the game doesn't see while it's the hotkey.
         val ffAdaptive = ffHeld && hotkeys.ffAdaptive
         if (ffAdaptive) NativeBridge.setFastForwardSpeed(adaptivePercent())
-        input.setTriggers(if (ffAdaptive && ffTrigger() == 0) 0f else lt, if (ffAdaptive && ffTrigger() == 1) 0f else rt)
+        val lHot = KeyEvent.KEYCODE_BUTTON_L2 in axisHotkeys; val rHot = KeyEvent.KEYCODE_BUTTON_R2 in axisHotkeys
+        input.setTriggers(if (lHot || ffAdaptive && ffTrigger() == 0) 0f else lt, if (rHot || ffAdaptive && ffTrigger() == 1) 0f else rt)
         push(p)
         return true
     }
