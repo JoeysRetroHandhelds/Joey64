@@ -25,8 +25,8 @@ when a new one is out.
   ROM hacks, prototypes, homebrew and 64DD disk dumps that don't run as dumped.
 - **Lower lag.** Each frame is shown about one frame (~16 ms) sooner than mupen64plus normally does. Audio
   uses an exclusive low-latency stream where the device allows it, and the audio buffer grows only when a device
-  needs it. On 120 Hz screens frame pacing defaults to "Steady, less lag": each frame is timed to the screen, so
-  motion is even without building up lag ("Lowest lag" is there if you prefer it). Run-ahead (1-4 frames, off
+  needs it. Frame pacing's Auto picks by the screen: on 100 Hz and faster screens "Steady, less lag", where each frame is
+  timed to the screen, so motion is even without building up lag; on slower screens "Lowest lag". Run-ahead (1-4 frames, off
   unless you turn it on) takes off more.
 - **Faster parallel-RDP.** Joey64 skips refreshes that would show the same picture again, and uses a "smart
   sync" that waits for the GPU only when the game reads back what it drew. Games that need exact framebuffer
@@ -66,7 +66,7 @@ when a new one is out.
 - One tile per game: regional copies, revisions and betas fold together (USA, Europe, Japan and others), and
   the game's options pick which version plays. A short grey line tells apart copies that share a name.
 - Search, Favourites, your own collections, and filters (4 players, hacks and translations, never played, has
-  achievements). Sort by name, recently played, most played or recently added. Hide games you don't want to
+  achievements, has a widescreen or 60 fps code). Sort by name, recently played, most played or recently added. Hide games you don't want to
   see.
 - Cover size, names under covers, short or full names, and tidy names ("The Legend of Zelda", not "Legend of
   Zelda, The").
@@ -85,10 +85,14 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
 ### Video
 - Renderers: parallel-RDP (Vulkan, accurate) and GLideN64 (OpenGL ES), chosen per device and per game, or by
   hand.
+- GPU driver: Auto, any of the bundled drivers, or on Adreno a Vulkan driver you add yourself (a driver .zip with
+  its meta.json, as other emulators use).
 - Resolution: native by default, upscaling up to 4x or 8x where the GPU allows it. On devices where the higher
   sizes run slow, the setting says so.
-- Texture packs: GLideN64 .hts packs, read where they are, and PNG packs, converted once in the background,
-  matched to each game (on parallel-RDP).
+- Texture packs (on parallel-RDP): GLideN64 .hts and .htc packs and PNG packs, from a folder or a pack file, also
+  inside a .zip or .7z. Joey64 copies each one into its own storage once (converting PNG and .htc packs in the
+  background) and matches it to its game, including packs made with GLideN64's strong checksum. They work on GPUs
+  without 8-bit storage too (Adreno 650, Adreno 613).
 - Picture shape: Auto, 4:3, 16:9, stretch, integer scaling. Widescreen and 60 fps: switch them on and each game
   that has a code for it gets one (or pick a game's version yourself); games with their own 16:9 mode get the
   16:9 picture for it.
@@ -137,7 +141,8 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
   (when behind or every other frame, for devices that can't quite keep up).
 - Audio settings: volume, latency, mono, fast-forward sound, playing alongside music from other apps.
 - On-screen stats: frame rate, speed, a frame-time graph, CPU, GPU, battery, temperature, RAM, driver and
-  renderer, in a corner or down the side of the picture. Also pop-ups for states, screenshots and hotkeys.
+  renderer, in a corner or down the side of the picture. Also pop-ups for states, screenshots, hotkeys and
+  more, each kind on or off.
 
 ### Settings and data
 - Global or one game: Video, Emulation, Audio and Controls settings are set for every game (Global), then
