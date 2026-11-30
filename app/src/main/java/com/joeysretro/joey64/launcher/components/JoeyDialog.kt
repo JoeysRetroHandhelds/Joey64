@@ -359,6 +359,11 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
         }
     }
     var aDownTime by remember { mutableLongStateOf(-1L) }
+    // B and Start act only on a release whose press this popup saw, as A does (queue: "After 0.2.9: menus act only on a
+    // release whose press they saw", Joey 2026-11-29): a release left over from the key that opened it, or from a pad
+    // that dropped mid-press, does nothing.
+    var bDownTime by remember { mutableLongStateOf(-1L) }
+    var startDownTime by remember { mutableLongStateOf(-1L) }
     // Opening on the ticked row (Joey 2026-11-17: the Game Boy list scrolled to the highlighted row on screen): the
     // card isn't drawn until focus has landed and the list's scroll to it has ended, so it shows already there. Compose
     // glides every bring-into-view with its own spring (foundation 1.8 never reads a spec's scrollAnimationSpec), so
@@ -466,7 +471,11 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                             true
                         }
                         KeyEvent.KEYCODE_BUTTON_B -> {
-                            if (native.action == KeyEvent.ACTION_UP && !native.isCanceled) entry.requestClose()
+                            if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) bDownTime = native.downTime
+                            if (native.action == KeyEvent.ACTION_UP && !native.isCanceled && native.downTime == bDownTime) {
+                                bDownTime = -1L
+                                entry.requestClose()
+                            }
                             true
                         }
                         KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (!p.wrap) false else {
@@ -483,7 +492,11 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                             true
                         }
                         KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_MENU -> {
-                            if (native.action == KeyEvent.ACTION_UP && !native.isCanceled) p.onOptions?.invoke()
+                            if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) startDownTime = native.downTime
+                            if (native.action == KeyEvent.ACTION_UP && !native.isCanceled && native.downTime == startDownTime) {
+                                startDownTime = -1L
+                                p.onOptions?.invoke()
+                            }
                             true
                         }
                         else -> {

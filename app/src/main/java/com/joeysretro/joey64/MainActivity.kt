@@ -2980,8 +2980,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /**
      * A hotkey's press or release (with the hotkey button, or on its own): fast-forward, GameShark and
-     * the volume use both edges, the pause menu opens on release (its window would get the release
-     * otherwise), the rest fire on the press. The game sees neither edge.
+     * the volume use both edges, the rest fire on the press, the pause menu too (queue "After 0.2.9: menus act only on a
+     * release whose press they saw": its window gets the release and ignores it, as every popup ignores a release whose
+     * press it didn't see). The game sees neither edge.
      */
     private fun hotkeyEdge(action: HotkeyAction, event: KeyEvent, down: Boolean) {
         val up = event.action == KeyEvent.ACTION_UP
@@ -2993,7 +2994,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             HotkeyAction.SlowMotion -> if (down || up) slowMotionKey(down)
             HotkeyAction.Rewind -> if (down || up) rewindKey(down)
             HotkeyAction.VolumeUp, HotkeyAction.VolumeDown -> if (down || up) volumeKey(if (action == HotkeyAction.VolumeUp) 5 else -5, down)
-            HotkeyAction.PauseMenu -> if (up && !event.isCanceled && !menuOpen) openMenu()
+            HotkeyAction.PauseMenu -> if (down && !menuOpen) openMenu()
             else -> if (down) hotkey(action)
         }
     }
@@ -3642,7 +3643,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onWindowFocusChanged(hasFocus)
         // The hotkey button's release goes to whichever window has focus (the menu, the notification
         // shade): let go of it here, or B alone would quit to the library afterwards.
-        if (!hasFocus) { hotkeyHeld = false; pauseYDown = false; fastForwardRelease(); slowMotionRelease(); rewindRelease(); if (!menuOpen) gameSharkButton(false); return }
+        if (!hasFocus) { hotkeyHeld = false; fastForwardRelease(); slowMotionRelease(); rewindRelease(); if (!menuOpen) gameSharkButton(false); return }
         requestUnbufferedJoystick()
         hideSystemBars()
     }
@@ -3912,8 +3913,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun padGone(id: Int) {
-        // A hotkey button + Y whose Y release went with the pad (audit 0.2.9 item 10): never a pause waiting on it.
-        pauseYDown = false
         newPadQueue.removeAll { it.first == id }
         if (newPadShown?.first == id) {
             JLog.i(TAG, "controls: ${newPadShown?.second?.pad?.name} went while its card was up")
@@ -4213,8 +4212,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         macroKeys.clear()
     }
 
-    /** Hotkey button + Y went down on a pad with no Back: Y's release opens the pause menu. */
-    private var pauseYDown = false
     /** Pads already logged by [pauseByY], by descriptor. */
     private val noBackLogged = HashSet<String>()
 
@@ -4240,21 +4237,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         Controllers.faceSeenLine(event)?.let { JLog.i(TAG, it) }
         val code = Controllers.faceKey(event.device, event.keyCode)
         val down = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
-        // The pause menu's button on its own (Back by default) opens it on release (the menu's window would get the release otherwise).
+        // The pause menu's button on its own (Back by default) opens it on the press (queue "After 0.2.9: menus act only on
+        // a release whose press they saw"); its release, here or in the menu's window, does nothing.
         if (inGame && hotkeys.isAlone(HotkeyAction.PauseMenu) && code == hotkeys.keys[HotkeyAction.PauseMenu]) {
-            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled && !quitting && !menuOpen) openMenu()
-            return true
-        }
-        // A fresh Y press while a pause waits on Y's release: that release was lost (the pad dropped or re-enumerated,
-        // AYN's Xbox/Odin switch), so the wait ends and this press is an ordinary one (audit 0.2.9 item 10: its release
-        // opened the menu and the game kept Y held). Hotkey button + Y below sets it again.
-        if (pauseYDown && code == KeyEvent.KEYCODE_BUTTON_Y && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            JLog.i(TAG, "hotkey button + Y: its release never came, the pause wait is dropped")
-            pauseYDown = false
-        }
-        // Y let go after hotkey button + Y on a pad with no Back (queue 5n).
-        if (pauseYDown && code == KeyEvent.KEYCODE_BUTTON_Y && (event.action == KeyEvent.ACTION_UP || event.repeatCount > 0)) {
-            if (event.action == KeyEvent.ACTION_UP) { pauseYDown = false; if (inGame && !event.isCanceled && !quitting && !menuOpen) openMenu() }
+            if (down && !quitting && !menuOpen) openMenu()
             return true
         }
         // A macro's button let go (the hotkey button may already be up).
@@ -4282,8 +4268,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (hp >= 0 && macroKey(hp, code, event, withHotkey = true)) return true
             // A pad with no Back key: hotkey button + Y opens the pause menu (Joey 2026-11-27, queue 5n: "Select + Y";
             // + X is the stats overlay), while the Pause menu hotkey is still Back on its own and no hotkey has + Y.
-            // It opens on Y's release (as the pause menu hotkey does), which may come after the hotkey button's.
-            if (code == KeyEvent.KEYCODE_BUTTON_Y && down && pauseByY(event.device)) { pauseYDown = true; return true }
+            // It opens on Y's press, as the pause menu hotkey does; nothing waits on Y's release (audit 0.2.9 item 10: a lost
+            // release left Y held in the game and opened the menu on the next Y).
+            if (code == KeyEvent.KEYCODE_BUTTON_Y && down && pauseByY(event.device)) { if (!quitting && !menuOpen) openMenu(); return true }
         }
         val p = playerFor(event.device, event.deviceId)
         if (KeyEvent.isGamepadButton(code) || p >= 0) usePad(event.device, event.deviceId)
