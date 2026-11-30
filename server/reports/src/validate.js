@@ -150,6 +150,14 @@ function event(e) {
         title: str(e.title, "title", 200),
         cover: e.type === "replaced" ? str(e.cover, "cover", 64) : null,
       };
+    case "import":
+      // Added 2026-11-30 (migrations/0009-imports.sql): an M64Plus FZ or RetroArch import's counts, no names.
+      return {
+        type: "import",
+        source: oneOf(e.source, "source", ["fz", "retroarch"]),
+        layout: e.layout === undefined || e.layout === null ? null : oneOf(e.layout, "layout", LAYOUTS),
+        ...Object.fromEntries(IMPORT_COUNTS.map(([k, col]) => [col, num(e[k], k, 0, 1e6, { int: true })])),
+      };
     case "crash":
       return {
         type: "crash",
@@ -161,6 +169,16 @@ function event(e) {
       throw new Invalid("unknown event type");
   }
 }
+
+/** FZ's game data layout (per-game folders, flat, both) or RetroArch's (files in per-core folders, loose, both). */
+export const LAYOUTS = ["pergame", "flat", "mixed", "folders"];
+
+/** An import's counts: the app's name, the column's. */
+const IMPORT_COUNTS = [
+  ["games", "games"], ["inLibrary", "in_library"], ["savesFound", "saves_found"], ["statesFound", "states_found"],
+  ["savesCopied", "saves_copied"], ["statesCopied", "states_copied"], ["already", "already"], ["replaced", "replaced"],
+  ["kept", "kept"], ["failed", "failed"], ["unmatched", "unmatched"],
+];
 
 /**
  * How a session ended. quit and crash from the start; since 2026-11-14 also next (Joey64 restarted the process for

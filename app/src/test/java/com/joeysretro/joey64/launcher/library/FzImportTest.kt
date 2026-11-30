@@ -67,6 +67,8 @@ class FzImportTest {
             // .st0 is Slot 1, .st3 Slot 4; the finished auto save is the Auto save state.
             assertEquals(listOf(StateSlots.AUTO, 1, 4), b.states.map { it.slot })
             assertTrue(b.states.first { it.slot == StateSlots.AUTO }.path.last().startsWith("2026-06-25"))
+            assertEquals(0, found.loose)
+            assertEquals("pergame", com.joeysretro.joey64.reports.ImportRecords.fzLayout(found.loose, found.inFolders))
         }
     }
 
@@ -109,6 +111,9 @@ class FzImportTest {
             assertEquals("Diddy Kong Racing (U) (M2) (V1.0) [!]", d.folder)
             assertEquals("Same Name (U).eep", found.games.first { it.md5 == other }.parts.single().path.last())
             assertEquals(setOf("Mystery (U) [!].eep", "Broken (U).st1"), found.unmatched.toSet())
+            // For the import record: 5 matched loose files, Banjo-Kazooie's old .eep in its folder (AutoSaves doesn't count).
+            assertEquals(5 to 1, found.loose to found.inFolders)
+            assertEquals("mixed", com.joeysretro.joey64.reports.ImportRecords.fzLayout(found.loose, found.inFolders))
         }
         val fzSpace = DirSpace(fz)
         val joey = DirSpace(tmp.newFolder("joey"))

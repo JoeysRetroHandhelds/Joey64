@@ -10,7 +10,7 @@ test("a good report keeps every event, trimmed to the tables", () => {
   const r = validate(good());
   assert.equal(r.install, INSTALL);
   assert.equal(r.gpu, "Adreno 750");
-  assert.deepEqual(r.events.map((e) => e.type), ["session", "cover", "cover", "crash"]);
+  assert.deepEqual(r.events.map((e) => e.type), ["session", "cover", "cover", "crash", "import"]);
   assert.equal(r.events[0].settings, '{"frameskip":"auto","widescreen":true}');
   assert.equal(r.events[1].kind, "none");
   assert.equal(r.events[2].kind, "replaced");
@@ -119,4 +119,14 @@ test("new endings, netplay figures and a log excerpt are kept", () => {
   assert.deepEqual(JSON.parse(e.netplay), b.events[0].netplay);
   assert.equal(e.log, "line 1\n\tline 2");
   assert.equal(validate(good()).events[0].netplay, null);
+});
+
+test("an import keeps its counts and nothing else; a wrong source, layout or count rejects the report", () => {
+  const imp = (x) => good([{ type: "import", source: "fz", layout: "mixed", games: 3, inLibrary: 2, savesFound: 2, statesFound: 5, ...x }]);
+  const e = validate(imp({ folder: "GameData/Kirby64 (U)" })).events[0];
+  assert.deepEqual(e, { type: "import", source: "fz", layout: "mixed", games: 3, in_library: 2, saves_found: 2, states_found: 5,
+    saves_copied: null, states_copied: null, already: null, replaced: null, kept: null, failed: null, unmatched: null });
+  assert.equal(validate(imp({ source: "retroarch", layout: null })).events[0].layout, null);
+  for (const x of [{ source: "dolphin" }, { source: undefined }, { layout: "GameData" }, { games: -1 }, { kept: 1.5 }, { failed: "2" }])
+    assert.throws(() => validate(imp(x)), Invalid);
 });

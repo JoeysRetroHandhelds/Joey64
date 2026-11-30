@@ -8,7 +8,7 @@ import { good } from "./fixture.js";
 
 /** Enough of D1 for the worker: rows kept in arrays by table, inserts, the counts it asks and the day's counts. */
 function fakeDb({ failBatch = false } = {}) {
-  const t = { reports: [], sessions: [], covers: [], crashes: [], days: {}, posters: {} };
+  const t = { reports: [], sessions: [], covers: [], crashes: [], imports: [], days: {}, posters: {} };
   const prep = (sql) => ({
     sql,
     args: [],
@@ -69,6 +69,7 @@ test("a good report is stored with its events, and nothing is sent back", async 
   assert.equal(db.t.sessions.length, 1);
   assert.equal(db.t.covers.length, 2);
   assert.equal(db.t.crashes.length, 1);
+  assert.equal(db.t.imports.length, 1);
   assert.equal(JSON.stringify(db.t).includes("1.2.3.4"), false, "the IP address is never stored");
 });
 

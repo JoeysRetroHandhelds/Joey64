@@ -16,11 +16,12 @@ export const BLOCK_DAY_BYTES = 1 << 20;
 
 /**
  * Rows a report writes as D1 counts them (README "Free plan limits"): the report row and its index entry, a session or
- * cover and its md5 index entry (a session with a logId its log_id index entry too), a crash, and the day's two counts.
+ * cover and its md5 index entry (a session with a logId its log_id index entry too), a crash or an import, and the day's
+ * two counts.
  */
 export function rowsOf(r) {
   let n = 2 + 2;
-  for (const e of r.events) n += e.type === "crash" ? 1 : e.log_id ? 3 : 2;
+  for (const e of r.events) n += e.type === "crash" || e.type === "import" ? 1 : e.log_id ? 3 : 2;
   return n;
 }
 
@@ -60,6 +61,10 @@ export async function store(db, r, day, count) {
       case "cover":
         return db.prepare("INSERT INTO covers (report, md5, kind, header, title, cover) VALUES (?, ?, ?, ?, ?, ?)")
           .bind(id, e.md5, e.kind, e.header, e.title, e.cover);
+      case "import":
+        return db.prepare(
+          "INSERT INTO imports (report, source, layout, games, in_library, saves_found, states_found, saves_copied, states_copied, already, replaced, kept, failed, unmatched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ).bind(id, e.source, e.layout, e.games, e.in_library, e.saves_found, e.states_found, e.saves_copied, e.states_copied, e.already, e.replaced, e.kept, e.failed, e.unmatched);
       case "crash":
         return db.prepare("INSERT INTO crashes (report, md5, where_, summary) VALUES (?, ?, ?, ?)")
           .bind(id, e.md5, e.where_, e.summary);

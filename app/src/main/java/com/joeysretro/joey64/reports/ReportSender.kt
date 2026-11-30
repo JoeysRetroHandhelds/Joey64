@@ -116,7 +116,12 @@ object ReportSender {
         val crashes = exits.filter { it.crash && it.timestamp > ReportPrefs.exitsAfter(ctx) }.sortedBy { it.timestamp }
             .map { it to ReportJson.crash(it.md5, it.where, it.summary) }
 
-        // Sessions by (gpu, driver), newest group first; covers and crashes ride with the first report.
+        // Imports (ImportRecords), oldest first, ride with the first report after the crashes.
+        val imports = if (once) emptyList() else ImportRecords.waiting(ctx).mapNotNull { (f, o) ->
+            ReportJson.importEvent(o)?.let { f to it } ?: run { f.delete(); null }
+        }
+
+        // Sessions by (gpu, driver), newest group first; covers, crashes and imports ride with the first report.
         val groups = sessions.groupBy { it.second.optString("gpu") to it.second.optString("driver") }
             .entries.sortedByDescending { e -> e.value.maxOf { it.first.name } }
         val devicePrefs = ctx.getSharedPreferences("device", Context.MODE_PRIVATE)
@@ -139,11 +144,13 @@ object ReportSender {
             val i = posted
             val (gpuDriver, group) = queue.removeFirstOrNull() ?: (plan.first().first to emptyList())
             val crashesHere = if (i == 0 && !once) crashes else emptyList()
+            val importsHere = if (i == 0) imports.take(ReportJson.MAX_EVENTS / 4) else emptyList()
+            val first = crashesHere.size + importsHere.size
             val coversHere = coversLeft
             val sessionEvents = group.mapNotNull { (f, o) -> ReportJson.session(o, headers[o.optString("md5")])?.let { f to it } }
-                .take(ReportJson.MAX_EVENTS - crashesHere.size - coversHere.size)
-            // Crashes, then sessions oldest first, then covers: what doesn't fit waits for the next report, from the end.
-            val events = crashesHere.map { it.second } + sessionEvents.map { it.second } + coversHere.map { it.first }
+                .take((ReportJson.MAX_EVENTS - first - coversHere.size).coerceAtLeast(0))
+            // Crashes, imports, then sessions oldest first, then covers: what doesn't fit waits for the next report, from the end.
+            val events = crashesHere.map { it.second } + importsHere.map { it.second } + sessionEvents.map { it.second } + coversHere.map { it.first }
             if (events.isEmpty()) continue
             anyEvents = true
             val screen = mainScreen(ctx)
@@ -152,23 +159,25 @@ object ReportSender {
                 screen?.first, screen?.second, screen?.third)
             val keep = fitting(ReportJson.report(install, app, core, device, emptyList()).toString(), events)
             val sentCrashes = crashesHere.take(keep)
-            val sentSessions = sessionEvents.take((keep - crashesHere.size).coerceAtLeast(0))
-            val sentCovers = coversHere.take((keep - crashesHere.size - sessionEvents.size).coerceAtLeast(0))
+            val sentImports = importsHere.take((keep - crashesHere.size).coerceAtLeast(0))
+            val sentSessions = sessionEvents.take((keep - first).coerceAtLeast(0))
+            val sentCovers = coversHere.take((keep - first - sessionEvents.size).coerceAtLeast(0))
             val body = ReportJson.report(install, app, core, device, events.take(keep)).toString()
             val code = post(ctx, body)
             posted++
-            JLog.i(TAG, "reports: sent ${sentSessions.size} sessions, ${sentCovers.size} covers" + (if (i == 0) ", ${sentCrashes.size} crashes" else "") +
+            JLog.i(TAG, "reports: sent ${sentSessions.size} sessions, ${sentCovers.size} covers" + (if (i == 0) ", ${sentCrashes.size} crashes, ${sentImports.size} imports" else "") +
                 (if (keep < events.size) " (${events.size - keep} more wait: over ${MAX_BODY / 1024} KB)" else "") + ": $code")
             if (code == 204 || code == 400 || code == 413) {
                 // 400: the server can't read it, and it won't later either: dropped, not sent every day. 413 (too big even
                 // after the cut above) the same, so one report can't hold up the ones after it for good (code audit 3, M22).
                 if (code != 204) JLog.e(TAG, "reports: the server refused the report ($code): ${lastError ?: ""}")
                 sentSessions.forEach { it.first.delete() }
+                sentImports.forEach { it.first.delete() }
                 for ((_, ev) in sentSessions) ev.optString("logId").takeIf { it.isNotEmpty() }?.let { SessionLogs.reportDone(ctx, it, code == 204) }
                 ReportFiles.coversSent(ctx).appendText(sentCovers.joinToString("") { it.second + "\n" })
                 coversLeft = coversLeft.drop(sentCovers.size)
                 // A report that took no covers though some are left (one too big alone): they wait, or this loops.
-                if (sentCovers.isEmpty() && sentSessions.isEmpty()) coversLeft = emptyList()
+                if (sentCovers.isEmpty() && sentSessions.isEmpty() && sentImports.isEmpty()) coversLeft = emptyList()
                 if (i == 0) {
                     // Every crash went: past every exit so far. Some wait: past the newest that went, so the rest go next.
                     maxExit = if (sentCrashes.size == crashesHere.size) exits.maxOfOrNull { it.timestamp } ?: 0L

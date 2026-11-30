@@ -260,4 +260,28 @@ class ReportsTest {
         assertFalse(ReportSender.isSlowDown(429, null))
         assertFalse(ReportSender.isSlowDown(503, "slow down"))
     }
+
+    @Test fun importRecordsGoAsTheServerTakesThem() {
+        assertEquals("flat", ImportRecords.fzLayout(4, 0))
+        assertEquals("pergame", ImportRecords.fzLayout(0, 3))
+        assertEquals("mixed", ImportRecords.fzLayout(1, 1))
+        assertNull(ImportRecords.fzLayout(0, 0))
+        assertEquals("folders", ImportRecords.raLayout(listOf(listOf("saves", "Mupen64Plus-Next", "Kirby.srm"))))
+        assertEquals("flat", ImportRecords.raLayout(listOf(listOf("RetroArch", "states", "Kirby.state1"), listOf("Kirby.srm"))))
+        assertEquals("mixed", ImportRecords.raLayout(listOf(listOf("saves", "Kirby.srm"), listOf("states", "Mupen64Plus-Next", "Kirby.state"))))
+        assertNull(ImportRecords.raLayout(emptyList()))
+        for (n in listOf("Kirby 64 (USA).srm", "Kirby 64 (USA).state", "Kirby 64 (USA).state7", "Kirby 64 (USA).state.auto"))
+            assertEquals(n, "Kirby 64 (USA)", ImportRecords.raGame(n))
+
+        val r = ImportRecords.record("fz", "flat", ImportRecords.Counts(9, 8, 8, 13, savesCopied = 8, statesCopied = 13, unmatched = 1))
+        val sent = ReportJson.importEvent(JSONObject(r.toString()).put("folder", "GameData").put("failed", -2))!!
+        assertEquals("import", sent.getString("type"))
+        assertEquals("flat", sent.getString("layout"))
+        assertEquals(8, sent.getInt("inLibrary"))
+        assertFalse(sent.has("folder"))     // never a name
+        assertFalse(sent.has("failed"))     // out of range: left out
+        assertEquals(setOf("type", "source", "layout") + ReportJson.IMPORT_COUNTS.toSet() - "failed", sent.keys().asSequence().toSet())
+        assertNull(ReportJson.importEvent(JSONObject().put("source", "dolphin")))
+        assertFalse(ReportJson.importEvent(JSONObject(r.toString()).put("layout", "GameData"))!!.has("layout"))
+    }
 }

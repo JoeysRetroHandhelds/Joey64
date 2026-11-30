@@ -84,6 +84,24 @@ CREATE TABLE IF NOT EXISTS crashes (
   summary  TEXT NOT NULL   -- the first lines of the error, at most 2,000 characters
 );
 
+-- An M64Plus FZ or RetroArch import (migrations/0009-imports.sql): counts only, no file or folder names.
+CREATE TABLE IF NOT EXISTS imports (
+  report        INTEGER NOT NULL REFERENCES reports (id),
+  source        TEXT NOT NULL,  -- "fz", "retroarch"
+  layout        TEXT,           -- FZ: "pergame", "flat", "mixed"; RetroArch: "folders", "flat", "mixed"; null: nothing found
+  games         INTEGER,        -- games found (RetroArch: names its saves and states go by)
+  in_library    INTEGER,        -- of those, games in the Joey64 library
+  saves_found   INTEGER,
+  states_found  INTEGER,
+  saves_copied  INTEGER,        -- written by this import (new, or over Joey64's after Use FZ's / Use RetroArch's)
+  states_copied INTEGER,
+  already       INTEGER,        -- the same file already in Joey64
+  replaced      INTEGER,        -- clashes answered with the other app's file
+  kept          INTEGER,        -- clashes that kept Joey64's file
+  failed        INTEGER,
+  unmatched     INTEGER         -- loose files no game was found for (FZ), or games not in the library (RetroArch)
+);
+
 -- The day's totals (code audit 3, M23): rows written, kept under D1's free plan (store.js DAY_ROWS), bytes posted, and
 -- the random salt the day's address counts are hashed with. The day's first post makes the row; the next day's first
 -- post sets its salt to NULL, so the day's hashes can't be matched to an address after it.

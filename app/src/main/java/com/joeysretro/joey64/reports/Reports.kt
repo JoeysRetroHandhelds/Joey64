@@ -409,6 +409,23 @@ object ReportJson {
         }
     }
 
+    /** An import's counts (ImportRecords), by name, as the server takes them (validate.js IMPORT_COUNTS). */
+    val IMPORT_COUNTS = listOf("games", "inLibrary", "savesFound", "statesFound", "savesCopied", "statesCopied", "already", "replaced",
+        "kept", "failed", "unmatched")
+    /** FZ's layouts and RetroArch's (validate.js LAYOUTS). */
+    val LAYOUTS = listOf("pergame", "flat", "mixed", "folders")
+
+    /** A kept import record ([ImportRecords.record]) as the server takes it: known fields only, counts 0 to a million. */
+    fun importEvent(stored: JSONObject): JSONObject? {
+        val source = stored.optString("source").takeIf { it == "fz" || it == "retroarch" } ?: return null
+        return JSONObject().apply {
+            put("type", "import")
+            put("source", source)
+            stored.optString("layout").takeIf { it in LAYOUTS }?.let { put("layout", it) }
+            for (k in IMPORT_COUNTS) if (stored.has(k)) stored.optLong(k, -1).takeIf { it >= 0 }?.let { put(k, it.coerceAtMost(1_000_000)) }
+        }
+    }
+
     fun crash(md5: String?, where: String, summary: String): JSONObject = JSONObject().apply {
         put("type", "crash")
         md5(md5)?.let { put("md5", it) }

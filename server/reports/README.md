@@ -33,7 +33,9 @@ Crash `where`: core (native crash), host (Java crash or ANR while a game ran), l
       "rdpSync": false, "cpuCore": "dynarec", "refreshHz": 120, "cheats": 0, "fromState": true },
     { "type": "nocover", "md5": "...", "header": "NSME", "title": "file name without extension" },
     { "type": "replaced", "md5": "...", "cover": "screenscraper:<game>:<region>", "title": "..." },
-    { "type": "crash", "md5": "...", "where": "core", "summary": "first lines, at most 2,000 characters" }
+    { "type": "crash", "md5": "...", "where": "core", "summary": "first lines, at most 2,000 characters" },
+    { "type": "import", "source": "fz", "layout": "flat", "games": 9, "inLibrary": 8, "savesFound": 8, "statesFound": 13,
+      "savesCopied": 8, "statesCopied": 13, "already": 0, "replaced": 0, "kept": 0, "failed": 0, "unmatched": 1 }
   ]
 }
 ```

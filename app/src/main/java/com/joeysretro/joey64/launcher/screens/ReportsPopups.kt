@@ -46,6 +46,9 @@ Netplay games
 Problems
   • For a game that crashed, froze, was closed by Android or stuttered, and for netplay games: Joey64's whole log for that play (up to about 4 MB), with folders, names and outside addresses taken out
 
+Imports
+  • Each copy from M64Plus FZ or RetroArch: which app, how its folder is laid out, how many games, saves and save states it found, and how many were copied, kept or failed. No file or folder names
+
 Box art
   • Games with no cover, or whose cover you changed: the game's ID and file name
 

@@ -25,9 +25,12 @@ data class FzGame(val md5: String, val folder: String, val parts: List<FzPart>, 
 
 /**
  * [root]: the folder the game folders were in, inside the picked one (`GameData`, or the picked folder itself).
- * [unmatched]: loose save and state files (FZ's flat layout) no game could be found for, for the log.
+ * [unmatched]: loose save and state files (FZ's flat layout) no game could be found for, for the log. [loose], [inFolders]:
+ * the saves and slot states found loose in GameData and in the games' own folders, for the import record's layout
+ * (reports/ImportRecords.fzLayout).
  */
-data class FzFound(val root: List<String>, val games: List<FzGame>, val unmatched: List<String> = emptyList())
+data class FzFound(val root: List<String>, val games: List<FzGame>, val unmatched: List<String> = emptyList(),
+                   val loose: Int = 0, val inFolders: Int = 0)
 
 /** What one FZ game gives Joey64: its save ([slot] null) or a state. [saveName]: the game's save name in this library. */
 data class FzItem(val game: FzGame, val saveName: String, val kind: DataKind, val slot: Int?) {
@@ -86,6 +89,7 @@ object FzImport {
         val dirs = listed.filter { it.isDir }
         val folders = dirs.mapNotNull { d -> FzSaves.romMd5(d.name)?.let { it to d.name } }.toMap()
         val loose = looseFiles(space, root, listed.filter { !it.isDir }, goodNames, folders)
+        var inFolders = 0
         val games = dirs.mapNotNull { d ->
             val md5 = FzSaves.romMd5(d.name) ?: return@mapNotNull null
             val at = root + d.name
@@ -94,9 +98,12 @@ object FzImport {
             // Two files of one part (FZ names them after the ROM's name in its database, which can change): the newest.
             val parts = newestParts(files("SramData").mapNotNull { (dir, e) -> FzSaves.Part.of(e.name)?.takeIf { e.size > 0 }?.let { FzPart(it, dir + e.name, e.size, e.modified) } }
                 + loose.parts[md5].orEmpty())
-            val slots = newestSlots(files("SlotSaves").mapNotNull { (dir, e) ->
+            val folderParts = files("SramData").count { (_, e) -> FzSaves.Part.of(e.name) != null && e.size > 0 }
+            val folderSlots = files("SlotSaves").mapNotNull { (dir, e) ->
                 SLOT.find(e.name)?.let { FzState(it.groupValues[1].toInt() + 1, dir + e.name, e.size, e.modified) }
-            } + loose.states[md5].orEmpty())
+            }
+            inFolders += folderParts + folderSlots.size
+            val slots = newestSlots(folderSlots + loose.states[md5].orEmpty())
             // FZ marks a finished auto save with a .complete file beside it; the newest finished one.
             val autoFiles = files("AutoSaves")
             val names = autoFiles.map { it.second.name }.toSet()
@@ -109,7 +116,8 @@ object FzImport {
         val onlyLoose = (loose.parts.keys + loose.states.keys).filter { it !in folders }.map { md5 ->
             FzGame(md5, loose.names.getValue(md5), newestParts(loose.parts[md5].orEmpty()), newestSlots(loose.states[md5].orEmpty()).sortedBy { it.slot })
         }
-        return FzFound(root, (games + onlyLoose).sortedBy { it.folder.lowercase() }, loose.unmatched)
+        return FzFound(root, (games + onlyLoose).sortedBy { it.folder.lowercase() }, loose.unmatched,
+            loose = loose.parts.values.sumOf { it.size } + loose.states.values.sumOf { it.size }, inFolders = inFolders)
     }
 
     // Two files of one part or slot (a folder's and a loose one, or two names): the newest.
