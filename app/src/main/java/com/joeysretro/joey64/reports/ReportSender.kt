@@ -347,8 +347,17 @@ object ReportSender {
         // A native crash's tombstone starts with the signal itself: "native crash" is enough above it.
         val top = if (x.reason == ApplicationExitInfo.REASON_CRASH_NATIVE && detail != null)
             "native crash" + (x.description?.takeIf { it.isNotBlank() && it != "crash" }?.let { ": $it" } ?: "") else head
-        return scrub(top + (detail?.let { "\n" + it } ?: ""))
+        return scrub(top + ", " + crashTime(x.timestamp) + (detail?.let { "\n" + it } ?: ""))
     }
+
+    /**
+     * When a crash happened, in UTC to the second, on the summary's first line: a report's crashes couldn't be placed
+     * (report 67: six out-of-memory crashes on the Duo after 0.2.5, 11-18). The server keeps the summary as it is, so
+     * the time needed no server change.
+     */
+    internal fun crashTime(ms: Long): String =
+        java.text.SimpleDateFormat("'at' yyyy-MM-dd HH:mm:ss 'UTC'", java.util.Locale.US)
+            .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(ms))
 
     /** At most [max] bytes of the stream (InputStream.readNBytes is Android 13+). */
     private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {

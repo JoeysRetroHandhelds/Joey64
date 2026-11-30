@@ -105,6 +105,11 @@ class ReportsTest {
         assertFalse(c.has("md5"))
     }
 
+    @Test fun crashTimeIsUtcToTheSecond() {
+        // 2026-11-18 14:51:07 UTC, whatever the test machine's zone.
+        assertEquals("at 2026-11-18 14:51:07 UTC", ReportSender.crashTime(1_795_013_467_000L))
+    }
+
     @Test fun crashTextLosesPaths() {
         val s = ReportSender.scrub("FileNotFoundException: /storage/emulated/0/ROMs/My Game.z64 and content://com.android.externalstorage/tree/x")
         assertFalse(s.contains("emulated")); assertFalse(s.contains("content://"))
