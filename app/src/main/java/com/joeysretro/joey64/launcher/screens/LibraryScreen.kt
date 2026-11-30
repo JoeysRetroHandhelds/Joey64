@@ -619,14 +619,25 @@ private fun OfflinePopup(onOk: () -> Unit) {
  */
 @Composable
 internal fun CarryOnPopup(ask: LibraryModel.AskContinue, model: LibraryModel, onAnswer: (Int?, Boolean) -> Unit) {
+    val cover by com.joeysretro.joey64.launcher.boxart.rememberCover(model.cover(ask.game))
+    PickStartPopup(ask.game.title, ask.states, ask.focus, cover, onAnswer)
+}
+
+/**
+ * [CarryOnPopup]'s drawing, shared with the game screen (Joey 2026-11-30: Continue on Play's Ask "asks in joey64 for all
+ * scenarios", a start from another launcher too): [title] the game's, [states] as `carryOnStates` gives them, [focus] the
+ * row to land on (null: the first), [cover] for Start fresh (null: an empty box).
+ */
+@Composable
+internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey64.states.GameStates.SlotFile>, focus: Int?,
+                            cover: androidx.compose.ui.graphics.ImageBitmap?, onAnswer: (Int?, Boolean) -> Unit) {
     val c = JoeyTheme.colors
     val now = remember { System.currentTimeMillis() }
-    val landOn = ask.focus?.takeIf { f -> ask.states.any { it.slot == f } } ?: ask.states.first().slot
+    val landOn = focus?.takeIf { f -> states.any { it.slot == f } } ?: states.first().slot
     var focused by remember { mutableStateOf(landOn) }
-    val pictures = remember(ask) {
-        ask.states.associate { s -> s.slot to s.picture?.let { p -> android.graphics.BitmapFactory.decodeByteArray(p, 0, p.size)?.asImageBitmap() } }
+    val pictures = remember(states) {
+        states.associate { s -> s.slot to s.picture?.let { p -> android.graphics.BitmapFactory.decodeByteArray(p, 0, p.size)?.asImageBitmap() } }
     }
-    val cover by com.joeysretro.joey64.launcher.boxart.rememberCover(model.cover(ask.game))
     val canAlways = focused == com.joeysretro.joey64.states.StateSlots.AUTO || focused == FRESH
     val narrow = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings
     fun name(slot: Int) = if (slot == com.joeysretro.joey64.states.StateSlots.AUTO) "Auto save state" else com.joeysretro.joey64.states.StateSlots.label(slot)
@@ -641,11 +652,11 @@ internal fun CarryOnPopup(ask: LibraryModel.AskContinue, model: LibraryModel, on
         onPadButton = { key -> if (key == android.view.KeyEvent.KEYCODE_BUTTON_Y && canAlways) onAnswer(focused, true) },
     ) {
         Column {
-            PopupTitle(com.joeysretro.joey64.launcher.components.gameName(ask.game.title), "Pick where to start. Your in-game save is the same whichever you pick.")
+            PopupTitle(com.joeysretro.joey64.launcher.components.gameName(gameTitle), "Pick where to start. Your in-game save is the same whichever you pick.")
             Row(Modifier.padding(horizontal = 10.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Column(Modifier.weight(if (narrow) 1f else 0.46f).verticalScroll(rememberScrollState())) {
                     var lastGroup = ""
-                    for (s in ask.states) {
+                    for (s in states) {
                         val group = when {
                             s.slot == com.joeysretro.joey64.states.StateSlots.AUTO -> ""
                             com.joeysretro.joey64.states.StateSlots.isAuto(s.slot) -> "OLDER AUTO SAVE STATES"
@@ -672,7 +683,7 @@ internal fun CarryOnPopup(ask: LibraryModel.AskContinue, model: LibraryModel, on
                             contentScale = if (focused == FRESH) ContentScale.Fit else ContentScale.Crop,
                             modifier = if (focused == FRESH) Modifier.fillMaxSize().padding(24.dp) else Modifier.fillMaxSize())
                     }
-                    val at = ask.states.firstOrNull { it.slot == focused }?.savedAt
+                    val at = states.firstOrNull { it.slot == focused }?.savedAt
                     Text(if (focused == FRESH) "Start fresh" else name(focused), style = JoeyTheme.type.rowBold, color = c.text, modifier = Modifier.padding(top = 8.dp))
                     Text(if (focused == FRESH) "The game starts as if you just turned it on. Your save states stay where they are." else at?.let(::date).orEmpty(),
                         // Two lines kept for it whichever row has focus, so the popup doesn't grow on Start fresh (Thor 2026-11-12).

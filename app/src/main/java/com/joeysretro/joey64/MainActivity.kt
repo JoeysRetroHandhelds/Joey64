@@ -2017,7 +2017,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // or the game stays black behind the menu until Resume (Thor 2026-11-08). Running, the next frame does.
         if (started) { NativeBridge.showAgain(); return }
         prepared?.let { launchGame(it); return }
-        if (preparing) return
+        if (preparing || pickingStart) return
+        if (outsideStart && !outsideChecked) { checkOutsideStart(); return }
+        beginStart()
+    }
+
+    /** The start once the state to load is known: the held picture, then [prepareGame] off the main thread. */
+    private fun beginStart() {
+        if (preparing || prepared != null) return
         showHeldPicture()
         // The file work before a game loads (unpacking the ROM, the 64DD BIOS, a picked data folder's saves, the
         // save backups: a 64DD disk save is 64.9 MB) runs off the main thread (code audit 2, finding 1).
@@ -2071,15 +2078,88 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * the state isn't loaded and the game starts fresh in Hardcore (approved 2026-11-04). A state the user picked
      * ([EXTRA_CASUAL_STATE], "Play from here in Casual") loads and the play is Casual.
      */
-    private val hardcoreFresh: Boolean by lazy {
-        val which = launcherString(EXTRA_LOAD_STATE)
+    private val hardcoreFresh: Boolean get() = run {
+        val which = askedLoad()
         (which == STATE_AUTO || which == STATE_RECOVERY) && !launcherBool(EXTRA_CASUAL_STATE) &&
             com.joeysretro.joey64.achievements.RaHardcore.wanted(this) &&
             android.system.Os.getenv("N64_NETPLAY") == null && android.system.Os.getenv("N64_NETPLAY_SERVE") == null
     }
 
-    /** The state this start loads: the launcher's, unless Hardcore starts the game fresh ([hardcoreFresh]). */
-    private fun startLoad(): String? = if (hardcoreFresh || roomPlay) null else launcherString(EXTRA_LOAD_STATE)
+    /** The state this start asks for: the launcher's, or the one Continue on Play gave a start from another app ([outsideLoad]). */
+    private fun askedLoad(): String? = launcherString(EXTRA_LOAD_STATE) ?: outsideLoad
+
+    /** The state this start loads: the one asked for, unless Hardcore starts the game fresh ([hardcoreFresh]). */
+    private fun startLoad(): String? = if (hardcoreFresh || roomPlay) null else askedLoad()
+
+    /**
+     * Continue on Play for a start from another app (Joey 2026-11-30: "Always - loads a state from joey64 or any frontend,
+     * never - always starts fresh from joey64 or any frontend, ask - asks in joey64 for all scenarios"): a ROM another app
+     * sent (Cocoon, ES-DE, Daijisho...), not through Joey64's own [GAME_START]. The state is always this game's own,
+     * picked here, never one the other app names (its launcher extras are still dropped).
+     */
+    private val outsideStart: Boolean get() = intent?.component?.className != GAME_START && intent?.data != null &&
+        intent?.getStringExtra(EXTRA_LOAD_STATE) == null
+    /** The state Continue on Play (or its Ask popup) picked for an [outsideStart]: STATE_AUTO, "slot:<n>" or null (fresh). */
+    private var outsideLoad: String? = null
+    /** "Play will always ..." after Y on the outside start's popup, shown as the game opens (as the launcher's EXTRA_PLAY_NOTE). */
+    private var outsideNote: String? = null
+    /** Continue on Play was looked at for this [outsideStart]. */
+    private var outsideChecked = false
+    /** The Ask popup is up: the game waits for its answer. */
+    private var pickingStart = false
+
+    /** On an [outsideStart]: Settings › Saves › Continue on Play, as the library's Play does (LibraryModel.playAsked). */
+    private fun checkOutsideStart() {
+        outsideChecked = true
+        pickingStart = true
+        gameIo.execute {
+            val how = com.joeysretro.joey64.saves.SavesStore(this).read().continueOnPlay
+            val name = earlySaveName()?.takeIf { it.isNotEmpty() }
+            val states = if (how == com.joeysretro.joey64.saves.ContinueOnPlay.Never || name == null) emptyList()
+                else try { com.joeysretro.joey64.launcher.carryOnStates(GameStates(this, name).slotFiles()) }
+                    catch (e: Exception) { JLog.w(TAG, "Continue on Play: can't read the states: $e"); emptyList() }
+            runOnUiThread {
+                if (destroyed) return@runOnUiThread
+                when {
+                    states.isEmpty() -> JLog.i(TAG, "Continue on Play (${how.name}), start from another app: no state, the game starts fresh")
+                    how == com.joeysretro.joey64.saves.ContinueOnPlay.Always -> {
+                        outsideLoad = if (states.any { it.slot == StateSlots.AUTO }) STATE_AUTO else null
+                        JLog.i(TAG, "Continue on Play (Always), start from another app: ${outsideLoad ?: "no auto save state, fresh"}")
+                    }
+                    else -> {
+                        JLog.i(TAG, "Continue on Play (Ask), start from another app: Pick where to start, ${states.size} states")
+                        val o = overlay ?: com.joeysretro.joey64.GameOverlay(this, pauseActions).also { overlay = it }
+                        o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.PickStart(launcherString(EXTRA_TITLE) ?: name!!, states)
+                        return@runOnUiThread
+                    }
+                }
+                pickingStart = false
+                if (surfaceUp && !started) beginStart()
+            }
+        }
+    }
+
+    /** The Ask popup's answer for an [outsideStart]: a slot, FRESH, or null (B: the game screen closes, back to that app). */
+    private fun outsidePicked(slot: Int?, always: Boolean) {
+        if (!pickingStart) return
+        overlay?.screen = null
+        if (slot == null) { JLog.i(TAG, "Continue on Play: Pick where to start closed, nothing starts"); pickingStart = false; finish(); return }
+        if (always) {
+            val store = com.joeysretro.joey64.saves.SavesStore(this)
+            val to = if (slot == com.joeysretro.joey64.launcher.FRESH) com.joeysretro.joey64.saves.ContinueOnPlay.Never else com.joeysretro.joey64.saves.ContinueOnPlay.Always
+            store.save(store.read().copy(continueOnPlay = to))
+            JLog.i(TAG, "Continue on Play set to ${to.name} from the game screen's popup")
+            outsideNote = if (slot == com.joeysretro.joey64.launcher.FRESH) "Play will always start fresh." else "Play will always go on from the auto save state."
+        }
+        outsideLoad = when (slot) {
+            com.joeysretro.joey64.launcher.FRESH -> null
+            StateSlots.AUTO -> STATE_AUTO
+            else -> STATE_SLOT + slot
+        }
+        JLog.i(TAG, "Continue on Play: picked ${outsideLoad ?: "start fresh"}")
+        pickingStart = false
+        if (surfaceUp && !started) beginStart()
+    }
 
     /** Hardcore's pop-ups for this start (cheats left off, Continue starting fresh), shown once the game is up. */
     private val hardcoreStartPops = java.util.concurrent.CopyOnWriteArrayList<InGamePopup>()
@@ -2350,7 +2430,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val st = GameStates(this, saveName)
         states = st
         val givenTitle = launcherString(EXTRA_TITLE)
-        overlay = GameOverlay(this, pauseActions).also {
+        overlay = (overlay ?: GameOverlay(this, pauseActions)).also {
             it.title = givenTitle ?: saveName
             it.saveSlotName = slotName(currentSlot())
             it.onScreen = onScreen
@@ -2362,7 +2442,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         for (p in hardcoreStartPops) overlay?.show(p)
         hardcoreStartPops.clear()
         // "Play will always ... Change it in Settings › Saves." (approved E4 screens 5-6), once, as the game opens.
-        launcherString(EXTRA_PLAY_NOTE)?.let { pop("playnote", InGamePopup.Kind.PlayNote, "Continue on Play", it, "Change it in Settings › Saves.") }
+        (launcherString(EXTRA_PLAY_NOTE) ?: outsideNote)?.let { pop("playnote", InGamePopup.Kind.PlayNote, "Continue on Play", it, "Change it in Settings › Saves.") }
         noSticksNote()
         // No touchscreen (a TV): no touch controls (Android TV mockup 2026-11-09, screen 7).
         if (com.joeysretro.joey64.launcher.layout.Tv.hasTouch(this)) touch = com.joeysretro.joey64.touch.TouchLayer(this, touchHost)
@@ -2686,6 +2766,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
 
     private val pauseActions = object : com.joeysretro.joey64.launcher.ingame.PauseActions {
+        override fun pickStartAnswered(slot: Int?, always: Boolean) = outsidePicked(slot, always)
         override fun resume() { if (!askRestart()) closeMenu() }
         override fun openGameSettings() {
             val st = states ?: return

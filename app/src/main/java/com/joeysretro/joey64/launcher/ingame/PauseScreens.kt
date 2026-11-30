@@ -94,6 +94,13 @@ sealed interface PauseScreen {
     /** Not enough space to save (screen 5): [text] says what wasn't saved and how much room there is. OK goes back to the game. */
     data class NoSpace(val text: String) : PauseScreen
     /**
+     * Continue on Play's Ask for a start from another launcher (Joey 2026-11-30: "ask - asks in joey64 for all scenarios"):
+     * the library's "Pick where to start" (approved E4) over the game screen before the game starts. [cover] is the game's
+     * box art when Joey64 has it.
+     */
+    data class PickStart(val gameTitle: String, val states: List<com.joeysretro.joey64.states.GameStates.SlotFile>,
+                         val cover: java.io.File? = null) : PauseScreen
+    /**
      * Netplay (approved mockup 2026-11-10, screen 1): [player]'s pause menu has the game stopped for everyone. No buttons;
      * it goes by itself when they're back. B opens this player's own menu.
      */
@@ -162,6 +169,8 @@ data class SlotView(val slot: Int, val name: String, val savedAt: Long?, val pic
 
 /** What the pause menu and the slot picker do. */
 interface PauseActions {
+    /** [PauseScreen.PickStart]'s answer: a slot, FRESH, or null (B: nothing starts); [always] = Y, Always do this. */
+    fun pickStartAnswered(slot: Int?, always: Boolean) {}
     fun resume()
     fun openSave()
     fun openLoad()
@@ -287,6 +296,11 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
         }
         return
     }
+    if (screen is PauseScreen.PickStart) {
+        val cover by com.joeysretro.joey64.launcher.boxart.rememberCover(screen.cover)
+        com.joeysretro.joey64.launcher.screens.PickStartPopup(screen.gameTitle, screen.states, null, cover) { slot, always -> actions.pickStartAnswered(slot, always) }
+        return
+    }
     if (screen is PauseScreen.NoSpace) {
         JoeyDialog(onDismiss = { actions.closeNoSpace() }, hints = listOf(Hint("A", "OK"), Hint("B", "Back to game")), width = 470.dp) {
             Column {
@@ -400,7 +414,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
             }
             is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn,
             is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
-            is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn -> {}
+            is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart -> {}
         }
     }
 }
