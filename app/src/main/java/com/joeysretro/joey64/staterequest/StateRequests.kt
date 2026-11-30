@@ -229,8 +229,10 @@ object StateRequests {
         // after (Thor 2026-11-12, the first end-to-end run asked nothing). The host renames meta.json into place when
         // the session ends, so this waits for that rename (a FileObserver, no polling), 5 s at most: a game that
         // crashed never writes one, and then nothing is asked.
+        // A ring with no meta.json yet (no state taken: under a minute of play) waits too: deleting its folder below
+        // while the host was still ending made its last meta.json write fail (player report 210, 2026-11-30).
         var ring = ringOf(ctx, md5)
-        if (ring != null && ring.quitAt <= 0) ring = awaitQuit(ctx, md5) ?: ring
+        if (ring?.let { it.quitAt <= 0 } ?: ringDir(ctx, md5).isDirectory) ring = awaitQuit(ctx, md5) ?: ring
         val ask = decide(md5, wanted, prefsOf(ctx, wanted), ring)
         JLog.i(TAG, "state request for $md5: ${if (ask == null) "nothing to ask" else "ask (${ask.wanted.kind}, ${ask.state.path})"}")
         // Nothing to ask: its ring is no use (code audit 4, C-M1).
