@@ -48,4 +48,26 @@ class ImportTextTest {
         assertEquals("2 Nov 2025", ImportText.date(at(2025, 11, 2, 21, 40), now, zone, true, false, Locale.UK))
         assertEquals("Today, 2:02 PM", ImportText.date(at(2026, 11, 6, 14, 2), now, zone, false, false, Locale.US))
     }
+
+    /** The import-again card (approved fzagain mockup 2026-11-30). */
+    @Test fun fzAgainCard() {
+        val zone = java.time.ZoneId.of("America/Denver")
+        val nov28 = java.time.ZonedDateTime.of(2026, 11, 28, 23, 30, 0, 0, zone).toInstant().toEpochMilli()
+        assertEquals("Nov\u00A028", ImportText.day(nov28, zone, java.util.Locale.US))   // never wraps between month and day
+        assertEquals("Already in Joey64: 1 save and 3 save states from your last import", ImportText.alreadyIn(1, 3))
+        assertEquals("Joey64 now also copies the in-game saves and save state slots M64Plus FZ keeps loose in its GameData folder. " +
+            "Your import on Nov 28 may have missed them. Pick FZ's folder again to copy them.", ImportText.fzAgain("Nov 28"))
+    }
+
+    @Test fun playedAndKept() {
+        assertEquals("under 1 min played", ImportText.played(40))
+        assertEquals("2 min played", ImportText.played(150))
+        assertEquals("1 h played", ImportText.played(3600))
+        assertEquals("3 h 20 min played", ImportText.played(12_000))
+        assertEquals("Kept Joey64's own for Banjo-Kazooie (USA) (save state), Conker's Bad Fur Day (Europe) (save, save state)",
+            ImportText.keptFor(listOf("Conker's Bad Fur Day (Europe)" to DataKind.Saves, "Banjo-Kazooie (USA)" to DataKind.States,
+                "Conker's Bad Fur Day (Europe)" to DataKind.States)))
+        assertEquals("Kept Joey64's own for Yoshi's Story (USA) (2 save states)",
+            ImportText.keptFor(listOf("Yoshi's Story (USA)" to DataKind.States, "Yoshi's Story (USA)" to DataKind.States)))
+    }
 }

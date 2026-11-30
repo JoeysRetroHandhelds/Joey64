@@ -36,7 +36,15 @@ data class FzItem(val game: FzGame, val saveName: String, val kind: DataKind, va
     val modified get() = if (kind == DataKind.Saves) game.saveModified else game.states.first { it.slot == slot }.modified
 }
 
-data class FzClash(val item: FzItem, val ours: SpaceEntry)
+/**
+ * [playedSeconds]: how long the game has been played in Joey64. The popup starts on FZ's file when it is the newer one, or
+ * when Joey64's comes from a short play (under [FzImport.LITTLE_PLAY_S]): a test play's file is always the newer one
+ * (approved fzclash mockup 2026-11-30, a Retroid Duo player whose import kept those). No play at all (a file from
+ * RetroArch's import, say) keeps the newer-file rule.
+ */
+data class FzClash(val item: FzItem, val ours: SpaceEntry, val playedSeconds: Long = 0) {
+    val fzFirst get() = item.modified > ours.modified || playedSeconds in 1 until FzImport.LITTLE_PLAY_S
+}
 
 /** [notInLibrary]: FZ games whose MD5 no library game has, named on the Found page and left out. */
 data class FzPlan(val toCopy: List<FzItem>, val alreadyThere: List<FzItem>, val clashes: List<FzClash>, val notInLibrary: List<FzGame>) {
@@ -58,6 +66,8 @@ object FzImport {
     private val SLOT = Regex("""\.st(\d)$""", RegexOption.IGNORE_CASE)
     private const val AUTO = ".v2.sav"
     private const val COMPLETE = ".complete"
+    /** Under this much play in Joey64 a clash starts on FZ's file ([FzClash.fzFirst]). */
+    const val LITTLE_PLAY_S = 600L
 
     /**
      * Reads FZ's GameData. Each game's folder has SramData (in-game saves), SlotSaves and AutoSaves; with FZ's Settings ›
@@ -161,8 +171,11 @@ object FzImport {
     fun goodNames(lines: Sequence<String>): Map<String, List<String>> = lines.filter { it.isNotBlank() && !it.startsWith("#") }
         .mapNotNull { l -> l.split('\t').takeIf { it.size >= 2 && it[0].length == 32 }?.let { it[0].uppercase() to it.drop(1) } }.toMap()
 
-    /** Sorts what [found] has against the library ([saveNames]: ROM MD5 upper case to save name) and Joey64's data folder [joey]. */
-    fun plan(fz: FileSpace, found: FzFound, saveNames: Map<String, String>, joey: FileSpace): FzPlan {
+    /**
+     * Sorts what [found] has against the library ([saveNames]: ROM MD5 upper case to save name) and Joey64's data folder
+     * [joey]. [playSeconds]: ROM MD5 upper case to the game's play time in Joey64, for the clashes.
+     */
+    fun plan(fz: FileSpace, found: FzFound, saveNames: Map<String, String>, joey: FileSpace, playSeconds: Map<String, Long> = emptyMap()): FzPlan {
         val space = fz as? ReadOnlySpace ?: ReadOnlySpace(fz)
         val toCopy = ArrayList<FzItem>()
         val already = ArrayList<FzItem>()
@@ -179,7 +192,7 @@ object FzImport {
                 when {
                     ours == null -> toCopy += item
                     same(space, joey, item) -> already += item
-                    else -> clashes += FzClash(item, ours)
+                    else -> clashes += FzClash(item, ours, playSeconds[g.md5] ?: 0)
                 }
             }
         }

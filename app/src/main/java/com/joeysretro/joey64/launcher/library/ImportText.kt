@@ -48,6 +48,39 @@ object ImportText {
     fun useTheirs(kind: DataKind) = "Use RetroArch's ${noun(kind)}"
     fun doTheSame(others: Int) = "Do the same for the other $others"
 
+    /** The import-again card's text (approved fzagain mockup 2026-11-30): [lastImport] the last import's day, "Nov 28". */
+    fun fzAgain(lastImport: String) = "Joey64 now also copies the in-game saves and save state slots M64Plus FZ keeps loose in its " +
+        "GameData folder. Your import on $lastImport may have missed them. Pick FZ's folder again to copy them."
+
+    /** The Found page's grey line (approved fzagain mockup 2026-11-30): "Already in Joey64: 3 save states from your last import". */
+    fun alreadyIn(saves: Int, states: Int) = "Already in Joey64: " + counts(saves, states) + " from your last import"
+
+    const val FZ_AGAIN_LATER = "You can do this later in Settings › Saves › Import from M64Plus FZ."
+
+    /** A day as the card says it: "Nov 28". */
+    fun day(millis: Long, zone: java.time.ZoneId, locale: java.util.Locale = java.util.Locale.getDefault()): String =
+        java.time.format.DateTimeFormatter.ofPattern("MMM d", locale).format(java.time.Instant.ofEpochMilli(millis).atZone(zone)).replace(' ', '\u00A0')
+
+    /** The game's play time in Joey64 on the FZ clash popup (approved fzclash mockup 2026-11-30): "2 min played", "3 h 20 min played". */
+    fun played(seconds: Long): String {
+        val m = seconds / 60
+        return when {
+            m < 1 -> "under 1 min played"
+            m < 60 -> "$m min played"
+            m % 60 == 0L -> "${m / 60} h played"
+            else -> "${m / 60} h ${m % 60} min played"
+        }
+    }
+
+    /** The FZ Done page's box: "Kept Joey64's own for Banjo-Kazooie (USA) (save state), Conker's Bad Fur Day (Europe) (save, save state)". */
+    fun keptFor(kept: List<Pair<String, DataKind>>): String =
+        "Kept Joey64's own for " + kept.groupBy({ it.first }, { it.second }).toSortedMap(String.CASE_INSENSITIVE_ORDER).entries
+            .joinToString(", ") { (game, kinds) ->
+                val states = kinds.count { it == DataKind.States }
+                game + " (" + listOfNotNull(if (DataKind.Saves in kinds) "save" else null,
+                    if (states == 1) "save state" else if (states > 1) "$states save states" else null).joinToString(", ") + ")"
+            }
+
     private fun noun(kind: DataKind) = if (kind == DataKind.States) "save state" else "save"
 
     /** "Today, 14:02", "2 Nov, 21:40", "2 Nov 2025" (another year), plus " · newer" on the newer file. */

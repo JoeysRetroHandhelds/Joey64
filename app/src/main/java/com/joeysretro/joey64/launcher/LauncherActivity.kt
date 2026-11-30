@@ -307,6 +307,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             var importAgain by remember { mutableStateOf(false) }
             // Settings › Saves › Import from M64Plus FZ (approved mockup 2026-11-13 screen 7), and the first run's FZ pages.
             var fzAgain by remember { mutableStateOf(false) }
+            var fzPickNow by remember { mutableStateOf(false) }
             var fzFirst by remember { mutableStateOf(false) }
             var fromFz by remember { mutableStateOf(false) }
             // First run, Back on the data folder step: the ROMs step again with the folders in use.
@@ -466,7 +467,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                 !s.setupDone -> com.joeysretro.joey64.launcher.screens.RaSetupStep { scope.launch { store.setSetupDone() } }
                                 fzAgain -> {
                                     androidx.activity.compose.BackHandler { fzAgain = false }
-                                    com.joeysretro.joey64.launcher.screens.FzImportScreen(fzModel, s.dataFolder, firstRun = false, onBack = { fzAgain = false }) { fzAgain = false }
+                                    com.joeysretro.joey64.launcher.screens.FzImportScreen(fzModel, s.dataFolder, firstRun = false, pickAtOnce = fzPickNow,
+                                        onBack = { fzAgain = false; fzPickNow = false }) { fzAgain = false; fzPickNow = false }
                                 }
                                 importAgain -> {
                                     androidx.activity.compose.BackHandler { importAgain = false }
@@ -515,7 +517,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                     landing.arm()
                                 }
                                 place == RailPlace.Netplay -> com.joeysretro.joey64.launcher.screens.NetplayScreen(model, onHints = { settingsHints = it }) { backFromPage() }
-                                else -> LibraryScreen(model, updateAsking = updates.prompt.collectAsStateWithLifecycle().value != null) { place = RailPlace.Search }
+                                else -> LibraryScreen(model, updateAsking = updates.prompt.collectAsStateWithLifecycle().value != null,
+                                    onFzAgain = { fzModel.restart(); fzPickNow = true; fzAgain = true }) { place = RailPlace.Search }
                             }
                         }
                         // B on a game's page that goes back to its options (A8): the page's last picture until they've drawn.

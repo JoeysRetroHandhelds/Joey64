@@ -103,7 +103,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
  * and is blue when it isn't All games; A opens [ShowPopup]. Y opens Search ([onSearch]).
  */
 @Composable
-fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onSearch: () -> Unit) {
+fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain: () -> Unit = {}, onSearch: () -> Unit) {
     // Settings › Library's order, regions and one version per game (approved 2026-11-08); hidden games left out.
     val games by model.shown.collectAsStateWithLifecycle()
     val reading by model.reading.collectAsStateWithLifecycle()
@@ -155,6 +155,17 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onSearch: 
     val askState = model.askState.collectAsStateWithLifecycle().value
     if (askState != null && !askingSomething && !model.askReports.collectAsStateWithLifecycle().value)
         StateRequestPopup(askState, model, model::stateAnswered)
+    // Once, for an install whose last FZ import ran before FZ's flat layout was read (approved fzagain mockup 2026-11-30):
+    // after reports' question and the state request, never over another.
+    var fzAgainAt by remember { mutableStateOf(com.joeysretro.joey64.launcher.FzImportModel.askAgainAt(context)) }
+    fzAgainAt?.let { at ->
+        if (askState == null && !askingSomething && !model.askReports.collectAsStateWithLifecycle().value)
+            FzAgainPopup(at) { go ->
+                com.joeysretro.joey64.launcher.FzImportModel.againAnswered(context, go)
+                fzAgainAt = null
+                if (go) onFzAgain()
+            }
+    }
     NeedsBiosPopup(model) { context.startActivity(it) }
     NeedsCartPopup(model) { context.startActivity(it) }
     StartFailedPopup(model)

@@ -34,8 +34,11 @@ sealed interface FzStep {
     data object Looking : FzStep
     data class Found(val tree: Uri, val place: String, val folders: List<String>, val found: FzFound, val plan: FzPlan) : FzStep
     data class Copying(val saves: Int, val states: Int, val progress: Progress) : FzStep
-    /** [saves], [states]: FZ's now in Joey64 (written, or the same already there); [kept]: clashes left as Joey64 had them. */
-    data class Done(val saves: Int, val states: Int, val kept: Int, val failed: Int) : FzStep
+    /**
+     * [saves], [states]: FZ's now in Joey64 (written, or the same already there); [kept]: clashes left as Joey64 had them,
+     * [keptItems] those clashes (the Done page names their games).
+     */
+    data class Done(val saves: Int, val states: Int, val kept: Int, val failed: Int, val keptItems: List<FzItem> = emptyList()) : FzStep
 }
 
 /** Import from M64Plus FZ ([FzImport]): reads FZ's game data folder, writes into Joey64's data folder. */
@@ -67,7 +70,8 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
                     val found = FzImport.find(fz, fzNames(app))
                     if (found.unmatched.isNotEmpty()) JLog.i(TAG, "loose FZ files for no game: ${found.unmatched.take(20).joinToString()}" +
                         if (found.unmatched.size > 20) " and ${found.unmatched.size - 20} more" else "")
-                    val plan = FzImport.plan(fz, found, saveNames(app, found.games.map { it.md5 }.toSet()), DataFolder.of(app, dataFolder).space)
+                    val md5s = found.games.map { it.md5 }.toSet()
+                    val plan = FzImport.plan(fz, found, saveNames(app, md5s), DataFolder.of(app, dataFolder).space, playSeconds(app, md5s))
                     JLog.i(TAG, "found ${found.games.size} FZ games in ${android.os.SystemClock.elapsedRealtime() - t0} ms (root ${found.root}): " +
                         "${plan.saves} saves, ${plan.states} states for the library; ${plan.toCopy.size} new, ${plan.alreadyThere.size} already there, " +
                         "${plan.clashes.size} clashes, ${plan.notInLibrary.size} games not in the library")
@@ -96,6 +100,11 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
             name?.let { g.md5.uppercase() to it }
         }.toMap()
     }
+
+    /** ROM MD5 (upper case) to the game's play time in Joey64, for the clash popup's focus ([com.joeysretro.joey64.launcher.library.FzClash.fzFirst]). */
+    private fun playSeconds(app: Application, md5s: Set<String>): Map<String, Long> =
+        LibraryDb.get(app).libraryGames().filter { it.md5.uppercase() in md5s }
+            .groupBy({ it.md5.uppercase() }, { it.playSeconds }).mapValues { (_, l) -> l.max() }
 
     /** Writes what [f] found. [useFz]: the clashes answered "Use M64Plus FZ's"; the rest keep Joey64's. */
     fun copy(f: FzStep.Found, useFz: Set<FzItem>, dataFolder: String?) {
@@ -132,12 +141,14 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
                 }
                 saves += f.plan.alreadyThere.count { it.kind == DataKind.Saves }
                 states += f.plan.alreadyThere.count { it.kind == DataKind.States }
-                val kept = f.plan.clashes.size - replace.size
+                val keptItems = f.plan.clashes.map { it.item }.filterNot { it in replace }
+                val kept = keptItems.size
                 JLog.i(TAG, "copied in ${android.os.SystemClock.elapsedRealtime() - t0} ms: $saves saves, $states states in Joey64, $failed failed, " +
                     "${replace.size} replaced, $kept kept")
                 app.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit()
-                    .putLong("at", System.currentTimeMillis()).putInt("saves", saves).putInt("states", states).apply()
-                FzStep.Done(saves, states, kept, failed)
+                    .putLong("at", System.currentTimeMillis()).putInt("saves", saves).putInt("states", states)
+                    .putBoolean(FLAT, true).apply()
+                FzStep.Done(saves, states, kept, failed, keptItems)
             }
         }
     }
@@ -148,6 +159,25 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
     companion object {
         private const val TAG = "Joey64FzImport"
         private const val PREFS = "fz_import"
+        /** Set by every import since FZ's flat layout is read (joey64 a486976); an import without it may have missed files. */
+        private const val FLAT = "flat"
+        private const val AGAIN_ASKED = "again_asked"
+
+        /**
+         * When the last import ran, if it ran before the import read FZ's flat layout and the import-again card hasn't been
+         * answered (approved fzagain mockup 2026-11-30, joey64-notes docs/img/fzagain.png); else null.
+         */
+        fun askAgainAt(context: android.content.Context): Long? {
+            val p = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            val at = p.getLong("at", 0L)
+            return at.takeIf { it > 0 && !p.getBoolean(FLAT, false) && !p.getBoolean(AGAIN_ASKED, false) }
+        }
+
+        /** The card is asked once: either answer. */
+        fun againAnswered(context: android.content.Context, go: Boolean) {
+            context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean(AGAIN_ASKED, true).apply()
+            JLog.i(TAG, "import-again card: " + if (go) "Choose FZ folder" else "Not now")
+        }
 
         fun lastImport(context: android.content.Context): LastImport? {
             val p = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)

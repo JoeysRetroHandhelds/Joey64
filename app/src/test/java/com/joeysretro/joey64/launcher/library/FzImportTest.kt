@@ -185,6 +185,26 @@ class FzImportTest {
         assertTrue((FzSaves.MEMPAK_AT until FzSaves.SRM_SIZE).all { now[it] == 3.toByte() })
     }
 
+    /** Approved fzclash mockup 2026-11-30: a test play's newer file doesn't win the popup's focus. */
+    @Test fun aClashStartsOnFzsFileAfterALittlePlayHere() {
+        val fz = DirSpace(fzFolder())
+        val joeyDir = tmp.newFolder("joey")
+        put(joeyDir, "saves/Diddy Kong Racing (USA) (En,Fr).srm", ByteArray(FzSaves.SRM_SIZE) { 3 }, modified = 1_800_000_000_000L)
+        val joey = DirSpace(joeyDir)
+        val md5 = FzImport.plan(fz, FzImport.find(fz), names, joey).clashes.single().item.game.md5
+        fun clash(played: Long?) = FzImport.plan(fz, FzImport.find(fz), names, joey,
+            if (played == null) emptyMap() else mapOf(md5 to played)).clashes.single()
+        assertTrue(clash(120).fzFirst)                                  // 2 min played: FZ's
+        assertTrue(clash(FzImport.LITTLE_PLAY_S - 1).fzFirst)
+        assertFalse(clash(FzImport.LITTLE_PLAY_S).fzFirst)              // 10 min: the newer file, Joey64's
+        assertFalse(clash(12_000).fzFirst)
+        assertFalse(clash(null).fzFirst)                                // never played here (an imported file): the newer one
+        assertEquals(120L, clash(120).playedSeconds)
+        // FZ's newer: FZ's whatever the play time.
+        File(joeyDir, "saves/Diddy Kong Racing (USA) (En,Fr).srm").setLastModified(1_600_000_000_000L)
+        assertTrue(clash(12_000).fzFirst)
+    }
+
     @Test fun aStateOurCoreCantReadIsNotWritten() {
         val fzDir = tmp.newFolder("fz")
         put(fzDir, "Banjo-Kazooie (U) $bk/SlotSaves/b.st0", "not gzip".toByteArray())
