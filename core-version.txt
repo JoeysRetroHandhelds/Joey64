@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 072fae1801b1d3e9a96d35aca59af22809f4ad25 2026-11-30 11:03:06 -0600 DPC_END: the DP bit is cleared for the list and a pending one put back after, so only this li
+commit: 6d26462c33d713319745b3899c899ca070ec4ffe 2026-11-30 16:13:57 -0600 Transfer Pak with no Game Boy cartridge reads 0x40 (not inserted) at 0xB000, as cen64 and ups
 uncommitted: none
-built: 2026-11-30 11:03
-md5: a2e576125f30dfdc2dfd3d3ac6298d6e
+built: 2026-11-30 16:04
+md5: 2292461e12155222765c3595409d1193
