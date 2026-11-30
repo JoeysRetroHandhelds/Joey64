@@ -24,10 +24,13 @@ import java.io.IOException
  */
 object StateRequests {
     private const val TAG = "Joey64StateReq"
-    /** Five minutes of counted play (Joey 2026-11-12, "Yes, add them"). */
-    const val MIN_PLAY_SECONDS = 5 * 60L
-    /** A state at least this long before the quit: not the pause menu moment (queue.md). */
-    const val BEFORE_QUIT_MS = 2 * 60_000L
+    /** Three minutes of counted play (Joey 2026-11-29, "Yes, lower it": five minutes let 2 of 470 reported plays
+     *  through, median play 75 s; Joey 2026-11-12 had five). */
+    const val MIN_PLAY_SECONDS = 3 * 60L
+    /** A gameplay state taken after this much counted play, past most start menus (it was [MIN_PLAY_SECONDS]). */
+    const val MIN_STATE_PLAY_SECONDS = 2 * 60L
+    /** A state at least this long before the quit: not the pause menu moment (queue.md; 2 minutes until 2026-11-29). */
+    const val BEFORE_QUIT_MS = 60_000L
 
     enum class Kind {
         /** A gameplay state (the widescreen finder): needs the 3D check. */
@@ -93,14 +96,14 @@ object StateRequests {
 
     /**
      * The state to send for [kind] from [ring]: the newest taken at least [BEFORE_QUIT_MS] before the quit, and for a
-     * gameplay state one with a 3D scene taken after [MIN_PLAY_SECONDS] of play (the 3D check alone passes a title drawn
+     * gameplay state one with a 3D scene taken after [MIN_STATE_PLAY_SECONDS] of play (the 3D check alone passes a title drawn
      * in 3D: Batman's did, host side 2026-11-12). A problem state may be any of them, newest first. Null: none passes.
      */
     fun pick(ring: Ring, kind: Kind): RingEntry? {
         if (ring.quitAt <= 0) return null  // no quitAt: the session didn't end cleanly (meta.json is written at the end)
         val early = ring.entries.filter { it.takenAt <= ring.quitAt - BEFORE_QUIT_MS }.sortedByDescending { it.takenAt }
         return when (kind) {
-            Kind.Gameplay -> early.firstOrNull { it.drew3d && it.playAt >= MIN_PLAY_SECONDS }
+            Kind.Gameplay -> early.firstOrNull { it.drew3d && it.playAt >= MIN_STATE_PLAY_SECONDS }
             Kind.Problem -> early.firstOrNull() ?: ring.entries.maxByOrNull { it.takenAt }
         }
     }

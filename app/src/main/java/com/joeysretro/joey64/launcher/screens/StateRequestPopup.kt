@@ -116,7 +116,7 @@ internal fun fromLine(ask: StateRequests.Ask): String {
 
 private fun panelText(a: Answer, ask: StateRequests.Ask, title: String) = when (a) {
     Answer.Yes -> whyLine(ask)
-    Answer.No -> "Nothing is sent. If you play this game again for 5 minutes or more, we may ask once more."
+    Answer.No -> "Nothing is sent. If you play this game again for 3 minutes or more, we may ask once more."
     Answer.NotThisGame -> "Nothing is sent, and Joey64 won't ask about $title again. Other games may still ask."
     Answer.Never -> "Nothing is sent, and Joey64 won't ask for a save state of any game again. You can turn it back on in " +
         "Settings › About › Ask for save states."

@@ -53,20 +53,26 @@ class StateRequestsTest {
 
     @Test fun gameplayTakesTheNewest3dStateWellBeforeTheQuit() {
         val ring = Ring(900, quit, listOf(
-            e(0, quit - 600_000, true), e(1, quit - 300_000, true), e(2, quit - 200_000, false), e(3, quit - 60_000, true)))
+            e(0, quit - 600_000, true), e(1, quit - 300_000, true), e(2, quit - 200_000, false), e(3, quit - 30_000, true)))
         assertEquals("/f/1.raw", StateRequests.pick(ring, Kind.Gameplay)!!.path)
     }
 
-    @Test fun gameplayNeedsFiveMinutesOfPlayAtTheState() {
-        val ring = Ring(900, quit, listOf(e(0, quit - 600_000, true, playAt = 600), e(1, quit - 300_000, true, playAt = 120)))
+    @Test fun gameplayNeedsTwoMinutesOfPlayAtTheState() {
+        val ring = Ring(900, quit, listOf(e(0, quit - 600_000, true, playAt = 600), e(1, quit - 300_000, true, playAt = 90)))
         assertEquals("/f/0.raw", StateRequests.pick(ring, Kind.Gameplay)!!.path)
-        assertNull(StateRequests.pick(Ring(900, quit, listOf(e(1, quit - 300_000, true, playAt = 120))), Kind.Gameplay))
+        assertNull(StateRequests.pick(Ring(900, quit, listOf(e(1, quit - 300_000, true, playAt = 90))), Kind.Gameplay))
+    }
+
+    @Test fun aThreeMinutePlayPassesWithTheMinuteRing() {
+        // The host's ring takes a state every 60 s: a 180 s play has one at 120 s, taken 60 s before the quit.
+        val ring = Ring(180, quit, listOf(e(0, quit - 120_000, true, playAt = 60), e(1, quit - 60_000, true, playAt = 120)))
+        assertEquals("/f/1.raw", StateRequests.pick(ring, Kind.Gameplay)!!.path)
     }
 
     @Test fun problemTakesAnyEarlyStateElseTheNewest() {
-        val ring = Ring(900, quit, listOf(e(0, quit - 600_000, false), e(1, quit - 60_000, false)))
+        val ring = Ring(900, quit, listOf(e(0, quit - 600_000, false), e(1, quit - 30_000, false)))
         assertEquals("/f/0.raw", StateRequests.pick(ring, Kind.Problem)!!.path)
-        assertEquals("/f/1.raw", StateRequests.pick(Ring(900, quit, listOf(e(1, quit - 60_000, false))), Kind.Problem)!!.path)
+        assertEquals("/f/1.raw", StateRequests.pick(Ring(900, quit, listOf(e(1, quit - 30_000, false))), Kind.Problem)!!.path)
     }
 
     @Test fun noQuitTimeNoPick() {
@@ -84,7 +90,8 @@ class StateRequestsTest {
         assertNull(StateRequests.decide(md5a, wanted, none.copy(never = true), ring))
         assertNull(StateRequests.decide(md5a, wanted, none.copy(skipped = setOf(md5a)), ring))
         assertNull(StateRequests.decide(md5a, wanted, none.copy(sent = setOf(md5a)), ring))
-        assertNull(StateRequests.decide(md5a, wanted, none, ring.copy(playSeconds = 299)))
+        assertNull(StateRequests.decide(md5a, wanted, none, ring.copy(playSeconds = StateRequests.MIN_PLAY_SECONDS - 1)))
+        assertNotNull(StateRequests.decide(md5a, wanted, none, ring.copy(playSeconds = StateRequests.MIN_PLAY_SECONDS)))
         assertNull(StateRequests.decide(md5a, wanted, none, null))
     }
 
