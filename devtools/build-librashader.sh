@@ -19,11 +19,16 @@ export AR_aarch64_linux_android="$TC/bin/llvm-ar.exe"
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TC/bin/aarch64-linux-android29-clang.cmd"
 export ANDROID_NDK_ROOT="$NDK"
 cd "$SRC"
+# Build paths out of the library (2026-11-29, watch-list sweep, WatermelonDS c219e52a8): panic messages and debug paths
+# carried 190 copies of the builder's own cargo folder (C:\Users\<name>\.cargo\registry\...) into every APK. Each folder
+# Rust sees is renamed: cargo's registry, rustup's std sources, the checkout. TOML strings need their backslashes doubled.
+tomlpath() { cygpath -w "$1" | sed 's/\\/\\\\/g'; }
+REMAP="\"--remap-path-prefix=$(tomlpath "$HOME/.cargo")=/cargo\",\"--remap-path-prefix=$(tomlpath "$HOME/.rustup")=/rustup\",\"--remap-path-prefix=$(tomlpath "$SRC")=/librashader\""
 # getrandom on the gnu host needs no assembler only with the windows_legacy backend; host.rustflags reaches the
 # build scripts' own crates (target rustflags don't), which needs the unstable host-config.
 RUSTC_BOOTSTRAP=1 cargo build -Zhost-config -Ztarget-applies-to-host --config 'target-applies-to-host=false' \
   --config 'host.rustflags=["--cfg","getrandom_backend=\"windows_legacy\""]' \
-  --config 'target.aarch64-linux-android.rustflags=["-C","link-arg=-Wl,-z,max-page-size=16384"]' \
+  --config "target.aarch64-linux-android.rustflags=[\"-C\",\"link-arg=-Wl,-z,max-page-size=16384\",$REMAP]" \
   --release --locked -p librashader-capi --target aarch64-linux-android \
   --no-default-features --features runtime-vulkan,runtime-opengl
 OUT="$HERE/app/src/main/jniLibs/arm64-v8a"
