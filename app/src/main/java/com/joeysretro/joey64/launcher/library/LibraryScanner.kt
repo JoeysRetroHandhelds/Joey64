@@ -131,9 +131,27 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             JLog.i(TAG, "scan: $it")
             // For reports (Joey 2026-11-30: a player's Ocarina of Time never showed and no report could say why).
             if (it.foldersSkipped < it.folders) com.joeysretro.joey64.reports.LibraryRecords.keep(context,
-                com.joeysretro.joey64.reports.LibraryRecords.record(it, skips.files, skips.dirs, db.notRomNames(), failedNames.toList()))
+                com.joeysretro.joey64.reports.LibraryRecords.record(it, skips.files, skips.dirs, notRomsTagged(), failedNames.toList()))
         }
     }
+
+    /**
+     * The files kept as not N64 ROMs (read once and never again), each tagged with what its first bytes are (`FileKind`,
+     * Joey 2026-11-30): a peek of 8 bytes each, at most [com.joeysretro.joey64.reports.LibraryRecords.MAX_NAMES] files.
+     * Logged one a line, so Share logs says it too.
+     */
+    private fun notRomsTagged(): List<String> =
+        db.notRomFiles(com.joeysretro.joey64.reports.LibraryRecords.MAX_NAMES).map { f ->
+            val kind = try {
+                context.contentResolver.openInputStream(f.uri.toUri())?.use { s ->
+                    val b = ByteArray(FileKind.PEEK)
+                    var n = 0
+                    while (n < b.size) { val r = s.read(b, n, b.size - n); if (r <= 0) break; n += r }
+                    FileKind.of(b, n)
+                }
+            } catch (e: Exception) { null }
+            FileKind.tagged(f.name, kind, f.size).also { JLog.i(TAG, "scan: not an N64 ROM: $it") }
+        }
 
     /** [READ_THREADS]; debug builds: the number in `files/dev_read_threads` when there is one (for measuring). */
     private fun readThreads(): Int {
