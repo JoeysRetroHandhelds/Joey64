@@ -214,16 +214,38 @@ object LogFiles {
 
     private fun copy(input: InputStream, out: File) = out.outputStream().use { input.copyTo(it) }
 
-    /** All kept sessions in one zip (cacheDir/share/joey64-logs.zip, which the FileProvider shares), for sending. */
-    fun zip(ctx: Context): File {
-        val out = File(File(ctx.cacheDir, "share").apply { mkdirs() }, "joey64-logs.zip")
-        ZipOutputStream(out.outputStream()).use { z ->
-            dir(ctx).listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }.forEach { f ->
+    /**
+     * All kept sessions in one zip (cacheDir/share/joey64-logs-<time>.zip, which the FileProvider shares), for sending.
+     * Each zip gets its own name, written beside it and renamed in when finished: every share used to rewrite one
+     * joey64-logs.zip, so a second Share (or the debug log zip) truncated the file a mail or chat app was still reading
+     * (they read the attachment when they send), and a player's zip arrived without its closing index (11-28). Zips
+     * over a day old go; younger ones may still be on their way.
+     */
+    fun zip(ctx: Context): File = zipTo(File(ctx.cacheDir, "share"), dir(ctx), System.currentTimeMillis())
+
+    /** [zip]'s work: [logs]' files into a new zip in [share], named for [now]. */
+    internal fun zipTo(share: File, logs: File, now: Long): File {
+        share.mkdirs()
+        share.listFiles().orEmpty()
+            .filter { it.name.startsWith("joey64-logs") && (it.name.endsWith(".part") || now - it.lastModified() > ZIP_KEEP_MS) }
+            .forEach { it.delete() }
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(now))
+        var out = File(share, "joey64-logs-$stamp.zip")
+        var n = 2
+        while (out.exists()) out = File(share, "joey64-logs-$stamp-${n++}.zip")
+        val part = File(share, out.name + ".part")
+        ZipOutputStream(part.outputStream()).use { z ->
+            logs.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }.forEach { f ->
+                // A log pruned or rotated away since the listing is left out, not the end of the zip.
+                val input = try { f.inputStream() } catch (e: java.io.FileNotFoundException) { return@forEach }
                 z.putNextEntry(ZipEntry("logs/${f.name}"))
-                f.inputStream().use { it.copyTo(z) }
+                input.use { it.copyTo(z) }
                 z.closeEntry()
             }
         }
+        if (!part.renameTo(out)) { part.delete(); throw java.io.IOException("can't name the log zip ${out.name}") }
         return out
     }
+
+    private const val ZIP_KEEP_MS = 24 * 60 * 60 * 1000L
 }
