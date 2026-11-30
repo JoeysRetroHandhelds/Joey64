@@ -245,7 +245,7 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
     lost_ = false;
     autoTimed_ = false; autoSum_ = 0; autoN_ = 0; autoLogSum_ = 0; autoLogN_ = 0; autoFrom_ = 0; // auto pacing starts on Steady
     autoBack_ = false; autoP2dSum_ = 0; autoP2dN_ = 0; steadyP2d_ = 0; timedSeen_ = 0;
-    fastPace_ = true; fastN_ = 0; fastLate_ = 0;
+    fastPace_ = true; fastN_ = 0; fastLate_ = 0; missN_ = 0; fastWin_ = 0; fastT0_ = 0;
     stepNs_ = 0; stepAge_ = 0; aimNext_ = -1; oddAims_ = oddLate_ = probeLeft_ = sinceProbe_ = 0; oddDead_ = false;
     if (!loadLibrary()) return false;
 
@@ -801,10 +801,17 @@ void VkContext::paceFrame() {
     // 7 ms: a 300-frame window with more than 2 slots missed (not after a long frame) turns it off.
     const bool fastOk = !eFast.is('0') && baseUs < 0; // once off, fast pacing stays off for the play
     if (!fastOk) fastPace_ = false;
+    if (fastPace_ && !fastT0_) fastT0_ = monoNs();
     if (fastPace_ && ++fastN_ >= 300) {
-        int late;
-        { std::lock_guard<std::mutex> lk(timingMutex_); late = fastLate_; fastLate_ = 0; }
+        int late, nNotes;
+        MissNote notes[8];
+        {
+            std::lock_guard<std::mutex> lk(timingMutex_);
+            late = fastLate_; fastLate_ = 0;
+            nNotes = std::min(missN_, 8); std::copy(missNotes_, missNotes_ + nNotes, notes); missN_ = 0;
+        }
         fastN_ = 0;
+        const int win = ++fastWin_;
         // N64_PACE_FAST_LATE (dev, 2026-11-22): how many missed slots in a window turn it off. 8 with Steady, less lag
         // (Joey 2026-11-25, "Yes, with limit 8": upscaled, 2 tripped in DK64 / Conker on three of the four 120 Hz devices
         // and cost 3-5 ms of lag; 8 kept it on, 20 added nothing), 2 for Steady's auto pacing (not measured at 8).
@@ -812,8 +819,23 @@ void VkContext::paceFrame() {
         const char* lateEnv = eLate.get();
         const int lateMax = lateEnv ? atoi(lateEnv) : autoPace_ ? 2 : 8;
         const bool lateLog = eLateLog.is('1');
-        if (lateLog) LOGI("pacing: fast window, %d slots missed in 300", late);
-        if (late > lateMax) { fastPace_ = false; LOGI("pacing: %d slots missed in 300, back to the longer lead for this game", late); }
+        // N64_PACE_FAST_GRACE=<n> (dev, 2026-11-30): the first n windows after load can't turn fast pacing off (Run 2: the
+        // Flip's fallback fired on start-up misses). Logged as "would have".
+        static DevEnv eGrace("N64_PACE_FAST_GRACE");
+        const int grace = eGrace.get() ? atoi(eGrace.get()) : 0;
+        if (lateLog) LOGI("pacing: fast window %d, %d slots missed in 300", win, late);
+        const bool trip = late > lateMax;
+        if (trip || (lateLog && nNotes)) {
+            // Which slots, and why: "frame late" = its earliest possible display was past the slot (more lead helps);
+            // "compositor" = it was ready in time and the slot was still missed; "dropped" = a BFI picture never shown.
+            for (int k = 0; k < nNotes; ++k) {
+                const MissNote& m = notes[k];
+                LOGI("pacing: missed slot %u at %.1f s: shown %.1f ms late, earliest %+.1f ms, margin %.1f ms, %s", m.id, m.t,
+                     m.lateMs, m.earlyMs, m.marginMs, m.dropped ? "dropped" : m.earlyMs > 0.75 * refreshNs_ / 1e6 ? "frame late" : "compositor");
+            }
+        }
+        if (trip && win <= grace) LOGI("pacing: %d slots missed in window %d, would have gone back to the longer lead (grace %d)", late, win, grace);
+        else if (trip) { fastPace_ = false; LOGI("pacing: %d slots missed in 300 (window %d, %.1f s in), back to the longer lead for this game", late, win, (monoNs() - fastT0_) / 1e9); }
     }
     // At one refresh a frame (60 Hz timed pacing) the longer lead is 14 ms, not two refreshes (34 ms at 60 Hz: Flip Conker
     // poll->display 40 -> 58 ms once fast pacing gave up; a fixed 14 ms gave 49, Pocket Block Banjo 55 -> 45, 2026-11-25).
@@ -1314,6 +1336,7 @@ void VkContext::collectTiming() {
                     const uint32_t s = k % kTimingRing;
                     if (!bfiPicAt_[s] || behindAt_[s]) continue;
                     ++lateN_; ++fastLate_;
+                    if (missN_ < 8) missNotes_[missN_++] = {k, fastT0_ ? (float)((monoNs() - fastT0_) / 1e9) : 0.f, 0.f, 0.f, 0.f, true};
                     if (holdB && k <= leadHoldId_) continue;
                     leadHoldId_ = presentId_;
                     extraLeadNs_ = std::min(extraLeadNs_ + refreshNs_ / 2.0, 2.0 * refreshNs_);
@@ -1423,7 +1446,13 @@ void VkContext::collectTiming() {
             // Fast pacing's guard counts every missed slot a catch-up didn't cause, not only frames that came late: on the RG
             // 476H at 2x Conker missed 9-30 slots a run with the short lead (1-4 with the long one) while no frame was late
             // by its earliest time (the compositor wanted it sooner), so the late count stayed 0 (lag8u-476, 2026-11-22).
-            if (missed && !behind) ++fastLate_;
+            if (missed && !behind) {
+                ++fastLate_;
+                if (missN_ < 8) missNotes_[missN_++] = {past[i].presentID, fastT0_ ? (float)(((int64_t)past[i].actualPresentTime - fastT0_) / 1e9) : 0.f,
+                    (float)(((int64_t)past[i].actualPresentTime - (int64_t)past[i].desiredPresentTime) / 1e6),
+                    (float)(((int64_t)past[i].earliestPresentTime - (int64_t)past[i].desiredPresentTime) / 1e6),
+                    (float)(past[i].presentMargin / 1e6), false};
+            }
             if (missed) ++lateN_;
             if (const int64_t c = presentCallNs_[past[i].presentID % kTimingRing]) {
                 const int64_t q = (int64_t)past[i].actualPresentTime - c;
@@ -1434,10 +1463,14 @@ void VkContext::collectTiming() {
             // N64_PACE_LEAD_MAX / _LEAD_STEP / _LEAD_DECAY (dev, Run 2, PACE60 lag ideas (1) and (2), 2026-11-30): the most
             // lead missed slots may add, in refreshes (2), what one late frame adds (0.5), and how fast it falls back a
             // frame (0.995); the Flip's 6 ms of extra lag was this lead grown to 16-17 ms.
+            // On a 60 Hz screen the defaults are 0.25 and 0.98 (Run 2 "leadfast", Joey 2026-11-30 "Yes, next batch"): median
+            // poll->display back to or below the old pacing's on the RG353P, Flip and Pocket Block (Flip Banjo 31.6 -> 23.5 ms,
+            // Conker 50.1 -> 42.6), smoothness the same. Faster screens keep 0.5 / 0.995 (not measured there).
             static DevEnv eLeadMax("N64_PACE_LEAD_MAX"), eLeadStep("N64_PACE_LEAD_STEP"), eLeadDecay("N64_PACE_LEAD_DECAY");
+            const bool sixty = refreshNs_ > 14000000;
             const double leadMax = eLeadMax.get() ? atof(eLeadMax.get()) : 2.0;
-            const double leadStep = eLeadStep.get() ? atof(eLeadStep.get()) : 0.5;
-            const double leadDecay = eLeadDecay.get() && atof(eLeadDecay.get()) > 0 ? atof(eLeadDecay.get()) : 0.995;
+            const double leadStep = eLeadStep.get() ? atof(eLeadStep.get()) : (sixty ? 0.25 : 0.5);
+            const double leadDecay = eLeadDecay.get() && atof(eLeadDecay.get()) > 0 ? atof(eLeadDecay.get()) : (sixty ? 0.98 : 0.995);
             extraLeadNs_ = late ? std::min(extraLeadNs_ + refreshNs_ * leadStep, leadMax * refreshNs_) : extraLeadNs_ * leadDecay;
             // N64_PACE_MARGIN's learning: every 60 timed frames, half of the smallest margin above 2 ms comes off the lead
             // (up to 12 ms); a missed slot halves what was taken off.

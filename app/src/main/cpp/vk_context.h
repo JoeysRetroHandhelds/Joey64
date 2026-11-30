@@ -206,6 +206,10 @@ private:
     int marginN_ = 0, marginLate_ = 0;
     double workMaxNs_ = 12e6;    // decaying peak of frame start -> present call
     bool fastPace_ = true; int fastN_ = 0, fastLate_ = 0; // fast pacing (paceFrame); fastLate_ under timingMutex_
+    // The fast window's first missed slots, for the log when the window turns fast pacing off (timingMutex_; 2026-11-30,
+    // queue: chase the 60 Hz longer-lead fallback). fastWin_ counts windows since load, fastT0_ is when the first frame paced.
+    struct MissNote { uint32_t id; float t, lateMs, earlyMs, marginMs; bool dropped; };
+    MissNote missNotes_[8]; int missN_ = 0, fastWin_ = 0; int64_t fastT0_ = 0;
     double qSumNs_ = 0; int qN_ = 0, lateN_ = 0; // pace log: present call -> display, slots missed (timingMutex_)
     uint64_t lastTargetNs_ = 0, desiredNs_ = 0;
     int64_t pacedNs_ = 0; // timed pacing's sleeps, for takePacedMs
