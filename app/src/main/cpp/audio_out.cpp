@@ -97,7 +97,12 @@ bool AudioOut::openStream() {
     const bool timed = (si && atoi(si) == 2) || (getenv("N64_PACE60") && *getenv("N64_PACE60") == '1'); // 60 Hz timed (dev)
     const int autoStart = sm && atoi(sm) > 0 ? std::min(atoi(sm), (int)kMaxTargetMs)
                         : ((ra && atoi(ra) > 0) || timed) && !netplay ? std::min(40, (int)kMaxTargetMs) : kTargetMs;
-    const int startMs = mode == 1 ? 10 : mode == 2 ? 60 : autoStart;
+    // N64_AUDIO_LOW_MS=<ms> (dev, 2026-11-30): Low's fixed target. 10 ms is under one video frame of audio (16.7 ms), and
+    // games write once a frame or in lumps, so Low ran dry between writes (Odin 3 Portal: Banjo 772, Paper Mario 1149
+    // underruns in 50 s, against 0-3 on Auto).
+    const char* lowEnv = getenv("N64_AUDIO_LOW_MS");
+    const int lowMs = lowEnv && atoi(lowEnv) > 0 ? std::min(atoi(lowEnv), (int)kMaxTargetMs) : 10;
+    const int startMs = mode == 1 ? lowMs : mode == 2 ? 60 : autoStart;
     grow_ = mode != 1;
     target_ = (size_t)dstRate * startMs / 1000 * 2;
     startTarget_ = target_; quietWindows_ = 0;
