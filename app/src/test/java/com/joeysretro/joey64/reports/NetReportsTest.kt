@@ -121,6 +121,9 @@ class NetReportsTest {
         assertTrue(ReportJson.wantsLog(JSONObject(quit.toString()).put("netplay", JSONObject()), testing = false))
         assertFalse(ReportJson.wantsLog(JSONObject(quit.toString()).put("slowFrames", 9), testing = false))
         assertTrue(ReportJson.wantsLog(JSONObject(quit.toString()).put("slowFrames", 10), testing = false))
+        // Report 185: a game that didn't boot (kept for its few frames) sends its log; a played one doesn't.
+        assertTrue(ReportJson.wantsLog(JSONObject(quit.toString()).put("seconds", 10).put("frames", 12), testing = false))
+        assertFalse(ReportJson.wantsLog(JSONObject(quit.toString()).put("seconds", 30).put("frames", 1700), testing = false))
     }
 
     @Test fun whatsSentSaysEveryGameOnlyInTestBuilds() {

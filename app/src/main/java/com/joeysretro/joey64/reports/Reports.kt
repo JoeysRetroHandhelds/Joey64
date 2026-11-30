@@ -319,9 +319,14 @@ object ReportJson {
     /** Slow frames (over 33 ms, libretro_host noteFrameTime) that make a session one with dips: it sends the log excerpt. */
     const val DIP_FRAMES = 10L
 
-    /** A session that sends its log excerpt: a problem ending, a netplay room, dips, or any session in a testing build. */
+    /**
+     * A session that sends its log excerpt: a problem ending, a netplay room, dips, a game that didn't boot (kept by
+     * [SessionTracker.keep] for its few frames: player report 185, 2026-11-30, Paper Mario drew 12 frames in 10 s and
+     * came with nothing to read), or any session in a testing build.
+     */
     fun wantsLog(o: JSONObject, testing: Boolean): Boolean =
-        testing || o.optString("ended") in PROBLEM_ENDED || o.has("netplay") || o.optLong("slowFrames", 0) >= DIP_FRAMES
+        testing || o.optString("ended") in PROBLEM_ENDED || o.has("netplay") || o.optLong("slowFrames", 0) >= DIP_FRAMES ||
+            (o.has("frames") && o.optLong("frames") < SessionTracker.BOOT_FRAMES)
 
     /** The log field's most characters as the server takes it (validate.js: 16,000). */
     const val MAX_LOG = 16_000
