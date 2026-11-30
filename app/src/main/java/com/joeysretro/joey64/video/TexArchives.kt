@@ -100,15 +100,20 @@ object TexArchives {
      * when every wanted file is out, else why not.
      */
     fun extract(context: Context, uri: Uri, name: String, total: Long, want: (String) -> File?,
-                progress: (Long, Long) -> Unit, hold: () -> Unit): String? = try {
-        // extractChannel's null means done, so a missing descriptor is told apart before it (an elvis after use{} made
-        // every finished take-out a failure).
-        val pfd = context.contentResolver.openFileDescriptor(uri, "r")
-        if (pfd == null) { JLog.e(TAG, "texture packs: no descriptor for $name ($uri)"); "the file can't be read" }
-        else pfd.use { FileInputStream(it.fileDescriptor).channel.use { ch -> extractChannel(ch, name, total, want, progress, hold) } }
-    } catch (e: Exception) {
-        JLog.e(TAG, "texture packs: can't take files out of $name: $e")
-        if (passwordError(e)) PASSWORD else damaged(name)
+                progress: (Long, Long) -> Unit, hold: () -> Unit): String? {
+        // Opening it is told apart from reading it: a refused open (the grant gone, Odin 3 Portal 2026-11-29: "Permission
+        // Denial: opening provider") or a file gone was "the .7z is damaged", kept as a lasting failure; "can't be read" is
+        // tried again at the next run. extractChannel's null means done, so a missing descriptor is caught here too (an
+        // elvis after use{} made every finished take-out a failure).
+        val pfd = try { context.contentResolver.openFileDescriptor(uri, "r") } catch (e: Exception) {
+            JLog.e(TAG, "texture packs: can't open $name: $e"); null
+        } ?: return "the file can't be read"
+        return try {
+            pfd.use { FileInputStream(it.fileDescriptor).channel.use { ch -> extractChannel(ch, name, total, want, progress, hold) } }
+        } catch (e: Exception) {
+            JLog.e(TAG, "texture packs: can't take files out of $name: $e")
+            if (passwordError(e)) PASSWORD else damaged(name)
+        }
     }
 
     /** [ch], calling [tick] after each [every] bytes read. */
