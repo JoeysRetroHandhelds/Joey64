@@ -2146,8 +2146,21 @@ void runLoop() {
         if (!ahead && rb) {
             using clk = std::chrono::steady_clock;
             if (rbRing.empty()) {
-                rbRing.resize(rbWindow * 2 + 6); // games that read the pad every other frame need twice the frames
-                LOGI("netplay rollback: keeping %zu frames' states", rbRing.size());
+                // games that read the pad every other frame need twice the frames. Each state is ~16 MB, so the full ring
+                // (~510 MB at the default window) is capped at an eighth of the device's memory as rewind is (0.2.8 audit
+                // item 5, 2026-11-30: a 2 GB device keeps ~15), never under the window itself + 2; a rollback deeper
+                // than the ring is the existing tooDeep path.
+                size_t want = (size_t)rbWindow * 2 + 6;
+                const long pages = sysconf(_SC_PHYS_PAGES), pg = sysconf(_SC_PAGE_SIZE);
+                const uint64_t total = pages > 0 && pg > 0 ? (uint64_t)pages * (uint64_t)pg : 0;
+                const uint64_t slot = (uint64_t)core.serialize_size() + (1u << 20);
+                if (total && slot > (1u << 20)) {
+                    const size_t fit = (size_t)((total / 8) / slot), least = (size_t)rbWindow + 2;
+                    if (fit < want) want = fit > least ? fit : least;
+                }
+                rbRing.resize(want);
+                LOGI("netplay rollback: keeping %zu frames' states (window %d, %llu MB of %llu MB)", rbRing.size(), rbWindow,
+                     (unsigned long long)((slot * rbRing.size()) >> 20), (unsigned long long)(total >> 20));
             }
             if (rbHoldFn && rbHoldFn()) {
                 // rb25: time sync says we're ahead: this frame isn't run. The last frame's sound plays again through the
