@@ -219,7 +219,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         if (uri != null) texLookAt(uri, false)
     }
     // Add a pack file (queue 5t): a .zip, .7z, .hts or .htc; the picker shows archives and plain binary files (it can't
-    // filter by extension, and .rar's own types are left out), and anything else picked isn't added.
+    // filter by extension, and .rar's own types are left out), and anything else picked isn't added. Android's type for
+    // .htc is text/x-component (the old HTML Component), so without it a .htc was greyed in the picker (RG477M 2026-11-29).
     val texFilePicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) texLookAt(uri, true)
     }
@@ -239,7 +240,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     }
     val notifyAsk = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
     val texInfo = if (target == null) texAllPanel(tex, v[VideoKey.TexPack], { set(VideoKey.TexPack, it) }, { p, i -> texBack = i; texPackOpen = p }, { i -> texBack = i; texPicker.launch(null) },
-            { i -> texBack = i; texFilePicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/x-7z-compressed", "application/octet-stream")) }, texBack)
+            { i -> texBack = i; texFilePicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/x-7z-compressed", "application/octet-stream", "text/x-component")) }, texBack)
         else texGamePanel(context, tex, v[VideoKey.TexPack], target) { set(VideoKey.TexPack, it) }
 
     val rowKeys: Map<String, List<VideoKey>> = mapOf(
