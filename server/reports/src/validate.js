@@ -158,6 +158,14 @@ function event(e) {
         layout: e.layout === undefined || e.layout === null ? null : oneOf(e.layout, "layout", LAYOUTS),
         ...Object.fromEntries(IMPORT_COUNTS.map(([k, col]) => [col, num(e[k], k, 0, 1e6, { int: true })])),
       };
+    case "library":
+      // Added 2026-11-30 (migrations/0010-library.sql): the library scan's counts and the names of the files and folders
+      // it left out (a player's Ocarina of Time never showed and no report could say why). Names as one JSON text.
+      return {
+        type: "library",
+        ...Object.fromEntries(LIBRARY_COUNTS.map(([k, col]) => [col, num(e[k], k, 0, 1e6, { int: true })])),
+        names: libraryNames(e.names),
+      };
     case "crash":
       return {
         type: "crash",
@@ -172,6 +180,27 @@ function event(e) {
 
 /** FZ's game data layout (per-game folders, flat, both) or RetroArch's (files in per-core folders, loose, both). */
 export const LAYOUTS = ["pergame", "flat", "mixed", "folders"];
+
+/** The library scan's counts: the app's name, the column's. */
+const LIBRARY_COUNTS = [
+  ["folders", "folders"], ["foldersSkipped", "folders_skipped"], ["files", "files"], ["games", "games"],
+  ["notRoms", "not_roms"], ["failed", "failed"], ["otherFiles", "other_files"],
+];
+
+/** The library record's names: a JSON object of string lists (other, dirs, notRom, failed), 8000 characters at most. */
+function libraryNames(v) {
+  const s = str(v, "names", 8000);
+  if (s === null) return null;
+  let o;
+  try { o = JSON.parse(s); } catch { throw new Invalid("names not JSON"); }
+  if (o === null || typeof o !== "object" || Array.isArray(o)) throw new Invalid("names not an object");
+  for (const [k, list] of Object.entries(o)) {
+    if (!["other", "dirs", "notRom", "failed"].includes(k)) throw new Invalid("names has an unknown list");
+    if (!Array.isArray(list) || list.length > 30) throw new Invalid(`names.${k} not a list of 30 at most`);
+    for (const n of list) str(n, `names.${k}`, 120, { optional: false });
+  }
+  return s;
+}
 
 /** An import's counts: the app's name, the column's. */
 const IMPORT_COUNTS = [

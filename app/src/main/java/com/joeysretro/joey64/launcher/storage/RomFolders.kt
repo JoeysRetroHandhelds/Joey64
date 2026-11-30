@@ -167,12 +167,18 @@ object RomFolders {
      * (review 2026-11-15: one such folder stopped every rescan of the whole picked folder, silently). That needs path
      * document ids (a child's id is its parent's + "/"); with any other kind it throws as before.
      */
-    fun scan(resolver: ContentResolver, treeUri: Uri, keepUnder: MutableSet<String>? = null): List<RomFile> {
+    /** What a scan left out, for the reports' library record (Joey 2026-11-30): file names that aren't ROM names, and
+     *  the picked folder's subfolders not scanned (only its N64-named ones are, when it has any). */
+    class Skips { val files = ArrayList<String>(); val dirs = ArrayList<String>() }
+
+    fun scan(resolver: ContentResolver, treeUri: Uri, keepUnder: MutableSet<String>? = null, skips: Skips? = null): List<RomFile> {
         val tree = TreeSpace(resolver, treeUri)
         val pickedName = DocumentsContract.getTreeDocumentId(treeUri).substringAfterLast(':').substringAfterLast('/')
         val dirs = (tree.listOrNull(emptyList()) ?: throw java.io.IOException("the picked folder couldn't be listed"))
             .filter { it.isDir }.map { it.name }
-        return RomFolderRules.foldersToScan(pickedName, dirs).flatMap { sub ->
+        val toScan = RomFolderRules.foldersToScan(pickedName, dirs)
+        if (skips != null && toScan != listOf("")) dirs.filterTo(skips.dirs) { it !in toScan }
+        return toScan.flatMap { sub ->
             val start = if (sub.isEmpty()) emptyList() else listOf(sub)
             val where = start.ifEmpty { listOf(pickedName) }.last()
             val walked = if (keepUnder == null) tree.walkOrNull(start) else tree.walkLenient(start, { parent, id ->
@@ -182,7 +188,7 @@ object RomFolders {
             })
             (walked ?: throw java.io.IOException("a folder in $where couldn't be listed")).mapNotNull { (path, doc) ->
                 val (docId, entry) = doc
-                if (!RomFolderRules.isRomName(entry.name)) null
+                if (!RomFolderRules.isRomName(entry.name)) { if (skips != null && !entry.name.startsWith(".")) skips.files += entry.name; null }
                 else RomFile(tree.documentUri(docId), treeUri, path, entry.size, entry.modified)
             }
         }

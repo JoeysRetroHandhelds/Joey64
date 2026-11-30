@@ -426,6 +426,19 @@ object ReportJson {
         }
     }
 
+    /** The library scan's counts ([LibraryRecords]), as the server takes them (validate.js LIBRARY_COUNTS). */
+    val LIBRARY_COUNTS = listOf("folders", "foldersSkipped", "files", "games", "notRoms", "failed", "otherFiles")
+
+    /** A kept library record as the server takes it: known fields only, counts 0 to a million, the names as one JSON text. */
+    fun libraryEvent(stored: JSONObject): JSONObject? {
+        if (stored.optString("type") != "library") return null
+        return JSONObject().apply {
+            put("type", "library")
+            for (k in LIBRARY_COUNTS) stored.optLong(k, -1).takeIf { it >= 0 }?.let { put(k, it.coerceAtMost(1_000_000)) }
+            stored.optJSONObject("names")?.toString()?.takeIf { it.length <= 8000 }?.let { put("names", it) }
+        }
+    }
+
     fun crash(md5: String?, where: String, summary: String): JSONObject = JSONObject().apply {
         put("type", "crash")
         md5(md5)?.let { put("md5", it) }

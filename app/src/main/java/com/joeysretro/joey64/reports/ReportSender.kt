@@ -121,6 +121,9 @@ object ReportSender {
             ReportJson.importEvent(o)?.let { f to it } ?: run { f.delete(); null }
         }
 
+        // The library scan (LibraryRecords), with the first report too.
+        val library = if (once) null else LibraryRecords.waiting(ctx)?.let { o -> ReportJson.libraryEvent(o)?.let { o to it } }
+
         // Sessions by (gpu, driver), newest group first; covers, crashes and imports ride with the first report.
         val groups = sessions.groupBy { it.second.optString("gpu") to it.second.optString("driver") }
             .entries.sortedByDescending { e -> e.value.maxOf { it.first.name } }
@@ -145,12 +148,13 @@ object ReportSender {
             val (gpuDriver, group) = queue.removeFirstOrNull() ?: (plan.first().first to emptyList())
             val crashesHere = if (i == 0 && !once) crashes else emptyList()
             val importsHere = if (i == 0) imports.take(ReportJson.MAX_EVENTS / 4) else emptyList()
-            val first = crashesHere.size + importsHere.size
+            val libraryHere = if (i == 0) listOfNotNull(library) else emptyList()
+            val first = crashesHere.size + importsHere.size + libraryHere.size
             val coversHere = coversLeft
             val sessionEvents = group.mapNotNull { (f, o) -> ReportJson.session(o, headers[o.optString("md5")])?.let { f to it } }
                 .take((ReportJson.MAX_EVENTS - first - coversHere.size).coerceAtLeast(0))
             // Crashes, imports, then sessions oldest first, then covers: what doesn't fit waits for the next report, from the end.
-            val events = crashesHere.map { it.second } + importsHere.map { it.second } + sessionEvents.map { it.second } + coversHere.map { it.first }
+            val events = crashesHere.map { it.second } + importsHere.map { it.second } + libraryHere.map { it.second } + sessionEvents.map { it.second } + coversHere.map { it.first }
             if (events.isEmpty()) continue
             anyEvents = true
             val screen = mainScreen(ctx)
@@ -160,6 +164,7 @@ object ReportSender {
             val keep = fitting(ReportJson.report(install, app, core, device, emptyList()).toString(), events)
             val sentCrashes = crashesHere.take(keep)
             val sentImports = importsHere.take((keep - crashesHere.size).coerceAtLeast(0))
+            val sentLibrary = libraryHere.take((keep - crashesHere.size - importsHere.size).coerceAtLeast(0))
             val sentSessions = sessionEvents.take((keep - first).coerceAtLeast(0))
             val sentCovers = coversHere.take((keep - first - sessionEvents.size).coerceAtLeast(0))
             val body = ReportJson.report(install, app, core, device, events.take(keep)).toString()
@@ -173,11 +178,12 @@ object ReportSender {
                 if (code != 204) JLog.e(TAG, "reports: the server refused the report ($code): ${lastError ?: ""}")
                 sentSessions.forEach { it.first.delete() }
                 sentImports.forEach { it.first.delete() }
+                sentLibrary.forEach { if (code == 204) LibraryRecords.sent(ctx, it.first) else LibraryRecords.file(ctx).delete() }
                 for ((_, ev) in sentSessions) ev.optString("logId").takeIf { it.isNotEmpty() }?.let { SessionLogs.reportDone(ctx, it, code == 204) }
                 ReportFiles.coversSent(ctx).appendText(sentCovers.joinToString("") { it.second + "\n" })
                 coversLeft = coversLeft.drop(sentCovers.size)
                 // A report that took no covers though some are left (one too big alone): they wait, or this loops.
-                if (sentCovers.isEmpty() && sentSessions.isEmpty() && sentImports.isEmpty()) coversLeft = emptyList()
+                if (sentCovers.isEmpty() && sentSessions.isEmpty() && sentImports.isEmpty() && sentLibrary.isEmpty()) coversLeft = emptyList()
                 if (i == 0) {
                     // Every crash went: past every exit so far. Some wait: past the newest that went, so the rest go next.
                     maxExit = if (sentCrashes.size == crashesHere.size) exits.maxOfOrNull { it.timestamp } ?: 0L

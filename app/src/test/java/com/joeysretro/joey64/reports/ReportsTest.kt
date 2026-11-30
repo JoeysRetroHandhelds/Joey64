@@ -284,4 +284,20 @@ class ReportsTest {
         assertNull(ReportJson.importEvent(JSONObject().put("source", "dolphin")))
         assertFalse(ReportJson.importEvent(JSONObject(r.toString()).put("layout", "GameData"))!!.has("layout"))
     }
+
+    /** The library scan (Joey 2026-11-30): counts, and what it left out as one JSON text the server checks again. */
+    @Test fun libraryRecordAsSent() {
+        val result = com.joeysretro.joey64.launcher.library.LibraryScanner.Result(folders = 1, foldersSkipped = 0, files = 3, read = 0,
+            notRoms = 0, unchanged = 3, gone = 0, threads = 6, failed = 0, games = 2, listMillis = 1, readMillis = 1)
+        val many = (1..40).map { "f%02d.txt".format(it) }
+        val r = LibraryRecords.record(result, many + "Zelda OoT.rar", listOf("GBA"), listOf("Ocarina.z64"), emptyList())
+        val sent = ReportJson.libraryEvent(r)!!
+        assertEquals(setOf("type", "names") + ReportJson.LIBRARY_COUNTS.toSet(), sent.keys().asSequence().toSet())
+        assertEquals(1, sent.getInt("notRoms")); assertEquals(41, sent.getInt("otherFiles")); assertEquals(2, sent.getInt("games"))
+        val names = JSONObject(sent.getString("names"))
+        assertEquals(LibraryRecords.MAX_NAMES, names.getJSONArray("other").length())   // 30 kept, sorted
+        assertEquals("Ocarina.z64", names.getJSONArray("notRom").getString(0))
+        assertEquals("GBA", names.getJSONArray("dirs").getString(0))
+        assertNull(ReportJson.libraryEvent(JSONObject().put("type", "import")))
+    }
 }

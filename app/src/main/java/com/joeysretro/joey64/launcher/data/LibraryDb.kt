@@ -804,6 +804,12 @@ class LibraryDb private constructor(context: Context) :
             buildList { while (c.moveToNext()) add(GameFile(c.getString(0), c.getString(1), c.getString(2))) }
         }
 
+    /** Files in the ROM folders read and found not to be N64 ROMs (kept so they aren't read again), by name. */
+    fun notRomNames(): List<String> =
+        readableDatabase.rawQuery("SELECT name FROM files WHERE game_id IS NULL ORDER BY name", null).use { c ->
+            buildList { while (c.moveToNext()) add(c.getString(0)) }
+        }
+
     /** Games with at least one file in a ROM folder: the library. */
     fun gameCount(): Int =
         readableDatabase.rawQuery("SELECT COUNT(DISTINCT game_id) FROM files WHERE game_id IS NOT NULL", null).use { c -> c.moveToFirst(); c.getInt(0) }

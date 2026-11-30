@@ -130,3 +130,14 @@ test("an import keeps its counts and nothing else; a wrong source, layout or cou
   for (const x of [{ source: "dolphin" }, { source: undefined }, { layout: "GameData" }, { games: -1 }, { kept: 1.5 }, { failed: "2" }])
     assert.throws(() => validate(imp(x)), Invalid);
 });
+
+test("library scan: counts and the names left out, as one JSON text", () => {
+  const names = JSON.stringify({ other: ["Zelda OoT.rar"], dirs: [], notRom: ["Ocarina.z64"], failed: [] });
+  const lib = (x) => good([{ type: "library", folders: 1, foldersSkipped: 0, files: 3, games: 2, notRoms: 1, failed: 0, otherFiles: 1, names, ...x }]);
+  const e = validate(lib({})).events[0];
+  assert.deepEqual(e, { type: "library", folders: 1, folders_skipped: 0, files: 3, games: 2, not_roms: 1, failed: 0, other_files: 1, names });
+  assert.equal(validate(lib({ names: undefined })).events[0].names, null);
+  for (const x of [{ games: -1 }, { files: 1.5 }, { names: "{" }, { names: "[]" }, { names: JSON.stringify({ paths: [] }) },
+    { names: JSON.stringify({ other: ["a\u0001b"] }) }, { names: JSON.stringify({ other: Array(31).fill("x") }) }, { names: "x".repeat(8001) }])
+    assert.throws(() => validate(lib(x)), Invalid);
+});

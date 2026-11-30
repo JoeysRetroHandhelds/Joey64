@@ -21,7 +21,7 @@ export const BLOCK_DAY_BYTES = 1 << 20;
  */
 export function rowsOf(r) {
   let n = 2 + 2;
-  for (const e of r.events) n += e.type === "crash" || e.type === "import" ? 1 : e.log_id ? 3 : 2;
+  for (const e of r.events) n += e.type === "crash" || e.type === "import" || e.type === "library" ? 1 : e.log_id ? 3 : 2;
   return n;
 }
 
@@ -65,6 +65,10 @@ export async function store(db, r, day, count) {
         return db.prepare(
           "INSERT INTO imports (report, source, layout, games, in_library, saves_found, states_found, saves_copied, states_copied, already, replaced, kept, failed, unmatched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         ).bind(id, e.source, e.layout, e.games, e.in_library, e.saves_found, e.states_found, e.saves_copied, e.states_copied, e.already, e.replaced, e.kept, e.failed, e.unmatched);
+      case "library":
+        return db.prepare(
+          "INSERT INTO library_scans (report, folders, folders_skipped, files, games, not_roms, failed, other_files, names) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ).bind(id, e.folders, e.folders_skipped, e.files, e.games, e.not_roms, e.failed, e.other_files, e.names);
       case "crash":
         return db.prepare("INSERT INTO crashes (report, md5, where_, summary) VALUES (?, ?, ?, ?)")
           .bind(id, e.md5, e.where_, e.summary);
