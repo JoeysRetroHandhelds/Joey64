@@ -5,7 +5,8 @@
     {
       "id": "NPF", "title": "Pokemon Snap",
       "settings": [
-        {"what": "synchronous parallel-RDP (smart sync), also in fast-forward", "where": "libretro_host.cpp kSyncRdpGames", "why": "photo checks read the framebuffer; async can hand the CPU a stale one"}
+        {"what": "synchronous parallel-RDP (smart sync), also in fast-forward", "where": "libretro_host.cpp kSyncRdpGames", "why": "photo checks read the framebuffer; async can hand the CPU a stale one"},
+        {"what": "the system driver on the Mali-G615 (Auto picks malisx2 0.6.1 there)", "where": "GpuRules.GAME_DRIVERS (8 retail MD5s, mali615)", "why": "malisx2 0.6.1 runs Snap at 88 vs the system driver's 155 fps uncapped with 22 frames over 33 ms (RG477M mxg615a-477m, 2026-11-30); temporary, Joey 2026-11-30, until our own Mali driver build runs it as fast"}
       ],
       "issues": [
         {"status": "fixed", "devices": "all", "what": "Oak's Mark photo check under smart sync (Snap moved from plain sync to smart sync): works", "evidence": "README Pokemon Snap photo check item, done 2026-11-09 17:34 on the Flip (open bug (f))"},

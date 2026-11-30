@@ -103,6 +103,14 @@ class GpuRulesTest {
         assertEquals("mali615", GpuRules.familyKey(GpuRules.family(arm, "Mali-G615 MC6", null)))
     }
 
+    @Test fun snapSystemDriverOnG615() {
+        val g615 = GpuRules.family(arm, "Mali-G615 MC6", null)
+        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.gameDriver("FC3C9329B7CDD67CF7650ABF63B9A580", g615)?.value)
+        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.gameDriver("fbdd74ed68e6a0cd734562d56ccb752d", g615)?.value)
+        assertEquals(null, GpuRules.gameDriver("fc3c9329b7cdd67cf7650abf63b9a580", GpuRules.family(arm, "Mali-G52 MC2", null)))
+        assertEquals(null, GpuRules.gameDriver("fc3c9329b7cdd67cf7650abf63b9a580", GpuRules.family(adreno, "Adreno (TM) 740", null)))
+    }
+
     @Test fun carryOverOnlyWhatTheTrialFound() {
         val f740 = GpuRules.family(adreno, "Adreno (TM) 740", null)
         // an install from before driver_first that ran the old first pick moves to the new best

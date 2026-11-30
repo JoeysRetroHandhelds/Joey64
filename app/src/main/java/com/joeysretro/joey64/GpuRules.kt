@@ -168,7 +168,8 @@ object GpuRules {
         // Best first (Joey 2026-11-15: "Auto should be reordered when we get findings, it should put the best first"):
         // ARMSX2's Turnip on the 722 and the 740 (smoke bench 102% / 105% of faux123 / Gen8, Odin 2 Portal A/B up to
         // +15% uncapped; compat duo-armsx2 and o2p-armsx2 82/82; Mario Party 2's text boxes drawn as faux123 draws them),
-        // malisx2 on the Mali-G615 (113% of the stock driver, rg-malisx2 82/82). On the Mali-G52 malisx2 was ~14% slower.
+        // malisx2 on the Mali-G615 (0.6.1 since 2026-11-30, Joey: "malisx2 0.6.1": 1.07x the stock driver over 14 games
+        // uncapped, where the 0.5.0 bundled before had fallen to 0.81x, mxg615a-477m; 0.5.0 measured 113% when picked). On the Mali-G52 malisx2 was ~14% slower.
         f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(Driver.ARMSX2, "Adreno 722: ARMSX2 Turnip (fastest measured)")
         f.vendor == Vendor.ADRENO && f.model == 740 -> Pick(Driver.ARMSX2, "Adreno 740: ARMSX2 Turnip (fastest measured)")
         f.vendor == Vendor.MALI && f.model == 615 -> Pick(Driver.MALISX2, "Mali-G615: malisx2 (fastest measured)")
@@ -266,9 +267,23 @@ object GpuRules {
     /**
      * Per-game drivers on a tested GPU (Joey 2026-11-15 night: a game broken on the GPU's chosen driver gets the driver
      * that draws it right, the rest keep the best): ROM MD5 to (GPU family key, driver, why). The key is
-     * "adreno740", "mali615" and so on; each line goes in with its fix, its evidence and its gamedb entry. None yet.
+     * "adreno740", "mali615" and so on; each line goes in with its fix, its evidence and its gamedb entry.
+     * Pokemon Snap on the Mali-G615 gets the system driver (Joey 2026-11-30, "Do a temporary override for snap to use
+     * system driver here", when malisx2 0.6.1 became the G615's pick; mxg615a-477m). Temporary: drop it when our own
+     * Mali driver build runs Snap at least as fast (queue: own Mali driver idea).
      */
-    private val GAME_DRIVERS: Map<String, List<Triple<String, Driver, String>>> = mapOf()
+    private val snapSystem = Triple("mali615", Driver.SYSTEM, "Pokemon Snap on the Mali-G615: the system driver (malisx2 0.6.1: 88 vs 155 fps uncapped, 22 frames over 33 ms; temporary until our own driver fixes it)")
+
+    private val GAME_DRIVERS: Map<String, List<Triple<String, Driver, String>>> = mapOf(
+        "fc3c9329b7cdd67cf7650abf63b9a580" to listOf(snapSystem), // Pokemon Snap (USA),
+        "f2a8106403d2bf9350bfeab08689d54a" to listOf(snapSystem), // Pokemon Snap (Europe),
+        "e5a0ca3dc54b38ea7fcd927e3cffad3b" to listOf(snapSystem), // Pokemon Snap (Australia),
+        "e9028f9ccc307806695dd81742d05d5d" to listOf(snapSystem), // Pokemon Snap (France),
+        "144b8906dc40534cfbef6d7b994a982b" to listOf(snapSystem), // Pokemon Snap (Germany),
+        "8e1968191dd27655c03be812cf041a95" to listOf(snapSystem), // Pokemon Snap (Italy),
+        "a45d7115be5a06fd1567f9f913c3bdf8" to listOf(snapSystem), // Pokemon Snap (Spain),
+        "fbdd74ed68e6a0cd734562d56ccb752d" to listOf(snapSystem), // Pokemon Snap (Japan),
+    )
 
     fun familyKey(f: Family): String = f.vendor.name.lowercase() + f.model
 
