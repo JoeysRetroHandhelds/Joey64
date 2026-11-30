@@ -15,13 +15,19 @@ data class FzPart(val part: FzSaves.Part, val path: List<String>, val size: Long
 /** An FZ state: [slot] is the Joey64 slot it goes to (FZ's `.st0` is Slot 1 ... `.st9` Slot 10; its auto save the Auto save state). */
 data class FzState(val slot: Int, val path: List<String>, val size: Long, val modified: Long)
 
-/** One game folder in FZ's GameData, `<header name> <country> <ROM MD5>`. */
+/**
+ * One game in FZ's GameData: its folder `<header name> <country> <ROM MD5>`, or for a game with only loose files (FZ's
+ * flat layout, [FzImport.find]) their GoodName.
+ */
 data class FzGame(val md5: String, val folder: String, val parts: List<FzPart>, val states: List<FzState>) {
     val saveModified get() = parts.maxOfOrNull { it.modified } ?: 0L
 }
 
-/** [root]: the folder the game folders were in, inside the picked one (`GameData`, or the picked folder itself). */
-data class FzFound(val root: List<String>, val games: List<FzGame>)
+/**
+ * [root]: the folder the game folders were in, inside the picked one (`GameData`, or the picked folder itself).
+ * [unmatched]: loose save and state files (FZ's flat layout) no game could be found for, for the log.
+ */
+data class FzFound(val root: List<String>, val games: List<FzGame>, val unmatched: List<String> = emptyList())
 
 /** What one FZ game gives Joey64: its save ([slot] null) or a state. [saveName]: the game's save name in this library. */
 data class FzItem(val game: FzGame, val saveName: String, val kind: DataKind, val slot: Int?) {
@@ -44,7 +50,7 @@ data class FzPlan(val toCopy: List<FzItem>, val alreadyThere: List<FzItem>, val 
  * data folder: the one set in FZ's Settings › Data › External game data location, or a copy made with Tools › Import/
  * Export Data › Export Game Data (FZ's CopyToSdService copies its GameData folder, as a folder, into the one picked).
  * Either the GameData folder or the one holding it can be picked. Games are matched to the library by the MD5 in each
- * game folder's name; their saves are converted ([FzSaves.toSrm]) and their states unzipped ([FzSaves.stateForCore])
+ * game folder's name (or, in FZ's flat layout, by a loose file's name or state header: [find]); their saves are converted ([FzSaves.toSrm]) and their states unzipped ([FzSaves.stateForCore])
  * and written in RetroArch's state format. Copies only: FZ's folder is read through [ReadOnlySpace].
  */
 object FzImport {
@@ -53,22 +59,34 @@ object FzImport {
     private const val AUTO = ".v2.sav"
     private const val COMPLETE = ".complete"
 
-    fun find(fz: FileSpace): FzFound {
+    /**
+     * Reads FZ's GameData. Each game's folder has SramData (in-game saves), SlotSaves and AutoSaves; with FZ's Settings ›
+     * Data › Use flat game data folder structure on, the saves (`<GoodName>.eep`, `.sra`, `.fla`, `.mpk`) and slot states
+     * (`<GoodName>.st0`-`.st9`) are loose in GameData itself and only AutoSaves stays in the game's folder (mupen64plus-ae
+     * GamePrefs.setGameDirs; 2026-11-30, a Retroid Duo player whose import found only the auto save states). Loose files
+     * are read too: a slot state by the ROM MD5 in its header, a save by its name ([looseGame]). [goodNames]: ROM MD5 upper
+     * case to the GoodNames FZ names files by ([goodNames] of assets/fznames.tsv). A game with files in both places gets
+     * the newest of each part and slot.
+     */
+    fun find(fz: FileSpace, goodNames: Map<String, List<String>> = emptyMap()): FzFound {
         val space = fz as? ReadOnlySpace ?: ReadOnlySpace(fz)
         val top = space.list(emptyList())
         val root = top.firstOrNull { it.isDir && it.name.equals(GAME_DATA, ignoreCase = true) }?.let { listOf(it.name) } ?: emptyList()
-        val dirs = (if (root.isEmpty()) top else space.list(root)).filter { it.isDir }
+        val listed = if (root.isEmpty()) top else space.list(root)
+        val dirs = listed.filter { it.isDir }
+        val folders = dirs.mapNotNull { d -> FzSaves.romMd5(d.name)?.let { it to d.name } }.toMap()
+        val loose = looseFiles(space, root, listed.filter { !it.isDir }, goodNames, folders)
         val games = dirs.mapNotNull { d ->
             val md5 = FzSaves.romMd5(d.name) ?: return@mapNotNull null
             val at = root + d.name
             val subs = space.list(at).filter { it.isDir }.associateBy { it.name.lowercase() }
             fun files(sub: String) = subs[sub.lowercase()]?.let { s -> space.list(at + s.name).filter { !it.isDir }.map { (at + s.name) to it } } ?: emptyList()
             // Two files of one part (FZ names them after the ROM's name in its database, which can change): the newest.
-            val parts = files("SramData").mapNotNull { (dir, e) -> FzSaves.Part.of(e.name)?.takeIf { e.size > 0 }?.let { FzPart(it, dir + e.name, e.size, e.modified) } }
-                .groupBy { it.part }.map { (_, l) -> l.maxBy { it.modified } }.sortedBy { it.part.at }
-            val slots = files("SlotSaves").mapNotNull { (dir, e) ->
+            val parts = newestParts(files("SramData").mapNotNull { (dir, e) -> FzSaves.Part.of(e.name)?.takeIf { e.size > 0 }?.let { FzPart(it, dir + e.name, e.size, e.modified) } }
+                + loose.parts[md5].orEmpty())
+            val slots = newestSlots(files("SlotSaves").mapNotNull { (dir, e) ->
                 SLOT.find(e.name)?.let { FzState(it.groupValues[1].toInt() + 1, dir + e.name, e.size, e.modified) }
-            }.groupBy { it.slot }.map { (_, l) -> l.maxBy { it.modified } }
+            } + loose.states[md5].orEmpty())
             // FZ marks a finished auto save with a .complete file beside it; the newest finished one.
             val autoFiles = files("AutoSaves")
             val names = autoFiles.map { it.second.name }.toSet()
@@ -76,9 +94,72 @@ object FzImport {
                 .maxByOrNull { (_, e) -> e.name }?.let { (dir, e) -> FzState(StateSlots.AUTO, dir + e.name, e.size, e.modified) }
             val states = (slots + listOfNotNull(auto)).sortedBy { it.slot }
             if (parts.isEmpty() && states.isEmpty()) null else FzGame(md5, d.name, parts, states)
-        }.sortedBy { it.folder.lowercase() }
-        return FzFound(root, games)
+        }
+        // Loose files of a game with no folder (FZ makes one when the game starts, but it may have been left out of a copy).
+        val onlyLoose = (loose.parts.keys + loose.states.keys).filter { it !in folders }.map { md5 ->
+            FzGame(md5, loose.names.getValue(md5), newestParts(loose.parts[md5].orEmpty()), newestSlots(loose.states[md5].orEmpty()).sortedBy { it.slot })
+        }
+        return FzFound(root, (games + onlyLoose).sortedBy { it.folder.lowercase() }, loose.unmatched)
     }
+
+    // Two files of one part or slot (a folder's and a loose one, or two names): the newest.
+    private fun newestParts(l: List<FzPart>) = l.groupBy { it.part }.map { (_, p) -> p.maxBy { it.modified } }.sortedBy { it.part.at }
+    private fun newestSlots(l: List<FzState>) = l.groupBy { it.slot }.map { (_, p) -> p.maxBy { it.modified } }
+
+    /** The loose files' parts and slot states by ROM MD5, the name each game's were found under, and the files left over. */
+    private class Loose(val parts: Map<String, List<FzPart>>, val states: Map<String, List<FzState>>, val names: Map<String, String>, val unmatched: List<String>)
+
+    /**
+     * FZ's flat layout's loose files ([find]). A slot state names its ROM's MD5 in its header. A save goes by its name, the
+     * core's GoodName for the ROM (main.c get_*_path): first a slot state's name beside it (what this FZ called the game),
+     * then `<header name> (unknown rom)` by the game folders' names (the core's name for a ROM not in its list), then
+     * [goodNames]. A name that fits several games is taken for the one with a game folder, else left over.
+     */
+    private fun looseFiles(space: FileSpace, root: List<String>, files: List<SpaceEntry>, goodNames: Map<String, List<String>>,
+                           folders: Map<String, String>): Loose {
+        val parts = HashMap<String, MutableList<FzPart>>()
+        val states = HashMap<String, MutableList<FzState>>()
+        val names = HashMap<String, String>()
+        val unmatched = ArrayList<String>()
+        val fromStates = HashMap<String, MutableSet<String>>()
+        for (e in files) {
+            val m = SLOT.find(e.name) ?: continue
+            val md5 = if (e.size > 0) runCatching { space.openRead(root + e.name)?.use { FzSaves.stateRomMd5(it.buffered()) } }.getOrNull() else null
+            if (md5 == null) { unmatched += e.name; continue }
+            val name = e.name.substring(0, m.range.first)
+            fromStates.getOrPut(name.lowercase()) { HashSet() } += md5
+            names.putIfAbsent(md5, name)
+            states.getOrPut(md5) { ArrayList() } += FzState(m.groupValues[1].toInt() + 1, root + e.name, e.size, e.modified)
+        }
+        val fromHeaders = HashMap<String, MutableSet<String>>()
+        for ((md5, folder) in folders) headerName(folder, md5)?.let { fromHeaders.getOrPut("$it (unknown rom)".lowercase()) { HashSet() } += md5 }
+        val fromList = HashMap<String, MutableSet<String>>()
+        for ((md5, l) in goodNames) for (n in l) fromList.getOrPut(n.lowercase()) { HashSet() } += md5
+        fun gameOf(name: String): String? {
+            for (tier in listOf(fromStates, fromHeaders, fromList)) {
+                val md5s = tier[name.lowercase()] ?: continue
+                return md5s.singleOrNull() ?: md5s.filter { it in folders }.singleOrNull()
+            }
+            return null
+        }
+        for (e in files) {
+            val part = FzSaves.Part.of(e.name)?.takeIf { e.size > 0 } ?: continue
+            val name = e.name.substring(0, e.name.length - part.ext.length - 1)
+            val md5 = gameOf(name)
+            if (md5 == null) { unmatched += e.name; continue }
+            names.putIfAbsent(md5, name)
+            parts.getOrPut(md5) { ArrayList() } += FzPart(part, root + e.name, e.size, e.modified)
+        }
+        return Loose(parts, states, names, unmatched)
+    }
+
+    /** The header name in a game folder's name, `THE MISSING LINK (U) B87B…61` -> `THE MISSING LINK`, or null. */
+    internal fun headerName(folder: String, md5: String): String? =
+        folder.trim().removeSuffix(md5).removeSuffix(md5.lowercase()).trim().replace(Regex("""\s*\([^()]*\)$"""), "").trim().takeIf { it.isNotEmpty() }
+
+    /** assets/fznames.tsv (devtools/make-fznames.py): ROM MD5 upper case to the GoodNames FZ may name its files by. */
+    fun goodNames(lines: Sequence<String>): Map<String, List<String>> = lines.filter { it.isNotBlank() && !it.startsWith("#") }
+        .mapNotNull { l -> l.split('\t').takeIf { it.size >= 2 && it[0].length == 32 }?.let { it[0].uppercase() to it.drop(1) } }.toMap()
 
     /** Sorts what [found] has against the library ([saveNames]: ROM MD5 upper case to save name) and Joey64's data folder [joey]. */
     fun plan(fz: FileSpace, found: FzFound, saveNames: Map<String, String>, joey: FileSpace): FzPlan {

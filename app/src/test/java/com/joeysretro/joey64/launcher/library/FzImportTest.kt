@@ -70,6 +70,70 @@ class FzImportTest {
         }
     }
 
+    /**
+     * FZ's flat layout (Settings › Data › Use flat game data folder structure): saves and slot states loose in GameData, only
+     * AutoSaves in the game's folder (2026-11-30, a Retroid Duo player's import found only the auto save states).
+     */
+    @Test fun flatLayoutsLooseSavesAndSlotStatesAreFound() {
+        val tml = "B87B4FF48D645782FF1E6F568C7D3B61"
+        val twin = "0123456789ABCDEF0123456789ABCDEF"
+        val fz = tmp.newFolder("M64Plus")
+        val g = "GameData/Banjo-Kazooie (U) $bk"
+        put(fz, "$g/AutoSaves/2026-06-25-13-40-04.v2.sav", gz(state(bk, 3)))
+        put(fz, "$g/AutoSaves/2026-06-25-13-40-04.v2.sav.complete", ByteArray(0))
+        put(fz, "$g/SramData/Banjo-Kazooie (U) (V1.0) [!].eep", ByteArray(0x200) { 1 }, modified = 1_600_000_000_000L) // from before flat: older
+        put(fz, "GameData/Banjo-Kazooie (U) (V1.0) [!].eep", ByteArray(0x200) { 7 })
+        put(fz, "GameData/Banjo-Kazooie (U) (V1.0) [!].st0", gz(state(bk, 1)))
+        put(fz, "GameData/Banjo-Kazooie (U) (V1.0) [!].png", ByteArray(10))              // a screenshot: not a save
+        // Not in the list: the core names it "<header name> (unknown rom)".
+        put(fz, "GameData/THE MISSING LINK (U) $tml/CoreConfig/mupen64plus.cfg", "x".toByteArray())
+        put(fz, "GameData/THE MISSING LINK (unknown rom).sra", ByteArray(0x8000) { 4 })
+        // No folder at all: by the list's name only.
+        put(fz, "GameData/Diddy Kong Racing (U) (M2) (V1.0) [!].eep", ByteArray(0x800) { 5 })
+        // A name two of the list's games have: the one with a folder.
+        put(fz, "GameData/BODY HARVEST (U) $other/CoreConfig/mupen64plus.cfg", "x".toByteArray())
+        put(fz, "GameData/Same Name (U).eep", ByteArray(0x200) { 2 })
+        put(fz, "GameData/Mystery (U) [!].eep", ByteArray(0x200))
+        put(fz, "GameData/Broken (U).st1", "not gzip".toByteArray())
+        val good = mapOf(bk to listOf("Banjo-Kazooie (U) (V1.0) [!]"), dkr to listOf("Diddy Kong Racing (U) (M2) (V1.0) [!]"),
+            other to listOf("Same Name (U)"), twin to listOf("Same Name (U)"))
+        for (picked in listOf(fz, File(fz, "GameData"))) {
+            val found = FzImport.find(DirSpace(picked), good)
+            assertEquals(listOf(other, bk, dkr, tml).sorted(), found.games.map { it.md5 }.sorted())
+            val b = found.games.first { it.md5 == bk }
+            assertEquals(listOf(FzSaves.Part.Eeprom), b.parts.map { it.part })
+            assertEquals("Banjo-Kazooie (U) (V1.0) [!].eep", b.parts.single().path.last())     // the loose one, newer
+            assertEquals(listOf(StateSlots.AUTO, 1), b.states.map { it.slot })
+            assertEquals(FzSaves.Part.Sram, found.games.first { it.md5 == tml }.parts.single().part)
+            val d = found.games.first { it.md5 == dkr }
+            assertEquals("Diddy Kong Racing (U) (M2) (V1.0) [!]", d.folder)
+            assertEquals("Same Name (U).eep", found.games.first { it.md5 == other }.parts.single().path.last())
+            assertEquals(setOf("Mystery (U) [!].eep", "Broken (U).st1"), found.unmatched.toSet())
+        }
+        val fzSpace = DirSpace(fz)
+        val joey = DirSpace(tmp.newFolder("joey"))
+        val plan = FzImport.plan(fzSpace, FzImport.find(fzSpace, good), names, joey)
+        assertEquals(setOf("Banjo-Kazooie (USA) (Rev 1).srm", "Banjo-Kazooie (USA) (Rev 1).state", "Banjo-Kazooie (USA) (Rev 1).state.auto",
+            "Diddy Kong Racing (USA) (En,Fr).srm"), plan.toCopy.map { it.name }.toSet())
+        for (item in plan.toCopy) assertTrue(item.name, FzImport.write(fzSpace, joey, item, replace = false))
+        val srm = joey.openRead(listOf("saves", "Banjo-Kazooie (USA) (Rev 1).srm"))!!.use { it.readBytes() }
+        assertEquals(7.toByte(), srm[0])
+        val slot1 = StateFormat.unwrap(joey.openRead(listOf("states", "Banjo-Kazooie (USA) (Rev 1).state"))!!.use { it.readBytes() })!!
+        assertArrayEquals(state(bk, 1), slot1)
+    }
+
+    /** The shipped list names every file in Joey's own FZ GameData (2026-11-30, X:/Games/M64Plus). */
+    @Test fun fznamesHasFzsNames() {
+        val good = File("src/main/assets/fznames.tsv").bufferedReader().useLines { FzImport.goodNames(it) }
+        assertTrue(good.size > 3000)
+        for ((md5, name) in listOf(bk to "Banjo-Kazooie (U) (V1.0) [!]", "05194D49C14E52055DF72A54D40791E1" to "Conker's Bad Fur Day (E) [!]",
+                dkr to "Diddy Kong Racing (U) (M2) (V1.0) [!]", "D33E4254336383A17FF4728360562ADA" to "Kirby 64 - The Crystal Shards (U) [!]",
+                "586A092E22604840973B82DFACEAC77A" to "Yoshi's Story (U) (M2) [!]", "40E98FAA24AC3EBE1D25CB5E5DDF49E4" to "Banjo-Tooie (U) [!]",
+                "70C525880240C1E838B8B1BE35666C3B" to "GoldenEye 007 (U) [!]"))
+            assertTrue("$md5 $name", name in good.getValue(md5))
+        assertEquals("THE MISSING LINK", FzImport.headerName("THE MISSING LINK (U) B87B4FF48D645782FF1E6F568C7D3B61", "B87B4FF48D645782FF1E6F568C7D3B61"))
+    }
+
     @Test fun planMatchesByMd5AndLeavesOtherGamesOut() {
         val fz = DirSpace(fzFolder())
         val plan = FzImport.plan(fz, FzImport.find(fz), names, DirSpace(tmp.newFolder("joey")))

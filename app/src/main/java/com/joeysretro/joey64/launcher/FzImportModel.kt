@@ -64,7 +64,9 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
                 val t0 = android.os.SystemClock.elapsedRealtime()
                 try {
                     val fz = TreeSpace(app.contentResolver, tree)
-                    val found = FzImport.find(fz)
+                    val found = FzImport.find(fz, fzNames(app))
+                    if (found.unmatched.isNotEmpty()) JLog.i(TAG, "loose FZ files for no game: ${found.unmatched.take(20).joinToString()}" +
+                        if (found.unmatched.size > 20) " and ${found.unmatched.size - 20} more" else "")
                     val plan = FzImport.plan(fz, found, saveNames(app, found.games.map { it.md5 }.toSet()), DataFolder.of(app, dataFolder).space)
                     JLog.i(TAG, "found ${found.games.size} FZ games in ${android.os.SystemClock.elapsedRealtime() - t0} ms (root ${found.root}): " +
                         "${plan.saves} saves, ${plan.states} states for the library; ${plan.toCopy.size} new, ${plan.alreadyThere.size} already there, " +
@@ -76,6 +78,13 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+    }
+
+    /** FZ's GoodNames by ROM MD5 (assets/fznames.tsv), for FZ's flat layout ([FzImport.find]). */
+    private fun fzNames(app: Application): Map<String, List<String>> = try {
+        app.assets.open("fznames.tsv").bufferedReader().useLines { FzImport.goodNames(it) }
+    } catch (e: Exception) {
+        JLog.w(TAG, "can't read fznames.tsv: $e"); emptyMap()
     }
 
     /** ROM MD5 (upper case) to the save name the game plays under, for the library games among [md5s]. */

@@ -108,6 +108,16 @@ object FzSaves {
         )
     }
 
+    /** The ROM MD5 in a gzipped FZ state's header, upper case, or null when it isn't one; reads only the header. */
+    fun stateRomMd5(input: InputStream): String? = try {
+        GZIPInputStream(input).use { z ->
+            val head = ByteArray(44)
+            var n = 0
+            while (n < head.size) { val r = z.read(head, n, head.size - n); if (r < 0) break; n += r }
+            if (n < head.size) null else stateInfo(head)?.romMd5
+        }
+    } catch (e: java.io.IOException) { null }
+
     /** The body a state of [version] needs, as our core checks it (libretro.c retro_unserialize). */
     fun stateSizeNeeded(version: Int): Int {
         var need = 44 + 16788244 + 1024
