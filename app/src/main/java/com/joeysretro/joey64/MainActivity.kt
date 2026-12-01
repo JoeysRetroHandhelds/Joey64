@@ -1016,8 +1016,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun trialNextStart(): Intent = Intent(intent).apply {
         component = intent.component
         removeExtra(EXTRA_PLAY_NOTE)
+        keepOutsideAnswer(this)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (data != null) addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+
+    /**
+     * A restart of a start from another app whose Continue on Play was answered keeps that answer (checkOutsideStart):
+     * a one-time token in [i], the answer in prefs.
+     */
+    private fun keepOutsideAnswer(i: Intent) {
+        i.removeExtra(EXTRA_TRIAL_TOKEN)
+        if (outsideStart && outsideChecked && !pickingStart) {
+            val tok = java.util.UUID.randomUUID().toString()
+            getSharedPreferences(TRIAL_RESTART_PREFS, MODE_PRIVATE).edit()
+                .putString("token", tok).putString("load", outsideLoad ?: "").commit()
+            i.putExtra(EXTRA_TRIAL_TOKEN, tok)
+        }
     }
 
     /**
@@ -2119,6 +2134,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** On an [outsideStart]: Settings › Saves › Continue on Play, as the library's Play does (LibraryModel.playAsked). */
     private fun checkOutsideStart() {
         outsideChecked = true
+        // A driver-trial restart of this same start (0.2.11 audit): the answer given before the restart, not the popup
+        // again. Kept in prefs under a one-time token, so another app can't name a state through an extra.
+        val tok = intent?.getStringExtra(EXTRA_TRIAL_TOKEN)
+        if (tok != null) {
+            val p = getSharedPreferences(TRIAL_RESTART_PREFS, MODE_PRIVATE)
+            val ok = p.getString("token", null) == tok
+            val load = p.getString("load", null)
+            p.edit().clear().commit()
+            if (ok) {
+                outsideLoad = load?.ifEmpty { null }
+                JLog.i(TAG, "Continue on Play: driver-trial restart keeps ${outsideLoad ?: "start fresh"}")
+                beginStart()
+                return
+            }
+        }
         pickingStart = true
         gameIo.execute {
             val how = com.joeysretro.joey64.saves.SavesStore(this).read().continueOnPlay
@@ -4244,7 +4274,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val down = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
         // A pad on Both whose trigger axis came first already pressed this hotkey: the key's press is that same press
         // (its release, as a key, lets the hotkey go).
-        if (triggerKeys.key(event.deviceId, code) && axisHotkeys.remove(code) && event.action == KeyEvent.ACTION_DOWN) return true
+        if (triggerKeys.key(event.deviceId, code) && axisHotkeys.remove(code) != null && event.action == KeyEvent.ACTION_DOWN) return true
         // The pause menu's button on its own (Back by default) opens it on the press (queue "After 0.2.9: menus act only on
         // a release whose press they saw"); its release, here or in the menu's window, does nothing.
         if (inGame && hotkeys.isAlone(HotkeyAction.PauseMenu) && code == hotkeys.keys[HotkeyAction.PauseMenu]) {
@@ -4310,7 +4340,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Triggers as L2 / R2 presses for the hotkeys on pads that send no trigger keys. */
     private val triggerKeys = com.joeysretro.joey64.controls.TriggerKeys()
     /** L2 / R2 key codes whose axis press is a hotkey now (released through the axis; the game doesn't see them meanwhile). */
-    private val axisHotkeys = HashSet<Int>()
+    /** Trigger key codes pressed as a hotkey through their axis, with the action that press started (its release ends that one). */
+    private val axisHotkeys = HashMap<Int, HotkeyAction>()
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK ||
@@ -4339,13 +4370,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val inGameNow = states != null && overlay != null && mine
         for ((tcode, tdown) in triggerKeys.axes(event.deviceId, lt, rt)) {
             if (!tdown) {
-                if (axisHotkeys.remove(tcode)) hotkeys.actionFor(tcode, alone = false).let { a1 ->
-                    (a1 ?: hotkeys.actionFor(tcode, alone = true))?.let { hotkeyEdge(it, KeyEvent(KeyEvent.ACTION_UP, tcode), false) } }
+                axisHotkeys.remove(tcode)?.let { hotkeyEdge(it, KeyEvent(KeyEvent.ACTION_UP, tcode), false) }
                 continue
             }
             if (!inGameNow) continue
             val action = (if (hotkeyHeld) hotkeys.actionFor(tcode, alone = false) else null) ?: hotkeys.actionFor(tcode, alone = true)
-            if (action != null) { axisHotkeys += tcode; hotkeyEdge(action, KeyEvent(KeyEvent.ACTION_DOWN, tcode), true) }
+            if (action != null) { axisHotkeys[tcode] = action; hotkeyEdge(action, KeyEvent(KeyEvent.ACTION_DOWN, tcode), true) }
         }
         val moved = (if (lt > 0.05f) 1 else 0) or (if (rt > 0.05f) 2 else 0)
         val was = analogTriggers[event.deviceId] ?: 0
@@ -4359,7 +4389,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Adaptive fast-forward: the speed follows the trigger, which the game doesn't see while it's the hotkey.
         val ffAdaptive = ffHeld && hotkeys.ffAdaptive
         if (ffAdaptive) NativeBridge.setFastForwardSpeed(adaptivePercent())
-        val lHot = KeyEvent.KEYCODE_BUTTON_L2 in axisHotkeys; val rHot = KeyEvent.KEYCODE_BUTTON_R2 in axisHotkeys
+        val lHot = KeyEvent.KEYCODE_BUTTON_L2 in axisHotkeys.keys; val rHot = KeyEvent.KEYCODE_BUTTON_R2 in axisHotkeys.keys
         input.setTriggers(if (lHot || ffAdaptive && ffTrigger() == 0) 0f else lt, if (rHot || ffAdaptive && ffTrigger() == 1) 0f else rt)
         push(p)
         return true
@@ -4426,7 +4456,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 sessionEnd = "next"; endSession()
                 finish()
                 // Explicit, so the file:// data never counts as leaving the app (FileUriExposedException).
-                RestartActivity.restart(this, android.content.Intent(intent).setClass(this, MainActivity::class.java))
+                RestartActivity.restart(this, android.content.Intent(intent).setClass(this, MainActivity::class.java).also { keepOutsideAnswer(it) })
                 return
             }
             JLog.w(TAG, "the folder picked doesn't hold the ROM")
@@ -4843,6 +4873,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         const val STATE_AUTO = "auto"
         /** Play's popup set Continue on Play (Y, Always do this; approved E4 2026-11-11): the line shown as the game opens. */
         const val EXTRA_PLAY_NOTE = "com.joeysretro.joey64.PLAY_NOTE"
+        /** A driver-trial restart's one-time token for the outside start's Continue on Play answer (prefs [TRIAL_RESTART_PREFS]). */
+        const val EXTRA_TRIAL_TOKEN = "com.joeysretro.joey64.TRIAL_TOKEN"
+        const val TRIAL_RESTART_PREFS = "trial_restart"
         const val STATE_RECOVERY = "recovery"
         /** How long the GPU-lost pop-up shows before the game screen closes. */
         private const val GPU_LOST_CLOSE_MS = 3_000L
