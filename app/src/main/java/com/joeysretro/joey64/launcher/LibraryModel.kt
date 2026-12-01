@@ -1120,7 +1120,9 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val ask = _needsVoice.value ?: return
         if (voiceJob?.isActive == true) return
         _needsVoice.value = ask.copy(phase = NeedsVoice.Phase.Downloading, why = null)
+        val before = voiceJob   // cancelled, but maybe still checking or unpacking (audit 0.2.12 app 3)
         voiceJob = viewModelScope.launch {
+            before?.join()
             val app = getApplication<Application>()
             val failed = withContext(Dispatchers.IO) {
                 try {

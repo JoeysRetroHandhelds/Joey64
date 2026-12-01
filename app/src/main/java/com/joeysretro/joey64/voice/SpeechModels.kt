@@ -62,8 +62,16 @@ object SpeechModels {
     /**
      * Downloads [m] (carrying on from a kept part), checks it and unpacks it; [progress] gets bytes so far and the whole
      * size. Blocking: call it off the main thread. Cancelling the coroutine stops it between reads and keeps the part.
+     * One at a time (audit 0.2.12 app 3): a cancelled download still checking or unpacking finishes before the next
+     * starts, and the next one returns at once when that left the model ready.
      */
-    fun download(context: Context, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) {
+    fun download(context: Context, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) = synchronized(oneAtATime) {
+        if (ready(context, m)) { progress(m.bytes, m.bytes); return@synchronized }
+        downloadNow(context, m, progress, alive)
+    }
+    private val oneAtATime = Any()
+
+    private fun downloadNow(context: Context, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) {
         val md5 = m.md5 ?: throw Failed("This speech model isn't available yet.")
         val root = root(context).apply { mkdirs() }
         val part = File(root, "${m.lang}.zip.part")
