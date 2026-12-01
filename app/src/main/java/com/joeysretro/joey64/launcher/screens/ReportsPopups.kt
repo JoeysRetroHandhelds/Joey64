@@ -49,6 +49,9 @@ Problems
 Imports
   • Each copy from M64Plus FZ or RetroArch: which app, how its folder is laid out, how many games, saves and save states it found, and how many were copied, kept or failed. No file or folder names
 
+Library
+  • Each time Joey64 looks through your ROM folders: how many folders, files and games it found, and what kind of file each one it left out is (a .rar, a zip named like a ROM). No file or folder names
+
 Box art
   • Games with no cover, or whose cover you changed: the game's ID and file name
 

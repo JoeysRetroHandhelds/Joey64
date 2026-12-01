@@ -294,10 +294,22 @@ class ReportsTest {
         val sent = ReportJson.libraryEvent(r)!!
         assertEquals(setOf("type", "names") + ReportJson.LIBRARY_COUNTS.toSet(), sent.keys().asSequence().toSet())
         assertEquals(1, sent.getInt("notRoms")); assertEquals(41, sent.getInt("otherFiles")); assertEquals(2, sent.getInt("games"))
+        // No names (Joey 2026-12-01): kinds only, counted; subfolders not at all
         val names = JSONObject(sent.getString("names"))
-        assertEquals(LibraryRecords.MAX_NAMES, names.getJSONArray("other").length())   // 30 kept, sorted
-        assertEquals("Ocarina.z64", names.getJSONArray("notRom").getString(0))
-        assertEquals("GBA", names.getJSONArray("dirs").getString(0))
+        assertEquals(listOf(".rar", ".txt x40"), (0 until 2).map { names.getJSONArray("other").getString(it) })
+        assertEquals(".z64", names.getJSONArray("notRom").getString(0))
+        assertEquals(0, names.getJSONArray("dirs").length())
+        assertFalse(sent.getString("names").contains("Zelda") || sent.getString("names").contains("GBA") || sent.getString("names").contains("f01"))
         assertNull(ReportJson.libraryEvent(JSONObject().put("type", "import")))
+        // a tagged file keeps its tag; a record kept by an older build loses its names when sent, counts kept
+        assertEquals("[zip, 25.3 MB] .z64", LibraryRecords.kindOnly("[zip, 25.3 MB] The Legend of Zelda Ocarina of Time (USA).z64"))
+        assertEquals("(none)", LibraryRecords.kindOnly("README"))
+        val old = JSONObject(r.toString()).put("names", JSONObject().put("other", org.json.JSONArray(listOf("Taxes 2025.pdf", "a.rar")))
+            .put("dirs", org.json.JSONArray(listOf("Private"))).put("notRom", org.json.JSONArray(listOf("[zip, 6.0 MB] Ocarina zipped.z64")))
+            .put("failed", org.json.JSONArray()))
+        val oldSent = ReportJson.libraryEvent(old)!!.getString("names")
+        assertEquals("""{"other":[".pdf",".rar"],"dirs":[],"notRom":["[zip, 6.0 MB] .z64"],"failed":[]}""", oldSent)
+        // sending a nameless record again changes nothing
+        assertEquals(sent.getString("names"), ReportJson.libraryEvent(JSONObject(r.toString()))!!.getString("names"))
     }
 }

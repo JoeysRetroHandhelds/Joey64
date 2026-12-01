@@ -435,7 +435,8 @@ object ReportJson {
         return JSONObject().apply {
             put("type", "library")
             for (k in LIBRARY_COUNTS) stored.optLong(k, -1).takeIf { it >= 0 }?.let { put(k, it.coerceAtMost(1_000_000)) }
-            stored.optJSONObject("names")?.toString()?.takeIf { it.length <= 8000 }?.let { put("names", it) }
+            // Never names (Joey 2026-12-01): a record kept before then is made nameless here.
+            stored.optJSONObject("names")?.let { LibraryRecords.nameless(it).toString() }?.takeIf { it.length <= 8000 }?.let { put("names", it) }
         }
     }
 
