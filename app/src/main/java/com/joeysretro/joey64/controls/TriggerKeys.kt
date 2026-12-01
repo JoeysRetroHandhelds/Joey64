@@ -67,6 +67,8 @@ class TriggerKeys {
      * dropped, so a press is never seen twice. In a game, MainActivity's own window does this for the hotkeys itself.
      */
     class Callback(private val inner: Window.Callback, private val t: TriggerKeys = ui) : Window.Callback by inner {
+        private val STICK_AXES = intArrayOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ)
+
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
             if (t.key(event.deviceId, event.keyCode) && event.action == KeyEvent.ACTION_DOWN) return true
             return inner.dispatchKeyEvent(event)
@@ -74,6 +76,7 @@ class TriggerKeys {
 
         override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
             if (event.isFromSource(InputDevice.SOURCE_JOYSTICK) && event.action == MotionEvent.ACTION_MOVE) {
+                for (a in STICK_AXES) AxisRest.note(event.deviceId, a, event.getAxisValue(a)) // for a remap capture's start
                 val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
                 val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
                 for ((code, down) in t.axes(event.deviceId, lt, rt))

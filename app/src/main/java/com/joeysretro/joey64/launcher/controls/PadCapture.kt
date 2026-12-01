@@ -65,7 +65,16 @@ object PadCapture {
         android.os.SystemClock.uptimeMillis(),
     )
 
-    private val STICK_AXES = listOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ)
+    /** Every stick reading in [e] goes on record for the next capture's start ([com.joeysretro.joey64.controls.AxisRest]). */
+    fun note(e: MotionEvent) {
+        if (!e.isFromSource(InputDevice.SOURCE_JOYSTICK)) return
+        for (a in STICK_AXES) com.joeysretro.joey64.controls.AxisRest.note(e.deviceId, a, e.getAxisValue(a))
+    }
+
+    /** A picker for a capture opening now: stick directions on record as at rest count as seen at rest. */
+    fun picker(keysOnly: Boolean) = AxisPicker(sticks = !keysOnly, restedAtStart = com.joeysretro.joey64.controls.AxisRest.atRest(STICK_AXES))
+
+    val STICK_AXES = listOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ)
 }
 
 /**
@@ -83,6 +92,7 @@ fun StickWatch(onAxes: (FloatArray) -> Unit) {
             window.callback = object : Window.Callback by original {
                 override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
                     if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) return original.dispatchGenericMotionEvent(event)
+                    PadCapture.note(event)
                     current.value(floatArrayOf(event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y),
                         event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ)))
                     val hat = event.getAxisValue(MotionEvent.AXIS_HAT_X) != 0f || event.getAxisValue(MotionEvent.AXIS_HAT_Y) != 0f
@@ -108,7 +118,7 @@ fun CaptureInput(active: Boolean, keysOnly: Boolean = false, onInput: (PadInput,
     DisposableEffect(view, active, keysOnly) {
         val window = (view.parent as? DialogWindowProvider)?.window
         val original = window?.callback
-        val picker = AxisPicker(sticks = !keysOnly)
+        val picker = PadCapture.picker(keysOnly)
         // A stick held still sends no events: time moves the pick on (window, release wait).
         val ticker = object : Runnable {
             override fun run() {
@@ -128,6 +138,7 @@ fun CaptureInput(active: Boolean, keysOnly: Boolean = false, onInput: (PadInput,
                     if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) return true
                     PadCapture.hatInput(event)?.let { current.value(it, null); return true }
                     val wasWaiting = picker.waiting
+                    PadCapture.note(event)
                     PadCapture.feed(picker, event)?.let { current.value(it, null) }
                     if (picker.waiting && !wasWaiting) view.postDelayed(ticker, 25)
                     return true

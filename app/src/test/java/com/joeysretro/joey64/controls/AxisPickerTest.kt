@@ -58,6 +58,34 @@ class AxisPickerTest {
         assertEquals(PadInput.Axis(x, false), p.at(3210))
     }
 
+    @Test fun aDigitalCButtonOnAStickAxisCountsOnItsFirstPress() {
+        // 8BitDo 64: C-right is AXIS_Z jumping 0 -> 1 in the capture's first event. Without a start record it
+        // was never seen at rest, so only the second press counted (player via Joey 2026-12-01).
+        AxisRest.clear()
+        val p = AxisPicker(restedAtStart = AxisRest.atRest(listOf(x, y, z)))
+        assertNull(p.at(0, sz = 1f))
+        assertNull(p.tick(150))
+        assertEquals(PadInput.Axis(z, true), p.at(200, sz = 0f))
+        // Without the record (the old start) the same press is dropped.
+        val old = AxisPicker()
+        assertNull(old.at(0, sz = 1f)); assertNull(old.tick(150)); assertNull(old.at(200, sz = 0f))
+    }
+
+    @Test fun aThumbOnTheStickBeforeTheCaptureIsStillNotTaken() {
+        AxisRest.clear()
+        AxisRest.note(7, z, -0.9f) // pushed before the popup opened, still pushed
+        val p = AxisPicker(restedAtStart = AxisRest.atRest(listOf(x, y, z)))
+        assertNull(p.at(0, sz = -1f))
+        assertNull(p.tick(500))
+        assertFalse(p.waiting)
+        // Its other direction, and the other sticks, were at rest.
+        assertNull(p.at(600, sx = 0.95f, sz = -1f)); p.tick(800)
+        assertEquals(PadInput.Axis(x, true), p.at(820, sz = -1f))
+        AxisRest.note(7, z, 0f) // let go: at rest on record again
+        assertEquals(true, "$z-" in AxisRest.atRest(listOf(z)))
+        AxisRest.clear()
+    }
+
     @Test fun triggersAreTheirButtonsAndHotkeysIgnoreSticks() {
         val p = AxisPicker(sticks = false)
         p.at(0)
