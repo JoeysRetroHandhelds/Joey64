@@ -780,7 +780,7 @@ private fun controlsRowHelp(row: String, setup: PlayerSetup, face: AutoMap.FaceC
             else "The N64 D-pad's four directions. A shows them one by one.")
         CGROUP -> "C buttons" to (if (hold != null) "Hold $hold, then the four face buttons are the C buttons, each in its own place. A opens them."
             else "The N64's four C buttons. A shows them one by one.")
-        "CHold" -> "Hold for C buttons" to "While this button is held, the buttons below press the C buttons instead of their own. None: each C button has a button of its own."
+        "CHold" -> "Hold for C buttons" to "While this button is held, the buttons below press the C buttons instead of their own; a button used only for C buttons presses them without it too. None: each C button has a button of its own."
         "Stick" -> "Stick" to "What moves the N64 stick."
         "DeadZone" -> "Dead zone" to (if (stickless) "This device has no stick." else "How far the stick moves before the game sees it. Raise it if the game moves on its own.")
         "StickFeel" -> "Stick feel" to (if (stickless) "This device has no stick." else "Range, response curve, octagon gate, invert and more. A opens them, with a live preview.")

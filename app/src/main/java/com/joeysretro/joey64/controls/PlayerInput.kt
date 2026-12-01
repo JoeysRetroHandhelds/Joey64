@@ -13,7 +13,7 @@ import kotlin.math.sqrt
  */
 class PlayerInput(setup: PlayerSetup) {
     var setup: PlayerSetup = setup
-        set(v) { field = v; keyBits = keyBitsFor(v); cKeys = cKeysFor(v); inputsOf = inputsFor(v); latchMask = maskOf(v.latch); latchedOn = latchedOn and latchMask }
+        set(v) { field = v; keyBits = keyBitsFor(v); cKeys = cKeysFor(v); cAlone = v.cAloneKeys(); inputsOf = inputsFor(v); latchMask = maskOf(v.latch); latchedOn = latchedOn and latchMask }
 
     /**
      * The Swap D-pad hotkey (Joey 2026-11-13): while true, a D-pad that moves the stick ([StickSource.usesDPad]) is the
@@ -31,6 +31,8 @@ class PlayerInput(setup: PlayerSetup) {
     private var keyBits = keyBitsFor(setup)
     // Hold for C buttons: the keys the C buttons use, which press nothing else while the hold key is down.
     private var cKeys = cKeysFor(setup)
+    // ...and of those, the keys no other N64 button uses: they press their C buttons without the hold too.
+    private var cAlone = setup.cAloneKeys()
     // Each N64 button's inputs (its own and its extras), by ordinal: made once per setup, since [PlayerSetup.inputs]
     // builds new lists and [rawButtons] runs at every input event (release audit 2026-11-22).
     private var inputsOf = inputsFor(setup)
@@ -114,13 +116,15 @@ class PlayerInput(setup: PlayerSetup) {
         var mask = touchBits
         val dpadOnStick = stickOnDPad
         // Hold for C buttons (approved stickless mockup 2026-11-13): the C buttons press only while it's held, and their
-        // keys press nothing else then.
+        // keys press nothing else then; a key on C buttons only presses them without the hold too ([PlayerSetup.cAloneKeys]).
         val hold = setup.cHold
         val holding = hold != null && isHeld(hold.code)
         // Each N64 button's own input and its extras (several controls on one button): any of them presses it.
         for (b in N64Button.entries) {
-            if (hold != null && b in N64Button.C && !holding) continue
+            val cWithoutHold = hold != null && b in N64Button.C && !holding
+            if (cWithoutHold && cAlone.isEmpty()) continue
             val on = inputsOf[b.ordinal].any { input ->
+                if (cWithoutHold && !(input is PadInput.Key && input.code in cAlone)) return@any false
                 when (input) {
                     is PadInput.Key -> isHeld(input.code) && !(dpadOnStick && input.code in DPAD_CODES) &&
                         !(holding && b !in N64Button.C && input.code in cKeys)

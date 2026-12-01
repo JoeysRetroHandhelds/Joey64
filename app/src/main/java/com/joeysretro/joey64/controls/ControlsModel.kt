@@ -140,6 +140,17 @@ data class PlayerSetup(
     /** Everything that presses [b], its own input first. */
     fun inputs(b: N64Button): List<PadInput> = listOfNotNull(buttons[b]) + extra[b].orEmpty()
 
+    /**
+     * With [cHold] set: the keys that press C buttons and no other N64 button. They press their C buttons without the
+     * hold too (player via Joey, 2026-12-01: X and A on C-Up and C-Right alone, and the hold + Y/B/X/A for all four, as
+     * in Ocarina of Time); a key another N64 button also uses is a C button only while the hold is down.
+     */
+    fun cAloneKeys(): Set<Int> {
+        val hold = cHold ?: return emptySet()
+        fun keys(bs: Collection<N64Button>) = bs.flatMap { inputs(it) }.mapNotNull { (it as? PadInput.Key)?.code }.toSet()
+        return keys(N64Button.C.toList()) - keys(N64Button.entries.filter { it !in N64Button.C }) - hold.code
+    }
+
     /** [b] pressed by any of [list] (duplicates dropped, at most [MAX_INPUTS]); the first is its own input. */
     fun withInputs(b: N64Button, list: List<PadInput>): PlayerSetup {
         val l = list.distinct().take(MAX_INPUTS)

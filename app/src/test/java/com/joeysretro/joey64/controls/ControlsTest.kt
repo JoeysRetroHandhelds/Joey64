@@ -446,13 +446,47 @@ class ControlsTest {
         i.key(KeyEvent.KEYCODE_BUTTON_Y, true)
         assertEquals(bit(N64Button.CDown) or bit(N64Button.CUp), i.buttons())
         i.key(KeyEvent.KEYCODE_BUTTON_R2, false)
-        // Y alone presses nothing; A is A again.
-        assertEquals(bit(N64Button.A), i.buttons())
+        // A is A again; Y, on C-Up only, presses C-Up without the hold too (2026-12-01).
+        assertEquals(bit(N64Button.A) or bit(N64Button.CUp), i.buttons())
         assertTrue(i.uses(KeyEvent.KEYCODE_BUTTON_R2))
         // The D-pad moves the stick while R2 is held.
         i.key(KeyEvent.KEYCODE_BUTTON_R2, true); i.key(KeyEvent.KEYCODE_DPAD_RIGHT, true)
         assertEquals(1f to 0f, i.stick())
         assertEquals(0, i.buttons() and bit(N64Button.DRight))
+    }
+
+    // Player via Joey 2026-12-01: X and A on C-Up and C-Right without the hold, and the hold + Y/B/X/A for all four.
+    @Test fun aKeyOnCButtonsOnlyPressesThemWithoutTheHoldToo() {
+        val k = { c: Int -> PadInput.Key(c) }
+        val p = AutoMap.byPosition(DeviceChoice.BuiltIn, AutoMap.FaceCodes.POSITION)
+            .with(N64Button.A, k(KeyEvent.KEYCODE_BUTTON_B)).with(N64Button.B, k(KeyEvent.KEYCODE_BUTTON_Y))
+            .with(N64Button.CLeft, k(KeyEvent.KEYCODE_BUTTON_Y)).with(N64Button.CDown, k(KeyEvent.KEYCODE_BUTTON_B))
+            .with(N64Button.CUp, k(KeyEvent.KEYCODE_BUTTON_X)).with(N64Button.CRight, k(KeyEvent.KEYCODE_BUTTON_A))
+            .copy(cHold = k(KeyEvent.KEYCODE_BUTTON_R2))
+        assertEquals(setOf(KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_A), p.cAloneKeys())
+        val i = PlayerInput(p)
+        fun press(vararg codes: Int): Int { for (c in codes) i.key(c, true); val b = i.buttons(); for (c in codes) i.key(c, false); return b }
+        assertEquals(bit(N64Button.CUp), press(KeyEvent.KEYCODE_BUTTON_X))
+        assertEquals(bit(N64Button.CRight), press(KeyEvent.KEYCODE_BUTTON_A))
+        // Y and B are N64 B and A alone, C-Left and C-Down only with the hold.
+        assertEquals(bit(N64Button.B), press(KeyEvent.KEYCODE_BUTTON_Y))
+        assertEquals(bit(N64Button.A), press(KeyEvent.KEYCODE_BUTTON_B))
+        assertEquals(bit(N64Button.CLeft), press(KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_Y))
+        assertEquals(bit(N64Button.CDown), press(KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_B))
+        assertEquals(bit(N64Button.CUp), press(KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_X))
+        assertEquals(bit(N64Button.CRight), press(KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_A))
+        // No hold set: nothing changes.
+        assertEquals(emptySet<Int>(), p.copy(cHold = null).cAloneKeys())
+    }
+
+    @Test fun anAxisOnACButtonStillNeedsTheHold() {
+        val p = AutoMap.byPosition(DeviceChoice.BuiltIn, AutoMap.FaceCodes.POSITION)
+            .with(N64Button.CUp, PadInput.Axis(MotionEvent.AXIS_RZ, false)).copy(cHold = PadInput.Key(KeyEvent.KEYCODE_BUTTON_R2))
+        val i = PlayerInput(p)
+        i.setAxes(0f, 0f, 0f, -1f)
+        assertEquals(0, i.buttons() and bit(N64Button.CUp))
+        i.key(KeyEvent.KEYCODE_BUTTON_R2, true)
+        assertEquals(bit(N64Button.CUp), i.buttons() and bit(N64Button.CUp))
     }
 
     @Test fun swapDPadMakesTheDPadTheN64DPadUntilSwappedBack() {
