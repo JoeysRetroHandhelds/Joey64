@@ -13,6 +13,8 @@
 #include "vru_words.h"
 
 #include <aaudio/AAudio.h>
+#include <condition_variable>
+#include <chrono>
 #include <dlfcn.h>
 #include <sys/stat.h>
 
@@ -23,6 +25,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64vru", __VA_ARGS__)
@@ -76,6 +79,21 @@ aaudio_data_callback_result_t onAudio(AAudioStream*, void*, void* data, int32_t 
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 
+// The microphone thread (2026-12-01, RP5): opening the stream took 32 ms and decoding a 2.4 s recording at the
+// game's ReadVRUResults 70 ms, both on the emulation thread, and the stream stayed open after the game turned the mic
+// off (Android's mic dot on, the output's underruns until its target grew to 90 ms). Now this thread opens the stream
+// when the game turns the mic on and closes it when it turns it off, feeds the recognizer every 50 ms while it records,
+// and makes the result when the game asks for it, so ReadVRUResults only waits for the last 50 ms of decoding.
+std::condition_variable g_cv;
+std::thread g_micThread;
+bool g_finishAsked = false;     // ReadVRUResults is waiting for the result
+bool g_resultReady = false;
+std::vector<std::string> g_heard; // the result: vosk's alternatives
+size_t g_heardSamples = 0;
+bool g_noRecognizer = false;
+int g_finalMs = 0;               // vosk's last pass over the recording, for the log
+std::vector<std::string> g_grammarWords; // the game's words, each once, for this recording's recognizer
+
 void openMic()
 {
     if (g_stream) return;
@@ -87,19 +105,36 @@ void openMic()
     AAudioStreamBuilder_setFormat(b, AAUDIO_FORMAT_PCM_I16);
     AAudioStreamBuilder_setInputPreset(b, AAUDIO_INPUT_PRESET_VOICE_RECOGNITION);
     AAudioStreamBuilder_setDataCallback(b, onAudio, nullptr);
-    aaudio_result_t r = AAudioStreamBuilder_openStream(b, &g_stream);
+    AAudioStream* st = nullptr;
+    aaudio_result_t r = AAudioStreamBuilder_openStream(b, &st);
     AAudioStreamBuilder_delete(b);
     if (r != AAUDIO_OK) {
         LOGW("VRU: microphone not opened (%s); is the microphone permission given?", AAudio_convertResultToText(r));
-        g_stream = nullptr;
         return;
     }
-    r = AAudioStream_requestStart(g_stream);
-    LOGI("VRU: microphone open, %d Hz (start %s)", AAudioStream_getSampleRate(g_stream), AAudio_convertResultToText(r));
+    r = AAudioStream_requestStart(st);
+    LOGI("VRU: microphone open, %d Hz (start %s)", AAudioStream_getSampleRate(st), AAudio_convertResultToText(r));
+    std::lock_guard<std::mutex> l(g_lock);
+    g_stream = st;
 }
 
+void closeMic()
+{
+    AAudioStream* st;
+    { std::lock_guard<std::mutex> l(g_lock); st = g_stream; g_stream = nullptr; }
+    if (!st) return;
+    AAudioStream_requestStop(st);
+    AAudioStream_close(st);
+    LOGI("VRU: microphone closed");
+}
+
+// Loading the model reads ~70 MB (RP5 2026-12-01: 437 ms and 35k page faults on the emulation thread at the first
+// listen, 113 audio underruns), so it starts on its own thread when the game loads or sends its words (preloadVosk);
+// anything that needs it before then waits on this lock.
+std::mutex g_loadLock;
 bool loadVosk()
 {
+    std::lock_guard<std::mutex> load(g_loadLock);
     if (g_vosk.tried) return g_vosk.model != nullptr;
     g_vosk.tried = true;
     const char* picked = getenv("N64_VRU_MODEL");
@@ -158,6 +193,66 @@ std::vector<std::string> heardTexts(const char* json)
     return out;
 }
 
+VoskRecognizer* newRecognizer(const std::vector<std::string>& uniq)
+{
+    // the grammar: the game's words (each once) and [unk], so vosk only ever answers with one of them
+    std::string grammar = "[";
+    for (const std::string& w : uniq) grammar += "\"" + w + "\", ";
+    grammar += "\"[unk]\"]";
+    VoskRecognizer* rec = g_vosk.rec_new_grm(g_vosk.model, (float)kRate, grammar.c_str());
+    if (rec && g_vosk.set_max_alt) g_vosk.set_max_alt(rec, 3);
+    return rec;
+}
+
+void micLoop()
+{
+    VoskRecognizer* rec = nullptr;
+    size_t fed = 0;
+    bool tried = false;   // this mic-on's open was tried (no retry without the permission)
+    std::unique_lock<std::mutex> l(g_lock);
+    for (;;) {
+        g_cv.wait_for(l, std::chrono::milliseconds(50));
+        bool on = g_micOn, finish = g_finishAsked, open = g_stream != nullptr;
+        if (!on) tried = false;
+        if (on && !open && !finish && !tried) {   // the game turned the mic on
+            fed = 0; tried = true;
+            l.unlock(); openMic(); l.lock();
+            continue;
+        }
+        if (!on && open) { l.unlock(); closeMic(); l.lock(); }
+        // new audio: into this recording's recognizer (made when the model is there)
+        if ((on || finish) && fed < g_audio.size()) {
+            std::vector<int16_t> chunk(g_audio.begin() + fed, g_audio.end());
+            std::vector<std::string> uniq = g_grammarWords;
+            l.unlock();
+            if (!rec && loadVosk()) rec = newRecognizer(uniq);
+            if (rec) { g_vosk.accept(rec, reinterpret_cast<const char*>(chunk.data()), (int)(chunk.size() * sizeof(int16_t))); }
+            l.lock();
+            if (rec) fed += chunk.size();
+        }
+        if (finish && (fed >= g_audio.size() || !rec)) {
+            size_t samples = g_audio.size();
+            l.unlock();
+            std::vector<std::string> heard;
+            if (!rec && loadVosk()) rec = newRecognizer(g_grammarWords);   // nothing was recorded
+            auto t0 = std::chrono::steady_clock::now();
+            if (rec) { heard = heardTexts(g_vosk.final_result(rec)); g_vosk.rec_free(rec); rec = nullptr; }
+            g_finalMs = (int)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+            l.lock();
+            g_heard = heard; g_heardSamples = samples; g_noRecognizer = g_vosk.model == nullptr;
+            g_audio.clear(); fed = 0;
+            g_finishAsked = false; g_resultReady = true;
+            g_cv.notify_all();
+        }
+    }
+}
+
+void preloadVosk()
+{
+    static std::once_flag once;
+    std::call_once(once, [] { std::thread([] { loadVosk(); }).detach(); });
+}
+
 void cbClearWords(uint8_t length)
 {
     std::lock_guard<std::mutex> l(g_lock);
@@ -168,6 +263,7 @@ void cbClearWords(uint8_t length)
 
 void cbSendWord(uint16_t length, const uint16_t* word, uint8_t lang)
 {
+    preloadVosk();
     std::string hex = hexOf(word, length), found;
     for (const VruWord& w : kVruWords)
         if (hex == w.hex) { found = w.words; break; }
@@ -190,12 +286,19 @@ void cbSetMic(int state)
 {
     {
         std::lock_guard<std::mutex> l(g_lock);
+        if (state && !g_micOn) {
+            g_audio.clear();
+            g_grammarWords.clear();
+            for (const std::string& w : g_words)
+                if (!w.empty() && std::find(g_grammarWords.begin(), g_grammarWords.end(), w) == g_grammarWords.end())
+                    g_grammarWords.push_back(w);
+        }
         g_micOn = state != 0;
-        if (g_micOn) g_audio.clear();
+        if (!g_micThread.joinable()) g_micThread = std::thread(micLoop);
     }
+    g_cv.notify_all();
     LOGI("VRU: mic %s", state ? "on" : "off");
     if (state) g_micAsks.fetch_add(1, std::memory_order_relaxed);
-    if (state) openMic();
 }
 
 void cbReadResults(uint16_t* error_flags, uint16_t* num_results, uint16_t* mic_level, uint16_t* voice_level,
@@ -207,28 +310,29 @@ void cbReadResults(uint16_t* error_flags, uint16_t* num_results, uint16_t* mic_l
     *voice_length = 0x8004;
     for (int i = 0; i < 10; i += 2) { matches[i] = 0x7FFF; matches[i + 1] = 0; }
 
-    std::vector<int16_t> audio;
-    std::vector<std::string> words;
+    std::vector<std::string> words, uniq, heard;
+    size_t samples = 0;
+    bool noRec = false;
     {
-        std::lock_guard<std::mutex> l(g_lock);
-        audio.swap(g_audio);
+        std::unique_lock<std::mutex> l(g_lock);
         words = g_words;
+        uniq = g_grammarWords;
+        if (!g_micThread.joinable()) g_micThread = std::thread(micLoop);
+        g_resultReady = false;
+        g_finishAsked = true;
+        g_cv.notify_all();
+        auto asked = std::chrono::steady_clock::now();
+        // the last 50 ms of audio to decode, or the model still loading (it started when the game began)
+        if (!g_cv.wait_for(l, std::chrono::seconds(3), [] { return g_resultReady; })) {
+            LOGW("VRU: no result in 3 s");
+            g_finishAsked = false;
+            return;
+        }
+        heard = g_heard; samples = g_heardSamples; noRec = g_noRecognizer;
+        LOGI("VRU: result after %d ms (vosk's last pass %d ms)", (int)std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - asked).count(), g_finalMs);
     }
-    if (!loadVosk()) { LOGI("VRU: %zu ms recorded, no recognizer", audio.size() * 1000 / kRate); return; }
-
-    // the grammar: the game's words (each once) and [unk], so vosk only ever answers with one of them
-    std::string grammar = "[";
-    std::vector<std::string> uniq;
-    for (const std::string& w : words)
-        if (!w.empty() && std::find(uniq.begin(), uniq.end(), w) == uniq.end()) uniq.push_back(w);
-    for (const std::string& w : uniq) grammar += "\"" + w + "\", ";
-    grammar += "\"[unk]\"]";
-    VoskRecognizer* rec = g_vosk.rec_new_grm(g_vosk.model, (float)kRate, grammar.c_str());
-    if (!rec) { *error_flags = 0x8000; LOGW("VRU: recognizer not made"); return; }
-    if (g_vosk.set_max_alt) g_vosk.set_max_alt(rec, 3);
-    g_vosk.accept(rec, reinterpret_cast<const char*>(audio.data()), (int)(audio.size() * sizeof(int16_t)));
-    std::vector<std::string> heard = heardTexts(g_vosk.final_result(rec));
-    g_vosk.rec_free(rec);
+    if (noRec) { LOGI("VRU: %zu ms recorded, no recognizer", samples * 1000 / kRate); return; }
 
     std::vector<std::string> found;
     for (const std::string& w : uniq) {
@@ -248,11 +352,11 @@ void cbReadResults(uint16_t* error_flags, uint16_t* num_results, uint16_t* mic_l
         *error_flags = 0x4000;   // heard something, but none of the game's words
         matches[0] = 0;
         *num_results = 1;
-        LOGI("VRU: %zu ms, heard \"%s\": none of the game's words", audio.size() * 1000 / kRate, heardList.c_str());
+        LOGI("VRU: %zu ms, heard \"%s\": none of the game's words", samples * 1000 / kRate, heardList.c_str());
         return;
     }
     *num_results = (uint16_t)found.size();
-    LOGI("VRU: %zu ms, heard \"%s\": %zu match(es), first \"%s\"", audio.size() * 1000 / kRate, heardList.c_str(),
+    LOGI("VRU: %zu ms, heard \"%s\": %zu match(es), first \"%s\"", samples * 1000 / kRate, heardList.c_str(),
          found.size(), found.empty() ? "" : found[0].c_str());
 }
 
@@ -268,6 +372,15 @@ void vruAttach(void* coreHandle, const char* systemDir)
     set(&cb);
 }
 
+// A game is loading: when it's a Voice Recognition Unit game the app has a model for (N64_VRU_MODEL, set before
+// loadGame), the model loads now in the background. A start from a save state never sends its words again (RP5
+// 2026-12-01: the load fell on the first listen, a 483 ms frame).
+void vruGameLoading()
+{
+    const char* picked = getenv("N64_VRU_MODEL");
+    if (picked && *picked) preloadVosk();
+}
+
 // How many times the game has turned the mic on since the game started (player 1 holding Z).
 int vruMicAsks() { return g_micAsks.load(std::memory_order_relaxed); }
 
@@ -275,9 +388,11 @@ int vruMicAsks() { return g_micAsks.load(std::memory_order_relaxed); }
 void vruDetach()
 {
     g_micAsks.store(0, std::memory_order_relaxed);
-    std::lock_guard<std::mutex> l(g_lock);
-    g_micOn = false;
-    g_audio.clear();
-    g_words.clear();
-    if (g_stream) { AAudioStream_requestStop(g_stream); AAudioStream_close(g_stream); g_stream = nullptr; }
+    {
+        std::lock_guard<std::mutex> l(g_lock);
+        g_micOn = false;
+        g_audio.clear();
+        g_words.clear();
+    }
+    closeMic();   // at once, not at the thread's next turn
 }

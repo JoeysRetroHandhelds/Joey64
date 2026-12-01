@@ -1166,6 +1166,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (!micOffWatch || micOffShown || isFinishing || quitting) return
             if (NativeBridge.vruMicAsks() > 0) {
                 micOffShown = true
+                // Allowed in Android's question after the game started (it comes up over the running game).
+                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
                 JLog.i(TAG, "voice: the game listened with the microphone off")
                 val p = InGamePopup("micoff", InGamePopup.Kind.MicOff, "Microphone off", "Pikachu can't hear you",
                     "Allow it in Android's settings › Apps › Joey64 › Permissions", stayMs = 6_000)

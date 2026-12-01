@@ -202,6 +202,7 @@ static void npPauseStop() {
 void vruAttach(void* coreHandle, const char* systemDir);
 void vruDetach();
 int vruMicAsks();
+void vruGameLoading();
 
 namespace {
 
@@ -2975,6 +2976,7 @@ JNIEXPORT void JNICALL JNI(setTransferPak)(JNIEnv* env, jobject, jobjectArray ro
 
 JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstring saveName) {
     g_loadStart = std::chrono::steady_clock::now();
+    vruGameLoading();   // Hey You, Pikachu!'s speech model, off this thread
     g_coreShutDown = false;
     g_gpuLost = false;
     g_ddIplMissing = false;
