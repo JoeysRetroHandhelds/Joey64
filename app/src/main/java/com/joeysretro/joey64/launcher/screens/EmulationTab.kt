@@ -197,6 +197,8 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         if (hardcore) row(EmuKey.Overclock, stringResource(R.string.emulation_row_overclock), stringResource(R.string.emulation_normal_in_hardcore))
         else row(EmuKey.Overclock, stringResource(R.string.emulation_row_overclock))
         row(EmuKey.CpuCore, stringResource(R.string.emulation_row_cpu_core))
+        if (hardcore) row(EmuKey.ViRefresh, stringResource(R.string.emulation_row_vi_refresh), stringResource(R.string.emulation_auto_in_hardcore))
+        else row(EmuKey.ViRefresh, stringResource(R.string.emulation_row_vi_refresh))
     }
 
     popup?.let { k ->
@@ -268,6 +270,7 @@ private fun title(words: Words, k: EmuKey) = words.get(when (k) {
     EmuKey.Thermal -> R.string.emulation_row_thermal
     EmuKey.RunAhead -> R.string.emulation_row_run_ahead
     EmuKey.FrameSkip -> R.string.emulation_row_frame_skip
+    EmuKey.ViRefresh -> R.string.emulation_row_vi_refresh
 })
 
 /** The frameskip mockup's box (screen 2): run-ahead's extra frames are what fall behind, so the two don't mix. */
@@ -283,6 +286,7 @@ private fun describeBody(words: Words, k: EmuKey): String = words.get(when (k) {
     EmuKey.Thermal -> R.string.emulation_thermal_help
     EmuKey.RunAhead -> R.string.emulation_run_ahead_help
     EmuKey.FrameSkip -> R.string.emulation_frame_skip_help
+    EmuKey.ViRefresh -> R.string.emulation_vi_refresh_help
 })
 
 private fun describe(words: Words, k: EmuKey): String = words.get(R.string.emulation_help_and_applies, describeBody(words, k), words.get(R.string.emulation_applies_next_start))

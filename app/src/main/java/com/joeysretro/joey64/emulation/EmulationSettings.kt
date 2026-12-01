@@ -33,7 +33,13 @@ enum class EmuKey(val key: String, val default: String) {
      * undrawn only while the audio runs low, never two in a row) or Every other frame (N64_FRAMESKIP=1). Off by default
      * on every device; parallel-RDP only; the host leaves it off in a netplay room.
      */
-    FrameSkip("frame_skip", "off");
+    FrameSkip("frame_skip", "off"),
+    /**
+     * VI refresh (issue #11, as M64Plus FZ's per-game ViRefresh): the core's mupen64plus-virefresh, cycles per
+     * scanline. Auto is the core's own; 1500 fixes audio drifting from video in some PAL cutscenes (Perfect Dark,
+     * Smash, Rayman 2, DK64 PAL). Changes the game's timing, so Hardcore plays use Auto.
+     */
+    ViRefresh("vi_refresh", "auto");
 
     companion object {
         fun of(key: String) = entries.firstOrNull { it.key == key }
@@ -75,6 +81,10 @@ object EmuChoices {
         EmuChoice("off", R.string.common_off, R.string.emu_choice_frame_skip_off_detail),
         EmuChoice("behind", R.string.emu_choice_frame_skip_behind, R.string.emu_choice_frame_skip_behind_detail),
         EmuChoice("every_other", R.string.emu_choice_frame_skip_every_other, R.string.emu_choice_frame_skip_every_other_detail))
+    val viRefresh = listOf(
+        EmuChoice("auto", R.string.emu_choice_auto, R.string.emu_choice_vi_auto_detail),
+        EmuChoice("1500", R.string.emu_choice_vi_1500, R.string.emu_choice_vi_1500_detail),
+        EmuChoice("2200", R.string.emu_choice_vi_2200, R.string.emu_choice_vi_2200_detail))
 
     fun of(k: EmuKey): List<EmuChoice> = when (k) {
         EmuKey.Overclock -> overclock
@@ -83,6 +93,7 @@ object EmuChoices {
         EmuKey.Thermal -> thermal
         EmuKey.RunAhead -> runAhead
         EmuKey.FrameSkip -> frameSkip
+        EmuKey.ViRefresh -> viRefresh
     }
 
     fun label(words: Words, k: EmuKey, value: String): String = of(k).firstOrNull { it.value == value }?.label(words) ?: value
@@ -165,6 +176,7 @@ data class EmuApply(val coreOptions: Map<String, String>, val env: Map<String, S
                 "recompiler" -> opts["mupen64plus-cpucore"] = "dynamic_recompiler"
                 "interpreter" -> opts["mupen64plus-cpucore"] = "cached_interpreter"
             }
+            e[EmuKey.ViRefresh].toIntOrNull()?.takeIf { !hardcore }?.let { opts["mupen64plus-virefresh"] = "$it" }
             if (e[EmuKey.ExpansionPak] == "off" && !needsPak) opts["mupen64plus-ForceDisableExtraMem"] = "True"
             val env = LinkedHashMap<String, String>()
             if (e[EmuKey.Thermal] == "on") env["N64_THERMAL_GOV"] = "1"

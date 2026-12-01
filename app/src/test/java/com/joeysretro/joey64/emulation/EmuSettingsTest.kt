@@ -151,4 +151,11 @@ class EmuSettingsTest {
         assertFalse(cpp.contains("kSmootherGames"))
         assertTrue(EmuAuto.SMOOTHER_GAMES.isEmpty())
     }
+
+    @Test fun viRefreshGoesToTheCore() {
+        assertEquals("auto", EmuKey.ViRefresh.default)
+        assertNull(apply(EmuKey.ViRefresh to "auto").coreOptions["mupen64plus-virefresh"])
+        assertEquals("1500", apply(EmuKey.ViRefresh to "1500").coreOptions["mupen64plus-virefresh"])
+        assertNull(EmuApply.of(EmuSettings(mapOf(EmuKey.ViRefresh to "1500")), false, hardcore = true).coreOptions["mupen64plus-virefresh"])
+    }
 }
