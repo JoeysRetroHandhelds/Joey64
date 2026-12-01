@@ -199,7 +199,8 @@ object LibrarySchema {
      * Version 10 (2026-11-30): no new columns. Files kept as not N64 ROMs are read once more, since the scan now
      * tells a zip or 7z by its first bytes too (a player's Ocarina of Time was a zip renamed .z64, report 278).
      */
-    const val REREAD_NOT_ROMS = "UPDATE files SET size = -1 WHERE game_id IS NULL"
+    // .zip and .7z names were already read as archives, so only the others (audit 0.2.11: a mixed folder re-read every zip)
+    const val REREAD_NOT_ROMS = "UPDATE files SET size = -1 WHERE game_id IS NULL AND name NOT LIKE '%.zip' AND name NOT LIKE '%.7z'"
 
     /** The upgrade step for a version that adds a column read from the ROM header (see [V9]). */
     const val REREAD_HEADER = "UPDATE files SET reread = 'header' WHERE game_id IS NOT NULL"

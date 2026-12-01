@@ -1554,9 +1554,13 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 pool.submit<Boolean> {
                     try {
                         // By bytes too: a zip or 7z renamed .z64 (report 278, 2026-11-30)
-                        if (ArchiveReader.kindOf(f.name) { app.contentResolver.openInputStream(f.uri) } == ArchiveReader.Kind.SEVEN_Z)
-                            app.contentResolver.withChannel(f.uri) { RomCheck.isN64In7z(it) }
-                        else app.contentResolver.openInputStream(f.uri)?.use { RomCheck.isN64(f.name, it.buffered()) } ?: false
+                        // One open: the kind from the buffered stream's first bytes, given back for RomCheck (audit 0.2.11).
+                        val input = app.contentResolver.openInputStream(f.uri) ?: return@submit false
+                        val seven = input.buffered().use { s ->
+                            if (ArchiveReader.kindOf(f.name, s) == ArchiveReader.Kind.SEVEN_Z) true
+                            else return@submit RomCheck.isN64(f.name, s)
+                        }
+                        seven && app.contentResolver.withChannel(f.uri) { RomCheck.isN64In7z(it) }
                     } catch (e: Exception) { false }
                 }
             }

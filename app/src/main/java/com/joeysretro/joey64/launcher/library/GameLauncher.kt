@@ -37,7 +37,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb) {
         val files = readableFiles(game)
         for (f in files) {
             val uri = try {
-                if (kindOf(f) != ArchiveReader.Kind.PLAIN) unpacked(game, f) else f.uri.toUri()
+                kindOf(f).let { k -> if (k != ArchiveReader.Kind.PLAIN) unpacked(game, f, k) else f.uri.toUri() }
             } catch (e: IOException) {
                 JLog.w(TAG, "can't open ${f.name}" + "\n" + Log.getStackTraceString(e)); null
             } catch (e: SecurityException) {
@@ -81,7 +81,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb) {
         for (cart in db.gamesWithCode(code)) {
             for (f in readableFiles(cart)) {
                 val uri = try {
-                    if (kindOf(f) != ArchiveReader.Kind.PLAIN) unpacked(cart, f) else f.uri.toUri()
+                    kindOf(f).let { k -> if (k != ArchiveReader.Kind.PLAIN) unpacked(cart, f, k) else f.uri.toUri() }
                 } catch (e: Exception) { JLog.w(TAG, "can't open ${f.name}: $e"); null } ?: continue
                 JLog.i(TAG, "64DD: ${disk.title} plays with ${cart.title}")
                 return uri
@@ -105,7 +105,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb) {
         readableFiles(game).firstOrNull()?.let { com.joeysretro.joey64.states.GameStates.saveNameOf(it.name) }
 
     /** The ROM inside [f] (a zip or 7z), unpacked to `cache/launch/<md5>/` under the archive's name: reused only for the same ROM under the same name. */
-    private fun unpacked(game: LibraryGame, f: GameFile): Uri? {
+    private fun unpacked(game: LibraryGame, f: GameFile, kind: ArchiveReader.Kind): Uri? {
         val root = File(context.cacheDir, LAUNCH_DIR)
         val dir = File(root, game.md5)
         // Reused only under this archive's name: the same ROM in two archives named apart has two saves.
@@ -115,7 +115,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb) {
             return uriOf(done)
         }
         // The first entry that starts like an N64 ROM, as the scan's ArchiveReader picks it.
-        val done = if (kindOf(f) == ArchiveReader.Kind.SEVEN_Z) {
+        val done = if (kind == ArchiveReader.Kind.SEVEN_Z) {
             context.contentResolver.withChannel(f.uri.toUri()) { ch ->
                 ArchiveReader.firstIn7z(ch) { name, input -> unpackEntry(name, input, dir, f) }
             }
