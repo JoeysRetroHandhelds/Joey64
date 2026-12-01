@@ -80,8 +80,16 @@ private:
     // 3-9 fps). The callback stamps cbNs_; waitForRoom reopens a playing stream with no callback for kStallNs.
     // N64_AUDIO_STALL_WATCH=0 turns the watchdog off.
     static constexpr int64_t kStallNs = 500000000LL;
+    // Audit 0.2.12 app 5: a start or resume gets kFirstNs to its first callback (a Bluetooth or USB output can be slow
+    // to start, and each reopen started the 500 ms over, so one slower than that would never play); a stream that
+    // ran and then stopped still gets kStallNs. After kSilentReopens reopens in a row with no callback at all, the
+    // watchdog stops for this play (watchGaveUp_, kept across reopens).
+    static constexpr int64_t kFirstNs = 2000000000LL;
+    static constexpr int kSilentReopens = 3;
+    int silentReopens_ = 0;
+    bool watchGaveUp_ = false;
     std::atomic<int64_t> cbNs_{0};
-    int64_t startedNs_ = 0;   // the stream's start or resume (the watchdog waits kStallNs after it)
+    int64_t startedNs_ = 0;   // the stream's start or resume (the watchdog waits kFirstNs after it)
     bool stallWatch_ = true;
     // N64_AUDIO_STALL_TEST=<s> (dev): the stream's callback stops the stream after <s> s of output, once per process,
     // with no error, as a stream that stalls without saying so.

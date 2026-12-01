@@ -191,13 +191,21 @@ void AudioOut::setPanelRefreshNs(uint64_t ns) {
 }
 
 void AudioOut::waitForRoom() {
-    if (stallWatch_ && stream_ && !paused_ && !lost_) {
+    if (stallWatch_ && !watchGaveUp_ && stream_ && !paused_ && !lost_) {
         const int64_t now = nowNs(), cb = cbNs_.load(std::memory_order_relaxed);
-        const int64_t since = std::max(cb, startedNs_);
-        if (now - since > kStallNs) {
-            LOGE("audio: no sound asked for in %.0f ms (stream state %d), reopening it", (now - since) / 1e6,
-                 (int)AAudioStream_getState(stream_));
-            lost_ = true;
+        const bool started = cb >= startedNs_;   // a callback since the start or resume
+        if (started) silentReopens_ = 0;
+        const int64_t since = started ? cb : startedNs_;
+        if (now - since > (started ? kStallNs : kFirstNs)) {
+            if (!started && ++silentReopens_ > kSilentReopens) {
+                watchGaveUp_ = true;
+                LOGE("audio: no sound asked for after %d reopens in a row; the stall watchdog is off for this play",
+                     kSilentReopens);
+            } else {
+                LOGE("audio: no sound asked for in %.0f ms (stream state %d%s), reopening it", (now - since) / 1e6,
+                     (int)AAudioStream_getState(stream_), started ? "" : ", never started");
+                lost_ = true;
+            }
         }
     }
     reopenIfLost();
