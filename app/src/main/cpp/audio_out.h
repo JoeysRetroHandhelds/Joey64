@@ -75,6 +75,19 @@ private:
     bool paused_ = false;
     int srcRate_ = 0;
     int64_t retryNs_ = 0;     // when to try opening again after a failed reopen (0 = not failed)
+    // Stall watchdog (report 357, 2026-11-30: an Odin 3 Portal's shared stream sent AAUDIO_ERROR_TIMEOUT and its callbacks
+    // stopped; only DISCONNECTED reopened, so every frame waited on a ring that never drained and Paper Mario ran at
+    // 3-9 fps). The callback stamps cbNs_; waitForRoom reopens a playing stream with no callback for kStallNs.
+    // N64_AUDIO_STALL_WATCH=0 turns the watchdog off.
+    static constexpr int64_t kStallNs = 500000000LL;
+    std::atomic<int64_t> cbNs_{0};
+    int64_t startedNs_ = 0;   // the stream's start or resume (the watchdog waits kStallNs after it)
+    bool stallWatch_ = true;
+    // N64_AUDIO_STALL_TEST=<s> (dev): the stream's callback stops the stream after <s> s of output, once per process,
+    // with no error, as a stream that stalls without saying so.
+    double stallTestS_ = 0;
+    long long stallTestFrames_ = 0;
+    static std::atomic<bool> stallTestDone_;
     AAudioStream* stream_ = nullptr;
     std::vector<float> ring_;
     size_t cap_ = 0; // in samples

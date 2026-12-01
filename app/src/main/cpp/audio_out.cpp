@@ -11,6 +11,8 @@
 
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
 
+std::atomic<bool> AudioOut::stallTestDone_{false};
+
 namespace {
 int64_t nowNs() {
     timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -32,8 +34,9 @@ bool AudioOut::open(int srcRate) {
 }
 
 void AudioOut::onError(AAudioStream*, void* user, aaudio_result_t error) {
-    LOGE("audio: stream error %d (%s)", error, AAudio_convertResultToText(error));
-    if (error == AAUDIO_ERROR_DISCONNECTED) static_cast<AudioOut*>(user)->lost_ = true;
+    LOGE("audio: stream error %d (%s), reopening it", error, AAudio_convertResultToText(error));
+    // Every error, not only DISCONNECTED: after AAUDIO_ERROR_TIMEOUT (report 357) the stream played nothing again.
+    static_cast<AudioOut*>(user)->lost_ = true;
 }
 
 void AudioOut::reopenIfLost() {
@@ -44,7 +47,7 @@ void AudioOut::reopenIfLost() {
     if (stream_) { AAudioStream_requestStop(stream_); AAudioStream_close(stream_); stream_ = nullptr; }
     if (openStream()) {
         retryNs_ = 0;
-        LOGI("audio: reopened after the output device changed");
+        LOGI("audio: stream reopened");
         if (paused_) AAudioStream_requestPause(stream_);
     } else {
         retryNs_ = nowNs() + 1000000000LL;
@@ -150,6 +153,12 @@ bool AudioOut::openStream() {
          AAudioStream_getPerformanceMode(stream_), AAudioStream_getSharingMode(stream_), AAudioStream_getFramesPerBurst(stream_),
          AAudioStream_getBufferSizeInFrames(stream_), AAudioStream_getBufferCapacityInFrames(stream_),
          mode == 1 ? "low" : mode == 2 ? "safe" : "auto", startMs);
+    {
+        const char* sw = getenv("N64_AUDIO_STALL_WATCH"); stallWatch_ = !(sw && *sw == '0');
+        const char* st = getenv("N64_AUDIO_STALL_TEST"); stallTestS_ = st ? atof(st) : 0;
+    }
+    cbNs_.store(0, std::memory_order_relaxed);
+    startedNs_ = nowNs();
     AAudioStream_requestStart(stream_);
     return true;
 }
@@ -168,6 +177,7 @@ void AudioOut::setPaused(bool p) {
     paused_ = p;
     if (!stream_) return;
     if (!p && resumeDropOn_) resumeDrop_.store(true, std::memory_order_release);
+    if (!p) startedNs_ = nowNs();
     p ? AAudioStream_requestPause(stream_) : AAudioStream_requestStart(stream_);
 }
 
@@ -181,6 +191,15 @@ void AudioOut::setPanelRefreshNs(uint64_t ns) {
 }
 
 void AudioOut::waitForRoom() {
+    if (stallWatch_ && stream_ && !paused_ && !lost_) {
+        const int64_t now = nowNs(), cb = cbNs_.load(std::memory_order_relaxed);
+        const int64_t since = std::max(cb, startedNs_);
+        if (now - since > kStallNs) {
+            LOGE("audio: no sound asked for in %.0f ms (stream state %d), reopening it", (now - since) / 1e6,
+                 (int)AAudioStream_getState(stream_));
+            lost_ = true;
+        }
+    }
     reopenIfLost();
     if (!stream_) return;
     if (resumeDrop_.load(std::memory_order_acquire)) {
@@ -443,6 +462,15 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
     auto* out = static_cast<float*>(data);
     size_t samples = (size_t)frames * 2;
     self->outFrames_.fetch_add(frames, std::memory_order_relaxed);
+    self->cbNs_.store(nowNs(), std::memory_order_relaxed);
+    if (self->stallTestS_ > 0 && !stallTestDone_.load(std::memory_order_relaxed)) {
+        self->stallTestFrames_ += frames;
+        if (self->stallTestFrames_ > self->stallTestS_ * self->dstRate_) {
+            stallTestDone_.store(true, std::memory_order_relaxed);
+            memset(data, 0, samples * sizeof(float));
+            return AAUDIO_CALLBACK_RESULT_STOP;
+        }
+    }
     if (self->resumeDrop_.load(std::memory_order_acquire)) {
         // First run after a resume: drop the oldest samples down to the target (this thread owns r_), in whole
         // stereo frames.
