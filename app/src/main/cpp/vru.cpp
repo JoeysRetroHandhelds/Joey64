@@ -55,7 +55,8 @@ struct Vosk {
     void (*set_log_level)(int) = nullptr;
     void (*set_max_alt)(VoskRecognizer*, int) = nullptr;
     VoskModel* model = nullptr;
-    bool tried = false;
+    bool broken = false;        // libvosk.so or the model files can't be used: no retry this process
+    std::string missingDir;     // the last folder found with no model (logged once, looked at again each time)
 };
 
 std::mutex g_lock;
@@ -135,15 +136,21 @@ std::mutex g_loadLock;
 bool loadVosk()
 {
     std::lock_guard<std::mutex> load(g_loadLock);
-    if (g_vosk.tried) return g_vosk.model != nullptr;
-    g_vosk.tried = true;
+    if (g_vosk.model) return true;
+    if (g_vosk.broken) return false;
     const char* picked = getenv("N64_VRU_MODEL");
     std::string modelDir = picked && *picked ? std::string(picked) : g_systemDir + "/vru/model";
+    // Audit 0.2.12 app 1 (2026-12-01): a missing model is looked for again on the next call, so a model downloaded
+    // after a game ran without one (Play without voice, then Download and play) is used without restarting Joey64.
     struct stat st{};
     if (stat(modelDir.c_str(), &st) != 0) {
-        LOGW("VRU: no speech model at %s, so nothing is ever heard", modelDir.c_str());
+        if (g_vosk.missingDir != modelDir)
+            LOGW("VRU: no speech model at %s, so nothing is heard until one is there", modelDir.c_str());
+        g_vosk.missingDir = modelDir;
         return false;
     }
+    g_vosk.missingDir.clear();
+    g_vosk.broken = true;   // until the model loads below
     g_vosk.lib = dlopen("libvosk.so", RTLD_NOW);
     if (!g_vosk.lib) {
         LOGW("VRU: libvosk.so not loaded (%s), so nothing is ever heard", dlerror());
@@ -165,6 +172,7 @@ bool loadVosk()
     if (g_vosk.set_log_level) g_vosk.set_log_level(-1);
     g_vosk.model = g_vosk.model_new(modelDir.c_str());
     LOGI("VRU: speech model %s", g_vosk.model ? "loaded" : "failed to load");
+    g_vosk.broken = g_vosk.model == nullptr;
     return g_vosk.model != nullptr;
 }
 
@@ -247,10 +255,12 @@ void micLoop()
     }
 }
 
+// One background load at a time; another may start later while no model is loaded (audit 0.2.12 app 1).
+std::atomic<bool> g_preloading{false}, g_modelReady{false};
 void preloadVosk()
 {
-    static std::once_flag once;
-    std::call_once(once, [] { std::thread([] { loadVosk(); }).detach(); });
+    if (g_modelReady.load() || g_preloading.exchange(true)) return;
+    std::thread([] { g_modelReady.store(loadVosk()); g_preloading.store(false); }).detach();
 }
 
 void cbClearWords(uint8_t length)
