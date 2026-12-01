@@ -48,9 +48,8 @@ internal fun NeedsVoicePopup(model: LibraryModel, start: (Intent) -> Unit) {
                         "Hey You, Pikachu! listens to you through its microphone unit. To hear you, Joey64 needs an " +
                             "${m.name} speech model: ${m.mb} MB, downloaded once. After that it works offline, and what you " +
                             "say never leaves this device.")
-                    Text("You can remove it any time in the game's options › Speech model.", style = JoeyTheme.type.small,
-                        color = JoeyTheme.colors.textDim,
-                        modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 8.dp))
+                    // Audit 0.2.12 app 4 (Joey 2026-12-01: "Drop the sentence"): no "remove it in the game's options ›
+                    // Speech model" line until that row is designed and built.
                     JoeyOption("Download and play · ${m.mb} MB", modifier = Modifier.initialFocus()) { model.voiceDownload(start) }
                     JoeyOption("Play without voice") { model.voiceSkipped(start) }
                 }
