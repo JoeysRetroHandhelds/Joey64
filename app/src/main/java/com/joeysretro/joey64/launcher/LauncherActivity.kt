@@ -241,10 +241,18 @@ class LauncherActivity : ComponentActivity() {
             // 6 every outside port taken) instead of the router's; net-reach-off goes back.
             // net-room: Your room for the first game with a made-up second player, nothing hosted (Close the room ends it);
             // net-joining: "Joining Sam's room…" with nothing behind it (B cancels).
+            // turn-portrait, turn-landscape: the launcher asks Android for that orientation, the same configuration
+            // change as turning the device (GitHub issue 15), without touching the device's rotation settings; turn-off
+            // gives it back to the sensor.
             val show = object : android.content.BroadcastReceiver() {
                 override fun onReceive(c: android.content.Context, i: android.content.Intent) {
                     val what = i.getStringExtra("what") ?: return
-                    if (what == "size") com.joeysretro.joey64.launcher.layout.DevScreen.size = com.joeysretro.joey64.launcher.layout.DevScreen.parse(i.getStringExtra("size"))
+                    if (what.startsWith("turn-")) requestedOrientation = when (what) {
+                        "turn-portrait" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        "turn-landscape" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    }
+                    else if (what == "size") com.joeysretro.joey64.launcher.layout.DevScreen.size = com.joeysretro.joey64.launcher.layout.DevScreen.parse(i.getStringExtra("size"))
                     else if (what == "boxart-reset") model.debugResetArt()
                     else if (what.startsWith("art-")) model.debugArtLine(what)
                     else if (what == "reports-ask") model.debugAskReports()

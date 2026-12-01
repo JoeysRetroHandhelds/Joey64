@@ -68,10 +68,14 @@
             android:name=".GameStart"
             android:targetActivity=".MainActivity"
             android:exported="false" />
-        <!-- The app's home: first run, then the library. It starts games in MainActivity. -->
+        <!-- The app's home: first run, then the library. It starts games in MainActivity. Turning the device, a window
+             resize and a controller connecting are handled in place (Compose lays the pages out again): a recreated
+             activity dropped every page's state, so the first run's "Found N N64 games" went back to "Choose your ROMs
+             folder" on a turn (GitHub issue 15, Xiaomi 17); there are no -land / -port resources. -->
         <activity
             android:name=".launcher.LauncherActivity"
             android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
