@@ -1486,7 +1486,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun startRowName(key: String) = when (key) {
         "Driver" -> "GPU driver"; "Pacing" -> "Frame pacing"; "Thermal" -> "Thermal fallback"; "Supersample" -> "Supersampling"
         "NativeTexLod" -> "Native texture detail"; "NativeTexRect" -> "Native 2D (TEX_RECT)"; "Apps" -> "Play alongside other apps"
-        "Fps" -> "60 fps"; "CpuCore" -> "CPU core"; "ExpansionPak" -> "Expansion Pak"; "RunAhead" -> "Run-ahead"; "FrameSkip" -> "Frame skip"
+        "Fps" -> "60 fps"; "CpuCore" -> "CPU core"; "ExpansionPak" -> "Expansion Pak"; "RunAhead" -> "Run-ahead"; "FrameSkip" -> "Frame skip"; "ViRefresh" -> "VI refresh"
         else -> key
     }
 

@@ -188,6 +188,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         row(EmuKey.FrameSkip, "Frame skip")
         if (hardcore) row(EmuKey.Overclock, "Overclock", "Normal in Hardcore") else row(EmuKey.Overclock, "Overclock")
         row(EmuKey.CpuCore, "CPU core")
+        if (hardcore) row(EmuKey.ViRefresh, "VI refresh", "Auto in Hardcore") else row(EmuKey.ViRefresh, "VI refresh")
     }
 
     popup?.let { k ->
@@ -261,6 +262,7 @@ private fun title(k: EmuKey) = when (k) {
     EmuKey.Thermal -> "Thermal fallback"
     EmuKey.RunAhead -> "Run-ahead"
     EmuKey.FrameSkip -> "Frame skip"
+    EmuKey.ViRefresh -> "VI refresh"
 }
 
 /** The frameskip mockup's box (screen 2): run-ahead's extra frames are what fall behind, so the two don't mix. */
@@ -278,6 +280,9 @@ private fun describe(k: EmuKey): String = when (k) {
         "Applies when the game next starts."
     EmuKey.FrameSkip -> "When the game can't keep full speed, leaves some pictures undrawn so the game and its sound stay at " +
         "the right speed. The picture moves less smoothly. Applies when the game next starts."
+    EmuKey.ViRefresh -> "How long the N64 takes to draw each line of the picture. Auto is right for most games; 1500 fixes " +
+        "sound drifting out of step in some PAL games' cutscenes (Perfect Dark, Smash Bros., Rayman 2, DK64). " +
+        "Hardcore plays use Auto. Applies when the game next starts."
 }
 
 /** The approved popup (mockup screens 3 to 5): the choices with their lines, the tick on the one in use, "Auto gives ..." under the title. */
