@@ -168,6 +168,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     }
     NeedsBiosPopup(model) { context.startActivity(it) }
     NeedsCartPopup(model) { context.startActivity(it) }
+    NeedsVoicePopup(model) { context.startActivity(it) }
     StartFailedPopup(model)
     NetEndedPopup(model)
     if (lostUp) LostFolderPopup(model)

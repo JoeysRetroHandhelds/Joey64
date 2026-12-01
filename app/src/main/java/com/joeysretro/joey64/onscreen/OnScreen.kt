@@ -180,7 +180,7 @@ enum class PopSwitch {
                 K.GpuOk, K.GpuFaster, K.GpuBack -> Gpu
                 K.Achievement, K.Game, K.Progress, K.ChallengeFailed, K.Leaderboard, K.LeaderboardResult -> RetroAchievements
                 K.Problem, K.Paused, K.Held, K.NetWait, K.NetBlocked, K.Hardcore, K.HardcoreOff, K.Account, K.AchievementsOff,
-                K.NoAchievements, K.TexPackNote, K.GpuNote -> Always
+                K.NoAchievements, K.TexPackNote, K.GpuNote, K.MicOff -> Always
             }
         }
 

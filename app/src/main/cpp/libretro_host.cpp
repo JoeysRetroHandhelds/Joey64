@@ -201,6 +201,7 @@ static void npPauseStop() {
 // vru.cpp: the Voice Recognition Unit (Hey You, Pikachu!)
 void vruAttach(void* coreHandle, const char* systemDir);
 void vruDetach();
+int vruMicAsks();
 
 namespace {
 
@@ -3208,6 +3209,10 @@ JNIEXPORT jlong JNICALL JNI(coreStuckMs)(JNIEnv*, jobject) {
 }
 
 // The core's pipeline compiles (joey64_rdp_compiling: running in the low 16 bits, finished above), -1 on an older core.
+JNIEXPORT jint JNICALL JNI(vruMicAsks)(JNIEnv*, jobject) {
+    return vruMicAsks();
+}
+
 JNIEXPORT jlong JNICALL JNI(coreCompiling)(JNIEnv*, jobject) {
     return g_rdpCompiling ? (jlong)g_rdpCompiling() : -1;
 }

@@ -212,7 +212,8 @@ private fun covers(row: String): Pair<List<Pair<String, String>>, String?> = whe
         "a driver picked in Settings › Video that didn't load or can't run parallel-RDP."
     "always" -> listOf("Problems" to "a state, screenshot or reset failed", "Paused" to "the only sign the game is paused",
         "Held buttons" to "Tap to hold's held buttons", "Netplay" to "waiting for a player", "Hardcore" to "what it keeps off, Hardcore off",
-        "Achievements" to "sign-in expired, unlocks off", "Driver, pack" to "your driver failed, pack missing") to null
+        "Achievements" to "sign-in expired, unlocks off", "Driver, pack" to "your driver failed, pack missing",
+        "Microphone" to "Pikachu can't hear you, microphone off") to null
     else -> emptyList<Pair<String, String>>() to null
 }
 

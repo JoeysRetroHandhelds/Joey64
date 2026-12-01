@@ -45,6 +45,7 @@ fun SearchScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: ()
     NetEndedPopup(model)
     LostFolderPopup(model)
     NeedsCartPopup(model) { ctx.startActivity(it) }
+    NeedsVoicePopup(model) { ctx.startActivity(it) }
     // Kept in the model while a game's page is over Search: the page takes Search's place, and Search's own state went
     // with it (found on the Odin 3 Portal 2026-11-11: back from Game settings, Search was empty, the keyboard up).
     var query by remember { mutableStateOf(model.searchQuery) }

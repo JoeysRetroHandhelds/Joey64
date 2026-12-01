@@ -1155,6 +1155,30 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var trialBuildLogged = false
     @Volatile private var trialChecking = false
     private val trialCheck by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "joey64-gputrial") } }
+    /**
+     * Card 4 of the vrudl mockup: a Voice Recognition Unit game without the microphone permission shows "Microphone off"
+     * once each play, the first time player 1 holds Z to talk (the game turns the unit's mic on: `vruMicAsks`), for 6 s.
+     */
+    private var micOffWatch = false
+    private var micOffShown = false
+    private val micOffCheck = object : Runnable {
+        override fun run() {
+            if (!micOffWatch || micOffShown || isFinishing || quitting) return
+            if (NativeBridge.vruMicAsks() > 0) {
+                micOffShown = true
+                JLog.i(TAG, "voice: the game listened with the microphone off")
+                val p = InGamePopup("micoff", InGamePopup.Kind.MicOff, "Microphone off", "Pikachu can't hear you",
+                    "Allow it in Android's settings › Apps › Joey64 › Permissions", stayMs = 6_000)
+                overlay?.show(p) ?: earlyPops.add(p)
+                return
+            }
+            fpsHandler.postDelayed(this, MIC_POLL_MS)
+        }
+    }
+
+    /** Hey You, Pikachu! (any region): the game card 4 is about. */
+    private fun speech(code: String?) = com.joeysretro.joey64.voice.SpeechModels.forCode(code) != null
+
     private val trialWatch = object : Runnable {
         override fun run() {
             if (trial == null || isFinishing || quitting) return
@@ -2372,6 +2396,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (PakDb.mouse(gameMd5)) { android.system.Os.setenv("N64_MOUSE", "1", true); JLog.i(TAG, "P1: the N64 Mouse for this game (the stick moves it)") }
             else android.system.Os.unsetenv("N64_MOUSE")
         }
+        // Hey You, Pikachu!'s speech model (approved vrudl mockup 2026-12-01): the one for the game's language, when it's
+        // downloaded (voice/SpeechModels.kt); vru.cpp reads it the first time the game listens. --es env N64_VRU_MODEL wins.
+        if (devString("env")?.contains("N64_VRU_MODEL=") != true) {
+            val speech = com.joeysretro.joey64.voice.SpeechModels.forCode(code)
+            if (speech != null && com.joeysretro.joey64.voice.SpeechModels.ready(this, speech)) {
+                android.system.Os.setenv("N64_VRU_MODEL", com.joeysretro.joey64.voice.SpeechModels.dir(this, speech).path, true)
+                JLog.i(TAG, "voice: ${speech.name} speech model")
+            } else {
+                android.system.Os.unsetenv("N64_VRU_MODEL")
+                if (speech != null) JLog.i(TAG, "voice: no ${speech.name} speech model, Pikachu won't understand")
+            }
+        }
+        micOffShown = false
+        micOffWatch = speech(code) && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED
         // The router's address for a hosted room's NAT-PMP (when no UPnP router answers): from the network's default
         // route, since Android's main route table that libnatpmp reads has none. --es env N64_NETPLAY_GW=<ip> wins.
         if (devString("env")?.contains("N64_NETPLAY_GW=") != true) com.joeysretro.joey64.netplay.RouterAddress.set(this)
@@ -2409,6 +2447,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (NativeBridge.loadGame(rom, saveName)) {
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
             if (trial != null) fpsHandler.postDelayed(trialWatch, TRIAL_POLL_MS)
+            if (micOffWatch) fpsHandler.postDelayed(micOffCheck, MIC_POLL_MS)
             if (speed != null && android.system.Os.getenv("N64_NETPLAY") == null && android.system.Os.getenv("N64_NETPLAY_SERVE") == null) {
                 speedFlushAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(speedSample, SPEED_POLL_MS)
             } else { if (speedTry != null) speed?.cancel(); speed = null } // netplay: not measured, and the try's start doesn't count
@@ -4839,6 +4878,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     companion object {
+        private const val MIC_POLL_MS = 250L
         private const val REQUEST_MIC = 6401 // the Voice Recognition Unit's microphone (askMicForVoice)
         /** The environment keys Settings set at the last game start (not --es env's), cleared at the next one. */
         private val settingsEnvKeys = HashSet<String>()

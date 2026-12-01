@@ -96,7 +96,9 @@ data class InGamePopup(
         /** The tried driver wasn't faster, or didn't start: back to the one in use (screen 2b). */
         GpuBack,
         /** A controller seen before connected (approved newpad3 mockup 2026-11-17, screen 7): its player, or not playing. */
-        PadConnected }
+        PadConnected,
+        /** Hey You, Pikachu! without the microphone permission (approved vrudl mockup 2026-12-01, card 4). */
+        MicOff }
 }
 
 /**
@@ -187,13 +189,14 @@ fun InGamePopupCard(p: InGamePopup) {
         InGamePopup.Kind.HardcoreOff -> R.drawable.ic_trophy_off
         InGamePopup.Kind.Leaderboard -> R.drawable.ic_flag
         InGamePopup.Kind.LeaderboardResult -> R.drawable.ic_trophy
+        InGamePopup.Kind.MicOff -> R.drawable.ic_mic_off
     }
     JoeyToast(icon, p.label, p.name, p.line, iconTint = when (p.kind) {
         InGamePopup.Kind.Problem, InGamePopup.Kind.ChallengeFailed -> JoeyTheme.colors.error
         InGamePopup.Kind.Account, InGamePopup.Kind.Achievement, InGamePopup.Kind.Progress, InGamePopup.Kind.Game,
         InGamePopup.Kind.NoAchievements, InGamePopup.Kind.AchievementsOff, InGamePopup.Kind.GpuFaster,
         InGamePopup.Kind.Turbo, InGamePopup.Kind.TurboOff, InGamePopup.Kind.NetBlocked, InGamePopup.Kind.Hardcore,
-        InGamePopup.Kind.Leaderboard, InGamePopup.Kind.LeaderboardResult -> JoeyTheme.colors.gold
+        InGamePopup.Kind.Leaderboard, InGamePopup.Kind.LeaderboardResult, InGamePopup.Kind.MicOff -> JoeyTheme.colors.gold
         InGamePopup.Kind.NetWait, InGamePopup.Kind.GpuNote, InGamePopup.Kind.TexPackNote -> JoeyTheme.colors.tagMissable
         InGamePopup.Kind.TexPack -> JoeyTheme.colors.accent
         InGamePopup.Kind.GpuOk -> JoeyTheme.colors.good

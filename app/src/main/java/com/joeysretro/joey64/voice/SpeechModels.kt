@@ -1,0 +1,150 @@
+package com.joeysretro.joey64.voice
+
+import android.content.Context
+import com.joeysretro.joey64.JLog
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.zip.ZipInputStream
+
+/**
+ * Hey You, Pikachu!'s speech models (approved vrudl mockup 2026-12-01, Joey: "Approve as drawn"): vosk's small models,
+ * downloaded once from our copy on joey64-data's release (`vru/`) and unpacked to `files/system/vru/<lang>/`, where the
+ * host's VRU reads the one the game needs (N64_VRU_MODEL, vru.cpp). The US and European game get English, Japan's
+ * Pikachu Genki Dechu Japanese. A download is kept as `<lang>.zip.part` until it's whole, so a cancelled or broken one
+ * carries on where it stopped; the whole zip must have [Model.md5] before it's unpacked.
+ */
+object SpeechModels {
+    /** One model: [file] on joey64-data, its [md5] and [bytes]; [md5] null = not published yet (the game plays without voice). */
+    data class Model(val lang: String, val name: String, val file: String, val md5: String?, val bytes: Long) {
+        /** "40 MB", as the card says it. */
+        val mb: Long get() = (bytes + 500_000) / 1_000_000
+    }
+
+    val ENGLISH = Model("en", "English", "vosk-model-small-en-us-0.15.zip", "09ab50ccd62b674cbaa231b825f9c1cb", 41_205_931)
+    // vosk-model-small-ja-0.22: not downloaded or published yet (Joey's OK first), so Japan's game has no card yet.
+    val JAPANESE = Model("ja", "Japanese", "vosk-model-small-ja-0.22.zip", null, 48_000_000)
+
+    /** The model a game's header code needs: Hey You, Pikachu! (NPGE, NPGP...) English, Japan's (NPGJ) Japanese; else null. */
+    fun forCode(code: String?): Model? {
+        if (code == null || code.length != 4 || code.substring(1, 3) != "PG") return null
+        return if (code[3] == 'J') JAPANESE else ENGLISH
+    }
+
+    /** joey64-data's `vru/`; debug builds read a stand-in from `files/dev_vru_base` (a feed on the PC, adb reverse). */
+    private const val BASE = "https://raw.githubusercontent.com/JoeysRetroHandhelds/joey64-data/release/vru/"
+
+    private fun base(context: Context): String {
+        if (com.joeysretro.joey64.BuildConfig.DEBUG) {
+            val dev = try { File(context.filesDir, "dev_vru_base").readText().trim() } catch (e: IOException) { "" }
+            if (dev.isNotEmpty()) return dev.trimEnd('/') + "/"
+        }
+        return BASE
+    }
+
+    private fun root(context: Context) = File(context.filesDir, "system/vru")
+
+    /** Where [m] is unpacked: the folder vosk opens (am/, conf/, graph/, ivector/ in it). */
+    fun dir(context: Context, m: Model) = File(root(context), m.lang)
+
+    /** [m] is downloaded and unpacked (the `.ok` mark is written last). */
+    fun ready(context: Context, m: Model) = File(dir(context, m), ".ok").isFile
+
+    /** Bytes of [m] already downloaded (a kept `.part`). */
+    fun partBytes(context: Context, m: Model) = File(root(context), "${m.lang}.zip.part").let { if (it.isFile) it.length() else 0L }
+
+    /** Why a download stopped, said on the failed card. */
+    class Failed(val why: String, cause: Throwable? = null) : IOException(why, cause)
+
+    /**
+     * Downloads [m] (carrying on from a kept part), checks it and unpacks it; [progress] gets bytes so far and the whole
+     * size. Blocking: call it off the main thread. Cancelling the coroutine stops it between reads and keeps the part.
+     */
+    fun download(context: Context, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) {
+        val md5 = m.md5 ?: throw Failed("This speech model isn't available yet.")
+        val root = root(context).apply { mkdirs() }
+        val part = File(root, "${m.lang}.zip.part")
+        var have = if (part.isFile) part.length() else 0L
+        if (have > m.bytes) { part.delete(); have = 0 }
+        if (have < m.bytes) {
+            val url = base(context) + m.file
+            val c = try { URL(url).openConnection() as HttpURLConnection } catch (e: IOException) { throw Failed(NO_NET, e) }
+            try {
+                c.connectTimeout = 15_000; c.readTimeout = 30_000
+                if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
+                val code = try { c.responseCode } catch (e: IOException) { throw Failed(NO_NET, e) }
+                when {
+                    code == 206 -> {}
+                    code == 200 -> { if (have > 0) JLog.i(TAG, "${m.name} speech model: the server sent it whole, starting again"); have = 0 }
+                    code == 416 && have > 0 -> { part.delete(); throw Failed("The download broke off. Try again starts it again.") }
+                    else -> throw Failed("The server answered $code. Try again later.")
+                }
+                JLog.i(TAG, "${m.name} speech model: downloading from ${if (have > 0) "byte $have" else "the start"}")
+                progress(have, m.bytes)
+                try {
+                    c.inputStream.use { input ->
+                        java.io.FileOutputStream(part, have > 0).use { out ->
+                            val buf = ByteArray(64 * 1024)
+                            var lastShown = 0L
+                            while (true) {
+                                if (!alive()) return
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                have += n
+                                if (have - lastShown >= 256 * 1024) { lastShown = have; progress(have, m.bytes) }
+                            }
+                        }
+                    }
+                } catch (e: IOException) { throw Failed(NO_NET, e) }
+            } finally { c.disconnect() }
+        }
+        progress(have, m.bytes)
+        if (part.length() != m.bytes || md5Of(part) != md5) {
+            part.delete()
+            throw Failed("The download came out wrong. Try again starts it again.")
+        }
+        unpack(part, root, m)
+        part.delete()
+        JLog.i(TAG, "${m.name} speech model: downloaded and unpacked to ${dir(context, m)}")
+    }
+
+    /** Unzips [zip] into `<root>/<lang>`, without the zip's top folder (vosk-model-small-en-us-0.15/), then marks it `.ok`. */
+    internal fun unpack(zip: File, root: File, m: Model) {
+        val tmp = File(root, "${m.lang}.new")
+        tmp.deleteRecursively()
+        tmp.mkdirs()
+        zip.inputStream().use { unpackTo(it, tmp) }
+        val dst = File(root, m.lang)
+        dst.deleteRecursively()
+        if (!tmp.renameTo(dst)) throw Failed("Couldn't unpack the speech model.")
+        File(dst, ".ok").writeText(m.file)
+    }
+
+    /** The entries of [zip] under [dir], each without its first folder; an entry that would land outside [dir] is refused. */
+    internal fun unpackTo(zip: InputStream, dir: File) {
+        val base = dir.canonicalPath + File.separator
+        ZipInputStream(zip.buffered()).use { z ->
+            while (true) {
+                val e = z.nextEntry ?: break
+                val rest = e.name.replace('\\', '/').substringAfter('/', "")
+                if (rest.isEmpty()) continue
+                val f = File(dir, rest)
+                if (!f.canonicalPath.startsWith(base)) throw Failed("The speech model's zip isn't right.")
+                if (e.isDirectory) f.mkdirs() else { f.parentFile?.mkdirs(); f.outputStream().use { z.copyTo(it) } }
+            }
+        }
+    }
+
+    private fun md5Of(f: File): String {
+        val d = MessageDigest.getInstance("MD5")
+        f.inputStream().use { s -> val b = ByteArray(1 shl 16); while (true) { val n = s.read(b); if (n < 0) break; d.update(b, 0, n) } }
+        return d.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    const val NO_NET = "No internet connection. Joey64 needs it once; after that, Pikachu hears you offline."
+    private const val TAG = "SpeechModels"
+}

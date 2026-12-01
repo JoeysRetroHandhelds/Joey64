@@ -6,8 +6,9 @@
 //  - when the player lets go the game asks for the result (ReadVRUResults): the recording is matched against the
 //    word list and up to five matches go back as word numbers, as RMG's input plugin does (Source/RMG-Input/VRU.cpp,
 //    GPL-3).
-// The matching itself uses vosk (offline speech recognition) when its library (libvosk.so) and a model
-// (<system>/vru/model) are there; without them the VRU still works but always answers "nothing heard".
+// The matching itself uses vosk (offline speech recognition) when its library (libvosk.so) and a model are there
+// (N64_VRU_MODEL, set by the app to files/system/vru/<lang>: SpeechModels.kt; else <system>/vru/model); without them
+// the VRU still works but always answers "nothing heard".
 #include "joeylog.h"
 #include "vru_words.h"
 
@@ -16,6 +17,8 @@
 #include <sys/stat.h>
 
 #include <algorithm>
+#include <atomic>
+#include <cstdlib>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
@@ -60,6 +63,7 @@ bool g_micOn = false;
 AAudioStream* g_stream = nullptr;
 Vosk g_vosk;
 std::string g_systemDir;   // the core's system folder (<system>/vru/model)
+std::atomic<int> g_micAsks{0};   // times the game turned the mic on this play (the app's "Microphone off" pop-up)
 
 aaudio_data_callback_result_t onAudio(AAudioStream*, void*, void* data, int32_t frames)
 {
@@ -98,7 +102,8 @@ bool loadVosk()
 {
     if (g_vosk.tried) return g_vosk.model != nullptr;
     g_vosk.tried = true;
-    std::string modelDir = g_systemDir + "/vru/model";
+    const char* picked = getenv("N64_VRU_MODEL");
+    std::string modelDir = picked && *picked ? std::string(picked) : g_systemDir + "/vru/model";
     struct stat st{};
     if (stat(modelDir.c_str(), &st) != 0) {
         LOGW("VRU: no speech model at %s, so nothing is ever heard", modelDir.c_str());
@@ -189,6 +194,7 @@ void cbSetMic(int state)
         if (g_micOn) g_audio.clear();
     }
     LOGI("VRU: mic %s", state ? "on" : "off");
+    if (state) g_micAsks.fetch_add(1, std::memory_order_relaxed);
     if (state) openMic();
 }
 
@@ -262,9 +268,13 @@ void vruAttach(void* coreHandle, const char* systemDir)
     set(&cb);
 }
 
+// How many times the game has turned the mic on since the game started (player 1 holding Z).
+int vruMicAsks() { return g_micAsks.load(std::memory_order_relaxed); }
+
 // When the game closes: stop the microphone.
 void vruDetach()
 {
+    g_micAsks.store(0, std::memory_order_relaxed);
     std::lock_guard<std::mutex> l(g_lock);
     g_micOn = false;
     g_audio.clear();

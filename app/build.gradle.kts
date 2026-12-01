@@ -81,6 +81,8 @@ val checkBundledFiles by tasks.registering {
         for (d in list) expect(File(drivers, d["file"] as String), d["md5"] as String?, "bundled.json")
         for (name in listOf("liblibrashader_capi.so", "libc++_shared.so"))
             if (!File(jni, name).isFile) problems += "missing: ${File(jni, name)}"
+        // vosk's speech library for Hey You, Pikachu! (devtools/fetch-vosk.sh): the 16 KB-aligned one from vosk-android 0.3.75
+        expect(File(jni, "libvosk.so"), "9e6ec65afe9e87c6d9b36ab15fd40146", "fetch-vosk.sh")
         if (problems.isNotEmpty()) throw GradleException("Release check:\n  " + problems.joinToString("\n  "))
         logger.lifecycle("Release check: the core and ${list.size} drivers are the recorded ones")
     }

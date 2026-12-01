@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A crossed-out microphone (the "Microphone off" pop-up; Tabler "microphone-off", MIT). Tinted where it's used. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M3,3l18,18M9,5a3,3 0,0 1,6 0v5a3,3 0,0 1,-0.13 0.874m-2,2a3,3 0,0 1,-3.87 -2.872v-1M5,10a7,7 0,0 0,10.846 5.85m2,-2a6.967,6.967 0,0 0,1.152 -3.85M8,21h8M12,17v4"/>
+</vector>

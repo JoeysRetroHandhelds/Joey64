@@ -38,6 +38,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -1089,7 +1090,73 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         if (code != null) {
             JLog.i(TAG, "${game.title} needs the $code cartridge, which isn't in the library: asking for it")
             _needsCart.value = NeedsCart(game, code, intent.getStringExtra(com.joeysretro.joey64.MainActivity.EXTRA_LOAD_STATE))
-        } else startNow(game, intent, start)
+        } else voiceThen(game, intent, start)
+    }
+
+    /**
+     * Hey You, Pikachu! with no speech model downloaded yet (approved vrudl mockup 2026-12-01, Joey: "Approve as drawn"):
+     * card 1 ([Phase.Ask]: Download and play, Play without voice), 2 ([Phase.Downloading], [done] bytes so far) and 5
+     * ([Phase.Failed], [why]).
+     */
+    data class NeedsVoice(
+        val game: LibraryGame, val intent: Intent, val model: com.joeysretro.joey64.voice.SpeechModels.Model,
+        val phase: Phase = Phase.Ask, val done: Long = 0, val why: String? = null,
+    ) { enum class Phase { Ask, Downloading, Failed } }
+    private val _needsVoice = MutableStateFlow<NeedsVoice?>(null)
+    val needsVoice: StateFlow<NeedsVoice?> = _needsVoice
+    private var voiceJob: Job? = null
+
+    /** Starts the game, unless it listens through the Voice Recognition Unit and its speech model isn't here yet. */
+    private fun voiceThen(game: LibraryGame, intent: Intent, start: (Intent) -> Unit) {
+        val m = com.joeysretro.joey64.voice.SpeechModels.forCode(game.headerId)
+        val app = getApplication<Application>()
+        if (m == null || m.md5 == null || com.joeysretro.joey64.voice.SpeechModels.ready(app, m)) { startNow(game, intent, start); return }
+        JLog.i(TAG, "${game.title}: no ${m.name} speech model yet, asking")
+        _needsVoice.value = NeedsVoice(game, intent, m, done = com.joeysretro.joey64.voice.SpeechModels.partBytes(app, m))
+    }
+
+    /** Download and play / Try again: downloads the model (on from a kept part), then the game starts. */
+    fun voiceDownload(start: (Intent) -> Unit) {
+        val ask = _needsVoice.value ?: return
+        if (voiceJob?.isActive == true) return
+        _needsVoice.value = ask.copy(phase = NeedsVoice.Phase.Downloading, why = null)
+        voiceJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            val failed = withContext(Dispatchers.IO) {
+                try {
+                    com.joeysretro.joey64.voice.SpeechModels.download(app, ask.model, { have, _ ->
+                        _needsVoice.value?.let { if (it.phase == NeedsVoice.Phase.Downloading) _needsVoice.value = it.copy(done = have) }
+                    }, { isActive })
+                    null
+                } catch (e: com.joeysretro.joey64.voice.SpeechModels.Failed) {
+                    JLog.w(TAG, "${ask.model.name} speech model: ${e.message}${e.cause?.let { " ($it)" } ?: ""}"); e.message
+                } catch (e: java.io.IOException) {
+                    JLog.e(TAG, "${ask.model.name} speech model: $e"); "Couldn't save the speech model. Is the storage full?"
+                }
+            }
+            if (!isActive) return@launch
+            if (failed != null) {
+                _needsVoice.value = _needsVoice.value?.copy(phase = NeedsVoice.Phase.Failed, why = failed)
+            } else if (com.joeysretro.joey64.voice.SpeechModels.ready(app, ask.model)) {
+                _needsVoice.value = null
+                startNow(ask.game, ask.intent, start)
+            }
+        }
+    }
+
+    /** Play without voice: the game starts with the unit plugged in; the card comes back at the next Play. */
+    fun voiceSkipped(start: (Intent) -> Unit) {
+        val ask = _needsVoice.value ?: return
+        voiceJob?.cancel()
+        _needsVoice.value = null
+        JLog.i(TAG, "${ask.game.title}: playing without voice")
+        startNow(ask.game, ask.intent, start)
+    }
+
+    /** B, or Cancel while downloading: back to the library; what was downloaded is kept for the next try. */
+    fun voiceCancelled() {
+        voiceJob?.cancel()
+        _needsVoice.value = null
     }
 
     /** A game ready to go: started, unless it's a TV with no controller connected (then [needsController] asks for one). */
