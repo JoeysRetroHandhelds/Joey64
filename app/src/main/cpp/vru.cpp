@@ -87,6 +87,10 @@ aaudio_data_callback_result_t onAudio(AAudioStream*, void*, void* data, int32_t 
 // and makes the result when the game asks for it, so ReadVRUResults only waits for the last 50 ms of decoding.
 std::condition_variable g_cv;
 std::thread g_micThread;
+// Each recording's number (audit 0.2.12 app 2): bumped when the game turns the mic on and when the game closes, so
+// micLoop starts every recording with a new recognizer and its count of fed samples at 0, whether or not the last
+// one ended with ReadVRUResults (mic off without asking, a 3 s timeout, a quit while Z was held).
+unsigned g_recGen = 0;
 bool g_finishAsked = false;     // ReadVRUResults is waiting for the result
 bool g_resultReady = false;
 std::vector<std::string> g_heard; // the result: vosk's alternatives
@@ -216,10 +220,15 @@ void micLoop()
 {
     VoskRecognizer* rec = nullptr;
     size_t fed = 0;
+    unsigned gen = 0;
     bool tried = false;   // this mic-on's open was tried (no retry without the permission)
     std::unique_lock<std::mutex> l(g_lock);
     for (;;) {
         g_cv.wait_for(l, std::chrono::milliseconds(50));
+        if (gen != g_recGen || fed > g_audio.size()) {   // a new recording: nothing of the last one carries over
+            gen = g_recGen; fed = 0;
+            if (rec) { VoskRecognizer* old = rec; rec = nullptr; l.unlock(); g_vosk.rec_free(old); l.lock(); }
+        }
         bool on = g_micOn, finish = g_finishAsked, open = g_stream != nullptr;
         if (!on) tried = false;
         if (on && !open && !finish && !tried) {   // the game turned the mic on
@@ -297,6 +306,7 @@ void cbSetMic(int state)
     {
         std::lock_guard<std::mutex> l(g_lock);
         if (state && !g_micOn) {
+            ++g_recGen;
             g_audio.clear();
             g_grammarWords.clear();
             for (const std::string& w : g_words)
@@ -401,6 +411,7 @@ void vruDetach()
     {
         std::lock_guard<std::mutex> l(g_lock);
         g_micOn = false;
+        ++g_recGen;
         g_audio.clear();
         g_words.clear();
     }
