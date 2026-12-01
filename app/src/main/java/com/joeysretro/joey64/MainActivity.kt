@@ -1150,14 +1150,22 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * went on all session in a dark game.
      */
     private var trialRunMs = 0L
+    // Shader compiles before the first picture don't count toward no picture (GpuTrial.CompileWait, 2026-12-01).
+    private val trialCompile = GpuTrial.CompileWait()
+    private var trialBuildLogged = false
     @Volatile private var trialChecking = false
     private val trialCheck by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "joey64-gputrial") } }
     private val trialWatch = object : Runnable {
         override fun run() {
             if (trial == null || isFinishing || quitting) return
             val scr = overlay?.screen
-            if (!menuOpen && !hotkeyPaused && resumed && (scr == null || scr is com.joeysretro.joey64.launcher.ingame.PauseScreen.GpuTry)) trialRunMs += TRIAL_POLL_MS
             val drawn = NativeBridge.framesDrawn() > 0
+            if (!menuOpen && !hotkeyPaused && resumed && (scr == null || scr is com.joeysretro.joey64.launcher.ingame.PauseScreen.GpuTry)) {
+                if (!drawn && trialCompile.building(NativeBridge.coreCompiling(), TRIAL_POLL_MS)) {
+                    if (!trialBuildLogged) { trialBuildLogged = true; JLog.i(TAG, "GPU trial: the driver is compiling shaders, not counted as no picture") }
+                } else trialRunMs += TRIAL_POLL_MS
+            }
+            if (drawn && trialBuildLogged) { trialBuildLogged = false; JLog.i(TAG, "GPU trial: first frame after ${trialCompile.buildingMs} ms of shader compiles") }
             // Out of time, once the last frame check is back (a new one starts every poll, so it's tested first)
             val p = trialInfo
             val net = android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null

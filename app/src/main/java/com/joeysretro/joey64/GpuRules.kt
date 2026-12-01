@@ -528,7 +528,32 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
     /** The end card (no driver worked) was answered: it isn't shown again for this install and GPU. */
     fun told() { val s = read(); write(s.copy(told = true)) }
 
+    /**
+     * The trial's watch on the driver's shader compiles before the first picture (2026-12-01, Joey: "Yes, fix it"): a
+     * first start with an empty pipeline cache spends seconds compiling (RG353P 12.3 s; Zero28 report 406, PowerVR GE8300,
+     * was failed at the 10 s no-picture rule mid-compile and couldn't even be stopped). A poll where a compile is running,
+     * or one finished since the last poll, is building time and doesn't count toward no picture, up to [maxMs] of it,
+     * so a driver stuck in its compiler still fails. [raw] is NativeBridge.coreCompiling (-1: an older core, never building).
+     */
+    class CompileWait(private val maxMs: Long = BUILD_MAX_MS) {
+        private var lastDone = -1L
+        var buildingMs = 0L
+            private set
+        fun building(raw: Long, pollMs: Long): Boolean {
+            if (raw < 0) return false
+            val running = raw and 0xffff
+            val done = raw ushr 16
+            val moved = lastDone >= 0 && done != lastDone
+            lastDone = done
+            if ((running == 0L && !moved) || buildingMs >= maxMs) return false
+            buildingMs += pollMs
+            return true
+        }
+    }
+
     companion object {
+        /** Compiling time before the first picture that doesn't count toward no picture (see [CompileWait]). */
+        const val BUILD_MAX_MS = 120_000L
         /** Starts that die before a picture at one level before the next is tried (one since 2026-11-15). */
         const val FAILS = 1
         const val STOPPED = "the emulator stopped"

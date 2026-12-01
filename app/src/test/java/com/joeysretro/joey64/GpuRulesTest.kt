@@ -339,4 +339,19 @@ class GpuRulesTest {
         val end = com.joeysretro.joey64.launcher.ingame.GpuTrialCard.steps(names, listOf(0 to "a", 1 to "b", 2 to "c"), 3)
         assertEquals(com.joeysretro.joey64.launcher.ingame.GpuStep(com.joeysretro.joey64.launcher.ingame.GpuStep.Mark.Good, "GLideN64"), end.last())
     }
+
+    // 2026-12-01: shader compiles before the first picture don't count toward the trial's no picture (report 406).
+    @Test fun compileWaitCountsCompilesNotAHang() {
+        fun raw(done: Long, running: Long) = (done shl 16) or running
+        val w = GpuTrial.CompileWait(maxMs = 2_000)
+        assertFalse(w.building(-1, 500)) // an older core: never building
+        assertTrue(w.building(raw(0, 1), 500)) // one running
+        assertTrue(w.building(raw(3, 0), 500)) // none running, but three finished since: the worker is between compiles
+        assertFalse(w.building(raw(3, 0), 500)) // nothing running, nothing new: counts as no picture
+        assertTrue(w.building(raw(4, 2), 500))
+        assertEquals(1_500L, w.buildingMs)
+        assertTrue(w.building(raw(4, 1), 500)) // 2 s of building: the cap
+        assertFalse(w.building(raw(4, 1), 500)) // a driver stuck in its compiler still fails
+        assertEquals(2_000L, w.buildingMs)
+    }
 }

@@ -234,6 +234,9 @@ static void (*g_viTrim)(int*) = nullptr;
 static unsigned (*g_rdpWaits)() = nullptr;
 // Nanoseconds the core has waited for the GPU so far (joey64_rdp_wait_ns; null on an older core), for the stats line.
 static uint64_t (*g_rdpWaitNs)() = nullptr;
+// The core's pipeline compiles: running now (low 16 bits) and finished so far (joey64_rdp_compiling; null on an older
+// core), for the GPU trial: no picture while the driver still compiles isn't a failed driver (2026-12-01).
+static uint64_t (*g_rdpCompiling)() = nullptr;
 // Dev: the core's joey64_rdp_settle (waits until RDRAM holds everything the RDP drew), for N64_HASH_RAM.
 static void (*g_rdpSettle)() = nullptr;
 static void readViTrim() {
@@ -2681,6 +2684,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_rdpWaits = reinterpret_cast<unsigned (*)()>(dlsym(core.handle, "joey64_rdp_waits"));
     g_rdpWaitNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_wait_ns"));
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
+    g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
     { std::atomic<int>* v = Display::viTrim(); for (int i = 0; i < 4; ++i) v[i] = 0; }
 
     core.set_environment(environment);
@@ -3195,6 +3199,11 @@ JNIEXPORT void JNICALL JNI(start)(JNIEnv* env, jobject) {
 JNIEXPORT jlong JNICALL JNI(coreStuckMs)(JNIEnv*, jobject) {
     const int64_t since = g_runSince;
     return since ? (jlong)(steadyMs() - since) : 0;
+}
+
+// The core's pipeline compiles (joey64_rdp_compiling: running in the low 16 bits, finished above), -1 on an older core.
+JNIEXPORT jlong JNICALL JNI(coreCompiling)(JNIEnv*, jobject) {
+    return g_rdpCompiling ? (jlong)g_rdpCompiling() : -1;
 }
 
 // Paused: draws the last picture again with the display settings as they are now. Does nothing if running.
