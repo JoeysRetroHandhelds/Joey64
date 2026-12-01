@@ -64,6 +64,23 @@ class RomCheckTest {
         assertFalse(RomCheck.isN64In7z(java.nio.file.Files.newByteChannel(broken.toPath())))
     }
 
+    /** Report 278 (2026-11-30): a player's Ocarina of Time was a zip renamed .z64 and never showed. */
+    @Test
+    fun aZipOrSevenZipUnderARomsNameIsToldByItsBytes() {
+        val z = zip("Ocarina.z64" to rom(RomByteOrder.BigEndian))
+        assertTrue(RomCheck.isN64("Ocarina.z64", ByteArrayInputStream(z).buffered()))
+        val buffered = ByteArrayInputStream(z).buffered()
+        assertTrue(ArchiveReader.kindOf("Ocarina.z64", buffered) == ArchiveReader.Kind.ZIP)
+        assertTrue(ArchiveReader.readZip(buffered) != null)   // the bytes looked at were given back
+        val seven = byteArrayOf(0x37, 0x7A, 0xBC.toByte(), 0xAF.toByte(), 0x27, 0x1C)
+        assertTrue(ArchiveReader.kindOf("Game.n64", seven) == ArchiveReader.Kind.SEVEN_Z)
+        assertTrue(ArchiveReader.kindOf("Game.z64", rom(RomByteOrder.BigEndian)) == ArchiveReader.Kind.PLAIN)
+        assertTrue(ArchiveReader.kindOf("Game.zip", ByteArray(0)) == ArchiveReader.Kind.ZIP)
+        assertTrue(ArchiveReader.kindOf("Game.z64") { null } == ArchiveReader.Kind.PLAIN)
+        // A ROM's own name never reads the stream as a zip without the bytes.
+        assertTrue(check("Plain.z64", rom(RomByteOrder.BigEndian)))
+    }
+
     @Test
     fun aSevenZipsRomIsHashedLikeTheSameRomUnpacked() {
         val bytes = ByteArray(300_000) { (it * 7 + it / 251).toByte() }.also { RomByteOrder.BigEndian.magic.copyInto(it, 0) }

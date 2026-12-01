@@ -15,9 +15,12 @@ import java.util.zip.ZipInputStream
  * A `.7z` needs seeking, so it has its own call, [isN64In7z].
  */
 object RomCheck {
-    fun isN64(name: String, input: InputStream): Boolean = when (name.substringAfterLast('.', "").lowercase()) {
-        "zip" -> zipHoldsRom(input)
-        else -> if (RomReader.isDiskName(name)) RomReader.diskSized(input) else startsLikeRom(input)
+    /** A zip goes by its name or, for a buffered [input], by its first bytes too (a zip renamed .z64, report 278). */
+    fun isN64(name: String, input: InputStream): Boolean {
+        val zip = if (input is java.io.BufferedInputStream) ArchiveReader.kindOf(name, input) == ArchiveReader.Kind.ZIP
+                  else ArchiveReader.isZip(name)
+        return if (zip) zipHoldsRom(input)
+               else if (RomReader.isDiskName(name)) RomReader.diskSized(input) else startsLikeRom(input)
     }
 
     /** The 7z in [channel] holds an N64 ROM or 64DD disk. Closes [channel]. */

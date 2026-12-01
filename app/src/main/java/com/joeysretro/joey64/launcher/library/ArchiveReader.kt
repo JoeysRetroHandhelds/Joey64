@@ -24,6 +24,43 @@ object ArchiveReader {
     fun isZip(name: String) = name.substringAfterLast('.', "").equals("zip", ignoreCase = true)
     fun is7z(name: String) = name.substringAfterLast('.', "").equals("7z", ignoreCase = true)
 
+    /** What a ROM-named file holds. */
+    enum class Kind { ZIP, SEVEN_Z, PLAIN }
+
+    /**
+     * By the name first, else by the first bytes [head]: a `.z64` that is really a zip or 7z (a player's Ocarina of
+     * Time never showed, report 278, 2026-11-30: a zip renamed .z64). The game screen's RomFiles already goes by bytes.
+     */
+    fun kindOf(name: String, head: ByteArray): Kind = when {
+        isZip(name) -> Kind.ZIP
+        is7z(name) -> Kind.SEVEN_Z
+        com.joeysretro.joey64.RomFiles.isZip(head) -> Kind.ZIP
+        com.joeysretro.joey64.RomFiles.is7z(head) -> Kind.SEVEN_Z
+        else -> Kind.PLAIN
+    }
+
+    /** [kindOf] reading the first bytes from [open] only when the name doesn't say (null stream: PLAIN). */
+    fun kindOf(name: String, open: () -> InputStream?): Kind =
+        if (isZip(name)) Kind.ZIP else if (is7z(name)) Kind.SEVEN_Z
+        else kindOf(name, open()?.use { s -> ByteArray(4).let { b -> b.copyOf(readFully(s, b)) } } ?: ByteArray(0))
+
+    /** [kindOf] for a stream that keeps its place: the first bytes are looked at and given back (mark/reset). */
+    fun kindOf(name: String, s: java.io.BufferedInputStream): Kind {
+        if (isZip(name)) return Kind.ZIP
+        if (is7z(name)) return Kind.SEVEN_Z
+        s.mark(8)
+        val b = ByteArray(4)
+        val n = readFully(s, b)
+        s.reset()
+        return kindOf(name, b.copyOf(n))
+    }
+
+    private fun readFully(s: InputStream, b: ByteArray): Int {
+        var n = 0
+        while (n < b.size) { val r = s.read(b, n, b.size - n); if (r <= 0) break; n += r }
+        return n
+    }
+
     /** Reads [input] as a zip. Null when no entry is an N64 ROM (or the zip is damaged). Doesn't close [input]. */
     fun readZip(input: InputStream): ArchivedRom? = firstInZip(input) { name, s -> RomReader.read(name, s)?.let { ArchivedRom(name, it) } }
 

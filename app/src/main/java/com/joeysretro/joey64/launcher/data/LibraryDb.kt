@@ -20,7 +20,7 @@ import com.joeysretro.joey64.launcher.library.RomInfo
  * the file is renamed or moved, or the same ROM sits in two folders.
  */
 object LibrarySchema {
-    const val VERSION = 9
+    const val VERSION = 10
 
     val V1 = listOf(
         // md5: RetroAchievements' N64 hash, the MD5 of the ROM in big-endian (.z64) byte order.
@@ -195,6 +195,12 @@ object LibrarySchema {
         "ALTER TABLE files ADD COLUMN reread TEXT",
     )
 
+    /**
+     * Version 10 (2026-11-30): no new columns. Files kept as not N64 ROMs are read once more, since the scan now
+     * tells a zip or 7z by its first bytes too (a player's Ocarina of Time was a zip renamed .z64, report 278).
+     */
+    const val REREAD_NOT_ROMS = "UPDATE files SET size = -1 WHERE game_id IS NULL"
+
     /** The upgrade step for a version that adds a column read from the ROM header (see [V9]). */
     const val REREAD_HEADER = "UPDATE files SET reread = 'header' WHERE game_id IS NOT NULL"
 
@@ -319,6 +325,7 @@ class LibraryDb private constructor(context: Context) :
             db.execSQL("UPDATE files SET size = -1")
         }
         if (oldVersion < 9) for (sql in LibrarySchema.V9) db.execSQL(sql)
+        if (oldVersion < 10) db.execSQL(LibrarySchema.REREAD_NOT_ROMS)
         // A later version that adds a header column: its SQL, then db.execSQL(LibrarySchema.REREAD_HEADER).
     }
 

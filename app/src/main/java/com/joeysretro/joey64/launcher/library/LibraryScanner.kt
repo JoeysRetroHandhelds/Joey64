@@ -166,18 +166,28 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
     private fun readHeader(f: FoundRom): ArchiveReader.HeaderRead? {
         if (ArchiveReader.is7z(f.name)) return context.contentResolver.withChannel(f.uri.toUri()) { ArchiveReader.headerIn7z(it) }
         val input = context.contentResolver.openInputStream(f.uri.toUri()) ?: throw IOException("no stream")
-        return input.buffered(64 * 1024).use { s ->
-            if (ArchiveReader.isZip(f.name)) ArchiveReader.headerInZip(s) else ArchiveReader.headerOf(f.name, s)
+        val seven = input.buffered(64 * 1024).use { s ->
+            when (ArchiveReader.kindOf(f.name, s)) {
+                ArchiveReader.Kind.ZIP -> return ArchiveReader.headerInZip(s)
+                ArchiveReader.Kind.SEVEN_Z -> true   // a 7z under a ROM's name: read through a channel below
+                ArchiveReader.Kind.PLAIN -> return ArchiveReader.headerOf(f.name, s)
+            }
         }
+        return if (seven) context.contentResolver.withChannel(f.uri.toUri()) { ArchiveReader.headerIn7z(it) } else null
     }
 
     /** Null = not an N64 ROM (recorded so it isn't read again). Throws when the file can't be opened. */
     private fun readFile(f: FoundRom): RomInfo? {
         if (ArchiveReader.is7z(f.name)) return context.contentResolver.withChannel(f.uri.toUri()) { ArchiveReader.read7z(it)?.info }
         val input = context.contentResolver.openInputStream(f.uri.toUri()) ?: throw IOException("no stream")
-        return input.buffered(256 * 1024).use { s ->
-            if (ArchiveReader.isZip(f.name)) ArchiveReader.readZip(s)?.info else RomReader.read(f.name, s)
+        val seven = input.buffered(256 * 1024).use { s ->
+            when (ArchiveReader.kindOf(f.name, s)) {
+                ArchiveReader.Kind.ZIP -> return ArchiveReader.readZip(s)?.info
+                ArchiveReader.Kind.SEVEN_Z -> true   // a 7z under a ROM's name: read through a channel below
+                ArchiveReader.Kind.PLAIN -> return RomReader.read(f.name, s)
+            }
         }
+        return if (seven) context.contentResolver.withChannel(f.uri.toUri()) { ArchiveReader.read7z(it)?.info } else null
     }
 
     private companion object {

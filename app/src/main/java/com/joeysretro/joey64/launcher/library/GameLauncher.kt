@@ -37,7 +37,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb) {
         val files = readableFiles(game)
         for (f in files) {
             val uri = try {
-                if (ArchiveReader.isZip(f.name) || ArchiveReader.is7z(f.name)) unpacked(game, f) else f.uri.toUri()
+                if (kindOf(f) != ArchiveReader.Kind.PLAIN) unpacked(game, f) else f.uri.toUri()
             } catch (e: IOException) {
                 JLog.w(TAG, "can't open ${f.name}" + "\n" + Log.getStackTraceString(e)); null
             } catch (e: SecurityException) {
@@ -81,7 +81,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb) {
         for (cart in db.gamesWithCode(code)) {
             for (f in readableFiles(cart)) {
                 val uri = try {
-                    if (ArchiveReader.isZip(f.name) || ArchiveReader.is7z(f.name)) unpacked(cart, f) else f.uri.toUri()
+                    if (kindOf(f) != ArchiveReader.Kind.PLAIN) unpacked(cart, f) else f.uri.toUri()
                 } catch (e: Exception) { JLog.w(TAG, "can't open ${f.name}: $e"); null } ?: continue
                 JLog.i(TAG, "64DD: ${disk.title} plays with ${cart.title}")
                 return uri
@@ -90,6 +90,9 @@ class GameLauncher(private val context: Context, private val db: LibraryDb) {
         JLog.w(TAG, "64DD: ${disk.title} needs the $code cartridge, which isn't in the library")
         return null
     }
+
+    /** Zip, 7z or plain, by name or, failing that, by the first bytes (a zip renamed .z64, report 278, 2026-11-30). */
+    private fun kindOf(f: GameFile) = ArchiveReader.kindOf(f.name) { context.contentResolver.openInputStream(f.uri.toUri()) }
 
     private fun readableFiles(game: LibraryGame) =
         db.filesOf(game.id).filter { RomFolders.stillReadable(context, it.treeUri.toUri()) }
@@ -112,7 +115,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb) {
             return uriOf(done)
         }
         // The first entry that starts like an N64 ROM, as the scan's ArchiveReader picks it.
-        val done = if (ArchiveReader.is7z(f.name)) {
+        val done = if (kindOf(f) == ArchiveReader.Kind.SEVEN_Z) {
             context.contentResolver.withChannel(f.uri.toUri()) { ch ->
                 ArchiveReader.firstIn7z(ch) { name, input -> unpackEntry(name, input, dir, f) }
             }

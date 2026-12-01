@@ -1553,8 +1553,10 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             val n64 = files.map { f ->
                 pool.submit<Boolean> {
                     try {
-                        if (ArchiveReader.is7z(f.name)) app.contentResolver.withChannel(f.uri) { RomCheck.isN64In7z(it) }
-                        else app.contentResolver.openInputStream(f.uri)?.use { RomCheck.isN64(f.name, it) } ?: false
+                        // By bytes too: a zip or 7z renamed .z64 (report 278, 2026-11-30)
+                        if (ArchiveReader.kindOf(f.name) { app.contentResolver.openInputStream(f.uri) } == ArchiveReader.Kind.SEVEN_Z)
+                            app.contentResolver.withChannel(f.uri) { RomCheck.isN64In7z(it) }
+                        else app.contentResolver.openInputStream(f.uri)?.use { RomCheck.isN64(f.name, it.buffered()) } ?: false
                     } catch (e: Exception) { false }
                 }
             }
