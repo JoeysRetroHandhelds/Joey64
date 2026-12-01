@@ -224,7 +224,12 @@ void micLoop()
     bool tried = false;   // this mic-on's open was tried (no retry without the permission)
     std::unique_lock<std::mutex> l(g_lock);
     for (;;) {
-        g_cv.wait_for(l, std::chrono::milliseconds(50));
+        // Idle (mic off, no result asked for, no stream): sleep until cbSetMic, cbReadResults or vruDetach wakes it
+        // (audit 0.2.12 app minor: it woke 20 times a second for the rest of the process after the first VRU game).
+        if (!g_micOn && !g_finishAsked && g_stream == nullptr && gen == g_recGen)
+            g_cv.wait(l, [&] { return g_micOn || g_finishAsked || gen != g_recGen; });
+        else
+            g_cv.wait_for(l, std::chrono::milliseconds(50));
         if (gen != g_recGen || fed > g_audio.size()) {   // a new recording: nothing of the last one carries over
             gen = g_recGen; fed = 0;
             if (rec) { VoskRecognizer* old = rec; rec = nullptr; l.unlock(); g_vosk.rec_free(old); l.lock(); }
@@ -415,5 +420,6 @@ void vruDetach()
         g_audio.clear();
         g_words.clear();
     }
+    g_cv.notify_all();
     closeMic();   // at once, not at the thread's next turn
 }

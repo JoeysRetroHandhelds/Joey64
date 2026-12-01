@@ -92,22 +92,23 @@ object SpeechModels {
                 }
                 JLog.i(TAG, "${m.name} speech model: downloading from ${if (have > 0) "byte $have" else "the start"}")
                 progress(have, m.bytes)
-                try {
-                    c.inputStream.use { input ->
-                        java.io.FileOutputStream(part, have > 0).use { out ->
-                            val buf = ByteArray(64 * 1024)
-                            var lastShown = 0L
-                            while (true) {
-                                if (!alive()) return
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                out.write(buf, 0, n)
-                                have += n
-                                if (have - lastShown >= 256 * 1024) { lastShown = have; progress(have, m.bytes) }
-                            }
+                // Only the network side says "no internet" (audit 0.2.12 app minor: a full storage said it too); a
+                // write that fails is a plain IOException, which the library card shows as the storage message.
+                val input = try { c.inputStream } catch (e: IOException) { throw Failed(NO_NET, e) }
+                input.use {
+                    java.io.FileOutputStream(part, have > 0).use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        var lastShown = 0L
+                        while (true) {
+                            if (!alive()) return
+                            val n = try { input.read(buf) } catch (e: IOException) { throw Failed(NO_NET, e) }
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            have += n
+                            if (have - lastShown >= 256 * 1024) { lastShown = have; progress(have, m.bytes) }
                         }
                     }
-                } catch (e: IOException) { throw Failed(NO_NET, e) }
+                }
             } finally { c.disconnect() }
         }
         progress(have, m.bytes)

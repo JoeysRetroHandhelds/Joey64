@@ -1179,7 +1179,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** Hey You, Pikachu! (any region): the game card 4 is about. */
-    private fun speech(code: String?) = com.joeysretro.joey64.voice.SpeechModels.forCode(code) != null
+    /** [code]'s game listens through a speech model Joey64 has to offer (not Japan's Pikachu yet), as askMicForVoice. */
+    private fun speech(code: String?) = com.joeysretro.joey64.voice.SpeechModels.forCode(code)?.md5 != null
 
     private val trialWatch = object : Runnable {
         override fun run() {
@@ -1273,7 +1274,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun askMicForVoice(rom: String) {
         val code = romHeader(rom, "voice")?.gameCode ?: return
-        if (code.length < 3 || (code.substring(1, 3) != "PG" && code.substring(1, 3) != "D6")) return // NPGE/NPGJ, ND6J
+        // Only a game with a speech model to hear it with (audit 0.2.12 app minor): Densha de Go! 64 (ND6J) gets the
+        // unit but has no model, and Japan's Pikachu (NPGJ) has none yet, so asking for the microphone did nothing.
+        if (com.joeysretro.joey64.voice.SpeechModels.forCode(code)?.md5 == null) return
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             JLog.i(TAG, "voice: Voice Recognition Unit game, microphone allowed")
             return

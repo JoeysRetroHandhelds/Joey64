@@ -38,6 +38,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1127,7 +1128,9 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             val failed = withContext(Dispatchers.IO) {
                 try {
                     com.joeysretro.joey64.voice.SpeechModels.download(app, ask.model, { have, _ ->
-                        _needsVoice.value?.let { if (it.phase == NeedsVoice.Phase.Downloading) _needsVoice.value = it.copy(done = have) }
+                        // One atomic step (audit 0.2.12 app minor): a read then a write here, on the I/O thread, could
+                        // put back a card Cancel had just closed, showing Downloading.
+                        _needsVoice.update { cur -> if (cur != null && cur.phase == NeedsVoice.Phase.Downloading) cur.copy(done = have) else cur }
                     }, { isActive })
                     null
                 } catch (e: com.joeysretro.joey64.voice.SpeechModels.Failed) {
