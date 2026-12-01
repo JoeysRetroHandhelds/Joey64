@@ -440,6 +440,19 @@ object ReportJson {
         }
     }
 
+    /** A kept failed start ([StartFailRecords]) as the server takes it, with its header and its try's packed log excerpt. */
+    fun startFailEvent(stored: JSONObject, header: String?, log: String?): JSONObject? {
+        if (stored.optString("type") != "startfail") return null
+        val m = md5(stored.optString("md5")) ?: return null
+        val why = stored.optString("why").takeIf { it in listOf("unreadable", "refused", "stopped") } ?: return null
+        return JSONObject().apply {
+            put("type", "startfail"); put("md5", m); put("why", why)
+            header(header)?.let { put("header", it) }
+            stored.optString("format").takeIf { it in StartFailRecords.FORMATS }?.let { put("format", it) }
+            log?.let { put("log", it) }
+        }
+    }
+
     fun crash(md5: String?, where: String, summary: String): JSONObject = JSONObject().apply {
         put("type", "crash")
         md5(md5)?.let { put("md5", it) }

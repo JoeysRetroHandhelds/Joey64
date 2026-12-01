@@ -121,6 +121,15 @@ object ReportSender {
             ReportJson.importEvent(o)?.let { f to it } ?: run { f.delete(); null }
         }
 
+        // Games that didn't start (StartFailRecords), with the first report too, each with its try's log excerpt.
+        val startFails = if (once) emptyList() else StartFailRecords.waiting(ctx).let { l ->
+            val heads = LibraryDb.get(ctx).headersOf(l.mapNotNull { ReportJson.md5(it.second.optString("md5")) }.toSet())
+            l.mapNotNull { (f, o) ->
+                val log = StartFailRecords.pidOf(f)?.let { logExcerpt(ctx, it, raNames, o.optString("until").ifEmpty { null }) }
+                ReportJson.startFailEvent(o, heads[o.optString("md5")], log)?.let { f to it } ?: run { f.delete(); null }
+            }
+        }
+
         // The library scan (LibraryRecords), with the first report too.
         val library = if (once) null else LibraryRecords.waiting(ctx)?.let { o -> ReportJson.libraryEvent(o)?.let { o to it } }
 
@@ -147,7 +156,7 @@ object ReportSender {
             val i = posted
             val (gpuDriver, group) = queue.removeFirstOrNull() ?: (plan.first().first to emptyList())
             val crashesHere = if (i == 0 && !once) crashes else emptyList()
-            val importsHere = if (i == 0) imports.take(ReportJson.MAX_EVENTS / 4) else emptyList()
+            val importsHere = if (i == 0) (imports + startFails).take(ReportJson.MAX_EVENTS / 4) else emptyList()
             val libraryHere = if (i == 0) listOfNotNull(library) else emptyList()
             val first = crashesHere.size + importsHere.size + libraryHere.size
             val coversHere = coversLeft
@@ -298,11 +307,22 @@ object ReportSender {
      * [LOG_TAIL] lines, after up to [LOG_NET] earlier netplay lines and [LOG_DIPS] earlier dip lines. Paths, public addresses and the room's player names
      * ([names]) are taken out; null when the log is gone.
      */
-    private fun logExcerpt(ctx: Context, pid: Int, names: List<String>): String? {
+    private fun logExcerpt(ctx: Context, pid: Int, names: List<String>, until: String? = null): String? {
         val f = com.joeysretro.joey64.LogFiles.dir(ctx).listFiles { x -> x.name.endsWith("-$pid-app.log") }?.maxByOrNull { it.lastModified() } ?: return null
         val lines = try { f.readLines() } catch (e: Exception) { return null }
-        return excerpt(lines, names)
+        return excerpt(until(lines, until), names)
     }
+
+    /**
+     * The lines up to [until] ("MM-dd HH:mm:ss", as the log's lines start): a failed start's process is the library's, which
+     * goes on logging after it (StartFailRecords). Lines without a time stay with the line before them.
+     */
+    internal fun until(lines: List<String>, until: String?): List<String> {
+        if (until == null) return lines
+        val end = lines.indexOfFirst { it.length >= 14 && TIME.matches(it.substring(0, 14)) && it.substring(0, 14) > until }
+        return if (end < 0) lines else lines.subList(0, end)
+    }
+    private val TIME = Regex("""\d\d-\d\d \d\d:\d\d:\d\d""")
 
     /** [logExcerpt] without the file: pure, unit tested. */
     internal fun excerpt(lines: List<String>, names: List<String>): String {

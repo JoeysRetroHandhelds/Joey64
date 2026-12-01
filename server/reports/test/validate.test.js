@@ -141,3 +141,14 @@ test("library scan: counts and the names left out, as one JSON text", () => {
     { names: JSON.stringify({ other: ["a\u0001b"] }) }, { names: JSON.stringify({ other: Array(31).fill("x") }) }, { names: "x".repeat(8001) }])
     assert.throws(() => validate(lib(x)), Invalid);
 });
+
+test("a start failure: ID, header, why, the file's format and the log excerpt; a wrong why or format rejects the report", () => {
+  const md5 = "0123456789abcdef0123456789abcdef";
+  const sf = (x) => good([{ type: "startfail", md5, header: "NSME", why: "refused", format: "z64", log: "core: refused", ...x }]);
+  assert.deepEqual(validate(sf({ name: "Mario.z64" })).events[0],
+    { type: "startfail", md5, header: "NSME", why: "refused", format: "z64", log: "core: refused" });
+  const bare = validate(sf({ header: undefined, format: undefined, log: undefined })).events[0];
+  assert.equal(bare.header, null); assert.equal(bare.format, null); assert.equal(bare.log, null);
+  for (const x of [{ md5: undefined }, { md5: "x" }, { why: "crashed" }, { why: undefined }, { format: "rar" }])
+    assert.throws(() => validate(sf(x)), Invalid);
+});

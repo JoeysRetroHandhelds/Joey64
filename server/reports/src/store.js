@@ -16,12 +16,13 @@ export const BLOCK_DAY_BYTES = 1 << 20;
 
 /**
  * Rows a report writes as D1 counts them (README "Free plan limits"): the report row and its index entry, a session or
- * cover and its md5 index entry (a session with a logId its log_id index entry too), a crash or an import, and the day's
+ * cover and its md5 index entry (a session with a logId its log_id index entry too), a start failure and its md5 index
+ * entry, a crash or an import, and the day's
  * two counts.
  */
 export function rowsOf(r) {
   let n = 2 + 2;
-  for (const e of r.events) n += e.type === "crash" || e.type === "import" || e.type === "library" ? 1 : e.log_id ? 3 : 2;
+  for (const e of r.events) n += e.type === "crash" || e.type === "import" || e.type === "library" ? 1 : e.type === "startfail" ? 2 : e.log_id ? 3 : 2;
   return n;
 }
 
@@ -69,6 +70,9 @@ export async function store(db, r, day, count) {
         return db.prepare(
           "INSERT INTO library_scans (report, folders, folders_skipped, files, games, not_roms, failed, other_files, names) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         ).bind(id, e.folders, e.folders_skipped, e.files, e.games, e.not_roms, e.failed, e.other_files, e.names);
+      case "startfail":
+        return db.prepare("INSERT INTO start_failures (report, md5, header, why, format, log) VALUES (?, ?, ?, ?, ?, ?)")
+          .bind(id, e.md5, e.header, e.why, e.format, e.log);
       case "crash":
         return db.prepare("INSERT INTO crashes (report, md5, where_, summary) VALUES (?, ?, ?, ?)")
           .bind(id, e.md5, e.where_, e.summary);

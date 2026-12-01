@@ -160,3 +160,14 @@ CREATE TABLE IF NOT EXISTS library_scans (
   other_files     INTEGER,  -- files without a ROM name, left out
   names           TEXT      -- JSON: {"other": [...], "dirs": [...], "notRom": [...], "failed": [...]}, 30 names each at most
 );
+
+-- A game that didn't start (migrations/0011-start-failures.sql): ID, header, why, the try's log excerpt.
+CREATE TABLE IF NOT EXISTS start_failures (
+  report  INTEGER NOT NULL REFERENCES reports (id),
+  md5     TEXT NOT NULL,
+  header  TEXT,
+  why     TEXT NOT NULL,  -- "unreadable" (no N64 game read from the file), "refused" (the core wouldn't load it), "stopped" (the core shut down)
+  format  TEXT,           -- the file: "z64", "v64", "n64", "zip", "7z", "ndd", "d64"
+  log     TEXT            -- the try's log excerpt, packed as a session's (validate.js logText)
+);
+CREATE INDEX IF NOT EXISTS start_failures_md5 ON start_failures (md5);

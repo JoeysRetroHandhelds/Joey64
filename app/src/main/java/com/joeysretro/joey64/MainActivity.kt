@@ -2403,7 +2403,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (cart) intent?.let { com.joeysretro.joey64.launcher.GameStartFailed.diskNeedsCart(it) }
         // Started from the library (it passes the MD5): it says "<game> won't start" (approved problem screens 2026-11-08).
         else intent?.takeIf { launcherString(EXTRA_MD5) != null }?.let { com.joeysretro.joey64.launcher.GameStartFailed.romFailed(it, why) }
+        if (!cart) keepStartFail(why)
         finish()
+    }
+
+    /** A game that didn't start, for reports (StartFailRecords, Joey 2026-11-30): its ID, why, and the file's format. */
+    private fun keepStartFail(why: com.joeysretro.joey64.launcher.GameStartFailed.Why) {
+        val file = launcherString(EXTRA_SOURCE_NAME) ?: intent?.data?.let { try { displayName(it) } catch (e: Exception) { null } }
+        com.joeysretro.joey64.reports.StartFailRecords.keep(this, knownMd5() ?: gameMd5, why.name.lowercase(), file)
     }
 
     /**
@@ -2438,7 +2445,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // A quit the player asked for stops the room's wait (joey64_netplay_abort), and the core then says the
             // connection was lost or the room can't be reached: no problem screen for that.
             else if (why in 3..6 || why == 8) { com.joeysretro.joey64.reports.NetStats.endOf(why)?.let { if (!quitting) netStats.end = it }; if (!quitting) intent?.takeIf { launcherString(EXTRA_MD5) != null }?.let { com.joeysretro.joey64.launcher.GameStartFailed.netEnded(it, why) } }
-            else intent?.takeIf { launcherString(EXTRA_MD5) != null }?.let { com.joeysretro.joey64.launcher.GameStartFailed.romFailed(it, com.joeysretro.joey64.launcher.GameStartFailed.Why.Stopped) }
+            else {
+                intent?.takeIf { launcherString(EXTRA_MD5) != null }?.let { com.joeysretro.joey64.launcher.GameStartFailed.romFailed(it, com.joeysretro.joey64.launcher.GameStartFailed.Why.Stopped) }
+                keepStartFail(com.joeysretro.joey64.launcher.GameStartFailed.Why.Stopped)
+            }
             finish()
         }
     }
@@ -3648,6 +3658,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     intent?.takeIf { launcherString(EXTRA_MD5) != null }?.let {
                         com.joeysretro.joey64.launcher.GameStartFailed.romFailed(it, com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
                     }
+                    keepStartFail(com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
                     finish(); return@runOnUiThread
                 }
                 val next = gameStart(this).apply {

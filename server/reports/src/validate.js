@@ -166,6 +166,16 @@ function event(e) {
         ...Object.fromEntries(LIBRARY_COUNTS.map(([k, col]) => [col, num(e[k], k, 0, 1e6, { int: true })])),
         names: libraryNames(e.names),
       };
+    case "startfail":
+      // Added 2026-11-30 (migrations/0011-start-failures.sql): a game that didn't start, with its try's log excerpt.
+      return {
+        type: "startfail",
+        md5: md5(e.md5, "md5"),
+        header: header(e.header),
+        why: oneOf(e.why, "why", ["unreadable", "refused", "stopped"]),
+        format: e.format === undefined || e.format === null ? null : oneOf(e.format, "format", ["z64", "v64", "n64", "zip", "7z", "ndd", "d64"]),
+        log: e.log === undefined || e.log === null ? null : logText(e.log),
+      };
     case "crash":
       return {
         type: "crash",
