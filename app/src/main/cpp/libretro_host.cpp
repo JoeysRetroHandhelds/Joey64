@@ -198,6 +198,10 @@ static void npPauseStop() {
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
 #define LOGE(...) joeyLog(ANDROID_LOG_ERROR, "joey64host", __VA_ARGS__)
 
+// vru.cpp: the Voice Recognition Unit (Hey You, Pikachu!)
+void vruAttach(void* coreHandle, const char* systemDir);
+void vruDetach();
+
 namespace {
 
 struct Core {
@@ -2539,6 +2543,7 @@ void runLoop() {
     g_crashArmed = false; // the core's save RAM goes with unload_game
     Cheevos::gameUnloaded();
     if (g_hw.context_destroy) g_hw.context_destroy();
+    vruDetach();
     core.unload_game();
     g_audioStatusCb = nullptr;
     npPauseStop();
@@ -2685,6 +2690,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_rdpWaitNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_wait_ns"));
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
+    vruAttach(core.handle, g_systemDir.c_str());   // Voice Recognition Unit (Hey You, Pikachu!): the core's VRU calls come to vru.cpp
     { std::atomic<int>* v = Display::viTrim(); for (int i = 0; i < 4; ++i) v[i] = 0; }
 
     core.set_environment(environment);

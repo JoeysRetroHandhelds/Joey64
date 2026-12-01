@@ -1239,6 +1239,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.e(TAG, "$what: can't read the ROM header: $e"); null
     }
 
+    /**
+     * Voice Recognition Unit games (Hey You, Pikachu!, Densha de Go! 64): the core puts the VRU in controller port 4
+     * by the same header game codes, and the host records the microphone while player 1 holds Z (vru.cpp). Android's
+     * microphone question comes up here, at the start of such a game only; without the permission the game runs and
+     * hears nothing.
+     */
+    private fun askMicForVoice(rom: String) {
+        val code = romHeader(rom, "voice")?.gameCode ?: return
+        if (code.length < 3 || (code.substring(1, 3) != "PG" && code.substring(1, 3) != "D6")) return // NPGE/NPGJ, ND6J
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            JLog.i(TAG, "voice: Voice Recognition Unit game, microphone allowed")
+            return
+        }
+        JLog.i(TAG, "voice: Voice Recognition Unit game, asking for the microphone")
+        requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+    }
+
     /** [rom]'s header name as texture packs are filed (RomHeader.packName), or null. */
     private fun romPackName(rom: String): String? = romHeader(rom, "texture packs")?.packName?.takeIf { it.isNotEmpty() }
 
@@ -2314,6 +2331,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Settings › Emulation: Overclock, CPU core, Expansion Pak (never Off for a game that needs it). --es opts wins.
         val code = romGameCode(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom)
         gameCode = com.joeysretro.joey64.video.GameCrop.keyOf(code, gameMd5) // header code, or the MD5 key of a game with none
+        askMicForVoice(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom)
         com.joeysretro.joey64.video.GameCrop.edges(gameCode, video)?.let { JLog.i(TAG, "crop edges: this game's default, each edge ${it.joinToString(" ")} tenths of a line"); applyVideoDisplay() }
             ?: com.joeysretro.joey64.video.GameCrop.lines(gameCode, video)?.let { JLog.i(TAG, "crop edges: this game's default, $it lines"); applyVideoDisplay() }
         // Hardcore plays run at Normal speed whatever Overclock says (approved mockup hardcore-overclock A and A,
@@ -4821,6 +4839,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     companion object {
+        private const val REQUEST_MIC = 6401 // the Voice Recognition Unit's microphone (askMicForVoice)
         /** The environment keys Settings set at the last game start (not --es env's), cleared at the next one. */
         private val settingsEnvKeys = HashSet<String>()
         private const val NOTHING_TO_UNDO = com.joeysretro.joey64.onscreen.OnScreen.NOTHING_TO_UNDO

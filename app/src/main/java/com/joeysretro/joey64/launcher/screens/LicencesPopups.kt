@@ -91,6 +91,8 @@ val OSS_ENTRIES = listOf(
         listOf("ares.txt"), "save types by game"),
     OssEntry("Emulator", "rcheevos", "MIT", "MIT", "github.com/RetroAchievements/rcheevos",
         listOf("rcheevos.txt"), "RetroAchievements"),
+    OssEntry("Data", "Rosalie's Mupen GUI", "GPL 3.0", "GPL 3.0", "github.com/Rosalie241/RMG",
+        listOf("rmg.txt", "gpl-3.0.txt"), "Hey You, Pikachu!'s word list"),
     OssEntry("App", "miniupnpc", "BSD 3-Clause", "BSD 3-Clause", "miniupnp.tuxfamily.org",
         listOf("miniupnpc.txt"), "Play together over the internet"),
     OssEntry("App", "libnatpmp", "BSD 3-Clause", "BSD 3-Clause", "github.com/miniupnp/libnatpmp",

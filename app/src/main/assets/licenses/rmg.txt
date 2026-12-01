@@ -1,0 +1,10 @@
+Rosalie's Mupen GUI - https://github.com/Rosalie241/RMG
+Copyright (C) 2020-2026 Rosalie Wanders <rosalie@mailbox.org>
+
+Joey64's Voice Recognition Unit word list (Hey You, Pikachu!: the sound codes the game sends for each
+word, and the English words they stand for) comes from RMG's Source/RMG-Input/VRUwords.cpp, and the way
+Joey64 matches what it hears against them follows RMG's Source/RMG-Input/VRU.cpp.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU
+General Public License version 3. You should have received a copy of the GNU General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.

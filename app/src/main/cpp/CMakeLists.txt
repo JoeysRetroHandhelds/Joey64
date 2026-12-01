@@ -22,7 +22,8 @@ add_library(joey64host SHARED
     netplay_server.cpp
     upnp.cpp
     texpack_build.cpp
-    hitch_monitor.cpp)
+    hitch_monitor.cpp
+    vru.cpp)
 
 add_subdirectory(third_party/libadrenotools)
 
