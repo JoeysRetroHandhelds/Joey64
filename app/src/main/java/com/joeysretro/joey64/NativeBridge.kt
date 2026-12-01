@@ -303,6 +303,9 @@ object NativeBridge {
     /** The Turbo hotkey: every player's turbo off for this play, or on again. Any thread. */
     external fun setTurboOn(on: Boolean)
 
+    /** Takes back [port]'s presses in [mask] (a closing lid's touch, LidTouch): a sub-frame tap isn't held for the game. Any thread. */
+    external fun forgetTaps(port: Int, mask: Int)
+
     /** Debug ENV broadcast: "KEY=value,KEY2=" dev switches the game thread sets between frames (dev_env.h). Any thread. */
     external fun setDevEnv(kvs: String)
 

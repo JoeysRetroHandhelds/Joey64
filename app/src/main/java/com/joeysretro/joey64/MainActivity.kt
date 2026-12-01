@@ -2697,7 +2697,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * game's window checks where a tap lands. Other pop-ups do nothing.
      */
     private var tapDown: GameOverlay.Tap? = null
+    private val lidTouch = com.joeysretro.joey64.controls.LidTouch()
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        lidTouch.filter(ev) { tapDown = null; super.dispatchTouchEvent(it) }?.let { return it }
         val o = overlay
         if (o == null || menuOpen) return super.dispatchTouchEvent(ev)
         when (ev.actionMasked) {
@@ -3734,6 +3736,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             players[0].touchBits = bits; players[0].touchStick = stick
             push(0)
         }
+        override fun onTouchTakenBack(bits: Int) = NativeBridge.forgetTaps(0, bits)
         override fun onTouchAction(c: com.joeysretro.joey64.touch.TouchControl, down: Boolean) {
             if (quitting) return
             when (c.kind) {

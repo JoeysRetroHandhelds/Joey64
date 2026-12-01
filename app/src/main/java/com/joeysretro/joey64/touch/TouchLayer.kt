@@ -27,6 +27,8 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         /** Player 1's buttons and stick from touch changed (bits: RetroPad; stick: null when no finger is on it). */
         fun onTouchInput(bits: Int, stick: Pair<Float, Float>?)
         fun onTouchAction(c: TouchControl, down: Boolean)
+        /** A closing lid's touch was taken back (LidTouch): [bits], the buttons it pressed, must not reach the game. */
+        fun onTouchTakenBack(bits: Int)
         /** One finger came down and went up on no control, at these screen points. */
         fun onEmptyTap(downX: Float, downY: Float, upX: Float, upY: Float)
     }
@@ -65,7 +67,13 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
             draw.draw(canvas, settings.layout(portrait()), width.toFloat(), height.toFloat(), portrait(), settings.opacity, input.drawState())
         }
         @SuppressLint("ClickableViewAccessibility")
+        val lid = com.joeysretro.joey64.controls.LidTouch()
         override fun onTouchEvent(e: MotionEvent): Boolean {
+            when (lid.verdict(e)) {
+                com.joeysretro.joey64.controls.LidTouch.Verdict.DROP -> return true
+                com.joeysretro.joey64.controls.LidTouch.Verdict.CANCEL -> { val was = input.buttonBits(); input.cancel(); emptyDown = null; send(); host.onTouchTakenBack(was); invalidate(); return true }
+                com.joeysretro.joey64.controls.LidTouch.Verdict.PASS -> {}
+            }
             val i = e.actionIndex
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {

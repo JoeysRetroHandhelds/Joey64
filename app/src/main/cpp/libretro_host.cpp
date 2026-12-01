@@ -971,6 +971,8 @@ void traceFrame(double audioWaitMs) {
 // that is visible for a single frame.
 constexpr int kMinPressPolls = 4;
 int g_tapHold[kPorts][16] = {};
+// Presses taken back (a closing lid's touch, LidTouch): bits whose tap hold ends at the next poll.
+std::atomic<int> g_tapForget[kPorts] = {};
 // Late input: the core polls at vertical blank, at the end of retro_run, but the game reads the
 // controller during the next retro_run, after the audio and vsync waits. So the buttons are sampled
 // at the game's first read after each poll instead (sticks are always read live). Retroid Flip,
@@ -1009,8 +1011,10 @@ static void readPressScript() {
 void sampleButtons() {
     for (int p = 0; p < kPorts; ++p) {
         int taps = g_tapped[p].exchange(0), held = 0;
+        const int forget = g_tapForget[p].exchange(0);
         for (int i = 0; i < 16; ++i) {
             if (taps & (1 << i)) g_tapHold[p][i] = kMinPressPolls;
+            if (forget & (1 << i)) g_tapHold[p][i] = 0;
             if (g_tapHold[p][i] > 0) { --g_tapHold[p][i]; held |= 1 << i; }
         }
         g_polledButtons[p] = g_buttons[p].load() | held | (p == 0 ? g_probeMask : 0);
@@ -3635,6 +3639,12 @@ JNIEXPORT void JNICALL JNI(setTurbo)(JNIEnv*, jobject, jint port, jint mask, jin
 }
 
 JNIEXPORT void JNICALL JNI(setTurboOn)(JNIEnv*, jobject, jboolean on) { g_turboOn = on; }
+// A press taken back (LidTouch): a poll that hasn't seen it never will, and one that has holds it no longer.
+JNIEXPORT void JNICALL JNI(forgetTaps)(JNIEnv*, jobject, jint port, jint mask) {
+    if (port < 0 || port >= kPorts) return;
+    g_tapped[port].fetch_and(~mask);
+    g_tapForget[port] |= mask;
+}
 JNIEXPORT void JNICALL JNI(setDevEnv)(JNIEnv* env, jobject, jstring kvs) {
     const char* s = env->GetStringUTFChars(kvs, nullptr);
     if (s) { devenv::queue(s); env->ReleaseStringUTFChars(kvs, s); }

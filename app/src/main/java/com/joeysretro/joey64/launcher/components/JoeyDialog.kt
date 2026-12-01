@@ -256,7 +256,8 @@ private fun PopupWindowSetup(blur: Boolean) {
         (view.parent as? DialogWindowProvider)?.window?.also { window ->
             // Analog-only triggers press L2 / R2 in popups and the pause menu too (TriggerKeys.Callback).
             if (window.callback !is com.joeysretro.joey64.controls.TriggerKeys.Callback)
-                window.callback = com.joeysretro.joey64.controls.TriggerKeys.Callback(window.callback)
+                window.callback = com.joeysretro.joey64.controls.TriggerKeys.Callback(
+                    com.joeysretro.joey64.controls.LidTouch.Callback(window.callback))
             WindowCompat.setDecorFitsSystemWindows(window, false)
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
             window.setDimAmount(0f)

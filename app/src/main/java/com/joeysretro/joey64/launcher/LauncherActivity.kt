@@ -95,7 +95,11 @@ class LauncherActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean { InputTrace.key(event); return keys.dispatch(event) }
 
-    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean { InputTrace.touch(ev); return super.dispatchTouchEvent(ev) }
+    private val lidTouch = com.joeysretro.joey64.controls.LidTouch()
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        InputTrace.touch(ev)
+        return lidTouch.filter(ev) { super.dispatchTouchEvent(it) } ?: super.dispatchTouchEvent(ev)
+    }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
