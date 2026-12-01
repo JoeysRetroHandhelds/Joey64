@@ -35,7 +35,7 @@ when a new one is out.
 - **Lower lag.** Each frame is shown about one frame (~16 ms) sooner than mupen64plus normally does. Audio
   uses an exclusive low-latency stream where the device allows it, and the audio buffer grows only when a device
   needs it. Frame pacing's Auto picks by the screen: on 100 Hz and faster screens "Steady, less lag", where each frame is
-  timed to the screen, so motion is even without building up lag; on slower screens "Lowest lag". Run-ahead (1-4 frames, off
+  timed to the screen, so motion is even without building up lag; on slower screens "Lowest lag", with each frame timed to the screen's refresh while the game keeps up. Run-ahead (1-4 frames, off
   unless you turn it on) takes off more.
 - **Faster parallel-RDP.** Joey64 skips refreshes that would show the same picture again, and uses a "smart
   sync" that waits for the GPU only when the game reads back what it drew. Games that need exact framebuffer
@@ -53,7 +53,7 @@ when a new one is out.
 - **Works with RetroArch.** Joey64 reads and writes RetroArch's Mupen64Plus-Next saves and save states as they
   are, imports a RetroArch setup on first run, and uses your RetroArch shader presets (.slangp, through
   librashader) and overlay packs straight from their folders. Saves and states from M64Plus FZ can be imported
-  too.
+  too, from either of its game data folder layouts.
 - **Transfer Pak for every player.** Each player can have their own Game Boy game and save (Pokémon Stadium 1
   and 2), read from your Game Boy folders, including RetroArch's Gambatte or mGBA saves.
 - **64DD.** Disk games run with your own IPL BIOS, alone or with their cartridge (F-Zero X Expansion Kit,
@@ -82,7 +82,7 @@ when a new one is out.
 - Per-game Saves page (back up, restore or delete the game's save, play from any state), with the game's
   screenshots on a tab of their own (view, share, delete).
 - Continue where you quit, or pick where to start from a list of auto save states and slots with their
-  pictures.
+  pictures, also for games started from another launcher (ES-DE, Cocoon, Daijisho and the like).
 
 ### BIOS
 Cartridge games need no BIOS. 64DD disks need the 64DD's IPL BIOS, which you dump yourself:
@@ -126,12 +126,12 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
   and load a mapping.
 - A controller that connects for the first time asks which player it is (once, every time, or never).
 - Stick feel: range, response curve, octagon gate like a real N64 stick, invert, swap, dead zone and
-  anti-dead zone, trigger threshold, with a live preview.
+  anti-dead zone, trigger threshold, with a live preview. Analog-only triggers also work as L2 / R2 for hotkeys and menus.
 - Tap to hold, turbo (5-20 presses a second) and button macros.
 - Paks per player: Controller Pak, Rumble Pak (with strength, on the controller or the device), Transfer Pak,
   chosen automatically for each game (games that only use the Controller Pak never get a Rumble Pak), and
   changed from the game's options or the pause menu.
-- Touch controls with a layout editor (move, resize, add a D-pad, fast-forward, save or load state, screenshot
+- Touch controls with a D-pad and a layout editor (move, resize, add another D-pad, fast-forward, save or load state, screenshot
   and macro buttons). They hide when a controller is used and come back on a touch.
 - Hotkeys (a hotkey button plus another button, or any button on its own): save and load state, change slot,
   fast-forward, rewind, slow motion, screenshot, volume, mute, upscale, pause, frame advance, reset, turbo on or
