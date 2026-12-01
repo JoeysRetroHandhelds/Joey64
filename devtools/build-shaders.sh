@@ -5,7 +5,7 @@
 # Run after changing a shader: sh devtools/build-shaders.sh
 set -e
 cd "$(dirname "$0")/.."
-NDK="${ANDROID_NDK_HOME:-$LOCALAPPDATA/Android/Sdk/ndk/27.3.13750724}"
+NDK="${ANDROID_NDK_HOME:-${ANDROID_HOME:-$LOCALAPPDATA/Android/Sdk}/ndk/27.3.13750724}"
 GLSLC="$NDK/shader-tools/windows-x86_64/glslc.exe"
 [ -x "$GLSLC" ] || GLSLC="$NDK/shader-tools/linux-x86_64/glslc"
 S=app/src/main/cpp/shaders
