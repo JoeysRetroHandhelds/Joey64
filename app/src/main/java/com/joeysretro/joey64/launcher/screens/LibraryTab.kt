@@ -147,7 +147,17 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         landing?.arm()
         uri ?: return@rememberLauncherForActivityResult
-        if (uri.toString() in s.romFolders) { addStatus = "Already in the list"; return@rememberLauncherForActivityResult }
+        if (uri.toString() in s.romFolders) {
+            // A folder on the list whose permission Android dropped (an uninstall and restore, RG477M 2026-12-01: "it won't
+            // let me"): picking it again is how the player gives it back, so take the grant and read the folders again; the
+            // lost-folder popup and greyed games clear once it reads.
+            try { RomFolders.keep(context, uri, write = false) } catch (e: SecurityException) { JLog.w(TAG, "can't keep $uri: $e") }
+            val all = folders.map { it.toUri() }
+            library.checkFolders(all)
+            library.refresh(all)
+            addStatus = "Already in the list"
+            return@rememberLauncherForActivityResult
+        }
         addStatus = "Looking…"
         tabWork.launch {
             val look = try { library.look(uri) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { JLog.e(TAG, "can't look in $uri: $e"); null }
