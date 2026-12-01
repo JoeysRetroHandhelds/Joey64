@@ -2250,7 +2250,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
         } catch (e: Exception) { JLog.e(TAG, "64DD: disk fix failed: $e") }
         // The ROM's MD5 once, here off the main thread, for Auto pak, Controls, reports and the next restart (code audit 3, M18).
-        val md5 = knownMd5() ?: diskMd5 ?: romMd5(rom)
+        val md5 = knownMd5() ?: diskMd5 ?: romMd5(rom, disk)
         // The cheats left on, here too: a picked data folder's file is a provider query and read (code audit 3, M19).
         val cheats = if (saveName.isEmpty()) emptyList() else try { com.joeysretro.joey64.cheats.GameCheats(this, saveName).read().codeLines() }
             catch (e: Exception) { JLog.e(TAG, "cheats: can't read this game's: $e"); emptyList() }
@@ -2339,6 +2339,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val list = File(File(filesDir, "blocklists").apply { mkdirs() }, "$saveName.txt")
             if (!list.exists()) shippedBlockList(rom, list)
             android.system.Os.setenv("N64_DRC_LIST", list.path, true)
+        }
+        // The N64 Mouse in port 1 for Paint Studio and Mario no Photopi (Joey 2026-12-01: "On by game"); unset for other
+        // games, since a process can start more than one. --es env N64_MOUSE=<port> wins.
+        if (devString("env")?.contains("N64_MOUSE=") != true) {
+            if (PakDb.mouse(gameMd5)) { android.system.Os.setenv("N64_MOUSE", "1", true); JLog.i(TAG, "P1: the N64 Mouse for this game (the stick moves it)") }
+            else android.system.Os.unsetenv("N64_MOUSE")
         }
         // The router's address for a hosted room's NAT-PMP (when no UPnP router answers): from the network's default
         // route, since Android's main route table that libnatpmp reads has none. --es env N64_NETPLAY_GW=<ip> wins.
@@ -3826,6 +3832,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val transferGames by lazy { PakDb.loadTransferAuto(this) }
         for (i in 0..3) {
             val p = controls.players[i]
+            // The Bio Sensor (Tetris 64) takes the pak slot on Auto: no Rumble or Controller Pak there.
+            if (PakDb.bioSensor(i, p.pak, md5)) {
+                JLog.i(TAG, "P${i + 1}: Auto pak for this game: the Bio Sensor")
+                paks[i] = Pak.None
+                NativeBridge.setOption("mupen64plus-pak${i + 1}", "bio")
+                continue
+            }
             val pak = PakDb.resolve(p.pak, rumbleGames, transferGames, cpOnlyGames, md5)
             if (p.pak == Pak.Rumble && pak == Pak.Controller)
                 JLog.i(TAG, "P${i + 1}: Rumble Pak picked, this game knows only the Controller Pak: Controller Pak")
@@ -3843,8 +3856,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** The ROM's MD5 in .z64 order (as the library keys games), when the start didn't say it. Reads the whole ROM: off the main thread. */
-    private fun romMd5(rom: String): String? = try {
-        File(rom).inputStream().buffered(256 * 1024).use { com.joeysretro.joey64.launcher.library.RomReader.read(it)?.md5 }
+    // A disk by the whole file, as the library reads it (a start without the library's MD5 got none for a disk: Paint
+    // Studio's N64 Mouse, 2026-12-01).
+    private fun romMd5(rom: String, disk: Boolean = false): String? = try {
+        File(rom).inputStream().buffered(256 * 1024).use {
+            if (disk) com.joeysretro.joey64.launcher.library.RomReader.readDisk(it)?.md5 else com.joeysretro.joey64.launcher.library.RomReader.read(it)?.md5
+        }
     } catch (e: Exception) { JLog.e(TAG, "controls: can't hash the ROM for Auto pak: $e"); null }
 
     /** The player [dev] plays as, or -1. A controller seen for the first time may be given to a free player. */
@@ -3926,6 +3943,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val transferGames by lazy { PakDb.loadTransferAuto(this) }
         for (i in 0..3) {
             val p = controls.players[i]
+            if (PakDb.bioSensor(i, p.pak, md5)) continue // still the Bio Sensor, set at start
             val pak = PakDb.resolve(p.pak, rumbleGames, transferGames, cpOnlyGames, md5)
             // Live: the game is loaded, and setOption writes the option table the emulation thread reads unlocked.
             if (pak != paks[i]) { paks[i] = pak; NativeBridge.setOptionsLive(arrayOf("mupen64plus-pak${i + 1}"), arrayOf(pak.core!!)) }

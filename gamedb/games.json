@@ -335,9 +335,12 @@
     },
     {
       "disk": "Mario Artist - Paint Studio (Japan)", "title": "Mario Artist: Paint Studio (64DD)",
+      "settings": [
+        {"what": "the N64 Mouse in port 1 (core N64_MOUSE=1: player 1's stick moves it, A and B click), every Paint Studio copy in PakDb.MOUSE_GAMES", "where": "app MainActivity.launchGame (PakDb.mouse by the game's MD5; --es env N64_MOUSE wins)", "why": "it plays with the mouse; Joey 2026-12-01: \"On by game\""}
+      ],
       "notes": [
         "Flip: boots to its menu, 61 emu fps, and writes its disk save (files/saves/<save name>.ndd.disk_save, 64.9 MB); flip-dd1 / flip-dd2 (2026-11-07, app dd + core dd e33750, IPL_JPN = Japan v1.2)",
-        "Plays with the N64 Mouse, which the core does not take yet (README accessories item)",
+        "Plays with the N64 Mouse: on by game since 2026-12-01 (core 55494af + c0114b7 CountPerOp 1, app bio-mouse-auto); Odin 2 Portal 2026-12-01 (scratch bm2-bm4, started with --es rom, so the disk's MD5 is now hashed from the whole file there too): core log Mouse controller in port 1, title and attract at 60 fps",
         "Flip, second start (its disk save loaded): the menu ran 44-57 fps with 52-270 audio underruns per 5 s (app dd3, 2026-11-07), before the VI fix",
         "With the VI fix: menu 60 fps, 0 underruns but one 5 s window of 52; Flip flip-dd11/flip-dd16 (2026-11-07, core dd 0ac9d17 = VI event removed by type + Doshin CountPerOp 1)",
         "Thor (2026-11-07, app 9263f30 + core dd ddf3103, before the VI event fix in core dd 7a8c4ba, IPL_JPN = Japan v1.2, 30-60 s from the start): title screen, 60 emu fps"
@@ -1637,6 +1640,24 @@
       ],
       "issues": [
         {"status": "open", "devices": "all", "what": "no Controller Pak saves until the real fix: gopher64's ROM patch runs on the cached interpreter but the dynarec stays blue, and the interpreter stops at the Pak's data select", "evidence": "joey64 branch kiwame-rompatch 89bb2a5 (local); queue Kiwame line; scratch kiw5"}
+      ]
+    },
+    {
+      "md5": "7c8efcf4fba28f9f5b5ea10a71283bf3", "title": "Tetris 64 (Japan) (En)",
+      "settings": [
+        {"what": "Auto pak for player 1: the Bio Sensor (core pak option \"bio\", a steady pulse), its dumps in PakDb.BIO_SENSOR_GAMES", "where": "app controls/ControlsStore.kt PakDb.bioSensor, MainActivity's pak options", "why": "Bio Tetris needs the sensor clipped on controller 1; the only game the core's ROM database marks Biopak=Yes; Joey 2026-12-01: \"On by game\". A pak picked for player 1 wins"}
+      ],
+      "notes": [
+        "Odin 2 Portal 2026-12-01 (scratch bm1-bm4, core main 0a28b3e): \"Game controller 0 has a Bio pak plugged in\", 60 emu fps, Mode Select lists BIO TETRIS"
+      ]
+    },
+    {
+      "md5": "7f4ed2aaf94a2197b0ad63c6ece9dea9", "title": "Mario no Photopie (Japan)",
+      "settings": [
+        {"what": "the N64 Mouse in port 1 (core N64_MOUSE=1), both dumps in PakDb.MOUSE_GAMES", "where": "app MainActivity.launchGame (PakDb.mouse)", "why": "a mouse game; Joey 2026-12-01: \"On by game\""}
+      ],
+      "notes": [
+        "Odin 2 Portal 2026-12-01 (scratch bm1): core log Mouse controller in port 1"
       ]
     }
   ]

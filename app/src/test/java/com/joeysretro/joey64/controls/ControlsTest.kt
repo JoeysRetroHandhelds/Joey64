@@ -396,6 +396,23 @@ class ControlsTest {
         assertEquals(Pak.Controller, PakDb.resolve(Pak.Controller, emptySet(), transfer, emptySet(), "0e85a098d0f0e8a7eb572a69612a6873"))
     }
 
+    // Joey 2026-12-01, "On by game": the Bio Sensor for player 1 on Auto in Tetris 64, the N64 Mouse for Paint Studio.
+    @Test fun autoPlugsInTheBioSensorAndTheMouseByGame() {
+        val tetris = "7C8EFCF4FBA28F9F5B5EA10A71283BF3"
+        assertEquals(true, PakDb.bioSensor(0, Pak.Auto, tetris))
+        assertEquals(true, PakDb.bioSensor(0, Pak.Auto, "9036bb44a51a62cb0a74c288ebb850c7"))
+        assertEquals(false, PakDb.bioSensor(1, Pak.Auto, tetris)) // the sensor clips on controller 1
+        assertEquals(false, PakDb.bioSensor(0, Pak.Rumble, tetris)) // a pak picked wins
+        assertEquals(false, PakDb.bioSensor(0, Pak.None, tetris))
+        assertEquals(false, PakDb.bioSensor(0, Pak.Auto, "8485643e5830cd67ed4c0a5fd49e2491"))
+        assertEquals(false, PakDb.bioSensor(0, Pak.Auto, null))
+        assertEquals(true, PakDb.mouse("8485643E5830CD67ED4C0A5FD49E2491"))
+        assertEquals(true, PakDb.mouse("7f4ed2aaf94a2197b0ad63c6ece9dea9"))
+        assertEquals(false, PakDb.mouse(tetris))
+        assertEquals(false, PakDb.mouse(null))
+        for (m in PakDb.BIO_SENSOR_GAMES + PakDb.MOUSE_GAMES) assertEquals(m, m.lowercase().takeIf { it.length == 32 })
+    }
+
     @Test fun controllerPakOnlyGamesNeverGetTheRumblePak() {
         val f = listOf(java.io.File("src/main/assets/pakonly.tsv"), java.io.File("app/src/main/assets/pakonly.tsv")).first { it.exists() }
         val only = f.readLines().map { it.trim().lowercase() }.filter { it.length == 32 }.toSet()

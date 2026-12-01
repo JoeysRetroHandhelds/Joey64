@@ -204,6 +204,39 @@ class ControlsStore(private val dir: File) {
 object PakDb {
     @Volatile private var rumble: Set<String>? = null
 
+    /**
+     * Accessories Auto plugs in by game, with no menu (Joey 2026-12-01: "On by game"). The Bio Sensor: Tetris 64, the
+     * one game the core's ROM database marks Biopak=Yes, and its dumps that point at it (RefMD5); the sensor clips on
+     * controller 1, so player 1 with the pak on Auto. The core fakes a steady pulse (biopak.c).
+     */
+    val BIO_SENSOR_GAMES = setOf(
+        "7c8efcf4fba28f9f5b5ea10a71283bf3", // Tetris 64 (J) [!]
+        "1587b17344a43532b791dceb237d2bfc", // [T+Ita]
+        "ecc06617156122882c4fa4bbcd241a4f", // [b1]
+        "9036bb44a51a62cb0a74c288ebb850c7", // [b2]
+    )
+
+    /**
+     * The N64 Mouse in port 1 (core N64_MOUSE=1: player 1's stick moves it, A and B click): Mario Artist Paint Studio
+     * (64DD disk, its English patch, the cart hacks, the 1999 protos) and Mario no Photopi, from the core's ROM database.
+     */
+    val MOUSE_GAMES = setOf(
+        "8485643e5830cd67ed4c0a5fd49e2491", // Mario Artist Paint Studio (J), disk
+        "b17771664daf95d7e61d8549a8ceacc6", // Paint Studio [English v2.1]
+        "9c1e3d607b1cc5fb90ad62d3f02a50ed", // Paint Studio (J) [CART HACK]
+        "e811554e6c6a61be750a1ed315909840", // Paint Studio [CART HACK] [T+Eng0.2_LuigiBlood]
+        "4d02f5a719bd455f67721c64b16ae0cb", // Paint Studio (1999-02-11 Proto)
+        "a76b619ec832a7e2abcfbdfeb5375e39", // Paint Studio (1999-02-11 Proto)
+        "7f4ed2aaf94a2197b0ad63c6ece9dea9", // Mario no Photopi (J) [!]
+        "6bab5f2a62a4babaf456d5da2976871d", // Mario no Photopi (J) [a1]
+    )
+
+    /** Player [player] with the pak [picked] gets the Bio Sensor in [md5]'s game. */
+    fun bioSensor(player: Int, picked: Pak, md5: String?) = player == 0 && picked == Pak.Auto && md5 != null && md5.lowercase() in BIO_SENSOR_GAMES
+
+    /** [md5]'s game takes the N64 Mouse in port 1. */
+    fun mouse(md5: String?) = md5 != null && md5.lowercase() in MOUSE_GAMES
+
     fun load(context: Context): Set<String> = rumble ?: try {
         context.assets.open("pakdb.tsv").bufferedReader().useLines { lines ->
             lines.map { it.trim().lowercase() }.filter { it.length == 32 && !it.startsWith("#") }.toHashSet()
