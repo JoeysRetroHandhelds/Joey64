@@ -44,6 +44,12 @@ object Controllers {
         // each button sends its own letter; Xbox position = "X-Box Controller", same ids, positional codes,
         // Settings.System flip_button_layout=1 (absent until the first flip).
         (0x2022 shl 16) or 0x3001 to Profile("Retroid Pocket", FaceCodes.NINTENDO_LABELS, 0.9f, "flip_button_layout" to "1"),
+        // Retroid Pocket 5 (and the G2 / Nova, same firmware; Joey 2026-12-01, getevent both ways, scratchpad padlog1):
+        // Retro mode is "Retroid Pocket Controller" 2022:3001 sending Nintendo letters (bottom BUTTON_B, right A, left Y,
+        // top X; flip_button_layout 0 or absent); Xbox mode re-enumerates as "Xbox Wireless Controller" 2022:3002, a new
+        // device, sending by position (bottom A, right B, left X, top Y; flip_button_layout 1). So 3002 is the same
+        // built-in pad in its Xbox position, as AYN's 0112: [faceKey] turns its codes back into 3001's.
+        (0x2022 shl 16) or 0x3002 to Profile("Retroid Pocket, Xbox position", FaceCodes.NINTENDO_LABELS, 0.9f, xboxPosition = true),
     )
 
     fun profile(dev: InputDevice?): Profile =

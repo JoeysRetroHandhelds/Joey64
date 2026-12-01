@@ -3798,6 +3798,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Reads the controls for [saveName] and sets the core's ports, paks and input options. Before loadGame. */
     private fun applyControls(rom: String, saveName: String) {
         if (!controlsStore.hasAll()) controlsStore.saveAll(PadDevices.firstSet(com.joeysretro.joey64.launcher.layout.Tv.isTv(this)))
+        // Players saved without buttons (a file with only some settings) get this device's own first-run buttons.
+        else if (controlsStore.fillButtonsFrom(PadDevices.firstSet(com.joeysretro.joey64.launcher.layout.Tv.isTv(this)))) Unit
         // A set made before stickless pads were known: moved to the stickless setup once (approved mockup 2026-11-13).
         else PadDevices.fixStickless(controlsStore.all())?.let { controlsStore.saveAll(it); JLog.i(TAG, "controls: this device has no sticks, moved to the stickless setup") }
         // A set Auto map made before this pad's Xbox/Nintendo toggle was known: moved once (Controllers.faceKey).

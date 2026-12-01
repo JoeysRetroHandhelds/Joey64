@@ -69,6 +69,24 @@ class ControlsStore(private val dir: File) {
     /** Whether All games was ever saved (else the first run: [PadDevices.firstSet]). */
     fun hasAll(): Boolean = all.isFile
 
+    /**
+     * The players in all.json saved without buttons (a file holding only some settings, like the test devices' rumble-off
+     * one) take [first]'s, this device's first-run set, instead of [ControlsSet.defaults]' position rule, which put N64 A
+     * on the right button of a pad with Nintendo letters (RP5, Joey 2026-12-01). Saved at once; true if any was filled.
+     */
+    fun fillButtonsFrom(first: ControlsSet): Boolean {
+        val o = read(all) ?: return false
+        val a = o.optJSONArray("players") ?: return false
+        val missing = (0 until minOf(4, a.length())).filter { i -> a.optJSONObject(i)?.has("buttons") == false }
+        if (missing.isEmpty()) return false
+        val cur = all()
+        saveAll(ControlsSet(List(4) { i ->
+            if (i in missing) PlayerSetup.fromJson(a.getJSONObject(i), first.players[i]) else cur.players[i]
+        }))
+        JLog.i(TAG, "controls: players ${missing.map { it + 1 }} had no buttons saved, given this device's own")
+        return true
+    }
+
     /** [PadDevices.fixToggleFaceOnce] ran on this device's controls (`toggleface.done`). */
     private val toggleFaceFlag = File(dir, "toggleface.done")
     fun toggleFaceDone(): Boolean = toggleFaceFlag.isFile

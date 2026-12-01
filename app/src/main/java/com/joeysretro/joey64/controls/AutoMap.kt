@@ -77,8 +77,12 @@ object AutoMap {
      * The handheld's own pad is "Retroid Pocket Controller", "X-Box Controller" in its Xbox position.
      */
     fun retroidPassThrough(vendor: Int, product: Int, name: String): Boolean =
-        vendor == 0x2022 && product == 0x3001 &&
-            !name.startsWith("Retroid Pocket", ignoreCase = true) && !name.equals("X-Box Controller", ignoreCase = true)
+        vendor == 0x2022 && when (product) {
+            0x3001 -> !name.startsWith("Retroid Pocket", ignoreCase = true) && !name.equals("X-Box Controller", ignoreCase = true)
+            // The RP5 / G2 / Nova pad's Xbox position (2026-12-01); each name counts only on its own ID, as AYN's.
+            0x3002 -> !name.equals("Xbox Wireless Controller", ignoreCase = true)
+            else -> false
+        }
 
     /**
      * A Bluetooth pad on an AYN handheld: AYN's input service (rsinput) holds the pad and passes it on to apps as a copy
