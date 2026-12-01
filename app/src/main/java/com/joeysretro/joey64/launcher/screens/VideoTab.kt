@@ -398,7 +398,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             }
             JoeyRow(if (target == null) "Texture packs" else "Texture pack", Modifier.initialFocus(startRow == "tex"),
                 value = texRowValue(tex, v[VideoKey.TexPack], target != null) + "  ›", sideways = true, dot = dot(VideoKey.TexPack),
-                onFocused = { if (it) focused = "tex" }) {
+                experimental = true, onFocused = { if (it) focused = "tex" }) {
                 if (onPicturePanel != null) onPicturePanel("tex") else if (target == null) texAll = true else if (!panel.enter()) texPopup = true
             }
             JoeyRow("Sides of the picture", Modifier.initialFocus(startRow == "sd"), value = com.joeysretro.joey64.video.Picture.sidesLabel(v, widescreenOn) + "  ›",

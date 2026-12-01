@@ -250,7 +250,7 @@ fun texAllPanel(s: TexState, value: String, onSet: (String) -> Unit, onPack: (Te
         choices.add(PanelChoice(p.shown, "$game · ${texConvShort(s, p) ?: TexPacks.sizeLabel(texStored(s, p))}",
             section = if (i == 0) "Your packs · ${TexPacks.sizeLabel(total)}" else null, value = "›"))
     }
-    return PanelInfo("Texture packs", "HD textures made for one game, drawn in place of its own. Joey64 copies GLideN64 packs (.hts, .htc, " +
+    return PanelInfo("Texture packs", "Experimental: some packs don't show right yet. HD textures made for one game, drawn in place of its own. Joey64 copies GLideN64 packs (.hts, .htc, " +
         "or a folder of PNGs) into its own storage and finds each game's by its name. parallel-RDP only. Applies when the game next starts.", choices,
         landAt = landAt?.coerceAtMost(choices.lastIndex)) { i: Int ->
         when (i) {
@@ -289,7 +289,7 @@ fun texGamePanel(context: Context, s: TexState, value: String, target: String, o
     val top: (@Composable () -> Unit)? = if (inUse == null) null else { { TexPictures(context, target, inUse) } }
     val bottom: (@Composable () -> Unit)? = if (inUse == null || !s.converting(inUse)) null else { { TexConvBar(s, inUse) } }
     return PanelInfo("Texture pack", if (mine.isEmpty()) "No pack for this game in your packs. Add one in Global." else
-        "HD textures made for this game. Applies when the game next starts.", opts.map { it.second }, lines, onPick = { i -> onSet(opts[i].first) }, top = top, bottom = bottom)
+        "Experimental: some packs don't show right yet. HD textures made for this game. Applies when the game next starts.", opts.map { it.second }, lines, onPick = { i -> onSet(opts[i].first) }, top = top, bottom = bottom)
 }
 
 /** Screen 3's two pictures: the game's newest screenshot and the frame kept with its pack, or the line before there are any. */
