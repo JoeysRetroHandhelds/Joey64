@@ -58,6 +58,9 @@ when a new one is out.
   and 2), read from your Game Boy folders, including RetroArch's Gambatte or mGBA saves.
 - **64DD.** Disk games run with your own IPL BIOS, alone or with their cartridge (F-Zero X Expansion Kit,
   Dezaemon DD), with disk saves.
+- **Talk to Pikachu.** Hey You, Pikachu! hears you through your device's microphone: hold Z and speak. The
+  first time you play it, Joey64 downloads a 41 MB English speech model; after that it works offline, and what
+  you say never leaves your device.
 - **Your progress is kept safe.** A recovery state is taken every few minutes and whenever the app goes to the
   background. If the app is ever closed or crashes mid-game, the library offers to carry on from there. On a
   crash, the game's own save is written to disk before the app closes. Saves are backed up automatically, and
@@ -130,7 +133,8 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
 - Tap to hold, turbo (5-20 presses a second) and button macros.
 - Paks per player: Controller Pak, Rumble Pak (with strength, on the controller or the device), Transfer Pak,
   chosen automatically for each game (games that only use the Controller Pak never get a Rumble Pak), and
-  changed from the game's options or the pause menu.
+  changed from the game's options or the pause menu. The Bio Sensor (Tetris 64) and the N64 Mouse (Mario
+  Artist Paint Studio) are plugged in by themselves for the games that use them.
 - Touch controls with a D-pad and a layout editor (move, resize, add another D-pad, fast-forward, save or load state, screenshot
   and macro buttons). They hide when a controller is used and come back on a touch.
 - Hotkeys (a hotkey button plus another button, or any button on its own): save and load state, change slot,
