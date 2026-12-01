@@ -124,8 +124,10 @@ object GpuRules {
             // The 613 itself: our Turnip (ours004, bundled as ARMSX2) first since 2026-11-24: short list + Mario Party 3
             // 22/22 with no lost-GPU line (od-55g), 10-minute plays of those four games alive with 0 lost-GPU, hang or
             // crash lines (long613-55g), 1.25x the system driver uncapped (k819b)
-            f.vendor == Vendor.ADRENO && f.model == 613 -> listOf(Driver.ARMSX2, Driver.SYSTEM, Driver.TURNIPZ, Driver.FAUX123, Driver.TURNIP, Driver.PURPLE19, Driver.PURPLE, Driver.K11, Driver.R2)
-            f.vendor == Vendor.ADRENO && f.model in 600..649 -> listOf(Driver.SYSTEM, Driver.TURNIPZ, Driver.ARMSX2, Driver.FAUX123, Driver.TURNIP, Driver.PURPLE19, Driver.PURPLE, Driver.K11, Driver.R2)
+            // The rest of the 610-640 the same since 2026-12-01 (Joey: "yes try our driver"): players' reports 250/251 (moto
+            // g34, Adreno 619: system driver Conker 11-33 emu fps, then failed as black; TurnipZ 53.6) and 259-261 (AIR X,
+            // Adreno 610: system GoldenEye 26-31 fps with present 15-22 ms; R2 and Gen8 slower); our Turnip never tried there
+            f.vendor == Vendor.ADRENO && f.model in 600..649 -> listOf(Driver.ARMSX2, Driver.SYSTEM, Driver.TURNIPZ, Driver.FAUX123, Driver.TURNIP, Driver.PURPLE19, Driver.PURPLE, Driver.K11, Driver.R2)
             // The 650-690: ARMSX2 first since 2026-11-22: TurnipZ draws coloured specks at the top of the picture at 1x
             // (Elise's file select, DK64, GoldenEye, Conker on the Retroid Pocket 5; Joey: "Elise on the RP5 home screen had a
             // ton of graphical issues"), ARMSX2 none, within 3% of its speed (drv650-rp5: 582/361/293/348/255 fps against
@@ -187,7 +189,7 @@ object GpuRules {
         // Adreno 6xx: TurnipZ, the fastest on the 650 and 613 (see chain); T19 was first only while it was the one
         // driver with the 8-bit storage parallel-RDP needed there, before the core's fallback (2026-11-21)
         f.vendor == Vendor.ADRENO && f.model == 613 -> Pick(Driver.ARMSX2, "Adreno 613: our Turnip (no GPU lost in 10-minute plays, 1.25x the system driver)")
-        f.vendor == Vendor.ADRENO && f.model in 600..649 -> Pick(Driver.SYSTEM, "Adreno 610-640: system driver (TurnipZ lost the GPU mid-game on the 613)")
+        f.vendor == Vendor.ADRENO && f.model in 600..649 -> Pick(Driver.ARMSX2, "Adreno 610-640: our Turnip (as on the 613; the system driver ran slow in reports)")
         // The 650-690: ARMSX2 (TurnipZ's specks at 1x, see chain)
         f.vendor == Vendor.ADRENO && f.model in 650..699 -> Pick(Driver.ARMSX2, "Adreno 650+: ARMSX2 Turnip (TurnipZ draws specks at 1x)")
         f.vendor == Vendor.ADRENO && f.model in 700..899 -> Pick(Driver.TURNIP, "Adreno 6xx-8xx: bundled Turnip")

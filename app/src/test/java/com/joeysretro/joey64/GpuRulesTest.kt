@@ -269,10 +269,10 @@ class GpuRulesTest {
         assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.SYSTEM), a613.take(2))
         assertEquals(a613.size, a613.distinct().size)
         assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 613", null)).value)
-        // the rest of the 610-640: the system driver first (TurnipZ lost the GPU mid-game on the 613), TurnipZ next
+        // the rest of the 610-640 as the 613 since 2026-12-01: our Turnip, the system driver, then TurnipZ
         val a618 = names(GpuRules.family(adreno, "Adreno (TM) 618", null), 33)
-        assertEquals(listOf(GpuRules.Driver.SYSTEM, GpuRules.Driver.TURNIPZ), a618.take(2))
-        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 618", null)).value)
+        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.SYSTEM, GpuRules.Driver.TURNIPZ), a618.take(3))
+        assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 618", null)).value)
         // PowerVR: the phone's own driver is tried with parallel-RDP during a trial
         val other = GpuRules.family(0x1010, "PowerVR B-Series BXM-8-256", null)
         assertEquals(listOf(GpuRules.Driver.SYSTEM), names(other, 35))
