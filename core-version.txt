@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: trial-compile
+branch: rel-0.2.12
 commit: 2eb121035be0c1de60a4ebfb521b6b72b1d86b52 2026-12-01 10:57:29 -0600 parallel-RDP: count pipeline compiles running and finished (joey64_rdp_compiling), for the ap
 uncommitted: none
-built: 2026-12-01 10:53
-md5: 58ce7676e43677b6ffe6d2f88cd9de94
+built: 2026-12-01 11:38
+md5: 51682b8d5de386d0fc734d8654f93816
