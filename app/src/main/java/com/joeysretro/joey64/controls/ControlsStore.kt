@@ -218,7 +218,9 @@ object PakDb {
 
     /**
      * The N64 Mouse in port 1 (core N64_MOUSE=1: player 1's stick moves it, A and B click): Mario Artist Paint Studio
-     * (64DD disk, its English patch, the cart hacks, the 1999 protos) and Mario no Photopi, from the core's ROM database.
+     * (64DD disk, its English patch, the cart hacks, the 1999 protos), from the core's ROM database. Not Mario no
+     * Photopie: it isn't a mouse game (N64Brew lists only the Mario Artist disks) and with a mouse in port 1 it stays on
+     * its title (queue N64 Mouse line, 2026-12-01).
      */
     val MOUSE_GAMES = setOf(
         "8485643e5830cd67ed4c0a5fd49e2491", // Mario Artist Paint Studio (J), disk
@@ -227,8 +229,6 @@ object PakDb {
         "e811554e6c6a61be750a1ed315909840", // Paint Studio [CART HACK] [T+Eng0.2_LuigiBlood]
         "4d02f5a719bd455f67721c64b16ae0cb", // Paint Studio (1999-02-11 Proto)
         "a76b619ec832a7e2abcfbdfeb5375e39", // Paint Studio (1999-02-11 Proto)
-        "7f4ed2aaf94a2197b0ad63c6ece9dea9", // Mario no Photopi (J) [!]
-        "6bab5f2a62a4babaf456d5da2976871d", // Mario no Photopi (J) [a1]
     )
 
     /** Player [player] with the pak [picked] gets the Bio Sensor in [md5]'s game. */

@@ -407,7 +407,7 @@ class ControlsTest {
         assertEquals(false, PakDb.bioSensor(0, Pak.Auto, "8485643e5830cd67ed4c0a5fd49e2491"))
         assertEquals(false, PakDb.bioSensor(0, Pak.Auto, null))
         assertEquals(true, PakDb.mouse("8485643E5830CD67ED4C0A5FD49E2491"))
-        assertEquals(true, PakDb.mouse("7f4ed2aaf94a2197b0ad63c6ece9dea9"))
+        assertEquals(false, PakDb.mouse("7f4ed2aaf94a2197b0ad63c6ece9dea9")) // Mario no Photopie: not a mouse game
         assertEquals(false, PakDb.mouse(tetris))
         assertEquals(false, PakDb.mouse(null))
         for (m in PakDb.BIO_SENSOR_GAMES + PakDb.MOUSE_GAMES) assertEquals(m, m.lowercase().takeIf { it.length == 32 })

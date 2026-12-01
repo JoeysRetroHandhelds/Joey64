@@ -2340,7 +2340,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (!list.exists()) shippedBlockList(rom, list)
             android.system.Os.setenv("N64_DRC_LIST", list.path, true)
         }
-        // The N64 Mouse in port 1 for Paint Studio and Mario no Photopi (Joey 2026-12-01: "On by game"); unset for other
+        // The N64 Mouse in port 1 for Mario Artist Paint Studio (Joey 2026-12-01: "On by game"); unset for other
         // games, since a process can start more than one. --es env N64_MOUSE=<port> wins.
         if (devString("env")?.contains("N64_MOUSE=") != true) {
             if (PakDb.mouse(gameMd5)) { android.system.Os.setenv("N64_MOUSE", "1", true); JLog.i(TAG, "P1: the N64 Mouse for this game (the stick moves it)") }

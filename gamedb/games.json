@@ -1653,11 +1653,9 @@
     },
     {
       "md5": "7f4ed2aaf94a2197b0ad63c6ece9dea9", "title": "Mario no Photopie (Japan)",
-      "settings": [
-        {"what": "the N64 Mouse in port 1 (core N64_MOUSE=1), both dumps in PakDb.MOUSE_GAMES", "where": "app MainActivity.launchGame (PakDb.mouse)", "why": "a mouse game; Joey 2026-12-01: \"On by game\""}
-      ],
       "notes": [
-        "Odin 2 Portal 2026-12-01 (scratch bm1): core log Mouse controller in port 1"
+        "Not a mouse game (N64Brew lists only the Mario Artist disks): with the N64 Mouse in port 1 (dev N64_MOUSE=1) it stays on PUSH START BUTTON, so it gets the standard controller (RG 55G1 mouse1, 2026-12-01); its missing hardware is the cartridge's SmartMedia slot (photos in and out)",
+        "Plays with the standard controller: title, Mario's room, doors, the stick moves him; it says no SmartMedia card is in"
       ]
     }
   ]
