@@ -662,8 +662,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val upscale = wantedUpscale()
         val auto = GpuRules.autoDriver(systemFamily, upscale)
         // Every driver Auto tries on this GPU, best first (GpuRules.chain; Joey 2026-11-15)
+        val cpuLse = CpuFeatures.lse()
         val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, upscale,
-            try { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) } catch (e: Exception) { 4096L })
+            try { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) } catch (e: Exception) { 4096L }, cpuLse)
+        if (!cpuLse) JLog.i(TAG, "CPU: no LSE atomics (ARMv8.0), drivers that need them are left out")
         // A driver the user added (queue 5k) is "user:<key>"; one that isn't there any more runs as Auto.
         val userPick = com.joeysretro.joey64.video.UserDrivers.byValue(this, video[com.joeysretro.joey64.video.VideoKey.Driver])
         val videoDriver = when (val v = video[com.joeysretro.joey64.video.VideoKey.Driver]) {
@@ -678,6 +680,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val devicePrefs = getSharedPreferences("device", MODE_PRIVATE)
         val glideOnly = devString("renderer") == "gliden64" || video[com.joeysretro.joey64.video.VideoKey.Renderer] == "gliden64"
         val pickChecked = videoDriver != null && dev == null && devString("driver") == null && !glideOnly
+        // A pick this CPU can't run (GpuRules.Driver.needsLse) is never loaded: it would end the app with SIGILL. Noted
+        // like a failed pick, so Settings marks it and the pop-up says why.
+        val cpuBlocked = pickChecked && GpuRules.Driver.byId(videoDriver)?.let { !GpuRules.runsOnCpu(it, cpuLse) } == true
+        if (cpuBlocked && GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] != GpuRules.CPU)
+            devicePrefs.edit().putString("driver_failed", GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, videoDriver!!, GpuRules.CPU)).commit()
         val pickFailed = if (pickChecked) GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] else null
         val autoInstead = if (pickFailed == null) null else
             GpuRules.Driver.byId(devicePrefs.getString("driver", null))?.takeIf { it.id != videoDriver } ?: auto.value
@@ -772,7 +779,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val picked = GpuRules.Driver.byId(videoDriver)?.shown ?: userPick?.name ?: videoDriver.orEmpty()
             JLog.w(TAG, "GPU driver $picked picked in Settings: ${GpuRules.failedLabel(pickFailed)} before; using Auto's pick ${autoInstead.shown}")
             val p = InGamePopup("gpupick", InGamePopup.Kind.GpuNote,
-                if (pickFailed == GpuRules.PRDP) "$picked can't run parallel-RDP here" else "$picked didn't load on this GPU",
+                when (pickFailed) { GpuRules.PRDP -> "$picked can't run parallel-RDP here"; GpuRules.CPU -> "$picked needs a newer CPU"; else -> "$picked didn't load on this GPU" },
                 "Using ${autoInstead.shown}, Auto's pick", "Pick another in Settings › Video › GPU driver.", stayMs = 6_000, warn = true)
             overlay?.show(p) ?: earlyPops.add(p)
         }

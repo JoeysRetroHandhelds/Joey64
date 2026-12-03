@@ -262,6 +262,14 @@ class GpuRulesTest {
         // a driver above the Android version is left out
         assertFalse(GpuRules.Driver.APEX in names(GpuRules.family(adreno, "Adreno (TM) 740", null), 32))
         assertTrue(GpuRules.Driver.APEX in names(GpuRules.family(adreno, "Adreno (TM) 740", null), 33))
+        // a CPU without LSE atomics (ARMv8.0): Apex (inline LSE, SIGILL on report 528) is left out, the rest stay
+        val a740v80 = GpuRules.chain(GpuRules.family(adreno, "Adreno (TM) 740", null), 35, lse = false).value
+        assertFalse(GpuRules.Driver.APEX in a740v80)
+        assertEquals(names(GpuRules.family(adreno, "Adreno (TM) 740", null), 35) - GpuRules.Driver.APEX, a740v80)
+        assertEquals("Needs a newer CPU", GpuRules.failedLabel(GpuRules.CPU))
+        assertFalse(CpuFeatures.lse("processor : 0" + "\n" + "Features : fp asimd evtstrm aes pmull sha1 sha2 crc32 cpuid" + "\n"))
+        assertTrue(CpuFeatures.lse("processor : 0" + "\n" + "Features : fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp" + "\n"))
+        assertTrue(CpuFeatures.lse(""))
         assertFalse(GpuRules.Driver.PANVK in names(GpuRules.family(0x13B5, "Mali-G615", null), 34))
         assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 650", null)).value)
         // the 613: our Turnip first (no GPU lost in 10-minute plays), the system driver next

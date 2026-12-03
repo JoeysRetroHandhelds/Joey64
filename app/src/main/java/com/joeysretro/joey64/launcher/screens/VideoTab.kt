@@ -850,8 +850,11 @@ private fun speedLine(tried: List<Pair<String, Double?>>): String? {
 private fun driverFailNote(picked: String, failed: Map<String, String>): String? {
     val why = failed[picked] ?: return null
     val name = com.joeysretro.joey64.GpuRules.Driver.byId(picked)?.shown ?: return null
-    return if (why == com.joeysretro.joey64.GpuRules.PRDP) "$name can't run parallel-RDP on this GPU, so Joey64 used Auto's pick."
-        else "$name didn't load on this GPU the last time it was picked, so Joey64 used Auto's pick."
+    return when (why) {
+        com.joeysretro.joey64.GpuRules.PRDP -> "$name can't run parallel-RDP on this GPU, so Joey64 used Auto's pick."
+        com.joeysretro.joey64.GpuRules.CPU -> "$name needs a newer CPU than this device has, so Joey64 used Auto's pick."
+        else -> "$name didn't load on this GPU the last time it was picked, so Joey64 used Auto's pick."
+    }
 }
 
 /** The rows inside N64 video filters: a dot on its row when the game has any of them (code audit 2026-11-07 note). */

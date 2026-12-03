@@ -48,11 +48,19 @@ object GpuRules {
      */
     enum class Driver(val id: String, val asset: String?, val shown: String, val minSdk: Int = 0, val mali: Boolean = false,
                       /** Its .so has 4 KB-aligned LOAD segments, so a phone with 16 KB pages can't load it (checked 2026-11-30). */
-                      val pages4k: Boolean = false) {
+                      val pages4k: Boolean = false,
+                      /**
+                       * Its code uses ARMv8.1 LSE atomics (ldset, cas...) without asking the CPU first, so on an ARMv8.0 CPU
+                       * (Cortex-A53/A73: Snapdragon 662/680, Helio...) it dies with SIGILL the moment it runs. Checked
+                       * 2026-12-02 with llvm-objdump on every bundled driver: Apex has 166 such instructions inline; the
+                       * others have them only in the compiler's __aarch64_* helpers, which check the CPU (report 528,
+                       * AIR X, Adreno 610: Apex picked in Settings, SIGILL at its `ldsetal`).
+                       */
+                      val needsLse: Boolean = false) {
         TURNIP("turnip", "libvulkan_freedreno.so", "Turnip Gen8"),
         FAUX123("faux123", "faux123/libvulkan_freedreno.so", "Turnip faux123"),
         R2("r2", "r2/libvulkan_freedreno.so", "Turnip R2"),
-        APEX("apex", "apex/vulkan.freedreno.so", "Balemuni Apex", minSdk = 33),
+        APEX("apex", "apex/vulkan.freedreno.so", "Balemuni Apex", minSdk = 33, needsLse = true),
         PURPLE("purple", "purple/vulkan.purple.so", "Mr Purple T30", minSdk = 30),
         // T19 (2025, Mesa 25.1): the build that showed 8-bit storage on the Adreno 650 and ran parallel-RDP there (RP Mini V2
         // and Flip 2 testers 2026-11-08); T30 shows none on the 650 (RP Mini V2 log 2026-11-16). Joey 2026-11-16: "Yes, download T19".
@@ -77,6 +85,8 @@ object GpuRules {
      */
     const val LOAD = "load"
     const val PRDP = "prdp"
+    /** The driver needs a newer CPU than this one ([Driver.needsLse] on a CPU without LSE atomics): never loaded. */
+    const val CPU = "cpu"
 
     fun failedPicks(pref: String?, install: String): Map<String, String> {
         val (inst, rest) = pref?.split('|', limit = 2)?.takeIf { it.size == 2 } ?: return emptyMap()
@@ -90,7 +100,10 @@ object GpuRules {
         (failedPicks(pref, install) + (id to why)).entries.joinToString(",", prefix = "$install|") { "${it.key}:${it.value}" }
 
     /** The pop-up's and the picker's words for [why]. */
-    fun failedLabel(why: String?): String? = when (why) { LOAD -> "Didn't load"; PRDP -> "Can't run parallel-RDP"; else -> null }
+    fun failedLabel(why: String?): String? = when (why) { LOAD -> "Didn't load"; PRDP -> "Can't run parallel-RDP"; CPU -> "Needs a newer CPU"; else -> null }
+
+    /** Whether [d] can run on this CPU: [lse] is the CPU's LSE atomics ([CpuFeatures.lse]). */
+    fun runsOnCpu(d: Driver, lse: Boolean): Boolean = !d.needsLse || lse
 
     /** A choice and the rule that made it, for the log (item 38 e: a tester's report shows which rule picked). */
     data class Pick<T>(val value: T, val rule: String)
@@ -102,7 +115,7 @@ object GpuRules {
      * (Joey 2026-11-15: "Auto should be reordered when we get findings, it should put the best first"). Drivers whose [Driver.minSdk] is above [sdk] are left out.
      */
     /** [pageSize] is the device's memory page size: on 16 KB pages a driver built for 4 KB ones ([Driver.pages4k]) is left out. */
-    fun chain(f: Family, sdk: Int, upscale: Int = 1, pageSize: Long = 4096): Pick<List<Driver>> {
+    fun chain(f: Family, sdk: Int, upscale: Int = 1, pageSize: Long = 4096, lse: Boolean = true): Pick<List<Driver>> {
         val first = autoDriver(f, upscale)
         val rest: List<Driver> = when {
             // Adreno 8xx: the stock driver runs parallel-RDP (Odin 3: 82/82 at every resolution), then Turnip. Order by the
@@ -142,7 +155,7 @@ object GpuRules {
             f.vendor == Vendor.MALI -> listOf(Driver.SYSTEM, Driver.MALISX2, Driver.PANVK)
             else -> emptyList()
         }
-        val list = (listOf(first.value) + rest).distinct().filter { sdk >= it.minSdk && !(it.pages4k && pageSize > 4096) }
+        val list = (listOf(first.value) + rest).distinct().filter { sdk >= it.minSdk && !(it.pages4k && pageSize > 4096) && runsOnCpu(it, lse) }
         return Pick(list, first.rule + if (list.size > 1) ", then " + list.drop(1).joinToString(", ") { it.shown } else "")
     }
 
