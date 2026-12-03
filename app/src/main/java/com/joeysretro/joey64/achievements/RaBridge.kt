@@ -92,7 +92,7 @@ object RaBridge {
         queue = RaUnlockQueue.of(app)
         NativeBridge // loads libjoey64host, where the native half lives
         nativeInit()
-        userAgent = agentFor(BuildConfig.VERSION_NAME, android.os.Build.VERSION.RELEASE, coreCommit(app), userAgentClause())
+        userAgent = agentFor(BuildConfig.VERSION_NAME, android.os.Build.VERSION.RELEASE, coreVersion(app), userAgentClause())
         ready = true
         val p = prefs(app)
         // Until 2026-11-07 a dev build kept the account here unsealed; it lives in SignInStore now.
@@ -361,7 +361,9 @@ object RaBridge {
                         c.requestMethod = "POST"
                         c.doOutput = true
                         c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-                        val form = if (richPresence) post else withoutRichPresence(post)
+                        // Rich presence always goes in a Hardcore play (RetroAchievements' compliance rule B5: it can't
+                        // be turned off in Hardcore); the Rich presence switch applies to Casual plays only.
+                        val form = if (richPresence || RaHardcore.on()) post else withoutRichPresence(post)
                         c.outputStream.use { it.write(form.toByteArray()) }
                     }
                     try {
@@ -514,9 +516,8 @@ object RaBridge {
     @JvmStatic external fun pauseWait(): Int
 
     /** The bundled core's commit (core-version.txt), 7 digits, or "unknown". */
-    private fun coreCommit(ctx: Context): String = try {
-        ctx.assets.open("core-version.txt").bufferedReader().readLines().firstOrNull { it.startsWith("commit:") }
-            ?.substringAfter(':')?.trim()?.substringBefore(' ')?.take(7)?.takeIf { it.isNotEmpty() } ?: "unknown"
+    private fun coreVersion(ctx: Context): String = try {
+        coreVersionOf(ctx.assets.open("core-version.txt").bufferedReader().readText())
     } catch (e: Exception) { "unknown" }
     @JvmStatic private external fun gameLoaded(): Boolean
 }
@@ -525,5 +526,18 @@ object RaBridge {
  * The User-Agent RetroAchievements asks emulators for (hardcore compliance: "Name/version (OS) core/version"):
  * "Joey64/0.2.2 (Android 14) mupen64plus_next_libretro/5418b28 rcheevos/12.1.0".
  */
+/**
+ * The core's version for the User-Agent, from core-version.txt: a release core (built from the core's rel-<version>
+ * branch, tagged v<version>) is "v<version>"; any other build its commit, 7 characters (RetroAchievements' compliance
+ * page asks for the core's version, 2026-12-01 re-check).
+ */
+internal fun coreVersionOf(text: String): String {
+    val lines = text.lines()
+    val branch = lines.firstOrNull { it.startsWith("branch:") }?.substringAfter(':')?.trim().orEmpty()
+    Regex("rel-([0-9][0-9A-Za-z.-]*)").matchEntire(branch)?.let { return "v" + it.groupValues[1] }
+    return lines.firstOrNull { it.startsWith("commit:") }?.substringAfter(':')?.trim()?.substringBefore(' ')?.take(7)
+        ?.takeIf { it.isNotEmpty() } ?: "unknown"
+}
+
 internal fun agentFor(app: String, android: String, core: String, clause: String): String =
     "Joey64/$app (Android $android) mupen64plus_next_libretro/$core $clause".trim()

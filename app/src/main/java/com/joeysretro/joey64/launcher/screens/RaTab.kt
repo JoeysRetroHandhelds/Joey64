@@ -366,7 +366,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
     // unlocks) have pictures or previews of their own, so A opens them; the panel shows what's set.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val (title, text) = if (focused == "off") "Offline unlocks" to OfflineRoute.describe(o.offlineBy, proxyRunning, waiting)
-        else describe(focused, account, hcAvailable)
+        else describe(focused, account, hcAvailable, hcAvailable && o.hardcore)
     val now = when (focused) {
         "place" -> o.popPlace.label; "bplace" -> o.badgePlace.label; "dur" -> "${o.popSeconds} seconds"
         "snd" -> o.unlockSound.label; "off" -> OfflineRoute.rowValue(o.offlineBy, proxyRunning, waiting); else -> null
@@ -396,7 +396,9 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
                 SectionLabel("More")
                 Toggle("shot", "Screenshot on unlock", o.screenshotOnUnlock) { x, v -> x.copy(screenshotOnUnlock = v) }
                 Toggle("badge", "Save badges for offline", o.saveBadges) { x, v -> x.copy(saveBadges = v) }
-                Toggle("rp", "Rich presence", o.richPresence) { x, v -> x.copy(richPresence = v) }
+                // Always on in Hardcore (RetroAchievements' rule B5), as Overclock's "Normal in Hardcore"
+                if (hcAvailable && o.hardcore) JoeyRow("Rich presence", sideways = true, value = "Always on in Hardcore", enabled = false, lock = true, onFocused = { if (it) focused = "rp" })
+                else Toggle("rp", "Rich presence", o.richPresence) { x, v -> x.copy(richPresence = v) }
                 SectionLabel("Pop-ups")
                 Toggle("pun", "Unlocks", o.popUnlocks) { x, v -> x.copy(popUnlocks = v) }
                 Toggle("ppr", "Progress", o.popProgress) { x, v -> x.copy(popProgress = v) }
@@ -495,7 +497,7 @@ private fun SignOutPrompt(count: Int, onDismiss: () -> Unit, onSignOut: () -> Un
 private const val HARDCORE_TEXT = "Achievements and leaderboards count fully. While it's on: no loading states, rewind, slow motion, " +
     "frame advance, cheats or macros. Saving states, fast-forward and pausing still work."
 
-private fun describe(key: String, account: RaBridge.Account, lbOpen: Boolean): Pair<String, String> = when (key) {
+private fun describe(key: String, account: RaBridge.Account, lbOpen: Boolean, hardcore: Boolean = false): Pair<String, String> = when (key) {
     "ach" -> "Achievements" to "Off: games start without RetroAchievements. Applies from the next game."
     "out" -> "Sign out" to "Signs ${account.display} out of Joey64 on this device. Joey64 forgets its sign-in key."
     "hc" -> "Hardcore" to "RetroAchievements hasn't approved Joey64 yet, so unlocks count as softcore and leaderboard scores aren't saved."
@@ -504,7 +506,9 @@ private fun describe(key: String, account: RaBridge.Account, lbOpen: Boolean): P
     "unof" -> "Unofficial achievements" to "Also loads achievements still being tested, not yet part of the game's set. Applies from the next game."
     "shot" -> "Screenshot on unlock" to "Saves a screenshot each time you unlock an achievement, with your other screenshots."
     "badge" -> "Save badges for offline" to "Downloads a game's achievement badges when it starts, so pop-ups and lists show them without a connection."
-    "rp" -> "Rich presence" to "Shows what you're doing in the game on your RetroAchievements profile."
+    "rp" -> "Rich presence" to if (hardcore)
+        "Shows what you're doing in the game on your RetroAchievements profile. RetroAchievements asks for it in Hardcore, so it stays on there; turn Hardcore off to choose."
+        else "Shows what you're doing in the game on your RetroAchievements profile."
     "pun" -> "Unlocks" to "A pop-up for each achievement you unlock."
     "ppr" -> "Progress" to "A small pop-up as you get closer to an achievement that counts up, like 3 / 16."
     "pch" -> "Challenge badges" to "A badge in the corner while a challenge is on, gone when you win or fail it."

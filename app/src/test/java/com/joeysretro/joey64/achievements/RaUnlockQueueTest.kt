@@ -61,5 +61,9 @@ class RaUnlockQueueTest {
     @Test fun userAgentNamesAppOsAndCore() {
         assertEquals("Joey64/0.2.2 (Android 14) mupen64plus_next_libretro/5418b28 rcheevos/12.1.0",
             agentFor("0.2.2", "14", "5418b28", "rcheevos/12.1.0"))
+        // a release core says its version, any other build its commit
+        assertEquals("v0.2.12", coreVersionOf("repo: x\nbranch: rel-0.2.12\ncommit: b5c6cef9f645 2026-12-01 msg\n"))
+        assertEquals("b5c6cef", coreVersionOf("repo: x\nbranch: main\ncommit: b5c6cef9f645 2026-12-01 msg\n"))
+        assertEquals("unknown", coreVersionOf(""))
     }
 }
