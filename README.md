@@ -224,8 +224,11 @@ Frontends (ES-DE, Daijisho, Beacon and the like) start a game with an explicit i
   saves copied in).
 - **Everything automatic still applies:** the renderer, driver and per-game fixes are picked from the ROM itself,
   and Settings (Video, Controls, Audio, the game's own settings) are the ones set in Joey64.
-- **The game starts fresh.** Quitting writes the auto save state as usual (Joey64's library can carry on from it),
-  but a start from a frontend doesn't load it.
+- **Continue on Play applies.** Settings › Saves › Continue on Play works as it does in the library: Ask shows Pick
+  where to start before the game starts (B goes back to the frontend), Always loads the auto save state, Never starts
+  fresh. The states are the ones saved under the file's name, so they're shared with the same file in the library.
+- **Play time counts.** A game in Joey64's library that a frontend starts gets its play time and goes to the top of
+  Recently played.
 - **Quitting goes back to the frontend.** Settings › Controls › Hotkeys' Quit game can instead close Joey64
   altogether (Quit to: Exit Joey64).
 - **64DD:** a disk starts on its own with your IPL BIOS (set it up once in Joey64: Settings › Library › BIOS).

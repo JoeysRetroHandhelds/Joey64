@@ -2356,6 +2356,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         held?.let { h -> if (!h.ready) { h.whenDrawn { if (destroyed) return@whenDrawn; if (surfaceUp) launchGame(p) else prepared = p }; return } }
         val rom = p.rom; val saveName = p.saveName; val ddCart = p.ddCart
         gameMd5 = p.md5
+        // A start the library didn't make (a frontend such as ES-DE or Daijisho, a file manager): the library never saw
+        // it start, so this play is recorded here when the game screen ends (Joey 2026-12-02: "Frontend launched games
+        // don't show recently played"). Library starts carry EXTRA_MD5 and are recorded by the library (LibraryModel.started).
+        if (launcherString(EXTRA_MD5).isNullOrEmpty() && devString("rom") == null && p.md5 != null)
+            frontendPlay = FrontendPlay(p.md5, System.currentTimeMillis(), android.os.SystemClock.uptimeMillis())
         startRom = rom; startSave = saveName
         NativeBridge.setDdCart(ddCart ?: "")
         NativeBridge.setTransferPak(Array(4) { p.tpak?.get(it)?.first ?: "" }, Array(4) { p.tpak?.get(it)?.second ?: "" })
@@ -4684,7 +4689,32 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * session was left open and the next start sent it as Android's "signal" (player reports 157, 170, 171, 186, 187,
      * 2026-11-30: settings and GPU trial restarts shown as problems).
      */
+    /** A play started outside the library ([launchGame]), recorded in the library when the game screen ends. */
+    private data class FrontendPlay(val md5: String, val wall: Long, val uptime: Long)
+    private var frontendPlay: FrontendPlay? = null
+
+    /**
+     * Adds [frontendPlay] to the library (play time, last played, so Recently played and Continue see it), when the
+     * ROM is a library game. Uptime, as the library counts plays: time asleep isn't played. Once per game screen.
+     */
+    private fun recordFrontendPlay() {
+        val fp = frontendPlay ?: return
+        frontendPlay = null
+        val seconds = (android.os.SystemClock.uptimeMillis() - fp.uptime) / 1000
+        if (seconds <= 0) return
+        val app = applicationContext
+        gameIo.execute {
+            try {
+                val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(app)
+                val id = db.gameIdByMd5(fp.md5)
+                if (id == null) JLog.i(TAG, "play from outside the library: not a library game, not recorded")
+                else { db.recordPlay(id, fp.wall, seconds); JLog.i(TAG, "play from outside the library: game $id, $seconds s recorded") }
+            } catch (e: Exception) { JLog.w(TAG, "play from outside the library: not recorded ($e)") }
+        }
+    }
+
     private fun endSession() {
+        recordFrontendPlay()
         session?.let { s ->
             netStats.json()?.let { s.put("netplay", it) }
             if (netNames.isNotEmpty()) s.put("maskNames", org.json.JSONArray(netNames.values.toList()))

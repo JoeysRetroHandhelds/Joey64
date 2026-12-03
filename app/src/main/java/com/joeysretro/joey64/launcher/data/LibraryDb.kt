@@ -330,6 +330,10 @@ class LibraryDb private constructor(context: Context) :
         // A later version that adds a header column: its SQL, then db.execSQL(LibrarySchema.REREAD_HEADER).
     }
 
+    /** The library's game id for ROM MD5 [md5] (.z64 order), or null when it isn't a library game. */
+    fun gameIdByMd5(md5: String): Long? =
+        readableDatabase.rawQuery("SELECT id FROM games WHERE md5 = ?", arrayOf(md5.lowercase())).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+
     /** Adds a finished play session and keeps the game's total and last-played in step. */
     fun recordPlay(gameId: Long, startedAt: Long, seconds: Long) {
         if (seconds <= 0) return
