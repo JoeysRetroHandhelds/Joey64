@@ -14,7 +14,9 @@ package com.joeysretro.joey64.reports
  *  - Thread: id 1, name 2, registers 3, current_backtrace 4
  *  - Register: name 1, u64 2
  *  - MemoryMapping: begin_address 1, end_address 2, read 4, write 5, execute 6, mapping_name 7
- *  - BacktraceFrame: rel_pc 1, function_name 4, function_offset 5, file_name 6
+ *  - BacktraceFrame: rel_pc 1, function_name 4, function_offset 5, file_name 6, file_map_offset 7, build_id 8
+ * Before the backtrace, the build ids of the libraries in it that aren't Android's own (/system, /apex): report 1073's
+ * Turnip frames didn't fit the driver we thought it was, and nothing in the summary could say which file it was (2026-12-05).
  * Pure: unit tested, and checked on a real one (the Thor, kill -11, 2026-11-07).
  */
 object Tombstone {
@@ -50,7 +52,8 @@ object Tombstone {
         fun string() = String(b, start, len, Charsets.UTF_8)
     }
 
-    private class Frame(var relPc: Long = 0, var function: String = "", var offset: Long = 0, var file: String = "")
+    private class Frame(var relPc: Long = 0, var function: String = "", var offset: Long = 0, var file: String = "",
+                        var mapOffset: Long = 0, var buildId: String = "")
     private class Thread(var id: Long = 0, var name: String = "", var sp: Long = -1, val frames: MutableList<Frame> = mutableListOf())
     private class Mapping(var begin: Long = 0, var end: Long = 0, var r: Boolean = false, var w: Boolean = false,
                           var x: Boolean = false, var name: String = "")
@@ -125,16 +128,29 @@ object Tombstone {
         if (crashed != null && crashed.sp >= 0) sb.append("\nsp 0x").append(java.lang.Long.toHexString(crashed.sp))
         if (hasFault && maps.isNotEmpty()) mapsNear(sb, maps.sortedWith { a, b -> java.lang.Long.compareUnsigned(a.begin, b.begin) }, fault)
         if (crashed != null) {
+            buildIds(sb, crashed.frames.take(MAX_FRAMES))
             sb.append("\nthread ").append(crashed.name.ifEmpty { "?" })
             for ((i, f) in crashed.frames.take(MAX_FRAMES).withIndex()) {
                 sb.append('\n').append('#').append(i.toString().padStart(2, '0')).append(" pc ")
                     .append(java.lang.Long.toHexString(f.relPc).padStart(8, '0')).append("  ")
                     .append(f.file.substringAfterLast('/').ifEmpty { "?" })
+                if (f.mapOffset != 0L) sb.append(" (offset 0x").append(java.lang.Long.toHexString(f.mapOffset)).append(')')
                 if (f.function.isNotEmpty()) sb.append(" (").append(f.function.take(120)).append('+').append(f.offset).append(')')
             }
             if (crashed.frames.size > MAX_FRAMES) sb.append("\n... ").append(crashed.frames.size - MAX_FRAMES).append(" more")
         }
         return sb.toString()
+    }
+
+    /** "build ids: libx.so 0123456789abcdef, ...": the first 4 libraries of [frames] not under /system or /apex, 16 hex each. */
+    private fun buildIds(sb: StringBuilder, frames: List<Frame>) {
+        val seen = LinkedHashMap<String, String>()
+        for (f in frames) {
+            if (f.buildId.isEmpty() || f.file.startsWith("/system/") || f.file.startsWith("/apex/")) continue
+            val name = f.file.substringAfterLast('/').ifEmpty { "?" }
+            if (name !in seen && seen.size < 4) seen[name] = f.buildId.take(16)
+        }
+        if (seen.isNotEmpty()) sb.append("\nbuild ids: ").append(seen.entries.joinToString(", ") { "${it.key} ${it.value}" })
     }
 
     /** The mapping [fault] is in (or "in no map") with the one before and after it; addresses compared unsigned. */
@@ -177,6 +193,8 @@ object Tombstone {
                             fr.field == 4 && fr.type == 2 -> f.function = fr.string()
                             fr.field == 5 && fr.type == 0 -> f.offset = fr.value
                             fr.field == 6 && fr.type == 2 -> f.file = fr.string()
+                            fr.field == 7 && fr.type == 0 -> f.mapOffset = fr.value
+                            fr.field == 8 && fr.type == 2 -> f.buildId = fr.string()
                         }
                     }
                     t.frames += f

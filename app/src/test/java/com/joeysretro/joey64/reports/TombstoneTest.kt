@@ -42,9 +42,11 @@ class TombstoneTest {
         val s = Tombstone.summary(tombstone())!!
         val lines = s.lines()
         assertEquals("signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0xdead", lines[0])
-        assertEquals("thread emu", lines[1])
-        assertEquals("#00 pc 00001234  libjoey64-core.so (r4300_step+16)", lines[2])
-        assertEquals("#01 pc 00005678  libjoey64host.so", lines[3])
+        // which build of each library (not Android's own), so a frame can be read against the right file
+        assertEquals("build ids: libjoey64-core.so abcdef, libjoey64host.so abcdef", lines[1])
+        assertEquals("thread emu", lines[2])
+        assertEquals("#00 pc 00001234  libjoey64-core.so (r4300_step+16)", lines[3])
+        assertEquals("#01 pc 00005678  libjoey64host.so", lines[4])
         assertTrue("no folders: $s", !s.contains("/data"))
     }
 
@@ -91,7 +93,7 @@ class TombstoneTest {
         val b = Pb().int(6, 1).msg(10, Pb().int(1, 6)).msg(16, Pb().int(1, 1).msg(2, thread(1, "t", *frames))).out.toByteArray()
         val s = Tombstone.summary(b)!!
         assertTrue(s.endsWith("... 16 more"))
-        assertEquals(1 + 1 + Tombstone.MAX_FRAMES + 1, s.lines().size)
+        assertEquals(1 + 1 + 1 + Tombstone.MAX_FRAMES + 1, s.lines().size) // signal, build ids, thread, frames, "more"
     }
 
     /** JOEY64_TOMBSTONE=<a .tombstone.pb from files/logs>: prints what a report would carry. */
