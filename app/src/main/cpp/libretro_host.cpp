@@ -3087,6 +3087,14 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     else if (idIn(kNoFrameSkipGames) && getenv("N64_FRAMESKIP")) { unsetenv("N64_FRAMESKIP"); LOGI("frame skip: off for this game (it reads its last picture back)"); }
     else if (const char* fs = getenv("N64_FRAMESKIP"))
         LOGI("frame skip: %s", *fs == '2' ? "when behind" : *fs == '1' ? "every other frame" : "off");
+    // Steady picture size (the core's N64_VI_TRIM_STEADY, parallel-RDP's border trim): Resident Evil 2 moves its VI area
+    // a few pixels at every camera cut, and each new area trimmed made the picture grow or shrink and change shape
+    // (player report via Joey 2026-12-02, "odd flicker"; players' logs: about 20 areas within 2%). With it a new area of
+    // about the same size only moves the cut. An explicit N64_VI_TRIM_STEADY wins.
+    static const char* const kSteadyTrimGames[] = {"NRE"};
+    if (idIn(kSteadyTrimGames) && !getenv("N64_VI_TRIM_STEADY")) {
+        setenv("N64_VI_TRIM_STEADY", "1", 1);
+        LOGI("picture size: steady for this game (its border moves at camera cuts)"); }
     // RDP CPU copy on slow GPUs (GpuRules N64_CPU_COPY_GPU, Adreno 610-640; Joey 2026-11-24 "Yes, per game"): for the
     // listed games the core draws a CPU copy of the RDP's work and answers read-backs from it rather than waiting for
     // the GPU. Smart sync only (the answer lives in its page fault path), never in a netplay room, and an explicit
