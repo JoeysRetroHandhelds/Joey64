@@ -66,8 +66,15 @@ object UserDrivers {
         var lib = meta.optString("libraryName")
         // One added before the rename in [check] existed: moved once, the same way.
         if (clashes(lib) && File(d, lib).isFile && !File(d, RENAMED).exists() && File(d, lib).renameTo(File(d, RENAMED))) {
-            File(d, "meta.json").writeText(meta.put("libraryName", RENAMED).put("originalLibraryName", lib).toString())
+            // meta.json through a new file and a rename, so another reader never gets half of it (0.2.11 audit low)
+            val tmp = File(d, "meta.json.new")
+            tmp.writeText(meta.put("libraryName", RENAMED).put("originalLibraryName", lib).toString())
+            tmp.renameTo(File(d, "meta.json"))
             JLog.i(TAG, "user driver ${d.name}: $lib kept as $RENAMED (a system driver's name)")
+            lib = RENAMED
+        } else if (clashes(lib) && !File(d, lib).isFile && File(d, RENAMED).isFile) {
+            // Another reader (the game screen's process and the launcher's) moved it a moment ago and hasn't written
+            // meta.json yet: the moved file is this driver's (0.2.11 audit low: it read as gone for that look).
             lib = RENAMED
         }
         if (lib.isEmpty() || !File(d, lib).isFile) null

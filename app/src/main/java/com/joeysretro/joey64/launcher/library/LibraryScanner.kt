@@ -135,8 +135,10 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             failed = failed.get(), headers = headers, games = db.gameCount(), listMillis = t1 - t0, readMillis = t2 - t1,
         ).also {
             JLog.i(TAG, "scan: $it")
-            // For reports (Joey 2026-11-30: a player's Ocarina of Time never showed and no report could say why).
-            if (it.foldersSkipped < it.folders) com.joeysretro.joey64.reports.LibraryRecords.keep(context,
+            // For reports (Joey 2026-11-30: a player's Ocarina of Time never showed and no report could say why). With
+            // Send reports off nothing is kept, so the not-ROM files aren't opened for it either (0.2.11 audit low).
+            if (it.foldersSkipped < it.folders && com.joeysretro.joey64.reports.ReportPrefs.on(context))
+                com.joeysretro.joey64.reports.LibraryRecords.keep(context,
                 com.joeysretro.joey64.reports.LibraryRecords.record(it, skips.files, skips.dirs, notRomsTagged(), failedNames.toList()))
         }
     }
