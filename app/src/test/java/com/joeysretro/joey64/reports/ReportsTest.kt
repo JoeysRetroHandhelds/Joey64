@@ -283,6 +283,14 @@ class ReportsTest {
         assertEquals(setOf("type", "source", "layout") + ReportJson.IMPORT_COUNTS.toSet() - "failed", sent.keys().asSequence().toSet())
         assertNull(ReportJson.importEvent(JSONObject().put("source", "dolphin")))
         assertFalse(ReportJson.importEvent(JSONObject(r.toString()).put("layout", "GameData"))!!.has("layout"))
+
+        // Why files failed (report 784, 2026-12-05): counted, no names, sent as up to 8 lines.
+        val why = ImportRecords.reasons(listOf("state: state not readable", "save: write failed", "state: state not readable"))
+        assertEquals(listOf("state: state not readable x2", "save: write failed"), why)
+        val withWhy = ImportRecords.record("fz", "flat", ImportRecords.Counts(9, 8, 8, 13, failed = 3, failedWhy = why))
+        assertEquals(why, ReportJson.importEvent(JSONObject(withWhy.toString()))!!.getJSONArray("failedWhy").let { a -> (0 until a.length()).map { a.getString(it) } })
+        assertFalse(ReportJson.importEvent(JSONObject(r.toString()))!!.has("failedWhy"))
+        assertEquals(8, ImportRecords.reasons((1..12).map { "state: r$it" }).size)
     }
 
     /** The library scan (Joey 2026-11-30): counts, and what it left out as one JSON text the server checks again. */

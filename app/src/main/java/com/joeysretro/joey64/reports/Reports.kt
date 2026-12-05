@@ -423,6 +423,11 @@ object ReportJson {
             put("source", source)
             stored.optString("layout").takeIf { it in LAYOUTS }?.let { put("layout", it) }
             for (k in IMPORT_COUNTS) if (stored.has(k)) stored.optLong(k, -1).takeIf { it >= 0 }?.let { put(k, it.coerceAtMost(1_000_000)) }
+            // Why files failed (ImportRecords.reasons): up to 8 short lines, no names.
+            stored.optJSONArray("failedWhy")?.let { a ->
+                val l = (0 until minOf(a.length(), 8)).mapNotNull { a.optString(it).takeIf { s -> s.isNotBlank() }?.take(60) }
+                if (l.isNotEmpty()) put("failedWhy", org.json.JSONArray(l))
+            }
         }
     }
 

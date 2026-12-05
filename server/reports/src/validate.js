@@ -157,6 +157,7 @@ function event(e) {
         source: oneOf(e.source, "source", ["fz", "retroarch"]),
         layout: e.layout === undefined || e.layout === null ? null : oneOf(e.layout, "layout", LAYOUTS),
         ...Object.fromEntries(IMPORT_COUNTS.map(([k, col]) => [col, num(e[k], k, 0, 1e6, { int: true })])),
+        failed_why: failedWhy(e.failedWhy),
       };
     case "library":
       // Added 2026-11-30 (migrations/0010-library.sql): the library scan's counts and the names of the files and folders
@@ -210,6 +211,17 @@ function libraryNames(v) {
     for (const n of list) str(n, `names.${k}`, 120, { optional: false });
   }
   return s;
+}
+
+/**
+ * Why an import's files failed (migrations/0012, 2026-12-05): up to 8 short lines with no names, kept joined by "; ".
+ * Absent: null (apps before it).
+ */
+function failedWhy(v) {
+  if (v === undefined || v === null) return null;
+  if (!Array.isArray(v) || v.length > 8) throw new Invalid("failedWhy not a list of 8 at most");
+  const lines = v.map((s, i) => str(s, `failedWhy[${i}]`, 60, { optional: false }));
+  return lines.length ? lines.join("; ") : null;
 }
 
 /** An import's counts: the app's name, the column's. */

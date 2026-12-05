@@ -230,20 +230,30 @@ object FzImport {
      * the user picked FZ's over the file Joey64 has; without it an existing file is left alone. False when FZ's file
      * couldn't be read or isn't one Joey64 can use (a state from a newer FZ, say).
      */
-    fun write(fz: FileSpace, joey: FileSpace, item: FzItem, replace: Boolean): Boolean = runCatching {
+    fun write(fz: FileSpace, joey: FileSpace, item: FzItem, replace: Boolean): Boolean = writeWhy(fz, joey, item, replace) == null
+
+    /**
+     * [write], with why it didn't: null when written, else a short reason with no names ("already there", "state not
+     * readable", "write failed", or the exception's class), for the import record (report 784: one failed file and no way
+     * to know which or why, 2026-12-05).
+     */
+    fun writeWhy(fz: FileSpace, joey: FileSpace, item: FzItem, replace: Boolean): String? = try {
         val space = fz as? ReadOnlySpace ?: ReadOnlySpace(fz)
         val exists = joey.exists(item.target)
-        if (exists && !replace) return false
-        val bytes = if (item.kind == DataKind.Saves) {
-            val ours = if (exists) joey.openRead(item.target)?.use { it.readBytes() } else null
-            bytesFor(space, item, ours)
-        } else StateFormat.wrap(stateFor(space, item) ?: return false)
-        val ok = FileCopy.writeChecked(ByteArrayInputStream(bytes), joey, item.target)
-        if (ok) {
-            joey.setModified(item.target, item.modified)
-            // A state Joey64 had here had its own picture; it isn't of this moment.
-            if (item.kind == DataKind.States) runCatching { joey.delete(listOf(item.kind.dir, item.name + ".png")) }
+        if (exists && !replace) "already there"
+        else {
+            val bytes = if (item.kind == DataKind.Saves) {
+                val ours = if (exists) joey.openRead(item.target)?.use { it.readBytes() } else null
+                bytesFor(space, item, ours)
+            } else stateFor(space, item)?.let { StateFormat.wrap(it) }
+            if (bytes == null) "state not readable"
+            else if (!FileCopy.writeChecked(ByteArrayInputStream(bytes), joey, item.target)) "write failed"
+            else {
+                joey.setModified(item.target, item.modified)
+                // A state Joey64 had here had its own picture; it isn't of this moment.
+                if (item.kind == DataKind.States) runCatching { joey.delete(listOf(item.kind.dir, item.name + ".png")) }
+                null
+            }
         }
-        ok
-    }.getOrDefault(false)
+    } catch (e: Exception) { e.javaClass.simpleName.ifEmpty { "error" } }
 }

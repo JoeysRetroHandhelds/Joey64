@@ -21,7 +21,13 @@ object ImportRecords {
         val games: Int, val inLibrary: Int, val savesFound: Int, val statesFound: Int,
         val savesCopied: Int = 0, val statesCopied: Int = 0, val already: Int = 0, val replaced: Int = 0, val kept: Int = 0,
         val failed: Int = 0, val unmatched: Int = 0,
+        /** Why the failed ones failed, counted ([reasons]): "state: state not readable x2". No names. */
+        val failedWhy: List<String> = emptyList(),
     )
+
+    /** [why] (one line a failed file) counted: each reason once with "xN" when more than one, at most 8 of them. */
+    fun reasons(why: List<String>): List<String> =
+        why.groupingBy { it }.eachCount().entries.take(8).map { (r, n) -> if (n > 1) "$r x$n" else r }
 
     /** The record as kept and sent ([ReportJson.importEvent] checks it again when it goes). */
     fun record(source: String, layout: String?, c: Counts): JSONObject = JSONObject().apply {
@@ -31,6 +37,8 @@ object ImportRecords {
         put("games", c.games); put("inLibrary", c.inLibrary); put("savesFound", c.savesFound); put("statesFound", c.statesFound)
         put("savesCopied", c.savesCopied); put("statesCopied", c.statesCopied); put("already", c.already); put("replaced", c.replaced)
         put("kept", c.kept); put("failed", c.failed); put("unmatched", c.unmatched)
+        // Server 0012 keeps it (failed_why); before that the server leaves it out (it reads the import's known fields only).
+        if (c.failedWhy.isNotEmpty()) put("failedWhy", org.json.JSONArray(c.failedWhy.map { it.take(60) }))
     }
 
     /** Keeps [record] for the next report; nothing with Send reports off. */

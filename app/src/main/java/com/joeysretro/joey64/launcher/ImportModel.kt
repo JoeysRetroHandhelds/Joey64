@@ -142,11 +142,13 @@ class ImportModel(app: Application) : AndroidViewModel(app) {
                 var saves = 0
                 var states = 0
                 var failed = 0
+                val why = ArrayList<String>()
                 fun run(files: List<RaFile>, replace: Boolean) {
                     for ((kind, group) in files.groupBy { it.kind }) {
                         val r = RetroArchImport.copy(ra, joey, group, replace, threads = THREADS, onFile = onFile)
                         if (kind == DataKind.Saves) saves += r.copied else states += r.copied
                         failed += r.failed.size
+                        repeat(r.failed.size) { why += if (kind == DataKind.Saves) "save: not copied" else "state: not copied" }
                         r.failed.forEach { JLog.w(TAG, "not copied: $it") }
                     }
                 }
@@ -157,7 +159,8 @@ class ImportModel(app: Application) : AndroidViewModel(app) {
                 saves += f.plan.alreadyThere.count { it.kind == DataKind.Saves }
                 states += f.plan.alreadyThere.count { it.kind == DataKind.States }
                 ImportRecords.keep(app, record(f.found, ImportRecords.Counts(0, 0, 0, 0, savesCopied = savesCopied, statesCopied = statesCopied,
-                    already = f.plan.alreadyThere.size, replaced = replace.size, kept = f.plan.clashes.size - replace.size, failed = failed)))
+                    already = f.plan.alreadyThere.size, replaced = replace.size, kept = f.plan.clashes.size - replace.size, failed = failed,
+                    failedWhy = ImportRecords.reasons(why))))
                 JLog.i(TAG, "copied in ${android.os.SystemClock.elapsedRealtime() - t0} ms: $saves saves, $states states in Joey64, $failed failed, " +
                     "${replace.size} replaced, ${f.plan.clashes.size - replace.size} kept")
                 ImportStep.Done(saves, states, failed)

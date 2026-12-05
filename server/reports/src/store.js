@@ -64,8 +64,8 @@ export async function store(db, r, day, count) {
           .bind(id, e.md5, e.kind, e.header, e.title, e.cover);
       case "import":
         return db.prepare(
-          "INSERT INTO imports (report, source, layout, games, in_library, saves_found, states_found, saves_copied, states_copied, already, replaced, kept, failed, unmatched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        ).bind(id, e.source, e.layout, e.games, e.in_library, e.saves_found, e.states_found, e.saves_copied, e.states_copied, e.already, e.replaced, e.kept, e.failed, e.unmatched);
+          "INSERT INTO imports (report, source, layout, games, in_library, saves_found, states_found, saves_copied, states_copied, already, replaced, kept, failed, unmatched, failed_why) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ).bind(id, e.source, e.layout, e.games, e.in_library, e.saves_found, e.states_found, e.saves_copied, e.states_copied, e.already, e.replaced, e.kept, e.failed, e.unmatched, e.failed_why ?? null);
       case "library":
         return db.prepare(
           "INSERT INTO library_scans (report, folders, folders_skipped, files, games, not_roms, failed, other_files, names) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",

@@ -99,7 +99,8 @@ CREATE TABLE IF NOT EXISTS imports (
   replaced      INTEGER,        -- clashes answered with the other app's file
   kept          INTEGER,        -- clashes that kept Joey64's file
   failed        INTEGER,
-  unmatched     INTEGER         -- loose files no game was found for (FZ), or games not in the library (RetroArch)
+  unmatched     INTEGER,        -- loose files no game was found for (FZ), or games not in the library (RetroArch)
+  failed_why    TEXT            -- why the failed ones failed, "; "-joined: "state: state not readable x2" (0012, 2026-12-05)
 );
 
 -- The day's totals (code audit 3, M23): rows written, kept under D1's free plan (store.js DAY_ROWS), bytes posted, and

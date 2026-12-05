@@ -125,9 +125,12 @@ test("an import keeps its counts and nothing else; a wrong source, layout or cou
   const imp = (x) => good([{ type: "import", source: "fz", layout: "mixed", games: 3, inLibrary: 2, savesFound: 2, statesFound: 5, ...x }]);
   const e = validate(imp({ folder: "GameData/Kirby64 (U)" })).events[0];
   assert.deepEqual(e, { type: "import", source: "fz", layout: "mixed", games: 3, in_library: 2, saves_found: 2, states_found: 5,
-    saves_copied: null, states_copied: null, already: null, replaced: null, kept: null, failed: null, unmatched: null });
+    saves_copied: null, states_copied: null, already: null, replaced: null, kept: null, failed: null, unmatched: null, failed_why: null });
   assert.equal(validate(imp({ source: "retroarch", layout: null })).events[0].layout, null);
-  for (const x of [{ source: "dolphin" }, { source: undefined }, { layout: "GameData" }, { games: -1 }, { kept: 1.5 }, { failed: "2" }])
+  assert.equal(validate(imp({ failed: 3, failedWhy: ["state: state not readable x2", "save: write failed"] })).events[0].failed_why,
+    "state: state not readable x2; save: write failed");
+  for (const x of [{ source: "dolphin" }, { source: undefined }, { layout: "GameData" }, { games: -1 }, { kept: 1.5 }, { failed: "2" },
+    { failedWhy: "x" }, { failedWhy: [1] }, { failedWhy: Array(9).fill("x") }, { failedWhy: ["x".repeat(61)] }])
     assert.throws(() => validate(imp(x)), Invalid);
 });
 
