@@ -72,7 +72,13 @@ std::vector<std::pair<std::string, float>> currentParams() {
     return s.params;
 }
 
-/** A preset from [path] with [params] set on it (a chain consumes the preset it's made from). */
+/**
+ * A preset from [path] with [params] set on it (a chain consumes the preset it's made from). librashader's
+ * preset_set_param only changes a setting the .slangp itself lists (its parameters line) and skips the rest without an
+ * error, and most settings come from the shaders' own #pragma parameter lines: so every chain made also gets [params]
+ * set on the chain itself (setChainParams). Without that a changed setting showed in Adjust but not at game start
+ * (Joey, 2026-12-05).
+ */
 bool loadPreset(const std::string& path, const std::vector<std::pair<std::string, float>>& params,
                 libra_shader_preset_t* out, std::string& err) {
     Api* a = api();
@@ -177,7 +183,8 @@ bool LibraVk::ready(VkInstance instance, VkPhysicalDevice gpu, VkDevice device, 
     paramGen_ = s.paramGen.load();
     std::string err;
     libra_shader_preset_t preset = nullptr;
-    if (!loadPreset(path, currentParams(), &preset, err)) {
+    const auto params = currentParams();
+    if (!loadPreset(path, params, &preset, err)) {
         LOGE("librashader: %s: %s", path.c_str(), err.c_str());
         setStatus(path, err);
         return false;
@@ -198,6 +205,9 @@ bool LibraVk::ready(VkInstance instance, VkPhysicalDevice gpu, VkDevice device, 
         setStatus(path, err);
         return false;
     }
+    for (auto& p : params) // see loadPreset: a setting the .slangp doesn't list only takes on the chain
+        if (libra_error_t pe = api()->libra_vk_filter_chain_set_param(&chain, p.first.c_str(), p.second))
+            LOGE("librashader: setting %s: %s", p.first.c_str(), errText(pe).c_str());
     chain_ = chain;
     path_ = path;
     failed_ = false;
@@ -241,6 +251,9 @@ bool makeGlChain(const std::string& path, const std::vector<std::pair<std::strin
     opt.disable_cache = true;
     libra_error_t e = api()->libra_gl_filter_chain_create(&preset, glLoader, &opt, out);
     if (e) { err = errText(e); return false; }
+    for (auto& p : params)
+        if (libra_error_t pe = api()->libra_gl_filter_chain_set_param(out, p.first.c_str(), p.second))
+            LOGE("librashader: setting %s: %s", p.first.c_str(), errText(pe).c_str());
     return true;
 }
 } // namespace
