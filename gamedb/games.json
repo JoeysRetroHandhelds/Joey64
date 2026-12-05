@@ -503,7 +503,7 @@
     {
       "id": "NED", "crc": "3C9CEB20CC5094E9", "md5": "36c572325088fbf5661dfc7befb70f4e", "title": "Thornmarked (World) (Demo) (N64brew Game Jam 2020) (NTSC); the PAL copy md5 6469c36b80804639e1853b9c4ffdbcce",
       "issues": [
-        {"status": "parked", "devices": "all", "what": "nothing drawn: the first RSP task DMAs RDRAM 0x308 (boot info) over and over, so its task data in DMEM was wrong at start; later the RSP is left mid-task (pc 0x04c) and the CPU waits for the DP; HLE and cxd4 the same", "evidence": "joey64-notes queue.md 19 broken entries, 2026-11-13; dev counters on core branch blk-pclog-dev"}
+        {"status": "built, device check pending", "devices": "all", "what": "nothing drawn: a game bug the CPU's data cache hides on hardware. terrain_init (0x80003300) allocates one 0x88-byte display-list block but builds two lists, the second past its end, and later allocations write over it; only the vertices are written back, so on hardware RDRAM keeps the lists while mupen64plus (no data cache) gives the RSP the overwritten one", "fix": "app libretro_host.cpp kCartFixes (2026-12-05): the copy the core is given has addiu a0, zero, 0x110 at 0x800033b8 (ROM 0x3FB8, both NTSC and PAL), so the block holds both lists; N64_CART_FIX=0 turns it off", "evidence": "cause: joey64-notes queue 'Thornmarked: cause found' (2026-11-16, store watch on the Pocket Block); a ROM so patched reached PRESS START there; the built fix not yet run on a device"}
       ],
       "fixed": [
         {"what": "the emulation thread hung before the first frame: its microcode re-reads the same RDRAM by DMA and never halts", "fix": "core rel3 0e912c5 (parallel-RSP yields after 256 DMAs that bring nothing new); 61 fps, still nothing drawn"}

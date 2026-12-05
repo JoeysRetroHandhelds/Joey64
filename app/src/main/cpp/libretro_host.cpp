@@ -2591,6 +2591,60 @@ std::string romGameId(const std::vector<uint8_t>& rom) {
     return id;
 }
 
+// Per-game cartridge fixes (Joey 2026-12-01: "add thornmarked to queue to fix"): a dump whose code doesn't run on a
+// core without the CPU's data cache gets the bytes that do in the copy the core is given (the user's file is never
+// written). Matched by game code, header CRCs, size and the bytes being there as dumped; offsets and bytes in .z64 order,
+// whatever the file's byte order. The core boots a ROM whose header CRC doesn't match with the checksum it computes.
+// N64_CART_FIX=0 turns them off.
+struct CartFix { const char* id; uint32_t crc1, crc2; size_t size; size_t offset; uint8_t was[4], now[4]; const char* why; };
+static const CartFix kCartFixes[] = {
+    // Thornmarked (N64brew Game Jam 2020 demo, NTSC NEDE and PAL NEDP: the same code at the same place):
+    // terrain_init (0x80003300) allocates one 0x88-byte display-list block but builds two lists, the second past its
+    // end; later allocations write over it. On hardware the lists stay in the CPU's data cache (only the vertices are
+    // written back), so RDRAM keeps them; mupen64plus has no data cache and the RSP ran junk: black screen. The block
+    // made 0x110 (addiu a0, zero, 0x88 at 0x800033b8) holds both (queue 'Thornmarked: cause found', 2026-11-16: a ROM so
+    // patched reached PRESS START on the Pocket Block).
+    {"NED", 0x3C9CEB20, 0xCC5094E9, 2591882, 0x3FB8, {0x24, 0x04, 0x00, 0x88}, {0x24, 0x04, 0x01, 0x10},
+     "Thornmarked: its terrain display lists get a block that holds both"},
+};
+
+// The index in [rom] of .z64 byte [i], for the file's byte order.
+static size_t z64Index(const std::vector<uint8_t>& rom, size_t i) {
+    switch (rom[0]) {
+        case 0x37: return i ^ 1;
+        case 0x40: return i ^ 3;
+        default:   return i;
+    }
+}
+
+// Applies the fix for [rom] if there is one; the log line, or "" when none applies.
+std::string applyCartFix(std::vector<uint8_t>& rom) {
+    if (rom.size() < 0x40) return "";
+    const char* off = getenv("N64_CART_FIX");
+    if (off && *off == '0') return "";
+    auto be32 = [&](size_t i) {
+        uint32_t v = 0;
+        for (size_t k = 0; k < 4; ++k) v = (v << 8) | rom[z64Index(rom, i + k)];
+        return v;
+    };
+    const std::string id = romGameId(rom);
+    for (const CartFix& f : kCartFixes) {
+        if (id.compare(0, 3, f.id) != 0 || be32(0x10) != f.crc1 || be32(0x14) != f.crc2 || rom.size() != f.size) continue;
+        if (f.offset + 4 > rom.size() || (f.offset & 3)) continue;
+        bool as = true, done = true;
+        for (size_t k = 0; k < 4; ++k) {
+            const uint8_t b = rom[z64Index(rom, f.offset + k)];
+            as = as && b == f.was[k];
+            done = done && b == f.now[k];
+        }
+        if (done) return std::string("cartridge fix: ") + f.why + " (already in this file)";
+        if (!as) return std::string("cartridge fix: ") + f.why + ": not applied, other bytes at its place";
+        for (size_t k = 0; k < 4; ++k) rom[z64Index(rom, f.offset + k)] = f.now[k];
+        return std::string("cartridge fix: ") + f.why;
+    }
+    return "";
+}
+
 // For the session log: what was loaded, so a tester's log names the exact dump (header name, CRCs, size, byte order).
 std::string romSummary(const std::vector<uint8_t>& rom) {
     if (rom.size() < 0x40) return "too small for an N64 ROM";
@@ -3028,6 +3082,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // explicit option override (--es opts) wins.
     static const char* const kSyncRdpGames[] = {"NPF", "NRI", "NRE", "NCU", "NYS", "NSL", "NBC", "NTQ", "NOM", "NKE"};
     std::string id = romGameId(buf);
+    if (!disk) { const std::string fix = applyCartFix(buf); if (!fix.empty()) LOGI("%s", fix.c_str()); }
     auto idIn = [&](auto& list) { return std::any_of(std::begin(list), std::end(list), [&](const char* g) { return id.compare(0, 3, g) == 0; }); };
     g_ffKeepSync = idIn(kSyncRdpGames);
     auto syncOpt = g_optionOverrides.find("mupen64plus-parallel-rdp-synchronous");
