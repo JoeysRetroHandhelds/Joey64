@@ -1189,6 +1189,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** [code]'s game listens through a speech model Joey64 has to offer (not Japan's Pikachu yet), as askMicForVoice. */
     private fun speech(code: String?) = com.joeysretro.joey64.voice.SpeechModels.forCode(code)?.md5 != null
 
+    /**
+     * Only black pictures for [TRIAL_BLACK_MS] of play and as many seconds of the game itself (frames run at its rate),
+     * or for [TRIAL_BLACK_MAX_MS] whatever the speed: a device running the game at a third of full speed (reports 250-261,
+     * Adreno 610/619 on the system driver) had played only about 7 s of it, often still a dark boot or logo, when the
+     * trial called it black (queue 2026-12-01, "count it in emulated frames, not seconds").
+     */
+    private fun blackLongEnough(): Boolean {
+        if (trialRunMs < TRIAL_BLACK_MS) return false
+        if (trialRunMs >= TRIAL_BLACK_MAX_MS) return true
+        val fps = NativeBridge.contentFps().takeIf { it > 1.0 } ?: 60.0
+        return NativeBridge.framesRun() >= TRIAL_BLACK_MS / 1000.0 * fps
+    }
+
     private val trialWatch = object : Runnable {
         override fun run() {
             if (trial == null || isFinishing || quitting) return
@@ -1208,7 +1221,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val blackDebug = BuildConfig.DEBUG && android.system.Os.getenv("N64_TRIAL_BLACK") != null
             val judged = (p != null && !p.good && p.level < trialChain.size && (!trialTested || blackDebug)) || speedWait
             if (judged && !net && !trialChecking &&
-                ((!drawn && trialRunMs >= TRIAL_NO_FRAME_MS) || trialRunMs >= TRIAL_BLACK_MS)) { if (speedWait) speedNoPicture() else trialNoPicture(); return }
+                ((!drawn && trialRunMs >= TRIAL_NO_FRAME_MS) || blackLongEnough())) { if (speedWait) speedNoPicture() else trialNoPicture(); return }
             if (drawn && !judged && !blackDebug) { trialDrew(); return }
             if (drawn && !trialChecking) {
                 trialChecking = true
@@ -4954,6 +4967,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val SPEED_FLUSH_MS = 30_000L
         private const val TRIAL_NO_FRAME_MS = 10_000L
         private const val TRIAL_BLACK_MS = 20_000L
+        private const val TRIAL_BLACK_MAX_MS = 60_000L
         /** How long the card says which driver comes next before the game screen restarts. */
         private const val TRIAL_CARD_MS = 1_500L
         private const val NET_POLL_MS = 250L
