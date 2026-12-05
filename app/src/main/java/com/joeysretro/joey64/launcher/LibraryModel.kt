@@ -893,6 +893,11 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                     // New games appear as they're read, a few at a time.
                     if (done % 6 == 0 || done == total) _all.value = db.libraryGames()
                 }.read > 0
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // A read stopped for a newer one (Try again, a folder picked again) isn't a failure (queue 2026-12-01: Share
+                // logs read "library read failed" with a JobCancellationException).
+                JLog.i(TAG, "library read stopped for a newer one")
+                throw e
             } catch (e: Exception) {
                 JLog.w(TAG, "library read failed" + "\n" + Log.getStackTraceString(e))
             } finally {
