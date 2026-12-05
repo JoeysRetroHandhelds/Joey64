@@ -61,7 +61,7 @@ object ArchiveReader {
         return n
     }
 
-    /** Reads [input] as a zip. Null when no entry is an N64 ROM (or the zip is damaged). Doesn't close [input]. */
+    /** Reads [input] as a zip. Null when no entry is an N64 ROM; [ZipUnreadable] when java.util.zip can't read it. Doesn't close [input]. */
     fun readZip(input: InputStream): ArchivedRom? = firstInZip(input) { name, s -> RomReader.read(name, s)?.let { ArchivedRom(name, it) } }
 
     /**
@@ -78,7 +78,18 @@ object ArchiveReader {
     fun headerOf(name: String, input: InputStream): HeaderRead? =
         if (RomReader.isDiskName(name)) HeaderRead(null) else RomReader.readHeader(input)?.let { HeaderRead(it) }
 
-    /** Offers each file in the zip [input] to [take] until it returns non-null. Null when nothing was taken, or the zip is damaged. */
+    /**
+     * A zip java.util.zip couldn't read: a compression it lacks (Deflate64, method 9, which Windows and 7-Zip can write),
+     * a stored entry with a data descriptor, or damaged or cut-off data. [reason] is the library's message, for the
+     * scan's report record (2026-12-05: a Nova player's library found 260 of 303 Myrient zips, an RP5's scan marked 30
+     * zips of 10-13 MB "not a ROM"; such a zip was saved as not a ROM and never read again).
+     */
+    class ZipUnreadable(val reason: String, cause: Throwable? = null) : IOException("zip: $reason", cause)
+
+    /**
+     * Offers each file in the zip [input] to [take] until it returns non-null. Null when nothing was taken.
+     * Throws [ZipUnreadable] when java.util.zip can't read the zip: the caller tries [firstInZipCompat] on it.
+     */
     private fun <T : Any> firstInZip(input: InputStream, take: (String, InputStream) -> T?): T? = try {
         val zip = ZipInputStream(input, ZipNames)
         var found: T? = null
@@ -89,10 +100,36 @@ object ArchiveReader {
         }
         found
     } catch (e: java.util.zip.ZipException) {
-        null
+        throw ZipUnreadable(e.message ?: "ZipException", e)
     } catch (e: IllegalArgumentException) {   // an entry flagged UTF-8 whose name isn't (code audit 3, p3 L2)
         null
     }
+
+    /**
+     * [firstInZip] through Apache Commons Compress (already here for 7z), which also reads Deflate64 and stored entries
+     * with a data descriptor. The second try for a zip java.util.zip couldn't read; throws [ZipUnreadable] when this
+     * can't either (an entry's method it lacks too, or damaged data). Names that aren't UTF-8 are read with stand-ins,
+     * as only extensions and folders are looked at. Doesn't close [input].
+     */
+    fun <T : Any> firstInZipCompat(input: InputStream, take: (String, InputStream) -> T?): T? = try {
+        val zip = org.apache.commons.compress.archivers.zip.ZipArchiveInputStream(input, "UTF-8", true, true)
+        var found: T? = null
+        while (found == null) {
+            val e = zip.nextEntry ?: break
+            if (e.isDirectory || skip(e.name)) continue
+            if (!zip.canReadEntryData(e)) throw ZipUnreadable("compression method ${e.method} isn't supported")
+            found = take(e.name, zip)
+        }
+        found
+    } catch (e: java.util.zip.ZipException) {   // Commons' UnsupportedZipFeatureException is one too
+        throw e as? ZipUnreadable ?: ZipUnreadable(e.message ?: "ZipException", e)
+    }
+
+    /** [readZip] through [firstInZipCompat]. */
+    fun readZipCompat(input: InputStream): ArchivedRom? = firstInZipCompat(input) { name, s -> RomReader.read(name, s)?.let { ArchivedRom(name, it) } }
+
+    /** [headerInZip] through [firstInZipCompat]. */
+    fun headerInZipCompat(input: InputStream): HeaderRead? = firstInZipCompat(input, ::headerOf)
 
     /** Reads the 7z in [channel]. Null when no entry is an N64 ROM (or the 7z is damaged). Closes [channel]. */
     fun read7z(channel: SeekableByteChannel): ArchivedRom? = firstIn7z(channel) { name, input ->

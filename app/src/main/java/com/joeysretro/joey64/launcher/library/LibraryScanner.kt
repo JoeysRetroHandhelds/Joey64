@@ -78,7 +78,11 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             scanned += tree.toString()
             files.mapTo(found) { FoundRom(it.uri.toString(), tree.toString(), it.name, it.size, it.modified) }
         }
-        val plan = ScanPlanner.plan(found, known, scanned, keepUnder)
+        // Once after the 2026-12-05 zip fix: zips an older scan kept as not ROMs get another read (ZIP_REREAD_KEY).
+        val scanPrefs = context.getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
+        val rereadZips = !scanPrefs.getBoolean(ZIP_REREAD_KEY, false)
+        val plan = ScanPlanner.plan(found, known, scanned, keepUnder, rereadZips)
+        if (rereadZips) JLog.i(TAG, "reading again the zips kept as not ROMs (once, after the zip fix)")
         val t1 = SystemClock.elapsedRealtime()
 
         val now = System.currentTimeMillis()
@@ -101,7 +105,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                     } catch (e: Exception) {   // IOException, SecurityException (grant gone mid-scan)
                         JLog.w(TAG, "can't read ${f.name}" + "\n" + Log.getStackTraceString(e))
                         failed.incrementAndGet()
-                        failedNames += f.name
+                        // Why, first (FileKind's tag style: a cut-off long name keeps it), for the report's record
+                        failedNames += if (e is ArchiveReader.ZipUnreadable) "[zip: ${e.reason.take(60)}] ${f.name}" else f.name
                         onProgress(done.incrementAndGet(), toRead.size)
                         return@submit
                     }
@@ -114,6 +119,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             pool.shutdown()
         }
         coroutineContext.ensureActive()
+        if (rereadZips && skipped == 0) scanPrefs.edit().putBoolean(ZIP_REREAD_KEY, true).apply()
         // Header re-reads (LibrarySchema.V9): 64 bytes each, one at a time; a file that can't be read now keeps its mark.
         var headers = 0
         for (f in plan.headers) {
@@ -168,7 +174,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val input = context.contentResolver.openInputStream(f.uri.toUri()) ?: throw IOException("no stream")
         val seven = input.buffered(64 * 1024).use { s ->
             when (ArchiveReader.kindOf(f.name, s)) {
-                ArchiveReader.Kind.ZIP -> return ArchiveReader.headerInZip(s)
+                ArchiveReader.Kind.ZIP -> return zipOrCompat(f, { ArchiveReader.headerInZip(s) }, ArchiveReader::headerInZipCompat)
                 ArchiveReader.Kind.SEVEN_Z -> true   // a 7z under a ROM's name: read through a channel below
                 ArchiveReader.Kind.PLAIN -> return ArchiveReader.headerOf(f.name, s)
             }
@@ -176,13 +182,26 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         return if (seven) context.contentResolver.withChannel(f.uri.toUri()) { ArchiveReader.headerIn7z(it) } else null
     }
 
-    /** Null = not an N64 ROM (recorded so it isn't read again). Throws when the file can't be opened. */
+    /**
+     * [first] (java.util.zip on the open stream); a zip it can't read is opened again for [again] (Commons Compress,
+     * Deflate64 and the like). When that fails too, [ArchiveReader.ZipUnreadable] goes up: the scan counts the file as
+     * failed, so it is read again at the next scan instead of being kept as not a ROM for good (2026-12-05).
+     */
+    private fun <T> zipOrCompat(f: FoundRom, first: () -> T, again: (java.io.InputStream) -> T): T = try {
+        first()
+    } catch (e: ArchiveReader.ZipUnreadable) {
+        JLog.w(TAG, "${f.name}: java.util.zip can't read it (${e.reason}), trying Commons Compress")
+        val input = context.contentResolver.openInputStream(f.uri.toUri()) ?: throw e
+        input.buffered(256 * 1024).use(again).also { JLog.i(TAG, "${f.name}: read by Commons Compress") }
+    }
+
+    /** Null = not an N64 ROM (recorded so it isn't read again). Throws when the file can't be opened or read. */
     private fun readFile(f: FoundRom): RomInfo? {
         if (ArchiveReader.is7z(f.name)) return context.contentResolver.withChannel(f.uri.toUri()) { ArchiveReader.read7z(it)?.info }
         val input = context.contentResolver.openInputStream(f.uri.toUri()) ?: throw IOException("no stream")
         val seven = input.buffered(256 * 1024).use { s ->
             when (ArchiveReader.kindOf(f.name, s)) {
-                ArchiveReader.Kind.ZIP -> return ArchiveReader.readZip(s)?.info
+                ArchiveReader.Kind.ZIP -> return zipOrCompat(f, { ArchiveReader.readZip(s) }, ArchiveReader::readZipCompat)?.info
                 ArchiveReader.Kind.SEVEN_Z -> true   // a 7z under a ROM's name: read through a channel below
                 ArchiveReader.Kind.PLAIN -> return RomReader.read(f.name, s)
             }
@@ -194,6 +213,9 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         const val TAG = "Joey64Library"
         /** Files read at once on a first read. Thor, 82 zips: 1 = 32.0 s, 2 = 18.5, 4 = 11.2, 6 = 8.8, 8 = 8.6. */
         const val READ_THREADS = 6
+        const val SCAN_PREFS = "library_scan"
+        /** Set once a whole scan has read again the zips older scans kept as not ROMs (ScanPlanner.plan rereadNotRomZips). */
+        const val ZIP_REREAD_KEY = "zips_reread_20261205"
         /** A folder that had games and lists none is read again after these waits (see scan). */
         val RELIST_WAITS_MS = longArrayOf(1000, 3000)
     }

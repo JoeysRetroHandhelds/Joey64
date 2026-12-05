@@ -26,6 +26,14 @@ class ScanPlanTest {
         assertEquals(listOf("a.z64", "b.zip", "notes.zip"), p.unchanged.map { it.name })
     }
 
+    @Test fun zipsKeptAsNotRomsAreReadAgainOnceAsked() {
+        val f = listOf(found("Banjo-Tooie (USA).zip"), found("readme.txt"), found("SM64.zip"), found("art.7z"))
+        val k = listOf(known("Banjo-Tooie (USA).zip", gameId = null), known("readme.txt", gameId = null), known("SM64.zip"), known("art.7z", gameId = null))
+        assertEquals(emptyList<String>(), ScanPlanner.plan(f, k, setOf(sd)).toRead.map { it.name })
+        // Only zips without a game: a game's zip and other non-ROM files stay as they are
+        assertEquals(listOf("Banjo-Tooie (USA).zip"), ScanPlanner.plan(f, k, setOf(sd), rereadNotRomZips = true).toRead.map { it.name })
+    }
+
     @Test fun aFirstScanReadsEverything() {
         val p = ScanPlanner.plan(listOf(found("a.z64"), found("b.zip")), emptyList(), setOf(sd))
         assertEquals(listOf("a.z64", "b.zip"), p.toRead.map { it.name })

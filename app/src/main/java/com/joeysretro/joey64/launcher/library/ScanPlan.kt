@@ -30,8 +30,13 @@ object ScanPlanner {
     /** What every document URI inside the folder at [folderUri] starts with (a path id's "/" is encoded). */
     fun childPrefix(folderUri: String) = "$folderUri%2F"
 
-    /** [keepUnder]: URI prefixes of folders that couldn't be listed ([childPrefix]); their known files aren't gone. */
-    fun plan(found: List<FoundRom>, known: List<KnownFile>, scannedTrees: Set<String>, keepUnder: Set<String> = emptySet()): ScanPlan {
+    /**
+     * [keepUnder]: URI prefixes of folders that couldn't be listed ([childPrefix]); their known files aren't gone.
+     * [rereadNotRomZips]: zips kept as not ROMs are read again even when unchanged (once after 2026-12-05: a zip
+     * java.util.zip couldn't read, Deflate64 or a failed read, was kept as not a ROM for good; now it's read again).
+     */
+    fun plan(found: List<FoundRom>, known: List<KnownFile>, scannedTrees: Set<String>, keepUnder: Set<String> = emptySet(),
+             rereadNotRomZips: Boolean = false): ScanPlan {
         val byUri = known.associateBy { it.uri }
         val toRead = ArrayList<FoundRom>()
         val unchanged = ArrayList<FoundRom>()
@@ -39,7 +44,8 @@ object ScanPlanner {
         val gameIds = HashMap<String, Long>()
         for (f in found) {
             val k = byUri[f.uri]
-            if (k != null && k.size == f.size && k.modified == f.modified) {
+            val again = rereadNotRomZips && k != null && k.gameId == null && ArchiveReader.isZip(f.name)
+            if (k != null && k.size == f.size && k.modified == f.modified && !again) {
                 unchanged += f
                 if (k.headerOnly && k.gameId != null) { headers += f; gameIds[f.uri] = k.gameId }
             } else toRead += f

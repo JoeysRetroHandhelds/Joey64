@@ -43,7 +43,9 @@ object RomCheck {
         }
         found
     } catch (e: java.util.zip.ZipException) {
-        false
+        // A zip java.util.zip can't read (Deflate64 and the like) may still hold a ROM: the scan reads it with Commons
+        // Compress (LibraryScanner.zipOrCompat), so a folder of them isn't turned away here (2026-12-05).
+        true
     } catch (e: IllegalArgumentException) {   // an entry flagged UTF-8 whose name isn't (code audit 3, p3 L2)
         false
     }

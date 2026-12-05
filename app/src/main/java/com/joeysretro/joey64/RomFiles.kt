@@ -82,8 +82,33 @@ object RomFiles {
             }
             @Suppress("UNREACHABLE_CODE") null
         } catch (e: java.util.zip.ZipException) {
-            null
+            throw ZipNeedsCompat(e)
         } catch (e: IllegalArgumentException) {   // an entry flagged UTF-8 whose name isn't (code audit 3, p3 L2)
+            null
+        }
+    }
+
+    /** java.util.zip couldn't read the zip (Deflate64 and the like): [extract] with an opener tries Commons Compress. */
+    class ZipNeedsCompat(cause: java.util.zip.ZipException) : java.io.IOException(cause.message, cause)
+
+    /**
+     * [extract] from the stream [open] gives; a zip java.util.zip can't read (Deflate64, a stored entry with a data
+     * descriptor) is opened again and read with Commons Compress, as the library's scan does (2026-12-05). Null as
+     * [extract], also when the stream can't be opened or neither reader can read the zip.
+     */
+    fun extract(open: () -> InputStream?, out: File, name: String? = null): String? = try {
+        open()?.use { extract(it, out, name) }
+    } catch (e: ZipNeedsCompat) {
+        File(out.parentFile, out.name + ".part").delete()
+        try {
+            open()?.use { input ->
+                com.joeysretro.joey64.launcher.library.ArchiveReader.firstInZipCompat(input.buffered(256 * 1024)) { entry, s ->
+                    val leaf = entry.substringAfterLast('/')
+                    val p = PushbackInputStream(s, 4)
+                    if (!isDiskName(leaf) && !isRom(peek(p))) null else { write(p, out); leaf }
+                }
+            }
+        } catch (e2: java.io.IOException) {
             null
         }
     }
