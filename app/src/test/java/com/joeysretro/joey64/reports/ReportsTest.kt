@@ -69,6 +69,10 @@ class ReportsTest {
         assertFalse(s.has("gpu")); assertFalse(s.has("driver"))
         assertEquals("16:9", s.getJSONObject("settings").getString("video.aspect"))
         assertEquals("quit", s.getString("ended"))
+        // the version the play ran on goes with it (not the sender's); a malformed one is left out
+        assertEquals("0.2.11", ReportJson.session(JSONObject(stored.toString()).put("appVersion", "0.2.11"), null)!!.getString("appVersion"))
+        assertFalse(ReportJson.session(JSONObject(stored.toString()).put("appVersion", "0.2 beta/x"), null)!!.has("appVersion"))
+        assertFalse(s.has("appVersion"))
     }
 
     @Test fun sessionWithABadMd5IsDropped() {

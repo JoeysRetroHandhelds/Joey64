@@ -139,6 +139,9 @@ function event(e) {
         log: e.log === undefined || e.log === null ? null : logText(e.log),
         // Added 2026-11-24 (migrations/0008-session-logs.sql): the id the session's whole log is posted under (/v1/log).
         log_id: e.logId === undefined || e.logId === null ? null : logId(e.logId),
+        // Added 2026-12-05 (migrations/0013-session-app.sql): the app version the play ran on (the report's app is the
+        // sender's: a play sent after an update counted as the new version).
+        app_version: str(e.appVersion, "appVersion", 32),
       };
     case "nocover":
     case "replaced":

@@ -2695,6 +2695,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             else statsRenderer.substringAfter("GLideN64 ").removeSuffix("x").trim().toIntOrNull() ?: 1
         val base = org.json.JSONObject().apply {
             put("md5", md5.lowercase())
+            // The version this play ran on: the report says the sender's, so a play sent after an update counted as the
+            // new version (the Conker black plays, 2026-12-05).
+            put("appVersion", com.joeysretro.joey64.launcher.update.AppUpdates.installedVersion(this@MainActivity))
             put("renderer", if (parallel) "parallel" else "gliden64")
             put("scale", scale)
             put("settings", settings)

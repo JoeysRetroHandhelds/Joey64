@@ -302,6 +302,8 @@ object ReportJson {
             stored.optString("log").takeIf { it.isNotEmpty() }?.let { put("log", packLog(logText(it))) }
             // Added 2026-11-24 (server migrations/0008-session-logs.sql): the id its whole log is posted under (SessionLogs).
             stored.optString("logId").takeIf { Regex("[0-9a-f]{32}").matches(it) }?.let { put("logId", it) }
+            // Added 2026-12-05 (server migrations/0013-session-app.sql): the version the play ran on, not the sender's.
+            stored.optString("appVersion").takeIf { Regex("[0-9A-Za-z.+-]{1,32}").matches(it) }?.let { put("appVersion", it) }
         }
     }
 

@@ -60,7 +60,8 @@ CREATE TABLE IF NOT EXISTS sessions (
   driver_id       TEXT,      -- the driver that ran: a GpuRules id ("turnip", "armsx2"...), "system" or "custom"
   log_id          TEXT,      -- the app's id for the session's whole log (32 hex; migrations/0008-session-logs.sql)
   log_bytes       INTEGER,   -- that log's gzipped size, once POST /v1/log took it (src/logs.js); NULL: not here (yet)
-  log_key         TEXT       -- its R2 key in the bucket joey64-logs
+  log_key         TEXT,      -- its R2 key in the bucket joey64-logs
+  app_version     TEXT       -- the app version the play ran on (reports.app is the sender's; migrations/0013-session-app.sql)
 );
 CREATE INDEX IF NOT EXISTS sessions_md5 ON sessions (md5);
 CREATE INDEX IF NOT EXISTS sessions_log_id ON sessions (log_id);

@@ -49,6 +49,15 @@ test("an older app's session, without the details, is taken", () => {
   assert.equal(r.events[0].picked_by, null);
   assert.equal(r.events[0].work_ms, null);
   assert.equal(r.events[0].driver_id, null);
+  assert.equal(r.events[0].app_version, null);
+});
+
+test("a session keeps the app version it was played on", () => {
+  const b = good();
+  b.events[0].appVersion = "0.2.11";
+  assert.equal(validate(b).events[0].app_version, "0.2.11");
+  b.events[0].appVersion = "x".repeat(33);
+  assert.throws(() => validate(b), Invalid);
 });
 
 test("fields a report has no business carrying are dropped", () => {
