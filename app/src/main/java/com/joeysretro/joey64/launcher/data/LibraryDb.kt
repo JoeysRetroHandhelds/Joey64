@@ -196,6 +196,21 @@ object LibrarySchema {
     )
 
     /**
+     * One upgrade step, safe to run again (0.2.11 audit low: no onDowngrade). Every step only adds (a table, an index, a
+     * nullable column) or marks files to read again, so a tester going back to an older build keeps the newer database
+     * as it is ([LibraryDb.onDowngrade]); when they update again the steps after the old version run a second time,
+     * and what's already there is passed over instead of stopping the launcher.
+     */
+    fun step(db: android.database.sqlite.SQLiteDatabase, sql: String) {
+        try {
+            db.execSQL(sql)
+        } catch (e: android.database.SQLException) {
+            val m = e.message.orEmpty()
+            if ("duplicate column name" !in m && "already exists" !in m) throw e
+        }
+    }
+
+    /**
      * Version 10 (2026-11-30): no new columns. Files kept as not N64 ROMs are read once more, since the scan now
      * tells a zip or 7z by its first bytes too (a player's Ocarina of Time was a zip renamed .z64, report 278).
      */
@@ -307,27 +322,38 @@ class LibraryDb private constructor(context: Context) :
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // Version 1 is the first. Each later version adds a step here; nothing is ever dropped
         // and rebuilt, since play time and collections can't be scanned back.
-        if (oldVersion < 2) for (sql in LibrarySchema.V2) db.execSQL(sql)
+        if (oldVersion < 2) for (sql in LibrarySchema.V2) LibrarySchema.step(db, sql)
         if (oldVersion < 3) {
-            for (sql in LibrarySchema.V3) db.execSQL(sql)
+            for (sql in LibrarySchema.V3) LibrarySchema.step(db, sql)
             // Read every file again (a size no file has), so the new columns fill in. Games, play
             // time and covers stay: they're keyed by MD5.
             db.execSQL("UPDATE files SET size = -1")
         }
         if (oldVersion < 4) {
-            for (sql in LibrarySchema.V4) db.execSQL(sql)
+            for (sql in LibrarySchema.V4) LibrarySchema.step(db, sql)
             db.execSQL("UPDATE files SET size = -1")
         }
-        if (oldVersion < 5) for (sql in LibrarySchema.V5) db.execSQL(sql)
-        if (oldVersion < 6) for (sql in LibrarySchema.V6) db.execSQL(sql)
-        if (oldVersion < 7) for (sql in LibrarySchema.V7) db.execSQL(sql)
+        if (oldVersion < 5) for (sql in LibrarySchema.V5) LibrarySchema.step(db, sql)
+        if (oldVersion < 6) for (sql in LibrarySchema.V6) LibrarySchema.step(db, sql)
+        if (oldVersion < 7) for (sql in LibrarySchema.V7) LibrarySchema.step(db, sql)
         if (oldVersion < 8) {
-            for (sql in LibrarySchema.V8) db.execSQL(sql)
+            for (sql in LibrarySchema.V8) LibrarySchema.step(db, sql)
             db.execSQL("UPDATE files SET size = -1")
         }
-        if (oldVersion < 9) for (sql in LibrarySchema.V9) db.execSQL(sql)
+        if (oldVersion < 9) for (sql in LibrarySchema.V9) LibrarySchema.step(db, sql)
         if (oldVersion < 10) db.execSQL(LibrarySchema.REREAD_NOT_ROMS)
         // A later version that adds a header column: its SQL, then db.execSQL(LibrarySchema.REREAD_HEADER).
+        // Every step goes through LibrarySchema.step and only adds, so a database a downgrade left can be upgraded again.
+    }
+
+    /**
+     * A build older than the database (a tester going back a version): keep it. The newer versions only added nullable
+     * columns, tables and indexes the older code doesn't read, and play time and collections can't be scanned back;
+     * SQLiteOpenHelper's default threw and the launcher couldn't open the library (0.2.11 audit low). Updating again
+     * runs the newer steps once more through [LibrarySchema.step].
+     */
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        com.joeysretro.joey64.JLog.i("LibraryDb", "library database $oldVersion kept for this older build ($newVersion)")
     }
 
     /** The library's game id for ROM MD5 [md5] (.z64 order), or null when it isn't a library game. */
