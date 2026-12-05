@@ -148,6 +148,9 @@ object StateRequests {
         enough.mapNotNull { e -> val md5 = e.substringBefore('|'); wanted[md5]?.takeIf { e == "$md5|${entryOf(it)}" }?.md5 }.toSet()
 
     /** [md5]'s ring from the session just ended, if the host wrote one. */
+    /** Whether [md5]'s ring folder holds an ended play (its meta.json has a quitAt), read now. */
+    private fun endedRing(ctx: Context, md5: String): Boolean = (ringOf(ctx, md5)?.quitAt ?: 0L) > 0
+
     fun ringOf(ctx: Context, md5: String): Ring? {
         val f = File(ringDir(ctx, md5), "meta.json")
         return try { if (f.exists()) parseRing(f.readText()) else null } catch (e: IOException) { null }
@@ -235,8 +238,14 @@ object StateRequests {
         if (ring?.let { it.quitAt <= 0 } ?: ringDir(ctx, md5).isDirectory) ring = awaitQuit(ctx, md5) ?: ring
         val ask = decide(md5, wanted, prefsOf(ctx, wanted), ring)
         JLog.i(TAG, "state request for $md5: ${if (ask == null) "nothing to ask" else "ask (${ask.wanted.kind}, ${ask.state.path})"}")
-        // Nothing to ask: its ring is no use (code audit 4, C-M1).
-        if (ask == null) ringDir(ctx, md5).deleteRecursively()
+        // Nothing to ask: its ring is no use (code audit 4, C-M1). Only a ring whose session has ended (meta.json with a
+        // quitAt) goes: the same game started again at once has the same folder, and its start removes meta.json; this
+        // check, 5 s late, deleted that new play's folder and every state it took failed (report 783, RP5, 2026-12-02:
+        // Ocarina of Time quit and started again 4 s later, "state ring: meta.json not written" through the new play).
+        if (ask == null) {
+            if (endedRing(ctx, md5)) ringDir(ctx, md5).deleteRecursively()
+            else JLog.i(TAG, "state ring for $md5 kept: no ended play in it (a new play may be using it)")
+        }
         return ask
     }
 
