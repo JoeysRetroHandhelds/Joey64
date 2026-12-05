@@ -147,10 +147,13 @@ object StateRequests {
     fun enoughFor(enough: Set<String>, wanted: Map<String, Wanted>): Set<String> =
         enough.mapNotNull { e -> val md5 = e.substringBefore('|'); wanted[md5]?.takeIf { e == "$md5|${entryOf(it)}" }?.md5 }.toSet()
 
-    /** [md5]'s ring from the session just ended, if the host wrote one. */
-    /** Whether [md5]'s ring folder holds an ended play (its meta.json has a quitAt), read now. */
+    /**
+     * Whether [md5]'s ring folder holds an ended play (its meta.json has a quitAt), read now. A crashed play's ring has
+     * none and stays: [sweep] or that game's next start (the host clears it) removes it.
+     */
     private fun endedRing(ctx: Context, md5: String): Boolean = (ringOf(ctx, md5)?.quitAt ?: 0L) > 0
 
+    /** [md5]'s ring from the session just ended, if the host wrote one. */
     fun ringOf(ctx: Context, md5: String): Ring? {
         val f = File(ringDir(ctx, md5), "meta.json")
         return try { if (f.exists()) parseRing(f.readText()) else null } catch (e: IOException) { null }

@@ -2617,8 +2617,9 @@ static size_t z64Index(const std::vector<uint8_t>& rom, size_t i) {
     }
 }
 
-// Applies the fix for [rom] if there is one; the log line, or "" when none applies.
-std::string applyCartFix(std::vector<uint8_t>& rom) {
+// Applies the fix for [rom] if there is one; the log line, or "" when none applies. The bytes it changed go in [undo]
+// (index, old byte), so the caller can put the user's bytes back once the core has its copy.
+std::string applyCartFix(std::vector<uint8_t>& rom, std::vector<std::pair<size_t, uint8_t>>& undo) {
     if (rom.size() < 0x40) return "";
     const char* off = getenv("N64_CART_FIX");
     if (off && *off == '0') return "";
@@ -2639,7 +2640,11 @@ std::string applyCartFix(std::vector<uint8_t>& rom) {
         }
         if (done) return std::string("cartridge fix: ") + f.why + " (already in this file)";
         if (!as) return std::string("cartridge fix: ") + f.why + ": not applied, other bytes at its place";
-        for (size_t k = 0; k < 4; ++k) rom[z64Index(rom, f.offset + k)] = f.now[k];
+        for (size_t k = 0; k < 4; ++k) {
+            const size_t i = z64Index(rom, f.offset + k);
+            undo.emplace_back(i, rom[i]);
+            rom[i] = f.now[k];
+        }
         return std::string("cartridge fix: ") + f.why;
     }
     return "";
@@ -3082,7 +3087,8 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // explicit option override (--es opts) wins.
     static const char* const kSyncRdpGames[] = {"NPF", "NRI", "NRE", "NCU", "NYS", "NSL", "NBC", "NTQ", "NOM", "NKE"};
     std::string id = romGameId(buf);
-    if (!disk) { const std::string fix = applyCartFix(buf); if (!fix.empty()) LOGI("%s", fix.c_str()); }
+    std::vector<std::pair<size_t, uint8_t>> cartUndo;
+    if (!disk) { const std::string fix = applyCartFix(buf, cartUndo); if (!fix.empty()) LOGI("%s", fix.c_str()); }
     auto idIn = [&](auto& list) { return std::any_of(std::begin(list), std::end(list), [&](const char* g) { return id.compare(0, 3, g) == 0; }); };
     g_ffKeepSync = idIn(kSyncRdpGames);
     auto syncOpt = g_optionOverrides.find("mupen64plus-parallel-rdp-synchronous");
@@ -3202,6 +3208,9 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     }
     env->ReleaseStringUTFChars(rom, p);
     if (!ok) { LOGE("retro_load_game failed"); return failed(); }
+    // The core copied the ROM (libretro.c retro_load_game): the user's own bytes come back for the save name's hash and
+    // RetroAchievements' hash below, so a cartridge fix changes neither (code review 2026-12-05 of 17073145).
+    for (const auto& u : cartUndo) buf[u.first] = u.second;
 
     g_portsChanged = false;
     applyPorts();

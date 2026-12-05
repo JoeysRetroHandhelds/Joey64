@@ -125,7 +125,15 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             pool.shutdown()
         }
         coroutineContext.ensureActive()
-        if (rereadZips && skipped == 0) scanPrefs.edit().putBoolean(ZIP_REREAD_KEY, true).apply()
+        // Done once every folder was there, or after 3 tries: a folder that stays unreachable (SD card out, grant gone)
+        // made every later scan read every not-ROM zip in full again (code review 2026-12-05 of 7d6a4cef).
+        if (rereadZips) {
+            val tries = scanPrefs.getInt(ZIP_REREAD_TRIES_KEY, 0) + 1
+            if (skipped == 0 || tries >= 3) {
+                scanPrefs.edit().putBoolean(ZIP_REREAD_KEY, true).remove(ZIP_REREAD_TRIES_KEY).apply()
+                if (skipped > 0) JLog.i(TAG, "zips read again ($tries scans); $skipped unreachable folder(s) keep their old reads")
+            } else scanPrefs.edit().putInt(ZIP_REREAD_TRIES_KEY, tries).apply()
+        }
         // Header re-reads (LibrarySchema.V9): 64 bytes each, one at a time; a file that can't be read now keeps its mark.
         var headers = 0
         for (f in plan.headers) {
@@ -224,6 +232,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         const val SCAN_PREFS = "library_scan"
         /** Set once a whole scan has read again the zips older scans kept as not ROMs (ScanPlanner.plan rereadNotRomZips). */
         const val ZIP_REREAD_KEY = "zips_reread_20261205"
+        private const val ZIP_REREAD_TRIES_KEY = "zips_reread_20261205_tries"
         /** A folder that had games and lists none is read again after these waits (see scan). */
         val RELIST_WAITS_MS = longArrayOf(1000, 3000)
     }

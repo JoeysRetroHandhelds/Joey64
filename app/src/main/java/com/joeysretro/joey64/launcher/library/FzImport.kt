@@ -256,4 +256,5 @@ object FzImport {
             }
         }
     } catch (e: Exception) { e.javaClass.simpleName.ifEmpty { "error" } }
+    catch (e: OutOfMemoryError) { "OutOfMemoryError" } // a huge state: one failed file, not the end of the import (runCatching caught it before 98ba9f95)
 }

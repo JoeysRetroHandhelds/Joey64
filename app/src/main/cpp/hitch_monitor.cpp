@@ -568,7 +568,12 @@ void frame(bool skip) {
 }
 
 void unmeasured() {
-    if (t_emu) g_winSkip.store(true, std::memory_order_release);
+    // A warm window ends too: the thread is pausing (menu, background), not stuck in its first frames, and the watchdog
+    // watches warm windows even when skipped, so a pause in the first 180 frames logged "HANG while starting" every 5 s
+    // for as long as it lasted (code review 2026-12-05 of f5a6506a).
+    if (!t_emu) return;
+    g_winWarm.store(false, std::memory_order_release);
+    g_winSkip.store(true, std::memory_order_release);
 }
 
 void resumed() {

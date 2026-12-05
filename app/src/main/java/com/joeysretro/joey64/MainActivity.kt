@@ -4677,7 +4677,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!menuOpen && !hotkeyPaused) NativeBridge.pause(false)
         if (started) { reportGameState(loading = false); requestAudioFocus() }
         if (started && speedTry != null && speedDrew) speed?.again()
-        session?.foreground()
+        // Written now, not at the next tick: an end within 5 s of coming back read the old bgSince and was filed as a
+        // background kill with no log excerpt (code review 2026-12-05 of a68a0762).
+        session?.let { s -> s.foreground(); if (started) s.writeOpen() }
         session?.tick(false, NativeBridge.framesRun(), NativeBridge.framesDrawn(), android.os.SystemClock.elapsedRealtime())
         resumed = true
         touch?.setActive(touchActive())
