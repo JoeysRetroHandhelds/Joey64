@@ -98,6 +98,11 @@ Win g_wins[8];
 std::atomic<uint64_t> g_winId{0};
 std::atomic<int64_t> g_winStart{0}, g_winStartCpu{0};
 std::atomic<bool> g_winOpen{false}, g_winSkip{true}, g_hangOpen{false};
+// The open window is one of the first frames (kWarmFrames, or the thread's start before the first frame): not measured
+// for stutters, but a long one is still sampled and logged as "HANG while starting", not counted (report 512,
+// 2026-12-02: a Doom 64 hack stuck before its first frame twice, and its logs had no HANG line or sample to say where).
+std::atomic<bool> g_winWarm{false};
+const double kWarmHangMs = 5000; // a first start's pipeline compiles can hold the first frame for seconds (RG353P 11 s)
 // Held while the watchdog signals the emulation thread and while that thread ends (threadEnd), so it is never
 // signalled once gone.
 std::mutex g_pthMu;
@@ -378,7 +383,8 @@ void watchdog() {
     uint64_t hangId = ~0ull;
     int64_t hangLogAt = 0;
     for (;;) {
-        if (!g_winOpen.load(std::memory_order_acquire) || g_winSkip.load(std::memory_order_acquire)) {
+        const bool warm = g_winWarm.load(std::memory_order_acquire);
+        if (!g_winOpen.load(std::memory_order_acquire) || (g_winSkip.load(std::memory_order_acquire) && !warm)) {
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
             continue;
         }
@@ -387,11 +393,29 @@ void watchdog() {
         static const double slowMs = getenv("N64_HITCH_SLOW_MS") ? atof(getenv("N64_HITCH_SLOW_MS")) : 0;
         double at = displayActive() ? 1.5 * g_frameMs.load() : 0.8 * stutterMs();
         if (slowMs > 0) at = std::min(at, 0.8 * slowMs);
+        if (warm) at = 0.8 * kWarmHangMs;
         if (el < at) {
             std::this_thread::sleep_for(std::chrono::microseconds((long long)std::clamp((at - el) * 1000.0, 1000.0, 10000.0)));
             continue;
         }
         sampleOnce(id);
+        if (warm) {
+            // Logged every 5 s while it lasts, with where the samples were; the window is still a warm one.
+            if (el >= kWarmHangMs && id == g_winId.load(std::memory_order_acquire) && g_winWarm.load(std::memory_order_acquire)) {
+                const int64_t now = monoNs();
+                if (id != hangId || now - hangLogAt >= 5000000000ll) {
+                    hangId = id; hangLogAt = now;
+                    const Samples s = samplesOf(id, false);
+                    char top[420] = "";
+                    int k = 0;
+                    for (int i = 0; i < s.nTop; ++i) k += snprintf(top + k, sizeof top - k, "%s %s (%d)", i ? "," : "", s.top[i].key, s.top[i].n);
+                    LOGI("HANG while starting (frame %llu, not counted): frame open %.0f ms, in %s; %d samples, %d asleep:%s",
+                         (unsigned long long)g_frames, el, kActName[std::min<uint32_t>(g_emu.act.load(), ACT_N - 1)], s.total, s.asleep, top);
+                }
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            continue;
+        }
         // Skipped meanwhile (the game paused just now): not a hang.
         if (el >= g_hangMs && id == g_winId.load(std::memory_order_acquire) && !g_winSkip.load(std::memory_order_acquire)) {
             const int64_t now = monoNs();
@@ -505,6 +529,16 @@ void emuThread(uint64_t (*rdpWaitNs)(), unsigned (*rdpWaits)()) {
         std::thread(watchdog).detach();
     }
     g_on = true;
+    // The thread's start is a warm window too, until the first frame() (a core stuck in its first frame was never seen).
+    {
+        const Snap s = take();
+        g_winStart.store(s.t, std::memory_order_relaxed);
+        g_winStartCpu.store(s.cpuNs, std::memory_order_relaxed);
+        g_winSkip.store(true, std::memory_order_relaxed);
+        g_winWarm.store(true, std::memory_order_relaxed);
+        g_winId.store(g_winId.load(std::memory_order_relaxed) + 1, std::memory_order_release);
+        g_winOpen.store(true, std::memory_order_release);
+    }
     LOGI("monitor: on (stutter: a picture a whole frame late, or a frame of %.0f ms without present timings; hang %.0f ms; PC samples %s)",
          stutterMs(), g_hangMs, g_sigOk ? "on" : "off");
 }
@@ -516,7 +550,8 @@ void rates(double gameFps) {
 void frame(bool skip) {
     if (!t_emu || !g_on.load(std::memory_order_relaxed)) return;
     const Snap s = take();
-    if (++g_frames <= kWarmFrames) skip = true;
+    const bool warm = ++g_frames <= kWarmFrames && !skip; // not when the caller skips it (pause, fast-forward...)
+    if (warm) skip = true;
     if (g_settle > 0) { --g_settle; skip = true; }
     const uint64_t id = g_winId.load(std::memory_order_relaxed);
     const Samples smp = samplesOf(id, true);
@@ -527,6 +562,7 @@ void frame(bool skip) {
     g_winStart.store(s.t, std::memory_order_relaxed);
     g_winStartCpu.store(s.cpuNs, std::memory_order_relaxed);
     g_winSkip.store(skip, std::memory_order_relaxed);
+    g_winWarm.store(warm, std::memory_order_relaxed);
     g_winId.store(id + 1, std::memory_order_release);
     g_winOpen.store(true, std::memory_order_release);
 }
@@ -546,6 +582,7 @@ void threadEnd() {
         std::lock_guard<std::mutex> lk(g_pthMu);
         g_on = false;
         g_winSkip.store(true, std::memory_order_release);
+        g_winWarm.store(false, std::memory_order_release);
         g_winOpen.store(false, std::memory_order_release);
     }
     g_hangOpen = false;
