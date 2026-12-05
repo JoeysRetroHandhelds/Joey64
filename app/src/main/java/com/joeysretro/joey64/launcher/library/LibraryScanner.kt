@@ -61,8 +61,12 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         for (tree in treeUris) {
             coroutineContext.ensureActive()
             // Permission gone, the folder isn't there (card out) or a folder in it couldn't be listed: skipped, its games kept.
+            // Each listing notes its left-out files apart; only the one used counts (0.2.11 audit low: a folder listed
+            // again counted them twice).
+            var listSkips = RomFolders.Skips()
             fun list(): List<com.joeysretro.joey64.launcher.storage.RomFile>? = if (RomFolders.readableNow(context, tree)) {
-                try { val keep = HashSet<String>(); RomFolders.scan(resolver, tree, keep, skips).also { keepUnder += keep } } catch (e: Exception) { JLog.w(TAG, "can't list $tree" + "\n" + Log.getStackTraceString(e)); null }
+                listSkips = RomFolders.Skips()
+                try { val keep = HashSet<String>(); RomFolders.scan(resolver, tree, keep, listSkips).also { keepUnder += keep } } catch (e: Exception) { JLog.w(TAG, "can't list $tree" + "\n" + Log.getStackTraceString(e)); null }
             } else null
             var files = list()
             // A folder that had games and now lists none is read again before they count as gone: the listing of a held,
@@ -75,6 +79,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 files = list()
             }
             if (files == null) { skipped++; continue }
+            skips.files += listSkips.files
+            skips.dirs += listSkips.dirs
             scanned += tree.toString()
             files.mapTo(found) { FoundRom(it.uri.toString(), tree.toString(), it.name, it.size, it.modified) }
         }
