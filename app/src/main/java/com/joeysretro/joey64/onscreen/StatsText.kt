@@ -35,15 +35,19 @@ object StatsText {
     private const val DOT = " · "
 
     private fun f0(v: Double) = String.format(Locale.US, "%.0f", v)
+
+    /** U+2007, a digit's width: pads the corner's numbers so "99%" to "100%" doesn't slide the line (player, 2026-12-05). */
+    const val FIGURE_SPACE = '\u2007'
+    private fun padded(text: String, digits: Int) = text.padStart(digits, FIGURE_SPACE)
     private fun f1(v: Double) = String.format(Locale.US, "%.1f", v)
 
     /** The overlay's rows for [lines], top to bottom, as the approved Full screen shows them. */
     fun rows(s: StatsSample, lines: Set<StatsLine>): List<StatsRow> {
         val out = ArrayList<StatsRow>()
         val top = listOfNotNull(
-            if (StatsLine.Fps in lines) "${f0(s.fps)} FPS" else null,
-            if (StatsLine.Vps in lines) "${f0(s.vps)} VPS" else null,
-            if (StatsLine.Speed in lines) "${f0(s.speed)}%" else null)
+            if (StatsLine.Fps in lines) "${padded(f0(s.fps), 2)} FPS" else null,
+            if (StatsLine.Vps in lines) "${padded(f0(s.vps), 2)} VPS" else null,
+            if (StatsLine.Speed in lines) "${padded(f0(s.speed), 3)}%" else null)
         if (top.isNotEmpty()) out += StatsRow(top.joinToString(DOT))
         if (StatsLine.Graph in lines) {
             if (s.frameMs != null) out += StatsRow("Frame ${f1(s.frameMs)} ms" + (s.slowestMs?.let { DOT + "slowest " + f1(it) } ?: ""), dim = true)

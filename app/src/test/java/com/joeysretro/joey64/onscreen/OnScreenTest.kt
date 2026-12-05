@@ -34,6 +34,10 @@ class OnScreenTest {
     @Test fun simpleIsOneLine() {
         val rows = StatsText.rows(sample, OnScreen(stats = StatsMode.Simple).lines)
         assertEquals(listOf(StatsRow("20 FPS · 100%")), rows)
+        // Under 100% (and FPS under 10) the number is padded with figure spaces, so the line keeps its length.
+        val slow = StatsText.rows(sample.copy(fps = 8.0, speed = 99.0), OnScreen(stats = StatsMode.Simple).lines)
+        assertEquals("\u20078 FPS · \u200799%", slow.single().text)
+        assertEquals(rows.single().text.length, slow.single().text.length)
     }
 
     @Test fun fullAsTheMockup() {

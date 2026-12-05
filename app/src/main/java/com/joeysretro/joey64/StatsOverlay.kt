@@ -211,13 +211,14 @@ private class StatsView(context: Context) : View(context) {
     var side = false
         private set
     private val density = resources.displayMetrics.density
+    // Tabular digits (every digit one width, as the figure-space padding assumes) on fonts that have both kinds.
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); fontFeatureSettings = "tnum"
         setShadowLayer(3 * density, 0f, 0f, Color.BLACK)
     }
     private val dim = Paint(paint).apply { color = DIM; typeface = Typeface.DEFAULT; setShadowLayer(3 * density, 0f, 0f, Color.BLACK) }
     private val sName = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = DIM; typeface = Typeface.DEFAULT }
-    private val sValue = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+    private val sValue = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); fontFeatureSettings = "tnum" }
     private val sHead = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = HEAD; typeface = Typeface.DEFAULT; letterSpacing = 0.03f }
     private val sQuiet = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = DIM; typeface = Typeface.DEFAULT }
     private val panel = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(140, 8, 12, 28) }
@@ -228,6 +229,8 @@ private class StatsView(context: Context) : View(context) {
         pathEffect = DashPathEffect(floatArrayOf(3 * density, 2 * density), 0f)
     }
     private var rows: List<StatsRow> = emptyList()
+    /** The corner's widest text so far for these rows: the panel only grows, so its padding stays even. */
+    private var cornerW = 0f
     private var bars: FloatArray? = null
     private var count = 0
     private var refreshMs = 1000.0 / 60
@@ -235,6 +238,7 @@ private class StatsView(context: Context) : View(context) {
     init { textSp = 13f }
 
     fun set(rows: List<StatsRow>, bars: FloatArray?, count: Int, contentFps: Double, side: Boolean) {
+        if (side != this.side || rows.size != this.rows.size) cornerW = 0f
         val relayout = side != this.side || rows.size != this.rows.size ||
             rows.zip(this.rows).any { (a, b) -> a.text.length != b.text.length || a.value?.length != b.value?.length }
         this.rows = rows; this.bars = bars; this.count = count; this.side = side
@@ -304,8 +308,10 @@ private class StatsView(context: Context) : View(context) {
             if (r.graph) { w = maxOf(w, graphW); h += graphH + 6 * density }
             else { w = maxOf(w, (if (r.dim) dim else paint).measureText(r.text)); h += lineH }
         }
-        // A little spare width so a number growing a digit doesn't move the window each tick.
-        setMeasuredDimension((w + 2 * padH + 12 * density).toInt(), (h + 2 * padV).toInt())
+        // The widest so far, so a number growing a digit doesn't move the window each tick. It was a fixed 12 dp spare,
+        // all of it left of right-aligned text: the left gap looked wider than the right (player, 2026-12-05).
+        cornerW = maxOf(cornerW, w)
+        setMeasuredDimension(kotlin.math.ceil(cornerW + 2 * padH).toInt(), (h + 2 * padV).toInt())
     }
 
     override fun onDraw(canvas: Canvas) {
