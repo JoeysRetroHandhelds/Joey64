@@ -73,7 +73,9 @@ fun FolderBox(place: String, folders: List<String>, modifier: Modifier = Modifie
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // The path gives way when the box is narrow (portrait first run, issue 15: "2 games" wrapped as "2 / gam / es"):
+        // it wraps, and the count at the right end keeps its one line.
+        Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = c.value, modifier = Modifier.size(20.dp))
             val text = buildAnnotatedString {
                 withStyle(SpanStyle(color = c.textDim)) { append(place) }
@@ -84,7 +86,7 @@ fun FolderBox(place: String, folders: List<String>, modifier: Modifier = Modifie
             }
             Text(text, style = JoeyTheme.type.path)
         }
-        if (subs != null) Text(subs, style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 16.dp))
+        if (subs != null) Text(subs, style = JoeyTheme.type.small, color = c.textDim, softWrap = false, maxLines = 1, modifier = Modifier.padding(start = 16.dp))
     }
 }
 
