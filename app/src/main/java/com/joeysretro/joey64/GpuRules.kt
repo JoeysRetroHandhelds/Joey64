@@ -18,8 +18,13 @@ object GpuRules {
         } + if (name.isNotEmpty()) " [$name]" else ""
     }
 
-    /** Qualcomm's marketing names in the Vulkan name, to a model (README item 38: "Adreno (TM) A12" is a 613). */
-    private val MARKETING = mapOf("A12" to 613)
+    /**
+     * Qualcomm's marketing names in the Vulkan name, to a model (README item 38: "Adreno (TM) A12" is a 613). A32 is the
+     * Snapdragon G3x Gen 2's (SG8275): chip 0x43050a00, Mesa's FDA32 in the 740 family (report 774, AYANEO Pocket S:
+     * Pokemon Snap at 59.4 fps on Turnip Gen8, 2026-12-05). The G2 Gen 2's "Adreno 22" (A22, report 924) is left
+     * unknown until its generation is: Turnip Gen8 as for any Adreno without a model.
+     */
+    private val MARKETING = mapOf("A12" to 613, "A32" to 740)
 
     /**
      * vendorId: the Vulkan vendor (0x5143 Qualcomm, 0x13B5 Arm, 0 not known); vkName: the Vulkan device name; kgslModel:
