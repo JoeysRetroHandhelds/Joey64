@@ -12,6 +12,7 @@
 #include <android/log.h>
 #include <android/api-level.h>
 #include <sys/mman.h>
+#include <sys/auxv.h>
 #include "elf_soname_patcher.h"
 #include "android_linker_ns.h"
 
@@ -20,9 +21,19 @@ static loader_android_create_namespace_t loader_android_create_namespace;
 
 static bool lib_loaded;
 
+static void resolve_linker_symbols();
 
 /* Public API */
+// Joey64 (2026-12-05): the linker's symbols are found on the first call here, not in a library constructor. The
+// constructor ran whenever libjoey64host loaded, on every device, and on the Android 17 beta it killed the app at
+// start (SIGILL in libdl, GameNative PR 2520 found it in their copy of this file). Every user of this code calls
+// this first: adrenotools_open_libvulkan and the hook library (hook_impl.cpp).
 bool linkernsbypass_load_status() {
+    static const bool resolved{[]() {
+        resolve_linker_symbols();
+        return true;
+    }()};
+    (void)resolved;
     return lib_loaded;
 }
 
@@ -125,8 +136,17 @@ static void *align_ptr(void *ptr) {
     return reinterpret_cast<void *>(reinterpret_cast<uintptr_t>(ptr) & ~(getpagesize() - 1));
 }
 
+#ifndef HWCAP2_BTI
+    #define HWCAP2_BTI (1 << 17)
+#endif
+
+// The instructions an indirect call may land on in a BTI-guarded page: BTI c, BTI jc, PACIASP, PACIBSP
+static bool bti_call_target(uint32_t instr) {
+    return instr == 0xd503245f || instr == 0xd50324df || instr == 0xd503233f || instr == 0xd503237f;
+}
+
 /* Private */
-__attribute__((constructor)) static void resolve_linker_symbols() {
+static void resolve_linker_symbols() {
     using loader_dlopen_t = void *(*)(const char *, int, const void *);
 
     if (android_get_device_api_level() < 28)
@@ -152,15 +172,28 @@ __attribute__((constructor)) static void resolve_linker_symbols() {
         mprotect(align_ptr(reinterpret_cast<void *>(&dlopen)), getpagesize(), PROT_WRITE | PROT_READ | PROT_EXEC);
 
         // dlopen is just a wrapper for __loader_dlopen that passes the return address as the third arg hence we can just walk it to find __loader_dlopen
+        // A wrapper that no longer looks like that (no BL in its first 32 instructions): give up rather than walk on
         auto blInstr{reinterpret_cast<BranchLinked *>(&dlopen)};
-        while (!blInstr->Verify())
-            blInstr++;
+        for (int i{}; !blInstr->Verify(); i++, blInstr++)
+            if (i == 32)
+                return static_cast<loader_dlopen_t>(nullptr);
 
         return reinterpret_cast<loader_dlopen_t>(blInstr + blInstr->offset);
     }()};
+    if (!loader_dlopen)
+        return;
 
-    // Protect the loader_dlopen function to remove the BTI attribute (since this is an internal function that isn't intended to be jumped indirectly to)
-    mprotect(align_ptr(reinterpret_cast<void *>(&loader_dlopen)), getpagesize(), PROT_WRITE | PROT_READ | PROT_EXEC);
+    // Protect the loader_dlopen function's own page to remove the BTI attribute (since this is an internal function that
+    // isn't intended to be jumped indirectly to). Joey64: this took &loader_dlopen, the local variable's address, so the
+    // function's page kept BTI, and the call below faulted wherever __loader_dlopen sits on another page than dlopen.
+    auto targetPage{align_ptr(reinterpret_cast<void *>(loader_dlopen))};
+    bool unguarded{mprotect(targetPage, getpagesize(), PROT_WRITE | PROT_READ | PROT_EXEC) == 0 ||
+                   mprotect(targetPage, getpagesize(), PROT_READ | PROT_EXEC) == 0};
+
+    // A page that couldn't be changed is only safe to call into without BTI, or at a landing pad
+    if (!unguarded && (getauxval(AT_HWCAP2) & HWCAP2_BTI) &&
+        !bti_call_target(*reinterpret_cast<const uint32_t *>(loader_dlopen)))
+        return; // lib_loaded stays false: adrenotools_open_libvulkan returns null, the app uses the system driver
 
     // Passing dlopen as a caller address tricks the linker into using the internal unrestricted namespace letting us access libraries that are normally forbidden in the classloader namespace imposed on apps
     auto ldHandle{loader_dlopen("ld-android.so", RTLD_LAZY, reinterpret_cast<void *>(&dlopen))};
