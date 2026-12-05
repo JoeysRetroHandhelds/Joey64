@@ -976,9 +976,13 @@ void traceFrame(double audioWaitMs) {
         a.clear(); w.clear(); s.clear(); u.clear(); n = 0;
     }
 }
-// Taps are held for kMinPressPolls polls: some games (Pokemon Snap's tutorial) ignore a press
-// that is visible for a single frame.
-constexpr int kMinPressPolls = 4;
+// A tap the poll never saw down (pressed and let go between two polls: adb's key presses, a touch tap) is held for
+// kMinTapPolls polls: some games (Pokemon Snap's tutorial) ignore a press that is visible for a single frame. A press
+// the poll sees down is held for at least g_minPressPolls and then follows the button: a hold of 4 for every press made
+// a quick tap of jump a full hop in Smash Remix (player, 2026-12-05: short hops need jump let go within the jump squat).
+// N64_MIN_PRESS=<polls> sets g_minPressPolls (dev, 1-4; read at game start, readPressScript).
+constexpr int kMinTapPolls = 4;
+int g_minPressPolls = 2;
 int g_tapHold[kPorts][16] = {};
 // Presses taken back (a closing lid's touch, LidTouch): bits whose tap hold ends at the next poll.
 std::atomic<int> g_tapForget[kPorts] = {};
@@ -1004,6 +1008,8 @@ static bool g_logPresses = false;
 static int g_lastPressLogged = -1;
 static std::vector<std::pair<uint32_t, int>> g_pressScript;
 static void readPressScript() {
+    if (const char* m = getenv("N64_MIN_PRESS")) { const int n = atoi(m); if (n >= 1 && n <= 4) g_minPressPolls = n; }
+    LOGI("input: presses held at least %d polls, taps let go before a poll %d", g_minPressPolls, kMinTapPolls);
     g_logPresses = getenv("N64_LOG_PRESSES") && getenv("N64_LOG_PRESSES")[0] == '1';
     g_pressScript.clear();
     if (const char* s = getenv("N64_PRESS_SCRIPT")) {
@@ -1021,12 +1027,15 @@ void sampleButtons() {
     for (int p = 0; p < kPorts; ++p) {
         int taps = g_tapped[p].exchange(0), held = 0;
         const int forget = g_tapForget[p].exchange(0);
+        const int down = g_buttons[p].load();
         for (int i = 0; i < 16; ++i) {
-            if (taps & (1 << i)) g_tapHold[p][i] = kMinPressPolls;
+            // Pressed since the last poll: still down, it shows as long as it's held (at least g_minPressPolls);
+            // already let go, it shows for kMinTapPolls.
+            if (taps & (1 << i)) g_tapHold[p][i] = (down & (1 << i)) ? g_minPressPolls : kMinTapPolls;
             if (forget & (1 << i)) g_tapHold[p][i] = 0;
             if (g_tapHold[p][i] > 0) { --g_tapHold[p][i]; held |= 1 << i; }
         }
-        g_polledButtons[p] = g_buttons[p].load() | held | (p == 0 ? g_probeMask : 0);
+        g_polledButtons[p] = down | held | (p == 0 ? g_probeMask : 0);
         // Turbo: pressed for the first half of each beat, let go for the second (10 a second: 3 polls each).
         const int t = g_turboOn.load() ? g_turboMask[p].load() : 0;
         if (t & g_polledButtons[p]) {
