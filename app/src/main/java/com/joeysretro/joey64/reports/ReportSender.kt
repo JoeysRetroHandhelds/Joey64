@@ -442,6 +442,10 @@ object ReportSender {
             }
             // Why the game screen never closed, as Android recorded it (it was "crash" or "quit" before 2026-11-14).
             o.put("ended", exit?.ended ?: "gone")
+            // How long it had been in the background when Android ended it (SessionTracker.background).
+            val bgSince = o.optLong("bgSince", 0)
+            o.remove("bgSince")
+            if (bgSince > 0 && exit != null && exit.timestamp >= bgSince) o.put("bgSeconds", (exit.timestamp - bgSince) / 1000)
             if (SessionTracker.keep(o.optLong("seconds"), o.optLong("frames", Long.MAX_VALUE))) ReportFiles.write(File(ReportFiles.pending(ctx), "${f.lastModified()}-$pid.json"), o.toString())
             f.delete()
         }

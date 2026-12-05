@@ -73,6 +73,13 @@ class ReportsTest {
         assertEquals("0.2.11", ReportJson.session(JSONObject(stored.toString()).put("appVersion", "0.2.11"), null)!!.getString("appVersion"))
         assertFalse(ReportJson.session(JSONObject(stored.toString()).put("appVersion", "0.2 beta/x"), null)!!.has("appVersion"))
         assertFalse(s.has("appVersion"))
+        // how long it had been in the background when Android ended it; a kill a minute or more in is no problem in play
+        val bg = ReportJson.session(JSONObject(stored.toString()).put("bgSeconds", 7200).put("ended", "killed"), null)!!
+        assertEquals(7200L, bg.getLong("bgSeconds"))
+        assertTrue(ReportJson.endedInBackground(bg))
+        assertFalse(ReportJson.wantsLog(bg, false))
+        assertFalse(ReportJson.endedInBackground(JSONObject(bg.toString()).put("bgSeconds", 5)))
+        assertFalse(ReportJson.endedInBackground(JSONObject(bg.toString()).put("ended", "crash")))
     }
 
     @Test fun sessionWithABadMd5IsDropped() {

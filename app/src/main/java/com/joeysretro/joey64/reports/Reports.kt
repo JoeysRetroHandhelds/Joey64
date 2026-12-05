@@ -170,6 +170,15 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
     /** A fixed field that can change while playing (cheats turned on in the pause menu). */
     @Synchronized fun put(key: String, value: Any) { base.put(key, value) }
 
+    /**
+     * When the game screen went to the background (wall clock ms), 0 while in front: a process Android ends there
+     * ([ReportSender] sweepOpen) is sent with how long it had been in the background (bgSeconds), not as a problem in
+     * play (reports 909 and 1102, 2026-12-05: a Thor in the background two hours before the kill).
+     */
+    private var bgSince = 0L
+    @Synchronized fun background(now: Long) { bgSince = now }
+    @Synchronized fun foreground() { bgSince = 0L }
+
     /** The session as sent, ended by "quit" or "crash"; the gpu and driver stay in it for the sender. */
     @Synchronized fun event(ended: String): JSONObject = JSONObject(base.toString()).apply {
         put("type", "session")
@@ -182,6 +191,7 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
         put("frames", allDrawn)
         stats?.let { putNative(this, it) }
         put("ended", ended)
+        if (bgSince > 0) put("bgSince", bgSince)
     }
 
     private var done = false
@@ -304,6 +314,7 @@ object ReportJson {
             stored.optString("logId").takeIf { Regex("[0-9a-f]{32}").matches(it) }?.let { put("logId", it) }
             // Added 2026-12-05 (server migrations/0013-session-app.sql): the version the play ran on, not the sender's.
             stored.optString("appVersion").takeIf { Regex("[0-9A-Za-z.+-]{1,32}").matches(it) }?.let { put("appVersion", it) }
+            if (stored.has("bgSeconds")) stored.optLong("bgSeconds", -1).takeIf { it >= 0 }?.let { put("bgSeconds", it.coerceAtMost(30L * 24 * 3600)) }
         }
     }
 
@@ -318,6 +329,13 @@ object ReportJson {
     /** Endings that send the log excerpt with the session. */
     val PROBLEM_ENDED = setOf("stuck", "crash", "anr", "killed", "signal", "gone")
 
+    /** Endings Android gives a process it ends; one a minute or more into the background isn't a problem in play. */
+    val BACKGROUND_ENDED = setOf("killed", "signal", "gone")
+    const val BACKGROUND_S = 60L
+
+    /** Android ended it in the background, [BACKGROUND_S] or more after the game screen left the front. */
+    fun endedInBackground(o: JSONObject): Boolean = o.optString("ended") in BACKGROUND_ENDED && o.optLong("bgSeconds", -1) >= BACKGROUND_S
+
     /** Slow frames (over 33 ms, libretro_host noteFrameTime) that make a session one with dips: it sends the log excerpt. */
     const val DIP_FRAMES = 10L
 
@@ -327,7 +345,7 @@ object ReportJson {
      * came with nothing to read), or any session in a testing build.
      */
     fun wantsLog(o: JSONObject, testing: Boolean): Boolean =
-        testing || o.optString("ended") in PROBLEM_ENDED || o.has("netplay") || o.optLong("slowFrames", 0) >= DIP_FRAMES ||
+        testing || (o.optString("ended") in PROBLEM_ENDED && !endedInBackground(o)) || o.has("netplay") || o.optLong("slowFrames", 0) >= DIP_FRAMES ||
             (o.has("frames") && o.optLong("frames") < SessionTracker.BOOT_FRAMES)
 
     /** The log field's most characters as the server takes it (validate.js: 16,000). */

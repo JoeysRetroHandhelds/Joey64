@@ -61,7 +61,8 @@ CREATE TABLE IF NOT EXISTS sessions (
   log_id          TEXT,      -- the app's id for the session's whole log (32 hex; migrations/0008-session-logs.sql)
   log_bytes       INTEGER,   -- that log's gzipped size, once POST /v1/log took it (src/logs.js); NULL: not here (yet)
   log_key         TEXT,      -- its R2 key in the bucket joey64-logs
-  app_version     TEXT       -- the app version the play ran on (reports.app is the sender's; migrations/0013-session-app.sql)
+  app_version     TEXT,      -- the app version the play ran on (reports.app is the sender's; migrations/0013-session-app.sql)
+  bg_seconds      INTEGER    -- seconds in the background when Android ended the process (migrations/0014-session-background.sql)
 );
 CREATE INDEX IF NOT EXISTS sessions_md5 ON sessions (md5);
 CREATE INDEX IF NOT EXISTS sessions_log_id ON sessions (log_id);

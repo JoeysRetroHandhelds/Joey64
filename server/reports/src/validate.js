@@ -142,6 +142,8 @@ function event(e) {
         // Added 2026-12-05 (migrations/0013-session-app.sql): the app version the play ran on (the report's app is the
         // sender's: a play sent after an update counted as the new version).
         app_version: str(e.appVersion, "appVersion", 32),
+        // Added 2026-12-05 (migrations/0014-session-background.sql): seconds in the background when Android ended it.
+        bg_seconds: num(e.bgSeconds, "bgSeconds", 0, 30 * 24 * 3600, { int: true }),
       };
     case "nocover":
     case "replaced":

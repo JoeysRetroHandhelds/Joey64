@@ -4651,6 +4651,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         held?.hide()
         if (mine && started && speed != null) { speedLast = null; speedFlush(false); speed?.ended() }
         if (!mine || isFinishing || quitting || !started) return
+        session?.let { s -> s.background(System.currentTimeMillis()); s.writeOpen() }
         val st = states ?: return
         if (recoveryEveryMs > 0 && !startLoadFailed && !roomPlay) stateHandler.post {
             if (st.saveRecovery()) JLog.i(TAG, "recovery state: written on going to the background")
@@ -4663,6 +4664,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!menuOpen && !hotkeyPaused) NativeBridge.pause(false)
         if (started) { reportGameState(loading = false); requestAudioFocus() }
         if (started && speedTry != null && speedDrew) speed?.again()
+        session?.foreground()
         session?.tick(false, NativeBridge.framesRun(), NativeBridge.framesDrawn(), android.os.SystemClock.elapsedRealtime())
         resumed = true
         touch?.setActive(touchActive())

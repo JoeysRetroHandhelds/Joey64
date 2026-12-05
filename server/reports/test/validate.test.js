@@ -50,6 +50,16 @@ test("an older app's session, without the details, is taken", () => {
   assert.equal(r.events[0].work_ms, null);
   assert.equal(r.events[0].driver_id, null);
   assert.equal(r.events[0].app_version, null);
+  assert.equal(r.events[0].bg_seconds, null);
+});
+
+test("a session ended in the background keeps how long it had been there", () => {
+  const b = good();
+  b.events[0].ended = "killed";
+  b.events[0].bgSeconds = 7200;
+  assert.equal(validate(b).events[0].bg_seconds, 7200);
+  b.events[0].bgSeconds = -1;
+  assert.throws(() => validate(b), Invalid);
 });
 
 test("a session keeps the app version it was played on", () => {
