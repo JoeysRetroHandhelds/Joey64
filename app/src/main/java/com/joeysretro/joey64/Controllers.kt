@@ -75,6 +75,12 @@ object Controllers {
         return toggleValue == t.second
     }
 
+    /** Whether [dev] is a built-in pad in its Xbox position now, whose codes [faceKey] turns back (names: InputNames.key). */
+    fun xboxLetters(dev: InputDevice?): Boolean {
+        val p = profile(dev)
+        return p.xboxPosition || (p.toggle != null && toggleXbox(p))
+    }
+
     /** [keyCode] from [dev] as its toggle's Nintendo position sends it: A/B and X/Y swapped back in the Xbox position. */
     fun faceKey(dev: InputDevice?, keyCode: Int): Int {
         val p = profile(dev)

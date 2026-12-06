@@ -430,6 +430,13 @@ class ControlsTest {
         assertEquals("X (left)", InputNames.key(KeyEvent.KEYCODE_BUTTON_X, AutoMap.FaceCodes.POSITION))
         assertEquals("A (right)", InputNames.key(KeyEvent.KEYCODE_BUTTON_A, AutoMap.FaceCodes.NINTENDO_LABELS))
         assertEquals("Button 7", InputNames.key(KeyEvent.KEYCODE_BUTTON_7, null))
+        // issue #17: a built-in pad in its Xbox position (codes kept as the Nintendo position's) names its Xbox letters
+        assertEquals("A (bottom)", InputNames.key(KeyEvent.KEYCODE_BUTTON_B, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
+        assertEquals("B (right)", InputNames.key(KeyEvent.KEYCODE_BUTTON_A, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
+        assertEquals("X (left)", InputNames.key(KeyEvent.KEYCODE_BUTTON_Y, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
+        assertEquals("Y (top)", InputNames.key(KeyEvent.KEYCODE_BUTTON_X, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
+        assertEquals("L1", InputNames.key(KeyEvent.KEYCODE_BUTTON_L1, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
+        assertEquals("A or R2", InputNames.list(listOf(PadInput.Key(KeyEvent.KEYCODE_BUTTON_B), PadInput.Key(KeyEvent.KEYCODE_BUTTON_R2)), null, xbox = true))
         assertEquals("R stick ←", InputNames.of(PadInput.Axis(MotionEvent.AXIS_Z, false), null))
         assertEquals("Not set", InputNames.of(null, null))
         assertNotNull(InputNames.group(ControlsSet.defaults().players[0], N64Button.C))

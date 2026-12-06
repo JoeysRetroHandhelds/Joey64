@@ -13,10 +13,10 @@ object InputNames {
     const val NOT_SET = "Not set"
 
     /** [c]: the pad's C buttons by input ([cNames]); those read "C ↑" rather than "R stick ↑". */
-    fun of(input: PadInput?, face: AutoMap.FaceCodes?, c: Map<PadInput, N64Button>? = null): String = when (input) {
+    fun of(input: PadInput?, face: AutoMap.FaceCodes?, c: Map<PadInput, N64Button>? = null, xbox: Boolean = false): String = when (input) {
         null -> NOT_SET
         else -> c?.get(input)?.let { cName(it) } ?: when (input) {
-            is PadInput.Key -> key(input.code, face)
+            is PadInput.Key -> key(input.code, face, xbox)
             is PadInput.Axis -> axis(input)
         }
     }
@@ -36,7 +36,13 @@ object InputNames {
         N64Button.CUp -> "↑"; N64Button.CDown -> "↓"; N64Button.CLeft -> "←"; else -> "→"
     }
 
-    fun key(code: Int, face: AutoMap.FaceCodes?): String {
+    /**
+     * [xbox]: the pad is a built-in one in its Xbox position (Controllers.xboxLetters). Its presses are kept as the
+     * Nintendo position's codes (Controllers.faceKey), so B is the bottom button; named by the letters its Xbox
+     * position uses there instead (bottom A, right B, left X, top Y), as the device's own mode names them (Joey64
+     * issue #17, Odin 2 Portal: the page said B for the bottom button with the device set to Xbox).
+     */
+    fun key(code: Int, face: AutoMap.FaceCodes?, xbox: Boolean = false): String {
         val where = when (face) {
             AutoMap.FaceCodes.POSITION -> mapOf(KeyEvent.KEYCODE_BUTTON_A to "bottom", KeyEvent.KEYCODE_BUTTON_B to "right",
                 KeyEvent.KEYCODE_BUTTON_X to "left", KeyEvent.KEYCODE_BUTTON_Y to "top")
@@ -45,8 +51,8 @@ object InputNames {
             null -> emptyMap()
         }
         val name = when (code) {
-            KeyEvent.KEYCODE_BUTTON_A -> "A"; KeyEvent.KEYCODE_BUTTON_B -> "B"
-            KeyEvent.KEYCODE_BUTTON_X -> "X"; KeyEvent.KEYCODE_BUTTON_Y -> "Y"
+            KeyEvent.KEYCODE_BUTTON_A -> if (xbox) "B" else "A"; KeyEvent.KEYCODE_BUTTON_B -> if (xbox) "A" else "B"
+            KeyEvent.KEYCODE_BUTTON_X -> if (xbox) "Y" else "X"; KeyEvent.KEYCODE_BUTTON_Y -> if (xbox) "X" else "Y"
             KeyEvent.KEYCODE_BUTTON_C -> "C"; KeyEvent.KEYCODE_BUTTON_Z -> "Z"
             KeyEvent.KEYCODE_BUTTON_L1 -> "L1"; KeyEvent.KEYCODE_BUTTON_R1 -> "R1"
             KeyEvent.KEYCODE_BUTTON_L2 -> "L2"; KeyEvent.KEYCODE_BUTTON_R2 -> "R2"
@@ -74,8 +80,8 @@ object InputNames {
      * Everything that presses one N64 button, as its row says it: "A", "A or R2", "A, R2 or Y", "A or 3 more" (approved
      * multimap mockup; "or", Joey 2026-11-17: "+" is a hotkey's or Hold for C buttons' press-together).
      */
-    fun list(inputs: List<PadInput>, face: AutoMap.FaceCodes?, c: Map<PadInput, N64Button>? = null): String {
-        val n = inputs.map { of(it, face, c) }
+    fun list(inputs: List<PadInput>, face: AutoMap.FaceCodes?, c: Map<PadInput, N64Button>? = null, xbox: Boolean = false): String {
+        val n = inputs.map { of(it, face, c, xbox) }
         return when (n.size) {
             0 -> NOT_SET
             1 -> n[0]

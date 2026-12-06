@@ -279,6 +279,9 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     val setup = shown.players[player]
     val dev = remember(setup.device, pads) { PadDevices.deviceFor(setup.device) }
     val face = remember(dev) { faceFor(dev) }
+    // A built-in pad in its Xbox position: its face buttons named by its Xbox letters (issue #17); read each time, as a
+    // device setting flips it without the pad changing (Retroid Flip, RG477M).
+    val xbox = com.joeysretro.joey64.Controllers.xboxLetters(dev)
     // N64-shaped pads: their C buttons read "C ↑", not "R stick ↑" (5g option A, Joey 2026-11-28).
     val cn = remember(dev) { dev?.let { InputNames.cNames(PadDevices.layouts(it).firstOrNull()) } }
     // No sticks on this device's own pad (approved stickless mockup 2026-11-13).
@@ -437,7 +440,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             }
             // One list with the panel beside it (approved 2026-11-11): the focused row's help, and the choices of
             // Stick, Pak and Rumble on.
-            val (ctlTitle, ctlHelp) = controlsRowHelp(focused, setup, face, cn, off, stickless, wide = panel.isWide)
+            val (ctlTitle, ctlHelp) = controlsRowHelp(focused, setup, face, cn, xbox, off, stickless, wide = panel.isWide)
             val focusedButton = N64Button.entries.firstOrNull { it.name == focused }
             val ctlInfo = when {
                 off -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp)
@@ -454,7 +457,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                         ons.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, if (!motor && it == RumbleOn.Controller) "Its own motor" else it.detail,
                             it == setup.rumbleOn) }) { i -> edit { editor.set(player, setup.copy(rumbleOn = ons[i])) } }
                 }
-                focusedButton != null -> inputsInfo(focusedButton, setup, face, cn, ctlTitle, ctlHelp) { slot ->
+                focusedButton != null -> inputsInfo(focusedButton, setup, face, cn, xbox, ctlTitle, ctlHelp) { slot ->
                     popup = Popup.Remap(Target.Button(focusedButton, slot)) }
                 else -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp)
             }
@@ -465,7 +468,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 JoeyRow("Controller", Modifier.initialFocus(focused == "Controller"), value = deviceName(setup.device) + (if (stickless) " · no sticks" else "") + "  ›", sideways = true,
                     onFocused = { if (it) focused = "Controller" }) { popup = Popup.Controller }
                 SectionLabel("Buttons")
-                for (b in N64Button.BUTTONS) BindingRow(b, b.label, setup, face, cn, off, b.name in changed, { focused = it }) { onButton(b) }
+                for (b in N64Button.BUTTONS) BindingRow(b, b.label, setup, face, cn, xbox, off, b.name in changed, { focused = it }) { onButton(b) }
                 SectionLabel("D-pad and C buttons")
                 for ((key, label, dirs) in listOf(Triple(DPAD, "D-pad", N64Button.DPAD), Triple(CGROUP, "C buttons", N64Button.C))) {
                     // The D-pad moves the stick: its row is greyed (approved stickless mockup 2026-11-13, screen 2).
@@ -484,7 +487,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     if (expanded && key == CGROUP) JoeyRow("Hold for C buttons", Modifier.padding(start = 16.dp),
                         value = (setup.cHold?.let { InputNames.key(it.code, null) } ?: "None") + "  ›", enabled = !off, sideways = true,
                         dot = "CHold" in changed, onFocused = { if (it) focused = "CHold" }) { if (!panel.enter()) popup = Popup.CHold }
-                    if (expanded) for (b in dirs) BindingRow(b, arrow(b) + " " + b.label, setup, face, cn, off, b.name in changed, { focused = it }, indent = true,
+                    if (expanded) for (b in dirs) BindingRow(b, arrow(b) + " " + b.label, setup, face, cn, xbox, off, b.name in changed, { focused = it }, indent = true,
                         prefix = hold?.let { InputNames.key(it.code, null) + " + " } ?: "") {
                         onButton(b)
                     }
@@ -573,7 +576,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             edit { editor.autoMap(player, mapped) }
             close()
         }
-        is Popup.Remap -> RemapPopup(p.target, setup, editor, face, cn) { input, keyCode ->
+        is Popup.Remap -> RemapPopup(p.target, setup, editor, face, cn, xbox) { input, keyCode ->
             if (input != null || keyCode != null) edit {
                 when (val t = p.target) {
                     is Target.Button -> editor.set(player, when {
@@ -589,7 +592,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             }
             popup = p.back
         }
-        is Popup.Inputs -> InputsPopup(p.b, setup, face, cn, close, onPick = { slot -> popup = Popup.Remap(Target.Button(p.b, slot), p) }) { i ->
+        is Popup.Inputs -> InputsPopup(p.b, setup, face, cn, xbox, close, onPick = { slot -> popup = Popup.Remap(Target.Button(p.b, slot), p) }) { i ->
             edit { editor.set(player, setup.withRemoved(p.b, i)) }
         }
         is Popup.Hotkey -> HotkeyPopup(p.action, editor, version, p.row, close, player1 = editor.shown.players[0],
@@ -681,7 +684,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             onPickGame = { popup = Popup.PickGame }, onRemoved = { save -> edit { editor.removeGame(save) } })
         Popup.PickGame -> PickGamePopup("Its controls start as a copy of global.", { popup = Popup.Games }) { save, title -> target = save; targetTitle = title; close() }
         Popup.Diagram -> JoeyDialog(onDismiss = close, hints = listOf(Hint("B", "Close")), width = 760.dp) {
-            ControllerDiagram(player, deviceName(setup.device), setup, face, cn)
+            ControllerDiagram(player, deviceName(setup.device), setup, face, cn, xbox)
         }
         Popup.CHold -> ChoicePopup("Hold for C buttons", "Hold it, then the face buttons press the C buttons.", holdChoices(setup), close) { i ->
             if (i == HOLD_PRESS) popup = Popup.Remap(Target.CHold) else { edit { editor.set(player, withHold(setup, HOLD_KEYS[i], face)) }; close() }
@@ -765,12 +768,12 @@ private val EXTRA_ROWS = setOf("Tap", "Turbo", "Macros")
 private fun macrosValue(n: Int) = when (n) { 0 -> "None"; 1 -> "1 macro"; else -> "$n macros" }
 
 /** The player page's panel title and help for the focused row (approved list + panel, 2026-11-11). */
-private fun controlsRowHelp(row: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, off: Boolean, stickless: Boolean = false,
+private fun controlsRowHelp(row: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, off: Boolean, stickless: Boolean = false,
                             wide: Boolean = true): Pair<String, String> {
     if (off) return "No controller" to "This player has no controller. Pick one in Controller to set their buttons."
     N64Button.entries.firstOrNull { it.name == row }?.let { b ->
         // Titled as the popups are, "C up" / "D-pad up", not the row's bare "Up" (5g, Joey 2026-11-28).
-        return buttonName(b) to "What presses the N64's ${buttonName(b)}: ${InputNames.list(setup.inputs(b), face, cn)}. " +
+        return buttonName(b) to "What presses the N64's ${buttonName(b)}: ${InputNames.list(setup.inputs(b), face, cn, xbox)}. " +
             if (wide) "A changes it to one button, ▶ adds more, X clears it." else "A opens the list, X clears it."
     }
     val hold = setup.cHold?.let { InputNames.key(it.code, null) }
@@ -803,9 +806,9 @@ private fun controlsRowHelp(row: String, setup: PlayerSetup, face: AutoMap.FaceC
 }
 
 @Composable
-private fun BindingRow(b: N64Button, label: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, off: Boolean, changed: Boolean,
+private fun BindingRow(b: N64Button, label: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, off: Boolean, changed: Boolean,
                       onFocused: (String) -> Unit, indent: Boolean = false, prefix: String = "", onClick: () -> Unit) {
-    JoeyRow(label, Modifier.padding(start = if (indent) 16.dp else 0.dp), value = prefix + InputNames.list(setup.inputs(b), face, cn),
+    JoeyRow(label, Modifier.padding(start = if (indent) 16.dp else 0.dp), value = prefix + InputNames.list(setup.inputs(b), face, cn, xbox),
         enabled = !off, sideways = true, dot = changed,
         onFocused = { if (it) onFocused(b.name) }, onClick = onClick)
 }
@@ -814,12 +817,12 @@ private fun BindingRow(b: N64Button, label: String, setup: PlayerSetup, face: Au
  * A button row's panel (approved multimap mockup A1/A2): what presses it, each one A to change and X to remove, then
  * Add a button (greyed at [PlayerSetup.MAX_INPUTS]). ▶ goes in, landing on Add a button.
  */
-private fun inputsInfo(b: N64Button, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, title: String, help: String,
+private fun inputsInfo(b: N64Button, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, title: String, help: String,
                        onSlot: (Int) -> Unit): com.joeysretro.joey64.launcher.components.PanelInfo {
     val ins = setup.inputs(b)
     val full = ins.size >= PlayerSetup.MAX_INPUTS
     val head = "Presses the N64's ${buttonName(b)}"
-    val choices = ins.mapIndexed { i, x -> com.joeysretro.joey64.launcher.components.PanelChoice(InputNames.of(x, face, cn), section = if (i == 0) head else null) } +
+    val choices = ins.mapIndexed { i, x -> com.joeysretro.joey64.launcher.components.PanelChoice(InputNames.of(x, face, cn, xbox), section = if (i == 0) head else null) } +
         com.joeysretro.joey64.launcher.components.PanelChoice("+ Add a button",
             if (full) "Up to ${PlayerSetup.MAX_INPUTS} on one button" else "Another button that presses ${buttonName(b)} too",
             enabled = !full, section = if (ins.isEmpty()) head else null)
@@ -832,7 +835,7 @@ private fun inputsInfo(b: N64Button, setup: PlayerSetup, face: AutoMap.FaceCodes
 
 /** Narrow screens: a button's list as a card (approved multimap mockup B1). */
 @Composable
-private fun InputsPopup(b: N64Button, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, onDismiss: () -> Unit, onPick: (Int) -> Unit,
+private fun InputsPopup(b: N64Button, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, onDismiss: () -> Unit, onPick: (Int) -> Unit,
                         onRemove: (Int) -> Unit) {
     val ins = setup.inputs(b)
     val full = ins.size >= PlayerSetup.MAX_INPUTS
@@ -844,7 +847,7 @@ private fun InputsPopup(b: N64Button, setup: PlayerSetup, face: AutoMap.FaceCode
         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
             PopupTitle(buttonName(b), "What presses the N64's ${buttonName(b)}")
             ins.forEachIndexed { i, x ->
-                JoeyRow(InputNames.of(x, face, cn), Modifier.initialFocus(full && i == 0), onFocused = { if (it) focused = i }) { onPick(i) }
+                JoeyRow(InputNames.of(x, face, cn, xbox), Modifier.initialFocus(full && i == 0), onFocused = { if (it) focused = i }) { onPick(i) }
             }
             JoeyRow("+ Add a button", Modifier.initialFocus(!full), enabled = !full,
                 detail = if (full) "Up to ${PlayerSetup.MAX_INPUTS} on one button" else "Another button that presses ${buttonName(b)} too",
@@ -1449,7 +1452,7 @@ private fun OnePressPopup(name: String, onResult: (Int?) -> Unit) {
 
 /** Mockups 5 and 7: press the button to use; the bar runs out in 5 s and the row keeps what it had. Any button counts, even B. */
 @Composable
-private fun RemapPopup(target: Target, setup: PlayerSetup, editor: ControlsEditor, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, onResult: (PadInput?, Int?) -> Unit) {
+private fun RemapPopup(target: Target, setup: PlayerSetup, editor: ControlsEditor, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, onResult: (PadInput?, Int?) -> Unit) {
     var done by remember { mutableStateOf(false) }
     fun finish(input: PadInput?, code: Int?) { if (!done) { done = true; onResult(input, code) } }
     var refused by remember { mutableStateOf(false) }
@@ -1458,7 +1461,7 @@ private fun RemapPopup(target: Target, setup: PlayerSetup, editor: ControlsEdito
         is Target.Button -> {
             val name = buttonName(target.b)
             val ins = setup.inputs(target.b)
-            val names = ins.map { InputNames.of(it, face, cn) }
+            val names = ins.map { InputNames.of(it, face, cn, xbox) }
             when (val slot = target.slot) {
                 // Add a button (approved multimap mockup 3): "Adds it: A and R2 stay".
                 ADD -> Triple(name, "Press another button.", when (names.size) {
@@ -1467,7 +1470,7 @@ private fun RemapPopup(target: Target, setup: PlayerSetup, editor: ControlsEdito
                     else -> "Adds it: ${names.dropLast(1).joinToString(", ")} and ${names.last()} stay."
                 })
                 null -> Triple(name, "Press a button.", if (ins.isEmpty()) "Stays not set if you don't press anything."
-                    else "Keeps ${InputNames.list(ins, face, cn)} if you don't press anything.")
+                    else "Keeps ${InputNames.list(ins, face, cn, xbox)} if you don't press anything.")
                 else -> Triple(name, "Press a button.", "Keeps ${names.getOrElse(slot) { InputNames.NOT_SET }} if you don't press anything.")
             }
         }
