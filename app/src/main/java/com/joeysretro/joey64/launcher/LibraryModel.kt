@@ -236,6 +236,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val keys = com.joeysretro.joey64.cheats.CheatLogic.keys(game.headerKey)
         val x = if (ex.isEmpty()) null else try {
             cheatLists.sourcesForGame(keys, download = false)?.let { com.joeysretro.joey64.video.GameExtras.from(it, keys.firstOrNull()) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e   // a newer read replaced this one: not a failure (it was logged as one, RG477M 2026-12-06)
         } catch (e: Exception) { JLog.w(TAG, "can't read ${game.title}'s lists: $e"); null }
         fun wip(vs: List<com.joeysretro.joey64.video.ExtraVersion>?) = if (!vs.isNullOrEmpty() && vs.all { it.wip }) " (WIP)" else ""
         val ws = when {
