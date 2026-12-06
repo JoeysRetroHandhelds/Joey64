@@ -199,6 +199,13 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val userDrivers = remember(drvVersion) { com.joeysretro.joey64.video.UserDrivers.load(context) }
     val drvAdreno = remember { com.joeysretro.joey64.video.UserDrivers.adreno(context) }
     var drvCard by remember { mutableStateOf<com.joeysretro.joey64.video.UserDriver?>(null) }
+    // A driver other than Auto, or GLideN64, waiting on its confirm popup (approved drvconfirm mockup 2026-12-06): the
+    // key, the value and what follows the pick (the choices popup closing).
+    var confirmPick by remember { mutableStateOf<Triple<VideoKey, String, () -> Unit>?>(null) }
+    /** A pick from a list: a driver other than Auto, or GLideN64, asks first (DriverConfirm); [after] runs once it's set. */
+    fun pick(k: VideoKey, value: String, after: () -> Unit = {}) {
+        if (DriverConfirm.asks(k, value, v[k])) confirmPick = Triple(k, value, after) else { set(k, value); after() }
+    }
     var drvBad by remember { mutableStateOf<String?>(null) }
     var drvAlready by remember { mutableStateOf<String?>(null) }
     var drvLand by remember { mutableStateOf<String?>(null) }
@@ -319,7 +326,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 when {
                     i == chs.size -> if (drvAdreno.first) pickDriver()
                     chs[i].value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) -> drvCard = userDrivers.firstOrNull { it.value == chs[i].value }
-                    else -> set(VideoKey.Driver, chs[i].value)
+                    else -> pick(VideoKey.Driver, chs[i].value)
                 }
             }
         }
@@ -329,7 +336,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 chs.map { val bad = if (choiceKey == VideoKey.Driver) com.joeysretro.joey64.GpuRules.failedLabel(failedDrivers[it.value]) else null
                     val fastest = if (choiceKey == VideoKey.Driver && it.value == "auto") speedDetail(speedTried) else null
                     com.joeysretro.joey64.launcher.components.PanelChoice(it.label, bad ?: fastest ?: it.detail, it.value == v[choiceKey], it.experimental, detailWarn = bad != null) }) { i ->
-                set(choiceKey, chs[i].value) }
+                pick(choiceKey, chs[i].value) }
         }
         focused == "ws" || focused == "fps" -> {
             val kind = if (focused == "ws") ExtraKind.Widescreen else ExtraKind.Fps
@@ -460,8 +467,13 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     }
     if (texPopup) { TexInfoPopup(texInfo) { texPopup = false }; return }
     if (texAll) { TexPacksPopup(texInfo) { texAll = false; texBack = null }; return }
+    confirmPick?.let { (k, value, after) ->
+        DriverConfirmPopup(k, forGame = target != null, onKeep = { confirmPick = null },
+            onChange = { confirmPick = null; set(k, value); after() })
+        return
+    }
     drvCard?.let { d ->
-        UserDriverCard(d, onUse = { drvCard = null; set(VideoKey.Driver, d.value); panel.enter() },
+        UserDriverCard(d, onUse = { drvCard = null; pick(VideoKey.Driver, d.value); panel.enter() },
             onRemove = { drvCard = null; com.joeysretro.joey64.video.UserDrivers.remove(context, d); drvVersion++; version++; panel.enter() },
             onDismiss = { drvCard = null; drvLand = d.value; panel.enter() })
         return
@@ -480,7 +492,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             onAddDriver = if (drvAdreno.first) { { pickDriver() } } else null, addDriverOff = drvAdreno.second,
             onUserDriver = { value -> drvCard = userDrivers.firstOrNull { it.value == value } },
             noteAction = if (p.key == VideoKey.Resolution) sharpLink?.let { (l, act) -> l to { act(); popup = p.back } } else null,
-            onDismiss = { popup = p.back; drvLand = null }) { set(p.key, it); popup = p.back; drvLand = null } }
+            onDismiss = { popup = p.back; drvLand = null }) { pick(p.key, it) { popup = p.back; drvLand = null } } }
         VPopup.Crop -> CropPopup(com.joeysretro.joey64.video.GameCrop.of(gameCode, v), target ?: "Global",
             trim = v.on(VideoKey.Trim), onTrim = { set(VideoKey.Trim, if (it) "on" else "off") }, onDismiss = { popup = null }) { set(VideoKey.Crop, it.toString()) }
         VPopup.Colour -> ColourPopup(context, v, onDismiss = { popup = null }, onSet = { k, n -> set(k, n) },
