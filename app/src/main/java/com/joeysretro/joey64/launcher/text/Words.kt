@@ -19,8 +19,10 @@ interface Words {
 
 /** [Words] from [context]'s resources, read each time (never at class init), so they follow the locale. */
 class ContextWords(private val context: Context) : Words {
-    override fun get(id: Int, vararg args: Any): String = if (args.isEmpty()) context.getString(id) else context.getString(id, *args)
-    override fun plural(id: Int, count: Int, vararg args: Any): String = context.resources.getQuantityString(id, count, *args)
+    // AppLanguage: English plurals and digits where there's no translation, also from the application's context.
+    override fun get(id: Int, vararg args: Any): String =
+        AppLanguage.resources(context).let { if (args.isEmpty()) it.getString(id) else it.getString(id, *args) }
+    override fun plural(id: Int, count: Int, vararg args: Any): String = AppLanguage.resources(context).getQuantityString(id, count, *args)
 }
 
 /** [Words] for the composition's context; made again when the configuration (the locale) changes. */

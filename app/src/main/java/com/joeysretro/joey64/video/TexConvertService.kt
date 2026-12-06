@@ -76,6 +76,11 @@ data class TexConvStatus(
  * next opens) instead of failing. Started by TexConvert.kick from Joey64's screens.
  */
 class TexConvertService : Service() {
+    // Its notification's words: English plurals and digits where there's no translation (AppLanguage, issue #10).
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(com.joeysretro.joey64.launcher.text.AppLanguage.wrap(base))
+    }
+
     private var worker: Thread? = null
     private lateinit var store: TexPackStore
     private lateinit var nm: NotificationManager

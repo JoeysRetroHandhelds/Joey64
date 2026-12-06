@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Issue #10: a translation sets this to true in its own values-xx/lang.xml. Without one the app's text, plurals
+         and digits stay English (AppLanguage). -->
+    <bool name="lang_translated">false</bool>
+</resources>
