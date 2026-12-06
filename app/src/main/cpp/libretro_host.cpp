@@ -1698,9 +1698,12 @@ void runLoop() {
     // DEV N64_PIN_SHORT=1 (with mode 3; azahar-rf deep dive idea 9, power): the pin only while frames run short of
     // time, not on waits alone (10+ waits a second is most of play in OoT and Smash, so the clock was held nearly
     // always). On: 10+ waits AND 3+ frames a second whose run took over 85% of the frame. Held, it's let go every
-    // pinHoldS seconds for a one-second test; 3+ long frames in it take it back and double the hold (10 s to 120 s).
+    // pinHoldS seconds for a test: the first second is left out (the governor takes some hundreds of ms to bring the
+    // clock down, so it would read short frames that the low clock hasn't caused yet), and 3+ long frames in the second
+    // take it back and double the hold (10 s to 120 s). In fast-forward frames are always long, so there it pins on waits
+    // alone, as mode 3 does, and is never let go for a test. A pin that ends after 5 quiet seconds starts over at 10 s.
     const bool pinShort = pinOnWaits && getenv("N64_PIN_SHORT") && *getenv("N64_PIN_SHORT") == '1';
-    int pinLong = 0, pinHoldS = 10; int64_t pinSince = 0; bool pinTesting = false;
+    int pinLong = 0, pinHoldS = 10, pinTesting = 0; int64_t pinSince = 0;
     // DEV (N64_GPU_COUNTERS=1): Adreno GPU clock and busy % every 5 s, read through a KGSL context of our own
     GpuCounters gpuCounters;
     // Dev (item 31 heat runs): N64_FF_START=1 starts in fast-forward, as if R3 had been pressed
@@ -1728,7 +1731,9 @@ void runLoop() {
     // the core's joey64_rdp_gpu_ns (render passes, read 2-3 frames late), which counts only with N64_GPU_TIME=1.
     const bool hintGpu = getenv("N64_PERF_HINT_GPU") && *getenv("N64_PERF_HINT_GPU") == '1';
     uint64_t (*rdpGpuNs)() = hintGpu && core.handle ? reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_gpu_ns")) : nullptr;
-    if (hintGpu) LOGI("performance hint: GPU time %s", rdpGpuNs ? "from the core" : "missing (older core)");
+    if (hintGpu) LOGI("performance hint: GPU time %s", !rdpGpuNs ? "missing (older core)"
+                      : getenv("N64_GPU_TIME") && *getenv("N64_GPU_TIME") == '1' ? "from the core"
+                      : "0: the core counts it only with N64_GPU_TIME=1");
     uint64_t hintGpuBefore = rdpGpuNs ? rdpGpuNs() : 0;
     // EXPERIMENT (rewind_test.h): N64_REWIND_TEST=<frames between snapshots>.
     const int rewindEvery = getenv("N64_REWIND_TEST") ? atoi(getenv("N64_REWIND_TEST")) : 0;
@@ -2155,17 +2160,19 @@ void runLoop() {
                         const unsigned w = g_rdpWaits(), d = w - pinWaitsBefore;
                         pinWaitsBefore = w;
                         const int longFrames = pinLong; pinLong = 0;
-                        if (pinTesting) {
-                            pinTesting = false;
-                            if (longFrames >= 3 && d >= 10) {
-                                pinOn = clockPin.start(); pinSince = nowMs; pinHoldS = std::min(pinHoldS * 2, 120);
+                        if (pinTesting == 2) {
+                            pinTesting = 1; // the clock is still coming down: this second doesn't count
+                        } else if (pinTesting == 1) {
+                            pinTesting = 0;
+                            if ((longFrames >= 3 || ff) && d >= 10) {
+                                pinQuiet = 0; pinOn = clockPin.start(); pinSince = nowMs; pinHoldS = std::min(pinHoldS * 2, 120);
                                 LOGI("GPU clock pin back on: %d long frames without it (next test in %d s)", longFrames, pinHoldS);
                             } else { pinHoldS = 10; LOGI("GPU clock pin stays off: %d long frames without it", longFrames); }
-                        } else if (pinOn && (d < 10 ? ++pinQuiet >= 5 : nowMs - pinSince >= pinHoldS * 1000LL)) {
+                        } else if (pinOn && (d < 10 ? ++pinQuiet >= 5 : !ff && nowMs - pinSince >= pinHoldS * 1000LL)) {
                             clockPin.stop(); pinOn = false;
-                            if (d < 10) LOGI("GPU clock pin off: no GPU waits for 5 s");
-                            else { pinTesting = true; LOGI("GPU clock pin let go for a 1 s test after %d s", pinHoldS); }
-                        } else if (!pinOn && d >= 10 && longFrames >= 3) {
+                            if (d < 10) { pinHoldS = 10; LOGI("GPU clock pin off: no GPU waits for 5 s"); }
+                            else { pinTesting = 2; LOGI("GPU clock pin let go for a test after %d s", pinHoldS); }
+                        } else if (!pinOn && d >= 10 && (longFrames >= 3 || ff)) {
                             pinQuiet = 0; pinOn = clockPin.start(); pinSince = nowMs;
                             LOGI("GPU clock pin %s: %u GPU waits, %d long frames in the last second", pinOn ? "on" : "failed", d, longFrames);
                         } else if (d >= 10) pinQuiet = 0;

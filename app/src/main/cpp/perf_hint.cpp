@@ -91,6 +91,7 @@ void PerfHint::preferPowerEfficiency() {
     if (!ensureSession()) return;
     const Api* a = api();
     if (!a->setPreferPowerEfficiency) { LOGI("performance hint: no power-efficiency preference before Android 15"); return; }
+    powerPref_ = true;
     const int r = a->setPreferPowerEfficiency(session_, true);
     LOGI("performance hint: prefer power efficiency %s (%d)", r == 0 ? "on" : "refused", r);
 }
@@ -139,6 +140,8 @@ void PerfHint::addThreads(const std::vector<int32_t>& others) {
     if (!s) { LOGI("performance hint: session with %zu threads refused, keeping the emu thread only", tids.size()); return; }
     a->closeSession(session_);
     session_ = s;
+    // The new session starts without the old one's power preference (review 2026-12-05).
+    if (powerPref_ && a->setPreferPowerEfficiency) a->setPreferPowerEfficiency(session_, true);
     LOGI("performance hint: session now covers %zu threads", tids.size());
 }
 

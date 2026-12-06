@@ -34,5 +34,6 @@ private:
     bool failed_ = false;
     int64_t lastCpuNs_ = -1;
     int64_t targetNs_ = 0;
+    bool powerPref_ = false; // asked for power efficiency: asked again on a session made later (addThreads)
     bool ensureSession();
 };

@@ -148,6 +148,7 @@ private:
     VkSurfaceKHR surface_ = VK_NULL_HANDLE;
     VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
     VkExtent2D extent_{};
+    VkExtent2D fullExtent_{}; // the window's size; extent_ is smaller only with the dev switch N64_SWAP_SCALE
     std::vector<VkImage> images_;
     // Frames in flight = the core's sync indices. Fixed for the device's lifetime, since the core
     // sizes per-frame resources from the mask: swapchain rebuilds (fast-forward switches to

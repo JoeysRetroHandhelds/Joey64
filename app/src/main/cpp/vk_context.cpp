@@ -492,6 +492,7 @@ bool VkContext::createSwapchain() {
     // (NATIVE_WINDOW_SCALING_MODE_SCALE_TO_WINDOW), so the clear, the blit and every Look pass write fewer pixels and the
     // display hardware (or the compositor's GPU pass: check dumpsys SurfaceFlinger) does the last scale. The picture is
     // then scaled twice and loses its sharp edges; for power and low-end speed A/Bs only.
+    fullExtent_ = extent_;
     if (const char* env = getenv("N64_SWAP_SCALE")) {
         const int pct = atoi(env);
         if (pct >= 25 && pct < 100) {
@@ -1068,7 +1069,16 @@ void VkContext::present(bool newImage) {
         // (display_opts.h). Dev switch N64_ASPECT=W:H still wins.
         int32_t winW = (int32_t)dstExtent.width, winH = (int32_t)dstExtent.height;
         int32_t x, y, dstW, dstH;
-        Display::fit(winW, winH, (int)cropW, (int)cropH, x, y, dstW, dstH, shape);
+        if (fullExtent_.width > dstExtent.width && fullExtent_.width && fullExtent_.height) {
+            // N64_SWAP_SCALE: placed as on the whole window (integer scaling's multiple, the held picture's
+            // pictureRect), then scaled down into the smaller swapchain.
+            int32_t fx, fy, fw, fh;
+            Display::fit((int32_t)fullExtent_.width, (int32_t)fullExtent_.height, (int)cropW, (int)cropH, fx, fy, fw, fh, shape);
+            const double sx = (double)winW / fullExtent_.width, sy = (double)winH / fullExtent_.height;
+            x = (int32_t)(fx * sx + 0.5); y = (int32_t)(fy * sy + 0.5);
+            dstW = std::min(winW - x, (int32_t)(fw * sx + 0.5)); dstH = std::min(winH - y, (int32_t)(fh * sy + 0.5));
+        } else
+            Display::fit(winW, winH, (int)cropW, (int)cropH, x, y, dstW, dstH, shape);
         { // what goes off the picture and where it goes, once each time either changes (crop checks)
             static int last[10] = {-1};
             const int now[10] = {(int)imageW_, (int)imageH_, cut0.l, cut0.t, cut0.r, cut0.b, x, y, dstW, dstH};
