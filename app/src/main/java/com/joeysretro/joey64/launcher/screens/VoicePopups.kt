@@ -36,6 +36,9 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 internal fun NeedsVoicePopup(model: LibraryModel, start: (Intent) -> Unit) {
     val ask = model.needsVoice.collectAsStateWithLifecycle().value ?: return
     val m = ask.model
+    // Densha de Go! 64 (issue #18) has the same cards, said for the game instead of Pikachu.
+    val pikachu = com.joeysretro.joey64.voice.SpeechModels.isPikachu(ask.game.headerId)
+    val title = if (pikachu) "Talk to Pikachu" else "Talk to the game"
     val hints = if (ask.phase == Phase.Downloading) listOf(Hint("A", "Cancel"), Hint("B", "Cancel"))
         else listOf(Hint("A", "Select"), Hint("B", "Back"))
     JoeyDialog(onDismiss = { model.voiceCancelled() }, hints = hints, width = 460.dp) {
@@ -44,8 +47,8 @@ internal fun NeedsVoicePopup(model: LibraryModel, start: (Intent) -> Unit) {
             LandAgain()
             when (ask.phase) {
                 Phase.Ask -> {
-                    PopupTitle("Talk to Pikachu",
-                        "Hey You, Pikachu! listens to you through its microphone unit. To hear you, Joey64 needs an " +
+                    PopupTitle(title,
+                        "${if (pikachu) "Hey You, Pikachu!" else ask.game.title} listens to you through its microphone unit. To hear you, Joey64 needs ${if (m.name.first() in "AEIOU") "an" else "a"} " +
                             "${m.name} speech model: ${m.mb} MB, downloaded once. After that it works offline, and what you " +
                             "say never leaves this device.")
                     // Audit 0.2.12 app 4 (Joey 2026-12-01: "Drop the sentence"): no "remove it in the game's options ›
@@ -54,7 +57,7 @@ internal fun NeedsVoicePopup(model: LibraryModel, start: (Intent) -> Unit) {
                     JoeyOption("Play without voice") { model.voiceSkipped(start) }
                 }
                 Phase.Downloading -> {
-                    PopupTitle("Talk to Pikachu", "Downloading the ${m.name} speech model. The game starts when it's done.")
+                    PopupTitle(title, "Downloading the ${m.name} speech model. The game starts when it's done.")
                     Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 10.dp)) {
                         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
                             Text("${m.name} speech model", style = JoeyTheme.type.note, color = JoeyTheme.colors.text,

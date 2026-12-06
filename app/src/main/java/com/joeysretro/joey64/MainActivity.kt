@@ -1167,6 +1167,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * once each play, the first time player 1 holds Z to talk (the game turns the unit's mic on: `vruMicAsks`), for 6 s.
      */
     private var micOffWatch = false
+    private var micOffPikachu = true
     private var micOffShown = false
     private val micOffCheck = object : Runnable {
         override fun run() {
@@ -1176,7 +1177,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 // Allowed in Android's question after the game started (it comes up over the running game).
                 if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
                 JLog.i(TAG, "voice: the game listened with the microphone off")
-                val p = InGamePopup("micoff", InGamePopup.Kind.MicOff, "Microphone off", "Pikachu can't hear you",
+                val p = InGamePopup("micoff", InGamePopup.Kind.MicOff, "Microphone off",
+                    if (micOffPikachu) "Pikachu can't hear you" else "The game can't hear you",
                     "Allow it in Android's settings › Apps › Joey64 › Permissions", stayMs = 6_000)
                 overlay?.show(p) ?: earlyPops.add(p)
                 return
@@ -1186,7 +1188,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** Hey You, Pikachu! (any region): the game card 4 is about. */
-    /** [code]'s game listens through a speech model Joey64 has to offer (not Japan's Pikachu yet), as askMicForVoice. */
+    /** [code]'s game listens through a speech model Joey64 has to offer, as askMicForVoice. */
     private fun speech(code: String?) = com.joeysretro.joey64.voice.SpeechModels.forCode(code)?.md5 != null
 
     /**
@@ -1294,8 +1296,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun askMicForVoice(rom: String) {
         val code = romHeader(rom, "voice")?.gameCode ?: return
-        // Only a game with a speech model to hear it with (audit 0.2.12 app minor): Densha de Go! 64 (ND6J) gets the
-        // unit but has no model, and Japan's Pikachu (NPGJ) has none yet, so asking for the microphone did nothing.
+        // Only a game with a speech model to hear it with (audit 0.2.12 app minor); since issue #18 that's all three
+        // (Hey You, Pikachu!, Japan's Pikachu, Densha de Go! 64).
         if (com.joeysretro.joey64.voice.SpeechModels.forCode(code)?.md5 == null) return
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             JLog.i(TAG, "voice: Voice Recognition Unit game, microphone allowed")
@@ -2435,10 +2437,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 JLog.i(TAG, "voice: ${speech.name} speech model")
             } else {
                 android.system.Os.unsetenv("N64_VRU_MODEL")
-                if (speech != null) JLog.i(TAG, "voice: no ${speech.name} speech model, Pikachu won't understand")
+                if (speech != null) JLog.i(TAG, "voice: no ${speech.name} speech model, the game won't understand")
             }
         }
         micOffShown = false
+        micOffPikachu = com.joeysretro.joey64.voice.SpeechModels.isPikachu(code)
         micOffWatch = speech(code) && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED
         // The router's address for a hosted room's NAT-PMP (when no UPnP router answers): from the network's default
         // route, since Android's main route table that libnatpmp reads has none. --es env N64_NETPLAY_GW=<ip> wins.

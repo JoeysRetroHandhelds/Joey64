@@ -25,14 +25,23 @@ object SpeechModels {
     }
 
     val ENGLISH = Model("en", "English", "vosk-model-small-en-us-0.15.zip", "09ab50ccd62b674cbaa231b825f9c1cb", 41_205_931)
-    // vosk-model-small-ja-0.22: not downloaded or published yet (Joey's OK first), so Japan's game has no card yet.
-    val JAPANESE = Model("ja", "Japanese", "vosk-model-small-ja-0.22.zip", null, 48_000_000)
+    // Issue #18 (Joey 2026-12-06: "Both, (a) first"): vosk-model-small-ja-0.22 as alphacephei publishes it, unchanged.
+    val JAPANESE = Model("ja", "Japanese", "vosk-model-small-ja-0.22.zip", "0e3163dd62dfb0d823353718ac3cbf79", 49_704_573)
 
-    /** The model a game's header code needs: Hey You, Pikachu! (NPGE, NPGP...) English, Japan's (NPGJ) Japanese; else null. */
+    /**
+     * The model a game's header code needs: Hey You, Pikachu! (NPGE, NPGP...) English; Japan's Pikachuu Genki de Chuu
+     * (NPGJ) and Densha de Go! 64 (ND6J, issue #18) Japanese, whose kana words vru.cpp splits into the model's words;
+     * else null.
+     */
     fun forCode(code: String?): Model? {
-        if (code == null || code.length != 4 || code.substring(1, 3) != "PG") return null
+        if (code == null || code.length != 4) return null
+        if (code.substring(1, 3) == "D6") return JAPANESE
+        if (code.substring(1, 3) != "PG") return null
         return if (code[3] == 'J') JAPANESE else ENGLISH
     }
+
+    /** Hey You, Pikachu! and Japan's: Pikachu is who listens; other games (Densha de Go! 64) say "the game". */
+    fun isPikachu(code: String?) = code != null && code.length == 4 && code.substring(1, 3) == "PG"
 
     /** joey64-data's `vru/`; debug builds read a stand-in from `files/dev_vru_base` (a feed on the PC, adb reverse). */
     private const val BASE = "https://raw.githubusercontent.com/JoeysRetroHandhelds/joey64-data/release/vru/"
