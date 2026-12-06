@@ -36,33 +36,33 @@ class ZipCompatTest {
     }
 
     @Test fun commonsCompressReadsDeflate64() {
-        val a = ArchiveReader.readZipCompat(ByteArrayInputStream(deflate64()))!!
+        val a = ArchiveReader.readZipCompat(null) { ByteArrayInputStream(deflate64()) }!!
         assertEquals("Deflate64 Test (USA).z64", a.entry)
         assertEquals(md5, a.info.md5)
         assertEquals("NDFE", a.info.header.gameCode)
     }
 
     @Test fun headerThroughCommonsCompress() {
-        assertEquals("NDFE", ArchiveReader.headerInZipCompat(ByteArrayInputStream(deflate64()))!!.header!!.gameCode)
+        assertEquals("NDFE", ArchiveReader.headerInZipCompat(null) { ByteArrayInputStream(deflate64()) }!!.header!!.gameCode)
     }
 
     @Test fun bothReadersAgreeOnAPlainZip() {
         val rom = deflate64().let { z -> RomFiles.run { tmp.newFile("x.z64").also { o -> extract({ ByteArrayInputStream(z) }, o) } }.readBytes() }
         val plain = ByteArrayOutputStream().also { o -> ZipOutputStream(o).use { z -> z.putNextEntry(ZipEntry("g.z64")); z.write(rom); z.closeEntry() } }.toByteArray()
-        assertEquals(ArchiveReader.readZip(ByteArrayInputStream(plain))!!.info.md5, ArchiveReader.readZipCompat(ByteArrayInputStream(plain))!!.info.md5)
+        assertEquals(ArchiveReader.readZip(ByteArrayInputStream(plain))!!.info.md5, ArchiveReader.readZipCompat(null) { ByteArrayInputStream(plain) }!!.info.md5)
     }
 
     @Test fun aDamagedZipIsUnreadableToBoth() {
         // A whole zip cut in the middle of its entry's data
         val cut = deflate64().copyOf(2000)
-        for (read in listOf<(ByteArray) -> Any?>({ ArchiveReader.readZip(ByteArrayInputStream(it)) }, { ArchiveReader.readZipCompat(ByteArrayInputStream(it)) })) {
+        for (read in listOf<(ByteArray) -> Any?>({ ArchiveReader.readZip(ByteArrayInputStream(it)) }, { ArchiveReader.readZipCompat(null) { ByteArrayInputStream(it) } })) {
             try { read(cut); fail("a cut-off zip read") } catch (e: java.io.IOException) { /* ZipUnreadable or EOF: the scan counts it as failed */ }
         }
     }
 
     @Test fun notAZipIsStillNothing() {
-        assertNull(ArchiveReader.readZipCompat(ByteArrayInputStream("not a zip".toByteArray())))
-        assertNull(ArchiveReader.readZipCompat(ByteArrayInputStream(ByteArray(0))))
+        assertNull(ArchiveReader.readZipCompat(null) { ByteArrayInputStream("not a zip".toByteArray()) })
+        assertNull(ArchiveReader.readZipCompat(null) { ByteArrayInputStream(ByteArray(0)) })
     }
 
     @Test fun gameStartUnpacksDeflate64() {
@@ -82,29 +82,103 @@ class ZipCompatTest {
         ArchiveReader.checkStored(ZipEntry("dir/").apply { method = ZipEntry.STORED })
     }
 
-    /** Commons Compress reads the stored-with-descriptor zip Python writes to a stream that can't seek. */
-    @Test fun commonsReadsStoredWithDescriptor() {
-        val rom = deflate64().let { z -> RomFiles.run { tmp.newFile("y.z64").also { o -> extract({ ByteArrayInputStream(z) }, o) } }.readBytes() }
+    private fun rom() = deflate64().let { z -> RomFiles.run { tmp.newFile().also { o -> extract({ ByteArrayInputStream(z) }, o) } }.readBytes() }
+
+    /** A zip of one stored entry [data] whose sizes are only in a data descriptor after it, as Python writes to a stream that can't seek. */
+    private fun storedWithDescriptor(entry: String, data: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()
-        val crc = java.util.zip.CRC32().apply { update(rom) }.value
+        val crc = java.util.zip.CRC32().apply { update(data) }.value
         fun le(v: Long, n: Int) { for (i in 0 until n) out.write(((v shr (8 * i)) and 0xff).toInt()) }
-        val name = "g.z64".toByteArray()
+        val name = entry.toByteArray()
         le(0x04034b50, 4); le(20, 2); le(8, 2); le(0, 2); le(0, 2); le(0, 2); le(0, 4); le(0, 4); le(0, 4); le(name.size.toLong(), 2); le(0, 2); out.write(name)
-        out.write(rom)
-        le(0x08074b50, 4); le(crc, 4); le(rom.size.toLong(), 4); le(rom.size.toLong(), 4)
+        out.write(data)
+        le(0x08074b50, 4); le(crc, 4); le(data.size.toLong(), 4); le(data.size.toLong(), 4)
         val cd = out.size().toLong()
-        le(0x02014b50, 4); le(20, 2); le(20, 2); le(8, 2); le(0, 2); le(0, 2); le(0, 2); le(crc, 4); le(rom.size.toLong(), 4); le(rom.size.toLong(), 4)
+        le(0x02014b50, 4); le(20, 2); le(20, 2); le(8, 2); le(0, 2); le(0, 2); le(0, 2); le(crc, 4); le(data.size.toLong(), 4); le(data.size.toLong(), 4)
         le(name.size.toLong(), 2); le(0, 2); le(0, 2); le(0, 2); le(0, 2); le(0, 4); le(0, 4); out.write(name)
         val cdSize = out.size() - cd
         le(0x06054b50, 4); le(0, 2); le(0, 2); le(1, 2); le(1, 2); le(cdSize, 4); le(cd, 4); le(0, 2)
-        val zip = out.toByteArray()
-        assertEquals(md5, ArchiveReader.readZipCompat(ByteArrayInputStream(zip))!!.info.md5)
+        return out.toByteArray()
+    }
+
+    private fun fileOf(bytes: ByteArray) = tmp.newFile().also { it.writeBytes(bytes) }
+    private fun channelOf(f: java.io.File): () -> java.nio.channels.SeekableByteChannel? = { java.io.FileInputStream(f).channel }
+    private val noStream: () -> java.io.InputStream? = { fail("read from the stream, not the channel"); null }
+
+    /** Commons Compress reads the stored-with-descriptor zip Python writes to a stream that can't seek. */
+    @Test fun commonsReadsStoredWithDescriptor() {
+        val zip = storedWithDescriptor("g.z64", rom())
+        assertEquals(md5, ArchiveReader.readZipCompat(null) { ByteArrayInputStream(zip) }!!.info.md5)
         val o = tmp.root.resolve("dd")
         assertEquals("g.z64", RomFiles.extract({ ByteArrayInputStream(zip) }, o))
         assertEquals(md5, md5Of(o.readBytes()))
     }
 
+    /** 0.2.13 audit S1: through a seekable channel (Commons' ZipFile) such a zip is read without the stream reader. */
+    @Test fun aChannelReadsStoredWithDescriptor() {
+        val f = fileOf(storedWithDescriptor("Game (USA).z64", rom()))
+        assertEquals(md5, ArchiveReader.readZipCompat(channelOf(f), noStream)!!.info.md5)
+        assertEquals("NDFE", ArchiveReader.headerInZipCompat(channelOf(f), noStream)!!.header!!.gameCode)
+        val o = tmp.root.resolve("ch")
+        assertEquals("Game (USA).z64", RomFiles.extract({ f.inputStream() }, o, null, channelOf(f)))
+        assertEquals(md5, md5Of(o.readBytes()))
+        val o2 = tmp.root.resolve("file")
+        assertEquals("Game (USA).z64", RomFiles.extract(f, o2))
+        assertEquals(md5, md5Of(o2.readBytes()))
+        // Deflate64 through the channel too
+        assertEquals(md5, ArchiveReader.readZipCompat(channelOf(fileOf(deflate64())), noStream)!!.info.md5)
+    }
+
+    /** A zip whose directory a channel can't read (cut off here) goes to the stream reader, which says it's unreadable. */
+    @Test fun aChannelThatCantReadTheDirectoryFallsBackToTheStream() {
+        val cut = deflate64().copyOf(2000)
+        var streamed = false
+        try {
+            ArchiveReader.readZipCompat(channelOf(fileOf(cut))) { streamed = true; ByteArrayInputStream(cut) }
+            fail("a cut-off zip read")
+        } catch (e: ArchiveReader.ZipUnreadable) { }
+        assertTrue(streamed)
+    }
+
+    /** The stream reader's last resort: a stored entry with a data descriptor past the cap is unreadable, not held whole. */
+    @Test fun theStreamReaderCapsAStoredEntryWithDescriptor() {
+        val zip = storedWithDescriptor("g.z64", rom())
+        try {
+            ArchiveReader.firstInZipStream(ByteArrayInputStream(zip), { name, s -> RomReader.read(name, s) }, maxHeld = 64 * 1024)
+            fail("a stored entry past the cap was read")
+        } catch (e: ArchiveReader.ZipUnreadable) { }
+        // Under the cap it reads as before
+        assertEquals(md5, ArchiveReader.firstInZipStream(ByteArrayInputStream(zip), { name, s -> RomReader.read(name, s) })!!.md5)
+    }
+
+    /** 0.2.13 audit M7: the one-time look again reads only the directory; only zips java.util.zip may have misread go on. */
+    @Test fun theDirectorySaysWhichZipsToReadAgain() {
+        fun missed(b: ByteArray) = ArchiveReader.javaZipMayHaveMissed(java.io.FileInputStream(fileOf(b)).channel)
+        assertTrue("Deflate64", missed(deflate64()))
+        assertTrue("stored with a data descriptor", missed(storedWithDescriptor("g.z64", ByteArray(100))))
+        assertTrue("directory unreadable", missed(deflate64().copyOf(2000)))
+        val plain = ByteArrayOutputStream().also { o -> ZipOutputStream(o).use { z ->
+            z.putNextEntry(ZipEntry("readme.txt")); z.write("hello".toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry("Pitfall.a26").apply { method = ZipEntry.STORED; size = 3; compressedSize = 3; crc = java.util.zip.CRC32().apply { update(byteArrayOf(1, 2, 3)) }.value })
+            z.write(byteArrayOf(1, 2, 3)); z.closeEntry()
+        } }.toByteArray()
+        org.junit.Assert.assertFalse("java.util.zip read it all", missed(plain))
+    }
+
     @Test fun folderCheckDoesntTurnDeflate64Away() {
-        assertTrue(RomCheck.isN64("Deflate64 Test (USA).zip", ByteArrayInputStream(deflate64())))
+        val f = fileOf(deflate64())
+        assertTrue(RomCheck.isN64("Deflate64 Test (USA).zip", ByteArrayInputStream(deflate64()), channelOf(f), noStream))
+        assertTrue(RomCheck.isN64("Deflate64 Test (USA).zip", ByteArrayInputStream(deflate64()), null) { f.inputStream() })
+    }
+
+    /** 0.2.13 audit M9: a zip java.util.zip can't read counts as an N64 game only when one is found in it. */
+    @Test fun folderCheckLooksInsideAZipJavaCantRead() {
+        val rom = fileOf(storedWithDescriptor("Game.bin", rom()))
+        assertTrue(RomCheck.isN64("Game.zip", rom.inputStream(), channelOf(rom), noStream))
+        val other = fileOf(storedWithDescriptor("Pitfall.a26", ByteArray(4096) { (it * 13).toByte() }))
+        org.junit.Assert.assertFalse(RomCheck.isN64("Pitfall.zip", other.inputStream(), channelOf(other), noStream))
+        val cut = fileOf(other.readBytes().copyOf(2000))   // damaged: neither reader finds a ROM
+        org.junit.Assert.assertFalse(RomCheck.isN64("Cut.zip", cut.inputStream(), channelOf(cut)) { cut.inputStream() })
+        org.junit.Assert.assertFalse("nothing to look again with", RomCheck.isN64("Pitfall.zip", other.inputStream()))
     }
 }

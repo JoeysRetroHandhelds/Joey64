@@ -59,8 +59,11 @@ object SpeechModels {
     /** Where [m] is unpacked: the folder vosk opens (am/, conf/, graph/, ivector/ in it). */
     fun dir(context: Context, m: Model) = File(root(context), m.lang)
 
-    /** [m] is downloaded and unpacked (the `.ok` mark is written last). */
-    fun ready(context: Context, m: Model) = File(dir(context, m), ".ok").isFile
+    /** [m] is downloaded and unpacked (the `.ok` mark is written last); an old copy a cut-off swap left is put back first. */
+    fun ready(context: Context, m: Model): Boolean {
+        restoreOld(root(context), m)
+        return File(dir(context, m), ".ok").isFile
+    }
 
     /** Bytes of [m] already downloaded (a kept `.part`). */
     fun partBytes(context: Context, m: Model) = File(root(context), "${m.lang}.zip.part").let { if (it.isFile) it.length() else 0L }
@@ -96,13 +99,32 @@ object SpeechModels {
         if (!fetch(stage, url, m, progress, alive)) return false
         val dst = File(rootDir, m.lang)
         val old = File(rootDir, "${m.lang}.old")
-        old.deleteRecursively()
-        File(dst, ".ok").delete()   // not ready while it's swapped
-        if (dst.exists() && !dst.renameTo(old)) dst.deleteRecursively()
-        if (!File(stage, m.lang).renameTo(dst)) throw Failed("Couldn't unpack the speech model.")
+        synchronized(swapping) {
+            restoreOld(rootDir, m)   // an old copy a swap cut short left, before it is cleared
+            old.deleteRecursively()
+            // The old copy moves aside whole, its .ok with it, so it can come back as it was (0.2.13 audit M8)
+            if (dst.exists() && !dst.renameTo(old)) { File(dst, ".ok").delete(); dst.deleteRecursively() }
+            if (!File(stage, m.lang).renameTo(dst)) {
+                if (!dst.exists() && old.exists()) old.renameTo(dst)   // the old one back: the game keeps it
+                throw Failed("Couldn't unpack the speech model.")
+            }
+        }
         old.deleteRecursively()
         stage.deleteRecursively()
         return true
+    }
+
+    /** Held while [fetchFresh] swaps the folders and while [restoreOld] looks, so neither sees the other half done. */
+    private val swapping = Any()
+
+    /**
+     * A `<lang>.old` with no `<lang>`: a swap in [fetchFresh] was cut short (the app ended between the two renames), so
+     * the old copy goes back in place instead of the model being gone (0.2.13 audit M8). Checked by [ready].
+     */
+    internal fun restoreOld(rootDir: File, m: Model) = synchronized(swapping) {
+        val dst = File(rootDir, m.lang)
+        val old = File(rootDir, "${m.lang}.old")
+        if (!dst.exists() && old.isDirectory && old.renameTo(dst)) JLog.i(TAG, "${m.name} speech model: the old copy put back after a cut-off swap")
     }
 
     /** Options › Speech model › Remove (approved spoff mockup 2026-12-06, shot 3): [m] and any kept part of it go. */

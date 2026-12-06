@@ -187,6 +187,30 @@ class SpeechModelsTest {
         } finally { root.deleteRecursively() }
     }
 
+    /** 0.2.13 audit M8: a swap cut off between its two renames left only `en.old`; it goes back, ready, not deleted. */
+    @Test
+    fun aCutOffSwapPutsTheOldOneBack() {
+        val root = Files.createTempDirectory("vrudl").toFile()
+        try {
+            File(root, "en.old/conf").mkdirs()
+            File(root, "en.old/conf/model.conf").writeText("old")
+            File(root, "en.old/.ok").writeText("m.zip")
+            SpeechModels.restoreOld(root, model())
+            assertEquals("old", File(root, "en/conf/model.conf").readText())
+            assertTrue(File(root, "en/.ok").isFile)
+            assertFalse(File(root, "en.old").exists())
+            // With the model there, an en.old is left for the swap to clear, never put over it
+            File(root, "en.old").mkdirs()
+            SpeechModels.restoreOld(root, model())
+            assertEquals("old", File(root, "en/conf/model.conf").readText())
+            // A fresh copy after a cut-off swap still replaces it
+            File(root, "en").renameTo(File(root, "en.gone")); File(root, "en.old").deleteRecursively(); File(root, "en.gone").renameTo(File(root, "en.old"))
+            Server(modelZip, "range").use { s -> assertTrue(SpeechModels.fetchFresh(root, s.url, model(), { _, _ -> }, { true })) }
+            assertEquals("conf", File(root, "en/conf/model.conf").readText())
+            assertFalse(File(root, "en.old").exists())
+        } finally { root.deleteRecursively() }
+    }
+
     @Test
     fun aStoppedFreshCopyKeepsTheOldOne() {
         val root = Files.createTempDirectory("vrudl").toFile()

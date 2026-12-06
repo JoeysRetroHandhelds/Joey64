@@ -94,25 +94,29 @@ object RomFiles {
 
     /**
      * [extract] from the stream [open] gives; a zip java.util.zip can't read (Deflate64, a stored entry with a data
-     * descriptor) is opened again and read with Commons Compress, as the library's scan does (2026-12-05). Null as
-     * [extract], also when the stream can't be opened or neither reader can read the zip.
+     * descriptor) is opened again and read with Commons Compress, as the library's scan does (2026-12-05): through the
+     * seekable [channel] when there is one (sizes from the zip's directory, nothing held in memory; 0.2.13 audit S1),
+     * else from [open] again. Null as [extract], also when the stream can't be opened or neither reader can read the zip.
      */
-    fun extract(open: () -> InputStream?, out: File, name: String? = null): String? = try {
+    fun extract(open: () -> InputStream?, out: File, name: String? = null,
+                channel: (() -> java.nio.channels.SeekableByteChannel?)? = null): String? = try {
         open()?.use { extract(it, out, name) }
     } catch (e: ZipNeedsCompat) {
         File(out.parentFile, out.name + ".part").delete()
         try {
-            open()?.use { input ->
-                com.joeysretro.joey64.launcher.library.ArchiveReader.firstInZipCompat(input.buffered(256 * 1024)) { entry, s ->
-                    val leaf = entry.substringAfterLast('/')
-                    val p = PushbackInputStream(s, 4)
-                    if (!isDiskName(leaf) && !isRom(peek(p))) null else { write(p, out); leaf }
-                }
+            com.joeysretro.joey64.launcher.library.ArchiveReader.firstInZipCompat(channel, open) { entry, s ->
+                val leaf = entry.substringAfterLast('/')
+                val p = PushbackInputStream(s, 4)
+                if (!isDiskName(leaf) && !isRom(peek(p))) null else { write(p, out); leaf }
             }
         } catch (e2: java.io.IOException) {
             null
         }
     }
+
+    /** [extract] of the file [f], read through its channel when java.util.zip can't read it. */
+    fun extract(f: File, out: File, name: String? = null): String? =
+        extract({ f.inputStream() }, out, name) { java.io.FileInputStream(f).channel }
 
     private fun skip(entry: String): Boolean {
         val name = entry.substringAfterLast('/')
