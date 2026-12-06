@@ -240,6 +240,11 @@ static void (*g_viTrim)(int*) = nullptr;
 static unsigned (*g_rdpWaits)() = nullptr;
 // Nanoseconds the core has waited for the GPU so far (joey64_rdp_wait_ns; null on an older core), for the stats line.
 static uint64_t (*g_rdpWaitNs)() = nullptr;
+// The GPU's own time on the RDP's render passes so far (joey64_rdp_gpu_ns, counted while N64_GPU_TIME=1, which the
+// host sets for every play unless the env says 0; null on an older core). Low-end work 2026-12-05: the stats line says
+// how long the GPU took to draw a frame, so a player's log tells a GPU-bound device (Mali-G52, Adreno 610: one 24 ms
+// read-back wait a frame) from a CPU-bound one. 0 where the driver lacks hostQueryReset (Vulkan 1.1 Malis, PowerVR).
+static uint64_t (*g_rdpGpuNs)() = nullptr;
 // The core's pipeline compiles: running now (low 16 bits) and finished so far (joey64_rdp_compiling; null on an older
 // core), for the GPU trial: no picture while the driver still compiles isn't a failed driver (2026-12-01).
 static uint64_t (*g_rdpCompiling)() = nullptr;
@@ -1176,6 +1181,16 @@ void logStats() {
     }
     double audioIn, audioOut; g_audio.takeRates(secs, audioIn, audioOut);
     char split[96] = "";
+    char drew[48] = "";
+    {
+        static uint64_t drawNsBefore = 0;
+        if (g_vulkan && g_rdpGpuNs && g_statRuns > 0) {
+            const uint64_t n = g_rdpGpuNs();
+            const uint64_t d = n >= drawNsBefore ? n - drawNsBefore : n;
+            drawNsBefore = n;
+            if (d > 0) snprintf(drew, sizeof drew, ", GPU drew %.2f ms a frame", d / 1e6 / g_statRuns);
+        }
+    }
     {
         static uint64_t gpuNsBefore = 0;
         if (g_vulkan && g_statRuns > 0) {
@@ -1191,11 +1206,11 @@ void logStats() {
                           g_statFenceMs / g_statRuns, g_statPresentMs / g_statRuns);
         }
     }
-    LOGI("stats: %.1f emu fps, %.1f presented, %.1f dupes (%ux%u), run %.2f ms%s, wait %.2f ms, "
+    LOGI("stats: %.1f emu fps, %.1f presented, %.1f dupes (%ux%u), run %.2f ms%s%s, wait %.2f ms, "
          "audio wait %.2f ms, fill %.0f/%.0f ms, %d underruns, device %.0f ms%s, slowest frame %.1f ms, %d over 33 ms%s%s, "
          "audio in %.0f Hz, out %.0f Hz",
          g_statRuns / secs, g_statPresents / secs, g_statDupes / secs, g_lastW, g_lastH,
-         g_statRunMs / g_statRuns, split, g_statWaitMs / g_statRuns, g_statAudioWaitMs / g_statRuns, fillMs,
+         g_statRunMs / g_statRuns, split, drew, g_statWaitMs / g_statRuns, g_statAudioWaitMs / g_statRuns, fillMs,
          targetMs, underruns, g_audio.outputLatencyMs(), lat, g_statSlowestMs, g_statSlowFrames,
          gpuClockText().c_str(), Thermal::text().c_str(), audioIn, audioOut);
     hitch::logStatus();
@@ -2819,6 +2834,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_viTrim = reinterpret_cast<void (*)(int*)>(dlsym(core.handle, "joey64_vi_trim"));
     g_rdpWaits = reinterpret_cast<unsigned (*)()>(dlsym(core.handle, "joey64_rdp_waits"));
     g_rdpWaitNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_wait_ns"));
+    g_rdpGpuNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_gpu_ns"));
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
     vruAttach(core.handle, g_systemDir.c_str());   // Voice Recognition Unit (Hey You, Pikachu!): the core's VRU calls come to vru.cpp
@@ -3205,6 +3221,9 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // so the screen went black but for the text (RG353P 2026-11-23, fskre-*: black in 3 of 3 runs with draws left out,
     // whole with only scanouts skipped). The core's texture rule can't see a read that isn't the RDP's.
     static const char* const kNoFrameSkipGames[] = {"NRE"};
+    // GPU time in the stats line (g_rdpGpuNs): on unless the env already says (N64_GPU_TIME=0 turns it off). The core
+    // reads it once, when parallel-RDP starts, so it is set before the game loads.
+    if (!getenv("N64_GPU_TIME")) setenv("N64_GPU_TIME", "1", 1);
     if (g_netplay && getenv("N64_FRAMESKIP")) { unsetenv("N64_FRAMESKIP"); LOGI("frame skip: off in a netplay room"); }
     else if (idIn(kNoFrameSkipGames) && getenv("N64_FRAMESKIP")) { unsetenv("N64_FRAMESKIP"); LOGI("frame skip: off for this game (it reads its last picture back)"); }
     else if (const char* fs = getenv("N64_FRAMESKIP"))
