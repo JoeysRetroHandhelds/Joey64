@@ -151,7 +151,9 @@ bool Libra::params(const char* path, std::vector<ParamInfo>& out, std::string& e
 
 // ---- Vulkan ----------------------------------------------------------------
 
-bool LibraVk::stale() const { return chain_ && Libra::setting().gen.load() != gen_; }
+bool LibraVk::stale() const { return chain_ && (dead_ || Libra::setting().gen.load() != gen_); }
+
+namespace { constexpr int kFrameFails = 3; }
 
 bool LibraVk::ready(VkInstance instance, VkPhysicalDevice gpu, VkDevice device, VkQueue queue,
                     PFN_vkGetInstanceProcAddr gipa, std::mutex& queueMutex, uint32_t framesInFlight) {
@@ -163,7 +165,16 @@ bool LibraVk::ready(VkInstance instance, VkPhysicalDevice gpu, VkDevice device, 
             api()->libra_vk_filter_chain_free(&chain);
             chain_ = nullptr;
         }
-        gen_ = g; failed_ = false; frames_ = 0;
+        gen_ = g; failed_ = false; frames_ = 0; dead_ = false; frameFails_ = 0;
+    }
+    if (dead_ && chain_) { // its frames kept failing (the caller waited for the queue: stale)
+        libra_vk_filter_chain_t chain = static_cast<libra_vk_filter_chain_t>(chain_);
+        api()->libra_vk_filter_chain_free(&chain);
+        chain_ = nullptr;
+        failed_ = true; // not tried again until another preset (or the same one again) is set
+        LOGE("librashader: %s dropped after %d failed frames: %s", path_.c_str(), kFrameFails, deadWhy_.c_str());
+        setStatus(path_, deadWhy_);
+        return false;
     }
     if (chain_) {
         uint32_t pg = s.paramGen.load();
@@ -223,8 +234,12 @@ void LibraVk::frame(VkCommandBuffer cmd, VkImage src, VkFormat srcFormat, uint32
     libra_image_vk_t in{src, srcFormat, srcW, srcH};
     libra_image_vk_t to{out, outFormat, outW, outH};
     libra_error_t err = api()->libra_vk_filter_chain_frame(&chain, cmd, frames_++, in, to, nullptr, nullptr, nullptr);
-    static int fails = 0;
-    if (err) { std::string m = errText(err); if (fails++ % 600 == 0) LOGE("librashader: vulkan frame: %s", m.c_str()); }
+    if (!err) { frameFails_ = 0; return; }
+    std::string m = errText(err);
+    LOGE("librashader: vulkan frame %zu: %s", frames_ - 1, m.c_str());
+    // Shader audit 2026-12-06 (2): it used to be logged only, the status stayed "ok" and the screen showed whatever the
+    // image held. A few in a row drop the chain (next ready) and report it, so the game shows Didn't load.
+    if (++frameFails_ >= kFrameFails && !dead_) { dead_ = true; deadWhy_ = m; }
 }
 
 void LibraVk::destroy() {

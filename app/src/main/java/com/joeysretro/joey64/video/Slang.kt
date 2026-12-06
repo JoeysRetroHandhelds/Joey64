@@ -53,6 +53,24 @@ object Slang {
     }
     private const val NOWHERE = ".not-a-copy"
 
+    private val IMAGE = Regex("\\.(png|jpe?g|bmp|tga)$", RegexOption.IGNORE_CASE)
+
+    /**
+     * A copied preset's text with its paths' backslashes made forward (shader audit 2026-12-06, 6c): the copy step
+     * already reads "..\\x" as "../x", but librashader reads the file as written and found nothing.
+     */
+    fun forwardSlashes(text: String): String {
+        if (!text.contains('\\')) return text
+        return text.lines().joinToString("\n") { raw ->
+            val line = raw.trim()
+            val path = line.startsWith("#reference") ||
+                (line.indexOf('=') > 0 && !line.startsWith("#") && !line.startsWith("//") &&
+                    line.substring(line.indexOf('=') + 1).contains('\\') &&
+                    (Regex("^shader\\d+\\s*=").containsMatchIn(line) || IMAGE.containsMatchIn(line.substringAfter('=').trim().trim('"'))))
+            if (path) raw.replace('\\', '/') else raw
+        }
+    }
+
     private fun unquote(s: String): String {
         val t = s.trim()
         return if (t.length >= 2 && t.startsWith('"') && t.endsWith('"')) t.substring(1, t.length - 1) else t
@@ -75,6 +93,10 @@ object Slang {
         }
         for ((k, v) in values) if (Regex("shader\\d+").matches(k)) refs.add(v)
         values["textures"]?.split(';')?.map { it.trim() }?.filter { it.isNotEmpty() }?.forEach { t -> values[t]?.let(refs::add) }
+        // Shader audit 2026-12-06 (6a): RetroArch's Save Shader Preset writes a #reference and overrides a look-up
+        // texture by name (SamplerLUT1 = "...png") without a textures line of its own, so the name is only listed in the
+        // preset it builds on. Any value that names a picture is a file this preset uses.
+        for ((k, v) in values) if (k != "textures" && v !in refs && IMAGE.containsMatchIn(v)) refs.add(v)
         return refs.filter { it.isNotEmpty() }
     }
 
@@ -150,6 +172,10 @@ object Slang {
         val label: String get() = description.ifBlank { name }
         /** One step up (+1) or down (-1), kept in range and on the step's grid from the minimum. */
         fun stepped(from: Float, dir: Int): Float {
+            // Shader audit 2026-12-06 (5): librashader passes a #pragma parameter's range through unchecked, and a shader
+            // that declares its maximum below its minimum made coerceIn throw on the UI thread (the app closed on ◀ / ▶).
+            // No range, or a value that isn't a number: nothing to step.
+            if (!(max > min) || from.isNaN()) return from
             val st = if (step > 0f) step else (max - min) / 100f
             if (st <= 0f) return from
             val k = Math.round((from - min) / st) + dir
@@ -264,6 +290,10 @@ class SlangStore(private val context: Context) {
         for (p in deps.files) {
             val out = File(root, p)
             if (!tree.copy(p, out)) { val msg = "can't copy $p"; fail(value, msg); return msg }
+            if (p.lowercase(Locale.ROOT).endsWith(".slangp")) {
+                val t = try { out.readText() } catch (e: java.io.IOException) { null }
+                if (t != null) { val f2 = Slang.forwardSlashes(t); if (f2 != t) out.writeText(f2) }
+            }
         }
         JLog.i(TAG, "slang: copied ${deps.files.size} files for $rel")
         return null

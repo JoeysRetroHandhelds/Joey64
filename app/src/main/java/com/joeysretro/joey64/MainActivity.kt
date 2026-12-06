@@ -1744,7 +1744,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.i(TAG, "picture: shader ${setup.label}, scale ${setup.scale}, sides ${n.sides}, overlay ${n.overlay}%, colour-blind ${n.colourBlind}")
     }
 
-    private var slangKey: String? = null
+    @Volatile private var slangKey: String? = null
 
     // ---- Sides › RetroArch overlay (approved mockup 2026-11-08; video/RaOverlay.kt) ----
     /** What [raUse] was worked out for: the overlay, the orientation, its Place the game. */
@@ -1835,21 +1835,34 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * HostEvents Slang), 5 s at most, on its own thread; the answer is handled on the main thread.
      */
     private fun checkSlang(value: String, path: String) {
+        // Shader audit 2026-12-06 (8): it waited 5 s, but the chain is built at the first present after a start and a big
+        // preset compiles for longer than that on a slow GPU (and the first present itself can be seconds away), so its
+        // error was never seen and the game ran on with no shader and no word. Now 2 minutes for the first answer, then,
+        // after "ok", on for the play: a chain whose frames keep failing is dropped later (libra.cpp, fix 2) and says so.
         Thread({
-            val end = android.os.SystemClock.elapsedRealtime() + 5000
-            while (true) {
+            val end = android.os.SystemClock.elapsedRealtime() + 120_000
+            var ok = false
+            while (!destroyed && slangKey?.substringBefore('|') == value) {
                 // The count first, then the status: a chain made between the two still wakes the wait.
                 val seen = NativeBridge.hostEvent(NativeBridge.EVENT_SLANG)
                 val st = NativeBridge.slangStatus().split('\n', limit = 3)
-                if (st.size >= 2 && st[1] == path && (st[0] == "ok" || (st[0] == "error" && st.size >= 3))) {
+                val mine = st.size >= 2 && st[1] == path
+                if (mine && st[0] == "error" && st.size >= 3) {
                     runOnUiThread {
                         if (destroyed || slangKey?.substringBefore('|') != value) return@runOnUiThread
-                        if (st[0] == "ok") com.joeysretro.joey64.video.SlangStore(this).loaded(value) else slangFailed(value, st[2])
+                        slangFailed(value, st[2])
                     }
                     return@Thread
                 }
-                val left = end - android.os.SystemClock.elapsedRealtime()
-                if (left <= 0 || destroyed) return@Thread
+                if (mine && st[0] == "ok" && !ok) {
+                    ok = true
+                    runOnUiThread {
+                        if (destroyed || slangKey?.substringBefore('|') != value) return@runOnUiThread
+                        com.joeysretro.joey64.video.SlangStore(this).loaded(value)
+                    }
+                }
+                val left = if (ok) 60_000L else end - android.os.SystemClock.elapsedRealtime()
+                if (left <= 0) { JLog.i(TAG, "RetroArch preset $value: no answer from the host in 2 minutes"); return@Thread }
                 NativeBridge.waitHostEvent(NativeBridge.EVENT_SLANG, seen + 1, left.toInt())
             }
         }, "joey64-slang").start()
@@ -2428,6 +2441,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (PakDb.mouse(gameMd5)) { android.system.Os.setenv("N64_MOUSE", "1", true); JLog.i(TAG, "P1: the N64 Mouse for this game (the stick moves it)") }
             else android.system.Os.unsetenv("N64_MOUSE")
         }
+        // Your own RetroArch preset's compiled shaders (shader audit 2026-12-06, 4): librashader keeps them in
+        // <XDG_CACHE_HOME>/librashader (platform-dirs), else <HOME>/.cache or the working folder, none of them writable
+        // for an Android app, so it quietly cached nothing and compiled every pass again at every game start. --es env wins.
+        if (devString("env")?.contains("XDG_CACHE_HOME=") != true)
+            android.system.Os.setenv("XDG_CACHE_HOME", cacheDir.path, true)
         // Hey You, Pikachu!'s speech model (approved vrudl mockup 2026-12-01): the one for the game's language, when it's
         // downloaded (voice/SpeechModels.kt); vru.cpp reads it the first time the game listens. --es env N64_VRU_MODEL wins.
         if (devString("env")?.contains("N64_VRU_MODEL=") != true) {

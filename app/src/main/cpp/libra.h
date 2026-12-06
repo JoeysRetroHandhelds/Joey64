@@ -60,11 +60,16 @@ public:
     void frame(VkCommandBuffer cmd, VkImage src, VkFormat srcFormat, uint32_t srcW, uint32_t srcH,
                VkImage out, VkFormat outFormat, uint32_t outW, uint32_t outH);
     void destroy();
-    /** A chain for an older preset: [ready] will free it, so the queue must be idle first. */
+    /** A chain for an older preset, or one whose frames keep failing: [ready] will free it, so the queue must be idle first. */
     bool stale() const;
 private:
     void* chain_ = nullptr;
     bool failed_ = false;
+    // Shader audit 2026-12-06 (2): frames librashader failed to draw in a row; at kFrameFails the chain is dropped
+    // (the picture goes on without the preset) and the failure is reported like a failed build.
+    int frameFails_ = 0;
+    bool dead_ = false;
+    std::string deadWhy_;
     uint32_t gen_ = 0, paramGen_ = 0;
     std::string path_;
     size_t frames_ = 0;

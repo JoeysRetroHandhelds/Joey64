@@ -91,6 +91,27 @@ class SlangTest {
         assertEquals("g", p.copy(description = " ").label)
     }
 
+    @Test fun aReferencedPresetsTextureOverrideIsCopied() {
+        // Shader audit 2026-12-06 (6a): RetroArch's saved preset overrides SamplerLUT1 without a textures line.
+        val refs = Slang.presetRefs("#reference \"../crt/crt-royal.slangp\"\nSamplerLUT1 = \"../crt/shaders/crt-royal/TileableLinearApertureGrille15Wide8And5d5Spacing.png\"\nbloom_approx_filter = \"1.000000\"\n")
+        assertEquals(listOf("../crt/crt-royal.slangp", "../crt/shaders/crt-royal/TileableLinearApertureGrille15Wide8And5d5Spacing.png"), refs)
+    }
+
+    @Test fun copiedPresetPathsGetForwardSlashes() {
+        val bs = "BS"
+        val text = "#reference \"..BScrtBScrt-geom.slangp\"\nshader0 = shadersBSa.slang\nmask = \"xBSy.png\"\nparam = \"1.0\"".replace(bs, "\\")
+        assertEquals("#reference \"../crt/crt-geom.slangp\"\nshader0 = shaders/a.slang\nmask = \"x/y.png\"\nparam = \"1.0\"", Slang.forwardSlashes(text))
+        assertEquals("shader0 = a.slang", Slang.forwardSlashes("shader0 = a.slang"))
+    }
+
+    @Test fun aBackwardsRangeDoesNotStep() {
+        // Shader audit 2026-12-06 (5): min > max used to throw in coerceIn.
+        val p = Slang.Param("x", "X", 1f, 2f, 0f, 0.1f)
+        assertEquals(1f, p.stepped(1f, 1), 0f)
+        assertEquals(1f, p.stepped(1f, -1), 0f)
+        assertEquals(3f, Slang.Param("y", "Y", 3f, 3f, 3f, 0.5f).stepped(3f, 1), 0f)
+    }
+
     @Test fun hostParamsParse() {
         val (ps, err) = Slang.parseParams(arrayOf("a", "A", "1", "0", "2", "0.5", "b", "", "0", "0", "1", "1"))
         assertNull(err)
