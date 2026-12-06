@@ -217,13 +217,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A netplay room renders at 1x whatever is asked (the host answers the core so, Joey 2026-11-10): the stats
         // overlay says 1x there, and Look Auto gives Original (lookScale).
         val room1x = android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null
-        if (room1x) lookScale = 1
+        // A RetroArch preset whose first pass takes the source size gets the game at native 1x (Joey 2026-12-06, "Native
+        // when preset asks"); the Resolution row says so while one is on. Read at start, as Resolution is.
+        val slangNative = renderer == "parallel" && !room1x && video.int(com.joeysretro.joey64.video.VideoKey.Resolution) > 1 &&
+            com.joeysretro.joey64.video.SlangStore(this).wantsNative(video[com.joeysretro.joey64.video.VideoKey.Shader])
+        if (slangNative) JLog.i(TAG, "shader: ${com.joeysretro.joey64.video.Slang.name(video[com.joeysretro.joey64.video.VideoKey.Shader])} takes the source size, so the game draws at native 1x for it")
+        val native1x = room1x || slangNative
+        if (native1x) lookScale = 1
         val vApply = com.joeysretro.joey64.video.VideoApply.of(video, renderer == "parallel", lookScale ?: video.int(com.joeysretro.joey64.video.VideoKey.Resolution))
-        for ((k, v) in vApply.coreOptions) NativeBridge.setOption(k, capUpscaling(k, v))
+        for ((k, v) in vApply.coreOptions) NativeBridge.setOption(k, if (slangNative && k == UPSCALE_KEY) "1x" else capUpscaling(k, v))
         // The stats overlay's "parallel-RDP 2x" (after the Duo's cap; a dev --es opts upscale isn't shown).
-        statsRenderer = if (renderer == "parallel") "parallel-RDP " + (if (room1x) "1x" else capUpscaling("mupen64plus-parallel-rdp-upscaling",
+        statsRenderer = if (renderer == "parallel") "parallel-RDP " + (if (native1x) "1x" else capUpscaling("mupen64plus-parallel-rdp-upscaling",
             vApply.coreOptions["mupen64plus-parallel-rdp-upscaling"] ?: "1x")) else "GLideN64 " + (if (room1x) "1" else vApply.coreOptions["mupen64plus-EnableNativeResFactor"] ?: "1") + "x"
-        if (renderer == "parallel") playUpscale = if (room1x) "1x" else capUpscaling(UPSCALE_KEY, vApply.coreOptions[UPSCALE_KEY] ?: "1x")
+        if (renderer == "parallel") playUpscale = if (native1x) "1x" else capUpscaling(UPSCALE_KEY, vApply.coreOptions[UPSCALE_KEY] ?: "1x")
         // The game's own Crop edges (Smash 4 lines) from the library's header code, so the held picture goes up cut as the
         // game will be: it came from the ROM in launchGame, after the picture was placed, and Continue zoomed in a little
         // as the crop arrived (Joey 2026-11-22, Thor: cut [12, 3, 10, 6] then [28, 15, 26, 18] 170 ms later).

@@ -100,6 +100,41 @@ object Slang {
         return refs.filter { it.isNotEmpty() }
     }
 
+    /**
+     * A preset's settings with its #reference chain applied, as RetroArch reads it: the preset it builds on first, its
+     * own lines over it. [path] is relative to where [read] looks (files/video/slang); 8 references deep at most.
+     */
+    fun presetValues(path: String, read: (String) -> String?, depth: Int = 0): Map<String, String> {
+        val text = read(path) ?: return emptyMap()
+        val out = LinkedHashMap<String, String>()
+        for (raw in forwardSlashes(text).lines()) {
+            val line = raw.trim()
+            if (line.startsWith("#reference")) {
+                if (depth < 8) resolve(folder(path), unquote(line.removePrefix("#reference")))?.let { out.putAll(presetValues(it, read, depth + 1)) }
+                continue
+            }
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith("//")) continue
+            val eq = line.indexOf('=')
+            if (eq <= 0) continue
+            var v = line.substring(eq + 1).trim()
+            v = if (v.startsWith('"')) v.substring(1).substringBefore('"') else v.substringBefore('#').substringBefore("//").trim()
+            out[line.substring(0, eq).trim()] = v
+        }
+        return out
+    }
+
+    /**
+     * Whether a preset's first pass takes its size from the picture it is given (scale_type0 or scale_type_x0 "source",
+     * or no scale at all, as CRT and scaler presets are written): such a preset is given the game at native 1x, not
+     * upscaled (Joey 2026-12-06, "Native when preset asks"; shader audit (1): at 4x a CRT drew 960 scanlines and turned
+     * interlaced, scalers did nothing, and source-scaled chains grew to 16384^2). Viewport or absolute: as it is.
+     */
+    fun wantsNative(values: Map<String, String>): Boolean {
+        if (values.isEmpty()) return false
+        val t = values["scale_type0"] ?: values["scale_type_x0"] ?: return true
+        return t.trim().equals("source", ignoreCase = true)
+    }
+
     /** The files a shader's text #includes. */
     fun includes(text: String): List<String> = text.lines().mapNotNull { l ->
         val t = l.trim()
@@ -271,6 +306,14 @@ class SlangStore(private val context: Context) {
 
     /** The copy the host reads. */
     fun localFile(value: String): File = Slang.under(dir, value.removePrefix(Slang.PREFIX))
+
+    /** Whether the preset [value] (a Shader value) is given the game at native 1x ([Slang.wantsNative]); false for others. */
+    fun wantsNative(value: String?): Boolean {
+        if (value == null || !Slang.isSlang(value)) return false
+        return try {
+            Slang.wantsNative(Slang.presetValues(value.removePrefix(Slang.PREFIX), { p -> Slang.under(dir, p).takeIf { it.isFile }?.readText() }))
+        } catch (e: Exception) { false }
+    }
 
     /**
      * Copies the preset and every file it uses from the picked folder (again, so changes there come along).

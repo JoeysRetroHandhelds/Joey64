@@ -290,6 +290,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val failedDrivers = remember { failedDrivers(context) }
     val resNote = remember { com.joeysretro.joey64.video.ResNote.of(context) }
     val lowRam = remember { com.joeysretro.joey64.video.ResNote.lowRam(context) }
+    // A RetroArch preset that takes the source size plays the game at Native (Joey 2026-12-06): the Resolution row says so.
+    val slangNative = remember(v[VideoKey.Shader]) { com.joeysretro.joey64.video.SlangStore(context).wantsNative(v[VideoKey.Shader]) }
     // 8 Gen 2's note: "Use 2x and the Sharp look" sets both (approved resnote2 A, Joey 2026-11-17), hidden once they're set.
     val sharpLink = if (com.joeysretro.joey64.video.ResNote.sharpLink(resNote, v[VideoKey.Resolution], v.look))
         com.joeysretro.joey64.video.ResNote.SHARP_LINK to { set(mapOf(VideoKey.Resolution to "2") + VideoSettings.LOOKS.getValue("sharp")) } else null
@@ -304,6 +306,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         .let { h -> if (focused != "drv") h else driverFailNote(v[VideoKey.Driver], failedDrivers)?.let { "$h $it" } ?: h }
         .let { h -> if (focused != "drv" || v[VideoKey.Driver] != "auto") h else speedLine(speedTried)?.let { "$h $it" } ?: h }
         .let { h -> if (focused == "res" && com.joeysretro.joey64.video.ResNote.greyed(v[VideoKey.Resolution], lowRam)) "$h On this device it runs at 2x." else h }
+        .let { h -> if (focused == "res" && slangNative) "$h With ${com.joeysretro.joey64.video.Slang.name(v[VideoKey.Shader])} on, the game draws at Native (1x): the shader asks for the game's own size." else h }
     val choiceKey = mapOf("res" to VideoKey.Resolution, "asp" to VideoKey.Aspect, "int" to VideoKey.Integer, "ori" to VideoKey.Orientation,
         "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "rend" to VideoKey.Renderer, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
         ?.takeIf { it != VideoKey.Bfi || VideoKey.bfiScreen } // greyed on a 60 Hz screen: its help only, no choices
