@@ -131,6 +131,11 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (keystoreProperties.containsKey("storeFile")) signingConfig = signingConfigs.getByName("release")
         }
+        debug {
+            // Languages (issue #10): debug builds carry the en-XA / ar-XB pseudo-locales, so text still in Kotlin
+            // shows up as plain English beside the accented strings.xml text, and long/RTL layouts can be checked.
+            isPseudoLocalesEnabled = true
+        }
     }
     sourceSets["main"].assets.srcDir(buildInfoAssets)
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
