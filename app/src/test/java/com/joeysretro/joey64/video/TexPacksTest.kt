@@ -148,7 +148,8 @@ class TexPacksTest {
     }
 
     @Test fun replacementImageByRam() {
-        assertEquals(512, TexPacks.bufferMb(11_200)) // Odin 3 Portal, 12 GB
+        assertEquals(1024, TexPacks.bufferMb(11_200)) // Odin 3 Portal, 12 GB
+        assertEquals(1024, TexPacks.bufferMb(15_000)) // 16 GB
         assertEquals(512, TexPacks.bufferMb(7_350)) // an 8 GB device
         assertEquals(256, TexPacks.bufferMb(5_600)) // 6 GB
         assertEquals(256, TexPacks.bufferMb(3_700)) // 4 GB
