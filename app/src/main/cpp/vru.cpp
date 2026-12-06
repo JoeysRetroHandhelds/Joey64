@@ -188,6 +188,34 @@ std::string hexOf(const uint16_t* w, uint16_t n)
     return h;
 }
 
+// A Japanese game's word as kana (UTF-8), or "" when it isn't one. Japanese VRU games send their words as Shift-JIS
+// kana (libultra's osVoiceSetWord): Densha de Go! 64's 35 are hiragana in its ROM at 0x84BC0 (issue #18). Each code is
+// tried as sent and byte-swapped, as the core's packing isn't checked on a device yet; zeros are padding.
+std::string kanaOf(const uint16_t* w, uint16_t n)
+{
+    for (int swap = 0; swap < 2; ++swap) {
+        std::string s;
+        bool ok = true, any = false;
+        for (uint16_t i = 0; i < n && ok; ++i) {
+            uint16_t v = swap ? uint16_t((w[i] >> 8) | (w[i] << 8)) : w[i];
+            if (v == 0) continue;
+            const unsigned hi = v >> 8, lo = v & 0xFF;
+            unsigned cp = 0;
+            if (hi == 0x82 && lo >= 0x9F && lo <= 0xF1) cp = 0x3041 + (lo - 0x9F);          // hiragana
+            else if (hi == 0x83 && lo >= 0x40 && lo <= 0x7E) cp = 0x30A1 + (lo - 0x40);     // katakana
+            else if (hi == 0x83 && lo >= 0x80 && lo <= 0x96) cp = 0x30E0 + (lo - 0x80);
+            else if (v == 0x815B) cp = 0x30FC;                                               // long mark
+            else { ok = false; break; }
+            s += char(0xE0 | (cp >> 12));
+            s += char(0x80 | ((cp >> 6) & 0x3F));
+            s += char(0x80 | (cp & 0x3F));
+            any = true;
+        }
+        if (ok && any) return s;
+    }
+    return std::string();
+}
+
 // texts vosk heard (its "alternatives"), parsed by hand: [{"confidence": .., "text": "..."}, ...]
 std::vector<std::string> heardTexts(const char* json)
 {
@@ -294,7 +322,13 @@ void cbSendWord(uint16_t length, const uint16_t* word, uint8_t lang)
     std::lock_guard<std::mutex> l(g_lock);
     g_words.push_back(found);
     ++g_wordCount;
-    if (found.empty()) LOGW("VRU: word %d unknown (lang %u, %s)", g_wordCount - 1, lang, hex.c_str());
+    if (found.empty()) {
+        // Log only for now: which words a Japanese game listens for, and in what form (issue #18). Whether they go to
+        // a Japanese speech model or to English phrases is Joey's call, so the word list doesn't take them yet.
+        const std::string kana = kanaOf(word, length);
+        if (!kana.empty()) LOGI("VRU: word %d is %s (lang %u, %s)", g_wordCount - 1, kana.c_str(), lang, hex.c_str());
+        else LOGW("VRU: word %d unknown (lang %u, %s)", g_wordCount - 1, lang, hex.c_str());
+    }
     if (g_wordCount == g_wordListSize) {
         std::string list;
         for (size_t i = 0; i < g_words.size(); ++i) {
