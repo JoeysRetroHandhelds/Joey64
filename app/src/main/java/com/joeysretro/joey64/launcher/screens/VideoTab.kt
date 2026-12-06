@@ -875,6 +875,7 @@ private fun driverFailNote(picked: String, failed: Map<String, String>): String?
     return when (why) {
         com.joeysretro.joey64.GpuRules.PRDP -> "$name can't run parallel-RDP on this GPU, so Joey64 used Auto's pick."
         com.joeysretro.joey64.GpuRules.CPU -> "$name needs a newer CPU than this device has, so Joey64 used Auto's pick."
+        com.joeysretro.joey64.GpuRules.OS -> "$name needs Android ${com.joeysretro.joey64.GpuRules.androidName(com.joeysretro.joey64.GpuRules.Driver.byId(picked)?.minSdk ?: 0)} or newer, so Joey64 used Auto's pick."
         else -> "$name didn't load on this GPU the last time it was picked, so Joey64 used Auto's pick."
     }
 }

@@ -89,6 +89,24 @@ object GpuRules {
     const val PRDP = "prdp"
     /** The driver needs a newer CPU than this one ([Driver.needsLse] on a CPU without LSE atomics): never loaded. */
     const val CPU = "cpu"
+    /**
+     * The driver needs a newer Android than this one ([Driver.minSdk] above the device's SDK): never loaded. Settings lists
+     * every bundled driver, and a pick skipped the minSdk check Auto makes, so PanVK (Android 15) ran on Android 13/14 and
+     * never made a swapchain (VK_ERROR_INVALID_EXTERNAL_HANDLE, forever, black screen; reports 977/980, RG477M 2026-12-06).
+     */
+    const val OS = "os"
+
+    /** Whether [d] can run on this Android ([sdk] = Build.VERSION.SDK_INT). */
+    fun runsOnOs(d: Driver, sdk: Int): Boolean = sdk >= d.minSdk
+
+    /** The Android version a [sdk] level first shipped as, for "needs Android 15 or newer". */
+    fun androidName(sdk: Int): String = when {
+        sdk >= 33 -> (sdk - 20).toString()
+        sdk == 32 || sdk == 31 -> "12"
+        sdk == 30 -> "11"
+        sdk == 29 -> "10"
+        else -> "9"
+    }
 
     fun failedPicks(pref: String?, install: String): Map<String, String> {
         val (inst, rest) = pref?.split('|', limit = 2)?.takeIf { it.size == 2 } ?: return emptyMap()
@@ -102,7 +120,7 @@ object GpuRules {
         (failedPicks(pref, install) + (id to why)).entries.joinToString(",", prefix = "$install|") { "${it.key}:${it.value}" }
 
     /** The pop-up's and the picker's words for [why]. */
-    fun failedLabel(why: String?): String? = when (why) { LOAD -> "Didn't load"; PRDP -> "Can't run parallel-RDP"; CPU -> "Needs a newer CPU"; else -> null }
+    fun failedLabel(why: String?): String? = when (why) { LOAD -> "Didn't load"; PRDP -> "Can't run parallel-RDP"; CPU -> "Needs a newer CPU"; OS -> "Needs a newer Android"; else -> null }
 
     /** Whether [d] can run on this CPU: [lse] is the CPU's LSE atomics ([CpuFeatures.lse]). */
     fun runsOnCpu(d: Driver, lse: Boolean): Boolean = !d.needsLse || lse

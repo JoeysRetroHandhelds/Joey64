@@ -695,6 +695,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val cpuBlocked = pickChecked && GpuRules.Driver.byId(videoDriver)?.let { !GpuRules.runsOnCpu(it, cpuLse) } == true
         if (cpuBlocked && GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] != GpuRules.CPU)
             devicePrefs.edit().putString("driver_failed", GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, videoDriver!!, GpuRules.CPU)).commit()
+        // A pick that needs a newer Android (GpuRules.OS: PanVK on Android 13/14 never made a swapchain) is never loaded either.
+        val osBlocked = pickChecked && !cpuBlocked && GpuRules.Driver.byId(videoDriver)?.let { !GpuRules.runsOnOs(it, Build.VERSION.SDK_INT) } == true
+        if (osBlocked && GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] != GpuRules.OS)
+            devicePrefs.edit().putString("driver_failed", GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, videoDriver!!, GpuRules.OS)).commit()
         val pickFailed = if (pickChecked) GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] else null
         val autoInstead = if (pickFailed == null) null else
             GpuRules.Driver.byId(devicePrefs.getString("driver", null))?.takeIf { it.id != videoDriver } ?: auto.value
@@ -789,7 +793,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val picked = GpuRules.Driver.byId(videoDriver)?.shown ?: userPick?.name ?: videoDriver.orEmpty()
             JLog.w(TAG, "GPU driver $picked picked in Settings: ${GpuRules.failedLabel(pickFailed)} before; using Auto's pick ${autoInstead.shown}")
             val p = InGamePopup("gpupick", InGamePopup.Kind.GpuNote,
-                when (pickFailed) { GpuRules.PRDP -> "$picked can't run parallel-RDP here"; GpuRules.CPU -> "$picked needs a newer CPU"; else -> "$picked didn't load on this GPU" },
+                when (pickFailed) { GpuRules.PRDP -> "$picked can't run parallel-RDP here"; GpuRules.CPU -> "$picked needs a newer CPU"
+                    GpuRules.OS -> "$picked needs Android ${GpuRules.androidName(GpuRules.Driver.byId(videoDriver)?.minSdk ?: 0)} or newer"
+                    else -> "$picked didn't load on this GPU" },
                 "Using ${autoInstead.shown}, Auto's pick", "Pick another in Settings › Video › GPU driver.", stayMs = 6_000, warn = true)
             overlay?.show(p) ?: earlyPops.add(p)
         }
