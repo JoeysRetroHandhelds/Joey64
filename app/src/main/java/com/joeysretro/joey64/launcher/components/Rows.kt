@@ -106,7 +106,7 @@ fun JoeyRow(
     // (two frames), then is lit for a second.
     val seek = LocalRowSeek.current
     val hostView = androidx.compose.ui.platform.LocalView.current
-    if (panel != null && seek != null && seek.label == label) androidx.compose.runtime.LaunchedEffect(seek, label) {
+    if (panel != null && seek != null && seek.wants(label)) androidx.compose.runtime.LaunchedEffect(seek, label) {
         androidx.compose.runtime.withFrameNanos { }
         androidx.compose.runtime.withFrameNanos { }
         // A result picked with a tap leaves the window in touch mode, where the row couldn't take focus (RG477M

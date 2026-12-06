@@ -456,7 +456,11 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         suspend fun showRow(index: Int) = gridState.scrollToItem(if (index < cols) 0 else index - index % cols)
         // Library letters (approved liblett mockup 2026-12-06): the library's own grid, when it doesn't fit on one screen.
         // Sorted by Name a letter rail; other sorts a thin position bar with "Game 25 of 214" while paging.
-        val byName = look?.sortBy == com.joeysretro.joey64.launcher.library.SortBy.Name
+        // With Favourites first, a list holding favourites and other games runs A-Z twice: the rail would jump into the
+        // favourites and its lit letter start again at A, so it gets the position bar (release audit 0.2.13, S5).
+        val mixed = remember(list) { list.any { it.favourite } && list.any { !it.favourite } }
+        val twoRuns = look?.favouritesFirst == true && mixed
+        val byName = look?.sortBy == com.joeysretro.joey64.launcher.library.SortBy.Name && !twoRuns
         val overflows by remember { androidx.compose.runtime.derivedStateOf { gridState.canScrollForward || gridState.canScrollBackward } }
         val showSide = keepPlace && list.isNotEmpty() && overflows
         val present = remember(list) { list.mapTo(HashSet()) { LibraryLetters.of(it.title) } }

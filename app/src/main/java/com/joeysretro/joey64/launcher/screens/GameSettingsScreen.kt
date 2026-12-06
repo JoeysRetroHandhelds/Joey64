@@ -132,6 +132,8 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
     // Settings search on a game's tabs (approved setsearch mockup 2026-12-06): Y searches the rows a game can have its own
     // of, Use global is on X; a result opens its tab with focus on the row.
     var searching by remember { mutableStateOf(false) }
+    // Focus is inside a tab row's choices, where the hints have no Y: Y doesn't search there (release audit 0.2.13, M4).
+    var tabsInsideChoices by remember { mutableStateOf(false) }
     val seek = remember { com.joeysretro.joey64.launcher.components.RowSeek() }
     LaunchedEffect(seek.lit) { if (seek.lit != null) { kotlinx.coroutines.delay(1200); seek.lit = null } }
     LaunchedEffect(seek.label) { if (seek.label != null) { kotlinx.coroutines.delay(1500); seek.label = null } }
@@ -155,7 +157,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
                     val i = TAB_PARTS.indexOf(v.part) + if (ctl == Control.TabNext || ctl == Control.PageNext) 1 else TAB_PARTS.size - 1
                     show(GsView.Tabs(TAB_PARTS[i % TAB_PARTS.size], null)); true
                 }
-                Control.Search -> { searching = true; true }
+                Control.Search -> { if (!tabsInsideChoices) searching = true; true }
                 Control.Extra -> tabControl?.invoke(Control.Search) ?: false
                 else -> tabControl?.invoke(ctl) ?: false
             }
@@ -185,7 +187,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
             GamePopupsFor(game, summary, model, popup, onPopup = { popup = it }, onChanged = { version++ }, onCopied = { copied = it })
         }
         is GsView.Tabs -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
-            GameTabs(game, v, onHints, { tabControl = it }, onPicturePanel, { tabsFocused = it }) { show(GsView.Tabs(it, null)) }
+            GameTabs(game, v, onHints, { tabControl = it }, onPicturePanel, { tabsFocused = it }, { tabsInsideChoices = it }) { show(GsView.Tabs(it, null)) }
         }
         is GsView.Controls -> Column(Modifier.fillMaxSize()) {
             GameControlsPage(game.saveName, game.title, v.player, inner, onHints, inGame, onSearch = { searching = true })
@@ -193,7 +195,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
     }
     if (searching) SettingsSearchPopup(onDismiss = { searching = false }, gameSave = game.saveName) { row ->
         searching = false
-        seek.label = row.label
+        seek.seek(row.label, row.also)
         val part = when (row.tab) { SettingsTab.Emulation -> GamePart.Emulation; SettingsTab.Audio -> GamePart.Audio; else -> GamePart.Video }
         val now = view
         if (now !is GsView.Tabs || now.part != part) view = GsView.Tabs(part, null)
@@ -212,7 +214,8 @@ private val TAB_PARTS = listOf(GamePart.Video, GamePart.Emulation, GamePart.Audi
 /** Settings' Video, Emulation and Audio tabs, set to the game: no other tabs, the game's name in the header. */
 @Composable
 private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean)?) -> Unit,
-                     onPicturePanel: ((String) -> Unit)?, onTabsFocused: (Boolean) -> Unit, onTab: (GamePart) -> Unit) {
+                     onPicturePanel: ((String) -> Unit)?, onTabsFocused: (Boolean) -> Unit, onInsideChoices: (Boolean) -> Unit,
+                     onTab: (GamePart) -> Unit) {
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
     val parts = TAB_PARTS
@@ -221,7 +224,10 @@ private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Uni
         // The tab row has focus: its own hints; the tab's come back when focus goes down (Joey 2026-11-09, D-pad tabs).
         var onTabs by remember { mutableStateOf(false) }
         var pageHints by remember { mutableStateOf(listOf(Hint("B", "Back"))) }
-        LaunchedEffect(onTabs, pageHints) { onHints(if (onTabs) listOf(Hint("A", "Open"), Hint("B", "Back")) else withSearchHint(pageHints)) }
+        LaunchedEffect(onTabs, pageHints) {
+            onHints(if (onTabs) listOf(Hint("A", "Open"), Hint("B", "Back")) else withSearchHint(pageHints))
+            onInsideChoices(!onTabs && insideChoices(pageHints))
+        }
         var focusedPart by remember { mutableStateOf(v.part) }
         SettingsTabs(parts.map { it.label }, parts.indexOf(v.part), onFocused = { onTabs = it; onTabsFocused(it) },
             onTabFocused = { focusedPart = parts[it] }) { onTab(parts[it]) }

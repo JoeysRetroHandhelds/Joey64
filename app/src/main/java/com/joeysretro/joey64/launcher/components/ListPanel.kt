@@ -150,6 +150,17 @@ val LocalPanelHelp = androidx.compose.runtime.compositionLocalOf<PanelInfo?> { n
 class RowSeek {
     var label by mutableStateOf<String?>(null)
     var lit by mutableStateOf<String?>(null)
+    /**
+     * The row's other names while [label] is sought: a game's Video row reads "Texture pack" and a PAL game's "50 fps"
+     * (release audit 0.2.13, S6: the jump found no row there).
+     */
+    var also: List<String> = emptyList()
+
+    /** Seeks the row named [label], or one of [also]. */
+    fun seek(label: String, also: List<String> = emptyList()) { this.also = also; this.label = label }
+
+    /** A row named [name] is the one sought. */
+    fun wants(name: String): Boolean { val l = label ?: return false; return name == l || name in also }
 }
 val LocalRowSeek = androidx.compose.runtime.staticCompositionLocalOf<RowSeek?> { null }
 

@@ -32,10 +32,11 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
  * name shows that choice. Down (or the keyboard's Done) moves into the results, Up from the first is the field again;
  * on a result A goes there ([onPick]), Y is back to typing, B closes.
  *
- * [gameSave]: a game's Settings: only rows a game can have its own of, and its own values.
+ * [gameSave]: a game's Settings: only rows a game can have its own of, and its own values. [otherTabs]: Settings with a
+ * game on its chip, where the tabs with no chip (Appearance, Saves...) are still searched.
  */
 @Composable
-fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, onPick: (SearchRow) -> Unit) {
+fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTabs: Boolean = false, onPick: (SearchRow) -> Unit) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     // Y on a result: a fresh field that starts typing again (as the Library's Search does).
@@ -53,7 +54,7 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, onPick:
             com.joeysretro.joey64.audio.AudioSettings.resolve(s.all(), gameSave?.let { s.game(it) }) }
         Triple(video, emu, audio)
     }
-    val hits = remember(query) { SettingsSearch.search(query, gameOnly = gameSave != null) }
+    val hits = remember(query) { SettingsSearch.search(query, gameOnly = gameSave != null, otherTabs = otherTabs) }
     if (hits.isEmpty() && onResult) onResult = false
     val hints = if (onResult) listOf(Hint("A", "Go there"), Hint("Y", "Edit search"), Hint("B", "Close"))
         else listOf(Hint("A", "Type"), Hint("▼", "Results"), Hint("B", "Close"))
@@ -78,7 +79,8 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, onPick:
             if (hits.isNotEmpty()) PopupRows {
                 hits.forEachIndexed { i, h ->
                     val place = SettingsSearch.place(h.row)
-                    val detail = if (h.choice != null) "$place · choice ${h.choice}" else place
+                    // A match in one of the row's other names ([SearchRow.also]) shows that name, without "choice".
+                    val detail = when { h.choice == null -> place; h.choice in h.row.also -> "$place · ${h.choice}"; else -> "$place · choice ${h.choice}" }
                     val detailMatch = h.choiceMatch?.let { r -> val at = detail.length - h.choice!!.length; (r.first + at)..(r.last + at) }
                     JoeyRow(h.row.label,
                         (if (i == 0) Modifier.focusRequester(firstResult).focusProperties { up = field } else Modifier),
