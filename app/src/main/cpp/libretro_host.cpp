@@ -1898,6 +1898,9 @@ void runLoop() {
         if (g_vulkan && g_vk.lost()) {
             if (!g_gpuLost.exchange(true)) { flushSave(); g_coreShutDown = true; LOGE("the GPU stopped answering: save RAM written, the game stops"); }
             serveStateRequest(false, true);
+            // Waiting isn't a frame (audit 0.2.13 M5: the start-up window stayed open here and logged a false "HANG
+            // while starting" every 5 s); the same in the two waits below.
+            hitch::unmeasured();
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
             continue;
         }
@@ -1911,6 +1914,7 @@ void runLoop() {
             // whole 500 ms for a thread that no longer passed the frame loop's surface step).
             applySurfaceIfChanged();
             serveStateRequest(false, true);
+            hitch::unmeasured();
             std::unique_lock<std::mutex> lk(g_pauseMutex);
             g_pauseCv.wait_for(lk, std::chrono::milliseconds(50), [] { return !g_running || g_surfaceChanged || g_statePending; });
             continue;
@@ -1965,7 +1969,7 @@ void runLoop() {
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
         applySurfaceIfChanged();
         bool hasWindow = g_vulkan ? g_vk.hasWindow() : g_egl.hasWindow();
-        if (!hasWindow) { retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
+        if (!hasWindow) { hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
         if (g_bench && !benchApplied) {
             benchApplied = true;
             if (g_vulkan) g_vk.setUnthrottled(true);
