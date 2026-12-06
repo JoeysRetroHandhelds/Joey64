@@ -1,6 +1,9 @@
 package com.joeysretro.joey64.achievements
 
+import androidx.annotation.StringRes
+import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.ingame.SlotDates
+import com.joeysretro.joey64.launcher.text.Words
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -116,12 +119,23 @@ data class RaSet(val id: Int, val title: String, val achievements: Int, val unlo
     }
 }
 
-/** The games page's Show popup (approved ach2.html): one filter and one sort. */
-enum class GameFilter(val label: String) { All("All games"), InProgress("In progress"), Beaten("Beaten"), Mastered("Mastered"), NotStarted("Not started") }
-enum class GameSort(val label: String) { RecentlyPlayed("Recently played"), Name("Name"), MostComplete("Most complete") }
+/** The games page's Show popup (approved ach2.html): one filter and one sort. [label]: its name in strings.xml. */
+enum class GameFilter(@StringRes val label: Int) {
+    All(R.string.ach_filter_all_games), InProgress(R.string.ach_filter_in_progress), Beaten(R.string.ach_filter_beaten),
+    Mastered(R.string.ach_filter_mastered), NotStarted(R.string.ach_filter_not_started)
+}
+enum class GameSort(@StringRes val label: Int) {
+    RecentlyPlayed(R.string.ach_sort_recently_played), Name(R.string.ach_sort_name), MostComplete(R.string.ach_sort_most_complete)
+}
 /** One game's Show popup (approved ach2.html, Rarest first from ach3.html). */
-enum class AchFilter(val label: String) { All("All"), Unlocked("Unlocked"), Locked("Locked"), Missable("Missable"), AlmostThere("Almost there") }
-enum class AchSort(val label: String) { RaOrder("RetroAchievements order"), MostPoints("Most points"), RecentlyUnlocked("Recently unlocked"), Rarest("Rarest first") }
+enum class AchFilter(@StringRes val label: Int) {
+    All(R.string.ach_filter_all), Unlocked(R.string.ach_filter_unlocked), Locked(R.string.ach_filter_locked),
+    Missable(R.string.ach_filter_missable), AlmostThere(R.string.ach_filter_almost_there)
+}
+enum class AchSort(@StringRes val label: Int) {
+    RaOrder(R.string.ach_sort_ra_order), MostPoints(R.string.ach_sort_most_points), RecentlyUnlocked(R.string.ach_sort_recently_unlocked),
+    Rarest(R.string.ach_sort_rarest)
+}
 
 object RaLists {
     fun matches(g: RaGame, f: GameFilter) = when (f) {
@@ -192,59 +206,60 @@ object RaLists {
         }
     }
 
+    /** Points with their digits grouped ("2,184"), as before: the words around them come from strings.xml. */
     private fun n(v: Int) = String.format(Locale.US, "%,d", v)
 
     /**
      * A game row's grey line: "18 of 40 unlocked · 164 points", "All 36 unlocked · 400 points". With
      * subsets it's the main set's, and the others are counted: "13 of 115 unlocked · 130 points · + 2 sets".
      */
-    fun gameLine(g: RaGame): String {
-        val line = if (g.mastered) "All ${g.achievements} unlocked · ${n(g.points)} points"
-            else "${g.unlocked} of ${g.achievements} unlocked · ${n(g.pointsUnlocked)} points"
+    fun gameLine(words: Words, g: RaGame): String {
+        val line = if (g.mastered) words.get(R.string.ach_line_all, g.achievements, n(g.points))
+            else words.get(R.string.ach_line_some, g.unlocked, g.achievements, n(g.pointsUnlocked))
         val more = g.sets.size - 1
-        return if (more > 0) "$line · + $more ${if (more == 1) "set" else "sets"}" else line
+        return if (more > 0) words.plural(R.plurals.ach_line_more_sets, more, line, more) else line
     }
 
     /**
      * A set's tab: "Main set" first, then the subset's own name. RetroAchievements has named subsets
      * as their own games ("Super Mario 64 [Subset - Bonus]"): then only the part in the brackets.
      */
-    fun setLabel(index: Int, s: RaSet): String {
-        if (index == 0) return "Main set"
-        return Regex("""\[Subset\s*-\s*(.+?)\s*]""").find(s.title)?.groupValues?.get(1) ?: s.title.ifEmpty { "Set ${index + 1}" }
+    fun setLabel(words: Words, index: Int, s: RaSet): String {
+        if (index == 0) return words.get(R.string.ach_main_set)
+        return Regex("""\[Subset\s*-\s*(.+?)\s*]""").find(s.title)?.groupValues?.get(1) ?: s.title.ifEmpty { words.get(R.string.ach_set_n, index + 1) }
     }
 
     /** The header line on a set's tab: "Bonus · 1 of 48 unlocked · 1 of 240 points", or with a filter "Bonus · Locked · 47 of 48". */
-    fun setSummary(label: String, s: RaSet, f: AchFilter, shown: Int) = "$label · " +
-        if (f == AchFilter.All) "${s.unlocked} of ${s.achievements} unlocked · ${n(s.pointsUnlocked)} of ${n(s.points)} points"
-        else "${f.label} · $shown of ${s.achievements}"
+    fun setSummary(words: Words, label: String, s: RaSet, f: AchFilter, shown: Int) =
+        if (f == AchFilter.All) words.get(R.string.ach_set_summary, label, s.unlocked, s.achievements, n(s.pointsUnlocked), n(s.points))
+        else words.get(R.string.ach_set_filtered, label, words.get(f.label), shown, s.achievements)
 
     /** The achievements of the set with [setId] (all of them when the game has one set). */
     fun inSet(list: List<RaAchievement>, setId: Int?) = if (setId == null) list else list.filter { it.set == setId }
 
     /** One game's header line: "18 of 40 unlocked · 164 of 400 points", or with a filter "Locked · 22 of 40". */
-    fun gameSummary(g: RaGame, f: AchFilter, shown: Int) =
-        if (f == AchFilter.All) "${g.unlocked} of ${g.achievements} unlocked · ${n(g.pointsUnlocked)} of ${n(g.points)} points"
-        else "${f.label} · $shown of ${g.achievements}"
+    fun gameSummary(words: Words, g: RaGame, f: AchFilter, shown: Int) =
+        if (f == AchFilter.All) words.get(R.string.ach_summary, g.unlocked, g.achievements, n(g.pointsUnlocked), n(g.points))
+        else words.get(R.string.ach_filtered, words.get(f.label), shown, g.achievements)
 
     /** The games page's header line: "JoeyRetro · 2,184 points", or with a filter "In progress · 5 of 7". */
-    fun pageSummary(user: String, points: Int?, f: GameFilter, shown: Int, total: Int) =
-        if (f == GameFilter.All) listOfNotNull(user, points?.let { "${n(it)} points" }).joinToString(" · ")
-        else "${f.label} · $shown of $total"
+    fun pageSummary(words: Words, user: String, points: Int?, f: GameFilter, shown: Int, total: Int) =
+        if (f == GameFilter.All) listOfNotNull(user, points?.let { words.get(R.string.ach_points, n(it)) }).joinToString(words.get(R.string.ach_separator))
+        else words.get(R.string.ach_filtered, words.get(f.label), shown, total)
 
     /** "8.4% of players"; null when RetroAchievements gave none. */
-    fun rarity(a: RaAchievement): String? =
-        if (a.rarity <= 0f) null else String.format(Locale.US, "%.1f%% of players", a.rarity)
+    fun rarity(words: Words, a: RaAchievement): String? =
+        if (a.rarity <= 0f) null else words.get(R.string.ach_rarity, String.format(Locale.US, "%.1f", a.rarity))
 
     /** "3 / 16" from rcheevos' "3/16". */
     fun progress(a: RaAchievement): String = a.progress.replace("/", " / ")
 
     /** When an unlock was: "Just now" in the last minute, else the slot picker's words ("Today 9:12 pm", "Oct 12"). */
-    fun unlockDate(a: RaAchievement, nowMs: Long): String {
+    fun unlockDate(words: Words, a: RaAchievement, nowMs: Long): String {
         val at = a.unlockTime * 1000
-        return if (nowMs - at in 0 until 60_000) "Just now" else SlotDates.label(at, nowMs)
+        return if (nowMs - at in 0 until 60_000) words.get(R.string.ach_just_now) else SlotDates.label(words, at, nowMs)
     }
 
     /** The unlocked row's mode word (approved ach3): Hardcore (in yellow) or Casual (RetroAchievements' word since docs #394). */
-    fun mode(a: RaAchievement) = if (a.unlocked and 2 != 0) "Hardcore" else "Casual"
+    fun mode(words: Words, a: RaAchievement) = words.get(if (a.unlocked and 2 != 0) R.string.ach_mode_hardcore else R.string.ach_mode_casual)
 }

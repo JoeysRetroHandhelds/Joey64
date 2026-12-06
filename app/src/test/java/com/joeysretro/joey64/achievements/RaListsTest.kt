@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.achievements
 
+import com.joeysretro.joey64.TestWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -49,18 +50,18 @@ class RaListsTest {
     }
 
     @Test fun words() {
-        assertEquals("18 of 40 unlocked · 36 points", RaLists.gameLine(game(1, 40, 18)))
-        assertEquals("All 36 unlocked · 100 points", RaLists.gameLine(game(1, 36, 36)))
-        assertEquals("18 of 40 unlocked · 36 of 100 points", RaLists.gameSummary(game(1, 40, 18), AchFilter.All, 40))
-        assertEquals("Locked · 22 of 40", RaLists.gameSummary(game(1, 40, 18), AchFilter.Locked, 22))
-        assertEquals("JoeyRetro · 2,184 points", RaLists.pageSummary("JoeyRetro", 2184, GameFilter.All, 7, 7))
-        assertEquals("In progress · 5 of 7", RaLists.pageSummary("JoeyRetro", 2184, GameFilter.InProgress, 5, 7))
-        assertEquals("8.4% of players", RaLists.rarity(ach(1, rarity = 8.4f)))
-        assertNull(RaLists.rarity(ach(1)))
+        assertEquals("18 of 40 unlocked · 36 points", RaLists.gameLine(TestWords, game(1, 40, 18)))
+        assertEquals("All 36 unlocked · 100 points", RaLists.gameLine(TestWords, game(1, 36, 36)))
+        assertEquals("18 of 40 unlocked · 36 of 100 points", RaLists.gameSummary(TestWords, game(1, 40, 18), AchFilter.All, 40))
+        assertEquals("Locked · 22 of 40", RaLists.gameSummary(TestWords, game(1, 40, 18), AchFilter.Locked, 22))
+        assertEquals("JoeyRetro · 2,184 points", RaLists.pageSummary(TestWords, "JoeyRetro", 2184, GameFilter.All, 7, 7))
+        assertEquals("In progress · 5 of 7", RaLists.pageSummary(TestWords, "JoeyRetro", 2184, GameFilter.InProgress, 5, 7))
+        assertEquals("8.4% of players", RaLists.rarity(TestWords, ach(1, rarity = 8.4f)))
+        assertNull(RaLists.rarity(TestWords, ach(1)))
         assertEquals("3 / 16", RaLists.progress(ach(1, progress = "3/16")))
-        assertEquals("Just now", RaLists.unlockDate(ach(1, unlocked = 1, time = 1_000), 1_000_000 + 20_000))
-        assertEquals("Casual", RaLists.mode(ach(1, unlocked = 1)))
-        assertEquals("Hardcore", RaLists.mode(ach(1, unlocked = 3)))
+        assertEquals("Just now", RaLists.unlockDate(TestWords, ach(1, unlocked = 1, time = 1_000), 1_000_000 + 20_000))
+        assertEquals("Casual", RaLists.mode(TestWords, ach(1, unlocked = 1)))
+        assertEquals("Hardcore", RaLists.mode(TestWords, ach(1, unlocked = 3)))
     }
 
     @Test fun parsesNativeJson() {
@@ -77,20 +78,20 @@ class RaListsTest {
         val two = org.json.JSONObject("""{"id":10003,"achievements":115,"sets":[{"id":4189,"title":"Super Mario 64","achievements":115,"unlocked":13,"points":1000,"pointsUnlocked":130},{"id":4782,"title":"Super Mario 64 [Subset - Bonus]","achievements":48,"unlocked":1,"points":240,"pointsUnlocked":1}]}""")
         val g = RaGame.parse(1, two, 0)
         assertEquals(listOf(4189, 4782), g.sets.map { it.id })
-        assertEquals("Main set", RaLists.setLabel(0, g.sets[0]))
-        assertEquals("Bonus", RaLists.setLabel(1, g.sets[1]))
-        assertEquals("Bonus · 1 of 48 unlocked · 1 of 240 points", RaLists.setSummary("Bonus", g.sets[1], AchFilter.All, 48))
-        assertEquals("Bonus · Locked · 47 of 48", RaLists.setSummary("Bonus", g.sets[1], AchFilter.Locked, 47))
+        assertEquals("Main set", RaLists.setLabel(TestWords, 0, g.sets[0]))
+        assertEquals("Bonus", RaLists.setLabel(TestWords, 1, g.sets[1]))
+        assertEquals("Bonus · 1 of 48 unlocked · 1 of 240 points", RaLists.setSummary(TestWords, "Bonus", g.sets[1], AchFilter.All, 48))
+        assertEquals("Bonus · Locked · 47 of 48", RaLists.setSummary(TestWords, "Bonus", g.sets[1], AchFilter.Locked, 47))
         val one = org.json.JSONObject("""{"id":1,"sets":[{"id":7,"title":"x","achievements":3}]}""")
         assertEquals(emptyList<RaSet>(), RaGame.parse(1, one, 0).sets)
-        assertEquals("Bonus", RaLists.setLabel(1, RaSet(1, "Bonus", 1, 0, 1, 0)))
+        assertEquals("Bonus", RaLists.setLabel(TestWords, 1, RaSet(1, "Bonus", 1, 0, 1, 0)))
     }
 
     @Test fun gameLineCountsTheOtherSets() {
         val s = RaSet(1, "a", 10, 0, 10, 0)
-        assertEquals("1 of 40 unlocked · 2 points · + 2 sets", RaLists.gameLine(game(1, 40, 1).copy(sets = listOf(s, s, s))))
-        assertEquals("1 of 40 unlocked · 2 points · + 1 set", RaLists.gameLine(game(1, 40, 1).copy(sets = listOf(s, s))))
-        assertEquals("1 of 40 unlocked · 2 points", RaLists.gameLine(game(1, 40, 1)))
+        assertEquals("1 of 40 unlocked · 2 points · + 2 sets", RaLists.gameLine(TestWords, game(1, 40, 1).copy(sets = listOf(s, s, s))))
+        assertEquals("1 of 40 unlocked · 2 points · + 1 set", RaLists.gameLine(TestWords, game(1, 40, 1).copy(sets = listOf(s, s))))
+        assertEquals("1 of 40 unlocked · 2 points", RaLists.gameLine(TestWords, game(1, 40, 1)))
     }
 
     @Test fun achievementsKeepTheirSet() {
@@ -123,4 +124,17 @@ class RaListsTest {
 
     /** rc_client gives the warning this id (rc_client.c RC_CLIENT_ACHIEVEMENT_WARNING_ID); 101000000 let it count. */
     @Test fun theWarningIdIsRcClients() = assertEquals(101000001, RaAchievement.WARNING_ID)
+
+    /** The words from strings.xml (languages batch 6) read as they did when they were in the code. */
+    @Test fun wordsAsBefore() {
+        assertEquals("Set 3", RaLists.setLabel(TestWords, 2, RaSet(1, "", 1, 0, 1, 0)))
+        assertEquals("JoeyRetro", RaLists.pageSummary(TestWords, "JoeyRetro", null, GameFilter.All, 7, 7))
+        assertEquals("12.0% of players", RaLists.rarity(TestWords, ach(1, rarity = 12f)))
+        assertEquals("All 36 unlocked · 12,345 points", RaLists.gameLine(TestWords, game(1, 36, 36).copy(points = 12345)))
+        assertEquals("Mastered · 1 of 7", RaLists.pageSummary(TestWords, "J", 5, GameFilter.Mastered, 1, 7))
+        assertEquals(listOf("All games", "In progress", "Beaten", "Mastered", "Not started"), GameFilter.entries.map { TestWords.get(it.label) })
+        assertEquals(listOf("Recently played", "Name", "Most complete"), GameSort.entries.map { TestWords.get(it.label) })
+        assertEquals(listOf("All", "Unlocked", "Locked", "Missable", "Almost there"), AchFilter.entries.map { TestWords.get(it.label) })
+        assertEquals(listOf("RetroAchievements order", "Most points", "Recently unlocked", "Rarest first"), AchSort.entries.map { TestWords.get(it.label) })
+    }
 }

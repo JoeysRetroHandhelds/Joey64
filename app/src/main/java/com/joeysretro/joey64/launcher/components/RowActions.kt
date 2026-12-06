@@ -42,11 +42,11 @@ class RowActionsHost internal constructor(
 object RowActions {
     /** The keys a touch screen or a remote can't press; L1/R1 and L/R only jump or switch tabs, which a touch can do. */
     private val KEYS = setOf("X", "Y", "Start")
-    /** Search keys aren't a row's actions (a touch opens the search box itself). */
-    private val NOT_ACTIONS = setOf("Search", "Edit search")
-
-    /** The row actions among [hints], in the order the hint row shows them. Pure, so RowActionsTest checks it. */
-    fun of(hints: List<Hint>): List<Hint> = hints.filter { it.key in KEYS && it.action !in NOT_ACTIONS }
+    /**
+     * The row actions among [hints], in the order the hint row shows them. Search keys ([Hint.search]: Search, Edit
+     * search) aren't a row's actions (a touch opens the search box itself). Pure, so RowActionsTest checks it.
+     */
+    fun of(hints: List<Hint>): List<Hint> = hints.filter { it.key in KEYS && !it.search }
 
     /** The pages open in the main window, newest last, for the activity's Hold OK (dialogs handle their own). */
     private val pages = ArrayDeque<RowActionsHost>()

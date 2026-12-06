@@ -9,7 +9,7 @@ class TvTest {
     /** Mockup screen 4: the library's hints with the remote. */
     @Test fun libraryHintsForTheRemote() {
         assertEquals(listOf(Hint("OK", "Play"), Hint("Hold OK", "Options")),
-            RemoteKeys.hints(listOf(Hint("A", "Play"), Hint("Start", "Options"), Hint("Y", "Search"))))
+            RemoteKeys.hints(listOf(Hint("A", "Play"), Hint("Start", "Options"), Hint("Y", "Search", search = true))))
     }
 
     /** Mockup screen 5: a popup's. Keys a remote doesn't have go; the D-pad's arrows stay. */

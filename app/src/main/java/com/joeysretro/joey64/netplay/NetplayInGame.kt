@@ -47,7 +47,7 @@ object NetplayWords {
     fun players(words: Words, list: List<Int>): String = when (list.size) {
         0 -> ""
         1 -> words.get(R.string.netplay_player, list[0])
-        else -> words.get(R.string.netplay_players, list.dropLast(1).joinToString(", ") + words.get(R.string.controls_list_and) + list.last())
+        else -> words.get(R.string.netplay_players, list.dropLast(1).joinToString(words.get(R.string.netplay_list_separator)) + words.get(R.string.controls_list_and) + list.last())
     }
 
     /** Screen 2: the line under the pauser's menu title. [others]: the other players, when known (the host knows them). */

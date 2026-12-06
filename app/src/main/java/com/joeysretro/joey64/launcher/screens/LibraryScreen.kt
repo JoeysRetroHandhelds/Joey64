@@ -145,7 +145,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     model.askHardcoreState.collectAsStateWithLifecycle().value?.let { a ->
         val at = a.ask.states.firstOrNull { it.slot == a.slot }?.savedAt
         PlayFromStateCard(com.joeysretro.joey64.states.StateSlots.label(com.joeysretro.joey64.launcher.text.rememberWords(), a.slot) +
-            (at?.let { " · " + com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(it, System.currentTimeMillis()) } ?: "")) { how ->
+            (at?.let { " · " + com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(com.joeysretro.joey64.launcher.text.rememberWords(), it, System.currentTimeMillis()) } ?: "")) { how ->
             model.hardcoreStateAnswered(how) { context.startActivity(it) }
         }
     }
@@ -709,7 +709,7 @@ internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey6
     val w = com.joeysretro.joey64.launcher.text.rememberWords()
     fun name(slot: Int) = if (slot == com.joeysretro.joey64.states.StateSlots.AUTO) w.get(R.string.library_start_auto) else com.joeysretro.joey64.states.StateSlots.label(w, slot)
     fun date(at: Long): String {
-        val d = com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(at, now)
+        val d = com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(w, at, now)
         return if (now - at < 24 * 60 * 60 * 1000L) w.get(R.string.library_start_date_ago, d, quitAgo(at, now, w)) else d
     }
     JoeyDialog(

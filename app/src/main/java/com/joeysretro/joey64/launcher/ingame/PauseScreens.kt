@@ -468,6 +468,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
 @Composable
 private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Unit, onUndo: () -> Unit, onPick: (Int) -> Unit) {
     val c = JoeyTheme.colors
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
     var focused by remember(picker) { mutableIntStateOf(picker.focus) }
     Column(Modifier.padding(horizontal = 2.dp)) {
         val sel = picker.slots.firstOrNull { it.slot == focused }
@@ -482,7 +483,7 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
                         withStyle(SpanStyle(color = c.text, fontWeight = FontWeight.Bold)) { append(sel.name) }
                         // Auto, dimmed when saving: says why (greyed items take focus, Joey 2026-11-12: "Focus them everywhere").
                         append(" · " + if (picker.save && com.joeysretro.joey64.states.StateSlots.isAuto(sel.slot)) madeOnQuit
-                            else (sel.savedAt?.let { SlotDates.label(it, now) } ?: empty))
+                            else (sel.savedAt?.let { SlotDates.label(words, it, now) } ?: empty))
                     },
                     style = JoeyTheme.type.small, color = c.textDim,
                     modifier = Modifier.padding(end = 10.dp, bottom = 8.dp),
@@ -528,6 +529,7 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
 private fun SlotCell(s: SlotView, off: Boolean, now: Long, initial: Boolean, onFocused: () -> Unit, modifier: Modifier = Modifier,
                      onClick: () -> Unit) {
     val c = JoeyTheme.colors
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val (source, focused) = rememberFocusState()
     LaunchedEffect(focused) { if (focused) onFocused() }
     val shape = RoundedCornerShape(6.dp)
@@ -560,7 +562,7 @@ private fun SlotCell(s: SlotView, off: Boolean, now: Long, initial: Boolean, onF
                     modifier = Modifier.padding(horizontal = 4.dp))
                 Spacer(Modifier.size(2.dp))
                 // A state with no picture beside it (one RetroArch saved without): its date in place of "Empty".
-                Text(s.savedAt?.let { SlotDates.label(it, now) } ?: stringResource(R.string.pause_slot_empty), style = JoeyTheme.type.label, color = c.textDim,
+                Text(s.savedAt?.let { SlotDates.label(words, it, now) } ?: stringResource(R.string.pause_slot_empty), style = JoeyTheme.type.label, color = c.textDim,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
             }

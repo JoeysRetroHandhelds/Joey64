@@ -3199,6 +3199,8 @@
     <!-- In game: netplay. -->
     <string name="ingame_netplay_label">Netplay</string>
     <string name="netplay_player">Player %1$d</string>
+    <!-- Between the players' numbers before the last ("1, 2 and 4"). -->
+    <string name="netplay_list_separator">", "</string>
     <!-- %1$s the players' numbers ("1, 2 and 4"). -->
     <string name="netplay_players">Players %1$s</string>
     <string name="netplay_waiting_for_you_all">The other players are waiting for you.</string>
@@ -3374,5 +3376,260 @@
     <string name="ra_pop_beaten">*Beaten* · %1$s</string>
     <string name="ra_pop_beaten_line">Finished the game · %1$d of %2$d achievements</string>
     <string name="ra_pop_mastered">*Mastered* · %1$s</string>
+
+    <!-- Hint row words of the Netplay and Achievements pages. -->
+    <string name="hint_join">Join</string>
+    <string name="hint_join_by_code">Join by code</string>
+    <string name="hint_host">Host</string>
+    <string name="hint_delete">Delete</string>
+    <string name="hint_move_a_player">Move a player</string>
+    <string name="hint_close_the_room">Close the room</string>
+    <string name="hint_leave">Leave</string>
+    <string name="hint_top_scores">Top scores</string>
+    <!-- L/R on a game's Achievements page: the set tabs (launcher), the tabs (in game). -->
+    <string name="hint_set">Set</string>
+    <string name="hint_tab">Tab</string>
+
+    <!-- When a state or backup was made. %1$s a time ("9:12 pm"). -->
+    <string name="slot_date_today">Today %1$s</string>
+    <string name="slot_date_yesterday">Yesterday</string>
+    <!-- With the time always there (Saves, Screenshots): %1$s the time. -->
+    <string name="slot_date_today_with_time">Today, %1$s</string>
+    <!-- %1$s the day (slot_date_yesterday, or a date as "Nov 2"), %2$s the time. -->
+    <string name="slot_date_with_time">%1$s, %2$s</string>
+
+    <!-- The Netplay page: its action cards, room rows and their lines. -->
+    <string name="netplay_page_host">Host a room</string>
+    <string name="netplay_page_host_line">Pick one of your games.</string>
+    <string name="netplay_page_join_code">Join by code</string>
+    <string name="netplay_page_join_code_line">8 letters from the host</string>
+    <string name="netplay_page_your_name">Your name</string>
+    <string name="netplay_page_on_wifi">On this Wi-Fi</string>
+    <string name="netplay_page_on_wifi_line">rooms near you, private ones included</string>
+    <string name="netplay_page_no_wifi_rooms">No rooms on this Wi-Fi. Rooms other people host here show up by themselves.</string>
+    <string name="netplay_page_public">Public rooms</string>
+    <string name="netplay_page_all_games">All games</string>
+    <string name="netplay_page_games_i_have">Games I have</string>
+    <string name="netplay_page_looking">Looking for public rooms…</string>
+    <string name="netplay_page_no_public">No public rooms right now. Host one and make it public.</string>
+    <!-- %1$s the host's name. -->
+    <string name="netplay_room_of">%1$s\'s room</string>
+    <string name="netplay_room_not_yours">You don\'t have it</string>
+    <string name="netplay_room_not_yours_spoken">You don\'t have this game</string>
+    <!-- %1$d players in the room, %2$d its places. -->
+    <string name="netplay_room_count">%1$d of %2$d</string>
+    <string name="netplay_room_count_private">Private · %1$d of %2$d</string>
+    <!-- %1$s the game, %2$d players, %3$d the game's most players. -->
+    <string name="netplay_room_line">%1$s · %2$d of %3$d players</string>
+    <!-- %1$s the game. -->
+    <string name="netplay_room_line_not_yours">%1$s · you don\'t have this game</string>
+    <!-- A ping in milliseconds. -->
+    <string name="netplay_ping">%1$d ms</string>
+    <!-- Before a room card's ping. -->
+    <string name="netplay_separator">" · "</string>
+    <!-- Between the parts TalkBack reads for a room card. -->
+    <string name="netplay_spoken_separator">", "</string>
+    <string name="netplay_join_code_title">Join by code</string>
+    <string name="netplay_join_code_subtitle">Ask the host for their room code.</string>
+    <string name="netplay_join_code_bad">That code isn\'t right. Check it with the host.</string>
+    <string name="netplay_join_code_delete">Delete</string>
+    <string name="netplay_join_code_join">Join</string>
+    <string name="netplay_name_title">Your name</string>
+    <string name="netplay_name_subtitle">What other players see in your room and on the rooms list.</string>
+    <string name="netplay_name_field">Name</string>
+    <string name="netplay_name_save">Save</string>
+    <string name="netplay_name_use_ra">Use my RetroAchievements name</string>
+    <string name="netplay_name_use_device">Use the device\'s name</string>
+    <string name="netplay_host_title">Host a room</string>
+    <string name="netplay_host_subtitle">Pick the game everyone will play.</string>
+    <string name="netplay_host_search_field">Search your games</string>
+    <string name="netplay_host_no_match">No games match.</string>
+
+    <!-- A game's options › Netplay. -->
+    <string name="netplay_game_title">Netplay</string>
+    <!-- %1$d the game's most players. -->
+    <string name="netplay_game_up_to">Up to %1$d players. Everyone needs Joey64 and the same copy of the game.</string>
+    <string name="netplay_game_host">Host a room</string>
+    <string name="netplay_game_host_detail">On this Wi-Fi it shows up by itself. Anywhere else, share the room code.</string>
+    <string name="netplay_game_wifi_rooms">Rooms on this Wi-Fi</string>
+    <string name="netplay_game_no_wifi_rooms">No rooms on this Wi-Fi.</string>
+    <string name="netplay_game_public">Public rooms</string>
+    <string name="netplay_game_no_public">No public rooms for this game right now.</string>
+    <string name="netplay_game_join_code">Join by code</string>
+    <string name="netplay_game_join_code_detail">For a private room</string>
+
+    <!-- The room screens: joining, the host's and the joiner's room, a room closed. -->
+    <!-- %1$s the host's name. -->
+    <string name="netplay_joining_named">Joining %1$s\'s room…</string>
+    <string name="netplay_joining">Joining the room…</string>
+    <string name="netplay_joining_text">Connecting to the room. This can take a few seconds.</string>
+    <string name="netplay_joining_cancel">Cancel</string>
+    <!-- %1$s the host's name. -->
+    <string name="netplay_closed_title">%1$s closed the room</string>
+    <string name="netplay_closed_text">The room closed before the game started. You can join another room, or host one yourself.</string>
+    <string name="netplay_reach_looking">Opening a way in for players outside this Wi-Fi…</string>
+    <string name="netplay_reach_anywhere">Players anywhere can join with the code.</string>
+    <string name="netplay_reach_router_no">Only players on this Wi-Fi can join. Your router didn\'t let Joey64 open a way in.</string>
+    <string name="netplay_reach_shared_address">Only players on this Wi-Fi can join. Your internet provider shares your address, so players outside can\'t reach you.</string>
+    <string name="netplay_reach_ports_taken">Only players on this Wi-Fi can join. Eight rooms on this Wi-Fi are already open to players outside.</string>
+    <string name="netplay_player_waiting">Waiting…</string>
+    <string name="netplay_close_ask_title">Close the room?</string>
+    <string name="netplay_close_ask_subtitle">The game ends for everyone in it.</string>
+    <string name="netplay_close_ask_cancel">Cancel</string>
+    <string name="netplay_close_room">Close the room</string>
+    <string name="netplay_your_room">Your room</string>
+    <string name="netplay_no_wifi">No Wi-Fi</string>
+    <string name="netplay_room_code">Room code</string>
+    <string name="netplay_room_code_line">On this Wi-Fi, it shows up by itself.</string>
+    <string name="netplay_section_players">Players</string>
+    <string name="netplay_section_room">Room</string>
+    <!-- A player's line: %1$s their device. -->
+    <string name="netplay_player_you">You · %1$s</string>
+    <string name="netplay_player_this_wifi">%1$s · this Wi-Fi</string>
+    <string name="netplay_player_host">%1$s · host</string>
+    <string name="netplay_start_game">Start the game</string>
+    <string name="netplay_start_game_detail">Everyone plays with your save and settings.</string>
+    <string name="netplay_who_can_join">Who can join</string>
+    <string name="netplay_who_router">Waiting for the router…</string>
+    <string name="netplay_who_public">Public</string>
+    <string name="netplay_who_private">Private</string>
+    <string name="netplay_who_wifi_only">Only this Wi-Fi: Netplay can\'t list it.</string>
+    <string name="netplay_who_this_wifi">This Wi-Fi</string>
+    <string name="netplay_who_public_detail">Anyone can join from Netplay.</string>
+    <string name="netplay_who_private_detail">Listed as private: players need the code.</string>
+    <!-- The joiner's room when the host's name isn't known: in netplay_room_of, netplay_waiting_host and netplay_play_with_host (capital T in all three, as before). -->
+    <string name="netplay_the_host_start">The host</string>
+    <!-- %1$s the host's name. -->
+    <string name="netplay_waiting_host">Waiting for %1$s to start the game</string>
+    <string name="netplay_play_with_host">You\'ll play with %1$s\'s save and settings.</string>
+    <string name="netplay_leave_room">Leave the room</string>
+
+    <!-- Why a netplay game ended or a join failed (over the library). <b>…</b> marks the words shown bold. -->
+    <string name="netplay_ended_your_copy">Your copy</string>
+    <string name="netplay_ended_file">File</string>
+    <string name="netplay_ended_md5">MD5</string>
+    <string name="netplay_ended_title">The netplay game ended</string>
+    <string name="netplay_ended_lost">Joey64 lost the connection to the room. The room may have closed, or the Wi-Fi dropped.</string>
+    <string name="netplay_ended_host_closed">The host closed the room.</string>
+    <!-- In a sentence, when the host's name isn't known. -->
+    <string name="netplay_the_host">the host</string>
+    <!-- %1$s the host's name. -->
+    <string name="netplay_ended_cant_join_named">Couldn\'t join %1$s\'s room</string>
+    <string name="netplay_ended_cant_join">Couldn\'t join the room</string>
+    <!-- %1$s the host's name, or netplay_the_host. -->
+    <string name="netplay_ended_full">The room has no place for you: all its players are taken. If someone left, %1$s can free their place on the room screen, then join again.</string>
+    <string name="netplay_ended_try_again">Try again</string>
+    <string name="netplay_ended_cant_reach_named">Couldn\'t reach %1$s\'s room</string>
+    <string name="netplay_ended_cant_reach">Couldn\'t reach the room</string>
+    <string name="netplay_ended_no_answer">That room didn\'t answer. It may have just closed.</string>
+    <!-- %1$s the host's name. -->
+    <string name="netplay_ended_router_named">The code is right, but %1$s\'s router isn\'t letting players from outside in. On the same Wi-Fi as %1$s, it works.</string>
+    <string name="netplay_ended_router">The code is right, but the host\'s router isn\'t letting players from outside in. On the same Wi-Fi as the host, it works.</string>
+    <string name="netplay_ended_mismatch_title">Your copy doesn\'t match the host\'s</string>
+    <!-- %1$s the game, %2$s the host's copy, %3$s this player's file. -->
+    <string name="netplay_ended_mismatch_both">Everyone needs the same copy of &lt;b&gt;%1$s&lt;/b&gt; or the games fall out of step. The host has &lt;b&gt;%2$s&lt;/b&gt;; yours is &lt;b&gt;%3$s&lt;/b&gt;.</string>
+    <!-- %1$s the game, %2$s the host's copy. -->
+    <string name="netplay_ended_mismatch_not_in_library">Everyone needs the same copy of &lt;b&gt;%1$s&lt;/b&gt; or the games fall out of step. The host has &lt;b&gt;%2$s&lt;/b&gt;, which isn\'t in your library.</string>
+    <!-- %1$s the game, %2$s this player's file. -->
+    <string name="netplay_ended_mismatch_yours">Everyone needs the same copy of &lt;b&gt;%1$s&lt;/b&gt; or the games fall out of step. Yours is &lt;b&gt;%2$s&lt;/b&gt;.</string>
+    <string name="netplay_ended_details">Details</string>
+
+    <!-- Achievements: the Show and Sort choices. -->
+    <string name="ach_filter_all_games">All games</string>
+    <string name="ach_filter_in_progress">In progress</string>
+    <string name="ach_filter_beaten">Beaten</string>
+    <string name="ach_filter_mastered">Mastered</string>
+    <string name="ach_filter_not_started">Not started</string>
+    <string name="ach_sort_recently_played">Recently played</string>
+    <string name="ach_sort_name">Name</string>
+    <string name="ach_sort_most_complete">Most complete</string>
+    <string name="ach_filter_all">All</string>
+    <string name="ach_filter_unlocked">Unlocked</string>
+    <string name="ach_filter_locked">Locked</string>
+    <string name="ach_filter_missable">Missable</string>
+    <string name="ach_filter_almost_there">Almost there</string>
+    <string name="ach_sort_ra_order">RetroAchievements order</string>
+    <string name="ach_sort_most_points">Most points</string>
+    <string name="ach_sort_recently_unlocked">Recently unlocked</string>
+    <string name="ach_sort_rarest">Rarest first</string>
+    <string name="ach_show">Show</string>
+    <string name="ach_sort">Sort</string>
+
+    <!-- Achievements: header and row lines. Points are written with their digits grouped ("2,184"), so they are %…$s. -->
+    <!-- Between the parts of a line. -->
+    <string name="ach_separator">" · "</string>
+    <!-- %1$s points. -->
+    <string name="ach_points">%1$s points</string>
+    <!-- %1$d achievements, %2$s points. -->
+    <string name="ach_line_all">All %1$d unlocked · %2$s points</string>
+    <!-- %1$d unlocked of %2$d, %3$s points. -->
+    <string name="ach_line_some">%1$d of %2$d unlocked · %3$s points</string>
+    <!-- %1$s ach_line_*, %2$d the game's other sets. -->
+    <plurals name="ach_line_more_sets">
+        <item quantity="one">%1$s · + %2$d set</item>
+        <item quantity="other">%1$s · + %2$d sets</item>
+    </plurals>
+    <string name="ach_main_set">Main set</string>
+    <!-- A subset with no name: %1$d its place. -->
+    <string name="ach_set_n">Set %1$d</string>
+    <!-- %1$d of %2$d unlocked, %3$s of %4$s points. -->
+    <string name="ach_summary">%1$d of %2$d unlocked · %3$s of %4$s points</string>
+    <!-- %1$s the set's name, then as ach_summary. -->
+    <string name="ach_set_summary">%1$s · %2$d of %3$d unlocked · %4$s of %5$s points</string>
+    <!-- %1$s the filter, %2$d shown of %3$d. -->
+    <string name="ach_filtered">%1$s · %2$d of %3$d</string>
+    <!-- %1$s the set's name, %2$s the filter, %3$d shown of %4$d. -->
+    <string name="ach_set_filtered">%1$s · %2$s · %3$d of %4$d</string>
+    <!-- %1$s a share of players with one decimal ("8.4"). -->
+    <string name="ach_rarity">%1$s%% of players</string>
+    <string name="ach_just_now">Just now</string>
+    <string name="ach_mode_hardcore">Hardcore</string>
+    <string name="ach_mode_casual">Casual</string>
+    <!-- An unlocked row's right side: %1$s ach_mode_*, shown bold, %2$s when. -->
+    <string name="ach_unlocked_when">&lt;b&gt;%1$s&lt;/b&gt; · %2$s</string>
+    <string name="ach_mastered">Mastered</string>
+    <string name="ach_challenge_active">Challenge active</string>
+    <string name="ach_missable">Missable</string>
+    <string name="ach_locked">Locked</string>
+
+    <!-- Achievements: the pages' tabs and words when a list is empty. -->
+    <string name="ach_tab_achievements">Achievements</string>
+    <string name="ach_tab_leaderboards">Leaderboards</string>
+    <string name="ach_empty_games">Play a game that has RetroAchievements, and it shows here with your progress.</string>
+    <string name="ach_empty_no_games">No games here</string>
+    <string name="ach_empty_no_set">This game has no RetroAchievements set, or it wasn\'t found.</string>
+    <string name="ach_empty_play_once">Play this game once, and its achievements show here.</string>
+    <!-- %1$s when (slot_date_*). -->
+    <string name="ach_kept_progress">Progress from the last time you played, %1$s</string>
+    <string name="ach_empty_no_achievements">No achievements here</string>
+
+    <!-- Achievements: the Leaderboards tab and a board's Top scores. -->
+    <plurals name="ach_lb_count">
+        <item quantity="one">%1$d leaderboard</item>
+        <item quantity="other">%1$d leaderboards</item>
+    </plurals>
+    <!-- %1$s ach_lb_count, %2$d boards running. -->
+    <string name="ach_lb_count_running">%1$s · %2$d running</string>
+    <string name="ach_lb_rank">Rank %1$d of %2$d</string>
+    <!-- While a board runs, shown bold: %1$s its time or score. -->
+    <string name="ach_lb_running_value">&lt;b&gt;Running&lt;/b&gt; · %1$s</string>
+    <string name="ach_lb_running_tag">Running · %1$s</string>
+    <string name="ach_lb_no_entry">No entry yet</string>
+    <plurals name="ach_lb_entries">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <string name="ach_lb_offline">Top scores need a connection. Try again when you\'re online.</string>
+    <string name="ach_lb_loading">Getting the scores…</string>
+    <string name="ach_lb_top_10">Top 10</string>
+    <string name="ach_lb_no_entries">No entries yet</string>
+    <string name="ach_lb_around_you">Around you</string>
+    <string name="ach_lb_no_entry_yours">You have no entry on this board yet.</string>
+    <string name="ach_lb_your_entry">Your entry</string>
+    <!-- %1$s the score. -->
+    <string name="ach_lb_best">Best · %1$s</string>
+    <!-- %1$s when (slot_date_*). -->
+    <string name="ach_lb_hardcore_when">Hardcore · %1$s</string>
+    <string name="ach_lb_you_when">You · %1$s</string>
 
 </resources>

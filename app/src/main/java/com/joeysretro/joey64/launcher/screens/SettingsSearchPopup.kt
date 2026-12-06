@@ -61,7 +61,7 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, onPick:
     val rows = remember(words) { SettingsSearch.rows(words) }
     val hits = remember(query, rows) { SettingsSearch.search(query, rows, gameOnly = gameSave != null) }
     if (hits.isEmpty() && onResult) onResult = false
-    val hints = if (onResult) listOf(Hint("A", stringResource(R.string.hint_go_there)), Hint("Y", stringResource(R.string.hint_edit_search)), Hint("B", stringResource(R.string.hint_close)))
+    val hints = if (onResult) listOf(Hint("A", stringResource(R.string.hint_go_there)), Hint("Y", stringResource(R.string.hint_edit_search), search = true), Hint("B", stringResource(R.string.hint_close)))
         else listOf(Hint("A", stringResource(R.string.hint_type)), Hint("▼", stringResource(R.string.hint_results)), Hint("B", stringResource(R.string.hint_close)))
     val c = JoeyTheme.colors
     JoeyDialog(onDismiss = onDismiss, hints = hints, width = 560.dp, atTop = true,

@@ -3486,7 +3486,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return ok
     }
 
-    private fun slotDate(at: Long) = com.joeysretro.joey64.launcher.ingame.SlotDates.label(at, System.currentTimeMillis())
+    private fun slotDate(at: Long) = com.joeysretro.joey64.launcher.ingame.SlotDates.label(com.joeysretro.joey64.launcher.text.ContextWords(this), at, System.currentTimeMillis())
 
     // Every state pop-up (slot, saved, loaded, empty) has the key "state": the newest takes the place
     // of the one showing, so "Slot 3 saved" doesn't wait behind "Slot 3, Empty".

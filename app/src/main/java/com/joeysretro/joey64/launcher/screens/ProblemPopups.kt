@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -88,12 +89,14 @@ internal fun NetEndedPopup(model: LibraryModel) {
     val c = JoeyTheme.colors
     val context = LocalContext.current
     val turned = n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetTurnedDown
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
+    fun w(id: Int, vararg args: Any) = words.get(id, *args)
     JoeyDialog(
         onDismiss = { model.netEndedSeen() },
         hints = when {
-            details -> listOf(Hint("A", "OK"), Hint("B", "Back"))
-            turned -> listOf(Hint("A", "Select"), Hint("B", "Close"))
-            else -> listOf(Hint("A", if (n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetMismatch) "Select" else "OK"))
+            details -> listOf(Hint("A", w(R.string.hint_ok)), Hint("B", w(R.string.hint_back)))
+            turned -> listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_close)))
+            else -> listOf(Hint("A", w(if (n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetMismatch) R.string.hint_select else R.string.hint_ok)))
         },
         interceptBack = { if (details) { details = false; true } else false },
         width = 470.dp,
@@ -103,56 +106,52 @@ internal fun NetEndedPopup(model: LibraryModel) {
             fun bold(s: String) = SpanStyle(fontWeight = FontWeight.Bold, color = c.text)
             when {
                 details && n.game != null -> {
-                    PopupTitle(com.joeysretro.joey64.launcher.components.gameName(n.game.title), "Your copy")
-                    InfoRow("File", n.file, labelColor = c.textDim, valueColor = c.text)
-                    InfoRow("MD5", n.game.md5, labelColor = c.textDim, valueColor = c.text, valueStyle = JoeyTheme.type.code)
-                    JoeyOption("OK", Modifier.initialFocus()) { model.netEndedSeen() }
+                    PopupTitle(com.joeysretro.joey64.launcher.components.gameName(n.game.title), w(R.string.netplay_ended_your_copy))
+                    InfoRow(w(R.string.netplay_ended_file), n.file, labelColor = c.textDim, valueColor = c.text)
+                    InfoRow(w(R.string.netplay_ended_md5), n.game.md5, labelColor = c.textDim, valueColor = c.text, valueStyle = JoeyTheme.type.code)
+                    JoeyOption(w(R.string.common_ok), Modifier.initialFocus()) { model.netEndedSeen() }
                 }
                 n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetLost -> {
-                    PopupTitle("The netplay game ended")
-                    PromptText(AnnotatedStringOf("Joey64 lost the connection to the room. The room may have closed, or the Wi-Fi dropped."))
-                    JoeyOption("OK", Modifier.initialFocus()) { model.netEndedSeen() }
+                    PopupTitle(w(R.string.netplay_ended_title))
+                    PromptText(AnnotatedStringOf(w(R.string.netplay_ended_lost)))
+                    JoeyOption(w(R.string.common_ok), Modifier.initialFocus()) { model.netEndedSeen() }
                 }
                 // Joey 2026-11-12: when the host leaves on purpose, say so.
                 n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetHostClosed -> {
-                    PopupTitle("The netplay game ended")
-                    PromptText(AnnotatedStringOf("The host closed the room."))
-                    JoeyOption("OK", Modifier.initialFocus()) { model.netEndedSeen() }
+                    PopupTitle(w(R.string.netplay_ended_title))
+                    PromptText(AnnotatedStringOf(w(R.string.netplay_ended_host_closed)))
+                    JoeyOption(w(R.string.common_ok), Modifier.initialFocus()) { model.netEndedSeen() }
                 }
                 turned -> {
-                    val host = n.hostName ?: "the host"
-                    PopupTitle(if (n.hostName != null) "Couldn't join ${n.hostName}'s room" else "Couldn't join the room")
-                    PromptText(AnnotatedStringOf("The room has no place for you: all its players are taken. If someone left, ${host} can free their place on the room screen, then join again."))
-                    JoeyOption("Try again", Modifier.initialFocus()) { model.netTryAgain { context.startActivity(it) } }
-                    JoeyOption("OK") { model.netEndedSeen() }
+                    val host = n.hostName ?: w(R.string.netplay_the_host)
+                    PopupTitle(if (n.hostName != null) w(R.string.netplay_ended_cant_join_named, n.hostName) else w(R.string.netplay_ended_cant_join))
+                    PromptText(AnnotatedStringOf(w(R.string.netplay_ended_full, host)))
+                    JoeyOption(w(R.string.netplay_ended_try_again), Modifier.initialFocus()) { model.netTryAgain { context.startActivity(it) } }
+                    JoeyOption(w(R.string.common_ok)) { model.netEndedSeen() }
                 }
                 n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetUnreachable -> {
-                    PopupTitle(if (n.hostName != null) "Couldn't reach ${n.hostName}'s room" else "Couldn't reach the room")
+                    PopupTitle(if (n.hostName != null) w(R.string.netplay_ended_cant_reach_named, n.hostName) else w(R.string.netplay_ended_cant_reach))
                     val h = n.hostName
                     // A room picked from a list had no code typed (Joey 2026-11-10: "That room didn't answer...").
                     PromptText(AnnotatedStringOf(when {
-                        !n.fromCode -> "That room didn't answer. It may have just closed."
-                        h != null -> "The code is right, but $h's router isn't letting players from outside in. On the same Wi-Fi as $h, it works."
-                        else -> "The code is right, but the host's router isn't letting players from outside in. On the same Wi-Fi as the host, it works."
+                        !n.fromCode -> w(R.string.netplay_ended_no_answer)
+                        h != null -> w(R.string.netplay_ended_router_named, h)
+                        else -> w(R.string.netplay_ended_router)
                     }))
-                    JoeyOption("OK", Modifier.initialFocus()) { model.netEndedSeen() }
+                    JoeyOption(w(R.string.common_ok), Modifier.initialFocus()) { model.netEndedSeen() }
                 }
                 else -> {
-                    PopupTitle("Your copy doesn't match the host's")
+                    PopupTitle(w(R.string.netplay_ended_mismatch_title))
                     // As approved (v2 screen f): "The host has <theirs>; yours is <mine>." once the room says its copy.
                     val named = com.joeysretro.joey64.launcher.components.gameName(n.hostGame ?: n.game?.title ?: "")
-                    PromptText(buildAnnotatedString {
-                        append("Everyone needs the same copy of ")
-                        pushStyle(bold("")); append(com.joeysretro.joey64.launcher.library.LibraryArrange.shortTitle(named)); pop()
-                        append(" or the games fall out of step. ")
-                        if (n.hostGame != null) {
-                            append("The host has "); pushStyle(bold("")); append(n.hostGame); pop()
-                            if (n.game != null) { append("; yours is "); pushStyle(bold("")); append(n.file); pop(); append(".") }
-                            else append(", which isn't in your library.")
-                        } else { append("Yours is "); pushStyle(bold("")); append(n.file); pop(); append(".") }
-                    })
-                    JoeyOption("OK", Modifier.initialFocus()) { model.netEndedSeen() }
-                    if (n.game != null) JoeyOption("Details") { details = true }
+                    val short = com.joeysretro.joey64.launcher.library.LibraryArrange.shortTitle(named)
+                    PromptText(com.joeysretro.joey64.launcher.ingame.boldParts(when {
+                        n.hostGame != null && n.game != null -> w(R.string.netplay_ended_mismatch_both, short, n.hostGame, n.file)
+                        n.hostGame != null -> w(R.string.netplay_ended_mismatch_not_in_library, short, n.hostGame)
+                        else -> w(R.string.netplay_ended_mismatch_yours, short, n.file)
+                    }, bold("")))
+                    JoeyOption(w(R.string.common_ok), Modifier.initialFocus()) { model.netEndedSeen() }
+                    if (n.game != null) JoeyOption(w(R.string.netplay_ended_details)) { details = true }
                 }
             }
         } }

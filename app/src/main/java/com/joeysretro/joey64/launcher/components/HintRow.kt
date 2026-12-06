@@ -32,9 +32,12 @@ object HintFit {
     }
 }
 
-/** One entry in the hint row: the key ("A", "L/R", "◀ ▶") and what it does ("Play"). */
+/**
+ * One entry in the hint row: the key ("A", "L/R", "◀ ▶") and what it does ("Play"). [search]: the key opens or edits a
+ * search (Y Search, Y Edit search), which isn't a row's action ([RowActions.of]); told by this flag, never by the words.
+ */
 @Immutable
-data class Hint(val key: String, val action: String)
+data class Hint(val key: String, val action: String, val search: Boolean = false)
 
 /**
  * The hint row along the bottom (approved layout rule): it runs the full screen width, under the

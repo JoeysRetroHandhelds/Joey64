@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -83,6 +84,8 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.netplay.PlayTogether
 import com.joeysretro.joey64.netplay.RoomCode
 import com.joeysretro.joey64.netplay.RoomList
+import com.joeysretro.joey64.launcher.text.Words
+import com.joeysretro.joey64.launcher.text.rememberWords
 
 /*
  * Netplay (the old Play together; Joey 2026-11-10: "Netplay is a better name"). Approved: the v2 screens (2026-11-06,
@@ -93,7 +96,10 @@ import com.joeysretro.joey64.netplay.RoomList
  */
 
 /** "Mario Kart 64 · 1 of 4 players"; [places] is the game's most players. */
-private fun roomLine(game: String, players: Int, places: Int) = "${LibraryArrange.shortTitle(game)} · $players of $places players"
+private fun roomLine(words: Words, game: String, players: Int, places: Int) = words.get(R.string.netplay_room_line, LibraryArrange.shortTitle(game), players, places)
+
+/** A ping as shown: "42 ms". */
+private fun pingText(words: Words, ms: Int) = words.get(R.string.netplay_ping, ms)
 
 private fun shortGame(title: String) = LibraryArrange.shortTitle(title)
 
@@ -140,6 +146,7 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
     var focusKey by remember { mutableStateOf("host") }
     val have = remember(games) { games.map { it.md5.lowercase() }.toSet() }
     val me = remember(naming) { model.netplayMe() }
+    val words = rememberWords()
 
     // On this Wi-Fi: every room near you, private ones included (only here). The public row: nearest first, full rooms
     // left out, a room already on this Wi-Fi's row isn't listed twice; Games I have filters it.
@@ -165,11 +172,13 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
     val ended = model.netEnded.collectAsStateWithLifecycle().value
     val overPage = picking || joinCode || naming || ended != null || roomState !is PlayTogether.Idle
     LaunchedEffect(overPage) { if (!overPage) landing?.arm() }
-    LaunchedEffect(focusKey) {
+    LaunchedEffect(focusKey, words) {
+        val back = Hint("B", words.get(R.string.hint_back))
+        val code = Hint("Start", words.get(R.string.hint_join_by_code))
         onHints(when {
-            focusKey == "tabs" -> listOf(Hint("A", "Open"), Hint("B", "Back"))
-            focusKey.startsWith("room ") -> listOf(Hint("A", "Join"), Hint("Start", "Join by code"), Hint("B", "Back"))
-            else -> listOf(Hint("A", "Select"), Hint("Start", "Join by code"), Hint("B", "Back"))
+            focusKey == "tabs" -> listOf(Hint("A", words.get(R.string.hint_open)), back)
+            focusKey.startsWith("room ") -> listOf(Hint("A", words.get(R.string.hint_join)), code, back)
+            else -> listOf(Hint("A", words.get(R.string.hint_select)), code, back)
         })
     }
 
@@ -186,19 +195,20 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
         // there's more (portrait, PC emulator 2026-12-05: Join by code was cut at the margin and Your name hidden).
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // A popup closing lands on the card that opened it (A8, Thor 2026-11-12: Your name's Cancel went to Host a room).
-            ActionCard(R.drawable.ic_plus, "Host a room", "Pick one of your games.", Modifier.initialFocus(back == "host"), onFocused = { focusKey = "host" }) { cardBack = "host"; picking = true }
-            ActionCard(R.drawable.ic_keyboard, "Join by code", "8 letters from the host", Modifier.initialFocus(back == "code"), onFocused = { focusKey = "code" }) { cardBack = "code"; joinCode = true }
-            ActionCard(R.drawable.ic_user, "Your name", me.name, Modifier.initialFocus(back == "name"), onFocused = { focusKey = "name" }) { cardBack = "name"; naming = true }
+            ActionCard(R.drawable.ic_plus, stringResource(R.string.netplay_page_host), stringResource(R.string.netplay_page_host_line), Modifier.initialFocus(back == "host"), onFocused = { focusKey = "host" }) { cardBack = "host"; picking = true }
+            ActionCard(R.drawable.ic_keyboard, stringResource(R.string.netplay_page_join_code), stringResource(R.string.netplay_page_join_code_line), Modifier.initialFocus(back == "code"), onFocused = { focusKey = "code" }) { cardBack = "code"; joinCode = true }
+            ActionCard(R.drawable.ic_user, stringResource(R.string.netplay_page_your_name), me.name, Modifier.initialFocus(back == "name"), onFocused = { focusKey = "name" }) { cardBack = "name"; naming = true }
         }
-        RowHeading("On this Wi-Fi", "rooms near you, private ones included")
+        RowHeading(stringResource(R.string.netplay_page_on_wifi), stringResource(R.string.netplay_page_on_wifi_line))
         // A line of text isn't a stop: with no rooms Down goes straight to the public rooms (mockup screen 5).
-        if (wifi.isEmpty()) RoomsEmpty("No rooms on this Wi-Fi. Rooms other people host here show up by themselves.")
+        if (wifi.isEmpty()) RoomsEmpty(stringResource(R.string.netplay_page_no_wifi_rooms))
         else Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (r in wifi) {
                 val g = gameOf(r.md5)
                 val private = RoomCode.clean(r.code) !in publicCodes
-                RoomCard(model, g, r.md5, r.game, "${r.hostName}'s room",
-                    if (g == null) "You don't have it" else (if (private) "Private · " else "") + "${r.players} of ${model.netPlaces(r.md5)}",
+                RoomCard(model, g, r.md5, r.game, words.get(R.string.netplay_room_of, r.hostName),
+                    if (g == null) words.get(R.string.netplay_room_not_yours)
+                    else words.get(if (private) R.string.netplay_room_count_private else R.string.netplay_room_count, r.players, model.netPlaces(r.md5)),
                     r.pingMs, lock = private, Modifier.initialFocus(back == "room wifi ${r.ip}:${r.port}"), onFocused = { focusKey = "room wifi ${r.ip}:${r.port}" }) {
                     if (g != null) { cardBack = "room wifi ${r.ip}:${r.port}"; model.netplayJoin(PlayTogether.Target(r.ip, r.port, r.hostName)) }
                 }
@@ -206,19 +216,19 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
         }
         // Public rooms, with its filter at the start of the row's heading line (the Library's rule: right above what it changes).
         Row(Modifier.padding(start = margin, end = margin, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Public rooms", style = JoeyTheme.type.label, color = JoeyTheme.colors.textDim, modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, end = 12.dp))
+            Text(stringResource(R.string.netplay_page_public), style = JoeyTheme.type.label, color = JoeyTheme.colors.textDim, modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, end = 12.dp))
             com.joeysretro.joey64.launcher.components.TabRow(2, if (onlyMine) 1 else 0, onFocused = { if (it) focusKey = "tabs" }, onPick = { onlyMine = it == 1 }) { i, m ->
-                TabChip(if (i == 0) "All games" else "Games I have", (i == 1) == onlyMine, m)
+                TabChip(stringResource(if (i == 0) R.string.netplay_page_all_games else R.string.netplay_page_games_i_have), (i == 1) == onlyMine, m)
             }
         }
         when {
-            listed == null && publicRooms.isEmpty() -> RoomsEmpty("Looking for public rooms…")
-            publicRooms.isEmpty() -> RoomsEmpty("No public rooms right now. Host one and make it public.")
+            listed == null && publicRooms.isEmpty() -> RoomsEmpty(stringResource(R.string.netplay_page_looking))
+            publicRooms.isEmpty() -> RoomsEmpty(stringResource(R.string.netplay_page_no_public))
             else -> Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (r in publicRooms) {
                     val g = gameOf(r.md5)
-                    RoomCard(model, g, r.md5, r.game, "${r.name}'s room",
-                        if (g == null) "You don't have it" else "${r.players} of ${model.netPlaces(r.md5)}",
+                    RoomCard(model, g, r.md5, r.game, words.get(R.string.netplay_room_of, r.name),
+                        if (g == null) words.get(R.string.netplay_room_not_yours) else words.get(R.string.netplay_room_count, r.players, model.netPlaces(r.md5)),
                         pings["${r.ip}:${r.port}"], lock = false, Modifier.initialFocus(back == "room public ${r.ip}:${r.port}"), onFocused = { focusKey = "room public ${r.ip}:${r.port}" }) {
                         if (g != null) { cardBack = "room public ${r.ip}:${r.port}"; model.netplayJoin(PlayTogether.Target(r.ip, r.port, r.name)) }
                     }
@@ -227,7 +237,7 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
         }
     }
     if (picking) HostPickPopup(model, onDismiss = { picking = false }) { g -> picking = false; model.netplayHost(g) }
-    if (joinCode) JoinByCodePopup(model, title = "Join by code", subtitle = "Ask the host for their room code.") { joinCode = false }
+    if (joinCode) JoinByCodePopup(model, title = stringResource(R.string.netplay_join_code_title), subtitle = stringResource(R.string.netplay_join_code_subtitle)) { joinCode = false }
     if (naming) YourNamePopup(model) { naming = false }
     NetEndedPopup(model)
 }
@@ -266,6 +276,9 @@ private fun ActionCard(icon: Int, title: String, line: String, modifier: Modifie
 private fun RoomCard(model: LibraryModel, game: LibraryGame?, md5: String, gameTitle: String, title: String, line: String, ping: Int?,
                      lock: Boolean, modifier: Modifier = Modifier, onFocused: () -> Unit, onClick: () -> Unit) {
     val c = JoeyTheme.colors
+    val words = rememberWords()
+    val notYours = stringResource(R.string.netplay_room_not_yours_spoken)
+    val spokenSep = stringResource(R.string.netplay_spoken_separator)
     val (source, focused) = rememberFocusState()
     LaunchedEffect(focused) { if (focused) onFocused() }
     val roomCovers = model.roomCovers.collectAsStateWithLifecycle().value
@@ -276,8 +289,8 @@ private fun RoomCard(model: LibraryModel, game: LibraryGame?, md5: String, gameT
             .clip(RoundedCornerShape(4.dp)).pressable(source, onClick = onClick)
             // TalkBack reads the card as the room it joins (code audit 4, E2-M3).
             .semantics {
-                contentDescription = listOfNotNull(title, shortGame(gameTitle), line, ping?.takeIf { game != null }?.let { "$it ms" }).joinToString(", ")
-                if (game == null) stateDescription = "You don't have this game"
+                contentDescription = listOfNotNull(title, shortGame(gameTitle), line, ping?.takeIf { game != null }?.let { pingText(words, it) }).joinToString(spokenSep)
+                if (game == null) stateDescription = notYours
             }, contentAlignment = Alignment.Center) {
             val pic = cover
             if (pic != null) androidx.compose.foundation.Image(pic, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
@@ -291,9 +304,9 @@ private fun RoomCard(model: LibraryModel, game: LibraryGame?, md5: String, gameT
         Text(androidx.compose.ui.text.buildAnnotatedString {
             append((if (lock) "🔒 " else "") + line)
             if (ping != null && game != null) {
-                append(" · ")
+                append(words.get(R.string.netplay_separator))
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = if (ping >= com.joeysretro.joey64.netplay.NetPlayers.SLOW_MS) c.warn else c.good))
-                append("$ping ms"); pop()
+                append(pingText(words, ping)); pop()
             }
         }, style = JoeyTheme.type.small, color = if (game == null) c.textFaint else c.good, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -310,12 +323,12 @@ private fun YourNamePopup(model: LibraryModel, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(model.netplayMe().name) }
     val fallback = remember { model.netplayDefaultName() }
     val signedIn = com.joeysretro.joey64.achievements.RaBridge.account.value != null
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Cancel")), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_cancel))), width = 470.dp) {
         Column {
-            PopupTitle("Your name", "What other players see in your room and on the rooms list.")
-            ControllerTextField(text, { text = it.take(16) }, "Name", Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp).initialFocus())
-            JoeyRow("Save", enabled = text.isNotBlank()) { model.setNetplayName(text.trim()); onDismiss() }
-            JoeyRow(if (signedIn) "Use my RetroAchievements name" else "Use the device's name", value = fallback) {
+            PopupTitle(stringResource(R.string.netplay_name_title), stringResource(R.string.netplay_name_subtitle))
+            ControllerTextField(text, { text = it.take(16) }, stringResource(R.string.netplay_name_field), Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp).initialFocus())
+            JoeyRow(stringResource(R.string.netplay_name_save), enabled = text.isNotBlank()) { model.setNetplayName(text.trim()); onDismiss() }
+            JoeyRow(stringResource(if (signedIn) R.string.netplay_name_use_ra else R.string.netplay_name_use_device), value = fallback) {
                 model.setNetplayName(null); onDismiss()
             }
         }
@@ -335,6 +348,7 @@ private fun RoomsEmpty(text: String, onPage: Boolean = true) {
 @Composable
 private fun RoomRow(model: LibraryModel, game: LibraryGame?, md5: String, gameTitle: String, title: String, line: String, ping: Int?, onFocused: () -> Unit, onClick: () -> Unit) {
     val c = JoeyTheme.colors
+    val words = rememberWords()
     // A game this library doesn't have: its cover looked up by the room's MD5, greyed (the icon until one is found).
     val roomCovers = model.roomCovers.collectAsStateWithLifecycle().value
     if (game == null) LaunchedEffect(md5) { model.lookUpRoomCover(md5, gameTitle) }
@@ -344,7 +358,7 @@ private fun RoomRow(model: LibraryModel, game: LibraryGame?, md5: String, gameTi
         rightText = ping?.let {
             androidx.compose.ui.text.buildAnnotatedString {
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = if (it >= com.joeysretro.joey64.netplay.NetPlayers.SLOW_MS) c.warn else c.good))
-                append("$it ms"); pop()
+                append(pingText(words, it)); pop()
             }
         },
         picture = {
@@ -392,7 +406,7 @@ private fun HostPickPopup(model: LibraryModel, onDismiss: () -> Unit, onPick: (L
         if (gridState.layoutInfo.visibleItemsInfo.none { it.index == to })
             scope.launch { gridState.scrollToItem(if (dir < 0) to else maxOf(0, to - per)) }
     }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Host"), Hint("Y", "Search"), Hint("B", "Close")), width = 640.dp,
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_host)), Hint("Y", stringResource(R.string.hint_search), search = true), Hint("B", stringResource(R.string.hint_close))), width = 640.dp,
         onPadButton = { k -> when (k) {
             KeyEvent.KEYCODE_BUTTON_Y -> searching = true
             KeyEvent.KEYCODE_BUTTON_L2 -> page(-1)
@@ -400,8 +414,8 @@ private fun HostPickPopup(model: LibraryModel, onDismiss: () -> Unit, onPick: (L
         } }) {
         Column {
             LandAgain()
-            PopupTitle("Host a room", "Pick the game everyone will play.")
-            if (searching) ControllerTextField(query, { query = it }, "Search your games", Modifier.padding(horizontal = 8.dp).padding(bottom = 6.dp), startTyping = true)
+            PopupTitle(stringResource(R.string.netplay_host_title), stringResource(R.string.netplay_host_subtitle))
+            if (searching) ControllerTextField(query, { query = it }, stringResource(R.string.netplay_host_search_field), Modifier.padding(horizontal = 8.dp).padding(bottom = 6.dp), startTyping = true)
             // C2: focus is on the cover, so scrolling to it left the name under the bottom row cut off; the grid scrolls
             // a name's height more so the whole tile shows.
             val nameRoom = with(androidx.compose.ui.platform.LocalDensity.current) { 31.dp.toPx() }
@@ -422,7 +436,7 @@ private fun HostPickPopup(model: LibraryModel, onDismiss: () -> Unit, onPick: (L
                 }
             }
             }
-            if (sorted.isEmpty()) RoomsEmpty("No games match.", onPage = false)
+            if (sorted.isEmpty()) RoomsEmpty(stringResource(R.string.netplay_host_no_match), onPage = false)
         }
     }
 }
@@ -481,6 +495,7 @@ fun NetplayGamePopup(model: LibraryModel) {
     val listed = RoomList.rooms.collectAsStateWithLifecycle().value.orEmpty()
     val pings = PlayTogether.pings.collectAsStateWithLifecycle().value
     val games = model.games.collectAsStateWithLifecycle().value.orEmpty()
+    val words = rememberWords()
     var joinCode by remember { mutableStateOf(false) }
     // Back from Join by code, focus lands on its row (F2 audit 7).
     var backToCode by remember { mutableStateOf(false) }
@@ -492,34 +507,34 @@ fun NetplayGamePopup(model: LibraryModel) {
     if (state is PlayTogether.Hosting || state is PlayTogether.InRoom || state is PlayTogether.Connecting || state is PlayTogether.Closed || ended != null) return
     // Join by code takes this card's place (F2 audit 7).
     if (joinCode) {
-        JoinByCodePopup(model, title = "Join by code", subtitle = "Ask the host for their room code.") { joinCode = false; backToCode = true }
+        JoinByCodePopup(model, title = stringResource(R.string.netplay_join_code_title), subtitle = stringResource(R.string.netplay_join_code_subtitle)) { joinCode = false; backToCode = true }
         return
     }
     val wifiCodes = wifi.map { RoomCode.clean(it.code) }.toSet()
     val publicHere = listed.filter { it.players < model.netPlaces(it.md5) && it.code !in wifiCodes && it.md5.equals(game.md5, true) }
         .sortedBy { pings["${it.ip}:${it.port}"] ?: Int.MAX_VALUE }.take(3)
-    JoeyDialog(onDismiss = { model.closeNetplay(back = true) }, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 620.dp) {
+    JoeyDialog(onDismiss = { model.closeNetplay(back = true) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 620.dp) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             LandAgain()
-            PopupTitle("Netplay", shortGame(com.joeysretro.joey64.launcher.components.gameName(game.title)))
+            PopupTitle(stringResource(R.string.netplay_game_title), shortGame(com.joeysretro.joey64.launcher.components.gameName(game.title)))
             // The game's real count (the 4 players filter's table); 4 when it isn't known.
             val most = model.netPlaces(game)
-            Text("Up to $most players. Everyone needs Joey64 and the same copy of the game.", style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim,
+            Text(stringResource(R.string.netplay_game_up_to, most), style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim,
                 modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp))
-            NetOption("Host a room", Modifier.initialFocus(!backToCode), detail = "On this Wi-Fi it shows up by itself. Anywhere else, share the room code.") { model.netplayHost(game) }
-            SectionLabel("Rooms on this Wi-Fi")
-            if (wifi.isEmpty()) RoomsEmpty("No rooms on this Wi-Fi.", onPage = false)
+            NetOption(stringResource(R.string.netplay_game_host), Modifier.initialFocus(!backToCode), detail = stringResource(R.string.netplay_game_host_detail)) { model.netplayHost(game) }
+            SectionLabel(stringResource(R.string.netplay_game_wifi_rooms))
+            if (wifi.isEmpty()) RoomsEmpty(stringResource(R.string.netplay_game_no_wifi_rooms), onPage = false)
             for (r in wifi) {
                 val have = games.any { it.md5.equals(r.md5, true) }
-                NetOption("${r.hostName}'s room", detail = if (have) roomLine(r.game, r.players, model.netPlaces(r.md5)) else "${shortGame(r.game)} · you don't have this game",
+                NetOption(words.get(R.string.netplay_room_of, r.hostName), detail = if (have) roomLine(words, r.game, r.players, model.netPlaces(r.md5)) else words.get(R.string.netplay_room_line_not_yours, shortGame(r.game)),
                     pingMs = r.pingMs, enabled = have) { model.netplayJoin(PlayTogether.Target(r.ip, r.port, r.hostName)) }
             }
-            SectionLabel("Public rooms")
-            if (publicHere.isEmpty()) RoomsEmpty("No public rooms for this game right now.", onPage = false)
-            for (r in publicHere) NetOption("${r.name}'s room", detail = roomLine(r.game, r.players, model.netPlaces(r.md5)), pingMs = pings["${r.ip}:${r.port}"]) {
+            SectionLabel(stringResource(R.string.netplay_game_public))
+            if (publicHere.isEmpty()) RoomsEmpty(stringResource(R.string.netplay_game_no_public), onPage = false)
+            for (r in publicHere) NetOption(words.get(R.string.netplay_room_of, r.name), detail = roomLine(words, r.game, r.players, model.netPlaces(r.md5)), pingMs = pings["${r.ip}:${r.port}"]) {
                 model.netplayJoin(PlayTogether.Target(r.ip, r.port, r.name))
             }
-            NetOption("Join by code", Modifier.initialFocus(backToCode), detail = "For a private room", value = "›") { joinCode = true }
+            NetOption(stringResource(R.string.netplay_game_join_code), Modifier.initialFocus(backToCode), detail = stringResource(R.string.netplay_game_join_code_detail), value = "›") { joinCode = true }
         }
     }
 }
@@ -529,7 +544,7 @@ fun NetplayGamePopup(model: LibraryModel) {
 private fun NetOption(label: String, modifier: Modifier = Modifier, detail: String? = null, value: String? = null, pingMs: Int? = null, enabled: Boolean = true, onClick: () -> Unit) =
     // The ping as on the Netplay page's rooms and the players: green, orange from NetPlayers.SLOW_MS (not the row's yellow value).
     JoeyRow(label = label, modifier = modifier, value = value, enabled = enabled, detail = detail, onClick = onClick,
-        trailing = { _ -> pingMs?.let { Text("$it ms", style = JoeyTheme.type.small,
+        trailing = { _ -> pingMs?.let { Text(stringResource(R.string.netplay_ping, it), style = JoeyTheme.type.small,
             color = if (it >= com.joeysretro.joey64.netplay.NetPlayers.SLOW_MS) JoeyTheme.colors.warn else JoeyTheme.colors.good) } })
 
 /** Join by code (approved v2 screen d with 8 boxes, netplay5 screens 4-5): A types, X deletes, Start joins. */
@@ -545,7 +560,7 @@ fun JoinByCodePopup(model: LibraryModel, title: String, subtitle: String, onDism
     fun delete() { if (code.isNotEmpty()) { code = code.dropLast(1); bad = false } }
     fun join() { if (code.length == RoomCode.LENGTH) bad = !model.netplayJoinCode(code) else bad = code.isNotEmpty() }
     val c = JoeyTheme.colors
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Type"), Hint("X", "Delete"), Hint("Start", "Join"), Hint("B", "Close")), width = 560.dp,
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_type)), Hint("X", stringResource(R.string.hint_delete)), Hint("Start", stringResource(R.string.hint_join)), Hint("B", stringResource(R.string.hint_close))), width = 560.dp,
         onOptions = { join() },
         onPadButton = { k -> if (k == KeyEvent.KEYCODE_BUTTON_X) delete() }) {
         Column {
@@ -563,7 +578,7 @@ fun JoinByCodePopup(model: LibraryModel, title: String, subtitle: String, onDism
             }
             if (bad) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_alert_triangle), null, tint = c.warn, modifier = Modifier.size(15.dp).padding(end = 4.dp))
-                Text("That code isn't right. Check it with the host.", style = JoeyTheme.type.small, color = c.warn)
+                Text(stringResource(R.string.netplay_join_code_bad), style = JoeyTheme.type.small, color = c.warn)
             }
             val keys = RoomCode.CHARS
             Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -573,8 +588,8 @@ fun JoinByCodePopup(model: LibraryModel, title: String, subtitle: String, onDism
                     if (rowStart + 11 > keys.length) for (pad in 0 until rowStart + 11 - keys.length) Box(Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    KeyCap("Delete", Modifier.weight(2f)) { delete() }
-                    KeyCap("Join", Modifier.weight(2f)) { join() }
+                    KeyCap(stringResource(R.string.netplay_join_code_delete), Modifier.weight(2f), word = true) { delete() }
+                    KeyCap(stringResource(R.string.netplay_join_code_join), Modifier.weight(2f), word = true) { join() }
                     Box(Modifier.weight(7f))
                 }
             }
@@ -582,13 +597,14 @@ fun JoinByCodePopup(model: LibraryModel, title: String, subtitle: String, onDism
     }
 }
 
+/** One key; [word] a key named in words (Delete, Join), drawn smaller than a letter's (it was told by the label's length). */
 @Composable
-private fun KeyCap(label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun KeyCap(label: String, modifier: Modifier, word: Boolean = false, onClick: () -> Unit) {
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
     Box(modifier.height(34.dp).background(c.chip, RoundedCornerShape(6.dp)).rowSelection(focused, RoundedCornerShape(6.dp))
         .pressable(source, onClick = onClick), contentAlignment = Alignment.Center) {
-        Text(label, style = if (label.length == 1) JoeyTheme.type.rowBold else JoeyTheme.type.small, color = rowTextColor(c, focused, c.text))
+        Text(label, style = if (!word) JoeyTheme.type.rowBold else JoeyTheme.type.small, color = rowTextColor(c, focused, c.text))
     }
 }
 
@@ -606,21 +622,21 @@ fun NetplayRoomPopups(model: LibraryModel) {
         is PlayTogether.Hosting -> YourRoom(model, state)
         is PlayTogether.InRoom -> TheirRoom(state, model.netPlaces(state.game.md5))
         // Joey 2026-11-10: a popup while a join connects (up to 5 s), B Cancel.
-        is PlayTogether.Connecting -> JoeyDialog(onDismiss = { PlayTogether.leave() }, hints = listOf(Hint("B", "Cancel")), width = 470.dp,
+        is PlayTogether.Connecting -> JoeyDialog(onDismiss = { PlayTogether.leave() }, hints = listOf(Hint("B", stringResource(R.string.hint_cancel))), width = 470.dp,
             tapOutsideCloses = false) {
             Column {
                 LandAgain()
-                com.joeysretro.joey64.launcher.components.PromptHeader(R.drawable.ic_loader, state.hostName?.let { "Joining $it's room…" } ?: "Joining the room…")
-                PromptText(androidx.compose.ui.text.AnnotatedString("Connecting to the room. This can take a few seconds."))
-                com.joeysretro.joey64.launcher.components.JoeyOption("Cancel", Modifier.initialFocus()) { PlayTogether.leave() }
+                com.joeysretro.joey64.launcher.components.PromptHeader(R.drawable.ic_loader, state.hostName?.let { stringResource(R.string.netplay_joining_named, it) } ?: stringResource(R.string.netplay_joining))
+                PromptText(androidx.compose.ui.text.AnnotatedString(stringResource(R.string.netplay_joining_text)))
+                com.joeysretro.joey64.launcher.components.JoeyOption(stringResource(R.string.netplay_joining_cancel), Modifier.initialFocus()) { PlayTogether.leave() }
             }
         }
-        is PlayTogether.Closed -> JoeyDialog(onDismiss = { PlayTogether.endedSeen() }, hints = listOf(Hint("A", "OK")), width = 470.dp) {
+        is PlayTogether.Closed -> JoeyDialog(onDismiss = { PlayTogether.endedSeen() }, hints = listOf(Hint("A", stringResource(R.string.hint_ok))), width = 470.dp) {
             Column {
                 LandAgain()
-                PopupTitle("${state.hostName} closed the room")
-                PromptText(androidx.compose.ui.text.AnnotatedString("The room closed before the game started. You can join another room, or host one yourself."))
-                com.joeysretro.joey64.launcher.components.JoeyOption("OK", Modifier.initialFocus()) { PlayTogether.endedSeen() }
+                PopupTitle(stringResource(R.string.netplay_closed_title, state.hostName))
+                PromptText(androidx.compose.ui.text.AnnotatedString(stringResource(R.string.netplay_closed_text)))
+                com.joeysretro.joey64.launcher.components.JoeyOption(stringResource(R.string.common_ok), Modifier.initialFocus()) { PlayTogether.endedSeen() }
             }
         }
         else -> {}
@@ -631,12 +647,12 @@ fun NetplayRoomPopups(model: LibraryModel) {
 private fun ReachLine(reach: PlayTogether.Reach) {
     val c = JoeyTheme.colors
     val (icon, tint, text) = when (reach) {
-        PlayTogether.Reach.Looking -> Triple(R.drawable.ic_loader, c.textDim, "Opening a way in for players outside this Wi-Fi…")
-        PlayTogether.Reach.Anywhere -> Triple(R.drawable.ic_world_check, c.good, "Players anywhere can join with the code.")
-        PlayTogether.Reach.RouterSaidNo -> Triple(R.drawable.ic_world_off, c.warn, "Only players on this Wi-Fi can join. Your router didn't let Joey64 open a way in.")
-        PlayTogether.Reach.SharedAddress -> Triple(R.drawable.ic_world_off, c.warn, "Only players on this Wi-Fi can join. Your internet provider shares your address, so players outside can't reach you.")
+        PlayTogether.Reach.Looking -> Triple(R.drawable.ic_loader, c.textDim, stringResource(R.string.netplay_reach_looking))
+        PlayTogether.Reach.Anywhere -> Triple(R.drawable.ic_world_check, c.good, stringResource(R.string.netplay_reach_anywhere))
+        PlayTogether.Reach.RouterSaidNo -> Triple(R.drawable.ic_world_off, c.warn, stringResource(R.string.netplay_reach_router_no))
+        PlayTogether.Reach.SharedAddress -> Triple(R.drawable.ic_world_off, c.warn, stringResource(R.string.netplay_reach_shared_address))
         // Not drawn in a mockup; wording approved by Joey 2026-11-10 ("Keep it").
-        PlayTogether.Reach.AllPortsTaken -> Triple(R.drawable.ic_world_off, c.warn, "Only players on this Wi-Fi can join. Eight rooms on this Wi-Fi are already open to players outside.")
+        PlayTogether.Reach.AllPortsTaken -> Triple(R.drawable.ic_world_off, c.warn, stringResource(R.string.netplay_reach_ports_taken))
     }
     Row(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(16.dp).padding(end = 6.dp))
@@ -648,19 +664,20 @@ private fun ReachLine(reach: PlayTogether.Reach) {
 @Composable
 private fun PlayerRow(n: Int, p: PlayTogether.Player?, line: String?, modifier: Modifier = Modifier, onFocused: (Boolean) -> Unit) {
     val c = JoeyTheme.colors
-    JoeyRow(p?.name ?: "Waiting…", modifier, detail = line, enabled = true, sideways = true, onFocused = onFocused,
+    JoeyRow(p?.name ?: stringResource(R.string.netplay_player_waiting), modifier, detail = line, enabled = true, sideways = true, onFocused = onFocused,
         leading = { _ ->
             Box(Modifier.size(24.dp).background(if (p != null) c.gold else c.chip, CircleShape), contentAlignment = Alignment.Center) {
                 Text("$n", style = JoeyTheme.type.playerNumber, color = if (p != null) c.navy else c.textDim)
             }
         },
-        trailing = { _ -> p?.pingMs?.let { Text("$it ms", style = JoeyTheme.type.small, color = if (it >= com.joeysretro.joey64.netplay.NetPlayers.SLOW_MS) c.warn else c.good) } })
+        trailing = { _ -> p?.pingMs?.let { Text(stringResource(R.string.netplay_ping, it), style = JoeyTheme.type.small, color = if (it >= com.joeysretro.joey64.netplay.NetPlayers.SLOW_MS) c.warn else c.good) } })
 }
 
 @Composable
 private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
     val context = LocalContext.current
     val c = JoeyTheme.colors
+    val words = rememberWords()
     // Focus follows the player X moved (Joey 2026-11-10), so X again moves the same player on.
     val slotFocus = remember { List(5) { androidx.compose.ui.focus.FocusRequester() } }
     var followTo by remember { mutableIntStateOf(0) }
@@ -676,11 +693,11 @@ private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
     var roomRow by remember { mutableStateOf("start") }
     var landOn by remember { mutableStateOf<String?>(null) }
     if (askClose) {
-        JoeyDialog(onDismiss = { askClose = false; landOn = roomRow }, hints = listOf(Hint("A", "Select"), Hint("B", "Cancel")), width = 420.dp) {
+        JoeyDialog(onDismiss = { askClose = false; landOn = roomRow }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_cancel))), width = 420.dp) {
             Column {
-                PopupTitle("Close the room?", "The game ends for everyone in it.")
-                com.joeysretro.joey64.launcher.components.JoeyOption("Cancel", Modifier.initialFocus()) { askClose = false; landOn = roomRow }
-                com.joeysretro.joey64.launcher.components.JoeyOption("Close the room") { askClose = false; PlayTogether.leave() }
+                PopupTitle(stringResource(R.string.netplay_close_ask_title), stringResource(R.string.netplay_close_ask_subtitle))
+                com.joeysretro.joey64.launcher.components.JoeyOption(stringResource(R.string.netplay_close_ask_cancel), Modifier.initialFocus()) { askClose = false; landOn = roomRow }
+                com.joeysretro.joey64.launcher.components.JoeyOption(stringResource(R.string.netplay_close_room)) { askClose = false; PlayTogether.leave() }
             }
         }
         return
@@ -690,9 +707,11 @@ private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
     // The player row focus is on, from the same row the landing uses: a second tracker cleared by the old card's rows
     // after the new card's row took focus, so the hints lost "X Move a player" for a frame (Joey 2026-11-13).
     val focusedSlot = if (roomRow.startsWith("p")) roomRow.drop(1).toIntOrNull() ?: 0 else 0
+    val hSelect = Hint("A", stringResource(R.string.hint_select))
+    val hClose = Hint("B", stringResource(R.string.hint_close_the_room))
     JoeyDialog(onDismiss = { askClose = true }, width = 640.dp,
-        hints = if (focusedSlot in 1..s.game.places) listOf(Hint("A", "Select"), Hint("X", "Move a player"), Hint("B", "Close the room"))
-            else listOf(Hint("A", "Select"), Hint("B", "Close the room")),
+        hints = if (focusedSlot in 1..s.game.places) listOf(hSelect, Hint("X", stringResource(R.string.hint_move_a_player)), hClose)
+            else listOf(hSelect, hClose),
         tapOutsideCloses = false,
         onPadButton = { k ->
             if (k == KeyEvent.KEYCODE_BUTTON_X && focusedSlot in 1..s.game.places && PlayTogether.movePlayer(focusedSlot))
@@ -700,41 +719,45 @@ private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
         }) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             LandAgain()
-            PopupTitle("Your room", shortGame(com.joeysretro.joey64.launcher.components.gameName(s.game.title)))
+            PopupTitle(stringResource(R.string.netplay_your_room), shortGame(com.joeysretro.joey64.launcher.components.gameName(s.game.title)))
             Row(Modifier.padding(horizontal = 8.dp).padding(bottom = 6.dp).fillMaxWidth().background(c.page, RoundedCornerShape(8.dp))
                 .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(s.code?.let { RoomCode.shown(it) } ?: "No Wi-Fi", style = JoeyTheme.type.roomCode, color = c.text,
+                Text(s.code?.let { RoomCode.shown(it) } ?: stringResource(R.string.netplay_no_wifi), style = JoeyTheme.type.roomCode, color = c.text,
                     modifier = Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("Room code", style = JoeyTheme.type.small, color = c.textDim)
-                    Text("On this Wi-Fi, it shows up by itself.", style = JoeyTheme.type.small, color = c.textDim)
+                    Text(stringResource(R.string.netplay_room_code), style = JoeyTheme.type.small, color = c.textDim)
+                    Text(stringResource(R.string.netplay_room_code_line), style = JoeyTheme.type.small, color = c.textDim)
                 }
             }
             ReachLine(s.reach)
             TwoColumns(gap = 18.dp, scroll = false, left = {
-                com.joeysretro.joey64.launcher.components.SectionLabel("Players")
+                com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.netplay_section_players))
                 for (n in 1..s.game.places) {
                     val p = s.players.firstOrNull { it.slot == n }
                     val line = when {
                         p == null -> null
-                        p.you -> "You · ${p.device}"
-                        else -> p.device + if (p.thisWifi) " · this Wi-Fi" else ""
+                        p.you -> words.get(R.string.netplay_player_you, p.device)
+                        p.thisWifi -> words.get(R.string.netplay_player_this_wifi, p.device)
+                        else -> p.device
                     }
                     key(n) { PlayerRow(n, p, line, Modifier.focusRequester(slotFocus[n]).then(land("p$n"))) { if (it) roomRow = "p$n" } }
                 }
             }, right = {
-                com.joeysretro.joey64.launcher.components.SectionLabel("Room")
-                JoeyRow("Start the game", land("start"), detail = "Everyone plays with your save and settings.", sideways = true, onFocused = seen("start")) {
+                com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.netplay_section_room))
+                JoeyRow(stringResource(R.string.netplay_start_game), land("start"), detail = stringResource(R.string.netplay_start_game_detail), sideways = true, onFocused = seen("start")) {
                     model.netplayStartHosted { context.startActivity(it) }
                 }
                 val canList = s.reach == PlayTogether.Reach.Anywhere
+                val who = stringResource(R.string.netplay_who_can_join)
+                val whoPublic = stringResource(R.string.netplay_who_public)
+                val whoPrivate = stringResource(R.string.netplay_who_private)
                 when {
-                    s.reach == PlayTogether.Reach.Looking -> JoeyRow("Who can join", land("who"), detail = "Waiting for the router…", value = if (s.public) "Public" else "Private", enabled = false, sideways = true, onFocused = seen("who"))
-                    !canList -> JoeyRow("Who can join", land("who"), detail = "Only this Wi-Fi: Netplay can't list it.", value = "This Wi-Fi", enabled = false, sideways = true, onFocused = seen("who"))
-                    else -> JoeyRow("Who can join", land("who"), detail = if (s.public) "Anyone can join from Netplay." else "Listed as private: players need the code.",
-                        value = if (s.public) "Public" else "Private", sideways = true, onFocused = seen("who")) { PlayTogether.setPublic(!s.public) }
+                    s.reach == PlayTogether.Reach.Looking -> JoeyRow(who, land("who"), detail = stringResource(R.string.netplay_who_router), value = if (s.public) whoPublic else whoPrivate, enabled = false, sideways = true, onFocused = seen("who"))
+                    !canList -> JoeyRow(who, land("who"), detail = stringResource(R.string.netplay_who_wifi_only), value = stringResource(R.string.netplay_who_this_wifi), enabled = false, sideways = true, onFocused = seen("who"))
+                    else -> JoeyRow(who, land("who"), detail = stringResource(if (s.public) R.string.netplay_who_public_detail else R.string.netplay_who_private_detail),
+                        value = if (s.public) whoPublic else whoPrivate, sideways = true, onFocused = seen("who")) { PlayTogether.setPublic(!s.public) }
                 }
-                JoeyRow("Close the room", land("close"), sideways = true, onFocused = seen("close")) { askClose = true }
+                JoeyRow(stringResource(R.string.netplay_close_room), land("close"), sideways = true, onFocused = seen("close")) { askClose = true }
             })
         }
     }
@@ -743,33 +766,34 @@ private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
 @Composable
 private fun TheirRoom(s: PlayTogether.InRoom, places: Int) {
     val c = JoeyTheme.colors
-    val host = s.hostName.ifEmpty { "The host" }
-    JoeyDialog(onDismiss = { PlayTogether.leave() }, hints = listOf(Hint("A", "Select"), Hint("B", "Leave")), width = 640.dp,
+    val words = rememberWords()
+    val host = s.hostName.ifEmpty { words.get(R.string.netplay_the_host_start) }
+    JoeyDialog(onDismiss = { PlayTogether.leave() }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_leave))), width = 640.dp,
         tapOutsideCloses = false) {
         Column {
             LandAgain()
-            PopupTitle("$host's room", shortGame(com.joeysretro.joey64.launcher.components.gameName(s.game.title)))
+            PopupTitle(words.get(R.string.netplay_room_of, host), shortGame(com.joeysretro.joey64.launcher.components.gameName(s.game.title)))
             TwoColumns(gap = 18.dp, scroll = false, left = {
-                com.joeysretro.joey64.launcher.components.SectionLabel("Players")
+                com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.netplay_section_players))
                 for (n in 1..places) {
                     val p = s.players.firstOrNull { it.slot == n }
                     val line = when {
                         p == null -> null
-                        p.you -> "You · ${p.device}"
-                        p.host -> "${p.device} · host"
+                        p.you -> words.get(R.string.netplay_player_you, p.device)
+                        p.host -> words.get(R.string.netplay_player_host, p.device)
                         else -> p.device
                     }
                     key(n) { PlayerRow(n, p, line) { } }
                 }
             }, right = {
-                com.joeysretro.joey64.launcher.components.SectionLabel("Room")
+                com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.netplay_section_room))
                 Row(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_hourglass), null, tint = c.gold, modifier = Modifier.size(16.dp).padding(end = 6.dp))
-                    Text("Waiting for $host to start the game", style = JoeyTheme.type.small, color = c.textSecondary)
+                    Text(words.get(R.string.netplay_waiting_host, host), style = JoeyTheme.type.small, color = c.textSecondary)
                 }
-                Text("You'll play with $host's save and settings.", style = JoeyTheme.type.small, color = c.textDim,
+                Text(words.get(R.string.netplay_play_with_host, host), style = JoeyTheme.type.small, color = c.textDim,
                     modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH + 22.dp, bottom = 6.dp))
-                JoeyRow("Leave the room", Modifier.initialFocus(), sideways = true) { PlayTogether.leave() }
+                JoeyRow(stringResource(R.string.netplay_leave_room), Modifier.initialFocus(), sideways = true) { PlayTogether.leave() }
             })
         }
     }

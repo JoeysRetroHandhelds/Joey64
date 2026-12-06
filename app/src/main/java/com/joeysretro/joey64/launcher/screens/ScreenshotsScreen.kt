@@ -131,6 +131,7 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
     }
 
     val now = System.currentTimeMillis()
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
         if (tabs != null) {
             PageHeader("Saves") { InfoChip(com.joeysretro.joey64.launcher.components.gameName(g.game.title), R.drawable.ic_device_floppy) }
@@ -163,10 +164,10 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
                             runCatching { tileFocus.requestFocus() }
                             popup = ShotPopup.Options(shot)
                         }) { viewing = i }
-                        .semantics { contentDescription = "Screenshot, " + SlotDates.withTime(shot.takenAt, now) }) {
+                        .semantics { contentDescription = "Screenshot, " + SlotDates.withTime(words, shot.takenAt, now) }) {
                         picture?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                     }
-                    Text(SlotDates.withTime(shot.takenAt, now), style = JoeyTheme.type.thumbLabel, color = c.textSecondary,
+                    Text(SlotDates.withTime(words, shot.takenAt, now), style = JoeyTheme.type.thumbLabel, color = c.textSecondary,
                         modifier = Modifier.padding(top = 11.dp).clearAndSetSemantics { })
                 }
             }
@@ -174,7 +175,7 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
         l.getOrNull(at)?.let { shot ->
             Spacer(Modifier.height(6.dp))
             val px = sizes[shot.name]?.let { (w, h) -> "$w x $h · " } ?: ""
-            DescriptionLine(SlotDates.withTime(shot.takenAt, now), px + SaveManager.sizeLabel(shot.size))
+            DescriptionLine(SlotDates.withTime(words, shot.takenAt, now), px + SaveManager.sizeLabel(shot.size))
         }
     }
 
@@ -187,7 +188,7 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
         null -> {}
         is ShotPopup.Options -> JoeyDialog(onDismiss = { popup = null }, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 330.dp) {
             Column {
-                PopupTitle("Screenshot", SlotDates.withTime(p.shot.takenAt, now))
+                PopupTitle("Screenshot", SlotDates.withTime(words, p.shot.takenAt, now))
                 JoeyOption("Share", Modifier.initialFocus(!p.fromDelete), value = "›") { share(p.shot) }
                 JoeyOption("Delete", Modifier.initialFocus(p.fromDelete)) { popup = ShotPopup.Delete(p.shot) }
             }
@@ -215,6 +216,7 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
 @Composable
 private fun ShotViewer(g: SavesGame, shots: GameScreenshots, shot: GameScreenshots.Shot, index: Int, count: Int, now: Long,
                        onMove: (Int) -> Unit, onOptions: () -> Unit, onClose: () -> Unit) {
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val picture by produceState<ImageBitmap?>(null, shot.name) {
         value = withContext(Dispatchers.IO) { shots.picture(shot.name, 1920)?.first?.asImageBitmap() }
     }
@@ -223,7 +225,7 @@ private fun ShotViewer(g: SavesGame, shots: GameScreenshots, shot: GameScreensho
     val options by rememberUpdatedState(onOptions)
     JoeyDialog(onDismiss = onClose, fullScreen = true, onOptions = onOptions,
         hints = listOf(Hint("◀ ▶", "Previous, next"), Hint("Start", "Share, delete"), Hint("B", "Back")),
-        hintEnd = "${g.game.title.substringBefore(" (").ifBlank { g.game.title }} · ${SlotDates.withTime(shot.takenAt, now)} · ${index + 1} of $count") {
+        hintEnd = "${g.game.title.substringBefore(" (").ifBlank { g.game.title }} · ${SlotDates.withTime(words, shot.takenAt, now)} · ${index + 1} of $count") {
         Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(focus).focusable()
             // Touch: a swipe moves to the next or previous picture (code audit 3, p8 L3; only the keys did).
             // A long press: Share and Delete, as Start (review sheet M30).

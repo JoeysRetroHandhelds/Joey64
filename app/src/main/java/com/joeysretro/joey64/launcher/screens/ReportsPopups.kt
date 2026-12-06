@@ -69,7 +69,7 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
             androidx.compose.runtime.LaunchedEffect(result) { if (result != null && result != sending) { kotlinx.coroutines.delay(4_000L); result = null; resultLine = null } }
             JoeyRow(stringResource(R.string.reports_send_now), enabled = on, value = result,
                 detail = if (!on) stringResource(R.string.reports_turn_on_first) else resultLine ?: if (sentAt == 0L) sentDay?.let { stringResource(R.string.reports_last_sent, it) } ?: stringResource(R.string.reports_nothing_sent_yet)
-                    else stringResource(R.string.reports_last_sent, com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(sentAt, System.currentTimeMillis())
+                    else stringResource(R.string.reports_last_sent, com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(words, sentAt, System.currentTimeMillis())
                         .replaceFirstChar { it.lowercase() })) {
                 if (on && result != sending) {
                     result = sending

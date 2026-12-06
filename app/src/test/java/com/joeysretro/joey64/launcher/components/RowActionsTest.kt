@@ -17,7 +17,13 @@ class RowActionsTest {
     }
 
     @Test fun searchIsNotARowsAction() {
-        assertEquals(emptyList<Hint>(), RowActions.of(listOf(Hint("A", "Play"), Hint("Y", "Search"), Hint("Y", "Edit search"))))
+        assertEquals(emptyList<Hint>(), RowActions.of(listOf(Hint("A", "Play"), Hint("Y", "Search", search = true), Hint("Y", "Edit search", search = true))))
+    }
+
+    /** Told by the hint's flag, not its words: a translated Search stays out, and a row action called "Search" stays in. */
+    @Test fun searchIsToldByItsFlagNotItsWords() {
+        assertEquals(emptyList<Hint>(), RowActions.of(listOf(Hint("Y", "Suchen", search = true))))
+        assertEquals(listOf(Hint("Y", "Search")), RowActions.of(listOf(Hint("Y", "Search"))))
     }
 
     @Test fun shouldersAndTheDpadAreLeftOut() {

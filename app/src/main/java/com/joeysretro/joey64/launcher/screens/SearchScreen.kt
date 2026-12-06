@@ -76,7 +76,7 @@ fun SearchScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: ()
     val hBack = stringResource(R.string.hint_back)
     LaunchedEffect(onGame, query.isEmpty(), hPlay, hOptions, hEdit, hClear, hType, hBack) {
         onHints(when {
-            onGame -> listOf(Hint("A", hPlay), Hint("Start", hOptions), Hint("Y", hEdit), Hint("B", hClear))
+            onGame -> listOf(Hint("A", hPlay), Hint("Start", hOptions), Hint("Y", hEdit, search = true), Hint("B", hClear))
             else -> listOf(Hint("A", hType), Hint("B", if (query.isEmpty()) hBack else hClear))
         })
     }
