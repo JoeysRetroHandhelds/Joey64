@@ -2037,6 +2037,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /**
+     * [path] when it is a file in Joey64's own external folder (Android/data/<package>, read by path with no grant; the
+     * folder picker can't grant Android/data, so asking for it would be a dead end, batch item 36 on the RP5). Compared
+     * by canonical path, so /sdcard/... links and ".." can't reach outside it.
+     */
+    private fun ownExternalFile(path: String): File? = try {
+        val own = getExternalFilesDir(null)?.parentFile?.canonicalFile
+        val f = File(path).canonicalFile
+        if (own != null && f.isFile && f.path.startsWith(own.path + File.separator)) f else null
+    } catch (e: Exception) { null }
+
+    /**
      * The ROM path and its save name (the file name without extension, as RetroArch names saves).
      * ROM comes from a VIEW intent, else (dev) `--es rom <file>` in roms/, else test.z64, whose save
      * is named by content hash since different games get pushed there. M5 replaces this with a game list.
@@ -2050,7 +2061,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val uri = if (given.scheme != "file") given else {
                 val path = given.path.orEmpty()
                 val trees = contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }
-                com.joeysretro.joey64.launcher.storage.FileLaunch.documentFor(trees, path)
+                ownExternalFile(path)?.let { Uri.fromFile(it) }
+                    ?.also { JLog.i(TAG, "ROM file path in Joey64's own Android/data folder: read directly") }
+                    ?: com.joeysretro.joey64.launcher.storage.FileLaunch.documentFor(trees, path)
                     ?.also { JLog.i(TAG, "ROM file path read through a granted folder") }
                     ?: run {
                         JLog.w(TAG, "ROM file path in no granted folder: asking for its folder")
