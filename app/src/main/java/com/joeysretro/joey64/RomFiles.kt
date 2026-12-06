@@ -75,6 +75,7 @@ object RomFiles {
                 val e = zip.nextEntry ?: return null
                 val name = e.name.substringAfterLast('/')
                 if (e.isDirectory || skip(e.name)) continue
+                com.joeysretro.joey64.launcher.library.ArchiveReader.checkStored(e)
                 val entry = PushbackInputStream(zip, 4)
                 if (!isDiskName(name) && !isRom(peek(entry))) continue
                 write(entry, out)

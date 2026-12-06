@@ -127,6 +127,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb) {
                     while (out == null) {
                         val e = zip.nextEntry ?: break
                         if (e.isDirectory || ArchiveReader.skip(e.name)) continue
+                        ArchiveReader.checkStored(e)
                         out = unpackEntry(e.name, zip, dir, f)
                     }
                 }

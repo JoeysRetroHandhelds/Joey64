@@ -73,6 +73,37 @@ class ZipCompatTest {
         assertTrue(!tmp.root.resolve("rom.part").exists())
     }
 
+    /** Android's ZipInputStream gives a stored entry with a data descriptor as one with no sizes (the JDK throws first). */
+    @Test fun aStoredEntryWithNoSizesGoesToCommons() {
+        val dd = ZipEntry("g.z64").apply { method = ZipEntry.STORED }
+        try { ArchiveReader.checkStored(dd); fail("a stored entry with no sizes passed") } catch (e: java.util.zip.ZipException) { }
+        ArchiveReader.checkStored(ZipEntry("g.z64").apply { method = ZipEntry.STORED; size = 4; compressedSize = 4; crc = 0 })
+        ArchiveReader.checkStored(ZipEntry("g.z64").apply { method = ZipEntry.DEFLATED })
+        ArchiveReader.checkStored(ZipEntry("dir/").apply { method = ZipEntry.STORED })
+    }
+
+    /** Commons Compress reads the stored-with-descriptor zip Python writes to a stream that can't seek. */
+    @Test fun commonsReadsStoredWithDescriptor() {
+        val rom = deflate64().let { z -> RomFiles.run { tmp.newFile("y.z64").also { o -> extract({ ByteArrayInputStream(z) }, o) } }.readBytes() }
+        val out = ByteArrayOutputStream()
+        val crc = java.util.zip.CRC32().apply { update(rom) }.value
+        fun le(v: Long, n: Int) { for (i in 0 until n) out.write(((v shr (8 * i)) and 0xff).toInt()) }
+        val name = "g.z64".toByteArray()
+        le(0x04034b50, 4); le(20, 2); le(8, 2); le(0, 2); le(0, 2); le(0, 2); le(0, 4); le(0, 4); le(0, 4); le(name.size.toLong(), 2); le(0, 2); out.write(name)
+        out.write(rom)
+        le(0x08074b50, 4); le(crc, 4); le(rom.size.toLong(), 4); le(rom.size.toLong(), 4)
+        val cd = out.size().toLong()
+        le(0x02014b50, 4); le(20, 2); le(20, 2); le(8, 2); le(0, 2); le(0, 2); le(0, 2); le(crc, 4); le(rom.size.toLong(), 4); le(rom.size.toLong(), 4)
+        le(name.size.toLong(), 2); le(0, 2); le(0, 2); le(0, 2); le(0, 2); le(0, 4); le(0, 4); out.write(name)
+        val cdSize = out.size() - cd
+        le(0x06054b50, 4); le(0, 2); le(0, 2); le(1, 2); le(1, 2); le(cdSize, 4); le(cd, 4); le(0, 2)
+        val zip = out.toByteArray()
+        assertEquals(md5, ArchiveReader.readZipCompat(ByteArrayInputStream(zip))!!.info.md5)
+        val o = tmp.root.resolve("dd")
+        assertEquals("g.z64", RomFiles.extract({ ByteArrayInputStream(zip) }, o))
+        assertEquals(md5, md5Of(o.readBytes()))
+    }
+
     @Test fun folderCheckDoesntTurnDeflate64Away() {
         assertTrue(RomCheck.isN64("Deflate64 Test (USA).zip", ByteArrayInputStream(deflate64())))
     }
