@@ -783,6 +783,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 RestartActivity.restart(this, trialNextStart())
                 return "gliden64"
             }
+            // It loads and has what parallel-RDP needs, but its swapchain may never come (PanVK on the RG477M,
+            // VK_ERROR_INVALID_EXTERNAL_HANDLE on every try; report 928): [swapWatch] notes that as a failed load.
+            val id = userDriver?.value ?: stepDriver.id
+            val name = userDriver?.name ?: stepDriver.shown
+            swapPickFailed = {
+                devicePrefs.edit().putString("driver_failed",
+                    GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, id, GpuRules.LOAD)).commit()
+                JLog.w(TAG, "GPU driver $name picked in Settings: no swapchain in ${SWAP_FAIL_TRIES} tries, ${GpuRules.failedLabel(GpuRules.LOAD)}; starting again with Auto's pick")
+            }
         }
         // A speed try's driver that doesn't load, or can't run parallel-RDP: failed, and the next start says so.
         if (speedTry != null && (custom == null || !custom.canParallel)) {
@@ -1218,6 +1227,30 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (trialRunMs >= TRIAL_BLACK_MAX_MS) return true
         val fps = NativeBridge.contentFps().takeIf { it > 1.0 } ?: 60.0
         return NativeBridge.framesRun() >= TRIAL_BLACK_MS / 1000.0 * fps
+    }
+
+    /** Set when this start runs a driver picked in Settings for the first time: notes it as a failed load. */
+    private var swapPickFailed: (() -> Unit)? = null
+
+    /**
+     * A picked driver whose swapchain never comes (every create fails, the run loop retrying every 250 ms, a black screen
+     * for good): after [SWAP_FAIL_TRIES] in a row before any picture it is a failed pick, and the game screen starts again
+     * on Auto's pick with the GpuNote pop-up, as for a driver that doesn't load. Only until the first picture.
+     */
+    private val swapWatch = object : Runnable {
+        override fun run() {
+            val fail = swapPickFailed ?: return
+            if (isFinishing || quitting || NativeBridge.framesDrawn() > 0) { swapPickFailed = null; return }
+            if (NativeBridge.swapchainFails() >= SWAP_FAIL_TRIES) {
+                swapPickFailed = null
+                fail()
+                trialRestarting = true
+                finish()
+                RestartActivity.restart(this@MainActivity, trialNextStart())
+                return
+            }
+            fpsHandler.postDelayed(this, SWAP_POLL_MS)
+        }
     }
 
     private val trialWatch = object : Runnable {
@@ -2520,6 +2553,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (NativeBridge.loadGame(rom, saveName)) {
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
             if (trial != null) fpsHandler.postDelayed(trialWatch, TRIAL_POLL_MS)
+            if (swapPickFailed != null) fpsHandler.postDelayed(swapWatch, SWAP_POLL_MS)
             if (micOffWatch) fpsHandler.postDelayed(micOffCheck, MIC_POLL_MS)
             if (speed != null && android.system.Os.getenv("N64_NETPLAY") == null && android.system.Os.getenv("N64_NETPLAY_SERVE") == null) {
                 speedFlushAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(speedSample, SPEED_POLL_MS)
@@ -5006,6 +5040,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val SHUTDOWN_POLL_MS = 500L
         /** The driver trial's watch (approved gputry mockup 2026-11-15): how often, and how long a start gets. */
         private const val TRIAL_POLL_MS = 500L
+        /** [swapWatch]: failed swapchain creates in a row (one every 250 ms, so 5 s) that make a picked driver a failed load. */
+        private const val SWAP_FAIL_TRIES = 20
+        private const val SWAP_POLL_MS = 1_000L
         /** When in a play with a texture pack its picture is taken (Joey 2026-11-15): past the title screens in most games. */
         private const val TEXPACK_SHOT_MS = 60_000L
         private const val SPEED_POLL_MS = 1_000L

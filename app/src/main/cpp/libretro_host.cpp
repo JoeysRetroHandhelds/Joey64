@@ -3450,6 +3450,11 @@ JNIEXPORT jlong JNICALL JNI(coreCompiling)(JNIEnv*, jobject) {
     return g_rdpCompiling ? (jlong)g_rdpCompiling() : -1;
 }
 
+// Vulkan: failed swapchain creates in a row (0 once one is made, and on GLES).
+JNIEXPORT jint JNICALL JNI(swapchainFails)(JNIEnv*, jobject) {
+    return g_vulkan ? (jint)g_vk.swapchainFails() : 0;
+}
+
 // Paused: draws the last picture again with the display settings as they are now. Does nothing if running.
 JNIEXPORT void JNICALL JNI(showAgain)(JNIEnv*, jobject) {
     if (!g_paused) return;
