@@ -104,6 +104,17 @@ class LauncherActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         InputTrace.mark("window focus ${if (hasFocus) "gained" else "lost"}")
+        // Again on every return: Android's folder picker (first run, Add folder) and other apps' screens bring the
+        // status and navigation bars back, and they stayed over the launcher (portrait check 2026-12-05 on the PC
+        // emulator: the bottom bar's names were under the navigation bar after the first-run folder pick).
+        if (hasFocus) hideSystemBars()
+    }
+
+    private fun hideSystemBars() {
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
     }
 
     override fun onPause() {
@@ -272,10 +283,16 @@ class LauncherActivity : ComponentActivity() {
             debugShow = show
         }
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
-        }
+        // No bar backgrounds: while a popup window has focus, Android takes the launcher's hide flags off, and its
+        // theme's black navigation-bar band was drawn over the bottom tabs' names under the popup (portrait check
+        // 2026-12-05 on the PC emulator, Android 10). The bars themselves stay hidden by the focused popup. The old
+        // theme doesn't draw bar backgrounds itself, so Android painted a plain black band there; with this flag the
+        // window draws them, in the transparent colours below.
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        hideSystemBars()
         setContent { LauncherApp(model, importModel, fzModel, updates) }
     }
 }
