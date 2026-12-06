@@ -104,13 +104,15 @@ internal const val CHIP_HELP = "These settings are for every game. Pick a game t
 @Composable
 fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher.LibraryModel, onHints: (List<Hint>) -> Unit, onImport: () -> Unit = {}, onFzImport: () -> Unit = {}, startTab: SettingsTab = SettingsTab.entries.first(), startRow: String? = null,
                    /** Video's game chip to start on (save name, title): a texture pack notification tapped. */
-                   startTarget: Pair<String, String>? = null, onClose: () -> Unit) {
+                   startTarget: Pair<String, String>? = null,
+                   /** A row to land on and light, as a search result does: Controls' Search settings (queue 39). */
+                   startSeek: String? = null, onClose: () -> Unit) {
     var tab by remember { mutableStateOf(startTab) }
     // Settings search (approved setsearch mockup 2026-12-06; Joey: "Y is Search everywhere"): Y opens it on every tab,
     // and the tabs' Reset to default / Use global moved to X. A result opens its tab with focus on the row ([seek]);
     // B there goes back to the tab searched from ([cameFrom]), as the mockup's last screen says.
     var searching by remember { mutableStateOf(false) }
-    val seek = remember { com.joeysretro.joey64.launcher.components.RowSeek() }
+    val seek = remember { com.joeysretro.joey64.launcher.components.RowSeek().also { it.label = startSeek } }
     var cameFrom by remember { mutableStateOf<SettingsTab?>(null) }
     BackHandler { val back = cameFrom; if (back != null) { cameFrom = null; tab = back } else onClose() }
     val landing = LocalFocusLanding.current

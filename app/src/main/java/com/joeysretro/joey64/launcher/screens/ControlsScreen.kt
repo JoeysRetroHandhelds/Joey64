@@ -116,7 +116,7 @@ class ControlsSink {
 
 /** Controls on the launcher's rail. */
 @Composable
-fun ControlsScreen(onHints: (List<Hint>) -> Unit, onClose: () -> Unit) {
+fun ControlsScreen(onHints: (List<Hint>) -> Unit, onSearchPick: ((SearchRow) -> Unit)? = null, onClose: () -> Unit) {
     val sink = remember { ControlsSink() }
     BackHandler { if (!sink.onBack()) onClose() }
     DisposableEffect(Unit) {
@@ -126,14 +126,19 @@ fun ControlsScreen(onHints: (List<Hint>) -> Unit, onClose: () -> Unit) {
     }
     val landing = LocalFocusLanding.current
     LaunchedEffect(Unit) { landing?.arm() }
-    ControlsContent(game = null, gameTitle = null, inGame = false, sink = sink, onHints = onHints)
+    // Y: Search settings (queue 39); a pick opens Settings at that row ([onSearchPick]).
+    var searching by remember { mutableStateOf(false) }
+    ControlsContent(game = null, gameTitle = null, inGame = false, sink = sink, onHints = onHints,
+        onSearch = onSearchPick?.let { { searching = true } })
+    if (searching) SettingsSearchPopup(onDismiss = { searching = false }) { row -> searching = false; onSearchPick?.invoke(row) }
 }
 
 /** Controls set to one game, opened from Game settings at [player] (a changed "Player 2 · ..." row). B there goes back to Game settings.
  *  [inGame]: over the paused game (the pause menu's Game settings), so the touch editor shows the paused frame. */
 @Composable
-fun GameControlsPage(saveName: String, title: String, player: Int, sink: ControlsSink, onHints: (List<Hint>) -> Unit, inGame: Boolean = false) =
-    ControlsContent(game = saveName, gameTitle = title, inGame = inGame, sink = sink, onHints = onHints, startPlayer = player)
+fun GameControlsPage(saveName: String, title: String, player: Int, sink: ControlsSink, onHints: (List<Hint>) -> Unit, inGame: Boolean = false,
+                     onSearch: (() -> Unit)? = null) =
+    ControlsContent(game = saveName, gameTitle = title, inGame = inGame, sink = sink, onHints = onHints, startPlayer = player, onSearch = onSearch)
 
 private sealed interface Popup {
     data object Controller : Popup
@@ -217,7 +222,8 @@ private val DEAD_ZONES = listOf(0, 5, 10, 15, 20, 25, 30)
 private val STRENGTHS = PlayerSetup.RUMBLE_STRENGTHS
 
 @Composable
-private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, sink: ControlsSink, onHints: (List<Hint>) -> Unit, startPlayer: Int = 0) {
+private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, sink: ControlsSink, onHints: (List<Hint>) -> Unit, startPlayer: Int = 0,
+                            onSearch: (() -> Unit)? = null) {
     val context = LocalContext.current
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
@@ -310,6 +316,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
 
     // ---- the launcher's buttons ----
     val current by rememberUpdatedState(Triple(focused, player, hotkeysOpen))
+    val search by rememberUpdatedState(onSearch)
     // The player page's list panel, here so X inside a button's list removes the focused input.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val touchPage by rememberUpdatedState(touchOpen)
@@ -318,9 +325,11 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     val tabLanding = LocalFocusLanding.current
     sink.onControl = { control ->
         val (row, p, hk) = current
+        // Y opens Search settings and X resets (queue 39, Joey 2026-12-06: "Y Search, X Reset", as on Settings).
         if (touchPage) when (control) {
-            Control.TabPrev, Control.TabNext, Control.PagePrev, Control.PageNext, Control.Extra -> true
-            Control.Search -> {
+            Control.TabPrev, Control.TabNext, Control.PagePrev, Control.PageNext -> true
+            Control.Search -> { search?.invoke(); true }
+            Control.Extra -> {
                 when (row) {
                     "Tap", "Macros" -> if (target != null) edit { resetRow(editor, 0, row) }
                     "tResetLayouts", "tChipGame", "tChipEdit" -> {}
@@ -334,7 +343,8 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             Control.TabPrev, Control.PagePrev -> { if (row != "tabs") tabLanding?.arm(); openTab((tabNow() + TAB_COUNT - 1) % TAB_COUNT); true }
             Control.TabNext, Control.PageNext -> { if (row != "tabs") tabLanding?.arm(); openTab((tabNow() + 1) % TAB_COUNT); true }
             // Its two rows have nothing to clear or reset one by one; Start resets the tab.
-            Control.Extra, Control.Search -> true
+            Control.Extra -> true
+            Control.Search -> { search?.invoke(); true }
             Control.Options -> { popup = Popup.ResetConnecting; true }
             else -> false
         } else when (control) {
@@ -348,11 +358,14 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     val s = editor.shown.players[p]
                     val i = panel.focusedChoice
                     if (s.inputs(b).size > 1 && i in s.inputs(b).indices) { edit { editor.set(p, s.withRemoved(b, i)) }; panel.reland() }
-                } else edit { if (hk) clearHotkey(editor, row) else clearRow(editor, p, row) }
+                } else if (hk) edit { if (row != "hkButton" && hotkeyAtDefault(editor, row)) clearHotkey(editor, row) else resetHotkey(editor, row) }
+                // X on a changed row resets it; on a row already at its default it clears it (Joey: "X: Reset, then Clear").
+                // Tap to hold and Macros: X is Use All games on a game; on All games they have no default but none.
+                else if (row in CLEARABLE_ROWS && rowAtDefault(editor, p, row)) edit { clearRow(editor, p, row) }
+                else if (!(row in EXTRA_ROWS && target == null)) edit { resetRow(editor, p, row) }
                 true
             }
-            // Tap to hold and Macros: Y is Use All games on a game; on All games they have no default but none.
-            Control.Search -> { if (!(row in EXTRA_ROWS && target == null)) edit { if (hk) resetHotkey(editor, row) else resetRow(editor, p, row) }; true }
+            Control.Search -> { search?.invoke(); true }
             Control.Options -> { if (!hk && editor.shown.players[p].device != DeviceChoice.None) popup = Popup.ResetPlayer; true }
             else -> false
         }
@@ -364,28 +377,35 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
 
     // ---- hints ----
     val backLabel = "Back"
+    val resetLabel = if (target == null) "Reset to default" else "Use global"
+    // X's word on a row it can clear: Clear once the row has its default, else the reset (queue 39).
+    val xRow = Hint("X", if (!off && focused in CLEARABLE_ROWS && rowAtDefault(editor, player, focused)) "Clear" else resetLabel)
+    val xHotkey = when {
+        focused == "hkButton" -> if (editor.hotkeys.button == KeyEvent.KEYCODE_BUTTON_SELECT) null else Hint("X", "Reset to default")
+        hotkeyAtDefault(editor, focused) -> Hint("X", "Clear")
+        else -> Hint("X", "Reset to default")
+    }
     val ctlHints = (when {
             focused == "chipTouch" -> listOf(Hint("A", "Open"), Hint("B", backLabel))
             focused == "tabs" -> listOf(Hint("A", "Open"), Hint("B", backLabel))
             // The list panel adds "▶ Choices" after A.
             connectingOpen -> listOf(Hint("A", "Change"), Hint("Start", "Reset tab"), Hint("B", backLabel))
-            hotkeysOpen -> listOf(Hint("A", if (focused == "hkFastForward" || focused == "hkQuit") "Open" else "Change"), Hint("X", "Clear"),
-                Hint("Y", "Reset to default"), Hint("B", "Back"))
+            hotkeysOpen -> listOfNotNull(Hint("A", if (focused == "hkFastForward" || focused == "hkQuit") "Open" else "Change"), xHotkey,
+                Hint("B", "Back"))
             focused.startsWith("chip") -> listOf(Hint("A", "Select"), Hint("B", backLabel))
-            focused == "DeadZone" || (focused == "RumbleStrength" && !off) -> listOf(Hint("◀▶", "Change"), Hint("Y", if (target == null) "Reset to default" else "Use global"),
+            focused == "DeadZone" || (focused == "RumbleStrength" && !off) -> listOf(Hint("◀▶", "Change"), Hint("X", resetLabel),
                 Hint("B", backLabel))
             focused == "Controller" -> listOf(Hint("A", "Change"), Hint("B", backLabel))
             // Pak and Rumble on: nothing for X to clear (approved paks mockup screen 1's hints).
             (focused == "Pak" || focused == "RumbleOn") && !off -> listOf(Hint("A", "Change"),
-                Hint("Y", if (target == null) "Reset to default" else "Use global"), Hint("B", backLabel))
-            focused == "StickFeel" && !off -> listOf(Hint("A", "Open"), Hint("Y", if (target == null) "Reset to default" else "Use global"),
+                Hint("X", resetLabel), Hint("B", backLabel))
+            focused == "StickFeel" && !off -> listOf(Hint("A", "Open"), Hint("X", resetLabel),
                 Hint("B", backLabel))
             off -> listOf(Hint("B", backLabel))
-            focused in EXTRA_ROWS -> listOfNotNull(Hint("A", "Change"), if (target == null) null else Hint("Y", "Use global"),
+            focused in EXTRA_ROWS -> listOfNotNull(Hint("A", "Change"), if (target == null) null else Hint("X", "Use global"),
                 Hint("B", backLabel))
-            else -> listOf(Hint("A", "Change"), Hint("X", "Clear"), Hint("Y", if (target == null) "Reset to default" else "Use global"),
-                Hint("B", backLabel))
-        }).let { if (hotkeysOpen || connectingOpen || off) it else withResetHint(it) }
+            else -> listOf(Hint("A", "Change"), xRow, Hint("B", backLabel))
+        }).let { if (hotkeysOpen || connectingOpen || off) it else withResetHint(it) }.let { withControlsSearch(it, onSearch != null) }
 
     val landing = LocalFocusLanding.current
     LaunchedEffect(touchOpen) { landing?.arm() }
@@ -402,7 +422,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 onEdit = { touchEdit = it },
                 onPopup = { row -> popup = when (row) { "Tap" -> Popup.Tap; "Macros" -> Popup.Macros; "tResetLayouts" -> Popup.TouchResetLayouts
                     else -> Popup.TouchChoice(row) } },
-                onSet = { setTouch(it) }, hints = touchPageHints(focused, target != null, backLabel), onHints = onHints, modifier = Modifier.weight(1f))
+                onSet = { setTouch(it) }, hints = withControlsSearch(touchPageHints(focused, target != null, backLabel), onSearch != null), onHints = onHints, modifier = Modifier.weight(1f))
         } else {
             // Down from the chip lands on the player tab in use (A8 2026-11-12: it skipped the tabs to Auto map).
             val tabsEntry = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -975,21 +995,45 @@ private fun resetRow(editor: ControlsEditor, p: Int, row: String) {
     }
 }
 
+/** The rows X can clear (an input or a group of them); the rest X only resets. */
+private val CLEARABLE_ROWS: Set<String> = N64Button.entries.map { it.name }.toSet() + setOf(DPAD, CGROUP, "CHold")
+
+/** Whether a row X can clear already has its default (Auto map's on All games, All games' on a game). */
+private fun rowAtDefault(editor: ControlsEditor, p: Int, row: String): Boolean = when (row) {
+    DPAD -> editor.groupAtBase(p, N64Button.DPAD)
+    CGROUP -> editor.groupAtBase(p, N64Button.C)
+    else -> editor.rowAtBase(p, row)
+}
+
+/** Y Search settings after the first hint, where Controls has a search to open (not the hints that have B alone first). */
+internal fun withControlsSearch(hints: List<Hint>, searchable: Boolean): List<Hint> {
+    if (!searchable || hints.any { it.key == "Y" }) return hints
+    val at = if (hints.firstOrNull()?.key == "B") 0 else 1
+    return hints.take(at) + Hint("Y", "Search settings") + hints.drop(at)
+}
+
+private fun hotkeyAtDefault(editor: ControlsEditor, row: String): Boolean = hotkeyReset(editor, row)?.let { it == editor.hotkeys } ?: true
+
 private fun clearHotkey(editor: ControlsEditor, row: String) {
     val a = HotkeyAction.entries.firstOrNull { "hk" + it.name == row } ?: return
     editor.setHotkeys(editor.hotkeys.withKey(a, null))
 }
 
 private fun resetHotkey(editor: ControlsEditor, row: String) {
-    if (row == "hkButton") { editor.setHotkeys(editor.hotkeys.withButton(KeyEvent.KEYCODE_BUTTON_SELECT)); return }
-    val a = HotkeyAction.entries.firstOrNull { "hk" + it.name == row } ?: return
+    hotkeyReset(editor, row)?.let { editor.setHotkeys(it) }
+}
+
+/** The hotkeys with [row] put back on its default, or null for a row that has none. */
+private fun hotkeyReset(editor: ControlsEditor, row: String): Hotkeys? {
+    if (row == "hkButton") return editor.hotkeys.withButton(KeyEvent.KEYCODE_BUTTON_SELECT)
+    val a = HotkeyAction.entries.firstOrNull { "hk" + it.name == row } ?: return null
     val d = Hotkeys()
     // The default button and on-its-own; a hotkey that had that press goes to Not set.
     var h = editor.hotkeys.copy(alone = if (a.aloneByDefault) editor.hotkeys.alone + a else editor.hotkeys.alone - a).withKey(a, a.default)
     // Fast-forward and Quit game: the popup's other settings go back to theirs too.
     if (a == HotkeyAction.FastForward) h = h.copy(ffMode = d.ffMode, ffSpeed = d.ffSpeed)
     if (a == HotkeyAction.Quit) h = h.copy(quitTo = d.quitTo)
-    editor.setHotkeys(h)
+    return h
 }
 
 // ---- Hotkeys (mockups 6 and 7) ----

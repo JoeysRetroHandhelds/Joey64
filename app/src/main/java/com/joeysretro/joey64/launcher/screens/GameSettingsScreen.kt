@@ -188,7 +188,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
             GameTabs(game, v, onHints, { tabControl = it }, onPicturePanel, { tabsFocused = it }) { show(GsView.Tabs(it, null)) }
         }
         is GsView.Controls -> Column(Modifier.fillMaxSize()) {
-            GameControlsPage(game.saveName, game.title, v.player, inner, onHints, inGame)
+            GameControlsPage(game.saveName, game.title, v.player, inner, onHints, inGame, onSearch = { searching = true })
         }
     }
     if (searching) SettingsSearchPopup(onDismiss = { searching = false }, gameSave = game.saveName) { row ->

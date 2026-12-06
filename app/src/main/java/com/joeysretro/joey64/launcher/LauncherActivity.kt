@@ -347,6 +347,10 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             var backToRoms by remember { mutableStateOf(false) }
             var importRow by remember { mutableStateOf("import") }
             var settingsTab by remember { mutableStateOf(com.joeysretro.joey64.launcher.screens.SettingsTab.entries.first()) }
+            // Controls' Search settings (queue 39): Settings opens at the picked row, and B there goes back to Controls.
+            var settingsSeek by remember { mutableStateOf<String?>(null) }
+            var settingsFromControls by remember { mutableStateOf(false) }
+            LaunchedEffect(place) { if (place != RailPlace.Settings) { settingsSeek = null; settingsFromControls = false } }
             // A texture pack notification tapped (approved mockup texpacks4): its game's Texture pack row in Settings › Video.
             val texOpen by com.joeysretro.joey64.video.TexConvert.openPanel
             var texGame by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -533,16 +537,19 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                     com.joeysretro.joey64.launcher.screens.GameAchievementsScreen(achievementsFor!!, onHints = { settingsHints = it }) { backFromGamePage { model.closeAchievements(back = true) } }
                                 }
                                 place == RailPlace.Achievements -> com.joeysretro.joey64.launcher.screens.AchievementsScreen(onHints = { settingsHints = it }) { backFromPage() }
-                                place == RailPlace.Settings -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) { androidx.compose.runtime.key(texGame) { SettingsScreen(updates, model, onHints = { settingsHints = it }, startTab = settingsTab,
+                                place == RailPlace.Settings -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) { androidx.compose.runtime.key(texGame, settingsSeek) { SettingsScreen(updates, model, onHints = { settingsHints = it }, startTab = settingsTab, startSeek = settingsSeek,
                                     startRow = if (settingsTab == com.joeysretro.joey64.launcher.screens.SettingsTab.Saves) importRow else if (texGame != null) "tex" else null,
                                     startTarget = texGame,
                                     onImport = { importModel.restart(); settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.Saves; importRow = "import"; importAgain = true },
                                     onFzImport = { fzModel.restart(); settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.Saves; importRow = "fzimport"; fzAgain = true }) {
-                                    backFromPage()
+                                    if (settingsFromControls) place = RailPlace.Controls else backFromPage()
                                     texGame = null
                                     if (place != RailPlace.Settings) settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.entries.first()
                                 } } }
-                                place == RailPlace.Controls -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) { ControlsScreen(onHints = { settingsHints = it }) { backFromPage() } }
+                                place == RailPlace.Controls -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) { ControlsScreen(onHints = { settingsHints = it }, onSearchPick = { row ->
+                                    com.joeysretro.joey64.JLog.i("Joey64Settings", "search from Controls: to ${row.tab.name} › ${row.label}")
+                                    settingsTab = row.tab; settingsSeek = row.label; place = RailPlace.Settings; settingsFromControls = true
+                                }) { backFromPage() } }
                                 // Search is part of the Library (Joey 2026-11-12, not on the bar): B goes back to what opened
                                 // it, the Search chip or the tile Y was pressed on (A8).
                                 place == RailPlace.Search -> com.joeysretro.joey64.launcher.screens.SearchScreen(model, onHints = { settingsHints = it }) {
