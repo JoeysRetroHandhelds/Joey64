@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.achievements
 
+import com.joeysretro.joey64.TestWords
 import com.joeysretro.joey64.launcher.ingame.InGamePopup
 import org.json.JSONArray
 import org.json.JSONObject
@@ -13,7 +14,7 @@ class RaPopupsTest {
     private val game = JSONObject("""{"id":7,"title":"Mario Tennis","badge":"https://media.retroachievements.org/Images/000123.png","achievements":40,"unlocked":19,"points":400,"pointsUnlocked":164,"beaten":0,"completed":0}""")
 
     @Test fun unlockAsApproved() {
-        val p = RaPopupText.unlock(ach, game, offline = false, badge = null)
+        val p = RaPopupText.unlock(TestWords, ach, game, offline = false, badge = null)
         assertEquals("Achievement unlocked · *10 points* · 19 of 40", p.label)
         assertEquals("Time Trialist", p.name)
         assertEquals("Win every cup", p.line)
@@ -23,7 +24,7 @@ class RaPopupsTest {
 
     @Test fun onePointAndOffline() {
         ach.put("points", 1)
-        val p = RaPopupText.unlock(ach, null, offline = true, badge = null)
+        val p = RaPopupText.unlock(TestWords, ach, null, offline = true, badge = null)
         assertEquals("Achievement unlocked · *1 point*", p.label)
         assertEquals("Offline · sends when you're back online", p.extra)
     }
@@ -33,38 +34,38 @@ class RaPopupsTest {
         assertEquals("progress", pr.key)
         assertEquals("4/16", pr.name)
         assertTrue(pr.compact)
-        val f = RaPopupText.challengeFailed(ach, null)
+        val f = RaPopupText.challengeFailed(TestWords, ach, null)
         assertEquals("*Challenge failed*", f.label)
         assertEquals("Time Trialist", f.name)
         assertTrue(f.compact)
     }
 
     @Test fun summaryLines() {
-        assertEquals("19 of 40 achievements · 164 of 400 points", RaPopupText.summary(game, null).line)
+        assertEquals("19 of 40 achievements · 164 of 400 points", RaPopupText.summary(TestWords, game, null).line)
         game.put("unlocked", 40)
-        assertEquals("All 40 achievements · 400 points", RaPopupText.summary(game, null).line)
+        assertEquals("All 40 achievements · 400 points", RaPopupText.summary(TestWords, game, null).line)
         game.put("achievements", 0)
-        assertEquals("No achievements for this game yet", RaPopupText.summary(game, null).line)
+        assertEquals("No achievements for this game yet", RaPopupText.summary(TestWords, game, null).line)
     }
 
     // Approved part B mockup 2026-11-16, screen 4: Hardcore in yellow; with Game start summary off, the name alone.
     @Test fun summarySaysTheMode() {
-        assertEquals("*RetroAchievements* · Casual", RaPopupText.summary(game, null).label)
-        val hc = RaPopupText.summary(game, null, hardcore = true)
+        assertEquals("*RetroAchievements* · Casual", RaPopupText.summary(TestWords, game, null).label)
+        val hc = RaPopupText.summary(TestWords, game, null, hardcore = true)
         assertEquals("RetroAchievements · *Hardcore*", hc.label)
         assertEquals("19 of 40 achievements · 164 of 400 points", hc.line)
-        val short = RaPopupText.summary(game, null, hardcore = true, full = false)
+        val short = RaPopupText.summary(TestWords, game, null, hardcore = true, full = false)
         assertEquals("", short.line)
         assertEquals(game.optString("title"), short.name)
     }
 
     @Test fun beatenAndMasteredAreFramed() {
         game.put("unlocked", 26)
-        val b = RaPopupText.beaten(game, null)
+        val b = RaPopupText.beaten(TestWords, game, null)
         assertEquals("*Beaten* · Casual", b.label)
         assertEquals("Finished the game · 26 of 40 achievements", b.line)
         assertTrue(b.framed)
-        val m = RaPopupText.mastered(game, null)
+        val m = RaPopupText.mastered(TestWords, game, null)
         assertEquals("All 40 achievements · 400 points", m.line)
         assertTrue(m.framed)
     }

@@ -959,7 +959,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         speed?.failed(t.level, false)
         trial = null; speedTry = null
         JLog.w(TAG, "GPU speed: ${chainName(t.level)} drew no picture, back to ${chainName(speedGood)}")
-        if (!menuOpen) overlay?.screen = com.joeysretro.joey64.launcher.ingame.GpuTrialCard.speedCard(chainName(t.level), chainName(speedGood))
+        if (!menuOpen) overlay?.screen = com.joeysretro.joey64.launcher.ingame.GpuTrialCard.speedCard(com.joeysretro.joey64.launcher.text.ContextWords(this), chainName(t.level), chainName(speedGood))
         fpsHandler.postDelayed({ restartForTrial() }, TRIAL_CARD_MS)
     }
 
@@ -1085,11 +1085,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             JLog.i(TAG, "GPU trial: no driver drew, GLideN64; the end card is up")
             menuOpen = true; sessionMark(); NativeBridge.pause(true)
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.GpuNone(
-                com.joeysretro.joey64.launcher.ingame.GpuTrialCard.steps(names, p.history, p.level),
+                com.joeysretro.joey64.launcher.ingame.GpuTrialCard.steps(com.joeysretro.joey64.launcher.text.ContextWords(this), names, p.history, p.level),
                 com.joeysretro.joey64.reports.ReportPrefs.on(this))
             return
         }
-        com.joeysretro.joey64.launcher.ingame.GpuTrialCard.tryCard(names, p.history, p.level)?.let { o.screen = it }
+        com.joeysretro.joey64.launcher.ingame.GpuTrialCard.tryCard(com.joeysretro.joey64.launcher.text.ContextWords(this), names, p.history, p.level)?.let { o.screen = it }
     }
 
     /** The trial's driver showed a picture: it's the one from now on; the card goes and, after failures, the pop-up says so (3a). */
@@ -1116,7 +1116,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val after = t.decide()
         val names = trialChain.map { it.shown }
         JLog.w(TAG, "GPU trial: ${names.getOrNull(p.level)} drew no picture, restarting with level ${after.level}")
-        val card = com.joeysretro.joey64.launcher.ingame.GpuTrialCard.tryCard(names, after.history, after.level)
+        val card = com.joeysretro.joey64.launcher.ingame.GpuTrialCard.tryCard(com.joeysretro.joey64.launcher.text.ContextWords(this), names, after.history, after.level)
         if (card != null && !menuOpen) overlay?.screen = card
         // Long enough to read the card's line before the screen goes.
         fpsHandler.postDelayed({ restartForTrial() }, TRIAL_CARD_MS)

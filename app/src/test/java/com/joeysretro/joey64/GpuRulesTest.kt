@@ -384,14 +384,14 @@ class GpuRulesTest {
 
     @Test fun trialCards() {
         val names = listOf("Turnip Gen8", "Balemuni Apex", "Mr Purple T30")
-        assertNull(com.joeysretro.joey64.launcher.ingame.GpuTrialCard.tryCard(names, emptyList(), 0))     // a first try: no card
-        val c = com.joeysretro.joey64.launcher.ingame.GpuTrialCard.tryCard(names, listOf(0 to "no picture"), 1)!!
+        assertNull(com.joeysretro.joey64.launcher.ingame.GpuTrialCard.tryCard(TestWords, names, emptyList(), 0))     // a first try: no card
+        val c = com.joeysretro.joey64.launcher.ingame.GpuTrialCard.tryCard(TestWords, names, listOf(0 to "no picture"), 1)!!
         assertEquals("Turnip Gen8", c.failed); assertEquals("Balemuni Apex", c.next); assertFalse(c.either)
         assertEquals(listOf("Turnip Gen8: no picture", "Balemuni Apex: starting", "Mr Purple T30", "GLideN64, if none of them can"), c.steps.map { it.text })
-        val c2 = com.joeysretro.joey64.launcher.ingame.GpuTrialCard.tryCard(names, listOf(0 to "no picture", 1 to "the emulator stopped"), 2)!!
+        val c2 = com.joeysretro.joey64.launcher.ingame.GpuTrialCard.tryCard(TestWords, names, listOf(0 to "no picture", 1 to "the emulator stopped"), 2)!!
         assertTrue(c2.either); assertEquals("Balemuni Apex", c2.failed)
-        assertNull(com.joeysretro.joey64.launcher.ingame.GpuTrialCard.tryCard(names, listOf(0 to "a", 1 to "b", 2 to "c"), 3)) // GLideN64: the end card
-        val end = com.joeysretro.joey64.launcher.ingame.GpuTrialCard.steps(names, listOf(0 to "a", 1 to "b", 2 to "c"), 3)
+        assertNull(com.joeysretro.joey64.launcher.ingame.GpuTrialCard.tryCard(TestWords, names, listOf(0 to "a", 1 to "b", 2 to "c"), 3)) // GLideN64: the end card
+        val end = com.joeysretro.joey64.launcher.ingame.GpuTrialCard.steps(TestWords, names, listOf(0 to "a", 1 to "b", 2 to "c"), 3)
         assertEquals(com.joeysretro.joey64.launcher.ingame.GpuStep(com.joeysretro.joey64.launcher.ingame.GpuStep.Mark.Good, "GLideN64"), end.last())
     }
 

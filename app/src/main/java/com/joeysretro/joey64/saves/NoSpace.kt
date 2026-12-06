@@ -28,7 +28,8 @@ object NoSpace {
     /** True when [need] bytes can't fit in [free] (a failed write on a disk that still has room is some other problem). */
     fun isFull(free: Long?, need: Long) = free != null && free < need + MARGIN
 
-    const val TITLE = "Not enough space to save"
+    /** The popup's title. */
+    val TITLE = R.string.ingame_nospace_title
 
     /** The popup's text. [slot] names the state ("Slot 3", "Auto"); [own] is the game's own save, which is in [place] always. */
     fun text(words: Words, what: What, slot: String?, place: String, free: Long, need: Long): String {

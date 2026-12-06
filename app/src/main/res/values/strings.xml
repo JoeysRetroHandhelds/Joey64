@@ -3238,5 +3238,141 @@
     <string name="ingame_nospace_screenshot">The screenshot wasn\'t saved. Your data folder %1$s has %2$s free, and a screenshot needs about %3$s. Free some space, or change the data folder in Settings › Saves.</string>
     <!-- %1$s the storage's name. -->
     <string name="ingame_nospace_game_save">The game\'s own save wasn\'t written. %1$s has %2$s free, and the save needs about %3$s. Free some space: Joey64 tries again every few seconds.</string>
+    <string name="ingame_nospace_title">Not enough space to save</string>
+
+    <!-- Hint row words used in game (the pause menu and its cards). -->
+    <string name="hint_resume">Resume</string>
+    <string name="hint_undo">Undo</string>
+    <string name="hint_load">Load</string>
+    <string name="hint_menu">Menu</string>
+    <string name="hint_start">Start</string>
+    <string name="hint_back_to_game">Back to game</string>
+    <string name="hint_quit_to_library">Quit to library</string>
+
+    <!-- Pause menu: the rows, the play's mode by the title, and the hint row's line in Hardcore. -->
+    <string name="pause_tag_hardcore">Hardcore</string>
+    <string name="pause_tag_casual">Casual</string>
+    <string name="pause_resume">Resume</string>
+    <string name="pause_save_state">Save state</string>
+    <string name="pause_load_state">Load state</string>
+    <string name="pause_game_settings">Game settings</string>
+    <string name="pause_paks">Paks</string>
+    <string name="pause_cheats">Cheats</string>
+    <string name="pause_hardcore">Hardcore</string>
+    <string name="pause_achievements">Achievements</string>
+    <string name="pause_reset">Reset</string>
+    <string name="pause_hardcore_load_locked">Loading a state is off while Hardcore is on. Saving still works.</string>
+    <!-- B's word on the in-game Achievements page. -->
+    <string name="pause_ach_back_to_game">Back to the game</string>
+    <string name="pause_ach_back_to_menu">Back to pause menu</string>
+
+    <!-- Pause menu: the Hardcore row's question, Off to On. %1$s the game's name. -->
+    <string name="pause_hardcore_on_title">Turn on Hardcore?</string>
+    <string name="pause_hardcore_on_text">%1$s restarts from the start. Anything not saved in the game is lost. Your save states stay.</string>
+    <string name="pause_hardcore_on_cancel">Cancel</string>
+    <string name="pause_hardcore_on_cancel_line">Keep playing in Casual.</string>
+    <string name="pause_hardcore_on_restart">Restart in Hardcore</string>
+
+    <!-- Resuming after a row read only at start changed. <b>…</b> marks the words shown brighter. -->
+    <string name="pause_restart_title">Restart to use the new settings?</string>
+    <!-- %1$s the rows that changed (ingame_restart_applies_*). -->
+    <string name="pause_restart_hardcore_text">%1$s Hardcore can\'t go on from where you are: &lt;b&gt;restarting here plays the rest in Casual.&lt;/b&gt;</string>
+    <string name="pause_restart_later">Later</string>
+    <string name="pause_restart_later_hardcore">Stay in Hardcore · the new settings start next time</string>
+    <string name="pause_restart_later_line">Keep playing as it is.</string>
+    <string name="pause_restart_casual">Restart in Casual</string>
+    <string name="pause_restart_casual_line">Keeps where you are · unlocks count as Casual for this play</string>
+    <string name="pause_restart_now">Restart now</string>
+    <string name="pause_restart_now_line">Keeps where you are, then starts again from there.</string>
+
+    <!-- The slot picker (Save state / Load state). -->
+    <string name="pause_slot_made_on_quit">Made when you quit</string>
+    <string name="pause_slot_empty">Empty</string>
+    <string name="pause_slot_undo_save">Undo save state</string>
+    <string name="pause_slot_undo_load">Undo load state</string>
+    <string name="pause_slot_undo_save_line">Puts back the save this slot had before.</string>
+    <string name="pause_slot_undo_load_line">Back to where you were before loading</string>
+
+    <!-- Controller disconnected, and "<name> isn't connected" at the start. %1$d a player number. -->
+    <string name="pause_disc_title">Controller disconnected</string>
+    <!-- After the controller's name in bold. -->
+    <string name="pause_disc_text">" (Player %1$d) disconnected, so the game is paused. It carries on by itself when the controller comes back."</string>
+    <!-- %1$s the controller's name. -->
+    <string name="pause_disc_not_connected">%1$s isn\'t connected</string>
+    <string name="pause_disc_not_connected_line">Player %1$d\'s controller. Connect it and the game starts, or:</string>
+    <string name="pause_disc_built_in">Use built-in controls</string>
+    <string name="pause_disc_touch">Use touch controls</string>
+    <string name="pause_disc_without">Carry on without them</string>
+    <string name="pause_disc_plays_on">Player %1$d plays on them for this play · nothing saved</string>
+    <string name="pause_disc_sits_out">Player %1$d sits out for this play · nothing saved</string>
+    <string name="pause_disc_back_to_library">Back to the library</string>
+
+    <!-- In-game netplay cards. "They" stands for a player whose name hasn't arrived (before netplay_paused_text). -->
+    <string name="pause_net_they">They</string>
+    <string name="pause_net_keep_playing">Keep playing</string>
+    <string name="pause_net_carry_on">Carry on without them</string>
+
+    <!-- Auto's driver trial cards. <b>…</b> marks the driver names shown bold; %1$s / %2$s are driver names. -->
+    <string name="gputrial_try_title">Getting parallel-RDP going on this device</string>
+    <string name="gputrial_none_title">parallel-RDP can\'t run on this device yet</string>
+    <string name="gputrial_speed_title">Trying a faster driver</string>
+    <!-- %1$s the driver that didn't start, %2$s the one used now. -->
+    <string name="gputrial_speed_text">&lt;b&gt;%1$s&lt;/b&gt; didn\'t start. Going back to &lt;b&gt;%2$s&lt;/b&gt;…</string>
+    <!-- %1$s the driver that didn't start, %2$s the next one tried. -->
+    <string name="gputrial_either_text">&lt;b&gt;%1$s&lt;/b&gt; didn\'t start either. Restarting with &lt;b&gt;%2$s&lt;/b&gt;…</string>
+    <string name="gputrial_first_text">parallel-RDP didn\'t start with &lt;b&gt;%1$s&lt;/b&gt;. Restarting with &lt;b&gt;%2$s&lt;/b&gt;…</string>
+    <!-- %1$s GLideN64. -->
+    <string name="gputrial_none_text">None of the drivers got a picture from it. Starting with &lt;b&gt;%1$s&lt;/b&gt;, which runs most games well.</string>
+    <string name="gputrial_none_report">A report of what happened goes with your next report, so we can look at it.</string>
+    <!-- %1$s GLideN64. -->
+    <string name="gputrial_start_glide">Start with %1$s</string>
+    <string name="gputrial_send_then_start">Send what happened, then start</string>
+    <!-- The list: %1$s a driver, %2$s why it failed (gputrial_why_*). -->
+    <string name="gputrial_step_failed">%1$s: %2$s</string>
+    <string name="gputrial_step_starting">%1$s: starting</string>
+    <string name="gputrial_step_back">%1$s: back to it</string>
+    <!-- %1$s GLideN64. -->
+    <string name="gputrial_step_glide_later">%1$s, if none of them can</string>
+    <string name="gputrial_the_driver">The driver</string>
+    <string name="gputrial_why_no_picture">no picture</string>
+    <string name="gputrial_why_stopped">the emulator stopped</string>
+    <string name="gputrial_why_no_load">doesn\'t load on this GPU</string>
+    <string name="gputrial_why_no_vulkan">no Vulkan</string>
+    <string name="gputrial_why_no_vulkan11">no Vulkan 1.1</string>
+    <string name="gputrial_why_no_vulkan11_features">no Vulkan 1.1 features</string>
+    <string name="gputrial_why_no_storage">no 8- or 16-bit storage</string>
+    <string name="gputrial_why_not_in_build">not in this build</string>
+
+    <!-- Achievement pop-ups. *…* marks the part shown in the accent colour. -->
+    <plurals name="ra_pop_points">
+        <item quantity="one">%1$d point</item>
+        <item quantity="other">%1$d points</item>
+    </plurals>
+    <!-- %1$s ra_pop_points. -->
+    <string name="ra_pop_unlocked">Achievement unlocked · *%1$s*</string>
+    <!-- %1$s ra_pop_points, %2$d of %3$d the game's unlocked achievements. -->
+    <string name="ra_pop_unlocked_of">Achievement unlocked · *%1$s* · %2$d of %3$d</string>
+    <string name="ra_pop_offline">Offline · sends when you\'re back online</string>
+    <string name="ra_pop_challenge_failed">*Challenge failed*</string>
+    <string name="ra_pop_no_achievements">No achievements for this game yet</string>
+    <!-- %1$d achievements, %2$d points. -->
+    <string name="ra_pop_all">All %1$d achievements · %2$d points</string>
+    <!-- %1$d of %2$d achievements, %3$d of %4$d points. -->
+    <string name="ra_pop_some">%1$d of %2$d achievements · %3$d of %4$d points</string>
+    <string name="ra_pop_banner_hardcore">RetroAchievements · *Hardcore*</string>
+    <string name="ra_pop_banner_casual">*RetroAchievements* · Casual</string>
+    <string name="ra_pop_lb_started">*Leaderboard started*</string>
+    <!-- %1$s the leaderboard, %2$s the score. -->
+    <string name="ra_pop_lb_result">%1$s · *%2$s*</string>
+    <string name="ra_pop_lb_rank">Rank %1$d of %2$d</string>
+    <!-- %3$s the player's best score. -->
+    <string name="ra_pop_lb_rank_best">Rank %1$d of %2$d · your best %3$s</string>
+    <string name="ra_pop_lb_sending">Sending your score</string>
+    <string name="ra_pop_mode_hardcore">Hardcore</string>
+    <string name="ra_pop_mode_casual">Casual</string>
+    <!-- %1$s ra_pop_mode_*. -->
+    <string name="ra_pop_beaten">*Beaten* · %1$s</string>
+    <string name="ra_pop_beaten_line">Finished the game · %1$d of %2$d achievements</string>
+    <string name="ra_pop_mastered">*Mastered* · %1$s</string>
 
 </resources>
