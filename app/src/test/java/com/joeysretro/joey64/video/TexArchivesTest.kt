@@ -111,8 +111,8 @@ class TexArchivesTest {
         val e = try { list(f); null } catch (x: Exception) { x }
         // listChannel throws; list() (through a document) turns that into the line.
         assertTrue(e != null)
-        assertEquals("Can't open it: the .zip is damaged", TexArchives.damaged("broken.zip"))
-        assertEquals("Can't open it: the .7z is damaged", TexArchives.damaged("x.7Z"))
+        assertEquals("Can't open it: the .zip is damaged", TexArchives.damaged("broken.zip").text(com.joeysretro.joey64.TestWords))
+        assertEquals("Can't open it: the .7z is damaged", TexArchives.damaged("x.7Z").text(com.joeysretro.joey64.TestWords))
     }
 
     @Test fun anArchiveWithNoPackHasNone() {

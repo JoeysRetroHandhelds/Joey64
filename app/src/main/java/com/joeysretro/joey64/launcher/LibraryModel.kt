@@ -722,7 +722,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             val to = if (slot == FRESH) com.joeysretro.joey64.saves.ContinueOnPlay.Never else com.joeysretro.joey64.saves.ContinueOnPlay.Always
             store.save(store.read().copy(continueOnPlay = to))
             JLog.i(TAG, "Continue on Play set to ${to.name} from Play's popup")
-            if (slot == FRESH) "Play will always start fresh." else "Play will always go on from the auto save state."
+            app.getString(if (slot == FRESH) com.joeysretro.joey64.R.string.ingame_playnote_fresh else com.joeysretro.joey64.R.string.ingame_playnote_auto)
         } else null
         val load = when (slot) {
             FRESH -> null

@@ -89,10 +89,10 @@ data class OnScreen(
      * those pop-ups are made (RaPopups).
      */
     fun shows(p: com.joeysretro.joey64.launcher.ingame.InGamePopup): Boolean = when (PopSwitch.of(p.kind)) {
-        PopSwitch.States -> popStates || p.name == NOTHING_TO_UNDO
+        PopSwitch.States -> popStates || p.answer
         PopSwitch.Screenshots -> popScreenshots
         PopSwitch.Reset -> popReset
-        PopSwitch.Hotkeys -> popHotkeys || p.name == NO_TURBO || p.name == NO_STICK_ON_DPAD
+        PopSwitch.Hotkeys -> popHotkeys || p.answer
         PopSwitch.Speed -> popSpeed || p.warn
         PopSwitch.Pads -> popPads
         PopSwitch.StartUp -> popStartup
@@ -133,10 +133,6 @@ data class OnScreen(
     }
 
     companion object {
-        /** The pop-ups that answer a press with nothing done, shown with their switch off. */
-        const val NOTHING_TO_UNDO = "Nothing to undo"
-        const val NO_TURBO = "No turbo buttons"
-        const val NO_STICK_ON_DPAD = "The D-pad is the N64 D-pad"
 
         fun fromJson(o: JSONObject): OnScreen {
             val d = OnScreen()

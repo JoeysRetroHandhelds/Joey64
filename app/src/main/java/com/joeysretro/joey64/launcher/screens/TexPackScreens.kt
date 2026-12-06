@@ -238,8 +238,8 @@ private fun TexConvBar(s: TexState, p: TexPack) {
 }
 
 /** A conversion's failure: the archives' own sentences (queue 5t, "Can't open it: ..."), else "Can't convert it: <why>". */
-private fun failedLine(words: Words, why: String) =
-    words.get(R.string.texpack_failed_line, if (why.startsWith("Can't")) why else words.get(R.string.texpack_cant_convert, why))
+private fun failedLine(words: Words, why: com.joeysretro.joey64.video.TexFail) =
+    words.get(R.string.texpack_failed_line, if (why.cant) why.text(words) else words.get(R.string.texpack_cant_convert, why.text(words)))
 
 /** "1.3 GB" (one decimal from 1 GB, else MB), for the copy line. */
 private fun gb(words: Words, bytes: Long): String = if (bytes >= 1L shl 30) words.get(R.string.texpack_gb, String.format(java.util.Locale.ROOT, "%.1f", bytes / (1L shl 30).toDouble()))
@@ -385,7 +385,7 @@ fun TexAddPopup(s: TexState, look: TexPackStore.Look, onAdd: (List<TexPack>) -> 
                         color = if (game != null && fits) c.accent else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }) {}
             }
             if (look.leftOut.isNotEmpty()) Text(words.get(R.string.texpack_left_out,
-                look.leftOut.map { words.get(R.string.texpack_left_out_item, it.first, it.second) }.reduce { a, b -> join(words, a, b) }),
+                look.leftOut.map { words.get(R.string.texpack_left_out_item, it.first, it.second.short(words)) }.reduce { a, b -> join(words, a, b) }),
                 style = JoeyTheme.type.note, color = c.warn, modifier = pad.padding(vertical = 6.dp))
             val adding = look.packs.filterIndexed { i, _ -> i in fit }
             if (adding.isNotEmpty()) JoeyRow(if (!short) stringResource(R.string.texpack_add_them)

@@ -147,15 +147,17 @@ class OnScreenTest {
     }
 
     @Test fun switchesOffHideTheirsButNotTheAnswers() {
-        fun p(k: com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind, name: String = "x", warn: Boolean = false) =
-            com.joeysretro.joey64.launcher.ingame.InGamePopup("k", k, "", name, "", warn = warn)
+        fun p(k: com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind, name: String = "x", warn: Boolean = false, answer: Boolean = false) =
+            com.joeysretro.joey64.launcher.ingame.InGamePopup("k", k, "", name, "", warn = warn, answer = answer)
         val off = OnScreen(popStates = false, popScreenshots = false, popReset = false, popHotkeys = false, popSpeed = false,
             popPads = false, popStartup = false, popGpu = false)
         for (k in K.entries) if (PopSwitch.of(k) in setOf(PopSwitch.Always, PopSwitch.RetroAchievements)) assertTrue(off.shows(p(k)))
         else { assertFalse(k.name, off.shows(p(k))); assertTrue(OnScreen().shows(p(k))) }
-        assertTrue(off.shows(p(K.Undo, OnScreen.NOTHING_TO_UNDO)))
-        assertTrue(off.shows(p(K.Turbo, OnScreen.NO_TURBO)))
-        assertTrue(off.shows(p(K.DPadSwap, OnScreen.NO_STICK_ON_DPAD)))
+        assertTrue(off.shows(p(K.Undo, "Nothing to undo", answer = true)))
+        assertTrue(off.shows(p(K.Turbo, "No turbo buttons", answer = true)))
+        assertTrue(off.shows(p(K.DPadSwap, "The D-pad is the N64 D-pad", answer = true)))
+        // By the flag, not the words (issue #10: translated names): the same name without it is hidden.
+        assertFalse(off.shows(p(K.Undo, "Nothing to undo")))
         assertTrue(off.shows(p(K.Rewind, "Can't go further back", warn = true)))
         val back = OnScreen.fromJson(off.toJson())
         assertEquals(off, back)

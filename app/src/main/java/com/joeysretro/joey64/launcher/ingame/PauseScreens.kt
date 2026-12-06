@@ -383,7 +383,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 if (hasSet) JoeyOption("Achievements", Modifier.initialFocus(screen.from == MenuRow.Achievements), value = "›") { actions.openAchievements() }
                 PopupDivider()
                 if (room) NetBlockedRow("Reset") else JoeyOption("Reset") { actions.reset() }
-                if (room) JoeyOption(com.joeysretro.joey64.netplay.NetplayWords.LEAVE) { actions.netLeave() }
+                if (room) JoeyOption(com.joeysretro.joey64.netplay.NetplayWords.leave(com.joeysretro.joey64.launcher.text.rememberWords())) { actions.netLeave() }
                 else JoeyOption(actions.quitLabel) { actions.quit() }
                 }
             }
@@ -564,7 +564,7 @@ private fun DisconnectedPopup(screen: PauseScreen.Disconnected, actions: PauseAc
 /** A pause menu row that does nothing in a netplay room (approved netplay mockup 2026-11-10, screen 6): greyed, with the pop-up's words. */
 @Composable
 private fun NetBlockedRow(label: String) =
-    com.joeysretro.joey64.launcher.components.JoeyRow(label, enabled = false, detail = com.joeysretro.joey64.netplay.NetplayWords.BLOCKED) {}
+    com.joeysretro.joey64.launcher.components.JoeyRow(label, enabled = false, detail = com.joeysretro.joey64.netplay.NetplayWords.blocked(com.joeysretro.joey64.launcher.text.rememberWords())) {}
 
 /**
  * Auto's driver trial, said on screen (approved gputry mockup 2026-11-15, scratchpad build_gputry.py, "Approve as drawn"):
@@ -647,13 +647,14 @@ private fun GpuSteps(steps: List<GpuStep>) {
 @Composable
 private fun NetplayPopup(screen: PauseScreen, actions: PauseActions) {
     val w = com.joeysretro.joey64.netplay.NetplayWords
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
     when (screen) {
         is PauseScreen.NetPaused -> JoeyDialog(onDismiss = { actions.netMenu() }, hints = listOf(Hint("B", "Menu")), width = 470.dp) {
             Column {
-                PopupTitle(w.pausedTitle(screen.player))
+                PopupTitle(w.pausedTitle(words, screen.player))
                 com.joeysretro.joey64.launcher.components.PromptText(buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = JoeyTheme.colors.text)) { append(screen.name ?: "They") }
-                    append(w.PAUSED_TEXT)
+                    append(w.pausedText(words))
                 })
                 // Something has to hold focus so B reaches the dialog; nothing to press.
                 // TalkBack skips it: the clear comes before pressable, so pressable's button goes too (code audit 3, M33).
@@ -662,18 +663,18 @@ private fun NetplayPopup(screen: PauseScreen, actions: PauseActions) {
         }
         is PauseScreen.NetOutOfStep -> JoeyDialog(onDismiss = {}, hints = listOf(Hint("A", "Select")), width = 470.dp) {
             Column {
-                PopupTitle(w.OUT_OF_STEP_TITLE)
-                com.joeysretro.joey64.launcher.components.PromptText(androidx.compose.ui.text.AnnotatedString(w.OUT_OF_STEP_TEXT))
+                PopupTitle(w.outOfStepTitle(words))
+                com.joeysretro.joey64.launcher.components.PromptText(androidx.compose.ui.text.AnnotatedString(w.outOfStepText(words)))
                 JoeyOption("Keep playing", Modifier.initialFocus()) { actions.netCarryOn() }
-                JoeyOption(if (screen.host) w.END_FOR_EVERYONE else w.LEAVE) { actions.netLeave() }
+                JoeyOption(if (screen.host) w.endForEveryone(words) else w.leave(words)) { actions.netLeave() }
             }
         }
         is PauseScreen.NetLeft -> JoeyDialog(onDismiss = {}, hints = listOf(Hint("A", "Select")), width = 470.dp) {
             Column {
-                PopupTitle(w.leftTitle(screen.player, screen.name))
-                com.joeysretro.joey64.launcher.components.PromptText(androidx.compose.ui.text.AnnotatedString(w.leftText(screen.player)))
+                PopupTitle(w.leftTitle(words, screen.player, screen.name))
+                com.joeysretro.joey64.launcher.components.PromptText(androidx.compose.ui.text.AnnotatedString(w.leftText(words, screen.player)))
                 JoeyOption("Carry on without them", Modifier.initialFocus()) { actions.netCarryOn() }
-                JoeyOption(w.LEAVE) { actions.netLeave() }
+                JoeyOption(w.leave(words)) { actions.netLeave() }
             }
         }
         else -> {}

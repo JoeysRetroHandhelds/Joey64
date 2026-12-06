@@ -383,7 +383,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         onScreen = onScreenStore.update { it.copy(stats = it.stats.next) }
         overlay?.onScreen = onScreen
         stats?.apply(onScreen)
-        overlay?.show(InGamePopup("stats", InGamePopup.Kind.Stats, "Stats overlay", getString(onScreen.stats.label), getString(onScreen.stats.detail), stayMs = 2_000))
+        overlay?.show(InGamePopup("stats", InGamePopup.Kind.Stats, getString(R.string.ingame_stats_label), getString(onScreen.stats.label), getString(onScreen.stats.detail), stayMs = 2_000))
     }
 
     // ---- Rumble Pak ---------------------------------------------------------------------------
@@ -481,7 +481,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // 2026-11-14); Adaptive's speed follows the trigger, so the same chip is shown again with each new speed (an id
         // already showing is updated in place, as Rewind's).
         if (on) { if (percent != ffShown) { ffShown = percent
-            overlay?.show(InGamePopup("ff", InGamePopup.Kind.FastForward, "Fast forward", speedTimes(percent), "", chip = true,
+            overlay?.show(InGamePopup("ff", InGamePopup.Kind.FastForward, getString(R.string.ingame_ff_label), speedTimes(percent), "", chip = true,
                 stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN)) } }
         else if (ffShown != 0) { ffShown = 0; overlay?.hide("ff", waiting = true) }
     }
@@ -491,7 +491,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** 400 -> "4x", 150 -> "1.5x", 125 -> "1.25x" (the fast-forward chip). */
     private fun speedTimes(percent: Int): String {
         val s = "%.2f".format(java.util.Locale.ROOT, percent / 100.0).trimEnd('0').trimEnd('.')
-        return "${s}x"
+        return getString(R.string.ingame_speed_times, s)
     }
 
     // ---- Slow motion and Rewind (approved mockup 2026-11-08; Controls > Hotkeys) -----------------------------
@@ -507,11 +507,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun setSlowMotion(on: Boolean) {
         if (on == slowMotion) return
-        if (on && com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore("Slow motion"); return }
+        if (on && com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore(R.string.ingame_hardcore_off_slow_motion); return }
         sessionMark(); slowMotion = on
         if (on && fastForward) { ffHeld = false; setFastForward(false) }
         NativeBridge.setSlowMotion(if (on) hotkeys.slowSpeed else 0)
-        if (on) overlay?.show(InGamePopup("slow", InGamePopup.Kind.SlowMotion, "Slow motion", "${hotkeys.slowSpeed}%", "", chip = true,
+        if (on) overlay?.show(InGamePopup("slow", InGamePopup.Kind.SlowMotion, getString(R.string.ingame_slow_label), getString(R.string.ingame_percent, hotkeys.slowSpeed), "", chip = true,
             stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN))
         else overlay?.hide("slow", waiting = true)
         JLog.i(TAG, "slow motion ${if (on) "on, ${hotkeys.slowSpeed}%" else "off"}")
@@ -530,14 +530,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * A hotkey Hardcore keeps off (approved "Hardcore / Load state is off", part B mockup 2026-11-16 screen 6): one
      * pop-up at a time, the same one again only after 3 s (a held or repeated press doesn't stack them).
      */
-    private fun popHardcore(what: String) {
+    private fun popHardcore(@androidx.annotation.StringRes isOff: Int) {
         val now = android.os.SystemClock.uptimeMillis()
-        if (what == hcPopWhat && now - hcPopAt < 3_000) return
-        hcPopWhat = what; hcPopAt = now
-        val name = if (what.endsWith("s")) "$what are off" else "$what is off" // "Macros are off"
-        pop("hardcore", InGamePopup.Kind.Hardcore, "Hardcore", name, "Save states and fast-forward still work.")
+        if (isOff == hcPopWhat && now - hcPopAt < 3_000) return
+        hcPopWhat = isOff; hcPopAt = now
+        pop("hardcore", InGamePopup.Kind.Hardcore, getString(R.string.ingame_hardcore_label), getString(isOff), getString(R.string.ingame_hardcore_still_work))
     }
-    private var hcPopWhat = ""
+    private var hcPopWhat = 0
     private var hcPopAt = 0L
 
     /**
@@ -578,13 +577,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The small chip (approved ffchip mockup A, 2026-11-14): how far back, the bar as a thin line; at the end it says
         // so in orange, and the full pop-up with where to keep more shows once per press.
         if (i[3] == 1) {
-            overlay?.show(InGamePopup("rewind", InGamePopup.Kind.Rewind, "Rewinding", "Can't go further", "", chip = true, warn = true,
+            overlay?.show(InGamePopup("rewind", InGamePopup.Kind.Rewind, getString(R.string.ingame_rewind_label), getString(R.string.ingame_rewind_cant_further), "", chip = true, warn = true,
                 stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN, bar = 0f))
             if (!rewindEndShown) { rewindEndShown = true
-                overlay?.show(InGamePopup("rewindend", InGamePopup.Kind.Rewind, "Rewinding", "Can't go further back",
-                    "$kept kept: Controls › Hotkeys › Rewind")) }
+                overlay?.show(InGamePopup("rewindend", InGamePopup.Kind.Rewind, getString(R.string.ingame_rewind_label), getString(R.string.ingame_rewind_cant_further_back),
+                    getString(R.string.ingame_rewind_kept, kept))) }
         }
-        else overlay?.show(InGamePopup("rewind", InGamePopup.Kind.Rewind, "Rewinding", "${(i[2] + 30) / 60} s", "", chip = true,
+        else overlay?.show(InGamePopup("rewind", InGamePopup.Kind.Rewind, getString(R.string.ingame_rewind_label), getString(R.string.ingame_rewind_seconds, (i[2] + 30) / 60), "", chip = true,
             stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN, bar = bar))
     }
 
@@ -592,9 +591,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun rewindKey(down: Boolean) {
         if (down) {
             if (rewindHeld) return
-            if (com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore("Rewind"); return }
+            if (com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore(R.string.ingame_hardcore_off_rewind); return }
             if (!hotkeys.rewindOn) {
-                pop("rewind", InGamePopup.Kind.Problem, "Rewind", "Rewind is off", "Turn it on in Controls › Hotkeys › Rewind.")
+                pop("rewind", InGamePopup.Kind.Problem, getString(R.string.ingame_rewind_title), getString(R.string.ingame_rewind_off), getString(R.string.ingame_rewind_off_line))
                 return
             }
             sessionMark(); rewindHeld = true; rewindEndShown = false
@@ -790,8 +789,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val picked = GpuRules.Driver.byId(videoDriver)?.shown ?: userPick?.name ?: videoDriver.orEmpty()
             JLog.w(TAG, "GPU driver $picked picked in Settings: ${GpuRules.failedLabel(pickFailed)} before; using Auto's pick ${autoInstead.shown}")
             val p = InGamePopup("gpupick", InGamePopup.Kind.GpuNote,
-                when (pickFailed) { GpuRules.PRDP -> "$picked can't run parallel-RDP here"; GpuRules.CPU -> "$picked needs a newer CPU"; else -> "$picked didn't load on this GPU" },
-                "Using ${autoInstead.shown}, Auto's pick", "Pick another in Settings › Video › GPU driver.", stayMs = 6_000, warn = true)
+                getString(when (pickFailed) { GpuRules.PRDP -> R.string.ingame_gpu_pick_prdp; GpuRules.CPU -> R.string.ingame_gpu_pick_cpu; else -> R.string.ingame_gpu_pick_load }, picked),
+                getString(R.string.ingame_gpu_pick_using, autoInstead.shown), getString(R.string.ingame_gpu_pick_another), stayMs = 6_000, warn = true)
             overlay?.show(p) ?: earlyPops.add(p)
         }
         // The trial's checks before any game start (approved gputry mockup: "checked off quietly"): a driver that
@@ -938,16 +937,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val p = when {
             gone != null -> {
                 JLog.w(TAG, "GPU speed: ${chainName(gone.level)} didn't start (${gone.why.ifEmpty { "checks" }}), back to ${chainName(speedGood)}")
-                InGamePopup("gpuspeed", InGamePopup.Kind.GpuBack, "${chainName(gone.level)} didn't start in this game",
-                    "Back to ${chainName(speedGood)}", "")
+                InGamePopup("gpuspeed", InGamePopup.Kind.GpuBack, getString(R.string.ingame_gpu_speed_gone, chainName(gone.level)),
+                    getString(R.string.ingame_gpu_back_to, chainName(speedGood)), "")
             }
             speedTry?.begun == false -> speedTry!!.let { t ->
                 JLog.i(TAG, "GPU speed: trying ${chainName(t.level)} over ${chainName(speedGood)}${if (t.fromList) " (the reports' list)" else ""}")
                 if (t.fromList) InGamePopup("gpuspeed", InGamePopup.Kind.GpuFaster,
-                    "Faster on the ${trialGpuName.replace("(TM)", "").replace(Regex("\\s+"), " ").trim()} in players' reports",
-                    "Switching to ${chainName(t.level)}", "Joey64 checks it on this device as you play.")
-                else InGamePopup("gpuspeed", InGamePopup.Kind.GpuFaster, "Trying a faster driver", chainName(t.level),
-                    "${chainName(speedGood)} ran this game below full speed.")
+                    getString(R.string.ingame_gpu_faster_reports, trialGpuName.replace("(TM)", "").replace(Regex("\\s+"), " ").trim()),
+                    getString(R.string.ingame_gpu_switching, chainName(t.level)), getString(R.string.ingame_gpu_checks))
+                else InGamePopup("gpuspeed", InGamePopup.Kind.GpuFaster, getString(R.string.ingame_gpu_trying), chainName(t.level),
+                    getString(R.string.ingame_gpu_below_full, chainName(speedGood)))
             }
             else -> null
         } ?: return
@@ -1016,14 +1015,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 speedGood = v.level; speedTry = null
                 JLog.i(TAG, "GPU speed: ${chainName(v.level)} kept, faster than ${chainName(v.from)}")
                 getSharedPreferences("device", MODE_PRIVATE).edit().putString("driver", trialChain.getOrNull(v.level)?.id).apply()
-                if (popups) overlay?.show(InGamePopup("gpuspeed", InGamePopup.Kind.GpuOk, "Faster driver found", chainName(v.level),
-                    "Joey64 will use it on this device from now on."))
+                if (popups) overlay?.show(InGamePopup("gpuspeed", InGamePopup.Kind.GpuOk, getString(R.string.ingame_gpu_faster_found), chainName(v.level),
+                    getString(R.string.ingame_gpu_from_now_on)))
             }
             is GpuSpeed.Verdict.Back -> {
                 speedTry = null
                 JLog.i(TAG, "GPU speed: ${chainName(v.level)} wasn't faster than ${chainName(v.to)}, back to it")
-                if (popups) overlay?.show(InGamePopup("gpuspeed", InGamePopup.Kind.GpuBack, "${chainName(v.level)} wasn't faster in this game",
-                    "Back to ${chainName(v.to)}", "From the next start"))
+                if (popups) overlay?.show(InGamePopup("gpuspeed", InGamePopup.Kind.GpuBack, getString(R.string.ingame_gpu_not_faster, chainName(v.level)),
+                    getString(R.string.ingame_gpu_back_to, chainName(v.to)), getString(R.string.ingame_gpu_next_start)))
             }
             GpuSpeed.Verdict.None -> {}
         }
@@ -1102,8 +1101,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val p = trialInfo ?: return
         if (overlay?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.GpuTry) overlay?.screen = null
         if (!p.good && p.history.isNotEmpty() && p.level < trialChain.size) {
-            val p2 = InGamePopup("gpuok", InGamePopup.Kind.GpuOk, "parallel-RDP is running", "With ${trialChain[p.level].shown}",
-                "Joey64 will use it on this device from now on.", stayMs = 5_000)
+            val p2 = InGamePopup("gpuok", InGamePopup.Kind.GpuOk, getString(R.string.ingame_gpu_prdp_running), getString(R.string.ingame_gpu_with, trialChain[p.level].shown),
+                getString(R.string.ingame_gpu_from_now_on), stayMs = 5_000)
             overlay?.show(p2) ?: earlyPops.add(p2)
         }
     }
@@ -1188,9 +1187,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 // Allowed in Android's question after the game started (it comes up over the running game).
                 if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
                 JLog.i(TAG, "voice: the game listened with the microphone off")
-                val p = InGamePopup("micoff", InGamePopup.Kind.MicOff, "Microphone off",
-                    if (micOffPikachu) "Pikachu can't hear you" else "The game can't hear you",
-                    "Allow it in Android's settings › Apps › Joey64 › Permissions", stayMs = 6_000)
+                val p = InGamePopup("micoff", InGamePopup.Kind.MicOff, getString(R.string.ingame_mic_off_label),
+                    getString(if (micOffPikachu) R.string.ingame_mic_pikachu else R.string.ingame_mic_game),
+                    getString(R.string.ingame_mic_allow), stayMs = 6_000)
                 overlay?.show(p) ?: earlyPops.add(p)
                 return
             }
@@ -1338,8 +1337,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val index = store.index() ?: return
         val choice = video[com.joeysretro.joey64.video.VideoKey.TexPack]
         val note = { title: String, line: String ->
-            InGamePopup("texpack", InGamePopup.Kind.TexPackNote, title, "Playing with the game's own textures", line)
+            InGamePopup("texpack", InGamePopup.Kind.TexPackNote, title, getString(R.string.ingame_texpack_own_textures), line)
         }
+        val words = com.joeysretro.joey64.launcher.text.ContextWords(this)
         // A pack picked for this game that's gone (its folder removed, or moved on the SD card) falls back to Auto; with no
         // other pack for the game, the orange pop-up says so (Duo 2026-11-16: it started without a word).
         val gone = choice.startsWith(com.joeysretro.joey64.video.TexPacks.PICK) &&
@@ -1347,7 +1347,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (gone) JLog.w(TAG, "texture packs: the pack picked for $name isn't in your packs any more, using Auto's")
         val pick = com.joeysretro.joey64.video.TexPacks.pick(index, name, choice, store::playable) ?: run {
             if (gone) {
-                val p = note("Texture pack not found", "It was removed. Pick another in Settings › Video › Texture pack.")
+                val p = note(getString(R.string.ingame_texpack_not_found), getString(R.string.ingame_texpack_removed))
                 overlay?.show(p) ?: earlyPops.add(p)
             }
             return
@@ -1368,8 +1368,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     if (building) ", converting it this play" else "")
                 // The picture waits for a play with the pack whole (while it's converted, HD textures aren't in yet).
                 if (!building && !store.shot(pick, "pack").isFile) fpsHandler.postDelayed({ texShot(pick) }, TEXPACK_SHOT_MS)
-                InGamePopup("texpack", InGamePopup.Kind.TexPack, "Texture pack", pick.shown,
-                    if (building) "Getting it ready: HD textures come in after a while." else "HD textures come in as you play.",
+                InGamePopup("texpack", InGamePopup.Kind.TexPack, getString(R.string.ingame_texpack_label), pick.shown,
+                    getString(if (building) R.string.ingame_texpack_getting_ready else R.string.ingame_texpack_hd_as_you_play),
                     stayMs = 4_000)
             }
             is com.joeysretro.joey64.video.TexPackStore.NotReady -> when (ready.why) {
@@ -1379,27 +1379,27 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     val room = st?.room?.get(pick.id)
                     val why = st?.failed?.get(pick.id)
                     val cur = st?.cur?.takeIf { st.fresh && it.id == pick.id }
-                    val doing = if (pick.copies) "Copying it" else if (pick.takenOut) "Taking it out" else "Converting it"
+                    val doing = getString(if (pick.copies) R.string.ingame_texpack_doing_copying else if (pick.takenOut) R.string.ingame_texpack_doing_taking_out else R.string.ingame_texpack_doing_converting)
                     JLog.w(TAG, "texture packs: ${pick.shown} isn't converted yet" + (cur?.let { " (${it.percent}%)" } ?: room?.let { " (waits for room)" }
                         ?: why?.let { " ($it)" } ?: "") + ", playing without it")
                     // It starts (or goes on) after this game: the conversion waits while a game is played.
                     Thread { com.joeysretro.joey64.video.TexConvert.kick(applicationContext) }.start()
                     when {
-                        room != null -> note("Texture pack waits for room", "Needs ${com.joeysretro.joey64.video.TexPacks.sizeLabel(room.first)}, " +
-                            "${com.joeysretro.joey64.video.TexPacks.sizeLabel(room.second)} free")
-                        why != null && why.startsWith("Can't") -> note("Texture pack can't be used", why.substringAfter(": "))
-                        why != null -> note("Texture pack can't be converted", why)
-                        cur != null -> note("Texture pack isn't ready yet", "${doing}: ${cur.percent}%. It waits while you play.")
-                        else -> note("Texture pack isn't ready yet", "$doing after you play")
+                        room != null -> note(getString(R.string.ingame_texpack_waits_room), getString(R.string.ingame_texpack_needs_free,
+                            com.joeysretro.joey64.video.TexPacks.sizeLabel(room.first), com.joeysretro.joey64.video.TexPacks.sizeLabel(room.second)))
+                        why != null && why.cant -> note(getString(R.string.ingame_texpack_cant_use), why.short(words))
+                        why != null -> note(getString(R.string.ingame_texpack_cant_convert), why.text(words))
+                        cur != null -> note(getString(R.string.ingame_texpack_not_ready), getString(R.string.ingame_texpack_doing_percent, doing, cur.percent))
+                        else -> note(getString(R.string.ingame_texpack_not_ready), getString(R.string.ingame_texpack_doing_after, doing))
                     }
                 }
                 com.joeysretro.joey64.video.TexPackStore.Why.NotAPack -> {
                     JLog.w(TAG, "texture packs: ${pick.file} doesn't load, playing without it")
-                    note("Texture pack can't be read", "${pick.file} isn't a whole GLideN64 pack.")
+                    note(getString(R.string.ingame_texpack_cant_read), getString(R.string.ingame_texpack_not_whole, pick.file))
                 }
                 com.joeysretro.joey64.video.TexPackStore.Why.Unreachable -> {
                     JLog.w(TAG, "texture packs: ${pick.file} can't be read, playing without it")
-                    note("Texture packs folder can't be reached", "Pick it again in Settings › Video › Texture packs.")
+                    note(getString(R.string.ingame_texpack_folder_unreachable), getString(R.string.ingame_texpack_pick_again))
                 }
             }
         }
@@ -1556,7 +1556,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             for (i in 0..3) {
                 val key = com.joeysretro.joey64.controls.PakSummary.transferKey(now[i])
                 if (key.isEmpty() || key == was[i]) continue
-                out += Triple("t:$i", "Player ${i + 1}'s Transfer Pak", now[i].gbGame?.let { com.joeysretro.joey64.controls.GameBoyFiles.title(it.name) } ?: "")
+                out += Triple("t:$i", getString(R.string.ingame_restart_tpak_row, i + 1), now[i].gbGame?.let { com.joeysretro.joey64.controls.GameBoyFiles.title(it.name) } ?: "")
             }
         }
         val start = audioAtStart
@@ -1570,12 +1570,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return out
     }
 
+    /** A row read only at start, by its key's name, as the restart question names it. */
     private fun startRowName(key: String) = when (key) {
-        "Driver" -> "GPU driver"; "Pacing" -> "Frame pacing"; "Thermal" -> "Thermal fallback"; "Supersample" -> "Supersampling"
-        "NativeTexLod" -> "Native texture detail"; "NativeTexRect" -> "Native 2D (TEX_RECT)"; "Apps" -> "Play alongside other apps"
-        "Fps" -> "60 fps"; "CpuCore" -> "CPU core"; "ExpansionPak" -> "Expansion Pak"; "RunAhead" -> "Run-ahead"; "FrameSkip" -> "Frame skip"
-        else -> key
-    }
+        "Driver" -> R.string.ingame_restart_row_driver; "Pacing" -> R.string.ingame_restart_row_pacing; "Thermal" -> R.string.ingame_restart_row_thermal
+        "Supersample" -> R.string.ingame_restart_row_supersample; "NativeTexLod" -> R.string.ingame_restart_row_native_tex_lod
+        "NativeTexRect" -> R.string.ingame_restart_row_native_tex_rect; "Apps" -> R.string.ingame_restart_row_apps; "Fps" -> R.string.ingame_restart_row_fps
+        "CpuCore" -> R.string.ingame_restart_row_cpu_core; "ExpansionPak" -> R.string.ingame_restart_row_expansion_pak; "RunAhead" -> R.string.ingame_restart_row_run_ahead
+        "FrameSkip" -> R.string.ingame_restart_row_frame_skip; "Resolution" -> R.string.ingame_restart_row_resolution; "Renderer" -> R.string.ingame_restart_row_renderer
+        "Widescreen" -> R.string.ingame_restart_row_widescreen; "TexPack" -> R.string.ingame_restart_row_tex_pack; "Overclock" -> R.string.ingame_restart_row_overclock
+        "Latency" -> R.string.ingame_restart_row_latency
+        else -> null
+    }?.let { getString(it) } ?: key
 
     /**
      * Resuming after Game settings changed a row read only at start (mockup screen 10): asks once per
@@ -1589,11 +1594,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val pending = pendingAtStart(st.saveName)
         if (pending.isEmpty() || pending.all { (id, _, value) -> restartAsked[id] == value }) return false
         for ((id, _, value) in pending) restartAsked[id] = value
-        val names = pending.map { (_, name, value) -> "$name ($value)" }
-        val list = if (names.size == 1) names[0] else names.dropLast(1).joinToString(", ") + " and " + names.last()
+        val names = pending.map { (_, name, value) -> getString(R.string.ingame_restart_item, name, value) }
+        val list = if (names.size == 1) names[0] else names.dropLast(1).joinToString(", ") + getString(R.string.controls_list_and) + names.last()
         // Only a Transfer Pak change: the approved line (paksmenu mockup screen 7).
-        val sub = if (pending.all { it.first.startsWith("t:") }) "The Transfer Pak's Game Boy game loads when the game starts."
-            else "$list ${if (names.size == 1) "applies" else "apply"} when the game next starts."
+        val sub = if (pending.all { it.first.startsWith("t:") }) getString(R.string.ingame_restart_tpak_only)
+            else getString(if (names.size == 1) R.string.ingame_restart_applies_one else R.string.ingame_restart_applies_many, list)
         overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Restart(sub)
         return true
     }
@@ -1782,8 +1787,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             raKey = null; raUse = null
             if (ra.isMatch(sel) && !raNoneTold) {
                 raNoneTold = true
-                val other = com.joeysretro.joey64.video.Picture.SIDES_OTHER.firstOrNull { it.value == s[com.joeysretro.joey64.video.VideoKey.SidesRaOther] }?.label(com.joeysretro.joey64.launcher.text.ContextWords(this)) ?: "None"
-                pop("sides", InGamePopup.Kind.Sides, "Sides of the picture", "No overlay for this game", "Using $other")
+                val other = com.joeysretro.joey64.video.Picture.SIDES_OTHER.firstOrNull { it.value == s[com.joeysretro.joey64.video.VideoKey.SidesRaOther] }?.label(com.joeysretro.joey64.launcher.text.ContextWords(this)) ?: getString(R.string.ingame_sides_none)
+                pop("sides", InGamePopup.Kind.Sides, getString(R.string.ingame_sides_label), getString(R.string.ingame_sides_no_overlay), getString(R.string.ingame_sides_using, other))
             }
             return null
         }
@@ -1802,8 +1807,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (destroyed || raKey != key) return@runOnUiThread
                 if (img == null) {
                     if (err == null) store.fail(value, "its image isn't there")
-                    pop("sides", InGamePopup.Kind.Problem, "Sides of the picture", "${ra.name(value)} didn't load",
-                        "Its image is missing from the folder you picked.")
+                    pop("sides", InGamePopup.Kind.Problem, getString(R.string.ingame_sides_label), getString(R.string.ingame_didnt_load, ra.name(value)),
+                        getString(R.string.ingame_sides_image_missing))
                     return@runOnUiThread
                 }
                 JLog.i(TAG, "RetroArch overlay ${ra.name(value)}: ${img.name}, game at ${spot ?: "the middle"}")
@@ -1883,7 +1888,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.e(TAG, "RetroArch preset $value didn't load: $message")
         com.joeysretro.joey64.video.SlangStore(this).fail(value, message)
         val name = com.joeysretro.joey64.video.Slang.name(value)
-        pop("shader", InGamePopup.Kind.Problem, "Shader", "$name didn't load", com.joeysretro.joey64.video.Slang.plainError(com.joeysretro.joey64.launcher.text.ContextWords(this), message))
+        pop("shader", InGamePopup.Kind.Problem, getString(R.string.ingame_shader_label), getString(R.string.ingame_didnt_load, name), com.joeysretro.joey64.video.Slang.plainError(com.joeysretro.joey64.launcher.text.ContextWords(this), message))
     }
 
     /** A sides (0) or overlay (1) image to the host, read on [gameIo] when it changed. */
@@ -1912,7 +1917,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         shaderOff = false
         applyPicture()
         JLog.i(TAG, "next shader hotkey: ${list[i]} for this play")
-        pop("shader", InGamePopup.Kind.Shader, "Next shader", com.joeysretro.joey64.video.Picture.valueLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), list[i]), "${i + 1} of ${list.size} · for this play")
+        pop("shader", InGamePopup.Kind.Shader, getString(R.string.ingame_shader_next), com.joeysretro.joey64.video.Picture.valueLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), list[i]), getString(R.string.ingame_shader_n_of, i + 1, list.size))
     }
 
     /** Shader on/off (hotkey): no shader for this play, and back. */
@@ -1920,7 +1925,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         shaderOff = !shaderOff
         applyPicture()
         val name = com.joeysretro.joey64.video.Picture.valueLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), playShader ?: video[com.joeysretro.joey64.video.VideoKey.Shader])
-        pop("shader", InGamePopup.Kind.Shader, "Shader on/off", if (shaderOff) "Shader off" else name, "For this play")
+        pop("shader", InGamePopup.Kind.Shader, getString(R.string.ingame_shader_toggle), if (shaderOff) getString(R.string.ingame_shader_off) else name, getString(R.string.ingame_shader_this_play))
     }
 
     private fun applyVideoDisplay() {
@@ -2091,8 +2096,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (userLines.isNotEmpty()) {
                 JLog.i(TAG, "cheats: ${userLines.size} left on, not used in Hardcore")
                 val n = userLines.size
-                hardcoreStartPops += InGamePopup("hccheats", InGamePopup.Kind.Hardcore, "Hardcore",
-                    if (n == 1) "1 cheat is off for this play" else "$n cheats are off for this play", "They stay on for Casual plays.")
+                hardcoreStartPops += InGamePopup("hccheats", InGamePopup.Kind.Hardcore, getString(R.string.ingame_hardcore_label),
+                    resources.getQuantityString(R.plurals.ingame_hardcore_cheats_off, n, n), getString(R.string.ingame_hardcore_cheats_casual))
             }
             return
         }
@@ -2293,7 +2298,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val to = if (slot == com.joeysretro.joey64.launcher.FRESH) com.joeysretro.joey64.saves.ContinueOnPlay.Never else com.joeysretro.joey64.saves.ContinueOnPlay.Always
             store.save(store.read().copy(continueOnPlay = to))
             JLog.i(TAG, "Continue on Play set to ${to.name} from the game screen's popup")
-            outsideNote = if (slot == com.joeysretro.joey64.launcher.FRESH) "Play will always start fresh." else "Play will always go on from the auto save state."
+            outsideNote = getString(if (slot == com.joeysretro.joey64.launcher.FRESH) R.string.ingame_playnote_fresh else R.string.ingame_playnote_auto)
         }
         outsideLoad = when (slot) {
             com.joeysretro.joey64.launcher.FRESH -> null
@@ -2308,8 +2313,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Hardcore's pop-ups for this start (cheats left off, Continue starting fresh), shown once the game is up. */
     private val hardcoreStartPops = java.util.concurrent.CopyOnWriteArrayList<InGamePopup>()
 
-    private fun hardcoreOffPop() = InGamePopup("hardcore", InGamePopup.Kind.HardcoreOff, "Hardcore off", "Casual for the rest of this play",
-        "Turning it back on restarts the game.")
+    private fun hardcoreOffPop() = InGamePopup("hardcore", InGamePopup.Kind.HardcoreOff, getString(R.string.ingame_hardcore_off_label), getString(R.string.ingame_hardcore_off_casual),
+        getString(R.string.ingame_hardcore_off_restart))
 
     /** On [gameIo]: everything before loadGame that reads or writes files. Null: no ROM. */
     private fun prepareGame(): Prepared? {
@@ -2321,7 +2326,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             asked = launcherBool(EXTRA_HARDCORE_PLAY))
         if (hardcoreFresh) {
             JLog.i(TAG, "Hardcore: ${launcherString(EXTRA_LOAD_STATE)} not loaded, the game starts fresh")
-            hardcoreStartPops += InGamePopup("hcfresh", InGamePopup.Kind.Hardcore, "Hardcore", "Continue starts fresh", "In-game saves still load.")
+            hardcoreStartPops += InGamePopup("hcfresh", InGamePopup.Kind.Hardcore, getString(R.string.ingame_hardcore_label), getString(R.string.ingame_hardcore_continue_fresh), getString(R.string.ingame_hardcore_saves_load))
         }
         if (launcherBool(EXTRA_WAS_HARDCORE)) hardcoreStartPops += hardcoreOffPop()
         var (rom, saveName) = resolveRom() ?: run { JLog.e(TAG, "No ROM. Push one to ${getExternalFilesDir(null)}/test.z64"); return null }
@@ -2381,8 +2386,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 ?: return@mapIndexed "" to ""
             val ram = com.joeysretro.joey64.controls.GameBoyFiles.saveCopy(this, saveName, p.gbSave?.uri, i + 1) ?: run {
                 // Not with another save in its place (code audit 3, M8): this player's Transfer Pak is empty this play, and says so.
-                val what = p.gbSave?.name ?: "The Game Boy save"
-                runOnUiThread { pop("tpak", InGamePopup.Kind.Problem, "Transfer Pak", "$what didn't load", "Player ${i + 1}'s Transfer Pak is empty this time.") }
+                val what = p.gbSave?.name ?: getString(R.string.ingame_tpak_gb_save)
+                runOnUiThread { pop("tpak", InGamePopup.Kind.Problem, getString(R.string.ingame_tpak_label), getString(R.string.ingame_didnt_load, what), getString(R.string.ingame_tpak_empty, i + 1)) }
                 return@mapIndexed "" to ""
             }
             JLog.i(TAG, "Transfer Pak, player ${i + 1}: ${com.joeysretro.joey64.controls.GameBoyFiles.describe(game.name, p.gbSave?.name)}, playing ${ram.name}")
@@ -2428,8 +2433,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         overclockSetAside = ocDrops && hc
         if (overclockSetAside) {
             JLog.i(TAG, "Hardcore: Overclock ${emuAtStart[com.joeysretro.joey64.emulation.EmuKey.Overclock]} not used, Normal speed for this play")
-            hardcoreStartPops += InGamePopup("hcoverclock", InGamePopup.Kind.Hardcore, "Hardcore", "Overclock is off for this play",
-                "Normal speed · it stays on for Casual plays")
+            hardcoreStartPops += InGamePopup("hcoverclock", InGamePopup.Kind.Hardcore, getString(R.string.ingame_hardcore_label), getString(R.string.ingame_hardcore_overclock_off),
+                getString(R.string.ingame_hardcore_overclock_line))
         }
         val eApply = com.joeysretro.joey64.emulation.EmuApply.of(emuAtStart, com.joeysretro.joey64.emulation.ExpansionPak.needed(code), hc)
         val devOpts = devString("opts").orEmpty()
@@ -2502,7 +2507,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             else android.system.Os.unsetenv("N64_STATE_RING")
         }
         // A texture pack converting in the background waits while a game is played (approved mockup texpacks4).
-        com.joeysretro.joey64.video.TexConvert.playing(this, launcherString(EXTRA_TITLE) ?: saveName.ifEmpty { "a game" })
+        com.joeysretro.joey64.video.TexConvert.playing(this, launcherString(EXTRA_TITLE) ?: saveName.ifEmpty { getString(R.string.texpack_playing_a_game) })
         // Texture packs (approved mockup 2026-11-15; video/TexturePacks.kt): parallel-RDP reads the game's pack from the folder
         // set here. The env lives on in the process, so it's cleared for every other start; --es env N64_RDP_TEXPACK wins.
         if (devString("env")?.contains("N64_RDP_TEXPACK=") != true) {
@@ -2567,7 +2572,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 // state stays, so the library offers to carry on from it.
                 JLog.e(TAG, "the GPU stopped answering: closing the game screen")
                 keepRecovery = true
-                pop("gpu", InGamePopup.Kind.Problem, "Video", "The GPU stopped answering", "Going back to the library")
+                pop("gpu", InGamePopup.Kind.Problem, getString(R.string.ingame_gpu_lost_label), getString(R.string.ingame_gpu_lost), getString(R.string.ingame_gpu_lost_line))
                 fpsHandler.postDelayed({ if (!destroyed && !isFinishing) finish() }, GPU_LOST_CLOSE_MS)
                 return
             }
@@ -2629,7 +2634,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         for (p in hardcoreStartPops) overlay?.show(p)
         hardcoreStartPops.clear()
         // "Play will always ... Change it in Settings › Saves." (approved E4 screens 5-6), once, as the game opens.
-        (launcherString(EXTRA_PLAY_NOTE) ?: outsideNote)?.let { pop("playnote", InGamePopup.Kind.PlayNote, "Continue on Play", it, "Change it in Settings › Saves.") }
+        (launcherString(EXTRA_PLAY_NOTE) ?: outsideNote)?.let { pop("playnote", InGamePopup.Kind.PlayNote, getString(R.string.ingame_playnote_label), it, getString(R.string.ingame_playnote_line)) }
         noSticksNote()
         // No touchscreen (a TV): no touch controls (Android TV mockup 2026-11-09, screen 7).
         if (com.joeysretro.joey64.launcher.layout.Tv.hasTouch(this)) touch = com.joeysretro.joey64.touch.TouchLayer(this, touchHost)
@@ -2638,7 +2643,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // once the game is up (approved sign-in mockup g). Signing in again is in Settings › RetroAchievements.
         uiScope.launch {
             com.joeysretro.joey64.achievements.RaBridge.expired.collect { gone ->
-                if (gone) pop("ra", InGamePopup.Kind.Account, "RetroAchievements · Sign-in expired", "Sign in again to save unlocks", "")
+                if (gone) pop("ra", InGamePopup.Kind.Account, getString(R.string.ingame_ra_expired_label), getString(R.string.ingame_ra_expired), "")
             }
         }
         // Achievement pop-ups (approved toast.html / toast2.html), the challenge badges, Screenshot on unlock.
@@ -2650,7 +2655,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         ).also { com.joeysretro.joey64.achievements.RaBridge.listeners += it }
         // Offline unlocks: RAOfflineProxy picked and not running, so no achievements this game (in place of the summary).
         if (com.joeysretro.joey64.achievements.RaBridge.offThisGame) uiScope.launch {
-            pop("ra", InGamePopup.Kind.AchievementsOff, "", "Achievements off", com.joeysretro.joey64.achievements.OfflineRoute.OFF_LINE)
+            pop("ra", InGamePopup.Kind.AchievementsOff, "", getString(R.string.ingame_ra_off), getString(R.string.ingame_ra_off_line))
         }
         // The progress cache (decided 2026-11-04): the set and its progress, for the Achievements pages.
         raCache = com.joeysretro.joey64.achievements.RaCache(this).also { com.joeysretro.joey64.achievements.RaBridge.listeners += it }
@@ -2689,7 +2694,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val popupTest = object : Runnable {
         override fun run() {
             if (destroyed) return
-            pop("state", InGamePopup.Kind.Saved, "Save state", "Slot 3 saved", overlay?.title ?: "")
+            pop("state", InGamePopup.Kind.Saved, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_saved, slotName(3)), overlay?.title ?: "")
             fpsHandler.postDelayed(this, 4_000)
         }
     }
@@ -2923,7 +2928,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val gameSharkUp = Runnable { gameSharkButton(false) }
     private fun gameSharkButton(down: Boolean) {
         if (down == gameSharkDown) return
-        if (down && com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore("GameShark button"); return }
+        if (down && com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore(R.string.ingame_hardcore_off_gameshark); return }
         gameSharkDown = down
         if (down) gameSharkSince = android.os.SystemClock.uptimeMillis()
         NativeBridge.setGameShark(down)
@@ -3070,7 +3075,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A play started in a room stays one for the menu (also before the room has connected).
         override val inRoom: Boolean get() = net.inRoom || roomPlay
         override val netLine: String? get() = if (!net.inRoom) null
-            else com.joeysretro.joey64.netplay.NetplayWords.waitingForYou(
+            else com.joeysretro.joey64.netplay.NetplayWords.waitingForYou(com.joeysretro.joey64.launcher.text.ContextWords(this@MainActivity),
                 (netPlayers.map { it.player }.ifEmpty { net.playersIn(net.joined) }).filter { it != netMe })
         override fun netMenu() { openMenu() }
         override fun netCarryOn() { closeMenu() }
@@ -3078,7 +3083,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override val quitLabel: String get() = getString(hotkeys.quitTo.menuRow)
         override fun pick(save: Boolean, slot: Int) {
             val st = states ?: return
-            if (!save && com.joeysretro.joey64.achievements.RaHardcore.on()) { overlay?.screen = null; closeMenu(); popHardcore("Load state"); return }
+            if (!save && com.joeysretro.joey64.achievements.RaHardcore.on()) { overlay?.screen = null; closeMenu(); popHardcore(R.string.ingame_hardcore_off_load); return }
             overlay?.screen = null
             stateHandler.post {
                 val savedAt = if (save) null else st.savedAt(slot)
@@ -3113,9 +3118,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 else views.filter { it.savedAt != null }.maxByOrNull { it.savedAt!! }?.slot ?: currentSlot()
             // The window's undo row (approved undomenu2 mockup 2026-11-23): only with something to undo; no Undo load
             // state in Hardcore (its window is locked there anyway).
-            val undo = if (save) st.undoSavePending()?.let { u -> slotName(u.slot) + " · " + (u.savedAt?.let { slotDate(it) } ?: "empty") }
+            val undo = if (save) st.undoSavePending()?.let { u -> slotName(u.slot) + " · " + (u.savedAt?.let { slotDate(it) } ?: getString(R.string.ingame_undo_row_empty)) }
                 else if (com.joeysretro.joey64.achievements.RaHardcore.on()) null
-                else st.undoLoadSlot()?.let { "Before " + slotName(it).lowercase() }
+                else st.undoLoadSlot()?.let { getString(R.string.ingame_undo_row_before, slotName(it).lowercase()) }
             // The slot the undo is about: the header names it while the undo row has focus (Joey 2026-11-29: "Yes, fix it").
             val undoSlot = if (undo == null) null else if (save) st.undoSavePending()?.slot else st.undoLoadSlot()
             runOnUiThread {
@@ -3231,7 +3236,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             applyAudioNow(save)
         }
         JLog.i(TAG, "volume hotkey: $now -> $next (${if (gameHas) "this game" else "All games"})")
-        pop("volume", InGamePopup.Kind.Volume, "Volume", "$next%", "Settings › Audio, " + if (gameHas) "this game" else "Global", bar = next / 100f)
+        pop("volume", InGamePopup.Kind.Volume, getString(R.string.ingame_volume_label), getString(R.string.ingame_percent, next),
+            getString(if (gameHas) R.string.ingame_volume_this_game else R.string.ingame_volume_global), bar = next / 100f)
     }
 
     /** Settings › Audio's Mute (All games), off or on. */
@@ -3242,7 +3248,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         store.saveAll(store.all() + (com.joeysretro.joey64.audio.AudioKey.Mute to if (muted) "on" else "off"))
         applyAudioNow(save)
         JLog.i(TAG, "mute hotkey: ${if (muted) "sound off" else "sound on"}")
-        pop("mute", InGamePopup.Kind.Mute, "Mute", if (muted) "Sound off" else "Sound on", if (muted) "Stays off until you press it again." else "")
+        pop("mute", InGamePopup.Kind.Mute, getString(R.string.ingame_mute_label), getString(if (muted) R.string.ingame_sound_off else R.string.ingame_sound_on),
+            if (muted) getString(R.string.ingame_mute_stays_off) else "")
     }
 
     /** parallel-RDP's Resolution in this play (Settings › Video's at the start, after the Duo's cap); null on GLideN64. */
@@ -3252,13 +3259,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun stepUpscale(step: Int) {
         val now = playUpscale
         if (!parallel || now == null) {
-            pop("upscale", InGamePopup.Kind.Problem, "Resolution", "Can't change while playing", "GLideN64 reads it when the game starts: Settings › Video.")
+            pop("upscale", InGamePopup.Kind.Problem, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_cant_change), getString(R.string.ingame_resolution_gliden64))
             return
         }
         val top = UPSCALES.indexOf(capUpscaling(UPSCALE_KEY, UPSCALES.last()))
         val i = UPSCALES.indexOf(now).coerceAtLeast(0) + step
-        if (i > top) { pop("upscale", InGamePopup.Kind.Resolution, "Resolution", "Already the highest", ""); return }
-        if (i < 0) { pop("upscale", InGamePopup.Kind.Resolution, "Resolution", "Already the lowest", ""); return }
+        if (i > top) { pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_highest), ""); return }
+        if (i < 0) { pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_lowest), ""); return }
         val next = UPSCALES[i]
         playUpscale = next
         NativeBridge.setOptionsLive(arrayOf(UPSCALE_KEY), arrayOf(next))
@@ -3268,7 +3275,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val kept = com.joeysretro.joey64.video.VideoChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), com.joeysretro.joey64.video.VideoKey.Resolution,
             videoAtStart[com.joeysretro.joey64.video.VideoKey.Resolution])
         JLog.i(TAG, "upscale hotkey: $now -> $next for this play")
-        pop("upscale", InGamePopup.Kind.Resolution, "Resolution", if (i == 0) "Native (1x)" else next, "This play only. Settings › Video keeps $kept.")
+        pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), if (i == 0) getString(R.string.ingame_resolution_native) else next,
+            getString(R.string.ingame_resolution_this_play, kept))
     }
 
     /** Stopped by the Pause hotkey: no menu, the pop-up stays until it's pressed again (or the menu's Resume). */
@@ -3280,7 +3288,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (hotkeyPaused) {
             NativeBridge.pause(true)
             releaseAll()
-            overlay?.show(InGamePopup("paused", InGamePopup.Kind.Paused, "Paused", pausedLine(), "", stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN))
+            overlay?.show(InGamePopup("paused", InGamePopup.Kind.Paused, getString(R.string.ingame_paused_label), pausedLine(), "", stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN))
         } else {
             overlay?.hide("paused", waiting = true)
             if (resumed) NativeBridge.pause(false)
@@ -3292,14 +3300,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun pausedLine(): String {
         val pause = hotkeys.keys[HotkeyAction.Pause] != null
         // Short enough for the pop-up's one line.
-        return if (hotkeys.keys[HotkeyAction.FrameAdvance] == null) (if (pause) "Press Pause again to go on." else "Resume from the pause menu to go on.")
-            else (if (pause) "Pause: go on" else "Menu: Resume") + " · Frame advance: one frame"
+        return getString(if (hotkeys.keys[HotkeyAction.FrameAdvance] == null) (if (pause) R.string.ingame_paused_press_pause else R.string.ingame_paused_resume)
+            else if (pause) R.string.ingame_paused_pause_frame else R.string.ingame_paused_menu_frame)
     }
 
     /** Frame advance: running, it pauses (as Pause); paused by a hotkey, one more frame each press. */
     private fun frameAdvance() {
         if (menuOpen) return
-        if (com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore("Frame advance"); return }
+        if (com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore(R.string.ingame_hardcore_off_frame_advance); return }
         if (!hotkeyPaused) { togglePause(); return }
         NativeBridge.stepFrame()
     }
@@ -3310,8 +3318,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (menuOpen) return
         val ra = com.joeysretro.joey64.achievements.RaBridge
         if (ra.gameInfo() == "null" && ra.debugCache == null) {
-            if (ra.account.value == null) pop("achievements", InGamePopup.Kind.NoAchievements, "Achievements", "Signed out", "Sign in at Settings › RetroAchievements.")
-            else pop("achievements", InGamePopup.Kind.NoAchievements, "Achievements", "None for this game", "RetroAchievements has no set for it.")
+            if (ra.account.value == null) pop("achievements", InGamePopup.Kind.NoAchievements, getString(R.string.ingame_ach_label), getString(R.string.ingame_ach_signed_out), getString(R.string.ingame_ach_sign_in))
+            else pop("achievements", InGamePopup.Kind.NoAchievements, getString(R.string.ingame_ach_label), getString(R.string.ingame_ach_none), getString(R.string.ingame_ach_no_set))
             return
         }
         if (!openMenu(retry = { openAchievementsHotkey() })) return
@@ -3350,7 +3358,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun hotkeyLoad() {
         val st = states ?: return
-        if (com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore("Load state"); return }
+        if (com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore(R.string.ingame_hardcore_off_load); return }
         letGoHeld()
         val slot = currentSlot()
         stateHandler.post {
@@ -3370,14 +3378,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun hotkeyUndoLoad() {
         val st = states ?: return
-        if (com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore("Undo load state"); return }
+        if (com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore(R.string.ingame_hardcore_off_undo_load); return }
         letGoHeld()
         stateHandler.post {
             val slot = st.undoLoad()
             runOnUiThread {
-                if (slot != null) pop("state", InGamePopup.Kind.Undo, "Undo load state", "Back to before loading ${slotName(slot).lowercase()}", "")
-                else pop("state", InGamePopup.Kind.Undo, "Undo load state", NOTHING_TO_UNDO,
-                    if (loadedThisPlay) "Already undone" else "No save state loaded since the game started")
+                if (slot != null) pop("state", InGamePopup.Kind.Undo, getString(R.string.ingame_undo_load_label), getString(R.string.ingame_undo_load_back, slotName(slot).lowercase()), "")
+                else pop("state", InGamePopup.Kind.Undo, getString(R.string.ingame_undo_load_label), getString(R.string.ingame_nothing_to_undo),
+                    getString(if (loadedThisPlay) R.string.ingame_already_undone else R.string.ingame_undo_load_none), answer = true)
             }
         }
     }
@@ -3387,10 +3395,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         stateHandler.post {
             val u = st.undoSave()
             runOnUiThread {
-                if (u != null) pop("state", InGamePopup.Kind.Undo, "Undo save state",
-                    slotName(u.slot) + (u.savedAt?.let { " is back to " + slotDate(it) } ?: " is empty again"), "")
-                else pop("state", InGamePopup.Kind.Undo, "Undo save state", NOTHING_TO_UNDO,
-                    if (savedThisPlay) "Already undone" else "No save state saved since the game started")
+                if (u != null) pop("state", InGamePopup.Kind.Undo, getString(R.string.ingame_undo_save_label),
+                    u.savedAt?.let { getString(R.string.ingame_undo_save_back, slotName(u.slot), slotDate(it)) } ?: getString(R.string.ingame_undo_save_empty, slotName(u.slot)), "")
+                else pop("state", InGamePopup.Kind.Undo, getString(R.string.ingame_undo_save_label), getString(R.string.ingame_nothing_to_undo),
+                    getString(if (savedThisPlay) R.string.ingame_already_undone else R.string.ingame_undo_save_none), answer = true)
             }
         }
     }
@@ -3412,13 +3420,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun toggleTurbo() {
         val all = (0..3).filter { controls.players[it].device != DeviceChoice.None }
             .flatMap { players[it].setup.let { s -> s.turbo - s.latch } }.toSet()
-        if (all.isEmpty()) { pop("turbo", InGamePopup.Kind.Turbo, "", "No turbo buttons", "Controls › Turbo"); return }
+        if (all.isEmpty()) { pop("turbo", InGamePopup.Kind.Turbo, "", getString(R.string.ingame_turbo_none), getString(R.string.ingame_turbo_none_line), answer = true); return }
         turboOn = !turboOn
         NativeBridge.setTurboOn(turboOn)
         JLog.i(TAG, "turbo " + if (turboOn) "on" else "off")
-        if (turboOn) pop("turbo", InGamePopup.Kind.Turbo, "", "Turbo on", com.joeysretro.joey64.controls.turboNames(com.joeysretro.joey64.launcher.text.ContextWords(this), all))
-        else pop("turbo", InGamePopup.Kind.TurboOff, "", "Turbo off",
-            com.joeysretro.joey64.controls.turboNames(com.joeysretro.joey64.launcher.text.ContextWords(this), all, and = true) + if (all.size == 1) " presses normally" else " press normally")
+        if (turboOn) pop("turbo", InGamePopup.Kind.Turbo, "", getString(R.string.ingame_turbo_on), com.joeysretro.joey64.controls.turboNames(com.joeysretro.joey64.launcher.text.ContextWords(this), all))
+        else pop("turbo", InGamePopup.Kind.TurboOff, "", getString(R.string.ingame_turbo_off),
+            resources.getQuantityString(R.plurals.ingame_turbo_press_normally, all.size, com.joeysretro.joey64.controls.turboNames(com.joeysretro.joey64.launcher.text.ContextWords(this), all, and = true)))
     }
 
     // ---- Swap D-pad (Joey 2026-11-13: "add it as a hotkey option") ----
@@ -3430,15 +3438,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun swapDPad() {
         val who = (0..3).filter { controls.players[it].device != DeviceChoice.None && players[it].setup.stick.usesDPad }
-        if (who.isEmpty()) { pop("dpadswap", InGamePopup.Kind.DPadSwap, "", "The D-pad is the N64 D-pad", "No player's stick is on the D-pad · Controls › Stick"); return }
+        if (who.isEmpty()) { pop("dpadswap", InGamePopup.Kind.DPadSwap, "", getString(R.string.ingame_dpad_is_n64), getString(R.string.ingame_dpad_no_stick), answer = true); return }
         dpadSwapped = !dpadSwapped
         // Let go first, so a direction held across the swap doesn't stay pressed on the other side.
         for (i in who) players[i].release()
         applyDPadSwap()
         for (i in who) push(i)
         JLog.i(TAG, "swap D-pad: " + if (dpadSwapped) "N64 D-pad" else "stick")
-        if (dpadSwapped) pop("dpadswap", InGamePopup.Kind.DPadSwap, "", "D-pad: N64 D-pad", "Swap D-pad again for the stick.")
-        else pop("dpadswap", InGamePopup.Kind.DPadSwap, "", "D-pad: moves the stick", "Swap D-pad again for the N64 D-pad.")
+        if (dpadSwapped) pop("dpadswap", InGamePopup.Kind.DPadSwap, "", getString(R.string.ingame_dpad_n64), getString(R.string.ingame_dpad_again_stick))
+        else pop("dpadswap", InGamePopup.Kind.DPadSwap, "", getString(R.string.ingame_dpad_stick), getString(R.string.ingame_dpad_again_n64))
     }
 
     private fun stepSlot(by: Int) {
@@ -3448,8 +3456,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         stateHandler.post {
             val savedAt = st.savedAt(slot)
             runOnUiThread {
-                pop("state", InGamePopup.Kind.Slot, "Save state", slotName(slot),
-                    savedAt?.let { "Saved " + slotDate(it) } ?: "Empty")
+                pop("state", InGamePopup.Kind.Slot, getString(R.string.ingame_save_state_label), slotName(slot),
+                    savedAt?.let { getString(R.string.ingame_saved_at, slotDate(it)) } ?: getString(R.string.ingame_slot_empty))
             }
         }
     }
@@ -3459,8 +3467,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         stateHandler.post {
             val name = st.screenshot()
             runOnUiThread {
-                if (name != null) pop("screenshot", InGamePopup.Kind.Screenshot, "Screenshot", "Saved", "In the screenshots folder")
-                else if (!noSpace(com.joeysretro.joey64.saves.NoSpace.What.Screenshot, st.failedNeed)) pop("screenshot", InGamePopup.Kind.Problem, "Screenshot", "Not saved", "The log has the details.")
+                if (name != null) pop("screenshot", InGamePopup.Kind.Screenshot, getString(R.string.ingame_screenshot_label), getString(R.string.ingame_screenshot_saved), getString(R.string.ingame_screenshot_folder))
+                else if (!noSpace(com.joeysretro.joey64.saves.NoSpace.What.Screenshot, st.failedNeed)) pop("screenshot", InGamePopup.Kind.Problem, getString(R.string.ingame_screenshot_label), getString(R.string.ingame_screenshot_not_saved), getString(R.string.ingame_log_details))
             }
         }
     }
@@ -3492,15 +3500,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val keys = com.joeysretro.joey64.controls.N64Button.C.mapNotNull { (p.buttons[it] as? com.joeysretro.joey64.controls.PadInput.Key)?.code }
             .map { com.joeysretro.joey64.controls.InputNames.key(words, it, null) }.sorted().joinToString(" ")
         // The shared pop-up's lines: the title in gold, then the approved words (the name line is one line long).
-        val pp = InGamePopup("nosticks", InGamePopup.Kind.NoSticks, "*No sticks on this device*", "The D-pad moves.",
-            "Hold $h and press $keys for the C buttons. Controls › Player 1 to change it.", stayMs = 8_000)
+        val pp = InGamePopup("nosticks", InGamePopup.Kind.NoSticks, getString(R.string.ingame_nosticks_title), getString(R.string.ingame_nosticks_dpad),
+            getString(R.string.ingame_nosticks_line, h, keys), stayMs = 8_000)
         overlay?.show(pp) ?: earlyPops.add(pp)
     }
 
-    private fun pop(key: String, kind: InGamePopup.Kind, label: String, name: String, line: String, bar: Float? = null) {
+    /** [answer]: it answers a press with nothing done (Nothing to undo), shown with its On screen switch off. */
+    private fun pop(key: String, kind: InGamePopup.Kind, label: String, name: String, line: String, bar: Float? = null, answer: Boolean = false) {
         if (destroyed) return
         // Settings › On screen › Pop-ups: read in GameOverlay.show (OnScreen.shows), and here for the ones held until it's up.
-        val p = InGamePopup(key, kind, label, name, line, bar = bar)
+        val p = InGamePopup(key, kind, label, name, line, bar = bar, answer = answer)
         if (!onScreen.shows(p)) return
         // Before the game is up (a RetroArch preset that didn't load at start): shown once the overlay is there.
         overlay?.show(p) ?: earlyPops.add(p)
@@ -3510,21 +3519,22 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun popSaved(slot: Int, ok: Boolean) {
         if (!ok && noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, states?.failedNeed ?: 0, slotName(slot))) return
-        if (ok) pop("state", InGamePopup.Kind.Saved, "Save state", "${slotName(slot)} saved", overlay?.title ?: "")
-        else pop("state", InGamePopup.Kind.Problem, "Save state", "${slotName(slot)} wasn't saved", "The log has the details.")
+        if (ok) pop("state", InGamePopup.Kind.Saved, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_saved, slotName(slot)), overlay?.title ?: "")
+        else pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_not_saved, slotName(slot)), getString(R.string.ingame_log_details))
     }
 
     private fun popLoaded(slot: Int, ok: Boolean, savedAt: Long?) {
-        if (ok) pop("state", InGamePopup.Kind.Loaded, "Load state", "${slotName(slot)} loaded", savedAt?.let { "Saved " + slotDate(it) } ?: "")
-        else pop("state", InGamePopup.Kind.Problem, "Load state", "${slotName(slot)} didn't load", "The log has the details.")
+        if (ok) pop("state", InGamePopup.Kind.Loaded, getString(R.string.ingame_load_state_label), getString(R.string.ingame_state_loaded, slotName(slot)),
+            savedAt?.let { getString(R.string.ingame_saved_at, slotDate(it)) } ?: "")
+        else pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_load_state_label), getString(R.string.ingame_didnt_load, slotName(slot)), getString(R.string.ingame_log_details))
     }
 
     private fun popEmpty(slot: Int) =
-        pop("state", InGamePopup.Kind.Problem, "Load state", "${slotName(slot)} is empty", "Nothing was loaded.")
+        pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_load_state_label), getString(R.string.ingame_state_empty, slotName(slot)), getString(R.string.ingame_state_nothing_loaded))
 
     private fun popReset(ok: Boolean) {
-        if (ok) pop("reset", InGamePopup.Kind.Reset, "Reset", "Game reset", overlay?.title ?: "")
-        else pop("reset", InGamePopup.Kind.Problem, "Reset", "The game wasn't reset", "The log has the details.")
+        if (ok) pop("reset", InGamePopup.Kind.Reset, getString(R.string.ingame_reset_label), getString(R.string.ingame_reset_done), overlay?.title ?: "")
+        else pop("reset", InGamePopup.Kind.Problem, getString(R.string.ingame_reset_label), getString(R.string.ingame_reset_failed), getString(R.string.ingame_log_details))
     }
 
     /** Back opens the pause menu over the paused game (Back again, or B, resumes). */
@@ -3660,7 +3670,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (waitFor != netWaitShown) {
             netWaitShown = waitFor
             if (waitFor == 0) o.hide("npwait")
-            else o.show(InGamePopup("npwait", InGamePopup.Kind.NetWait, "Netplay", w.waitingTitle(waitFor), w.slowLine(waitFor, netName(waitFor)),
+            else o.show(InGamePopup("npwait", InGamePopup.Kind.NetWait, getString(R.string.ingame_netplay_label), w.waitingTitle(com.joeysretro.joey64.launcher.text.ContextWords(this), waitFor),
+                w.slowLine(com.joeysretro.joey64.launcher.text.ContextWords(this), waitFor, netName(waitFor)),
                 stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN))
         }
     }
@@ -3670,7 +3681,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!net.inRoom && !roomPlay) return false
         val line = com.joeysretro.joey64.netplay.NetplayWords.blockedLine(action) ?: return false
         JLog.i(TAG, "netplay: ${action.name} refused in a room")
-        overlay?.show(InGamePopup("npblock", InGamePopup.Kind.NetBlocked, "Netplay", com.joeysretro.joey64.netplay.NetplayWords.BLOCKED, line, stayMs = NET_BLOCKED_MS))
+        overlay?.show(InGamePopup("npblock", InGamePopup.Kind.NetBlocked, getString(R.string.ingame_netplay_label),
+            com.joeysretro.joey64.netplay.NetplayWords.blocked(com.joeysretro.joey64.launcher.text.ContextWords(this)), getString(line), stayMs = NET_BLOCKED_MS))
         return true
     }
 
@@ -4196,8 +4208,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         playerOfDevice.remove(id)
         val p = playerFor(d, id)
         if (newPadPending(id)) return
-        pop("pad", InGamePopup.Kind.PadConnected, "Controller connected", d.name ?: "Controller",
-            if (p >= 0) "Player ${p + 1}" else "Not playing · set it in Controls")
+        pop("pad", InGamePopup.Kind.PadConnected, getString(R.string.ingame_pad_connected), d.name ?: getString(R.string.ingame_pad_default_name),
+            if (p >= 0) getString(R.string.ingame_pad_player, p + 1) else getString(R.string.ingame_pad_not_playing))
     }
 
     /** The game is up: players whose controller isn't connected, and new controllers already connected. Not for dev starts. */
@@ -4321,7 +4333,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (free == null || !com.joeysretro.joey64.saves.NoSpace.isFull(free, need)) return false
         JLog.e(TAG, "not enough space: ${what.name} needs $need bytes, ${place.name} has $free free")
         if (!menuOpen) openMenu(force = true)
-        overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.NoSpace(com.joeysretro.joey64.saves.NoSpace.text(what, slot, place.name, free, need))
+        overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.NoSpace(com.joeysretro.joey64.saves.NoSpace.text(com.joeysretro.joey64.launcher.text.ContextWords(this), what, slot, place.name, free, need))
         return true
     }
 
@@ -4374,7 +4386,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val text = when (parts.size) {
             0 -> ""
             1 -> com.joeysretro.joey64.controls.heldLine(com.joeysretro.joey64.launcher.text.ContextWords(this), parts[0].second)
-            else -> parts.joinToString(" · ") { (p, held) -> "P${p + 1} " + com.joeysretro.joey64.controls.latchLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), held) } + " held"
+            else -> getString(R.string.ingame_held_many, parts.joinToString(" · ") { (p, held) ->
+                getString(R.string.ingame_held_player, p + 1, com.joeysretro.joey64.controls.latchLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), held)) })
         }
         if (text == heldShown) return
         heldShown = text
@@ -4398,7 +4411,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun playMacro(p: Int, m: com.joeysretro.joey64.controls.Macro) {
-        if (com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore("Macros"); return } // Joey 2026-11-16: no macros in Hardcore
+        if (com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore(R.string.ingame_hardcore_off_macros); return } // Joey 2026-11-16: no macros in Hardcore
         val steps = m.steps
         NativeBridge.playMacro(p, IntArray(steps.size) { steps[it].mask() },
             IntArray(steps.size) { PlayerInput.toRetroStick(steps[it].stickXY().first) },
@@ -4984,7 +4997,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val REQUEST_MIC = 6401 // the Voice Recognition Unit's microphone (askMicForVoice)
         /** The environment keys Settings set at the last game start (not --es env's), cleared at the next one. */
         private val settingsEnvKeys = HashSet<String>()
-        private const val NOTHING_TO_UNDO = com.joeysretro.joey64.onscreen.OnScreen.NOTHING_TO_UNDO
         /** A core in one frame this long is stuck (a frame takes ms): no quit save is taken from it. */
         private const val STUCK_MS = 2000L
         /** The folder picker for a file:// game ([askFileFolder]); GameOverlay's registry codes start at 0x10000. */

@@ -16,6 +16,12 @@ class NoSpaceTest {
     @Test fun textAsDrawn() {
         assertEquals("Slot 3 wasn't saved. Your data folder on the SD card has 1.0 MB free, and a save state needs about 4.0 MB. " +
             "Free some space, or change the data folder in Settings › Saves.",
-            NoSpace.text(NoSpace.What.State, "Slot 3", "SD card", 1024L * 1024, 4L * 1024 * 1024))
+            NoSpace.text(com.joeysretro.joey64.TestWords, NoSpace.What.State, "Slot 3", "SD card", 1024L * 1024, 4L * 1024 * 1024))
+        assertEquals("The screenshot wasn't saved. Your data folder in internal storage has 512 KB free, and a screenshot needs about 900 KB. " +
+            "Free some space, or change the data folder in Settings › Saves.",
+            NoSpace.text(com.joeysretro.joey64.TestWords, NoSpace.What.Screenshot, null, "Internal storage", 512L * 1024, 900L * 1024))
+        assertEquals("The game's own save wasn't written. SanDisk has 100 KB free, and the save needs about 290 KB. " +
+            "Free some space: Joey64 tries again every few seconds.",
+            NoSpace.text(com.joeysretro.joey64.TestWords, NoSpace.What.GameSave, null, "SanDisk", 100L * 1024, 290L * 1024))
     }
 }

@@ -31,8 +31,8 @@ data class TexConvStatus(
     val after: Int,
     /** Packs waiting for room, by id: needed and free bytes. */
     val room: Map<String, Pair<Long, Long>>,
-    /** Packs that couldn't be converted this run, by id: why. */
-    val failed: Map<String, String>,
+    /** Packs that couldn't be converted this run, by id: why (saved as reason codes). */
+    val failed: Map<String, TexFail>,
     val at: Long,
 ) {
     /**
@@ -50,7 +50,7 @@ data class TexConvStatus(
     fun toJson(): JSONObject = JSONObject().put("at", at).put("after", after)
         .put("cur", cur?.let { JSONObject().put("id", it.id).put("shown", it.shown).put("step", it.step).put("done", it.done).put("total", it.total).put("playing", it.playing) })
         .put("room", JSONObject().also { o -> room.forEach { (k, v) -> o.put(k, JSONArray().put(v.first).put(v.second)) } })
-        .put("failed", JSONObject(failed as Map<*, *>))
+        .put("failed", JSONObject(failed.mapValues { it.value.encode() } as Map<*, *>))
 
     companion object {
         const val STALE_MS = 15_000L
@@ -60,7 +60,7 @@ data class TexConvStatus(
                 c.optString("playing").takeIf { it.isNotEmpty() && !c.isNull("playing") }) },
             o.optInt("after"),
             o.optJSONObject("room")?.let { r -> r.keys().asSequence().associateWith { k -> r.getJSONArray(k).let { it.getLong(0) to it.getLong(1) } } } ?: emptyMap(),
-            o.optJSONObject("failed")?.let { f -> f.keys().asSequence().associateWith { k -> f.getString(k) } } ?: emptyMap(),
+            o.optJSONObject("failed")?.let { f -> f.keys().asSequence().mapNotNull { k -> TexFail.read(f.getString(k))?.let { k to it } }.toMap() } ?: emptyMap(),
             o.optLong("at"))
 
         fun read(store: TexPackStore): TexConvStatus? = StoreFiles.readJson(store.statusFile)?.let { try { of(it) } catch (e: Exception) { null } }
@@ -99,7 +99,6 @@ class TexConvertService : Service() {
     private var lastStart = 0
     @Volatile private var startSeen = 0
     /** Failures tried again at the next run (the file or storage, not the pack); the rest are kept ([TexPackStore.noteFailure]). */
-    private val RETRIED = setOf("the file can't be read", "the pack couldn't be copied", "a file couldn't be written", TexArchives.NO_ROOM)
     @Volatile private var timedOut = false
 
     /**
@@ -146,7 +145,7 @@ class TexConvertService : Service() {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
         val done = HashSet<String>()
         val room = HashMap<String, Pair<Long, Long>>()
-        val failed = HashMap<String, String>()
+        val failed = HashMap<String, TexFail>()
         val ready = ArrayList<TexJob>()
         try {
             while (!timedOut) {
@@ -173,7 +172,7 @@ class TexConvertService : Service() {
                 val why = try { convert(job, jobs.size - 1, room, failed) } catch (e: TimedOut) { throw e } catch (e: Removed) {
                     JLog.i(TAG, "texture packs: ${job.pack.shown} was removed, stopped"); store.tidy(); continue
                 } catch (e: Throwable) {
-                    JLog.e(TAG, "texture packs: ${job.pack.shown} stopped: $e"); "it couldn't be converted (${e.javaClass.simpleName})"
+                    JLog.e(TAG, "texture packs: ${job.pack.shown} stopped: $e"); TexFail.crashed(e)
                 } finally { curJob = null }
                 // Removed meanwhile (a step that swallows [hold]'s Removed comes back with a reason): nothing is noted.
                 if (!stillListed(job)) { JLog.i(TAG, "texture packs: ${job.pack.shown} was removed, stopped"); store.tidy(); continue }
@@ -181,7 +180,7 @@ class TexConvertService : Service() {
                 if (why == null) { ready.add(job); store.noteFailure(job.pack, null) }
                 else {
                     failed[job.pack.id] = why
-                    if (why !in RETRIED) store.noteFailure(job.pack, why)
+                    if (!why.reason.retried) store.noteFailure(job.pack, why)
                     JLog.w(TAG, "texture packs: ${job.pack.shown} not converted: $why")
                 }
             }
@@ -220,7 +219,7 @@ class TexConvertService : Service() {
     private fun stillListed(job: TexJob) = store.index()?.any { it.id == job.pack.id } != false
 
     /** One pack: copy, then build. Null when it's ready, else why not. */
-    private fun convert(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, String>): String? {
+    private fun convert(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, TexFail>): TexFail? {
         val p = job.pack
         fun cur(step: Int, done: Long, total: Long) = TexConvStatus.Cur(p.id, p.shown, step, done, total, playingTitle)
         nm.cancel(resultId(p.id)) // a note from an earlier conversion of this pack ("is ready") no longer holds
@@ -254,7 +253,7 @@ class TexConvertService : Service() {
         } finally { building = false }
         if (timedOut) throw TimedOut()
         val hts = store.converted(p)
-        if (n <= 0 || hts == null || !TexPacks.htsLoads(hts)) return "the pack file couldn't be made"
+        if (n <= 0 || hts == null || !TexPacks.htsLoads(hts)) return TexFail(TexFail.Reason.NotMade)
         store.dropPngs(p)
         JLog.i(TAG, "texture packs: ${p.shown} made into ${hts.name} (${TexPacks.sizeLabel(hts.length())}, $n textures) in ${(System.currentTimeMillis() - t0) / 1000} s")
         return null
@@ -265,7 +264,7 @@ class TexConvertService : Service() {
      * `conv/<key>/<romName>_HIRESTEXTURES.hts` entry by entry; one step, waiting while a game is played. One in a .zip or
      * .7z (queue 5t) is taken out first (`conv/<key>/source.htc`) and that copy deleted after.
      */
-    private fun convertHtc(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, String>): String? {
+    private fun convertHtc(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, TexFail>): TexFail? {
         val p = job.pack
         fun cur(done: Long) = TexConvStatus.Cur(p.id, p.shown, 3, done, p.size, playingTitle)
         val core = TexBuild.corePath(applicationContext)
@@ -284,7 +283,7 @@ class TexConvertService : Service() {
         val pfd = try {
             if (p.archiveUri != null) android.os.ParcelFileDescriptor.open(source, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
             else contentResolver.openFileDescriptor(android.net.Uri.parse(p.id), "r")
-        } catch (e: Exception) { null } ?: return "the file can't be read"
+        } catch (e: Exception) { null } ?: return TexFail(TexFail.Reason.Unreadable)
         val t0 = System.currentTimeMillis()
         building = true
         val n = try {
@@ -297,20 +296,20 @@ class TexConvertService : Service() {
         } finally { building = false }
         if (timedOut) throw TimedOut()
         source.delete()
-        if (n == -1) return "this version of Joey64 can't read HTC packs"
-        if (n <= 0 || !out.isFile || !TexPacks.htsLoads(out)) { dir.deleteRecursively(); return "the pack file couldn't be made" }
+        if (n == -1) return TexFail(TexFail.Reason.NoHtc)
+        if (n <= 0 || !out.isFile || !TexPacks.htsLoads(out)) { dir.deleteRecursively(); return TexFail(TexFail.Reason.NotMade) }
         JLog.i(TAG, "texture packs: ${p.shown} (${p.file}) made into ${out.name} (${TexPacks.sizeLabel(out.length())}, $n textures) in ${(System.currentTimeMillis() - t0) / 1000} s")
         return null
     }
 
     /** A .hts in a .zip or .7z (queue 5t): taken out once as `conv/<key>/<romName>_HIRESTEXTURES.hts`; one step. */
-    private fun takeOut(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, String>): String? {
+    private fun takeOut(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, TexFail>): TexFail? {
         val p = job.pack
         val out = File(store.convDir(p), job.romName + TexPacks.SUFFIX)
         val t0 = System.currentTimeMillis()
         takeOutEntry(job, after, room, failed, out)?.let { return it }
         // Loads whole, not only a header (audit 0.2.9): a file cut after its header passed, and its pick was given back.
-        if (!TexPacks.htsLoads(out)) { store.convDir(p).deleteRecursively(); return "the pack in it isn't whole" }
+        if (!TexPacks.htsLoads(out)) { store.convDir(p).deleteRecursively(); return TexFail(TexFail.Reason.NotWhole) }
         JLog.i(TAG, "texture packs: ${p.shown} taken out of ${p.archive} (${TexPacks.sizeLabel(out.length())}) in ${(System.currentTimeMillis() - t0) / 1000} s")
         return null
     }
@@ -319,7 +318,7 @@ class TexConvertService : Service() {
      * A plain .hts (queue 5ad): copied into `conv/<key>/<romName>_HIRESTEXTURES.hts` through `.part`, picking up where it
      * left off (Joey64 closed, Android's time limit), waiting while a game is played; step 5.
      */
-    private fun copyIn(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, String>): String? {
+    private fun copyIn(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, TexFail>): TexFail? {
         val p = job.pack
         fun cur(done: Long) = TexConvStatus.Cur(p.id, p.shown, 5, done, p.size, playingTitle)
         publish(TexConvStatus(cur(0), after, room, failed, 0), force = true)
@@ -333,7 +332,7 @@ class TexConvertService : Service() {
         dir.listFiles()?.forEach { if (it != part) it.deleteRecursively() }
         val t0 = System.currentTimeMillis()
         val pfd = try { contentResolver.openFileDescriptor(android.net.Uri.parse(p.id), "r") } catch (e: Exception) { null }
-            ?: return "the file can't be read"
+            ?: return TexFail(TexFail.Reason.Unreadable)
         try {
             pfd.use { fd ->
                 java.io.FileInputStream(fd.fileDescriptor).channel.use { src ->
@@ -350,21 +349,21 @@ class TexConvertService : Service() {
                             hold(job, after)
                             if (timedOut) throw TimedOut()
                         }
-                        if (pos < total) return "the file can't be read"
+                        if (pos < total) return TexFail(TexFail.Reason.Unreadable)
                     }
                 }
             }
         } catch (e: TimedOut) { throw e } catch (e: Exception) {
-            JLog.w(TAG, "texture packs: copying ${p.shown}: $e"); return "the file can't be read"
+            JLog.w(TAG, "texture packs: copying ${p.shown}: $e"); return TexFail(TexFail.Reason.Unreadable)
         }
-        if (!part.renameTo(out)) { dir.deleteRecursively(); return "the pack couldn't be copied" }
-        if (!TexPacks.htsLoads(out)) { dir.deleteRecursively(); return "the pack in it isn't whole" }
+        if (!part.renameTo(out)) { dir.deleteRecursively(); return TexFail(TexFail.Reason.NotCopied) }
+        if (!TexPacks.htsLoads(out)) { dir.deleteRecursively(); return TexFail(TexFail.Reason.NotWhole) }
         JLog.i(TAG, "texture packs: ${p.shown} copied in (${TexPacks.sizeLabel(out.length())}) in ${(System.currentTimeMillis() - t0) / 1000} s")
         return null
     }
 
     /** Takes [job]'s entry out of its archive to [to] (step 4), through `.part`. Null when it's out, else why not. */
-    private fun takeOutEntry(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, String>, to: File): String? {
+    private fun takeOutEntry(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, TexFail>, to: File): TexFail? {
         val p = job.pack
         fun cur(done: Long) = TexConvStatus.Cur(p.id, p.shown, 4, done, p.size, playingTitle)
         publish(TexConvStatus(cur(0), after, room, failed, 0), force = true)
@@ -397,7 +396,7 @@ class TexConvertService : Service() {
             hold = { hold(job, after); if (timedOut) throw TimedOut() })
         if (timedOut) throw TimedOut()
         if (why != null) return TexPackStore.Copied(n, why)
-        if (n == 0) return TexPackStore.Copied(0, "no PNGs found in it")
+        if (n == 0) return TexPackStore.Copied(0, TexFail(TexFail.Reason.NoPngs))
         JLog.i(TAG, "texture packs: $n PNGs of ${p.shown} taken out of ${p.archive} for converting")
         return TexPackStore.Copied(n, null)
     }
@@ -437,7 +436,7 @@ class TexConvertService : Service() {
         val lines = try { if (f.isFile) f.readLines() else return null } catch (e: Exception) { return null }
         val pid = lines.firstOrNull()?.trim()?.toIntOrNull() ?: return null
         if (!File("/proc/$pid").exists()) { f.delete(); return null }
-        return lines.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "a game"
+        return lines.getOrNull(1)?.takeIf { it.isNotBlank() } ?: getString(R.string.texpack_playing_a_game)
     }
 
     private fun awake(on: Boolean) {

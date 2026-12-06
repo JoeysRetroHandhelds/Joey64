@@ -29,7 +29,7 @@ object TexArchives {
     data class Entry(val name: String, val path: List<String>, val size: Long)
 
     /** What listing an archive found: its files, or why it can't be used. */
-    data class Listing(val entries: List<Entry>, val problem: String?)
+    data class Listing(val entries: List<Entry>, val problem: TexFail?)
 
     /**
      * A name that would land outside the folder it's taken out into: absolute, a drive letter, or a ".." segment. The
@@ -43,15 +43,15 @@ object TexArchives {
 
     fun pathOf(name: String): List<String> = name.replace('\\', '/').split('/').filter { it.isNotEmpty() && it != "." }
 
-    /** The problem lines (mockup 5t screen 4 and its caption), whole sentences without the period. */
-    fun damaged(archive: String) = "Can't open it: the ${kind(archive)} is damaged"
-    const val PASSWORD = "Can't open it: it needs a password"
+    /** The problems (mockup 5t screen 4 and its caption), as reason codes ([TexFail]; worded in strings.xml). */
+    fun damaged(archive: String) = TexFail.damaged(archive)
+    val PASSWORD = TexFail(TexFail.Reason.Password)
     /** The added file was deleted (a lasting failure, not tried again). */
-    const val GONE = "Can't open it: the file isn't there any more"
-    const val NO_PACK = "Can't use it: there's no texture pack in it"
-    const val OUTSIDE = "Can't use it: a name in it points outside the pack"
+    val GONE = TexFail(TexFail.Reason.Gone)
+    val NO_PACK = TexFail(TexFail.Reason.NoPack)
+    val OUTSIDE = TexFail(TexFail.Reason.Outside)
     /** Taking a file out stopped with less than [MIN_ROOM] left on Joey64's storage. */
-    const val NO_ROOM = "there isn't room for it"
+    val NO_ROOM = TexFail(TexFail.Reason.NoRoom)
     private const val MIN_ROOM = 64L shl 20
 
     /** Lists the archive at [uri] (named [name]). */
@@ -102,7 +102,7 @@ object TexArchives {
      * when every wanted file is out, else why not.
      */
     fun extract(context: Context, uri: Uri, name: String, total: Long, want: (String) -> File?,
-                progress: (Long, Long) -> Unit, hold: () -> Unit): String? {
+                progress: (Long, Long) -> Unit, hold: () -> Unit): TexFail? {
         // Opening it is told apart from reading it: a refused open (the grant gone, Odin 3 Portal 2026-11-29: "Permission
         // Denial: opening provider") or a file gone was "the .7z is damaged", kept as a lasting failure; "can't be read" is
         // tried again at the next run. extractChannel's null means done, so a missing descriptor is caught here too (an
@@ -113,7 +113,7 @@ object TexArchives {
             JLog.e(TAG, "texture packs: $name is gone: $e"); return GONE
         } catch (e: Exception) {
             JLog.e(TAG, "texture packs: can't open $name: $e"); null
-        } ?: return "the file can't be read"
+        } ?: return TexFail(TexFail.Reason.Unreadable)
         return try {
             pfd.use { FileInputStream(it.fileDescriptor).channel.use { ch -> extractChannel(ch, name, total, want, progress, hold) } }
         } catch (e: Exception) {
@@ -135,9 +135,9 @@ object TexArchives {
     }
 
     fun extractChannel(ch: SeekableByteChannel, name: String, total: Long, want: (String) -> File?,
-                       progress: (Long, Long) -> Unit, hold: () -> Unit, tickEvery: Long = 4L shl 20): String? {
+                       progress: (Long, Long) -> Unit, hold: () -> Unit, tickEvery: Long = 4L shl 20): TexFail? {
         var done = 0L
-        fun take(entryName: String, size: Long, open: () -> InputStream): String? {
+        fun take(entryName: String, size: Long, open: () -> InputStream): TexFail? {
             if (unsafe(entryName)) return OUTSIDE
             val to = want(entryName) ?: return null
             if (to.isFile && to.length() == size) { done += size; progress(done, total); return null }
@@ -151,7 +151,7 @@ object TexArchives {
                 part.outputStream().use { o ->
                     val buf = ByteArray(1 shl 16)
                     var sinceHold = 0L
-                    var why: String? = null
+                    var why: TexFail? = null
                     while (true) {
                         val n = i.read(buf)
                         if (n < 0) break
@@ -169,7 +169,7 @@ object TexArchives {
                 }
             }
             if (why != null) { JLog.w(TAG, "texture packs: $entryName in $name: $why"); part.delete(); return why }
-            if (!(part.renameTo(to) || run { to.delete(); part.renameTo(to) })) { part.delete(); return "a file couldn't be written" }
+            if (!(part.renameTo(to) || run { to.delete(); part.renameTo(to) })) { part.delete(); return TexFail(TexFail.Reason.NotWritten) }
             progress(done, total)
             return null
         }

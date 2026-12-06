@@ -7,6 +7,8 @@ import android.os.StatFs
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.storage.FolderNames
 
 /**
@@ -29,28 +31,29 @@ object NoSpace {
     const val TITLE = "Not enough space to save"
 
     /** The popup's text. [slot] names the state ("Slot 3", "Auto"); [own] is the game's own save, which is in [place] always. */
-    fun text(what: What, slot: String?, place: String, free: Long, need: Long): String {
+    fun text(words: Words, what: What, slot: String?, place: String, free: Long, need: Long): String {
         val f = SaveManager.sizeLabel(free)
-        // "on the SD card" as drawn, "in internal storage", "on SanDisk SD card" for a named one.
+        // "on the SD card" as drawn, "in internal storage", "on SanDisk SD card" for a named one. [place] is the storage's
+        // name as placeOf / FolderNames give it.
         val on = when {
-            place.equals("SD card", ignoreCase = true) -> "on the $place"
-            place == "Internal storage" -> "in internal storage"
-            else -> "on $place"
+            place.equals("SD card", ignoreCase = true) -> words.get(R.string.ingame_nospace_on_the, place)
+            place == INTERNAL -> words.get(R.string.ingame_nospace_in_internal)
+            else -> words.get(R.string.ingame_nospace_on, place)
         }
         val n = SaveManager.sizeLabel(need)
         return when (what) {
-            What.State -> "${slot ?: "The save state"} wasn't saved. Your data folder $on has $f free, and a save state needs about $n. " +
-                "Free some space, or change the data folder in Settings › Saves."
-            What.Screenshot -> "The screenshot wasn't saved. Your data folder $on has $f free, and a screenshot needs about $n. " +
-                "Free some space, or change the data folder in Settings › Saves."
-            What.GameSave -> "The game's own save wasn't written. $place has $f free, and the save needs about $n. " +
-                "Free some space: Joey64 tries again every few seconds."
+            What.State -> words.get(R.string.ingame_nospace_state, slot ?: words.get(R.string.ingame_nospace_the_state), on, f, n)
+            What.Screenshot -> words.get(R.string.ingame_nospace_screenshot, on, f, n)
+            What.GameSave -> words.get(R.string.ingame_nospace_game_save, place, f, n)
         }
     }
 
+    /** [placeOf]'s name for Joey64's own storage. */
+    private const val INTERNAL = "Internal storage"
+
     /** Joey64's own storage (the app's files), or the volume a picked data folder is on. */
     fun placeOf(context: Context, tree: Uri?): Place {
-        if (tree == null) return Place("Internal storage", freeAt(context.filesDir.path))
+        if (tree == null) return Place(INTERNAL, freeAt(context.filesDir.path))
         val name = try { FolderNames.of(context, tree).place } catch (e: Exception) { "the picked folder's storage" }
         val volume = try { DocumentsContract.getTreeDocumentId(tree).substringBefore(':') } catch (e: Exception) { null }
         return Place(name, volume?.let { freeOnVolume(context, it) })

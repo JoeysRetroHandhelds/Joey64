@@ -49,7 +49,5 @@ data class OfflineRoute(
                 " earned offline " + (if (waiting == 1) "hasn't" else "haven't") + " reached RetroAchievements yet. Joey64 sends them once you're back online."
             else -> "Who keeps the unlocks you earn offline until they can be sent: Joey64, or the RAOfflineProxy app."
         }
-
-        const val OFF_LINE = "RAOfflineProxy isn't running. Start it, or pick Joey64 in Settings › RetroAchievements."
     }
 }

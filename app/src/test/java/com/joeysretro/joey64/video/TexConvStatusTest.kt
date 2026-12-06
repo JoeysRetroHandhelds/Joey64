@@ -9,7 +9,7 @@ import org.junit.Test
 class TexConvStatusTest {
     @Test fun roundTrip() {
         val s = TexConvStatus(TexConvStatus.Cur("pack-a", "GoldenEye 007 4K", 2, 5812, 9400, "Mario Kart 64"), 1,
-            mapOf("pack-b" to (6_200L shl 20 to (3_100L shl 20))), mapOf("pack-c" to "no PNGs found in it"), System.currentTimeMillis())
+            mapOf("pack-b" to (6_200L shl 20 to (3_100L shl 20))), mapOf("pack-c" to TexFail(TexFail.Reason.NoPngs), "pack-d" to TexFail.damaged("x.7z")), System.currentTimeMillis())
         val back = TexConvStatus.of(org.json.JSONObject(s.toJson().toString()))
         assertEquals(s, back)
         assertEquals(61, back.cur!!.percent)

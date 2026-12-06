@@ -166,7 +166,7 @@ class TexPacksTest {
         // Already added: the same name (any case) and size.
         assertTrue(TexPacks.same(hts, hts.copy(id = "b", packName = "paper mario")))
         assertFalse(TexPacks.same(hts, hts.copy(size = 1)))
-        assertEquals("the .zip is damaged", TexPacks.leftOutWhy(TexArchives.damaged("broken.zip")))
+        assertEquals("the .zip is damaged", TexArchives.damaged("broken.zip").short(com.joeysretro.joey64.TestWords))
     }
 
     @Test fun cardFourAddsTheOnesThatFit() {

@@ -687,6 +687,38 @@
     <string name="texpack_bar_waits_turn">%1$s · waits its turn. Stops while you play, then goes on</string>
     <string name="texpack_cant_convert">Can\'t convert it: %1$s</string>
     <string name="texpack_failed_line">%1$s. Tried again when Joey64 next opens.</string>
+
+    <!-- Why a texture pack can't be opened, used, converted or added (TexFail; saved as codes, worded only here). -->
+    <!-- %1$s texpack_why_damaged, _password or _gone. -->
+    <string name="texpack_why_cant_open">Can\'t open it: %1$s</string>
+    <!-- %1$s texpack_why_no_pack or _outside. -->
+    <string name="texpack_why_cant_use">Can\'t use it: %1$s</string>
+    <!-- %1$s ".zip" or ".7z". -->
+    <string name="texpack_why_damaged">the %1$s is damaged</string>
+    <string name="texpack_why_password">it needs a password</string>
+    <string name="texpack_why_gone">the file isn\'t there any more</string>
+    <string name="texpack_why_no_pack">there\'s no texture pack in it</string>
+    <string name="texpack_why_outside">a name in it points outside the pack</string>
+    <string name="texpack_why_no_room">there isn\'t room for it</string>
+    <string name="texpack_why_unreadable">the file can\'t be read</string>
+    <string name="texpack_why_not_copied">the pack couldn\'t be copied</string>
+    <string name="texpack_why_not_written">a file couldn\'t be written</string>
+    <!-- %1$s the error's name (OutOfMemoryError). -->
+    <string name="texpack_why_crashed">it couldn\'t be converted (%1$s)</string>
+    <string name="texpack_why_not_made">the pack file couldn\'t be made</string>
+    <string name="texpack_why_no_htc">this version of Joey64 can\'t read HTC packs</string>
+    <string name="texpack_why_not_whole">the pack in it isn\'t whole</string>
+    <string name="texpack_why_no_pngs">no PNGs found in it</string>
+    <string name="texpack_why_folder_unreadable">the folder can\'t be read</string>
+    <string name="texpack_why_removed">it was removed</string>
+    <!-- Quantity by the total (%2$d). -->
+    <plurals name="texpack_why_files_not_copied">
+        <item quantity="one">%1$d of %2$d files couldn\'t be copied</item>
+        <item quantity="other">%1$d of %2$d files couldn\'t be copied</item>
+    </plurals>
+    <string name="texpack_why_pick_unreadable">it can\'t be read</string>
+    <string name="texpack_why_not_a_pack_file">it isn\'t a .zip, .7z, .hts or .htc</string>
+    <string name="texpack_why_already_added">already added</string>
     <!-- %1$s the size in GB with one decimal ("1.3"). -->
     <string name="texpack_gb">%1$s GB</string>
     <string name="texpack_mb">%1$d MB</string>
@@ -2921,5 +2953,290 @@
     <string name="ra_choice_sound_ping">Soft ping</string>
     <string name="ra_choice_sound_coin">Coin</string>
     <string name="ra_choice_sound_own">Your own sound</string>
+
+    <!-- In game: the pop-ups and notes over the game (MainActivity). Labels are the small top line, then the name and line. -->
+    <string name="ingame_stats_label">Stats overlay</string>
+    <string name="ingame_ff_label">Fast forward</string>
+    <!-- The fast-forward chip; %1$s the speed ("4", "1.5", "1.25"). -->
+    <string name="ingame_speed_times">%1$sx</string>
+    <string name="ingame_slow_label">Slow motion</string>
+    <string name="ingame_percent">%1$d%%</string>
+    <string name="ingame_didnt_load">%1$s didn\'t load</string>
+    <string name="ingame_log_details">The log has the details.</string>
+
+    <!-- In game: Hardcore. -->
+    <string name="ingame_hardcore_label">Hardcore</string>
+    <string name="ingame_hardcore_still_work">Save states and fast-forward still work.</string>
+    <string name="ingame_hardcore_off_slow_motion">Slow motion is off</string>
+    <string name="ingame_hardcore_off_rewind">Rewind is off</string>
+    <string name="ingame_hardcore_off_gameshark">GameShark button is off</string>
+    <string name="ingame_hardcore_off_load">Load state is off</string>
+    <string name="ingame_hardcore_off_frame_advance">Frame advance is off</string>
+    <string name="ingame_hardcore_off_undo_load">Undo load state is off</string>
+    <string name="ingame_hardcore_off_macros">Macros are off</string>
+    <plurals name="ingame_hardcore_cheats_off">
+        <item quantity="one">%1$d cheat is off for this play</item>
+        <item quantity="other">%1$d cheats are off for this play</item>
+    </plurals>
+    <string name="ingame_hardcore_cheats_casual">They stay on for Casual plays.</string>
+    <string name="ingame_hardcore_off_label">Hardcore off</string>
+    <string name="ingame_hardcore_off_casual">Casual for the rest of this play</string>
+    <string name="ingame_hardcore_off_restart">Turning it back on restarts the game.</string>
+    <string name="ingame_hardcore_continue_fresh">Continue starts fresh</string>
+    <string name="ingame_hardcore_saves_load">In-game saves still load.</string>
+    <string name="ingame_hardcore_overclock_off">Overclock is off for this play</string>
+    <string name="ingame_hardcore_overclock_line">Normal speed · it stays on for Casual plays</string>
+
+    <!-- In game: Rewind. -->
+    <string name="ingame_rewind_label">Rewinding</string>
+    <string name="ingame_rewind_cant_further">Can\'t go further</string>
+    <string name="ingame_rewind_cant_further_back">Can\'t go further back</string>
+    <!-- %1$s how far back is kept ("1 min"). -->
+    <string name="ingame_rewind_kept">%1$s kept: Controls › Hotkeys › Rewind</string>
+    <string name="ingame_rewind_seconds">%1$d s</string>
+    <string name="ingame_rewind_title">Rewind</string>
+    <string name="ingame_rewind_off">Rewind is off</string>
+    <string name="ingame_rewind_off_line">Turn it on in Controls › Hotkeys › Rewind.</string>
+
+    <!-- In game: GPU driver notes (Auto's trial and speed check; a driver picked in Settings). %1$s a driver's name. -->
+    <string name="ingame_gpu_pick_prdp">%1$s can\'t run parallel-RDP here</string>
+    <string name="ingame_gpu_pick_cpu">%1$s needs a newer CPU</string>
+    <string name="ingame_gpu_pick_load">%1$s didn\'t load on this GPU</string>
+    <string name="ingame_gpu_pick_using">Using %1$s, Auto\'s pick</string>
+    <string name="ingame_gpu_pick_another">Pick another in Settings › Video › GPU driver.</string>
+    <string name="ingame_gpu_speed_gone">%1$s didn\'t start in this game</string>
+    <string name="ingame_gpu_back_to">Back to %1$s</string>
+    <!-- %1$s the GPU's name. -->
+    <string name="ingame_gpu_faster_reports">Faster on the %1$s in players\' reports</string>
+    <string name="ingame_gpu_switching">Switching to %1$s</string>
+    <string name="ingame_gpu_checks">Joey64 checks it on this device as you play.</string>
+    <string name="ingame_gpu_trying">Trying a faster driver</string>
+    <string name="ingame_gpu_below_full">%1$s ran this game below full speed.</string>
+    <string name="ingame_gpu_faster_found">Faster driver found</string>
+    <string name="ingame_gpu_from_now_on">Joey64 will use it on this device from now on.</string>
+    <string name="ingame_gpu_not_faster">%1$s wasn\'t faster in this game</string>
+    <string name="ingame_gpu_next_start">From the next start</string>
+    <string name="ingame_gpu_prdp_running">parallel-RDP is running</string>
+    <string name="ingame_gpu_with">With %1$s</string>
+    <string name="ingame_gpu_lost_label">Video</string>
+    <string name="ingame_gpu_lost">The GPU stopped answering</string>
+    <string name="ingame_gpu_lost_line">Going back to the library</string>
+
+    <!-- In game: the microphone (Pokemon's VRU). -->
+    <string name="ingame_mic_off_label">Microphone off</string>
+    <string name="ingame_mic_pikachu">Pikachu can\'t hear you</string>
+    <string name="ingame_mic_game">The game can\'t hear you</string>
+    <string name="ingame_mic_allow">Allow it in Android\'s settings › Apps › Joey64 › Permissions</string>
+
+    <!-- In game: texture packs at game start. -->
+    <string name="ingame_texpack_label">Texture pack</string>
+    <string name="ingame_texpack_own_textures">Playing with the game\'s own textures</string>
+    <string name="ingame_texpack_not_found">Texture pack not found</string>
+    <string name="ingame_texpack_removed">It was removed. Pick another in Settings › Video › Texture pack.</string>
+    <string name="ingame_texpack_getting_ready">Getting it ready: HD textures come in after a while.</string>
+    <string name="ingame_texpack_hd_as_you_play">HD textures come in as you play.</string>
+    <string name="ingame_texpack_doing_copying">Copying it</string>
+    <string name="ingame_texpack_doing_taking_out">Taking it out</string>
+    <string name="ingame_texpack_doing_converting">Converting it</string>
+    <string name="ingame_texpack_waits_room">Texture pack waits for room</string>
+    <!-- %1$s needed, %2$s free ("6.2 GB"). -->
+    <string name="ingame_texpack_needs_free">Needs %1$s, %2$s free</string>
+    <string name="ingame_texpack_cant_use">Texture pack can\'t be used</string>
+    <string name="ingame_texpack_cant_convert">Texture pack can\'t be converted</string>
+    <string name="ingame_texpack_not_ready">Texture pack isn\'t ready yet</string>
+    <!-- %1$s ingame_texpack_doing_*, %2$d how far in percent. -->
+    <string name="ingame_texpack_doing_percent">%1$s: %2$d%%. It waits while you play.</string>
+    <string name="ingame_texpack_doing_after">%1$s after you play</string>
+    <string name="ingame_texpack_cant_read">Texture pack can\'t be read</string>
+    <!-- %1$s the pack's file name. -->
+    <string name="ingame_texpack_not_whole">%1$s isn\'t a whole GLideN64 pack.</string>
+    <string name="ingame_texpack_folder_unreachable">Texture packs folder can\'t be reached</string>
+    <string name="ingame_texpack_pick_again">Pick it again in Settings › Video › Texture packs.</string>
+    <!-- The game being played, for the texture-pack conversion's notification when it has no name. -->
+    <string name="texpack_playing_a_game">a game</string>
+
+    <!-- In game: Restart to use the new settings? The rows read only at start, as the question names them. -->
+    <string name="ingame_restart_row_driver">GPU driver</string>
+    <string name="ingame_restart_row_pacing">Frame pacing</string>
+    <string name="ingame_restart_row_thermal">Thermal fallback</string>
+    <string name="ingame_restart_row_supersample">Supersampling</string>
+    <string name="ingame_restart_row_native_tex_lod">Native texture detail</string>
+    <string name="ingame_restart_row_native_tex_rect">Native 2D (TEX_RECT)</string>
+    <string name="ingame_restart_row_apps">Play alongside other apps</string>
+    <string name="ingame_restart_row_fps">60 fps</string>
+    <string name="ingame_restart_row_cpu_core">CPU core</string>
+    <string name="ingame_restart_row_expansion_pak">Expansion Pak</string>
+    <string name="ingame_restart_row_run_ahead">Run-ahead</string>
+    <string name="ingame_restart_row_frame_skip">Frame skip</string>
+    <string name="ingame_restart_row_resolution">Resolution</string>
+    <string name="ingame_restart_row_renderer">Renderer</string>
+    <string name="ingame_restart_row_widescreen">Widescreen</string>
+    <!-- Shown today as the setting's key name. -->
+    <string name="ingame_restart_row_tex_pack">TexPack</string>
+    <string name="ingame_restart_row_overclock">Overclock</string>
+    <string name="ingame_restart_row_latency">Latency</string>
+    <string name="ingame_restart_tpak_row">Player %1$d\'s Transfer Pak</string>
+    <!-- %1$s a row, %2$s its new value. -->
+    <string name="ingame_restart_item">%1$s (%2$s)</string>
+    <string name="ingame_restart_tpak_only">The Transfer Pak\'s Game Boy game loads when the game starts.</string>
+    <!-- %1$s one row (ingame_restart_item) or a list of them. -->
+    <string name="ingame_restart_applies_one">%1$s applies when the game next starts.</string>
+    <string name="ingame_restart_applies_many">%1$s apply when the game next starts.</string>
+
+    <!-- In game: Picture (sides, shaders). -->
+    <string name="ingame_sides_label">Sides of the picture</string>
+    <string name="ingame_sides_no_overlay">No overlay for this game</string>
+    <string name="ingame_sides_using">Using %1$s</string>
+    <string name="ingame_sides_none">None</string>
+    <string name="ingame_sides_image_missing">Its image is missing from the folder you picked.</string>
+    <string name="ingame_shader_label">Shader</string>
+    <string name="ingame_shader_next">Next shader</string>
+    <string name="ingame_shader_n_of">%1$d of %2$d · for this play</string>
+    <string name="ingame_shader_toggle">Shader on/off</string>
+    <string name="ingame_shader_off">Shader off</string>
+    <string name="ingame_shader_this_play">For this play</string>
+
+    <!-- In game: start-up notes. -->
+    <string name="ingame_playnote_label">Continue on Play</string>
+    <string name="ingame_playnote_line">Change it in Settings › Saves.</string>
+    <string name="ingame_playnote_fresh">Play will always start fresh.</string>
+    <string name="ingame_playnote_auto">Play will always go on from the auto save state.</string>
+    <string name="ingame_tpak_label">Transfer Pak</string>
+    <string name="ingame_tpak_gb_save">The Game Boy save</string>
+    <string name="ingame_tpak_empty">Player %1$d\'s Transfer Pak is empty this time.</string>
+    <string name="ingame_ra_expired_label">RetroAchievements · Sign-in expired</string>
+    <string name="ingame_ra_expired">Sign in again to save unlocks</string>
+    <string name="ingame_ra_off">Achievements off</string>
+    <string name="ingame_ra_off_line">RAOfflineProxy isn\'t running. Start it, or pick Joey64 in Settings › RetroAchievements.</string>
+    <string name="ingame_nosticks_title">*No sticks on this device*</string>
+    <string name="ingame_nosticks_dpad">The D-pad moves.</string>
+    <!-- %1$s the hold button, %2$s the face buttons ("A B X Y"). -->
+    <string name="ingame_nosticks_line">Hold %1$s and press %2$s for the C buttons. Controls › Player 1 to change it.</string>
+
+    <!-- In game: save states, screenshots, reset. %1$s a slot's name ("Slot 3"). -->
+    <string name="ingame_save_state_label">Save state</string>
+    <string name="ingame_load_state_label">Load state</string>
+    <string name="ingame_state_saved">%1$s saved</string>
+    <string name="ingame_state_not_saved">%1$s wasn\'t saved</string>
+    <string name="ingame_state_loaded">%1$s loaded</string>
+    <string name="ingame_state_empty">%1$s is empty</string>
+    <string name="ingame_state_nothing_loaded">Nothing was loaded.</string>
+    <!-- %1$s when ("Today, 9:12 pm"). -->
+    <string name="ingame_saved_at">Saved %1$s</string>
+    <string name="ingame_slot_empty">Empty</string>
+    <string name="ingame_undo_row_empty">empty</string>
+    <!-- %1$s a slot's name in lower case. -->
+    <string name="ingame_undo_row_before">Before %1$s</string>
+    <string name="ingame_undo_load_label">Undo load state</string>
+    <string name="ingame_undo_load_back">Back to before loading %1$s</string>
+    <string name="ingame_undo_save_label">Undo save state</string>
+    <string name="ingame_undo_save_back">%1$s is back to %2$s</string>
+    <string name="ingame_undo_save_empty">%1$s is empty again</string>
+    <string name="ingame_nothing_to_undo">Nothing to undo</string>
+    <string name="ingame_already_undone">Already undone</string>
+    <string name="ingame_undo_load_none">No save state loaded since the game started</string>
+    <string name="ingame_undo_save_none">No save state saved since the game started</string>
+    <string name="ingame_screenshot_label">Screenshot</string>
+    <string name="ingame_screenshot_saved">Saved</string>
+    <string name="ingame_screenshot_folder">In the screenshots folder</string>
+    <string name="ingame_screenshot_not_saved">Not saved</string>
+    <string name="ingame_reset_label">Reset</string>
+    <string name="ingame_reset_done">Game reset</string>
+    <string name="ingame_reset_failed">The game wasn\'t reset</string>
+
+    <!-- In game: hotkeys. -->
+    <string name="ingame_volume_label">Volume</string>
+    <string name="ingame_volume_this_game">Settings › Audio, this game</string>
+    <string name="ingame_volume_global">Settings › Audio, Global</string>
+    <string name="ingame_mute_label">Mute</string>
+    <string name="ingame_sound_off">Sound off</string>
+    <string name="ingame_sound_on">Sound on</string>
+    <string name="ingame_mute_stays_off">Stays off until you press it again.</string>
+    <string name="ingame_resolution_label">Resolution</string>
+    <string name="ingame_resolution_cant_change">Can\'t change while playing</string>
+    <string name="ingame_resolution_gliden64">GLideN64 reads it when the game starts: Settings › Video.</string>
+    <string name="ingame_resolution_highest">Already the highest</string>
+    <string name="ingame_resolution_lowest">Already the lowest</string>
+    <string name="ingame_resolution_native">Native (1x)</string>
+    <!-- %1$s Settings › Video's resolution. -->
+    <string name="ingame_resolution_this_play">This play only. Settings › Video keeps %1$s.</string>
+    <string name="ingame_paused_label">Paused</string>
+    <string name="ingame_paused_press_pause">Press Pause again to go on.</string>
+    <string name="ingame_paused_resume">Resume from the pause menu to go on.</string>
+    <string name="ingame_paused_pause_frame">Pause: go on · Frame advance: one frame</string>
+    <string name="ingame_paused_menu_frame">Menu: Resume · Frame advance: one frame</string>
+    <string name="ingame_ach_label">Achievements</string>
+    <string name="ingame_ach_signed_out">Signed out</string>
+    <string name="ingame_ach_sign_in">Sign in at Settings › RetroAchievements.</string>
+    <string name="ingame_ach_none">None for this game</string>
+    <string name="ingame_ach_no_set">RetroAchievements has no set for it.</string>
+    <string name="ingame_turbo_none">No turbo buttons</string>
+    <string name="ingame_turbo_none_line">Controls › Turbo</string>
+    <string name="ingame_turbo_on">Turbo on</string>
+    <string name="ingame_turbo_off">Turbo off</string>
+    <!-- %1$s the turbo buttons ("A and B"); quantity by how many. -->
+    <plurals name="ingame_turbo_press_normally">
+        <item quantity="one">%1$s presses normally</item>
+        <item quantity="other">%1$s press normally</item>
+    </plurals>
+    <string name="ingame_dpad_is_n64">The D-pad is the N64 D-pad</string>
+    <string name="ingame_dpad_no_stick">No player\'s stick is on the D-pad · Controls › Stick</string>
+    <string name="ingame_dpad_n64">D-pad: N64 D-pad</string>
+    <string name="ingame_dpad_again_stick">Swap D-pad again for the stick.</string>
+    <string name="ingame_dpad_stick">D-pad: moves the stick</string>
+    <string name="ingame_dpad_again_n64">Swap D-pad again for the N64 D-pad.</string>
+
+    <!-- In game: controllers, buttons held by a tap. -->
+    <string name="ingame_pad_connected">Controller connected</string>
+    <string name="ingame_pad_default_name">Controller</string>
+    <string name="ingame_pad_player">Player %1$d</string>
+    <string name="ingame_pad_not_playing">Not playing · set it in Controls</string>
+    <!-- %1$d the player, %2$s their held buttons ("Z"). -->
+    <string name="ingame_held_player">P%1$d %2$s</string>
+    <!-- %1$s every player's (ingame_held_player, joined with " · "). -->
+    <string name="ingame_held_many">%1$s held</string>
+
+    <!-- In game: netplay. -->
+    <string name="ingame_netplay_label">Netplay</string>
+    <string name="netplay_player">Player %1$d</string>
+    <!-- %1$s the players' numbers ("1, 2 and 4"). -->
+    <string name="netplay_players">Players %1$s</string>
+    <string name="netplay_waiting_for_you_all">The other players are waiting for you.</string>
+    <string name="netplay_waiting_for_you_one">Player %1$d is waiting for you.</string>
+    <!-- %1$s netplay_players. -->
+    <string name="netplay_waiting_for_you_many">%1$s are waiting for you.</string>
+    <string name="netplay_paused_title">Player %1$d paused the game</string>
+    <!-- After the player's name in bold. -->
+    <string name="netplay_paused_text">" opened their menu. The game carries on when they\'re back."</string>
+    <string name="netplay_waiting_title">Waiting for Player %1$d</string>
+    <!-- %1$s the player's name, or netplay_player. -->
+    <string name="netplay_slow_line">%1$s\'s connection is slow.</string>
+    <string name="netplay_blocked">Not in a netplay room</string>
+    <string name="netplay_blocked_states">Save states wait until you leave.</string>
+    <string name="netplay_blocked_reset">Reset waits until you leave.</string>
+    <string name="netplay_blocked_ff">Fast-forward waits until you leave.</string>
+    <string name="netplay_blocked_slow">Slow motion waits until you leave.</string>
+    <string name="netplay_blocked_rewind">Rewind waits until you leave.</string>
+    <string name="netplay_blocked_frame_advance">Frame advance waits until you leave.</string>
+    <string name="netplay_blocked_gameshark">The GameShark button waits until you leave.</string>
+    <string name="netplay_blocked_upscale">Upscaling waits until you leave.</string>
+    <string name="netplay_out_of_step_title">The games are out of step</string>
+    <string name="netplay_out_of_step_text">Your game no longer matches the other players\'. You can keep playing, but what you see may not be what they see.</string>
+    <string name="netplay_leave">Leave the room</string>
+    <string name="netplay_end_for_everyone">End for everyone</string>
+    <!-- %1$s the player's name, or netplay_player. -->
+    <string name="netplay_left_title">%1$s left the game</string>
+    <string name="netplay_left_text">The game is paused for everyone. You can carry on without Player %1$d.</string>
+
+    <!-- In game: Not enough space to save. Sizes as "1.0 MB"; where the data folder is: ingame_nospace_on_the, _in_internal or _on. -->
+    <string name="ingame_nospace_on_the">on the %1$s</string>
+    <string name="ingame_nospace_in_internal">in internal storage</string>
+    <string name="ingame_nospace_on">on %1$s</string>
+    <string name="ingame_nospace_the_state">The save state</string>
+    <!-- %1$s the slot ("Slot 3") or ingame_nospace_the_state. -->
+    <string name="ingame_nospace_state">%1$s wasn\'t saved. Your data folder %2$s has %3$s free, and a save state needs about %4$s. Free some space, or change the data folder in Settings › Saves.</string>
+    <string name="ingame_nospace_screenshot">The screenshot wasn\'t saved. Your data folder %1$s has %2$s free, and a screenshot needs about %3$s. Free some space, or change the data folder in Settings › Saves.</string>
+    <!-- %1$s the storage's name. -->
+    <string name="ingame_nospace_game_save">The game\'s own save wasn\'t written. %1$s has %2$s free, and the save needs about %3$s. Free some space: Joey64 tries again every few seconds.</string>
 
 </resources>

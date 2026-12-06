@@ -55,6 +55,8 @@ data class InGamePopup(
     val bar: Float? = null,
     val chip: Boolean = false,
     val warn: Boolean = false,
+    /** It answers a press with nothing done (Nothing to undo, No turbo buttons): shown with its On screen switch off. */
+    val answer: Boolean = false,
 ) {
     enum class Kind { Saved, Loaded, Slot, Screenshot, Reset, Problem, Account, Achievement, Progress, ChallengeFailed, Game, Stats,
         /** The hotkeys' (approved hotkeys mockup 2026-11-07). */
