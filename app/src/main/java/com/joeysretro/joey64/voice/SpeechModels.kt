@@ -80,6 +80,55 @@ object SpeechModels {
     }
     private val oneAtATime = Any()
 
+    /**
+     * Options › Speech model › Download again (approved spoff mockup 2026-12-06, shot 2): a fresh copy of [m], downloaded
+     * beside the one there (`fresh/`, kept as a part when cancelled) and swapped in once whole and checked; until then the
+     * game keeps the old one. Blocking, one at a time with [download].
+     */
+    fun downloadFresh(context: Context, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) = synchronized(oneAtATime) {
+        if (fetchFresh(root(context), base(context) + m.file, m, progress, alive))
+            JLog.i(TAG, "${m.name} speech model: a fresh copy replaced the old one in ${dir(context, m)}")
+    }
+
+    /** [downloadFresh] without a Context (SpeechModelsTest): false when [alive] stopped it, the old model untouched. */
+    internal fun fetchFresh(rootDir: File, url: String, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean): Boolean {
+        val stage = File(rootDir, "fresh")
+        if (!fetch(stage, url, m, progress, alive)) return false
+        val dst = File(rootDir, m.lang)
+        val old = File(rootDir, "${m.lang}.old")
+        old.deleteRecursively()
+        File(dst, ".ok").delete()   // not ready while it's swapped
+        if (dst.exists() && !dst.renameTo(old)) dst.deleteRecursively()
+        if (!File(stage, m.lang).renameTo(dst)) throw Failed("Couldn't unpack the speech model.")
+        old.deleteRecursively()
+        stage.deleteRecursively()
+        return true
+    }
+
+    /** Options › Speech model › Remove (approved spoff mockup 2026-12-06, shot 3): [m] and any kept part of it go. */
+    fun remove(context: Context, m: Model) = synchronized(oneAtATime) {
+        removeFrom(root(context), m)
+        JLog.i(TAG, "${m.name} speech model: removed")
+    }
+
+    internal fun removeFrom(rootDir: File, m: Model) {
+        val dst = File(rootDir, m.lang)
+        File(dst, ".ok").delete()   // first: a removal cut short never leaves a half model looking ready
+        dst.deleteRecursively()
+        File(rootDir, "${m.lang}.zip.part").delete()
+        File(rootDir, "${m.lang}.new").deleteRecursively()
+        File(rootDir, "${m.lang}.old").deleteRecursively()
+        File(rootDir, "fresh/${m.lang}.zip.part").delete()
+        File(rootDir, "fresh/${m.lang}").deleteRecursively()
+        File(rootDir, "fresh/${m.lang}.new").deleteRecursively()
+    }
+
+    /** When [m] was downloaded (its `.ok` mark's time), 0 when it isn't. */
+    fun downloadedAt(context: Context, m: Model) = File(dir(context, m), ".ok").let { if (it.isFile) it.lastModified() else 0L }
+
+    /** Bytes [m] takes on this device, unpacked (what Remove frees). */
+    fun sizeOnDevice(context: Context, m: Model) = dir(context, m).walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+
     private fun downloadNow(context: Context, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) {
         if (fetch(root(context), base(context) + m.file, m, progress, alive))
             JLog.i(TAG, "${m.name} speech model: downloaded and unpacked to ${dir(context, m)}")

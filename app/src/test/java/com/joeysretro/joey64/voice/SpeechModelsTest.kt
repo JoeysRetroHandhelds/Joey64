@@ -171,6 +171,56 @@ class SpeechModelsTest {
     }
 
     @Test
+    fun aFreshCopyReplacesTheOldOne() {
+        val root = Files.createTempDirectory("vrudl").toFile()
+        try {
+            File(root, "en/conf").mkdirs()
+            File(root, "en/conf/model.conf").writeText("old")
+            File(root, "en/stale.txt").writeText("old")
+            File(root, "en/.ok").writeText("m.zip")
+            Server(modelZip, "range").use { s -> assertTrue(SpeechModels.fetchFresh(root, s.url, model(), { _, _ -> }, { true })) }
+            assertEquals("conf", File(root, "en/conf/model.conf").readText())
+            assertFalse(File(root, "en/stale.txt").exists())
+            assertTrue(File(root, "en/.ok").isFile)
+            assertFalse(File(root, "fresh").exists())
+            assertFalse(File(root, "en.old").exists())
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
+    fun aStoppedFreshCopyKeepsTheOldOne() {
+        val root = Files.createTempDirectory("vrudl").toFile()
+        try {
+            File(root, "en/conf").mkdirs()
+            File(root, "en/conf/model.conf").writeText("old")
+            File(root, "en/.ok").writeText("m.zip")
+            var reads = 0
+            Server(modelZip, "range").use { s -> assertFalse(SpeechModels.fetchFresh(root, s.url, model(), { _, _ -> }, { reads++ < 1 })) }
+            assertEquals("old", File(root, "en/conf/model.conf").readText())
+            assertTrue(File(root, "en/.ok").isFile)
+            assertTrue(File(root, "fresh/en.zip.part").length() > 0)
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
+    fun removeTakesTheModelAndItsParts() {
+        val root = Files.createTempDirectory("vrudl").toFile()
+        try {
+            File(root, "en/conf").mkdirs()
+            File(root, "en/conf/model.conf").writeText("old")
+            File(root, "en/.ok").writeText("m.zip")
+            File(root, "en.zip.part").writeText("p")
+            File(root, "fresh").mkdirs(); File(root, "fresh/en.zip.part").writeText("p")
+            File(root, "ja").mkdirs(); File(root, "ja/.ok").writeText("j.zip")
+            SpeechModels.removeFrom(root, model())
+            assertFalse(File(root, "en").exists())
+            assertFalse(File(root, "en.zip.part").exists())
+            assertFalse(File(root, "fresh/en.zip.part").exists())
+            assertTrue(File(root, "ja/.ok").isFile)   // another language's model stays
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
     fun stoppingKeepsThePart() {
         val root = Files.createTempDirectory("vrudl").toFile()
         try {

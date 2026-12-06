@@ -1171,6 +1171,66 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         _needsVoice.value = null
     }
 
+    /**
+     * Options › Speech model's download (approved spoff mockup 2026-12-06, shots 2 and 4): today's download card, in the
+     * options' place, for [model]; [fresh] = Download again (the old copy stays until the new one is whole). No game
+     * starts: done, the card goes back to the options.
+     */
+    data class SpeechDownload(
+        val model: com.joeysretro.joey64.voice.SpeechModels.Model, val fresh: Boolean,
+        val phase: NeedsVoice.Phase = NeedsVoice.Phase.Downloading, val done: Long = 0, val why: String? = null,
+    )
+    private val _speechDownload = MutableStateFlow<SpeechDownload?>(null)
+    val speechDownload: StateFlow<SpeechDownload?> = _speechDownload
+    private var speechJob: Job? = null
+
+    /** Download / Download again / Try again: [onDone] once the model is ready. */
+    fun speechModelDownload(m: com.joeysretro.joey64.voice.SpeechModels.Model, fresh: Boolean, onDone: () -> Unit) {
+        if (speechJob?.isActive == true) return
+        val app = getApplication<Application>()
+        val start = if (fresh) 0L else com.joeysretro.joey64.voice.SpeechModels.partBytes(app, m)
+        _speechDownload.value = SpeechDownload(m, fresh, done = start)
+        val before = speechJob   // cancelled, but maybe still checking or unpacking
+        speechJob = viewModelScope.launch {
+            before?.join()
+            val failed = withContext(Dispatchers.IO) {
+                try {
+                    val progress = { have: Long, _: Long ->
+                        _speechDownload.update { cur -> if (cur != null && cur.phase == NeedsVoice.Phase.Downloading) cur.copy(done = have) else cur }
+                    }
+                    if (fresh) com.joeysretro.joey64.voice.SpeechModels.downloadFresh(app, m, progress, { isActive })
+                    else com.joeysretro.joey64.voice.SpeechModels.download(app, m, progress, { isActive })
+                    null
+                } catch (e: com.joeysretro.joey64.voice.SpeechModels.Failed) {
+                    JLog.w(TAG, "${m.name} speech model: ${e.message}${e.cause?.let { " ($it)" } ?: ""}"); e.message
+                } catch (e: java.io.IOException) {
+                    JLog.e(TAG, "${m.name} speech model: $e"); "Couldn't save the speech model. Is the storage full?"
+                }
+            }
+            if (!isActive) return@launch
+            if (failed != null) _speechDownload.value = _speechDownload.value?.copy(phase = NeedsVoice.Phase.Failed, why = failed)
+            else { _speechDownload.value = null; onDone() }
+        }
+    }
+
+    /** Cancel or B on the download card: what came is kept for the next try. */
+    fun speechModelCancelled() {
+        speechJob?.cancel()
+        _speechDownload.value = null
+    }
+
+    /** Remove: the model and any kept part go (off the main thread, after any download of it has stopped). */
+    fun speechModelRemove(m: com.joeysretro.joey64.voice.SpeechModels.Model, onDone: () -> Unit) {
+        val before = speechJob
+        before?.cancel()
+        _speechDownload.value = null
+        viewModelScope.launch {
+            before?.join()
+            withContext(Dispatchers.IO) { com.joeysretro.joey64.voice.SpeechModels.remove(getApplication(), m) }
+            onDone()
+        }
+    }
+
     /** A game ready to go: started, unless it's a TV with no controller connected (then [needsController] asks for one). */
     private fun startNow(game: LibraryGame, intent: Intent, start: (Intent) -> Unit) {
         val app = getApplication<Application>()

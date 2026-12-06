@@ -99,6 +99,13 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
     val paksValue by produceState<String?>(null, game.id, saveName, paksOpen) {
         value = saveName?.let { n -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { paksLabel(context, n) } }
     }
+    // Speech model (approved spoff mockup 2026-12-06, shots 1-4): only in a game that listens, after Paks.
+    val speech = remember(game.id) { com.joeysretro.joey64.voice.SpeechModels.forCode(game.headerId)?.takeIf { it.md5 != null } }
+    var speechOpen by remember(game.id) { mutableStateOf(false) }
+    var speechBack by remember(game.id) { mutableStateOf(false) }
+    val speechReady by produceState<Boolean?>(null, game.id, speechOpen) {
+        value = speech?.let { m -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.joeysretro.joey64.voice.SpeechModels.ready(context, m) } }
+    }
     val details by produceState<GameDetails?>(null, game.id, version) { value = model.details(game) }
     val inDetails = popup == GamePopup.Details
     // Achievements only while signed in to RetroAchievements (approved: no signed-out state).
@@ -125,6 +132,10 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
         val n = saveName
         if (n == null) paksOpen = false
         else { PaksPopup(n, com.joeysretro.joey64.launcher.components.gameName(game.title)) { paksOpen = false; paksBack = true }; return }
+    }
+    if (speechOpen && speech != null) {
+        SpeechModelPopup(game.headerId, speech, speechReady == true, model) { speechOpen = false; speechBack = true }
+        return
     }
     if (naming) {
         NamePopup("New collection", "", "${com.joeysretro.joey64.launcher.components.gameName(game.title)} goes in it.", null, model, onDismiss = { naming = false; backToNew = true }) { name ->
@@ -164,7 +175,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
             else PopupTitle(com.joeysretro.joey64.launcher.components.gameName(game.title))
             when (popup) {
                 GamePopup.Options -> {
-                    JoeyOption("Play", modifier = Modifier.initialFocus(from == null && back == null && !paksBack)) { onPopup(null); onPlay() }
+                    JoeyOption("Play", modifier = Modifier.initialFocus(from == null && back == null && !paksBack && !speechBack)) { onPopup(null); onPlay() }
                     // Approved mockup 3: which copy this is, and the game's other copies.
                     versions?.let { v ->
                         val label = model.versionLabels(v).getOrNull(v.copies.indexOfFirst { it.id == game.id })?.ifEmpty { null }
@@ -183,7 +194,10 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
                         model.openGameSettings(game) { onPopup(null) }; model.openedFromOptions(game.id, "settings") }
                     // Approved paksmenu mockup 2026-11-17, screen 1: under Game settings; only once the game's file is known.
                     if (saveName != null) JoeyOption("Paks", modifier = Modifier.initialFocus(paksBack && from == null),
-                        value = (paksValue ?: "") + "  ›") { paksOpen = true }
+                        value = (paksValue ?: "") + "  ›") { paksOpen = true; speechBack = false }
+                    if (speech != null) JoeyOption("Speech model", modifier = Modifier.initialFocus(speechBack && from == null),
+                        value = when (speechReady) { true -> "${speech.name} · ${speech.mb} MB"; false -> "Not downloaded"; null -> "" } + "  ›") {
+                        speechOpen = true; paksBack = false }
                     com.joeysretro.joey64.launcher.components.PopupDivider()
                     JoeyOption("Cheats", modifier = at("cheats"), value = "›") { model.openCheats(game) { onPopup(null) }; model.openedFromOptions(game.id, "cheats") }
                     // no onPopup(null): see openCheats
