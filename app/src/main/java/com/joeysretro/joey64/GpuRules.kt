@@ -27,6 +27,17 @@ object GpuRules {
     private val MARKETING = mapOf("A12" to 613, "A32" to 740)
 
     /**
+     * Marketing names whose model is a tested one ([tested]) but which no test device of ours has (audit 0.2.13 S3):
+     * the A32 counts as a 740 for the per-game rules, but Auto's pick there isn't measured (report 774 ran only Turnip
+     * Gen8), so the start-up trial and the speed check still run on it.
+     */
+    private val UNTESTED_MARKETING = setOf("A32")
+
+    /** The marketing name in the Vulkan name ("A32" in "Adreno (TM) A32"), or null when it has a plain number. */
+    private fun marketingName(f: Family): String? =
+        Regex("""Adreno \(TM\) (\w+)""").find(f.name)?.groupValues?.get(1)?.takeIf { it.firstOrNull()?.isLetter() == true }
+
+    /**
      * vendorId: the Vulkan vendor (0x5143 Qualcomm, 0x13B5 Arm, 0 not known); vkName: the Vulkan device name; kgslModel:
      * /sys/class/kgsl/kgsl-3d0/gpu_model ("Adreno740v2"), when readable. The number in the Vulkan name wins, so the GPUs
      * already run keep what they had; kgsl, then the marketing names, only fill in a name without one.
@@ -291,9 +302,10 @@ object GpuRules {
      * (Adreno 740), Duo (722), Odin 3 and Odin 3 Portal (830), Retroid Pocket 5 (650), RG 55G1 (613; both since 2026-11-30,
      * Joey: "Yes, add both"), RG477M (Mali-G615), Flip and Pocket Block (Mali-G52).
      * The trial still steps down from a driver that doesn't load. A new test device's GPU joins once measured.
+     * Not the A32 (AYANEO Pocket S, Snapdragon G3x Gen 2): a 740 by its family, but none of ours ([UNTESTED_MARKETING]).
      */
     fun tested(f: Family): Boolean = when (f.vendor) {
-        Vendor.ADRENO -> f.model in setOf(740, 722, 830, 650, 613)
+        Vendor.ADRENO -> f.model in setOf(740, 722, 830, 650, 613) && marketingName(f) !in UNTESTED_MARKETING
         Vendor.MALI -> f.model in setOf(615, 52)
         Vendor.OTHER -> false
     }

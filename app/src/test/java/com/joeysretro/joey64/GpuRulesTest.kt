@@ -90,6 +90,16 @@ class GpuRulesTest {
             assertFalse(n, GpuRules.tested(GpuRules.family(adreno, n, null)))
         assertFalse(GpuRules.tested(GpuRules.family(arm, "Mali-G57 MC2", null)))
         assertFalse(GpuRules.tested(GpuRules.family(0x10DE, "Tegra", null)))
+        // audit 0.2.13 S3: the A32 (AYANEO Pocket S) is a 740 for the rules, but not one we test, so the trial runs there
+        for (n in listOf("Adreno (TM) A32", "Turnip Adreno (TM) A32")) {
+            val a32 = GpuRules.family(adreno, n, null)
+            assertEquals(n, 740, a32.model)
+            assertEquals(n, "adreno740", GpuRules.familyKey(a32))
+            assertFalse(n, GpuRules.tested(a32))
+        }
+        assertFalse(GpuRules.tested(GpuRules.family(adreno, "Adreno (TM) A32", "Adreno740v2")))
+        // the A12 (a 613 by its marketing name) stays tested
+        assertTrue(GpuRules.tested(GpuRules.family(adreno, "Adreno (TM) A12", null)))
     }
 
     @Test fun gameDriverRules() {
