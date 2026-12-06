@@ -66,18 +66,24 @@ fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, end: String? = nul
                 }
                 // [end]: a line on the right of the bar (the screenshot viewer's "Mario Tennis · Today, 9:14 pm · 1 of 8").
                 if (end != null) Box(Modifier.heightIn(min = s.hintRow), contentAlignment = Alignment.CenterEnd) {
-                    Text(end, style = JoeyTheme.type.hint, color = c.textSecondary, maxLines = 1, softWrap = false)
+                    Text(end, style = JoeyTheme.type.hint, color = c.textSecondary, maxLines = 1, softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             },
         ) { measurables, constraints ->
             val loose = constraints.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity)
-            val all = measurables.map { it.measure(loose) }
-            val endText = if (end != null) all.last() else null
-            val placeables = if (end != null) all.dropLast(1) else all
-            val room = constraints.maxWidth - (endText?.let { it.width + 18.dp.roundToPx() } ?: 0)
-            val shown = HintFit.fit(placeables.map { it.width }, room.coerceAtLeast(0), 18.dp.roundToPx(), 10.dp.roundToPx())
+            val hintMeasurables = if (end != null) measurables.dropLast(1) else measurables
+            val placeables = hintMeasurables.map { it.measure(loose) }
+            // The hints come first; [end] gets what's left and ends in "…" when it's longer (a long line, or a
+            // translation, was drawn over the hints: the library's tile line in en-XA, 2026-12-06). No room, no line.
+            val gapEnd = 18.dp.roundToPx()
+            val shown = HintFit.fit(placeables.map { it.width }, constraints.maxWidth, gapEnd, 10.dp.roundToPx())
+            val used = shown.indices.sumOf { placeables[it].width } + shown.gap * (shown.indices.size - 1).coerceAtLeast(0)
+            val left = constraints.maxWidth - used - (if (shown.indices.isEmpty()) 0 else gapEnd)
+            val endText = if (end != null && left >= 48.dp.roundToPx())
+                measurables.last().measure(constraints.copy(minWidth = 0, maxWidth = left)) else null
             // At least the bar's height; taller only if a font scale makes the words taller (review sheet L1).
-            val h = maxOf(constraints.minHeight, all.maxOfOrNull { it.height } ?: 0)
+            val h = maxOf(constraints.minHeight, placeables.maxOfOrNull { it.height } ?: 0, endText?.height ?: 0)
             layout(constraints.maxWidth, h) {
                 endText?.placeRelative(constraints.maxWidth - endText.width, (h - endText.height) / 2)
                 var x = 0
