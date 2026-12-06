@@ -1041,8 +1041,12 @@ void VkContext::present(bool newImage) {
 
     imageBarrier(cmd, dst, kColorRange, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                  0, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+    // DEV N64_CLEAR_BARS=1: with a picture to draw, the whole-image clear is left out; the bars are filled below
+    // (or nothing, when the Picture pass copies the whole window in).
+    static const bool barsOnly = [] { const char* e = getenv("N64_CLEAR_BARS"); return e && e[0] == '1'; }();
+    const bool clearBarsOnly = barsOnly && haveImage_ && imageW_ && imageH_ && !black_ && ensureBarsImage();
     VkClearColorValue black{};
-    vkCmdClearColorImage(cmd, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &kColorRange);
+    if (!clearBarsOnly) vkCmdClearColorImage(cmd, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &kColorRange);
 
     if (haveImage_ && imageW_ && imageH_ && !black_) {
         VkImage src = image_.create_info.image;
@@ -1105,6 +1109,7 @@ void VkContext::present(bool newImage) {
         bool look = Display::opts().lookOn(true) && picView && dstW > 0 && dstH > 0 &&
                     look_.prepare((uint32_t)winW, (uint32_t)winH);
         bool sampled = post || look || libra;
+        if (clearBarsOnly && !look) clearBars(cmd, dst, winW, winH, x, y, dstW, dstH);
         // librashader's descriptors say SHADER_READ_ONLY_OPTIMAL, so it gets that even from a GENERAL image.
         VkImageLayout blitLayout = libra ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
                                  : layout == VK_IMAGE_LAYOUT_GENERAL && !crop ? VK_IMAGE_LAYOUT_GENERAL
@@ -1611,6 +1616,9 @@ void VkContext::destroy() {
     destroyLibraImage();
     destroySharpImage();
     destroyCropImage();
+    if (barsImage_) vkDestroyImage(device_, barsImage_, nullptr);
+    if (barsMem_) vkFreeMemory(device_, barsMem_, nullptr);
+    barsImage_ = VK_NULL_HANDLE; barsMem_ = VK_NULL_HANDLE;
     destroySwapchain();
     if (surface_) vkDestroySurfaceKHR(instance_, surface_, nullptr);
     for (auto& f : frameFences_) if (f) { vkDestroyFence(device_, f, nullptr); f = VK_NULL_HANDLE; }
@@ -1817,6 +1825,61 @@ bool VkContext::ensureCropImage(uint32_t w, uint32_t h, VkFormat format) {
     cropW_ = w; cropH_ = h; cropFormat_ = format;
     LOGI("vulkan: crop edges %ux%u", w, h);
     return true;
+}
+
+bool VkContext::ensureBarsImage() {
+    if (barsImage_) return true;
+    VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    ci.imageType = VK_IMAGE_TYPE_2D; ci.format = VK_FORMAT_R8G8B8A8_UNORM; ci.extent = {8, 8, 1};
+    ci.mipLevels = 1; ci.arrayLayers = 1; ci.samples = VK_SAMPLE_COUNT_1_BIT; ci.tiling = VK_IMAGE_TILING_OPTIMAL;
+    ci.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    ci.sharingMode = VK_SHARING_MODE_EXCLUSIVE; ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    if (vkCreateImage(device_, &ci, nullptr, &barsImage_) != VK_SUCCESS) { barsImage_ = VK_NULL_HANDLE; return false; }
+    VkPhysicalDeviceMemoryProperties mp;
+    vkGetPhysicalDeviceMemoryProperties(gpu_, &mp);
+    VkMemoryRequirements req;
+    vkGetImageMemoryRequirements(device_, barsImage_, &req);
+    uint32_t type = UINT32_MAX;
+    for (uint32_t t = 0; t < mp.memoryTypeCount && type == UINT32_MAX; ++t)
+        if ((req.memoryTypeBits & (1u << t)) && (mp.memoryTypes[t].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) type = t;
+    VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    mai.allocationSize = req.size; mai.memoryTypeIndex = type;
+    if (type == UINT32_MAX || vkAllocateMemory(device_, &mai, nullptr, &barsMem_) != VK_SUCCESS) {
+        vkDestroyImage(device_, barsImage_, nullptr); barsImage_ = VK_NULL_HANDLE; barsMem_ = VK_NULL_HANDLE;
+        LOGE("vulkan: bars image memory failed: the whole image is cleared as before");
+        return false;
+    }
+    vkBindImageMemory(device_, barsImage_, barsMem_, 0);
+    LOGI("vulkan: N64_CLEAR_BARS: only the bars are cleared");
+    return true;
+}
+
+void VkContext::clearBars(VkCommandBuffer cmd, VkImage dst, int32_t winW, int32_t winH, int32_t x, int32_t y, int32_t w, int32_t h) {
+    // The 8x8 black source is cleared in this command buffer each time (64 pixels), so it needs no setup of its own.
+    VkImageSubresourceRange one{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    imageBarrier(cmd, barsImage_, one, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                 0, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+    VkClearColorValue black{};
+    vkCmdClearColorImage(cmd, barsImage_, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &one);
+    imageBarrier(cmd, barsImage_, one, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                 VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+    // The picture's rectangle, kept inside the window; an empty one leaves the whole window as one bar.
+    const int32_t x0 = std::max(0, std::min(x, winW)), y0 = std::max(0, std::min(y, winH));
+    const int32_t x1 = std::max(x0, std::min(x + std::max(w, 0), winW)), y1 = std::max(y0, std::min(y + std::max(h, 0), winH));
+    const int32_t r[4][4] = {{0, 0, winW, y0}, {0, y1, winW, winH}, {0, y0, x0, y1}, {x1, y0, winW, y1}};
+    VkImageBlit b[4]; uint32_t n = 0;
+    for (auto& q : r) {
+        if (q[2] <= q[0] || q[3] <= q[1]) continue;
+        VkImageBlit& bl = b[n++];
+        bl = VkImageBlit{};
+        bl.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        bl.srcOffsets[1] = {8, 8, 1};
+        bl.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        bl.dstOffsets[0] = {q[0], q[1], 0};
+        bl.dstOffsets[1] = {q[2], q[3], 1};
+    }
+    if (n) vkCmdBlitImage(cmd, barsImage_, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                          n, b, VK_FILTER_NEAREST);
 }
 
 void VkContext::destroyCropImage() {

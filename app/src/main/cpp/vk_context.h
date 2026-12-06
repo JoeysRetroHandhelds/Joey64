@@ -285,6 +285,12 @@ private:
     VkFormat cropFormat_ = VK_FORMAT_UNDEFINED;
     bool ensureCropImage(uint32_t w, uint32_t h, VkFormat format);
     void destroyCropImage();
+    // DEV N64_CLEAR_BARS=1 (azahar-rf deep dive idea 7, part 2): an 8x8 black image blitted into the bars around the
+    // picture, instead of clearing the whole swapchain image before every picture.
+    VkImage barsImage_ = VK_NULL_HANDLE;
+    VkDeviceMemory barsMem_ = VK_NULL_HANDLE;
+    bool ensureBarsImage();
+    void clearBars(VkCommandBuffer cmd, VkImage dst, int32_t winW, int32_t winH, int32_t x, int32_t y, int32_t w, int32_t h);
 
     // State handed over by the core for the next video_refresh.
     retro_vulkan_image image_{};
