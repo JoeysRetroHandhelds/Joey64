@@ -60,7 +60,8 @@ when a new one is out.
   Dezaemon DD), with disk saves.
 - **Talk to Pikachu.** Hey You, Pikachu! hears you through your device's microphone: hold Z and speak. The
   first time you play it, Joey64 downloads a 41 MB English speech model; after that it works offline, and what
-  you say never leaves your device.
+  you say never leaves your device. Densha de Go! 64 and Pikachu Genki de Chuu get a 50 MB Japanese model the
+  same way.
 - **Your progress is kept safe.** A recovery state is taken every few minutes and whenever the app goes to the
   background. If the app is ever closed or crashes mid-game, the library offers to carry on from there. On a
   crash, the game's own save is written to disk before the app closes. Saves are backed up automatically, and
@@ -160,6 +161,7 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
 ### Settings and data
 - Global or one game: Video, Emulation, Audio and Controls settings are set for every game (Global), then
   changed for a single game, which keeps only what you changed. Game settings shows and resets what a game has of its own, and copies it to another game.
+- Search with Y: type a few letters and jump straight to the row, in Settings, a game's settings and Controls.
 - Data folder: saves, states, screenshots, the cheats you turned on, save backups, BIOS files and a copy of your
   settings, in Joey64's own storage or any folder you pick, moved over for you. Box art and texture packs stay in
   Joey64's own storage.
