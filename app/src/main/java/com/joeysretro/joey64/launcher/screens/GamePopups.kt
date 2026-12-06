@@ -7,9 +7,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -241,7 +243,11 @@ private fun VersionsBody(v: com.joeysretro.joey64.launcher.library.LibraryArrang
 @Composable
 private fun DetailsBody(game: LibraryGame, d: GameDetails, model: LibraryModel, onCover: () -> Unit) {
     val c = JoeyTheme.colors
-    Row(Modifier.padding(horizontal = 10.dp).padding(top = 4.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+    // Box art beside the rows; on a narrow screen (portrait) above them, so the rows keep the whole width (portrait
+    // check 2026-12-05 on the PC emulator: beside the art every value was cut, "Last pl... Tod...").
+    BoxWithConstraints(Modifier.padding(horizontal = 10.dp).padding(top = 4.dp, bottom = 8.dp)) {
+    val stacked = maxWidth < 190.dp + 18.dp + 280.dp
+    val art: @Composable () -> Unit = {
         val (source, focused) = rememberFocusState()
         val shape = RoundedCornerShape(5.dp)
         val file = model.cover(game.copy(art = d.art))
@@ -256,7 +262,9 @@ private fun DetailsBody(game: LibraryGame, d: GameDetails, model: LibraryModel, 
             else if (file == null) Text(com.joeysretro.joey64.launcher.components.gameName(game.title), style = JoeyTheme.type.tile, color = c.textSecondary, textAlign = TextAlign.Center,
                 maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp))
         }
-        Column(Modifier.weight(1f)) {
+    }
+    val info: @Composable (Modifier) -> Unit = { m ->
+        Column(m) {
             val now = System.currentTimeMillis()
             val rows = listOf(
                 "Last played" to DetailsText.lastPlayed(d.lastPlayedAt, now, java.time.ZoneId.systemDefault()),
@@ -269,6 +277,9 @@ private fun DetailsBody(game: LibraryGame, d: GameDetails, model: LibraryModel, 
             for ((label, value) in rows) DetailRow(label, value)
             DetailRow("RA hash", d.md5, code = true)
         }
+    }
+    if (stacked) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { art(); info(Modifier.fillMaxWidth()) }
+    else Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { art(); info(Modifier.weight(1f)) }
     }
 }
 
