@@ -3,6 +3,7 @@ package com.joeysretro.joey64.launcher.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,6 +72,11 @@ fun ControllerTextField(
     onSubmit: (() -> Unit)? = null,
     /** GameShark codes (Add code): monospace, capitals, several lines; Enter starts a new line and B stops typing. */
     code: Boolean = false,
+    /**
+     * A password field's eye (issue #16, approved showpw mockup A, Joey 2026-12-06): drawn at the field's end, a tap
+     * shows or hides the password ([showPassword] is the caller's, so its Y press can do the same).
+     */
+    onToggleShow: (() -> Unit)? = null,
 ) {
     val c = JoeyTheme.colors
     var typing by remember { mutableStateOf(startTyping) }
@@ -194,6 +200,15 @@ fun ControllerTextField(
                         .clickable(interactionSource = boxSource, indication = null) { typing = true },
                 )
             }
+        }
+        if (isPassword && onToggleShow != null) {
+            androidx.compose.material3.Icon(
+                androidx.compose.ui.res.painterResource(if (showPassword) com.joeysretro.joey64.R.drawable.ic_eye_off else com.joeysretro.joey64.R.drawable.ic_eye),
+                contentDescription = if (showPassword) "Hide password" else "Show password",
+                tint = if (lit) c.accent else c.textDim,
+                modifier = Modifier.padding(start = 8.dp).size(18.dp)
+                    .clickable(interactionSource = null, indication = null) { onToggleShow() },
+            )
         }
         trailing?.invoke()
     }
