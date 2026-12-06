@@ -2175,6 +2175,23 @@ void runLoop() {
                      aw, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - now).count(), g_audio.fillMs());
             }
         }
+        // Dev (2026-12-06, queue 60 Hz lag ideas (b) / (4), DuckStation's pre-frame sleep): N64_FRAME_DELAY=<ms> sleeps
+        // that long after the frame's pacing and before it runs, so the game reads its input later and the picture still
+        // makes its slot; "auto" sleeps the refresh less the slowest of the last 60 frames' work less 3 ms (never more than
+        // 60% of the refresh). Off when unset; Vulkan, normal speed only. Not counted as the frame's work.
+        static DevEnv eDelay("N64_FRAME_DELAY");
+        static double delayWork[60] = {};
+        static int delayAt = 0;
+        const bool delayOn = g_vulkan && eDelay.get() && *eDelay.get() && !ff && !g_bench && !g_paused && !rewinding &&
+                             !slow && !catchUp;
+        auto frameDelayMs = [&]() -> double {
+            const char *v = eDelay.get();
+            if (strcmp(v, "auto") != 0) return std::clamp(atof(v), 0.0, 30.0);
+            const double period = g_vk.refreshNs() > 0 ? g_vk.refreshNs() / 1e6 : 1e3 / g_av.timing.fps;
+            double worst = 0;
+            for (double w : delayWork) worst = std::max(worst, w);
+            return std::clamp(period - worst - 3.0, 0.0, period * 0.6);
+        };
         // One retro_run, shown or not; the frame's time (acquire + run + present), or < 0 when the swapchain was rebuilt.
         auto runOne = [&](bool showIt) -> double {
             if (g_vulkan) {
@@ -2183,6 +2200,20 @@ void runLoop() {
                     hitch::unmeasured();
                     g_vk.takePacedMs(); // its pacing sleep isn't the next frame's
                     return -1;
+                }
+                double delayedMs = 0;
+                if (delayOn && showIt) {
+                    const double d = frameDelayMs();
+                    if (d > 0.05) {
+                        auto ds = std::chrono::steady_clock::now();
+                        { hitch::Span span(hitch::PACE); std::this_thread::sleep_for(std::chrono::microseconds((long long)(d * 1000))); }
+                        delayedMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ds).count();
+                    }
+                    static int64_t delayLogAt = 0;
+                    if (steadyMs() - delayLogAt >= 5000) {
+                        delayLogAt = steadyMs();
+                        LOGI("frame delay: %.1f ms before the frame (N64_FRAME_DELAY=%s)", delayedMs, eDelay.get());
+                    }
                 }
                 auto t1 = std::chrono::steady_clock::now();
                 const int presentsBefore = g_statPresents;
@@ -2250,7 +2281,8 @@ void runLoop() {
                 auto t2 = std::chrono::steady_clock::now();
                 g_statRunMs += std::chrono::duration<double, std::milli>(t2 - t1).count();
                 // Timed pacing sleeps in beginFrame: that wait isn't the frame's work (the graph, Frame, slow frames, workTotals).
-                double frameMs = std::chrono::duration<double, std::milli>(t2 - t0).count() - g_vk.takePacedMs();
+                double frameMs = std::chrono::duration<double, std::milli>(t2 - t0).count() - g_vk.takePacedMs() - delayedMs;
+                if (delayOn) { delayWork[delayAt] = std::max(frameMs, 0.0); delayAt = (delayAt + 1) % 60; }
                 return frameMs > 0 ? frameMs : 0.01;
             }
             auto t0 = std::chrono::steady_clock::now();
