@@ -279,8 +279,8 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     val setup = shown.players[player]
     val dev = remember(setup.device, pads) { PadDevices.deviceFor(setup.device) }
     val face = remember(dev) { faceFor(dev) }
-    // A built-in pad in its Xbox position: its face buttons named by its Xbox letters (issue #17); read each time, as a
-    // device setting flips it without the pad changing (Retroid Flip, RG477M).
+    // A built-in pad in its Xbox position: its face buttons named by its Xbox letters (issue #17). Read when the page draws,
+    // not watched: a flip in the device's settings (Retroid Flip, RG477M) shows at the next redraw (the toggle is cached 500 ms).
     val xbox = com.joeysretro.joey64.Controllers.xboxLetters(dev)
     // N64-shaped pads: their C buttons read "C ↑", not "R stick ↑" (5g option A, Joey 2026-11-28).
     val cn = remember(dev) { dev?.let { InputNames.cNames(PadDevices.layouts(it).firstOrNull()) } }
@@ -445,7 +445,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             val ctlInfo = when {
                 off -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp)
                 focused == "CHold" -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp,
-                    holdChoices(setup).map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it.on) }) { i ->
+                    holdChoices(setup, xbox).map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it.on) }) { i ->
                     if (i == HOLD_PRESS) popup = Popup.Remap(Target.CHold) else edit { editor.set(player, withHold(setup, HOLD_KEYS[i], face)) } }
                 focused == "Stick" -> StickSource.entries.let { all -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp,
                     all.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it == setup.stick) }) { i ->
@@ -477,18 +477,18 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     val hold = setup.cHold?.takeIf { key == CGROUP }
                     val value = when {
                         dpadIsStick -> "Moves the stick"
-                        hold != null && expanded -> "Hold " + InputNames.key(hold.code, null)
-                        hold != null -> holdSummary(setup)
+                        hold != null && expanded -> "Hold " + InputNames.key(hold.code, null, xbox)
+                        hold != null -> holdSummary(setup, xbox)
                         else -> InputNames.group(setup, dirs, cn) ?: "Split"
                     }
                     JoeyRow(label, value = value + if (expanded) "  ∨" else "  ›", enabled = !off && !dpadIsStick, sideways = true,
                         dot = dirs.any { it.name in changed } || (key == CGROUP && "CHold" in changed),
                         onFocused = { if (it) focused = key }) { if (!dpadIsStick) open = if (expanded) open - key else open + key }
                     if (expanded && key == CGROUP) JoeyRow("Hold for C buttons", Modifier.padding(start = 16.dp),
-                        value = (setup.cHold?.let { InputNames.key(it.code, null) } ?: "None") + "  ›", enabled = !off, sideways = true,
+                        value = (setup.cHold?.let { InputNames.key(it.code, null, xbox) } ?: "None") + "  ›", enabled = !off, sideways = true,
                         dot = "CHold" in changed, onFocused = { if (it) focused = "CHold" }) { if (!panel.enter()) popup = Popup.CHold }
                     if (expanded) for (b in dirs) BindingRow(b, arrow(b) + " " + b.label, setup, face, cn, xbox, off, b.name in changed, { focused = it }, indent = true,
-                        prefix = hold?.let { InputNames.key(it.code, null) + " + " } ?: "") {
+                        prefix = hold?.let { InputNames.key(it.code, null, xbox) + " + " } ?: "") {
                         onButton(b)
                     }
                 }
@@ -686,7 +686,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         Popup.Diagram -> JoeyDialog(onDismiss = close, hints = listOf(Hint("B", "Close")), width = 760.dp) {
             ControllerDiagram(player, deviceName(setup.device), setup, face, cn, xbox)
         }
-        Popup.CHold -> ChoicePopup("Hold for C buttons", "Hold it, then the face buttons press the C buttons.", holdChoices(setup), close) { i ->
+        Popup.CHold -> ChoicePopup("Hold for C buttons", "Hold it, then the face buttons press the C buttons.", holdChoices(setup, xbox), close) { i ->
             if (i == HOLD_PRESS) popup = Popup.Remap(Target.CHold) else { edit { editor.set(player, withHold(setup, HOLD_KEYS[i], face)) }; close() }
         }
         Popup.Tap -> TapToHoldPopup(player, setup.latch, { l -> edit { editor.set(player, setup.copy(latch = l)) } }, close)
@@ -776,7 +776,7 @@ private fun controlsRowHelp(row: String, setup: PlayerSetup, face: AutoMap.FaceC
         return buttonName(b) to "What presses the N64's ${buttonName(b)}: ${InputNames.list(setup.inputs(b), face, cn, xbox)}. " +
             if (wide) "A changes it to one button, ▶ adds more, X clears it." else "A opens the list, X clears it."
     }
-    val hold = setup.cHold?.let { InputNames.key(it.code, null) }
+    val hold = setup.cHold?.let { InputNames.key(it.code, null, xbox) }
     return when (row) {
         "Controller" -> "Controller" to (if (stickless && setup.device == DeviceChoice.BuiltIn)
             "Built in. This device has no sticks, so the D-pad moves the N64 stick" + (hold?.let { " and $it held gives the C buttons." } ?: ".")
@@ -875,24 +875,24 @@ internal fun deviceName(d: DeviceChoice) = when (d) {
 }
 
 /** C buttons' value with Hold for C buttons: "Hold R2 + A B X Y" (the C buttons' keys, by name). */
-private fun holdSummary(setup: PlayerSetup): String {
+private fun holdSummary(setup: PlayerSetup, xbox: Boolean): String {
     val hold = setup.cHold ?: return ""
     val keys = N64Button.C.map { setup.buttons[it] }
-    val names = if (keys.all { it is PadInput.Key }) keys.map { InputNames.key((it as PadInput.Key).code, null) }.sorted().joinToString(" ") else null
-    return "Hold " + InputNames.key(hold.code, null) + (names?.let { " + $it" } ?: "")
+    val names = if (keys.all { it is PadInput.Key }) keys.map { InputNames.key((it as PadInput.Key).code, null, xbox) }.sorted().joinToString(" ") else null
+    return "Hold " + InputNames.key(hold.code, null, xbox) + (names?.let { " + $it" } ?: "")
 }
 
 /** Hold for C buttons' choices, in order: R2, L2, Press a button…, None (approved stickless mockup 2026-11-13, screen 4). */
 private val HOLD_KEYS = listOf(KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_L2, null, null)
 private const val HOLD_PRESS = 2
 
-private fun holdChoices(setup: PlayerSetup): List<Choice> {
+private fun holdChoices(setup: PlayerSetup, xbox: Boolean): List<Choice> {
     val now = setup.cHold?.code
     fun detail(code: Int): String {
         val takers = N64Button.entries.filter { it !in N64Button.C && (setup.buttons[it] as? PadInput.Key)?.code == code }
         if (takers.isEmpty() || code == now) return "Not used by anything else" + if (code == AutoMap.C_HOLD) " (recommended)" else ""
         val who = takers.joinToString(" and ") { it.label }
-        return if (now != null) "$who moves to ${InputNames.key(now, null)}." else "Takes it from $who."
+        return if (now != null) "$who moves to ${InputNames.key(now, null, xbox)}." else "Takes it from $who."
     }
     return listOf(
         Choice("R2", detail(KeyEvent.KEYCODE_BUTTON_R2), now == KeyEvent.KEYCODE_BUTTON_R2),
@@ -1475,7 +1475,7 @@ private fun RemapPopup(target: Target, setup: PlayerSetup, editor: ControlsEdito
             }
         }
         Target.CHold -> Triple("Hold for C buttons", "Press the button to hold for the C buttons.",
-            setup.cHold?.let { "Keeps ${InputNames.key(it.code, null)} if you don't press anything." } ?: "Stays None if you don't press anything.")
+            setup.cHold?.let { "Keeps ${InputNames.key(it.code, null, xbox)} if you don't press anything." } ?: "Stays None if you don't press anything.")
         Target.HotkeyButton -> Triple("Hotkey button", "Press the button to hold for hotkeys.",
             "Keeps ${hotkeyKey(h.button)} if you don't press anything. The game won't see the button you pick, so choose one it doesn't need.")
         is Target.Hotkey -> {
