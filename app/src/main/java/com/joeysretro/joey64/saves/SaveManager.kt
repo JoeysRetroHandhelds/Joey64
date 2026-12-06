@@ -30,7 +30,8 @@ class SaveManager(private val context: Context, val saveName: String) {
     data class GameSave(val name: String, val size: Long, val modified: Long) {
         /** A 64DD disk's whole-disk save, or the cartridge's save RAM. */
         val isDisk get() = name.endsWith(".disk_save")
-        val label get() = if (isDisk) "Disk save" else "In-game save"
+        fun label(words: com.joeysretro.joey64.launcher.text.Words) =
+            words.get(if (isDisk) com.joeysretro.joey64.R.string.saves_page_label_disk else com.joeysretro.joey64.R.string.saves_page_label_in_game)
     }
 
     /** A backup of [of] (a [GameSave]'s name) in `backups/`, taken [at]. */
@@ -126,20 +127,20 @@ class SaveManager(private val context: Context, val saveName: String) {
         fun stateLabel(words: com.joeysretro.joey64.launcher.text.Words, slot: Int) = if (slot == RECOVERY) words.get(com.joeysretro.joey64.R.string.state_recovery) else StateSlots.label(words, slot)
 
         /** "290 KB", "1.1 MB", "64.9 MB". */
-        fun sizeLabel(bytes: Long): String = when {
-            bytes < 1024 -> "$bytes bytes"
-            bytes < 1024 * 1024 -> "${(bytes + 512) / 1024} KB"
-            else -> String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+        fun sizeLabel(words: com.joeysretro.joey64.launcher.text.Words, bytes: Long): String = when {
+            bytes < 1024 -> words.get(com.joeysretro.joey64.R.string.saves_page_size_bytes, bytes.toInt())
+            bytes < 1024 * 1024 -> words.get(com.joeysretro.joey64.R.string.saves_page_size_kb, ((bytes + 512) / 1024).toInt())
+            else -> words.get(com.joeysretro.joey64.R.string.saves_page_size_mb, String.format(java.util.Locale.US, "%.1f", bytes / (1024.0 * 1024.0)))
         }
 
         /** The empty slots in one line: "Slots 3-10 are empty", "Slots 2, 4-10 are empty", "Slot 10 is empty"; null when none are. */
-        fun emptySlots(used: Set<Int>): String? {
+        fun emptySlots(words: com.joeysretro.joey64.launcher.text.Words, used: Set<Int>): String? {
             val empty = (1..StateSlots.COUNT).filter { it !in used }
             if (empty.isEmpty()) return null
             val runs = mutableListOf<IntRange>()
             for (n in empty) if (runs.isNotEmpty() && runs.last().last == n - 1) runs[runs.lastIndex] = runs.last().first..n else runs += n..n
-            val text = runs.joinToString(", ") { if (it.first == it.last) "${it.first}" else "${it.first}-${it.last}" }
-            return if (empty.size == 1) "Slot $text is empty." else "Slots $text are empty."
+            val text = runs.joinToString(words.get(com.joeysretro.joey64.R.string.saves_page_slots_separator)) { if (it.first == it.last) "${it.first}" else "${it.first}-${it.last}" }
+            return words.plural(com.joeysretro.joey64.R.plurals.saves_page_empty_slots, empty.size, text)
         }
     }
 }

@@ -33,7 +33,7 @@ object NoSpace {
 
     /** The popup's text. [slot] names the state ("Slot 3", "Auto"); [own] is the game's own save, which is in [place] always. */
     fun text(words: Words, what: What, slot: String?, place: String, free: Long, need: Long): String {
-        val f = SaveManager.sizeLabel(free)
+        val f = SaveManager.sizeLabel(words, free)
         // "on the SD card" as drawn, "in internal storage", "on SanDisk SD card" for a named one. [place] is the storage's
         // name as placeOf / FolderNames give it.
         val on = when {
@@ -41,7 +41,7 @@ object NoSpace {
             place == INTERNAL -> words.get(R.string.ingame_nospace_in_internal)
             else -> words.get(R.string.ingame_nospace_on, place)
         }
-        val n = SaveManager.sizeLabel(need)
+        val n = SaveManager.sizeLabel(words, need)
         return when (what) {
             What.State -> words.get(R.string.ingame_nospace_state, slot ?: words.get(R.string.ingame_nospace_the_state), on, f, n)
             What.Screenshot -> words.get(R.string.ingame_nospace_screenshot, on, f, n)

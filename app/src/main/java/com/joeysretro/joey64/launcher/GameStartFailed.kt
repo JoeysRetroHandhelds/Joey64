@@ -25,10 +25,10 @@ object GameStartFailed {
         NetHostClosed }
 
     /** Why a game didn't start, for its Details' What happened line. */
-    enum class Why(val text: String) {
-        Unreadable("Joey64 couldn't read an N64 game in the file."),
-        Refused("The emulator couldn't load it."),
-        Stopped("The emulator stopped while loading it."),
+    enum class Why(@androidx.annotation.StringRes val text: Int) {
+        Unreadable(com.joeysretro.joey64.R.string.problem_why_unreadable),
+        Refused(com.joeysretro.joey64.R.string.problem_why_refused),
+        Stopped(com.joeysretro.joey64.R.string.problem_why_stopped),
     }
     class Failed(val need: Need, val intent: Intent, val why: Why? = null)
 

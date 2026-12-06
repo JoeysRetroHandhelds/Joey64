@@ -3124,7 +3124,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 else views.filter { it.savedAt != null }.maxByOrNull { it.savedAt!! }?.slot ?: currentSlot()
             // The window's undo row (approved undomenu2 mockup 2026-11-23): only with something to undo; no Undo load
             // state in Hardcore (its window is locked there anyway).
-            val undo = if (save) st.undoSavePending()?.let { u -> slotName(u.slot) + " · " + (u.savedAt?.let { slotDate(it) } ?: getString(R.string.ingame_undo_row_empty)) }
+            val undo = if (save) st.undoSavePending()?.let { u -> slotName(u.slot) + getString(R.string.common_separator) + (u.savedAt?.let { slotDate(it) } ?: getString(R.string.ingame_undo_row_empty)) }
                 else if (com.joeysretro.joey64.achievements.RaHardcore.on()) null
                 else st.undoLoadSlot()?.let { getString(R.string.ingame_undo_row_before, slotName(it).lowercase()) }
             // The slot the undo is about: the header names it while the undo row has focus (Joey 2026-11-29: "Yes, fix it").
@@ -4392,7 +4392,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val text = when (parts.size) {
             0 -> ""
             1 -> com.joeysretro.joey64.controls.heldLine(com.joeysretro.joey64.launcher.text.ContextWords(this), parts[0].second)
-            else -> getString(R.string.ingame_held_many, parts.joinToString(" · ") { (p, held) ->
+            else -> getString(R.string.ingame_held_many, parts.joinToString(getString(R.string.common_separator)) { (p, held) ->
                 getString(R.string.ingame_held_player, p + 1, com.joeysretro.joey64.controls.latchLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), held)) })
         }
         if (text == heldShown) return

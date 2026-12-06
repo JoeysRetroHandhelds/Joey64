@@ -114,7 +114,10 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
         ControlBus.push(handler)
         onDispose { ControlBus.pop(handler) }
     }
-    LaunchedEffect(Unit) { onHints(listOf(Hint("A", "View"), Hint("Start", "Options"), Hint("B", "Back"))) }
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
+    fun w(id: Int, vararg args: Any) = words.get(id, *args)
+    // Keyed on the words: the hints follow a language change.
+    LaunchedEffect(words) { onHints(listOf(Hint("A", w(R.string.hint_view)), Hint("Start", w(R.string.hint_options)), Hint("B", w(R.string.hint_back)))) }
     // After each read (a delete changes the grid): land on the page again, not the rail.
     LaunchedEffect(l) { if (l != null) landing?.arm() }
     // Nothing left (the last one deleted): back to the library.
@@ -131,13 +134,12 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
     }
 
     val now = System.currentTimeMillis()
-    val words = com.joeysretro.joey64.launcher.text.rememberWords()
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
         if (tabs != null) {
-            PageHeader("Saves") { InfoChip(com.joeysretro.joey64.launcher.components.gameName(g.game.title), R.drawable.ic_device_floppy) }
+            PageHeader(w(R.string.saves_page_title)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(g.game.title), R.drawable.ic_device_floppy) }
             tabs()
             Spacer(Modifier.height(12.dp))
-        } else PageHeader("Screenshots") { InfoChip("${com.joeysretro.joey64.launcher.components.gameName(g.game.title)} · ${l?.size ?: 0}", R.drawable.ic_camera) }
+        } else PageHeader(w(R.string.shots_title)) { InfoChip(w(R.string.shots_chip, com.joeysretro.joey64.launcher.components.gameName(g.game.title), l?.size ?: 0), R.drawable.ic_camera) }
         if (l == null || l.isEmpty()) return@Column
         // As many across as fit, like the covers: tiles at least 180 dp wide.
         // Each picture's size in pixels, read with its tile: the description line shows it once it's in.
@@ -164,7 +166,7 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
                             runCatching { tileFocus.requestFocus() }
                             popup = ShotPopup.Options(shot)
                         }) { viewing = i }
-                        .semantics { contentDescription = "Screenshot, " + SlotDates.withTime(words, shot.takenAt, now) }) {
+                        .semantics { contentDescription = w(R.string.shots_tile_spoken, SlotDates.withTime(words, shot.takenAt, now)) }) {
                         picture?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                     }
                     Text(SlotDates.withTime(words, shot.takenAt, now), style = JoeyTheme.type.thumbLabel, color = c.textSecondary,
@@ -174,8 +176,9 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
         }
         l.getOrNull(at)?.let { shot ->
             Spacer(Modifier.height(6.dp))
-            val px = sizes[shot.name]?.let { (w, h) -> "$w x $h · " } ?: ""
-            DescriptionLine(SlotDates.withTime(words, shot.takenAt, now), px + SaveManager.sizeLabel(shot.size))
+            val size = SaveManager.sizeLabel(words, shot.size)
+            DescriptionLine(SlotDates.withTime(words, shot.takenAt, now),
+                sizes[shot.name]?.let { (pw, ph) -> w(R.string.shots_pixels_size, pw, ph, size) } ?: size)
         }
     }
 
@@ -186,19 +189,19 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
     }
     when (val p = popup) {
         null -> {}
-        is ShotPopup.Options -> JoeyDialog(onDismiss = { popup = null }, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 330.dp) {
+        is ShotPopup.Options -> JoeyDialog(onDismiss = { popup = null }, hints = listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_close))), width = 330.dp) {
             Column {
-                PopupTitle("Screenshot", SlotDates.withTime(words, p.shot.takenAt, now))
-                JoeyOption("Share", Modifier.initialFocus(!p.fromDelete), value = "›") { share(p.shot) }
-                JoeyOption("Delete", Modifier.initialFocus(p.fromDelete)) { popup = ShotPopup.Delete(p.shot) }
+                PopupTitle(w(R.string.shots_options_title), SlotDates.withTime(words, p.shot.takenAt, now))
+                JoeyOption(w(R.string.shots_share), Modifier.initialFocus(!p.fromDelete), value = "›") { share(p.shot) }
+                JoeyOption(w(R.string.shots_delete), Modifier.initialFocus(p.fromDelete)) { popup = ShotPopup.Delete(p.shot) }
             }
         }
         is ShotPopup.Delete -> JoeyDialog(onDismiss = { popup = ShotPopup.Options(p.shot, fromDelete = true) },
-            hints = listOf(Hint("A", "Select"), Hint("B", "Back")), width = 330.dp) {
+            hints = listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_back))), width = 330.dp) {
             Column {
-                PopupTitle("Delete this screenshot?")
-                JoeyOption("Keep it", Modifier.initialFocus()) { popup = ShotPopup.Options(p.shot, fromDelete = true) }
-                JoeyOption("Delete") {
+                PopupTitle(w(R.string.shots_delete_title))
+                JoeyOption(w(R.string.shots_keep_it), Modifier.initialFocus()) { popup = ShotPopup.Options(p.shot, fromDelete = true) }
+                JoeyOption(w(R.string.shots_delete)) {
                     popup = null
                     scope.launch {
                         withContext(Dispatchers.IO) { shots.delete(p.shot.name) }
@@ -224,8 +227,8 @@ private fun ShotViewer(g: SavesGame, shots: GameScreenshots, shot: GameScreensho
     val move by rememberUpdatedState(onMove) // the swipe's handler outlives a recomposition
     val options by rememberUpdatedState(onOptions)
     JoeyDialog(onDismiss = onClose, fullScreen = true, onOptions = onOptions,
-        hints = listOf(Hint("◀ ▶", "Previous, next"), Hint("Start", "Share, delete"), Hint("B", "Back")),
-        hintEnd = "${g.game.title.substringBefore(" (").ifBlank { g.game.title }} · ${SlotDates.withTime(words, shot.takenAt, now)} · ${index + 1} of $count") {
+        hints = listOf(Hint("◀ ▶", words.get(R.string.hint_previous_next)), Hint("Start", words.get(R.string.hint_share_delete)), Hint("B", words.get(R.string.hint_back))),
+        hintEnd = words.get(R.string.shots_viewer_end, g.game.title.substringBefore(" (").ifBlank { g.game.title }, SlotDates.withTime(words, shot.takenAt, now), index + 1, count)) {
         Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(focus).focusable()
             // Touch: a swipe moves to the next or previous picture (code audit 3, p8 L3; only the keys did).
             // A long press: Share and Delete, as Start (review sheet M30).

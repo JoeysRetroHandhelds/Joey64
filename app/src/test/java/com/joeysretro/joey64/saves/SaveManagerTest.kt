@@ -8,16 +8,29 @@ import org.junit.Test
 
 /** The Saves and Screenshots pages' pure parts (approved mockup 2026-11-08). */
 class SaveManagerTest {
-    @Test fun emptyAll() = assertEquals("Slots 1-10 are empty.", SaveManager.emptySlots(emptySet()))
-    @Test fun emptyRun() = assertEquals("Slots 3-10 are empty.", SaveManager.emptySlots(setOf(0, 1, 2)))
-    @Test fun emptyGaps() = assertEquals("Slots 2, 4-10 are empty.", SaveManager.emptySlots(setOf(1, 3, 11)))
-    @Test fun emptyOne() = assertEquals("Slot 10 is empty.", SaveManager.emptySlots((1..9).toSet()))
-    @Test fun emptyNone() = assertNull(SaveManager.emptySlots((1..10).toSet() + SaveManager.RECOVERY))
+    private val W = com.joeysretro.joey64.TestWords
+
+    @Test fun saveLabels() {
+        assertEquals("In-game save", SaveManager.GameSave("Mario Tennis (USA).srm", 0, 0).label(W))
+        assertEquals("Disk save", SaveManager.GameSave("SimCity 64 (Japan).ndd.disk_save", 0, 0).label(W))
+    }
+
+    @Test fun emptyAll() = assertEquals("Slots 1-10 are empty.", SaveManager.emptySlots(W, emptySet()))
+    @Test fun emptyRun() = assertEquals("Slots 3-10 are empty.", SaveManager.emptySlots(W, setOf(0, 1, 2)))
+    @Test fun emptyGaps() = assertEquals("Slots 2, 4-10 are empty.", SaveManager.emptySlots(W, setOf(1, 3, 11)))
+    @Test fun emptyOne() = assertEquals("Slot 10 is empty.", SaveManager.emptySlots(W, (1..9).toSet()))
+    @Test fun emptyNone() = assertNull(SaveManager.emptySlots(W, (1..10).toSet() + SaveManager.RECOVERY))
+
+    // Spaces kept as they were drawn (quoted in strings.xml).
+    @Test fun spacedWords() {
+        assertEquals("3  ›", W.get(com.joeysretro.joey64.R.string.saves_page_restore_count, 3))
+        assertEquals(" · ", W.get(com.joeysretro.joey64.R.string.common_separator))
+    }
 
     @Test fun sizes() {
-        assertEquals("300 bytes", SaveManager.sizeLabel(300))
-        assertEquals("290 KB", SaveManager.sizeLabel(296_960))
-        assertEquals("1.1 MB", SaveManager.sizeLabel(1_153_434))
+        assertEquals("300 bytes", SaveManager.sizeLabel(W, 300))
+        assertEquals("290 KB", SaveManager.sizeLabel(W, 296_960))
+        assertEquals("1.1 MB", SaveManager.sizeLabel(W, 1_153_434))
     }
 
     @Test fun backupEndings() {

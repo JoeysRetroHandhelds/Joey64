@@ -69,6 +69,8 @@
     <string name="common_ok">OK</string>
     <string name="common_on">On</string>
     <string name="common_off">Off</string>
+    <!-- Between the parts of a shown line ("Slot 3 · Today, 9:12 pm"). -->
+    <string name="common_separator">" · "</string>
 
     <!-- The top bar (rail) and each place's help. -->
     <string name="rail_library">Library</string>
@@ -3636,5 +3638,131 @@
     <!-- %1$s when (slot_date_*). -->
     <string name="ach_lb_hardcore_when">Hardcore · %1$s</string>
     <string name="ach_lb_you_when">You · %1$s</string>
+
+    <!-- Hint row words of the Saves and Screenshots pages. -->
+    <string name="hint_view">View</string>
+    <string name="hint_restore">Restore</string>
+    <!-- The screenshot viewer's ◀ ▶ and Start. -->
+    <string name="hint_previous_next">Previous, next</string>
+    <string name="hint_share_delete">Share, delete</string>
+
+    <!-- Problem screens over the library (ProblemPopups.kt): a game that didn't start. -->
+    <!-- %1$s the game. -->
+    <string name="problem_start_title">%1$s won\'t start</string>
+    <string name="problem_start_damaged">The file looks damaged: it doesn\'t match any known copy of the game. Copying it again usually fixes this.</string>
+    <string name="problem_start_couldnt">Joey64 couldn\'t start it.</string>
+    <!-- Under the reason: %1$s the file, %2$s its folders ("N64 › Hacks"). -->
+    <string name="problem_start_where">%1$s · %2$s</string>
+    <string name="problem_start_details">Details</string>
+    <string name="problem_why_title">Why it didn\'t start</string>
+    <string name="problem_why_file">File</string>
+    <string name="problem_why_folder">Folder</string>
+    <string name="problem_why_size">Size</string>
+    <string name="problem_why_md5">MD5</string>
+    <string name="problem_why_what_happened">What happened</string>
+    <string name="problem_why_unreadable">Joey64 couldn\'t read an N64 game in the file.</string>
+    <string name="problem_why_refused">The emulator couldn\'t load it.</string>
+    <string name="problem_why_stopped">The emulator stopped while loading it.</string>
+    <!-- A ROM folder that can't be reached. -->
+    <string name="problem_lost_title">Can\'t reach your ROMs folder</string>
+    <!-- %1$s the folder, shown bold. -->
+    <string name="problem_lost_text">Android stopped letting Joey64 open &lt;b&gt;%1$s&lt;/b&gt;. If the SD card was taken out, put it back. Games from that folder are greyed out until then.</string>
+    <string name="problem_lost_try_again">Try again</string>
+    <string name="problem_lost_choose_again">Choose the folder again</string>
+    <string name="problem_lost_not_now">Not now</string>
+
+    <!-- A game's Saves page (SavesScreen.kt, SaveManager) and its Saves | Screenshots tabs (SavesTabs.kt). -->
+    <string name="saves_page_title">Saves</string>
+    <string name="saves_page_tab_saves">Saves</string>
+    <string name="saves_page_tab_screenshots">Screenshots</string>
+    <string name="saves_page_tab_screenshots_none">Screenshots · None</string>
+    <string name="saves_page_in_game_save">In-game save</string>
+    <!-- What a save file is, when a game has two (a 64DD disk game). -->
+    <string name="saves_page_label_in_game">In-game save</string>
+    <string name="saves_page_label_disk">Disk save</string>
+    <string name="saves_page_back_up_now">Back up now</string>
+    <string name="saves_page_restore">Restore a backup</string>
+    <!-- Restore a backup's value: %1$d backups. -->
+    <string name="saves_page_restore_count">"%1$d  ›"</string>
+    <string name="saves_page_delete_save">Delete save</string>
+    <string name="saves_page_states">Save states</string>
+    <!-- The empty slots in one line; %1$s the slots ("3-10", "2, 4-10"), joined by saves_page_slots_separator. -->
+    <plurals name="saves_page_empty_slots">
+        <item quantity="one">Slot %1$s is empty.</item>
+        <item quantity="other">Slots %1$s are empty.</item>
+    </plurals>
+    <string name="saves_page_slots_separator">", "</string>
+    <!-- File sizes: "300 bytes", "290 KB", "1.1 MB". -->
+    <string name="saves_page_size_bytes">%1$d bytes</string>
+    <string name="saves_page_size_kb">%1$d KB</string>
+    <string name="saves_page_size_mb">%1$s MB</string>
+    <!-- %1$s the size, %2$s when (slot_date_*). -->
+    <string name="saves_page_size_when">%1$s · %2$s</string>
+    <!-- A game with two saves: %1$s which (saves_page_label_*), %2$s the size, %3$s when. -->
+    <string name="saves_page_labelled_size_when">%1$s: %2$s · %3$s</string>
+    <!-- %1$s the game. -->
+    <string name="saves_page_none_yet">None yet: %1$s hasn\'t saved.</string>
+    <string name="saves_page_last_backup">Last backup: %1$s</string>
+    <!-- The description line: %1$s the game. -->
+    <string name="saves_page_back_up_help">A copy of %1$s\'s save in the backups folder.</string>
+    <string name="saves_page_back_up_help_none">%1$s has no save to back up yet.</string>
+    <string name="saves_page_restore_help_none">%1$s has no backups yet.</string>
+    <!-- %1$s the game, %2$d backups. -->
+    <plurals name="saves_page_restore_help_no_save">
+        <item quantity="one">%1$s has no save now. A puts one of its %2$d backups back.</item>
+        <item quantity="other">%1$s has no save now. A puts one of its %2$d backups back.</item>
+    </plurals>
+    <plurals name="saves_page_restore_help">
+        <item quantity="one">Puts one of its %1$d backups back. Today\'s save is backed up first.</item>
+        <item quantity="other">Puts one of its %1$d backups back. Today\'s save is backed up first.</item>
+    </plurals>
+    <string name="saves_page_delete_help">Deletes %1$s\'s save. A backup is kept first. Save states aren\'t touched.</string>
+    <string name="saves_page_delete_help_none">%1$s has no save to delete.</string>
+    <string name="saves_page_recovery_help">Saved while playing, in case Joey64 closed. A plays from here or deletes it.</string>
+    <string name="saves_page_auto_help">Saved when the game was quit. A plays from here or deletes it.</string>
+    <string name="saves_page_slot_help">A save state: the game exactly as it was. A plays from here or deletes it.</string>
+    <!-- Back up now's pop-up. -->
+    <string name="saves_page_toast">Saves</string>
+    <string name="saves_page_backed_up">Backed up</string>
+    <string name="saves_page_already_backed_up">Already backed up</string>
+    <!-- %1$s the game, %2$s when. -->
+    <string name="saves_page_backed_up_line">%1$s · %2$s</string>
+    <string name="saves_page_same_as_backup">Same as the backup from %1$s</string>
+    <!-- An action that didn't work: the pop-up's title, then "<game> · <what stayed>". -->
+    <string name="saves_page_cant_back_up">Couldn\'t back up</string>
+    <string name="saves_page_cant_restore">Couldn\'t restore</string>
+    <string name="saves_page_cant_delete_save">Couldn\'t delete the save</string>
+    <string name="saves_page_cant_delete_state">Couldn\'t delete the save state</string>
+    <string name="saves_page_save_as_it_was">%1$s · its save is as it was</string>
+    <string name="saves_page_still_there">%1$s · it\'s still there</string>
+    <!-- Restore a backup's popup. -->
+    <string name="saves_page_restore_sub">Today\'s save is backed up first.</string>
+    <!-- %1$s the game. -->
+    <string name="saves_page_delete_save_title">Delete %1$s\'s save?</string>
+    <string name="saves_page_delete_save_sub">Your in-game progress goes. Save states aren\'t touched. A backup is kept first, so Restore a backup can bring it back.</string>
+    <string name="saves_page_keep_it">Keep it</string>
+    <string name="saves_page_delete">Delete</string>
+    <string name="saves_page_play_from_here">Play from here</string>
+    <string name="saves_page_play_from_here_detail">Starts the game from this save state.</string>
+    <!-- %1$s the state ("Slot 3"), %2$s when. -->
+    <string name="saves_page_state_when">%1$s · %2$s</string>
+    <string name="saves_page_delete_state_title">Delete %1$s?</string>
+    <string name="saves_page_delete_state_sub">The save state and its picture go. This can\'t be undone.</string>
+
+    <!-- A game's Screenshots page (ScreenshotsScreen.kt). -->
+    <string name="shots_title">Screenshots</string>
+    <!-- The header chip: %1$s the game, %2$d screenshots. -->
+    <string name="shots_chip">%1$s · %2$d</string>
+    <!-- TalkBack: %1$s when it was taken. -->
+    <string name="shots_tile_spoken">Screenshot, %1$s</string>
+    <!-- %1$d x %2$d the picture's size in pixels, %3$s the file's size. -->
+    <string name="shots_pixels_size">%1$d x %2$d · %3$s</string>
+    <string name="shots_options_title">Screenshot</string>
+    <string name="shots_share">Share</string>
+    <string name="shots_delete">Delete</string>
+    <string name="shots_delete_title">Delete this screenshot?</string>
+    <string name="shots_keep_it">Keep it</string>
+    <!-- The viewer's bar: %1$s the game, %2$s when, %3$d of %4$d. -->
+    <string name="shots_viewer_end">%1$s · %2$s · %3$d of %4$d</string>
 
 </resources>

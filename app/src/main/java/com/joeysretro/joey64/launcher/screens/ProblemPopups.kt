@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -38,9 +37,12 @@ internal fun StartFailedPopup(model: LibraryModel) {
     val f = model.startFailed.collectAsStateWithLifecycle().value ?: return
     var details by remember(f) { mutableStateOf(false) }
     val c = JoeyTheme.colors
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
+    fun w(id: Int, vararg args: Any) = words.get(id, *args)
     JoeyDialog(
         onDismiss = { model.startFailedSeen() },
-        hints = if (details) listOf(Hint("A", "OK"), Hint("B", "Back")) else listOf(Hint("A", "Select"), Hint("B", "Close")),
+        hints = if (details) listOf(Hint("A", w(R.string.hint_ok)), Hint("B", w(R.string.hint_back)))
+            else listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_close))),
         interceptBack = { if (details) { details = false; true } else false },
         width = 470.dp,
     ) {
@@ -48,27 +50,27 @@ internal fun StartFailedPopup(model: LibraryModel) {
         key(details) { Column {
             LandAgain()
             if (!details) {
-                val where = (listOf(f.file) + listOfNotNull(f.folders.joinToString(" › ").ifEmpty { null })).joinToString(" · ")
-                PopupTitle("${com.joeysretro.joey64.launcher.components.gameName(f.game.title)} won't start",
-                    (if (f.damaged) "The file looks damaged: it doesn't match any known copy of the game. Copying it again usually fixes this."
-                    else "Joey64 couldn't start it.") + "\n" + where)
-                JoeyOption("OK", Modifier.initialFocus()) { model.startFailedSeen() }
-                JoeyOption("Details") { details = true }
+                val folders = f.folders.joinToString(" › ")
+                val where = if (folders.isEmpty()) f.file else w(R.string.problem_start_where, f.file, folders)
+                PopupTitle(w(R.string.problem_start_title, com.joeysretro.joey64.launcher.components.gameName(f.game.title)),
+                    w(if (f.damaged) R.string.problem_start_damaged else R.string.problem_start_couldnt) + "\n" + where)
+                JoeyOption(w(R.string.common_ok), Modifier.initialFocus()) { model.startFailedSeen() }
+                JoeyOption(w(R.string.problem_start_details)) { details = true }
             } else {
-                PopupTitle(com.joeysretro.joey64.launcher.components.gameName(f.game.title), "Why it didn't start")
+                PopupTitle(com.joeysretro.joey64.launcher.components.gameName(f.game.title), w(R.string.problem_why_title))
                 @Composable
                 fun Row(label: String, value: String, code: Boolean = false) =
                     InfoRow(label, value, labelColor = c.textDim, valueColor = c.text,
                         valueStyle = if (code) JoeyTheme.type.code else JoeyTheme.type.row,
                         // The reason and a long file name wrap rather than cut (code audit 4, E1-M4).
                         valueLines = if (code) 1 else 3)
-                Row("File", f.file)
+                Row(w(R.string.problem_why_file), f.file)
                 val folder = (listOfNotNull(f.place) + f.folders).joinToString(" › ")
-                if (folder.isNotEmpty()) Row("Folder", folder)
-                DetailsText.size(f.size, com.joeysretro.joey64.launcher.text.rememberWords()).takeIf { it.isNotEmpty() }?.let { Row("Size", it) }
-                Row("MD5", f.game.md5, code = true)
-                Row("What happened", f.why.text)
-                JoeyOption("OK", Modifier.initialFocus()) { model.startFailedSeen() }
+                if (folder.isNotEmpty()) Row(w(R.string.problem_why_folder), folder)
+                DetailsText.size(f.size, words).takeIf { it.isNotEmpty() }?.let { Row(w(R.string.problem_why_size), it) }
+                Row(w(R.string.problem_why_md5), f.game.md5, code = true)
+                Row(w(R.string.problem_why_what_happened), w(f.why.text))
+                JoeyOption(w(R.string.common_ok), Modifier.initialFocus()) { model.startFailedSeen() }
             }
         } }
     }
@@ -172,18 +174,17 @@ internal fun LostFolderPopup(model: LibraryModel) {
     val store = remember { com.joeysretro.joey64.launcher.settings.SettingsStore(context) }
     val folders = store.settings.collectAsStateWithLifecycle(initialValue = null).value?.romFolders.orEmpty().map { it.toUri() }
     val picker = rememberBiosPicker { uri -> uri?.let { model.lostChosen(it, folders) } }
-    JoeyDialog(onDismiss = { model.lostNotNow() }, hints = listOf(Hint("A", "Select"), Hint("B", "Not now")), width = 470.dp) {
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
+    fun w(id: Int, vararg args: Any) = words.get(id, *args)
+    JoeyDialog(onDismiss = { model.lostNotNow() }, hints = listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_not_now))), width = 470.dp) {
         key(ask) { Column {
             LandAgain()
-            PopupTitle("Can't reach your ROMs folder")
-            PromptText(buildAnnotatedString {
-                append("Android stopped letting Joey64 open ")
-                pushStyle(SpanStyle(fontWeight = FontWeight.Bold, color = JoeyTheme.colors.text)); append(ask.path); pop()
-                append(". If the SD card was taken out, put it back. Games from that folder are greyed out until then.")
-            })
-            JoeyOption("Try again", Modifier.initialFocus()) { model.lostTryAgain(folders) }
-            JoeyOption("Choose the folder again") { picker.launch(null) }
-            JoeyOption("Not now") { model.lostNotNow() }
+            PopupTitle(w(R.string.problem_lost_title))
+            PromptText(com.joeysretro.joey64.launcher.ingame.boldParts(w(R.string.problem_lost_text, ask.path),
+                SpanStyle(fontWeight = FontWeight.Bold, color = JoeyTheme.colors.text)))
+            JoeyOption(w(R.string.problem_lost_try_again), Modifier.initialFocus()) { model.lostTryAgain(folders) }
+            JoeyOption(w(R.string.problem_lost_choose_again)) { picker.launch(null) }
+            JoeyOption(w(R.string.problem_lost_not_now)) { model.lostNotNow() }
         } }
     }
 }
