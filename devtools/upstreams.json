@@ -50,6 +50,13 @@
       "branch": "main",
       "seen": "bf0f28746971fcb6341fac55c0d2d19f646a6e09",
       "why": "the reference for Joey64's own netplay server (protocol 17, read 2026-11-06); a protocol change means ours changes too"
+    },
+    {
+      "name": "mupen64plus-rsp-hle (upstream of the core's rsp-hle)",
+      "repo": "mupen64plus/mupen64plus-rsp-hle",
+      "branch": "master",
+      "seen": "4cdc3051efbae9cd615f5fea37c62e5ab15a1ded",
+      "why": "libretro's copy lags upstream; added 2026-12-05 after the ucode cache fix (21f8bc494, 2025-09-27) went unnoticed. Read to 4cdc305 2026-12-05: 21f8bc494 drafted as upstream PR 6 for libretro; 136215e971 HVQM chroma guard ported (core trial-compile); LoongArch, CI, CRLF commits nothing to take"
     }
   ]
 }
