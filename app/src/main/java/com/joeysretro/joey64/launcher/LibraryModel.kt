@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.launcher
 
 import com.joeysretro.joey64.launcher.storage.withChannel
+import com.joeysretro.joey64.launcher.storage.openChannel
 import com.joeysretro.joey64.launcher.library.ArchiveReader
 import com.joeysretro.joey64.JLog
 import android.app.Application
@@ -1699,7 +1700,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                         val input = app.contentResolver.openInputStream(f.uri) ?: return@submit false
                         val seven = input.buffered().use { s ->
                             if (ArchiveReader.kindOf(f.name, s) == ArchiveReader.Kind.SEVEN_Z) true
-                            else return@submit RomCheck.isN64(f.name, s)
+                            else return@submit RomCheck.isN64(f.name, s, { app.contentResolver.openChannel(f.uri) }, { app.contentResolver.openInputStream(f.uri) })
                         }
                         seven && app.contentResolver.withChannel(f.uri) { RomCheck.isN64In7z(it) }
                     } catch (e: Exception) { false }

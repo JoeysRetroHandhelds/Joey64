@@ -151,9 +151,6 @@ class ZipCompatTest {
         assertEquals(md5, ArchiveReader.firstInZipStream(ByteArrayInputStream(zip), { name, s -> RomReader.read(name, s) })!!.md5)
     }
 
-    @Test fun folderCheckDoesntTurnDeflate64Away() {
-        assertTrue(RomCheck.isN64("Deflate64 Test (USA).zip", ByteArrayInputStream(deflate64())))
-    }
     /** 0.2.13 audit M7: the one-time look again reads only the directory; only zips java.util.zip may have misread go on. */
     @Test fun theDirectorySaysWhichZipsToReadAgain() {
         fun missed(b: ByteArray) = ArchiveReader.javaZipMayHaveMissed(java.io.FileInputStream(fileOf(b)).channel)
@@ -168,4 +165,20 @@ class ZipCompatTest {
         org.junit.Assert.assertFalse("java.util.zip read it all", missed(plain))
     }
 
+    @Test fun folderCheckDoesntTurnDeflate64Away() {
+        val f = fileOf(deflate64())
+        assertTrue(RomCheck.isN64("Deflate64 Test (USA).zip", ByteArrayInputStream(deflate64()), channelOf(f), noStream))
+        assertTrue(RomCheck.isN64("Deflate64 Test (USA).zip", ByteArrayInputStream(deflate64()), null) { f.inputStream() })
+    }
+
+    /** 0.2.13 audit M9: a zip java.util.zip can't read counts as an N64 game only when one is found in it. */
+    @Test fun folderCheckLooksInsideAZipJavaCantRead() {
+        val rom = fileOf(storedWithDescriptor("Game.bin", rom()))
+        assertTrue(RomCheck.isN64("Game.zip", rom.inputStream(), channelOf(rom), noStream))
+        val other = fileOf(storedWithDescriptor("Pitfall.a26", ByteArray(4096) { (it * 13).toByte() }))
+        org.junit.Assert.assertFalse(RomCheck.isN64("Pitfall.zip", other.inputStream(), channelOf(other), noStream))
+        val cut = fileOf(other.readBytes().copyOf(2000))   // damaged: neither reader finds a ROM
+        org.junit.Assert.assertFalse(RomCheck.isN64("Cut.zip", cut.inputStream(), channelOf(cut)) { cut.inputStream() })
+        org.junit.Assert.assertFalse("nothing to look again with", RomCheck.isN64("Pitfall.zip", other.inputStream()))
+    }
 }
