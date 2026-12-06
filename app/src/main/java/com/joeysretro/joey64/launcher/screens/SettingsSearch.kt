@@ -28,6 +28,11 @@ class SearchRow(
     val video: ((VideoSettings) -> String)? = null,
     val emu: ((EmuSettings) -> String)? = null,
     val audio: ((AudioSettings) -> String)? = null,
+    /**
+     * The row's other names on screen: a game's Video row is "Texture pack", a PAL game's "50 fps" (release audit 0.2.13,
+     * S6). The jump lands on a row with any of them, and search finds them too.
+     */
+    val also: List<String> = emptyList(),
 )
 
 /** A result: the row, and where the words matched (in the label, or in [choice]). */
@@ -55,7 +60,7 @@ object SettingsSearch {
         v("Picture", "Aspect ratio", VideoKey.Aspect),
         SearchRow(SettingsTab.Video, "Picture", "Crop edges", listOf("Off", "Thin", "Normal", "Wide", "Widest", "Exact"), perGame = true),
         SearchRow(SettingsTab.Video, "Picture", "Widescreen", perGame = true),
-        SearchRow(SettingsTab.Video, "Picture", "60 fps", perGame = true),
+        SearchRow(SettingsTab.Video, "Picture", "60 fps", perGame = true, also = listOf("50 fps")),
         v("Picture", "Integer scaling", VideoKey.Integer),
         v("Picture", "Screen orientation", VideoKey.Orientation),
         v("Picture", "Fill the camera cutout", VideoKey.Cutout),
@@ -64,7 +69,7 @@ object SettingsSearch {
         SearchRow(SettingsTab.Video, "Look", "Sharpening", vk(VideoKey.Sharpen), perGame = true, video = { VideoChoices.label(VideoKey.Sharpen, it[VideoKey.Sharpen]) }),
         SearchRow(SettingsTab.Video, "Look", "Shader", listOf("Sharp pixels", "Smooth", "CRT light", "CRT heavy", "LCD grid", "NTSC composite",
             "Your presets", "Your own RetroArch preset"), perGame = true, video = { com.joeysretro.joey64.video.Picture.rowLabel(it, emptySet()) }),
-        SearchRow(SettingsTab.Video, "Look", "Texture packs", perGame = true),
+        SearchRow(SettingsTab.Video, "Look", "Texture packs", perGame = true, also = listOf("Texture pack")),
         SearchRow(SettingsTab.Video, "Look", "Sides of the picture", listOf("Blurred game", "Joey64 frame", "Your own image", "RetroArch overlay"), perGame = true,
             video = { com.joeysretro.joey64.video.Picture.sidesLabel(it, false) }),
         SearchRow(SettingsTab.Video, "Look", "Overlay", perGame = true, video = { com.joeysretro.joey64.video.Picture.overlayLabel(it) }),
@@ -187,6 +192,15 @@ object SettingsSearch {
                 continue
             }
             var best: SearchHit? = null
+            // Another name the row has on screen (a PAL game's "50 fps"): ranked as a name, shown as a choice line is.
+            for (name in row.also) {
+                val c = name.indexOf(q, ignoreCase = true)
+                if (c < 0) continue
+                val rank = if (c == 0 || name[c - 1] == ' ') 1 else 2
+                val score = row.tab.ordinal * 100_000 + rank * 1000 + i
+                if (best == null || score < best.rank) best = SearchHit(row, null, name, c until c + q.length, score)
+            }
+            if (best != null) { hits.add(best); continue }
             for (ch in row.choices) {
                 val c = ch.indexOf(q, ignoreCase = true)
                 if (c < 0) continue

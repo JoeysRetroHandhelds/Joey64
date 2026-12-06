@@ -214,7 +214,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     if (searching) SettingsSearchPopup(onDismiss = { searching = false }) { row ->
         searching = false
         JLog.i("Joey64Settings", "search: to ${row.tab.name} › ${row.label}")
-        seek.label = row.label
+        seek.seek(row.label, row.also)
         if (row.tab != tab) { cameFrom = tab; tab = row.tab }
     }
     when (gamesPopup) {

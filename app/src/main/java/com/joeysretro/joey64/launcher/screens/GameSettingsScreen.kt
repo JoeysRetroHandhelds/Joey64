@@ -193,7 +193,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
     }
     if (searching) SettingsSearchPopup(onDismiss = { searching = false }, gameSave = game.saveName) { row ->
         searching = false
-        seek.label = row.label
+        seek.seek(row.label, row.also)
         val part = when (row.tab) { SettingsTab.Emulation -> GamePart.Emulation; SettingsTab.Audio -> GamePart.Audio; else -> GamePart.Video }
         val now = view
         if (now !is GsView.Tabs || now.part != part) view = GsView.Tabs(part, null)

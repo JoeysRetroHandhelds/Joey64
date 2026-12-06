@@ -78,7 +78,8 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, onPick:
             if (hits.isNotEmpty()) PopupRows {
                 hits.forEachIndexed { i, h ->
                     val place = SettingsSearch.place(h.row)
-                    val detail = if (h.choice != null) "$place · choice ${h.choice}" else place
+                    // A match in one of the row's other names ([SearchRow.also]) shows that name, without "choice".
+                    val detail = when { h.choice == null -> place; h.choice in h.row.also -> "$place · ${h.choice}"; else -> "$place · choice ${h.choice}" }
                     val detailMatch = h.choiceMatch?.let { r -> val at = detail.length - h.choice!!.length; (r.first + at)..(r.last + at) }
                     JoeyRow(h.row.label,
                         (if (i == 0) Modifier.focusRequester(firstResult).focusProperties { up = field } else Modifier),
