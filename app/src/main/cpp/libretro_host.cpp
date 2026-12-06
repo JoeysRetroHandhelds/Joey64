@@ -1872,6 +1872,13 @@ void runLoop() {
     int ffShort = 0, ffWinFrames = 0;
     // A step down is judged once its settling second is over: [ffHoldsBefore] what the level before held.
     double ffHoldsBefore = 0; bool ffJudgeStep = false, ffStepsOff = false;
+    // ... and [ffReachedBefore] the speed it really reached. A GPU-bound level is held back by the GPU, not the frame
+    // work, so a step judged by the work alone looked "no faster" and went back up (Odin 2 Portal SM64 4x, 2026-12-06:
+    // 4x reached 1.7x, 2x reached 4.00x when kept, but was sent back to 4x in 3 of 4 tries).
+    double ffReachedBefore = 0;
+    // Windows the judging waited because the lower level reached less than the level before: it is still compiling
+    // pipelines after the rebuild (a first 2x: reached 1.03x against 4x's 1.74x, then 4.00x once settled).
+    int ffJudgeWaits = 0;
     int ffLate = 0, ffFrames = 0;
     int rewindTick = 0;
     bool rewindStepped = false;
@@ -2042,7 +2049,7 @@ void runLoop() {
             ffNext = std::chrono::steady_clock::now();
             // each fast-forward starts again from the chosen speed (even pacing, below)
             ffWorkEma = 0; ffPace = 0; ffLate = 0; ffFrames = 0; ffShort = 0; ffWinFrames = 0;
-            ffHoldsBefore = 0; ffJudgeStep = false; ffStepsOff = false;
+            ffHoldsBefore = 0; ffJudgeStep = false; ffStepsOff = false; ffReachedBefore = 0; ffJudgeWaits = 0;
             ffLastWake = ffStepAt = ffLogAt = ffNext;
         }
         if (ff) {
@@ -2077,12 +2084,17 @@ void runLoop() {
                 ffShort = (holds < want * 0.9 || reached < want * 0.9) ? ffShort + 1 : 0;
                 // The last step down, once settled: less than 10% more speed held means the GPU wasn't what held it
                 // back, so it goes back up and stays there for this fast-forward.
-                if (ffJudgeStep && ffShort >= 0) {
-                    ffJudgeStep = false;
-                    if (holds < ffHoldsBefore * 1.1) { ffStepUp(); ffStepsOff = true; ffShort = -2; workEma = 0; pace = want; }
+                if (ffJudgeStep && ffShort >= 0 && reached < ffReachedBefore && ffJudgeWaits < 4) {
+                    ffJudgeWaits++; ffShort = -1; workEma = 0;
+                    LOGI("fast-forward: %s reached %.2fx, less than %.2fx before: still settling, judged in 0.5 s", g_optionOverrides[kUpscaleKey].c_str(), reached, ffReachedBefore);
+                } else if (ffJudgeStep && ffShort >= 0) {
+                    ffJudgeStep = false; ffJudgeWaits = 0;
+                    LOGI("fast-forward: step judged: work holds %.2fx -> %.2fx, reached %.2fx -> %.2fx", ffHoldsBefore, holds, ffReachedBefore, reached);
+                    // Back up only when neither the work nor the speed reached got 10% better.
+                    if (holds < ffHoldsBefore * 1.1 && reached < ffReachedBefore * 1.1) { ffStepUp(); ffStepsOff = true; ffShort = -2; workEma = 0; pace = want; }
                 }
                 if (!ffStepsOff && ffShort >= 2 && ffStepDown()) {
-                    ffHoldsBefore = holds; ffJudgeStep = true;
+                    ffHoldsBefore = holds; ffReachedBefore = reached; ffJudgeStep = true;
                     ffShort = -2; // the renderer rebuilds: give the new level 1 s more before judging it
                     workEma = 0; pace = want; // not 0: this frame's sleep divides by it (review 2026-11-15)
                 }
