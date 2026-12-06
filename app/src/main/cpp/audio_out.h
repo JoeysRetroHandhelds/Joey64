@@ -75,6 +75,17 @@ private:
     bool paused_ = false;
     int srcRate_ = 0;
     int64_t retryNs_ = 0;     // when to try opening again after a failed reopen (0 = not failed)
+    // Low-latency streams that keep timing out (report 789, 2026-12-02: an Odin 3 on the system driver, Super Mario 64:
+    // AAUDIO_ERROR_TIMEOUT every ~2.2 s for the whole play, each reopen followed by up to a second of audio wait, 1-2 emu
+    // fps, then the session ended "gone"): after kPlainTimeouts timeouts within kPlainWindowNs the stream is opened in
+    // AAudio's plain mode (PERFORMANCE_MODE_NONE, shared: the mixer's normal path, more latency) for the rest of the play.
+    // N64_AUDIO_PLAIN=1 (dev) starts in it, =0 never falls back.
+    static constexpr int kPlainTimeouts = 3;
+    static constexpr int64_t kPlainWindowNs = 20000000000LL;
+    std::atomic<int> timeouts_{0};      // AAUDIO_ERROR_TIMEOUTs seen by onError (its own thread)
+    int timeoutsSeen_ = 0;              // how many of them the emulation thread has counted
+    int64_t timeoutTimes_[kPlainTimeouts] = {};
+    bool plain_ = false;
     // Stall watchdog (report 357, 2026-11-30: an Odin 3 Portal's shared stream sent AAUDIO_ERROR_TIMEOUT and its callbacks
     // stopped; only DISCONNECTED reopened, so every frame waited on a ring that never drained and Paper Mario ran at
     // 3-9 fps). The callback stamps cbNs_; waitForRoom reopens a playing stream with no callback for kStallNs.

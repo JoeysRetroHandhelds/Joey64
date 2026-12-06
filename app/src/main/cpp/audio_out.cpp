@@ -26,6 +26,9 @@ bool AudioOut::open(int srcRate) {
     if (stream_) { AAudioStream_requestStop(stream_); AAudioStream_close(stream_); stream_ = nullptr; }
     stalled_ = false;
     fed_.store(false, std::memory_order_relaxed);
+    { const char* pe = getenv("N64_AUDIO_PLAIN"); plain_ = pe && *pe == '1'; }
+    timeoutsSeen_ = timeouts_.load(std::memory_order_relaxed);
+    for (auto& t : timeoutTimes_) t = 0;
     srcRate_ = srcRate;
     paused_ = false;
     lost_ = false;
@@ -36,6 +39,7 @@ bool AudioOut::open(int srcRate) {
 void AudioOut::onError(AAudioStream*, void* user, aaudio_result_t error) {
     LOGE("audio: stream error %d (%s), reopening it", error, AAudio_convertResultToText(error));
     // Every error, not only DISCONNECTED: after AAUDIO_ERROR_TIMEOUT (report 357) the stream played nothing again.
+    if (error == AAUDIO_ERROR_TIMEOUT) static_cast<AudioOut*>(user)->timeouts_.fetch_add(1, std::memory_order_relaxed);
     static_cast<AudioOut*>(user)->lost_ = true;
 }
 
@@ -44,6 +48,18 @@ void AudioOut::reopenIfLost() {
     if (retryNs_ && nowNs() < retryNs_) return;
     std::lock_guard<std::mutex> lk(streamMutex_);
     lost_ = false;
+    // Timeouts since the last look: kPlainTimeouts of them within kPlainWindowNs move the play to the plain stream.
+    for (const int n = timeouts_.load(std::memory_order_relaxed); timeoutsSeen_ < n; ++timeoutsSeen_) {
+        const int64_t now = nowNs();
+        for (int i = 0; i + 1 < kPlainTimeouts; ++i) timeoutTimes_[i] = timeoutTimes_[i + 1];
+        timeoutTimes_[kPlainTimeouts - 1] = now;
+        const char* pe = getenv("N64_AUDIO_PLAIN");
+        if (!plain_ && !(pe && *pe == '0') && timeoutTimes_[0] && now - timeoutTimes_[0] <= kPlainWindowNs) {
+            plain_ = true;
+            LOGI("audio: %d stream timeouts in %.0f s: low latency off for this play (plain stream)", kPlainTimeouts,
+                 (now - timeoutTimes_[0]) / 1e9);
+        }
+    }
     if (stream_) { AAudioStream_requestStop(stream_); AAudioStream_close(stream_); stream_ = nullptr; }
     if (openStream()) {
         retryNs_ = 0;
@@ -61,7 +77,7 @@ bool AudioOut::openStream() {
     // No sample rate set: AAudio picks the device's native rate.
     AAudioStreamBuilder_setChannelCount(b, 2);
     AAudioStreamBuilder_setFormat(b, AAUDIO_FORMAT_PCM_FLOAT);
-    AAudioStreamBuilder_setPerformanceMode(b, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+    AAudioStreamBuilder_setPerformanceMode(b, plain_ ? AAUDIO_PERFORMANCE_MODE_NONE : AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
     // A game's sound, matching the audio focus MainActivity takes (Settings › Audio, Play alongside other apps).
     const char* usage = getenv("N64_AUDIO_USAGE");
     if (!usage || *usage != '0') {
@@ -71,7 +87,7 @@ bool AudioOut::openStream() {
     // Exclusive = AAudio's MMAP path where the device allows it, else AAudio falls back to shared (Flip).
     // Device latency: Duo 14-16 -> 10 ms, Odin 3 14 -> 9 ms. N64_AUDIO_EXCLUSIVE=0 turns it off.
     const char* excl = getenv("N64_AUDIO_EXCLUSIVE");
-    if (!excl || *excl != '0') AAudioStreamBuilder_setSharingMode(b, AAUDIO_SHARING_MODE_EXCLUSIVE);
+    if ((!excl || *excl != '0') && !plain_) AAudioStreamBuilder_setSharingMode(b, AAUDIO_SHARING_MODE_EXCLUSIVE);
     AAudioStreamBuilder_setDataCallback(b, &AudioOut::cb, this);
     AAudioStreamBuilder_setErrorCallback(b, &AudioOut::onError, this);
     aaudio_result_t res = AAudioStreamBuilder_openStream(b, &stream_);
