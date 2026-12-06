@@ -1099,7 +1099,7 @@ void VkContext::present(bool newImage) {
         // A new preset: the old chain goes once the frames in flight are done with it.
         if (libra_.stale()) { std::lock_guard<std::mutex> lk(queueMutex_); vkQueueWaitIdle(queue_); }
         bool libra = picView && dstW > 0 && dstH > 0 &&
-                     libra_.ready(instance_, gpu_, device_, queue_, gipa_, queueMutex_, kSyncFrames) &&
+                     libra_.ready(instance_, gpu_, device_, queue_, queueFamily_, gipa_, queueMutex_, kSyncFrames) &&
                      ensureLibraImage((uint32_t)dstW, (uint32_t)dstH);
         uint32_t postW = libra ? cropW : (uint32_t)dstW, postH = libra ? cropH : (uint32_t)dstH;
         bool post = (libra ? Display::opts().colourOn() : Display::opts().postOn()) && picView && dstW > 0 && dstH > 0 &&

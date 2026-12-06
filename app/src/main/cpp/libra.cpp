@@ -2,6 +2,7 @@
 #include "joeylog.h"
 #include "host_events.h"
 #include <EGL/egl.h>
+#include <chrono>
 #include <dlfcn.h>
 #include <cstdlib>
 #include <cstring>
@@ -18,7 +19,7 @@ namespace {
 #define LIBRA_FUNCS(X) X(libra_preset_create) X(libra_preset_free) X(libra_preset_set_param) X(libra_preset_get_param) \
     X(libra_preset_get_runtime_params) X(libra_preset_free_runtime_params) \
     X(libra_error_write) X(libra_error_free_string) X(libra_error_free) \
-    X(libra_vk_filter_chain_create) X(libra_vk_filter_chain_frame) X(libra_vk_filter_chain_free) X(libra_vk_filter_chain_set_param) \
+    X(libra_vk_filter_chain_create) X(libra_vk_filter_chain_create_deferred) X(libra_vk_filter_chain_frame) X(libra_vk_filter_chain_free) X(libra_vk_filter_chain_set_param) \
     X(libra_gl_filter_chain_create) X(libra_gl_filter_chain_frame) X(libra_gl_filter_chain_free) X(libra_gl_filter_chain_set_param)
 struct Api {
 #define DECL(f) PFN_##f f = nullptr;
@@ -153,9 +154,96 @@ bool Libra::params(const char* path, std::vector<ParamInfo>& out, std::string& e
 
 bool LibraVk::stale() const { return chain_ && (dead_ || Libra::setting().gen.load() != gen_); }
 
-namespace { constexpr int kFrameFails = 3; }
+struct LibraVkBuild {
+    std::mutex m;
+    bool done = false;
+    void* chain = nullptr; // made, its settings set, its upload finished on the GPU
+    std::string err, path;
+    uint32_t gen = 0, paramGen = 0;
+    long long ms = 0;
+};
 
-bool LibraVk::ready(VkInstance instance, VkPhysicalDevice gpu, VkDevice device, VkQueue queue,
+namespace {
+constexpr int kFrameFails = 3;
+
+/** The worker's part of LibraVk::ready: the preset read, the chain compiled, its upload submitted and waited for. */
+void buildVk(std::shared_ptr<LibraVkBuild> b, std::vector<std::pair<std::string, float>> params, VkInstance instance,
+             VkPhysicalDevice gpu, VkDevice device, VkQueue queue, uint32_t family, PFN_vkGetInstanceProcAddr gipa,
+             std::mutex* queueMutex, uint32_t framesInFlight) {
+    const auto t0 = std::chrono::steady_clock::now();
+    void* made = nullptr;
+    std::string err;
+    [&] {
+        libra_shader_preset_t preset = nullptr;
+        if (!loadPreset(b->path, params, &preset, err)) return;
+        auto gdpa = reinterpret_cast<PFN_vkGetDeviceProcAddr>(gipa(instance, "vkGetDeviceProcAddr"));
+        auto fn = [&](const char* n) { return gdpa ? gdpa(device, n) : nullptr; };
+        auto createPool = reinterpret_cast<PFN_vkCreateCommandPool>(fn("vkCreateCommandPool"));
+        auto destroyPool = reinterpret_cast<PFN_vkDestroyCommandPool>(fn("vkDestroyCommandPool"));
+        auto allocCmd = reinterpret_cast<PFN_vkAllocateCommandBuffers>(fn("vkAllocateCommandBuffers"));
+        auto beginCmd = reinterpret_cast<PFN_vkBeginCommandBuffer>(fn("vkBeginCommandBuffer"));
+        auto endCmd = reinterpret_cast<PFN_vkEndCommandBuffer>(fn("vkEndCommandBuffer"));
+        auto createFence = reinterpret_cast<PFN_vkCreateFence>(fn("vkCreateFence"));
+        auto destroyFence = reinterpret_cast<PFN_vkDestroyFence>(fn("vkDestroyFence"));
+        auto submit = reinterpret_cast<PFN_vkQueueSubmit>(fn("vkQueueSubmit"));
+        auto waitFences = reinterpret_cast<PFN_vkWaitForFences>(fn("vkWaitForFences"));
+        if (!createPool || !destroyPool || !allocCmd || !beginCmd || !endCmd || !createFence || !destroyFence || !submit || !waitFences) {
+            err = "the Vulkan driver is missing a function the set-up needs";
+            api()->libra_preset_free(&preset);
+            return;
+        }
+        VkCommandPoolCreateInfo pci{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+        pci.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
+        pci.queueFamilyIndex = family;
+        VkCommandPool pool = VK_NULL_HANDLE;
+        if (createPool(device, &pci, nullptr, &pool) != VK_SUCCESS) { err = "no command pool for its set-up"; api()->libra_preset_free(&preset); return; }
+        VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+        ai.commandPool = pool; ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; ai.commandBufferCount = 1;
+        VkCommandBuffer cmd = VK_NULL_HANDLE;
+        VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+        bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        if (allocCmd(device, &ai, &cmd) != VK_SUCCESS || beginCmd(cmd, &bi) != VK_SUCCESS) {
+            err = "no command buffer for its set-up"; destroyPool(device, pool, nullptr); api()->libra_preset_free(&preset); return;
+        }
+        libra_device_vk_t dev{gpu, instance, device, queue, gipa};
+        filter_chain_vk_opt_t opt{};
+        opt.version = LIBRASHADER_CURRENT_VERSION;
+        opt.frames_in_flight = framesInFlight;
+        libra_vk_filter_chain_t chain = nullptr;
+        // The slow part (every pass compiled to SPIR-V and its pipeline made) holds no lock; the preset is taken.
+        libra_error_t e = api()->libra_vk_filter_chain_create_deferred(&preset, dev, cmd, &opt, &chain);
+        endCmd(cmd);
+        if (e) { err = errText(e); destroyPool(device, pool, nullptr); return; }
+        VkFenceCreateInfo fci{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+        VkFence fence = VK_NULL_HANDLE;
+        VkResult r = createFence(device, &fci, nullptr, &fence);
+        if (r == VK_SUCCESS) {
+            VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+            si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
+            { std::lock_guard<std::mutex> lk(*queueMutex); r = submit(queue, 1, &si, fence); }
+            if (r == VK_SUCCESS) r = waitFences(device, 1, &fence, VK_TRUE, 10'000'000'000ull);
+            if (r == VK_SUCCESS || r == VK_ERROR_DEVICE_LOST) destroyFence(device, fence, nullptr);
+        }
+        if (r != VK_SUCCESS) {
+            // The GPU may still be reading the upload: the pool, the fence and the chain are left as they are
+            // (once, for a preset that is then marked as failed) rather than freed under it.
+            err = "its set-up didn't finish on the GPU (VkResult " + std::to_string((int)r) + ")";
+            return;
+        }
+        destroyPool(device, pool, nullptr);
+        for (auto& p : params) // see loadPreset: a setting the .slangp doesn't list only takes on the chain
+            if (libra_error_t pe = api()->libra_vk_filter_chain_set_param(&chain, p.first.c_str(), p.second))
+                LOGE("librashader: setting %s: %s", p.first.c_str(), errText(pe).c_str());
+        made = chain;
+    }();
+    if (!made && err.empty()) err = "it couldn't be made";
+    std::lock_guard<std::mutex> lk(b->m);
+    b->chain = made; b->err = err; b->done = true;
+    b->ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+}
+} // namespace
+
+bool LibraVk::ready(VkInstance instance, VkPhysicalDevice gpu, VkDevice device, VkQueue queue, uint32_t queueFamily,
                     PFN_vkGetInstanceProcAddr gipa, std::mutex& queueMutex, uint32_t framesInFlight) {
     auto& s = Libra::setting();
     uint32_t g = s.gen.load();
@@ -176,6 +264,24 @@ bool LibraVk::ready(VkInstance instance, VkPhysicalDevice gpu, VkDevice device, 
         setStatus(path_, deadWhy_);
         return false;
     }
+    if (build_) {
+        { std::lock_guard<std::mutex> lk(build_->m); if (!build_->done) return false; }
+        if (worker_.joinable()) worker_.join();
+        std::shared_ptr<LibraVkBuild> b = std::move(build_);
+        build_.reset();
+        if (b->gen != gen_) { // another preset was set while it was built: it never drew, so it can go at once
+            if (b->chain) { libra_vk_filter_chain_t c = static_cast<libra_vk_filter_chain_t>(b->chain); api()->libra_vk_filter_chain_free(&c); }
+        } else if (!b->chain) {
+            failed_ = true;
+            LOGE("librashader: vulkan chain for %s: %s", b->path.c_str(), b->err.c_str());
+            setStatus(b->path, b->err);
+            return false;
+        } else {
+            chain_ = b->chain; path_ = b->path; paramGen_ = b->paramGen; failed_ = false;
+            setStatus(path_, "ok");
+            LOGI("librashader: vulkan chain ready for %s (built in %lld ms on its own thread)", path_.c_str(), b->ms);
+        }
+    }
     if (chain_) {
         uint32_t pg = s.paramGen.load();
         if (pg != paramGen_) {
@@ -190,41 +296,12 @@ bool LibraVk::ready(VkInstance instance, VkPhysicalDevice gpu, VkDevice device, 
     if (failed_) return false;
     std::string path = Libra::presetPath();
     if (path.empty()) return false;
-    failed_ = true; // until made
-    paramGen_ = s.paramGen.load();
-    std::string err;
-    libra_shader_preset_t preset = nullptr;
-    const auto params = currentParams();
-    if (!loadPreset(path, params, &preset, err)) {
-        LOGE("librashader: %s: %s", path.c_str(), err.c_str());
-        setStatus(path, err);
-        return false;
-    }
-    libra_device_vk_t dev{gpu, instance, device, queue, gipa};
-    filter_chain_vk_opt_t opt{};
-    opt.version = LIBRASHADER_CURRENT_VERSION;
-    opt.frames_in_flight = framesInFlight;
-    libra_vk_filter_chain_t chain = nullptr;
-    libra_error_t e;
-    {
-        std::lock_guard<std::mutex> lk(queueMutex); // it uploads its look-up textures on this queue
-        e = api()->libra_vk_filter_chain_create(&preset, dev, &opt, &chain);
-    }
-    if (e) {
-        err = errText(e);
-        LOGE("librashader: vulkan chain for %s: %s", path.c_str(), err.c_str());
-        setStatus(path, err);
-        return false;
-    }
-    for (auto& p : params) // see loadPreset: a setting the .slangp doesn't list only takes on the chain
-        if (libra_error_t pe = api()->libra_vk_filter_chain_set_param(&chain, p.first.c_str(), p.second))
-            LOGE("librashader: setting %s: %s", p.first.c_str(), errText(pe).c_str());
-    chain_ = chain;
-    path_ = path;
-    failed_ = false;
-    setStatus(path, "ok");
-    LOGI("librashader: vulkan chain ready for %s", path.c_str());
-    return true;
+    auto b = std::make_shared<LibraVkBuild>();
+    b->path = path; b->gen = gen_; b->paramGen = s.paramGen.load();
+    build_ = b;
+    LOGI("librashader: building the vulkan chain for %s on its own thread", path.c_str());
+    worker_ = std::thread(buildVk, b, currentParams(), instance, gpu, device, queue, queueFamily, gipa, &queueMutex, framesInFlight);
+    return false;
 }
 
 void LibraVk::frame(VkCommandBuffer cmd, VkImage src, VkFormat srcFormat, uint32_t srcW, uint32_t srcH,
@@ -243,6 +320,11 @@ void LibraVk::frame(VkCommandBuffer cmd, VkImage src, VkFormat srcFormat, uint32
 }
 
 void LibraVk::destroy() {
+    if (worker_.joinable()) worker_.join(); // a build still running finishes first (it uses the device and queue)
+    if (build_) {
+        if (build_->chain && api()) { libra_vk_filter_chain_t c = static_cast<libra_vk_filter_chain_t>(build_->chain); api()->libra_vk_filter_chain_free(&c); }
+        build_.reset();
+    }
     if (chain_ && api()) {
         libra_vk_filter_chain_t chain = static_cast<libra_vk_filter_chain_t>(chain_);
         api()->libra_vk_filter_chain_free(&chain);

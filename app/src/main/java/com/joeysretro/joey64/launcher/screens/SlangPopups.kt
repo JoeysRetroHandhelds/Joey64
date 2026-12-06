@@ -213,8 +213,10 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
                     slangParams = if (fv == current) Slang.paramsOf(ctx.v[VideoKey.SlangParams]) else emptyMap()))
                     else PreviewSpec(ShaderSetup(emptyList()))
                 PicturePreview(spec, ctx.store, if (fv != null && err != null) "Shown with None" else fv?.let { Slang.name(it) }, 300.dp,
-                    Modifier.padding(top = 4.dp), stock = "slang", onSlangError = { v, e -> previewErr = v to e; store.fail(v, e); version++ },
-                    onSlangLoaded = { v -> if (v in failures) { store.loaded(v); version++ } })
+                    // Shader audit 2026-12-06 (7): the preview is librashader's GLES runtime, the game mostly its Vulkan one, so
+                    // the preview's answer is shown here only: it no longer marks the preset "Didn't load" in failed.json, nor
+                    // clears a mark the game wrote.
+                    Modifier.padding(top = 4.dp), stock = "slang", onSlangError = { v, e -> previewErr = v to e })
             }
             if (err != null) {
                 Text(err, style = JoeyTheme.type.small, color = JoeyTheme.colors.error, maxLines = 3,
