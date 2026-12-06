@@ -89,6 +89,12 @@ class SettingsSearchTest {
         assertTrue(SettingsSearch.search("latency", gameOnly = true, otherTabs = true).isNotEmpty())
     }
 
+    /** Release audit 0.2.13, M4: inside a row's choices Y is neither shown nor taken. */
+    @Test fun noSearchInsideChoices() {
+        assertTrue(insideChoices(listOf(Hint("A", "Pick"), Hint("◀", "Back to the list"), Hint("B", "Back"))))
+        assertTrue(!insideChoices(listOf(Hint("A", "Change"), Hint("B", "Back"))))
+    }
+
     @Test fun placeNamesTabAndSection() {
         val shader = SettingsSearch.rows.first { it.label == "Shader" }
         assertEquals("Video › Look", SettingsSearch.place(shader))
