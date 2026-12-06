@@ -129,6 +129,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onCreate(savedInstanceState)
         LogFiles.start(this, intent)
         Controllers.init(this)
+        // GammaOS Nano still holds the screens: nothing drawn here would show (Joey 2026-12-06, "Log it and close").
+        if (GammaOsNano.holdsScreens()) { JLog.w(TAG, GammaOsNano.WHY); finish(); return }
         if (gameLoaded && hasRom(intent)) { switching = true; afterLauncherSaved { if (!isDestroyed) switchGame() }; return }
         // A start with no ROM while a game is up (another app starting this exported screen bare): the setup below
         // would reload the core under the running game and end it with no quit save (code audit 4, A-H1, Thor). This

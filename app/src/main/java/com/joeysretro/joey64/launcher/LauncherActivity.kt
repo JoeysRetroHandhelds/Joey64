@@ -204,6 +204,8 @@ class LauncherActivity : ComponentActivity() {
         // The session log (files/logs) starts here when the app opens to the launcher, so first run, the
         // import and library reads are in what a tester sends, not only what happens once a game is up.
         LogFiles.start(this, intent)
+        // GammaOS Nano still holds the screens: nothing drawn here would show (Joey 2026-12-06, "Log it and close").
+        if (com.joeysretro.joey64.GammaOsNano.holdsScreens()) { com.joeysretro.joey64.JLog.w("Joey64", com.joeysretro.joey64.GammaOsNano.WHY); finish(); return }
         InputTrace.mark("library opened")
         // system broadcasts only (screen on / off, unlocked), so not exported
         val screenFilter = android.content.IntentFilter().apply {
