@@ -203,6 +203,8 @@ void vruAttach(void* coreHandle, const char* systemDir);
 void vruDetach();
 int vruMicAsks();
 void vruGameLoading();
+std::string vruStateWords();
+void vruStateLoaded(const uint8_t* data, size_t size);
 
 namespace {
 
@@ -1447,6 +1449,7 @@ struct StateRequest {
     unsigned w = 0, h = 0;
     std::vector<uint8_t> data;   // filled by a save, read by a load
     std::vector<uint8_t> achv;   // the achievements' progress with it (RetroArch's ACHV block)
+    std::vector<uint8_t> vru;    // the VRU game's word list with it (Joey64's "VRU " block; empty for other games)
     bool done = false, ok = false;
 };
 std::mutex g_stateMutex;
@@ -1492,7 +1495,11 @@ void serveStateRequest(bool ready, bool failEarly) {
         r->data.resize(n);
         r->ok = n > 0 && core.serialize(r->data.data(), n);
         if (!r->ok) r->data.clear();
-        else Cheevos::captureProgress(r->achv);
+        else {
+            Cheevos::captureProgress(r->achv);
+            const std::string w = vruStateWords();
+            r->vru.assign(w.begin(), w.end());
+        }
     } else if (Cheevos::hardcore()) {
         // RetroAchievements Hardcore: no state loads (the app turns them away first; a start from a state plays Casual).
         r->ok = false;
@@ -1509,6 +1516,7 @@ void serveStateRequest(bool ready, bool failEarly) {
         r->ok = core.unserialize(r->data.data(), r->data.size());
         // Achievements carry on from the progress saved with the state, or start over without one.
         if (r->ok) Cheevos::stateLoaded(r->achv.data(), r->achv.size());
+        if (r->ok && !r->vru.empty()) vruStateLoaded(r->vru.data(), r->vru.size());
         if (r->ok) g_rewind.clear(); // rewind starts over from the loaded moment
     }
     if (ready)
@@ -3737,14 +3745,18 @@ JNIEXPORT jboolean JNICALL JNI(stop)(JNIEnv*, jobject) {
 
 // The achievements' progress taken with this thread's last saveState (stateProgress hands it over).
 thread_local std::vector<uint8_t> t_stateProgress;
+// The VRU game's word list taken with this thread's last saveState (stateVru hands it over).
+thread_local std::vector<uint8_t> t_stateVru;
 
 // The core's state between frames (paused or not), or null if it couldn't be taken in [timeoutMs].
 JNIEXPORT jbyteArray JNICALL JNI(saveState)(JNIEnv* env, jobject, jint timeoutMs) {
     StateRequest req;
     req.save = true;
     t_stateProgress.clear();
+    t_stateVru.clear();
     if (!runStateRequest(req, timeoutMs) || !req.ok) return nullptr;
     t_stateProgress.swap(req.achv);
+    t_stateVru.swap(req.vru);
     jbyteArray out = env->NewByteArray((jsize)req.data.size());
     if (out) env->SetByteArrayRegion(out, 0, (jsize)req.data.size(), reinterpret_cast<const jbyte*>(req.data.data()));
     return out;
@@ -3784,7 +3796,15 @@ JNIEXPORT jbyteArray JNICALL JNI(stateProgress)(JNIEnv* env, jobject) {
     return out;
 }
 
-JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jint timeoutMs) {
+JNIEXPORT jbyteArray JNICALL JNI(stateVru)(JNIEnv* env, jobject) {
+    if (t_stateVru.empty()) return nullptr;
+    jbyteArray out = env->NewByteArray((jsize)t_stateVru.size());
+    if (out) env->SetByteArrayRegion(out, 0, (jsize)t_stateVru.size(), reinterpret_cast<const jbyte*>(t_stateVru.data()));
+    t_stateVru.clear();
+    return out;
+}
+
+JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jbyteArray vru, jint timeoutMs) {
     if (g_netplay) { LOGI("netplay: state load refused"); return JNI_FALSE; }
     StateRequest req;
     req.save = false;
@@ -3795,6 +3815,11 @@ JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data,
         jsize a = env->GetArrayLength(achv);
         req.achv.resize((size_t)a);
         env->GetByteArrayRegion(achv, 0, a, reinterpret_cast<jbyte*>(req.achv.data()));
+    }
+    if (vru) {
+        jsize a = env->GetArrayLength(vru);
+        req.vru.resize((size_t)a);
+        env->GetByteArrayRegion(vru, 0, a, reinterpret_cast<jbyte*>(req.vru.data()));
     }
     return runStateRequest(req, timeoutMs) && req.ok ? JNI_TRUE : JNI_FALSE;
 }

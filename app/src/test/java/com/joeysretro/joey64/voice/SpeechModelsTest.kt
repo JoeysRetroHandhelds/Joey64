@@ -8,7 +8,10 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.nio.file.Files
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -60,5 +63,121 @@ class SpeechModelsTest {
         } catch (e: SpeechModels.Failed) {
             assertTrue(e.message!!.contains("zip"))
         } finally { dir.parentFile?.let { File(it, "evil.txt").delete() }; dir.deleteRecursively() }
+    }
+
+    // ---- the download (VRU leftovers 2026-12-06): a local server stands in for joey64-data ----
+
+    private fun md5(b: ByteArray) = MessageDigest.getInstance("MD5").digest(b).joinToString("") { "%02x".format(it) }
+
+    /** A server for [body] at /m.zip; [mode]: "range" honours Range, "whole" ignores it, "416" refuses any Range. */
+    private class Server(val body: ByteArray, val mode: String) : AutoCloseable {
+        val ranges = java.util.Collections.synchronizedList(mutableListOf<String?>())
+        private val socket = ServerSocket(0, 4, InetAddress.getLoopbackAddress())
+        private val thread = Thread {
+            while (!socket.isClosed) {
+                val c = try { socket.accept() } catch (e: java.io.IOException) { break }
+                c.use { conn ->
+                    val reader = conn.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                    var range: String? = null
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        if (line.isEmpty()) break
+                        if (line.startsWith("Range:", ignoreCase = true)) range = line.substringAfter(':').trim()
+                    }
+                    ranges += range
+                    val from = range?.removePrefix("bytes=")?.removeSuffix("-")?.toIntOrNull()
+                    val out = conn.getOutputStream()
+                    fun send(code: String, from: Int) {
+                        out.write("HTTP/1.1 $code\r\nContent-Length: ${body.size - from}\r\nConnection: close\r\n\r\n".toByteArray())
+                        try { out.write(body, from, body.size - from); out.flush() } catch (e: java.io.IOException) {}
+                    }
+                    when {
+                        from != null && mode == "416" ->
+                            out.write("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                        from != null && mode == "range" -> send("206 Partial Content", from)
+                        else -> send("200 OK", 0)
+                    }
+                }
+            }
+        }.apply { isDaemon = true; start() }
+        val url get() = "http://127.0.0.1:${socket.localPort}/m.zip"
+        override fun close() { socket.close(); thread.join(2000) }
+    }
+
+    private val modelZip = zip("top/" to null, "top/am/final.mdl" to kotlin.random.Random(1).let { r -> String(CharArray(200_000) { ('a' + r.nextInt(26)) }) }, "top/conf/model.conf" to "conf")
+    private fun model(md5: String? = md5(modelZip)) = SpeechModels.Model("en", "Test", "m.zip", md5, modelZip.size.toLong())
+
+    @Test
+    fun downloadsChecksAndUnpacks() {
+        val root = Files.createTempDirectory("vrudl").toFile()
+        try {
+            Server(modelZip, "range").use { s ->
+                assertTrue(SpeechModels.fetch(root, s.url, model(), { _, _ -> }, { true }))
+                assertEquals(listOf<String?>(null), s.ranges)
+            }
+            assertEquals("conf", File(root, "en/conf/model.conf").readText())
+            assertTrue(File(root, "en/.ok").isFile)
+            assertFalse(File(root, "en.zip.part").exists())
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
+    fun resumesFromAKeptPart() {
+        val root = Files.createTempDirectory("vrudl").toFile()
+        try {
+            File(root, "en.zip.part").writeBytes(modelZip.copyOf(1000))
+            Server(modelZip, "range").use { s ->
+                assertTrue(SpeechModels.fetch(root, s.url, model(), { _, _ -> }, { true }))
+                assertEquals(listOf<String?>("bytes=1000-"), s.ranges)
+            }
+            assertTrue(File(root, "en/.ok").isFile)
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
+    fun aServerThatIgnoresRangeStartsAgain() {
+        val root = Files.createTempDirectory("vrudl").toFile()
+        try {
+            File(root, "en.zip.part").writeBytes(modelZip.copyOf(1000))
+            Server(modelZip, "whole").use { s -> assertTrue(SpeechModels.fetch(root, s.url, model(), { _, _ -> }, { true })) }
+            assertEquals("conf", File(root, "en/conf/model.conf").readText())
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
+    fun a416DropsThePart() {
+        val root = Files.createTempDirectory("vrudl").toFile()
+        try {
+            File(root, "en.zip.part").writeBytes(modelZip.copyOf(1000))
+            Server(modelZip, "416").use { s ->
+                try { SpeechModels.fetch(root, s.url, model(), { _, _ -> }, { true }); fail("a 416 went on") }
+                catch (e: SpeechModels.Failed) { assertTrue(e.message!!.contains("broke off")) }
+            }
+            assertFalse(File(root, "en.zip.part").exists())
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
+    fun aWrongMd5IsThrownAway() {
+        val root = Files.createTempDirectory("vrudl").toFile()
+        try {
+            Server(modelZip, "range").use { s ->
+                try { SpeechModels.fetch(root, s.url, model("0".repeat(32)), { _, _ -> }, { true }); fail("a wrong md5 was unpacked") }
+                catch (e: SpeechModels.Failed) { assertTrue(e.message!!.contains("came out wrong")) }
+            }
+            assertFalse(File(root, "en.zip.part").exists())
+            assertFalse(File(root, "en/.ok").exists())
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test
+    fun stoppingKeepsThePart() {
+        val root = Files.createTempDirectory("vrudl").toFile()
+        try {
+            var reads = 0
+            Server(modelZip, "range").use { s -> assertFalse(SpeechModels.fetch(root, s.url, model(), { _, _ -> }, { reads++ < 1 })) }
+            assertTrue(File(root, "en.zip.part").length() in 1 until modelZip.size)
+            assertFalse(File(root, "en/.ok").exists())
+        } finally { root.deleteRecursively() }
     }
 }

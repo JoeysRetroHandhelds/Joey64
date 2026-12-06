@@ -81,13 +81,22 @@ object SpeechModels {
     private val oneAtATime = Any()
 
     private fun downloadNow(context: Context, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) {
+        if (fetch(root(context), base(context) + m.file, m, progress, alive))
+            JLog.i(TAG, "${m.name} speech model: downloaded and unpacked to ${dir(context, m)}")
+    }
+
+    /**
+     * [downloadNow] without a Context (SpeechModelsTest runs it against a local server): downloads [url] into
+     * `<root>/<lang>.zip.part` from where a kept part stopped, checks size and md5, unpacks to `<root>/<lang>`. False
+     * when [alive] stopped it (the part is kept).
+     */
+    internal fun fetch(rootDir: File, url: String, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean): Boolean {
         val md5 = m.md5 ?: throw Failed("This speech model isn't available yet.")
-        val root = root(context).apply { mkdirs() }
+        val root = rootDir.apply { mkdirs() }
         val part = File(root, "${m.lang}.zip.part")
         var have = if (part.isFile) part.length() else 0L
         if (have > m.bytes) { part.delete(); have = 0 }
         if (have < m.bytes) {
-            val url = base(context) + m.file
             val c = try { URL(url).openConnection() as HttpURLConnection } catch (e: IOException) { throw Failed(NO_NET, e) }
             try {
                 c.connectTimeout = 15_000; c.readTimeout = 30_000
@@ -109,7 +118,7 @@ object SpeechModels {
                         val buf = ByteArray(64 * 1024)
                         var lastShown = 0L
                         while (true) {
-                            if (!alive()) return
+                            if (!alive()) return false
                             val n = try { input.read(buf) } catch (e: IOException) { throw Failed(NO_NET, e) }
                             if (n < 0) break
                             out.write(buf, 0, n)
@@ -127,7 +136,7 @@ object SpeechModels {
         }
         unpack(part, root, m)
         part.delete()
-        JLog.i(TAG, "${m.name} speech model: downloaded and unpacked to ${dir(context, m)}")
+        return true
     }
 
     /** Unzips [zip] into `<root>/<lang>`, without the zip's top folder (vosk-model-small-en-us-0.15/), then marks it `.ok`. */

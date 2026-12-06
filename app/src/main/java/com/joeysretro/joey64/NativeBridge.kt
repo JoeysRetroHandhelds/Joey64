@@ -250,6 +250,12 @@ object NativeBridge {
     external fun stateProgress(): ByteArray?
 
     /**
+     * A Voice Recognition Unit game's word list taken with this thread's last [saveState] (Joey64's "VRU " block in the
+     * state file), once; null when the game has sent none (every other game).
+     */
+    external fun stateVru(): ByteArray?
+
+    /**
      * The last frame the core drew, between frames (also while paused): 8 bytes of width and height
      * (little-endian u32), then top-down RGBA8 rows (Screenshots). Null if there's none yet.
      */
@@ -260,10 +266,11 @@ object NativeBridge {
 
     /**
      * Puts a state taken by [saveState] (or unwrapped from a RetroArch state) back, between frames,
-     * with the achievements' progress saved with it ([achv]; null: they start over).
+     * with the achievements' progress saved with it ([achv]; null: they start over) and a VRU game's word list
+     * ([vru]; null: the list stays as it is).
      * Right after [start] it waits until the core can take it (about half a second of boot).
      */
-    external fun loadState(data: ByteArray, achv: ByteArray?, timeoutMs: Int): Boolean
+    external fun loadState(data: ByteArray, achv: ByteArray?, vru: ByteArray?, timeoutMs: Int): Boolean
 
     /** Fast-forward: no vsync, capped at 4x; its sound follows setAudio (muted by default). */
     external fun setFastForward(on: Boolean)

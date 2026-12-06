@@ -26,18 +26,25 @@ object StateFormat {
     private const val RASTATE = "RASTATE"
     private const val RASTATE_VERSION = 1
     private const val MAX_STATE = 64L * 1024 * 1024
+    private const val VRU = "VRU "
 
-    /** A state file's parts: the core's data and the achievements' progress (null when it has none). */
-    class Parts(val mem: ByteArray, val achv: ByteArray?)
+    /**
+     * A state file's parts: the core's data, the achievements' progress and a Voice Recognition Unit game's word list
+     * (each null when it has none).
+     */
+    class Parts(val mem: ByteArray, val achv: ByteArray?, val vru: ByteArray? = null)
 
     /**
      * The core's [data] as a RetroArch state file: RASTATE with a MEM block, then an ACHV block when
-     * [achv] has any, RZIP-compressed when [compress].
+     * [achv] has any, then a "VRU " block when [vru] has any (Joey64's own, 2026-12-06: the words a Voice Recognition
+     * Unit game sent, which the core's state doesn't hold; RetroArch skips blocks it doesn't know), RZIP-compressed
+     * when [compress].
      */
-    fun wrap(data: ByteArray, achv: ByteArray? = null, compress: Boolean = true): ByteArray {
+    fun wrap(data: ByteArray, achv: ByteArray? = null, compress: Boolean = true, vru: ByteArray? = null): ByteArray {
         val aligned = (data.size + 7) and 7.inv()
         val achvAligned = achv?.takeIf { it.isNotEmpty() }?.let { 8 + ((it.size + 7) and 7.inv()) } ?: 0
-        val out = ByteArray(8 + 8 + aligned + achvAligned + 8)
+        val vruAligned = vru?.takeIf { it.isNotEmpty() }?.let { 8 + ((it.size + 7) and 7.inv()) } ?: 0
+        val out = ByteArray(8 + 8 + aligned + achvAligned + vruAligned + 8)
         RASTATE.toByteArray(Charsets.ISO_8859_1).copyInto(out, 0)
         out[7] = RASTATE_VERSION.toByte()
         block(out, 8, "MEM ", data.size)   // the exact size: some cores need it, RetroArch notes
@@ -47,6 +54,11 @@ object StateFormat {
             block(out, at, "ACHV", achv!!.size)
             achv.copyInto(out, at + 8)
             at += achvAligned
+        }
+        if (vruAligned > 0) {
+            block(out, at, VRU, vru!!.size)
+            vru.copyInto(out, at + 8)
+            at += vruAligned
         }
         block(out, at, "END ", 0)
         return if (compress) rzip(out) else out
@@ -66,6 +78,7 @@ object StateFormat {
         if (!startsWith(plain, RASTATE)) return plain.takeIf { it.isNotEmpty() }?.let { Parts(it, null) }
         var mem: ByteArray? = null
         var achv: ByteArray? = null
+        var vru: ByteArray? = null
         var at = 8
         while (at + 8 <= plain.size) {
             val tag = String(plain, at, 4, Charsets.ISO_8859_1)
@@ -74,11 +87,12 @@ object StateFormat {
             when (tag) {
                 "MEM " -> mem = plain.copyOfRange(at + 8, at + 8 + size.toInt())
                 "ACHV" -> achv = plain.copyOfRange(at + 8, at + 8 + size.toInt()).takeIf { it.isNotEmpty() }
+                VRU -> vru = plain.copyOfRange(at + 8, at + 8 + size.toInt()).takeIf { it.isNotEmpty() }
                 "END " -> break
             }
             at += 8 + ((size.toInt() + 7) and 7.inv())
         }
-        return mem?.let { Parts(it, achv) }
+        return mem?.let { Parts(it, achv, vru) }
     }
 
     private fun block(out: ByteArray, at: Int, tag: String, size: Int) {

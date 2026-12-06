@@ -66,7 +66,7 @@ class GameStates(
     // One of each, in memory, until the game closes. Undo load: where the game was just before the last
     // load by hand. Undo save: the slot's file, picture and date just before the last save wrote over it.
 
-    private class UndoLoad(val slot: Int, val mem: ByteArray, val achv: ByteArray?)
+    private class UndoLoad(val slot: Int, val mem: ByteArray, val achv: ByteArray?, val vru: ByteArray?)
     internal class UndoSave(val slot: Int, val state: ByteArray?, val picture: ByteArray?, val savedAt: Long?)
     @Volatile private var undoLoad: UndoLoad? = null
     @Volatile private var undoSave: UndoSave? = null
@@ -84,7 +84,7 @@ class GameStates(
     fun undoLoad(): Int? {
         val u = undoLoad ?: return null
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) { JLog.w(TAG, "undo load: refused, Hardcore"); return null }
-        val ok = NativeBridge.loadState(u.mem, u.achv, TIMEOUT_MS)
+        val ok = NativeBridge.loadState(u.mem, u.achv, u.vru, TIMEOUT_MS)
         if (!ok) { JLog.e(TAG, "undo load: FAILED"); return null }
         undoLoad = null
         JLog.i(TAG, "undo load: back to before ${StateSlots.label(u.slot)} was loaded")
@@ -132,7 +132,7 @@ class GameStates(
      * picture as the core drew it (made a PNG while the state is written, [write]).
      */
     class Shot internal constructor(internal val data: ByteArray, internal val achv: ByteArray?, internal val capture: ByteArray?,
-        internal val tookMs: Long)
+        internal val tookMs: Long, internal val vru: ByteArray? = null)
 
     // Only what must be the same moment happens here: the state and the frame it holds (~25 ms on the Thor). Undo's
     // copy of the slot and the picture's PNG moved to [write] (2026-11-14, Joey: "saving states takes too long": with
@@ -141,9 +141,10 @@ class GameStates(
         val t0 = SystemClock.elapsedRealtime()
         val data = NativeBridge.saveState(TIMEOUT_MS) ?: return null.also { JLog.e(TAG, "slot $slot: the core gave no state") }
         val achv = NativeBridge.stateProgress()
+        val vru = NativeBridge.stateVru()
         // The same moment's picture (the game is paused or between frames, so it's the frame the state holds).
         val capture = NativeBridge.captureFrame(2000)
-        return Shot(data, achv, capture, SystemClock.elapsedRealtime() - t0)
+        return Shot(data, achv, capture, SystemClock.elapsedRealtime() - t0, vru)
     }
 
     /**
@@ -180,7 +181,7 @@ class GameStates(
             pictureMs = SystemClock.elapsedRealtime() - p0
         }, "joey64-statepicture").apply { start() }
         return try {
-            val file = StateFormat.wrap(shot.data, shot.achv)
+            val file = StateFormat.wrap(shot.data, shot.achv, vru = shot.vru)
             val packMs = SystemClock.elapsedRealtime() - t1 - readMs
             failedNeed = file.size.toLong() + (shot.capture?.size ?: 0) / 8
             writeWhole(name, file)
@@ -289,7 +290,7 @@ class GameStates(
             val png = shot.capture?.let { FramePicture.encodePng(it, PICTURE_MAX_WIDTH) }
             synchronized(viewLock(saveName)) {
                 (!earlierLeft || QuitStage.pushOlder(stagedDir, olderDir, k - 1)) &&
-                    QuitStage.write(stagedDir, shot.data, shot.achv, png, System.currentTimeMillis(), k)
+                    QuitStage.write(stagedDir, shot.data, shot.achv, png, System.currentTimeMillis(), k, shot.vru)
             }.also { if (it) JLog.i(TAG, "quit save of $saveName staged: ${shot.data.size} bytes, picture ${png?.size ?: 0}; " +
                     "taking it ${shot.tookMs} ms, then ${SystemClock.elapsedRealtime() - t0} ms" + if (earlierLeft) "; an earlier one waits behind it" else "") }
         }
@@ -340,7 +341,7 @@ class GameStates(
         val name = StateSlots.fileName(saveName, StateSlots.AUTO)
         val thumb = StateSlots.thumbnailName(saveName, StateSlots.AUTO)
         try {
-            val bytes = StateFormat.wrap(st.mem(), st.achv())
+            val bytes = StateFormat.wrap(st.mem(), st.achv(), vru = st.vru())
             failedNeed = bytes.size.toLong()
             writeWhole(name + ASIDE, bytes)
             val png = st.picture()
@@ -434,21 +435,21 @@ class GameStates(
         settled()
         val name = StateSlots.fileName(saveName, slot)
         // A staged quit save is the core's own data, not packed ([writeQuit]).
-        var staged: Pair<ByteArray, ByteArray?>? = null
+        var staged: StateFormat.Parts? = null
         val bytes = synchronized(viewLock(saveName)) {
             val st = staged()
             val from = shownFrom(slot, st)
             when {
-                from <= STAGED -> { staged = try { st[STAGED - from].second.let { it.mem() to it.achv() } } catch (e: IOException) { null }; null }
+                from <= STAGED -> { staged = try { st[STAGED - from].second.let { StateFormat.Parts(it.mem(), it.achv(), it.vru()) } } catch (e: IOException) { null }; null }
                 from == NONE -> null
                 else -> readWhole(StateSlots.fileName(saveName, from))
             }
         }
         if (bytes == null && staged == null) return false.also { JLog.e(TAG, "no $name") }
-        val before = if (undoable) NativeBridge.saveState(TIMEOUT_MS)?.let { UndoLoad(slot, it, NativeBridge.stateProgress()) } else null
-        val ok = staged?.let { (mem, achv) ->
-            NativeBridge.loadState(mem, achv, TIMEOUT_MS).also {
-                if (it) JLog.i(TAG, "load $name (staged): done (${mem.size} bytes)") else JLog.e(TAG, "load $name (staged): FAILED")
+        val before = if (undoable) NativeBridge.saveState(TIMEOUT_MS)?.let { UndoLoad(slot, it, NativeBridge.stateProgress(), NativeBridge.stateVru()) } else null
+        val ok = staged?.let { p ->
+            NativeBridge.loadState(p.mem, p.achv, p.vru, TIMEOUT_MS).also {
+                if (it) JLog.i(TAG, "load $name (staged): done (${p.mem.size} bytes)") else JLog.e(TAG, "load $name (staged): FAILED")
             }
         } ?: loadBytes(name, bytes!!)
         if (ok && before != null) undoLoad = before
@@ -458,7 +459,7 @@ class GameStates(
     private fun loadBytes(name: String, bytes: ByteArray): Boolean {
         val parts = StateFormat.read(bytes) ?: return false.also { JLog.e(TAG, "$name isn't a state Joey64 can read (${bytes.size} bytes)") }
         val data = parts.mem
-        val ok = NativeBridge.loadState(data, parts.achv, TIMEOUT_MS)
+        val ok = NativeBridge.loadState(data, parts.achv, parts.vru, TIMEOUT_MS)
         val achv = parts.achv?.let { ", achievements ${it.size} bytes" } ?: ""
         if (ok) JLog.i(TAG, "load $name: done (${data.size} bytes$achv)") else JLog.e(TAG, "load $name: FAILED (${data.size} bytes)")
         return ok
@@ -496,11 +497,12 @@ class GameStates(
     fun saveRecovery(): Boolean {
         val data = NativeBridge.saveState(TIMEOUT_MS) ?: return false
         val achv = NativeBridge.stateProgress()
+        val vru = NativeBridge.stateVru()
         return try {
             recoveryDir.mkdirs()
             val file = File(recoveryDir, RECOVERY_STATE)
             val part = File(recoveryDir, "$RECOVERY_STATE.part")
-            part.writeBytes(StateFormat.wrap(data, achv))
+            part.writeBytes(StateFormat.wrap(data, achv, vru = vru))
             if (!part.renameTo(file)) throw IOException("can't rename ${part.name}")
             val info = Properties().apply {
                 setProperty("save_name", saveName)
