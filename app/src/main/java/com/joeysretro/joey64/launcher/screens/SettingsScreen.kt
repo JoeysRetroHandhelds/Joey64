@@ -105,11 +105,17 @@ internal const val CHIP_HELP = "These settings are for every game. Pick a game t
 fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher.LibraryModel, onHints: (List<Hint>) -> Unit, onImport: () -> Unit = {}, onFzImport: () -> Unit = {}, startTab: SettingsTab = SettingsTab.entries.first(), startRow: String? = null,
                    /** Video's game chip to start on (save name, title): a texture pack notification tapped. */
                    startTarget: Pair<String, String>? = null, onClose: () -> Unit) {
-    BackHandler(onBack = onClose)
+    var tab by remember { mutableStateOf(startTab) }
+    // Settings search (approved setsearch mockup 2026-12-06; Joey: "Y is Search everywhere"): Y opens it on every tab,
+    // and the tabs' Reset to default / Use global moved to X. A result opens its tab with focus on the row ([seek]);
+    // B there goes back to the tab searched from ([cameFrom]), as the mockup's last screen says.
+    var searching by remember { mutableStateOf(false) }
+    val seek = remember { com.joeysretro.joey64.launcher.components.RowSeek() }
+    var cameFrom by remember { mutableStateOf<SettingsTab?>(null) }
+    BackHandler { val back = cameFrom; if (back != null) { cameFrom = null; tab = back } else onClose() }
     val landing = LocalFocusLanding.current
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
-    var tab by remember { mutableStateOf(startTab) }
     // Video's or Audio's game ([GamesForPopup]): null = All games.
     var target by remember { mutableStateOf<String?>(startTarget?.first) }
     var targetTitle by remember { mutableStateOf<String?>(startTarget?.second) }
@@ -137,11 +143,14 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     LaunchedEffect(onTabs, onChip, pageHints) { onHints(when {
         onTabs -> listOf(Hint("A", "Open"), Hint("B", "Back"))
         onChip -> listOf(Hint("A", "Change"), Hint("B", "Back"))
-        else -> pageHints
+        else -> withSearchHint(pageHints)
     }) }
+    // The row a result went to is lit for a second; a row that isn't there (a TV leaves some out) is given up on.
+    LaunchedEffect(seek.lit) { if (seek.lit != null) { delay(1200); seek.lit = null } }
+    LaunchedEffect(seek.label) { if (seek.label != null) { delay(1500); if (seek.label != null) { seek.label = null; landing?.arm() } } }
     val setHints: (List<Hint>) -> Unit = { pageHints = it }
     // Each tab lands focus on its first row as it opens (L1 / R1); one opened from the tab row keeps focus there.
-    LaunchedEffect(tab) { if (!onTabs) landing?.arm() }
+    LaunchedEffect(tab) { if (!onTabs && seek.label == null) landing?.arm() }
     // A reset builds the tab again: focus lands on its first row, not the rail.
     LaunchedEffect(resetGen) { if (resetGen > 0) landing?.arm() }
     DisposableEffect(Unit) {
@@ -151,9 +160,12 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                 // Armed here, at the press: by the time LaunchedEffect(tab) runs, the old page's focused row is gone
                 // and focus may have fallen onto the tab row, which skipped the landing (outline left on the tabs).
                 // L2 / R2 too (Joey 2026-11-13): in the launcher L1 / R1 move along the top bar, so they are the tabs' keys.
-                Control.TabPrev, Control.PagePrev -> { if (!onTabs) landing?.arm(); tab = tabs[(tab.ordinal + tabs.size - 1) % tabs.size]; true }
-                Control.TabNext, Control.PageNext -> { if (!onTabs) landing?.arm(); tab = tabs[(tab.ordinal + 1) % tabs.size]; true }
+                Control.TabPrev, Control.PagePrev -> { if (!onTabs) landing?.arm(); cameFrom = null; tab = tabs[(tab.ordinal + tabs.size - 1) % tabs.size]; true }
+                Control.TabNext, Control.PageNext -> { if (!onTabs) landing?.arm(); cameFrom = null; tab = tabs[(tab.ordinal + 1) % tabs.size]; true }
                 Control.Options -> { if (tab in RESETTABLE && !(tab == SettingsTab.Saves && savesBusy)) resetAsk = true; true }
+                Control.Search -> { searching = true; true }
+                // The tabs still read their reset as Control.Search; X is that button now.
+                Control.Extra -> tabControl?.invoke(Control.Search) ?: false
                 else -> tabControl?.invoke(ctl) ?: false
             }
         }
@@ -171,12 +183,13 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
         }
         var focusedTab by remember { mutableIntStateOf(0) }
         SettingsTabs(SettingsTab.entries.map { it.label }, tab.ordinal, onFocused = { onTabs = it }, onTabFocused = { focusedTab = it },
-            entry = tabsEntry) { tab = SettingsTab.entries[it] }
+            entry = tabsEntry) { cameFrom = null; tab = SettingsTab.entries[it] }
         val tabHelp = if (onTabs) SettingsTab.entries[focusedTab].let { com.joeysretro.joey64.launcher.components.PanelInfo(it.label, it.help + " " + TAB_ROW_HELP) }
             // The All games chip's own help (Joey 2026-11-12); it showed the first row's.
             else if (onChip && target == null) com.joeysretro.joey64.launcher.components.PanelInfo("Global", CHIP_HELP)
             else com.joeysretro.joey64.launcher.components.LocalPanelHelp.current
-        androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalPanelHelp provides tabHelp) {
+        androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalPanelHelp provides tabHelp,
+            com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
         key(tab, target, resetGen) {
             if (!perGame && tab != SettingsTab.OnScreen) tabControl = null
             val onHints = setHints
@@ -195,6 +208,12 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
             }
         }
         }
+    }
+    if (searching) SettingsSearchPopup(onDismiss = { searching = false }) { row ->
+        searching = false
+        JLog.i("Joey64Settings", "search: to ${row.tab.name} › ${row.label}")
+        seek.label = row.label
+        if (row.tab != tab) { cameFrom = tab; tab = row.tab }
     }
     when (gamesPopup) {
         1 -> if (tab == SettingsTab.Emulation) GamesForPopup("Emulation for", "A game's own settings are used instead of global when it starts.", target,
@@ -271,6 +290,18 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
             }
         }
     }
+}
+
+/**
+ * The page's hints with Settings search's (approved setsearch mockup screen 1): a row's Reset to default / Use global is
+ * on X now, and Y Search settings comes after the first hint. Not while inside a row's choices (its own hints).
+ */
+internal fun withSearchHint(hints: List<Hint>): List<Hint> {
+    if (hints.any { it.action == "Back to the list" }) return hints
+    val moved = hints.map { if (it.key == "Y" && (it.action == "Reset to default" || it.action == "Use global")) Hint("X", it.action) else it }
+    if (moved.any { it.key == "Y" }) return moved
+    val at = if (moved.firstOrNull()?.key == "B") 0 else 1
+    return moved.take(at) + Hint("Y", "Search settings") + moved.drop(at)
 }
 
 /** The tabs Start resets (approved mockup B): the ones with settings of their own. */

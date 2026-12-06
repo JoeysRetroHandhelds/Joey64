@@ -142,6 +142,17 @@ fun rememberListPanel() = remember { ListPanelState() }
  */
 val LocalPanelHelp = androidx.compose.runtime.compositionLocalOf<PanelInfo?> { null }
 
+/**
+ * Settings search's way to a row (approved setsearch mockup 2026-12-06, screen 5): the row named [label] in a ListPanel's
+ * list takes focus once it's composed, then is [lit] for a second (the page clears it) so the eye finds it.
+ */
+@Stable
+class RowSeek {
+    var label by mutableStateOf<String?>(null)
+    var lit by mutableStateOf<String?>(null)
+}
+val LocalRowSeek = androidx.compose.runtime.staticCompositionLocalOf<RowSeek?> { null }
+
 /** The list a row is in, so the row can say it has focus ([ListPanelState.lastRow]); null in popups and the panel. */
 val LocalListPanel = androidx.compose.runtime.compositionLocalOf<ListPanelState?> { null }
 

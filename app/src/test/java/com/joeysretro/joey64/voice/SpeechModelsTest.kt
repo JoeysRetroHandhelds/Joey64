@@ -19,12 +19,12 @@ class SpeechModelsTest {
         assertEquals("en", SpeechModels.forCode("NPGE")?.lang)
         assertEquals("en", SpeechModels.forCode("NPGP")?.lang)
         assertEquals("ja", SpeechModels.forCode("NPGJ")?.lang)
-        assertNull(SpeechModels.forCode("ND6J")) // Densha de Go! 64: queued for the next update
+        assertEquals("ja", SpeechModels.forCode("ND6J")?.lang) // Densha de Go! 64 (issue #18, 2026-12-06)
         assertNull(SpeechModels.forCode("NSME"))
         assertNull(SpeechModels.forCode(null))
         assertNull(SpeechModels.forCode("PG"))
         assertEquals(41L, SpeechModels.ENGLISH.mb) // the card's "40 MB" is the mockup's rounding; 41.2 MB exactly
-        assertNull(SpeechModels.JAPANESE.md5) // not published yet: no card for Japan's game
+        assertEquals("0e3163dd62dfb0d823353718ac3cbf79", SpeechModels.JAPANESE.md5) // published on joey64-data 2026-12-06
     }
 
     private fun zip(vararg entries: Pair<String, String?>): ByteArray {
