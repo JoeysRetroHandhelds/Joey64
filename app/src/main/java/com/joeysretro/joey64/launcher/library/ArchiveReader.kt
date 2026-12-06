@@ -200,6 +200,26 @@ object ArchiveReader {
         }
     }
 
+    /**
+     * Whether an older scan's "not a ROM" for the zip in [channel] may be wrong, read from its central directory alone
+     * (no entry is unpacked, local headers aren't read): true when an entry has a method java.util.zip lacks (Deflate64
+     * and the like) or is stored with a data descriptor (Android read those as empty), which before 2026-12-05 made a
+     * zip "not a ROM" unread, or when the directory can't be read. Every other zip java.util.zip read through, so its
+     * answer stands (0.2.13 audit M7: the one-time re-read read every not-ROM zip whole). Closes [channel].
+     */
+    fun javaZipMayHaveMissed(channel: SeekableByteChannel): Boolean = try {
+        org.apache.commons.compress.archivers.zip.ZipFile.builder().setSeekableByteChannel(channel).setIgnoreLocalFileHeader(true).get().use { zip ->
+            zip.entries.asSequence().any { e ->
+                !e.isDirectory && !skip(e.name) && (e.method !in JAVA_ZIP_METHODS ||
+                    (e.method == java.util.zip.ZipEntry.STORED && e.generalPurposeBit.usesDataDescriptor()))
+            }
+        }
+    } catch (e: IOException) {
+        channel.close()
+        true
+    }
+    private val JAVA_ZIP_METHODS = setOf(java.util.zip.ZipEntry.STORED, java.util.zip.ZipEntry.DEFLATED)
+
     /** [readZip] through [firstInZipCompat]. */
     fun readZipCompat(channel: (() -> SeekableByteChannel?)?, open: () -> InputStream?): ArchivedRom? =
         firstInZipCompat(channel, open) { name, s -> RomReader.read(name, s)?.let { ArchivedRom(name, it) } }

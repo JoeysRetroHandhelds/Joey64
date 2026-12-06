@@ -31,7 +31,15 @@ class ScanPlanTest {
         val k = listOf(known("Banjo-Tooie (USA).zip", gameId = null), known("readme.txt", gameId = null), known("SM64.zip"), known("art.7z", gameId = null))
         assertEquals(emptyList<String>(), ScanPlanner.plan(f, k, setOf(sd)).toRead.map { it.name })
         // Only zips without a game: a game's zip and other non-ROM files stay as they are
-        assertEquals(listOf("Banjo-Tooie (USA).zip"), ScanPlanner.plan(f, k, setOf(sd), rereadNotRomZips = true).toRead.map { it.name })
+        val p = ScanPlanner.plan(f, k, setOf(sd), rereadNotRomZips = true)
+        // Looked at again (its directory first, 0.2.13 audit M7), not read whole by the plan
+        assertEquals(listOf("Banjo-Tooie (USA).zip"), p.recheck.map { it.name })
+        assertEquals(emptyList<String>(), p.toRead.map { it.name })
+        assertEquals(f.map { it.name }, p.unchanged.map { it.name })
+        // A changed one is read as any changed file, not looked at twice
+        val changed = ScanPlanner.plan(listOf(found("Banjo-Tooie (USA).zip", size = 5)), k, setOf(sd), rereadNotRomZips = true)
+        assertEquals(listOf("Banjo-Tooie (USA).zip"), changed.toRead.map { it.name })
+        assertEquals(emptyList<String>(), changed.recheck.map { it.name })
     }
 
     @Test fun aFirstScanReadsEverything() {

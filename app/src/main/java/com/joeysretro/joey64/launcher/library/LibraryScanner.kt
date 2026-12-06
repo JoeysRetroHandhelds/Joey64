@@ -92,14 +92,18 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val scanPrefs = context.getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
         val rereadZips = !scanPrefs.getBoolean(ZIP_REREAD_KEY, false)
         val plan = ScanPlanner.plan(found, known, scanned, keepUnder, rereadZips)
-        if (rereadZips) JLog.i(TAG, "reading again the zips kept as not ROMs (once, after the zip fix)")
+        if (rereadZips) JLog.i(TAG, "looking again at the ${plan.recheck.size} zips kept as not ROMs (once, after the zip fix)")
         val t1 = SystemClock.elapsedRealtime()
 
         val now = System.currentTimeMillis()
         db.markSeen(plan.unchanged.map { it.uri }, now)
         db.forgetFiles(plan.gone)
 
-        val toRead = plan.toRead
+        // The zips kept as not ROMs come after the rest: each is read whole only when its directory says java.util.zip
+        // may have missed its ROM (ArchiveReader.javaZipMayHaveMissed, 0.2.13 audit M7)
+        val toRead = plan.toRead + plan.recheck
+        val firstRecheck = plan.toRead.size
+        val rechecked = AtomicInteger()
         val read = AtomicInteger(); val notRoms = AtomicInteger(); val failed = AtomicInteger(); val done = AtomicInteger()
         // Several files at a time: each is inflated and hashed whole, one core's work, and the
         // picked-folder reads wait on storage (Thor, 82 zips one at a time: 32 s, six at a time: 8.8 s).
@@ -107,9 +111,13 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val job = coroutineContext[Job]
         val pool = Executors.newFixedThreadPool(threads)
         try {
-            toRead.map { f ->
+            toRead.mapIndexed { i, f ->
                 pool.submit {
                     if (job?.isActive == false) return@submit   // cancelled: the rest wait for the next scan
+                    if (i >= firstRecheck) {
+                        if (!mayHaveMissed(f)) { onProgress(done.incrementAndGet(), toRead.size); return@submit }
+                        rechecked.incrementAndGet()
+                    }
                     val info = try {
                         readFile(f)
                     } catch (e: Exception) {   // IOException, SecurityException (grant gone mid-scan)
@@ -136,6 +144,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         // Done once every folder was there, or after 3 tries: a folder that stays unreachable (SD card out, grant gone)
         // made every later scan read every not-ROM zip in full again (code review 2026-12-05 of 7d6a4cef).
         if (rereadZips) {
+            JLog.i(TAG, "zips kept as not ROMs: ${rechecked.get()} of ${plan.recheck.size} read again")
             val tries = scanPrefs.getInt(ZIP_REREAD_TRIES_KEY, 0) + 1
             if (skipped == 0 || tries >= 3) {
                 scanPrefs.edit().putBoolean(ZIP_REREAD_KEY, true).remove(ZIP_REREAD_TRIES_KEY).apply()
@@ -221,6 +230,13 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         // Through the file's descriptor (Commons' ZipFile, nothing held in memory), else a stream (0.2.13 audit S1)
         again({ context.contentResolver.openChannel(uri) }, { context.contentResolver.openInputStream(uri) })
             .also { JLog.i(TAG, "${f.name}: read by Commons Compress") }
+    }
+
+    /** [ArchiveReader.javaZipMayHaveMissed] for [f]; true when it can't be told (the zip is then read whole). */
+    private fun mayHaveMissed(f: FoundRom): Boolean = try {
+        context.contentResolver.openChannel(f.uri.toUri())?.let { ArchiveReader.javaZipMayHaveMissed(it) } ?: true
+    } catch (e: Exception) {   // IOException, SecurityException
+        true
     }
 
     /** Null = not an N64 ROM (recorded so it isn't read again). Throws when the file can't be opened or read. */

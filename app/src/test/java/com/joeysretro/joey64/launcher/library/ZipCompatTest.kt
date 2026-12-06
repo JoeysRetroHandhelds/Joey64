@@ -154,4 +154,18 @@ class ZipCompatTest {
     @Test fun folderCheckDoesntTurnDeflate64Away() {
         assertTrue(RomCheck.isN64("Deflate64 Test (USA).zip", ByteArrayInputStream(deflate64())))
     }
+    /** 0.2.13 audit M7: the one-time look again reads only the directory; only zips java.util.zip may have misread go on. */
+    @Test fun theDirectorySaysWhichZipsToReadAgain() {
+        fun missed(b: ByteArray) = ArchiveReader.javaZipMayHaveMissed(java.io.FileInputStream(fileOf(b)).channel)
+        assertTrue("Deflate64", missed(deflate64()))
+        assertTrue("stored with a data descriptor", missed(storedWithDescriptor("g.z64", ByteArray(100))))
+        assertTrue("directory unreadable", missed(deflate64().copyOf(2000)))
+        val plain = ByteArrayOutputStream().also { o -> ZipOutputStream(o).use { z ->
+            z.putNextEntry(ZipEntry("readme.txt")); z.write("hello".toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry("Pitfall.a26").apply { method = ZipEntry.STORED; size = 3; compressedSize = 3; crc = java.util.zip.CRC32().apply { update(byteArrayOf(1, 2, 3)) }.value })
+            z.write(byteArrayOf(1, 2, 3)); z.closeEntry()
+        } }.toByteArray()
+        org.junit.Assert.assertFalse("java.util.zip read it all", missed(plain))
+    }
+
 }
