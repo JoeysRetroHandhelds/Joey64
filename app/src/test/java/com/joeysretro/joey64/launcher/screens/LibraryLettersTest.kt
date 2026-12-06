@@ -22,6 +22,16 @@ class LibraryLettersTest {
         assertEquals('F', LibraryLetters.step(present, 'C', 1))    // from a dim letter
     }
 
+    /** Name sort puts an accented title where its rail letter is (release audit 0.2.13, S5: Éxcitebike sorted after Z). */
+    @Test fun nameSortMatchesTheRail() {
+        val titles = listOf("Zool", "Éxcitebike 64", "F-Zero X", "excitebike", "Banjo", "1080")
+        val games = titles.mapIndexed { i, t -> com.joeysretro.joey64.launcher.data.LibraryGame(i.toLong(), t, i.toString().padStart(32, '0')) }
+        val sorted = com.joeysretro.joey64.launcher.library.LibraryArrange.sort(games, com.joeysretro.joey64.launcher.library.SortBy.Name, false)
+        assertEquals(listOf("1080", "Banjo", "excitebike", "Éxcitebike 64", "F-Zero X", "Zool"), sorted.map { it.title })
+        val letters = sorted.map { LibraryLetters.LETTERS.indexOf(LibraryLetters.of(it.title)) }
+        assertEquals(letters.sorted(), letters)
+    }
+
     @Test fun firstIndexFindsTheFirstGame() {
         val titles = listOf("1080", "Banjo", "Blast Corps", "F-Zero X")
         assertEquals(1, LibraryLetters.firstIndex(titles, 'B'))
