@@ -695,7 +695,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             video[com.joeysretro.joey64.video.VideoKey.Renderer] != "gliden64" && video[com.joeysretro.joey64.video.VideoKey.Renderer] != "parallel"
         trialGpuName = system?.name ?: "none"
         trialTested = GpuRules.tested(systemFamily)
-        val trialPick = if (autoOnly) GpuTrial(trialStore(), install, trialGpuName, chain.value.size).also { trial = it }.apply {
+        val trialPick = if (autoOnly) GpuTrial(trialStore(), install, trialGpuName, chain.value.size, earlyMd5()).also { trial = it }.apply {
             // After an update, start on the driver Auto ran before (review 2026-11-15)
             // (not when that was only Auto's first pick then: a new best first replaces it, GpuRules.carryOver; never on
             // a GPU we test, where our pick is the one to run)
@@ -893,7 +893,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun trialFailNow(reason: String) {
         val t = trial ?: return
         val name = trialChain.getOrNull(trialInfo?.level ?: 0)?.shown ?: "?"
-        if (!t.fail(reason)) return
+        if (!t.fail(reason, anyGame = true)) return
         JLog.w(TAG, "GPU trial: $name $reason, starting again with the next driver")
         trialRestarting = true
         finish()

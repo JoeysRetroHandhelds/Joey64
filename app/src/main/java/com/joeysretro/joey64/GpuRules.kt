@@ -446,7 +446,9 @@ object GpuRules {
  * for the card and the reports. Only Auto's choice is tried: a driver or renderer picked in Settings or by a dev
  * switch is the user's.
  */
-class GpuTrial(private val store: Store, install: String, systemGpu: String, val top: Int = 2) {
+class GpuTrial(private val store: Store, install: String, systemGpu: String, val top: Int = 2,
+               /** This start's game (ROM MD5), for the second-game rule; null: every failure counts for every game. */
+               private val game: String? = null) {
     /** SharedPreferences in the app; a map in the tests. Writes must be on disk before put returns (a crash follows). */
     interface Store {
         fun get(key: String): String?
@@ -456,6 +458,12 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
 
     private val key = "trial|$install|$systemGpu"
     private val histKey = "hist|$install|$systemGpu"
+    /** The start counted before its picture ("level:game"): found by the next [decide], it died before one. */
+    private val pendKey = "gpend|$install|$systemGpu"
+    /** Which games failed at each level ("level:md5,md5;..."), for the second-game rule. */
+    private val susKey = "gsus|$install|$systemGpu"
+    private val gamePrefix = "gtrial|$install|$systemGpu|"
+    private fun gameKey(g: String) = gamePrefix + g
 
     /** [told]: the end card (no driver worked) was answered, so it isn't shown again. */
     private data class State(val level: Int, val fails: Int, val good: Boolean, val told: Boolean = false)
@@ -468,6 +476,23 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
 
     private fun write(s: State) = store.put(key, "${s.level},${s.fails},${if (s.good) "good" else "trial"}${if (s.told) ",told" else ""}")
 
+    /** A game's own level, above the GPU's after it failed there alone (level to good). */
+    private fun gameState(g: String): Pair<Int, Boolean>? = store.get(gameKey(g))?.split(',')?.let { p ->
+        p.getOrNull(0)?.toIntOrNull()?.let { it to (p.getOrNull(1) == "good") }
+    }
+
+    /** This start's level and whether it is known good there; [own]: the game's own level, not the GPU's. */
+    private data class At(val level: Int, val good: Boolean, val own: Boolean)
+
+    private fun at(s: State): At {
+        val gs = game?.let { gameState(it) }
+        return if (gs != null && gs.first > s.level) At(gs.first, gs.second, true) else At(s.level, s.good, false)
+    }
+
+    private fun suspects(): Map<Int, Set<String>> = store.get(susKey).orEmpty().split(';').mapNotNull { e ->
+        val i = e.indexOf(':'); if (i <= 0) null else e.substring(0, i).toIntOrNull()?.let { it to e.substring(i + 1).split(',').filter { g -> g.isNotEmpty() }.toSet() }
+    }.toMap()
+
     /** What each failed level did, oldest first: level to reason ("no picture", "the emulator stopped"...). */
     fun history(): List<Pair<Int, String>> = store.get(histKey).orEmpty().split(';').mapNotNull { e ->
         val i = e.indexOf(':'); if (i <= 0) null else e.substring(0, i).toIntOrNull()?.let { it to e.substring(i + 1) }
@@ -478,23 +503,55 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
         store.put(histKey, (history() + (level to clean)).joinToString(";") { "${it.first}:${it.second}" })
     }
 
+    /**
+     * Level [level] failed for [g] ([reason]). Second-game rule (Joey 2026-12-06, "Need a 2nd game"; report 826: one bad
+     * dump that never draws stepped a Galaxy S21 through all 9 drivers to GLideN64 for every game): a game that fails
+     * in play only moves itself to the next level; the GPU's level moves on when a second, different game has failed
+     * at that level too. [g] null (a driver that doesn't load or lacks what parallel-RDP needs, or no game known):
+     * no game would run it, so the GPU's level moves on at once. False at the lowest level.
+     */
+    private fun failAt(level: Int, g: String?, reason: String): Boolean {
+        if (level >= top) return false
+        addHistory(level, reason)
+        val s = read()
+        val forAll = if (g.isNullOrEmpty()) true else {
+            val sus = suspects()
+            val others = sus[level].orEmpty() - g
+            store.put(susKey, (sus + (level to (sus[level].orEmpty() + g))).entries.sortedBy { it.key }
+                .joinToString(";") { "${it.key}:${it.value.joinToString(",")}" })
+            others.isNotEmpty()
+        }
+        if (forAll && !s.good && s.level == level) write(State(level + 1, 0, false, s.told))
+        if (!g.isNullOrEmpty()) store.put(gameKey(g), "${level + 1},trial")
+        return true
+    }
+
     /** The level this start runs at, after stepping down if the last start died before a picture; and what happened, for the log. */
     fun decide(): Pick {
         // Records of earlier installs or system drivers never apply again (the key changed): drop them.
-        for (k in store.keys()) if ((k.startsWith("trial|") && k != key) || (k.startsWith("hist|") && k != histKey)) store.put(k, null)
-        var s = read()
+        for (k in store.keys()) {
+            val old = (k.startsWith("trial|") && k != key) || (k.startsWith("hist|") && k != histKey) ||
+                (k.startsWith("gpend|") && k != pendKey) || (k.startsWith("gsus|") && k != susKey) ||
+                (k.startsWith("gtrial|") && !k.startsWith(gamePrefix))
+            if (old) store.put(k, null)
+        }
         var stepped = false
-        if (!s.good && s.fails >= FAILS && s.level < top) {
-            addHistory(s.level, STOPPED)
-            s = State(s.level + 1, 0, false); write(s); stepped = true
+        store.get(pendKey)?.let { p ->
+            store.put(pendKey, null)
+            val i = p.indexOf(':')
+            val lv = p.substring(0, i.coerceAtLeast(0)).toIntOrNull()
+            if (lv != null && failAt(lv, p.substring(i + 1).ifEmpty { null }, STOPPED)) stepped = true
         }
+        val s = read()
+        val a = at(s)
         val what = when {
-            s.good -> "known good at level ${s.level}"
-            stepped -> "stepped down to level ${s.level} after a start that died before a picture"
-            s.level >= top && s.fails >= FAILS -> "level ${s.level} (the lowest) has failed ${s.fails} times"
-            else -> "trial at level ${s.level}, ${s.fails} failed start(s) so far"
+            a.good -> "known good at level ${a.level}${if (a.own) " (this game's own)" else ""}"
+            stepped -> "stepped down to level ${a.level}${if (a.own) " for this game" else ""} after a start that died before a picture"
+            a.level >= top -> "level ${a.level} (the lowest)"
+            a.own -> "trial at level ${a.level} for this game (the GPU's is ${s.level})"
+            else -> "trial at level ${a.level}"
         }
-        return Pick(s.level, what, s.good, history(), s.told)
+        return Pick(a.level, what, a.good, history(), s.told)
     }
 
     /** [level]: this start's; [good]: a picture has shown at it; [history]: the failed levels before it; [told]: the end card was answered. */
@@ -502,24 +559,37 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
                     val told: Boolean = false)
 
     /** Just before the game loads: counts the start as failed until [drew]. */
-    fun begin() { val s = read(); if (!s.good) write(s.copy(fails = s.fails + 1)) }
+    fun begin() {
+        val s = read()
+        if (store.get(key) == null) write(s) // this install's record, from its first start ([carry] reads it)
+        val a = at(s)
+        if (!a.good) store.put(pendKey, "${a.level}:${game.orEmpty()}")
+    }
 
     /** The game didn't load (no ROM, the core refused it): not the GPU's doing, so the start doesn't count. */
-    fun cancel() { val s = read(); if (!s.good && s.fails > 0) write(s.copy(fails = s.fails - 1)) }
+    fun cancel() { store.put(pendKey, null) }
 
-    /** A picture showed: this level is good on this GPU from now on. */
-    fun drew() { val s = read(); if (!s.good) write(State(s.level, 0, true, s.told)) }
+    /** A picture showed: this level is good on this GPU from now on (or for this game, on its own level). */
+    fun drew() {
+        store.put(pendKey, null)
+        val s = read()
+        val a = at(s)
+        if (a.own) { if (!a.good && game != null) store.put(gameKey(game), "${a.level},good") }
+        else if (!s.good) write(State(s.level, 0, true, s.told))
+    }
 
     /**
-     * This level can't work ([reason], for the card and the reports): the next start runs the next level. Returns
-     * false at the lowest level (nothing below it). Not for a level already good.
+     * This level can't work ([reason], for the card and the reports): the next start runs the next level, for every
+     * game when [anyGame] (the driver doesn't load or lacks what parallel-RDP needs) or a second game has failed here,
+     * else for this game alone. Returns false at the lowest level (nothing below it). Not for a level already good.
      */
-    fun fail(reason: String): Boolean {
-        val s = read()
-        if (s.good || s.level >= top) return false
-        addHistory(s.level, reason)
-        write(State(s.level + 1, 0, false))
-        return true
+    fun fail(reason: String, anyGame: Boolean = false): Boolean {
+        val a = at(read())
+        if (a.good) return false
+        store.put(pendKey, null)
+        // A driver that can't load on its own level for this game: the game moves past it too.
+        if (anyGame && a.own && game != null && a.level < top) store.put(gameKey(game), "${a.level + 1},trial")
+        return failAt(a.level, if (anyGame) null else game, reason)
     }
 
     /** A faster level was found ([GpuSpeed]): it's the good one from now on. */

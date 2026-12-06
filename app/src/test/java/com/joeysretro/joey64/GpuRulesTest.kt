@@ -185,8 +185,9 @@ class GpuRulesTest {
     fun oldRecordsAreDropped() {
         val st = MapStore()
         GpuTrial(st, "1", "Mali-G52 MC2").apply { decide(); begin(); drew() }
+        GpuTrial(st, "1", "Mali-G52 MC2", 2, "aa").apply { decide(); begin(); fail(GpuTrial.NO_PICTURE) }
         GpuTrial(st, "2", "Mali-G52 MC2").apply { decide(); begin() } // a new install: a new record, the old one goes
-        assertEquals(setOf("trial|2|Mali-G52 MC2"), st.keys())
+        assertEquals(setOf("trial|2|Mali-G52 MC2", "gpend|2|Mali-G52 MC2"), st.keys())
     }
 
     @Test fun trialStepsDownAfterAStartThatDied() {
@@ -204,7 +205,47 @@ class GpuRulesTest {
         repeat(3) { t().begin() }                                   // good stays good
         assertEquals(2, t().decide().level)
         // a new install tries Auto again, its history gone
-        assertEquals(GpuTrial.Pick(0, "trial at level 0, 0 failed start(s) so far"), GpuTrial(st, "2", "Adreno (TM) 999", 3).decide())
+        assertEquals(GpuTrial.Pick(0, "trial at level 0"), GpuTrial(st, "2", "Adreno (TM) 999", 3).decide())
+    }
+
+    /** Joey 2026-12-06, "Need a 2nd game" (report 826: one dump that never draws took a phone down to GLideN64). */
+    @Test fun oneGameFailingMovesOnlyThatGame() {
+        val st = MapStore()
+        fun t(g: String) = GpuTrial(st, "1", "Adreno (TM) 660", 4, g)
+        assertEquals(0, t("bad").decide().level); t("bad").begin()
+        assertTrue(t("bad").fail(GpuTrial.NO_PICTURE))
+        assertEquals(1, t("bad").decide().level)                   // that game tries the next driver
+        assertEquals(0, t("good").decide().level)                  // every other game still starts on the first
+        t("good").begin(); t("good").drew()
+        assertTrue(t("good").decide().good)
+        assertEquals(1, t("bad").decide().level)                   // the bad game keeps its own level
+        t("bad").begin()                                           // dies before a picture there too
+        assertEquals(2, t("bad").decide().level)
+        assertEquals(0, t("good").decide().level)
+        assertEquals(0, t("other").decide().level)
+        t("bad").begin(); t("bad").drew()
+        assertEquals(GpuTrial.Pick(2, "known good at level 2 (this game's own)", true, t("bad").decide().history), t("bad").decide())
+    }
+
+    @Test fun aSecondGameFailingChecksTheDriverOff() {
+        val st = MapStore()
+        fun t(g: String) = GpuTrial(st, "1", "Adreno (TM) 660", 4, g)
+        t("a").decide(); t("a").begin(); assertTrue(t("a").fail(GpuTrial.NO_PICTURE))
+        t("a").decide(); t("a").begin(); assertTrue(t("a").fail(GpuTrial.NO_PICTURE))   // the same game again: still alone
+        assertEquals(0, t("b").decide().level)
+        t("b").begin()                                             // a second game dies on level 0
+        assertEquals(1, t("b").decide().level)
+        assertEquals(1, t("c").decide().level)                     // now every game starts on level 1
+        assertEquals(2, t("a").decide().level)                     // a is past it on its own
+    }
+
+    @Test fun aDriverThatDoesNotLoadIsOffForEveryGame() {
+        val st = MapStore()
+        fun t(g: String) = GpuTrial(st, "1", "Adreno (TM) 660", 4, g)
+        t("a").decide()
+        assertTrue(t("a").fail("no 8- or 16-bit storage", anyGame = true))
+        assertEquals(1, t("a").decide().level)
+        assertEquals(1, t("b").decide().level)
     }
 
     @Test fun trialGoodOnFirstFrame() {
