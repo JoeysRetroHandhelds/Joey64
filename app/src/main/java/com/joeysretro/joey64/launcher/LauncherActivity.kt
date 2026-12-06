@@ -570,6 +570,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             val tileEnd by model.tileEnd.collectAsStateWithLifecycle()
             val libraryChip by model.chipFocused.collectAsStateWithLifecycle()
             val searchChip by model.searchChipFocused.collectAsStateWithLifecycle()
+            val letterRail by model.letterRailFocused.collectAsStateWithLifecycle()
             // The debug setup pages get the first run's row, not the library's under them.
             val setupShown by model.debugSetup.collectAsStateWithLifecycle()
             // First run after the ROMs step: Back goes to the previous page (Joey 2026-11-29), so the row says so (Joey:
@@ -595,6 +596,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                 // The filter chip (it showed the grid's Play and Options, Thor 2026-11-12).
                 libraryChip -> listOf(Hint("A", "Change"), Hint("Y", "Search"))
                 searchChip -> listOf(Hint("A", "Search"))
+                letterRail -> listOf(Hint("▲▼", "Letter"), Hint("A", "Jump"), Hint("◀", "Games"), Hint("B", "Back"))
                 else -> listOf(Hint("A", "Play"), Hint("Start", "Options"), Hint("Y", "Search"))
             }, end = tileEnd.takeIf { home && setupShown == null && !importAgain && !fzAgain && !onRail && !onPage && heldPage == null })
             if (home) updates.prompt.collectAsStateWithLifecycle().value?.let { UpdatePopup(it, updates) }
