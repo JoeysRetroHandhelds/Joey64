@@ -1328,12 +1328,42 @@ void VkContext::present(bool newImage) {
     {
         hitch::Span span(hitch::PRESENT);
         const int64_t p0 = monoNs();
+        // Dev N64_PRESENT_PREWAIT=1 (ten ideas #7, 2026-12-05; hakuX's HLE_QUIRK_PRESENT_CPU_WAIT, swapchain.c): wait for
+        // the previous present's work with the queue lock NOT held. Android's queueBuffer throttle waits for that frame
+        // inside vkQueuePresentKHR anyway (the low-end logs' present samples asleep in do_sys_poll / futex), and while
+        // it does we hold queueMutex_, which parallel-RDP's ring and timeline threads need for their own submits. Same
+        // submissions in the same order; only where the wait happens moves. Not the closed present thread (11-05).
+        static const bool prewait = getenv("N64_PRESENT_PREWAIT") && *getenv("N64_PRESENT_PREWAIT") == '1';
+        if (prewait && prevPresentSync_ >= 0 && prevPresentSync_ != (int)sync_)
+            vkWaitForFences(device_, 1, &frameFences_[prevPresentSync_], VK_TRUE, 100000000ull);
+        const int64_t p1 = monoNs();
         std::lock_guard<std::mutex> lk(queueMutex_);
+        const int64_t p2 = monoNs();
         // A failed submit signals neither the fence nor the semaphore the present would wait for.
         VkResult s = vkQueueSubmit(queue_, 1, &si, frameFences_[sync_]);
+        const int64_t p3 = monoNs();
         if (s != VK_SUCCESS) { markLost("vkQueueSubmit", s); r = s; }
         else r = vkQueuePresentKHR(queue_, &pi);
-        presentNs_.fetch_add((uint64_t)(monoNs() - p0), std::memory_order_relaxed);
+        const int64_t p4 = monoNs();
+        prevPresentSync_ = (int)sync_;
+        presentNs_.fetch_add((uint64_t)(p4 - p0), std::memory_order_relaxed);
+        // Dev N64_PRESENT_SPLIT=1 (on with the pre-wait too): every 300 presents, where present()'s time went: the
+        // pre-wait, waiting for our own queue lock (parallel-RDP submitting), vkQueueSubmit, vkQueuePresentKHR. Tells
+        // the Mali "futex" present samples apart: our lock or the driver.
+        static const bool split = prewait || (getenv("N64_PRESENT_SPLIT") && *getenv("N64_PRESENT_SPLIT") == '1');
+        if (split) {
+            static int64_t sum[4] = {}, worst[4] = {};
+            static int n = 0;
+            const int64_t d[4] = {p1 - p0, p2 - p1, p3 - p2, p4 - p3};
+            for (int i = 0; i < 4; ++i) { sum[i] += d[i]; worst[i] = std::max(worst[i], d[i]); }
+            if (++n == 300) {
+                LOGI("present split (300): pre-wait %.2f ms (worst %.1f), queue lock %.2f (%.1f), submit %.2f (%.1f), "
+                     "present %.2f (%.1f)", sum[0] / 300e6, worst[0] / 1e6, sum[1] / 300e6, worst[1] / 1e6,
+                     sum[2] / 300e6, worst[2] / 1e6, sum[3] / 300e6, worst[3] / 1e6);
+                for (int i = 0; i < 4; ++i) sum[i] = worst[i] = 0;
+                n = 0;
+            }
+        }
     }
     if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR) hitch::presented(when.presentID, newImage, monoNs(), desired == (uint64_t)INT64_MIN ? 0 : (int64_t)desired);
     if (r == VK_ERROR_DEVICE_LOST && !lost_) markLost("vkQueuePresentKHR", r);

@@ -157,6 +157,7 @@ private:
     VkCommandBuffer frameCmds_[kSyncFrames] = {};
     VkFence frameFences_[kSyncFrames] = {};
     uint32_t sync_ = 0;
+    int prevPresentSync_ = -1; // the sync index present() last submitted (N64_PRESENT_PREWAIT)
     // Per swapchain image: render-done semaphore (waited on by present).
     std::vector<VkSemaphore> renderDone_;
     // Acquire semaphores rotate independently of the image index.
