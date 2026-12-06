@@ -28,7 +28,27 @@ import java.io.File
  */
 object ResNote {
     const val GPU = "On this device 2x and higher can run below full speed in heavier games."
-    const val RAM = "This device has 2 GB of memory: 4x and 8x may not start, and 2x runs below full speed in most games."
+    const val RAM = "This device has 2 GB of memory: 4x and 8x don't fit, and 2x runs below full speed in most games."
+    /**
+     * 4x and 8x greyed on a 2 GB device (Joey 2026-12-06, "Grey 4x+ with a reason"): Pocket Block 4x killed by lmkd 8 s in,
+     * RG353P 4x at 8 fps with 164 MB in swap, both fine at 2x (2026-11-30). A saved 4x or 8x runs at [RAM_TOP]x there.
+     */
+    const val NEEDS_RAM = "Needs more than 2 GB of memory"
+    const val RAM_TOP = 2
+
+    /** Whether [totalMem] bytes is a 2 GB device (the note's [RAM_LIMIT] rule). */
+    fun lowRam(totalMem: Long) = totalMem in 1..RAM_LIMIT
+
+    /** Whether Resolution's choice [value] is greyed on a device with [lowRam]. */
+    fun greyed(value: String, lowRam: Boolean) = lowRam && (value.removeSuffix("x").toIntOrNull() ?: 0) > RAM_TOP
+
+    /** This device's total memory, as ActivityManager counts it. */
+    fun totalMem(context: Context): Long {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        return android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem
+    }
+
+    fun lowRam(context: Context) = lowRam(totalMem(context))
     const val GPU4X = "On this device 4x and higher can run below full speed in heavier games. 2x with the Sharp look is almost as crisp."
     /** Adreno 830 (Odin 3, Odin 3 Portal; Joey 2026-11-29 "Keep 8x + warning", wording "Yes, that wording"): at 8x 9 of 10
      *  test games ran under full speed (Majora's Mask 38.8 fps, Perfect Dark 22.2), 4x holds full speed. */
@@ -78,7 +98,7 @@ object ResNote {
 
     /** The note for a device with [totalMem] bytes and the GPU [familyKey], or null for none. */
     fun text(totalMem: Long, familyKey: String?): String? = when {
-        totalMem in 1..RAM_LIMIT -> RAM
+        lowRam(totalMem) -> RAM
         lowGpu(familyKey) -> GPU
         midGpu(familyKey) -> GPU4X
         gpu830(familyKey) -> GPU8X
@@ -88,8 +108,7 @@ object ResNote {
 
     /** This device's note (reads the memory and the kept GPU; cheap enough for the main thread). */
     fun of(context: Context): String? {
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-        val total = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem
+        val total = totalMem(context)
         val kept = context.getSharedPreferences("device", Context.MODE_PRIVATE).getString(PREF, null)
         return text(total, kept ?: kgslFamily())
     }

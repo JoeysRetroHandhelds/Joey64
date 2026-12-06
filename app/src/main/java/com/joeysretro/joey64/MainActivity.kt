@@ -1941,10 +1941,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (devFlag("nocap")) return value
         var top = GpuRules.upscaleTop(gpuFamily, customDriverInUse).value
         if (storageRangeMb > 0) while (top > 1 && 8 * top * top > storageRangeMb) top /= 2
+        // 2 GB devices (Joey 2026-12-06): 4x and up don't fit (killed at load, or 8 fps in swap); Settings greys them.
+        val lowRam = lowRamDevice
+        if (lowRam && top > com.joeysretro.joey64.video.ResNote.RAM_TOP) top = com.joeysretro.joey64.video.ResNote.RAM_TOP
         if (f <= top) return value
-        JLog.w(TAG, "parallel-RDP upscaling $value capped at ${top}x on $gpuName (storage buffer range $storageRangeMb MB)")
+        JLog.w(TAG, "parallel-RDP upscaling $value capped at ${top}x on $gpuName (storage buffer range $storageRangeMb MB" +
+            (if (lowRam) ", 2 GB of memory" else "") + ")")
         return "${top}x"
     }
+
+    private val lowRamDevice by lazy { com.joeysretro.joey64.video.ResNote.lowRam(this) }
 
     private val gpuDriverDir get() = File(filesDir, "gpu_driver").apply { mkdirs() }
 
