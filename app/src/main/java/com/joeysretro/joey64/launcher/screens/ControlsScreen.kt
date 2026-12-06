@@ -460,7 +460,10 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             }
             // One list with the panel beside it (approved 2026-11-11): the focused row's help, and the choices of
             // Stick, Pak and Rumble on.
-            val (ctlTitle, ctlHelp) = controlsRowHelp(focused, setup, face, cn, xbox, off, stickless, wide = panel.isWide)
+            // The panel's X words follow the hint bar's: clears at the default, else resets / uses global (RP5 check 2026-12-06).
+            val xLine = if (focused !in CLEARABLE_ROWS || rowAtDefault(editor, player, focused)) "X clears it."
+                else if (target == null) "X puts back the default." else "X uses global."
+            val (ctlTitle, ctlHelp) = controlsRowHelp(focused, setup, face, cn, xbox, off, stickless, wide = panel.isWide, xLine = xLine)
             val focusedButton = N64Button.entries.firstOrNull { it.name == focused }
             val ctlInfo = when {
                 off -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp)
@@ -789,12 +792,12 @@ private fun macrosValue(n: Int) = when (n) { 0 -> "None"; 1 -> "1 macro"; else -
 
 /** The player page's panel title and help for the focused row (approved list + panel, 2026-11-11). */
 private fun controlsRowHelp(row: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, off: Boolean, stickless: Boolean = false,
-                            wide: Boolean = true): Pair<String, String> {
+                            wide: Boolean = true, xLine: String = "X clears it."): Pair<String, String> {
     if (off) return "No controller" to "This player has no controller. Pick one in Controller to set their buttons."
     N64Button.entries.firstOrNull { it.name == row }?.let { b ->
         // Titled as the popups are, "C up" / "D-pad up", not the row's bare "Up" (5g, Joey 2026-11-28).
         return buttonName(b) to "What presses the N64's ${buttonName(b)}: ${InputNames.list(setup.inputs(b), face, cn, xbox)}. " +
-            if (wide) "A changes it to one button, ▶ adds more, X clears it." else "A opens the list, X clears it."
+            if (wide) "A changes it to one button, ▶ adds more, $xLine" else "A opens the list, $xLine"
     }
     val hold = setup.cHold?.let { InputNames.key(it.code, null, xbox) }
     return when (row) {

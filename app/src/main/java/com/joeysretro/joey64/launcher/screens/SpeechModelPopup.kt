@@ -43,6 +43,8 @@ internal fun SpeechModelPopup(code: String?, m: SpeechModels.Model, ready: Boole
     val pikachu = SpeechModels.isPikachu(code)
     val who = if (pikachu) "Pikachu" else "The game"
     var removing by remember { mutableStateOf(false) }
+    // Back from the Remove ask: focus lands on Remove again, the row that opened it (RP5 check 2026-12-06).
+    var backFromRemove by remember { mutableStateOf(false) }
     // When it came and what it takes here (Remove frees the unpacked folder, more than the download).
     val onDevice by produceState<Pair<Long, Long>?>(null, m, ready) {
         value = if (!ready) null else withContext(Dispatchers.IO) { SpeechModels.downloadedAt(context, m) to SpeechModels.sizeOnDevice(context, m) }
@@ -70,10 +72,10 @@ internal fun SpeechModelPopup(code: String?, m: SpeechModels.Model, ready: Boole
     }
 
     if (removing) {
-        JoeyDialog(onDismiss = { removing = false }, hints = listOf(Hint("A", "Select"), Hint("B", "Keep it")), width = 460.dp) {
+        JoeyDialog(onDismiss = { removing = false; backFromRemove = true }, hints = listOf(Hint("A", "Select"), Hint("B", "Keep it")), width = 460.dp) {
             Column {
                 PopupTitle("Remove the speech model?", "$who won't hear you until it's downloaded again (${m.mb} MB, needs internet).")
-                JoeyRow("Keep it", Modifier.initialFocus(true)) { removing = false }
+                JoeyRow("Keep it", Modifier.initialFocus(true)) { removing = false; backFromRemove = true }
                 JoeyRow("Remove") { model.speechModelRemove(m, onDismiss) }
             }
         }
@@ -86,10 +88,10 @@ internal fun SpeechModelPopup(code: String?, m: SpeechModels.Model, ready: Boole
                 val freesMb = onDevice?.second?.takeIf { it > 0 }?.let { (it + 500_000) / 1_000_000 } ?: m.mb
                 PopupTitle("Speech model", "${m.name} · ${m.mb} MB" + (onDevice?.first?.takeIf { it > 0 }?.let { " · downloaded ${shortDate(it)}" } ?: "") +
                     ". $who hears you offline with it.")
-                JoeyRow("Download again", Modifier.initialFocus(true), detail = "Gets a fresh copy (${m.mb} MB), then replaces this one") {
+                JoeyRow("Download again", Modifier.initialFocus(!backFromRemove), detail = "Gets a fresh copy (${m.mb} MB), then replaces this one") {
                     model.speechModelDownload(m, fresh = true, onDismiss)
                 }
-                JoeyRow("Remove", detail = "Frees $freesMb MB. The game plays without voice until you download it again") { removing = true }
+                JoeyRow("Remove", Modifier.initialFocus(backFromRemove), detail = "Frees $freesMb MB. The game plays without voice until you download it again") { removing = true }
             } else {
                 PopupTitle("Speech model", "${m.name} · ${m.mb} MB, not downloaded. $who needs it to hear you; after that it works offline.")
                 JoeyRow("Download", Modifier.initialFocus(true)) { model.speechModelDownload(m, fresh = false, onDismiss) }
