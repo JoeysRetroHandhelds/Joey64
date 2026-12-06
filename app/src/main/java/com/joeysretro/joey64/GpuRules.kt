@@ -62,17 +62,14 @@ object GpuRules {
                        * AIR X, Adreno 610: Apex picked in Settings, SIGILL at its `ldsetal`).
                        */
                       val needsLse: Boolean = false) {
+        // faux123, R2, Balemuni Apex, Mr Purple T30, Turnip Duo and K11MCH1 were taken out 2026-12-05 (Joey: "Yes, remove
+        // all six"): in 1,828 Auto sessions from 427 installs Auto never ran any of them (only players' own picks, 67 plays),
+        // and they were ~87 MB of the APK. A Settings pick of one of them now runs as Auto (MainActivity.setupGpu).
         TURNIP("turnip", "libvulkan_freedreno.so", "Turnip Gen8"),
-        FAUX123("faux123", "faux123/libvulkan_freedreno.so", "Turnip faux123"),
-        R2("r2", "r2/libvulkan_freedreno.so", "Turnip R2"),
-        APEX("apex", "apex/vulkan.freedreno.so", "Balemuni Apex", minSdk = 33, needsLse = true),
-        PURPLE("purple", "purple/vulkan.purple.so", "Mr Purple T30", minSdk = 30),
         // T19 (2025, Mesa 25.1): the build that showed 8-bit storage on the Adreno 650 and ran parallel-RDP there (RP Mini V2
         // and Flip 2 testers 2026-11-08); T30 shows none on the 650 (RP Mini V2 log 2026-11-16). Joey 2026-11-16: "Yes, download T19".
         PURPLE19("purple19", "purple19/vulkan.purple.so", "Mr Purple T19", minSdk = 30, pages4k = true),
-        DUO("duo", "duo/libvulkan_freedreno.so", "Turnip Duo"),
         TURNIPZ("turnipz", "turnipz/libvulkan_freedreno.so", "TurnipZ", minSdk = 30, pages4k = true),
-        K11("k11", "k11/vulkan.ad07xx.so", "K11MCH1 Turnip"),
         ARMSX2("armsx2", "armsx2/libvulkan_freedreno.so", "ARMSX2 Turnip"),
         MALISX2("malisx2", "malisx2/libvulkan_malisx2.so", "malisx2", mali = true),
         PANVK("panvk", "panvk/libvulkan_panfrost.so", "PanVK", minSdk = 35, mali = true),
@@ -127,10 +124,10 @@ object GpuRules {
             // 2026-11-15 smoke bench (o3p-dz, Odin 3 Portal, 8 games uncapped): Gen8, faux123 and ARMSX2 even; R2 left out (it
             // draws faint noise there, drvwhich o3p-which); Apex and
             // Mr Purple about half speed, so last
-            f.vendor == Vendor.ADRENO && f.model in 800..899 -> listOf(Driver.TURNIP, Driver.FAUX123, Driver.ARMSX2, Driver.K11, Driver.APEX, Driver.PURPLE)
+            f.vendor == Vendor.ADRENO && f.model in 800..899 -> listOf(Driver.TURNIP, Driver.ARMSX2)
             // The Duo's 722: faux123 (Mario Party 2's text boxes), then by the smoke bench (duo-dz): the Duo build, ARMSX2,
             // Gen8 and K11 even with faux123, R2 ~10% slower, Apex and Mr Purple about half
-            f.vendor == Vendor.ADRENO && f.model == 722 -> listOf(Driver.FAUX123, Driver.DUO, Driver.TURNIP, Driver.K11, Driver.R2, Driver.APEX, Driver.PURPLE, Driver.SYSTEM)
+            f.vendor == Vendor.ADRENO && f.model == 722 -> listOf(Driver.TURNIP, Driver.SYSTEM)
             // Adreno 6xx: since the core's fallback for GPUs without 8-/16-bit storage (2026-11-21) every driver runs
             // parallel-RDP, so the order is by speed (1x uncapped, games 01/12/23/59). Retroid Pocket 5 (650): TurnipZ
             // 0.4.0 522/243/214/344 fps, ARMSX2 483/237/221/336, faux123 431/218/206/302, Gen8 424/228/212/304, Mr Purple
@@ -145,18 +142,18 @@ object GpuRules {
             // The rest of the 610-640 the same since 2026-12-01 (Joey: "yes try our driver"): players' reports 250/251 (moto
             // g34, Adreno 619: system driver Conker 11-33 emu fps, then failed as black; TurnipZ 53.6) and 259-261 (AIR X,
             // Adreno 610: system GoldenEye 26-31 fps with present 15-22 ms; R2 and Gen8 slower); our Turnip never tried there
-            f.vendor == Vendor.ADRENO && f.model in 600..649 -> listOf(Driver.ARMSX2, Driver.SYSTEM, Driver.TURNIPZ, Driver.FAUX123, Driver.TURNIP, Driver.PURPLE19, Driver.PURPLE, Driver.K11, Driver.R2)
+            f.vendor == Vendor.ADRENO && f.model in 600..649 -> listOf(Driver.ARMSX2, Driver.SYSTEM, Driver.TURNIPZ, Driver.TURNIP, Driver.PURPLE19)
             // The 650-690: ARMSX2 first since 2026-11-22: TurnipZ draws coloured specks at the top of the picture at 1x
             // (Elise's file select, DK64, GoldenEye, Conker on the Retroid Pocket 5; Joey: "Elise on the RP5 home screen had a
             // ton of graphical issues"), ARMSX2 none, within 3% of its speed (drv650-rp5: 582/361/293/348/255 fps against
             // TurnipZ 598/361/299/350/251, games 01/12/23/59/81), short compat 21/21 at 1x (armsx2c-rp5)
-            f.vendor == Vendor.ADRENO && f.model in 650..699 -> listOf(Driver.ARMSX2, Driver.TURNIPZ, Driver.FAUX123, Driver.TURNIP, Driver.PURPLE19, Driver.PURPLE, Driver.K11, Driver.R2, Driver.SYSTEM)
+            f.vendor == Vendor.ADRENO && f.model in 650..699 -> listOf(Driver.ARMSX2, Driver.TURNIPZ, Driver.TURNIP, Driver.PURPLE19, Driver.SYSTEM)
             // Other Adreno 7xx, the A32/A33 (G3 Gen 3, G3x Gen 2) and any Adreno with no model known
             // (smoke bench o2p-dz, Odin 2 Portal's 740: R2, faux123 and ARMSX2 even with Gen8, ARMSX2 up to 10% faster;
             // K11 R8 doesn't load there; Apex and Mr Purple about half speed)
             f.vendor == Vendor.ADRENO && (f.model in 700..799 || f.model == 0) ->
-                listOf(Driver.TURNIP, Driver.R2, Driver.ARMSX2, Driver.FAUX123, Driver.K11, Driver.APEX, Driver.PURPLE, Driver.SYSTEM)
-            f.vendor == Vendor.ADRENO -> listOf(Driver.PURPLE, Driver.K11, Driver.SYSTEM)
+                listOf(Driver.TURNIP, Driver.ARMSX2, Driver.SYSTEM)
+            f.vendor == Vendor.ADRENO -> listOf(Driver.SYSTEM)
             f.vendor == Vendor.MALI -> listOf(Driver.SYSTEM, Driver.MALISX2, Driver.PANVK)
             else -> emptyList()
         }
@@ -173,7 +170,6 @@ object GpuRules {
     fun carryOver(prev: Driver?, prevFirst: String?, f: Family): Driver? {
         prev ?: return null
         val first = Driver.byId(prevFirst) ?: when {
-            f.vendor == Vendor.ADRENO && f.model == 722 -> Driver.FAUX123
             f.vendor == Vendor.ADRENO && f.model == 740 -> Driver.TURNIP
             f.vendor == Vendor.MALI && f.model == 615 -> Driver.SYSTEM
             else -> autoDriver(f).value

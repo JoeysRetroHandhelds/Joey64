@@ -94,7 +94,7 @@ class GpuRulesTest {
 
     @Test fun gameDriverRules() {
         val f740 = GpuRules.family(adreno, "Adreno (TM) 740", null)
-        val rules = mapOf("abc123" to listOf(Triple("adreno722", GpuRules.Driver.FAUX123, "x"), Triple("adreno740", GpuRules.Driver.TURNIP, "draws it right")))
+        val rules = mapOf("abc123" to listOf(Triple("adreno722", GpuRules.Driver.TURNIPZ, "x"), Triple("adreno740", GpuRules.Driver.TURNIP, "draws it right")))
         assertEquals(GpuRules.Driver.TURNIP, GpuRules.gameDriver("ABC123", f740, rules)?.value)
         assertEquals("draws it right", GpuRules.gameDriver("abc123", f740, rules)?.rule)
         assertEquals(null, GpuRules.gameDriver("abc123", GpuRules.family(adreno, "Adreno (TM) 830", null), rules))
@@ -116,10 +116,10 @@ class GpuRulesTest {
         // an install from before driver_first that ran the old first pick moves to the new best
         assertEquals(null, GpuRules.carryOver(GpuRules.Driver.TURNIP, null, f740))
         // one the trial or the speed check moved keeps it
-        assertEquals(GpuRules.Driver.R2, GpuRules.carryOver(GpuRules.Driver.R2, null, f740))
+        assertEquals(GpuRules.Driver.TURNIPZ, GpuRules.carryOver(GpuRules.Driver.TURNIPZ, null, f740))
         assertEquals(GpuRules.Driver.TURNIP, GpuRules.carryOver(GpuRules.Driver.TURNIP, "armsx2", f740))
         assertEquals(null, GpuRules.carryOver(GpuRules.Driver.ARMSX2, "armsx2", f740))
-        assertEquals(null, GpuRules.carryOver(GpuRules.Driver.FAUX123, null, GpuRules.family(adreno, "Adreno (TM) 722", null)))
+        assertEquals(null, GpuRules.carryOver(GpuRules.Driver.ARMSX2, null, GpuRules.family(adreno, "Adreno (TM) 722", null)))
         assertEquals(null, GpuRules.carryOver(GpuRules.Driver.SYSTEM, null, GpuRules.family(arm, "Mali-G615 MC6", null)))
         assertEquals(null, GpuRules.carryOver(null, null, f740))
     }
@@ -245,7 +245,7 @@ class GpuRulesTest {
         assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.TURNIP), a740.take(2))
         assertEquals(a740.size, a740.distinct().size)
         val a722 = names(GpuRules.family(adreno, "Adreno (TM) 722", null), 34)
-        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.FAUX123), a722.take(2))
+        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM), a722)
         assertEquals(a722.size, a722.distinct().size)
         val g615 = names(GpuRules.family(0x13B5, "Mali-G615 MC6", null), 34)
         assertEquals(listOf(GpuRules.Driver.MALISX2, GpuRules.Driver.SYSTEM), g615.take(2))
@@ -259,16 +259,19 @@ class GpuRulesTest {
         assertEquals(GpuRules.Driver.SYSTEM, a650.last())
         // 16 KB pages: TurnipZ and Mr Purple T19 (4 KB-aligned) are left out, the rest keep their order
         val a650p16 = GpuRules.chain(GpuRules.family(adreno, "Adreno (TM) 650", null), 35, pageSize = 16384).value
-        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.FAUX123), a650p16.take(2))
+        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM), a650p16)
         assertFalse(GpuRules.Driver.TURNIPZ in a650p16 || GpuRules.Driver.PURPLE19 in a650p16)
         assertEquals(a650.size, a650.distinct().size)
         // a driver above the Android version is left out
-        assertFalse(GpuRules.Driver.APEX in names(GpuRules.family(adreno, "Adreno (TM) 740", null), 32))
-        assertTrue(GpuRules.Driver.APEX in names(GpuRules.family(adreno, "Adreno (TM) 740", null), 33))
-        // a CPU without LSE atomics (ARMv8.0): Apex (inline LSE, SIGILL on report 528) is left out, the rest stay
+        assertFalse(GpuRules.Driver.PURPLE19 in names(GpuRules.family(adreno, "Adreno (TM) 650", null), 29))
+        assertTrue(GpuRules.Driver.PURPLE19 in names(GpuRules.family(adreno, "Adreno (TM) 650", null), 30))
+        // a CPU without LSE atomics (ARMv8.0): no bundled driver needs them since Apex went (2026-12-05)
         val a740v80 = GpuRules.chain(GpuRules.family(adreno, "Adreno (TM) 740", null), 35, lse = false).value
-        assertFalse(GpuRules.Driver.APEX in a740v80)
-        assertEquals(names(GpuRules.family(adreno, "Adreno (TM) 740", null), 35) - GpuRules.Driver.APEX, a740v80)
+        assertEquals(names(GpuRules.family(adreno, "Adreno (TM) 740", null), 35), a740v80)
+        // the six taken out 2026-12-05 are in no chain
+        val gone = setOf("faux123", "r2", "apex", "purple", "duo", "k11")
+        assertTrue(GpuRules.Driver.entries.none { it.id in gone })
+        assertTrue(GpuRules.Driver.byId("faux123") == null)
         assertEquals("Needs a newer CPU", GpuRules.failedLabel(GpuRules.CPU))
         assertFalse(CpuFeatures.lse("processor : 0" + "\n" + "Features : fp asimd evtstrm aes pmull sha1 sha2 crc32 cpuid" + "\n"))
         assertTrue(CpuFeatures.lse("processor : 0" + "\n" + "Features : fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp" + "\n"))

@@ -145,7 +145,7 @@ class GpuSpeedTest {
         val o = GpuOrder.parse("""{"version":1,"gpus":{"Adreno (TM) 750":["armsx2","nope","turnip"]}}""")
         assertEquals(listOf("armsx2", "turnip"), o["adreno 750"])
         assertTrue(GpuOrder.parse("""{"version":2,"gpus":{}}""").isEmpty())
-        val chain = listOf(GpuRules.Driver.TURNIP, GpuRules.Driver.FAUX123, GpuRules.Driver.ARMSX2)
+        val chain = listOf(GpuRules.Driver.TURNIP, GpuRules.Driver.TURNIPZ, GpuRules.Driver.ARMSX2)
         assertEquals(2, GpuOrder.pick(listOf("armsx2", "turnip"), chain, 0))
         assertNull(GpuOrder.pick(listOf("turnip", "armsx2"), chain, 0))
         assertNull(GpuOrder.pick(listOf("armsx2"), chain, 2))

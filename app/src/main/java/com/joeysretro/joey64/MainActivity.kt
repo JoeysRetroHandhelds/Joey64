@@ -671,6 +671,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val videoDriver = when (val v = video[com.joeysretro.joey64.video.VideoKey.Driver]) {
             "auto", null, "" -> null
             "bundled" -> auto.value.id.takeIf { auto.value != GpuRules.Driver.SYSTEM } ?: "turnip"
+            // A bundled driver taken out (2026-12-05): Auto, with its trial.
+            in com.joeysretro.joey64.video.VideoChoices.REMOVED_DRIVERS -> null
             else -> if (v.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) && userPick == null) null else v
         }
         val dev = devDriver()
@@ -5087,6 +5089,5 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Bundled in assets/drivers/ (see assets/licenses/): Turnip (Mesa freedreno).
         const val TURNIP = "libvulkan_freedreno.so"
         // Same file name in its own folder: the driver is loaded by that name
-        const val TURNIP_FAUX123 = "faux123/libvulkan_freedreno.so"
     }
 }

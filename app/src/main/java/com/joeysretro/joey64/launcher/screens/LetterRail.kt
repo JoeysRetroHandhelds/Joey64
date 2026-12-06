@@ -29,9 +29,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
@@ -126,7 +124,7 @@ internal fun LetterRail(present: Set<Char>, current: Char, modifier: Modifier = 
             val on = l == lit
             Box(Modifier.size(17.dp).then(if (on) Modifier.background(c.accent, RoundedCornerShape(5.dp)) else Modifier),
                 contentAlignment = Alignment.Center) {
-                Text(l.toString(), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                Text(l.toString(), style = JoeyTheme.type.railLetter, maxLines = 1,
                     color = when { on -> c.navy; l in present -> c.textSecondary; else -> c.textFaint })
             }
         }
@@ -140,7 +138,7 @@ internal fun BigLetter(letter: Char, railHeightPx: Int, modifier: Modifier = Mod
     val i = LibraryLetters.LETTERS.indexOf(letter).coerceAtLeast(0)
     val y = with(LocalDensity.current) { ((railHeightPx * (i + 0.5f) / LibraryLetters.LETTERS.size).toDp() - 36.dp).coerceAtLeast(0.dp) }
     Box(modifier.offset(y = y).size(72.dp).background(c.accent, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-        Text(letter.toString(), style = JoeyTheme.type.popupTitle, fontSize = 40.sp, color = c.navy)
+        Text(letter.toString(), style = JoeyTheme.type.bigLetter, color = c.navy)
     }
 }
 

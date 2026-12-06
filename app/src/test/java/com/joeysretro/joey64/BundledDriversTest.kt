@@ -17,9 +17,10 @@ class BundledDriversTest {
             val file = drivers.getJSONObject(i).getString("file")
             assertNotNull(file, BundledDrivers.shownName(json, file))
         }
-        // The two files MainActivity bundles (TURNIP, TURNIP_FAUX123).
+        // Turnip Gen8 and ARMSX2 (Auto's Adreno picks); faux123 is gone since 2026-12-05.
         assertNotNull(BundledDrivers.shownName(json, "libvulkan_freedreno.so"))
-        assertNotNull(BundledDrivers.shownName(json, "faux123/libvulkan_freedreno.so"))
+        assertNotNull(BundledDrivers.shownName(json, "armsx2/libvulkan_freedreno.so"))
+        assertNull(BundledDrivers.shownName(json, "faux123/libvulkan_freedreno.so"))
     }
 
     @Test fun anUnknownFileOrABrokenListHasNone() {
