@@ -3249,7 +3249,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyAudioNow(save)
         JLog.i(TAG, "mute hotkey: ${if (muted) "sound off" else "sound on"}")
         pop("mute", InGamePopup.Kind.Mute, getString(R.string.ingame_mute_label), getString(if (muted) R.string.ingame_sound_off else R.string.ingame_sound_on),
-            if (muted) getString(R.string.ingame_mute_stays_off) else "")
+            if (muted) getString(R.string.ingame_mute_stays_off) else "", off = muted)
     }
 
     /** parallel-RDP's Resolution in this play (Settings › Video's at the start, after the Duo's cap); null on GLideN64. */
@@ -3506,10 +3506,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** [answer]: it answers a press with nothing done (Nothing to undo), shown with its On screen switch off. */
-    private fun pop(key: String, kind: InGamePopup.Kind, label: String, name: String, line: String, bar: Float? = null, answer: Boolean = false) {
+    private fun pop(key: String, kind: InGamePopup.Kind, label: String, name: String, line: String, bar: Float? = null, answer: Boolean = false, off: Boolean = false) {
         if (destroyed) return
         // Settings › On screen › Pop-ups: read in GameOverlay.show (OnScreen.shows), and here for the ones held until it's up.
-        val p = InGamePopup(key, kind, label, name, line, bar = bar, answer = answer)
+        val p = InGamePopup(key, kind, label, name, line, bar = bar, answer = answer, off = off)
         if (!onScreen.shows(p)) return
         // Before the game is up (a RetroArch preset that didn't load at start): shown once the overlay is there.
         overlay?.show(p) ?: earlyPops.add(p)

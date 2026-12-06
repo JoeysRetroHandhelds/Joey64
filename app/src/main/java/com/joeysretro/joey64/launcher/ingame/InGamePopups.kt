@@ -57,6 +57,8 @@ data class InGamePopup(
     val warn: Boolean = false,
     /** It answers a press with nothing done (Nothing to undo, No turbo buttons): shown with its On screen switch off. */
     val answer: Boolean = false,
+    /** Mute: the sound is now off (its icon), not read from the shown text, which a translation changes. */
+    val off: Boolean = false,
 ) {
     enum class Kind { Saved, Loaded, Slot, Screenshot, Reset, Problem, Account, Achievement, Progress, ChallengeFailed, Game, Stats,
         /** The hotkeys' (approved hotkeys mockup 2026-11-07). */
@@ -162,7 +164,7 @@ fun InGamePopupCard(p: InGamePopup) {
         InGamePopup.Kind.ChallengeFailed -> R.drawable.ic_target_off
         InGamePopup.Kind.Stats -> R.drawable.ic_sliders
         InGamePopup.Kind.Volume -> R.drawable.ic_volume
-        InGamePopup.Kind.Mute -> if (p.name == "Sound off") R.drawable.ic_volume_off else R.drawable.ic_volume
+        InGamePopup.Kind.Mute -> if (p.off) R.drawable.ic_volume_off else R.drawable.ic_volume
         InGamePopup.Kind.Resolution -> R.drawable.ic_zoom_in
         InGamePopup.Kind.Paused -> R.drawable.ic_pause
         InGamePopup.Kind.NoAchievements -> R.drawable.ic_trophy
