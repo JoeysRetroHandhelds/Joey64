@@ -1693,6 +1693,12 @@ void runLoop() {
     // governor keeps the GPU low (Portal: 401 MHz, 12.8 ms a frame; pinned 8.05 ms).
     const bool pinOnWaits = turboEnv && *turboEnv == '3';
     bool pinOn = false; int64_t pinCheckAt = 0; unsigned pinWaitsBefore = 0; int pinQuiet = 0;
+    // DEV N64_PIN_SHORT=1 (with mode 3; azahar-rf deep dive idea 9, power): the pin only while frames run short of
+    // time, not on waits alone (10+ waits a second is most of play in OoT and Smash, so the clock was held nearly
+    // always). On: 10+ waits AND 3+ frames a second whose run took over 85% of the frame. Held, it's let go every
+    // pinHoldS seconds for a one-second test; 3+ long frames in it take it back and double the hold (10 s to 120 s).
+    const bool pinShort = pinOnWaits && getenv("N64_PIN_SHORT") && *getenv("N64_PIN_SHORT") == '1';
+    int pinLong = 0, pinHoldS = 10; int64_t pinSince = 0; bool pinTesting = false;
     // DEV (N64_GPU_COUNTERS=1): Adreno GPU clock and busy % every 5 s, read through a KGSL context of our own
     GpuCounters gpuCounters;
     // Dev (item 31 heat runs): N64_FF_START=1 starts in fast-forward, as if R3 had been pressed
@@ -2124,7 +2130,31 @@ void runLoop() {
                 // The core's own present (video_refresh inside retro_run) is present time, not emulation.
                 const double presentInRunMs = (g_vk.presentNs() - presentNsBefore) / 1e6;
                 const double fenceInRunMs = (g_vk.fenceWaitNs() - fenceNsBefore) / 1e6; // the core's wait_sync_index
-                if (pinOnWaits && g_rdpWaits) {
+                if (pinShort && !ff && std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs >
+                                            0.85e3 / g_av.timing.fps) ++pinLong;
+                if (pinShort && g_rdpWaits) {
+                    const int64_t nowMs = steadyMs();
+                    if (nowMs - pinCheckAt >= 1000) {
+                        pinCheckAt = nowMs;
+                        const unsigned w = g_rdpWaits(), d = w - pinWaitsBefore;
+                        pinWaitsBefore = w;
+                        const int longFrames = pinLong; pinLong = 0;
+                        if (pinTesting) {
+                            pinTesting = false;
+                            if (longFrames >= 3 && d >= 10) {
+                                pinOn = clockPin.start(); pinSince = nowMs; pinHoldS = std::min(pinHoldS * 2, 120);
+                                LOGI("GPU clock pin back on: %d long frames without it (next test in %d s)", longFrames, pinHoldS);
+                            } else { pinHoldS = 10; LOGI("GPU clock pin stays off: %d long frames without it", longFrames); }
+                        } else if (pinOn && (d < 10 ? ++pinQuiet >= 5 : nowMs - pinSince >= pinHoldS * 1000LL)) {
+                            clockPin.stop(); pinOn = false;
+                            if (d < 10) LOGI("GPU clock pin off: no GPU waits for 5 s");
+                            else { pinTesting = true; LOGI("GPU clock pin let go for a 1 s test after %d s", pinHoldS); }
+                        } else if (!pinOn && d >= 10 && longFrames >= 3) {
+                            pinQuiet = 0; pinOn = clockPin.start(); pinSince = nowMs;
+                            LOGI("GPU clock pin %s: %u GPU waits, %d long frames in the last second", pinOn ? "on" : "failed", d, longFrames);
+                        } else if (d >= 10) pinQuiet = 0;
+                    }
+                } else if (pinOnWaits && g_rdpWaits) {
                     const int64_t nowMs = steadyMs();
                     if (nowMs - pinCheckAt >= 1000) {
                         pinCheckAt = nowMs;
