@@ -49,7 +49,7 @@ class RaPopupsTest {
 
     // Approved part B mockup 2026-11-16, screen 4: Hardcore in yellow; with Game start summary off, the name alone.
     @Test fun summarySaysTheMode() {
-        assertEquals("*RetroAchievements* · Softcore", RaPopupText.summary(game, null).label)
+        assertEquals("*RetroAchievements* · Casual", RaPopupText.summary(game, null).label)
         val hc = RaPopupText.summary(game, null, hardcore = true)
         assertEquals("RetroAchievements · *Hardcore*", hc.label)
         assertEquals("19 of 40 achievements · 164 of 400 points", hc.line)
@@ -61,7 +61,7 @@ class RaPopupsTest {
     @Test fun beatenAndMasteredAreFramed() {
         game.put("unlocked", 26)
         val b = RaPopupText.beaten(game, null)
-        assertEquals("*Beaten* · Softcore", b.label)
+        assertEquals("*Beaten* · Casual", b.label)
         assertEquals("Finished the game · 26 of 40 achievements", b.line)
         assertTrue(b.framed)
         val m = RaPopupText.mastered(game, null)

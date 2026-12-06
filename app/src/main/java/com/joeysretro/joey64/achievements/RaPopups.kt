@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 /**
  * The words on each achievement pop-up (approved 2026-11-04: toast.html, toast2.html, ach3.html
  * "Challenge failed"). Plain functions of rcheevos' event JSON, so they're tested without a device.
- * Softcore until RetroAchievements approves Joey64 (then "Hardcore" where it applies).
+ * Casual (RetroAchievements renamed Softcore, docs #394) until RetroAchievements approves Joey64 (then "Hardcore" where it applies).
  */
 object RaPopupText {
     /** How long the small ones stay at most (rcheevos hides a progress one itself, about 2 s after its last change). */
@@ -37,7 +37,7 @@ object RaPopupText {
 
     /**
      * When a game starts (Settings › Game start summary; approved as built, Joey 2026-11-07):
-     * the game's icon, "RetroAchievements · Softcore", its name, and how
+     * the game's icon, "RetroAchievements · Casual", its name, and how
      * much of the set is unlocked.
      */
     fun summary(game: JSONObject, badge: File?, hardcore: Boolean = false, full: Boolean = true): InGamePopup {
@@ -48,7 +48,7 @@ object RaPopupText {
             got >= n -> "All $n achievements · ${game.optInt("points")} points"
             else -> "$got of $n achievements · ${game.optInt("pointsUnlocked")} of ${game.optInt("points")} points"
         }
-        return InGamePopup("summary", InGamePopup.Kind.Game, if (hardcore) "RetroAchievements · *Hardcore*" else "*RetroAchievements* · Softcore", game.optString("title"),
+        return InGamePopup("summary", InGamePopup.Kind.Game, if (hardcore) "RetroAchievements · *Hardcore*" else "*RetroAchievements* · Casual", game.optString("title"),
             if (full) line else "", badge = badge)
     }
 
@@ -74,9 +74,9 @@ object RaPopupText {
     }
 
     /** The play's mode: the start banner has Hardcore in yellow (approved part B mockup 2026-11-16, screen 4), these in words. */
-    fun mode(hardcore: Boolean = RaHardcore.on()) = if (hardcore) "Hardcore" else "Softcore"
+    fun mode(hardcore: Boolean = RaHardcore.on()) = if (hardcore) "Hardcore" else "Casual"
 
-    /** "*Beaten* · Softcore / Mario Tennis / Finished the game · 26 of 40 achievements" (after the unlock that beats it). */
+    /** "*Beaten* · Casual / Mario Tennis / Finished the game · 26 of 40 achievements" (after the unlock that beats it). */
     fun beaten(game: JSONObject, badge: File?) = InGamePopup("beaten", InGamePopup.Kind.Game, "*Beaten* · ${mode()}",
         game.optString("title"), "Finished the game · ${game.optInt("unlocked")} of ${game.optInt("achievements")} achievements",
         badge = badge, framed = true)

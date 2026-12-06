@@ -405,7 +405,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 com.joeysretro.joey64.launcher.components.JoeyRow("Later", Modifier.initialFocus(),
                     detail = "Stay in Hardcore · the new settings start next time") { actions.restartLater() }
                 com.joeysretro.joey64.launcher.components.JoeyRow("Restart in Casual",
-                    detail = "Keeps where you are · unlocks count as softcore for this play") { actions.restartNow() }
+                    detail = "Keeps where you are · unlocks count as Casual for this play") { actions.restartNow() }
             } else Column {
                 PopupTitle("Restart to use the new settings?", screen.subtitle)
                 com.joeysretro.joey64.launcher.components.JoeyRow("Restart now", Modifier.initialFocus(),

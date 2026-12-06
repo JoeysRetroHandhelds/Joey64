@@ -245,6 +245,6 @@ object RaLists {
         return if (nowMs - at in 0 until 60_000) "Just now" else SlotDates.label(at, nowMs)
     }
 
-    /** The unlocked row's mode word (approved ach3): Hardcore (in yellow) or Softcore. */
-    fun mode(a: RaAchievement) = if (a.unlocked and 2 != 0) "Hardcore" else "Softcore"
+    /** The unlocked row's mode word (approved ach3): Hardcore (in yellow) or Casual (RetroAchievements' word since docs #394). */
+    fun mode(a: RaAchievement) = if (a.unlocked and 2 != 0) "Hardcore" else "Casual"
 }

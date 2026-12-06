@@ -373,7 +373,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
     }
     val info = if (focused == "hc" && hcAvailable) com.joeysretro.joey64.launcher.components.PanelInfo("Hardcore", HARDCORE_TEXT,
         listOf(com.joeysretro.joey64.launcher.components.PanelChoice("On", "Unlocks count as Hardcore.", on = o.hardcore),
-            com.joeysretro.joey64.launcher.components.PanelChoice("Off", "Casual: everything is allowed, unlocks count as softcore.", on = !o.hardcore))) { i ->
+            com.joeysretro.joey64.launcher.components.PanelChoice("Off", "Casual: everything is allowed, unlocks count as Casual.", on = !o.hardcore))) { i ->
         RaSettings.setHardcore(context, i == 0)
     } else com.joeysretro.joey64.launcher.components.PanelInfo(title, text, lines = listOfNotNull(now?.let { "Now" to it }))
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
@@ -436,7 +436,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
                 com.joeysretro.joey64.launcher.components.PopupTitle("Hardcore", HARDCORE_TEXT)
                 for (on in listOf(true, false)) com.joeysretro.joey64.launcher.components.JoeyRow(if (on) "On" else "Off",
                     if (on == o.hardcore) Modifier.initialFocus() else Modifier,
-                    detail = if (on) "Unlocks count as Hardcore." else "Casual: everything is allowed, unlocks count as softcore.") {
+                    detail = if (on) "Unlocks count as Hardcore." else "Casual: everything is allowed, unlocks count as Casual.") {
                     RaSettings.setHardcore(context, on); picker = null
                 }
             }
@@ -500,7 +500,7 @@ private const val HARDCORE_TEXT = "Achievements and leaderboards count fully. Wh
 private fun describe(key: String, account: RaBridge.Account, lbOpen: Boolean, hardcore: Boolean = false): Pair<String, String> = when (key) {
     "ach" -> "Achievements" to "Off: games start without RetroAchievements. Applies from the next game."
     "out" -> "Sign out" to "Signs ${account.display} out of Joey64 on this device. Joey64 forgets its sign-in key."
-    "hc" -> "Hardcore" to "RetroAchievements hasn't approved Joey64 yet, so unlocks count as softcore and leaderboard scores aren't saved."
+    "hc" -> "Hardcore" to "RetroAchievements hasn't approved Joey64 yet, so unlocks count as Casual and leaderboard scores aren't saved."
     "enc" -> "Encore mode" to "Achievements you already have can be earned again, with their pop-ups. Applies from the next game."
     "spec" -> "Spectator mode" to "Achievements still show and pop up, but nothing is sent to RetroAchievements."
     "unof" -> "Unofficial achievements" to "Also loads achievements still being tested, not yet part of the game's set. Applies from the next game."
