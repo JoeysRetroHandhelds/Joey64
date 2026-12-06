@@ -1,6 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.launcher.components.landFocus
+import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.R
 import android.net.Uri
 import android.view.KeyEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,12 +71,12 @@ private sealed class SlRow {
     data object Pick : SlRow()
 }
 
-private fun rows(store: SlangStore, index: List<String>?, recent: List<String>): List<SlRow> = buildList {
+private fun rows(store: SlangStore, index: List<String>?, recent: List<String>, recentLabel: String): List<SlRow> = buildList {
     val f = store.folder()
     if (f != null && index != null) {
         val here = recent.filter { v -> store.relOf(v)?.let { it in index } == true }
         if (here.isNotEmpty()) {
-            add(SlRow.Section("Recent"))
+            add(SlRow.Section(recentLabel))
             for (v in here) add(SlRow.Preset(v, Slang.folder(store.relOf(v) ?: ""), true))
             add(SlRow.Divider)
         }
@@ -113,7 +115,8 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
     }
     val recent = remember(version) { store.recent() }
     val failures = remember(version) { store.failures() }
-    val list = remember(index, recent, folder) { rows(store, index, recent) }
+    val recentLabel = stringResource(R.string.picture_recent)
+    val list = remember(index, recent, folder, recentLabel) { rows(store, index, recent, recentLabel) }
     val current = ctx.v[VideoKey.Shader]
     var focused by remember { mutableStateOf<SlRow?>(null) }
     var previewErr by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -154,12 +157,17 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
     val f = focused
     val fv = (f as? SlRow.Preset)?.value
     val err = fv?.let { v -> failures[v] ?: previewErr?.takeIf { it.first == v }?.second }
+    val hPickFolder = stringResource(R.string.hint_pick_a_folder)
+    val hUse = stringResource(R.string.hint_use)
+    val hAdjust = stringResource(R.string.hint_adjust)
+    val hFolders = stringResource(R.string.hint_folder_up_down)
+    val hClose = stringResource(R.string.hint_close)
     JoeyDialog(onDismiss = { onPage(PicPage.Shader) }, width = 760.dp,
         hints = buildList {
-            if (f is SlRow.Pick) add(Hint("A", "Pick a folder")) else add(Hint("A", "Use"))
-            if (fv != null) add(Hint("X", "Adjust")) // as the shader list (review sheet L5; was "Settings")
-            if (sections.size > 1) add(Hint("L1/R1", "Folder up, down"))
-            add(Hint("B", "Close"))
+            if (f is SlRow.Pick) add(Hint("A", hPickFolder)) else add(Hint("A", hUse))
+            if (fv != null) add(Hint("X", hAdjust)) // as the shader list (review sheet L5; was "Settings")
+            if (sections.size > 1) add(Hint("L1/R1", hFolders))
+            add(Hint("B", hClose))
         },
         onPadButton = { code ->
             when (code) {
@@ -173,28 +181,28 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
             }
         }) {
         Column {
-            PopupTitle("RetroArch presets", com.joeysretro.joey64.launcher.components.gameName(ctx.who))
+            PopupTitle(stringResource(R.string.slang_title), ctx.whoName())
             folder?.let {
-                Text("Folder: ${it.name}", style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim,
+                Text(stringResource(R.string.picture_folder, it.name), style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim,
                     modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 4.dp))
             }
             // The list takes what's left of the card, so the error box and the description always show (Thor: 469 dp tall).
             Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    if (folder != null && index == null) PopupNote("Looking for presets in ${folder?.name}")
-                    else if (folder != null && index?.isEmpty() == true) PopupNote("No .slangp presets in that folder.")
+                    if (folder != null && index == null) PopupNote(stringResource(R.string.slang_looking, folder?.name.toString()))
+                    else if (folder != null && index?.isEmpty() == true) PopupNote(stringResource(R.string.slang_none_in_folder))
                     LazyColumn(Modifier.heightIn(max = 360.dp), state = state) {
                         itemsIndexed(list) { i, r ->
                             val m = Modifier.landFocus(jumpLanding, enabled = i == jumpTo).then(if (i == start) Modifier.initialFocus() else Modifier)
                             when (r) {
                                 is SlRow.Section -> SectionLabel(r.title)
                                 SlRow.Divider -> PopupDivider()
-                                SlRow.Pick -> JoeyRow("Pick a folder", m, detail = "Android's folder picker", value = "›", sideways = true,
+                                SlRow.Pick -> JoeyRow(stringResource(R.string.picture_pick_a_folder), m, detail = stringResource(R.string.picture_folder_picker), value = "›", sideways = true,
                                     onFocused = { if (it) focused = r }) { picker.launch(null) }
                                 is SlRow.Preset -> {
                                     val failed = r.value in failures
                                     JoeyRow(Slang.name(r.value), m,
-                                        detail = if (failed) "Didn't load" else if (r.recent) r.folder.ifEmpty { null } else null, detailWarn = failed,
+                                        detail = if (failed) stringResource(R.string.picture_didnt_load) else if (r.recent) r.folder.ifEmpty { null } else null, detailWarn = failed,
                                         trailing = if (r.value == current && !failed) { _ -> PickerTick() } else null,
                                         onFocused = { if (it) focused = r }) {
                                         scope.launch {
@@ -212,7 +220,7 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
                 val spec = if (fv != null && err == null) PreviewSpec(ShaderSetup(emptyList(), slang = fv,
                     slangParams = if (fv == current) Slang.paramsOf(ctx.v[VideoKey.SlangParams]) else emptyMap()))
                     else PreviewSpec(ShaderSetup(emptyList()))
-                PicturePreview(spec, ctx.store, if (fv != null && err != null) "Shown with None" else fv?.let { Slang.name(it) }, 300.dp,
+                PicturePreview(spec, ctx.store, if (fv != null && err != null) stringResource(R.string.slang_shown_with_none) else fv?.let { Slang.name(it) }, 300.dp,
                     // Shader audit 2026-12-06 (7): the preview is librashader's GLES runtime, the game mostly its Vulkan one, so
                     // the preview's answer is shown here only: it no longer marks the preset "Didn't load" in failed.json, nor
                     // clears a mark the game wrote.
@@ -227,9 +235,9 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
             when {
                 f is SlRow.Preset && err != null -> DescriptionLine(Slang.name(f.value), Slang.plainError(err))
                 f is SlRow.Preset -> DescriptionLine(Slang.name(f.value),
-                    (if (f.folder.isEmpty()) "" else "From ${f.folder}. ") + "A uses it, X shows its own settings.")
-                folder == null -> DescriptionLine("Pick a folder", "Pick RetroArch's shaders_slang folder or any folder of .slangp presets. Joey64 only reads it and copies each preset you use, with the files it needs.")
-                else -> DescriptionLine("Pick a folder", "Another folder of .slangp presets. Joey64 only reads it.")
+                    if (f.folder.isEmpty()) stringResource(R.string.slang_uses_it) else stringResource(R.string.slang_uses_it_from, f.folder))
+                folder == null -> DescriptionLine(stringResource(R.string.picture_pick_a_folder), stringResource(R.string.slang_pick_text))
+                else -> DescriptionLine(stringResource(R.string.picture_pick_a_folder), stringResource(R.string.slang_pick_another_text))
             }
         }
     }
@@ -251,7 +259,8 @@ internal fun SlangAdjustPopup(ctx: PictureCtx, value: String, onDone: () -> Unit
     val params = loaded?.first
     // Y the focused setting, Start all of them (review sheet L5; X reset all).
     JoeyDialog(onDismiss = onDone, width = 760.dp,
-        hints = listOf(Hint("◀▶", "Change"), Hint("Y", "Reset to default"), Hint("Start", "Reset all"), Hint("B", "Close")),
+        hints = listOf(Hint("◀▶", stringResource(R.string.hint_change)), Hint("Y", stringResource(R.string.hint_reset_to_default)),
+            Hint("Start", stringResource(R.string.hint_reset_all)), Hint("B", stringResource(R.string.hint_close))),
         onOptions = { ctx.set(VideoKey.SlangParams, "") },
         onPadButton = { code ->
             if (code == KeyEvent.KEYCODE_BUTTON_Y) loaded?.first?.getOrNull(row)?.let { p ->
@@ -259,13 +268,14 @@ internal fun SlangAdjustPopup(ctx: PictureCtx, value: String, onDone: () -> Unit
             }
         }) {
         Column {
-            PopupTitle(Slang.name(value), "${com.joeysretro.joey64.launcher.components.gameName(ctx.who)} · Adjust" + (params?.let { " · ${it.size} settings" } ?: ""))
+            PopupTitle(Slang.name(value), params?.let { stringResource(R.string.slang_adjust_sub_count, ctx.whoName(), it.size) }
+                ?: stringResource(R.string.picture_adjust_sub, ctx.whoName()))
             Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     when {
-                        loaded == null -> PopupNote("Reading its settings")
+                        loaded == null -> PopupNote(stringResource(R.string.slang_reading))
                         params == null -> PopupNote(Slang.plainError(loaded?.second ?: ""))
-                        params.isEmpty() -> PopupNote("This preset has no settings of its own.")
+                        params.isEmpty() -> PopupNote(stringResource(R.string.slang_no_settings))
                         else -> LazyColumn(Modifier.heightIn(max = 360.dp)) {
                             itemsIndexed(params) { i, p ->
                                 val v = changed[p.name] ?: p.value
@@ -281,7 +291,7 @@ internal fun SlangAdjustPopup(ctx: PictureCtx, value: String, onDone: () -> Unit
                                         ctx.set(VideoKey.SlangParams, Slang.paramsString(m))
                                     }
                                     true
-                                }, value = "◀ $text ▶", sideways = true, dot = p.name in changed,
+                                }, value = stringResource(R.string.slang_value, text), sideways = true, dot = p.name in changed,
                                     onFocused = { if (it) row = i })
                             }
                         }
@@ -293,8 +303,8 @@ internal fun SlangAdjustPopup(ctx: PictureCtx, value: String, onDone: () -> Unit
             }
             Spacer(Modifier.height(6.dp))
             params?.getOrNull(row)?.let { p ->
-                DescriptionLine(p.label, "From the preset: ${Slang.format(p.min, p.step)} to ${Slang.format(p.max, p.step)}, steps of " +
-                    "${Slang.format(p.step, p.step)}, its own value ${Slang.format(p.value, p.step)}.")
+                DescriptionLine(p.label, stringResource(R.string.slang_param_text, Slang.format(p.min, p.step), Slang.format(p.max, p.step),
+                    Slang.format(p.step, p.step), Slang.format(p.value, p.step)))
             }
         }
     }

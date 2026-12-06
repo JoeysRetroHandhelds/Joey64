@@ -31,6 +31,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
+import com.joeysretro.joey64.launcher.text.rememberWords
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.launcher.LibraryModel
 import com.joeysretro.joey64.launcher.components.DescriptionLine
 import com.joeysretro.joey64.launcher.components.Hint
@@ -87,13 +91,14 @@ fun LibrarySortPopup(onDismiss: () -> Unit) {
     val store = remember { SettingsStore(context) }
     val s = store.settings.collectAsState(initial = lastSettings).value ?: return
     fun set(block: suspend SettingsStore.() -> Unit) { scope.launch { store.block() } }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column {
-            PopupTitle("Sort by")
-            for (by in SortBy.entries) JoeyRow(by.label, Modifier.initialFocus(by == s.sortBy), detail = by.detail,
+            PopupTitle(stringResource(R.string.library_tab_row_sort))
+            for (by in SortBy.entries) JoeyRow(stringResource(sortLabel(by)), Modifier.initialFocus(by == s.sortBy), detail = by.detail,
                 trailing = if (by == s.sortBy) { _ -> PickerTick() } else null) { set { setSortBy(by) }; onDismiss() }
             PopupDivider()
-            JoeyRow("Favourites first", detail = "Favourites at the top, then the rest", value = if (s.favouritesFirst) "On" else "Off",
+            JoeyRow(stringResource(R.string.library_tab_favourites_first), detail = stringResource(R.string.library_tab_favourites_first_detail),
+                value = if (s.favouritesFirst) stringResource(R.string.common_on) else stringResource(R.string.common_off),
                 sideways = true) { set { setFavouritesFirst(!s.favouritesFirst) } }
         }
     }
@@ -102,6 +107,7 @@ fun LibrarySortPopup(onDismiss: () -> Unit) {
 @Composable
 fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val words = rememberWords()
     val landing = LocalFocusLanding.current
     val scope = rememberCoroutineScope()
     val store = remember { SettingsStore(context) }
@@ -155,20 +161,20 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
             val all = folders.map { it.toUri() }
             library.checkFolders(all)
             library.refresh(all)
-            addStatus = "Already in the list"
+            addStatus = words.get(R.string.library_tab_add_already)
             return@rememberLauncherForActivityResult
         }
-        addStatus = "Looking…"
+        addStatus = words.get(R.string.library_tab_looking)
         tabWork.launch {
             val look = try { library.look(uri) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { JLog.e(TAG, "can't look in $uri: $e"); null }
             addStatus = when {
-                look == null -> "Couldn't read it"
-                look.roms == 0 -> "No N64 games in ${look.folders.lastOrNull() ?: look.place}"
+                look == null -> words.get(R.string.library_tab_add_unreadable)
+                look.roms == 0 -> words.get(R.string.library_tab_add_no_games, look.folders.lastOrNull() ?: look.place)
                 else -> {
                     RomFolders.keep(context, uri, write = false)
                     store.addRomFolder(uri.toString())
                     JLog.i(TAG, "ROM folder added: ${look.roms} games")
-                    if (look.roms == 1) "Added · 1 game" else "Added · ${look.roms} games"
+                    words.plural(R.plurals.library_tab_added_games, look.roms, look.roms)
                 }
             }
         }
@@ -180,66 +186,71 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
         JoeyRow(label, Modifier.initialFocus(focused == key), value = value, enabled = enabled, sideways = true,
             onFocused = { if (it) focused = key }, onClick = onClick)
 
-    val gamesWord = { n: Int -> if (n == 1) "1 game" else "$n games" }
+    val gamesWord = { n: Int -> words.plural(R.plurals.library_tab_games, n, n) }
+    val on = stringResource(R.string.common_on)
+    val off = stringResource(R.string.common_off)
+    fun more(v: String) = words.get(R.string.library_tab_value_more, v)
     // One list with the panel beside it (approved 2026-11-11).
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val base = LocalScreenLayout.current.boxArtColumns
-    val (title, text) = describe(focused)
+    val (title, text) = describe(words, focused)
     fun <T> pick(all: List<T>, cur: T, label: (T) -> String, detail: (T) -> String?, on: (T) -> Unit) =
         com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(label(it), detail(it), it == cur) }) { i -> on(all[i]) }
     val info = when (focused) {
-        "size" -> pick(CoverSize.entries, s.coverSize, { it.label }, { "${LibraryArrange.columns(base, it)} across on this screen" }) { z -> set { setCoverSize(z) } }
+        "size" -> pick(CoverSize.entries, s.coverSize, { it.label }, { words.get(R.string.library_tab_across, LibraryArrange.columns(base, it)) }) { z -> set { setCoverSize(z) } }
         "names" -> pick(NamesMode.entries, s.names, { it.label }, { it.detail }) { n -> set { setNames(n) } }
         "style" -> if (s.names == NamesMode.Off) com.joeysretro.joey64.launcher.components.PanelInfo(title, text)
-            else pick(NameStyle.entries, s.nameStyle, { it.label }, { if (it == NameStyle.Short) "Conker's Bad Fur Day" else "Conker's Bad Fur Day (Europe)" }) { n -> set { setNameStyle(n) } }
+            else pick(NameStyle.entries, s.nameStyle, { it.label }, { words.get(if (it == NameStyle.Short) R.string.library_tab_style_short_eg else R.string.library_tab_style_full_eg) }) { n -> set { setNameStyle(n) } }
         "look" -> pick(LookFor.entries, s.lookFor, { it.label }, { it.detail }) { l -> set { setLookFor(l) } }
         // Rows that open a popup of their own: what's set inside.
         "sort" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
-            lines = listOf("Sort by" to s.sortBy.label, "Favourites first" to (if (s.favouritesFirst) "On" else "Off")))
+            lines = listOf(words.get(R.string.library_tab_row_sort) to words.get(sortLabel(s.sortBy)),
+                words.get(R.string.library_tab_favourites_first) to (if (s.favouritesFirst) on else off)))
         "regions" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
-            lines = listOf("Regions" to LibraryArrange.regionsLabel(s.regions), "One version per game" to (if (s.oneVersion) "On" else "Off"),
-                "Betas and demos" to s.betas.label))
-        "hidden" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text, lines = hidden.take(8).map { it.title to "Hidden" })
+            lines = listOf(words.get(R.string.library_tab_row_regions) to LibraryArrange.regionsLabel(s.regions),
+                words.get(R.string.library_tab_one_version) to (if (s.oneVersion) on else off),
+                words.get(R.string.library_tab_betas) to s.betas.label))
+        "hidden" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text, lines = hidden.take(8).map { it.title to words.get(R.string.library_tab_hidden_value) })
         else -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text)
     }
-    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, listOf(Hint("A", "Change"), Hint("B", "Back")), onHints, modifier) {
+    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_back))), onHints, modifier) {
         run {
-            SectionLabel("Show")
-            row("sort", "Sort by", s.sortBy.label + "  ›") { popup = LibPopup.Sort }
-            row("regions", "Regions", LibraryArrange.regionsLabel(s.regions) + "  ›") { backFromBetas = false; popup = LibPopup.Regions }
-            row("hidden", "Hidden games", (if (hidden.isEmpty()) "None" else gamesWord(hidden.size)) + "  ›") { popup = LibPopup.Hidden }
-            SectionLabel("Covers")
-            row("size", "Cover size", s.coverSize.label + "  ›") { if (!panel.enter()) popup = LibPopup.Size }
-            row("names", "Names", s.names.label + "  ›") { if (!panel.enter()) popup = LibPopup.Names }
-            row("style", "Name style", s.nameStyle.label + "  ›", enabled = s.names != NamesMode.Off) { if (!panel.enter()) popup = LibPopup.Style }
+            SectionLabel(stringResource(R.string.library_tab_section_show))
+            row("sort", stringResource(R.string.library_tab_row_sort), more(words.get(sortLabel(s.sortBy)))) { popup = LibPopup.Sort }
+            row("regions", stringResource(R.string.library_tab_row_regions), more(LibraryArrange.regionsLabel(s.regions))) { backFromBetas = false; popup = LibPopup.Regions }
+            row("hidden", stringResource(R.string.library_tab_row_hidden), more(if (hidden.isEmpty()) words.get(R.string.library_tab_none) else gamesWord(hidden.size))) { popup = LibPopup.Hidden }
+            SectionLabel(stringResource(R.string.library_tab_section_covers))
+            row("size", stringResource(R.string.library_tab_row_cover_size), more(s.coverSize.label)) { if (!panel.enter()) popup = LibPopup.Size }
+            row("names", stringResource(R.string.library_tab_row_names), more(s.names.label)) { if (!panel.enter()) popup = LibPopup.Names }
+            row("style", stringResource(R.string.library_tab_row_name_style), more(s.nameStyle.label), enabled = s.names != NamesMode.Off) { if (!panel.enter()) popup = LibPopup.Style }
             // Not greyed with Names Off (code audit 4, E1-M2): it also names games in popups, page headers and Search.
-            row("tidy", "Tidy names", if (s.tidyNames) "On" else "Off") { set { setTidyNames(!s.tidyNames) } }
-            SectionLabel("Games")
-            row("folders", "ROM folders", (if (folders.size == 1) "1 folder" else "${folders.size} folders") + "  ›") { popup = LibPopup.Folders }
-            row("look", "Look for new games", s.lookFor.label + "  ›") { if (!panel.enter()) popup = LibPopup.Look }
+            row("tidy", stringResource(R.string.library_tab_row_tidy), if (s.tidyNames) on else off) { set { setTidyNames(!s.tidyNames) } }
+            SectionLabel(stringResource(R.string.library_tab_section_games))
+            row("folders", stringResource(R.string.library_tab_row_rom_folders), more(pluralStringResource(R.plurals.library_tab_folders, folders.size, folders.size))) { popup = LibPopup.Folders }
+            row("look", stringResource(R.string.library_tab_row_look_for), more(s.lookFor.label)) { if (!panel.enter()) popup = LibPopup.Look }
             val r = reading
-            row("now", "Look now", when { r != null -> "Reading ${r.done} of ${r.total}"; looking -> "Looking…"; else -> lookResult }) {
+            row("now", stringResource(R.string.library_tab_row_look_now), when { r != null -> stringResource(R.string.library_tab_reading, r.done, r.total); looking -> stringResource(R.string.library_tab_looking); else -> lookResult }) {
                 library.lookNow(folders.map { it.toUri() })
             }
-            SectionLabel("BIOS")
+            SectionLabel(stringResource(R.string.library_tab_section_bios))
             val biosLabel = biosHave?.let { BiosImport.label(it) }
-            row("bios", "64DD BIOS", when { biosLooking -> "Looking…"; biosLabel != null -> "$biosLabel ✓"; biosHave == null -> null; else -> "Not set ›" }) {
+            row("bios", stringResource(R.string.library_tab_row_bios_64dd), when { biosLooking -> stringResource(R.string.library_tab_looking); biosLabel != null -> stringResource(R.string.library_tab_bios_have, biosLabel); biosHave == null -> null; else -> stringResource(R.string.library_tab_bios_not_set) }) {
                 if (!biosLooking) biosPicker.launch(null)
             }
-            SectionLabel("Downloads")
-            row("art", "Download box art", if (s.downloadBoxArt) "On" else "Off") { set { setDownloadBoxArt(!s.downloadBoxArt) } }
-            row("artq", "Box art quality", if (s.boxArtLow) "Low" else "High") { set { setBoxArtLow(!s.boxArtLow) } }
-            row("cheats", "Download cheats", if (s.downloadCheats) "On" else "Off") { set { setDownloadCheats(!s.downloadCheats) } }
+            SectionLabel(stringResource(R.string.library_tab_section_downloads))
+            row("art", stringResource(R.string.library_tab_row_dl_box_art), if (s.downloadBoxArt) on else off) { set { setDownloadBoxArt(!s.downloadBoxArt) } }
+            row("artq", stringResource(R.string.library_tab_row_box_art_quality), if (s.boxArtLow) stringResource(R.string.library_tab_quality_low) else stringResource(R.string.library_tab_quality_high)) { set { setBoxArtLow(!s.boxArtLow) } }
+            row("cheats", stringResource(R.string.library_tab_row_dl_cheats), if (s.downloadCheats) on else off) { set { setDownloadCheats(!s.downloadCheats) } }
         }
     }
 
     val close = { popup = null }
     when (popup) {
         LibPopup.Sort -> LibrarySortPopup(close)
-        LibPopup.Regions -> JoeyDialog(onDismiss = close, hints = listOf(Hint("A", if (onBetas) "Select" else "Tick"), Hint("B", "Close")), width = 470.dp) {
+        LibPopup.Regions -> JoeyDialog(onDismiss = close, hints = listOf(Hint("A", if (onBetas) stringResource(R.string.hint_select) else stringResource(R.string.hint_tick)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
             Column {
-                PopupTitle("Regions", "Games from the ticked regions show in the library.")
+                PopupTitle(stringResource(R.string.library_tab_row_regions), stringResource(R.string.library_tab_regions_popup_note))
                 RegionGroup.entries.forEachIndexed { i, r ->
                     val on = r in s.regions
                     JoeyRow(r.label, Modifier.initialFocus(i == 0 && !backFromBetas), detail = r.detail, leading = { _ -> TickBox(on) }) {
@@ -248,47 +259,47 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                     }
                 }
                 PopupDivider()
-                JoeyRow("One version per game", detail = "Several regions or revisions of a game: show one.", value = if (s.oneVersion) "On" else "Off",
+                JoeyRow(stringResource(R.string.library_tab_one_version), detail = stringResource(R.string.library_tab_one_version_detail), value = if (s.oneVersion) on else off,
                     sideways = true) { set { setOneVersion(!s.oneVersion) } }
                 // Approved mockup 1A (2026-11-11): what One version per game does with betas and demos; with it Off,
                 // every copy has its own tile, so the row is grey.
-                JoeyRow("Betas and demos", Modifier.initialFocus(backFromBetas),
-                    detail = if (s.oneVersion) "Betas, protos, demos and kiosk copies" else "Needs One version per game",
-                    value = s.betas.label + "  ›", enabled = s.oneVersion, sideways = true,
+                JoeyRow(stringResource(R.string.library_tab_betas), Modifier.initialFocus(backFromBetas),
+                    detail = if (s.oneVersion) stringResource(R.string.library_tab_betas_detail) else stringResource(R.string.library_tab_betas_needs_one),
+                    value = more(s.betas.label), enabled = s.oneVersion, sideways = true,
                     onFocused = { onBetas = it }) { popup = LibPopup.Betas }
             }
         }
-        LibPopup.Betas -> ChoiceList("Betas and demos", BetaMode.entries.map { b -> Triple(b.label, b.detail, b == s.betas) },
+        LibPopup.Betas -> ChoiceList(stringResource(R.string.library_tab_betas), BetaMode.entries.map { b -> Triple(b.label, b.detail, b == s.betas) },
             { backFromBetas = true; popup = LibPopup.Regions }) { i ->
             set { setBetas(BetaMode.entries[i]) }; backFromBetas = true; popup = LibPopup.Regions
         }
-        LibPopup.Size -> ChoiceList("Cover size", CoverSize.entries.map { z ->
-            Triple(z.label, "${LibraryArrange.columns(base, z)} across on this screen", z == s.coverSize) }, close) { i ->
+        LibPopup.Size -> ChoiceList(stringResource(R.string.library_tab_row_cover_size), CoverSize.entries.map { z ->
+            Triple(z.label, words.get(R.string.library_tab_across, LibraryArrange.columns(base, z)), z == s.coverSize) }, close) { i ->
             set { setCoverSize(CoverSize.entries[i]) }; popup = null
         }
-        LibPopup.Names -> ChoiceList("Names", NamesMode.entries.map { n -> Triple(n.label, n.detail, n == s.names) }, close) { i ->
+        LibPopup.Names -> ChoiceList(stringResource(R.string.library_tab_row_names), NamesMode.entries.map { n -> Triple(n.label, n.detail, n == s.names) }, close) { i ->
             set { setNames(NamesMode.entries[i]) }; popup = null
         }
-        LibPopup.Style -> ChoiceList("Name style", listOf(
-            Triple(NameStyle.Short.label, "Conker's Bad Fur Day", s.nameStyle == NameStyle.Short),
-            Triple(NameStyle.Full.label, "Conker's Bad Fur Day (Europe)", s.nameStyle == NameStyle.Full)), close) { i ->
+        LibPopup.Style -> ChoiceList(stringResource(R.string.library_tab_row_name_style), listOf(
+            Triple(NameStyle.Short.label, stringResource(R.string.library_tab_style_short_eg), s.nameStyle == NameStyle.Short),
+            Triple(NameStyle.Full.label, stringResource(R.string.library_tab_style_full_eg), s.nameStyle == NameStyle.Full)), close) { i ->
             set { setNameStyle(NameStyle.entries[i]) }; popup = null
         }
-        LibPopup.Look -> ChoiceList("Look for new games", LookFor.entries.map { l -> Triple(l.label, l.detail, l == s.lookFor) }, close) { i ->
+        LibPopup.Look -> ChoiceList(stringResource(R.string.library_tab_row_look_for), LookFor.entries.map { l -> Triple(l.label, l.detail, l == s.lookFor) }, close) { i ->
             set { setLookFor(LookFor.entries[i]) }; popup = null
         }
         LibPopup.Hidden -> HiddenPopup(hidden, close) { library.setHidden(it, false) }
-        LibPopup.Folders -> if (removing == null) JoeyDialog(onDismiss = close, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 520.dp) {
+        LibPopup.Folders -> if (removing == null) JoeyDialog(onDismiss = close, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 520.dp) {
             Column {
-                PopupTitle("ROM folders", "Joey64 reads N64 games from these folders.")
+                PopupTitle(stringResource(R.string.library_tab_row_rom_folders), stringResource(R.string.library_tab_folders_popup_note))
                 folders.forEachIndexed { i, tree ->
-                    val name = remember(tree) { folderName(context, tree) }
+                    val name = remember(tree) { folderName(context, words, tree) }
                     JoeyRow(name.first, Modifier.initialFocus(i == 0), value = counts[tree]?.let(gamesWord), detail = name.second,
                         sideways = true) { removing = tree }
                 }
                 PopupDivider()
-                JoeyRow("Add a folder", detail = "Pick a folder with N64 games.", value = addStatus ?: "›", sideways = true) {
-                    if (addStatus != "Looking…") picker.launch(RomFolders.initialPickerUri(context))
+                JoeyRow(stringResource(R.string.library_tab_add_folder), detail = stringResource(R.string.library_tab_add_folder_detail), value = addStatus ?: stringResource(R.string.library_tab_value_opens), sideways = true) {
+                    if (addStatus != words.get(R.string.library_tab_looking)) picker.launch(RomFolders.initialPickerUri(context))
                 }
             }
         }
@@ -296,37 +307,36 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
     }
 
     biosFound?.let { found ->
-        JoeyDialog(onDismiss = { biosFound = null }, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
+        JoeyDialog(onDismiss = { biosFound = null }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
             Column {
                 if (found.isNotEmpty()) {
-                    PopupTitle(foundBiosTitle(found))
-                    JoeyRow("OK", Modifier.initialFocus(true)) { biosFound = null }
+                    PopupTitle(foundBiosTitle(words, found))
+                    JoeyRow(stringResource(R.string.common_ok), Modifier.initialFocus(true)) { biosFound = null }
                 } else {
-                    PopupTitle(NO_BIOS)
-                    JoeyRow("Choose again", Modifier.initialFocus(true)) { biosFound = null; biosPicker.launch(null) }
-                    JoeyRow("Cancel") { biosFound = null }
+                    PopupTitle(stringResource(R.string.bios_none_in_folder))
+                    JoeyRow(stringResource(R.string.bios_choose_again), Modifier.initialFocus(true)) { biosFound = null; biosPicker.launch(null) }
+                    JoeyRow(stringResource(R.string.bios_cancel)) { biosFound = null }
                 }
             }
         }
     }
 
     removing?.let { tree ->
-        val name = remember(tree) { folderName(context, tree) }
+        val name = remember(tree) { folderName(context, words, tree) }
         val only = folders.size <= 1
-        JoeyDialog(onDismiss = { removing = null }, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
+        JoeyDialog(onDismiss = { removing = null }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
             Column {
                 if (only) {
-                    PopupTitle(name.first, "Joey64 needs a ROM folder. Add another one before removing this one.")
-                    JoeyRow("OK", Modifier.initialFocus(true)) { removing = null }
+                    PopupTitle(name.first, stringResource(R.string.library_tab_remove_last_note))
+                    JoeyRow(stringResource(R.string.common_ok), Modifier.initialFocus(true)) { removing = null }
                 } else {
                     var leaving by remember(tree) { mutableStateOf<Int?>(null) }
                     LaunchedEffect(tree) { leaving = library.gamesOnlyIn(tree) }
                     val n = leaving ?: counts[tree] ?: 0
-                    PopupTitle("Remove ${name.first}?", if (leaving == 0) "Its games are in another folder too, so the library stays the same."
-                        else (if (n == 1) "1 game leaves" else "$n games leave") +
-                            " the library. Their saves, save states, play time and collections stay, and come back if you add the folder again.")
-                    JoeyRow("Keep it", Modifier.initialFocus(true)) { removing = null }
-                    JoeyRow("Remove from the library") {
+                    PopupTitle(stringResource(R.string.library_tab_remove_title, name.first), if (leaving == 0) stringResource(R.string.library_tab_remove_none_leave)
+                        else pluralStringResource(R.plurals.library_tab_remove_leave, n, n))
+                    JoeyRow(stringResource(R.string.library_tab_keep_it), Modifier.initialFocus(true)) { removing = null }
+                    JoeyRow(stringResource(R.string.library_tab_remove_from_library)) {
                         removing = null
                         scope.launch {
                             store.removeRomFolder(tree)
@@ -348,16 +358,18 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
 private fun HiddenPopup(hidden: List<LibraryGame>, onDismiss: () -> Unit, onShow: (LibraryGame) -> Unit) {
     val day = remember { java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.UK) }
     val zone = remember { java.time.ZoneId.systemDefault() }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", if (hidden.isEmpty()) "OK" else "Show again"), Hint("B", "Close")), width = 520.dp) {
+    val showAgain = stringResource(R.string.game_options_show_again)
+    val hiddenOn = stringResource(R.string.library_tab_hidden_on)
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", if (hidden.isEmpty()) stringResource(R.string.hint_ok) else showAgain), Hint("B", stringResource(R.string.hint_close))), width = 520.dp) {
         Column {
             if (hidden.isEmpty()) {
-                PopupTitle("Hidden games", "None hidden. A game's options (Start in the library) have Hide game.")
-                JoeyRow("OK", Modifier.initialFocus(true), onClick = onDismiss)
+                PopupTitle(stringResource(R.string.library_tab_row_hidden), stringResource(R.string.library_tab_hidden_none_note))
+                JoeyRow(stringResource(R.string.common_ok), Modifier.initialFocus(true), onClick = onDismiss)
             } else {
-                PopupTitle("Hidden games", "Not in the library, Search or the filters. Their saves are kept.")
+                PopupTitle(stringResource(R.string.library_tab_row_hidden), stringResource(R.string.library_tab_hidden_popup_note))
                 hidden.forEachIndexed { i, g ->
                     val at = g.hiddenAt?.let { java.time.Instant.ofEpochMilli(it).atZone(zone).format(day) }
-                    JoeyRow(com.joeysretro.joey64.launcher.components.gameName(g.title), Modifier.initialFocus(i == 0), detail = at?.let { "Hidden $it" }, value = "Show again", sideways = true) { onShow(g) }
+                    JoeyRow(com.joeysretro.joey64.launcher.components.gameName(g.title), Modifier.initialFocus(i == 0), detail = at?.let { String.format(hiddenOn, it) }, value = showAgain, sideways = true) { onShow(g) }
                 }
             }
         }
@@ -371,27 +383,27 @@ internal fun TickBox(on: Boolean) {
     val shape = RoundedCornerShape(4.dp)
     Box(Modifier.padding(end = 10.dp).size(18.dp).then(if (on) Modifier.background(c.gold, shape) else Modifier.border(2.dp, c.textDim, shape)),
         contentAlignment = Alignment.Center) {
-        if (on) Icon(painterResource(R.drawable.ic_tick), contentDescription = "Ticked", tint = c.page, modifier = Modifier.size(14.dp))
+        if (on) Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.library_tab_ticked), tint = c.page, modifier = Modifier.size(14.dp))
     }
 }
 
 /** The description line under the tab for the focused row. */
-private fun describe(key: String): Pair<String, String> = when (key) {
-    "sort" -> "Sort by" to "The order of the library's covers."
-    "regions" -> "Regions" to "Which regions' games the library shows, from each game's header. One version per game shows one copy of a game you have in several regions or revisions; the game's options › Version picks which one, and Search still has them all."
-    "hidden" -> "Hidden games" to "Games hidden from their options. They're not in the library, Search or the filters, and their saves are kept."
-    "size" -> "Cover size" to "How big the library's covers are: Small fits more across, Large fewer."
-    "names" -> "Names" to "Whether the library shows game names: under every cover, only on games without box art, or not at all."
-    "style" -> "Name style" to "Short leaves out the tags in brackets. Full keeps them, which tells apart two versions of a game."
-    "tidy" -> "Tidy names" to "Puts a name's The, A or An back in front: Legend of Zelda, The shows as The Legend of Zelda. The order of the library stays the same."
-    "folders" -> "ROM folders" to "Where Joey64 finds your games. Removing one keeps their saves, save states and play time."
-    "look" -> "Look for new games" to "When Joey64 reads the ROM folders for new, changed and removed games. A folder you add is always read."
-    "now" -> "Look now" to "Reads the ROM folders for new, changed and removed games."
-    "art" -> "Download box art" to "Covers from ScreenScraper, once per game. Off: no downloads; covers already here stay."
-    "artq" -> "Box art quality" to "High: covers 640 pixels wide. Low: 320, a quarter of the space and quicker to download. Covers already here stay as they are."
-    "bios" -> "64DD BIOS" to "Only 64DD disks need a BIOS; cartridge games don't. The one to have is the Japan 64DD IPL v1.2 (MD5 8d3d9f294b6e174bc7b1d2fd1c727530), which starts every retail disk. Any file name works, zipped or not: pick the folder it's in and Joey64 keeps a copy."
-    else -> "Download cheats" to "Each game's cheat lists from joey64-data. Off: no downloads; lists already here stay."
-}
+private fun describe(words: Words, key: String): Pair<String, String> = when (key) {
+    "sort" -> R.string.library_tab_row_sort to R.string.library_tab_sort_help
+    "regions" -> R.string.library_tab_row_regions to R.string.library_tab_regions_help
+    "hidden" -> R.string.library_tab_row_hidden to R.string.library_tab_hidden_help
+    "size" -> R.string.library_tab_row_cover_size to R.string.library_tab_cover_size_help
+    "names" -> R.string.library_tab_row_names to R.string.library_tab_names_help
+    "style" -> R.string.library_tab_row_name_style to R.string.library_tab_name_style_help
+    "tidy" -> R.string.library_tab_row_tidy to R.string.library_tab_tidy_help
+    "folders" -> R.string.library_tab_row_rom_folders to R.string.library_tab_rom_folders_help
+    "look" -> R.string.library_tab_row_look_for to R.string.library_tab_look_for_help
+    "now" -> R.string.library_tab_row_look_now to R.string.library_tab_look_now_help
+    "art" -> R.string.library_tab_row_dl_box_art to R.string.library_tab_dl_box_art_help
+    "artq" -> R.string.library_tab_row_box_art_quality to R.string.library_tab_box_art_quality_help
+    "bios" -> R.string.library_tab_row_bios_64dd to R.string.library_tab_bios_help
+    else -> R.string.library_tab_row_dl_cheats to R.string.library_tab_dl_cheats_help
+}.let { (t, h) -> words.get(t) to words.get(h) }
 
 private const val TAG = "Joey64LibraryTab"
 
@@ -403,8 +415,8 @@ private const val TAG = "Joey64LibraryTab"
 private val tabWork = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate)
 
 /** The folder's own name, and where it is ("SD Card › ROMs"). */
-private fun folderName(context: android.content.Context, tree: String): Pair<String, String?> = try {
+private fun folderName(context: android.content.Context, words: Words, tree: String): Pair<String, String?> = try {
     val n = FolderNames.of(context, tree.toUri())
     val last = n.folders.lastOrNull()
     if (last == null) n.place to null else last to (listOf(n.place) + n.folders.dropLast(1)).joinToString(" › ")
-} catch (e: Exception) { "ROM folder" to null }
+} catch (e: Exception) { words.get(R.string.library_tab_rom_folder) to null }

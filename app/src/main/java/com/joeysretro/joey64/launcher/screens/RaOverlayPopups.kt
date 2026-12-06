@@ -1,6 +1,9 @@
 package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.launcher.components.landFocus
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.R
 import android.net.Uri
 import android.view.KeyEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,7 +72,7 @@ private sealed class OvRow {
     data object Pick : OvRow()
 }
 
-private fun rows(store: RaOverlayStore, index: List<RaOverlayStore.Entry>?, recent: List<String>, matches: Int, matchOn: Boolean): List<OvRow> = buildList {
+private fun rows(store: RaOverlayStore, index: List<RaOverlayStore.Entry>?, recent: List<String>, matches: Int, matchOn: Boolean, recentLabel: String): List<OvRow> = buildList {
     val f = store.folder()
     if (f != null && index != null) {
         if (matches > 0) {
@@ -80,7 +83,7 @@ private fun rows(store: RaOverlayStore, index: List<RaOverlayStore.Entry>?, rece
         val images = index.filter { !it.touch }.map { it.rel }.toSet()
         val here = recent.filter { v -> store.relOf(v)?.let { it in images } == true }
         if (here.isNotEmpty()) {
-            add(OvRow.Section("Recent"))
+            add(OvRow.Section(recentLabel))
             for (v in here) add(OvRow.Overlay(v, Slang.folder(store.relOf(v) ?: ""), true, false))
             add(OvRow.Divider)
         }
@@ -126,7 +129,8 @@ internal fun RaOverlayPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
     val sel = ctx.v[VideoKey.SidesRa]
     val raOn = ctx.v[VideoKey.Sides] == "retroarch"
     val matchOn = raOn && RaOverlay.isMatch(sel)
-    val list = remember(index, recent, folder, matches, matchOn) { rows(store, index, recent, matches, matchOn) }
+    val recentLabel = stringResource(R.string.picture_recent)
+    val list = remember(index, recent, folder, matches, matchOn, recentLabel) { rows(store, index, recent, matches, matchOn, recentLabel) }
     var focused by remember { mutableStateOf<OvRow?>(null) }
     var errFor by remember { mutableStateOf<Pair<String, String>?>(null) }
     var otherOpen by remember { mutableStateOf(false) }
@@ -191,20 +195,25 @@ internal fun RaOverlayPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
             else -> null
         }
     }
-    val otherLabel = Picture.SIDES_OTHER.firstOrNull { it.value == ctx.v[VideoKey.SidesRaOther] }?.label ?: "None"
+    val otherLabel = Picture.SIDES_OTHER.firstOrNull { it.value == ctx.v[VideoKey.SidesRaOther] }?.label ?: stringResource(R.string.picture_none)
     if (otherOpen) {
         val opts = Picture.SIDES_OTHER
-        ChoicePopup("Games without one", com.joeysretro.joey64.launcher.components.gameName(ctx.who), opts.map { Choice(it.label, it.detail, it.value == ctx.v[VideoKey.SidesRaOther]) },
+        ChoicePopup(stringResource(R.string.raoverlay_games_without), ctx.whoName(), opts.map { Choice(it.label, it.detail, it.value == ctx.v[VideoKey.SidesRaOther]) },
             { otherOpen = false }) { i -> ctx.set(VideoKey.SidesRaOther, opts[i].value); otherOpen = false }
         return
     }
+    val hPickFolder = stringResource(R.string.hint_pick_a_folder)
+    val hChange = stringResource(R.string.hint_change)
+    val hUse = stringResource(R.string.hint_use)
+    val hFolders = stringResource(R.string.hint_folder_up_down)
+    val hClose = stringResource(R.string.hint_close)
     JoeyDialog(onDismiss = { onPage(PicPage.Sides) }, width = 760.dp,
         hints = buildList {
             // A touch gamepad can't be used: no A on its row.
             if (!(f is OvRow.Overlay && f.touch))
-                add(Hint("A", when (f) { OvRow.Pick -> "Pick a folder"; OvRow.Match, OvRow.Other -> "Change"; else -> "Use" }))
-            if (sections.size > 1) add(Hint("L1/R1", "Folder up, down"))
-            add(Hint("B", "Close"))
+                add(Hint("A", when (f) { OvRow.Pick -> hPickFolder; OvRow.Match, OvRow.Other -> hChange; else -> hUse }))
+            if (sections.size > 1) add(Hint("L1/R1", hFolders))
+            add(Hint("B", hClose))
         },
         onPadButton = { code ->
             when (code) {
@@ -213,33 +222,34 @@ internal fun RaOverlayPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
             }
         }) {
         Column {
-            PopupTitle("RetroArch overlays", com.joeysretro.joey64.launcher.components.gameName(ctx.who))
+            PopupTitle(stringResource(R.string.raoverlay_title), ctx.whoName())
             folder?.let {
-                Text("Folder: ${it.name}", style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim,
+                Text(stringResource(R.string.picture_folder, it.name), style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim,
                     modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 4.dp))
             }
             Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    if (folder != null && index == null) PopupNote("Looking for overlays in ${folder?.name}")
-                    else if (folder != null && index?.isEmpty() == true) PopupNote("No RetroArch overlays in that folder.")
+                    if (folder != null && index == null) PopupNote(stringResource(R.string.raoverlay_looking, folder?.name.toString()))
+                    else if (folder != null && index?.isEmpty() == true) PopupNote(stringResource(R.string.raoverlay_none_in_folder))
                     LazyColumn(Modifier.heightIn(max = 360.dp), state = state) {
                         itemsIndexed(list, key = { i, _ -> keys[i] }) { i, r ->
                             val m = Modifier.landFocus(jumpLanding, enabled = i == jumpTo).then(if (i == start) Modifier.initialFocus() else Modifier)
                             when (r) {
                                 is OvRow.Section -> SectionLabel(r.title)
                                 OvRow.Divider -> PopupDivider()
-                                OvRow.Pick -> JoeyRow("Pick a folder", m, detail = "Android's folder picker", value = "›", sideways = true,
+                                OvRow.Pick -> JoeyRow(stringResource(R.string.picture_pick_a_folder), m, detail = stringResource(R.string.picture_folder_picker), value = "›", sideways = true,
                                     onFocused = { if (it) focused = r }) { picker.launch(null) }
-                                OvRow.Match -> JoeyRow("Match each game", m, detail = "$matches of your ${games?.size ?: 0} games " + (if (matches == 1) "has" else "have") + " one.",
-                                    value = if (matchOn) "On" else "Off", onFocused = { if (it) focused = r }) {
+                                OvRow.Match -> JoeyRow(stringResource(R.string.raoverlay_match), m,
+                                    detail = pluralStringResource(R.plurals.raoverlay_match_count, matches, matches, games?.size ?: 0),
+                                    value = if (matchOn) stringResource(R.string.common_on) else stringResource(R.string.common_off), onFocused = { if (it) focused = r }) {
                                     ctx.set(if (matchOn) mapOf(VideoKey.SidesRa to "") else mapOf(VideoKey.Sides to "retroarch", VideoKey.SidesRa to store.matchValue()))
                                 }
-                                OvRow.Other -> JoeyRow("Games without one", m, value = "$otherLabel  ›", sideways = true,
+                                OvRow.Other -> JoeyRow(stringResource(R.string.raoverlay_games_without), m, value = stringResource(R.string.raoverlay_other_value, otherLabel), sideways = true,
                                     onFocused = { if (it) focused = r }) { otherOpen = true }
                                 is OvRow.Overlay -> {
                                     val failed = r.value in failures
                                     JoeyRow(RaOverlay.name(r.value), m, enabled = !r.touch,
-                                        detail = when { r.touch -> "Touch controls, not shown"; failed -> "Didn't load"; r.recent -> r.folder.ifEmpty { null }; else -> null },
+                                        detail = when { r.touch -> stringResource(R.string.raoverlay_touch); failed -> stringResource(R.string.picture_didnt_load); r.recent -> r.folder.ifEmpty { null }; else -> null },
                                         detailWarn = failed && !r.touch,
                                         trailing = if (raOn && !matchOn && r.value == sel && !failed) { _ -> PickerTick() } else null,
                                         onFocused = { if (it) focused = r }) { if (!r.touch) use(r.value) }
@@ -254,14 +264,15 @@ internal fun RaOverlayPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
             }
             Spacer(Modifier.height(6.dp))
             when {
-                f is OvRow.Overlay && f.touch -> DescriptionLine(RaOverlay.name(f.value), "RetroArch's on-screen gamepad. Joey64 shows only overlay images, so it isn't listed for use.")
-                f is OvRow.Overlay && err != null -> DescriptionLine(RaOverlay.name(f.value), "Didn't load: $err.")
-                f is OvRow.Overlay -> DescriptionLine(RaOverlay.name(f.value), (if (f.folder.isEmpty()) "" else "From ${f.folder}. ") + "A uses it.")
-                f == OvRow.Match -> DescriptionLine("Match each game", "Every game uses the overlay named after it." +
-                    if (ctx.target != null) " The preview shows this game's." else "")
-                f == OvRow.Other -> DescriptionLine("Games without one", "What a game shows beside the picture when this folder has no overlay named after it.")
-                folder == null -> DescriptionLine("Pick a folder", "Pick a folder of RetroArch overlays, such as a bezel pack. Joey64 only reads it and copies each overlay you use.")
-                else -> DescriptionLine("Pick a folder", "Another folder of RetroArch overlays. Joey64 only reads it.")
+                f is OvRow.Overlay && f.touch -> DescriptionLine(RaOverlay.name(f.value), stringResource(R.string.raoverlay_touch_text))
+                f is OvRow.Overlay && err != null -> DescriptionLine(RaOverlay.name(f.value), stringResource(R.string.raoverlay_didnt_load_why, err))
+                f is OvRow.Overlay -> DescriptionLine(RaOverlay.name(f.value),
+                    if (f.folder.isEmpty()) stringResource(R.string.raoverlay_uses_it) else stringResource(R.string.raoverlay_uses_it_from, f.folder))
+                f == OvRow.Match -> DescriptionLine(stringResource(R.string.raoverlay_match),
+                    if (ctx.target != null) stringResource(R.string.raoverlay_match_text_game) else stringResource(R.string.raoverlay_match_text))
+                f == OvRow.Other -> DescriptionLine(stringResource(R.string.raoverlay_games_without), stringResource(R.string.raoverlay_other_text))
+                folder == null -> DescriptionLine(stringResource(R.string.picture_pick_a_folder), stringResource(R.string.raoverlay_pick_text))
+                else -> DescriptionLine(stringResource(R.string.picture_pick_a_folder), stringResource(R.string.raoverlay_pick_another_text))
             }
         }
     }

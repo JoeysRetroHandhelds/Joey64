@@ -405,7 +405,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             focused in EXTRA_ROWS -> listOfNotNull(Hint("A", "Change"), if (target == null) null else Hint("X", "Use global"),
                 Hint("B", backLabel))
             else -> listOf(Hint("A", "Change"), xRow, Hint("B", backLabel))
-        }).let { if (hotkeysOpen || connectingOpen || off) it else withResetHint(it) }.let { withControlsSearch(it, onSearch != null) }
+        }).let { if (hotkeysOpen || connectingOpen || off) it else withResetHint(com.joeysretro.joey64.launcher.text.rememberWords(), it) }.let { withControlsSearch(it, onSearch != null) }
 
     val landing = LocalFocusLanding.current
     LaunchedEffect(touchOpen) { landing?.arm() }
@@ -758,7 +758,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 "${deviceName(setup.device)}. The controller and the hotkeys stay.", "Keep my settings", "Reset to defaults", close) {
                 edit { editor.resetPlayer(player) }; JLog.i(TAG, "reset tab: player ${player + 1}, All games"); close()
             } else if (changed.isEmpty()) NothingToResetPopup("$who uses global controls", "$g has none of its own for $who.", close)
-            else ResetTabPopup("Use global for $who?", "${changesGo(changed.size, "for $who in $g")}, and $who uses global controls again.",
+            else ResetTabPopup("Use global for $who?", "${changesGo(com.joeysretro.joey64.launcher.text.rememberWords(), changed.size, "for $who in $g")}, and $who uses global controls again.",
                 "Keep its settings", "Use global", close) {
                 edit { editor.resetPlayer(player) }; JLog.i(TAG, "reset tab: player ${player + 1}, a game"); close()
             }

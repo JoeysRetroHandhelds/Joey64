@@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.R
@@ -89,9 +91,9 @@ fun GamesForPopup(
     asking?.let { g ->
         val own = info[g]
         val n = own?.changes ?: 0
-        ResetTabPopup("Remove the game's $what settings?",
-            "${own?.title ?: g}'s " + (if (n == 1) "1 change goes" else "$n changes go") + ", and it uses global again.",
-            keep = "Keep them", reset = "Remove", onDismiss = { asking = null; backTo = g; focusedGame = null }) {
+        ResetTabPopup(stringResource(R.string.games_for_remove_title, what),
+            pluralStringResource(R.plurals.games_for_remove_note, n, n, own?.title ?: g),
+            keep = stringResource(R.string.games_for_keep), reset = stringResource(R.string.games_for_remove), onDismiss = { asking = null; backTo = g; focusedGame = null }) {
             asking = null; backTo = ""
             onRemoved(g); games = gamesWithOwn(); focusedGame = null
             if (chosen(g)) onPick(null, null)
@@ -99,26 +101,26 @@ fun GamesForPopup(
         return
     }
     JoeyDialog(onDismiss = onDismiss, width = 470.dp,
-        hints = if (focusedGame != null) listOf(Hint("A", "Select"), Hint("X", "Remove"), Hint("B", "Close"))
-            else listOf(Hint("A", "Select"), Hint("B", "Close")),
+        hints = if (focusedGame != null) listOf(Hint("A", stringResource(R.string.hint_select)), Hint("X", stringResource(R.string.hint_remove)), Hint("B", stringResource(R.string.hint_close)))
+            else listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))),
         onPadButton = { code ->
             val g = focusedGame
             if (code == KeyEvent.KEYCODE_BUTTON_X && g != null) asking = g
         }) {
         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
             PopupTitle(title, subtitle)
-            JoeyRow("Global", Modifier.initialFocus(if (backTo != null) backTo == "" else !fromPick && target == null), detail = "Every game without its own",
+            JoeyRow(stringResource(R.string.games_for_global), Modifier.initialFocus(if (backTo != null) backTo == "" else !fromPick && target == null), detail = stringResource(R.string.games_for_global_detail),
                 trailing = if (target == null) { _ -> PickerTick() } else null) { onPick(null, null) }
             if (games.isNotEmpty()) PopupDivider()
             for (g in games) {
                 val own = info[g]
                 // "" until the count is read: the row keeps its height.
-                JoeyRow(own?.title ?: g, Modifier.initialFocus(if (backTo != null) backTo == g else !fromPick && chosen(g)), detail = own?.changes?.let { n -> if (n == 1) "1 change" else "$n changes" } ?: "",
+                JoeyRow(own?.title ?: g, Modifier.initialFocus(if (backTo != null) backTo == g else !fromPick && chosen(g)), detail = own?.changes?.let { n -> pluralStringResource(R.plurals.games_for_changes, n, n) } ?: "",
                     onFocused = { if (it) focusedGame = g else if (focusedGame == g) focusedGame = null },
                     trailing = if (chosen(g)) { _ -> PickerTick() } else null) { onPick(own?.save ?: g, own?.title ?: g) }
             }
             PopupDivider()
-            JoeyRow("Pick a game", Modifier.initialFocus(backTo == null && fromPick), value = "›") { PickReturn.armed = true; onPickGame() }
+            JoeyRow(stringResource(R.string.games_for_pick_game), Modifier.initialFocus(backTo == null && fromPick), value = "›") { PickReturn.armed = true; onPickGame() }
         }
     }
 }
@@ -149,14 +151,14 @@ fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? 
             } catch (e: Exception) { JLog.e(TAG, "library: $e"); emptyList() }
         }
     }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column {
-            PopupTitle("Pick a game", subtitle)
-            cantRead?.let { PopupNote("$it: its ROMs folder can't be reached.") }
+            PopupTitle(stringResource(R.string.games_for_pick_game), subtitle)
+            cantRead?.let { PopupNote(stringResource(R.string.games_for_cant_read, it)) }
             val list = games
             when {
-                list == null -> PopupNote("Reading the library")
-                list.isEmpty() -> PopupNote("The library has no games yet.")
+                list == null -> PopupNote(stringResource(R.string.games_for_reading))
+                list.isEmpty() -> PopupNote(stringResource(R.string.games_for_no_games))
                 else -> LazyColumn(Modifier.heightIn(max = 380.dp)) {
                     items(list, key = { it.id }) { g ->
                         JoeyRow(com.joeysretro.joey64.launcher.components.gameName(g.title), if (g == list.first()) Modifier.initialFocus() else Modifier) {
@@ -180,7 +182,7 @@ fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? 
 
 @Composable
 fun PickerTick() {
-    Icon(painterResource(R.drawable.ic_tick), contentDescription = "Chosen", tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
+    Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.collection_chosen), tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
 }
 
 /** A game with its own settings in a "<what> for" list: its real save name, title and how many rows it changes. */

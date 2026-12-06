@@ -41,6 +41,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.components.DescriptionLine
 import com.joeysretro.joey64.launcher.components.DeviceNote
 import com.joeysretro.joey64.launcher.components.Hint
@@ -82,6 +85,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
              /** In game: Shader, Sides and Overlay open the Picture panel over the game ("sh", "sd", "ov"), Crop edges its own ("crop"), instead of their popups. */
              onPicturePanel: ((String) -> Unit)? = null) {
     val context = LocalContext.current
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val store = remember { VideoStore(context) }
     var version by remember { mutableIntStateOf(0) }
     @Suppress("UNUSED_EXPRESSION") version
@@ -150,17 +154,17 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         value = if (target == null) withContext(Dispatchers.IO) { com.joeysretro.joey64.cheats.CheatLists(context).extrasCounts() } else null
     }
     val hardcore = com.joeysretro.joey64.achievements.RaHardcore.on()
-    val fpsTitle = if (extras?.pal == true) "50 fps" else "60 fps"
+    val fpsTitle = stringResource(if (extras?.pal == true) R.string.video_row_50fps else R.string.video_row_60fps)
     /** The row's value, and whether it can be changed (greyed: Hardcore, or no code for this game). */
     fun extraValue(k: ExtraKind): Pair<String, Boolean> {
         val key = if (k == ExtraKind.Widescreen) VideoKey.Widescreen else VideoKey.Fps
         val x = extras
         return when {
-            hardcore && k == ExtraKind.Fps -> "Off in Hardcore" to false // widescreen stays in Hardcore (Joey 2026-11-16)
+            hardcore && k == ExtraKind.Fps -> words.get(R.string.video_off_in_hardcore) to false // widescreen stays in Hardcore (Joey 2026-11-16)
             target == null -> VideoChoices.label(key, v[key]) to true
             x == null -> "" to false
-            x.of(k).isEmpty() -> "None for this game" to false
-            else -> (x.pick(k, v[key])?.label ?: "Off") to true
+            x.of(k).isEmpty() -> words.get(R.string.video_none_for_game) to false
+            else -> (x.pick(k, v[key])?.label ?: words.get(R.string.common_off)) to true
         }
     }
 
@@ -246,9 +250,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         if (texConverting.isNotEmpty() && withContext(Dispatchers.IO) { com.joeysretro.joey64.video.TexConvert.shouldAsk(context) }) texAsk = true
     }
     val notifyAsk = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
-    val texInfo = if (target == null) texAllPanel(tex, v[VideoKey.TexPack], { set(VideoKey.TexPack, it) }, { p, i -> texBack = i; texPackOpen = p }, { i -> texBack = i; texPicker.launch(null) },
+    val texInfo = if (target == null) texAllPanel(words, tex, v[VideoKey.TexPack], { set(VideoKey.TexPack, it) }, { p, i -> texBack = i; texPackOpen = p }, { i -> texBack = i; texPicker.launch(null) },
             { i -> texBack = i; texFilePicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/x-7z-compressed", "application/octet-stream", "text/x-component")) }, texBack)
-        else texGamePanel(context, tex, v[VideoKey.TexPack], target) { set(VideoKey.TexPack, it) }
+        else texGamePanel(words, context, tex, v[VideoKey.TexPack], target) { set(VideoKey.TexPack, it) }
 
     val rowKeys: Map<String, List<VideoKey>> = mapOf(
         "res" to listOf(VideoKey.Resolution), "asp" to listOf(VideoKey.Aspect), "crop" to listOf(VideoKey.Crop, VideoKey.Trim), "int" to listOf(VideoKey.Integer),
@@ -266,7 +270,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     }
     // A greyed row (a focus stop where A does nothing) has no "A Change": BFI with no 120 Hz mode, Sharpening under a RetroArch preset.
     val greyed = (focused == "bfi" && !VideoKey.bfiScreen) || (focused == "shp" && com.joeysretro.joey64.video.Slang.isSlang(v[VideoKey.Shader]))
-    val hints = listOfNotNull(Hint("A", "Change").takeIf { !greyed }, Hint("Y", if (target == null) "Reset to default" else "Use global"), Hint("B", "Back"))
+    val hints = listOfNotNull(Hint("A", stringResource(R.string.hint_change)).takeIf { !greyed },
+        Hint("Y", stringResource(if (target == null) R.string.hint_reset_to_default else R.string.hint_use_global)), Hint("B", stringResource(R.string.hint_back)))
 
     // One list with the panel beside it (approved 2026-11-11, setlist_mock.png): Picture, then Look, then Advanced.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
@@ -298,15 +303,15 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val speedTried = remember { speedTried(context) }
     val changed = target != null && rowKeys[focused].orEmpty().any { it in own }
     val (title, text) = when (focused) {
-        "ws" -> "Widescreen" to extraText(ExtraKind.Widescreen, hardcore, target != null && extras?.widescreen?.isEmpty() == true)
-        "fps" -> fpsTitle to extraText(ExtraKind.Fps, hardcore, target != null && extras?.fps?.isEmpty() == true)
-        else -> describe(focused, v)
+        "ws" -> words.get(R.string.video_row_widescreen) to extraText(words, ExtraKind.Widescreen, hardcore, target != null && extras?.widescreen?.isEmpty() == true)
+        "fps" -> fpsTitle to extraText(words, ExtraKind.Fps, hardcore, target != null && extras?.fps?.isEmpty() == true)
+        else -> describe(words, focused, v)
     }
-    val help = if (changed) "Changed for this game. ${allGamesNote(focused, VideoSettings.resolve(all, null), gameCode)}" else text
-        .let { h -> if (focused != "drv") h else driverFailNote(v[VideoKey.Driver], failedDrivers)?.let { "$h $it" } ?: h }
-        .let { h -> if (focused != "drv" || v[VideoKey.Driver] != "auto") h else speedLine(speedTried)?.let { "$h $it" } ?: h }
-        .let { h -> if (focused == "res" && com.joeysretro.joey64.video.ResNote.greyed(v[VideoKey.Resolution], lowRam)) "$h On this device it runs at 2x." else h }
-        .let { h -> if (focused == "res" && slangNative) "$h With ${com.joeysretro.joey64.video.Slang.name(v[VideoKey.Shader])} on, the game draws at Native (1x): the shader asks for the game's own size." else h }
+    val help = if (changed) words.get(R.string.video_changed_for_game, allGamesNote(words, focused, VideoSettings.resolve(all, null), gameCode)) else text
+        .let { h -> if (focused != "drv") h else driverFailNote(words, v[VideoKey.Driver], failedDrivers)?.let { "$h $it" } ?: h }
+        .let { h -> if (focused != "drv" || v[VideoKey.Driver] != "auto") h else speedLine(words, speedTried)?.let { "$h $it" } ?: h }
+        .let { h -> if (focused == "res" && com.joeysretro.joey64.video.ResNote.greyed(v[VideoKey.Resolution], lowRam)) words.get(R.string.video_res_runs_2x, h) else h }
+        .let { h -> if (focused == "res" && slangNative) words.get(R.string.video_res_slang_native, h, com.joeysretro.joey64.video.Slang.name(v[VideoKey.Shader])) else h }
     val choiceKey = mapOf("res" to VideoKey.Resolution, "asp" to VideoKey.Aspect, "int" to VideoKey.Integer, "ori" to VideoKey.Orientation,
         "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "rend" to VideoKey.Renderer, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
         ?.takeIf { it != VideoKey.Bfi || VideoKey.bfiScreen } // greyed on a 60 Hz screen: its help only, no choices
@@ -317,14 +322,14 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             val firstUser = chs.indexOfFirst { it.value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) }
             val rows = chs.mapIndexed { i, it ->
                 val bad = com.joeysretro.joey64.GpuRules.failedLabel(failedDrivers[it.value])
-                val fastest = if (it.value == "auto") speedDetail(speedTried) else null
+                val fastest = if (it.value == "auto") speedDetail(words, speedTried) else null
                 val user = i >= firstUser && firstUser >= 0
-                val already = if (user && it.value == drvAlready) "Already added" else null
+                val already = if (user && it.value == drvAlready) words.get(R.string.video_already_added) else null
                 com.joeysretro.joey64.launcher.components.PanelChoice(it.label, bad ?: already ?: fastest ?: it.detail, it.value == v[VideoKey.Driver],
-                    it.experimental, detailWarn = bad != null, section = if (i == firstUser) "Added by you" else null,
-                    value = if (user) "added" else null)
-            } + com.joeysretro.joey64.launcher.components.PanelChoice(ADD_DRIVER,
-                if (drvAdreno.first) ADD_DRIVER_LINE else addDriverOff(drvAdreno.second), enabled = drvAdreno.first, lock = !drvAdreno.first)
+                    it.experimental, detailWarn = bad != null, section = if (i == firstUser) words.get(R.string.video_added_by_you) else null,
+                    value = if (user) words.get(R.string.video_added) else null)
+            } + com.joeysretro.joey64.launcher.components.PanelChoice(words.get(ADD_DRIVER),
+                if (drvAdreno.first) words.get(ADD_DRIVER_LINE) else addDriverOff(words, drvAdreno.second), enabled = drvAdreno.first, lock = !drvAdreno.first)
             com.joeysretro.joey64.launcher.components.PanelInfo(title, help, choices = rows,
                 landAt = drvLand?.let { l -> if (l == DRV_ADD_ROW) chs.size else chs.indexOfFirst { it.value == l }.takeIf { it >= 0 } }) { i ->
                 drvLand = null
@@ -339,7 +344,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             com.joeysretro.joey64.launcher.components.PanelInfo(title, help, note = if (choiceKey == VideoKey.Resolution) resNote else null,
                 noteAction = sharpLink.takeIf { choiceKey == VideoKey.Resolution }, choices =
                 chs.map { val bad = if (choiceKey == VideoKey.Driver) com.joeysretro.joey64.GpuRules.failedLabel(failedDrivers[it.value]) else null
-                    val fastest = if (choiceKey == VideoKey.Driver && it.value == "auto") speedDetail(speedTried) else null
+                    val fastest = if (choiceKey == VideoKey.Driver && it.value == "auto") speedDetail(words, speedTried) else null
                     val grey = choiceKey == VideoKey.Resolution && com.joeysretro.joey64.video.ResNote.greyed(it.value, lowRam)
                     com.joeysretro.joey64.launcher.components.PanelChoice(it.label, if (grey) com.joeysretro.joey64.video.ResNote.NEEDS_RAM else bad ?: fastest ?: it.detail,
                         it.value == v[choiceKey], it.experimental, enabled = !grey, detailWarn = bad != null) }) { i ->
@@ -351,8 +356,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             val x = extras
             val opts = when {
                 !extraValue(kind).second -> emptyList()
-                target == null -> VideoChoices.extrasAll.map { ch -> ExtraOption(ch.value, ch.label, if (ch.value == GameExtras.ALL) countsLine(counts) else ch.detail, false) }
-                x != null -> listOf(ExtraOption("off", "Off", null, false)) + x.of(kind).map { ExtraOption(it.name, it.label, it.detail, it.wip) }
+                target == null -> VideoChoices.extrasAll.map { ch -> ExtraOption(ch.value, ch.label, if (ch.value == GameExtras.ALL) countsLine(words, counts) else ch.detail, false) }
+                x != null -> listOf(ExtraOption("off", words.get(R.string.common_off), null, false)) + x.of(kind).map { ExtraOption(it.name, it.label, it.detail, it.wip) }
                 else -> emptyList()
             }
             val cur = if (target == null) v[key] else x?.pick(kind, v[key])?.name ?: "off"
@@ -361,84 +366,85 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         }
         // Rows that open a page of their own: the panel shows what's set inside (mockup screen 5), A opens it.
         focused == "col" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = COLOUR_KEYS.map { k ->
-            (when (k) { VideoKey.Brightness -> "Brightness"; VideoKey.Contrast -> "Contrast"; VideoKey.Saturation -> "Saturation"; else -> "Gamma" }) to
-                VideoSettings.colourLabel(k, v.int(k)) })
-        focused == "shp" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOf("Sharpening" to sharpenValue(v)))
-        focused == "filt" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOf("Look" to lookLabel(v, at = true)))
+            title2(words, k) to VideoSettings.colourLabel(k, v.int(k)) })
+        focused == "shp" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOf(words.get(R.string.video_row_sharpening) to sharpenValue(v)))
+        focused == "filt" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOf(words.get(R.string.video_look) to lookLabel(v, at = true)))
         focused == "tex" -> if (target == null) com.joeysretro.joey64.launcher.components.PanelInfo(texInfo.title, texInfo.help) else texInfo
-        focused == "crop" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOf("Trim the game's border" to VideoChoices.label(VideoKey.Trim, v[VideoKey.Trim]),
-            "Crop edges" to com.joeysretro.joey64.video.GameCrop.label(gameCode, v)))
+        focused == "crop" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOf(words.get(R.string.crop_trim) to VideoChoices.label(VideoKey.Trim, v[VideoKey.Trim]),
+            words.get(R.string.video_row_crop) to com.joeysretro.joey64.video.GameCrop.label(gameCode, v)))
         else -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help)
     }
 
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
         run {
-            SectionLabel("Picture")
+            SectionLabel(stringResource(R.string.video_section_picture))
             @Composable
             fun row(id: String, label: String, k: VideoKey) =
                 JoeyRow(label, Modifier.initialFocus(startRow == id), value = VideoChoices.label(k, v[k]), sideways = true,
                     dot = dot(k), onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Choice(k, row = id) }
-            row("res", "Resolution", VideoKey.Resolution)
-            row("asp", "Aspect ratio", VideoKey.Aspect)
-            JoeyRow("Crop edges", Modifier.initialFocus(startRow == "crop"), value = com.joeysretro.joey64.video.GameCrop.label(gameCode, v), sideways = true,
+            row("res", stringResource(R.string.video_row_resolution), VideoKey.Resolution)
+            row("asp", stringResource(R.string.video_row_aspect), VideoKey.Aspect)
+            JoeyRow(stringResource(R.string.video_row_crop), Modifier.initialFocus(startRow == "crop"), value = com.joeysretro.joey64.video.GameCrop.label(gameCode, v), sideways = true,
                 dot = dot(VideoKey.Crop, VideoKey.Trim), onFocused = { if (it) focused = "crop" }) {
                 if (onPicturePanel != null) onPicturePanel("crop") else popup = VPopup.Crop
             }
             for ((id, k) in listOf("ws" to ExtraKind.Widescreen, "fps" to ExtraKind.Fps)) {
                 val key = if (k == ExtraKind.Widescreen) VideoKey.Widescreen else VideoKey.Fps
                 val (value, enabled) = extraValue(k)
-                JoeyRow(if (k == ExtraKind.Widescreen) "Widescreen" else fpsTitle, Modifier.initialFocus(startRow == id), value = value,
+                JoeyRow(if (k == ExtraKind.Widescreen) stringResource(R.string.video_row_widescreen) else fpsTitle, Modifier.initialFocus(startRow == id), value = value,
                     enabled = enabled, sideways = true, dot = dot(key), experimental = true, onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Extra(k) }
             }
-            row("int", "Integer scaling", VideoKey.Integer)
+            row("int", stringResource(R.string.video_row_integer), VideoKey.Integer)
             // A TV is always landscape and has no camera hole (Android TV mockup 2026-11-09, screen 7).
             if (!remember { com.joeysretro.joey64.launcher.layout.Tv.isTv(context) }) {
-                row("ori", "Screen orientation", VideoKey.Orientation)
-                row("cut", "Fill the camera cutout", VideoKey.Cutout)
+                row("ori", stringResource(R.string.video_row_orientation), VideoKey.Orientation)
+                row("cut", stringResource(R.string.video_row_cutout), VideoKey.Cutout)
             }
-            SectionLabel("Look")
+            SectionLabel(stringResource(R.string.video_section_look))
             val colourDefault = COLOUR_ROW_KEYS.all { v[it] == it.default }
-            JoeyRow("Colour", Modifier.initialFocus(startRow == "col"), value = (if (colourDefault) "Default" else "Changed") + "  ›", sideways = true, dot = dot(*COLOUR_ROW_KEYS.toTypedArray()),
+            JoeyRow(stringResource(R.string.video_row_colour), Modifier.initialFocus(startRow == "col"), value = stringResource(if (colourDefault) R.string.video_colour_default else R.string.video_colour_changed) + "  ›", sideways = true, dot = dot(*COLOUR_ROW_KEYS.toTypedArray()),
                 onFocused = { if (it) focused = "col" }) { popup = VPopup.Colour }
             // Approved RetroArch preset mockup, screen 4: Sharpening is off while a RetroArch preset is used.
             val slangOn = com.joeysretro.joey64.video.Slang.isSlang(v[VideoKey.Shader])
-            JoeyRow("Sharpening", Modifier.initialFocus(startRow == "shp"), value = if (slangOn) "Off with a RetroArch preset" else sharpenValue(v),
+            JoeyRow(stringResource(R.string.video_row_sharpening), Modifier.initialFocus(startRow == "shp"), value = if (slangOn) stringResource(R.string.video_off_with_preset) else sharpenValue(v),
                 enabled = !slangOn, sideways = true, dot = dot(VideoKey.Sharpen, VideoKey.SharpenStrength),
                 onFocused = { if (it) focused = "shp" }) { popup = VPopup.Sharpen }
             val slangFailed = remember(v) { if (slangOn) com.joeysretro.joey64.video.SlangStore(context).failures().keys else emptySet() }
-            JoeyRow("Shader", Modifier.initialFocus(startRow == "sh"), value = com.joeysretro.joey64.video.Picture.rowLabel(v, slangFailed) + "  ›", sideways = true,
+            JoeyRow(stringResource(R.string.video_row_shader), Modifier.initialFocus(startRow == "sh"), value = com.joeysretro.joey64.video.Picture.rowLabel(v, slangFailed) + "  ›", sideways = true,
                 dot = dot(*SHADER_KEYS.toTypedArray()), onFocused = { if (it) focused = "sh" }) {
                 if (onPicturePanel != null) onPicturePanel("sh") else popup = VPopup.Picture(PicPage.Shader)
             }
-            JoeyRow(if (target == null) "Texture packs" else "Texture pack", Modifier.initialFocus(startRow == "tex"),
-                value = texRowValue(tex, v[VideoKey.TexPack], target != null) + "  ›", sideways = true, dot = dot(VideoKey.TexPack),
+            JoeyRow(stringResource(if (target == null) R.string.video_row_texture_packs else R.string.texpack_title_one), Modifier.initialFocus(startRow == "tex"),
+                value = texRowValue(words, tex, v[VideoKey.TexPack], target != null) + "  ›", sideways = true, dot = dot(VideoKey.TexPack),
                 experimental = true, onFocused = { if (it) focused = "tex" }) {
                 if (onPicturePanel != null) onPicturePanel("tex") else if (target == null) texAll = true else if (!panel.enter()) texPopup = true
             }
-            JoeyRow("Sides of the picture", Modifier.initialFocus(startRow == "sd"), value = com.joeysretro.joey64.video.Picture.sidesLabel(v, widescreenOn) + "  ›",
+            JoeyRow(stringResource(R.string.video_row_sides), Modifier.initialFocus(startRow == "sd"), value = com.joeysretro.joey64.video.Picture.sidesLabel(v, widescreenOn) + "  ›",
                 sideways = true, dot = dot(*SIDES_KEYS.toTypedArray()), onFocused = { if (it) focused = "sd" }) {
                 if (onPicturePanel != null) onPicturePanel("sd") else popup = VPopup.Picture(PicPage.Sides)
             }
-            JoeyRow("Overlay", Modifier.initialFocus(startRow == "ov"), value = com.joeysretro.joey64.video.Picture.overlayLabel(v) + "  ›", sideways = true,
+            JoeyRow(stringResource(R.string.video_row_overlay), Modifier.initialFocus(startRow == "ov"), value = com.joeysretro.joey64.video.Picture.overlayLabel(v) + "  ›", sideways = true,
                 dot = dot(*OVERLAY_KEYS.toTypedArray()), onFocused = { if (it) focused = "ov" }) {
                 if (onPicturePanel != null) onPicturePanel("ov") else popup = VPopup.Picture(PicPage.Overlay)
             }
-            JoeyRow("Black frame insertion", Modifier.initialFocus(startRow == "bfi"),
-                value = if (VideoKey.bfiScreen) VideoChoices.label(VideoKey.Bfi, v[VideoKey.Bfi]) else BFI_NEEDS, enabled = VideoKey.bfiScreen,
+            JoeyRow(stringResource(R.string.video_row_bfi), Modifier.initialFocus(startRow == "bfi"),
+                value = if (VideoKey.bfiScreen) VideoChoices.label(VideoKey.Bfi, v[VideoKey.Bfi]) else stringResource(BFI_NEEDS), enabled = VideoKey.bfiScreen,
                 sideways = true, dot = dot(VideoKey.Bfi), experimental = true,
                 onFocused = { if (it) focused = "bfi" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Bfi, row = "bfi") }
-            SectionLabel("Advanced")
+            SectionLabel(stringResource(R.string.video_section_advanced))
             // On the tab, each with its choices in the panel (Joey 2026-11-13; they were a popup of their own).
-            fun auto(k: VideoKey, pick: String?) = if (v[k] == "auto" && pick != null) "Auto · $pick" else VideoChoices.label(k, v[k])
+            fun auto(k: VideoKey, pick: String?) = if (v[k] == "auto" && pick != null) words.get(R.string.video_auto_pick, pick) else VideoChoices.label(k, v[k])
             val renderer = when (lastPick(context, "auto_renderer")) { "parallel" -> "parallel-RDP"; "gliden64" -> "GLideN64"; else -> null }
-            val driver = when (val d = lastPick(context, "driver")) { "system" -> "System"; "custom" -> "Your own"; else -> com.joeysretro.joey64.GpuRules.Driver.byId(d)?.shown }
-            for ((id, k, label) in listOf(Triple("rend", VideoKey.Renderer, "Renderer"), Triple("drv", VideoKey.Driver, "GPU driver"), Triple("pace", VideoKey.Pacing, "Frame pacing"))) {
+            val driver = when (val d = lastPick(context, "driver")) { "system" -> stringResource(R.string.video_driver_system); "custom" -> stringResource(R.string.video_driver_your_own)
+                else -> com.joeysretro.joey64.GpuRules.Driver.byId(d)?.shown }
+            for ((id, k, label) in listOf(Triple("rend", VideoKey.Renderer, stringResource(R.string.video_row_renderer)), Triple("drv", VideoKey.Driver, stringResource(R.string.video_row_driver)),
+                    Triple("pace", VideoKey.Pacing, stringResource(R.string.video_row_pacing)))) {
                 val pace = VideoChoices.label(VideoKey.Pacing, VideoKey.pacingAuto)
                 JoeyRow(label, Modifier.initialFocus(startRow == id), value = auto(k, when (k) { VideoKey.Renderer -> renderer; VideoKey.Driver -> driver; else -> pace }),
                     sideways = true, dot = dot(k), experimental = VideoChoices.of(k).any { it.value == v[k] && it.experimental },
                     onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Choice(k, row = id) }
             }
-            JoeyRow("N64 video filters", Modifier.initialFocus(startRow == "filt"), value = "${lookLabel(v)}  ›", sideways = true,
+            JoeyRow(stringResource(R.string.video_row_filters), Modifier.initialFocus(startRow == "filt"), value = "${lookLabel(v)}  ›", sideways = true,
                 dot = dot(*FILTER_KEYS.toTypedArray()), onFocused = { if (it) focused = "filt" }) { popup = VPopup.Filters("look") }
         }
     }
@@ -492,7 +498,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     when (val p = popup) {
         null -> {}
         // Keyed by the driver landing: back from the picker or a card, the popup opens again on the added or picked driver.
-        is VPopup.Choice -> androidx.compose.runtime.key(if (p.key == VideoKey.Driver) "$drvLand|$drvVersion" else "") { ChoicePopup(p.key, v[p.key], sub = p.row?.let { describe(it, v).second },
+        is VPopup.Choice -> androidx.compose.runtime.key(if (p.key == VideoKey.Driver) "$drvLand|$drvVersion" else "") { ChoicePopup(p.key, v[p.key], sub = p.row?.let { describe(words, it, v).second },
             land = if (p.key == VideoKey.Driver) drvLand else null, already = if (p.key == VideoKey.Driver) drvAlready else null,
             // The choices stay open under the picker and the driver card (narrow screens; TV audit 2026-11-29: they closed and
             // B from the card landed on the list row), as Texture packs' popup does.
@@ -500,7 +506,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             onUserDriver = { value -> drvCard = userDrivers.firstOrNull { it.value == value } },
             noteAction = if (p.key == VideoKey.Resolution) sharpLink?.let { (l, act) -> l to { act(); popup = p.back } } else null,
             onDismiss = { popup = p.back; drvLand = null }) { pick(p.key, it) { popup = p.back; drvLand = null } } }
-        VPopup.Crop -> CropPopup(com.joeysretro.joey64.video.GameCrop.of(gameCode, v), target ?: "Global",
+        VPopup.Crop -> CropPopup(com.joeysretro.joey64.video.GameCrop.of(gameCode, v), target ?: stringResource(R.string.video_global),
             trim = v.on(VideoKey.Trim), onTrim = { set(VideoKey.Trim, if (it) "on" else "off") }, onDismiss = { popup = null }) { set(VideoKey.Crop, it.toString()) }
         VPopup.Colour -> ColourPopup(context, v, onDismiss = { popup = null }, onSet = { k, n -> set(k, n) },
             onReset = { set(COLOUR_ROW_KEYS.associateWith { it.default }) })
@@ -513,13 +519,13 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         is VPopup.Extra -> {
             val key = if (p.kind == ExtraKind.Widescreen) VideoKey.Widescreen else VideoKey.Fps
             val x = extras
-            if (target == null) ExtraPopup(if (p.kind == ExtraKind.Widescreen) "Widescreen" else "60 fps", "Global",
-                VideoChoices.extrasAll.map { ch -> ExtraOption(ch.value, ch.label, if (ch.value == GameExtras.ALL) countsLine(counts) else ch.detail, false) },
-                v[key], if (p.kind == ExtraKind.Fps) FPS_NOTE else null, onDismiss = { popup = null }) { set(key, it); popup = null }
-            else if (x != null) ExtraPopup(if (p.kind == ExtraKind.Widescreen) "Widescreen" else fpsTitle, target,
-                listOf(ExtraOption("off", "Off", null, false)) + x.of(p.kind).map { ExtraOption(it.name, it.label, it.detail, it.wip) },
+            if (target == null) ExtraPopup(stringResource(if (p.kind == ExtraKind.Widescreen) R.string.video_row_widescreen else R.string.video_row_60fps), stringResource(R.string.video_global),
+                VideoChoices.extrasAll.map { ch -> ExtraOption(ch.value, ch.label, if (ch.value == GameExtras.ALL) countsLine(words, counts) else ch.detail, false) },
+                v[key], if (p.kind == ExtraKind.Fps) stringResource(FPS_NOTE) else null, onDismiss = { popup = null }) { set(key, it); popup = null }
+            else if (x != null) ExtraPopup(if (p.kind == ExtraKind.Widescreen) stringResource(R.string.video_row_widescreen) else fpsTitle, target,
+                listOf(ExtraOption("off", stringResource(R.string.common_off), null, false)) + x.of(p.kind).map { ExtraOption(it.name, it.label, it.detail, it.wip) },
                 x.pick(p.kind, v[key])?.name ?: "off",
-                listOfNotNull(if (p.kind == ExtraKind.Fps) FPS_NOTE else null, credit(x.source[p.kind])).joinToString(" "),
+                listOfNotNull(if (p.kind == ExtraKind.Fps) stringResource(FPS_NOTE) else null, credit(words, x.source[p.kind])).joinToString(" "),
                 onDismiss = { popup = null }) { set(key, it); popup = null }
             // Still loading the game's lists: the popup opens once they're read.
         }
@@ -550,86 +556,88 @@ private sealed class VPopup {
 internal fun sharpenValue(v: VideoSettings) = if (v[VideoKey.Sharpen] == "off") "Off"
     else "${VideoChoices.label(VideoKey.Sharpen, v[VideoKey.Sharpen])} · ${v.int(VideoKey.SharpenStrength)}%"
 
-private fun describe(row: String, v: VideoSettings): Pair<String, String> = when (row) {
-    "res" -> "Resolution" to "Native draws the game at the N64's own size, the most accurate and the fastest. Higher is sharper but slower. Applies when the game next starts."
-    "asp" -> "Aspect ratio" to "The shape of the picture. Auto is 4:3, and 16:9 when Widescreen is on."
-    "crop" -> "Crop edges" to "Trims the black border a game leaves around its picture, and can cut off more. The picture keeps its shape and grows to fill the space."
-    "int" -> "Integer scaling" to "Scales by whole numbers only, so every pixel is the same size. Leaves a border."
-    "ori" -> "Screen orientation" to "Which way the game is shown. Landscape on handhelds."
-    "cut" -> "Fill the camera cutout" to "Draws the picture behind the camera hole, for Stretch to the screen."
-    "col" -> "Colour" to "Brightness, contrast, saturation, gamma and colour-blind help."
-    "shp" -> "Sharpening" to (if (com.joeysretro.joey64.video.Slang.isSlang(v[VideoKey.Shader]))
-        "Off while a RetroArch preset is used: it would sharpen before the preset softens the picture." else "Makes edges crisper after scaling.")
-    "sh" -> "Shader" to "How the picture is drawn on your screen: sharp pixels, a TV's scanlines, a handheld's LCD grid."
-    "sd" -> "Sides of the picture" to "What fills the screen beside the picture: the game blurred, the Joey64 frame or your own image."
-    "ov" -> "Overlay" to "An image drawn over the game and its shader, such as a screen-glass or grid PNG."
-    "bfi" -> "Black frame insertion" to (if (VideoKey.bfiScreen)
-        "Experimental. On 120 Hz screens, a black frame between pictures: less motion blur, a darker picture and a little more lag."
-        else "$BFI_NEEDS: this screen runs at ${VideoKey.refreshHz} Hz, so there's no spare refresh for a black frame between pictures.")
-    "rend" -> "Renderer" to "parallel-RDP draws like the real N64. GLideN64 is the fallback for GPUs that can't run it. Auto picks by GPU and game. Applies when the game next starts."
-    "drv" -> "GPU driver" to "Joey64's Turnip fixes parallel-RDP on Adreno GPUs. A driver picked here that doesn't load or can't run parallel-RDP gives way to Auto's pick, with a pop-up. Applies when the game next starts."
-    "pace" -> "Frame pacing" to "Auto picks by this screen's refresh rate. Lowest lag shows each frame as soon as it's ready. Steady shows each for the same time, with a little more lag. Applies when the game next starts."
-    else -> "N64 video filters" to "The N64's own picture filters, for parallel-RDP."
+private fun describe(words: Words, row: String, v: VideoSettings): Pair<String, String> = when (row) {
+    "res" -> R.string.video_row_resolution to R.string.video_help_resolution
+    "asp" -> R.string.video_row_aspect to R.string.video_help_aspect
+    "crop" -> R.string.video_row_crop to R.string.video_help_crop
+    "int" -> R.string.video_row_integer to R.string.video_help_integer
+    "ori" -> R.string.video_row_orientation to R.string.video_help_orientation
+    "cut" -> R.string.video_row_cutout to R.string.video_help_cutout
+    "col" -> R.string.video_row_colour to R.string.video_help_colour
+    "shp" -> R.string.video_row_sharpening to (if (com.joeysretro.joey64.video.Slang.isSlang(v[VideoKey.Shader]))
+        R.string.video_help_sharpening_preset else R.string.video_help_sharpening)
+    "sh" -> R.string.video_row_shader to R.string.video_help_shader
+    "sd" -> R.string.video_row_sides to R.string.video_help_sides
+    "ov" -> R.string.video_row_overlay to R.string.video_help_overlay
+    "bfi" -> R.string.video_row_bfi to (if (VideoKey.bfiScreen) R.string.video_help_bfi else 0)
+    "rend" -> R.string.video_row_renderer to R.string.video_help_renderer
+    "drv" -> R.string.video_row_driver to R.string.video_help_driver
+    "pace" -> R.string.video_row_pacing to R.string.video_help_pacing
+    else -> R.string.video_row_filters to R.string.video_help_filters
+}.let { (t, h) -> words.get(t) to (if (h == 0) words.get(R.string.video_help_bfi_needs, words.get(BFI_NEEDS), VideoKey.refreshHz) else words.get(h)) }
+
+private fun allGamesNote(words: Words, row: String, all: VideoSettings, gameCode: String? = null): String {
+    fun g(value: String) = words.get(R.string.video_global_is, value)
+    return when (row) {
+        "res" -> g(VideoChoices.label(VideoKey.Resolution, all[VideoKey.Resolution]))
+        "ws" -> g(VideoChoices.label(VideoKey.Widescreen, all[VideoKey.Widescreen]))
+        "fps" -> g(VideoChoices.label(VideoKey.Fps, all[VideoKey.Fps]))
+        "asp" -> g(VideoChoices.label(VideoKey.Aspect, all[VideoKey.Aspect]))
+        // A game with its own default (GameCrop) gets that while All games leaves Crop edges unset (code audit 4, D-M1).
+        "crop" -> words.get(R.string.video_global_is_trim, com.joeysretro.joey64.video.GameCrop.label(gameCode, all),
+            VideoChoices.label(VideoKey.Trim, all[VideoKey.Trim]).lowercase())
+        "int" -> g(VideoChoices.label(VideoKey.Integer, all[VideoKey.Integer]))
+        "ori" -> g(VideoChoices.label(VideoKey.Orientation, all[VideoKey.Orientation]))
+        "cut" -> g(VideoChoices.label(VideoKey.Cutout, all[VideoKey.Cutout]))
+        "shp" -> g(sharpenValue(all))
+        "bfi" -> g(VideoChoices.label(VideoKey.Bfi, all[VideoKey.Bfi]))
+        "sh" -> g(com.joeysretro.joey64.video.Picture.rowLabel(all))
+        "sd" -> g(com.joeysretro.joey64.video.Picture.sidesLabel(all, false))
+        "ov" -> g(com.joeysretro.joey64.video.Picture.overlayLabel(all))
+        else -> words.get(R.string.video_y_puts_back)
+    }
 }
 
-private fun allGamesNote(row: String, all: VideoSettings, gameCode: String? = null): String = when (row) {
-    "res" -> "Global is ${VideoChoices.label(VideoKey.Resolution, all[VideoKey.Resolution])}."
-    "ws" -> "Global is ${VideoChoices.label(VideoKey.Widescreen, all[VideoKey.Widescreen])}."
-    "fps" -> "Global is ${VideoChoices.label(VideoKey.Fps, all[VideoKey.Fps])}."
-    "asp" -> "Global is ${VideoChoices.label(VideoKey.Aspect, all[VideoKey.Aspect])}."
-    // A game with its own default (GameCrop) gets that while All games leaves Crop edges unset (code audit 4, D-M1).
-    "crop" -> "Global is ${com.joeysretro.joey64.video.GameCrop.label(gameCode, all)}, trim ${VideoChoices.label(VideoKey.Trim, all[VideoKey.Trim]).lowercase()}."
-    "int" -> "Global is ${VideoChoices.label(VideoKey.Integer, all[VideoKey.Integer])}."
-    "ori" -> "Global is ${VideoChoices.label(VideoKey.Orientation, all[VideoKey.Orientation])}."
-    "cut" -> "Global is ${VideoChoices.label(VideoKey.Cutout, all[VideoKey.Cutout])}."
-    "shp" -> "Global is ${sharpenValue(all)}."
-    "bfi" -> "Global is ${VideoChoices.label(VideoKey.Bfi, all[VideoKey.Bfi])}."
-    "sh" -> "Global is ${com.joeysretro.joey64.video.Picture.rowLabel(all)}."
-    "sd" -> "Global is ${com.joeysretro.joey64.video.Picture.sidesLabel(all, false)}."
-    "ov" -> "Global is ${com.joeysretro.joey64.video.Picture.overlayLabel(all)}."
-    else -> "Y puts it back to global."
-}
-
-private fun title(k: VideoKey) = when (k) {
-    VideoKey.Resolution -> "Resolution"
-    VideoKey.Aspect -> "Aspect ratio"
-    VideoKey.Integer -> "Integer scaling"
-    VideoKey.Orientation -> "Screen orientation"
-    VideoKey.Cutout -> "Fill the camera cutout"
-    VideoKey.Bfi -> "Black frame insertion"
-    VideoKey.Renderer -> "Renderer"
-    VideoKey.Driver -> "GPU driver"
-    VideoKey.Pacing -> "Frame pacing"
-    VideoKey.Supersample -> "Supersampling"
-    VideoKey.Widescreen -> "Widescreen"
-    VideoKey.Fps -> "60 fps"
+private fun title(words: Words, k: VideoKey) = when (k) {
+    VideoKey.Resolution -> words.get(R.string.video_row_resolution)
+    VideoKey.Aspect -> words.get(R.string.video_row_aspect)
+    VideoKey.Integer -> words.get(R.string.video_row_integer)
+    VideoKey.Orientation -> words.get(R.string.video_row_orientation)
+    VideoKey.Cutout -> words.get(R.string.video_row_cutout)
+    VideoKey.Bfi -> words.get(R.string.video_row_bfi)
+    VideoKey.Renderer -> words.get(R.string.video_row_renderer)
+    VideoKey.Driver -> words.get(R.string.video_row_driver)
+    VideoKey.Pacing -> words.get(R.string.video_row_pacing)
+    VideoKey.Supersample -> words.get(R.string.video_filter_ss)
+    VideoKey.Widescreen -> words.get(R.string.video_row_widescreen)
+    VideoKey.Fps -> words.get(R.string.video_row_60fps)
     else -> k.key
 }
 
 /** Black frame insertion's row on a screen with no 120 Hz mode at all ([VideoKey.bfiScreen]; a 60/120 Hz switch keeps it). */
-private const val BFI_NEEDS = "Needs a 120 Hz screen"
-private const val FPS_NOTE = "The game runs at 60 frames a second instead of 30. Joey64 also runs the N64's CPU faster for it, so a weaker device may slow down."
+private val BFI_NEEDS = R.string.video_bfi_needs
+private val FPS_NOTE = R.string.video_fps_note
 
 /** The line under the focused Widescreen / 60 fps row (approved version A, screens 1, 3, 5 and 6). */
-private fun extraText(k: ExtraKind, hardcore: Boolean, none: Boolean): String = when {
-    hardcore && k == ExtraKind.Fps -> "Off while RetroAchievements Hardcore is on. Your pick comes back when it's off."
-    none -> if (k == ExtraKind.Widescreen) "There's no widescreen code for this game yet." else "There's no 60 fps code for this game yet."
-    k == ExtraKind.Widescreen -> "Experimental: some games glitch with it. Shows more of the game at the sides, for a wide screen. The picture switches to 16:9 with it. Some games draw the HUD wider. Applies when the game next starts."
-    else -> "Experimental: some games glitch with it. $FPS_NOTE Applies when the game next starts."
+private fun extraText(words: Words, k: ExtraKind, hardcore: Boolean, none: Boolean): String = when {
+    hardcore && k == ExtraKind.Fps -> words.get(R.string.video_fps_hardcore)
+    none -> words.get(if (k == ExtraKind.Widescreen) R.string.video_no_widescreen_code else R.string.video_no_fps_code)
+    k == ExtraKind.Widescreen -> words.get(R.string.video_help_widescreen)
+    else -> words.get(R.string.video_help_fps, words.get(FPS_NOTE))
 }
 
 /** All games' "When a game has one": how many games the downloaded lists have codes for. */
-private fun countsLine(c: Pair<Int, Int>?): String? = c?.let { (ws, fps) -> "$ws games have a widescreen code, $fps have 60 fps." }
+private fun countsLine(words: Words, c: Pair<Int, Int>?): String? = c?.let { (ws, fps) -> words.get(R.string.video_extras_counts, ws, fps) }
 
 /** Where a game's codes came from, in small type (approved version A, screen 2). */
-private fun credit(source: String?): String? = when (source) {
+private fun credit(words: Words, source: String?): String? = when (source) {
     null -> null
-    "joey64" -> "Codes from Joey64's own list."
-    "project64" -> "Codes from Project64's enhancements."
-    "libretro" -> "Codes from libretro's cheat database."
-    "fz-retroben" -> "Codes from M64Plus FZ (retroben)."
-    "rmg-custom" -> "Codes from Rosalie's Mupen GUI."
-    else -> "Codes from $source."
+    "joey64" -> words.get(R.string.video_codes_joey64)
+    "project64" -> words.get(R.string.video_codes_project64)
+    "libretro" -> words.get(R.string.video_codes_libretro)
+    "fz-retroben" -> words.get(R.string.video_codes_fz)
+    "rmg-custom" -> words.get(R.string.video_codes_rmg)
+    else -> words.get(R.string.video_codes_from, source)
 }
 
 private data class ExtraOption(val value: String, val label: String, val detail: String?, val wip: Boolean)
@@ -639,14 +647,14 @@ private data class ExtraOption(val value: String, val label: String, val detail:
 private fun ExtraPopup(title: String, subtitle: String?, options: List<ExtraOption>, current: String, note: String?,
                        onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val c = JoeyTheme.colors
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 490.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 490.dp) {
         Column {
             PopupTitle(title, subtitle)
             for (o in options) {
                 val on = o.value == current
                 JoeyRow(o.label, Modifier.initialFocus(on), detail = o.detail,
                     trailing = if (on || o.wip) { _ ->
-                        if (o.wip) RowTag("WIP", c.gold, c.chip)
+                        if (o.wip) RowTag(stringResource(R.string.video_wip), c.gold, c.chip)
                         if (on) PickerTick()
                     } else null) { onPick(o.value) }
             }
@@ -664,9 +672,10 @@ private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteA
     val lowRam = if (k == VideoKey.Resolution) { val ctx = LocalContext.current; remember { com.joeysretro.joey64.video.ResNote.lowRam(ctx) } } else false
     val failed = if (k == VideoKey.Driver) failedDrivers(LocalContext.current) else emptyMap()
     val tried = if (k == VideoKey.Driver) speedTried(LocalContext.current) else emptyList()
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column {
-            PopupTitle(title(k), sub)
+            PopupTitle(title(words, k), sub)
             if (k == VideoKey.Resolution) { val ctx = LocalContext.current; remember { com.joeysretro.joey64.video.ResNote.of(ctx) }?.let { DeviceNote(it, action = noteAction?.let { (l, act) -> { JoeyRow(l,
                 trailing = { _ -> androidx.compose.material3.Text("›", style = com.joeysretro.joey64.launcher.theme.JoeyTheme.type.row,
                     color = com.joeysretro.joey64.launcher.theme.JoeyTheme.colors.textDim) }) { act() } } }) } }
@@ -674,20 +683,20 @@ private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteA
             for (ch in choices) {
                 val on = ch.value == current
                 val bad = com.joeysretro.joey64.GpuRules.failedLabel(failed[ch.value])
-                val fastest = if (k == VideoKey.Driver && ch.value == "auto") speedDetail(tried) else null
+                val fastest = if (k == VideoKey.Driver && ch.value == "auto") speedDetail(words, tried) else null
                 val user = k == VideoKey.Driver && ch.value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX)
                 if (user && choices.first { it.value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) } == ch)
-                    com.joeysretro.joey64.launcher.components.SectionLabel("Added by you")
+                    com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.video_added_by_you))
                 val lands = if (land != null && land != DRV_ADD_ROW && choices.any { it.value == land }) ch.value == land else on && land != DRV_ADD_ROW
                 val grey = k == VideoKey.Resolution && com.joeysretro.joey64.video.ResNote.greyed(ch.value, lowRam)
                 JoeyRow(ch.label, Modifier.initialFocus(lands), detail = if (grey) com.joeysretro.joey64.video.ResNote.NEEDS_RAM
-                    else bad ?: (if (user && ch.value == already) "Already added" else null) ?: fastest ?: ch.detail,
+                    else bad ?: (if (user && ch.value == already) stringResource(R.string.video_already_added) else null) ?: fastest ?: ch.detail,
                     detailWarn = bad != null, experimental = ch.experimental, enabled = !grey,
-                    value = if (user && !on) "added" else null,
+                    value = if (user && !on) stringResource(R.string.video_added) else null,
                     trailing = if (on) { _ -> PickerTick() } else null) { if (grey) Unit else if (user && onUserDriver != null) onUserDriver(ch.value) else onPick(ch.value) }
             }
             // Queue 5k: Add a driver…, always last; greyed with a lock off Adreno (screen 6).
-            if (k == VideoKey.Driver) JoeyRow(ADD_DRIVER, Modifier.initialFocus(land == DRV_ADD_ROW), detail = if (onAddDriver != null) ADD_DRIVER_LINE else addDriverOff(addDriverOff),
+            if (k == VideoKey.Driver) JoeyRow(stringResource(ADD_DRIVER), Modifier.initialFocus(land == DRV_ADD_ROW), detail = if (onAddDriver != null) stringResource(ADD_DRIVER_LINE) else addDriverOff(words, addDriverOff),
                 enabled = onAddDriver != null, lock = onAddDriver == null) { onAddDriver?.invoke() }
             }
         }
@@ -720,48 +729,50 @@ private fun ColourPopup(context: Context, v: VideoSettings, onDismiss: () -> Uni
     val b = v.int(VideoKey.Brightness); val c = v.int(VideoKey.Contrast); val s = v.int(VideoKey.Saturation); val g = v.int(VideoKey.Gamma)
     val cbChoices = com.joeysretro.joey64.video.Picture.COLOUR_BLIND
     val cb = cbChoices.indexOfFirst { it.value == v[VideoKey.ColourBlind] }.coerceAtLeast(0)
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
     LaunchedEffect(source, b, c, s, g, cb) {
         val src = source ?: return@LaunchedEffect
         preview = withContext(Dispatchers.Default) { colourPreview(src, b, c, s, g, cb) }
     }
     JoeyDialog(onDismiss = onDismiss, width = 520.dp,
-        hints = listOf(Hint("◀▶", "Change"), Hint("Y", "Reset to default"), Hint("Start", "Reset all"), Hint("B", "Close")),
+        hints = listOf(Hint("◀▶", stringResource(R.string.hint_change)), Hint("Y", stringResource(R.string.hint_reset_to_default)),
+            Hint("Start", stringResource(R.string.hint_reset_all)), Hint("B", stringResource(R.string.hint_close))),
         onOptions = onReset,
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_Y) onSet(row, row.default) }) {
         Column {
-            PopupTitle("Colour")
+            PopupTitle(stringResource(R.string.video_row_colour))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val img = preview
                 val shape = RoundedCornerShape(6.dp)
-                if (img != null) Image(img, contentDescription = "Preview", contentScale = ContentScale.Crop,
+                if (img != null) Image(img, contentDescription = stringResource(R.string.video_preview), contentScale = ContentScale.Crop,
                     modifier = Modifier.padding(start = 8.dp, end = 12.dp).width(170.dp).aspectRatio(4f / 3f).clip(shape))
                 else ColourBars(Modifier.padding(start = 8.dp, end = 12.dp).width(170.dp).aspectRatio(4f / 3f).clip(shape), b, c, s, g)
                 Column(Modifier.weight(1f)) {
                     for ((i, k) in COLOUR_KEYS.withIndex()) {
                         val n = v.int(k)
-                        StepRow(title2(k), VideoSettings.colourLabel(k, n), VideoSettings.COLOUR_STEPS.getValue(k).toList(), n,
+                        StepRow(title2(words, k), VideoSettings.colourLabel(k, n), VideoSettings.COLOUR_STEPS.getValue(k).toList(), n,
                             focused = row == k, first = i == 0, onFocused = { if (it) row = k }) { onSet(k, it.toString()) }
                     }
                     com.joeysretro.joey64.launcher.components.PopupDivider()
-                    StepRow("Colour-blind help", cbChoices[cb].label, cbChoices.indices.toList(), cb, focused = row == VideoKey.ColourBlind, first = false,
+                    StepRow(stringResource(R.string.video_colour_blind), cbChoices[cb].label, cbChoices.indices.toList(), cb, focused = row == VideoKey.ColourBlind, first = false,
                         onFocused = { if (it) row = VideoKey.ColourBlind }) { onSet(VideoKey.ColourBlind, cbChoices[it].value) }
                 }
             }
             Spacer(Modifier.height(6.dp))
-            DescriptionLine(title2(row), when (row) {
-                VideoKey.Gamma -> "Above 1.0 lifts the dark parts, below darkens them."
-                VideoKey.ColourBlind -> if (cb == 0) "Off, Red-weak, Green-weak, Blue-weak. Moves apart the colours a red-, green- or blue-weak eye mixes up."
-                    else "Moves apart the colours a ${cbChoices[cb].label.lowercase()} eye mixes up, so they read differently."
-                VideoKey.Saturation -> "How strong the colours are."
-                VideoKey.Contrast -> "The gap between light and dark."
-                else -> "Lighter or darker overall."
+            DescriptionLine(title2(words, row), when (row) {
+                VideoKey.Gamma -> stringResource(R.string.video_help_gamma)
+                VideoKey.ColourBlind -> if (cb == 0) stringResource(R.string.video_help_colour_blind_off)
+                    else stringResource(R.string.video_help_colour_blind, cbChoices[cb].label.lowercase())
+                VideoKey.Saturation -> stringResource(R.string.video_help_saturation)
+                VideoKey.Contrast -> stringResource(R.string.video_help_contrast)
+                else -> stringResource(R.string.video_help_brightness)
             })
         }
     }
 }
 
-private fun title2(k: VideoKey) = when (k) { VideoKey.Brightness -> "Brightness"; VideoKey.Contrast -> "Contrast"; VideoKey.Saturation -> "Saturation"
-    VideoKey.ColourBlind -> "Colour-blind help"; else -> "Gamma" }
+private fun title2(words: Words, k: VideoKey) = words.get(when (k) { VideoKey.Brightness -> R.string.video_brightness; VideoKey.Contrast -> R.string.video_contrast
+    VideoKey.Saturation -> R.string.video_saturation; VideoKey.ColourBlind -> R.string.video_colour_blind; else -> R.string.video_gamma })
 
 /** Colour's own stock picture (Yoshi's Story, [stockPicture]), small; null when it can't be read. */
 @Composable
@@ -823,15 +834,16 @@ private fun SharpenPopup(v: VideoSettings, onDismiss: () -> Unit, onSet: (VideoK
     var strengthFocused by remember { mutableStateOf(false) }
     val cur = v[VideoKey.Sharpen]
     JoeyDialog(onDismiss = onDismiss, width = 470.dp,
-        hints = if (strengthFocused) listOf(Hint("◀▶", "Change"), Hint("B", "Close")) else listOf(Hint("A", "Select"), Hint("B", "Close"))) {
+        hints = if (strengthFocused) listOf(Hint("◀▶", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_close)))
+            else listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close)))) {
         Column {
-            PopupTitle("Sharpening")
+            PopupTitle(stringResource(R.string.video_row_sharpening))
             for (ch in VideoChoices.sharpen) {
                 val on = ch.value == cur
                 JoeyRow(ch.label, Modifier.initialFocus(on), detail = ch.detail, trailing = if (on) { _ -> PickerTick() } else null) { onSet(VideoKey.Sharpen, ch.value) }
             }
             val n = v.int(VideoKey.SharpenStrength)
-            StepRow("Strength", "$n%", VideoSettings.STRENGTH_STEPS.toList(), n, focused = strengthFocused, first = false,
+            StepRow(stringResource(R.string.video_strength), stringResource(R.string.video_percent, n), VideoSettings.STRENGTH_STEPS.toList(), n, focused = strengthFocused, first = false,
                 enabled = cur != "off", onFocused = { strengthFocused = it }) { onSet(VideoKey.SharpenStrength, it.toString()) }
         }
     }
@@ -855,28 +867,28 @@ private fun speedTried(context: Context): List<Pair<String, Double?>> = lastPick
 }
 
 /** Auto's line when the speed check compared drivers here: "fastest of 3 tried". */
-private fun speedDetail(tried: List<Pair<String, Double?>>): String? = if (tried.size >= 2) "fastest of ${tried.size} tried" else null
+private fun speedDetail(words: Words, tried: List<Pair<String, Double?>>): String? = if (tried.size >= 2) words.get(R.string.video_fastest_of, tried.size) else null
 
 /** "Tried here: ARMSX2 Turnip 9.8 ms a frame, Turnip Gen8 11.6 ms, Turnip R2 didn't start." */
-private fun speedLine(tried: List<Pair<String, Double?>>): String? {
+private fun speedLine(words: Words, tried: List<Pair<String, Double?>>): String? {
     if (tried.size < 2) return null
     var unit = true
-    return "Tried here: " + tried.joinToString(", ") { (id, ms) ->
+    return words.get(R.string.video_tried_here, tried.joinToString(", ") { (id, ms) ->
         val name = com.joeysretro.joey64.GpuRules.Driver.byId(id)?.shown ?: id
-        if (ms == null) "$name didn't start"
-        else ("$name ${"%.1f".format(java.util.Locale.ROOT, ms)} ms" + if (unit) " a frame" else "").also { unit = false }
-    } + "."
+        if (ms == null) words.get(R.string.video_tried_failed, name)
+        else words.get(if (unit) R.string.video_tried_ms_frame else R.string.video_tried_ms, name, "%.1f".format(java.util.Locale.ROOT, ms)).also { unit = false }
+    })
 }
 
 /** The GPU driver row's help line when the picked driver didn't work here last time. */
-private fun driverFailNote(picked: String, failed: Map<String, String>): String? {
+private fun driverFailNote(words: Words, picked: String, failed: Map<String, String>): String? {
     val why = failed[picked] ?: return null
     val name = com.joeysretro.joey64.GpuRules.Driver.byId(picked)?.shown ?: return null
-    return when (why) {
-        com.joeysretro.joey64.GpuRules.PRDP -> "$name can't run parallel-RDP on this GPU, so Joey64 used Auto's pick."
-        com.joeysretro.joey64.GpuRules.CPU -> "$name needs a newer CPU than this device has, so Joey64 used Auto's pick."
-        else -> "$name didn't load on this GPU the last time it was picked, so Joey64 used Auto's pick."
-    }
+    return words.get(when (why) {
+        com.joeysretro.joey64.GpuRules.PRDP -> R.string.video_driver_failed_prdp
+        com.joeysretro.joey64.GpuRules.CPU -> R.string.video_driver_failed_cpu
+        else -> R.string.video_driver_failed_load
+    }, name)
 }
 
 /** The rows inside N64 video filters: a dot on its row when the game has any of them (code audit 2026-11-07 note). */
@@ -893,40 +905,39 @@ private fun FiltersPopup(v: VideoSettings, startRow: String, own: (VideoKey) -> 
     fun toggle(id: String, label: String, k: VideoKey) {
         val dim = native && k in VideoKey.UPSCALE_ONLY
         JoeyRow(label, Modifier.initialFocus(startRow == id),
-            value = if (v[k] == VideoSettings.AUTO) (if (v.filterOn(k)) "On" else "Off") else VideoChoices.label(k, v[k]), enabled = !dim, sideways = true, dot = own(k),
+            value = if (v[k] == VideoSettings.AUTO) stringResource(if (v.filterOn(k)) R.string.common_on else R.string.common_off) else VideoChoices.label(k, v[k]), enabled = !dim, sideways = true, dot = own(k),
             onFocused = { if (it) row = id }) { if (k == VideoKey.Supersample) onChoice(k, id) else onToggle(k) }
     }
-    JoeyDialog(onDismiss = onDismiss, width = 680.dp, hints = listOf(Hint("A", "Change"), Hint("B", "Back"))) {
+    JoeyDialog(onDismiss = onDismiss, width = 680.dp, hints = listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_back)))) {
         Column {
-            PopupTitle("N64 video filters")
+            PopupTitle(stringResource(R.string.video_row_filters))
             TwoColumns(Modifier.weight(1f, fill = false), gap = 18.dp, left = {
-                JoeyRow("Look", Modifier.initialFocus(startRow == "look"), value = look, sideways = true, dot = VideoKey.LOOK_KEYS.any(own), onFocused = { if (it) row = "look" }) { onLook() }
-                toggle("aa", "Edge smoothing (VI AA)", VideoKey.ViAa)
-                toggle("bil", "Soft scaling (VI bilinear)", VideoKey.ViBilinear)
-                toggle("dith", "Dither smoothing", VideoKey.DitherFilter)
-                toggle("div", "Divot filter", VideoKey.Divot)
+                JoeyRow(stringResource(R.string.video_look), Modifier.initialFocus(startRow == "look"), value = look, sideways = true, dot = VideoKey.LOOK_KEYS.any(own), onFocused = { if (it) row = "look" }) { onLook() }
+                toggle("aa", stringResource(R.string.video_filter_aa_row), VideoKey.ViAa)
+                toggle("bil", stringResource(R.string.video_filter_bil_row), VideoKey.ViBilinear)
+                toggle("dith", stringResource(R.string.video_filter_dith), VideoKey.DitherFilter)
+                toggle("div", stringResource(R.string.video_filter_div), VideoKey.Divot)
             }) {
-                toggle("gd", "Gamma dither", VideoKey.GammaDither)
-                toggle("di", "Interlaced games", VideoKey.Deinterlace)
-                toggle("ss", "Supersampling", VideoKey.Supersample)
-                toggle("lod", "Native texture detail", VideoKey.NativeTexLod)
-                toggle("tr", "Native 2D (TEX_RECT)", VideoKey.NativeTexRect)
+                toggle("gd", stringResource(R.string.video_filter_gd), VideoKey.GammaDither)
+                toggle("di", stringResource(R.string.video_filter_di), VideoKey.Deinterlace)
+                toggle("ss", stringResource(R.string.video_filter_ss), VideoKey.Supersample)
+                toggle("lod", stringResource(R.string.video_filter_lod), VideoKey.NativeTexLod)
+                toggle("tr", stringResource(R.string.video_filter_tr_row), VideoKey.NativeTexRect)
             }
             Spacer(Modifier.height(6.dp))
-            val upscaleNote = if (native) " Only with Resolution 2x or more." else ""
+            @Composable
+            fun upscale(id: Int) = stringResource(id).let { if (native) stringResource(R.string.video_filter_upscale_only, it) else it }
             when (row) {
-                "look" -> DescriptionLine("Look", if (native) "At Native, Auto keeps the N64's own edge smoothing and soft scaling: without them edges are jagged at this size."
-                    else "Auto is Sharp at 2x and up, Original at Native, where edge smoothing hides jagged edges. Original is the N64's own soft "
-                    + "picture. Sharp turns off edge smoothing and soft scaling; Sharper, dither smoothing too.")
-                "aa" -> DescriptionLine("Edge smoothing", "The N64's anti-aliasing on the edges of 3D shapes.")
-                "bil" -> DescriptionLine("Soft scaling", "The N64's smooth scaling of the picture to the TV. Off is sharper.")
-                "dith" -> DescriptionLine("Dither smoothing", "Blurs away the dither pattern games use for colour. Off shows the grain.")
-                "div" -> DescriptionLine("Divot filter", "Cleans up stray dark pixels on edges.")
-                "gd" -> DescriptionLine("Gamma dither", "The N64's noise that hides colour banding.")
-                "di" -> DescriptionLine("Interlaced games", "How games that draw half the lines each frame are shown.")
-                "ss" -> DescriptionLine("Supersampling", "Draws higher, then scales down: smoother edges.$upscaleNote")
-                "lod" -> DescriptionLine("Native texture detail", "Picks texture detail as at native size, as some effects expect.$upscaleNote")
-                else -> DescriptionLine("Native 2D", "Draws 2D parts at native size, so they line up as on the N64.$upscaleNote")
+                "look" -> DescriptionLine(stringResource(R.string.video_look), stringResource(if (native) R.string.video_help_look_native else R.string.video_help_look))
+                "aa" -> DescriptionLine(stringResource(R.string.video_filter_aa), stringResource(R.string.video_help_filter_aa))
+                "bil" -> DescriptionLine(stringResource(R.string.video_filter_bil), stringResource(R.string.video_help_filter_bil))
+                "dith" -> DescriptionLine(stringResource(R.string.video_filter_dith), stringResource(R.string.video_help_filter_dith))
+                "div" -> DescriptionLine(stringResource(R.string.video_filter_div), stringResource(R.string.video_help_filter_div))
+                "gd" -> DescriptionLine(stringResource(R.string.video_filter_gd), stringResource(R.string.video_help_filter_gd))
+                "di" -> DescriptionLine(stringResource(R.string.video_filter_di), stringResource(R.string.video_help_filter_di))
+                "ss" -> DescriptionLine(stringResource(R.string.video_filter_ss), upscale(R.string.video_help_filter_ss))
+                "lod" -> DescriptionLine(stringResource(R.string.video_filter_lod), upscale(R.string.video_help_filter_lod))
+                else -> DescriptionLine(stringResource(R.string.video_filter_tr), upscale(R.string.video_help_filter_tr))
             }
         }
     }
@@ -934,9 +945,9 @@ private fun FiltersPopup(v: VideoSettings, startRow: String, own: (VideoKey) -> 
 
 @Composable
 private fun LookPopup(current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column {
-            PopupTitle("Look", if (current == "custom") "Custom now: picking one sets the rows." else null)
+            PopupTitle(stringResource(R.string.video_look), if (current == "custom") stringResource(R.string.video_look_custom) else null)
             for (ch in VideoChoices.look) {
                 val on = ch.value == current
                 JoeyRow(ch.label, Modifier.initialFocus(on || (current == "custom" && ch == VideoChoices.look.first())), detail = ch.detail,

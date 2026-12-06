@@ -9,17 +9,25 @@ import com.joeysretro.joey64.emulation.EmuSettings
 import com.joeysretro.joey64.video.VideoChoices
 import com.joeysretro.joey64.video.VideoKey
 import com.joeysretro.joey64.video.VideoSettings
+import androidx.annotation.StringRes
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
 
 /**
  * Settings search (approved setsearch mockup 2026-12-06, joey64-notes docs/img/setsearch.png, Joey: "Approve as drawn";
  * "Y is Search everywhere"): every row on the Settings tabs, found by its name or by one of its choices' names, with its
  * tab and section, and its value now where the row has one in a store.
  *
- * The list is kept by hand beside the tabs: SettingsSearchTest checks that each [label] and [section] is still written in
- * its tab's source, so a renamed or moved row fails the build's tests instead of going missing from search.
+ * The list is kept by hand beside the tabs: rows and sections are the tabs' own string resources, and SettingsSearchTest
+ * checks that each one is still used in its tab's source, so a renamed or moved row fails the build's tests instead of
+ * going missing from search.
  */
 class SearchRow(
     val tab: SettingsTab,
+    /** The section's and the row's names as the tab writes them (0: above any section). */
+    @StringRes val sectionRes: Int,
+    @StringRes val labelRes: Int,
+    /** [sectionRes] and [labelRes] read through the [Words] the list was made with. */
     val section: String,
     val label: String,
     val choices: List<String> = emptyList(),
@@ -37,144 +45,153 @@ object SettingsSearch {
     private fun vk(k: VideoKey) = VideoChoices.of(k).map { it.label }
     private fun ek(k: EmuKey) = EmuChoices.of(k).map { it.label }
     private fun ak(k: AudioKey) = AudioChoices.of(k).map { it.label }
-    private val onOff = listOf("On", "Off")
 
-    private fun v(section: String, label: String, k: VideoKey, choices: List<String> = vk(k)) =
-        SearchRow(SettingsTab.Video, section, label, choices, perGame = true, video = { VideoChoices.label(k, it[k]) })
-    private fun e(section: String, label: String, k: EmuKey, perGame: Boolean = true) =
-        SearchRow(SettingsTab.Emulation, section, label, ek(k), perGame = perGame, emu = { EmuChoices.label(k, it[k]) })
-    private fun a(section: String, label: String, k: AudioKey) =
-        SearchRow(SettingsTab.Audio, section, label, ak(k), perGame = k in AudioKey.PER_GAME, audio = { AudioChoices.label(k, it[k]) })
-    private fun r(tab: SettingsTab, section: String, label: String, choices: List<String> = emptyList()) = SearchRow(tab, section, label, choices)
+    /** Every row, in tab order, with its names read through [words] (the tabs' own string resources). */
+    fun rows(words: Words): List<SearchRow> {
+        fun t(@StringRes id: Int) = words.get(id)
+        val onOff = listOf(t(R.string.common_on), t(R.string.common_off))
+        fun row(tab: SettingsTab, section: Int, label: Int, choices: List<String> = emptyList(), perGame: Boolean = false,
+                      video: ((VideoSettings) -> String)? = null, emu: ((EmuSettings) -> String)? = null, audio: ((AudioSettings) -> String)? = null) =
+            SearchRow(tab, section, label, if (section == 0) "" else t(section), t(label), choices, perGame, video, emu, audio)
+        fun v(section: Int, label: Int, k: VideoKey, choices: List<String> = vk(k)) =
+            row(SettingsTab.Video, section, label, choices, perGame = true, video = { VideoChoices.label(k, it[k]) })
+        fun e(section: Int, label: Int, k: EmuKey, perGame: Boolean = true) =
+            row(SettingsTab.Emulation, section, label, ek(k), perGame = perGame, emu = { EmuChoices.label(k, it[k]) })
+        fun a(section: Int, label: Int, k: AudioKey) =
+            row(SettingsTab.Audio, section, label, ak(k), perGame = k in AudioKey.PER_GAME, audio = { AudioChoices.label(k, it[k]) })
+        fun r(tab: SettingsTab, section: Int, label: Int, choices: List<String> = emptyList()) = row(tab, section, label, choices)
 
-    val rows: List<SearchRow> by lazy { listOf(
-        r(SettingsTab.Appearance, "Theme", "Theme", com.joeysretro.joey64.launcher.theme.ThemeChoice.entries.map { it.label }),
-        r(SettingsTab.Appearance, "During play", "Pop-ups"),
+        return listOf(
+            r(SettingsTab.Appearance, R.string.appearance_section_theme, R.string.appearance_row_theme, com.joeysretro.joey64.launcher.theme.ThemeChoice.entries.map { it.label }),
+            r(SettingsTab.Appearance, R.string.appearance_section_during_play, R.string.appearance_row_popups),
 
-        v("Picture", "Resolution", VideoKey.Resolution),
-        v("Picture", "Aspect ratio", VideoKey.Aspect),
-        SearchRow(SettingsTab.Video, "Picture", "Crop edges", listOf("Off", "Thin", "Normal", "Wide", "Widest", "Exact"), perGame = true),
-        SearchRow(SettingsTab.Video, "Picture", "Widescreen", perGame = true),
-        SearchRow(SettingsTab.Video, "Picture", "60 fps", perGame = true),
-        v("Picture", "Integer scaling", VideoKey.Integer),
-        v("Picture", "Screen orientation", VideoKey.Orientation),
-        v("Picture", "Fill the camera cutout", VideoKey.Cutout),
-        SearchRow(SettingsTab.Video, "Look", "Colour", listOf("Brightness", "Contrast", "Saturation", "Gamma", "Colour-blind help"), perGame = true,
-            video = { s -> if (COLOUR_ROW_KEYS.all { s[it] == it.default }) "Default" else "Changed" }),
-        SearchRow(SettingsTab.Video, "Look", "Sharpening", vk(VideoKey.Sharpen), perGame = true, video = { VideoChoices.label(VideoKey.Sharpen, it[VideoKey.Sharpen]) }),
-        SearchRow(SettingsTab.Video, "Look", "Shader", listOf("Sharp pixels", "Smooth", "CRT light", "CRT heavy", "LCD grid", "NTSC composite",
-            "Your presets", "Your own RetroArch preset"), perGame = true, video = { com.joeysretro.joey64.video.Picture.rowLabel(it, emptySet()) }),
-        SearchRow(SettingsTab.Video, "Look", "Texture packs", perGame = true),
-        SearchRow(SettingsTab.Video, "Look", "Sides of the picture", listOf("Blurred game", "Joey64 frame", "Your own image", "RetroArch overlay"), perGame = true,
-            video = { com.joeysretro.joey64.video.Picture.sidesLabel(it, false) }),
-        SearchRow(SettingsTab.Video, "Look", "Overlay", perGame = true, video = { com.joeysretro.joey64.video.Picture.overlayLabel(it) }),
-        v("Look", "Black frame insertion", VideoKey.Bfi),
-        v("Advanced", "Renderer", VideoKey.Renderer),
-        v("Advanced", "GPU driver", VideoKey.Driver),
-        v("Advanced", "Frame pacing", VideoKey.Pacing),
-        SearchRow(SettingsTab.Video, "Advanced", "N64 video filters", VideoChoices.look.map { it.label } + listOf("Deinterlace", "Supersampling"),
-            perGame = true, video = { it.lookLabel() }),
+            v(R.string.video_section_picture, R.string.video_row_resolution, VideoKey.Resolution),
+            v(R.string.video_section_picture, R.string.video_row_aspect, VideoKey.Aspect),
+            row(SettingsTab.Video, R.string.video_section_picture, R.string.video_row_crop, listOf(t(R.string.common_off), t(R.string.settings_search_choice_thin), t(R.string.settings_search_choice_normal), t(R.string.settings_search_choice_wide), t(R.string.settings_search_choice_widest), t(R.string.crop_exact)), perGame = true),
+            row(SettingsTab.Video, R.string.video_section_picture, R.string.video_row_widescreen, perGame = true),
+            row(SettingsTab.Video, R.string.video_section_picture, R.string.video_row_60fps, perGame = true),
+            v(R.string.video_section_picture, R.string.video_row_integer, VideoKey.Integer),
+            v(R.string.video_section_picture, R.string.video_row_orientation, VideoKey.Orientation),
+            v(R.string.video_section_picture, R.string.video_row_cutout, VideoKey.Cutout),
+            row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_colour, listOf(t(R.string.video_brightness), t(R.string.video_contrast), t(R.string.video_saturation), t(R.string.video_gamma), t(R.string.video_colour_blind)), perGame = true,
+                video = { s -> t(if (COLOUR_ROW_KEYS.all { s[it] == it.default }) R.string.video_colour_default else R.string.video_colour_changed) }),
+            row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_sharpening, vk(VideoKey.Sharpen), perGame = true, video = { VideoChoices.label(VideoKey.Sharpen, it[VideoKey.Sharpen]) }),
+            row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_shader, listOf(t(R.string.settings_search_choice_sharp_pixels), t(R.string.settings_search_choice_smooth), t(R.string.settings_search_choice_crt_light), t(R.string.settings_search_choice_crt_heavy), t(R.string.settings_search_choice_lcd_grid), t(R.string.settings_search_choice_ntsc),
+                t(R.string.picture_your_presets), t(R.string.picture_your_own_preset)), perGame = true, video = { com.joeysretro.joey64.video.Picture.rowLabel(it, emptySet()) }),
+            row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_texture_packs, perGame = true),
+            row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_sides, listOf(t(R.string.picture_sides_blur), t(R.string.picture_sides_frame), t(R.string.picture_your_own_image), t(R.string.picture_sides_retroarch)), perGame = true,
+                video = { com.joeysretro.joey64.video.Picture.sidesLabel(it, false) }),
+            row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_overlay, perGame = true, video = { com.joeysretro.joey64.video.Picture.overlayLabel(it) }),
+            v(R.string.video_section_look, R.string.video_row_bfi, VideoKey.Bfi),
+            v(R.string.video_section_advanced, R.string.video_row_renderer, VideoKey.Renderer),
+            v(R.string.video_section_advanced, R.string.video_row_driver, VideoKey.Driver),
+            v(R.string.video_section_advanced, R.string.video_row_pacing, VideoKey.Pacing),
+            row(SettingsTab.Video, R.string.video_section_advanced, R.string.video_row_filters, VideoChoices.look.map { it.label } + listOf(t(R.string.settings_search_choice_deinterlace), t(R.string.video_filter_ss)),
+                perGame = true, video = { it.lookLabel() }),
 
-        e("Console", "Expansion Pak", EmuKey.ExpansionPak),
-        r(SettingsTab.Emulation, "Speed", "Fast-forward speed"),
-        r(SettingsTab.Emulation, "Speed", "Slow motion speed"),
-        e("Speed", "Thermal fallback", EmuKey.Thermal, perGame = false),
-        e("Advanced", "Run-ahead", EmuKey.RunAhead),
-        e("Advanced", "Frame skip", EmuKey.FrameSkip),
-        e("Advanced", "Overclock", EmuKey.Overclock),
-        e("Advanced", "CPU core", EmuKey.CpuCore),
+            e(R.string.emulation_section_console, R.string.emulation_row_expansion_pak, EmuKey.ExpansionPak),
+            r(SettingsTab.Emulation, R.string.emulation_section_speed, R.string.emulation_row_ff_speed),
+            r(SettingsTab.Emulation, R.string.emulation_section_speed, R.string.emulation_row_slow_speed),
+            e(R.string.emulation_section_speed, R.string.emulation_row_thermal, EmuKey.Thermal, perGame = false),
+            e(R.string.emulation_section_advanced, R.string.emulation_row_run_ahead, EmuKey.RunAhead),
+            e(R.string.emulation_section_advanced, R.string.emulation_row_frame_skip, EmuKey.FrameSkip),
+            e(R.string.emulation_section_advanced, R.string.emulation_row_overclock, EmuKey.Overclock),
+            e(R.string.emulation_section_advanced, R.string.emulation_row_cpu_core, EmuKey.CpuCore),
 
-        SearchRow(SettingsTab.Audio, "Sound", "Volume", perGame = true, audio = { "${it.volume}%" }),
-        a("Sound", "Mute", AudioKey.Mute),
-        a("Sound", "Mono", AudioKey.Mono),
-        a("Sound", "Play alongside other apps", AudioKey.Apps),
-        a("Fast-forward", "Fast-forward sound", AudioKey.FfSound),
-        a("Advanced", "Latency", AudioKey.Latency),
+            row(SettingsTab.Audio, R.string.audio_section_sound, R.string.audio_row_volume, perGame = true, audio = { "${it.volume}%" }),
+            a(R.string.audio_section_sound, R.string.audio_row_mute, AudioKey.Mute),
+            a(R.string.audio_section_sound, R.string.audio_row_mono, AudioKey.Mono),
+            a(R.string.audio_section_sound, R.string.audio_row_apps, AudioKey.Apps),
+            a(R.string.audio_section_fast_forward, R.string.audio_row_ff_sound, AudioKey.FfSound),
+            a(R.string.audio_section_advanced, R.string.audio_row_latency, AudioKey.Latency),
 
-        r(SettingsTab.OnScreen, "Stats overlay", "Stats", com.joeysretro.joey64.onscreen.StatsMode.entries.map { it.label }),
-        r(SettingsTab.OnScreen, "Stats overlay", "Layout", com.joeysretro.joey64.onscreen.StatsLayout.entries.map { it.label }),
-        r(SettingsTab.OnScreen, "Stats overlay", "Graph", com.joeysretro.joey64.onscreen.StatsGraph.entries.map { it.label }),
-        r(SettingsTab.OnScreen, "Stats overlay", "Position", com.joeysretro.joey64.onscreen.StatsCorner.entries.map { it.label }),
-        r(SettingsTab.OnScreen, "Stats overlay", "Size", com.joeysretro.joey64.onscreen.StatsSize.entries.map { it.label }),
-        r(SettingsTab.OnScreen, "Stats overlay", "What it shows"),
-        r(SettingsTab.OnScreen, "Pop-ups", "Save states", onOff),
-        r(SettingsTab.OnScreen, "Pop-ups", "Screenshots", onOff),
-        r(SettingsTab.OnScreen, "Pop-ups", "Reset", onOff),
-        r(SettingsTab.OnScreen, "Pop-ups", "Hotkey changes", onOff),
-        r(SettingsTab.OnScreen, "Pop-ups", "Speed", onOff),
-        r(SettingsTab.OnScreen, "Pop-ups", "Controller connected", onOff),
-        r(SettingsTab.OnScreen, "Pop-ups", "Start-up notes", onOff),
-        r(SettingsTab.OnScreen, "Pop-ups", "GPU driver notes", onOff),
-        r(SettingsTab.OnScreen, "Pop-ups", "Achievement unlocks", onOff),
-        r(SettingsTab.OnScreen, "Pop-ups", "Achievement progress", onOff),
-        r(SettingsTab.OnScreen, "Pop-ups", "Game start banner", onOff),
-        r(SettingsTab.OnScreen, "Pop-ups", "Always shown"),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_stats, com.joeysretro.joey64.onscreen.StatsMode.entries.map { it.label }),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_layout, com.joeysretro.joey64.onscreen.StatsLayout.entries.map { it.label }),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_graph, com.joeysretro.joey64.onscreen.StatsGraph.entries.map { it.label }),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_position, com.joeysretro.joey64.onscreen.StatsCorner.entries.map { it.label }),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_size, com.joeysretro.joey64.onscreen.StatsSize.entries.map { it.label }),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_lines),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_save_states, onOff),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_screenshots, onOff),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_reset, onOff),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_hotkeys, onOff),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_speed, onOff),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_controller, onOff),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_startup, onOff),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_gpu_notes, onOff),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_ach_unlocks, onOff),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_ach_progress, onOff),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_start_banner, onOff),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_always),
 
-        r(SettingsTab.Saves, "When you quit and play", "Auto save state on quit", onOff),
-        r(SettingsTab.Saves, "When you quit and play", "Continue on Play", com.joeysretro.joey64.saves.ContinueOnPlay.entries.map { it.label }),
-        r(SettingsTab.Saves, "When you quit and play", "Auto save states to keep"),
-        r(SettingsTab.Saves, "Save backups", "Back up saves", com.joeysretro.joey64.saves.BackupWhen.entries.map { it.label }),
-        r(SettingsTab.Saves, "Your data", "Back up Joey64"),
-        r(SettingsTab.Saves, "Your data", "Restore a backup"),
-        r(SettingsTab.Saves, "Your data", "Import from RetroArch"),
-        r(SettingsTab.Saves, "Your data", "Import from M64Plus FZ"),
-        r(SettingsTab.Saves, "Your data", "Data folder"),
-        r(SettingsTab.Saves, "Advanced", "Recovery state"),
+            r(SettingsTab.Saves, R.string.saves_section_quit, R.string.saves_row_auto_state, onOff),
+            r(SettingsTab.Saves, R.string.saves_section_quit, R.string.saves_row_continue, com.joeysretro.joey64.saves.ContinueOnPlay.entries.map { it.label }),
+            r(SettingsTab.Saves, R.string.saves_section_quit, R.string.saves_row_keep),
+            r(SettingsTab.Saves, R.string.saves_section_backups, R.string.saves_row_back_up_saves, com.joeysretro.joey64.saves.BackupWhen.entries.map { it.label }),
+            r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_back_up_joey64),
+            r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_restore),
+            r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_import_ra),
+            r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_import_fz),
+            r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_data_folder),
+            r(SettingsTab.Saves, R.string.saves_section_advanced, R.string.saves_row_recovery),
 
-        r(SettingsTab.Library, "Show", "Sort by", listOf("Name", "Recently played", "Most played", "Recently added", "Favourites first")),
-        r(SettingsTab.Library, "Show", "Regions", listOf("USA", "Europe", "Japan", "One version per game", "Betas and demos")),
-        r(SettingsTab.Library, "Show", "Hidden games"),
-        r(SettingsTab.Library, "Covers", "Cover size", listOf("Small", "Medium", "Large")),
-        r(SettingsTab.Library, "Covers", "Names"),
-        r(SettingsTab.Library, "Covers", "Name style", listOf("Short", "Full")),
-        r(SettingsTab.Library, "Covers", "Tidy names", onOff),
-        r(SettingsTab.Library, "Games", "ROM folders"),
-        r(SettingsTab.Library, "Games", "Look for new games"),
-        r(SettingsTab.Library, "Games", "Look now"),
-        r(SettingsTab.Library, "BIOS", "64DD BIOS"),
-        r(SettingsTab.Library, "Downloads", "Download box art", onOff),
-        r(SettingsTab.Library, "Downloads", "Box art quality", listOf("High", "Low")),
-        r(SettingsTab.Library, "Downloads", "Download cheats", onOff),
+            r(SettingsTab.Library, R.string.library_tab_section_show, R.string.library_tab_row_sort, listOf(t(R.string.library_sort_name), t(R.string.library_sort_recently_played), t(R.string.library_sort_most_played), t(R.string.library_sort_recently_added), t(R.string.library_tab_favourites_first))),
+            r(SettingsTab.Library, R.string.library_tab_section_show, R.string.library_tab_row_regions, listOf(t(R.string.settings_search_choice_usa), t(R.string.settings_search_choice_europe), t(R.string.settings_search_choice_japan), t(R.string.library_tab_one_version), t(R.string.library_tab_betas))),
+            r(SettingsTab.Library, R.string.library_tab_section_show, R.string.library_tab_row_hidden),
+            r(SettingsTab.Library, R.string.library_tab_section_covers, R.string.library_tab_row_cover_size, listOf(t(R.string.settings_search_choice_small), t(R.string.settings_search_choice_medium), t(R.string.settings_search_choice_large))),
+            r(SettingsTab.Library, R.string.library_tab_section_covers, R.string.library_tab_row_names),
+            r(SettingsTab.Library, R.string.library_tab_section_covers, R.string.library_tab_row_name_style, listOf(t(R.string.settings_search_choice_short), t(R.string.settings_search_choice_full))),
+            r(SettingsTab.Library, R.string.library_tab_section_covers, R.string.library_tab_row_tidy, onOff),
+            r(SettingsTab.Library, R.string.library_tab_section_games, R.string.library_tab_row_rom_folders),
+            r(SettingsTab.Library, R.string.library_tab_section_games, R.string.library_tab_row_look_for),
+            r(SettingsTab.Library, R.string.library_tab_section_games, R.string.library_tab_row_look_now),
+            r(SettingsTab.Library, R.string.library_tab_section_bios, R.string.library_tab_row_bios_64dd),
+            r(SettingsTab.Library, R.string.library_tab_section_downloads, R.string.library_tab_row_dl_box_art, onOff),
+            r(SettingsTab.Library, R.string.library_tab_section_downloads, R.string.library_tab_row_box_art_quality, listOf(t(R.string.library_tab_quality_high), t(R.string.library_tab_quality_low))),
+            r(SettingsTab.Library, R.string.library_tab_section_downloads, R.string.library_tab_row_dl_cheats, onOff),
 
-        r(SettingsTab.RetroAchievements, "Account", "Achievements", onOff),
-        r(SettingsTab.RetroAchievements, "Account", "Offline unlocks", listOf("Joey64", "RAOfflineProxy")),
-        r(SettingsTab.RetroAchievements, "Account", "Sign out"),
-        r(SettingsTab.RetroAchievements, "Play", "Hardcore", onOff),
-        r(SettingsTab.RetroAchievements, "Play", "Encore mode", onOff),
-        r(SettingsTab.RetroAchievements, "Play", "Spectator mode", onOff),
-        r(SettingsTab.RetroAchievements, "Play", "Unofficial achievements", onOff),
-        r(SettingsTab.RetroAchievements, "More", "Screenshot on unlock", onOff),
-        r(SettingsTab.RetroAchievements, "More", "Save badges for offline", onOff),
-        r(SettingsTab.RetroAchievements, "More", "Rich presence", onOff),
-        r(SettingsTab.RetroAchievements, "Pop-ups", "Unlocks", onOff),
-        r(SettingsTab.RetroAchievements, "Pop-ups", "Progress", onOff),
-        r(SettingsTab.RetroAchievements, "Pop-ups", "Challenge badges", onOff),
-        r(SettingsTab.RetroAchievements, "Pop-ups", "Leaderboards", onOff),
-        r(SettingsTab.RetroAchievements, "Pop-ups", "Game start summary", onOff),
-        r(SettingsTab.RetroAchievements, "Pop-ups", "Pop-up place"),
-        r(SettingsTab.RetroAchievements, "Pop-ups", "Badge place"),
-        r(SettingsTab.RetroAchievements, "Pop-ups", "Pop-ups stay for"),
-        r(SettingsTab.RetroAchievements, "Sound", "Unlock sound", listOf("None", "Joey64 chime", "Soft ping", "Coin", "Your own sound")),
-        r(SettingsTab.RetroAchievements, "Sound", "Volume"),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_account, R.string.ra_row_achievements, onOff),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_account, R.string.ra_row_offline, listOf("Joey64", "RAOfflineProxy")),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_account, R.string.ra_row_sign_out),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_play, R.string.ra_row_hardcore, onOff),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_play, R.string.ra_row_encore, onOff),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_play, R.string.ra_row_spectator, onOff),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_play, R.string.ra_row_unofficial, onOff),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_more, R.string.ra_row_screenshot, onOff),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_more, R.string.ra_row_badges, onOff),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_more, R.string.ra_row_rich_presence, onOff),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_unlocks, onOff),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_progress, onOff),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_challenge, onOff),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_leaderboards, onOff),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_start_summary, onOff),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_popup_place),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_badge_place),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_stay),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_sound, R.string.ra_row_unlock_sound, listOf(t(R.string.settings_search_choice_sound_none), t(R.string.settings_search_choice_chime), t(R.string.settings_search_choice_soft_ping), t(R.string.settings_search_choice_coin), t(R.string.settings_search_choice_own_sound))),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_sound, R.string.ra_row_volume),
 
-        r(SettingsTab.About, "", "Check for updates"),
-        r(SettingsTab.About, "", "Copy device info"),
-        r(SettingsTab.About, "", "Share logs"),
-        r(SettingsTab.About, "Reports", "Send reports", onOff),
-        r(SettingsTab.About, "Reports", "Ask for save states", onOff),
-        r(SettingsTab.About, "Licence", "Source code"),
-        r(SettingsTab.About, "Credits", "Open-source licences"),
-    ) }
+            r(SettingsTab.About, 0, R.string.about_row_check),
+            r(SettingsTab.About, 0, R.string.about_row_copy),
+            r(SettingsTab.About, 0, R.string.about_row_share_logs),
+            r(SettingsTab.About, R.string.about_section_reports, R.string.about_row_send_reports, onOff),
+            r(SettingsTab.About, R.string.about_section_reports, R.string.about_row_ask_states, onOff),
+            r(SettingsTab.About, R.string.about_section_licence, R.string.about_row_source),
+            r(SettingsTab.About, R.string.about_section_credits, R.string.about_row_oss),
+
+        )
+    }
 
     /** "Video › Look", or the tab alone for rows above any section. */
-    fun place(row: SearchRow) = if (row.section.isEmpty()) row.tab.label else "${row.tab.label} › ${row.section}"
+    fun place(words: Words, row: SearchRow) = if (row.section.isEmpty()) words.get(row.tab.label)
+        else words.get(R.string.settings_search_place, words.get(row.tab.label), row.section)
 
     /**
      * The rows whose name, or one of whose choices, holds [query] (any case, spaces at the ends dropped), in tab order (as
      * the mockup lists them), and in each tab best first: a name starting with it, a word in the name starting with it,
      * the name holding it, then a choice starting with it (a word of it), then a choice holding it; row order after that. [gameOnly]: only rows a game can have its own of.
      */
-    fun search(query: String, gameOnly: Boolean = false, rows: List<SearchRow> = this.rows): List<SearchHit> {
+    fun search(query: String, rows: List<SearchRow>, gameOnly: Boolean = false): List<SearchHit> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
         val hits = ArrayList<SearchHit>()

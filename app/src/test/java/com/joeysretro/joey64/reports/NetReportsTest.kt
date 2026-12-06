@@ -127,8 +127,8 @@ class NetReportsTest {
     }
 
     @Test fun whatsSentSaysEveryGameOnlyInTestBuilds() {
-        val pub = com.joeysretro.joey64.launcher.screens.whatsSent("0.2.5")
-        val test = com.joeysretro.joey64.launcher.screens.whatsSent("0.2.5.1")
+        val pub = com.joeysretro.joey64.launcher.screens.whatsSent(com.joeysretro.joey64.TestWords, "0.2.5")
+        val test = com.joeysretro.joey64.launcher.screens.whatsSent(com.joeysretro.joey64.TestWords, "0.2.5.1")
         assertFalse(pub.contains("every game"))
         assertTrue(test.contains("This test build sends that log for every game"))
     }

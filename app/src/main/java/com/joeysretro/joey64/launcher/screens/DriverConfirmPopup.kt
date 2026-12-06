@@ -11,6 +11,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.components.ButtonRow
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyButton
@@ -37,23 +39,30 @@ object DriverConfirm {
 @Composable
 internal fun DriverConfirmPopup(key: VideoKey, forGame: Boolean, onKeep: () -> Unit, onChange: () -> Unit) {
     val driver = key == VideoKey.Driver
-    val keep = if (driver) "Keep Auto" else "Keep parallel-RDP"
-    val change = if (driver) "Change driver" else "Use GLideN64"
-    val where = if (forGame) "this game" else "this device"
+    val keep = stringResource(if (driver) R.string.driver_confirm_keep_auto else R.string.driver_confirm_keep_parallel)
+    val change = stringResource(if (driver) R.string.driver_confirm_change else R.string.driver_confirm_use_gliden)
+    val where = stringResource(if (forGame) R.string.driver_confirm_this_game else R.string.driver_confirm_this_device)
     val strong = JoeyTheme.colors.text
-    fun para(vararg parts: Pair<String, Boolean>): AnnotatedString = buildAnnotatedString {
-        for ((t, bold) in parts) if (bold) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = strong)) { append(t) } else append(t)
+    /** A paragraph from strings.xml with its <b>...</b> parts in the strong style. */
+    fun para(s: String): AnnotatedString = buildAnnotatedString {
+        var rest = s
+        while (true) {
+            val a = rest.indexOf("<b>"); val b = rest.indexOf("</b>")
+            if (a < 0 || b < a) { append(rest); break }
+            append(rest.substring(0, a))
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = strong)) { append(rest.substring(a + 3, b)) }
+            rest = rest.substring(b + 4)
+        }
     }
     val paras = if (driver) listOf(
-        para("Joey64 already uses the " to false, "best driver for $where" to true, ": the fastest we have measured on this GPU." to false),
-        para("Picking another driver can " to false, "lower performance" to true, " or cause glitches." to false))
+        para(stringResource(R.string.driver_confirm_driver_p1, where)),
+        para(stringResource(R.string.driver_confirm_driver_p2)))
     else listOf(
-        para("Joey64 is built around " to false, "parallel-RDP" to true, ": it draws like a real N64, and it is the renderer we test and make faster." to false),
-        para("GLideN64 can run faster and upscale higher on weak GPUs, but it has " to false, "texture glitches and other errors" to true,
-            ", and it is " to false, "not supported" to true, ": problems in it won't be fixed." to false))
-    JoeyDialog(onDismiss = onKeep, hints = listOf(Hint("A", "Select"), Hint("B", keep)), width = 470.dp) {
+        para(stringResource(R.string.driver_confirm_gliden_p1)),
+        para(stringResource(R.string.driver_confirm_gliden_p2)))
+    JoeyDialog(onDismiss = onKeep, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", keep)), width = 470.dp) {
         Column {
-            PopupTitle(if (driver) "Change the GPU driver?" else "Switch to GLideN64?")
+            PopupTitle(stringResource(if (driver) R.string.driver_confirm_title_driver else R.string.driver_confirm_title_gliden))
             for (p in paras) Text(p, style = JoeyTheme.type.note, color = JoeyTheme.colors.textSecondary,
                 modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 8.dp))
             ButtonRow(Modifier.padding(horizontal = 10.dp).padding(top = 6.dp, bottom = 2.dp)) {

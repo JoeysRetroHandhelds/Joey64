@@ -221,7 +221,8 @@ private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Uni
         // The tab row has focus: its own hints; the tab's come back when focus goes down (Joey 2026-11-09, D-pad tabs).
         var onTabs by remember { mutableStateOf(false) }
         var pageHints by remember { mutableStateOf(listOf(Hint("B", "Back"))) }
-        LaunchedEffect(onTabs, pageHints) { onHints(if (onTabs) listOf(Hint("A", "Open"), Hint("B", "Back")) else withSearchHint(pageHints)) }
+        val words = com.joeysretro.joey64.launcher.text.rememberWords()
+        LaunchedEffect(onTabs, pageHints, words) { onHints(if (onTabs) listOf(Hint("A", "Open"), Hint("B", "Back")) else withSearchHint(words, pageHints)) }
         var focusedPart by remember { mutableStateOf(v.part) }
         SettingsTabs(parts.map { it.label }, parts.indexOf(v.part), onFocused = { onTabs = it; onTabsFocused(it) },
             onTabFocused = { focusedPart = parts[it] }) { onTab(parts[it]) }
@@ -230,7 +231,7 @@ private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Uni
             GamePart.Emulation -> "This game's overclock, CPU core, Expansion Pak and thermal fallback."
             GamePart.Audio -> "This game's own volume and latency."
             else -> "How this game's picture looks and which renderer and driver draw it."
-        } + " " + TAB_ROW_HELP) else com.joeysretro.joey64.launcher.components.LocalPanelHelp.current
+        } + " " + androidx.compose.ui.res.stringResource(TAB_ROW_HELP)) else com.joeysretro.joey64.launcher.components.LocalPanelHelp.current
         androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalPanelHelp provides tabHelp) {
         key(v) {
             val onHints: (List<Hint>) -> Unit = { pageHints = it }

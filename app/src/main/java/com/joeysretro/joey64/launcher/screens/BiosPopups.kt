@@ -14,6 +14,9 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joeysretro.joey64.launcher.LibraryModel
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
+import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyOption
@@ -27,8 +30,6 @@ import com.joeysretro.joey64.launcher.storage.BiosImport
 @Composable
 internal fun rememberBiosPicker(onPicked: (Uri?) -> Unit) =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> onPicked(uri) }
-
-internal const val NO_BIOS = "No 64DD BIOS in that folder"
 
 /**
  * Lands focus again each time the popup's contents are built, so the rebuilt "No ... in that folder" text has Choose
@@ -48,7 +49,7 @@ internal fun LandAgain() {
 }
 
 /** "Found 64DD BIOS: Japan v1.2, USA (prototype)". */
-internal fun foundBiosTitle(found: List<BiosImport.Ipl>) = "Found 64DD BIOS: " + found.joinToString(", ") { it.label }
+internal fun foundBiosTitle(words: Words, found: List<BiosImport.Ipl>) = words.get(R.string.bios_found, found.joinToString(words.get(R.string.bios_list_separator)) { it.label })
 
 /**
  * Play on a 64DD disk with no 64DD BIOS (approved 2026-11-07; a folder pick since Joey's "let user pick a folder and
@@ -62,18 +63,18 @@ internal fun NeedsBiosPopup(model: LibraryModel, start: (Intent) -> Unit) {
     val picker = rememberBiosPicker { uri ->
         uri?.let { model.biosPicked(it, start) }
     }
-    JoeyDialog(onDismiss = { model.biosCancelled() }, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 460.dp) {
+    JoeyDialog(onDismiss = { model.biosCancelled() }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 460.dp) {
         // Built again when the text changes, so focus starts on its first option.
         key(ask.missed) { Column {
             LandAgain()
             if (ask.missed) {
-                PopupTitle(NO_BIOS)
-                JoeyOption("Choose again", modifier = Modifier.initialFocus()) { picker.launch(null) }
+                PopupTitle(stringResource(R.string.bios_none_in_folder))
+                JoeyOption(stringResource(R.string.bios_choose_again), modifier = Modifier.initialFocus()) { picker.launch(null) }
             } else {
-                PopupTitle("This game needs the 64DD BIOS", "64DD disks start from the 64DD's own BIOS. Pick the folder with your Japan v1.2 file and Joey64 will keep a copy.")
-                JoeyOption("Choose folder", modifier = Modifier.initialFocus()) { picker.launch(null) }
+                PopupTitle(stringResource(R.string.bios_needed_title), stringResource(R.string.bios_needed_note))
+                JoeyOption(stringResource(R.string.bios_choose_folder), modifier = Modifier.initialFocus()) { picker.launch(null) }
             }
-            JoeyOption("Cancel") { model.biosCancelled() }
+            JoeyOption(stringResource(R.string.bios_cancel)) { model.biosCancelled() }
         } }
     }
 }
@@ -92,18 +93,18 @@ internal fun NeedsCartPopup(model: LibraryModel, start: (Intent) -> Unit) {
     }
     val cart = GameLauncher.CART_NAMES[ask.code] ?: ask.code
     val disk = GameLauncher.DISK_NAMES[ask.code] ?: com.joeysretro.joey64.launcher.components.gameName(ask.game.title)
-    JoeyDialog(onDismiss = { model.cartCancelled() }, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 460.dp) {
+    JoeyDialog(onDismiss = { model.cartCancelled() }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 460.dp) {
         // Built again when the text changes, so focus starts on its first option.
         key(ask.missed) { Column {
             LandAgain()
             if (ask.missed) {
-                PopupTitle("No $cart in that folder")
-                JoeyOption("Choose again", modifier = Modifier.initialFocus()) { picker.launch(null) }
+                PopupTitle(stringResource(R.string.bios_cart_none_in_folder, cart))
+                JoeyOption(stringResource(R.string.bios_choose_again), modifier = Modifier.initialFocus()) { picker.launch(null) }
             } else {
-                PopupTitle("This disk needs $cart", "$disk plays from the $cart cartridge. Pick the folder with it and Joey64 will add it to your library.")
-                JoeyOption("Choose folder", modifier = Modifier.initialFocus()) { picker.launch(null) }
+                PopupTitle(stringResource(R.string.bios_cart_needed_title, cart), stringResource(R.string.bios_cart_needed_note, disk, cart))
+                JoeyOption(stringResource(R.string.bios_choose_folder), modifier = Modifier.initialFocus()) { picker.launch(null) }
             }
-            JoeyOption("Cancel") { model.cartCancelled() }
+            JoeyOption(stringResource(R.string.bios_cancel)) { model.cartCancelled() }
         } }
     }
 }

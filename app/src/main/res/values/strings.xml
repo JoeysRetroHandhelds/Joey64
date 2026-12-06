@@ -28,8 +28,47 @@
     <string name="hint_letter">Letter</string>
     <string name="hint_jump">Jump</string>
     <string name="hint_games">Games</string>
+    <string name="hint_pick">Pick</string>
+    <string name="hint_cancel">Cancel</string>
+    <string name="hint_reset_to_default">Reset to default</string>
+    <string name="hint_use_global">Use global</string>
+    <string name="hint_sign_in">Sign in</string>
+    <string name="hint_reset_all">Reset all</string>
+    <string name="hint_adjust">Adjust</string>
+    <string name="hint_scroll">Scroll</string>
+    <string name="hint_save_as_preset">Save as preset</string>
+    <string name="hint_remove">Remove</string>
+    <string name="hint_on_off">On / Off</string>
+    <string name="hint_move">Move</string>
+    <string name="hint_folder_up_down">Folder up, down</string>
+    <string name="hint_done">Done</string>
+    <string name="hint_back_to_the_list">Back to the list</string>
+    <string name="hint_use">Use</string>
+    <string name="hint_size">Size</string>
+    <string name="hint_sign_out">Sign out</string>
+    <string name="hint_share">Share</string>
+    <string name="hint_search_settings">Search settings</string>
+    <string name="hint_save">Save</string>
+    <string name="hint_results">Results</string>
+    <string name="hint_reset_tab">Reset tab</string>
+    <string name="hint_read_licence">Read licence</string>
+    <string name="hint_read">Read</string>
+    <string name="hint_pick_a_folder">Pick a folder</string>
+    <string name="hint_not_now">Not now</string>
+    <string name="hint_no_thanks">No thanks</string>
+    <string name="hint_next">Next</string>
+    <string name="hint_move_up">Move up</string>
+    <string name="hint_more">More</string>
+    <string name="hint_go_there">Go there</string>
+    <string name="hint_copy">Copy</string>
+    <string name="hint_check">Check</string>
+    <string name="hint_tick">Tick</string>
+    <string name="hint_hide_password">Hide password</string>
+    <string name="hint_show_password">Show password</string>
 
     <string name="common_ok">OK</string>
+    <string name="common_on">On</string>
+    <string name="common_off">Off</string>
 
     <!-- The top bar (rail) and each place's help. -->
     <string name="rail_library">Library</string>
@@ -209,5 +248,1318 @@
     <string name="collection_add_title">Add to collection</string>
     <string name="collection_name">Name</string>
     <string name="collection_name_taken">There\'s already one called %1$s.</string>
+
+    <!-- Settings › Appearance: section and row names (Settings search reads the same ones). -->
+    <string name="appearance_section_theme">Theme</string>
+    <string name="appearance_section_during_play">During play</string>
+    <string name="appearance_row_theme">Theme</string>
+    <string name="appearance_row_popups">Pop-ups</string>
+
+    <!-- Settings › Video: section and row names (Settings search reads the same ones). -->
+    <string name="video_section_picture">Picture</string>
+    <string name="video_section_look">Look</string>
+    <string name="video_section_advanced">Advanced</string>
+    <string name="video_row_resolution">Resolution</string>
+    <string name="video_row_aspect">Aspect ratio</string>
+    <string name="video_row_crop">Crop edges</string>
+    <string name="video_row_widescreen">Widescreen</string>
+    <string name="video_row_60fps">60 fps</string>
+    <string name="video_row_integer">Integer scaling</string>
+    <string name="video_row_orientation">Screen orientation</string>
+    <string name="video_row_cutout">Fill the camera cutout</string>
+    <string name="video_row_colour">Colour</string>
+    <string name="video_row_sharpening">Sharpening</string>
+    <string name="video_row_shader">Shader</string>
+    <string name="video_row_texture_packs">Texture packs</string>
+    <string name="video_row_sides">Sides of the picture</string>
+    <string name="video_row_overlay">Overlay</string>
+    <string name="video_row_bfi">Black frame insertion</string>
+    <string name="video_row_renderer">Renderer</string>
+    <string name="video_row_driver">GPU driver</string>
+    <string name="video_row_pacing">Frame pacing</string>
+    <string name="video_row_filters">N64 video filters</string>
+
+    <!-- Settings › Emulation: section and row names (Settings search reads the same ones). -->
+    <string name="emulation_section_console">Console</string>
+    <string name="emulation_section_speed">Speed</string>
+    <string name="emulation_section_advanced">Advanced</string>
+    <string name="emulation_row_expansion_pak">Expansion Pak</string>
+    <string name="emulation_row_ff_speed">Fast-forward speed</string>
+    <string name="emulation_row_slow_speed">Slow motion speed</string>
+    <string name="emulation_row_thermal">Thermal fallback</string>
+    <string name="emulation_row_run_ahead">Run-ahead</string>
+    <string name="emulation_row_frame_skip">Frame skip</string>
+    <string name="emulation_row_overclock">Overclock</string>
+    <string name="emulation_row_cpu_core">CPU core</string>
+
+    <!-- Settings › Audio: section and row names (Settings search reads the same ones). -->
+    <string name="audio_section_sound">Sound</string>
+    <string name="audio_section_fast_forward">Fast-forward</string>
+    <string name="audio_section_advanced">Advanced</string>
+    <string name="audio_row_volume">Volume</string>
+    <string name="audio_row_mute">Mute</string>
+    <string name="audio_row_mono">Mono</string>
+    <string name="audio_row_apps">Play alongside other apps</string>
+    <string name="audio_row_ff_sound">Fast-forward sound</string>
+    <string name="audio_row_latency">Latency</string>
+
+    <!-- Settings › On screen: section and row names (Settings search reads the same ones). -->
+    <string name="onscreen_section_stats">Stats overlay</string>
+    <string name="onscreen_section_popups">Pop-ups</string>
+    <string name="onscreen_row_stats">Stats</string>
+    <string name="onscreen_row_layout">Layout</string>
+    <string name="onscreen_row_graph">Graph</string>
+    <string name="onscreen_row_position">Position</string>
+    <string name="onscreen_row_size">Size</string>
+    <string name="onscreen_row_lines">What it shows</string>
+    <string name="onscreen_row_save_states">Save states</string>
+    <string name="onscreen_row_screenshots">Screenshots</string>
+    <string name="onscreen_row_reset">Reset</string>
+    <string name="onscreen_row_hotkeys">Hotkey changes</string>
+    <string name="onscreen_row_speed">Speed</string>
+    <string name="onscreen_row_controller">Controller connected</string>
+    <string name="onscreen_row_startup">Start-up notes</string>
+    <string name="onscreen_row_gpu_notes">GPU driver notes</string>
+    <string name="onscreen_row_ach_unlocks">Achievement unlocks</string>
+    <string name="onscreen_row_ach_progress">Achievement progress</string>
+    <string name="onscreen_row_start_banner">Game start banner</string>
+    <string name="onscreen_row_always">Always shown</string>
+
+    <!-- Settings › Saves: section and row names (Settings search reads the same ones). -->
+    <string name="saves_section_quit">When you quit and play</string>
+    <string name="saves_section_backups">Save backups</string>
+    <string name="saves_section_data">Your data</string>
+    <string name="saves_section_advanced">Advanced</string>
+    <string name="saves_row_auto_state">Auto save state on quit</string>
+    <string name="saves_row_continue">Continue on Play</string>
+    <string name="saves_row_keep">Auto save states to keep</string>
+    <string name="saves_row_back_up_saves">Back up saves</string>
+    <string name="saves_row_back_up_joey64">Back up Joey64</string>
+    <string name="saves_row_restore">Restore a backup</string>
+    <string name="saves_row_import_ra">Import from RetroArch</string>
+    <string name="saves_row_import_fz">Import from M64Plus FZ</string>
+    <string name="saves_row_data_folder">Data folder</string>
+    <string name="saves_row_recovery">Recovery state</string>
+
+    <!-- Settings › Library: section and row names (Settings search reads the same ones). -->
+    <string name="library_tab_section_show">Show</string>
+    <string name="library_tab_section_covers">Covers</string>
+    <string name="library_tab_section_games">Games</string>
+    <string name="library_tab_section_bios">BIOS</string>
+    <string name="library_tab_section_downloads">Downloads</string>
+    <string name="library_tab_row_sort">Sort by</string>
+    <string name="library_tab_row_regions">Regions</string>
+    <string name="library_tab_row_hidden">Hidden games</string>
+    <string name="library_tab_row_cover_size">Cover size</string>
+    <string name="library_tab_row_names">Names</string>
+    <string name="library_tab_row_name_style">Name style</string>
+    <string name="library_tab_row_tidy">Tidy names</string>
+    <string name="library_tab_row_rom_folders">ROM folders</string>
+    <string name="library_tab_row_look_for">Look for new games</string>
+    <string name="library_tab_row_look_now">Look now</string>
+    <string name="library_tab_row_bios_64dd">64DD BIOS</string>
+    <string name="library_tab_row_dl_box_art">Download box art</string>
+    <string name="library_tab_row_box_art_quality">Box art quality</string>
+    <string name="library_tab_row_dl_cheats">Download cheats</string>
+
+    <!-- Settings › RetroAchievements: section and row names (Settings search reads the same ones). -->
+    <string name="ra_section_account">Account</string>
+    <string name="ra_section_play">Play</string>
+    <string name="ra_section_more">More</string>
+    <string name="ra_section_popups">Pop-ups</string>
+    <string name="ra_section_sound">Sound</string>
+    <string name="ra_row_achievements">Achievements</string>
+    <string name="ra_row_offline">Offline unlocks</string>
+    <string name="ra_row_sign_out">Sign out</string>
+    <string name="ra_row_hardcore">Hardcore</string>
+    <string name="ra_row_encore">Encore mode</string>
+    <string name="ra_row_spectator">Spectator mode</string>
+    <string name="ra_row_unofficial">Unofficial achievements</string>
+    <string name="ra_row_screenshot">Screenshot on unlock</string>
+    <string name="ra_row_badges">Save badges for offline</string>
+    <string name="ra_row_rich_presence">Rich presence</string>
+    <string name="ra_row_unlocks">Unlocks</string>
+    <string name="ra_row_progress">Progress</string>
+    <string name="ra_row_challenge">Challenge badges</string>
+    <string name="ra_row_leaderboards">Leaderboards</string>
+    <string name="ra_row_start_summary">Game start summary</string>
+    <string name="ra_row_popup_place">Pop-up place</string>
+    <string name="ra_row_badge_place">Badge place</string>
+    <string name="ra_row_stay">Pop-ups stay for</string>
+    <string name="ra_row_unlock_sound">Unlock sound</string>
+    <string name="ra_row_volume">Volume</string>
+
+    <!-- Settings › About: section and row names (Settings search reads the same ones). -->
+    <string name="about_section_reports">Reports</string>
+    <string name="about_section_licence">Licence</string>
+    <string name="about_section_credits">Credits</string>
+    <string name="about_row_check">Check for updates</string>
+    <string name="about_row_copy">Copy device info</string>
+    <string name="about_row_share_logs">Share logs</string>
+    <string name="about_row_send_reports">Send reports</string>
+    <string name="about_row_ask_states">Ask for save states</string>
+    <string name="about_row_source">Source code</string>
+    <string name="about_row_oss">Open-source licences</string>
+
+    <!-- Settings: the tab row, each tab's help (shown while the tab row has focus), the game chip and the Start: Reset tab question. -->
+    <string name="settings_tab_appearance">Appearance</string>
+    <string name="settings_tab_appearance_help">The theme, and how pop-ups look during play.</string>
+    <string name="settings_tab_video">Video</string>
+    <string name="settings_tab_video_help">How the picture looks and which renderer and driver draw it, for every game or one.</string>
+    <string name="settings_tab_emulation">Emulation</string>
+    <string name="settings_tab_emulation_help">Overclock, the CPU core, the Expansion Pak and thermal fallback, for every game or one.</string>
+    <string name="settings_tab_audio">Audio</string>
+    <string name="settings_tab_audio_help">Volume, latency and the fast-forward sound, for every game or one.</string>
+    <string name="settings_tab_onscreen">On screen</string>
+    <string name="settings_tab_onscreen_help">The stats overlay and the pop-ups shown during play.</string>
+    <string name="settings_tab_saves">Saves</string>
+    <string name="settings_tab_saves_help">Auto save states, Continue on Play, backups, the data folder and importing from RetroArch.</string>
+    <string name="settings_tab_library">Library</string>
+    <string name="settings_tab_library_help">How the library sorts and shows games, the ROM folders, BIOS and downloads.</string>
+    <string name="settings_tab_ra">RetroAchievements</string>
+    <string name="settings_tab_ra_help">Your account, the unlock pop-ups and sound, and offline unlocks.</string>
+    <string name="settings_tab_about">About</string>
+    <string name="settings_tab_about_help">This version and its updates, reports, logs, licences and credits.</string>
+    <!-- The line after a tab's help while the tab row has focus. -->
+    <string name="settings_tab_row_help">◀ ▶ and A pick a tab.</string>
+    <!-- A tab's help, then the tab row's line. -->
+    <string name="settings_help_and_tab_row">%1$s %2$s</string>
+    <!-- TalkBack: a tab with a dot (a set with an active challenge). -->
+    <string name="settings_tabs_active_challenge">Active challenge</string>
+    <!-- The game chip with no game picked, and its help. -->
+    <string name="settings_global">Global</string>
+    <string name="settings_chip_help">These settings are for every game. Pick a game to give it its own.</string>
+    <string name="settings_games_for_video">Video for</string>
+    <string name="settings_games_for_emulation">Emulation for</string>
+    <string name="settings_games_for_audio">Audio for</string>
+    <string name="settings_games_for_note">A game\'s own settings are used instead of global when it starts.</string>
+    <string name="settings_games_for_audio_note">A game\'s own Volume and Latency are used instead of global when it starts.</string>
+    <!-- Filled into "Remove the game's %1$s settings?". -->
+    <string name="settings_games_for_what_video">video</string>
+    <string name="settings_games_for_what_emulation">emulation</string>
+    <string name="settings_games_for_what_audio">audio</string>
+    <string name="settings_pick_game_note">Its settings start as global\'s.</string>
+    <!-- %1$s the tab ("Video"). -->
+    <string name="settings_reset_title">Reset %1$s?</string>
+    <string name="settings_reset_note">Every row goes back to its default.</string>
+    <string name="settings_reset_note_per_game">Every row goes back to its default for global. Games with their own %1$s settings keep them.</string>
+    <string name="settings_reset_note_onscreen">Every row goes back to its default. The achievement pop-ups are RetroAchievements\' too, so they change there as well.</string>
+    <string name="settings_reset_note_saves">Every row goes back to its default. The data folder, your saves, save states and backups stay as they are.</string>
+    <string name="settings_reset_keep_mine">Keep my settings</string>
+    <string name="settings_reset_to_defaults">Reset to defaults</string>
+    <!-- A game picked in the chip: %1$s the game, %2$s the tab. -->
+    <string name="settings_reset_game_title">Use global for %1$s?</string>
+    <!-- %1$s "Its 2 changes on this tab go", %2$s the tab. -->
+    <string name="settings_reset_game_text">%1$s, and it uses global %2$s again.</string>
+    <string name="settings_reset_game_none_title">%1$s uses global %2$s</string>
+    <string name="settings_reset_game_none_text">It has no %1$s settings of its own.</string>
+    <string name="settings_reset_keep_its">Keep its settings</string>
+    <string name="settings_reset_use_global">Use global</string>
+    <!-- Filled into reset_changes_go. -->
+    <string name="settings_reset_where_on_this_tab">on this tab</string>
+    <!-- A game's own changes that a reset drops: %1$d how many, %2$s where ("on this tab"). -->
+    <plurals name="reset_changes_go">
+        <item quantity="one">Its %1$d change %2$s goes</item>
+        <item quantity="other">Its %1$d changes %2$s go</item>
+    </plurals>
+
+    <!-- Settings › Appearance -->
+    <string name="appearance_theme_text">Match system follows Android\'s dark mode setting.</string>
+    <string name="appearance_popups_text">Achievement, leaderboard and cheat pop-ups shown during play. Match theme uses the Theme setting.</string>
+
+    <!-- Search settings (Y on a Settings tab) -->
+    <string name="settings_search_title">Search settings</string>
+    <string name="settings_search_field">Setting name</string>
+    <string name="settings_search_no_match">No settings match</string>
+    <plurals name="settings_search_count">
+        <item quantity="one">%1$d setting</item>
+        <item quantity="other">%1$d settings</item>
+    </plurals>
+    <!-- Where a result is: "Video › Look". -->
+    <string name="settings_search_place">%1$s › %2$s</string>
+    <!-- A result found by one of its choices: "Video › Advanced · choice Sharp". -->
+    <string name="settings_search_choice_detail">%1$s · choice %2$s</string>
+
+    <!-- Choice names Settings search finds rows by, where the tab shows them from elsewhere. -->
+    <string name="settings_search_choice_thin">Thin</string>
+    <string name="settings_search_choice_normal">Normal</string>
+    <string name="settings_search_choice_wide">Wide</string>
+    <string name="settings_search_choice_widest">Widest</string>
+    <string name="settings_search_choice_sharp_pixels">Sharp pixels</string>
+    <string name="settings_search_choice_smooth">Smooth</string>
+    <string name="settings_search_choice_crt_light">CRT light</string>
+    <string name="settings_search_choice_crt_heavy">CRT heavy</string>
+    <string name="settings_search_choice_lcd_grid">LCD grid</string>
+    <string name="settings_search_choice_ntsc">NTSC composite</string>
+    <string name="settings_search_choice_deinterlace">Deinterlace</string>
+    <string name="settings_search_choice_usa">USA</string>
+    <string name="settings_search_choice_europe">Europe</string>
+    <string name="settings_search_choice_japan">Japan</string>
+    <string name="settings_search_choice_small">Small</string>
+    <string name="settings_search_choice_medium">Medium</string>
+    <string name="settings_search_choice_large">Large</string>
+    <string name="settings_search_choice_short">Short</string>
+    <string name="settings_search_choice_full">Full</string>
+    <string name="settings_search_choice_sound_none">None</string>
+    <string name="settings_search_choice_chime">Joey64 chime</string>
+    <string name="settings_search_choice_soft_ping">Soft ping</string>
+    <string name="settings_search_choice_coin">Coin</string>
+    <string name="settings_search_choice_own_sound">Your own sound</string>
+
+    <!-- Settings › About -->
+    <string name="about_tagline">N64 for Android</string>
+    <string name="about_version">Version</string>
+    <!-- %1$s the version and build ("0.2.12 (21)"). -->
+    <string name="about_version_testing">%1$s · Testing builds on</string>
+    <plurals name="about_version_taps_on">
+        <item quantity="one">%1$s · %2$d more tap for testing builds on</item>
+        <item quantity="other">%1$s · %2$d more taps for testing builds on</item>
+    </plurals>
+    <plurals name="about_version_taps_off">
+        <item quantity="one">%1$s · %2$d more tap for testing builds off</item>
+        <item quantity="other">%1$s · %2$d more taps for testing builds off</item>
+    </plurals>
+    <string name="about_checking">Checking</string>
+    <string name="about_up_to_date">Up to date</string>
+    <string name="about_couldnt_check">Couldn\'t check</string>
+    <string name="about_not_checked">Not checked yet</string>
+    <string name="about_checked_just_now">Checked just now</string>
+    <string name="about_checked_a_minute_ago">Checked a minute ago</string>
+    <plurals name="about_checked_minutes_ago">
+        <item quantity="one">Checked %1$d minute ago</item>
+        <item quantity="other">Checked %1$d minutes ago</item>
+    </plurals>
+    <string name="about_checked_an_hour_ago">Checked an hour ago</string>
+    <plurals name="about_checked_hours_ago">
+        <item quantity="one">Checked %1$d hour ago</item>
+        <item quantity="other">Checked %1$d hours ago</item>
+    </plurals>
+    <plurals name="about_checked_days_ago">
+        <item quantity="one">Checked %1$d day ago</item>
+        <item quantity="other">Checked %1$d days ago</item>
+    </plurals>
+    <string name="about_check_asking">Asking GitHub for the newest build.</string>
+    <!-- %1$s the version installed. -->
+    <string name="about_check_newest_testing">You have the newest build, %1$s. Testing builds are on for this device: pre-releases are offered too.</string>
+    <string name="about_check_newest">You have the newest public build, %1$s. Checked just now.</string>
+    <string name="about_check_failed">Couldn\'t reach GitHub. Check the connection and try again.</string>
+    <string name="about_check_testing_on">Testing builds are on for this device: pre-releases are offered too.</string>
+    <string name="about_check_idle">Also checked when Joey64 starts, and every 15 minutes in the library.</string>
+    <string name="about_core">Core</string>
+    <!-- %1$s the core and its commit and branch. -->
+    <string name="about_core_text">The emulator core this build runs: %1$s.</string>
+    <string name="about_renderer">Renderer</string>
+    <string name="about_renderer_text">What draws the games on this device, picked when a game starts.</string>
+    <string name="about_renderer_none">After the first game</string>
+    <string name="about_device">Device</string>
+    <string name="about_copied">Copied</string>
+    <string name="about_copy_text">Copies the version, core, renderer and device, for a bug report.</string>
+    <!-- The clipboard entry's label. -->
+    <string name="about_device_info_clip">Joey64 device info</string>
+    <plurals name="about_log_sessions">
+        <item quantity="one">%1$d session ›</item>
+        <item quantity="other">%1$d sessions ›</item>
+    </plurals>
+    <string name="about_share_logs_text">Puts the logs of the last times Joey64 ran in one zip and opens Android\'s share sheet, to send with a bug report.</string>
+    <!-- The share sheet's subject for the logs zip. -->
+    <string name="about_logs_subject">Joey64 logs</string>
+    <string name="about_send_reports_text">Off: Joey64 sends nothing. On: how games run on this device, games with no cover, and crashes, to help make Joey64 better.</string>
+    <string name="about_ask_states_text">On: after you play a game we need a save state of, Joey64 may ask whether to send one. Off: it never asks.</string>
+    <string name="about_free_software">Joey64 is free software</string>
+    <string name="about_gpl_value">GPL 3.0 or later ›</string>
+    <string name="about_free_software_text">Under the GNU General Public License 3.0 or later: use it, share it, change it. Select to read it.</string>
+    <string name="about_source_value">joey64 on GitHub ›</string>
+    <!-- %1$s Joey64's repo, %2$s the core's repo and commit. -->
+    <string name="about_source_text">The code this build is made from: %1$s, and its emulator core: %2$s.</string>
+    <string name="about_oss_text">The projects Joey64 is built from, and the licence each one is under.</string>
+    <string name="about_box_art">Box art</string>
+    <string name="about_box_art_text">Covers come from ScreenScraper (screenscraper.fr), downloaded once per game. A hack without a cover of its own gets the original game\'s.</string>
+    <string name="about_game_list">Game list</string>
+    <string name="about_game_list_text">Game names from No-Intro\'s lists, through libretro-database.</string>
+    <string name="about_cheats">Cheats</string>
+    <string name="about_cheats_text">From Project64, Rosalie\'s Mupen GUI, M64Plus FZ (retroben\'s codes) and libretro-database, each under its own licence.</string>
+    <string name="about_controllers">Controllers</string>
+    <string name="about_controllers_text">Auto map\'s controller table is built from SDL_GameControllerDB and RetroArch\'s joypad autoconfig.</string>
+    <!-- %1$s the version. -->
+    <string name="about_whats_new">What\'s new in %1$s</string>
+
+    <!-- Settings › Video › GPU driver: Add a driver… and an added driver's cards (DriverPopups). -->
+    <string name="driver_add">Add a driver…</string>
+    <string name="driver_add_line">A driver .zip from this device (meta.json + .so)</string>
+    <!-- %1$s the GPU ("Mali-G615"), or driver_another_gpu. -->
+    <string name="driver_add_off">Adreno GPUs only. This device has %1$s.</string>
+    <string name="driver_another_gpu">another GPU</string>
+    <string name="driver_card_from">From</string>
+    <string name="driver_card_file">Driver file</string>
+    <string name="driver_card_version">Version</string>
+    <string name="driver_card_needs">Needs</string>
+    <string name="driver_card_added">Added</string>
+    <string name="driver_use_it">Use it</string>
+    <string name="driver_use_it_detail">Starts with it next time, with the same driver trial as the others</string>
+    <string name="driver_remove">Remove</string>
+    <string name="driver_remove_detail">Deletes Joey64\'s copy · games set to it go back to Auto</string>
+    <string name="driver_not_a_driver">That file isn\'t a GPU driver</string>
+    <string name="driver_pick_another">Pick another file</string>
+    <string name="driver_pick_another_detail">Opens the file picker again</string>
+    <string name="driver_close">Close</string>
+    <string name="driver_close_detail">Back to GPU driver</string>
+
+    <!-- Confirm before leaving Auto's driver or parallel-RDP (DriverConfirmPopup). <b>…</b> marks the words shown bold. -->
+    <string name="driver_confirm_keep_auto">Keep Auto</string>
+    <string name="driver_confirm_keep_parallel">Keep parallel-RDP</string>
+    <string name="driver_confirm_change">Change driver</string>
+    <string name="driver_confirm_use_gliden">Use GLideN64</string>
+    <string name="driver_confirm_this_game">this game</string>
+    <string name="driver_confirm_this_device">this device</string>
+    <string name="driver_confirm_title_driver">Change the GPU driver?</string>
+    <string name="driver_confirm_title_gliden">Switch to GLideN64?</string>
+    <!-- %1$s driver_confirm_this_game or driver_confirm_this_device. -->
+    <string name="driver_confirm_driver_p1">Joey64 already uses the &lt;b&gt;best driver for %1$s&lt;/b&gt;: the fastest we have measured on this GPU.</string>
+    <string name="driver_confirm_driver_p2">Picking another driver can &lt;b&gt;lower performance&lt;/b&gt; or cause glitches.</string>
+    <string name="driver_confirm_gliden_p1">Joey64 is built around &lt;b&gt;parallel-RDP&lt;/b&gt;: it draws like a real N64, and it is the renderer we test and make faster.</string>
+    <string name="driver_confirm_gliden_p2">GLideN64 can run faster and upscale higher on weak GPUs, but it has &lt;b&gt;texture glitches and other errors&lt;/b&gt;, and it is &lt;b&gt;not supported&lt;/b&gt;: problems in it won\'t be fixed.</string>
+
+    <!-- Settings › Video › Crop edges: the popup, and in game its panel (CropPopups). -->
+    <string name="crop_trim">Trim the game\'s border</string>
+    <string name="crop_trim_help">Cuts off the black border some games leave around their own picture (Banjo-Kazooie), so the picture fills the screen. None of the game\'s picture is lost.</string>
+    <string name="crop_trim_detail">The black some games leave round their picture</string>
+    <string name="crop_exact">Exact</string>
+    <string name="crop_exact_help">Any amount from 0 to 32 lines of 240, in steps of 2, for a game that needs something in between.</string>
+    <string name="crop_exact_detail">Steps of 2 lines, up to 32</string>
+    <string name="crop_off_help">The whole picture, as the game draws it.</string>
+    <string name="crop_4_help">4 lines of 240 off each edge, for a thin border.</string>
+    <string name="crop_8_help">8 lines of 240 off each edge, the black border most games draw. A HUD at the very edge can lose a few pixels.</string>
+    <!-- %1$d lines (12 to 32). -->
+    <string name="crop_n_help">%1$d lines of 240 off each edge, for a wider border. A HUD at the very edge can lose a few pixels.</string>
+    <!-- In game, beside a choice's name: "8 lines" (never 1). -->
+    <string name="crop_lines">%1$d lines</string>
+    <string name="crop_preview_game_desc">What the game draws</string>
+    <string name="crop_preview_game">The game draws</string>
+    <string name="crop_preview_screen">On your screen</string>
+    <string name="crop_panel_where">Game settings › Video</string>
+    <string name="crop_this_game">This game</string>
+    <string name="crop_global">Global</string>
+
+    <!-- Settings › Video › Texture packs: the panels, cards and popups (TexPackScreens). -->
+    <!-- "a · b", the separator the pack lines put between their parts. -->
+    <string name="texpack_join">%1$s · %2$s</string>
+    <string name="texpack_copying">Copying</string>
+    <string name="texpack_taking_out">Taking it out</string>
+    <string name="texpack_converting">Converting</string>
+    <!-- A pack's short line while converting: "Converting · Step 2 of 2". -->
+    <string name="texpack_converting_step">Converting · Step %1$d of 2</string>
+    <!-- The bar's line: "Converting · step 2 of 2". -->
+    <string name="texpack_converting_step_lower">Converting · step %1$d of 2</string>
+    <!-- %1$s what it's doing, %2$d how far: "Copying · 42%". -->
+    <string name="texpack_percent_line">%1$s · %2$d%%</string>
+    <!-- Before the bar's coloured percent: "Copying · ". -->
+    <string name="texpack_bar_prefix">"%1$s · "</string>
+    <string name="texpack_percent">%1$d%%</string>
+    <string name="texpack_waits_room">Waits for room</string>
+    <!-- %1$s the archive's kind (".zip"): "the .zip". -->
+    <string name="texpack_the_kind">the %1$s</string>
+    <string name="texpack_pngs_in">PNGs in %1$s</string>
+    <string name="texpack_htc_in">An HTC pack in %1$s</string>
+    <string name="texpack_hts_in">An HTS pack in %1$s</string>
+    <string name="texpack_htc_pack">An HTC pack</string>
+    <string name="texpack_hts_pack">An HTS pack</string>
+    <string name="texpack_png_folder">A folder of PNGs</string>
+    <string name="texpack_taken_out">Taken out</string>
+    <string name="texpack_converted">Converted</string>
+    <!-- Inside an archive: "Paper Mario HD.zip › PAPER MARIO_HIRESTEXTURES.hts". -->
+    <string name="texpack_inside">%1$s › %2$s</string>
+    <string name="texpack_pngs">PNGs</string>
+    <!-- %1$s the .hts made, %2$s its size, %3$s what it was made from. -->
+    <string name="texpack_made_from">%1$s · %2$s, made from %3$s</string>
+    <string name="texpack_made_from_pngs">%1$s · %2$s, made from the PNG folder</string>
+    <!-- How far a conversion is: %1$s and %2$s sizes ("1.3 GB"), %3$s with them for the archive's kind. -->
+    <string name="texpack_bar_making_read">Making the pack file · %1$s of %2$s read</string>
+    <string name="texpack_bar_copying_pack">Copying the pack into Joey64\'s storage · %1$s of %2$s</string>
+    <string name="texpack_bar_taking_pack">Taking the pack out of the %1$s · %2$s of %3$s</string>
+    <string name="texpack_bar_taking_pngs">Taking the PNGs out of the %1$s · %2$s of %3$s</string>
+    <string name="texpack_bar_copying_pngs">Copying the PNGs · %1$s of %2$s</string>
+    <!-- %1$s and %2$s counts of textures ("1,204"). -->
+    <string name="texpack_bar_making_textures">Making the pack file · %1$s of %2$s textures</string>
+    <string name="texpack_bar_waiting">Waiting: you\'re playing %1$s</string>
+    <string name="texpack_bar_stops">Stops while you play, then goes on.</string>
+    <string name="texpack_bar_room">Needs %1$s, %2$s free. Goes on by itself once there\'s room.</string>
+    <!-- %1$s texpack_copying, texpack_taking_out or texpack_converting. -->
+    <string name="texpack_bar_waits_turn">%1$s · waits its turn. Stops while you play, then goes on</string>
+    <string name="texpack_cant_convert">Can\'t convert it: %1$s</string>
+    <string name="texpack_failed_line">%1$s. Tried again when Joey64 next opens.</string>
+    <!-- %1$s the size in GB with one decimal ("1.3"). -->
+    <string name="texpack_gb">%1$s GB</string>
+    <string name="texpack_mb">%1$d MB</string>
+    <string name="texpack_on_detail">Every game with a pack uses it.</string>
+    <string name="texpack_off_detail">Every game uses its own textures.</string>
+    <string name="texpack_add_folder">Add packs from a folder</string>
+    <string name="texpack_add_folder_detail">Every pack in it is copied into Joey64. The folder isn\'t kept or changed.</string>
+    <string name="texpack_add_file">Add a pack file</string>
+    <string name="texpack_add_file_detail">A .zip, .7z, .hts or .htc, copied into Joey64. The file isn\'t kept or changed.</string>
+    <string name="texpack_no_game">No game in your library</string>
+    <string name="texpack_your_packs">Your packs</string>
+    <string name="texpack_your_packs_total">Your packs · %1$s</string>
+    <string name="texpack_all_help">Experimental: some packs don\'t show right yet. HD textures made for one game, drawn in place of its own. Joey64 copies GLideN64 packs (.hts, .htc, or a folder of PNGs) into its own storage and finds each game\'s by its name. parallel-RDP only. Applies when the game next starts.</string>
+    <!-- The Texture packs row's value on Global: "On · 4 packs". -->
+    <plurals name="texpack_row_on">
+        <item quantity="one">On · %1$d pack</item>
+        <item quantity="other">On · %1$d packs</item>
+    </plurals>
+    <string name="texpack_none">None</string>
+    <string name="texpack_none_for_game">None for this game</string>
+    <string name="texpack_auto">Auto</string>
+    <string name="texpack_auto_pack">Auto · %1$s</string>
+    <string name="texpack_auto_detail">The pack made for this game</string>
+    <string name="texpack_no_pack_for_game">No pack for this game in your packs</string>
+    <string name="texpack_none_detail">The game\'s own textures</string>
+    <string name="texpack_file">File</string>
+    <string name="texpack_made_for">Made for</string>
+    <string name="texpack_made_for_this">%1$s · this game\'s name</string>
+    <string name="texpack_added_from">Added from</string>
+    <string name="texpack_title_one">Texture pack</string>
+    <string name="texpack_game_none_help">No pack for this game in your packs. Add one in Global.</string>
+    <string name="texpack_game_help">Experimental: some packs don\'t show right yet. HD textures made for this game. Applies when the game next starts.</string>
+    <string name="texpack_pictures_after">Pictures after you play with it</string>
+    <string name="texpack_games_own">The game\'s own</string>
+    <string name="texpack_no_screenshot">No screenshot yet</string>
+    <!-- After a pack's line in the Add card: "PNGs in GE PNG.7z · 96 KB · converted after". -->
+    <string name="texpack_converted_after">%1$s · converted after</string>
+    <string name="texpack_not_now">Not now</string>
+    <string name="texpack_cancel">Cancel</string>
+    <string name="texpack_none_in">No texture packs in %1$s</string>
+    <string name="texpack_none_in_note">Joey64 adds GLideN64 packs: a .hts, a .htc, a folder of PNGs, or one in a .zip or .7z.</string>
+    <!-- %1$d packs, %2$s the folder or file picked. -->
+    <plurals name="texpack_add_title">
+        <item quantity="one">Add %1$d pack from %2$s?</item>
+        <item quantity="other">Add %1$d packs from %2$s?</item>
+    </plurals>
+    <!-- %1$s the room needed, %2$s the room free. -->
+    <string name="texpack_short_smaller">Needs %1$s, %2$s free. Free up space, or add the smaller ones.</string>
+    <string name="texpack_short">Needs %1$s, %2$s free. Free up space.</string>
+    <!-- %1$s the packs' size, %2$s the room free; by how many packs. -->
+    <plurals name="texpack_add_note_file">
+        <item quantity="one">It\'s copied into Joey64\'s storage: %1$s, %2$s free. The file isn\'t changed, and it can be deleted once it\'s in.</item>
+        <item quantity="other">They\'re copied into Joey64\'s storage: %1$s, %2$s free. The file isn\'t changed, and it can be deleted once they\'re in.</item>
+    </plurals>
+    <plurals name="texpack_add_note_folder">
+        <item quantity="one">It\'s copied into Joey64\'s storage: %1$s, %2$s free. The folder isn\'t changed, and it can be deleted once it\'s in.</item>
+        <item quantity="other">They\'re copied into Joey64\'s storage: %1$s, %2$s free. The folder isn\'t changed, and it can be deleted once they\'re in.</item>
+    </plurals>
+    <string name="texpack_doesnt_fit">%1$s · doesn\'t fit</string>
+    <string name="texpack_left_out">Left out: %1$s</string>
+    <!-- One thing left out and why: "notes.txt (not a pack)". -->
+    <string name="texpack_left_out_item">%1$s (%2$s)</string>
+    <string name="texpack_add_them">Add them</string>
+    <plurals name="texpack_add_fit">
+        <item quantity="one">Add the one that fits</item>
+        <item quantity="other">Add the %1$d that fit</item>
+    </plurals>
+    <!-- %1$s the game, %2$s the size, %3$s what it was added from. -->
+    <string name="texpack_card_stored">For %1$s · %2$s in Joey64\'s storage · added from %3$s</string>
+    <string name="texpack_card_read">For %1$s · %2$s · read from %3$s</string>
+    <string name="texpack_remove">Remove this pack</string>
+    <!-- %1$s the size freed, %2$s the file or folder it came from. -->
+    <string name="texpack_remove_copy_detail">Deletes Joey64\'s copy and frees %1$s. %2$s isn\'t touched, wherever it is.</string>
+    <string name="texpack_remove_read_detail">Games stop using it. %1$s isn\'t touched, wherever it is.</string>
+    <!-- A detail line on a narrow screen: "File: MK64.hts · 1.2 GB". -->
+    <string name="texpack_line">%1$s: %2$s</string>
+    <string name="texpack_global">Global</string>
+    <string name="texpack_panel_where">Game settings › Video · This game</string>
+    <string name="texpack_panel_note">Used when the game starts again. Leaving Game settings asks \"Restart to use the new settings?\" as other start-up rows do.</string>
+    <!-- The first conversion's notifications ask: %1$s the pack's size (and the archive for take_out). -->
+    <string name="texpack_notify_copy">The pack (%1$s) is copied into Joey64\'s storage, once. It takes a while and keeps going after you leave Joey64. It stops while you play and goes on after. Joey64 can show how it\'s going in your notifications.</string>
+    <string name="texpack_notify_take_out">The pack in %1$s (%2$s) is taken out into Joey64\'s storage, once. It takes a while and keeps going after you leave Joey64. It stops while you play and goes on after. Joey64 can show how it\'s going in your notifications.</string>
+    <string name="texpack_notify_htc">An HTC pack (%1$s) is made into one pack file in Joey64\'s storage, once. It takes a while and keeps going after you leave Joey64. It stops while you play and goes on after. Joey64 can show how it\'s going in your notifications.</string>
+    <string name="texpack_notify_pngs">A folder of PNGs (%1$s) is made into one pack file in Joey64\'s storage, once. It takes a while and keeps going after you leave Joey64. It stops while you play and goes on after. Joey64 can show how it\'s going in your notifications.</string>
+    <string name="texpack_notify_title_copy">Copying %1$s</string>
+    <string name="texpack_notify_title_take_out">Taking out %1$s</string>
+    <string name="texpack_notify_title_convert">Converting %1$s</string>
+    <string name="texpack_notify_show">Show it in notifications</string>
+    <string name="texpack_notify_show_detail">Then Android asks to allow Joey64\'s notifications.</string>
+    <string name="texpack_notify_later_goes">It still goes on: Settings › Video › Texture pack shows how far.</string>
+    <string name="texpack_notify_later_converts">It still converts: Settings › Video › Texture pack shows how far.</string>
+
+    <!-- Settings › Video: values, help and popups (VideoTab). Row and section names are the video_row_ / video_section_ ones. -->
+    <!-- The 60 fps row on a PAL game. -->
+    <string name="video_row_50fps">50 fps</string>
+    <string name="video_global">Global</string>
+    <string name="video_off_in_hardcore">Off in Hardcore</string>
+    <string name="video_none_for_game">None for this game</string>
+    <!-- %1$s what Global has ("Global is 2x."). -->
+    <string name="video_changed_for_game">Changed for this game. %1$s</string>
+    <string name="video_global_is">Global is %1$s.</string>
+    <!-- Crop edges: %1$s Global's crop, %2$s its trim ("on"/"off"). -->
+    <string name="video_global_is_trim">Global is %1$s, trim %2$s.</string>
+    <string name="video_y_puts_back">Y puts it back to global.</string>
+    <!-- %1$s the row's help before it. -->
+    <string name="video_res_runs_2x">%1$s On this device it runs at 2x.</string>
+    <!-- %1$s the row's help before it, %2$s the RetroArch preset's name. -->
+    <string name="video_res_slang_native">%1$s With %2$s on, the game draws at Native (1x): the shader asks for the game\'s own size.</string>
+    <string name="video_already_added">Already added</string>
+    <string name="video_added_by_you">Added by you</string>
+    <!-- An added driver's value in the choices. -->
+    <string name="video_added">added</string>
+    <string name="video_wip">WIP</string>
+    <string name="video_look">Look</string>
+    <string name="video_colour_default">Default</string>
+    <string name="video_colour_changed">Changed</string>
+    <string name="video_off_with_preset">Off with a RetroArch preset</string>
+    <string name="video_bfi_needs">Needs a 120 Hz screen</string>
+    <!-- What Auto picked at the last start: "Auto · parallel-RDP". -->
+    <string name="video_auto_pick">Auto · %1$s</string>
+    <string name="video_driver_system">System</string>
+    <string name="video_driver_your_own">Your own</string>
+    <string name="video_help_resolution">Native draws the game at the N64\'s own size, the most accurate and the fastest. Higher is sharper but slower. Applies when the game next starts.</string>
+    <string name="video_help_aspect">The shape of the picture. Auto is 4:3, and 16:9 when Widescreen is on.</string>
+    <string name="video_help_crop">Trims the black border a game leaves around its picture, and can cut off more. The picture keeps its shape and grows to fill the space.</string>
+    <string name="video_help_integer">Scales by whole numbers only, so every pixel is the same size. Leaves a border.</string>
+    <string name="video_help_orientation">Which way the game is shown. Landscape on handhelds.</string>
+    <string name="video_help_cutout">Draws the picture behind the camera hole, for Stretch to the screen.</string>
+    <string name="video_help_colour">Brightness, contrast, saturation, gamma and colour-blind help.</string>
+    <string name="video_help_sharpening_preset">Off while a RetroArch preset is used: it would sharpen before the preset softens the picture.</string>
+    <string name="video_help_sharpening">Makes edges crisper after scaling.</string>
+    <string name="video_help_shader">How the picture is drawn on your screen: sharp pixels, a TV\'s scanlines, a handheld\'s LCD grid.</string>
+    <string name="video_help_sides">What fills the screen beside the picture: the game blurred, the Joey64 frame or your own image.</string>
+    <string name="video_help_overlay">An image drawn over the game and its shader, such as a screen-glass or grid PNG.</string>
+    <string name="video_help_bfi">Experimental. On 120 Hz screens, a black frame between pictures: less motion blur, a darker picture and a little more lag.</string>
+    <!-- %1$s video_bfi_needs, %2$s the screen's refresh rate. -->
+    <string name="video_help_bfi_needs">%1$s: this screen runs at %2$s Hz, so there\'s no spare refresh for a black frame between pictures.</string>
+    <string name="video_help_renderer">parallel-RDP draws like the real N64. GLideN64 is the fallback for GPUs that can\'t run it. Auto picks by GPU and game. Applies when the game next starts.</string>
+    <string name="video_help_driver">Joey64\'s Turnip fixes parallel-RDP on Adreno GPUs. A driver picked here that doesn\'t load or can\'t run parallel-RDP gives way to Auto\'s pick, with a pop-up. Applies when the game next starts.</string>
+    <string name="video_help_pacing">Auto picks by this screen\'s refresh rate. Lowest lag shows each frame as soon as it\'s ready. Steady shows each for the same time, with a little more lag. Applies when the game next starts.</string>
+    <string name="video_help_filters">The N64\'s own picture filters, for parallel-RDP.</string>
+    <string name="video_fps_note">The game runs at 60 frames a second instead of 30. Joey64 also runs the N64\'s CPU faster for it, so a weaker device may slow down.</string>
+    <string name="video_fps_hardcore">Off while RetroAchievements Hardcore is on. Your pick comes back when it\'s off.</string>
+    <string name="video_no_widescreen_code">There\'s no widescreen code for this game yet.</string>
+    <string name="video_no_fps_code">There\'s no 60 fps code for this game yet.</string>
+    <string name="video_help_widescreen">Experimental: some games glitch with it. Shows more of the game at the sides, for a wide screen. The picture switches to 16:9 with it. Some games draw the HUD wider. Applies when the game next starts.</string>
+    <!-- %1$s video_fps_note. -->
+    <string name="video_help_fps">Experimental: some games glitch with it. %1$s Applies when the game next starts.</string>
+    <!-- Global's "When a game has one": %1$d games with a widescreen code, %2$d with a 60 fps code. -->
+    <string name="video_extras_counts">%1$d games have a widescreen code, %2$d have 60 fps.</string>
+    <string name="video_codes_joey64">Codes from Joey64\'s own list.</string>
+    <string name="video_codes_project64">Codes from Project64\'s enhancements.</string>
+    <string name="video_codes_libretro">Codes from libretro\'s cheat database.</string>
+    <string name="video_codes_fz">Codes from M64Plus FZ (retroben).</string>
+    <string name="video_codes_rmg">Codes from Rosalie\'s Mupen GUI.</string>
+    <string name="video_codes_from">Codes from %1$s.</string>
+    <string name="video_preview">Preview</string>
+    <string name="video_brightness">Brightness</string>
+    <string name="video_contrast">Contrast</string>
+    <string name="video_saturation">Saturation</string>
+    <string name="video_gamma">Gamma</string>
+    <string name="video_colour_blind">Colour-blind help</string>
+    <string name="video_help_gamma">Above 1.0 lifts the dark parts, below darkens them.</string>
+    <string name="video_help_colour_blind_off">Off, Red-weak, Green-weak, Blue-weak. Moves apart the colours a red-, green- or blue-weak eye mixes up.</string>
+    <!-- %1$s the choice, lower-case ("red-weak"). -->
+    <string name="video_help_colour_blind">Moves apart the colours a %1$s eye mixes up, so they read differently.</string>
+    <string name="video_help_saturation">How strong the colours are.</string>
+    <string name="video_help_contrast">The gap between light and dark.</string>
+    <string name="video_help_brightness">Lighter or darker overall.</string>
+    <string name="video_strength">Strength</string>
+    <string name="video_percent">%1$d%%</string>
+    <!-- Auto's line once the speed check compared drivers (2 or more). -->
+    <string name="video_fastest_of">fastest of %1$d tried</string>
+    <!-- %1$s the drivers tried, joined with ", ". -->
+    <string name="video_tried_here">Tried here: %1$s.</string>
+    <string name="video_tried_failed">%1$s didn\'t start</string>
+    <!-- %1$s the driver, %2$s its ms a frame ("9.8"); the first one says "a frame". -->
+    <string name="video_tried_ms_frame">%1$s %2$s ms a frame</string>
+    <string name="video_tried_ms">%1$s %2$s ms</string>
+    <string name="video_driver_failed_prdp">%1$s can\'t run parallel-RDP on this GPU, so Joey64 used Auto\'s pick.</string>
+    <string name="video_driver_failed_cpu">%1$s needs a newer CPU than this device has, so Joey64 used Auto\'s pick.</string>
+    <string name="video_driver_failed_load">%1$s didn\'t load on this GPU the last time it was picked, so Joey64 used Auto\'s pick.</string>
+    <!-- N64 video filters: rows, then each one's title and line under the popup. -->
+    <string name="video_filter_aa_row">Edge smoothing (VI AA)</string>
+    <string name="video_filter_bil_row">Soft scaling (VI bilinear)</string>
+    <string name="video_filter_tr_row">Native 2D (TEX_RECT)</string>
+    <string name="video_filter_aa">Edge smoothing</string>
+    <string name="video_filter_bil">Soft scaling</string>
+    <string name="video_filter_dith">Dither smoothing</string>
+    <string name="video_filter_div">Divot filter</string>
+    <string name="video_filter_gd">Gamma dither</string>
+    <string name="video_filter_di">Interlaced games</string>
+    <string name="video_filter_ss">Supersampling</string>
+    <string name="video_filter_lod">Native texture detail</string>
+    <string name="video_filter_tr">Native 2D</string>
+    <string name="video_help_look_native">At Native, Auto keeps the N64\'s own edge smoothing and soft scaling: without them edges are jagged at this size.</string>
+    <string name="video_help_look">Auto is Sharp at 2x and up, Original at Native, where edge smoothing hides jagged edges. Original is the N64\'s own soft picture. Sharp turns off edge smoothing and soft scaling; Sharper, dither smoothing too.</string>
+    <string name="video_help_filter_aa">The N64\'s anti-aliasing on the edges of 3D shapes.</string>
+    <string name="video_help_filter_bil">The N64\'s smooth scaling of the picture to the TV. Off is sharper.</string>
+    <string name="video_help_filter_dith">Blurs away the dither pattern games use for colour. Off shows the grain.</string>
+    <string name="video_help_filter_div">Cleans up stray dark pixels on edges.</string>
+    <string name="video_help_filter_gd">The N64\'s noise that hides colour banding.</string>
+    <string name="video_help_filter_di">How games that draw half the lines each frame are shown.</string>
+    <string name="video_help_filter_ss">Draws higher, then scales down: smoother edges.</string>
+    <string name="video_help_filter_lod">Picks texture detail as at native size, as some effects expect.</string>
+    <string name="video_help_filter_tr">Draws 2D parts at native size, so they line up as on the N64.</string>
+    <!-- At Native, after an upscale-only filter's line. -->
+    <string name="video_filter_upscale_only">%1$s Only with Resolution 2x or more.</string>
+    <string name="video_look_custom">Custom now: picking one sets the rows.</string>
+
+    <!-- Settings › Video's Picture popups (PicturePopups.kt): shared words. The popup titles Shader, Sides of the picture
+         and Overlay are the Video rows' own (video_row_shader, video_row_sides, video_row_overlay). -->
+    <string name="picture_global">Global</string>
+    <!-- A popup's subtitle: the game (or Global), then the page: "Super Mario 64 · Adjust". -->
+    <string name="picture_adjust_sub">%1$s · Adjust</string>
+    <string name="picture_preview">Preview</string>
+    <string name="picture_pick_a_folder">Pick a folder</string>
+    <string name="picture_folder_picker">Android\'s folder picker</string>
+    <string name="picture_didnt_load">Didn\'t load</string>
+    <string name="picture_recent">Recent</string>
+    <!-- The picked folder's name over a list. -->
+    <string name="picture_folder">Folder: %1$s</string>
+    <string name="picture_percent">%1$d%%</string>
+
+    <!-- Preset: replace, options, rename, delete -->
+    <string name="picture_replace_title">Replace %1$s?</string>
+    <!-- %1$s the preset's name, %2$s what it holds ("CRT heavy"). -->
+    <string name="picture_replace_note">The saved %1$s becomes %2$s with your settings.</string>
+    <string name="picture_keep_it">Keep it</string>
+    <string name="picture_replace">Replace</string>
+    <string name="picture_rename">Rename</string>
+    <string name="picture_delete">Delete</string>
+    <string name="picture_rename_title">Rename %1$s</string>
+    <string name="picture_delete_title">Delete %1$s?</string>
+    <string name="picture_delete_note">Games that use it go back to Auto.</string>
+
+    <!-- librashader's preview -->
+    <string name="picture_no_librashader">librashader isn\'t in this build.</string>
+    <string name="picture_librashader_failed">librashader couldn\'t draw it.</string>
+
+    <!-- Shader list -->
+    <string name="picture_auto">Auto</string>
+    <string name="picture_none">None</string>
+    <string name="picture_your_own_named">Your own: %1$s</string>
+    <string name="picture_your_own_preset">Your own RetroArch preset</string>
+    <string name="picture_advanced">Advanced</string>
+    <!-- %1$s: what Auto gives on this screen ("Sharp pixels on this screen"). -->
+    <string name="picture_auto_text">Picks by screen: Sharp pixels when the game is drawn at Native (1x) and the screen isn\'t a whole number of times taller, None otherwise. %1$s.</string>
+    <string name="picture_none_text">The picture scaled smoothly to the screen, with nothing added.</string>
+    <string name="picture_preset_text">%1$s, with your settings. Start: Rename or Delete.</string>
+    <string name="picture_own_text">RetroArch preset. X shows its own settings, A picks another.</string>
+    <string name="picture_own_text_from">RetroArch preset, from %1$s. X shows its own settings, A picks another.</string>
+    <string name="picture_own_pick_text">A RetroArch shader preset (.slangp) from a folder you pick, drawn by librashader.</string>
+    <string name="picture_own_no_librashader_text">A RetroArch shader preset (.slangp). This build doesn\'t have librashader, which draws them.</string>
+    <string name="picture_advanced_text">Up to four shaders one after the other, and the size the shaders draw at.</string>
+    <string name="picture_your_presets">Your presets</string>
+    <string name="picture_preset_detail">%1$s, your settings</string>
+    <string name="picture_retroarch_preset">RetroArch preset</string>
+    <string name="picture_stack_scale">"Stack, scale  ›"</string>
+
+    <!-- Adjust: what each shader setting does -->
+    <string name="picture_param_scanlines" formatted="false">0% shows no lines, 100% black lines.</string>
+    <string name="picture_param_mask">The TV\'s coloured dot pattern: an aperture grille\'s stripes, a slot mask\'s staggered slots, or none.</string>
+    <string name="picture_param_curve">Rounded screen glass, as on an old TV.</string>
+    <string name="picture_param_glow">Bright parts bleed light into the dark around them.</string>
+    <string name="picture_param_brightness">Makes up for the darker lines.</string>
+    <string name="picture_param_grid" formatted="false">0% shows no grid, 100% dark lines between the pixels.</string>
+    <string name="picture_param_ghosting">Moving things leave a short trail, as on a slow handheld screen.</string>
+    <string name="picture_param_blur">How soft the picture is along each line.</string>
+    <string name="picture_param_bleed">How far colours run into the ones beside them.</string>
+
+    <!-- Shader, advanced -->
+    <string name="picture_advanced_title">Shader, advanced</string>
+    <string name="picture_stack_order">Stack, drawn in this order</string>
+    <!-- A stack row: "2 · CRT heavy". -->
+    <string name="picture_stack_row">%1$d · %2$s</string>
+    <string name="picture_add_shader">Add a shader</string>
+    <string name="picture_up_to_four">Up to four</string>
+    <string name="picture_shader_scale">Shader scale</string>
+    <string name="picture_shader_scale_detail">The size the shaders draw at</string>
+    <string name="picture_stack_row_text">A changes it, X removes it, Y moves it up.</string>
+    <string name="picture_shader_scale_text">Auto: what each shader needs. The game\'s size, 2x, 3x or the screen\'s: the lines and grid the shaders draw follow it.</string>
+    <string name="picture_add_shader_text">Shaders are drawn one after the other, in this order (NTSC composite, then CRT heavy, as many CRT setups do).</string>
+    <string name="picture_off_with_preset">Off with a RetroArch preset</string>
+    <string name="picture_its_own">Its own</string>
+    <string name="picture_stack">Stack</string>
+    <string name="picture_stack_slang_text">A RetroArch preset is already its own stack of shaders. Pick a built-in shader to stack them here again.</string>
+    <string name="picture_scale_slang_text">A RetroArch preset sets the size each of its shaders draws at.</string>
+    <string name="picture_shader_n">Shader %1$d</string>
+
+    <!-- Save as preset -->
+    <string name="picture_save_title">Save as preset</string>
+    <string name="picture_save_sub">%1$s with your settings. Any game can pick it.</string>
+    <string name="picture_name">Name</string>
+    <string name="picture_save">Save</string>
+    <string name="picture_cancel">Cancel</string>
+
+    <!-- Sides of the picture -->
+    <!-- %1$s the game (or Global). -->
+    <string name="picture_sides_none_here">%1$s · None at this shape: Widescreen or Stretch fills the screen</string>
+    <string name="picture_place">Place the game</string>
+    <string name="picture_place_detail">Your own image or a RetroArch overlay</string>
+    <string name="picture_sides_none_text">Black beside the picture.</string>
+    <string name="picture_sides_blur">Blurred game</string>
+    <string name="picture_sides_blur_text">The sides show the game itself, blurred, so the colours carry on to the edges.</string>
+    <string name="picture_sides_frame">Joey64 frame</string>
+    <string name="picture_sides_frame_text">Navy with faint stripes, and a thin yellow edge beside the game.</string>
+    <string name="picture_your_own_image">Your own image</string>
+    <string name="picture_sides_image_text">A PNG you pick fills the screen, and the game sits in its middle at its shape, or where Place the game puts it.</string>
+    <string name="picture_sides_retroarch">RetroArch overlay</string>
+    <string name="picture_sides_retroarch_text">A bezel or border from a RetroArch pack, over the game. A picks one from your folder.</string>
+    <string name="picture_place_match_text">With Match each game, pick a game in the chip to place it in that game\'s overlay.</string>
+    <string name="picture_place_text">Where the game sits in your image and how big, so a bezel made for a 4:3 hole fits.</string>
+
+    <!-- Place the game -->
+    <string name="picture_use_found">Use what was found</string>
+    <string name="picture_centre">Centre</string>
+    <string name="picture_the_game">The game</string>
+    <!-- Before the place's numbers when it is where the overlay's hole put it. -->
+    <string name="picture_found_in_image">Found in the image: %1$s</string>
+
+    <!-- Overlay -->
+    <string name="picture_png_you_pick">A PNG you pick</string>
+    <string name="picture_opacity">Opacity</string>
+    <!-- The preview's label: "glass.png at 30%". -->
+    <string name="picture_overlay_at">%1$s at %2$d%%</string>
+    <string name="picture_overlay_off_text">No image over the game.</string>
+    <string name="picture_overlay_image_text">A PNG drawn over the game and its shader, such as a screen-glass, grid or scanline picture.</string>
+    <string name="picture_opacity_text" formatted="false">0% hides the image, 100% shows it fully.</string>
+
+    <!-- In game: the Picture panel -->
+    <string name="picture_panel_title">Picture</string>
+    <string name="picture_panel_sub">Game settings › Video</string>
+    <string name="picture_this_game">This game</string>
+    <string name="picture_your_own">Your own</string>
+    <string name="picture_preset">preset</string>
+    <!-- Auto's line with " on this screen" taken off (the panel is narrow): Picture.autoLabel ends with it. -->
+    <string name="picture_on_this_screen">" on this screen"</string>
+
+    <!-- Your own RetroArch preset (SlangPopups.kt) -->
+    <string name="slang_title">RetroArch presets</string>
+    <string name="slang_looking">Looking for presets in %1$s</string>
+    <string name="slang_none_in_folder">No .slangp presets in that folder.</string>
+    <string name="slang_shown_with_none">Shown with None</string>
+    <string name="slang_uses_it">A uses it, X shows its own settings.</string>
+    <string name="slang_uses_it_from">From %1$s. A uses it, X shows its own settings.</string>
+    <string name="slang_pick_text">Pick RetroArch\'s shaders_slang folder or any folder of .slangp presets. Joey64 only reads it and copies each preset you use, with the files it needs.</string>
+    <string name="slang_pick_another_text">Another folder of .slangp presets. Joey64 only reads it.</string>
+    <!-- The settings page's subtitle with the count: "Super Mario 64 · Adjust · 12 settings". -->
+    <string name="slang_adjust_sub_count">%1$s · Adjust · %2$d settings</string>
+    <string name="slang_reading">Reading its settings</string>
+    <string name="slang_no_settings">This preset has no settings of its own.</string>
+    <!-- A setting's value between its arrows. -->
+    <string name="slang_value">◀ %1$s ▶</string>
+    <!-- min, max, step, the preset's own value, each as the preset writes them. -->
+    <string name="slang_param_text">From the preset: %1$s to %2$s, steps of %3$s, its own value %4$s.</string>
+
+    <!-- RetroArch overlays (RaOverlayPopups.kt) -->
+    <string name="raoverlay_title">RetroArch overlays</string>
+    <string name="raoverlay_games_without">Games without one</string>
+    <string name="raoverlay_looking">Looking for overlays in %1$s</string>
+    <string name="raoverlay_none_in_folder">No RetroArch overlays in that folder.</string>
+    <string name="raoverlay_match">Match each game</string>
+    <!-- %1$d games of the %2$d in the library have an overlay named after them. -->
+    <plurals name="raoverlay_match_count">
+        <item quantity="one">%1$d of your %2$d games has one.</item>
+        <item quantity="other">%1$d of your %2$d games have one.</item>
+    </plurals>
+    <string name="raoverlay_other_value">"%1$s  ›"</string>
+    <string name="raoverlay_touch">Touch controls, not shown</string>
+    <string name="raoverlay_touch_text">RetroArch\'s on-screen gamepad. Joey64 shows only overlay images, so it isn\'t listed for use.</string>
+    <string name="raoverlay_didnt_load_why">Didn\'t load: %1$s.</string>
+    <string name="raoverlay_uses_it">A uses it.</string>
+    <string name="raoverlay_uses_it_from">From %1$s. A uses it.</string>
+    <string name="raoverlay_match_text">Every game uses the overlay named after it.</string>
+    <string name="raoverlay_match_text_game">Every game uses the overlay named after it. The preview shows this game\'s.</string>
+    <string name="raoverlay_other_text">What a game shows beside the picture when this folder has no overlay named after it.</string>
+    <string name="raoverlay_pick_text">Pick a folder of RetroArch overlays, such as a bezel pack. Joey64 only reads it and copies each overlay you use.</string>
+    <string name="raoverlay_pick_another_text">Another folder of RetroArch overlays. Joey64 only reads it.</string>
+
+    <!-- Settings › Emulation -->
+    <!-- %1$s a choice's name: "Auto gives Recompiler". -->
+    <string name="emulation_auto_gives">Auto gives %1$s</string>
+    <string name="emulation_auto_gives_device">Auto gives %1$s on this device</string>
+    <string name="emulation_same_for_all_help">The same for every game. Pick Global in the chip above to change it.</string>
+    <string name="emulation_pak_all_help">On for every game. To turn it off for one game, pick that game in the chip above.</string>
+    <string name="emulation_pak_needed_help">This game needs the Expansion Pak, so it\'s always on.</string>
+    <!-- %1$s the row's description. -->
+    <string name="emulation_overclock_hardcore_help">%1$s Hardcore plays always run at Normal.\n\nTurn Hardcore off in Settings › RetroAchievements to change it.</string>
+    <!-- %1$s the global choice's name. -->
+    <string name="emulation_changed_for_game">Changed for this game. Global is %1$s.</string>
+    <!-- A line ended with a full stop: "Auto gives Recompiler." -->
+    <string name="emulation_sentence">%1$s.</string>
+    <string name="emulation_same_for_every_game">Same for every game</string>
+    <!-- A row's value that opens its choices: "Toggle  ›". -->
+    <string name="emulation_value_more">"%1$s  ›"</string>
+    <string name="emulation_pak_needed">Needed by this game</string>
+    <string name="emulation_percent">%1$d%%</string>
+    <string name="emulation_row_ff_mode">Fast-forward mode</string>
+    <string name="emulation_row_slow_mode">Slow motion mode</string>
+    <string name="emulation_row_rewind">Rewind</string>
+    <string name="emulation_row_rewind_back">Rewind: how far back</string>
+    <string name="emulation_normal_in_hardcore">Normal in Hardcore</string>
+    <string name="emulation_line_button">Button</string>
+    <string name="emulation_button_not_set">Not set · set one in Controls › Hotkeys</string>
+    <!-- %1$s the hotkey's buttons. -->
+    <string name="emulation_button_change">%1$s · change it in Controls › Hotkeys</string>
+    <string name="emulation_ff_speed_help">How fast the game runs while fast-forward is on. Also in Controls › Hotkeys › Fast-forward: it\'s the same setting.</string>
+    <string name="emulation_ff_speed_range" formatted="false">125% to 400%</string>
+    <string name="emulation_ff_speed_steps" formatted="false">In steps of 25. Default 400%</string>
+    <string name="emulation_mode_help">How the button works.</string>
+    <string name="emulation_slow_speed_help">How slow the game runs while slow motion is on. Same setting as Controls › Hotkeys › Slow motion.</string>
+    <string name="emulation_slow_speed_range" formatted="false">20% to 90%</string>
+    <string name="emulation_slow_speed_steps" formatted="false">In steps of 10. Default 50%</string>
+    <string name="emulation_rewind_help">Records while you play, so holding the rewind button goes back in time. Takes memory and a little work every frame. A turns it on or off.</string>
+    <string name="emulation_line_memory">Memory</string>
+    <!-- %1$d megabytes, %2$s how far back ("1 min"). -->
+    <string name="emulation_rewind_memory">About %1$d MB for %2$s</string>
+    <string name="emulation_rewind_back_help">The oldest moment rewind can go back to. Longer takes more memory.</string>
+    <string name="emulation_about_mb">About %1$d MB</string>
+    <string name="emulation_frame_skip_run_ahead_note">Run-ahead is on: frame skip makes it less smooth still. Turn one off for the best result.</string>
+    <string name="emulation_overclock_help">A faster N64 CPU removes the slowdown real hardware had. Too fast can break some games\' timing.</string>
+    <string name="emulation_cpu_core_help">How the N64\'s CPU is run. Auto is right for almost every game.</string>
+    <string name="emulation_expansion_pak_help">The extra 4 MB of memory. Off can help speed in a few games.</string>
+    <string name="emulation_thermal_help">Lowers the fast-forward speed as the device gets hot.</string>
+    <string name="emulation_run_ahead_help">Runs the game ahead in the background, so a press shows on screen sooner. Each frame is run once more for every frame ahead, so it needs a fast device. More frames than the game\'s own delay can make it skip. Off in netplay rooms.</string>
+    <string name="emulation_frame_skip_help">When the game can\'t keep full speed, leaves some pictures undrawn so the game and its sound stay at the right speed. The picture moves less smoothly.</string>
+    <string name="emulation_applies_next_start">Applies when the game next starts.</string>
+    <!-- %1$s a row's description, %2$s emulation_applies_next_start. -->
+    <string name="emulation_help_and_applies">%1$s %2$s</string>
+
+    <!-- Settings › Audio -->
+    <!-- %1$s the global choice's name. -->
+    <string name="audio_changed_for_game">Changed for this game. Global is %1$s.</string>
+    <string name="audio_same_for_every_game">The same for every game. Change it in global.</string>
+    <string name="audio_percent">%1$d%%</string>
+    <string name="audio_volume_help">How loud the game is, on top of the device\'s own volume.</string>
+    <string name="audio_mute_help">No sound. The game still runs at its own speed.</string>
+    <string name="audio_mono_help">The same sound from both sides, for one earbud or a mono speaker.</string>
+    <string name="audio_apps_help">Keep music from other apps playing during a game. Applies when the game next starts.</string>
+    <string name="audio_ff_sound_help">What you hear while the game runs faster.</string>
+    <string name="audio_latency_help">How far the sound runs behind the picture. Low is experimental. Applies when the game next starts.</string>
+
+    <!-- Settings › On screen -->
+    <string name="onscreen_lines_custom_only_help">Pick Custom in Stats to choose the lines.</string>
+    <!-- A row's value that opens its choices: "Simple  ›". -->
+    <string name="onscreen_value_more">"%1$s  ›"</string>
+    <!-- What it shows' value: "9 of 11  ›". -->
+    <string name="onscreen_lines_count">"%1$d of %2$d  ›"</string>
+    <string name="onscreen_custom_only">Custom only</string>
+    <!-- Always shown's value: how many pop-up kinds always show. -->
+    <plurals name="onscreen_kinds">
+        <item quantity="one">%1$d kind</item>
+        <item quantity="other">%1$d kinds</item>
+    </plurals>
+    <string name="onscreen_stats_help">Off, Simple (one line), Full (everything) or Custom (the lines you pick). The Stats overlay hotkey steps through them in game.</string>
+    <string name="onscreen_layout_help">How the stats are laid out: down the side of the picture, or in the corner.</string>
+    <string name="onscreen_graph_help">The frame times graph: a line, or bars.</string>
+    <string name="onscreen_position_help">The corner the stats sit in. Pop-ups in the same corner move to the other side.</string>
+    <string name="onscreen_size_help">How big the stats\' text is.</string>
+    <string name="onscreen_lines_help">The lines Custom shows.</string>
+    <string name="onscreen_save_states_help">Saved, loaded and the slot when you change it. A state that didn\'t save or load always shows.</string>
+    <string name="onscreen_screenshots_help">Screenshot saved. One that wasn\'t saved always shows.</string>
+    <string name="onscreen_reset_help">Game reset.</string>
+    <string name="onscreen_hotkeys_help">The pop-up when you use one of these hotkeys.</string>
+    <string name="onscreen_speed_help">The small box at the top while slow motion, fast-forward or rewind is on. Off, they work the same with no box.</string>
+    <string name="onscreen_controller_help">When a controller you\'ve used before connects. A new controller\'s which-player card still asks.</string>
+    <string name="onscreen_startup_help">Notes as a game starts about what it starts with.</string>
+    <string name="onscreen_gpu_notes_help">What Auto says when it tries drivers on this device.</string>
+    <string name="onscreen_always_help">No switch: each needs an answer, says something failed, or is the only sign of what\'s happening.</string>
+    <string name="onscreen_ach_unlocks_help">Unlocks, Beaten and Mastered. The same as Settings › RetroAchievements › Unlocks.</string>
+    <string name="onscreen_ach_progress_help">The small box with how far you are on an achievement (e.g. 7 of 10 stars).</string>
+    <string name="onscreen_start_banner_help">The game\'s achievements as it starts. The same as Settings › RetroAchievements › Game start summary.</string>
+    <!-- What each pop-up switch covers (left, gold) with an example (right); then what always shows. -->
+    <string name="onscreen_switch_covers">THIS SWITCH COVERS</string>
+    <string name="onscreen_always_shows">"Always shows: "</string>
+    <string name="onscreen_cover_volume">Volume, Mute</string>
+    <string name="onscreen_cover_volume_eg" formatted="false">“Volume · 70%”, “Muted”</string>
+    <string name="onscreen_cover_resolution">Resolution, Shader</string>
+    <string name="onscreen_cover_resolution_eg">“Resolution · 3x”, “Shader · …”</string>
+    <string name="onscreen_cover_turbo">Turbo</string>
+    <string name="onscreen_cover_turbo_eg">“Turbo · A, B”, “Turbo off”</string>
+    <string name="onscreen_cover_stats">Stats overlay</string>
+    <string name="onscreen_cover_stats_eg">“Stats overlay · Simple”</string>
+    <string name="onscreen_cover_swap_dpad">Swap D-pad</string>
+    <string name="onscreen_cover_swap_dpad_eg">“D-pad: moves the stick”</string>
+    <string name="onscreen_hotkeys_always">“No turbo buttons”, “No stick on the D-pad”.</string>
+    <string name="onscreen_cover_slow">Slow motion</string>
+    <string name="onscreen_cover_slow_eg" formatted="false">“Slow motion · 50%”</string>
+    <string name="onscreen_cover_ff">Fast forward</string>
+    <string name="onscreen_cover_ff_eg">“Fast forward · 3x”</string>
+    <string name="onscreen_cover_rewinding">Rewinding</string>
+    <string name="onscreen_cover_rewinding_eg">“Rewinding · 4 s”</string>
+    <string name="onscreen_speed_always">Rewinding\'s “Can\'t go further back”, so you know why it stopped.</string>
+    <string name="onscreen_cover_controller_eg">“Controller connected · Player 1”</string>
+    <string name="onscreen_cover_texture">Texture pack</string>
+    <string name="onscreen_cover_texture_eg">“Texture pack · GoldenEye 007 HD”</string>
+    <string name="onscreen_cover_sides">Sides of the picture</string>
+    <string name="onscreen_cover_sides_eg">“No overlay for this game · Using …”</string>
+    <string name="onscreen_cover_continue">Continue on Play</string>
+    <string name="onscreen_cover_continue_eg">the note after Play\'s popup set it</string>
+    <string name="onscreen_cover_no_sticks">No sticks</string>
+    <string name="onscreen_cover_no_sticks_eg">“No sticks on this device” (first game only)</string>
+    <string name="onscreen_startup_always">a texture pack that can\'t be reached (“Playing with the game\'s own textures”).</string>
+    <string name="onscreen_cover_driver_found">Driver found</string>
+    <string name="onscreen_cover_driver_found_eg">“parallel-RDP is running · With Turnip Gen8”</string>
+    <string name="onscreen_cover_trying">Trying faster</string>
+    <string name="onscreen_cover_trying_eg">“Trying a faster driver · ARMSX2 Turnip”</string>
+    <string name="onscreen_cover_faster">Faster found</string>
+    <string name="onscreen_cover_faster_eg">“Faster driver found · …”</string>
+    <string name="onscreen_cover_back">Back to the old</string>
+    <string name="onscreen_cover_back_eg">“… wasn\'t faster” / “… didn\'t start in this game”</string>
+    <string name="onscreen_gpu_always">a driver picked in Settings › Video that didn\'t load or can\'t run parallel-RDP.</string>
+    <string name="onscreen_cover_problems">Problems</string>
+    <string name="onscreen_cover_problems_eg">a state, screenshot or reset failed</string>
+    <string name="onscreen_cover_paused">Paused</string>
+    <string name="onscreen_cover_paused_eg">the only sign the game is paused</string>
+    <string name="onscreen_cover_held">Held buttons</string>
+    <string name="onscreen_cover_held_eg">Tap to hold\'s held buttons</string>
+    <string name="onscreen_cover_netplay">Netplay</string>
+    <string name="onscreen_cover_netplay_eg">waiting for a player</string>
+    <string name="onscreen_cover_hardcore">Hardcore</string>
+    <string name="onscreen_cover_hardcore_eg">what it keeps off, Hardcore off</string>
+    <string name="onscreen_cover_achievements">Achievements</string>
+    <string name="onscreen_cover_achievements_eg">sign-in expired, unlocks off</string>
+    <string name="onscreen_cover_driver_pack">Driver, pack</string>
+    <string name="onscreen_cover_driver_pack_eg">your driver failed, pack missing</string>
+    <string name="onscreen_cover_microphone">Microphone</string>
+    <string name="onscreen_cover_microphone_eg">Pikachu can\'t hear you, microphone off</string>
+    <string name="onscreen_lines_popup_note">The lines of the stats overlay, top to bottom.</string>
+
+    <!-- Settings › Saves. A working row's text ends with "…" (the tab reads that as busy): keep it last in *_busy. -->
+    <string name="saves_moving_busy">Moving…</string>
+    <string name="saves_backing_up_busy">Backing up…</string>
+    <string name="saves_backing_up_files_busy">Backing up · %1$d files…</string>
+    <string name="saves_restoring_busy">Restoring…</string>
+    <string name="saves_backup_failed">Couldn\'t back up</string>
+    <string name="saves_backup_saved">Saved · %1$d files</string>
+    <string name="saves_not_a_backup">Not a Joey64 backup</string>
+    <string name="saves_restore_failed">Couldn\'t restore</string>
+    <string name="saves_restored">Restored · %1$d files</string>
+    <string name="saves_keep_one_detail">Each quit replaces the last.</string>
+    <string name="saves_line_when">When</string>
+    <string name="saves_copies_to_keep">Copies to keep</string>
+    <!-- A row's value that opens a list, or with a value first: "Ask  ›". -->
+    <string name="saves_value_opens">›</string>
+    <string name="saves_value_more">"%1$s  ›"</string>
+    <string name="saves_continue_popup_note">When a game has an auto save state, Play:</string>
+    <string name="saves_keep_popup_note">Each quit keeps the ones before, newest first. Continue loads the newest.</string>
+    <string name="saves_copies_popup_note">Per game, oldest removed first.</string>
+    <string name="saves_copies_detail">Per game, oldest removed first</string>
+    <string name="saves_recovery_popup_note">Saved every few minutes while you play, and offered if Joey64 closes by itself.</string>
+    <!-- %1$s the backup's file name. -->
+    <string name="saves_back_up_popup_note">Makes \"%1$s\" in a folder you pick.</string>
+    <string name="saves_recovery_every">Every %1$d min</string>
+    <string name="saves_app_storage">App storage</string>
+    <string name="saves_picked_folder">Picked folder</string>
+    <string name="saves_move_failed">Couldn\'t move</string>
+    <string name="saves_move_switched">Switched · nothing moved</string>
+    <string name="saves_move_left_behind">Moved · %1$d files left behind</string>
+    <plurals name="saves_move_kept_aside">
+        <item quantity="one">Moved · %1$d old save in backups</item>
+        <item quantity="other">Moved · %1$d old saves in backups</item>
+    </plurals>
+    <string name="saves_move_moved">Moved · %1$d files</string>
+    <string name="saves_move_old_unreadable_note">Joey64 couldn\'t read the old folder, so nothing was moved: its files are still there.</string>
+    <plurals name="saves_move_kept_aside_note">
+        <item quantity="one">A save with the same name was already in the new folder: they\'re in its backups now, so a game\'s Saves page can restore them. Yours took their place.</item>
+        <item quantity="other">%1$d saves with the same names were already in the new folder: they\'re in its backups now, so a game\'s Saves page can restore them. Yours took their place.</item>
+    </plurals>
+    <string name="saves_auto_state_on_help">Quitting a game makes an auto save state where you are, for Continue. Off: no auto save state; the game\'s own in-game saves still save.</string>
+    <string name="saves_auto_state_off_help">Off: quitting makes no auto save state. Your last one is kept and Continue still loads it.</string>
+    <string name="saves_continue_help">What Play does for a game with an auto save state: start from the beginning, ask, or go on from there.</string>
+    <string name="saves_keep_help">More than one: Load state has Auto save state 2, 3 ... after the slots. Continue loads the newest.</string>
+    <!-- %1$d how many copies are kept per game. -->
+    <string name="saves_back_up_saves_help">Copies of each game\'s in-game save in backups/, next to saves/. The newest %1$d per game are kept.</string>
+    <string name="saves_back_up_joey64_help">One .zip of your saves, save states, screenshots and settings, in a folder you pick. ROMs and box art aren\'t in it.</string>
+    <string name="saves_restore_help">Brings back a Joey64 backup. Files with the same name are replaced; the rest stay.</string>
+    <string name="saves_import_ra_help">Copies RetroArch\'s N64 saves and save states into Joey64. RetroArch\'s own files aren\'t changed.</string>
+    <string name="saves_import_fz_help">Copies M64Plus FZ\'s N64 saves and save states into Joey64, from its game data folder or an exported copy. M64Plus FZ\'s own files aren\'t changed.</string>
+    <string name="saves_data_folder_help">Where your saves, save states, screenshots, the cheats you turn on, save backups, BIOS files and a copy of your settings live. Box art and texture packs stay in Joey64\'s own storage.</string>
+    <string name="saves_recovery_help">Saved every few minutes while you play, and offered if Joey64 closes by itself. Off: no crash question.</string>
+    <string name="saves_line_last_import">Last import</string>
+    <string name="saves_line_copied">Copied</string>
+    <string name="saves_nothing">Nothing</string>
+    <string name="saves_backups_popup_note">Copies of each game\'s in-game save into backups/.</string>
+    <plurals name="saves_restore_saves">
+        <item quantity="one">%1$d save</item>
+        <item quantity="other">%1$d saves</item>
+    </plurals>
+    <plurals name="saves_restore_states">
+        <item quantity="one">%1$d state</item>
+        <item quantity="other">%1$d states</item>
+    </plurals>
+    <plurals name="saves_restore_screenshots">
+        <item quantity="one">%1$d screenshot</item>
+        <item quantity="other">%1$d screenshots</item>
+    </plurals>
+    <string name="saves_restore_settings">settings</string>
+    <string name="saves_list_separator">", "</string>
+    <!-- %1$s when it was made ("2026-11-07 2130"), %2$s what's in it ("3 saves, 5 states, settings"). -->
+    <string name="saves_restore_popup_note">Joey64 backup %1$s · %2$s</string>
+    <string name="saves_restore_everything">Everything in it</string>
+    <string name="saves_restore_saves_only">Saves only</string>
+    <string name="saves_restore_settings_only">Settings only</string>
+    <string name="saves_restore_warn">Saves and settings with the same name are replaced by the backup\'s. The rest stay.</string>
+    <string name="saves_folder_popup_note">Saves, save states, screenshots, cheats, save backups, BIOS files and a copy of your settings. Moving copies them all, then removes the old ones.</string>
+    <string name="saves_app_storage_detail">Internal storage. Deleted if Joey64 is uninstalled</string>
+    <string name="saves_pick_a_folder">Pick a folder</string>
+    <string name="saves_pick_a_folder_detail">For example on the SD card. Kept if Joey64 is uninstalled</string>
+
+    <!-- 64DD BIOS (Settings › Library's 64DD BIOS row, and Play on a disk without one) -->
+    <string name="bios_none_in_folder">No 64DD BIOS in that folder</string>
+    <!-- %1$s the BIOS files found: "Found 64DD BIOS: Japan v1.2, USA (prototype)". -->
+    <string name="bios_found">Found 64DD BIOS: %1$s</string>
+    <string name="bios_list_separator">", "</string>
+    <string name="bios_choose_again">Choose again</string>
+    <string name="bios_choose_folder">Choose folder</string>
+    <string name="bios_cancel">Cancel</string>
+    <string name="bios_needed_title">This game needs the 64DD BIOS</string>
+    <string name="bios_needed_note">64DD disks start from the 64DD\'s own BIOS. Pick the folder with your Japan v1.2 file and Joey64 will keep a copy.</string>
+    <!-- %1$s the cartridge: "F-Zero X (Japan)". -->
+    <string name="bios_cart_none_in_folder">No %1$s in that folder</string>
+    <string name="bios_cart_needed_title">This disk needs %1$s</string>
+    <!-- %1$s the disk, %2$s the cartridge. -->
+    <string name="bios_cart_needed_note">%1$s plays from the %2$s cartridge. Pick the folder with it and Joey64 will add it to your library.</string>
+
+    <!-- Settings › Library -->
+    <!-- A row's value that opens a popup, with what's set: "Name  ›". -->
+    <string name="library_tab_value_more">"%1$s  ›"</string>
+    <string name="library_tab_value_opens">›</string>
+    <string name="library_tab_favourites_first">Favourites first</string>
+    <string name="library_tab_favourites_first_detail">Favourites at the top, then the rest</string>
+    <string name="library_tab_add_already">Already in the list</string>
+    <!-- Add a folder and Look now while reading; Add a folder is busy while its value is this. -->
+    <string name="library_tab_looking">Looking…</string>
+    <string name="library_tab_add_unreadable">Couldn\'t read it</string>
+    <!-- %1$s the folder's name. -->
+    <string name="library_tab_add_no_games">No N64 games in %1$s</string>
+    <plurals name="library_tab_added_games">
+        <item quantity="one">Added · %1$d game</item>
+        <item quantity="other">Added · %1$d games</item>
+    </plurals>
+    <plurals name="library_tab_games">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+    <plurals name="library_tab_folders">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <!-- Cover size's lines: "5 across on this screen". -->
+    <string name="library_tab_across">%1$d across on this screen</string>
+    <string name="library_tab_style_short_eg">Conker\'s Bad Fur Day</string>
+    <string name="library_tab_style_full_eg">Conker\'s Bad Fur Day (Europe)</string>
+    <string name="library_tab_one_version">One version per game</string>
+    <string name="library_tab_one_version_detail">Several regions or revisions of a game: show one.</string>
+    <string name="library_tab_betas">Betas and demos</string>
+    <string name="library_tab_betas_detail">Betas, protos, demos and kiosk copies</string>
+    <string name="library_tab_betas_needs_one">Needs One version per game</string>
+    <string name="library_tab_hidden_value">Hidden</string>
+    <string name="library_tab_none">None</string>
+    <!-- Look now while the library reads: "Reading 12 of 214". -->
+    <string name="library_tab_reading">Reading %1$d of %2$d</string>
+    <!-- %1$s the BIOS file found ("Japan v1.2"). -->
+    <string name="library_tab_bios_have">%1$s ✓</string>
+    <string name="library_tab_bios_not_set">Not set ›</string>
+    <string name="library_tab_quality_low">Low</string>
+    <string name="library_tab_quality_high">High</string>
+    <string name="library_tab_regions_popup_note">Games from the ticked regions show in the library.</string>
+    <string name="library_tab_folders_popup_note">Joey64 reads N64 games from these folders.</string>
+    <string name="library_tab_add_folder">Add a folder</string>
+    <string name="library_tab_add_folder_detail">Pick a folder with N64 games.</string>
+    <string name="library_tab_remove_last_note">Joey64 needs a ROM folder. Add another one before removing this one.</string>
+    <!-- %1$s the folder's name. -->
+    <string name="library_tab_remove_title">Remove %1$s?</string>
+    <string name="library_tab_remove_none_leave">Its games are in another folder too, so the library stays the same.</string>
+    <plurals name="library_tab_remove_leave">
+        <item quantity="one">%1$d game leaves the library. Their saves, save states, play time and collections stay, and come back if you add the folder again.</item>
+        <item quantity="other">%1$d games leave the library. Their saves, save states, play time and collections stay, and come back if you add the folder again.</item>
+    </plurals>
+    <string name="library_tab_keep_it">Keep it</string>
+    <string name="library_tab_remove_from_library">Remove from the library</string>
+    <!-- %1$s the day it was hidden: "Hidden 6 Dec 2026". -->
+    <string name="library_tab_hidden_on">Hidden %1$s</string>
+    <string name="library_tab_hidden_none_note">None hidden. A game\'s options (Start in the library) have Hide game.</string>
+    <string name="library_tab_hidden_popup_note">Not in the library, Search or the filters. Their saves are kept.</string>
+    <!-- TalkBack: a ticked region. -->
+    <string name="library_tab_ticked">Ticked</string>
+    <string name="library_tab_rom_folder">ROM folder</string>
+    <string name="library_tab_sort_help">The order of the library\'s covers.</string>
+    <string name="library_tab_regions_help">Which regions\' games the library shows, from each game\'s header. One version per game shows one copy of a game you have in several regions or revisions; the game\'s options › Version picks which one, and Search still has them all.</string>
+    <string name="library_tab_hidden_help">Games hidden from their options. They\'re not in the library, Search or the filters, and their saves are kept.</string>
+    <string name="library_tab_cover_size_help">How big the library\'s covers are: Small fits more across, Large fewer.</string>
+    <string name="library_tab_names_help">Whether the library shows game names: under every cover, only on games without box art, or not at all.</string>
+    <string name="library_tab_name_style_help">Short leaves out the tags in brackets. Full keeps them, which tells apart two versions of a game.</string>
+    <string name="library_tab_tidy_help">Puts a name\'s The, A or An back in front: Legend of Zelda, The shows as The Legend of Zelda. The order of the library stays the same.</string>
+    <string name="library_tab_rom_folders_help">Where Joey64 finds your games. Removing one keeps their saves, save states and play time.</string>
+    <string name="library_tab_look_for_help">When Joey64 reads the ROM folders for new, changed and removed games. A folder you add is always read.</string>
+    <string name="library_tab_look_now_help">Reads the ROM folders for new, changed and removed games.</string>
+    <string name="library_tab_dl_box_art_help">Covers from ScreenScraper, once per game. Off: no downloads; covers already here stay.</string>
+    <string name="library_tab_box_art_quality_help">High: covers 640 pixels wide. Low: 320, a quarter of the space and quicker to download. Covers already here stay as they are.</string>
+    <string name="library_tab_bios_help">Only 64DD disks need a BIOS; cartridge games don\'t. The one to have is the Japan 64DD IPL v1.2 (MD5 8d3d9f294b6e174bc7b1d2fd1c727530), which starts every retail disk. Any file name works, zipped or not: pick the folder it\'s in and Joey64 keeps a copy.</string>
+    <string name="library_tab_dl_cheats_help">Each game\'s cheat lists from joey64-data. Off: no downloads; lists already here stay.</string>
+
+    <!-- Settings › RetroAchievements, signed out, and the sign-in popup -->
+    <string name="ra_sign_in_title">Sign in to RetroAchievements</string>
+    <string name="ra_signed_out_text">Unlock achievements and post leaderboard scores in your N64 games. Accounts are free at retroachievements.org.</string>
+    <string name="ra_sign_in">Sign in</string>
+    <string name="ra_username">Username</string>
+    <string name="ra_password">Password</string>
+    <string name="ra_wrong_password">Wrong username or password</string>
+    <string name="ra_signing_in">Signing in…</string>
+    <string name="ra_key_note">Joey64 keeps a sign-in key from RetroAchievements, not your password.</string>
+
+    <!-- First run's RetroAchievements page -->
+    <string name="ra_setup_body">See each game\'s achievements in the library before you play it, and earn them as you play.</string>
+    <string name="ra_setup_wrong_password">Wrong username or password.</string>
+    <string name="ra_setup_skip">Skip</string>
+    <string name="ra_setup_later">You can do this later in Settings › RetroAchievements.</string>
+
+    <!-- Settings › RetroAchievements, signed in: values, panel and choices -->
+    <string name="ra_not_approved_yet">Not approved yet</string>
+    <string name="ra_always_on_in_hardcore">Always on in Hardcore</string>
+    <string name="ra_needs_hardcore">Needs Hardcore</string>
+    <!-- Pop-ups stay for: "5 seconds" (never 1 now). -->
+    <plurals name="ra_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <!-- The panel's line for what's set: "Now  5 seconds". -->
+    <string name="ra_now">Now</string>
+    <string name="ra_hardcore_on_detail">Unlocks count as Hardcore.</string>
+    <string name="ra_hardcore_off_detail">Casual: everything is allowed, unlocks count as Casual.</string>
+    <string name="ra_hardcore_text">Achievements and leaderboards count fully. While it\'s on: no loading states, rewind, slow motion, frame advance, cheats or macros. Saving states, fast-forward and pausing still work.</string>
+    <string name="ra_help_achievements">Off: games start without RetroAchievements. Applies from the next game.</string>
+    <!-- %1$s the account's name. -->
+    <string name="ra_help_sign_out">Signs %1$s out of Joey64 on this device. Joey64 forgets its sign-in key.</string>
+    <string name="ra_help_hardcore_locked">RetroAchievements hasn\'t approved Joey64 yet, so unlocks count as Casual and leaderboard scores aren\'t saved.</string>
+    <string name="ra_help_encore">Achievements you already have can be earned again, with their pop-ups. Applies from the next game.</string>
+    <string name="ra_help_spectator">Achievements still show and pop up, but nothing is sent to RetroAchievements.</string>
+    <string name="ra_help_unofficial">Also loads achievements still being tested, not yet part of the game\'s set. Applies from the next game.</string>
+    <string name="ra_help_screenshot">Saves a screenshot each time you unlock an achievement, with your other screenshots.</string>
+    <string name="ra_help_badges">Downloads a game\'s achievement badges when it starts, so pop-ups and lists show them without a connection.</string>
+    <string name="ra_help_rich_presence_hardcore">Shows what you\'re doing in the game on your RetroAchievements profile. RetroAchievements asks for it in Hardcore, so it stays on there; turn Hardcore off to choose.</string>
+    <string name="ra_help_rich_presence">Shows what you\'re doing in the game on your RetroAchievements profile.</string>
+    <string name="ra_help_unlocks">A pop-up for each achievement you unlock.</string>
+    <string name="ra_help_progress">A small pop-up as you get closer to an achievement that counts up, like 3 / 16.</string>
+    <string name="ra_help_challenge">A badge in the corner while a challenge is on, gone when you win or fail it.</string>
+    <string name="ra_help_leaderboards">When a leaderboard starts, its time or score as you play, and your result and rank. Only Hardcore plays have leaderboards.</string>
+    <string name="ra_help_leaderboards_locked">Leaderboard pop-ups need Hardcore, which waits for RetroAchievements to approve Joey64.</string>
+    <string name="ra_help_start_summary">When a game starts: its achievement set and how much of it you have.</string>
+    <string name="ra_help_popup_place">Where unlock, progress and game-start pop-ups show over the game. Challenge badges and the leaderboard timer have their own place.</string>
+    <string name="ra_help_badge_place">Where challenge badges and the leaderboard timer show over the game.</string>
+    <string name="ra_help_unlock_sound">Plays as an achievement unlocks, with or without its pop-up.</string>
+    <string name="ra_help_volume">Unlock sound only. The game\'s sound is not changed.</string>
+    <string name="ra_help_stay">How long unlock and game-start pop-ups stay on screen.</string>
+    <!-- The account's points: "1,234 points · 56 softcore points" (numbers already formatted). -->
+    <string name="ra_points">%1$s points · %2$s softcore points</string>
+
+    <!-- Offline unlocks popup -->
+    <string name="ra_offline_subtitle">Who keeps the unlocks you earn offline</string>
+    <string name="ra_offline_joey64">Joey64 keeps them and sends them once you\'re back online.</string>
+    <string name="ra_offline_proxy">A separate app. Its games also load their achievements offline.</string>
+    <string name="ra_offline_running">Running</string>
+    <string name="ra_offline_not_running">Not running</string>
+    <string name="ra_offline_note">Applies from the next game.</string>
+
+    <!-- Sign out with unsent unlocks -->
+    <plurals name="ra_unsent_title">
+        <item quantity="one">%1$d unlock isn\'t sent yet</item>
+        <item quantity="other">%1$d unlocks aren\'t sent yet</item>
+    </plurals>
+    <plurals name="ra_unsent_text">
+        <item quantity="one">It hasn\'t reached RetroAchievements. Joey64 sends it once you\'re online and not playing. Signing out now loses it.</item>
+        <item quantity="other">They haven\'t reached RetroAchievements. Joey64 sends them once you\'re online and not playing. Signing out now loses them.</item>
+    </plurals>
+    <string name="ra_stay_signed_in">Stay signed in</string>
+    <string name="ra_sign_out_anyway">Sign out anyway</string>
+
+    <!-- Pop-up place / Badge place / Pop-ups stay for / Unlock sound popups -->
+    <string name="ra_popup_place_subtitle">Unlocks, progress and game start</string>
+    <string name="ra_taken_by_badges">Badges</string>
+    <string name="ra_badge_place_subtitle">Challenge badges and the leaderboard timer</string>
+    <string name="ra_taken_by_popups">Pop-ups</string>
+    <string name="ra_place_note">The preview is a 16:9 screen with a 4:3 game. Pop-ups sit just in from the screen\'s corner, over the black bars when there are any.</string>
+    <string name="ra_stay_subtitle">Unlock and game-start pop-ups</string>
+    <string name="ra_stay_note">Several unlocks at once queue up, one after another.</string>
+    <string name="ra_sound_subtitle">Each one plays as you move to it.</string>
+    <string name="ra_sound_own">Your own sound ›</string>
+    <string name="ra_sound_note">Your own sound: a .wav, .ogg or .mp3 file from your device. Joey64 keeps a copy, so moving the file later doesn\'t break it.</string>
+
+    <!-- Settings › About › Open-source licences -->
+    <string name="licences_title">Open-source licences</string>
+    <string name="licences_subtitle">Select one to read its licence text and copyright notice.</string>
+    <string name="licences_group_emulator">Emulator</string>
+    <string name="licences_group_app">App</string>
+    <string name="licences_group_data">Data</string>
+    <!-- A licence file left out of the build: "(licenses/gpl-2.0.txt is missing from this build)". -->
+    <string name="licences_missing">(licenses/%1$s is missing from this build)</string>
+    <!-- The text popup's subtitle: "GPL 2.0 or later · github.com/…". -->
+    <string name="licences_text_subtitle">%1$s · %2$s</string>
+    <!-- What each project is for, under its name in the list. -->
+    <string name="licences_note_mupen64plus">with Mupen64Plus-Next, RSP HLE</string>
+    <string name="licences_note_in_parallel_rsp">in parallel-RSP</string>
+    <string name="licences_note_in_gliden64">in GLideN64</string>
+    <string name="licences_note_ares">save types by game</string>
+    <string name="licences_note_rcheevos">RetroAchievements</string>
+    <string name="licences_note_rmg">Hey You, Pikachu!\'s word list</string>
+    <string name="licences_note_vosk">Hey You, Pikachu!\'s speech</string>
+    <string name="licences_note_netplay">Play together over the internet</string>
+    <string name="licences_note_compose">with Compose</string>
+    <string name="licences_note_7z">.7z games</string>
+    <string name="licences_note_mesa">Vulkan drivers</string>
+    <string name="licences_note_malisx2">Vulkan driver for Mali</string>
+    <string name="licences_note_adrenotools">loads the driver</string>
+    <string name="licences_note_fidelityfx">Sharpening</string>
+    <string name="licences_note_librashader">RetroArch presets</string>
+    <string name="licences_note_libcxx">for librashader</string>
+    <string name="licences_note_libretro_database">game names, players</string>
+    <string name="licences_note_controllers">controllers</string>
+
+    <!-- Send reports (Settings › About) and the question over the library -->
+    <string name="reports_whats_sent_title">What\'s sent</string>
+    <!-- What's sent, in three parts: the middle line is only in testing builds. Keep the two spaces and • before each item. -->
+    <string name="reports_whats_sent_1">"This device\n  • Maker, model, chip, GPU and its driver, Android version\n  • Screen size and density\n  • Joey64 and core version\n\nEach game you play\n  • The game\'s ID (its ROM\'s MD5) and header code\n  • Renderer, resolution and the settings you changed\n  • Minutes played and average speed\n  • How it ended: you quit, it crashed or stopped responding, or Android closed it\n  • Whether it started, and how long its first picture took\n  • Stutter (slow frames), audio crackles, and input delay\n  • How hot the device got, and its performance, fan and battery saver modes\n  • CPU core and graphics timing used, screen refresh rate, how many cheats were on, and whether it started from a save state\n\nNetplay games\n  • Whether you hosted or joined, how many players, input delay, ping, how often and how long the game waited, whether the games went out of step, players who left, and how the room ended. No names, room codes or addresses\n\nProblems\n  • For a game that crashed, froze, was closed by Android or stuttered, and for netplay games: Joey64\'s whole log for that play (up to about 4 MB), with folders, names and outside addresses taken out\n"</string>
+    <string name="reports_whats_sent_testing">"  • This test build sends that log for every game\n"</string>
+    <string name="reports_whats_sent_2">"\nImports\n  • Each copy from M64Plus FZ or RetroArch: which app, how its folder is laid out, how many games, saves and save states it found, and how many were copied, kept or failed. No file or folder names\n\nLibrary\n  • Each time Joey64 looks through your ROM folders: how many folders, files and games it found, and what kind of file each one it left out is (a .rar, a zip named like a ROM). No file or folder names\n\nBox art\n  • Games with no cover, or whose cover you changed: the game\'s ID and file name\n\nCrashes\n  • Where it happened and the first lines of the error, or for a crash in the emulator, the code it was running (library names only)\n\nNever sent: your name, accounts or RetroAchievements sign-in, folders, ROMs, saves, location. The server sees your IP address to stop floods. It keeps only a scrambled part of it, for one day."</string>
+    <string name="reports_title">Send reports</string>
+    <string name="reports_subtitle">Helps find the best driver and settings for each device, the games that need box art, and crashes to fix.</string>
+    <string name="reports_off_detail">Joey64 sends nothing.</string>
+    <string name="reports_on_detail">At most once a day, when the library opens</string>
+    <string name="reports_send_now">Send now</string>
+    <string name="reports_sending">Sending…</string>
+    <string name="reports_turn_on_first">Turn reports on first.</string>
+    <!-- %1$s a day or date and time ("today, 9:12 pm"). -->
+    <string name="reports_last_sent">Last sent %1$s</string>
+    <string name="reports_nothing_sent_yet">Nothing sent yet</string>
+    <string name="reports_rest_tomorrow">The rest go tomorrow.</string>
+    <string name="reports_try_in_a_minute">Try again in a minute.</string>
+    <string name="reports_sent">Sent</string>
+    <string name="reports_nothing_to_send">Nothing to send</string>
+    <string name="reports_no_internet">Couldn\'t send, no internet</string>
+    <string name="reports_day_limit">Sent enough for today</string>
+    <string name="reports_too_often">Sending too often</string>
+    <string name="reports_already_sending">Already sending</string>
+    <string name="reports_report_id">Report ID</string>
+    <string name="reports_new_id_made">New ID made</string>
+    <string name="reports_reset_value">"Reset  ›"</string>
+    <string name="reports_id_detail">A random number, not tied to you or this device</string>
+    <string name="reports_ask_title">Help make Joey64 better?</string>
+    <string name="reports_ask_text">Send reports on how games run on this device, games without box art, and crashes? Nothing about you, and you can turn it off any time in Settings › About.</string>
+    <string name="reports_no_thanks">No thanks</string>
+
+    <!-- "<What> for" (a page's games with their own settings) and Pick a game -->
+    <!-- %1$s what the settings are: "audio", "touch controls". -->
+    <string name="games_for_remove_title">Remove the game\'s %1$s settings?</string>
+    <!-- %2$s the game, %1$d its changes. -->
+    <plurals name="games_for_remove_note">
+        <item quantity="one">%2$s\'s %1$d change goes, and it uses global again.</item>
+        <item quantity="other">%2$s\'s %1$d changes go, and it uses global again.</item>
+    </plurals>
+    <string name="games_for_keep">Keep them</string>
+    <string name="games_for_remove">Remove</string>
+    <string name="games_for_global">Global</string>
+    <string name="games_for_global_detail">Every game without its own</string>
+    <plurals name="games_for_changes">
+        <item quantity="one">%1$d change</item>
+        <item quantity="other">%1$d changes</item>
+    </plurals>
+    <string name="games_for_pick_game">Pick a game</string>
+    <string name="games_for_cant_read">%1$s: its ROMs folder can\'t be reached.</string>
+    <string name="games_for_reading">Reading the library</string>
+    <string name="games_for_no_games">The library has no games yet.</string>
 
 </resources>

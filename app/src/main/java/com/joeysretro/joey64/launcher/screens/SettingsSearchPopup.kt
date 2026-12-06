@@ -25,6 +25,10 @@ import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.PopupRows
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.rememberWords
 
 /**
  * Search settings (approved setsearch mockup 2026-12-06, screens 2-4): Y on a Settings tab opens it typing at once.
@@ -53,17 +57,19 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, onPick:
             com.joeysretro.joey64.audio.AudioSettings.resolve(s.all(), gameSave?.let { s.game(it) }) }
         Triple(video, emu, audio)
     }
-    val hits = remember(query) { SettingsSearch.search(query, gameOnly = gameSave != null) }
+    val words = rememberWords()
+    val rows = remember(words) { SettingsSearch.rows(words) }
+    val hits = remember(query, rows) { SettingsSearch.search(query, rows, gameOnly = gameSave != null) }
     if (hits.isEmpty() && onResult) onResult = false
-    val hints = if (onResult) listOf(Hint("A", "Go there"), Hint("Y", "Edit search"), Hint("B", "Close"))
-        else listOf(Hint("A", "Type"), Hint("▼", "Results"), Hint("B", "Close"))
+    val hints = if (onResult) listOf(Hint("A", stringResource(R.string.hint_go_there)), Hint("Y", stringResource(R.string.hint_edit_search)), Hint("B", stringResource(R.string.hint_close)))
+        else listOf(Hint("A", stringResource(R.string.hint_type)), Hint("▼", stringResource(R.string.hint_results)), Hint("B", stringResource(R.string.hint_close)))
     val c = JoeyTheme.colors
     JoeyDialog(onDismiss = onDismiss, hints = hints, width = 560.dp, atTop = true,
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_Y && onResult) { onResult = false; edit++ } }) {
         Column {
-            PopupTitle("Search settings")
+            PopupTitle(stringResource(R.string.settings_search_title))
             key(edit) {
-                ControllerTextField(query, { query = it }, "Setting name",
+                ControllerTextField(query, { query = it }, stringResource(R.string.settings_search_field),
                     Modifier.focusRequester(field).onFocusChanged { if (it.hasFocus) onResult = false }
                         .focusProperties { if (hits.isNotEmpty()) down = firstResult }
                         .padding(horizontal = JoeyTheme.spacing.rowPadH),
@@ -71,15 +77,15 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, onPick:
                     onDone = { hits.isNotEmpty() && runCatching { firstResult.requestFocus() }.isSuccess })
             }
             if (query.isNotBlank()) {
-                Text(if (hits.isEmpty()) "No settings match" else if (hits.size == 1) "1 setting" else "${hits.size} settings",
+                Text(if (hits.isEmpty()) stringResource(R.string.settings_search_no_match) else pluralStringResource(R.plurals.settings_search_count, hits.size, hits.size),
                     style = JoeyTheme.type.small, color = c.textDim,
                     modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH + 4.dp).padding(top = 8.dp, bottom = 2.dp))
             }
             if (hits.isNotEmpty()) PopupRows {
                 hits.forEachIndexed { i, h ->
-                    val place = SettingsSearch.place(h.row)
-                    val detail = if (h.choice != null) "$place · choice ${h.choice}" else place
-                    val detailMatch = h.choiceMatch?.let { r -> val at = detail.length - h.choice!!.length; (r.first + at)..(r.last + at) }
+                    val place = SettingsSearch.place(words, h.row)
+                    val detail = if (h.choice != null) words.get(R.string.settings_search_choice_detail, place, h.choice) else place
+                    val detailMatch = h.choiceMatch?.let { r -> val at = detail.lastIndexOf(h.choice!!); (r.first + at)..(r.last + at) }
                     JoeyRow(h.row.label,
                         (if (i == 0) Modifier.focusRequester(firstResult).focusProperties { up = field } else Modifier),
                         value = SettingsSearch.value(h.row, values.first, values.second, values.third),

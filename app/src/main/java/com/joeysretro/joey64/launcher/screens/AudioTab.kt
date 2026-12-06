@@ -34,6 +34,10 @@ import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.controls.Control
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
+import com.joeysretro.joey64.launcher.text.rememberWords
+import androidx.compose.ui.res.stringResource
 
 /**
  * Settings › Audio (approved mockup, 2026-11-07: scratchpad build_audio.py). Left, Sound: Volume
@@ -46,6 +50,7 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
              /** Game settings' changed row to open at. */
              start: AudioKey? = null) {
     val context = LocalContext.current
+    val words = rememberWords()
     val store = remember { AudioStore(context) }
     var version by remember { mutableIntStateOf(0) }
     @Suppress("UNUSED_EXPRESSION") version
@@ -76,18 +81,20 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     LaunchedEffect(target) {
         onControl { ctl -> if (ctl == Control.Search) onY() else false }
     }
-    val y = Hint("Y", if (target == null) "Reset to default" else "Use global")
+    val y = Hint("Y", if (target == null) stringResource(R.string.hint_reset_to_default) else stringResource(R.string.hint_use_global))
+    val hBack = stringResource(R.string.hint_back)
+    val hChange = stringResource(R.string.hint_change)
     val hints = when {
-        fixed(focused) -> listOf(Hint("B", "Back"))
-        focused == AudioKey.Volume -> listOf(Hint("◀▶", "Change"), y, Hint("B", "Back"))
-        else -> listOf(Hint("A", "Change"), y, Hint("B", "Back"))
+        fixed(focused) -> listOf(Hint("B", hBack))
+        focused == AudioKey.Volume -> listOf(Hint("◀▶", hChange), y, Hint("B", hBack))
+        else -> listOf(Hint("A", hChange), y, Hint("B", hBack))
     }
     // One list with the panel beside it (approved 2026-11-11): the focused row's help and choices.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
-    val (title, text) = describe(focused)
+    val (title, text) = describe(words, focused)
     val help = when {
-        dot(focused) -> "Changed for this game. Global is ${AudioChoices.label(focused, AudioSettings.resolve(all, null)[focused])}."
-        fixed(focused) -> "The same for every game. Change it in global."
+        dot(focused) -> words.get(R.string.audio_changed_for_game, AudioChoices.label(focused, AudioSettings.resolve(all, null)[focused]))
+        fixed(focused) -> words.get(R.string.audio_same_for_every_game)
         else -> text
     }
     val fk = focused
@@ -104,16 +111,16 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 dot = dot(k), experimental = AudioChoices.of(k).any { it.value == a[k] && it.experimental },
                 onFocused = { if (it) focused = k }) { if (!panel.enter()) popup = k }
         run {
-            SectionLabel("Sound")
-            StepRow("Volume", "${a.volume}%", AudioChoices.volumeSteps, a.volume, volumeFocused, first = start == null || start == AudioKey.Volume,
+            SectionLabel(stringResource(R.string.audio_section_sound))
+            StepRow(stringResource(R.string.audio_row_volume), stringResource(R.string.audio_percent, a.volume), AudioChoices.volumeSteps, a.volume, volumeFocused, first = start == null || start == AudioKey.Volume,
                 dot = dot(AudioKey.Volume), onFocused = { volumeFocused = it; if (it) focused = AudioKey.Volume }) { set(AudioKey.Volume, it.toString()) }
-            row(AudioKey.Mute, "Mute")
-            row(AudioKey.Mono, "Mono")
-            row(AudioKey.Apps, "Play alongside other apps")
-            SectionLabel("Fast-forward")
-            row(AudioKey.FfSound, "Fast-forward sound")
-            SectionLabel("Advanced")
-            row(AudioKey.Latency, "Latency")
+            row(AudioKey.Mute, stringResource(R.string.audio_row_mute))
+            row(AudioKey.Mono, stringResource(R.string.audio_row_mono))
+            row(AudioKey.Apps, stringResource(R.string.audio_row_apps))
+            SectionLabel(stringResource(R.string.audio_section_fast_forward))
+            row(AudioKey.FfSound, stringResource(R.string.audio_row_ff_sound))
+            SectionLabel(stringResource(R.string.audio_section_advanced))
+            row(AudioKey.Latency, stringResource(R.string.audio_row_latency))
         }
     }
 
@@ -122,27 +129,31 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     }
 }
 
-private fun describe(k: AudioKey): Pair<String, String> = when (k) {
-    AudioKey.Volume -> "Volume" to "How loud the game is, on top of the device's own volume."
-    AudioKey.Mute -> "Mute" to "No sound. The game still runs at its own speed."
-    AudioKey.Mono -> "Mono" to "The same sound from both sides, for one earbud or a mono speaker."
-    AudioKey.Apps -> "Play alongside other apps" to "Keep music from other apps playing during a game. Applies when the game next starts."
-    AudioKey.FfSound -> "Fast-forward sound" to "What you hear while the game runs faster."
-    AudioKey.Latency -> "Latency" to "How far the sound runs behind the picture. Low is experimental. Applies when the game next starts."
-}
+private fun describe(words: Words, k: AudioKey): Pair<String, String> = title(words, k) to words.get(when (k) {
+    AudioKey.Volume -> R.string.audio_volume_help
+    AudioKey.Mute -> R.string.audio_mute_help
+    AudioKey.Mono -> R.string.audio_mono_help
+    AudioKey.Apps -> R.string.audio_apps_help
+    AudioKey.FfSound -> R.string.audio_ff_sound_help
+    AudioKey.Latency -> R.string.audio_latency_help
+})
 
-private fun title(k: AudioKey) = when (k) {
-    AudioKey.Apps -> "Play alongside other apps"
-    AudioKey.FfSound -> "Fast-forward sound"
-    else -> k.name
-}
+private fun title(words: Words, k: AudioKey) = words.get(when (k) {
+    AudioKey.Volume -> R.string.audio_row_volume
+    AudioKey.Mute -> R.string.audio_row_mute
+    AudioKey.Mono -> R.string.audio_row_mono
+    AudioKey.Apps -> R.string.audio_row_apps
+    AudioKey.FfSound -> R.string.audio_row_ff_sound
+    AudioKey.Latency -> R.string.audio_row_latency
+})
 
 /** The approved small popup (as Video's): a title and the choices with their lines, the tick on the one in use. */
 @Composable
 private fun AudioChoicePopup(k: AudioKey, current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
+    val words = rememberWords()
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column {
-            PopupTitle(title(k), describe(k).second) // the row's description (review sheet L9)
+            PopupTitle(title(words, k), describe(words, k).second) // the row's description (review sheet L9)
             PopupRows { for (ch in AudioChoices.of(k)) {
                 val on = ch.value == current
                 JoeyRow(ch.label, Modifier.initialFocus(on), detail = ch.detail, experimental = ch.experimental,

@@ -9,6 +9,9 @@ import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
+import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
 
 /**
  * Start: Reset tab (approved whole-tab reset mockup B, Joey 2026-11-07: scratchpad build_reset.py).
@@ -18,7 +21,7 @@ import com.joeysretro.joey64.launcher.components.initialFocus
  */
 @Composable
 internal fun ResetTabPopup(title: String, note: String, keep: String, reset: String, onDismiss: () -> Unit, onReset: () -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column {
             PopupTitle(title, note)
             JoeyRow(keep, Modifier.initialFocus(true)) { onDismiss() }
@@ -30,21 +33,21 @@ internal fun ResetTabPopup(title: String, note: String, keep: String, reset: Str
 /** A game with nothing of its own on this tab: nothing to reset, so only OK. */
 @Composable
 internal fun NothingToResetPopup(title: String, note: String, onDismiss: () -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column {
             PopupTitle(title, note)
-            JoeyRow("OK", Modifier.initialFocus(true)) { onDismiss() }
+            JoeyRow(stringResource(R.string.common_ok), Modifier.initialFocus(true)) { onDismiss() }
         }
     }
 }
 
 /** The hints with "Start Reset tab" before L/R (the mockup's place), or before the last one (Back). */
-internal fun withResetHint(hints: List<Hint>): List<Hint> {
-    val start = Hint("Start", "Reset tab")
+internal fun withResetHint(words: Words, hints: List<Hint>): List<Hint> {
+    val start = Hint("Start", words.get(R.string.hint_reset_tab))
     if (start in hints || hints.isEmpty()) return hints
     val at = hints.indexOfFirst { it.key == "L/R" }.takeIf { it >= 0 } ?: hints.lastIndex
     return hints.take(at) + start + hints.drop(at)
 }
 
 /** "Its 2 changes [where] go" / "Its 1 change [where] goes": a game's changes, counted as the chip's list counts them. */
-internal fun changesGo(n: Int, where: String) = if (n == 1) "Its 1 change $where goes" else "Its $n changes $where go"
+internal fun changesGo(words: Words, n: Int, where: String) = words.plural(R.plurals.reset_changes_go, n, n, where)

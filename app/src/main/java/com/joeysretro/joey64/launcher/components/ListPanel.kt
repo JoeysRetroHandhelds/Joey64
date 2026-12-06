@@ -206,12 +206,17 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
         .onFocusChanged { state.listFocused = it.hasFocus }
         .onSizeChanged { state.viewport = it.height }
     state.rowSteps = hints.any { it.key == "◀▶" }
-    LaunchedEffect(inside, hints, wide, info.pickable, state.focusedChoice, info.insideHints, info.enterLabel, state.overflows) {
+    val hScroll = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_scroll)
+    val hToList = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_back_to_the_list)
+    val hBack = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_back)
+    val hPick = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_pick)
+    val hMore = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_more)
+    LaunchedEffect(inside, hints, wide, info.pickable, state.focusedChoice, info.insideHints, info.enterLabel, state.overflows, hToList) {
         onHints(when {
-            inside && !info.pickable -> listOf(Hint("▲▼", "Scroll"), Hint("◀", "Back to the list"), Hint("B", "Back"))
-            inside -> info.insideHints?.invoke(state.focusedChoice) ?: listOf(Hint("A", "Pick"), Hint("◀", "Back to the list"), Hint("B", "Back"))
+            inside && !info.pickable -> listOf(Hint("▲▼", hScroll), Hint("◀", hToList), Hint("B", hBack))
+            inside -> info.insideHints?.invoke(state.focusedChoice) ?: listOf(Hint("A", hPick), Hint("◀", hToList), Hint("B", hBack))
             wide && info.pickable && hints.none { it.key == "◀▶" } -> hints.take(1) + Hint("▶", info.enterLabel) + hints.drop(1)
-            state.canRead -> (if (hints.firstOrNull()?.key == "A") 1 else 0).let { at -> hints.take(at) + Hint("▶", "More") + hints.drop(at) }
+            state.canRead -> (if (hints.firstOrNull()?.key == "A") 1 else 0).let { at -> hints.take(at) + Hint("▶", hMore) + hints.drop(at) }
             else -> hints
         })
     }
