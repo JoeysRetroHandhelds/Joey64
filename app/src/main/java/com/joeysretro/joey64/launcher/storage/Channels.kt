@@ -15,3 +15,11 @@ inline fun <T> ContentResolver.withChannel(uri: Uri, block: (SeekableByteChannel
     val pfd = openFileDescriptor(uri, "r") ?: throw IOException("no file for $uri")
     return pfd.use { FileInputStream(it.fileDescriptor).channel.use(block) }
 }
+
+/**
+ * The file at [uri] as a seekable channel the caller closes (closing it closes the descriptor), for a zip read with
+ * Commons' ZipFile (ArchiveReader.firstInZipCompat). Null when the provider gives no descriptor; a pipe's gives a
+ * channel that can't seek, and the zip is then read from a stream.
+ */
+fun ContentResolver.openChannel(uri: Uri): SeekableByteChannel? =
+    openFileDescriptor(uri, "r")?.let { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).channel }

@@ -6,6 +6,7 @@ import kotlinx.coroutines.Job
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import com.joeysretro.joey64.launcher.storage.withChannel
+import com.joeysretro.joey64.launcher.storage.openChannel
 import com.joeysretro.joey64.JLog
 import android.content.Context
 import android.net.Uri
@@ -203,12 +204,15 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
      * Deflate64 and the like). When that fails too, [ArchiveReader.ZipUnreadable] goes up: the scan counts the file as
      * failed, so it is read again at the next scan instead of being kept as not a ROM for good (2026-12-05).
      */
-    private fun <T> zipOrCompat(f: FoundRom, first: () -> T, again: (java.io.InputStream) -> T): T = try {
+    private fun <T> zipOrCompat(f: FoundRom, first: () -> T,
+                                again: (() -> java.nio.channels.SeekableByteChannel?, () -> java.io.InputStream?) -> T): T = try {
         first()
     } catch (e: ArchiveReader.ZipUnreadable) {
         JLog.w(TAG, "${f.name}: java.util.zip can't read it (${e.reason}), trying Commons Compress")
-        val input = context.contentResolver.openInputStream(f.uri.toUri()) ?: throw e
-        input.buffered(256 * 1024).use(again).also { JLog.i(TAG, "${f.name}: read by Commons Compress") }
+        val uri = f.uri.toUri()
+        // Through the file's descriptor (Commons' ZipFile, nothing held in memory), else a stream (0.2.13 audit S1)
+        again({ context.contentResolver.openChannel(uri) }, { context.contentResolver.openInputStream(uri) })
+            .also { JLog.i(TAG, "${f.name}: read by Commons Compress") }
     }
 
     /** Null = not an N64 ROM (recorded so it isn't read again). Throws when the file can't be opened or read. */

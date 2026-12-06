@@ -2,6 +2,7 @@ package com.joeysretro.joey64
 
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import com.joeysretro.joey64.launcher.storage.openChannel
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -2084,7 +2085,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 ?: run { JLog.e(TAG, "ROM $name not found in roms/"); return null }
             if (!RomFiles.isArchive(rom.inputStream().use { i -> ByteArray(4).also { i.read(it) } }))
                 return rom.absolutePath to saveName(rom.name)
-            val inner = RomFiles.extract({ rom.inputStream() }, romCache)
+            val inner = RomFiles.extract(rom, romCache)
                 ?: run { JLog.e(TAG, "No N64 ROM in $name"); return null }
             JLog.i(TAG, "ROM $inner from archive $name")
             return placeDisk(inner, saveName(rom.name)) to saveName(rom.name)
@@ -2117,10 +2118,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val out = File(cacheDir, "dd-cart.rom")
         val given = launcherString(EXTRA_DD_CART)
         val inner = when {
-            given != null -> try { RomFiles.extract({ contentResolver.openInputStream(Uri.parse(given)) }, out) } catch (e: Exception) { JLog.e(TAG, "64DD cartridge $given: $e"); null }
+            given != null -> try { Uri.parse(given).let { u -> RomFiles.extract({ contentResolver.openInputStream(u) }, out) { contentResolver.openChannel(u) } } } catch (e: Exception) { JLog.e(TAG, "64DD cartridge $given: $e"); null }
             else -> devString("ddcart")?.let { name ->
                 listOfNotNull(getExternalFilesDir(null), filesDir).map { File(it, "roms/$name") }.firstOrNull { it.exists() }
-                    ?.let { f -> RomFiles.extract({ f.inputStream() }, out) }
+                    ?.let { f -> RomFiles.extract(f, out) }
             }
         } ?: return null
         JLog.i(TAG, "64DD cartridge ${inner.ifEmpty { given ?: "" }}")
@@ -2174,7 +2175,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * ROM, or null when it holds no N64 ROM.
      */
     private fun copyToCache(uri: Uri, name: String?): String? =
-        try { RomFiles.extract({ contentResolver.openInputStream(uri) }, romCache, name) }
+        try { RomFiles.extract({ contentResolver.openInputStream(uri) }, romCache, name) { contentResolver.openChannel(uri) } }
         catch (e: Exception) { JLog.e(TAG, "ROM $uri can't be read: ${e.javaClass.simpleName}: ${e.message?.take(120)}"); null }
 
     /** What [prepareGame] got ready off the main thread: the ROM, its save name, a 64DD disk's cartridge, Settings › Saves. */

@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.launcher.library
 
 import com.joeysretro.joey64.launcher.storage.withChannel
+import com.joeysretro.joey64.launcher.storage.openChannel
 import com.joeysretro.joey64.JLog
 import android.content.Context
 import android.content.Intent
@@ -137,8 +138,10 @@ class GameLauncher(private val context: Context, private val db: LibraryDb) {
                 // Deflate64 and the like (the scan reads them the same way, LibraryScanner.zipOrCompat): open it again
                 JLog.w(TAG, "${f.name}: java.util.zip can't read it ($e), unpacking with Commons Compress")
                 dir.listFiles()?.filter { it.name.endsWith(PART) }?.forEach { it.delete() }   // a cut-off unpack
-                out = context.contentResolver.openInputStream(f.uri.toUri())?.buffered(256 * 1024)?.use { s ->
-                    ArchiveReader.firstInZipCompat(s) { name, input -> unpackEntry(name, input, dir, f) }
+                // Through the file's descriptor when it has one: nothing held in memory (0.2.13 audit S1)
+                val uri = f.uri.toUri()
+                out = ArchiveReader.firstInZipCompat({ context.contentResolver.openChannel(uri) }, { context.contentResolver.openInputStream(uri) }) { name, input ->
+                    unpackEntry(name, input, dir, f)
                 }
             }
             out
