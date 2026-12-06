@@ -246,7 +246,10 @@ private fun DetailsBody(game: LibraryGame, d: GameDetails, model: LibraryModel, 
     // Box art beside the rows; on a narrow screen (portrait) above them, so the rows keep the whole width (portrait
     // check 2026-12-05 on the PC emulator: beside the art every value was cut, "Last pl... Tod...").
     BoxWithConstraints(Modifier.padding(horizontal = 10.dp).padding(top = 4.dp, bottom = 8.dp)) {
-    val stacked = maxWidth < 190.dp + 18.dp + 280.dp
+    // Only on a portrait screen: on a short landscape one (4:3 at a high density) the art above pushed Size and RA
+    // hash out of the popup, which doesn't scroll; beside it they all show, a long value cut at worst.
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    val stacked = conf.screenHeightDp > conf.screenWidthDp && maxWidth < 190.dp + 18.dp + 280.dp
     val art: @Composable () -> Unit = {
         val (source, focused) = rememberFocusState()
         val shape = RoundedCornerShape(5.dp)
