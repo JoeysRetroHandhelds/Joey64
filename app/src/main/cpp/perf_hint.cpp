@@ -20,6 +20,7 @@ struct Api {
     int (*reportActual)(APerformanceHintSession*, int64_t);
     void (*closeSession)(APerformanceHintSession*);
     int (*updateTarget)(APerformanceHintSession*, int64_t);
+    int (*setPreferPowerEfficiency)(APerformanceHintSession*, bool); // API 35
 
     bool load() {
         void* lib = dlopen("libandroid.so", RTLD_NOW);
@@ -29,6 +30,7 @@ struct Api {
         reportActual = (decltype(reportActual))dlsym(lib, "APerformanceHint_reportActualWorkDuration");
         closeSession = (decltype(closeSession))dlsym(lib, "APerformanceHint_closeSession");
         updateTarget = (decltype(updateTarget))dlsym(lib, "APerformanceHint_updateTargetWorkDuration");
+        setPreferPowerEfficiency = (decltype(setPreferPowerEfficiency))dlsym(lib, "APerformanceHint_setPreferPowerEfficiency");
         return getManager && createSession && reportActual && closeSession;
     }
 };
@@ -50,17 +52,35 @@ PerfHint::~PerfHint() {
     if (session_) api()->closeSession(session_);
 }
 
-void PerfHint::reportFrame() {
-    if (failed_) return;
+bool PerfHint::ensureSession() {
+    if (failed_) return false;
     if (!session_) {
         const Api* a = api();
         APerformanceHintManager* m = a ? a->getManager() : nullptr;
         const int32_t tid = gettid();
         if (!targetNs_) targetNs_ = kTargetNs;
         session_ = m ? a->createSession(m, &tid, 1, targetNs_) : nullptr;
-        if (!session_) { LOGI("performance hint: not available"); failed_ = true; return; }
+        if (!session_) { LOGI("performance hint: not available"); failed_ = true; return false; }
         LOGI("performance hint: session for thread %d, target %lld us", tid, (long long)(targetNs_ / 1000));
     }
+    return true;
+}
+
+void PerfHint::reportWorkNs(int64_t ns) {
+    if (!ensureSession() || ns <= 0) return;
+    api()->reportActual(session_, ns);
+}
+
+void PerfHint::preferPowerEfficiency() {
+    if (!ensureSession()) return;
+    const Api* a = api();
+    if (!a->setPreferPowerEfficiency) { LOGI("performance hint: no power-efficiency preference before Android 15"); return; }
+    const int r = a->setPreferPowerEfficiency(session_, true);
+    LOGI("performance hint: prefer power efficiency %s (%d)", r == 0 ? "on" : "refused", r);
+}
+
+void PerfHint::reportFrame() {
+    if (!ensureSession()) return;
     const int64_t now = threadCpuNs();
     if (lastCpuNs_ >= 0 && now > lastCpuNs_) api()->reportActual(session_, now - lastCpuNs_);
     lastCpuNs_ = now;

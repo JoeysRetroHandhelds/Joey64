@@ -13,6 +13,12 @@ public:
     ~PerfHint();
     // Once per frame, always from the same thread; the session is created on the first call.
     void reportFrame();
+    // DEV (N64_PERF_HINT_WALL=1, azahar-rf deep dive idea 3): report this frame's work as wall time (acquire,
+    // emulation and present, pacing sleep left out), what ADPF takes as the actual duration, instead of CPU time.
+    void reportWorkNs(int64_t ns);
+    // DEV (N64_PERF_HINT_POWER=1, deep dive idea 4): ask for power efficiency over speed (Android 15+). Once, after
+    // the session exists; logs whether the device has the call.
+    void preferPowerEfficiency();
     // EXPERIMENT (N64_PERF_HINT=2, WatermelonDS): put these threads (the core's workers) in the same session as
     // the emulation thread. Call from the emulation thread after the session exists.
     void addThreads(const std::vector<int32_t>& tids);
@@ -24,4 +30,5 @@ private:
     bool failed_ = false;
     int64_t lastCpuNs_ = -1;
     int64_t targetNs_ = 0;
+    bool ensureSession();
 };

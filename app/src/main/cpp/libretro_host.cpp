@@ -627,7 +627,9 @@ int g_slowListCount = 0;
 // (it runs at another resolution), read as totals by workTotals; the app takes the differences over stretches of play.
 std::atomic<double> g_workSum{0};
 std::atomic<uint32_t> g_workFrames{0};
+static double g_lastFrameWorkMs = 0; // the emu thread's last noteFrameTime (DEV N64_PERF_HINT_WALL)
 void noteFrameTime(double ms) {
+    g_lastFrameWorkMs = ms;
     uint32_t n = g_frameRingCount.load(std::memory_order_relaxed);
     if (!g_fastForward.load(std::memory_order_relaxed)) {
         g_workSum.store(g_workSum.load(std::memory_order_relaxed) + ms, std::memory_order_relaxed);
@@ -1714,6 +1716,14 @@ void runLoop() {
     const int64_t hintFfNs = (hintFfEnv && *hintFfEnv ? atoll(hintFfEnv) : 1000) * 1000;
     bool hintThreadsAdded = false;
     PerfHint perfHint;
+    // DEV, azahar-rf deep dive ideas 3-4 (power): N64_PERF_HINT_WALL=1 reports each frame's wall work (acquire,
+    // emulation, present; no pacing sleep) instead of the thread's CPU time; N64_PERF_HINT_TARGET=<percent> sets the
+    // capped target to that share of the game's frame (default 50 = half a 60 Hz frame, as before; the emu thread is
+    // already pinned to the fastest core, so a higher share only lets its clock run lower); N64_PERF_HINT_POWER=1
+    // asks for power efficiency (Android 15+).
+    const bool hintWall = getenv("N64_PERF_HINT_WALL") && *getenv("N64_PERF_HINT_WALL") == '1';
+    const int hintPct = getenv("N64_PERF_HINT_TARGET") ? atoi(getenv("N64_PERF_HINT_TARGET")) : 0;
+    bool hintPowerAsked = !(getenv("N64_PERF_HINT_POWER") && *getenv("N64_PERF_HINT_POWER") == '1');
     // EXPERIMENT (rewind_test.h): N64_REWIND_TEST=<frames between snapshots>.
     const int rewindEvery = getenv("N64_REWIND_TEST") ? atoi(getenv("N64_REWIND_TEST")) : 0;
     // Dev: N64_CRASH_TEST=<frames> crashes the game that many frames in, to check the crash flush: the kept copy of
@@ -2569,8 +2579,12 @@ void runLoop() {
         if (rewindEvery > 0 && g_framesRun > 60)
             rewindTest.frame(rewindEvery, [] { return core.serialize_size(); }, [](void* d, size_t n) { return core.serialize(d, n); });
         if (useHint) {
-            perfHint.setTargetNs((ff || g_bench) && hintFfNs > 0 ? hintFfNs : 1000000000LL / 60 / 2);
-            perfHint.reportFrame();
+            const int64_t capped = hintPct > 0 && hintPct <= 100 && g_av.timing.fps > 0
+                                   ? (int64_t)(1e9 / g_av.timing.fps * hintPct / 100) : 1000000000LL / 60 / 2;
+            perfHint.setTargetNs((ff || g_bench) && hintFfNs > 0 ? hintFfNs : capped);
+            if (hintWall) perfHint.reportWorkNs((int64_t)(g_lastFrameWorkMs * 1e6));
+            else perfHint.reportFrame();
+            if (!hintPowerAsked) { hintPowerAsked = true; perfHint.preferPowerEfficiency(); }
         }
         if (split && checkSplitCore()) splitIn = 30; // back on cpu 7 alone once it's up again
         if (split && --splitIn == 0) {
