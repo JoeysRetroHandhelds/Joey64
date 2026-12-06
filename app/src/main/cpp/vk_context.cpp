@@ -36,6 +36,8 @@ std::string g_driverDir, g_driverName, g_hookDir, g_tmpDir;
 void* g_sysLib = nullptr;
 void* g_customLib = nullptr;
 bool g_customFailed = false;
+// hostQueryReset from the last probe of the system [0] and the custom [1] driver: 1 yes, 0 no, -1 not probed.
+int g_hostReset[2] = {-1, -1};
 
 void* systemLibrary() {
     if (!g_sysLib) g_sysLib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
@@ -127,7 +129,13 @@ void VkContext::setCustomDriver(const char* driverDir, const char* libName, cons
     g_customLib = nullptr; g_customFailed = false; g_customGipa = nullptr;
 }
 
+int VkContext::hostQueryReset() {
+    // the library init() will use: the custom driver when it loaded and probed, else the system's
+    return g_customLib && !g_customFailed ? g_hostReset[1] : g_hostReset[0];
+}
+
 std::string VkContext::probe(bool custom) {
+    g_hostReset[custom ? 1 : 0] = -1;
     void* lib = custom ? customLibrary() : systemLibrary();
     if (!lib) return "";
     auto gipa = custom && g_customGipa ? g_customGipa : reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib, "vkGetInstanceProcAddr"));
@@ -155,6 +163,7 @@ std::string VkContext::probe(bool custom) {
         if ((r == VK_SUCCESS || r == VK_INCOMPLETE) && n && gpu) {
             VkPhysicalDeviceProperties props;
             getProps(gpu, &props);
+            g_hostReset[custom ? 1 : 0] = 0;   // until the features say otherwise below
             // parallel-RDP was written for 16-bit and 8-bit storage buffers (storageBuffer16BitAccess, storageBuffer8BitAccess);
             // since core no-storage-main the core runs without them (32-bit fallback shaders, a few % slower), so the field
             // now says whether the driver has them natively. It runs on a Vulkan 1.1 instance (the core's
@@ -165,7 +174,7 @@ std::string VkContext::probe(bool custom) {
             // and keeps a6xx at Vulkan 1.3 for it. The field: 1 both native, 0 not both (the core's fallback), -1 not asked.
             int s16 = -1;
             if (getFeatures2 && props.apiVersion >= VK_API_VERSION_1_1) {
-                bool ext8 = false;
+                bool ext8 = false, extReset = false;
                 auto enumExt = reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(gipa(inst, "vkEnumerateDeviceExtensionProperties"));
                 uint32_t ne = 0;
                 if (enumExt && enumExt(gpu, nullptr, &ne, nullptr) == VK_SUCCESS && ne) {
@@ -173,15 +182,25 @@ std::string VkContext::probe(bool custom) {
                     if (enumExt(gpu, nullptr, &ne, ext.data()) == VK_SUCCESS)
                         for (uint32_t i = 0; i < ne; i++)
                             if (!strcmp(ext[i].extensionName, VK_KHR_8BIT_STORAGE_EXTENSION_NAME)) ext8 = true;
+                            else if (!strcmp(ext[i].extensionName, VK_EXT_HOST_QUERY_RESET_EXTENSION_NAME)) extReset = true;
                 }
                 // 8-bit storage is core in Vulkan 1.2; its struct is only chained when the driver knows it
                 bool core8 = props.apiVersion >= VK_API_VERSION_1_2 && app.apiVersion >= VK_API_VERSION_1_2;
                 VkPhysicalDevice16BitStorageFeatures f16{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES};
                 VkPhysicalDevice8BitStorageFeatures f8{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_8BIT_STORAGE_FEATURES};
                 VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+                // hostQueryReset (audit 0.2.13 S4): what parallel-RDP's QueryPool needs for its timestamps (Granite takes it
+                // as the Vulkan 1.2 core feature, or through VK_EXT_host_query_reset, which the core enables when listed);
+                // the host turns N64_GPU_TIME on only where it's there (hostQueryReset()).
+                VkPhysicalDeviceHostQueryResetFeatures fReset{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_QUERY_RESET_FEATURES};
+                const bool askReset = core8 || extReset;   // core8: a 1.2 device on a 1.2 instance
                 f2.pNext = &f16;
                 if (ext8 || core8) f16.pNext = &f8;
+                if (askReset) { fReset.pNext = f2.pNext; f2.pNext = &fReset; }
                 getFeatures2(gpu, &f2);
+                g_hostReset[custom ? 1 : 0] = askReset && fReset.hostQueryReset ? 1 : 0;
+                LOGI("vulkan probe (%s): hostQueryReset %s", custom ? "custom" : "system",
+                     g_hostReset[custom ? 1 : 0] ? (core8 ? "yes (Vulkan 1.2)" : "yes (VK_EXT_host_query_reset)") : "no");
                 bool s8 = f8.storageBuffer8BitAccess;
                 // The core asks for a Vulkan 1.2 instance since core vk12 (31663e8), so Granite also takes 8-bit storage
                 // as a 1.2 core feature (PurpleVK on the Adreno 650 has it only that way, tester report 2026-11-08 19:32).

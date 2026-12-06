@@ -243,7 +243,7 @@ static unsigned (*g_rdpWaits)() = nullptr;
 // Nanoseconds the core has waited for the GPU so far (joey64_rdp_wait_ns; null on an older core), for the stats line.
 static uint64_t (*g_rdpWaitNs)() = nullptr;
 // The GPU's own time on the RDP's render passes so far (joey64_rdp_gpu_ns, counted while N64_GPU_TIME=1, which the
-// host sets for every play unless the env says 0; null on an older core). Low-end work 2026-12-05: the stats line says
+// host sets where the driver has hostQueryReset unless the env says otherwise, audit 0.2.13 S4; null on an older core). Low-end work 2026-12-05: the stats line says
 // how long the GPU took to draw a frame, so a player's log tells a GPU-bound device (Mali-G52, Adreno 610: one 24 ms
 // read-back wait a frame) from a CPU-bound one. 0 where the driver lacks hostQueryReset (Vulkan 1.1 Malis, PowerVR).
 static uint64_t (*g_rdpGpuNs)() = nullptr;
@@ -3300,9 +3300,22 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // so the screen went black but for the text (RG353P 2026-11-23, fskre-*: black in 3 of 3 runs with draws left out,
     // whole with only scanouts skipped). The core's texture rule can't see a read that isn't the RDP's.
     static const char* const kNoFrameSkipGames[] = {"NRE"};
-    // GPU time in the stats line (g_rdpGpuNs): on unless the env already says (N64_GPU_TIME=0 turns it off). The core
-    // reads it once, when parallel-RDP starts, so it is set before the game loads.
-    if (!getenv("N64_GPU_TIME")) setenv("N64_GPU_TIME", "1", 1);
+    // GPU time in the stats line (g_rdpGpuNs): on where the driver has hostQueryReset (Vulkan 1.2 core or
+    // VK_EXT_host_query_reset, from the probe), unless the env already says (N64_GPU_TIME=1 or 0 wins). Audit 0.2.13 S4:
+    // without hostQueryReset the core resets its timestamp queries inside the command buffers, a path barely run, so
+    // there (older Malis, PowerVR) it stays off and the stats line has no "GPU drew" part. The core reads it once, when
+    // parallel-RDP starts, so it is set before the game loads; one we set for an earlier game in this process is
+    // decided again.
+    {
+        static bool gpuTimeOurs = false;
+        if (gpuTimeOurs) { unsetenv("N64_GPU_TIME"); gpuTimeOurs = false; }
+        if (!getenv("N64_GPU_TIME")) {
+            const int reset = VkContext::hostQueryReset();
+            if (reset == 1) { setenv("N64_GPU_TIME", "1", 1); gpuTimeOurs = true; }
+            LOGI("GPU time: %s", reset == 1 ? "on (the driver has hostQueryReset)"
+                                 : reset == 0 ? "off (the driver has no hostQueryReset)" : "off (no Vulkan probe)");
+        }
+    }
     if (g_netplay && getenv("N64_FRAMESKIP")) { unsetenv("N64_FRAMESKIP"); LOGI("frame skip: off in a netplay room"); }
     else if (idIn(kNoFrameSkipGames) && getenv("N64_FRAMESKIP")) { unsetenv("N64_FRAMESKIP"); LOGI("frame skip: off for this game (it reads its last picture back)"); }
     else if (const char* fs = getenv("N64_FRAMESKIP"))

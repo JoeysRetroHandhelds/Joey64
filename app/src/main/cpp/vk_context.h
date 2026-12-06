@@ -30,6 +30,9 @@ public:
     // first GPU as "vendorID|apiMajor.minor|deviceName", or "" if there is none (a custom driver
     // that fails here is skipped by init, which then uses the system driver).
     static std::string probe(bool custom);
+    // Whether the driver init() will use has hostQueryReset (Vulkan 1.2 core or VK_EXT_host_query_reset), from the
+    // probes: 1 yes, 0 no, -1 not probed. parallel-RDP's GPU timestamps need it (audit 0.2.13 S4).
+    static int hostQueryReset();
 
     // Device + queue. negotiation may be null (frontend picks the device).
     bool init(const retro_hw_render_context_negotiation_interface_vulkan* negotiation);
