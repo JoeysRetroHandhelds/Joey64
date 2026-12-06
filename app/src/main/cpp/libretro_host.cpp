@@ -1545,6 +1545,7 @@ bool runStateRequest(StateRequest& req, int timeoutMs) {
 // cpu_capacity, not from the thread's affinity, which leaves out cores the phone has parked (see splitBigCores).
 static cpu_set_t g_bigCpus;
 static int g_primeCpu = -1;
+static int g_cpuCount = 0; // cores with a cpu_capacity file (pinToBigCores)
 
 // Keep the emulation thread on the big cores (capacity within 80% of the fastest): left to the
 // scheduler it starts on little cores and only migrates as load builds. M4 adds thermal fallback.
@@ -1559,6 +1560,7 @@ void pinToBigCores() {
         fclose(f);
         if (cap[n] > maxCap) maxCap = cap[n];
     }
+    g_cpuCount = n;
     if (!maxCap) return;
     cpu_set_t set; CPU_ZERO(&set);
     std::string cores;
@@ -1598,6 +1600,15 @@ bool splitBigCores() {
             for (int i = 0; i < CPU_SETSIZE; ++i) if (CPU_ISSET(i, &big)) last = i;
         }
         rest = big; CPU_CLR(last, &rest);
+        // Dev N64_PIN_REST=nonemu (ten ideas #5, 2026-12-05): the helpers (parallel-RDP's ring, timeline and pipeline
+        // threads, the DRC compile thread, the watchdog, the GPU clock keep-alive) get every core but the emulation
+        // thread's, little ones too. On a 2+6 SoC (Helio G85, RG 55G1) "the other big cores" is one core for all of them.
+        static const bool nonEmu = getenv("N64_PIN_REST") && strcmp(getenv("N64_PIN_REST"), "nonemu") == 0;
+        if (nonEmu && g_cpuCount > 1) {
+            CPU_ZERO(&rest);
+            for (int i = 0; i < g_cpuCount; ++i) if (i != last) CPU_SET(i, &rest);
+            LOGI("emu thread split: helpers on every core but cpu %d (N64_PIN_REST=nonemu)", last);
+        }
         CPU_ZERO(&one); CPU_SET(last, &one);
         if (sched_setaffinity(0, sizeof one, &one) != 0) {
             if (tries++ < 3 || tries % 60 == 0) LOGI("emu thread: cpu %d is parked (%s), trying again in 0.5 s", last, strerror(errno));
@@ -1620,7 +1631,14 @@ bool splitBigCores() {
             if (tid <= 0 || tid == self) continue;
             cpu_set_t s; CPU_ZERO(&s);
             if (sched_getaffinity(tid, sizeof s, &s) == 0 && (CPU_EQUAL(&s, &big) || CPU_EQUAL(&s, &one) || inBigOnly(s)) &&
-                sched_setaffinity(tid, sizeof rest, &rest) == 0) moved += std::to_string(tid) + " ";
+                sched_setaffinity(tid, sizeof rest, &rest) == 0) {
+                moved += std::to_string(tid) + " ";
+                // Dev N64_HELPER_NICE=<n> (ten ideas #5, 2026-12-05): the moved threads inherited the emulation thread's
+                // nice -19; at <n> (e.g. -4 or 0) the emulation thread wins any core it shares with them (RG 55G1:
+                // "waits on other threads"; AIR X: preempted 338 times in a window).
+                static const char* niceEnv = getenv("N64_HELPER_NICE");
+                if (niceEnv && *niceEnv) setpriority(PRIO_PROCESS, tid, std::clamp(atoi(niceEnv), -20, 19));
+            }
         }
         closedir(d);
     }

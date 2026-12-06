@@ -439,7 +439,14 @@ void watchdog() {
                      kActName[std::min<uint32_t>(g_emu.act.load(), ACT_N - 1)], cpuMs, s.total, s.asleep, top);
             }
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        // Dev N64_HITCH_SAMPLE_MS=<n> (ten ideas #5, 2026-12-05): sample a slow frame every n ms (1). On a weak device most
+        // frames are slow, and each sample is a SIGPROF to the emulation thread plus /proc reads on the core it shares.
+        static const int sampleMs = [] {
+            const char* e = getenv("N64_HITCH_SAMPLE_MS");
+            const int v = e ? atoi(e) : 0;
+            return v > 0 ? std::min(v, 50) : 1;
+        }();
+        std::this_thread::sleep_for(std::chrono::milliseconds(sampleMs));
     }
 }
 
