@@ -487,6 +487,21 @@ bool VkContext::createSwapchain() {
         extent_.width = (uint32_t)ANativeWindow_getWidth(window_);
         extent_.height = (uint32_t)ANativeWindow_getHeight(window_);
     }
+    // DEV N64_SWAP_SCALE=<percent> (azahar-rf deep dive idea 3, their e27e9d128): a swapchain that share of the
+    // window's size, the window's shape kept; Android's swapchain asks the compositor to scale each buffer to the window
+    // (NATIVE_WINDOW_SCALING_MODE_SCALE_TO_WINDOW), so the clear, the blit and every Look pass write fewer pixels and the
+    // display hardware (or the compositor's GPU pass: check dumpsys SurfaceFlinger) does the last scale. The picture is
+    // then scaled twice and loses its sharp edges; for power and low-end speed A/Bs only.
+    if (const char* env = getenv("N64_SWAP_SCALE")) {
+        const int pct = atoi(env);
+        if (pct >= 25 && pct < 100) {
+            const VkExtent2D full = extent_;
+            extent_.width = std::max(caps.minImageExtent.width, std::min(caps.maxImageExtent.width, (full.width * pct + 50) / 100));
+            extent_.height = std::max(caps.minImageExtent.height, std::min(caps.maxImageExtent.height, (full.height * pct + 50) / 100));
+            static bool said = false;
+            if (!said) { said = true; LOGI("vulkan: swapchain at %d%% of the window (%ux%u of %ux%u), scaled by the compositor", pct, extent_.width, extent_.height, full.width, full.height); }
+        }
+    }
 
     VkCompositeAlphaFlagBitsKHR alpha = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
     for (auto a : {VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR})
