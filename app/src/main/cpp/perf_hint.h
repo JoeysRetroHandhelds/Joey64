@@ -19,6 +19,10 @@ public:
     // DEV (N64_PERF_HINT_POWER=1, deep dive idea 4): ask for power efficiency over speed (Android 15+). Once, after
     // the session exists; logs whether the device has the call.
     void preferPowerEfficiency();
+    // DEV (N64_PERF_HINT_GPU=1 with the core's N64_GPU_TIME=1, deep dive idea 2): this frame's wall work, the thread's
+    // CPU time since the last call and the GPU time the core counted, through reportActualWorkDuration2 (Android 15+);
+    // without it, the wall work alone. Logs once which it used.
+    void reportFrameWithGpu(int64_t totalNs, int64_t gpuNs);
     // EXPERIMENT (N64_PERF_HINT=2, WatermelonDS): put these threads (the core's workers) in the same session as
     // the emulation thread. Call from the emulation thread after the session exists.
     void addThreads(const std::vector<int32_t>& tids);

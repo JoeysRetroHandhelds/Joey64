@@ -1724,6 +1724,12 @@ void runLoop() {
     const bool hintWall = getenv("N64_PERF_HINT_WALL") && *getenv("N64_PERF_HINT_WALL") == '1';
     const int hintPct = getenv("N64_PERF_HINT_TARGET") ? atoi(getenv("N64_PERF_HINT_TARGET")) : 0;
     bool hintPowerAsked = !(getenv("N64_PERF_HINT_POWER") && *getenv("N64_PERF_HINT_POWER") == '1');
+    // DEV N64_PERF_HINT_GPU=1 (deep dive idea 2): each frame's wall work with its CPU and GPU parts; the GPU part is
+    // the core's joey64_rdp_gpu_ns (render passes, read 2-3 frames late), which counts only with N64_GPU_TIME=1.
+    const bool hintGpu = getenv("N64_PERF_HINT_GPU") && *getenv("N64_PERF_HINT_GPU") == '1';
+    uint64_t (*rdpGpuNs)() = hintGpu && core.handle ? reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_gpu_ns")) : nullptr;
+    if (hintGpu) LOGI("performance hint: GPU time %s", rdpGpuNs ? "from the core" : "missing (older core)");
+    uint64_t hintGpuBefore = rdpGpuNs ? rdpGpuNs() : 0;
     // EXPERIMENT (rewind_test.h): N64_REWIND_TEST=<frames between snapshots>.
     const int rewindEvery = getenv("N64_REWIND_TEST") ? atoi(getenv("N64_REWIND_TEST")) : 0;
     // Dev: N64_CRASH_TEST=<frames> crashes the game that many frames in, to check the crash flush: the kept copy of
@@ -2582,7 +2588,11 @@ void runLoop() {
             const int64_t capped = hintPct > 0 && hintPct <= 100 && g_av.timing.fps > 0
                                    ? (int64_t)(1e9 / g_av.timing.fps * hintPct / 100) : 1000000000LL / 60 / 2;
             perfHint.setTargetNs((ff || g_bench) && hintFfNs > 0 ? hintFfNs : capped);
-            if (hintWall) perfHint.reportWorkNs((int64_t)(g_lastFrameWorkMs * 1e6));
+            if (hintGpu) {
+                const uint64_t g = rdpGpuNs ? rdpGpuNs() : 0;
+                perfHint.reportFrameWithGpu((int64_t)(g_lastFrameWorkMs * 1e6), (int64_t)(g >= hintGpuBefore ? g - hintGpuBefore : 0));
+                hintGpuBefore = g;
+            } else if (hintWall) perfHint.reportWorkNs((int64_t)(g_lastFrameWorkMs * 1e6));
             else perfHint.reportFrame();
             if (!hintPowerAsked) { hintPowerAsked = true; perfHint.preferPowerEfficiency(); }
         }
