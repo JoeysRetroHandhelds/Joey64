@@ -2249,7 +2249,7 @@
     <!-- What the game gets: %1$d across, %2$d up, each out of 80. -->
     <string name="stickfeel_preview_n64">N64 stick %1$d, %2$d of 80</string>
     <!-- The preview's key; keep the two spaces between the parts. -->
-    <string name="stickfeel_preview_key">○ your stick  ● what the game gets</string>
+    <string name="stickfeel_preview_key">"○ your stick  ● what the game gets"</string>
 
     <!-- View controller (the controller drawing). %1$d the player, %2$s the controller. -->
     <string name="diagram_title">Player %1$d · %2$s</string>
