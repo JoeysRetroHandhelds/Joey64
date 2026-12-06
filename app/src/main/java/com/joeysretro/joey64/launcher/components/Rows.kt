@@ -84,6 +84,9 @@ fun JoeyRow(
     onFocused: ((Boolean) -> Unit)? = null,
     leading: (@Composable RowScope.(focused: Boolean) -> Unit)? = null,
     trailing: (@Composable RowScope.(focused: Boolean) -> Unit)? = null,
+    /** The part of [label] / [detail] lit in the value's colour: the words a search matched (setsearch mockup). */
+    labelMatch: IntRange? = null,
+    detailMatch: IntRange? = null,
     onClick: () -> Unit = {},
 ) {
     val c = JoeyTheme.colors
@@ -99,11 +102,25 @@ fun JoeyRow(
     // In a ListPanel's list: ◀ / B from the panel come back to this row.
     val panel = LocalListPanel.current
     if (panel != null && focused) androidx.compose.runtime.SideEffect { panel.lastRow = self }
+    // Settings search (approved setsearch mockup screen 5): the row it went to takes focus after the tab's own landing
+    // (two frames), then is lit for a second.
+    val seek = LocalRowSeek.current
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    if (panel != null && seek != null && seek.label == label) androidx.compose.runtime.LaunchedEffect(seek, label) {
+        androidx.compose.runtime.withFrameNanos { }
+        androidx.compose.runtime.withFrameNanos { }
+        // A result picked with a tap leaves the window in touch mode, where the row couldn't take focus (RG477M
+        // 2026-12-06: the tab opened with nothing focused); leave touch mode first, as a key press would.
+        if (hostView.isInTouchMode) hostView.requestFocusFromTouch()
+        if (runCatching { self.requestFocus() }.isSuccess) { seek.label = null; seek.lit = label }
+    }
+    val lit = panel != null && seek != null && seek.lit == label
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(if (sideways) Modifier else Modifier.focusProperties { left = FocusRequester.Cancel; right = FocusRequester.Cancel })
             .focusRequester(self)
+            .then(if (lit) Modifier.background(c.accent.copy(alpha = 0.22f), shape) else Modifier)
             .rowSelection(focused, shape)
             // Locked rows stay a focus stop (enabled = true) but ignore the press.
             .pressable(source, onLongClick = if (onLongClick != null) { if (enabled) onLongClick else null } else actions, onClick = tap)
@@ -118,19 +135,25 @@ fun JoeyRow(
             else -> rowTextColor(c, focused, c.text)
         }
         leading?.invoke(this, focused)
-        if (!lock && !dot && !experimental && detail == null) Text(label, style = JoeyTheme.type.row, color = labelColor, modifier = Modifier.weight(1f),
+        val lit = rowValueColor(c, focused)
+        fun marked(text: String, at: IntRange?) = androidx.compose.ui.text.buildAnnotatedString {
+            append(text)
+            if (at != null && at.first >= 0 && at.last < text.length)
+                addStyle(androidx.compose.ui.text.SpanStyle(color = lit, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), at.first, at.last + 1)
+        }
+        if (!lock && !dot && !experimental && detail == null) Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, modifier = Modifier.weight(1f),
             maxLines = 2, overflow = TextOverflow.Ellipsis)
         else androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             // The label, then its marks: padlock, Experimental, the yellow dot.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(label, style = JoeyTheme.type.row, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
                 if (lock) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_lock), contentDescription = "Locked",
                     tint = labelColor, modifier = Modifier.padding(start = 8.dp).size(14.dp))
                 if (experimental) ExperimentalTag()
                 if (dot) Box(Modifier.padding(start = 8.dp).size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
             }
-            if (detail != null) Text(detail, style = JoeyTheme.type.small,
+            if (detail != null) Text(marked(detail, detailMatch), style = JoeyTheme.type.small,
                 // A greyed row's reason reads in textDim (review sheet M34); only its label is faint.
                 color = if (!enabled) rowTextColor(c, focused, c.textDim) else if (detailWarn) rowValueColor(c, focused) else rowTextColor(c, focused, c.textDim),
                 maxLines = 2, overflow = TextOverflow.Ellipsis)

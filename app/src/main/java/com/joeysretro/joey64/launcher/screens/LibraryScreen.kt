@@ -47,6 +47,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -418,6 +420,9 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         // where tiles are on screen, and with a key held the next row isn't laid out yet: holding Up from the last game
         // landed in another column (Joey 2026-11-10). Down from a row with nothing under it goes to the last game.
         var focusedIndex by remember { mutableStateOf(-1) }
+        // A page went past a letter (Name) or the place after a page (other sorts), each with when, so a repeat restarts.
+        var flash by remember { mutableStateOf<Pair<Char, Long>?>(null) }
+        var pageTag by remember { mutableStateOf<Pair<String, Long>?>(null) }
         val listNow by rememberUpdatedState(list)
         // Moving focus to a game by its place in the list (Up, Down, a page, a reorder), the JoeyOS way (docs/input-rewrite.md:
         // no frame waits, no retries): the target is marked and armed, scrolled in if it isn't on screen, and its tile asks
@@ -449,13 +454,39 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         }
         /** Puts [index]'s row at the top; the first row scrolls the grid right back to its start. */
         suspend fun showRow(index: Int) = gridState.scrollToItem(if (index < cols) 0 else index - index % cols)
+        // Library letters (approved liblett mockup 2026-12-06): the library's own grid, when it doesn't fit on one screen.
+        // Sorted by Name a letter rail; other sorts a thin position bar with "Game 25 of 214" while paging.
+        val byName = look?.sortBy == com.joeysretro.joey64.launcher.library.SortBy.Name
+        val overflows by remember { androidx.compose.runtime.derivedStateOf { gridState.canScrollForward || gridState.canScrollBackward } }
+        val showSide = keepPlace && list.isNotEmpty() && overflows
+        val present = remember(list) { list.mapTo(HashSet()) { LibraryLetters.of(it.title) } }
+        val topLetter by remember(list) { androidx.compose.runtime.derivedStateOf {
+            listNow.getOrNull(gridState.firstVisibleItemIndex)?.let { LibraryLetters.of(it.title) } ?: '#' } }
+        var railPicked by remember { mutableStateOf<Char?>(null) }
+        var railHeight by remember { mutableStateOf(1) }
+        LaunchedEffect(flash) { if (flash != null) { kotlinx.coroutines.delay(500); flash = null } }
+        LaunchedEffect(pageTag) { if (pageTag != null) { kotlinx.coroutines.delay(1000); pageTag = null } }
+        DisposableEffect(Unit) { onDispose { model.letterRailFocused.value = false } }
+        fun jump(l: Char, focus: Boolean) {
+            val i = listNow.indexOfFirst { LibraryLetters.of(it.title) == l }
+            if (i < 0) return
+            scope.launch { showRow(i) }
+            if (focus) goTo(i, up = true)
+        }
         androidx.compose.runtime.SideEffect {
             pageBy[0] = { dir ->
                 val from = currentFocused?.let { f -> listNow.indexOfFirst { it.id == f.id } } ?: -1
                 if (from >= 0 && !move.pending) {
                     val perPage = cols * maxOf(1, gridState.layoutInfo.visibleItemsInfo.size / cols)
                     val to = (from + dir * perPage).coerceIn(0, listNow.lastIndex)
-                    if (to != from) goTo(to, dir < 0)
+                    if (to != from) {
+                        goTo(to, dir < 0)
+                        if (keepPlace) {
+                            val l = LibraryLetters.of(listNow[to].title)
+                            if (byName && l != LibraryLetters.of(listNow[from].title)) flash = l to System.nanoTime()
+                            if (!byName) pageTag = "Game ${to + 1} of ${listNow.size}" to System.nanoTime()
+                        }
+                    }
                 }
             }
         }
@@ -484,6 +515,8 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
             if (index >= 0 && laidOut.visibleItemsInfo.none { it.index == index }) gridState.scrollToItem(index)
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides remember(gap) { RowGapSpec(gap) }) {
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxHeight()) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(cols),
             state = gridState,
@@ -527,6 +560,22 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
                     onFocus = { on -> hasFocus = on; if (on) { focusedGame = g; focusedIndex = i; keep(g) } else if (focusedGame?.id == g.id) { focusedGame = null; focusedIndex = -1 } },
                     onOptions = { keep(g); popup = g.id to GamePopup.Options }) { keep(g); model.playAsked(g) { context.startActivity(it) } }
             }
+        }
+        // The big letter: where A on the rail will jump, or the letter a page just went past.
+        val big = railPicked ?: flash?.first
+        if (showSide && byName && big != null) BigLetter(big, railHeight, Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 8.dp))
+        }
+        if (showSide && byName) LetterRail(present, topLetter, Modifier.onSizeChanged { railHeight = it.height },
+            onFocused = { model.letterRailFocused.value = it },
+            onPicked = { railPicked = it },
+            onLeft = {
+                // Back to the games: the focused one if it's still on screen, else the top row's last tile.
+                val at = currentFocused?.let { f -> listNow.indexOfFirst { it.id == f.id } }?.takeIf { wholeOnScreen(it) }
+                    ?: (gridState.firstVisibleItemIndex / cols * cols + cols - 1).coerceAtMost(listNow.lastIndex)
+                goTo(at, up = true)
+            },
+            onJump = { l, focus -> jump(l, focus) })
+        else if (showSide) PositionBar(gridState.firstVisibleItemIndex, gridState.layoutInfo.visibleItemsInfo.size, list.size, pageTag?.first)
         }
         }
     }

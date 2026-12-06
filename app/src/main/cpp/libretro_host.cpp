@@ -203,6 +203,8 @@ void vruAttach(void* coreHandle, const char* systemDir);
 void vruDetach();
 int vruMicAsks();
 void vruGameLoading();
+std::string vruStateWords();
+void vruStateLoaded(const uint8_t* data, size_t size);
 
 namespace {
 
@@ -325,6 +327,15 @@ static void runCoreFrame() {
     if (hangAt > 0 && ++frames == hangAt) { LOGE("hang test: the core stops in this frame for good"); for (volatile unsigned x = 0;; x++) {} }
     core.run();
     g_runSince = 0;
+    // Dev (2026-12-06, texture pack check layer 2): N64_PAUSE_AT=<frame> pauses after that many frames from boot, the
+    // picture left on screen, so GLideN64 and parallel-RDP can be screenshotted at the same emulated frame (with
+    // N64_PRESS_SCRIPT for presses on fixed frames).
+    static const long pauseAt = getenv("N64_PAUSE_AT") ? atol(getenv("N64_PAUSE_AT")) : 0;
+    static long runs = 0;
+    if (pauseAt > 0 && !g_paused && ++runs >= pauseAt) {
+        static bool done = false;
+        if (!done) { done = true; g_paused = true; LOGI("pause at frame %ld (N64_PAUSE_AT)", pauseAt); }
+    }
 }
 // Frame advance (the hotkey): frames still to run while paused, one per press.
 std::atomic<int> g_stepFrames{0};
@@ -1447,6 +1458,7 @@ struct StateRequest {
     unsigned w = 0, h = 0;
     std::vector<uint8_t> data;   // filled by a save, read by a load
     std::vector<uint8_t> achv;   // the achievements' progress with it (RetroArch's ACHV block)
+    std::vector<uint8_t> vru;    // the VRU game's word list with it (Joey64's "VRU " block; empty for other games)
     bool done = false, ok = false;
 };
 std::mutex g_stateMutex;
@@ -1492,7 +1504,11 @@ void serveStateRequest(bool ready, bool failEarly) {
         r->data.resize(n);
         r->ok = n > 0 && core.serialize(r->data.data(), n);
         if (!r->ok) r->data.clear();
-        else Cheevos::captureProgress(r->achv);
+        else {
+            Cheevos::captureProgress(r->achv);
+            const std::string w = vruStateWords();
+            r->vru.assign(w.begin(), w.end());
+        }
     } else if (Cheevos::hardcore()) {
         // RetroAchievements Hardcore: no state loads (the app turns them away first; a start from a state plays Casual).
         r->ok = false;
@@ -1509,6 +1525,7 @@ void serveStateRequest(bool ready, bool failEarly) {
         r->ok = core.unserialize(r->data.data(), r->data.size());
         // Achievements carry on from the progress saved with the state, or start over without one.
         if (r->ok) Cheevos::stateLoaded(r->achv.data(), r->achv.size());
+        if (r->ok && !r->vru.empty()) vruStateLoaded(r->vru.data(), r->vru.size());
         if (r->ok) g_rewind.clear(); // rewind starts over from the loaded moment
     }
     if (ready)
@@ -1864,6 +1881,13 @@ void runLoop() {
     int ffShort = 0, ffWinFrames = 0;
     // A step down is judged once its settling second is over: [ffHoldsBefore] what the level before held.
     double ffHoldsBefore = 0; bool ffJudgeStep = false, ffStepsOff = false;
+    // ... and [ffReachedBefore] the speed it really reached. A GPU-bound level is held back by the GPU, not the frame
+    // work, so a step judged by the work alone looked "no faster" and went back up (Odin 2 Portal SM64 4x, 2026-12-06:
+    // 4x reached 1.7x, 2x reached 4.00x when kept, but was sent back to 4x in 3 of 4 tries).
+    double ffReachedBefore = 0;
+    // Windows the judging waited because the lower level reached less than the level before: it is still compiling
+    // pipelines after the rebuild (a first 2x: reached 1.03x against 4x's 1.74x, then 4.00x once settled).
+    int ffJudgeWaits = 0;
     int ffLate = 0, ffFrames = 0;
     int rewindTick = 0;
     bool rewindStepped = false;
@@ -2034,7 +2058,7 @@ void runLoop() {
             ffNext = std::chrono::steady_clock::now();
             // each fast-forward starts again from the chosen speed (even pacing, below)
             ffWorkEma = 0; ffPace = 0; ffLate = 0; ffFrames = 0; ffShort = 0; ffWinFrames = 0;
-            ffHoldsBefore = 0; ffJudgeStep = false; ffStepsOff = false;
+            ffHoldsBefore = 0; ffJudgeStep = false; ffStepsOff = false; ffReachedBefore = 0; ffJudgeWaits = 0;
             ffLastWake = ffStepAt = ffLogAt = ffNext;
         }
         if (ff) {
@@ -2069,12 +2093,17 @@ void runLoop() {
                 ffShort = (holds < want * 0.9 || reached < want * 0.9) ? ffShort + 1 : 0;
                 // The last step down, once settled: less than 10% more speed held means the GPU wasn't what held it
                 // back, so it goes back up and stays there for this fast-forward.
-                if (ffJudgeStep && ffShort >= 0) {
-                    ffJudgeStep = false;
-                    if (holds < ffHoldsBefore * 1.1) { ffStepUp(); ffStepsOff = true; ffShort = -2; workEma = 0; pace = want; }
+                if (ffJudgeStep && ffShort >= 0 && reached < ffReachedBefore && ffJudgeWaits < 4) {
+                    ffJudgeWaits++; ffShort = -1; workEma = 0;
+                    LOGI("fast-forward: %s reached %.2fx, less than %.2fx before: still settling, judged in 0.5 s", g_optionOverrides[kUpscaleKey].c_str(), reached, ffReachedBefore);
+                } else if (ffJudgeStep && ffShort >= 0) {
+                    ffJudgeStep = false; ffJudgeWaits = 0;
+                    LOGI("fast-forward: step judged: work holds %.2fx -> %.2fx, reached %.2fx -> %.2fx", ffHoldsBefore, holds, ffReachedBefore, reached);
+                    // Back up only when neither the work nor the speed reached got 10% better.
+                    if (holds < ffHoldsBefore * 1.1 && reached < ffReachedBefore * 1.1) { ffStepUp(); ffStepsOff = true; ffShort = -2; workEma = 0; pace = want; }
                 }
                 if (!ffStepsOff && ffShort >= 2 && ffStepDown()) {
-                    ffHoldsBefore = holds; ffJudgeStep = true;
+                    ffHoldsBefore = holds; ffReachedBefore = reached; ffJudgeStep = true;
                     ffShort = -2; // the renderer rebuilds: give the new level 1 s more before judging it
                     workEma = 0; pace = want; // not 0: this frame's sleep divides by it (review 2026-11-15)
                 }
@@ -2167,6 +2196,23 @@ void runLoop() {
                      aw, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - now).count(), g_audio.fillMs());
             }
         }
+        // Dev (2026-12-06, queue 60 Hz lag ideas (b) / (4), DuckStation's pre-frame sleep): N64_FRAME_DELAY=<ms> sleeps
+        // that long after the frame's pacing and before it runs, so the game reads its input later and the picture still
+        // makes its slot; "auto" sleeps the refresh less the slowest of the last 60 frames' work less 3 ms (never more than
+        // 60% of the refresh). Off when unset; Vulkan, normal speed only. Not counted as the frame's work.
+        static DevEnv eDelay("N64_FRAME_DELAY");
+        static double delayWork[60] = {};
+        static int delayAt = 0;
+        const bool delayOn = g_vulkan && eDelay.get() && *eDelay.get() && !ff && !g_bench && !g_paused && !rewinding &&
+                             !slow && !catchUp;
+        auto frameDelayMs = [&]() -> double {
+            const char *v = eDelay.get();
+            if (strcmp(v, "auto") != 0) return std::clamp(atof(v), 0.0, 30.0);
+            const double period = g_vk.refreshNs() > 0 ? g_vk.refreshNs() / 1e6 : 1e3 / g_av.timing.fps;
+            double worst = 0;
+            for (double w : delayWork) worst = std::max(worst, w);
+            return std::clamp(period - worst - 3.0, 0.0, period * 0.6);
+        };
         // One retro_run, shown or not; the frame's time (acquire + run + present), or < 0 when the swapchain was rebuilt.
         auto runOne = [&](bool showIt) -> double {
             if (g_vulkan) {
@@ -2175,6 +2221,20 @@ void runLoop() {
                     hitch::unmeasured();
                     g_vk.takePacedMs(); // its pacing sleep isn't the next frame's
                     return -1;
+                }
+                double delayedMs = 0;
+                if (delayOn && showIt) {
+                    const double d = frameDelayMs();
+                    if (d > 0.05) {
+                        auto ds = std::chrono::steady_clock::now();
+                        { hitch::Span span(hitch::PACE); std::this_thread::sleep_for(std::chrono::microseconds((long long)(d * 1000))); }
+                        delayedMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ds).count();
+                    }
+                    static int64_t delayLogAt = 0;
+                    if (steadyMs() - delayLogAt >= 5000) {
+                        delayLogAt = steadyMs();
+                        LOGI("frame delay: %.1f ms before the frame (N64_FRAME_DELAY=%s)", delayedMs, eDelay.get());
+                    }
                 }
                 auto t1 = std::chrono::steady_clock::now();
                 const int presentsBefore = g_statPresents;
@@ -2242,7 +2302,8 @@ void runLoop() {
                 auto t2 = std::chrono::steady_clock::now();
                 g_statRunMs += std::chrono::duration<double, std::milli>(t2 - t1).count();
                 // Timed pacing sleeps in beginFrame: that wait isn't the frame's work (the graph, Frame, slow frames, workTotals).
-                double frameMs = std::chrono::duration<double, std::milli>(t2 - t0).count() - g_vk.takePacedMs();
+                double frameMs = std::chrono::duration<double, std::milli>(t2 - t0).count() - g_vk.takePacedMs() - delayedMs;
+                if (delayOn) { delayWork[delayAt] = std::max(frameMs, 0.0); delayAt = (delayAt + 1) % 60; }
                 return frameMs > 0 ? frameMs : 0.01;
             }
             auto t0 = std::chrono::steady_clock::now();
@@ -3398,6 +3459,11 @@ JNIEXPORT jlong JNICALL JNI(coreCompiling)(JNIEnv*, jobject) {
     return g_rdpCompiling ? (jlong)g_rdpCompiling() : -1;
 }
 
+// Vulkan: failed swapchain creates in a row (0 once one is made, and on GLES).
+JNIEXPORT jint JNICALL JNI(swapchainFails)(JNIEnv*, jobject) {
+    return g_vulkan ? (jint)g_vk.swapchainFails() : 0;
+}
+
 // Paused: draws the last picture again with the display settings as they are now. Does nothing if running.
 JNIEXPORT void JNICALL JNI(showAgain)(JNIEnv*, jobject) {
     if (!g_paused) return;
@@ -3737,14 +3803,18 @@ JNIEXPORT jboolean JNICALL JNI(stop)(JNIEnv*, jobject) {
 
 // The achievements' progress taken with this thread's last saveState (stateProgress hands it over).
 thread_local std::vector<uint8_t> t_stateProgress;
+// The VRU game's word list taken with this thread's last saveState (stateVru hands it over).
+thread_local std::vector<uint8_t> t_stateVru;
 
 // The core's state between frames (paused or not), or null if it couldn't be taken in [timeoutMs].
 JNIEXPORT jbyteArray JNICALL JNI(saveState)(JNIEnv* env, jobject, jint timeoutMs) {
     StateRequest req;
     req.save = true;
     t_stateProgress.clear();
+    t_stateVru.clear();
     if (!runStateRequest(req, timeoutMs) || !req.ok) return nullptr;
     t_stateProgress.swap(req.achv);
+    t_stateVru.swap(req.vru);
     jbyteArray out = env->NewByteArray((jsize)req.data.size());
     if (out) env->SetByteArrayRegion(out, 0, (jsize)req.data.size(), reinterpret_cast<const jbyte*>(req.data.data()));
     return out;
@@ -3784,7 +3854,15 @@ JNIEXPORT jbyteArray JNICALL JNI(stateProgress)(JNIEnv* env, jobject) {
     return out;
 }
 
-JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jint timeoutMs) {
+JNIEXPORT jbyteArray JNICALL JNI(stateVru)(JNIEnv* env, jobject) {
+    if (t_stateVru.empty()) return nullptr;
+    jbyteArray out = env->NewByteArray((jsize)t_stateVru.size());
+    if (out) env->SetByteArrayRegion(out, 0, (jsize)t_stateVru.size(), reinterpret_cast<const jbyte*>(t_stateVru.data()));
+    t_stateVru.clear();
+    return out;
+}
+
+JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jbyteArray vru, jint timeoutMs) {
     if (g_netplay) { LOGI("netplay: state load refused"); return JNI_FALSE; }
     StateRequest req;
     req.save = false;
@@ -3795,6 +3873,11 @@ JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data,
         jsize a = env->GetArrayLength(achv);
         req.achv.resize((size_t)a);
         env->GetByteArrayRegion(achv, 0, a, reinterpret_cast<jbyte*>(req.achv.data()));
+    }
+    if (vru) {
+        jsize a = env->GetArrayLength(vru);
+        req.vru.resize((size_t)a);
+        env->GetByteArrayRegion(vru, 0, a, reinterpret_cast<jbyte*>(req.vru.data()));
     }
     return runStateRequest(req, timeoutMs) && req.ok ? JNI_TRUE : JNI_FALSE;
 }

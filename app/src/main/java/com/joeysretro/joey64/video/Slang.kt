@@ -53,6 +53,24 @@ object Slang {
     }
     private const val NOWHERE = ".not-a-copy"
 
+    private val IMAGE = Regex("\\.(png|jpe?g|bmp|tga)$", RegexOption.IGNORE_CASE)
+
+    /**
+     * A copied preset's text with its paths' backslashes made forward (shader audit 2026-12-06, 6c): the copy step
+     * already reads "..\\x" as "../x", but librashader reads the file as written and found nothing.
+     */
+    fun forwardSlashes(text: String): String {
+        if (!text.contains('\\')) return text
+        return text.lines().joinToString("\n") { raw ->
+            val line = raw.trim()
+            val path = line.startsWith("#reference") ||
+                (line.indexOf('=') > 0 && !line.startsWith("#") && !line.startsWith("//") &&
+                    line.substring(line.indexOf('=') + 1).contains('\\') &&
+                    (Regex("^shader\\d+\\s*=").containsMatchIn(line) || IMAGE.containsMatchIn(line.substringAfter('=').trim().trim('"'))))
+            if (path) raw.replace('\\', '/') else raw
+        }
+    }
+
     private fun unquote(s: String): String {
         val t = s.trim()
         return if (t.length >= 2 && t.startsWith('"') && t.endsWith('"')) t.substring(1, t.length - 1) else t
@@ -75,7 +93,46 @@ object Slang {
         }
         for ((k, v) in values) if (Regex("shader\\d+").matches(k)) refs.add(v)
         values["textures"]?.split(';')?.map { it.trim() }?.filter { it.isNotEmpty() }?.forEach { t -> values[t]?.let(refs::add) }
+        // Shader audit 2026-12-06 (6a): RetroArch's Save Shader Preset writes a #reference and overrides a look-up
+        // texture by name (SamplerLUT1 = "...png") without a textures line of its own, so the name is only listed in the
+        // preset it builds on. Any value that names a picture is a file this preset uses.
+        for ((k, v) in values) if (k != "textures" && v !in refs && IMAGE.containsMatchIn(v)) refs.add(v)
         return refs.filter { it.isNotEmpty() }
+    }
+
+    /**
+     * A preset's settings with its #reference chain applied, as RetroArch reads it: the preset it builds on first, its
+     * own lines over it. [path] is relative to where [read] looks (files/video/slang); 8 references deep at most.
+     */
+    fun presetValues(path: String, read: (String) -> String?, depth: Int = 0): Map<String, String> {
+        val text = read(path) ?: return emptyMap()
+        val out = LinkedHashMap<String, String>()
+        for (raw in forwardSlashes(text).lines()) {
+            val line = raw.trim()
+            if (line.startsWith("#reference")) {
+                if (depth < 8) resolve(folder(path), unquote(line.removePrefix("#reference")))?.let { out.putAll(presetValues(it, read, depth + 1)) }
+                continue
+            }
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith("//")) continue
+            val eq = line.indexOf('=')
+            if (eq <= 0) continue
+            var v = line.substring(eq + 1).trim()
+            v = if (v.startsWith('"')) v.substring(1).substringBefore('"') else v.substringBefore('#').substringBefore("//").trim()
+            out[line.substring(0, eq).trim()] = v
+        }
+        return out
+    }
+
+    /**
+     * Whether a preset's first pass takes its size from the picture it is given (scale_type0 or scale_type_x0 "source",
+     * or no scale at all, as CRT and scaler presets are written): such a preset is given the game at native 1x, not
+     * upscaled (Joey 2026-12-06, "Native when preset asks"; shader audit (1): at 4x a CRT drew 960 scanlines and turned
+     * interlaced, scalers did nothing, and source-scaled chains grew to 16384^2). Viewport or absolute: as it is.
+     */
+    fun wantsNative(values: Map<String, String>): Boolean {
+        if (values.isEmpty()) return false
+        val t = values["scale_type0"] ?: values["scale_type_x0"] ?: return true
+        return t.trim().equals("source", ignoreCase = true)
     }
 
     /** The files a shader's text #includes. */
@@ -150,6 +207,10 @@ object Slang {
         val label: String get() = description.ifBlank { name }
         /** One step up (+1) or down (-1), kept in range and on the step's grid from the minimum. */
         fun stepped(from: Float, dir: Int): Float {
+            // Shader audit 2026-12-06 (5): librashader passes a #pragma parameter's range through unchecked, and a shader
+            // that declares its maximum below its minimum made coerceIn throw on the UI thread (the app closed on ◀ / ▶).
+            // No range, or a value that isn't a number: nothing to step.
+            if (!(max > min) || from.isNaN()) return from
             val st = if (step > 0f) step else (max - min) / 100f
             if (st <= 0f) return from
             val k = Math.round((from - min) / st) + dir
@@ -246,6 +307,14 @@ class SlangStore(private val context: Context) {
     /** The copy the host reads. */
     fun localFile(value: String): File = Slang.under(dir, value.removePrefix(Slang.PREFIX))
 
+    /** Whether the preset [value] (a Shader value) is given the game at native 1x ([Slang.wantsNative]); false for others. */
+    fun wantsNative(value: String?): Boolean {
+        if (value == null || !Slang.isSlang(value)) return false
+        return try {
+            Slang.wantsNative(Slang.presetValues(value.removePrefix(Slang.PREFIX), { p -> Slang.under(dir, p).takeIf { it.isFile }?.readText() }))
+        } catch (e: Exception) { false }
+    }
+
     /**
      * Copies the preset and every file it uses from the picked folder (again, so changes there come along).
      * Null when done, else why not (also recorded as [failed]).
@@ -264,6 +333,10 @@ class SlangStore(private val context: Context) {
         for (p in deps.files) {
             val out = File(root, p)
             if (!tree.copy(p, out)) { val msg = "can't copy $p"; fail(value, msg); return msg }
+            if (p.lowercase(Locale.ROOT).endsWith(".slangp")) {
+                val t = try { out.readText() } catch (e: java.io.IOException) { null }
+                if (t != null) { val f2 = Slang.forwardSlashes(t); if (f2 != t) out.writeText(f2) }
+            }
         }
         JLog.i(TAG, "slang: copied ${deps.files.size} files for $rel")
         return null

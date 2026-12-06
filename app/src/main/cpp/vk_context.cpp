@@ -457,10 +457,14 @@ bool VkContext::createSwapchain() {
     // three failures in a row and then one in 40 are logged.
     auto failed = [this](const char* what, VkResult r) {
         if (r == VK_ERROR_SURFACE_LOST_KHR) surfaceLost_ = true;
-        if (++swapFails_ <= 3 || swapFails_ % 40 == 0) LOGE("vulkan: %s (%d), no swapchain (try %u)", what, (int)r, swapFails_);
+        const uint32_t n = ++swapFails_;
+        if (n <= 3 || n % 40 == 0) LOGE("vulkan: %s (%d), no swapchain (try %u)", what, (int)r, n);
         swapchain_ = VK_NULL_HANDLE;
         return false;
     };
+    // Dev: N64_SWAP_FAIL_TEST=1 fails every create, as PanVK's did on the RG477M (the game screen's swapWatch test).
+    static const bool failTest = getenv("N64_SWAP_FAIL_TEST") != nullptr;
+    if (failTest) return failed("N64_SWAP_FAIL_TEST", VK_ERROR_INITIALIZATION_FAILED);
     VkSurfaceCapabilitiesKHR caps{};
     if (VkResult r = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(gpu_, surface_, &caps); r != VK_SUCCESS)
         return failed("vkGetPhysicalDeviceSurfaceCapabilitiesKHR", r);
@@ -548,7 +552,7 @@ bool VkContext::createSwapchain() {
     for (auto& s : acquireSems_) vkCreateSemaphore(device_, &sci, nullptr, &s);
     acquireSlot_ = 0;
     repaint_ = true; // the last image isn't on the new swapchain yet
-    if (swapFails_) LOGI("vulkan: swapchain made after %u failed tries", swapFails_);
+    if (const uint32_t n = swapFails_.load()) LOGI("vulkan: swapchain made after %u failed tries", n);
     swapFails_ = 0;
     LOGI("vulkan: swapchain %ux%u, %u images, format %d, present mode %d", extent_.width, extent_.height,
          n, fmt.format, ci.presentMode);
@@ -1099,7 +1103,7 @@ void VkContext::present(bool newImage) {
         // A new preset: the old chain goes once the frames in flight are done with it.
         if (libra_.stale()) { std::lock_guard<std::mutex> lk(queueMutex_); vkQueueWaitIdle(queue_); }
         bool libra = picView && dstW > 0 && dstH > 0 &&
-                     libra_.ready(instance_, gpu_, device_, queue_, gipa_, queueMutex_, kSyncFrames) &&
+                     libra_.ready(instance_, gpu_, device_, queue_, queueFamily_, gipa_, queueMutex_, kSyncFrames) &&
                      ensureLibraImage((uint32_t)dstW, (uint32_t)dstH);
         uint32_t postW = libra ? cropW : (uint32_t)dstW, postH = libra ? cropH : (uint32_t)dstH;
         bool post = (libra ? Display::opts().colourOn() : Display::opts().postOn()) && picView && dstW > 0 && dstH > 0 &&

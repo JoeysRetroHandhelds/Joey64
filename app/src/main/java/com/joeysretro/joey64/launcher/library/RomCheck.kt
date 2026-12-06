@@ -39,6 +39,7 @@ object RomCheck {
             val e = zip.nextEntry ?: break
             val leaf = e.name.substringAfterLast('/')
             if (e.isDirectory || e.name.startsWith("__MACOSX/") || leaf.startsWith("._")) continue
+            ArchiveReader.checkStored(e)
             found = if (RomReader.isDiskName(leaf)) RomReader.diskSized(zip) else startsLikeRom(zip)
         }
         found

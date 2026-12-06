@@ -153,6 +153,8 @@ private fun SignInPopup(onDismiss: () -> Unit) {
     val state by RaBridge.signInState.collectAsStateWithLifecycle()
     var user by remember { mutableStateOf(RaBridge.account.value?.user ?: "") }
     var password by remember { mutableStateOf("") }
+    // Issue #16 (showpw mockup A): hidden each time the popup opens; Y on Password or a tap on the eye.
+    var shown by remember { mutableStateOf(false) }
     var focus by remember { mutableStateOf("user") }
     val passwordFocus = remember { FocusRequester() }
     val busyFocus = remember { FocusRequester() }
@@ -178,8 +180,10 @@ private fun SignInPopup(onDismiss: () -> Unit) {
             keyboardUp && focus == "password" -> listOf(Hint("⏎", "Sign in"), Hint("B", "Cancel"))
             keyboardUp -> listOf(Hint("⏎", "Next"), Hint("B", "Cancel"))
             focus == "button" -> listOf(Hint("A", "Sign in"), Hint("B", "Cancel"))
+            focus == "password" -> listOf(Hint("A", "Type"), Hint("Y", if (shown) "Hide password" else "Show password"), Hint("B", "Cancel"))
             else -> listOf(Hint("A", "Type"), Hint("B", "Cancel"))
         },
+        onPadButton = { k -> if (k == android.view.KeyEvent.KEYCODE_BUTTON_Y && focus == "password" && !busy && !keyboardUp) shown = !shown },
         width = 420.dp,
         riseWithKeyboard = true,
     ) {
@@ -193,6 +197,7 @@ private fun SignInPopup(onDismiss: () -> Unit) {
             FieldLabel("Password")
             if (busy) StaticField("•".repeat(password.length))
             else ControllerTextField(password, { password = it; RaBridge.clearSignInError() }, placeholder = "", isPassword = true,
+                showPassword = shown, onToggleShow = { shown = !shown },
                 onSubmit = ::submit,
                 modifier = Modifier.focusRequester(passwordFocus).then(if (user.isNotEmpty()) Modifier.initialFocus() else Modifier)
                     .onFocusChanged { if (it.hasFocus) focus = "password" })
@@ -242,6 +247,9 @@ fun RaSetupStep(debugOnly: Boolean = false, onDone: () -> Unit) {
     var user by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var fakeWrong by remember { mutableStateOf(false) }
+    // Issue #16: the same eye as the Settings popup; Y while Password has focus (the page's Y is Control.Search).
+    var shown by remember { mutableStateOf(false) }
+    var onPassword by remember { mutableStateOf(false) }
     val passwordFocus = remember { FocusRequester() }
     val busyFocus = remember { FocusRequester() }
     val busy = state == RaBridge.SignInState.Busy
@@ -265,6 +273,13 @@ fun RaSetupStep(debugOnly: Boolean = false, onDone: () -> Unit) {
     }
     fun skip() { RaBridge.cancelSignIn(); onDone() }
     androidx.activity.compose.BackHandler { if (busy) RaBridge.cancelSignIn() else skip() }
+    val yHandler: (com.joeysretro.joey64.launcher.controls.Control) -> Boolean = remember {
+        { ctl -> if (ctl == com.joeysretro.joey64.launcher.controls.Control.Search && onPassword) { shown = !shown; true } else false }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        com.joeysretro.joey64.launcher.controls.ControlBus.push(yHandler)
+        onDispose { com.joeysretro.joey64.launcher.controls.ControlBus.pop(yHandler) }
+    }
 
     com.joeysretro.joey64.launcher.components.SetupPage {
         com.joeysretro.joey64.launcher.components.SetupHeading("Sign in to RetroAchievements")
@@ -277,7 +292,8 @@ fun RaSetupStep(debugOnly: Boolean = false, onDone: () -> Unit) {
             FieldLabel("Password")
             if (busy) StaticField("•".repeat(password.length))
             else ControllerTextField(password, { password = it; fakeWrong = false; RaBridge.clearSignInError() }, placeholder = "Password",
-                isPassword = true, onSubmit = ::submit, modifier = Modifier.focusRequester(passwordFocus))
+                isPassword = true, showPassword = shown, onToggleShow = { shown = !shown }, onSubmit = ::submit,
+                modifier = Modifier.focusRequester(passwordFocus).onFocusChanged { onPassword = it.hasFocus })
             val problem = when (val s = state) {
                 RaBridge.SignInState.Wrong -> "Wrong username or password."
                 is RaBridge.SignInState.Failed -> s.message

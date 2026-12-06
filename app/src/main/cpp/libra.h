@@ -8,8 +8,10 @@
 #include <GLES3/gl3.h>
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -46,25 +48,38 @@ bool preview(const char* path, const std::vector<std::pair<std::string, float>>&
 void previewClose();
 }
 
+/** A Vulkan chain being built on LibraVk's worker (libra.cpp). */
+struct LibraVkBuild;
+
 /** The Vulkan runtime: records the chain into the present pass's command buffer. */
 class LibraVk {
 public:
     /**
-     * Makes the chain for the current preset (librashader submits its set-up to [queue], under [queueMutex]),
-     * remaking it when the preset changes (the caller waits for the queue first: [stale]). False when none is set or it failed
+     * The chain for the current preset, remade when the preset changes (the caller waits for the queue first: [stale]).
+     * It is built on a worker thread (shader audit 2026-12-06, 3: built here, a big preset held the present, and the
+     * queue's lock, for seconds), which submits only its look-up textures' upload to [queue] under [queueMutex]; until
+     * it is ready this returns false and the picture goes on without it. False too when none is set or it failed
      * (logged and reported in Libra::status; not tried again until another preset is set).
      */
-    bool ready(VkInstance instance, VkPhysicalDevice gpu, VkDevice device, VkQueue queue,
+    bool ready(VkInstance instance, VkPhysicalDevice gpu, VkDevice device, VkQueue queue, uint32_t queueFamily,
                PFN_vkGetInstanceProcAddr gipa, std::mutex& queueMutex, uint32_t framesInFlight);
     /** [src] in SHADER_READ_ONLY_OPTIMAL; [out] in COLOR_ATTACHMENT_OPTIMAL, left so. */
     void frame(VkCommandBuffer cmd, VkImage src, VkFormat srcFormat, uint32_t srcW, uint32_t srcH,
                VkImage out, VkFormat outFormat, uint32_t outW, uint32_t outH);
     void destroy();
-    /** A chain for an older preset: [ready] will free it, so the queue must be idle first. */
+    /** A chain for an older preset, or one whose frames keep failing: [ready] will free it, so the queue must be idle first. */
     bool stale() const;
+    ~LibraVk() { if (worker_.joinable()) worker_.join(); }
 private:
     void* chain_ = nullptr;
+    std::thread worker_;
+    std::shared_ptr<LibraVkBuild> build_;
     bool failed_ = false;
+    // Shader audit 2026-12-06 (2): frames librashader failed to draw in a row; at kFrameFails the chain is dropped
+    // (the picture goes on without the preset) and the failure is reported like a failed build.
+    int frameFails_ = 0;
+    bool dead_ = false;
+    std::string deadWhy_;
     uint32_t gen_ = 0, paramGen_ = 0;
     std::string path_;
     size_t frames_ = 0;

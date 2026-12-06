@@ -45,6 +45,26 @@ class StateFormatTest {
         assertNull(StateFormat.read(StateFormat.wrap(data))!!.achv)
     }
 
+    @Test fun vruWordsGoInTheirOwnBlockAfterAchv() {
+        val data = coreData(1234)
+        val achv = ByteArray(11) { it.toByte() }
+        val vru = "VRU1\n3\npikachu\n\nhello\n".toByteArray()
+        for (compress in listOf(true, false)) {
+            val parts = StateFormat.read(StateFormat.wrap(data, achv, compress, vru))!!
+            assertArrayEquals(data, parts.mem)
+            assertArrayEquals(achv, parts.achv)
+            assertArrayEquals(vru, parts.vru)
+        }
+        val plain = StateFormat.wrap(data, achv, compress = false, vru = vru)
+        val achvAt = 16 + ((data.size + 7) and 7.inv())
+        val vruAt = achvAt + 8 + 16
+        assertEquals("VRU ", String(plain, vruAt, 4, Charsets.ISO_8859_1))
+        assertEquals("END ", String(plain, vruAt + 8 + ((vru.size + 7) and 7.inv()), 4, Charsets.ISO_8859_1))
+        // Other games: no block, as before.
+        assertNull(StateFormat.read(StateFormat.wrap(data, achv))!!.vru)
+        assertArrayEquals(StateFormat.wrap(data, achv, compress = false), StateFormat.wrap(data, achv, compress = false, vru = ByteArray(0)))
+    }
+
     @Test fun plainLayoutIsRetroArchs() {
         val data = coreData(13)
         val file = StateFormat.wrap(data, compress = false)

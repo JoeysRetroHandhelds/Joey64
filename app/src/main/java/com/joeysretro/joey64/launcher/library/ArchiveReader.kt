@@ -96,6 +96,7 @@ object ArchiveReader {
         while (found == null) {
             val e = zip.nextEntry ?: break
             if (e.isDirectory || skip(e.name)) continue
+            checkStored(e)
             found = take(e.name, zip)
         }
         found
@@ -152,6 +153,18 @@ object ArchiveReader {
         }
     } catch (e: IOException) {
         null
+    }
+
+    /**
+     * Throws a ZipException for a stored entry whose sizes are only in a data descriptor after its data. The JDK's
+     * ZipInputStream throws for one itself, but Android's reads it as an empty entry, so such a zip was kept as "not a ROM"
+     * with nothing in the log and never reached Commons Compress (RG477M, batch item 56, 2026-12-06). Each reader of ROM
+     * zips calls this after nextEntry; its existing ZipException catch then opens the zip with Commons Compress.
+     * A real empty stored file is sent there too, which reads it the same.
+     */
+    fun checkStored(e: java.util.zip.ZipEntry) {
+        if (!e.isDirectory && e.method == java.util.zip.ZipEntry.STORED && e.compressedSize <= 0)
+            throw java.util.zip.ZipException("a stored entry with a data descriptor")
     }
 
     /** macOS adds `__MACOSX/` and `._name` copies of every file; they're never the game. */

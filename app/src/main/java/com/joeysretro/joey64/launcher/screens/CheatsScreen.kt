@@ -217,7 +217,8 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
     sink.onControl = { ctl ->
         when {
             hardcore -> false
-            ctl == Control.Search -> { popup = CheatPopup.Code(null); true }
+            // Add code is on X since Search became Y everywhere (Joey 2026-12-06).
+            ctl == Control.Extra -> { popup = CheatPopup.Code(null); true }
             ctl == Control.Options && focusedNow is FocusedRow.Own -> {
                 current.own.firstOrNull { "o:" + it.name == focusKey }?.let { popup = CheatPopup.OwnOptions(it) }; true
             }
@@ -226,7 +227,7 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
     }
 
     LaunchedEffect(focused, hardcore, choices) {
-        val add = Hint("Y", "Add code")
+        val add = Hint("X", "Add code")
         val back = Hint("B", "Back")
         onHints(if (hardcore) listOf(back) else when (val f = focused) {
             FocusedRow.Folder -> listOf(Hint("A", "Open"), add, back)

@@ -193,16 +193,16 @@ private fun ColumnScope.TStepRow(label: String, key: String, value: String, focu
     }, value = "◀  $value  ▶", sideways = true, dot = key in changed, onFocused = { if (it) onFocused(key) })
 }
 
-/** The page's hints (screen 8): A Change, Y Reset to default (a game: Use All games), Start Reset page, B Back. */
+/** The page's hints (screen 8): A Change, X Reset to default (a game: Use All games; it was Y until queue 39), Start Reset page, B Back. */
 internal fun touchPageHints(focused: String, game: Boolean, backLabel: String): List<Hint> {
-    val y = Hint("Y", if (game) "Use global" else "Reset to default")
+    val y = Hint("X", if (game) "Use global" else "Reset to default")
     return when (focused) {
         "tChipGame", "tChipEdit" -> listOf(Hint("A", "Select"), Hint("B", backLabel))
         TouchSettings.ROW_OPACITY, TouchSettings.ROW_SENS, TouchSettings.ROW_DEAD, TouchSettings.ROW_FULL ->
             listOf(Hint("◀▶", "Change"), y, Hint("Start", "Reset page"), Hint("B", backLabel))
         "tResetLayouts" -> listOf(Hint("A", "Select"), Hint("Start", "Reset page"), Hint("B", backLabel))
         TouchSettings.ROW_LANDSCAPE, TouchSettings.ROW_PORTRAIT -> listOf(Hint("A", "Edit"), y, Hint("Start", "Reset page"), Hint("B", backLabel))
-        "Tap", "Macros" -> listOfNotNull(Hint("A", "Change"), if (game) Hint("Y", "Use global") else null, Hint("Start", "Reset page"), Hint("B", backLabel))
+        "Tap", "Macros" -> listOfNotNull(Hint("A", "Change"), if (game) Hint("X", "Use global") else null, Hint("Start", "Reset page"), Hint("B", backLabel))
         else -> listOf(Hint("A", "Change"), y, Hint("Start", "Reset page"), Hint("B", backLabel))
     }
 }

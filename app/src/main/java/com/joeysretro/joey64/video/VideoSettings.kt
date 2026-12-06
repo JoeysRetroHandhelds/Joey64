@@ -141,6 +141,8 @@ object VideoChoices {
         VideoChoice("auto", "Auto", "Picks by GPU and game."),
         VideoChoice("parallel", "parallel-RDP", "Draws like the real N64. Needs Vulkan."),
         VideoChoice("gliden64", "GLideN64", "The fallback for GPUs that can't run parallel-RDP"))
+    /** Bundled drivers taken out 2026-12-05 (GpuRules.Driver): a saved pick of one runs as Auto. */
+    val REMOVED_DRIVERS = setOf("faux123", "r2", "apex", "purple", "duo", "k11")
     /** The bundled drivers, then the ones the user added (queue 5k, [UserDrivers.listed]) as "user:<key>". */
     val driver get() = DRIVERS + UserDrivers.listed.map { VideoChoice(it.value, it.name, it.line) }
     private val DRIVERS = listOf(
@@ -148,14 +150,8 @@ object VideoChoices {
         VideoChoice("bundled", "Joey64's Turnip", "Adreno GPUs only"),
         // Every bundled driver by name (2026-11-15, the driver trial's list: GpuRules.Driver), for testers to pick one.
         VideoChoice("turnip", "Turnip Gen8", "Adreno 6xx-8xx"),
-        VideoChoice("faux123", "Turnip faux123", "Adreno 6xx-8xx, made for the 722"),
-        VideoChoice("r2", "Turnip R2", "Adreno 6xx-8xx"),
-        VideoChoice("apex", "Balemuni Apex", "Adreno 7xx-8xx, Android 13 and up"),
-        VideoChoice("purple", "Mr Purple T30", "Adreno 6xx-7xx, Android 11 and up"),
         VideoChoice("purple19", "Mr Purple T19", "Adreno 6xx, Android 11 and up"),
-        VideoChoice("duo", "Turnip Duo", "Adreno 722"),
         VideoChoice("turnipz", "TurnipZ", "Adreno 650, Android 11 and up"),
-        VideoChoice("k11", "K11MCH1 Turnip", "Adreno 6xx-7xx"),
         VideoChoice("armsx2", "ARMSX2 Turnip", "Adreno 6xx-7xx"),
         VideoChoice("malisx2", "malisx2", "Mali GPUs"),
         VideoChoice("panvk", "PanVK", "Mali GPUs, Android 15 and up"),
@@ -202,8 +198,8 @@ object VideoChoices {
     }
 
     fun label(key: VideoKey, value: String): String = of(key).firstOrNull { it.value == value }?.label
-        // An added driver that isn't there any more runs as Auto (MainActivity.setupGpu).
-        ?: if (key == VideoKey.Driver && value.startsWith(UserDriver.PREFIX)) "Auto"
+        // An added driver that isn't there any more, or a bundled one taken out (2026-12-05), runs as Auto (MainActivity.setupGpu).
+        ?: if (key == VideoKey.Driver && (value.startsWith(UserDriver.PREFIX) || value in REMOVED_DRIVERS)) "Auto"
         // A game's own Widescreen / 60 fps: the version's cheat name, as its popup names it.
         else if (key == VideoKey.Widescreen || key == VideoKey.Fps) GameExtras.fpsLabel(value)
         else if (key == VideoKey.Crop) "Exact, $value lines" else value

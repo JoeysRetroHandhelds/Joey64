@@ -204,6 +204,8 @@ class LauncherActivity : ComponentActivity() {
         // The session log (files/logs) starts here when the app opens to the launcher, so first run, the
         // import and library reads are in what a tester sends, not only what happens once a game is up.
         LogFiles.start(this, intent)
+        // GammaOS Nano still holds the screens: nothing drawn here would show (Joey 2026-12-06, "Log it and close").
+        if (com.joeysretro.joey64.GammaOsNano.holdsScreens()) { com.joeysretro.joey64.JLog.w("Joey64", com.joeysretro.joey64.GammaOsNano.WHY); finish(); return }
         InputTrace.mark("library opened")
         // system broadcasts only (screen on / off, unlocked), so not exported
         val screenFilter = android.content.IntentFilter().apply {
@@ -345,6 +347,11 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             var backToRoms by remember { mutableStateOf(false) }
             var importRow by remember { mutableStateOf("import") }
             var settingsTab by remember { mutableStateOf(com.joeysretro.joey64.launcher.screens.SettingsTab.entries.first()) }
+            // Controls' Search settings (queue 39): Settings opens at the picked row, and B there goes back to Controls.
+            var settingsSeek by remember { mutableStateOf<String?>(null) }
+            var settingsFromControls by remember { mutableStateOf(false) }
+            val controlsBack = remember { com.joeysretro.joey64.launcher.screens.ControlsBack() }
+            LaunchedEffect(place) { if (place != RailPlace.Settings) { settingsSeek = null; settingsFromControls = false } }
             // A texture pack notification tapped (approved mockup texpacks4): its game's Texture pack row in Settings › Video.
             val texOpen by com.joeysretro.joey64.video.TexConvert.openPanel
             var texGame by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -531,16 +538,19 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                     com.joeysretro.joey64.launcher.screens.GameAchievementsScreen(achievementsFor!!, onHints = { settingsHints = it }) { backFromGamePage { model.closeAchievements(back = true) } }
                                 }
                                 place == RailPlace.Achievements -> com.joeysretro.joey64.launcher.screens.AchievementsScreen(onHints = { settingsHints = it }) { backFromPage() }
-                                place == RailPlace.Settings -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) { androidx.compose.runtime.key(texGame) { SettingsScreen(updates, model, onHints = { settingsHints = it }, startTab = settingsTab,
+                                place == RailPlace.Settings -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) { androidx.compose.runtime.key(texGame, settingsSeek) { SettingsScreen(updates, model, onHints = { settingsHints = it }, startTab = settingsTab, startSeek = settingsSeek,
                                     startRow = if (settingsTab == com.joeysretro.joey64.launcher.screens.SettingsTab.Saves) importRow else if (texGame != null) "tex" else null,
                                     startTarget = texGame,
                                     onImport = { importModel.restart(); settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.Saves; importRow = "import"; importAgain = true },
                                     onFzImport = { fzModel.restart(); settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.Saves; importRow = "fzimport"; fzAgain = true }) {
-                                    backFromPage()
+                                    if (settingsFromControls) { controlsBack.armed = true; place = RailPlace.Controls } else backFromPage()
                                     texGame = null
                                     if (place != RailPlace.Settings) settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.entries.first()
                                 } } }
-                                place == RailPlace.Controls -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) { ControlsScreen(onHints = { settingsHints = it }) { backFromPage() } }
+                                place == RailPlace.Controls -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) { ControlsScreen(onHints = { settingsHints = it }, onSearchPick = { row ->
+                                    com.joeysretro.joey64.JLog.i("Joey64Settings", "search from Controls: to ${row.tab.name} › ${row.label}")
+                                    settingsTab = row.tab; settingsSeek = row.label; place = RailPlace.Settings; settingsFromControls = true
+                                }, back = controlsBack) { backFromPage() } }
                                 // Search is part of the Library (Joey 2026-11-12, not on the bar): B goes back to what opened
                                 // it, the Search chip or the tile Y was pressed on (A8).
                                 place == RailPlace.Search -> com.joeysretro.joey64.launcher.screens.SearchScreen(model, onHints = { settingsHints = it }) {
@@ -570,6 +580,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             val tileEnd by model.tileEnd.collectAsStateWithLifecycle()
             val libraryChip by model.chipFocused.collectAsStateWithLifecycle()
             val searchChip by model.searchChipFocused.collectAsStateWithLifecycle()
+            val letterRail by model.letterRailFocused.collectAsStateWithLifecycle()
             // The debug setup pages get the first run's row, not the library's under them.
             val setupShown by model.debugSetup.collectAsStateWithLifecycle()
             // First run after the ROMs step: Back goes to the previous page (Joey 2026-11-29), so the row says so (Joey:
@@ -595,6 +606,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                 // The filter chip (it showed the grid's Play and Options, Thor 2026-11-12).
                 libraryChip -> listOf(Hint("A", "Change"), Hint("Y", "Search"))
                 searchChip -> listOf(Hint("A", "Search"))
+                letterRail -> listOf(Hint("▲▼", "Letter"), Hint("A", "Jump"), Hint("◀", "Games"), Hint("B", "Back"))
                 else -> listOf(Hint("A", "Play"), Hint("Start", "Options"), Hint("Y", "Search"))
             }, end = tileEnd.takeIf { home && setupShown == null && !importAgain && !fzAgain && !onRail && !onPage && heldPage == null })
             if (home) updates.prompt.collectAsStateWithLifecycle().value?.let { UpdatePopup(it, updates) }

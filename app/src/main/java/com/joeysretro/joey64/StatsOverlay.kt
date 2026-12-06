@@ -205,7 +205,9 @@ private class StatsView(context: Context) : View(context) {
         }
     /** Down the side: the text this much smaller, to fit the black bar (Auto; [fitSide]). */
     var sideScale = 1f
-        set(v) { field = v; textSp = textSp }
+        set(v) { field = v; if (v >= 1f) tight = false; textSp = textSp }
+    /** Down the side at the smallest text and still too wide: less padding, no spare (Auto; [fitSide]). */
+    private var tight = false
     var alignRight = true
     var lineGraph = true
     var side = false
@@ -256,18 +258,21 @@ private class StatsView(context: Context) : View(context) {
 
     // ---- down the side (mockup 2 screen 1: 12 px text, 1.38 lines, 7 px gaps, the graph 84 x 36, padding 6 x 7) ----
     private val base get() = sValue.textSize
-    private val sPadH get() = 7 * density
+    private val sPadH get() = (if (tight) 4 else 7) * density
 
-    /** The side panel's content width: the widest line; the graph at least the mockup's 84 at 12. */
+    /**
+     * The side panel's content width: the widest line; with a graph at least the mockup's 84 at 12 (without one, Simple's
+     * two lines, that minimum made the panel wider than the Flip's 4:3 bar, 2026-12-06 item 61).
+     */
     private fun sideContent(rows: List<StatsRow>): Float {
-        var w = base * 7f
+        var w = if (rows.any { it.graph }) base * 7f else 0f
         for (r in rows) w = maxOf(w, when {
-            r.value != null -> sName.measureText(r.text) + 6 * density + sValue.measureText(r.value)
+            r.value != null -> sName.measureText(r.text) + (if (tight) 4 else 6) * density + sValue.measureText(r.value)
             r.heading -> sHead.measureText(r.text)
             r.dim -> sQuiet.measureText(r.text)
             else -> 0f
         })
-        return w + 4 * density // spare, so a number growing a digit doesn't move the window each tick
+        return w + (if (tight) 0 else 4) * density // spare, so a number growing a digit doesn't move the window each tick
     }
 
     /** The side panel's width for [rows]. */
@@ -276,7 +281,8 @@ private class StatsView(context: Context) : View(context) {
     /**
      * Auto: true when [rows] fit in [room] px down the side, at the size in use, or else made smaller in steps, no
      * smaller than Small's side text (11 sp in the corner, so 10.2 sp). The size only shrinks during a play; [sideScale]
-     * goes back to 1 with the settings ([StatsOverlay.apply]). False: still too wide, left at the smallest size.
+     * goes back to 1 with the settings ([StatsOverlay.apply]). At the smallest size, still too wide: the padding narrows
+     * ([tight]). False: too wide even then.
      */
     fun fitSide(rows: List<StatsRow>, room: Float): Boolean {
         if (sideWidth(rows) <= room) return true
@@ -287,7 +293,9 @@ private class StatsView(context: Context) : View(context) {
             sideScale = s
             if (sideWidth(rows) <= room) return true
         }
-        return false
+        tight = true
+        requestLayout()
+        return sideWidth(rows) <= room
     }
 
     private fun sideRowH(r: StatsRow) = when {

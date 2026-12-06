@@ -98,6 +98,8 @@ public:
     // All the time spent in waitFrameFence (our frame fences: the core's wait_sync_index and beginFrame), in ns;
     // the core's joey64_rdp_wait_ns doesn't count these, so the stats line adds it to "GPU".
     uint64_t fenceWaitNs() const { return fenceWaitNs_.load(std::memory_order_relaxed); }
+    /** Failed swapchain creates in a row, 0 once one is made. */
+    uint32_t swapchainFails() const { return swapFails_.load(std::memory_order_relaxed); }
     // All the time in present()'s submit + vkQueuePresentKHR, in ns. The core presents from inside retro_run
     // (video_refresh), so the stats line moves this out of "emulation" into "present" (the RG 55G1 waits 10-13 ms here).
     uint64_t presentNs() const { return presentNs_.load(std::memory_order_relaxed); }
@@ -114,7 +116,9 @@ private:
     void destroySwapchain();
     void loseSurface(const char* where);
     bool surfaceLost_ = false;
-    uint32_t swapFails_ = 0; // failed creates in a row (their log lines are thinned out)
+    // Failed creates in a row (their log lines are thinned out); read by the game screen (swapchainFails) to give up on
+    // a picked driver whose swapchain never comes.
+    std::atomic<uint32_t> swapFails_{0};
     void present(bool newImage);
     bool acquireImage();
     void submitSkipped(bool newImage);

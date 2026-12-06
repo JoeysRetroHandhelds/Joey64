@@ -6,6 +6,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SlangTest {
+    @org.junit.Test
+    fun nativeWhenTheFirstPassTakesTheSource() {
+        val files = mapOf(
+            "crt/crt-geom.slangp" to "shaders = 1\nshader0 = shaders/crt-geom.slang\n",
+            "crt/royal.slangp" to "shaders = 2\nshader0 = a.slang\nscale_type0 = source\nscale0 = 1.0\nshader1 = b.slang\n",
+            "fx/sharpen.slangp" to "shaders = 1\nshader0 = sharpen.slang\nscale_type0 = viewport\n",
+            "fx/abs.slangp" to "shader0 = x.slang\nscale_type_x0 = \"absolute\"\n",
+            "mine/saved.slangp" to "#reference \"../crt/royal.slangp\"\nparam = 0.5\n",
+            "mine/override.slangp" to "#reference \"../crt/royal.slangp\"\nscale_type0 = viewport\n")
+        fun native(p: String) = Slang.wantsNative(Slang.presetValues(p, { files[it] }))
+        org.junit.Assert.assertTrue("no scale: source", native("crt/crt-geom.slangp"))
+        org.junit.Assert.assertTrue(native("crt/royal.slangp"))
+        org.junit.Assert.assertFalse(native("fx/sharpen.slangp"))
+        org.junit.Assert.assertFalse(native("fx/abs.slangp"))
+        org.junit.Assert.assertTrue("through #reference", native("mine/saved.slangp"))
+        org.junit.Assert.assertFalse("its own line wins", native("mine/override.slangp"))
+        org.junit.Assert.assertFalse("missing file", native("nope.slangp"))
+    }
+
     @Test fun pathsResolveInsideThePickedFolder() {
         assertEquals("crt/shaders/a.slang", Slang.resolve("crt", "shaders/a.slang"))
         assertEquals("include/gamma.h", Slang.resolve("crt/shaders/royale", "../../../include/gamma.h"))
@@ -89,6 +108,27 @@ class SlangTest {
         assertEquals(0.1f, p.stepped(0.1f, -1), 1e-4f)
         assertEquals("Gamma", p.label)
         assertEquals("g", p.copy(description = " ").label)
+    }
+
+    @Test fun aReferencedPresetsTextureOverrideIsCopied() {
+        // Shader audit 2026-12-06 (6a): RetroArch's saved preset overrides SamplerLUT1 without a textures line.
+        val refs = Slang.presetRefs("#reference \"../crt/crt-royal.slangp\"\nSamplerLUT1 = \"../crt/shaders/crt-royal/TileableLinearApertureGrille15Wide8And5d5Spacing.png\"\nbloom_approx_filter = \"1.000000\"\n")
+        assertEquals(listOf("../crt/crt-royal.slangp", "../crt/shaders/crt-royal/TileableLinearApertureGrille15Wide8And5d5Spacing.png"), refs)
+    }
+
+    @Test fun copiedPresetPathsGetForwardSlashes() {
+        val bs = "BS"
+        val text = "#reference \"..BScrtBScrt-geom.slangp\"\nshader0 = shadersBSa.slang\nmask = \"xBSy.png\"\nparam = \"1.0\"".replace(bs, "\\")
+        assertEquals("#reference \"../crt/crt-geom.slangp\"\nshader0 = shaders/a.slang\nmask = \"x/y.png\"\nparam = \"1.0\"", Slang.forwardSlashes(text))
+        assertEquals("shader0 = a.slang", Slang.forwardSlashes("shader0 = a.slang"))
+    }
+
+    @Test fun aBackwardsRangeDoesNotStep() {
+        // Shader audit 2026-12-06 (5): min > max used to throw in coerceIn.
+        val p = Slang.Param("x", "X", 1f, 2f, 0f, 0.1f)
+        assertEquals(1f, p.stepped(1f, 1), 0f)
+        assertEquals(1f, p.stepped(1f, -1), 0f)
+        assertEquals(3f, Slang.Param("y", "Y", 3f, 3f, 3f, 0.5f).stepped(3f, 1), 0f)
     }
 
     @Test fun hostParamsParse() {

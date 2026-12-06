@@ -74,6 +74,9 @@ data class JoeyType(
     val roomCode: TextStyle,
     /** The number in a player's circle (Netplay rooms). */
     val playerNumber: TextStyle,
+    /** The Library's letter rail and its big letter (approved liblett mockup). */
+    val railLetter: TextStyle,
+    val bigLetter: TextStyle,
 )
 
 val DefaultType = JoeyType(
@@ -98,6 +101,8 @@ val DefaultType = JoeyType(
     tag = TextStyle(fontFamily = Rubik, fontWeight = FontWeight.Bold, fontSize = 10.5.sp),
     roomCode = TextStyle(fontFamily = Rubik, fontWeight = FontWeight.Black, fontSize = 26.sp, letterSpacing = 3.sp),
     playerNumber = TextStyle(fontFamily = Rubik, fontWeight = FontWeight.Black, fontSize = 12.sp),
+    railLetter = TextStyle(fontFamily = Rubik, fontWeight = FontWeight.Bold, fontSize = 10.sp),
+    bigLetter = TextStyle(fontFamily = RubikTitle, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, fontSize = 40.sp),
 )
 
 val LocalJoeyType = staticCompositionLocalOf { DefaultType }

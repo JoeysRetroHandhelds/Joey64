@@ -24,12 +24,14 @@ internal object QuitStage {
     private const val OLDER = "quitsave-older"
     private const val STATE = "mem"
     private const val ACHV = "achv"
+    private const val VRU = "vru"
     private const val PICTURE = "picture.png"
     private const val INFO = "info.properties"
 
     class Staged(private val dir: File, val savedAt: Long, val keep: Int) {
         fun mem(): ByteArray = File(dir, STATE).readBytes()
         fun achv(): ByteArray? = File(dir, ACHV).takeIf { it.isFile }?.readBytes()
+        fun vru(): ByteArray? = File(dir, VRU).takeIf { it.isFile }?.readBytes()
         fun picture(): ByteArray? = try { File(dir, PICTURE).takeIf { it.isFile }?.readBytes() } catch (e: IOException) { null }
     }
 
@@ -78,12 +80,13 @@ internal object QuitStage {
         return Staged(dir, at, keep)
     }
 
-    /** Stages [mem] (and [achv], [picture]) in [dir], replacing what's there; false when it couldn't be written. */
-    fun write(dir: File, mem: ByteArray, achv: ByteArray?, picture: ByteArray?, savedAt: Long, keep: Int): Boolean = try {
+    /** Stages [mem] (and [achv], [picture], [vru]) in [dir], replacing what's there; false when it couldn't be written. */
+    fun write(dir: File, mem: ByteArray, achv: ByteArray?, picture: ByteArray?, savedAt: Long, keep: Int, vru: ByteArray? = null): Boolean = try {
         clear(dir)
         dir.mkdirs()
         put(dir, STATE, mem)
         if (achv != null) put(dir, ACHV, achv)
+        if (vru != null) put(dir, VRU, vru)
         if (picture != null) put(dir, PICTURE, picture)
         val p = Properties().apply { setProperty("saved_at", savedAt.toString()); setProperty("keep", keep.toString()) }
         val part = File(dir, "$INFO.part")

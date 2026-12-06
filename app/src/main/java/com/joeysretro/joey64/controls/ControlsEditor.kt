@@ -72,11 +72,22 @@ class ControlsEditor(
     private fun baseFor(player: Int): PlayerSetup =
         if (game != null) all.players[player] else defaultsFor(all.players[player])
 
-    /** Y: Reset to default (All games) / Use All games (a game) for one row: an N64 button's name, "Stick", "DeadZone", "Pak", "StickFeel" or one of [StickFeel.ROWS]. */
+    /** X: Reset to default (All games) / Use All games (a game) for one row: an N64 button's name, "Stick", "DeadZone", "Pak", "StickFeel" or one of [StickFeel.ROWS]. */
     fun resetRow(player: Int, row: String) {
+        set(player, resetOf(player, row) ?: return)
+    }
+
+    /** Whether [row] already has its default (Auto map's on All games, All games' on a game): X then clears it (queue 39, Joey: "X: Reset, then Clear"). */
+    fun rowAtBase(player: Int, row: String): Boolean = resetOf(player, row)?.let { it == shown.players[player] } ?: true
+
+    /** [resetGroup]'s check: the whole group (with Hold for C buttons on the C row) has its default. */
+    fun groupAtBase(player: Int, group: List<N64Button>): Boolean = groupReset(player, group) == shown.players[player]
+
+    /** [player]'s setup with [row] put back on its default, or null for a row that has none. */
+    private fun resetOf(player: Int, row: String): PlayerSetup? {
         val cur = shown.players[player]
         val base = baseFor(player)
-        val next = when (row) {
+        return when (row) {
             "Stick" -> cur.copy(stick = base.stick)
             "DeadZone" -> cur.copy(deadZone = base.deadZone)
             "Pak" -> cur.copy(pak = base.pak, gbGame = base.gbGame, gbSave = base.gbSave)
@@ -89,18 +100,21 @@ class ControlsEditor(
             // The page's Stick feel row: all of it; a row inside its popup: that one.
             "StickFeel" -> cur.copy(feel = base.feel)
             in StickFeel.ROWS -> cur.copy(feel = cur.feel.withRow(row, base.feel))
-            else -> N64Button.entries.firstOrNull { it.name == row }?.let { cur.withInputs(it, base.inputs(it)) } ?: return
+            else -> N64Button.entries.firstOrNull { it.name == row }?.let { cur.withInputs(it, base.inputs(it)) }
         }
-        set(player, next)
     }
 
     /** Resets a whole group of buttons (the D-pad or C buttons row). */
     fun resetGroup(player: Int, group: List<N64Button>) {
+        set(player, groupReset(player, group))
+    }
+
+    private fun groupReset(player: Int, group: List<N64Button>): PlayerSetup {
         val base = baseFor(player)
         var s = shown.players[player]
         for (b in group) s = s.withInputs(b, base.inputs(b))
         if (group == N64Button.C) s = s.copy(cHold = base.cHold)
-        set(player, s)
+        return s
     }
 
     /** Puts every row of [player]'s buttons on what Auto map gives (the Auto map button), stick/dead zone/pak kept. */

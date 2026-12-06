@@ -199,6 +199,13 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val userDrivers = remember(drvVersion) { com.joeysretro.joey64.video.UserDrivers.load(context) }
     val drvAdreno = remember { com.joeysretro.joey64.video.UserDrivers.adreno(context) }
     var drvCard by remember { mutableStateOf<com.joeysretro.joey64.video.UserDriver?>(null) }
+    // A driver other than Auto, or GLideN64, waiting on its confirm popup (approved drvconfirm mockup 2026-12-06): the
+    // key, the value and what follows the pick (the choices popup closing).
+    var confirmPick by remember { mutableStateOf<Triple<VideoKey, String, () -> Unit>?>(null) }
+    /** A pick from a list: a driver other than Auto, or GLideN64, asks first (DriverConfirm); [after] runs once it's set. */
+    fun pick(k: VideoKey, value: String, after: () -> Unit = {}) {
+        if (DriverConfirm.asks(k, value, v[k])) confirmPick = Triple(k, value, after) else { set(k, value); after() }
+    }
     var drvBad by remember { mutableStateOf<String?>(null) }
     var drvAlready by remember { mutableStateOf<String?>(null) }
     var drvLand by remember { mutableStateOf<String?>(null) }
@@ -282,6 +289,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     androidx.compose.runtime.LaunchedEffect(texLooking) { if (!texLooking && !texCard) texOldAsked.clear() }
     val failedDrivers = remember { failedDrivers(context) }
     val resNote = remember { com.joeysretro.joey64.video.ResNote.of(context) }
+    val lowRam = remember { com.joeysretro.joey64.video.ResNote.lowRam(context) }
+    // A RetroArch preset that takes the source size plays the game at Native (Joey 2026-12-06): the Resolution row says so.
+    val slangNative = remember(v[VideoKey.Shader]) { com.joeysretro.joey64.video.SlangStore(context).wantsNative(v[VideoKey.Shader]) }
     // 8 Gen 2's note: "Use 2x and the Sharp look" sets both (approved resnote2 A, Joey 2026-11-17), hidden once they're set.
     val sharpLink = if (com.joeysretro.joey64.video.ResNote.sharpLink(resNote, v[VideoKey.Resolution], v.look))
         com.joeysretro.joey64.video.ResNote.SHARP_LINK to { set(mapOf(VideoKey.Resolution to "2") + VideoSettings.LOOKS.getValue("sharp")) } else null
@@ -295,6 +305,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val help = if (changed) "Changed for this game. ${allGamesNote(focused, VideoSettings.resolve(all, null), gameCode)}" else text
         .let { h -> if (focused != "drv") h else driverFailNote(v[VideoKey.Driver], failedDrivers)?.let { "$h $it" } ?: h }
         .let { h -> if (focused != "drv" || v[VideoKey.Driver] != "auto") h else speedLine(speedTried)?.let { "$h $it" } ?: h }
+        .let { h -> if (focused == "res" && com.joeysretro.joey64.video.ResNote.greyed(v[VideoKey.Resolution], lowRam)) "$h On this device it runs at 2x." else h }
+        .let { h -> if (focused == "res" && slangNative) "$h With ${com.joeysretro.joey64.video.Slang.name(v[VideoKey.Shader])} on, the game draws at Native (1x): the shader asks for the game's own size." else h }
     val choiceKey = mapOf("res" to VideoKey.Resolution, "asp" to VideoKey.Aspect, "int" to VideoKey.Integer, "ori" to VideoKey.Orientation,
         "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "rend" to VideoKey.Renderer, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
         ?.takeIf { it != VideoKey.Bfi || VideoKey.bfiScreen } // greyed on a 60 Hz screen: its help only, no choices
@@ -319,7 +331,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 when {
                     i == chs.size -> if (drvAdreno.first) pickDriver()
                     chs[i].value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) -> drvCard = userDrivers.firstOrNull { it.value == chs[i].value }
-                    else -> set(VideoKey.Driver, chs[i].value)
+                    else -> pick(VideoKey.Driver, chs[i].value)
                 }
             }
         }
@@ -328,8 +340,10 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 noteAction = sharpLink.takeIf { choiceKey == VideoKey.Resolution }, choices =
                 chs.map { val bad = if (choiceKey == VideoKey.Driver) com.joeysretro.joey64.GpuRules.failedLabel(failedDrivers[it.value]) else null
                     val fastest = if (choiceKey == VideoKey.Driver && it.value == "auto") speedDetail(speedTried) else null
-                    com.joeysretro.joey64.launcher.components.PanelChoice(it.label, bad ?: fastest ?: it.detail, it.value == v[choiceKey], it.experimental, detailWarn = bad != null) }) { i ->
-                set(choiceKey, chs[i].value) }
+                    val grey = choiceKey == VideoKey.Resolution && com.joeysretro.joey64.video.ResNote.greyed(it.value, lowRam)
+                    com.joeysretro.joey64.launcher.components.PanelChoice(it.label, if (grey) com.joeysretro.joey64.video.ResNote.NEEDS_RAM else bad ?: fastest ?: it.detail,
+                        it.value == v[choiceKey], it.experimental, enabled = !grey, detailWarn = bad != null) }) { i ->
+                if (!(choiceKey == VideoKey.Resolution && com.joeysretro.joey64.video.ResNote.greyed(chs[i].value, lowRam))) pick(choiceKey, chs[i].value) }
         }
         focused == "ws" || focused == "fps" -> {
             val kind = if (focused == "ws") ExtraKind.Widescreen else ExtraKind.Fps
@@ -460,8 +474,13 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     }
     if (texPopup) { TexInfoPopup(texInfo) { texPopup = false }; return }
     if (texAll) { TexPacksPopup(texInfo) { texAll = false; texBack = null }; return }
+    confirmPick?.let { (k, value, after) ->
+        DriverConfirmPopup(k, forGame = target != null, onKeep = { confirmPick = null },
+            onChange = { confirmPick = null; set(k, value); after() })
+        return
+    }
     drvCard?.let { d ->
-        UserDriverCard(d, onUse = { drvCard = null; set(VideoKey.Driver, d.value); panel.enter() },
+        UserDriverCard(d, onUse = { drvCard = null; pick(VideoKey.Driver, d.value); panel.enter() },
             onRemove = { drvCard = null; com.joeysretro.joey64.video.UserDrivers.remove(context, d); drvVersion++; version++; panel.enter() },
             onDismiss = { drvCard = null; drvLand = d.value; panel.enter() })
         return
@@ -480,7 +499,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             onAddDriver = if (drvAdreno.first) { { pickDriver() } } else null, addDriverOff = drvAdreno.second,
             onUserDriver = { value -> drvCard = userDrivers.firstOrNull { it.value == value } },
             noteAction = if (p.key == VideoKey.Resolution) sharpLink?.let { (l, act) -> l to { act(); popup = p.back } } else null,
-            onDismiss = { popup = p.back; drvLand = null }) { set(p.key, it); popup = p.back; drvLand = null } }
+            onDismiss = { popup = p.back; drvLand = null }) { pick(p.key, it) { popup = p.back; drvLand = null } } }
         VPopup.Crop -> CropPopup(com.joeysretro.joey64.video.GameCrop.of(gameCode, v), target ?: "Global",
             trim = v.on(VideoKey.Trim), onTrim = { set(VideoKey.Trim, if (it) "on" else "off") }, onDismiss = { popup = null }) { set(VideoKey.Crop, it.toString()) }
         VPopup.Colour -> ColourPopup(context, v, onDismiss = { popup = null }, onSet = { k, n -> set(k, n) },
@@ -510,7 +529,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
 
 private val COLOUR_KEYS = listOf(VideoKey.Brightness, VideoKey.Contrast, VideoKey.Saturation, VideoKey.Gamma)
 /** The Colour row: the four values and Colour-blind help. */
-private val COLOUR_ROW_KEYS = COLOUR_KEYS + VideoKey.ColourBlind
+internal val COLOUR_ROW_KEYS = COLOUR_KEYS + VideoKey.ColourBlind
 private val SHADER_KEYS = listOf(VideoKey.Shader, VideoKey.ShaderParams, VideoKey.ShaderScale, VideoKey.SlangParams)
 private val SIDES_KEYS = listOf(VideoKey.Sides, VideoKey.SidesImage, VideoKey.SidesPlace, VideoKey.SidesRa, VideoKey.SidesRaOther)
 private val OVERLAY_KEYS = listOf(VideoKey.Overlay, VideoKey.OverlayImage, VideoKey.OverlayOpacity)
@@ -642,6 +661,7 @@ private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteA
                         onAddDriver: (() -> Unit)? = null, addDriverOff: String? = null, onUserDriver: ((String) -> Unit)? = null,
                         land: String? = null, already: String? = null, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val choices = VideoChoices.of(k)
+    val lowRam = if (k == VideoKey.Resolution) { val ctx = LocalContext.current; remember { com.joeysretro.joey64.video.ResNote.lowRam(ctx) } } else false
     val failed = if (k == VideoKey.Driver) failedDrivers(LocalContext.current) else emptyMap()
     val tried = if (k == VideoKey.Driver) speedTried(LocalContext.current) else emptyList()
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
@@ -659,10 +679,12 @@ private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteA
                 if (user && choices.first { it.value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) } == ch)
                     com.joeysretro.joey64.launcher.components.SectionLabel("Added by you")
                 val lands = if (land != null && land != DRV_ADD_ROW && choices.any { it.value == land }) ch.value == land else on && land != DRV_ADD_ROW
-                JoeyRow(ch.label, Modifier.initialFocus(lands), detail = bad ?: (if (user && ch.value == already) "Already added" else null) ?: fastest ?: ch.detail,
-                    detailWarn = bad != null, experimental = ch.experimental,
+                val grey = k == VideoKey.Resolution && com.joeysretro.joey64.video.ResNote.greyed(ch.value, lowRam)
+                JoeyRow(ch.label, Modifier.initialFocus(lands), detail = if (grey) com.joeysretro.joey64.video.ResNote.NEEDS_RAM
+                    else bad ?: (if (user && ch.value == already) "Already added" else null) ?: fastest ?: ch.detail,
+                    detailWarn = bad != null, experimental = ch.experimental, enabled = !grey,
                     value = if (user && !on) "added" else null,
-                    trailing = if (on) { _ -> PickerTick() } else null) { if (user && onUserDriver != null) onUserDriver(ch.value) else onPick(ch.value) }
+                    trailing = if (on) { _ -> PickerTick() } else null) { if (grey) Unit else if (user && onUserDriver != null) onUserDriver(ch.value) else onPick(ch.value) }
             }
             // Queue 5k: Add a driver…, always last; greyed with a lock off Adreno (screen 6).
             if (k == VideoKey.Driver) JoeyRow(ADD_DRIVER, Modifier.initialFocus(land == DRV_ADD_ROW), detail = if (onAddDriver != null) ADD_DRIVER_LINE else addDriverOff(addDriverOff),
@@ -853,6 +875,7 @@ private fun driverFailNote(picked: String, failed: Map<String, String>): String?
     return when (why) {
         com.joeysretro.joey64.GpuRules.PRDP -> "$name can't run parallel-RDP on this GPU, so Joey64 used Auto's pick."
         com.joeysretro.joey64.GpuRules.CPU -> "$name needs a newer CPU than this device has, so Joey64 used Auto's pick."
+        com.joeysretro.joey64.GpuRules.OS -> "$name needs Android ${com.joeysretro.joey64.GpuRules.androidName(com.joeysretro.joey64.GpuRules.Driver.byId(picked)?.minSdk ?: 0)} or newer, so Joey64 used Auto's pick."
         else -> "$name didn't load on this GPU the last time it was picked, so Joey64 used Auto's pick."
     }
 }

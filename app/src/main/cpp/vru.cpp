@@ -1,7 +1,8 @@
 // Voice Recognition Unit (Hey You, Pikachu!; Densha de Go! 64 can use it too). The core puts the VRU in controller
 // port 4 for those games and hands its calls to us through joey64_vru_set_callbacks:
 //  - the game sends the words it listens for (ClearVRUWords, then SendVRUWord once per word): we look each up in
-//    kVruWords (sound codes -> English) and keep the list, in the game's order;
+//    kVruWords (sound codes -> English) and keep the list, in the game's order; a Japanese game's words come as
+//    kana and are kept as kana, for the Japanese model (issue #18, Joey 2026-12-06: Japanese model first);
 //  - player 1 holding Z is "talking": the game turns the mic on (SetMicState) and we record it (AAudio, 16 kHz mono);
 //  - when the player lets go the game asks for the result (ReadVRUResults): the recording is matched against the
 //    word list and up to five matches go back as word numbers, as RMG's input plugin does (Source/RMG-Input/VRU.cpp,
@@ -20,12 +21,14 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdlib>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
 #include <string>
 #include <thread>
+#include <unordered_set>
 #include <vector>
 
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64vru", __VA_ARGS__)
@@ -65,17 +68,41 @@ int g_wordCount = 0, g_wordListSize = 0;
 std::vector<int16_t> g_audio;
 bool g_micOn = false;
 AAudioStream* g_stream = nullptr;
+// The rate the microphone stream really runs at (VRU leftovers 2026-12-06): AAudio may open it at another rate than the
+// 16000 asked for, and vosk was told 16000 whatever came, so a 48 kHz stream heard words three times too slow. onAudio
+// turns any other rate into 16000 (linear; speech has little above 8 kHz to fold back). g_resPos is the next sample's
+// place in the input, from the callback's first frame (-1..0: between the last callback's last frame and this first).
+int g_micRate = kRate;
+double g_resPos = 0;
+float g_resLast = 0;
 Vosk g_vosk;
+// The model's words that aren't plain ASCII (graph/words.txt; the Japanese model's ~200k, the English model's none):
+// a kana word the game sends is split into these for the grammar (phraseOf), as most of Densha de Go! 64's 39 aren't
+// one word in the model (ひゃくにじゅうご -> ひゃく にじゅ うご). Filled once, when the model loads.
+std::unordered_set<std::string> g_vocab;
 std::string g_systemDir;   // the core's system folder (<system>/vru/model)
 std::atomic<int> g_micAsks{0};   // times the game turned the mic on this play (the app's "Microphone off" pop-up)
 
 aaudio_data_callback_result_t onAudio(AAudioStream*, void*, void* data, int32_t frames)
 {
     std::lock_guard<std::mutex> l(g_lock);
-    if (g_micOn && g_audio.size() < kMaxSamples) {
+    if (g_micOn && g_audio.size() < kMaxSamples && frames > 0) {
         const int16_t* s = static_cast<const int16_t*>(data);
-        size_t n = std::min<size_t>(frames, kMaxSamples - g_audio.size());
-        g_audio.insert(g_audio.end(), s, s + n);
+        if (g_micRate == kRate) {
+            size_t n = std::min<size_t>(frames, kMaxSamples - g_audio.size());
+            g_audio.insert(g_audio.end(), s, s + n);
+        } else {
+            const double step = (double)g_micRate / kRate;
+            while (g_audio.size() < kMaxSamples) {
+                const int i0 = (int)std::floor(g_resPos);
+                if (i0 + 1 >= frames) break;
+                const float a = i0 < 0 ? g_resLast : s[i0], b = s[i0 + 1];
+                g_audio.push_back((int16_t)std::lrint(a + (b - a) * (float)(g_resPos - i0)));
+                g_resPos += step;
+            }
+            g_resPos = std::max(g_resPos - frames, -1.0);
+            g_resLast = s[frames - 1];
+        }
     }
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
@@ -117,8 +144,15 @@ void openMic()
         LOGW("VRU: microphone not opened (%s); is the microphone permission given?", AAudio_convertResultToText(r));
         return;
     }
+    const int rate = AAudioStream_getSampleRate(st);
+    {
+        std::lock_guard<std::mutex> l(g_lock);
+        g_micRate = rate > 0 ? rate : kRate;
+        g_resPos = 0; g_resLast = 0;
+    }
     r = AAudioStream_requestStart(st);
-    LOGI("VRU: microphone open, %d Hz (start %s)", AAudioStream_getSampleRate(st), AAudio_convertResultToText(r));
+    LOGI("VRU: microphone open, %d Hz%s (start %s)", rate, rate > 0 && rate != kRate ? ", turned into 16000 for the recognizer" : "",
+         AAudio_convertResultToText(r));
     std::lock_guard<std::mutex> l(g_lock);
     g_stream = st;
 }
@@ -176,6 +210,18 @@ bool loadVosk()
     if (g_vosk.set_log_level) g_vosk.set_log_level(-1);
     g_vosk.model = g_vosk.model_new(modelDir.c_str());
     LOGI("VRU: speech model %s", g_vosk.model ? "loaded" : "failed to load");
+    if (g_vosk.model) {
+        if (FILE* f = fopen((modelDir + "/graph/words.txt").c_str(), "r")) {
+            char line[512];
+            while (fgets(line, sizeof line, f)) {
+                if (static_cast<unsigned char>(line[0]) < 0x80) continue;
+                char* sp = strrchr(line, ' ');
+                if (sp) g_vocab.emplace(line, sp - line);
+            }
+            fclose(f);
+        }
+        if (!g_vocab.empty()) LOGI("VRU: the model has %zu non-English words for kana words", g_vocab.size());
+    }
     g_vosk.broken = g_vosk.model == nullptr;
     return g_vosk.model != nullptr;
 }
@@ -233,11 +279,44 @@ std::vector<std::string> heardTexts(const char* json)
     return out;
 }
 
+// A word as the grammar gives it to vosk: English as it is; kana split into the fewest of the model's words (g_vocab),
+// joined by spaces; "" when it can't be split (the English model, or a sound the model has no word for). The split
+// only has to say the same sounds: vosk answers with the pieces, and the match below takes the spaces out again.
+std::string phraseOf(const std::string& w)
+{
+    bool ascii = true;
+    for (char ch : w) if (static_cast<unsigned char>(ch) >= 0x80) { ascii = false; break; }
+    if (ascii) return w;
+    std::vector<size_t> at;   // where each UTF-8 character starts, and the end
+    for (size_t i = 0; i < w.size(); ++i) if ((static_cast<unsigned char>(w[i]) & 0xC0) != 0x80) at.push_back(i);
+    at.push_back(w.size());
+    const size_t n = at.size() - 1;
+    std::vector<int> pieces(n + 1, -1), next(n + 1, -1);
+    pieces[n] = 0;
+    for (size_t i = n; i-- > 0;)
+        for (size_t j = n; j > i; --j)
+            if (pieces[j] >= 0 && (pieces[i] < 0 || pieces[j] + 1 < pieces[i]) &&
+                g_vocab.count(w.substr(at[i], at[j] - at[i]))) {
+                pieces[i] = pieces[j] + 1; next[i] = (int)j;
+            }
+    if (pieces[0] < 0) return "";
+    std::string out;
+    for (size_t i = 0; i < n; i = (size_t)next[i]) {
+        if (!out.empty()) out += ' ';
+        out += w.substr(at[i], at[next[i]] - at[i]);
+    }
+    return out;
+}
+
 VoskRecognizer* newRecognizer(const std::vector<std::string>& uniq)
 {
     // the grammar: the game's words (each once) and [unk], so vosk only ever answers with one of them
     std::string grammar = "[";
-    for (const std::string& w : uniq) grammar += "\"" + w + "\", ";
+    for (const std::string& w : uniq) {
+        const std::string p = phraseOf(w);
+        if (p.empty()) { LOGW("VRU: the speech model has no words for %s; it can't be heard", w.c_str()); continue; }
+        grammar += "\"" + p + "\", ";
+    }
     grammar += "\"[unk]\"]";
     VoskRecognizer* rec = g_vosk.rec_new_grm(g_vosk.model, (float)kRate, grammar.c_str());
     if (rec && g_vosk.set_max_alt) g_vosk.set_max_alt(rec, 3);
@@ -282,14 +361,17 @@ void micLoop()
         }
         if (finish && (fed >= g_audio.size() || !rec)) {
             size_t samples = g_audio.size();
+            std::vector<std::string> uniq = g_grammarWords;   // copied under the lock (VRU leftovers: it was read after unlocking)
             l.unlock();
             std::vector<std::string> heard;
-            if (!rec && loadVosk()) rec = newRecognizer(g_grammarWords);   // nothing was recorded
+            if (!rec && loadVosk()) rec = newRecognizer(uniq);   // nothing was recorded
             auto t0 = std::chrono::steady_clock::now();
             if (rec) { heard = heardTexts(g_vosk.final_result(rec)); g_vosk.rec_free(rec); rec = nullptr; }
-            g_finalMs = (int)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+            const int finalMs = (int)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+            const bool noModel = g_vosk.model == nullptr;   // set under g_loadLock by loadVosk, which this thread just ran
             l.lock();
-            g_heard = heard; g_heardSamples = samples; g_noRecognizer = g_vosk.model == nullptr;
+            g_finalMs = finalMs;   // written under the lock cbReadResults reads it under
+            g_heard = heard; g_heardSamples = samples; g_noRecognizer = noModel;
             g_audio.clear(); fed = 0;
             g_finishAsked = false; g_resultReady = true;
             g_cv.notify_all();
@@ -319,16 +401,14 @@ void cbSendWord(uint16_t length, const uint16_t* word, uint8_t lang)
     std::string hex = hexOf(word, length), found;
     for (const VruWord& w : kVruWords)
         if (hex == w.hex) { found = w.words; break; }
+    // A Japanese game's word (issue #18): kept as kana for the Japanese model, which SpeechModels.kt picks for the
+    // game (Densha de Go! 64, Pikachuu Genki de Chuu).
+    const bool kana = found.empty() && !(found = kanaOf(word, length)).empty();
     std::lock_guard<std::mutex> l(g_lock);
     g_words.push_back(found);
     ++g_wordCount;
-    if (found.empty()) {
-        // Log only for now: which words a Japanese game listens for, and in what form (issue #18). Whether they go to
-        // a Japanese speech model or to English phrases is Joey's call, so the word list doesn't take them yet.
-        const std::string kana = kanaOf(word, length);
-        if (!kana.empty()) LOGI("VRU: word %d is %s (lang %u, %s)", g_wordCount - 1, kana.c_str(), lang, hex.c_str());
-        else LOGW("VRU: word %d unknown (lang %u, %s)", g_wordCount - 1, lang, hex.c_str());
-    }
+    if (kana) LOGI("VRU: word %d is %s (lang %u, %s)", g_wordCount - 1, found.c_str(), lang, hex.c_str());
+    else if (found.empty()) LOGW("VRU: word %d unknown (lang %u, %s)", g_wordCount - 1, lang, hex.c_str());
     if (g_wordCount == g_wordListSize) {
         std::string list;
         for (size_t i = 0; i < g_words.size(); ++i) {
@@ -394,9 +474,18 @@ void cbReadResults(uint16_t* error_flags, uint16_t* num_results, uint16_t* mic_l
     if (noRec) { LOGI("VRU: %zu ms recorded, no recognizer", samples * 1000 / kRate); return; }
 
     std::vector<std::string> found;
+    std::vector<std::string> joined;   // each answer without its spaces, for kana words said as several model words
+    for (const std::string& h : heard) {
+        std::string j;
+        for (char ch : h) if (ch != ' ') j += ch;
+        joined.push_back(j);
+    }
     for (const std::string& w : uniq) {
         bool hit = false;
-        for (const std::string& h : heard) if (h.find(w) != std::string::npos) { hit = true; break; }
+        for (size_t k = 0; k < heard.size(); ++k) {
+            const bool kanaWord = !w.empty() && static_cast<unsigned char>(w[0]) >= 0x80;
+            if ((kanaWord ? joined[k] : heard[k]).find(w) != std::string::npos) { hit = true; break; }
+        }
         if (hit) { found.push_back(w); if (found.size() == 5) break; }
     }
     std::sort(found.begin(), found.end(), [](const std::string& a, const std::string& b) { return a.size() > b.size(); });
@@ -453,7 +542,45 @@ void vruDetach()
         ++g_recGen;
         g_audio.clear();
         g_words.clear();
+        g_wordCount = 0;
+        g_wordListSize = 0;
     }
     g_cv.notify_all();
     closeMic();   // at once, not at the thread's next turn
+}
+
+// The game's word list, for a save state's "VRU " block (VRU leftovers 2026-12-06): the game sends its words to the
+// VRU only when a scene starts, and the core's state doesn't hold them (RMG neither), so a state loaded before the game
+// sends them again listened for an old list, or none (a start from a state). "" when the game has sent none.
+// "VRU1\n<the list's size>\n", then each word and "\n" ("" for a word not known).
+std::string vruStateWords()
+{
+    std::lock_guard<std::mutex> l(g_lock);
+    if (g_words.empty()) return std::string();
+    std::string s = "VRU1\n" + std::to_string(g_wordListSize) + "\n";
+    for (const std::string& w : g_words) { s += w; s += '\n'; }
+    return s;
+}
+
+// A state's "VRU " block was loaded: its words replace the list (a state without one leaves the list as it is).
+void vruStateLoaded(const uint8_t* data, size_t size)
+{
+    if (size < 7 || memcmp(data, "VRU1\n", 5) != 0) return;
+    std::vector<std::string> lines;
+    std::string cur;
+    for (size_t i = 5; i < size; ++i) {
+        if (data[i] == '\n') { lines.push_back(cur); cur.clear(); } else cur += (char)data[i];
+    }
+    if (lines.empty()) return;
+    const int listSize = atoi(lines[0].c_str());
+    lines.erase(lines.begin());
+    if (lines.size() > 255 || listSize < 0 || listSize > 255) return;
+    {
+        std::lock_guard<std::mutex> l(g_lock);
+        g_words = lines;
+        g_wordCount = (int)lines.size();
+        g_wordListSize = listSize;
+    }
+    LOGI("VRU: %zu words from the save state", lines.size());
+    if (!lines.empty()) preloadVosk();
 }

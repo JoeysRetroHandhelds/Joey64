@@ -62,17 +62,14 @@ object GpuRules {
                        * AIR X, Adreno 610: Apex picked in Settings, SIGILL at its `ldsetal`).
                        */
                       val needsLse: Boolean = false) {
+        // faux123, R2, Balemuni Apex, Mr Purple T30, Turnip Duo and K11MCH1 were taken out 2026-12-05 (Joey: "Yes, remove
+        // all six"): in 1,828 Auto sessions from 427 installs Auto never ran any of them (only players' own picks, 67 plays),
+        // and they were ~87 MB of the APK. A Settings pick of one of them now runs as Auto (MainActivity.setupGpu).
         TURNIP("turnip", "libvulkan_freedreno.so", "Turnip Gen8"),
-        FAUX123("faux123", "faux123/libvulkan_freedreno.so", "Turnip faux123"),
-        R2("r2", "r2/libvulkan_freedreno.so", "Turnip R2"),
-        APEX("apex", "apex/vulkan.freedreno.so", "Balemuni Apex", minSdk = 33, needsLse = true),
-        PURPLE("purple", "purple/vulkan.purple.so", "Mr Purple T30", minSdk = 30),
         // T19 (2025, Mesa 25.1): the build that showed 8-bit storage on the Adreno 650 and ran parallel-RDP there (RP Mini V2
         // and Flip 2 testers 2026-11-08); T30 shows none on the 650 (RP Mini V2 log 2026-11-16). Joey 2026-11-16: "Yes, download T19".
         PURPLE19("purple19", "purple19/vulkan.purple.so", "Mr Purple T19", minSdk = 30, pages4k = true),
-        DUO("duo", "duo/libvulkan_freedreno.so", "Turnip Duo"),
         TURNIPZ("turnipz", "turnipz/libvulkan_freedreno.so", "TurnipZ", minSdk = 30, pages4k = true),
-        K11("k11", "k11/vulkan.ad07xx.so", "K11MCH1 Turnip"),
         ARMSX2("armsx2", "armsx2/libvulkan_freedreno.so", "ARMSX2 Turnip"),
         MALISX2("malisx2", "malisx2/libvulkan_malisx2.so", "malisx2", mali = true),
         PANVK("panvk", "panvk/libvulkan_panfrost.so", "PanVK", minSdk = 35, mali = true),
@@ -92,6 +89,24 @@ object GpuRules {
     const val PRDP = "prdp"
     /** The driver needs a newer CPU than this one ([Driver.needsLse] on a CPU without LSE atomics): never loaded. */
     const val CPU = "cpu"
+    /**
+     * The driver needs a newer Android than this one ([Driver.minSdk] above the device's SDK): never loaded. Settings lists
+     * every bundled driver, and a pick skipped the minSdk check Auto makes, so PanVK (Android 15) ran on Android 13/14 and
+     * never made a swapchain (VK_ERROR_INVALID_EXTERNAL_HANDLE, forever, black screen; reports 977/980, RG477M 2026-12-06).
+     */
+    const val OS = "os"
+
+    /** Whether [d] can run on this Android ([sdk] = Build.VERSION.SDK_INT). */
+    fun runsOnOs(d: Driver, sdk: Int): Boolean = sdk >= d.minSdk
+
+    /** The Android version a [sdk] level first shipped as, for "needs Android 15 or newer". */
+    fun androidName(sdk: Int): String = when {
+        sdk >= 33 -> (sdk - 20).toString()
+        sdk == 32 || sdk == 31 -> "12"
+        sdk == 30 -> "11"
+        sdk == 29 -> "10"
+        else -> "9"
+    }
 
     fun failedPicks(pref: String?, install: String): Map<String, String> {
         val (inst, rest) = pref?.split('|', limit = 2)?.takeIf { it.size == 2 } ?: return emptyMap()
@@ -105,7 +120,7 @@ object GpuRules {
         (failedPicks(pref, install) + (id to why)).entries.joinToString(",", prefix = "$install|") { "${it.key}:${it.value}" }
 
     /** The pop-up's and the picker's words for [why]. */
-    fun failedLabel(why: String?): String? = when (why) { LOAD -> "Didn't load"; PRDP -> "Can't run parallel-RDP"; CPU -> "Needs a newer CPU"; else -> null }
+    fun failedLabel(why: String?): String? = when (why) { LOAD -> "Didn't load"; PRDP -> "Can't run parallel-RDP"; CPU -> "Needs a newer CPU"; OS -> "Needs a newer Android"; else -> null }
 
     /** Whether [d] can run on this CPU: [lse] is the CPU's LSE atomics ([CpuFeatures.lse]). */
     fun runsOnCpu(d: Driver, lse: Boolean): Boolean = !d.needsLse || lse
@@ -127,10 +142,10 @@ object GpuRules {
             // 2026-11-15 smoke bench (o3p-dz, Odin 3 Portal, 8 games uncapped): Gen8, faux123 and ARMSX2 even; R2 left out (it
             // draws faint noise there, drvwhich o3p-which); Apex and
             // Mr Purple about half speed, so last
-            f.vendor == Vendor.ADRENO && f.model in 800..899 -> listOf(Driver.TURNIP, Driver.FAUX123, Driver.ARMSX2, Driver.K11, Driver.APEX, Driver.PURPLE)
+            f.vendor == Vendor.ADRENO && f.model in 800..899 -> listOf(Driver.TURNIP, Driver.ARMSX2)
             // The Duo's 722: faux123 (Mario Party 2's text boxes), then by the smoke bench (duo-dz): the Duo build, ARMSX2,
             // Gen8 and K11 even with faux123, R2 ~10% slower, Apex and Mr Purple about half
-            f.vendor == Vendor.ADRENO && f.model == 722 -> listOf(Driver.FAUX123, Driver.DUO, Driver.TURNIP, Driver.K11, Driver.R2, Driver.APEX, Driver.PURPLE, Driver.SYSTEM)
+            f.vendor == Vendor.ADRENO && f.model == 722 -> listOf(Driver.TURNIP, Driver.SYSTEM)
             // Adreno 6xx: since the core's fallback for GPUs without 8-/16-bit storage (2026-11-21) every driver runs
             // parallel-RDP, so the order is by speed (1x uncapped, games 01/12/23/59). Retroid Pocket 5 (650): TurnipZ
             // 0.4.0 522/243/214/344 fps, ARMSX2 483/237/221/336, faux123 431/218/206/302, Gen8 424/228/212/304, Mr Purple
@@ -145,18 +160,18 @@ object GpuRules {
             // The rest of the 610-640 the same since 2026-12-01 (Joey: "yes try our driver"): players' reports 250/251 (moto
             // g34, Adreno 619: system driver Conker 11-33 emu fps, then failed as black; TurnipZ 53.6) and 259-261 (AIR X,
             // Adreno 610: system GoldenEye 26-31 fps with present 15-22 ms; R2 and Gen8 slower); our Turnip never tried there
-            f.vendor == Vendor.ADRENO && f.model in 600..649 -> listOf(Driver.ARMSX2, Driver.SYSTEM, Driver.TURNIPZ, Driver.FAUX123, Driver.TURNIP, Driver.PURPLE19, Driver.PURPLE, Driver.K11, Driver.R2)
+            f.vendor == Vendor.ADRENO && f.model in 600..649 -> listOf(Driver.ARMSX2, Driver.SYSTEM, Driver.TURNIPZ, Driver.TURNIP, Driver.PURPLE19)
             // The 650-690: ARMSX2 first since 2026-11-22: TurnipZ draws coloured specks at the top of the picture at 1x
             // (Elise's file select, DK64, GoldenEye, Conker on the Retroid Pocket 5; Joey: "Elise on the RP5 home screen had a
             // ton of graphical issues"), ARMSX2 none, within 3% of its speed (drv650-rp5: 582/361/293/348/255 fps against
             // TurnipZ 598/361/299/350/251, games 01/12/23/59/81), short compat 21/21 at 1x (armsx2c-rp5)
-            f.vendor == Vendor.ADRENO && f.model in 650..699 -> listOf(Driver.ARMSX2, Driver.TURNIPZ, Driver.FAUX123, Driver.TURNIP, Driver.PURPLE19, Driver.PURPLE, Driver.K11, Driver.R2, Driver.SYSTEM)
+            f.vendor == Vendor.ADRENO && f.model in 650..699 -> listOf(Driver.ARMSX2, Driver.TURNIPZ, Driver.TURNIP, Driver.PURPLE19, Driver.SYSTEM)
             // Other Adreno 7xx, the A32/A33 (G3 Gen 3, G3x Gen 2) and any Adreno with no model known
             // (smoke bench o2p-dz, Odin 2 Portal's 740: R2, faux123 and ARMSX2 even with Gen8, ARMSX2 up to 10% faster;
             // K11 R8 doesn't load there; Apex and Mr Purple about half speed)
             f.vendor == Vendor.ADRENO && (f.model in 700..799 || f.model == 0) ->
-                listOf(Driver.TURNIP, Driver.R2, Driver.ARMSX2, Driver.FAUX123, Driver.K11, Driver.APEX, Driver.PURPLE, Driver.SYSTEM)
-            f.vendor == Vendor.ADRENO -> listOf(Driver.PURPLE, Driver.K11, Driver.SYSTEM)
+                listOf(Driver.TURNIP, Driver.ARMSX2, Driver.SYSTEM)
+            f.vendor == Vendor.ADRENO -> listOf(Driver.SYSTEM)
             f.vendor == Vendor.MALI -> listOf(Driver.SYSTEM, Driver.MALISX2, Driver.PANVK)
             else -> emptyList()
         }
@@ -173,7 +188,6 @@ object GpuRules {
     fun carryOver(prev: Driver?, prevFirst: String?, f: Family): Driver? {
         prev ?: return null
         val first = Driver.byId(prevFirst) ?: when {
-            f.vendor == Vendor.ADRENO && f.model == 722 -> Driver.FAUX123
             f.vendor == Vendor.ADRENO && f.model == 740 -> Driver.TURNIP
             f.vendor == Vendor.MALI && f.model == 615 -> Driver.SYSTEM
             else -> autoDriver(f).value
@@ -450,7 +464,9 @@ object GpuRules {
  * for the card and the reports. Only Auto's choice is tried: a driver or renderer picked in Settings or by a dev
  * switch is the user's.
  */
-class GpuTrial(private val store: Store, install: String, systemGpu: String, val top: Int = 2) {
+class GpuTrial(private val store: Store, install: String, systemGpu: String, val top: Int = 2,
+               /** This start's game (ROM MD5), for the second-game rule; null: every failure counts for every game. */
+               private val game: String? = null) {
     /** SharedPreferences in the app; a map in the tests. Writes must be on disk before put returns (a crash follows). */
     interface Store {
         fun get(key: String): String?
@@ -460,6 +476,12 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
 
     private val key = "trial|$install|$systemGpu"
     private val histKey = "hist|$install|$systemGpu"
+    /** The start counted before its picture ("level:game"): found by the next [decide], it died before one. */
+    private val pendKey = "gpend|$install|$systemGpu"
+    /** Which games failed at each level ("level:md5,md5;..."), for the second-game rule. */
+    private val susKey = "gsus|$install|$systemGpu"
+    private val gamePrefix = "gtrial|$install|$systemGpu|"
+    private fun gameKey(g: String) = gamePrefix + g
 
     /** [told]: the end card (no driver worked) was answered, so it isn't shown again. */
     private data class State(val level: Int, val fails: Int, val good: Boolean, val told: Boolean = false)
@@ -472,6 +494,23 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
 
     private fun write(s: State) = store.put(key, "${s.level},${s.fails},${if (s.good) "good" else "trial"}${if (s.told) ",told" else ""}")
 
+    /** A game's own level, above the GPU's after it failed there alone (level to good). */
+    private fun gameState(g: String): Pair<Int, Boolean>? = store.get(gameKey(g))?.split(',')?.let { p ->
+        p.getOrNull(0)?.toIntOrNull()?.let { it to (p.getOrNull(1) == "good") }
+    }
+
+    /** This start's level and whether it is known good there; [own]: the game's own level, not the GPU's. */
+    private data class At(val level: Int, val good: Boolean, val own: Boolean)
+
+    private fun at(s: State): At {
+        val gs = game?.let { gameState(it) }
+        return if (gs != null && gs.first > s.level) At(gs.first, gs.second, true) else At(s.level, s.good, false)
+    }
+
+    private fun suspects(): Map<Int, Set<String>> = store.get(susKey).orEmpty().split(';').mapNotNull { e ->
+        val i = e.indexOf(':'); if (i <= 0) null else e.substring(0, i).toIntOrNull()?.let { it to e.substring(i + 1).split(',').filter { g -> g.isNotEmpty() }.toSet() }
+    }.toMap()
+
     /** What each failed level did, oldest first: level to reason ("no picture", "the emulator stopped"...). */
     fun history(): List<Pair<Int, String>> = store.get(histKey).orEmpty().split(';').mapNotNull { e ->
         val i = e.indexOf(':'); if (i <= 0) null else e.substring(0, i).toIntOrNull()?.let { it to e.substring(i + 1) }
@@ -482,23 +521,55 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
         store.put(histKey, (history() + (level to clean)).joinToString(";") { "${it.first}:${it.second}" })
     }
 
+    /**
+     * Level [level] failed for [g] ([reason]). Second-game rule (Joey 2026-12-06, "Need a 2nd game"; report 826: one bad
+     * dump that never draws stepped a Galaxy S21 through all 9 drivers to GLideN64 for every game): a game that fails
+     * in play only moves itself to the next level; the GPU's level moves on when a second, different game has failed
+     * at that level too. [g] null (a driver that doesn't load or lacks what parallel-RDP needs, or no game known):
+     * no game would run it, so the GPU's level moves on at once. False at the lowest level.
+     */
+    private fun failAt(level: Int, g: String?, reason: String): Boolean {
+        if (level >= top) return false
+        addHistory(level, reason)
+        val s = read()
+        val forAll = if (g.isNullOrEmpty()) true else {
+            val sus = suspects()
+            val others = sus[level].orEmpty() - g
+            store.put(susKey, (sus + (level to (sus[level].orEmpty() + g))).entries.sortedBy { it.key }
+                .joinToString(";") { "${it.key}:${it.value.joinToString(",")}" })
+            others.isNotEmpty()
+        }
+        if (forAll && !s.good && s.level == level) write(State(level + 1, 0, false, s.told))
+        if (!g.isNullOrEmpty()) store.put(gameKey(g), "${level + 1},trial")
+        return true
+    }
+
     /** The level this start runs at, after stepping down if the last start died before a picture; and what happened, for the log. */
     fun decide(): Pick {
         // Records of earlier installs or system drivers never apply again (the key changed): drop them.
-        for (k in store.keys()) if ((k.startsWith("trial|") && k != key) || (k.startsWith("hist|") && k != histKey)) store.put(k, null)
-        var s = read()
+        for (k in store.keys()) {
+            val old = (k.startsWith("trial|") && k != key) || (k.startsWith("hist|") && k != histKey) ||
+                (k.startsWith("gpend|") && k != pendKey) || (k.startsWith("gsus|") && k != susKey) ||
+                (k.startsWith("gtrial|") && !k.startsWith(gamePrefix))
+            if (old) store.put(k, null)
+        }
         var stepped = false
-        if (!s.good && s.fails >= FAILS && s.level < top) {
-            addHistory(s.level, STOPPED)
-            s = State(s.level + 1, 0, false); write(s); stepped = true
+        store.get(pendKey)?.let { p ->
+            store.put(pendKey, null)
+            val i = p.indexOf(':')
+            val lv = p.substring(0, i.coerceAtLeast(0)).toIntOrNull()
+            if (lv != null && failAt(lv, p.substring(i + 1).ifEmpty { null }, STOPPED)) stepped = true
         }
+        val s = read()
+        val a = at(s)
         val what = when {
-            s.good -> "known good at level ${s.level}"
-            stepped -> "stepped down to level ${s.level} after a start that died before a picture"
-            s.level >= top && s.fails >= FAILS -> "level ${s.level} (the lowest) has failed ${s.fails} times"
-            else -> "trial at level ${s.level}, ${s.fails} failed start(s) so far"
+            a.good -> "known good at level ${a.level}${if (a.own) " (this game's own)" else ""}"
+            stepped -> "stepped down to level ${a.level}${if (a.own) " for this game" else ""} after a start that died before a picture"
+            a.level >= top -> "level ${a.level} (the lowest)"
+            a.own -> "trial at level ${a.level} for this game (the GPU's is ${s.level})"
+            else -> "trial at level ${a.level}"
         }
-        return Pick(s.level, what, s.good, history(), s.told)
+        return Pick(a.level, what, a.good, history(), s.told)
     }
 
     /** [level]: this start's; [good]: a picture has shown at it; [history]: the failed levels before it; [told]: the end card was answered. */
@@ -506,24 +577,37 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
                     val told: Boolean = false)
 
     /** Just before the game loads: counts the start as failed until [drew]. */
-    fun begin() { val s = read(); if (!s.good) write(s.copy(fails = s.fails + 1)) }
+    fun begin() {
+        val s = read()
+        if (store.get(key) == null) write(s) // this install's record, from its first start ([carry] reads it)
+        val a = at(s)
+        if (!a.good) store.put(pendKey, "${a.level}:${game.orEmpty()}")
+    }
 
     /** The game didn't load (no ROM, the core refused it): not the GPU's doing, so the start doesn't count. */
-    fun cancel() { val s = read(); if (!s.good && s.fails > 0) write(s.copy(fails = s.fails - 1)) }
+    fun cancel() { store.put(pendKey, null) }
 
-    /** A picture showed: this level is good on this GPU from now on. */
-    fun drew() { val s = read(); if (!s.good) write(State(s.level, 0, true, s.told)) }
+    /** A picture showed: this level is good on this GPU from now on (or for this game, on its own level). */
+    fun drew() {
+        store.put(pendKey, null)
+        val s = read()
+        val a = at(s)
+        if (a.own) { if (!a.good && game != null) store.put(gameKey(game), "${a.level},good") }
+        else if (!s.good) write(State(s.level, 0, true, s.told))
+    }
 
     /**
-     * This level can't work ([reason], for the card and the reports): the next start runs the next level. Returns
-     * false at the lowest level (nothing below it). Not for a level already good.
+     * This level can't work ([reason], for the card and the reports): the next start runs the next level, for every
+     * game when [anyGame] (the driver doesn't load or lacks what parallel-RDP needs) or a second game has failed here,
+     * else for this game alone. Returns false at the lowest level (nothing below it). Not for a level already good.
      */
-    fun fail(reason: String): Boolean {
-        val s = read()
-        if (s.good || s.level >= top) return false
-        addHistory(s.level, reason)
-        write(State(s.level + 1, 0, false))
-        return true
+    fun fail(reason: String, anyGame: Boolean = false): Boolean {
+        val a = at(read())
+        if (a.good) return false
+        store.put(pendKey, null)
+        // A driver that can't load on its own level for this game: the game moves past it too.
+        if (anyGame && a.own && game != null && a.level < top) store.put(gameKey(game), "${a.level + 1},trial")
+        return failAt(a.level, if (anyGame) null else game, reason)
     }
 
     /** A faster level was found ([GpuSpeed]): it's the good one from now on. */

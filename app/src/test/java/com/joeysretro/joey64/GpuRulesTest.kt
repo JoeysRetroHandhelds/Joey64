@@ -94,7 +94,7 @@ class GpuRulesTest {
 
     @Test fun gameDriverRules() {
         val f740 = GpuRules.family(adreno, "Adreno (TM) 740", null)
-        val rules = mapOf("abc123" to listOf(Triple("adreno722", GpuRules.Driver.FAUX123, "x"), Triple("adreno740", GpuRules.Driver.TURNIP, "draws it right")))
+        val rules = mapOf("abc123" to listOf(Triple("adreno722", GpuRules.Driver.TURNIPZ, "x"), Triple("adreno740", GpuRules.Driver.TURNIP, "draws it right")))
         assertEquals(GpuRules.Driver.TURNIP, GpuRules.gameDriver("ABC123", f740, rules)?.value)
         assertEquals("draws it right", GpuRules.gameDriver("abc123", f740, rules)?.rule)
         assertEquals(null, GpuRules.gameDriver("abc123", GpuRules.family(adreno, "Adreno (TM) 830", null), rules))
@@ -116,10 +116,10 @@ class GpuRulesTest {
         // an install from before driver_first that ran the old first pick moves to the new best
         assertEquals(null, GpuRules.carryOver(GpuRules.Driver.TURNIP, null, f740))
         // one the trial or the speed check moved keeps it
-        assertEquals(GpuRules.Driver.R2, GpuRules.carryOver(GpuRules.Driver.R2, null, f740))
+        assertEquals(GpuRules.Driver.TURNIPZ, GpuRules.carryOver(GpuRules.Driver.TURNIPZ, null, f740))
         assertEquals(GpuRules.Driver.TURNIP, GpuRules.carryOver(GpuRules.Driver.TURNIP, "armsx2", f740))
         assertEquals(null, GpuRules.carryOver(GpuRules.Driver.ARMSX2, "armsx2", f740))
-        assertEquals(null, GpuRules.carryOver(GpuRules.Driver.FAUX123, null, GpuRules.family(adreno, "Adreno (TM) 722", null)))
+        assertEquals(null, GpuRules.carryOver(GpuRules.Driver.ARMSX2, null, GpuRules.family(adreno, "Adreno (TM) 722", null)))
         assertEquals(null, GpuRules.carryOver(GpuRules.Driver.SYSTEM, null, GpuRules.family(arm, "Mali-G615 MC6", null)))
         assertEquals(null, GpuRules.carryOver(null, null, f740))
     }
@@ -185,8 +185,9 @@ class GpuRulesTest {
     fun oldRecordsAreDropped() {
         val st = MapStore()
         GpuTrial(st, "1", "Mali-G52 MC2").apply { decide(); begin(); drew() }
+        GpuTrial(st, "1", "Mali-G52 MC2", 2, "aa").apply { decide(); begin(); fail(GpuTrial.NO_PICTURE) }
         GpuTrial(st, "2", "Mali-G52 MC2").apply { decide(); begin() } // a new install: a new record, the old one goes
-        assertEquals(setOf("trial|2|Mali-G52 MC2"), st.keys())
+        assertEquals(setOf("trial|2|Mali-G52 MC2", "gpend|2|Mali-G52 MC2"), st.keys())
     }
 
     @Test fun trialStepsDownAfterAStartThatDied() {
@@ -204,7 +205,47 @@ class GpuRulesTest {
         repeat(3) { t().begin() }                                   // good stays good
         assertEquals(2, t().decide().level)
         // a new install tries Auto again, its history gone
-        assertEquals(GpuTrial.Pick(0, "trial at level 0, 0 failed start(s) so far"), GpuTrial(st, "2", "Adreno (TM) 999", 3).decide())
+        assertEquals(GpuTrial.Pick(0, "trial at level 0"), GpuTrial(st, "2", "Adreno (TM) 999", 3).decide())
+    }
+
+    /** Joey 2026-12-06, "Need a 2nd game" (report 826: one dump that never draws took a phone down to GLideN64). */
+    @Test fun oneGameFailingMovesOnlyThatGame() {
+        val st = MapStore()
+        fun t(g: String) = GpuTrial(st, "1", "Adreno (TM) 660", 4, g)
+        assertEquals(0, t("bad").decide().level); t("bad").begin()
+        assertTrue(t("bad").fail(GpuTrial.NO_PICTURE))
+        assertEquals(1, t("bad").decide().level)                   // that game tries the next driver
+        assertEquals(0, t("good").decide().level)                  // every other game still starts on the first
+        t("good").begin(); t("good").drew()
+        assertTrue(t("good").decide().good)
+        assertEquals(1, t("bad").decide().level)                   // the bad game keeps its own level
+        t("bad").begin()                                           // dies before a picture there too
+        assertEquals(2, t("bad").decide().level)
+        assertEquals(0, t("good").decide().level)
+        assertEquals(0, t("other").decide().level)
+        t("bad").begin(); t("bad").drew()
+        assertEquals(GpuTrial.Pick(2, "known good at level 2 (this game's own)", true, t("bad").decide().history), t("bad").decide())
+    }
+
+    @Test fun aSecondGameFailingChecksTheDriverOff() {
+        val st = MapStore()
+        fun t(g: String) = GpuTrial(st, "1", "Adreno (TM) 660", 4, g)
+        t("a").decide(); t("a").begin(); assertTrue(t("a").fail(GpuTrial.NO_PICTURE))
+        t("a").decide(); t("a").begin(); assertTrue(t("a").fail(GpuTrial.NO_PICTURE))   // the same game again: still alone
+        assertEquals(0, t("b").decide().level)
+        t("b").begin()                                             // a second game dies on level 0
+        assertEquals(1, t("b").decide().level)
+        assertEquals(1, t("c").decide().level)                     // now every game starts on level 1
+        assertEquals(2, t("a").decide().level)                     // a is past it on its own
+    }
+
+    @Test fun aDriverThatDoesNotLoadIsOffForEveryGame() {
+        val st = MapStore()
+        fun t(g: String) = GpuTrial(st, "1", "Adreno (TM) 660", 4, g)
+        t("a").decide()
+        assertTrue(t("a").fail("no 8- or 16-bit storage", anyGame = true))
+        assertEquals(1, t("a").decide().level)
+        assertEquals(1, t("b").decide().level)
     }
 
     @Test fun trialGoodOnFirstFrame() {
@@ -245,7 +286,7 @@ class GpuRulesTest {
         assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.TURNIP), a740.take(2))
         assertEquals(a740.size, a740.distinct().size)
         val a722 = names(GpuRules.family(adreno, "Adreno (TM) 722", null), 34)
-        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.FAUX123), a722.take(2))
+        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM), a722)
         assertEquals(a722.size, a722.distinct().size)
         val g615 = names(GpuRules.family(0x13B5, "Mali-G615 MC6", null), 34)
         assertEquals(listOf(GpuRules.Driver.MALISX2, GpuRules.Driver.SYSTEM), g615.take(2))
@@ -259,17 +300,28 @@ class GpuRulesTest {
         assertEquals(GpuRules.Driver.SYSTEM, a650.last())
         // 16 KB pages: TurnipZ and Mr Purple T19 (4 KB-aligned) are left out, the rest keep their order
         val a650p16 = GpuRules.chain(GpuRules.family(adreno, "Adreno (TM) 650", null), 35, pageSize = 16384).value
-        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.FAUX123), a650p16.take(2))
+        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM), a650p16)
         assertFalse(GpuRules.Driver.TURNIPZ in a650p16 || GpuRules.Driver.PURPLE19 in a650p16)
         assertEquals(a650.size, a650.distinct().size)
         // a driver above the Android version is left out
-        assertFalse(GpuRules.Driver.APEX in names(GpuRules.family(adreno, "Adreno (TM) 740", null), 32))
-        assertTrue(GpuRules.Driver.APEX in names(GpuRules.family(adreno, "Adreno (TM) 740", null), 33))
-        // a CPU without LSE atomics (ARMv8.0): Apex (inline LSE, SIGILL on report 528) is left out, the rest stay
+        assertFalse(GpuRules.Driver.PURPLE19 in names(GpuRules.family(adreno, "Adreno (TM) 650", null), 29))
+        assertTrue(GpuRules.Driver.PURPLE19 in names(GpuRules.family(adreno, "Adreno (TM) 650", null), 30))
+        // a CPU without LSE atomics (ARMv8.0): no bundled driver needs them since Apex went (2026-12-05)
         val a740v80 = GpuRules.chain(GpuRules.family(adreno, "Adreno (TM) 740", null), 35, lse = false).value
-        assertFalse(GpuRules.Driver.APEX in a740v80)
-        assertEquals(names(GpuRules.family(adreno, "Adreno (TM) 740", null), 35) - GpuRules.Driver.APEX, a740v80)
+        assertEquals(names(GpuRules.family(adreno, "Adreno (TM) 740", null), 35), a740v80)
+        // the six taken out 2026-12-05 are in no chain
+        val gone = setOf("faux123", "r2", "apex", "purple", "duo", "k11")
+        assertTrue(GpuRules.Driver.entries.none { it.id in gone })
+        assertTrue(GpuRules.Driver.byId("faux123") == null)
         assertEquals("Needs a newer CPU", GpuRules.failedLabel(GpuRules.CPU))
+        assertEquals("Needs a newer Android", GpuRules.failedLabel(GpuRules.OS))
+        // PanVK (minSdk 35) on Android 13 / 14 / 15, the names its notes show
+        assertEquals(false, GpuRules.runsOnOs(GpuRules.Driver.PANVK, 33))
+        assertEquals(false, GpuRules.runsOnOs(GpuRules.Driver.PANVK, 34))
+        assertEquals(true, GpuRules.runsOnOs(GpuRules.Driver.PANVK, 35))
+        assertEquals(true, GpuRules.runsOnOs(GpuRules.Driver.SYSTEM, 26))
+        assertEquals("15", GpuRules.androidName(35))
+        assertEquals("11", GpuRules.androidName(30))
         assertFalse(CpuFeatures.lse("processor : 0" + "\n" + "Features : fp asimd evtstrm aes pmull sha1 sha2 crc32 cpuid" + "\n"))
         assertTrue(CpuFeatures.lse("processor : 0" + "\n" + "Features : fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp" + "\n"))
         assertTrue(CpuFeatures.lse(""))

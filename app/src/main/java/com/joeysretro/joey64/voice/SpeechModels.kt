@@ -25,14 +25,23 @@ object SpeechModels {
     }
 
     val ENGLISH = Model("en", "English", "vosk-model-small-en-us-0.15.zip", "09ab50ccd62b674cbaa231b825f9c1cb", 41_205_931)
-    // vosk-model-small-ja-0.22: not downloaded or published yet (Joey's OK first), so Japan's game has no card yet.
-    val JAPANESE = Model("ja", "Japanese", "vosk-model-small-ja-0.22.zip", null, 48_000_000)
+    // Issue #18 (Joey 2026-12-06: "Both, (a) first"): vosk-model-small-ja-0.22 as alphacephei publishes it, unchanged.
+    val JAPANESE = Model("ja", "Japanese", "vosk-model-small-ja-0.22.zip", "0e3163dd62dfb0d823353718ac3cbf79", 49_704_573)
 
-    /** The model a game's header code needs: Hey You, Pikachu! (NPGE, NPGP...) English, Japan's (NPGJ) Japanese; else null. */
+    /**
+     * The model a game's header code needs: Hey You, Pikachu! (NPGE, NPGP...) English; Japan's Pikachuu Genki de Chuu
+     * (NPGJ) and Densha de Go! 64 (ND6J, issue #18) Japanese, whose kana words vru.cpp splits into the model's words;
+     * else null.
+     */
     fun forCode(code: String?): Model? {
-        if (code == null || code.length != 4 || code.substring(1, 3) != "PG") return null
+        if (code == null || code.length != 4) return null
+        if (code.substring(1, 3) == "D6") return JAPANESE
+        if (code.substring(1, 3) != "PG") return null
         return if (code[3] == 'J') JAPANESE else ENGLISH
     }
+
+    /** Hey You, Pikachu! and Japan's: Pikachu is who listens; other games (Densha de Go! 64) say "the game". */
+    fun isPikachu(code: String?) = code != null && code.length == 4 && code.substring(1, 3) == "PG"
 
     /** joey64-data's `vru/`; debug builds read a stand-in from `files/dev_vru_base` (a feed on the PC, adb reverse). */
     private const val BASE = "https://raw.githubusercontent.com/JoeysRetroHandhelds/joey64-data/release/vru/"
@@ -71,14 +80,72 @@ object SpeechModels {
     }
     private val oneAtATime = Any()
 
+    /**
+     * Options › Speech model › Download again (approved spoff mockup 2026-12-06, shot 2): a fresh copy of [m], downloaded
+     * beside the one there (`fresh/`, kept as a part when cancelled) and swapped in once whole and checked; until then the
+     * game keeps the old one. Blocking, one at a time with [download].
+     */
+    fun downloadFresh(context: Context, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) = synchronized(oneAtATime) {
+        if (fetchFresh(root(context), base(context) + m.file, m, progress, alive))
+            JLog.i(TAG, "${m.name} speech model: a fresh copy replaced the old one in ${dir(context, m)}")
+    }
+
+    /** [downloadFresh] without a Context (SpeechModelsTest): false when [alive] stopped it, the old model untouched. */
+    internal fun fetchFresh(rootDir: File, url: String, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean): Boolean {
+        val stage = File(rootDir, "fresh")
+        if (!fetch(stage, url, m, progress, alive)) return false
+        val dst = File(rootDir, m.lang)
+        val old = File(rootDir, "${m.lang}.old")
+        old.deleteRecursively()
+        File(dst, ".ok").delete()   // not ready while it's swapped
+        if (dst.exists() && !dst.renameTo(old)) dst.deleteRecursively()
+        if (!File(stage, m.lang).renameTo(dst)) throw Failed("Couldn't unpack the speech model.")
+        old.deleteRecursively()
+        stage.deleteRecursively()
+        return true
+    }
+
+    /** Options › Speech model › Remove (approved spoff mockup 2026-12-06, shot 3): [m] and any kept part of it go. */
+    fun remove(context: Context, m: Model) = synchronized(oneAtATime) {
+        removeFrom(root(context), m)
+        JLog.i(TAG, "${m.name} speech model: removed")
+    }
+
+    internal fun removeFrom(rootDir: File, m: Model) {
+        val dst = File(rootDir, m.lang)
+        File(dst, ".ok").delete()   // first: a removal cut short never leaves a half model looking ready
+        dst.deleteRecursively()
+        File(rootDir, "${m.lang}.zip.part").delete()
+        File(rootDir, "${m.lang}.new").deleteRecursively()
+        File(rootDir, "${m.lang}.old").deleteRecursively()
+        File(rootDir, "fresh/${m.lang}.zip.part").delete()
+        File(rootDir, "fresh/${m.lang}").deleteRecursively()
+        File(rootDir, "fresh/${m.lang}.new").deleteRecursively()
+    }
+
+    /** When [m] was downloaded (its `.ok` mark's time), 0 when it isn't. */
+    fun downloadedAt(context: Context, m: Model) = File(dir(context, m), ".ok").let { if (it.isFile) it.lastModified() else 0L }
+
+    /** Bytes [m] takes on this device, unpacked (what Remove frees). */
+    fun sizeOnDevice(context: Context, m: Model) = dir(context, m).walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+
     private fun downloadNow(context: Context, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean) {
+        if (fetch(root(context), base(context) + m.file, m, progress, alive))
+            JLog.i(TAG, "${m.name} speech model: downloaded and unpacked to ${dir(context, m)}")
+    }
+
+    /**
+     * [downloadNow] without a Context (SpeechModelsTest runs it against a local server): downloads [url] into
+     * `<root>/<lang>.zip.part` from where a kept part stopped, checks size and md5, unpacks to `<root>/<lang>`. False
+     * when [alive] stopped it (the part is kept).
+     */
+    internal fun fetch(rootDir: File, url: String, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean): Boolean {
         val md5 = m.md5 ?: throw Failed("This speech model isn't available yet.")
-        val root = root(context).apply { mkdirs() }
+        val root = rootDir.apply { mkdirs() }
         val part = File(root, "${m.lang}.zip.part")
         var have = if (part.isFile) part.length() else 0L
         if (have > m.bytes) { part.delete(); have = 0 }
         if (have < m.bytes) {
-            val url = base(context) + m.file
             val c = try { URL(url).openConnection() as HttpURLConnection } catch (e: IOException) { throw Failed(NO_NET, e) }
             try {
                 c.connectTimeout = 15_000; c.readTimeout = 30_000
@@ -100,7 +167,7 @@ object SpeechModels {
                         val buf = ByteArray(64 * 1024)
                         var lastShown = 0L
                         while (true) {
-                            if (!alive()) return
+                            if (!alive()) return false
                             val n = try { input.read(buf) } catch (e: IOException) { throw Failed(NO_NET, e) }
                             if (n < 0) break
                             out.write(buf, 0, n)
@@ -118,7 +185,7 @@ object SpeechModels {
         }
         unpack(part, root, m)
         part.delete()
-        JLog.i(TAG, "${m.name} speech model: downloaded and unpacked to ${dir(context, m)}")
+        return true
     }
 
     /** Unzips [zip] into `<root>/<lang>`, without the zip's top folder (vosk-model-small-en-us-0.15/), then marks it `.ok`. */

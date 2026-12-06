@@ -129,6 +129,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onCreate(savedInstanceState)
         LogFiles.start(this, intent)
         Controllers.init(this)
+        // GammaOS Nano still holds the screens: nothing drawn here would show (Joey 2026-12-06, "Log it and close").
+        if (GammaOsNano.holdsScreens()) { JLog.w(TAG, GammaOsNano.WHY); finish(); return }
         if (gameLoaded && hasRom(intent)) { switching = true; afterLauncherSaved { if (!isDestroyed) switchGame() }; return }
         // A start with no ROM while a game is up (another app starting this exported screen bare): the setup below
         // would reload the core under the running game and end it with no quit save (code audit 4, A-H1, Thor). This
@@ -215,13 +217,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A netplay room renders at 1x whatever is asked (the host answers the core so, Joey 2026-11-10): the stats
         // overlay says 1x there, and Look Auto gives Original (lookScale).
         val room1x = android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null
-        if (room1x) lookScale = 1
+        // A RetroArch preset whose first pass takes the source size gets the game at native 1x (Joey 2026-12-06, "Native
+        // when preset asks"); the Resolution row says so while one is on. Read at start, as Resolution is.
+        val slangNative = renderer == "parallel" && !room1x && video.int(com.joeysretro.joey64.video.VideoKey.Resolution) > 1 &&
+            com.joeysretro.joey64.video.SlangStore(this).wantsNative(video[com.joeysretro.joey64.video.VideoKey.Shader])
+        if (slangNative) JLog.i(TAG, "shader: ${com.joeysretro.joey64.video.Slang.name(video[com.joeysretro.joey64.video.VideoKey.Shader])} takes the source size, so the game draws at native 1x for it")
+        val native1x = room1x || slangNative
+        if (native1x) lookScale = 1
         val vApply = com.joeysretro.joey64.video.VideoApply.of(video, renderer == "parallel", lookScale ?: video.int(com.joeysretro.joey64.video.VideoKey.Resolution))
-        for ((k, v) in vApply.coreOptions) NativeBridge.setOption(k, capUpscaling(k, v))
+        for ((k, v) in vApply.coreOptions) NativeBridge.setOption(k, if (slangNative && k == UPSCALE_KEY) "1x" else capUpscaling(k, v))
         // The stats overlay's "parallel-RDP 2x" (after the Duo's cap; a dev --es opts upscale isn't shown).
-        statsRenderer = if (renderer == "parallel") "parallel-RDP " + (if (room1x) "1x" else capUpscaling("mupen64plus-parallel-rdp-upscaling",
+        statsRenderer = if (renderer == "parallel") "parallel-RDP " + (if (native1x) "1x" else capUpscaling("mupen64plus-parallel-rdp-upscaling",
             vApply.coreOptions["mupen64plus-parallel-rdp-upscaling"] ?: "1x")) else "GLideN64 " + (if (room1x) "1" else vApply.coreOptions["mupen64plus-EnableNativeResFactor"] ?: "1") + "x"
-        if (renderer == "parallel") playUpscale = if (room1x) "1x" else capUpscaling(UPSCALE_KEY, vApply.coreOptions[UPSCALE_KEY] ?: "1x")
+        if (renderer == "parallel") playUpscale = if (native1x) "1x" else capUpscaling(UPSCALE_KEY, vApply.coreOptions[UPSCALE_KEY] ?: "1x")
         // The game's own Crop edges (Smash 4 lines) from the library's header code, so the held picture goes up cut as the
         // game will be: it came from the ROM in launchGame, after the picture was placed, and Continue zoomed in a little
         // as the crop arrived (Joey 2026-11-22, Thor: cut [12, 3, 10, 6] then [28, 15, 26, 18] 170 ms later).
@@ -671,6 +679,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val videoDriver = when (val v = video[com.joeysretro.joey64.video.VideoKey.Driver]) {
             "auto", null, "" -> null
             "bundled" -> auto.value.id.takeIf { auto.value != GpuRules.Driver.SYSTEM } ?: "turnip"
+            // A bundled driver taken out (2026-12-05): Auto, with its trial.
+            in com.joeysretro.joey64.video.VideoChoices.REMOVED_DRIVERS -> null
             else -> if (v.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) && userPick == null) null else v
         }
         val dev = devDriver()
@@ -685,6 +695,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val cpuBlocked = pickChecked && GpuRules.Driver.byId(videoDriver)?.let { !GpuRules.runsOnCpu(it, cpuLse) } == true
         if (cpuBlocked && GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] != GpuRules.CPU)
             devicePrefs.edit().putString("driver_failed", GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, videoDriver!!, GpuRules.CPU)).commit()
+        // A pick that needs a newer Android (GpuRules.OS: PanVK on Android 13/14 never made a swapchain) is never loaded either.
+        val osBlocked = pickChecked && !cpuBlocked && GpuRules.Driver.byId(videoDriver)?.let { !GpuRules.runsOnOs(it, Build.VERSION.SDK_INT) } == true
+        if (osBlocked && GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] != GpuRules.OS)
+            devicePrefs.edit().putString("driver_failed", GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, videoDriver!!, GpuRules.OS)).commit()
         val pickFailed = if (pickChecked) GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] else null
         val autoInstead = if (pickFailed == null) null else
             GpuRules.Driver.byId(devicePrefs.getString("driver", null))?.takeIf { it.id != videoDriver } ?: auto.value
@@ -693,7 +707,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             video[com.joeysretro.joey64.video.VideoKey.Renderer] != "gliden64" && video[com.joeysretro.joey64.video.VideoKey.Renderer] != "parallel"
         trialGpuName = system?.name ?: "none"
         trialTested = GpuRules.tested(systemFamily)
-        val trialPick = if (autoOnly) GpuTrial(trialStore(), install, trialGpuName, chain.value.size).also { trial = it }.apply {
+        val trialPick = if (autoOnly) GpuTrial(trialStore(), install, trialGpuName, chain.value.size, earlyMd5()).also { trial = it }.apply {
             // After an update, start on the driver Auto ran before (review 2026-11-15)
             // (not when that was only Auto's first pick then: a new best first replaces it, GpuRules.carryOver; never on
             // a GPU we test, where our pick is the one to run)
@@ -769,6 +783,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 RestartActivity.restart(this, trialNextStart())
                 return "gliden64"
             }
+            // It loads and has what parallel-RDP needs, but its swapchain may never come (PanVK on the RG477M,
+            // VK_ERROR_INVALID_EXTERNAL_HANDLE on every try; report 928): [swapWatch] notes that as a failed load.
+            val id = userDriver?.value ?: stepDriver.id
+            val name = userDriver?.name ?: stepDriver.shown
+            swapPickFailed = {
+                devicePrefs.edit().putString("driver_failed",
+                    GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, id, GpuRules.LOAD)).commit()
+                JLog.w(TAG, "GPU driver $name picked in Settings: no swapchain in ${SWAP_FAIL_TRIES} tries, ${GpuRules.failedLabel(GpuRules.LOAD)}; starting again with Auto's pick")
+            }
         }
         // A speed try's driver that doesn't load, or can't run parallel-RDP: failed, and the next start says so.
         if (speedTry != null && (custom == null || !custom.canParallel)) {
@@ -779,7 +802,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val picked = GpuRules.Driver.byId(videoDriver)?.shown ?: userPick?.name ?: videoDriver.orEmpty()
             JLog.w(TAG, "GPU driver $picked picked in Settings: ${GpuRules.failedLabel(pickFailed)} before; using Auto's pick ${autoInstead.shown}")
             val p = InGamePopup("gpupick", InGamePopup.Kind.GpuNote,
-                when (pickFailed) { GpuRules.PRDP -> "$picked can't run parallel-RDP here"; GpuRules.CPU -> "$picked needs a newer CPU"; else -> "$picked didn't load on this GPU" },
+                when (pickFailed) { GpuRules.PRDP -> "$picked can't run parallel-RDP here"; GpuRules.CPU -> "$picked needs a newer CPU"
+                    GpuRules.OS -> "$picked needs Android ${GpuRules.androidName(GpuRules.Driver.byId(videoDriver)?.minSdk ?: 0)} or newer"
+                    else -> "$picked didn't load on this GPU" },
                 "Using ${autoInstead.shown}, Auto's pick", "Pick another in Settings › Video › GPU driver.", stayMs = 6_000, warn = true)
             overlay?.show(p) ?: earlyPops.add(p)
         }
@@ -891,7 +916,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun trialFailNow(reason: String) {
         val t = trial ?: return
         val name = trialChain.getOrNull(trialInfo?.level ?: 0)?.shown ?: "?"
-        if (!t.fail(reason)) return
+        if (!t.fail(reason, anyGame = true)) return
         JLog.w(TAG, "GPU trial: $name $reason, starting again with the next driver")
         trialRestarting = true
         finish()
@@ -1167,6 +1192,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * once each play, the first time player 1 holds Z to talk (the game turns the unit's mic on: `vruMicAsks`), for 6 s.
      */
     private var micOffWatch = false
+    private var micOffPikachu = true
     private var micOffShown = false
     private val micOffCheck = object : Runnable {
         override fun run() {
@@ -1176,7 +1202,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 // Allowed in Android's question after the game started (it comes up over the running game).
                 if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
                 JLog.i(TAG, "voice: the game listened with the microphone off")
-                val p = InGamePopup("micoff", InGamePopup.Kind.MicOff, "Microphone off", "Pikachu can't hear you",
+                val p = InGamePopup("micoff", InGamePopup.Kind.MicOff, "Microphone off",
+                    if (micOffPikachu) "Pikachu can't hear you" else "The game can't hear you",
                     "Allow it in Android's settings › Apps › Joey64 › Permissions", stayMs = 6_000)
                 overlay?.show(p) ?: earlyPops.add(p)
                 return
@@ -1186,7 +1213,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** Hey You, Pikachu! (any region): the game card 4 is about. */
-    /** [code]'s game listens through a speech model Joey64 has to offer (not Japan's Pikachu yet), as askMicForVoice. */
+    /** [code]'s game listens through a speech model Joey64 has to offer, as askMicForVoice. */
     private fun speech(code: String?) = com.joeysretro.joey64.voice.SpeechModels.forCode(code)?.md5 != null
 
     /**
@@ -1200,6 +1227,30 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (trialRunMs >= TRIAL_BLACK_MAX_MS) return true
         val fps = NativeBridge.contentFps().takeIf { it > 1.0 } ?: 60.0
         return NativeBridge.framesRun() >= TRIAL_BLACK_MS / 1000.0 * fps
+    }
+
+    /** Set when this start runs a driver picked in Settings for the first time: notes it as a failed load. */
+    private var swapPickFailed: (() -> Unit)? = null
+
+    /**
+     * A picked driver whose swapchain never comes (every create fails, the run loop retrying every 250 ms, a black screen
+     * for good): after [SWAP_FAIL_TRIES] in a row before any picture it is a failed pick, and the game screen starts again
+     * on Auto's pick with the GpuNote pop-up, as for a driver that doesn't load. Only until the first picture.
+     */
+    private val swapWatch = object : Runnable {
+        override fun run() {
+            val fail = swapPickFailed ?: return
+            if (isFinishing || quitting || NativeBridge.framesDrawn() > 0) { swapPickFailed = null; return }
+            if (NativeBridge.swapchainFails() >= SWAP_FAIL_TRIES) {
+                swapPickFailed = null
+                fail()
+                trialRestarting = true
+                finish()
+                RestartActivity.restart(this@MainActivity, trialNextStart())
+                return
+            }
+            fpsHandler.postDelayed(this, SWAP_POLL_MS)
+        }
     }
 
     private val trialWatch = object : Runnable {
@@ -1294,8 +1345,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun askMicForVoice(rom: String) {
         val code = romHeader(rom, "voice")?.gameCode ?: return
-        // Only a game with a speech model to hear it with (audit 0.2.12 app minor): Densha de Go! 64 (ND6J) gets the
-        // unit but has no model, and Japan's Pikachu (NPGJ) has none yet, so asking for the microphone did nothing.
+        // Only a game with a speech model to hear it with (audit 0.2.12 app minor); since issue #18 that's all three
+        // (Hey You, Pikachu!, Japan's Pikachu, Densha de Go! 64).
         if (com.joeysretro.joey64.voice.SpeechModels.forCode(code)?.md5 == null) return
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             JLog.i(TAG, "voice: Voice Recognition Unit game, microphone allowed")
@@ -1742,7 +1793,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.i(TAG, "picture: shader ${setup.label}, scale ${setup.scale}, sides ${n.sides}, overlay ${n.overlay}%, colour-blind ${n.colourBlind}")
     }
 
-    private var slangKey: String? = null
+    @Volatile private var slangKey: String? = null
 
     // ---- Sides › RetroArch overlay (approved mockup 2026-11-08; video/RaOverlay.kt) ----
     /** What [raUse] was worked out for: the overlay, the orientation, its Place the game. */
@@ -1833,21 +1884,34 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * HostEvents Slang), 5 s at most, on its own thread; the answer is handled on the main thread.
      */
     private fun checkSlang(value: String, path: String) {
+        // Shader audit 2026-12-06 (8): it waited 5 s, but the chain is built at the first present after a start and a big
+        // preset compiles for longer than that on a slow GPU (and the first present itself can be seconds away), so its
+        // error was never seen and the game ran on with no shader and no word. Now 2 minutes for the first answer, then,
+        // after "ok", on for the play: a chain whose frames keep failing is dropped later (libra.cpp, fix 2) and says so.
         Thread({
-            val end = android.os.SystemClock.elapsedRealtime() + 5000
-            while (true) {
+            val end = android.os.SystemClock.elapsedRealtime() + 120_000
+            var ok = false
+            while (!destroyed && slangKey?.substringBefore('|') == value) {
                 // The count first, then the status: a chain made between the two still wakes the wait.
                 val seen = NativeBridge.hostEvent(NativeBridge.EVENT_SLANG)
                 val st = NativeBridge.slangStatus().split('\n', limit = 3)
-                if (st.size >= 2 && st[1] == path && (st[0] == "ok" || (st[0] == "error" && st.size >= 3))) {
+                val mine = st.size >= 2 && st[1] == path
+                if (mine && st[0] == "error" && st.size >= 3) {
                     runOnUiThread {
                         if (destroyed || slangKey?.substringBefore('|') != value) return@runOnUiThread
-                        if (st[0] == "ok") com.joeysretro.joey64.video.SlangStore(this).loaded(value) else slangFailed(value, st[2])
+                        slangFailed(value, st[2])
                     }
                     return@Thread
                 }
-                val left = end - android.os.SystemClock.elapsedRealtime()
-                if (left <= 0 || destroyed) return@Thread
+                if (mine && st[0] == "ok" && !ok) {
+                    ok = true
+                    runOnUiThread {
+                        if (destroyed || slangKey?.substringBefore('|') != value) return@runOnUiThread
+                        com.joeysretro.joey64.video.SlangStore(this).loaded(value)
+                    }
+                }
+                val left = if (ok) 60_000L else end - android.os.SystemClock.elapsedRealtime()
+                if (left <= 0) { JLog.i(TAG, "RetroArch preset $value: no answer from the host in 2 minutes"); return@Thread }
                 NativeBridge.waitHostEvent(NativeBridge.EVENT_SLANG, seen + 1, left.toInt())
             }
         }, "joey64-slang").start()
@@ -1924,10 +1988,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (devFlag("nocap")) return value
         var top = GpuRules.upscaleTop(gpuFamily, customDriverInUse).value
         if (storageRangeMb > 0) while (top > 1 && 8 * top * top > storageRangeMb) top /= 2
+        // 2 GB devices (Joey 2026-12-06): 4x and up don't fit (killed at load, or 8 fps in swap); Settings greys them.
+        val lowRam = lowRamDevice
+        if (lowRam && top > com.joeysretro.joey64.video.ResNote.RAM_TOP) top = com.joeysretro.joey64.video.ResNote.RAM_TOP
         if (f <= top) return value
-        JLog.w(TAG, "parallel-RDP upscaling $value capped at ${top}x on $gpuName (storage buffer range $storageRangeMb MB)")
+        JLog.w(TAG, "parallel-RDP upscaling $value capped at ${top}x on $gpuName (storage buffer range $storageRangeMb MB" +
+            (if (lowRam) ", 2 GB of memory" else "") + ")")
         return "${top}x"
     }
+
+    private val lowRamDevice by lazy { com.joeysretro.joey64.video.ResNote.lowRam(this) }
 
     private val gpuDriverDir get() = File(filesDir, "gpu_driver").apply { mkdirs() }
 
@@ -1967,6 +2037,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /**
+     * [path] when it is a file in Joey64's own external folder (Android/data/<package>, read by path with no grant; the
+     * folder picker can't grant Android/data, so asking for it would be a dead end, batch item 36 on the RP5). Compared
+     * by canonical path, so /sdcard/... links and ".." can't reach outside it.
+     */
+    private fun ownExternalFile(path: String): File? = try {
+        val own = getExternalFilesDir(null)?.parentFile?.canonicalFile
+        val f = File(path).canonicalFile
+        if (own != null && f.isFile && f.path.startsWith(own.path + File.separator)) f else null
+    } catch (e: Exception) { null }
+
+    /**
      * The ROM path and its save name (the file name without extension, as RetroArch names saves).
      * ROM comes from a VIEW intent, else (dev) `--es rom <file>` in roms/, else test.z64, whose save
      * is named by content hash since different games get pushed there. M5 replaces this with a game list.
@@ -1980,7 +2061,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val uri = if (given.scheme != "file") given else {
                 val path = given.path.orEmpty()
                 val trees = contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }
-                com.joeysretro.joey64.launcher.storage.FileLaunch.documentFor(trees, path)
+                ownExternalFile(path)?.let { Uri.fromFile(it) }
+                    ?.also { JLog.i(TAG, "ROM file path in Joey64's own Android/data folder: read directly") }
+                    ?: com.joeysretro.joey64.launcher.storage.FileLaunch.documentFor(trees, path)
                     ?.also { JLog.i(TAG, "ROM file path read through a granted folder") }
                     ?: run {
                         JLog.w(TAG, "ROM file path in no granted folder: asking for its folder")
@@ -2426,6 +2509,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (PakDb.mouse(gameMd5)) { android.system.Os.setenv("N64_MOUSE", "1", true); JLog.i(TAG, "P1: the N64 Mouse for this game (the stick moves it)") }
             else android.system.Os.unsetenv("N64_MOUSE")
         }
+        // Your own RetroArch preset's compiled shaders (shader audit 2026-12-06, 4): librashader keeps them in
+        // <XDG_CACHE_HOME>/librashader (platform-dirs), else <HOME>/.cache or the working folder, none of them writable
+        // for an Android app, so it quietly cached nothing and compiled every pass again at every game start. --es env wins.
+        if (devString("env")?.contains("XDG_CACHE_HOME=") != true)
+            android.system.Os.setenv("XDG_CACHE_HOME", cacheDir.path, true)
         // Hey You, Pikachu!'s speech model (approved vrudl mockup 2026-12-01): the one for the game's language, when it's
         // downloaded (voice/SpeechModels.kt); vru.cpp reads it the first time the game listens. --es env N64_VRU_MODEL wins.
         if (devString("env")?.contains("N64_VRU_MODEL=") != true) {
@@ -2435,10 +2523,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 JLog.i(TAG, "voice: ${speech.name} speech model")
             } else {
                 android.system.Os.unsetenv("N64_VRU_MODEL")
-                if (speech != null) JLog.i(TAG, "voice: no ${speech.name} speech model, Pikachu won't understand")
+                if (speech != null) JLog.i(TAG, "voice: no ${speech.name} speech model, the game won't understand")
             }
         }
         micOffShown = false
+        micOffPikachu = com.joeysretro.joey64.voice.SpeechModels.isPikachu(code)
         micOffWatch = speech(code) && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED
         // The router's address for a hosted room's NAT-PMP (when no UPnP router answers): from the network's default
         // route, since Android's main route table that libnatpmp reads has none. --es env N64_NETPLAY_GW=<ip> wins.
@@ -2477,6 +2566,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (NativeBridge.loadGame(rom, saveName)) {
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
             if (trial != null) fpsHandler.postDelayed(trialWatch, TRIAL_POLL_MS)
+            if (swapPickFailed != null) fpsHandler.postDelayed(swapWatch, SWAP_POLL_MS)
             if (micOffWatch) fpsHandler.postDelayed(micOffCheck, MIC_POLL_MS)
             if (speed != null && android.system.Os.getenv("N64_NETPLAY") == null && android.system.Os.getenv("N64_NETPLAY_SERVE") == null) {
                 speedFlushAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(speedSample, SPEED_POLL_MS)
@@ -4963,6 +5053,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val SHUTDOWN_POLL_MS = 500L
         /** The driver trial's watch (approved gputry mockup 2026-11-15): how often, and how long a start gets. */
         private const val TRIAL_POLL_MS = 500L
+        /** [swapWatch]: failed swapchain creates in a row (one every 250 ms, so 5 s) that make a picked driver a failed load. */
+        private const val SWAP_FAIL_TRIES = 20
+        private const val SWAP_POLL_MS = 1_000L
         /** When in a play with a texture pack its picture is taken (Joey 2026-11-15): past the title screens in most games. */
         private const val TEXPACK_SHOT_MS = 60_000L
         private const val SPEED_POLL_MS = 1_000L
@@ -5066,6 +5159,5 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Bundled in assets/drivers/ (see assets/licenses/): Turnip (Mesa freedreno).
         const val TURNIP = "libvulkan_freedreno.so"
         // Same file name in its own folder: the driver is loaded by that name
-        const val TURNIP_FAUX123 = "faux123/libvulkan_freedreno.so"
     }
 }
