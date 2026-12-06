@@ -211,7 +211,9 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
         }
         }
     }
-    if (searching) SettingsSearchPopup(onDismiss = { searching = false }) { row ->
+    // The game on the chip (release audit 0.2.13, M2): values as Video, Emulation and Audio show them for it, and their
+    // rows a game can't have its own of left out; the other tabs' rows are listed as ever.
+    if (searching) SettingsSearchPopup(onDismiss = { searching = false }, gameSave = target, otherTabs = true) { row ->
         searching = false
         JLog.i("Joey64Settings", "search: to ${row.tab.name} › ${row.label}")
         seek.seek(row.label, row.also)

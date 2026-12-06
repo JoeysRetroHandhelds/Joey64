@@ -171,6 +171,9 @@ object SettingsSearch {
         r(SettingsTab.About, "Credits", "Open-source licences"),
     ) }
 
+    /** The tabs a game can have its own of (the chip's tabs). */
+    val GAME_TABS = setOf(SettingsTab.Video, SettingsTab.Emulation, SettingsTab.Audio)
+
     /** "Video › Look", or the tab alone for rows above any section. */
     fun place(row: SearchRow) = if (row.section.isEmpty()) row.tab.label else "${row.tab.label} › ${row.section}"
 
@@ -178,13 +181,15 @@ object SettingsSearch {
      * The rows whose name, or one of whose choices, holds [query] (any case, spaces at the ends dropped), in tab order (as
      * the mockup lists them), and in each tab best first: a name starting with it, a word in the name starting with it,
      * the name holding it, then a choice starting with it (a word of it), then a choice holding it; row order after that. [gameOnly]: only rows a game can have its own of.
+     * [otherTabs] with [gameOnly]: only the game tabs' (Video, Emulation, Audio) rows are held to that; the rest are all
+     * listed (Settings with a game on its chip, release audit 0.2.13, M2).
      */
-    fun search(query: String, gameOnly: Boolean = false, rows: List<SearchRow> = this.rows): List<SearchHit> {
+    fun search(query: String, gameOnly: Boolean = false, rows: List<SearchRow> = this.rows, otherTabs: Boolean = false): List<SearchHit> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
         val hits = ArrayList<SearchHit>()
         for ((i, row) in rows.withIndex()) {
-            if (gameOnly && !row.perGame) continue
+            if (gameOnly && !row.perGame && (!otherTabs || row.tab in GAME_TABS)) continue
             val at = row.label.indexOf(q, ignoreCase = true)
             if (at >= 0) {
                 val rank = when { at == 0 -> 0; row.label[at - 1] == ' ' -> 1; else -> 2 }

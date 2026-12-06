@@ -78,6 +78,17 @@ class SettingsSearchTest {
         assertTrue(SettingsSearch.search("latency", gameOnly = true).isNotEmpty())
     }
 
+    /** Release audit 0.2.13, M2: a game on Settings' chip leaves out the game tabs' rows it can't have; other tabs stay. */
+    @Test fun chipGameKeepsOtherTabs() {
+        val chip = SettingsSearch.search("e", gameOnly = true, otherTabs = true)
+        assertTrue(chip.none { it.row.tab in SettingsSearch.GAME_TABS && !it.row.perGame })
+        assertTrue(SettingsSearch.search("thermal", gameOnly = true, otherTabs = true).isEmpty())
+        assertTrue(SettingsSearch.search("mute", gameOnly = true, otherTabs = true).isEmpty())
+        assertEquals(listOf("Theme"), SettingsSearch.search("theme", gameOnly = true, otherTabs = true).map { it.row.label })
+        assertTrue(SettingsSearch.search("theme", gameOnly = true).isEmpty())
+        assertTrue(SettingsSearch.search("latency", gameOnly = true, otherTabs = true).isNotEmpty())
+    }
+
     @Test fun placeNamesTabAndSection() {
         val shader = SettingsSearch.rows.first { it.label == "Shader" }
         assertEquals("Video › Look", SettingsSearch.place(shader))
