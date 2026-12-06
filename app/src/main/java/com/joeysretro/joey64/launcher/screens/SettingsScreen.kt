@@ -114,7 +114,20 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     var searching by remember { mutableStateOf(false) }
     val seek = remember { com.joeysretro.joey64.launcher.components.RowSeek().also { it.label = startSeek } }
     var cameFrom by remember { mutableStateOf<SettingsTab?>(null) }
-    BackHandler { val back = cameFrom; if (back != null) { cameFrom = null; tab = back } else onClose() }
+    // The row Y was pressed on: B back from a result lands there, as Controls does (release audit 0.2.13, M3; ee21bff1).
+    var searchedFrom by remember { mutableStateOf<String?>(null) }
+    // That return isn't lit: only a search result is.
+    var returning by remember { mutableStateOf(false) }
+    val rowActions = com.joeysretro.joey64.launcher.components.LocalRowActions.current
+    BackHandler {
+        val back = cameFrom
+        if (back != null) {
+            cameFrom = null
+            searchedFrom?.let { returning = true; seek.seek(it) }
+            searchedFrom = null
+            tab = back
+        } else onClose()
+    }
     val landing = LocalFocusLanding.current
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
@@ -148,8 +161,8 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
         else -> withSearchHint(pageHints)
     }) }
     // The row a result went to is lit for a second; a row that isn't there (a TV leaves some out) is given up on.
-    LaunchedEffect(seek.lit) { if (seek.lit != null) { delay(1200); seek.lit = null } }
-    LaunchedEffect(seek.label) { if (seek.label != null) { delay(1500); if (seek.label != null) { seek.label = null; landing?.arm() } } }
+    LaunchedEffect(seek.lit) { if (seek.lit != null) { if (returning) returning = false else delay(1200); seek.lit = null } }
+    LaunchedEffect(seek.label) { if (seek.label != null) { delay(1500); if (seek.label != null) { seek.label = null; returning = false; landing?.arm() } } }
     val setHints: (List<Hint>) -> Unit = { pageHints = it }
     // Each tab lands focus on its first row as it opens (L1 / R1); one opened from the tab row keeps focus there.
     LaunchedEffect(tab) { if (!onTabs && seek.label == null) landing?.arm() }
@@ -165,7 +178,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                 Control.TabPrev, Control.PagePrev -> { if (!onTabs) landing?.arm(); cameFrom = null; tab = tabs[(tab.ordinal + tabs.size - 1) % tabs.size]; true }
                 Control.TabNext, Control.PageNext -> { if (!onTabs) landing?.arm(); cameFrom = null; tab = tabs[(tab.ordinal + 1) % tabs.size]; true }
                 Control.Options -> { if (tab in RESETTABLE && !(tab == SettingsTab.Saves && savesBusy)) resetAsk = true; true }
-                Control.Search -> { searching = true; true }
+                Control.Search -> { searchedFrom = rowActions?.focused?.title; searching = true; true }
                 // The tabs still read their reset as Control.Search; X is that button now.
                 Control.Extra -> tabControl?.invoke(Control.Search) ?: false
                 else -> tabControl?.invoke(ctl) ?: false
