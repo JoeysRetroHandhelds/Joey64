@@ -39,7 +39,10 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val gone: Int,
         /** Files read at once. */
         val threads: Int,
-        /** Files that couldn't be opened this time (removed mid-scan, I/O error): tried again next scan. */
+        /**
+         * Files that couldn't be opened this time (removed mid-scan, I/O error): tried again next scan. A zip neither
+         * reader can read counts here once, then is kept as not a ROM until it changes (0.2.13 audit M6).
+         */
         val failed: Int,
         /** Unchanged files whose header alone was read again for a library update (LibrarySchema.V9). */
         val headers: Int = 0,
@@ -114,6 +117,10 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                         failed.incrementAndGet()
                         // Why, first (FileKind's tag style: a cut-off long name keeps it), for the report's record
                         failedNames += if (e is ArchiveReader.ZipUnreadable) "[zip: ${e.reason.take(60)}] ${f.name}" else f.name
+                        // A zip neither reader can read is kept as not a ROM under its size and date, so the next scans
+                        // don't read it whole and count it failed again; a changed file is read again (0.2.13 audit M6).
+                        // Other errors (a card pulled, a grant gone) leave it to be tried again.
+                        if (e is ArchiveReader.ZipUnreadable) synchronized(db) { db.saveRead(f, null, ScanPlanner.titleOf(f.name), now) }
                         onProgress(done.incrementAndGet(), toRead.size)
                         return@submit
                     }
@@ -202,7 +209,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
     /**
      * [first] (java.util.zip on the open stream); a zip it can't read is opened again for [again] (Commons Compress,
      * Deflate64 and the like). When that fails too, [ArchiveReader.ZipUnreadable] goes up: the scan counts the file as
-     * failed, so it is read again at the next scan instead of being kept as not a ROM for good (2026-12-05).
+     * failed (with the reason, for the report) and keeps it as not a ROM until its size or date changes (0.2.13 audit
+     * M6; on 2026-12-05 it was read whole again at every scan).
      */
     private fun <T> zipOrCompat(f: FoundRom, first: () -> T,
                                 again: (() -> java.nio.channels.SeekableByteChannel?, () -> java.io.InputStream?) -> T): T = try {
