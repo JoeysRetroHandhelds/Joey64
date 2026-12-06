@@ -116,10 +116,10 @@ object RemoteKeys {
      * actions shows "Hold OK · Options" in Start's place (or before Back), since Hold OK opens its options popup
      * (`RowActions`, review sheet M30); Joey 2026-11-29: "Yes, Options" (it read "Reset tab" there).
      */
-    fun hints(hints: List<Hint>): List<Hint> {
+    fun hints(hints: List<Hint>, optionsWord: String = "Options"): List<Hint> {
         val remote = plain(hints)
         if (com.joeysretro.joey64.launcher.components.RowActions.of(hints).none { it.key != "Start" }) return remote
-        val options = Hint("Hold OK", "Options")
+        val options = Hint("Hold OK", optionsWord)
         val start = remote.indexOfFirst { it.key == "Hold OK" }
         if (start >= 0) return remote.toMutableList().also { it[start] = options }
         val back = remote.indexOfFirst { it.key == "Back" }

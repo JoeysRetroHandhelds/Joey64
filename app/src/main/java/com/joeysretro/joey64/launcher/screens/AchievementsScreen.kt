@@ -328,7 +328,9 @@ private fun GameAchievementsContent(
     val showTabsNow = androidx.compose.runtime.rememberUpdatedState(showTabs)
     val onLbNow = androidx.compose.runtime.rememberUpdatedState(onLb)
     val hintsTo = androidx.compose.runtime.rememberUpdatedState(onHints)
-    LaunchedEffect(Unit) {
+    // Keyed on the words: the game screen keeps its activity on a language change (configChanges locale), so a
+    // collector started once kept the old language's hints (batch 6 review).
+    LaunchedEffect(hChange, hShow, hOpen, hTop, setWord, hBack) {
         androidx.compose.runtime.snapshotFlow {
             listOfNotNull(if (onSortChip) Hint("A", hChange) else if (onChip) Hint("A", hShow) else if (onTabs) Hint("A", hOpen)
                 else if (onLbNow.value) Hint("A", hTop) else null,
@@ -620,8 +622,8 @@ private fun LeaderboardDetail(board: com.joeysretro.joey64.achievements.RaBoard,
     var top by remember { mutableStateOf<com.joeysretro.joey64.achievements.RaEntries?>(null) }
     var around by remember { mutableStateOf<com.joeysretro.joey64.achievements.RaEntries?>(null) }
     var done by remember { mutableStateOf(false) }
+    LaunchedEffect(hBack) { onHints(listOf(Hint("B", hBack))) }
     LaunchedEffect(board.id) {
-        onHints(listOf(Hint("B", hBack)))
         top = com.joeysretro.joey64.achievements.RaLeaderboards.entries(board.id, around = false, first = 1, count = 10)
         around = com.joeysretro.joey64.achievements.RaLeaderboards.entries(board.id, around = true, count = 5)
         done = true
@@ -637,7 +639,7 @@ private fun LeaderboardDetail(board: com.joeysretro.joey64.achievements.RaBoard,
             BoardTile(board.running)
             Column(Modifier.weight(1f)) {
                 Text(board.title, style = JoeyTheme.type.pageTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(game, board.rule, total?.let { words.plural(R.plurals.ach_lb_entries, it, it) }).joinToString(words.get(R.string.ach_separator)),
+                Text(listOfNotNull(game, board.rule(words), total?.let { words.plural(R.plurals.ach_lb_entries, it, it) }).joinToString(words.get(R.string.ach_separator)),
                     style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (board.running) RowTag(words.get(R.string.ach_lb_running_tag, board.value), c.gold, c.chip, R.drawable.ic_stopwatch)

@@ -3604,6 +3604,11 @@
     <string name="ach_empty_no_achievements">No achievements here</string>
 
     <!-- Achievements: the Leaderboards tab and a board's Top scores. -->
+    <!-- A board's rule on its Top scores header (whole sentences: the words' order differs between languages). -->
+    <string name="ach_lb_rule_lowest_time">Lowest time wins</string>
+    <string name="ach_lb_rule_highest_time">Highest time wins</string>
+    <string name="ach_lb_rule_lowest_score">Lowest score wins</string>
+    <string name="ach_lb_rule_highest_score">Highest score wins</string>
     <plurals name="ach_lb_count">
         <item quantity="one">%1$d leaderboard</item>
         <item quantity="other">%1$d leaderboards</item>

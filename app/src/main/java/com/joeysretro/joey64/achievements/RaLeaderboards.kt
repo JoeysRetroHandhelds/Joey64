@@ -22,7 +22,9 @@ data class RaBoard(
 ) {
     val running get() = state == TRACKING
     /** "Lowest time wins", "Highest score wins" (the detail screen's line, approved s6 2026-11-04). */
-    val rule get() = (if (lowerIsBetter) "Lowest " else "Highest ") + (if (format == FORMAT_TIME) "time" else "score") + " wins"
+    fun rule(words: com.joeysretro.joey64.launcher.text.Words): String = words.get(
+        if (format == FORMAT_TIME) (if (lowerIsBetter) com.joeysretro.joey64.R.string.ach_lb_rule_lowest_time else com.joeysretro.joey64.R.string.ach_lb_rule_highest_time)
+        else (if (lowerIsBetter) com.joeysretro.joey64.R.string.ach_lb_rule_lowest_score else com.joeysretro.joey64.R.string.ach_lb_rule_highest_score))
 
     companion object {
         const val TRACKING = 2
