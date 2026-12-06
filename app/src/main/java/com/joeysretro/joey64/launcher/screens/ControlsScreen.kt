@@ -1067,12 +1067,19 @@ private fun hotkeyReset(editor: ControlsEditor, row: String): Hotkeys? {
 
 // ---- Hotkeys (mockups 6 and 7) ----
 
-/** A button in a hotkey's name: the D-pad's directions short ("Select + Right"), the rest as the Controls page names them. */
-fun hotkeyKey(code: Int) = when (code) {
+/**
+ * A button in a hotkey's name: the D-pad's directions short ("Select + Right"), the rest as the Controls page names them.
+ * [xbox]: the face buttons by their Xbox letters, as the player page names a built-in pad in its Xbox position (issue #17);
+ * by default the device's own pad's position, read when called (release audit 0.2.13, M1: Hotkeys said Nintendo letters).
+ */
+fun hotkeyKey(code: Int, xbox: Boolean = builtInXbox()) = when (code) {
     KeyEvent.KEYCODE_DPAD_UP -> "Up"; KeyEvent.KEYCODE_DPAD_DOWN -> "Down"
     KeyEvent.KEYCODE_DPAD_LEFT -> "Left"; KeyEvent.KEYCODE_DPAD_RIGHT -> "Right"
-    else -> InputNames.key(code, null)
+    else -> InputNames.key(code, null, xbox)
 }
+
+/** The device's built-in pad is in its Xbox position (the toggle is cached 500 ms, so this is cheap to call often). */
+fun builtInXbox(): Boolean = com.joeysretro.joey64.Controllers.xboxLetters(PadDevices.builtIn())
 
 /** The Controls tab row's Hotkeys tab (after Player 1-4), and Connecting after it (approved newpad3 mockup 2026-11-17). */
 private const val HOTKEYS_TAB = 4
