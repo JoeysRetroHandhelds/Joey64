@@ -327,6 +327,15 @@ static void runCoreFrame() {
     if (hangAt > 0 && ++frames == hangAt) { LOGE("hang test: the core stops in this frame for good"); for (volatile unsigned x = 0;; x++) {} }
     core.run();
     g_runSince = 0;
+    // Dev (2026-12-06, texture pack check layer 2): N64_PAUSE_AT=<frame> pauses after that many frames from boot, the
+    // picture left on screen, so GLideN64 and parallel-RDP can be screenshotted at the same emulated frame (with
+    // N64_PRESS_SCRIPT for presses on fixed frames).
+    static const long pauseAt = getenv("N64_PAUSE_AT") ? atol(getenv("N64_PAUSE_AT")) : 0;
+    static long runs = 0;
+    if (pauseAt > 0 && !g_paused && ++runs >= pauseAt) {
+        static bool done = false;
+        if (!done) { done = true; g_paused = true; LOGI("pause at frame %ld (N64_PAUSE_AT)", pauseAt); }
+    }
 }
 // Frame advance (the hotkey): frames still to run while paused, one per press.
 std::atomic<int> g_stepFrames{0};
