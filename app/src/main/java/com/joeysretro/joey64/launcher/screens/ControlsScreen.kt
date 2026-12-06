@@ -114,9 +114,22 @@ class ControlsSink {
     var onBack: () -> Boolean = { false }
 }
 
+/**
+ * Where Controls was when Y opened Search settings (the tab, the touch page, the focused row's name), so B back from
+ * the Settings row it picked lands there again (RP5 nit 2026-12-06: it came back on Controller). [armed] only for that
+ * return; opening Controls from the rail starts as before.
+ */
+class ControlsBack {
+    internal var tab = 0
+    internal var touch = false
+    internal var row: String? = null
+    var armed = false
+}
+
 /** Controls on the launcher's rail. */
 @Composable
-fun ControlsScreen(onHints: (List<Hint>) -> Unit, onSearchPick: ((SearchRow) -> Unit)? = null, onClose: () -> Unit) {
+fun ControlsScreen(onHints: (List<Hint>) -> Unit, onSearchPick: ((SearchRow) -> Unit)? = null, back: ControlsBack? = null,
+                   onClose: () -> Unit) {
     val sink = remember { ControlsSink() }
     BackHandler { if (!sink.onBack()) onClose() }
     DisposableEffect(Unit) {
@@ -128,8 +141,16 @@ fun ControlsScreen(onHints: (List<Hint>) -> Unit, onSearchPick: ((SearchRow) -> 
     LaunchedEffect(Unit) { landing?.arm() }
     // Y: Search settings (queue 39); a pick opens Settings at that row ([onSearchPick]).
     var searching by remember { mutableStateOf(false) }
-    ControlsContent(game = null, gameTitle = null, inGame = false, sink = sink, onHints = onHints,
-        onSearch = onSearchPick?.let { { searching = true } })
+    // Back from a Settings search pick: the tab, page and row Y was pressed on ([ControlsBack]), taken once; the row
+    // takes focus after the tab's own landing, as a search result does on Settings (not lit: it's a return).
+    val returning = remember { back?.takeIf { it.armed }?.also { it.armed = false } }
+    val seek = remember { com.joeysretro.joey64.launcher.components.RowSeek().also { it.label = returning?.row } }
+    LaunchedEffect(seek.lit) { if (seek.lit != null) seek.lit = null }
+    LaunchedEffect(seek.label) { if (seek.label != null) { kotlinx.coroutines.delay(1500); seek.label = null } }
+    androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
+        ControlsContent(game = null, gameTitle = null, inGame = false, sink = sink, onHints = onHints,
+            onSearch = onSearchPick?.let { { searching = true } }, back = back, returning = returning)
+    }
     if (searching) SettingsSearchPopup(onDismiss = { searching = false }) { row -> searching = false; onSearchPick?.invoke(row) }
 }
 
@@ -223,7 +244,7 @@ private val STRENGTHS = PlayerSetup.RUMBLE_STRENGTHS
 
 @Composable
 private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, sink: ControlsSink, onHints: (List<Hint>) -> Unit, startPlayer: Int = 0,
-                            onSearch: (() -> Unit)? = null) {
+                            onSearch: (() -> Unit)? = null, back: ControlsBack? = null, returning: ControlsBack? = null) {
     val context = LocalContext.current
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
@@ -243,14 +264,14 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     }
     var version by remember { mutableIntStateOf(0) }
     fun edit(block: () -> Unit) { block(); version++ }
-    var player by remember { mutableIntStateOf(startPlayer) }
-    var hotkeysOpen by remember { mutableStateOf(false) }
+    var player by remember { mutableIntStateOf(returning?.tab?.takeIf { it < HOTKEYS_TAB } ?: startPlayer) }
+    var hotkeysOpen by remember { mutableStateOf(returning?.tab == HOTKEYS_TAB) }
     // Connecting, the tab after Hotkeys (approved newpad3 mockup 2026-11-17): the same for every game and player.
-    var connectingOpen by remember { mutableStateOf(false) }
+    var connectingOpen by remember { mutableStateOf(returning?.tab == CONNECTING_TAB) }
     /** The tab in use: Player 1-4, Hotkeys, Connecting. */
     fun tabNow() = if (connectingOpen) CONNECTING_TAB else if (hotkeysOpen) HOTKEYS_TAB else player
     // Controls › Touch controls (approved mockup 2026-11-09): a page of its own from Player 1's chip, and its layout editor.
-    var touchOpen by remember { mutableStateOf(false) }
+    var touchOpen by remember { mutableStateOf(returning?.touch == true) }
     var touchEdit by remember { mutableStateOf<Boolean?>(null) }
     val touchStore = remember { com.joeysretro.joey64.touch.TouchStore(context) }
     var touchVer by remember { mutableIntStateOf(0) }
@@ -316,7 +337,12 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
 
     // ---- the launcher's buttons ----
     val current by rememberUpdatedState(Triple(focused, player, hotkeysOpen))
-    val search by rememberUpdatedState(onSearch)
+    // Y notes where it was pressed ([ControlsBack]) before Search settings opens.
+    val rowActions = com.joeysretro.joey64.launcher.components.LocalRowActions.current
+    val search by rememberUpdatedState(onSearch?.let { open -> {
+        back?.let { it.tab = tabNow(); it.touch = touchOpen; it.row = rowActions?.focused?.title }
+        open()
+    } })
     // The player page's list panel, here so X inside a button's list removes the focused input.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val touchPage by rememberUpdatedState(touchOpen)
