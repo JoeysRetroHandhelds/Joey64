@@ -1,6 +1,8 @@
 package com.joeysretro.joey64.launcher.components
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,15 +33,15 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 /** A place the rail leads to. Only the ones that are built are shown. */
 // Continue (the last game from its auto slot) was the first place until 2026-11-11: Joey removed it ("remove the play
 // icon"), it read as the way to the library and started Mario Kart 64 instead. The library's Continue on Play stays.
-enum class RailPlace(@DrawableRes val icon: Int, val label: String, /** The panel's help while its tab on the bar has focus (F5). */ val help: String) {
-    Library(R.drawable.ic_rail_library, "Library", "All your games, with your favourites, collections and filters."),
-    Search(R.drawable.ic_rail_search, "Search", "Find a game by its name."),
+enum class RailPlace(@DrawableRes val icon: Int, @StringRes val label: Int, /** The panel's help while its tab on the bar has focus (F5). */ @StringRes val help: Int) {
+    Library(R.drawable.ic_rail_library, R.string.rail_library, R.string.rail_library_help),
+    Search(R.drawable.ic_rail_search, R.string.rail_search, R.string.rail_search_help),
     /** Every open Netplay room (approved netplay6 mockup 2026-11-10, Joey: "home screen, lobbies icon on the left"). */
-    Netplay(R.drawable.ic_rail_netplay, "Netplay", "Play with others: host a room, join one by its code, or pick an open room."),
+    Netplay(R.drawable.ic_rail_netplay, R.string.rail_netplay, R.string.rail_netplay_help),
     /** Only while signed in to RetroAchievements (approved: no signed-out state). */
-    Achievements(R.drawable.ic_trophy, "Achievements", "Your RetroAchievements: each game's achievements and what you've unlocked."),
-    Controls(R.drawable.ic_rail_controls, "Controls", "Each player's controller and buttons, and the hotkeys."),
-    Settings(R.drawable.ic_rail_settings, "Settings", "Video, audio, saves, the library and more, for every game or one."),
+    Achievements(R.drawable.ic_trophy, R.string.rail_achievements, R.string.rail_achievements_help),
+    Controls(R.drawable.ic_rail_controls, R.string.rail_controls, R.string.rail_controls_help),
+    Settings(R.drawable.ic_rail_settings, R.string.rail_settings, R.string.rail_settings_help),
 }
 
 /**
@@ -130,7 +132,7 @@ private fun TopItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier: M
     ) {
         val color = if (on) c.navy else rowTextColor(c, focused, if (focused) c.accent else c.textSecondary)
         Icon(painterResource(place.icon), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-        androidx.compose.material3.Text(place.label, style = JoeyTheme.type.row, maxLines = 1, softWrap = false,
+        androidx.compose.material3.Text(stringResource(place.label), style = JoeyTheme.type.row, maxLines = 1, softWrap = false,
             color = if (on) c.navy else rowTextColor(c, focused, if (focused) c.accent else c.text))
     }
 }
@@ -152,7 +154,7 @@ private fun BottomItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier
             Icon(painterResource(place.icon), contentDescription = null, modifier = Modifier.size(20.dp),
                 tint = if (on) c.navy else rowTextColor(c, focused, c.textSecondary))
         }
-        androidx.compose.material3.Text(place.label, style = JoeyTheme.type.note, maxLines = 1, softWrap = false,
+        androidx.compose.material3.Text(stringResource(place.label), style = JoeyTheme.type.note, maxLines = 1, softWrap = false,
             color = rowTextColor(c, focused, if (on) c.accent else c.textSecondary))
     }
 }

@@ -334,7 +334,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             }
             val home = folders.isNotEmpty() && s.setupDone
             var place by remember { mutableStateOf(RailPlace.Library) }
-            var settingsHints by remember { mutableStateOf(listOf(Hint("B", "Back"))) }
+            val backHint = androidx.compose.ui.res.stringResource(R.string.hint_back)
+            var settingsHints by remember { mutableStateOf(listOf(Hint("B", backHint))) }
             var onRail by remember { mutableStateOf(false) }
             // Settings › Saves › Import from RetroArch: the first-run import pages again, then back to that tab.
             var importAgain by remember { mutableStateOf(false) }
@@ -472,7 +473,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                         // The focused place's help in the page's panel while the bar has focus (F5).
                         CompositionLocalProvider(LocalFocusLanding provides landing,
                             com.joeysretro.joey64.launcher.components.LocalPanelHelp provides
-                                barPlace?.let { com.joeysretro.joey64.launcher.components.PanelInfo(it.label, it.help) }) {
+                                barPlace?.let { com.joeysretro.joey64.launcher.components.PanelInfo(
+                                    androidx.compose.ui.res.stringResource(it.label), androidx.compose.ui.res.stringResource(it.help)) }) {
                             val debugPage by model.debugSetup.collectAsStateWithLifecycle()
                             when {
                                 debugPage == "first-run" -> FirstRunScreen(model) { model.debugSetupPage(null) }
@@ -594,19 +596,24 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             }
             // Sign in to RetroAchievements: B is Skip (approved D3), and the row says so (Joey 2026-11-29, "Yes, both").
             val setupSkip = setupShown == null && !s.setupDone && folders.isNotEmpty() && !backToRoms && s.dataAsked && s.importAsked
+            val hSelect = androidx.compose.ui.res.stringResource(R.string.hint_select)
+            val hSearch = androidx.compose.ui.res.stringResource(R.string.hint_search)
             HintRow(when {
-                setupBack -> listOf(Hint("A", "Select"), Hint("B", "Back"))
-                setupSkip -> listOf(Hint("A", "Select"), Hint("B", "Skip"))
-                !home || setupShown != null -> listOf(Hint("A", "Select"))
-                importAgain || fzAgain -> listOf(Hint("A", "Select"), Hint("B", "Back"))
-                onRail -> listOf(Hint("A", "Open"))
+                setupBack -> listOf(Hint("A", hSelect), Hint("B", backHint))
+                setupSkip -> listOf(Hint("A", hSelect), Hint("B", androidx.compose.ui.res.stringResource(R.string.hint_skip)))
+                !home || setupShown != null -> listOf(Hint("A", hSelect))
+                importAgain || fzAgain -> listOf(Hint("A", hSelect), Hint("B", backHint))
+                onRail -> listOf(Hint("A", androidx.compose.ui.res.stringResource(R.string.hint_open)))
                 // The held page keeps its hints too, until the options draw their own.
                 onPage || heldPage != null -> settingsHints
                 // The filter chip (it showed the grid's Play and Options, Thor 2026-11-12).
-                libraryChip -> listOf(Hint("A", "Change"), Hint("Y", "Search"))
-                searchChip -> listOf(Hint("A", "Search"))
-                letterRail -> listOf(Hint("▲▼", "Letter"), Hint("A", "Jump"), Hint("◀", "Games"), Hint("B", "Back"))
-                else -> listOf(Hint("A", "Play"), Hint("Start", "Options"), Hint("Y", "Search"))
+                libraryChip -> listOf(Hint("A", androidx.compose.ui.res.stringResource(R.string.hint_change)), Hint("Y", hSearch))
+                searchChip -> listOf(Hint("A", hSearch))
+                letterRail -> listOf(Hint("▲▼", androidx.compose.ui.res.stringResource(R.string.hint_letter)),
+                    Hint("A", androidx.compose.ui.res.stringResource(R.string.hint_jump)),
+                    Hint("◀", androidx.compose.ui.res.stringResource(R.string.hint_games)), Hint("B", backHint))
+                else -> listOf(Hint("A", androidx.compose.ui.res.stringResource(R.string.hint_play)),
+                    Hint("Start", androidx.compose.ui.res.stringResource(R.string.hint_options)), Hint("Y", hSearch))
             }, end = tileEnd.takeIf { home && setupShown == null && !importAgain && !fzAgain && !onRail && !onPage && heldPage == null })
             if (home) updates.prompt.collectAsStateWithLifecycle().value?.let { UpdatePopup(it, updates) }
             com.joeysretro.joey64.launcher.screens.NeedsControllerPopup(model)

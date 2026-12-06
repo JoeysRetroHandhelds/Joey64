@@ -67,11 +67,12 @@ class SavesTest {
 
     @Test fun quitAgoText() {
         val now = 10_000_000_000L
-        assertEquals("less than a minute ago", quitAgo(now - 30_000, now))
-        assertEquals("5 minutes ago", quitAgo(now - 5 * 60_000, now))
-        assertEquals("2 hours ago", quitAgo(now - 2 * 3_600_000, now))
-        assertEquals("yesterday", quitAgo(now - 30 * 3_600_000L, now))
-        assertEquals("3 days ago", quitAgo(now - 3 * 86_400_000L, now))
+        val w = com.joeysretro.joey64.TestWords
+        assertEquals("less than a minute ago", quitAgo(now - 30_000, now, w))
+        assertEquals("5 minutes ago", quitAgo(now - 5 * 60_000, now, w))
+        assertEquals("2 hours ago", quitAgo(now - 2 * 3_600_000, now, w))
+        assertEquals("yesterday", quitAgo(now - 30 * 3_600_000L, now, w))
+        assertEquals("3 days ago", quitAgo(now - 3 * 86_400_000L, now, w))
     }
 
     @Test fun prefsJsonKeepsTypes() {

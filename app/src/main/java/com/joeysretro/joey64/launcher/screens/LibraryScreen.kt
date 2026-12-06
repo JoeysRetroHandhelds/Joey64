@@ -13,6 +13,8 @@ import com.joeysretro.joey64.launcher.FRESH
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -202,7 +204,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     Column(Modifier.fillMaxSize()) {
         if (all.isEmpty()) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text(if (reading != null) "Reading your games" else "No N64 games found",
+                Text(if (reading != null) stringResource(R.string.library_reading) else stringResource(R.string.library_no_games),
                     style = JoeyTheme.type.heading, color = c.text)
                 reading?.let { ProgressLine(it, Modifier.padding(top = 20.dp)) }
             }
@@ -211,7 +213,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
         // New games appear as they're read; the bar says how far it has got.
         reading?.let { r ->
             Column(Modifier.padding(start = JoeyTheme.spacing.margin, top = 12.dp)) {
-                Text("Reading your games", style = JoeyTheme.type.note, color = c.textDim, modifier = Modifier.padding(bottom = 6.dp))
+                Text(stringResource(R.string.library_reading), style = JoeyTheme.type.note, color = c.textDim, modifier = Modifier.padding(bottom = 6.dp))
                 ProgressLine(r, width = 320.dp, centred = false)
             }
         }
@@ -223,17 +225,17 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
         // (Joey 2026-11-26, Odin 3 Portal); the grid keeps 8 dp (the focus ring), so the first row sits where it did.
         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 12.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            com.joeysretro.joey64.launcher.components.PageChip(view.label, com.joeysretro.joey64.R.drawable.ic_filter,
+            com.joeysretro.joey64.launcher.components.PageChip(viewLabel(view), com.joeysretro.joey64.R.drawable.ic_filter,
                 on = view != com.joeysretro.joey64.launcher.library.LibraryView.All,
                 onFocused = { model.chipFocused.value = it }) { showing = true }
             // Sort, its own chip by the filter (approved as drawn 2026-11-12, sortchip_mock.png): what the library is
             // sorted by; A opens Settings › Library's Sort by popup (one setting, both places).
-            com.joeysretro.joey64.launcher.components.PageChip((sortBy ?: com.joeysretro.joey64.launcher.library.SortBy.Name).label,
+            com.joeysretro.joey64.launcher.components.PageChip(stringResource(sortLabel(sortBy ?: com.joeysretro.joey64.launcher.library.SortBy.Name)),
                 com.joeysretro.joey64.R.drawable.ic_sort, modifier = Modifier.padding(start = 8.dp),
                 onFocused = { model.chipFocused.value = it }) { sorting = true }
             // Search sits by the filter on every screen, not on the bar (Joey 2026-11-12; it was portrait's only, as
             // the bottom bar holds five), and Y opens it from anywhere on the Library. B on Search comes back here.
-            com.joeysretro.joey64.launcher.components.PageChip("Search", com.joeysretro.joey64.R.drawable.ic_rail_search,
+            com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.library_search_chip), com.joeysretro.joey64.R.drawable.ic_rail_search,
                 modifier = Modifier.padding(start = 8.dp).initialFocus(chipBack),
                 onFocused = { searchChipFocused = it; model.searchChipFocused.value = it }) { model.searchFromChip = true; onSearch() }
         }
@@ -242,14 +244,14 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
         // one line; short of room, the time goes first, then the bar shortens; a paused note says the short reason.
         val boxArt = art?.takeIf { reading == null && !artOffline }
         val boxNote = when {
-            artOffline && reading == null -> "Box art paused · No internet. Joey64 will try again when it's back." to "Box art paused · No internet"
-            artPaused && art == null && reading == null -> "Box art paused · ScreenScraper is busy. Joey64 will try again later." to "Box art paused · ScreenScraper is busy"
+            artOffline && reading == null -> stringResource(R.string.library_box_art_offline) to stringResource(R.string.library_box_art_offline_short)
+            artPaused && art == null && reading == null -> stringResource(R.string.library_box_art_busy) to stringResource(R.string.library_box_art_busy_short)
             else -> null
         }
         if (boxArt != null || boxNote != null) {
             Box(Modifier.fillMaxWidth().padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, bottom = 4.dp).height(18.dp),
                 contentAlignment = Alignment.CenterEnd) {
-                if (boxArt != null) ProgressLine(boxArt, Modifier.fillMaxWidth(), width = 120.dp, label = "Getting box art", fit = true)
+                if (boxArt != null) ProgressLine(boxArt, Modifier.fillMaxWidth(), width = 120.dp, label = stringResource(R.string.library_getting_box_art), fit = true)
                 else if (boxNote != null) FitNote(boxNote.first, boxNote.second)
             }
         }
@@ -264,7 +266,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
         }
         // Taking the last game out of a collection from its own options empties the view: the grid
         // stays composed (empty), so the popup it holds stays up and B steps back through it.
-        if (list.isEmpty()) Text("No games here yet", style = JoeyTheme.type.note, color = c.textDim,
+        if (list.isEmpty()) Text(stringResource(R.string.library_empty_view), style = JoeyTheme.type.note, color = c.textDim,
             modifier = Modifier.padding(start = JoeyTheme.spacing.margin, top = 20.dp))
         // A new view starts at its first game.
         // The hint row says what the focused tile plays (approved mockup 2A, 2026-11-11).
@@ -423,6 +425,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         // A page went past a letter (Name) or the place after a page (other sorts), each with when, so a repeat restarts.
         var flash by remember { mutableStateOf<Pair<Char, Long>?>(null) }
         var pageTag by remember { mutableStateOf<Pair<String, Long>?>(null) }
+        val words = com.joeysretro.joey64.launcher.text.rememberWords()
         val listNow by rememberUpdatedState(list)
         // Moving focus to a game by its place in the list (Up, Down, a page, a reorder), the JoeyOS way (docs/input-rewrite.md:
         // no frame waits, no retries): the target is marked and armed, scrolled in if it isn't on screen, and its tile asks
@@ -484,7 +487,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
                         if (keepPlace) {
                             val l = LibraryLetters.of(listNow[to].title)
                             if (byName && l != LibraryLetters.of(listNow[from].title)) flash = l to System.nanoTime()
-                            if (!byName) pageTag = "Game ${to + 1} of ${listNow.size}" to System.nanoTime()
+                            if (!byName) pageTag = words.get(R.string.library_page_place, to + 1, listNow.size) to System.nanoTime()
                         }
                     }
                 }
@@ -614,6 +617,8 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
     val shape = RoundedCornerShape(4.dp)
     // Focus brings only the cover into view, and the name under it is taller than the row gap: the bottom row's
     // names were cut off by the hint row (Joey 2026-11-10). The whole tile comes into view instead.
+    val described = if (copyLine != null) stringResource(R.string.library_tile_name_copy, name, copyLine) else name
+    val unreachable = stringResource(R.string.library_tile_unreachable)
     Column(modifier.fillMaxWidth().revealWholeOnFocus()) {
     Box(
         modifier = Modifier
@@ -623,7 +628,7 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
             .background(c.chip, shape)
             .pressable(source, onLongClick = onOptions, onClick = onClick)
             // TalkBack (code audit 3, M33): the game's name, picture or not, and why it's greyed.
-            .semantics { contentDescription = if (copyLine != null) "$name, $copyLine" else name; if (greyed) stateDescription = "Its ROMs folder can't be reached" },
+            .semantics { contentDescription = described; if (greyed) stateDescription = unreachable },
         contentAlignment = Alignment.Center,
     ) {
         val p = picture
@@ -662,11 +667,11 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
  */
 @Composable
 private fun OfflinePopup(onOk: () -> Unit) {
-    JoeyDialog(onDismiss = onOk, hints = listOf(Hint("A", "OK")), width = 440.dp) {
+    JoeyDialog(onDismiss = onOk, hints = listOf(Hint("A", stringResource(R.string.hint_ok))), width = 440.dp) {
         Column {
-            PopupTitle("Go online to get box art")
-            PromptText(AnnotatedString("Joey64 couldn't connect. Box art downloads by itself next time you're online."))
-            JoeyOption("OK", modifier = Modifier.initialFocus(), onClick = onOk)
+            PopupTitle(stringResource(R.string.library_offline_title))
+            PromptText(AnnotatedString(stringResource(R.string.library_offline_text)))
+            JoeyOption(stringResource(R.string.common_ok), modifier = Modifier.initialFocus(), onClick = onOk)
         }
     }
 }
@@ -701,27 +706,28 @@ internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey6
     }
     val canAlways = focused == com.joeysretro.joey64.states.StateSlots.AUTO || focused == FRESH
     val narrow = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings
-    fun name(slot: Int) = if (slot == com.joeysretro.joey64.states.StateSlots.AUTO) "Auto save state" else com.joeysretro.joey64.states.StateSlots.label(slot)
+    val w = com.joeysretro.joey64.launcher.text.rememberWords()
+    fun name(slot: Int) = if (slot == com.joeysretro.joey64.states.StateSlots.AUTO) w.get(R.string.library_start_auto) else com.joeysretro.joey64.states.StateSlots.label(slot)
     fun date(at: Long): String {
         val d = com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(at, now)
-        return if (now - at < 24 * 60 * 60 * 1000L) "$d · ${quitAgo(at, now)}" else d
+        return if (now - at < 24 * 60 * 60 * 1000L) w.get(R.string.library_start_date_ago, d, quitAgo(at, now, w)) else d
     }
     JoeyDialog(
         onDismiss = { onAnswer(null, false) },
-        hints = listOfNotNull(Hint("A", "Play"), if (canAlways) Hint("Y", "Always do this") else null, Hint("B", "Close")),
+        hints = listOfNotNull(Hint("A", stringResource(R.string.hint_play)), if (canAlways) Hint("Y", stringResource(R.string.hint_always_do_this)) else null, Hint("B", stringResource(R.string.hint_close))),
         width = if (narrow) 440.dp else 760.dp,
         onPadButton = { key -> if (key == android.view.KeyEvent.KEYCODE_BUTTON_Y && canAlways) onAnswer(focused, true) },
     ) {
         Column {
-            PopupTitle(com.joeysretro.joey64.launcher.components.gameName(gameTitle), "Pick where to start. Your in-game save is the same whichever you pick.")
+            PopupTitle(com.joeysretro.joey64.launcher.components.gameName(gameTitle), stringResource(R.string.library_start_note))
             Row(Modifier.padding(horizontal = 10.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Column(Modifier.weight(if (narrow) 1f else 0.46f).verticalScroll(rememberScrollState())) {
                     var lastGroup = ""
                     for (s in states) {
                         val group = when {
                             s.slot == com.joeysretro.joey64.states.StateSlots.AUTO -> ""
-                            com.joeysretro.joey64.states.StateSlots.isAuto(s.slot) -> "OLDER AUTO SAVE STATES"
-                            else -> "SAVE STATE SLOTS"
+                            com.joeysretro.joey64.states.StateSlots.isAuto(s.slot) -> w.get(R.string.library_start_older_auto)
+                            else -> w.get(R.string.library_start_slots)
                         }
                         if (group != lastGroup && group.isNotEmpty()) com.joeysretro.joey64.launcher.components.SectionLabel(group)
                         lastGroup = group
@@ -729,7 +735,7 @@ internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey6
                             Modifier.initialFocus(s.slot == landOn).onFocusChanged { if (it.hasFocus) focused = s.slot }) { onAnswer(s.slot, false) }
                     }
                     Spacer(Modifier.height(8.dp))
-                    CarryOnRow("Start fresh", "From the game's title screen", null, R.drawable.ic_play,
+                    CarryOnRow(stringResource(R.string.library_start_fresh), stringResource(R.string.library_start_fresh_detail), null, R.drawable.ic_play,
                         Modifier.onFocusChanged { if (it.hasFocus) focused = FRESH }) { onAnswer(FRESH, false) }
                 }
                 if (!narrow) Column(Modifier.weight(0.54f)) {
@@ -745,8 +751,8 @@ internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey6
                             modifier = if (focused == FRESH) Modifier.fillMaxSize().padding(24.dp) else Modifier.fillMaxSize())
                     }
                     val at = states.firstOrNull { it.slot == focused }?.savedAt
-                    Text(if (focused == FRESH) "Start fresh" else name(focused), style = JoeyTheme.type.rowBold, color = c.text, modifier = Modifier.padding(top = 8.dp))
-                    Text(if (focused == FRESH) "The game starts as if you just turned it on. Your save states stay where they are." else at?.let(::date).orEmpty(),
+                    Text(if (focused == FRESH) stringResource(R.string.library_start_fresh) else name(focused), style = JoeyTheme.type.rowBold, color = c.text, modifier = Modifier.padding(top = 8.dp))
+                    Text(if (focused == FRESH) stringResource(R.string.library_start_fresh_note) else at?.let(::date).orEmpty(),
                         // Two lines kept for it whichever row has focus, so the popup doesn't grow on Start fresh (Thor 2026-11-12).
                         style = JoeyTheme.type.small, color = c.textDim, minLines = 2, maxLines = 2)
                 }
@@ -768,17 +774,26 @@ private fun CarryOnRow(title: String, detail: String, picture: androidx.compose.
 }
 
 /** "2 hours ago", "yesterday" ... for the Ask popup. */
-internal fun quitAgo(at: Long, now: Long): String {
+internal fun quitAgo(at: Long, now: Long, w: com.joeysretro.joey64.launcher.text.Words): String {
     val min = ((now - at) / 60_000L).coerceAtLeast(0)
     return when {
-        min < 1 -> "less than a minute ago"
-        min == 1L -> "a minute ago"
-        min < 60 -> "$min minutes ago"
-        min < 120 -> "an hour ago"
-        min < 24 * 60 -> "${min / 60} hours ago"
-        min < 48 * 60 -> "yesterday"
-        else -> "${min / (24 * 60)} days ago"
+        min < 1 -> w.get(R.string.library_ago_under_a_minute)
+        min == 1L -> w.get(R.string.library_ago_a_minute)
+        min < 60 -> min.toInt().let { w.plural(R.plurals.library_ago_minutes, it, it) }
+        min < 120 -> w.get(R.string.library_ago_an_hour)
+        min < 24 * 60 -> (min / 60).toInt().let { w.plural(R.plurals.library_ago_hours, it, it) }
+        min < 48 * 60 -> w.get(R.string.library_ago_yesterday)
+        else -> (min / (24 * 60)).toInt().let { w.plural(R.plurals.library_ago_days, it, it) }
     }
+}
+
+/** Sort by's name on the Library's Sort chip. */
+@androidx.annotation.StringRes
+internal fun sortLabel(s: com.joeysretro.joey64.launcher.library.SortBy): Int = when (s) {
+    com.joeysretro.joey64.launcher.library.SortBy.Name -> R.string.library_sort_name
+    com.joeysretro.joey64.launcher.library.SortBy.RecentlyPlayed -> R.string.library_sort_recently_played
+    com.joeysretro.joey64.launcher.library.SortBy.MostPlayed -> R.string.library_sort_most_played
+    com.joeysretro.joey64.launcher.library.SortBy.RecentlyAdded -> R.string.library_sort_recently_added
 }
 
 /**
@@ -790,21 +805,23 @@ internal fun quitAgo(at: Long, now: Long): String {
 @Composable
 private fun RecoveryPopup(offer: LibraryModel.RecoveryOffer, onAnswer: (Boolean?) -> Unit) {
     val ago = when (val m = offer.minutesBefore) {
-        0 -> "less than a minute"
-        1 -> "1 minute"
-        else -> "$m minutes"
+        0 -> stringResource(R.string.library_recovery_less_than_a_minute)
+        else -> pluralStringResource(R.plurals.library_recovery_minutes, m, m)
     }
-    JoeyDialog(onDismiss = { onAnswer(null) }, hints = listOf(Hint("A", "Select"), Hint("B", "Later")), width = 440.dp) {
+    JoeyDialog(onDismiss = { onAnswer(null) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_later))), width = 440.dp) {
         Column {
-            PopupTitle("Joey64 closed while you were playing")
+            PopupTitle(stringResource(R.string.library_recovery_title))
+            // The game's name in bold, wherever the sentence puts it.
+            val game = com.joeysretro.joey64.launcher.components.gameName(offer.game.title)
+            val text = stringResource(R.string.library_recovery_text, game, ago)
+            val at = text.indexOf(game)
+            val bold = JoeyTheme.colors.text
             PromptText(androidx.compose.ui.text.buildAnnotatedString {
-                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = JoeyTheme.colors.text))
-                append(com.joeysretro.joey64.launcher.components.gameName(offer.game.title))
-                pop()
-                append(" has a recovery state from $ago before it closed. Carry on from there?")
+                append(text)
+                if (at >= 0) addStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = bold), at, at + game.length)
             })
-            JoeyOption("Continue", modifier = Modifier.initialFocus()) { onAnswer(true) }
-            JoeyOption("Delete it") { onAnswer(false) }
+            JoeyOption(stringResource(R.string.library_recovery_continue), modifier = Modifier.initialFocus()) { onAnswer(true) }
+            JoeyOption(stringResource(R.string.library_recovery_delete)) { onAnswer(false) }
         }
     }
 }

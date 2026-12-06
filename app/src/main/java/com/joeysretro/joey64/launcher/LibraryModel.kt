@@ -221,8 +221,10 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val extras = ex?.takeIf { it.first == id }?.second
         val v = id?.let { a?.versions?.get(it) }?.takeIf { it.plays.id == id }
         val versions = v?.let {
+            val w = com.joeysretro.joey64.launcher.text.ContextWords(getApplication<Application>())
             val label = versionLabels(it)[it.copies.indexOf(it.plays)]
-            listOfNotNull(label.takeIf { l -> l.isNotEmpty() }?.let { l -> "Plays $l" }, "${it.copies.size} versions")
+            listOfNotNull(label.takeIf { l -> l.isNotEmpty() }?.let { l -> w.get(com.joeysretro.joey64.R.string.library_tile_plays, l) },
+                w.plural(com.joeysretro.joey64.R.plurals.library_tile_versions, it.copies.size, it.copies.size))
         }.orEmpty()
         (listOfNotNull(extras) + versions).takeIf { it.isNotEmpty() }?.joinToString(com.joeysretro.joey64.launcher.library.CopyLabels.SEPARATOR)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -237,13 +239,15 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val x = if (ex.isEmpty()) null else try {
             cheatLists.sourcesForGame(keys, download = false)?.let { com.joeysretro.joey64.video.GameExtras.from(it, keys.firstOrNull()) }
         } catch (e: Exception) { JLog.w(TAG, "can't read ${game.title}'s lists: $e"); null }
-        fun wip(vs: List<com.joeysretro.joey64.video.ExtraVersion>?) = if (!vs.isNullOrEmpty() && vs.all { it.wip }) " (WIP)" else ""
+        val w = com.joeysretro.joey64.launcher.text.ContextWords(getApplication<Application>())
+        fun wip(text: String, vs: List<com.joeysretro.joey64.video.ExtraVersion>?) =
+            if (!vs.isNullOrEmpty() && vs.all { it.wip }) w.get(com.joeysretro.joey64.R.string.library_tile_wip, text) else text
         val ws = when {
-            "widescreen" in ex -> "Widescreen code" + wip(x?.widescreen)
-            own -> "Own 16:9 mode"
+            "widescreen" in ex -> wip(w.get(com.joeysretro.joey64.R.string.library_tile_widescreen), x?.widescreen)
+            own -> w.get(com.joeysretro.joey64.R.string.library_tile_own_widescreen)
             else -> null
         }
-        val fps = if ("60fps" in ex) "60 fps code" + wip(x?.fps) else null
+        val fps = if ("60fps" in ex) wip(w.get(com.joeysretro.joey64.R.string.library_tile_fps), x?.fps) else null
         val fpsFirst = view == com.joeysretro.joey64.launcher.library.LibraryView.Filter(com.joeysretro.joey64.launcher.library.AutoFilter.HasFps)
         return (if (fpsFirst) listOfNotNull(fps, ws) else listOfNotNull(ws, fps))
             .joinToString(com.joeysretro.joey64.launcher.library.CopyLabels.SEPARATOR).takeIf { it.isNotEmpty() }
@@ -1028,11 +1032,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /** The options' Saves and Screenshots values: the game's states ("3 states") and its screenshots; null when it has no readable file. */
-    data class SavesCounts(val states: Int, val screenshots: Int) {
-        val statesLabel get() = when (states) { 0 -> "No save states"; 1 -> "1 save state"; else -> "$states save states" }
-        /** The options' Saves row since Screenshots became its tab (approved paksmenu mockup 2026-11-17, screen 1). */
-        val optionsLabel get() = statesLabel + when (screenshots) { 0 -> ""; 1 -> " · 1 screenshot"; else -> " · $screenshots screenshots" }
-    }
+    // The options' Saves row ("1 save state · 2 screenshots") is worded in GamePopups (savesLabel).
+    data class SavesCounts(val states: Int, val screenshots: Int)
 
     /** The game's save name (what its saves and settings files are named after); null when it has no readable file. */
     suspend fun saveNameOf(game: LibraryGame): String? = withContext(Dispatchers.IO) { launcher.saveNameFor(game) }
