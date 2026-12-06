@@ -6,7 +6,7 @@
       "repo": "libretro/parallel-n64",
       "branch": "master",
       "path": "mupen64plus-video-paraLLEl",
-      "seen": "e78ecb3fde3b9e71f754e94452c90eabf329f4ff",
+      "seen": "02053d9de45510dbe40fd2afc27db835daae963e",
       "why": "libretro's reworked parallel-RDP, much newer than the author's public copy; port its speed changes (emulator-review.md). Up to 03b056b read 2026-11-15: from 11-12 libretro rewrites parallel-RDP in C (not ours to take); four bugs it fixed on the way are in our C++ copy too and ported (core 431aec4: 79cf993, 5c3fd3b, a08bedc, b1213d1); the lock-free pool fixes (f80b843, 499816b) are for code we do not have; 288f3a0 already holds in ours; 804ba99 not a bug here. Up to e78ecb3 read 2026-11-30: 30eebd0 removes dead plugin API code (nothing to take); 4f7fde3 merges their two pipeline files into one (our caches are our own); e78ecb3 is their 16-bit storage fallback, which our core has had since 2026-11-21 (no-storage-main), coverage already one 32-bit word a pixel"
     },
     {
@@ -34,7 +34,7 @@
       "name": "mupen64plus-core",
       "repo": "mupen64plus/mupen64plus-core",
       "branch": "master",
-      "seen": "daae68e2cc871cef4ac76e162c173894d052a28d",
+      "seen": "f215da56a150683005813e6795ed473a4d45bf2f",
       "why": "libretro's copy in our core forked from here. Up to dc1411a read 2026-11-04: the six fixes ported to the core (01d92a9, 09c9871); FreeBSD/macOS build commits skipped. Up to a9ca8ec read 2026-11-06: the two Game Boy (Transfer Pak) fixes ported to the core (c052db1, f4e3041; the app does not load a Transfer Pak yet); the x18 change is Apple-only, skipped. Up to daae68e read 2026-11-15: Stadium GB Tower CountPerOp=1, RSP tasks that return without halting, 64DD buffer bounds ported (core 2313465); LoongArch skipped"
     },
     {
