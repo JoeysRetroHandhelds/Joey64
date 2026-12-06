@@ -121,11 +121,11 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
         com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(label(it), detail(it), it == cur) }) { i -> set(all[i]) }
     val info = when (focused) {
-        "stats" -> pick(StatsMode.entries, o.stats, { it.label }, { it.detail }) { set(o.copy(stats = it)) }
-        "layout" -> pick(StatsLayout.entries, o.layout, { it.label }, { it.detail }) { set(o.copy(layout = it)) }
-        "pos" -> pick(StatsCorner.entries, o.corner, { it.label }, { null }) { set(o.copy(corner = it)) }
+        "stats" -> pick(StatsMode.entries, o.stats, { words.get(it.label) }, { words.get(it.detail) }) { set(o.copy(stats = it)) }
+        "layout" -> pick(StatsLayout.entries, o.layout, { words.get(it.label) }, { words.get(it.detail) }) { set(o.copy(layout = it)) }
+        "pos" -> pick(StatsCorner.entries, o.corner, { words.get(it.label) }, { null }) { set(o.copy(corner = it)) }
         "what" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
-            lines = if (custom) StatsLine.entries.map { it.label to (if (it in o.custom) on else off) } else emptyList())
+            lines = if (custom) StatsLine.entries.map { words.get(it.label) to (if (it in o.custom) on else off) } else emptyList())
         else -> covers(words, focused).let { (items, always) ->
             com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
                 bottom = if (items.isEmpty()) null else { { SwitchCovers(items, always, heading = focused != "always") } })
@@ -138,15 +138,15 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
             JoeyRow(label, value = if (on) words.get(R.string.common_on) else words.get(R.string.common_off), sideways = true, onFocused = { if (it) focused = key }) { change() }
         run {
             SectionLabel(stringResource(R.string.onscreen_section_stats))
-            JoeyRow(stringResource(R.string.onscreen_row_stats), Modifier.initialFocus(), value = String.format(more, o.stats.label), sideways = true,
+            JoeyRow(stringResource(R.string.onscreen_row_stats), Modifier.initialFocus(), value = String.format(more, words.get(o.stats.label)), sideways = true,
                 onFocused = { if (it) focused = "stats" }) { if (!panel.enter()) popup = "stats" }
-            JoeyRow(stringResource(R.string.onscreen_row_layout), value = String.format(more, o.layout.label), sideways = true, onFocused = { if (it) focused = "layout" }) { if (!panel.enter()) popup = "layout" }
+            JoeyRow(stringResource(R.string.onscreen_row_layout), value = String.format(more, words.get(o.layout.label)), sideways = true, onFocused = { if (it) focused = "layout" }) { if (!panel.enter()) popup = "layout" }
             val graphs = StatsGraph.entries
-            StepRow(stringResource(R.string.onscreen_row_graph), o.graph.label, graphs.indices.toList(), o.graph.ordinal, focused == "graph", first = false,
+            StepRow(stringResource(R.string.onscreen_row_graph), words.get(o.graph.label), graphs.indices.toList(), o.graph.ordinal, focused == "graph", first = false,
                 onFocused = { if (it) focused = "graph" }) { set(o.copy(graph = graphs[it])) }
-            JoeyRow(stringResource(R.string.onscreen_row_position), value = String.format(more, o.corner.label), sideways = true, onFocused = { if (it) focused = "pos" }) { if (!panel.enter()) popup = "pos" }
+            JoeyRow(stringResource(R.string.onscreen_row_position), value = String.format(more, words.get(o.corner.label)), sideways = true, onFocused = { if (it) focused = "pos" }) { if (!panel.enter()) popup = "pos" }
             val sizes = StatsSize.entries
-            StepRow(stringResource(R.string.onscreen_row_size), o.size.label, sizes.indices.toList(), o.size.ordinal, focused == "size", first = false,
+            StepRow(stringResource(R.string.onscreen_row_size), words.get(o.size.label), sizes.indices.toList(), o.size.ordinal, focused == "size", first = false,
                 onFocused = { if (it) focused = "size" }) { set(o.copy(size = sizes[it])) }
             JoeyRow(stringResource(R.string.onscreen_row_lines), value = if (custom) stringResource(R.string.onscreen_lines_count, o.custom.size, StatsLine.entries.size) else stringResource(R.string.onscreen_custom_only),
                 enabled = custom, sideways = true, onFocused = { if (it) focused = "what" }) { popup = "what" }
@@ -169,13 +169,13 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
     }
 
     when (popup) {
-        "stats" -> ChoiceList(stringResource(R.string.onscreen_row_stats), StatsMode.entries.map { Triple(it.label, it.detail, it == o.stats) }, { popup = null }, sub = describe(words, "stats").second) {
+        "stats" -> ChoiceList(stringResource(R.string.onscreen_row_stats), StatsMode.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.stats) }, { popup = null }, sub = describe(words, "stats").second) {
             set(o.copy(stats = StatsMode.entries[it])); popup = null
         }
-        "layout" -> ChoiceList(stringResource(R.string.onscreen_row_layout), StatsLayout.entries.map { Triple(it.label, it.detail, it == o.layout) }, { popup = null }, sub = describe(words, "layout").second) {
+        "layout" -> ChoiceList(stringResource(R.string.onscreen_row_layout), StatsLayout.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.layout) }, { popup = null }, sub = describe(words, "layout").second) {
             set(o.copy(layout = StatsLayout.entries[it])); popup = null
         }
-        "pos" -> ChoiceList(stringResource(R.string.onscreen_row_position), StatsCorner.entries.map { Triple(it.label, null, it == o.corner) }, { popup = null }, sub = describe(words, "pos").second) {
+        "pos" -> ChoiceList(stringResource(R.string.onscreen_row_position), StatsCorner.entries.map { Triple(words.get(it.label), null, it == o.corner) }, { popup = null }, sub = describe(words, "pos").second) {
             set(o.copy(corner = StatsCorner.entries[it])); popup = null
         }
         "what" -> LinesPopup(o.custom, { popup = null }) { line ->
@@ -283,7 +283,7 @@ private fun LinesPopup(on: Set<StatsLine>, onDismiss: () -> Unit, onToggle: (Sta
             val lines = StatsLine.entries
             val half = (lines.size + 1) / 2
             @Composable
-            fun line(l: StatsLine) = JoeyRow(l.label, Modifier.initialFocus(l == lines.first()), value = if (l in on) onText else offText,
+            fun line(l: StatsLine) = JoeyRow(stringResource(l.label), Modifier.initialFocus(l == lines.first()), value = if (l in on) onText else offText,
                 sideways = true) { onToggle(l) }
             TwoColumns(Modifier.weight(1f, fill = false), gap = 18.dp, left = { for (l in lines.take(half)) line(l) }) { for (l in lines.drop(half)) line(l) }
         }

@@ -64,7 +64,7 @@ internal fun StartFailedPopup(model: LibraryModel) {
                 Row("File", f.file)
                 val folder = (listOfNotNull(f.place) + f.folders).joinToString(" › ")
                 if (folder.isNotEmpty()) Row("Folder", folder)
-                DetailsText.size(f.size).takeIf { it.isNotEmpty() }?.let { Row("Size", it) }
+                DetailsText.size(f.size, com.joeysretro.joey64.launcher.text.rememberWords()).takeIf { it.isNotEmpty() }?.let { Row("Size", it) }
                 Row("MD5", f.game.md5, code = true)
                 Row("What happened", f.why.text)
                 JoeyOption("OK", Modifier.initialFocus()) { model.startFailedSeen() }

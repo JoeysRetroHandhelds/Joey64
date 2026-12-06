@@ -72,7 +72,7 @@ class RomReaderTest {
         val h = read(z64(code = "NZLP", revision = 2))!!.header
         assertEquals("NZLP", h.gameCode)
         assertEquals('P', h.region.code)
-        assertEquals("Europe · PAL", h.region.label)
+        assertEquals("Europe · PAL", h.region.label(com.joeysretro.joey64.TestWords))
         assertEquals(2, h.revision)
         assertEquals("Rev 2", h.revisionLabel)
         assertEquals(0x635A2BFFL, h.crc1)
@@ -81,13 +81,13 @@ class RomReaderTest {
     }
 
     @Test fun regionsFollowTheCoresVideoRule() {
-        assertEquals("USA · NTSC", RomRegion.of('E').label)
-        assertEquals("Japan · NTSC", RomRegion.of('J').label)
-        assertEquals("Germany · PAL", RomRegion.of('D').label)
-        assertEquals("Australia · PAL", RomRegion.of('U').label)
+        assertEquals("USA · NTSC", RomRegion.of('E').label(com.joeysretro.joey64.TestWords))
+        assertEquals("Japan · NTSC", RomRegion.of('J').label(com.joeysretro.joey64.TestWords))
+        assertEquals("Germany · PAL", RomRegion.of('D').label(com.joeysretro.joey64.TestWords))
+        assertEquals("Australia · PAL", RomRegion.of('U').label(com.joeysretro.joey64.TestWords))
         // ares calls Scandinavia PAL, but the core runs it NTSC: the label says what runs.
-        assertEquals("Scandinavia · NTSC", RomRegion.of('W').label)
-        assertEquals("Unknown · NTSC", RomRegion.of('Q').label)
+        assertEquals("Scandinavia · NTSC", RomRegion.of('W').label(com.joeysretro.joey64.TestWords))
+        assertEquals("Unknown · NTSC", RomRegion.of('Q').label(com.joeysretro.joey64.TestWords))
     }
 
     @Test fun aGameCodeThatIsntTextIsLeftOut() {

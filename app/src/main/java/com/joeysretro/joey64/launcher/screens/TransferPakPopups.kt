@@ -41,7 +41,10 @@ import com.joeysretro.joey64.launcher.settings.SettingsStore
 import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.FolderNames
 import com.joeysretro.joey64.launcher.storage.RomFolders
+import com.joeysretro.joey64.launcher.text.Words
+import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
+import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -54,15 +57,14 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun TransferSetupPopup(gameTitle: String, setup: PlayerSetup, row: String, onDismiss: () -> Unit,
                                 onGame: () -> Unit, onSave: () -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Change"), Hint("B", "Close")), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column {
-            PopupTitle("Transfer Pak", "Pick the Game Boy game and its save for $gameTitle.")
-            JoeyRow("Game Boy game", Modifier.initialFocus(row == "game"),
-                value = (setup.gbGame?.let { GameBoyFiles.title(it.name) } ?: "None") + "  ›", onClick = onGame)
-            JoeyRow("Game Boy save", Modifier.initialFocus(row == "save"),
-                value = (setup.gbSave?.name ?: "New save") + "  ›", onClick = onSave)
-            PopupNote("Joey64 looks in your ROMs folder's gb and gbc folders. It plays a copy of the save in its own folder, " +
-                "so the original isn't changed. Takes effect when the game next starts.")
+            PopupTitle(stringResource(R.string.paks_transfer), stringResource(R.string.tpak_setup_sub, gameTitle))
+            JoeyRow(stringResource(R.string.tpak_row_game), Modifier.initialFocus(row == "game"),
+                value = (setup.gbGame?.let { GameBoyFiles.title(it.name) } ?: stringResource(R.string.controls_none)) + "  ›", onClick = onGame)
+            JoeyRow(stringResource(R.string.tpak_row_save), Modifier.initialFocus(row == "save"),
+                value = (setup.gbSave?.name ?: stringResource(R.string.tpak_new_save)) + "  ›", onClick = onSave)
+            PopupNote(stringResource(R.string.tpak_setup_note))
         }
     }
 }
@@ -86,6 +88,7 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
                               onDefaultSave: (GameBoyFiles.Found) -> Unit = {},
                               onPick: (GameBoyFiles.Found?, GameBoyFiles.Found?) -> Unit) {
     val context = LocalContext.current
+    val words = rememberWords()
     // Rows that change after a scan (the folder row, the pick) take focus again (the popup's landing).
     val landing = LocalFocusLanding.current
     var scanned by remember { mutableStateOf(0) }
@@ -128,34 +131,34 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
     }
     val subtitle = when {
         found == null -> null
-        none && noneFit -> if (games) "None of your Game Boy games work with $n64Title." else "None of your Game Boy saves are for games that work with $n64Title."
-        none -> if (games) "Joey64 can't see your Game Boy games yet." else "Joey64 can't see your Game Boy saves yet."
-        !games && game != null -> "For ${GameBoyFiles.title(game.name)}."
-        else -> "From " + fromLabel(context, found!!, list.orEmpty()) + "."
+        none && noneFit -> if (games) words.get(R.string.tpak_none_fit_games, n64Title) else words.get(R.string.tpak_none_fit_saves, n64Title)
+        none -> if (games) words.get(R.string.tpak_none_games) else words.get(R.string.tpak_none_saves)
+        !games && game != null -> words.get(R.string.tpak_for_game, GameBoyFiles.title(game.name))
+        else -> words.get(R.string.tpak_from, fromLabel(context, words, found!!, list.orEmpty()))
     }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close))), width = 470.dp) {
         val scroll = rememberScrollState()
         Column(Modifier.heightIn(max = 460.dp).verticalScroll(scroll)) {
-            PopupTitle(if (games) "Game Boy game" else "Game Boy save", subtitle)
-            if (found == null) PopupNote("Looking…")
-            else if (none && picker != null) JoeyRow(if (games) "Choose your Game Boy folder" else "Choose your saves folder", Modifier.initialFocus(true),
-                detail = if (games) "Your gb or gbc folder, or the ROMs folder that holds them"
-                    else "Where your Game Boy saves are, like RetroArch's saves folder") {
+            PopupTitle(if (games) words.get(R.string.tpak_row_game) else words.get(R.string.tpak_row_save), subtitle)
+            if (found == null) PopupNote(words.get(R.string.tpak_looking))
+            else if (none && picker != null) JoeyRow(if (games) words.get(R.string.tpak_choose_gb_folder) else words.get(R.string.tpak_choose_saves_folder), Modifier.initialFocus(true),
+                detail = if (games) words.get(R.string.tpak_choose_gb_folder_detail)
+                    else words.get(R.string.tpak_choose_saves_folder_detail)) {
                 picker.launch(if (games) gamesPickerStart(context, romFolders) else SAVES_START)
             }
             for (f in list.orEmpty()) {
                 val on = f.uri == current?.uri
                 JoeyRow(if (games) GameBoyFiles.title(f.name) else f.name, Modifier.initialFocus(on && !none),
-                    detail = if (games) null else found?.from?.get(f.uri)?.let { pathLabel(context, it) },
+                    detail = if (games) null else found?.from?.get(f.uri)?.let { pathLabel(context, words, it) },
                     trailing = if (on) { _ -> TickMark() } else null) { pick(f) }
             }
             if (!none) PopupDivider()
-            JoeyRow(if (games) "None" else "New save", Modifier.initialFocus(current == null && !(none && picker != null)),
-                detail = if (games) "No game in the Transfer Pak" else "A blank save for this game",
+            JoeyRow(if (games) words.get(R.string.controls_none) else words.get(R.string.tpak_new_save), Modifier.initialFocus(current == null && !(none && picker != null)),
+                detail = if (games) words.get(R.string.tpak_none_detail) else words.get(R.string.tpak_new_save_detail),
                 trailing = if (current == null) { _ -> TickMark() } else null) { pick(null) }
             if (canPick) ChooseFileRow(games) { pick(it) }
-            if (gbFolders.isNotEmpty()) JoeyRow("Game Boy folders",
-                value = (if (gbFolders.size == 1) placeLabel(context, gbFolders[0]) else "${gbFolders.size} folders") + "  ›", onClick = onFolders)
+            if (gbFolders.isNotEmpty()) JoeyRow(words.get(R.string.tpak_folders),
+                value = (if (gbFolders.size == 1) placeLabel(context, words, gbFolders[0]) else words.plural(R.plurals.tpak_folders_n, gbFolders.size, gbFolders.size)) + "  ›", onClick = onFolders)
         }
     }
 }
@@ -167,6 +170,7 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
 @Composable
 internal fun GameBoyFoldersPopup(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val words = rememberWords()
     val scope = rememberCoroutineScope()
     val store = remember { SettingsStore(context) }
     var scanned by remember { mutableStateOf(0) }
@@ -182,12 +186,12 @@ internal fun GameBoyFoldersPopup(onDismiss: () -> Unit) {
     val canPick = LocalActivityResultRegistryOwner.current != null
     val picker = if (canPick) rememberGbFolderPicker { scanned++ } else null
     removing?.let { tree ->
-        val name = placeLabel(context, tree)
-        JoeyDialog(onDismiss = { removing = null }, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
+        val name = placeLabel(context, words, tree)
+        JoeyDialog(onDismiss = { removing = null }, hints = listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close))), width = 470.dp) {
             Column {
-                PopupTitle("Remove $name?", "Joey64 stops looking there for Game Boy games and saves. Nothing in it is deleted.")
-                JoeyRow("Keep it", Modifier.initialFocus(true)) { removing = null }
-                JoeyRow("Remove") {
+                PopupTitle(words.get(R.string.tpak_remove_title, name), words.get(R.string.tpak_remove_sub))
+                JoeyRow(words.get(R.string.tpak_keep_it), Modifier.initialFocus(true)) { removing = null }
+                JoeyRow(words.get(R.string.tpak_remove)) {
                     removing = null
                     scope.launch {
                         store.removeGbFolder(tree)
@@ -201,13 +205,13 @@ internal fun GameBoyFoldersPopup(onDismiss: () -> Unit) {
         }
         return
     }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close))), width = 470.dp) {
         Column {
-            PopupTitle("Game Boy folders", "Where Joey64 looks for Game Boy games and saves.")
+            PopupTitle(words.get(R.string.tpak_folders), words.get(R.string.tpak_folders_sub))
             folders?.forEachIndexed { i, tree ->
-                JoeyRow(placeLabel(context, tree), Modifier.initialFocus(i == 0), detail = placeDetail(places[tree])) { removing = tree }
+                JoeyRow(placeLabel(context, words, tree), Modifier.initialFocus(i == 0), detail = placeDetail(words, places[tree])) { removing = tree }
             }
-            if (picker != null) JoeyRow("Add a folder", Modifier.initialFocus(folders?.isEmpty() == true)) { picker.launch(gamesPickerStart(context, romFolders)) }
+            if (picker != null) JoeyRow(words.get(R.string.tpak_add_folder), Modifier.initialFocus(folders?.isEmpty() == true)) { picker.launch(gamesPickerStart(context, romFolders)) }
         }
     }
 }
@@ -252,39 +256,39 @@ private suspend fun scanGameBoy(context: Context): GameBoyFiles.Scan {
 }
 
 /** "SD card › ROMs": a picked folder, with its storage. */
-private fun placeLabel(context: Context, tree: String): String = try {
+private fun placeLabel(context: Context, words: Words, tree: String): String = try {
     FolderNames.of(context, tree.toUri()).let { (listOf(it.place) + it.folders).joinToString(" › ") }
-} catch (e: Exception) { "Picked folder" }
+} catch (e: Exception) { words.get(R.string.tpak_picked_folder) }
 
 /** "RetroArch › saves › Gambatte": where a found file is, without its storage. */
-private fun pathLabel(context: Context, from: GameBoyFiles.From): String = try {
+private fun pathLabel(context: Context, words: Words, from: GameBoyFiles.From): String = try {
     val f = FolderNames.of(context, from.tree.toUri())
     (f.folders + listOfNotNull(from.sub.ifEmpty { null })).ifEmpty { listOf(f.place) }.joinToString(" › ")
-} catch (e: Exception) { "Picked folder" }
+} catch (e: Exception) { words.get(R.string.tpak_picked_folder) }
 
 /** "SD card › ROMs › gb and gbc": the folders [shown] came from. */
-private fun fromLabel(context: Context, scan: GameBoyFiles.Scan, shown: List<GameBoyFiles.Found>): String =
+private fun fromLabel(context: Context, words: Words, scan: GameBoyFiles.Scan, shown: List<GameBoyFiles.Found>): String =
     shown.mapNotNull { scan.from[it.uri] }.groupBy { it.tree }.entries.joinToString("; ") { (tree, froms) ->
         val subs = froms.map { it.sub }.filter { it.isNotEmpty() }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-        placeLabel(context, tree) + if (subs.isEmpty()) "" else " › " + andList(subs)
-    }.ifEmpty { "your folders" }
+        placeLabel(context, words, tree) + if (subs.isEmpty()) "" else " › " + andList(words, subs)
+    }.ifEmpty { words.get(R.string.tpak_your_folders) }
 
 /** "Games: 94, in its gb and gbc folders" / "Saves: in its Gambatte and mGBA folders". */
-private fun placeDetail(p: GameBoyFiles.Place?): String = when {
-    p == null -> "Looking…"
-    !p.readable -> "Can't be read now"
-    p.games > 0 -> "Games: ${p.games}" + if (p.gameFolders.isEmpty()) "" else ", in its ${andList(p.gameFolders)} folders"
-    p.saves > 0 -> if (p.saveFolders.isEmpty()) "Saves: ${p.saves}" else "Saves: in its ${andList(p.saveFolders)} folders"
-    else -> "No Game Boy games or saves found"
+private fun placeDetail(words: Words, p: GameBoyFiles.Place?): String = when {
+    p == null -> words.get(R.string.tpak_looking)
+    !p.readable -> words.get(R.string.tpak_cant_read)
+    p.games > 0 -> if (p.gameFolders.isEmpty()) words.get(R.string.tpak_games_n, p.games) else words.get(R.string.tpak_games_in, p.games, andList(words, p.gameFolders))
+    p.saves > 0 -> if (p.saveFolders.isEmpty()) words.get(R.string.tpak_saves_n, p.saves) else words.get(R.string.tpak_saves_in, andList(words, p.saveFolders))
+    else -> words.get(R.string.tpak_nothing_found)
 }
 
 /** "a", "a and b", "a, b and c". */
-private fun andList(items: List<String>): String =
-    if (items.size <= 1) items.joinToString() else items.dropLast(1).joinToString(", ") + " and " + items.last()
+private fun andList(words: Words, items: List<String>): String =
+    if (items.size <= 1) items.joinToString() else items.dropLast(1).joinToString(", ") + words.get(R.string.controls_list_and) + items.last()
 
 @Composable
 private fun TickMark() {
-    Icon(painterResource(R.drawable.ic_tick), contentDescription = "Chosen", tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
+    Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.controls_chosen), tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
 }
 
 /**
@@ -308,5 +312,5 @@ private fun ChooseFileRow(games: Boolean, onPicked: (GameBoyFiles.Found) -> Unit
         catch (e: Exception) { JLog.w("Joey64GameBoy", "no lasting permission for $name: $e") }
         onPicked(GameBoyFiles.Found(uri.toString(), name))
     }
-    JoeyRow("Choose a file", detail = wrong?.let { "$it isn't a Game Boy ${if (games) "game" else "save"}." }, detailWarn = true) { picker.launch(arrayOf("*/*")) }
+    JoeyRow(stringResource(R.string.tpak_choose_file), detail = wrong?.let { stringResource(if (games) R.string.tpak_not_gb_game else R.string.tpak_not_gb_save, it) }, detailWarn = true) { picker.launch(arrayOf("*/*")) }
 }

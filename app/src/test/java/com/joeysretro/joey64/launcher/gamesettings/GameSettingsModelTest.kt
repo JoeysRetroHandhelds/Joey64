@@ -27,7 +27,7 @@ class GameSettingsModelTest {
     private fun audio() = AudioStore(File(tmp.root, "audio"))
     private fun controls() = ControlsStore(File(tmp.root, "controls"))
     private fun emu() = EmuStore(File(tmp.root, "emulation"), null)
-    private fun model() = GameSettingsModel(tmp.root)
+    private fun model() = GameSettingsModel(tmp.root, com.joeysretro.joey64.TestWords)
 
     private fun mockupGame() {
         video().saveGame(banjo, mapOf(VideoKey.Resolution to "2") + VideoSettings.LOOKS.getValue("sharp"))

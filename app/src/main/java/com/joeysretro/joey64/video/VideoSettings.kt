@@ -1,6 +1,9 @@
 package com.joeysretro.joey64.video
 
 import android.content.Context
+import androidx.annotation.StringRes
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.controls.ControlsStore
 import org.json.JSONObject
@@ -113,74 +116,89 @@ enum class VideoKey(val key: String, private val base: String) {
     }
 }
 
-/** One choice of a setting: the stored value, what the row shows, and the line under it in the popup. */
-data class VideoChoice(val value: String, val label: String, val detail: String? = null, val experimental: Boolean = false)
+/**
+ * One choice of a setting: the stored value, what the row shows ([label]) and the line under it in the popup ([detail]),
+ * as string resources. [labelText] / [detailText] stand in for them where the words are made when shown: an added
+ * driver's own name and line, a bundled driver's name, Frame pacing Auto's line.
+ */
+data class VideoChoice(val value: String, @StringRes val label: Int, @StringRes val detail: Int? = null, val experimental: Boolean = false,
+                       val labelText: ((Words) -> String)? = null, val detailText: ((Words) -> String)? = null) {
+    fun label(words: Words): String = labelText?.invoke(words) ?: words.get(label)
+    fun detail(words: Words): String? = detailText?.invoke(words) ?: detail?.let { words.get(it) }
+}
 
 object VideoChoices {
-    private val PACING_NAMES = mapOf("lowest" to "Lowest lag", "steady" to "Steady", "timed" to "Steady, less lag")
+    private val PACING_NAMES = mapOf("lowest" to R.string.video_choice_pacing_lowest, "steady" to R.string.video_choice_pacing_steady,
+        "timed" to R.string.video_choice_pacing_timed)
     val resolution = listOf(
         // Each line names the size most games draw at (320 x 240 at native) and the screen it suits: the biggest scale
         // that still fits under that screen's height (Joey 2026-11-11: "show the resolutions / say best for 1080p / best for 4k").
-        VideoChoice("1", "Native (1x)", "320 × 240 · the N64's own size: the most accurate and the fastest"),
-        VideoChoice("2", "2x", "640 × 480 · best for 720p screens"),
-        VideoChoice("4", "4x", "1280 × 960 · best for 1080p screens"),
-        VideoChoice("8", "8x", "2560 × 1920 · best for 4K screens, strong devices only"))
+        VideoChoice("1", R.string.video_choice_res_native, R.string.video_choice_res_native_detail),
+        VideoChoice("2", R.string.video_choice_2x, R.string.video_choice_res_2x_detail),
+        VideoChoice("4", R.string.video_choice_4x, R.string.video_choice_res_4x_detail),
+        VideoChoice("8", R.string.video_choice_8x, R.string.video_choice_res_8x_detail))
     val aspect = listOf(
-        VideoChoice("auto", "Auto", "4:3, or 16:9 when Widescreen is on"),
-        VideoChoice("4:3", "4:3", "The N64's own shape"),
-        VideoChoice("16:9", "16:9", "For widescreen cheats and hacks"),
-        VideoChoice("stretch", "Stretch to the screen", "Fills the screen, the picture is pulled wider."))
-    val onOff = listOf(VideoChoice("off", "Off"), VideoChoice("on", "On"))
+        VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_aspect_auto_detail),
+        VideoChoice("4:3", R.string.video_choice_4_3, R.string.video_choice_aspect_4_3_detail),
+        VideoChoice("16:9", R.string.video_choice_16_9, R.string.video_choice_aspect_16_9_detail),
+        VideoChoice("stretch", R.string.video_choice_stretch, R.string.video_choice_stretch_detail))
+    val onOff = listOf(VideoChoice("off", R.string.common_off), VideoChoice("on", R.string.common_on))
     val orientation = listOf(
-        VideoChoice("landscape", "Landscape"), VideoChoice("portrait", "Portrait", "For phones held upright"),
-        VideoChoice("auto", "Follow the device", "Turns with the device."))
+        VideoChoice("landscape", R.string.video_choice_landscape), VideoChoice("portrait", R.string.video_choice_portrait, R.string.video_choice_portrait_detail),
+        VideoChoice("auto", R.string.video_choice_follow_device, R.string.video_choice_follow_device_detail))
     val sharpen = listOf(
-        VideoChoice("off", "Off"), VideoChoice("cas", "CAS", "Light, works at any resolution."),
-        VideoChoice("fsr", "FSR", "Stronger, best with Resolution 2x or more"))
+        VideoChoice("off", R.string.common_off), VideoChoice("cas", R.string.video_choice_cas, R.string.video_choice_cas_detail),
+        VideoChoice("fsr", R.string.video_choice_fsr, R.string.video_choice_fsr_detail))
     val renderer = listOf(
-        VideoChoice("auto", "Auto", "Picks by GPU and game."),
-        VideoChoice("parallel", "parallel-RDP", "Draws like the real N64. Needs Vulkan."),
-        VideoChoice("gliden64", "GLideN64", "The fallback for GPUs that can't run parallel-RDP"))
+        VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_renderer_auto_detail),
+        VideoChoice("parallel", R.string.video_choice_parallel, R.string.video_choice_parallel_detail),
+        VideoChoice("gliden64", R.string.video_choice_gliden64, R.string.video_choice_gliden64_detail))
     /** Bundled drivers taken out 2026-12-05 (GpuRules.Driver): a saved pick of one runs as Auto. */
     val REMOVED_DRIVERS = setOf("faux123", "r2", "apex", "purple", "duo", "k11")
     /** The bundled drivers, then the ones the user added (queue 5k, [UserDrivers.listed]) as "user:<key>". */
-    val driver get() = DRIVERS + UserDrivers.listed.map { VideoChoice(it.value, it.name, it.line) }
+    val driver get() = DRIVERS + UserDrivers.listed.map { d -> VideoChoice(d.value, 0, labelText = { d.name }, detailText = { w -> d.line(w) }) }
+    /** A bundled driver: its own name, never translated. */
+    private fun named(value: String, name: String, @StringRes detail: Int) = VideoChoice(value, 0, detail, labelText = { name })
     private val DRIVERS = listOf(
-        VideoChoice("auto", "Auto", "Picks by GPU; on a GPU it hasn't run, tries the next driver until one shows a picture."),
-        VideoChoice("bundled", "Joey64's Turnip", "Adreno GPUs only"),
+        VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_driver_auto_detail),
+        VideoChoice("bundled", R.string.video_choice_driver_bundled, R.string.video_choice_driver_adreno_only),
         // Every bundled driver by name (2026-11-15, the driver trial's list: GpuRules.Driver), for testers to pick one.
-        VideoChoice("turnip", "Turnip Gen8", "Adreno 6xx-8xx"),
-        VideoChoice("purple19", "Mr Purple T19", "Adreno 6xx, Android 11 and up"),
-        VideoChoice("turnipz", "TurnipZ", "Adreno 650, Android 11 and up"),
-        VideoChoice("armsx2", "ARMSX2 Turnip", "Adreno 6xx-7xx"),
-        VideoChoice("malisx2", "malisx2", "Mali GPUs"),
-        VideoChoice("panvk", "PanVK", "Mali GPUs, Android 15 and up"),
-        VideoChoice("system", "The system driver", "The one the device came with"))
+        named("turnip", "Turnip Gen8", R.string.video_choice_driver_turnip_detail),
+        named("purple19", "Mr Purple T19", R.string.video_choice_driver_purple19_detail),
+        named("turnipz", "TurnipZ", R.string.video_choice_driver_turnipz_detail),
+        named("armsx2", "ARMSX2 Turnip", R.string.video_choice_driver_armsx2_detail),
+        named("malisx2", "malisx2", R.string.video_choice_driver_malisx2_detail),
+        named("panvk", "PanVK", R.string.video_choice_driver_panvk_detail),
+        VideoChoice("system", R.string.video_choice_driver_system, R.string.video_choice_driver_system_detail))
     /** Auto first (queue 5l): its line says what it picks on this screen, so Steady's line no longer names 120 Hz screens. */
     val pacing get() = listOf(
-        VideoChoice("auto", "Auto", "${PACING_NAMES[VideoKey.pacingAuto]} on this ${VideoKey.refreshHz} Hz screen"),
-        VideoChoice("lowest", "Lowest lag", "Each frame shows as soon as it's ready."),
-        VideoChoice("steady", "Steady", "Each frame shows for the same time. More lag."),
+        VideoChoice("auto", R.string.video_choice_auto, detailText = { w ->
+            w.get(R.string.video_choice_pacing_auto_detail, w.get(PACING_NAMES.getValue(VideoKey.pacingAuto)), VideoKey.refreshHz) }),
+        VideoChoice("lowest", R.string.video_choice_pacing_lowest, R.string.video_choice_pacing_lowest_detail),
+        VideoChoice("steady", R.string.video_choice_pacing_steady, R.string.video_choice_pacing_steady_detail),
         // No Experimental tag since it became the 120 Hz default (Joey 2026-11-25, "Yes, drop the tag").
-        VideoChoice("timed", "Steady, less lag", "Steady, with frames timed to the screen"))
+        VideoChoice("timed", R.string.video_choice_pacing_timed, R.string.video_choice_pacing_timed_detail))
     val look = listOf(
-        VideoChoice("auto", "Auto", "Sharp at 2x and up, Original at Native"),
-        VideoChoice("original", "Original", "The N64's own soft picture"),
-        VideoChoice("sharp", "Sharp", "Edge smoothing and soft scaling off"),
-        VideoChoice("sharper", "Sharper", "Dither smoothing off too, so the dither grain shows."))
-    val deinterlace = listOf(VideoChoice("bob", "Bob", "Smooth, a little flicker"), VideoChoice("weave", "Weave", "Sharp, combing on movement"))
+        VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_look_auto_detail),
+        VideoChoice("original", R.string.video_choice_look_original, R.string.video_choice_look_original_detail),
+        VideoChoice("sharp", R.string.video_choice_look_sharp, R.string.video_choice_look_sharp_detail),
+        VideoChoice("sharper", R.string.video_choice_look_sharper, R.string.video_choice_look_sharper_detail))
+    val deinterlace = listOf(VideoChoice("bob", R.string.video_choice_bob, R.string.video_choice_bob_detail),
+        VideoChoice("weave", R.string.video_choice_weave, R.string.video_choice_weave_detail))
     /** All games' Widescreen and 60 fps (a game's own popup lists its versions instead). */
-    val extrasAll = listOf(VideoChoice("off", "Off", "Only games you turn it on for"), VideoChoice("auto", "When a game has one"))
+    val extrasAll = listOf(VideoChoice("off", R.string.common_off, R.string.video_choice_extras_off_detail),
+        VideoChoice("auto", R.string.video_choice_extras_auto))
     /** Crop edges' named amounts; any other even amount up to 32 is Exact. */
     val crop = listOf(
-        VideoChoice("0", "Off", "The whole picture, border and all"),
-        VideoChoice("4", "Thin", "4 lines of 240 off each edge"),
-        VideoChoice("8", "Normal", "8 lines: most games' black border"),
-        VideoChoice("12", "Wide", "12 lines"),
-        VideoChoice("16", "Widest", "16 lines"))
+        VideoChoice("0", R.string.common_off, R.string.crop_choice_off_detail),
+        VideoChoice("4", R.string.crop_choice_thin, R.string.crop_choice_thin_detail),
+        VideoChoice("8", R.string.crop_choice_normal, R.string.crop_choice_normal_detail),
+        VideoChoice("12", R.string.crop_choice_wide, R.string.crop_choice_wide_detail),
+        VideoChoice("16", R.string.crop_choice_widest, R.string.crop_choice_widest_detail))
     val CROP_STEPS: List<Int> = (0..32 step 2).toList()
     val supersample = listOf(
-        VideoChoice("off", "Off"), VideoChoice("1/2", "2x"), VideoChoice("1/4", "4x"), VideoChoice("1/8", "8x"))
+        VideoChoice("off", R.string.common_off), VideoChoice("1/2", R.string.video_choice_2x), VideoChoice("1/4", R.string.video_choice_4x),
+        VideoChoice("1/8", R.string.video_choice_8x))
 
     fun of(key: VideoKey): List<VideoChoice> = when (key) {
         VideoKey.Resolution -> resolution
@@ -197,12 +215,12 @@ object VideoChoices {
         else -> onOff
     }
 
-    fun label(key: VideoKey, value: String): String = of(key).firstOrNull { it.value == value }?.label
+    fun label(words: Words, key: VideoKey, value: String): String = of(key).firstOrNull { it.value == value }?.label(words)
         // An added driver that isn't there any more, or a bundled one taken out (2026-12-05), runs as Auto (MainActivity.setupGpu).
-        ?: if (key == VideoKey.Driver && (value.startsWith(UserDriver.PREFIX) || value in REMOVED_DRIVERS)) "Auto"
+        ?: if (key == VideoKey.Driver && (value.startsWith(UserDriver.PREFIX) || value in REMOVED_DRIVERS)) words.get(R.string.video_choice_auto)
         // A game's own Widescreen / 60 fps: the version's cheat name, as its popup names it.
         else if (key == VideoKey.Widescreen || key == VideoKey.Fps) GameExtras.fpsLabel(value)
-        else if (key == VideoKey.Crop) "Exact, $value lines" else value
+        else if (key == VideoKey.Crop) words.get(R.string.crop_choice_exact_lines, value) else value
 }
 
 /** Video settings with every key filled in: All games over the defaults, then a game's own keys. */
@@ -220,11 +238,13 @@ data class VideoSettings(val values: Map<VideoKey, String>) {
     fun autoLook(scale: Int = int(VideoKey.Resolution)) = if (scale >= 2) "sharp" else "original"
 
     /** The Look's name; Auto says what it gives at this Resolution ("Auto · Sharp"), [at] adds the Resolution ("Auto · Sharp at 4x"). */
-    fun lookLabel(at: Boolean = false): String {
-        if (look != "auto") return VideoChoices.look.firstOrNull { it.value == look }?.label ?: "Custom"
-        val gives = VideoChoices.look.first { it.value == autoLook() }.label
+    fun lookLabel(words: Words, at: Boolean = false): String {
+        if (look != "auto") return VideoChoices.look.firstOrNull { it.value == look }?.label(words) ?: words.get(R.string.video_choice_look_custom)
+        val gives = VideoChoices.look.first { it.value == autoLook() }.label(words)
         val res = int(VideoKey.Resolution)
-        return "Auto · $gives" + if (at) " at " + (if (res == 1) "Native" else "${res}x") else ""
+        if (!at) return words.get(R.string.video_choice_look_auto_gives, gives)
+        return words.get(R.string.video_choice_look_auto_gives_at, gives,
+            if (res == 1) words.get(R.string.video_choice_native) else words.get(R.string.video_choice_times, res))
     }
 
     companion object {

@@ -298,8 +298,8 @@ private fun DetailsBody(game: LibraryGame, d: GameDetails, model: LibraryModel, 
                 stringResource(R.string.game_details_play_time) to DetailsText.playTime(d.playSeconds, w),
                 stringResource(R.string.game_details_file) to (d.file ?: ""),
                 stringResource(R.string.game_details_revision) to DetailsText.revision(d.revision, w),
-                stringResource(R.string.game_details_region) to DetailsText.region(d.regionCode),
-                stringResource(R.string.game_details_size) to DetailsText.size(d.romSize),
+                stringResource(R.string.game_details_region) to DetailsText.region(d.regionCode, w),
+                stringResource(R.string.game_details_size) to DetailsText.size(d.romSize, w),
             )
             for ((label, value) in rows) DetailRow(label, value)
             DetailRow(stringResource(R.string.game_details_ra_hash), d.md5, code = true)

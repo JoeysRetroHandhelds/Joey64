@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.controls
 
+import com.joeysretro.joey64.TestWords
 import android.view.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -116,9 +117,9 @@ class ControlsEditorTest {
         val store = ControlsStore(tmp.root)
         val e = ControlsEditor(store, null, byPos)
         e.set(0, N64Button.C.fold(e.shown.players[0]) { s, b -> s.with(b, null) })
-        assertEquals(InputNames.NOT_SET, InputNames.group(e.shown.players[0], N64Button.C))
+        assertEquals(InputNames.notSet(TestWords), InputNames.group(TestWords, e.shown.players[0], N64Button.C))
         e.resetGroup(0, N64Button.C)
-        assertEquals("Right stick", InputNames.group(e.shown.players[0], N64Button.C))
+        assertEquals("Right stick", InputNames.group(TestWords, e.shown.players[0], N64Button.C))
     }
 
     @Test fun hotkeysAreKept() {

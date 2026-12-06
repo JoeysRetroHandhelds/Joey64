@@ -144,7 +144,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     }
     model.askHardcoreState.collectAsStateWithLifecycle().value?.let { a ->
         val at = a.ask.states.firstOrNull { it.slot == a.slot }?.savedAt
-        PlayFromStateCard(com.joeysretro.joey64.states.StateSlots.label(a.slot) +
+        PlayFromStateCard(com.joeysretro.joey64.states.StateSlots.label(com.joeysretro.joey64.launcher.text.rememberWords(), a.slot) +
             (at?.let { " · " + com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(it, System.currentTimeMillis()) } ?: "")) { how ->
             model.hardcoreStateAnswered(how) { context.startActivity(it) }
         }
@@ -707,7 +707,7 @@ internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey6
     val canAlways = focused == com.joeysretro.joey64.states.StateSlots.AUTO || focused == FRESH
     val narrow = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings
     val w = com.joeysretro.joey64.launcher.text.rememberWords()
-    fun name(slot: Int) = if (slot == com.joeysretro.joey64.states.StateSlots.AUTO) w.get(R.string.library_start_auto) else com.joeysretro.joey64.states.StateSlots.label(slot)
+    fun name(slot: Int) = if (slot == com.joeysretro.joey64.states.StateSlots.AUTO) w.get(R.string.library_start_auto) else com.joeysretro.joey64.states.StateSlots.label(w, slot)
     fun date(at: Long): String {
         val d = com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(at, now)
         return if (now - at < 24 * 60 * 60 * 1000L) w.get(R.string.library_start_date_ago, d, quitAgo(at, now, w)) else d
@@ -789,12 +789,7 @@ internal fun quitAgo(at: Long, now: Long, w: com.joeysretro.joey64.launcher.text
 
 /** Sort by's name on the Library's Sort chip. */
 @androidx.annotation.StringRes
-internal fun sortLabel(s: com.joeysretro.joey64.launcher.library.SortBy): Int = when (s) {
-    com.joeysretro.joey64.launcher.library.SortBy.Name -> R.string.library_sort_name
-    com.joeysretro.joey64.launcher.library.SortBy.RecentlyPlayed -> R.string.library_sort_recently_played
-    com.joeysretro.joey64.launcher.library.SortBy.MostPlayed -> R.string.library_sort_most_played
-    com.joeysretro.joey64.launcher.library.SortBy.RecentlyAdded -> R.string.library_sort_recently_added
-}
+internal fun sortLabel(s: com.joeysretro.joey64.launcher.library.SortBy): Int = s.label
 
 /**
  * After a game closed without quitting (approved problem screens, 2026-11-05): carry on from the

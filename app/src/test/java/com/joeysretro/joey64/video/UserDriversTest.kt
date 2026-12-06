@@ -21,7 +21,7 @@ class UserDriversTest {
     }
 
     private fun check(name: String, bytes: ByteArray, sdk: Int = 34): Any =
-        UserDrivers.check(name, bytes.size.toLong(), ByteArrayInputStream(bytes), tmp.newFolder(), sdk)
+        UserDrivers.check(com.joeysretro.joey64.TestWords, name, bytes.size.toLong(), ByteArrayInputStream(bytes), tmp.newFolder(), sdk)
 
     private fun why(r: Any) = (r as UserDrivers.Result.Bad).why
 
@@ -35,7 +35,7 @@ class UserDriversTest {
     @Test fun aSystemDriverNameIsKeptUnderAnother() {
         val dir = tmp.newFolder()
         val qc = meta.replace("libvulkan_freedreno.so", "vulkan.adreno.so")
-        val r = UserDrivers.check("k819.zip", 0, ByteArrayInputStream(zip("meta.json" to qc, "vulkan.adreno.so" to "ELF", "notadreno_utils.so" to "x")), dir, 34)
+        val r = UserDrivers.check(com.joeysretro.joey64.TestWords, "k819.zip", 0, ByteArrayInputStream(zip("meta.json" to qc, "vulkan.adreno.so" to "ELF", "notadreno_utils.so" to "x")), dir, 34)
         assertTrue(r !is UserDrivers.Result)
         assertTrue(java.io.File(dir, UserDrivers.RENAMED).isFile)
         assertTrue(!java.io.File(dir, "vulkan.adreno.so").exists())
@@ -57,6 +57,6 @@ class UserDriversTest {
         assertEquals("It needs Android 13 (meta.json minApi 33). This device has Android 12.",
             why(check("a.zip", zip("meta.json" to meta.replace("\"minApi\":30", "\"minApi\":33"), "libvulkan_freedreno.so" to "ELF"), sdk = 31)))
         assertEquals("It's over 64 MB, too big for a GPU driver.",
-            why(UserDrivers.check("a.zip", UserDrivers.MAX_ZIP + 1, ByteArrayInputStream(ByteArray(0)), tmp.newFolder(), 34)))
+            why(UserDrivers.check(com.joeysretro.joey64.TestWords, "a.zip", UserDrivers.MAX_ZIP + 1, ByteArrayInputStream(ByteArray(0)), tmp.newFolder(), 34)))
     }
 }

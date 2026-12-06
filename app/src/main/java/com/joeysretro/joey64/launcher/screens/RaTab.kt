@@ -397,8 +397,8 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
         else describe(words, focused, account, hcAvailable, hcAvailable && o.hardcore)
     val seconds = pluralStringResource(R.plurals.ra_seconds, o.popSeconds, o.popSeconds)
     val now = when (focused) {
-        "place" -> o.popPlace.label; "bplace" -> o.badgePlace.label; "dur" -> seconds
-        "snd" -> o.unlockSound.label; "off" -> OfflineRoute.rowValue(o.offlineBy, proxyRunning, waiting); else -> null
+        "place" -> words.get(o.popPlace.label); "bplace" -> words.get(o.badgePlace.label); "dur" -> seconds
+        "snd" -> words.get(o.unlockSound.label); "off" -> OfflineRoute.rowValue(o.offlineBy, proxyRunning, waiting); else -> null
     }
     val info = if (focused == "hc" && hcAvailable) com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(R.string.ra_row_hardcore), stringResource(R.string.ra_hardcore_text),
         listOf(com.joeysretro.joey64.launcher.components.PanelChoice(onText, stringResource(R.string.ra_hardcore_on_detail), on = o.hardcore),
@@ -435,11 +435,11 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
                 if (hcAvailable) Toggle("lb", stringResource(R.string.ra_row_leaderboards), o.popLeaderboards) { x, v -> x.copy(popLeaderboards = v) }
                 else JoeyRow(stringResource(R.string.ra_row_leaderboards), sideways = true, value = stringResource(R.string.ra_needs_hardcore), enabled = false, lock = true, onFocused = { if (it) focused = "lb" })
                 Toggle("psum", stringResource(R.string.ra_row_start_summary), o.popSummary) { x, v -> x.copy(popSummary = v) }
-                JoeyRow(stringResource(R.string.ra_row_popup_place), sideways = true, value = o.popPlace.label, onFocused = { if (it) focused = "place" }) { picker = "place" }
-                JoeyRow(stringResource(R.string.ra_row_badge_place), sideways = true, value = o.badgePlace.label, onFocused = { if (it) focused = "bplace" }) { picker = "bplace" }
+                JoeyRow(stringResource(R.string.ra_row_popup_place), sideways = true, value = words.get(o.popPlace.label), onFocused = { if (it) focused = "place" }) { picker = "place" }
+                JoeyRow(stringResource(R.string.ra_row_badge_place), sideways = true, value = words.get(o.badgePlace.label), onFocused = { if (it) focused = "bplace" }) { picker = "bplace" }
                 JoeyRow(stringResource(R.string.ra_row_stay), sideways = true, value = seconds, onFocused = { if (it) focused = "dur" }) { picker = "dur" }
                 SectionLabel(stringResource(R.string.ra_section_sound))
-                JoeyRow(stringResource(R.string.ra_row_unlock_sound), sideways = true, value = o.unlockSound.label, onFocused = { if (it) focused = "snd" }) { picker = "snd" }
+                JoeyRow(stringResource(R.string.ra_row_unlock_sound), sideways = true, value = words.get(o.unlockSound.label), onFocused = { if (it) focused = "snd" }) { picker = "snd" }
                 StepRow(stringResource(R.string.ra_row_volume), "${o.soundVolume}%", UnlockSound.VOLUME_STEPS, o.soundVolume, volumeFocused, first = false,
                     enabled = o.unlockSound != UnlockSoundChoice.None,
                     onFocused = { volumeFocused = it; if (it) focused = "vol" }) { v ->
@@ -590,7 +590,7 @@ private fun PlacePicker(
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Column(Modifier.width(230.dp)) {
                     for (spot in PopupSpot.entries) {
-                        TickOption(spot.label, spot == current, note = if (spot == taken) takenBy else null,
+                        TickOption(stringResource(spot.label), spot == current, note = if (spot == taken) takenBy else null,
                             modifier = if (spot == current) Modifier.initialFocus() else Modifier,
                             onFocused = { if (it) shown = spot }) { onPick(spot) }
                     }
@@ -672,7 +672,7 @@ private fun SoundPicker(current: UnlockSoundChoice, volume: Int, onDismiss: () -
             PopupTitle(stringResource(R.string.ra_row_unlock_sound), stringResource(R.string.ra_sound_subtitle))
             for (s in UnlockSoundChoice.entries) {
                 val own = s == UnlockSoundChoice.Own
-                TickOption(if (own) stringResource(R.string.ra_sound_own) else s.label, s == current,
+                TickOption(if (own) stringResource(R.string.ra_sound_own) else stringResource(s.label), s == current,
                     modifier = if (s == current) Modifier.initialFocus() else Modifier,
                     onFocused = { focusedOn(s, it) }) {
                     if (own) files.launch(arrayOf("audio/wav", "audio/x-wav", "audio/ogg", "audio/mpeg", "audio/*"))

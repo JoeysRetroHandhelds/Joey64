@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.video
 
+import androidx.annotation.StringRes
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.cheats.Cheat
 import com.joeysretro.joey64.cheats.CheatLogic
 
@@ -9,8 +12,16 @@ import com.joeysretro.joey64.cheats.CheatLogic
  */
 enum class ExtraKind(val flag: String) { Widescreen("widescreen"), Fps("60fps") }
 
-/** One version of a game's widescreen or 60 fps code, as its popup lists it. [name] is the cheat's own name (stored). */
-data class ExtraVersion(val name: String, val label: String, val detail: String?, val wip: Boolean, val codes: List<String>) {
+/**
+ * One version of a game's widescreen or 60 fps code, as its popup lists it. [name] is the cheat's own name (stored); [label]
+ * comes from it ("16:9", "60 fps (1 player)") unless [alone] (one version, read as On). The line under it is [intro]'s words
+ * (string resource), then the list's own [note].
+ */
+data class ExtraVersion(val name: String, val label: String, val note: String?, val wip: Boolean, val codes: List<String>,
+                        val alone: Boolean = false, @StringRes val intro: Int? = null) {
+    fun label(words: Words): String = if (alone) words.get(R.string.common_on) else label
+    fun detail(words: Words): String? = intro?.let { words.get(it) }?.let { a -> if (note == null) a else words.get(R.string.gamecodes_join, a, note) } ?: note
+
     /** The picture's shape this widescreen version is made for. */
     val shape: Pair<Int, Int> get() = if ("21:9" in name) 21 to 9 else 16 to 9
 }
@@ -52,7 +63,7 @@ data class GameExtras(val widescreen: List<ExtraVersion>, val fps: List<ExtraVer
         }
 
         /** One version alone reads On, as a plain switch. */
-        private fun named(vs: List<ExtraVersion>) = if (vs.size == 1 && !vs[0].wip) listOf(vs[0].copy(label = "On")) else vs
+        private fun named(vs: List<ExtraVersion>) = if (vs.size == 1 && !vs[0].wip) listOf(vs[0].copy(alone = true)) else vs
 
         /** A code Joey64 can run as it is: no value to pick (a single option is filled in), no GameShark button. */
         private fun version(k: ExtraKind, c: Cheat): ExtraVersion? {
@@ -68,11 +79,11 @@ data class GameExtras(val widescreen: List<ExtraVersion>, val fps: List<ExtraVer
             val note = tidyNote(c.note)
             return if (k == ExtraKind.Widescreen) {
                 when {
-                    "21:9" in c.label -> ExtraVersion(c.name, "21:9", join("For extra-wide screens; black bars at the top and bottom on 16:9", note), wip, codes)
-                    "16:9" in c.label -> ExtraVersion(c.name, "16:9", join("For most phones and handhelds", note), wip, codes)
+                    "21:9" in c.label -> ExtraVersion(c.name, "21:9", note, wip, codes, intro = R.string.gamecodes_21_9)
+                    "16:9" in c.label -> ExtraVersion(c.name, "16:9", note, wip, codes, intro = R.string.gamecodes_16_9)
                     else -> ExtraVersion(c.name, fpsLabel(c.label), note, wip, codes)
                 }
-            } else ExtraVersion(c.name, fpsLabel(c.label), if (wip) join("May glitch", note) else note, wip, codes)
+            } else ExtraVersion(c.name, fpsLabel(c.label), note, wip, codes, intro = if (wip) R.string.gamecodes_may_glitch else null)
         }
 
         /** "Sixty Frames (1P Mode)" -> "60 fps (1 player)", "WIP 60 FPS hack" -> "60 fps hack" (the WIP tag says the rest). */
@@ -93,8 +104,6 @@ data class GameExtras(val widescreen: List<ExtraVersion>, val fps: List<ExtraVer
             s = s.replace(Regex(",(?=\\S)"), ", ").replace(Regex("\\s+"), " ").trim().trimEnd('.', ' ')
             return s.ifEmpty { null }
         }
-
-        private fun join(a: String, b: String?) = if (b == null) a else "$a. $b"
 
         /** The header's country byte: Europe, Germany, France, Italy, Spain, Australia, X/Y (other PAL), Netherlands, Scandinavia. */
         internal fun isPal(key: String?): Boolean {

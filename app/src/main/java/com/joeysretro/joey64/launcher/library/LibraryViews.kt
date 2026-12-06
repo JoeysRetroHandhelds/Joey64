@@ -5,30 +5,29 @@ import com.joeysretro.joey64.launcher.data.GameCollection
 import com.joeysretro.joey64.launcher.data.LibraryGame
 
 /** The filters that fill themselves (approved Show popup, 2026-11-04). */
-enum class AutoFilter(val label: String) {
+enum class AutoFilter(@androidx.annotation.StringRes val label: Int) {
     /** Games that take four players or more, from libretro-database's player counts. */
-    FourPlayers("4 players"),
+    FourPlayers(com.joeysretro.joey64.R.string.library_filter_four_players),
     /** Games not in No-Intro's list (the box-art table): hacks, translations, homebrew. */
-    Hacks("Hacks and translations"),
-    NeverPlayed("Never played"),
+    Hacks(com.joeysretro.joey64.R.string.library_filter_hacks),
+    NeverPlayed(com.joeysretro.joey64.R.string.library_filter_never_played),
     /** Games with a RetroAchievements set ([com.joeysretro.joey64.achievements.RaGameList]); listed while signed in. */
-    HasAchievements("Has achievements"),
+    HasAchievements(com.joeysretro.joey64.R.string.library_filter_has_achievements),
     /** A widescreen code in the game's cheat lists (the kept index's flags), or a 16:9 mode of its own
      *  ([com.joeysretro.joey64.video.OwnWidescreen]). Queue 5aa, approved mockup widescreen5aa.png. */
-    HasWidescreen("Has widescreen"),
+    HasWidescreen(com.joeysretro.joey64.R.string.library_filter_has_widescreen),
     /** A 60 fps code in the game's cheat lists. */
-    HasFps("Has 60 fps"),
+    HasFps(com.joeysretro.joey64.R.string.library_filter_has_fps),
 }
 
 /** What the library shows: one at a time, named on the Filter button (blue when it isn't All games). */
 sealed interface LibraryView {
-    val label: String
-    data object All : LibraryView { override val label = "All games" }
-    data object Favourites : LibraryView { override val label = "Favourites" }
-    data class Collection(val id: Long, val name: String) : LibraryView { override val label get() = name }
-    data class Filter(val filter: AutoFilter) : LibraryView { override val label get() = filter.label }
+    data object All : LibraryView
+    data object Favourites : LibraryView
+    data class Collection(val id: Long, val name: String) : LibraryView
+    data class Filter(val filter: AutoFilter) : LibraryView
     /** The hidden games (approved D7 2026-11-11, hidden_mock.png): the Show popup's last filter while one is hidden. */
-    data object Hidden : LibraryView { override val label = "Hidden" }
+    data object Hidden : LibraryView
 }
 
 /** What the filters need beyond the games themselves. */

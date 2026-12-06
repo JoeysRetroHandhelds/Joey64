@@ -13,6 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.ContextWords
+import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.controls.ControlsEditor
 import com.joeysretro.joey64.controls.ControlsStore
 import com.joeysretro.joey64.controls.DeviceChoice
@@ -47,7 +50,7 @@ internal fun paksLabel(context: Context, saveName: String): String {
     val set = ControlsStore(context).forGame(saveName)
     val md5 = pakFacts(context, saveName).md5
     val rumble = PakDb.load(context); val cpOnly = PakDb.loadControllerOnly(context); val transfer = PakDb.loadTransferAuto(context)
-    return PakSummary.label(set.players.map { p -> if (p.device == DeviceChoice.None) null else PakDb.resolve(p.pak, rumble, transfer, cpOnly, md5) })
+    return PakSummary.label(ContextWords(context), set.players.map { p -> if (p.device == DeviceChoice.None) null else PakDb.resolve(p.pak, rumble, transfer, cpOnly, md5) })
 }
 
 private sealed interface PaksCard {
@@ -68,6 +71,7 @@ private sealed interface PaksCard {
 @Composable
 fun PaksPopup(saveName: String, gameTitle: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val words = rememberWords()
     val store = remember { ControlsStore(context) }
     val editor = remember(saveName) {
         ControlsEditor(store, saveName) { setup -> PadDevices.autoSetup(PadDevices.deviceFor(setup.device), setup.device, keep = null) }
@@ -91,9 +95,9 @@ fun PaksPopup(saveName: String, gameTitle: String, onDismiss: () -> Unit) {
     when (val k = card) {
         is PaksCard.Choice -> {
             val setup = shown.players[k.player]
-            ChoicePopup("Player ${k.player + 1} pak", "What's in the back of the controller.", Pak.entries.map {
+            ChoicePopup(words.get(R.string.controls_pak_title, k.player + 1), words.get(R.string.paks_choice_sub), Pak.entries.map {
                 val noRumble = it == Pak.Rumble && cpOnly
-                Choice(pakValue(it, auto), if (noRumble) NO_RUMBLE else pakDetail(it), it == setup.pak, enabled = !noRumble)
+                Choice(pakValue(words, it, auto), if (noRumble) words.get(NO_RUMBLE) else pakDetail(words, it), it == setup.pak, enabled = !noRumble)
             }, { toList(k.player) }) { i ->
                 val pak = Pak.entries[i]
                 edit { editor.set(k.player, setup.copy(pak = pak)) }
@@ -134,7 +138,7 @@ fun PaksPopup(saveName: String, gameTitle: String, onDismiss: () -> Unit) {
 
     JoeyDialog(
         onDismiss = onDismiss,
-        hints = listOf(Hint("A", "Change"), Hint("Y", "Use global"), Hint("B", "Back")),
+        hints = listOf(Hint("A", words.get(R.string.hint_change)), Hint("Y", words.get(R.string.hint_use_global)), Hint("B", words.get(R.string.hint_back))),
         onPadButton = { code ->
             if (code == android.view.KeyEvent.KEYCODE_BUTTON_Y && "Pak" in editor.changed(focused)) {
                 edit { editor.resetRow(focused, "Pak") }
@@ -146,16 +150,16 @@ fun PaksPopup(saveName: String, gameTitle: String, onDismiss: () -> Unit) {
         val landing = LocalFocusLanding.current
         LaunchedEffect(Unit) { landing?.arm() }
         Column {
-            PopupTitle("Paks", "This game's paks. A dot is this game's own; the rest follow Global. Rumble and strength stay in Controls.")
+            PopupTitle(words.get(R.string.paks_title), words.get(R.string.paks_sub))
             for (i in 0..3) {
                 val setup = shown.players[i]
                 val none = setup.device == DeviceChoice.None
-                val value = if (none) "None" else {
-                    val v = if (setup.pak == Pak.Rumble && cpOnly) "Controller Pak · no rumble here" else pakValue(setup.pak, auto, setup)
+                val value = if (none) words.get(R.string.controls_none) else {
+                    val v = if (setup.pak == Pak.Rumble && cpOnly) words.get(R.string.paks_no_rumble_here) else pakValue(words, setup.pak, auto, setup)
                     "$v  ›"
                 }
-                JoeyRow("Player ${i + 1}", Modifier.initialFocus(i == back), value = value,
-                    detail = if (none) "No controller" else deviceName(setup.device),
+                JoeyRow(words.get(R.string.controls_player_n, i + 1), Modifier.initialFocus(i == back), value = value,
+                    detail = if (none) words.get(R.string.controls_help_off_title) else deviceName(words, setup.device),
                     enabled = !none, dot = !none && "Pak" in editor.changed(i),
                     onFocused = { if (it) focused = i }) { if (!none) card = PaksCard.Choice(i) }
             }

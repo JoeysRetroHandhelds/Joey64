@@ -37,9 +37,9 @@ class LibraryArrangeTest {
     }
 
     @Test fun regionsLabel() {
-        assertEquals("All regions", LibraryArrange.regionsLabel(every))
-        assertEquals("USA", LibraryArrange.regionsLabel(setOf(RegionGroup.USA)))
-        assertEquals("USA, Japan", LibraryArrange.regionsLabel(setOf(RegionGroup.Japan, RegionGroup.USA)))
+        assertEquals("All regions", LibraryArrange.regionsLabel(com.joeysretro.joey64.TestWords, every))
+        assertEquals("USA", LibraryArrange.regionsLabel(com.joeysretro.joey64.TestWords, setOf(RegionGroup.USA)))
+        assertEquals("USA, Japan", LibraryArrange.regionsLabel(com.joeysretro.joey64.TestWords, setOf(RegionGroup.Japan, RegionGroup.USA)))
     }
 
     @Test fun allRegionsWithoutOneVersionShowsEverything() {

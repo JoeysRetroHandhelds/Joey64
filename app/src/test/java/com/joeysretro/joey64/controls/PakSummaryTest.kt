@@ -1,22 +1,23 @@
 package com.joeysretro.joey64.controls
 
+import com.joeysretro.joey64.TestWords
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** The Paks row's value and the Transfer Pak's start key (approved paksmenu mockup 2026-11-17). */
 class PakSummaryTest {
     @Test fun onePakForEveryoneIsItsName() {
-        assertEquals("Rumble Pak", PakSummary.label(listOf(Pak.Rumble, null, null, null)))
-        assertEquals("Controller Pak", PakSummary.label(listOf(Pak.Controller, Pak.Controller, null, null)))
+        assertEquals("Rumble Pak", PakSummary.label(TestWords, listOf(Pak.Rumble, null, null, null)))
+        assertEquals("Controller Pak", PakSummary.label(TestWords, listOf(Pak.Controller, Pak.Controller, null, null)))
     }
 
     @Test fun differentPaksArePerPlayer() {
-        assertEquals("P1 Rumble · P2 Transfer", PakSummary.label(listOf(Pak.Rumble, Pak.Transfer, null, null)))
-        assertEquals("P1 Rumble · P3 None", PakSummary.label(listOf(Pak.Rumble, null, Pak.None, null)))
+        assertEquals("P1 Rumble · P2 Transfer", PakSummary.label(TestWords, listOf(Pak.Rumble, Pak.Transfer, null, null)))
+        assertEquals("P1 Rumble · P3 None", PakSummary.label(TestWords, listOf(Pak.Rumble, null, Pak.None, null)))
     }
 
     @Test fun noControllersIsNone() {
-        assertEquals("None", PakSummary.label(listOf(null, null, null, null)))
+        assertEquals("None", PakSummary.label(TestWords, listOf(null, null, null, null)))
     }
 
     @Test fun transferKeyOnlyForATransferPakWithAGame() {

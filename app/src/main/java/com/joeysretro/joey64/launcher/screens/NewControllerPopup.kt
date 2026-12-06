@@ -18,7 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.R
 import com.joeysretro.joey64.controls.AskWhen
 import com.joeysretro.joey64.controls.BuiltInTaken
 import com.joeysretro.joey64.controls.ConnectSettings
@@ -44,21 +46,22 @@ fun NewControllerCard(card: NewPadCard, onSettings: (ConnectSettings) -> Unit, o
     var settings by remember { mutableStateOf(card.settings) }
     val view = remember(settings) { NewPadCard(card.set, card.pad, card.seen, card.layout, settings) }
     fun change(s: ConnectSettings) { settings = s; onSettings(s) }
-    JoeyDialog(onDismiss = { onPick(-1) }, hints = listOf(Hint("A", "Select"), Hint("◀▶", "Change"), Hint("B", "Not now")), width = 540.dp) {
+    JoeyDialog(onDismiss = { onPick(-1) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("◀▶", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_not_now))), width = 540.dp) {
         Column {
-            PopupTitle(view.title, if (card.seen) "Which player is it this time?"
-                else (card.layout?.let { "Auto map knows it: $it." } ?: "Its buttons are set by where they sit.") + " Which player is it?")
+            val cardWords = com.joeysretro.joey64.launcher.text.rememberWords()
+            PopupTitle(view.title(cardWords), if (card.seen) stringResource(R.string.newpad_seen_subtitle)
+                else card.layout?.let { stringResource(R.string.newpad_known_subtitle, it) } ?: stringResource(R.string.newpad_by_position_subtitle))
             val c = JoeyTheme.colors
-            view.rows.forEachIndexed { i, r ->
+            view.rows(cardWords).forEachIndexed { i, r ->
                 JoeyRow(r.label, if (i == 0) Modifier.initialFocus() else Modifier, detail = r.detail,
                     trailing = { _ -> Text(r.who, style = JoeyTheme.type.note, color = c.textDim) }) { onPick(r.player) }
             }
-            JoeyRow("Not now", detail = view.notNowDetail) { onPick(-1) }
-            SectionLabel("For every controller")
-            CycleRow("When a controller connects", null, settings.ask.label) { step ->
+            JoeyRow(stringResource(R.string.newpad_not_now), detail = view.notNowDetail(cardWords)) { onPick(-1) }
+            SectionLabel(stringResource(R.string.newpad_section_every))
+            CycleRow(stringResource(R.string.newpad_row_when), null, androidx.compose.ui.res.stringResource(settings.ask.label)) { step ->
                 change(settings.copy(ask = AskWhen.entries[(settings.ask.ordinal + step + AskWhen.entries.size) % AskWhen.entries.size]))
             }
-            CycleRow("Built-in controls", "When a controller takes their player", settings.builtIn.label) { step ->
+            CycleRow(stringResource(R.string.newpad_row_built_in), stringResource(R.string.newpad_row_built_in_detail), androidx.compose.ui.res.stringResource(settings.builtIn.label)) { step ->
                 change(settings.copy(builtIn = BuiltInTaken.entries[(settings.builtIn.ordinal + step + BuiltInTaken.entries.size) % BuiltInTaken.entries.size]))
             }
         }
@@ -118,7 +121,7 @@ internal fun NewControllerHost(enabled: Boolean) {
             queue = queue.drop(1)
             val d = InputDevice.getDevice(id) ?: continue
             val card = NewPads.cardFor(store, d, event) ?: continue
-            JLog.i(TAG, "controls: ${card.title}, asking which player (focus Player ${card.focus + 1})")
+            JLog.i(TAG, "controls: ${card.logTitle}, asking which player (focus Player ${card.focus + 1})")
             shown = id to card
             break
         }

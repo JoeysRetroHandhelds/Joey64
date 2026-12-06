@@ -51,8 +51,8 @@ class AudioSettingsTest {
     }
 
     @Test fun labels() {
-        assertEquals("100%", AudioChoices.label(AudioKey.Volume, "100"))
-        assertEquals("Quieter", AudioChoices.label(AudioKey.FfSound, "quieter"))
-        assertEquals("Safe", AudioChoices.label(AudioKey.Latency, "safe"))
+        assertEquals("100%", AudioChoices.label(com.joeysretro.joey64.TestWords, AudioKey.Volume, "100"))
+        assertEquals("Quieter", AudioChoices.label(com.joeysretro.joey64.TestWords, AudioKey.FfSound, "quieter"))
+        assertEquals("Safe", AudioChoices.label(com.joeysretro.joey64.TestWords, AudioKey.Latency, "safe"))
     }
 }

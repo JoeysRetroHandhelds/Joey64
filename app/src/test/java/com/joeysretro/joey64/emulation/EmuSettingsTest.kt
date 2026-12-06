@@ -72,7 +72,7 @@ class EmuSettingsTest {
         assertNull(apply(EmuKey.RunAhead to "9").env["N64_RUNAHEAD"])
         assertEquals("2", EmuApply.of(EmuSettings(mapOf(EmuKey.RunAhead to "2")), false, hardcore = true).env["N64_RUNAHEAD"])
         assertEquals(listOf("off", "1", "2", "3", "4"), EmuChoices.of(EmuKey.RunAhead).map { it.value })
-        assertEquals("2 frames", EmuChoices.label(EmuKey.RunAhead, "2"))
+        assertEquals("2 frames", EmuChoices.label(com.joeysretro.joey64.TestWords, EmuKey.RunAhead, "2"))
         assertTrue(EmuKey.RunAhead in EmuKey.AT_START)
     }
 
@@ -87,7 +87,7 @@ class EmuSettingsTest {
         assertNull(apply(EmuKey.FrameSkip to "9").env["N64_FRAMESKIP"])
         assertEquals("2", EmuApply.of(EmuSettings(mapOf(EmuKey.FrameSkip to "behind")), false, hardcore = true).env["N64_FRAMESKIP"])
         assertEquals(listOf("off", "behind", "every_other"), EmuChoices.of(EmuKey.FrameSkip).map { it.value })
-        assertEquals("When behind", EmuChoices.label(EmuKey.FrameSkip, "behind"))
+        assertEquals("When behind", EmuChoices.label(com.joeysretro.joey64.TestWords, EmuKey.FrameSkip, "behind"))
         assertTrue(EmuKey.FrameSkip in EmuKey.AT_START)
     }
 

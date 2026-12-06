@@ -349,10 +349,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val shader = playShader ?: video[com.joeysretro.joey64.video.VideoKey.Shader]
         if (shaderOff) add("Shader", "Off")
         else if (shader != com.joeysretro.joey64.video.VideoKey.Shader.default)
-            add("Shader", com.joeysretro.joey64.video.Picture.valueLabel(shader).removePrefix("Your own: "))
+            add("Shader", if (com.joeysretro.joey64.video.Slang.isSlang(shader)) com.joeysretro.joey64.video.Slang.name(shader)
+                else com.joeysretro.joey64.video.Picture.valueLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), shader))
         val oc = emuAtStart[com.joeysretro.joey64.emulation.EmuKey.Overclock]
         if (oc != com.joeysretro.joey64.emulation.EmuKey.Overclock.default && !overclockSetAside)
-            add("Overclock", com.joeysretro.joey64.emulation.EmuChoices.overclock.firstOrNull { it.value == oc }?.label ?: oc)
+            add("Overclock", com.joeysretro.joey64.emulation.EmuChoices.overclock.firstOrNull { it.value == oc }?.label(com.joeysretro.joey64.launcher.text.ContextWords(this)) ?: oc)
         return out
     }
 
@@ -382,7 +383,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         onScreen = onScreenStore.update { it.copy(stats = it.stats.next) }
         overlay?.onScreen = onScreen
         stats?.apply(onScreen)
-        overlay?.show(InGamePopup("stats", InGamePopup.Kind.Stats, "Stats overlay", onScreen.stats.label, onScreen.stats.detail, stayMs = 2_000))
+        overlay?.show(InGamePopup("stats", InGamePopup.Kind.Stats, "Stats overlay", getString(onScreen.stats.label), getString(onScreen.stats.detail), stayMs = 2_000))
     }
 
     // ---- Rumble Pak ---------------------------------------------------------------------------
@@ -572,7 +573,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun showRewind() {
         val i = NativeBridge.rewindInfo()
-        val kept = Hotkeys.rewindSecondsLabel(hotkeys.rewindSeconds)
+        val kept = Hotkeys.rewindSecondsLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), hotkeys.rewindSeconds)
         val bar = if (i[1] > 0) i[0].toFloat() / i[1] else 0f
         // The small chip (approved ffchip mockup A, 2026-11-14): how far back, the bar as a thin line; at the end it says
         // so in orange, and the full pop-up with where to keep more shows once per press.
@@ -1541,12 +1542,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val v = com.joeysretro.joey64.video.VideoStore(this).forGame(saveName)
         for (k in com.joeysretro.joey64.video.VideoKey.entries) {
             if (k !in com.joeysretro.joey64.video.VideoKey.AT_START || v[k] == videoAtStart[k]) continue
-            out += Triple("v:" + k.name, startRowName(k.name), com.joeysretro.joey64.video.VideoChoices.label(k, v[k]))
+            out += Triple("v:" + k.name, startRowName(k.name), com.joeysretro.joey64.video.VideoChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), k, v[k]))
         }
         val e = com.joeysretro.joey64.emulation.EmuStore(this).forGame(saveName)
         for (k in com.joeysretro.joey64.emulation.EmuKey.entries) {
             if (e[k] == emuAtStart[k]) continue
-            out += Triple("e:" + k.name, startRowName(k.name), com.joeysretro.joey64.emulation.EmuChoices.label(k, e[k]))
+            out += Triple("e:" + k.name, startRowName(k.name), com.joeysretro.joey64.emulation.EmuChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), k, e[k]))
         }
         // A Transfer Pak picked or changed in game (approved paksmenu mockup 2026-11-17, screen 7): its Game Boy game
         // loads only when the game starts. Going back to what started, or to no Transfer Pak, needs nothing.
@@ -1563,7 +1564,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName)
             for (k in com.joeysretro.joey64.audio.AudioKey.entries) {
                 if (k !in com.joeysretro.joey64.audio.AudioKey.AT_START || a[k] == start[k]) continue
-                out += Triple("a:" + k.name, startRowName(k.name), com.joeysretro.joey64.audio.AudioChoices.label(k, a[k]))
+                out += Triple("a:" + k.name, startRowName(k.name), com.joeysretro.joey64.audio.AudioChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), k, a[k]))
             }
         }
         return out
@@ -1751,7 +1752,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         handLookImage(1, n.overlayImage, store)
         applySlang(setup.slang, setup.slangParams)
         NativeBridge.showAgain() // paused (the in-game Picture panel): the change shows now
-        JLog.i(TAG, "picture: shader ${setup.label}, scale ${setup.scale}, sides ${n.sides}, overlay ${n.overlay}%, colour-blind ${n.colourBlind}")
+        JLog.i(TAG, "picture: shader ${setup.label(com.joeysretro.joey64.launcher.text.ContextWords(this))}, scale ${setup.scale}, sides ${n.sides}, overlay ${n.overlay}%, colour-blind ${n.colourBlind}")
     }
 
     @Volatile private var slangKey: String? = null
@@ -1781,7 +1782,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             raKey = null; raUse = null
             if (ra.isMatch(sel) && !raNoneTold) {
                 raNoneTold = true
-                val other = com.joeysretro.joey64.video.Picture.SIDES_OTHER.firstOrNull { it.value == s[com.joeysretro.joey64.video.VideoKey.SidesRaOther] }?.label ?: "None"
+                val other = com.joeysretro.joey64.video.Picture.SIDES_OTHER.firstOrNull { it.value == s[com.joeysretro.joey64.video.VideoKey.SidesRaOther] }?.label(com.joeysretro.joey64.launcher.text.ContextWords(this)) ?: "None"
                 pop("sides", InGamePopup.Kind.Sides, "Sides of the picture", "No overlay for this game", "Using $other")
             }
             return null
@@ -1882,7 +1883,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.e(TAG, "RetroArch preset $value didn't load: $message")
         com.joeysretro.joey64.video.SlangStore(this).fail(value, message)
         val name = com.joeysretro.joey64.video.Slang.name(value)
-        pop("shader", InGamePopup.Kind.Problem, "Shader", "$name didn't load", com.joeysretro.joey64.video.Slang.plainError(message))
+        pop("shader", InGamePopup.Kind.Problem, "Shader", "$name didn't load", com.joeysretro.joey64.video.Slang.plainError(com.joeysretro.joey64.launcher.text.ContextWords(this), message))
     }
 
     /** A sides (0) or overlay (1) image to the host, read on [gameIo] when it changed. */
@@ -1911,14 +1912,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         shaderOff = false
         applyPicture()
         JLog.i(TAG, "next shader hotkey: ${list[i]} for this play")
-        pop("shader", InGamePopup.Kind.Shader, "Next shader", com.joeysretro.joey64.video.Picture.valueLabel(list[i]), "${i + 1} of ${list.size} · for this play")
+        pop("shader", InGamePopup.Kind.Shader, "Next shader", com.joeysretro.joey64.video.Picture.valueLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), list[i]), "${i + 1} of ${list.size} · for this play")
     }
 
     /** Shader on/off (hotkey): no shader for this play, and back. */
     private fun toggleShader() {
         shaderOff = !shaderOff
         applyPicture()
-        val name = com.joeysretro.joey64.video.Picture.valueLabel(playShader ?: video[com.joeysretro.joey64.video.VideoKey.Shader])
+        val name = com.joeysretro.joey64.video.Picture.valueLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), playShader ?: video[com.joeysretro.joey64.video.VideoKey.Shader])
         pop("shader", InGamePopup.Kind.Shader, "Shader on/off", if (shaderOff) "Shader off" else name, "For this play")
     }
 
@@ -2818,7 +2819,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         slotPrefs.edit().putInt("slot/" + st.saveName, slot).apply()
         overlay?.saveSlotName = slotName(slot)
     }
-    private fun slotName(slot: Int) = StateSlots.label(slot)
+    private fun slotName(slot: Int) = StateSlots.label(com.joeysretro.joey64.launcher.text.ContextWords(this), slot)
 
     /**
      * Pauses and opens the menu; false when it didn't (no overlay, or Hardcore's pause limit held it: then [retry], or
@@ -2984,7 +2985,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun openCheats() {
             val st = states ?: return
             val gsKeys = hotkeys.keys[HotkeyAction.GameShark]?.let {
-                com.joeysretro.joey64.launcher.screens.hotkeyKey(hotkeys.button) + " + " + com.joeysretro.joey64.launcher.screens.hotkeyKey(it)
+                val w = com.joeysretro.joey64.launcher.text.ContextWords(this@MainActivity)
+                com.joeysretro.joey64.launcher.screens.hotkeyKey(w, hotkeys.button) + " + " + com.joeysretro.joey64.launcher.screens.hotkeyKey(w, it)
             }
             overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Cheats(
                 com.joeysretro.joey64.launcher.screens.CheatsGame(overlay?.title ?: st.saveName, st.saveName, cheatKeys), gsKeys)
@@ -3018,7 +3020,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (menuOpen) overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu(com.joeysretro.joey64.launcher.ingame.MenuRow.Paks)
         }
         // What each player's pak is now (reloadControls keeps [paks] resolved), null for a player with no controller.
-        override val paksLabel: String get() = com.joeysretro.joey64.controls.PakSummary.label(
+        override val paksLabel: String get() = com.joeysretro.joey64.controls.PakSummary.label(com.joeysretro.joey64.launcher.text.ContextWords(this@MainActivity),
             controls.players.mapIndexed { i, p -> if (p.device == DeviceChoice.None) null else paks[i] })
         override fun backToMenu(from: com.joeysretro.joey64.launcher.ingame.MenuRow) {
             overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu(from)
@@ -3073,7 +3075,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun netMenu() { openMenu() }
         override fun netCarryOn() { closeMenu() }
         override fun netLeave() { JLog.i(TAG, "netplay: leaving the room"); overlay?.screen = null; quitToLibrary() }
-        override val quitLabel: String get() = hotkeys.quitTo.menuRow
+        override val quitLabel: String get() = getString(hotkeys.quitTo.menuRow)
         override fun pick(save: Boolean, slot: Int) {
             val st = states ?: return
             if (!save && com.joeysretro.joey64.achievements.RaHardcore.on()) { overlay?.screen = null; closeMenu(); popHardcore("Load state"); return }
@@ -3263,7 +3265,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyPicture() // Auto follows the resolution
         statsRenderer = "parallel-RDP $next"
         stats?.renderer = statsRenderer
-        val kept = com.joeysretro.joey64.video.VideoChoices.label(com.joeysretro.joey64.video.VideoKey.Resolution,
+        val kept = com.joeysretro.joey64.video.VideoChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), com.joeysretro.joey64.video.VideoKey.Resolution,
             videoAtStart[com.joeysretro.joey64.video.VideoKey.Resolution])
         JLog.i(TAG, "upscale hotkey: $now -> $next for this play")
         pop("upscale", InGamePopup.Kind.Resolution, "Resolution", if (i == 0) "Native (1x)" else next, "This play only. Settings › Video keeps $kept.")
@@ -3414,9 +3416,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         turboOn = !turboOn
         NativeBridge.setTurboOn(turboOn)
         JLog.i(TAG, "turbo " + if (turboOn) "on" else "off")
-        if (turboOn) pop("turbo", InGamePopup.Kind.Turbo, "", "Turbo on", com.joeysretro.joey64.controls.turboNames(all))
+        if (turboOn) pop("turbo", InGamePopup.Kind.Turbo, "", "Turbo on", com.joeysretro.joey64.controls.turboNames(com.joeysretro.joey64.launcher.text.ContextWords(this), all))
         else pop("turbo", InGamePopup.Kind.TurboOff, "", "Turbo off",
-            com.joeysretro.joey64.controls.turboNames(all, and = true) + if (all.size == 1) " presses normally" else " press normally")
+            com.joeysretro.joey64.controls.turboNames(com.joeysretro.joey64.launcher.text.ContextWords(this), all, and = true) + if (all.size == 1) " presses normally" else " press normally")
     }
 
     // ---- Swap D-pad (Joey 2026-11-13: "add it as a hotkey option") ----
@@ -3485,9 +3487,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val prefs = getSharedPreferences("device", MODE_PRIVATE)
         if (prefs.getBoolean("nosticks_note", false)) return
         prefs.edit().putBoolean("nosticks_note", true).apply()
-        val h = com.joeysretro.joey64.controls.InputNames.key(hold.code, null)
+        val words = com.joeysretro.joey64.launcher.text.ContextWords(this)
+        val h = com.joeysretro.joey64.controls.InputNames.key(words, hold.code, null)
         val keys = com.joeysretro.joey64.controls.N64Button.C.mapNotNull { (p.buttons[it] as? com.joeysretro.joey64.controls.PadInput.Key)?.code }
-            .map { com.joeysretro.joey64.controls.InputNames.key(it, null) }.sorted().joinToString(" ")
+            .map { com.joeysretro.joey64.controls.InputNames.key(words, it, null) }.sorted().joinToString(" ")
         // The shared pop-up's lines: the title in gold, then the approved words (the name line is one line long).
         val pp = InGamePopup("nosticks", InGamePopup.Kind.NoSticks, "*No sticks on this device*", "The D-pad moves.",
             "Hold $h and press $keys for the C buttons. Controls › Player 1 to change it.", stayMs = 8_000)
@@ -3666,7 +3669,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun netBlocked(action: HotkeyAction): Boolean {
         if (!net.inRoom && !roomPlay) return false
         val line = com.joeysretro.joey64.netplay.NetplayWords.blockedLine(action) ?: return false
-        JLog.i(TAG, "netplay: ${action.label} refused in a room")
+        JLog.i(TAG, "netplay: ${action.name} refused in a room")
         overlay?.show(InGamePopup("npblock", InGamePopup.Kind.NetBlocked, "Netplay", com.joeysretro.joey64.netplay.NetplayWords.BLOCKED, line, stayMs = NET_BLOCKED_MS))
         return true
     }
@@ -4234,7 +4237,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val d = InputDevice.getDevice(id) ?: continue
             if (d.descriptor in notNowThisPlay) continue
             val card = com.joeysretro.joey64.controls.NewPads.cardFor(controlsStore, d, event) ?: continue
-            JLog.i(TAG, "controls: ${card.title}, asking which player (focus Player ${card.focus + 1})")
+            JLog.i(TAG, "controls: ${card.logTitle}, asking which player (focus Player ${card.focus + 1})")
             newPadShown = id to card
             openMenu(force = true)
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.NewPad(card)
@@ -4370,8 +4373,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val parts = (0..3).mapNotNull { p -> players[p].latched().takeIf { it.isNotEmpty() }?.let { p to it } }
         val text = when (parts.size) {
             0 -> ""
-            1 -> com.joeysretro.joey64.controls.heldLine(parts[0].second)
-            else -> parts.joinToString(" · ") { (p, held) -> "P${p + 1} " + com.joeysretro.joey64.controls.latchLabel(held) } + " held"
+            1 -> com.joeysretro.joey64.controls.heldLine(com.joeysretro.joey64.launcher.text.ContextWords(this), parts[0].second)
+            else -> parts.joinToString(" · ") { (p, held) -> "P${p + 1} " + com.joeysretro.joey64.controls.latchLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), held) } + " held"
         }
         if (text == heldShown) return
         heldShown = text

@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.controls
 
+import androidx.annotation.StringRes
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -25,40 +28,46 @@ val TURBO_SPEEDS: List<Int> = listOf(5, 8, 10, 15, 20)
 const val DEFAULT_TURBO_SPEED = 10
 
 /** The Turbo row's value: "Off", or the ticked buttons ("A, B"). */
-fun turboLabel(turbo: Set<N64Button>): String =
-    if (turbo.isEmpty()) "Off" else TURBO_BUTTONS.filter { it in turbo }.joinToString(", ") { it.fullLabel() }
+fun turboLabel(words: Words, turbo: Set<N64Button>): String =
+    if (turbo.isEmpty()) words.get(R.string.common_off) else TURBO_BUTTONS.filter { it in turbo }.joinToString(", ") { it.fullLabel(words) }
 
 /** The RetroPad bits that repeat for a player: turbo's, less any held by a tap (a button can't be both). */
 fun turboMask(turbo: Set<N64Button>, latch: Set<N64Button>): Int =
     TURBO_BUTTONS.filter { it in turbo && it !in latch }.fold(0) { m, b -> m or (1 shl b.retroBit) }
 
 /** "A, B" or "A and B": the turbo buttons of every player, for the hotkey's pop-ups. */
-fun turboNames(all: Set<N64Button>, and: Boolean = false): String {
-    val n = TURBO_BUTTONS.filter { it in all }.map { it.fullLabel() }
-    return if (and && n.size > 1) n.dropLast(1).joinToString(", ") + " and " + n.last() else n.joinToString(", ")
+fun turboNames(words: Words, all: Set<N64Button>, and: Boolean = false): String {
+    val n = TURBO_BUTTONS.filter { it in all }.map { it.fullLabel(words) }
+    return if (and && n.size > 1) words.get(R.string.extras_names_and, n.dropLast(1).joinToString(", "), n.last()) else n.joinToString(", ")
 }
 
 /** "A", "Start", "C up", "D-pad left": a button's name on its own, out of its group. */
-fun N64Button.fullLabel(): String = when (this) {
-    in N64Button.C -> "C " + label.lowercase()
-    in N64Button.DPAD -> "D-pad " + label.lowercase()
+fun N64Button.fullLabel(words: Words): String = when (this) {
+    N64Button.CUp -> words.get(R.string.extras_button_c_up)
+    N64Button.CDown -> words.get(R.string.extras_button_c_down)
+    N64Button.CLeft -> words.get(R.string.extras_button_c_left)
+    N64Button.CRight -> words.get(R.string.extras_button_c_right)
+    N64Button.DUp -> words.get(R.string.extras_button_dpad_up)
+    N64Button.DDown -> words.get(R.string.extras_button_dpad_down)
+    N64Button.DLeft -> words.get(R.string.extras_button_dpad_left)
+    N64Button.DRight -> words.get(R.string.extras_button_dpad_right)
     else -> label
 }
 
 /** The Tap to hold row's value: "Off", or the ticked buttons in the popup's order ("Z, R"). */
-fun latchLabel(latch: Set<N64Button>): String =
-    if (latch.isEmpty()) "Off" else LATCHABLE.filter { it in latch }.joinToString(", ") { it.fullLabel() }
+fun latchLabel(words: Words, latch: Set<N64Button>): String =
+    if (latch.isEmpty()) words.get(R.string.common_off) else LATCHABLE.filter { it in latch }.joinToString(", ") { it.fullLabel(words) }
 
 /** The in-game pop-up while buttons are held by a tap: "Z held · tap Z to let go". */
-fun heldLine(held: Set<N64Button>): String {
-    val names = LATCHABLE.filter { it in held }.map { it.fullLabel() }
-    return if (names.size == 1) "${names[0]} held · tap ${names[0]} to let go"
-        else names.joinToString(", ") + " held · tap one to let go"
+fun heldLine(words: Words, held: Set<N64Button>): String {
+    val names = LATCHABLE.filter { it in held }.map { it.fullLabel(words) }
+    return if (names.size == 1) words.get(R.string.extras_held_one, names[0])
+        else words.get(R.string.extras_held_many, names.joinToString(", "))
 }
 
 /** A stick direction in a macro step, at full tilt. */
-enum class StickDir(val label: String, val x: Int, val y: Int) {
-    Up("Stick up", 0, -1), Down("Stick down", 0, 1), Left("Stick left", -1, 0), Right("Stick right", 1, 0);
+enum class StickDir(@StringRes val label: Int, val x: Int, val y: Int) {
+    Up(R.string.extras_stick_up, 0, -1), Down(R.string.extras_stick_down, 0, 1), Left(R.string.extras_stick_left, -1, 0), Right(R.string.extras_stick_right, 1, 0);
 }
 
 /**
@@ -73,17 +82,17 @@ data class MacroStep(
     val isWait: Boolean get() = buttons.isEmpty() && stick.isEmpty()
 
     /** "A", "A + Stick left", "Nothing". */
-    fun label(): String = if (isWait) "Nothing" else
-        (N64Button.entries.filter { it in buttons }.map { it.fullLabel() } + StickDir.entries.filter { it in stick }.map { it.label }).joinToString(" + ")
+    fun label(words: Words): String = if (isWait) words.get(R.string.macro_step_nothing) else
+        (N64Button.entries.filter { it in buttons }.map { it.fullLabel(words) } + StickDir.entries.filter { it in stick }.map { words.get(it.label) }).joinToString(" + ")
 
     /** For the macro list's line: "A", "wait", "Stick left". */
-    fun shortLabel(): String = if (isWait) "wait" else label()
+    fun shortLabel(words: Words): String = if (isWait) words.get(R.string.macro_step_wait) else label(words)
 
     /** "2 frames", "1 frame". */
-    fun framesLabel(): String = if (frames == 1) "1 frame" else "$frames frames"
+    fun framesLabel(words: Words): String = words.plural(R.plurals.macro_frames, frames, frames)
 
     /** "About 33 ms". */
-    fun msLabel(): String = "About ${(frames * 1000 + 30) / 60} ms"
+    fun msLabel(words: Words): String = words.get(R.string.macro_about_ms, (frames * 1000 + 30) / 60)
 
     /** The RetroPad bits this step presses. */
     fun mask(): Int = buttons.fold(0) { m, b -> m or (1 shl b.retroBit) }
@@ -130,9 +139,9 @@ data class Macro(
     val steps: List<MacroStep> = emptyList(),
 ) {
     /** The macro list's line: "A, wait, A, wait, A · repeats while held". */
-    fun summary(): String {
-        val s = if (steps.isEmpty()) "No steps" else steps.joinToString(", ") { it.shortLabel() }
-        return if (repeat) "$s · repeats while held" else s
+    fun summary(words: Words): String {
+        val s = if (steps.isEmpty()) words.get(R.string.macro_no_steps) else steps.joinToString(", ") { it.shortLabel(words) }
+        return if (repeat) words.get(R.string.macro_repeats_while_held, s) else s
     }
 
     /** Playable: it has a button and a step that presses something. */
@@ -160,8 +169,8 @@ data class Macro(
         }
 
         /** The name a new macro gets: "Macro 1", then the first number not taken. */
-        fun newName(existing: List<Macro>): String =
-            generateSequence(1) { it + 1 }.map { "Macro $it" }.first { n -> existing.none { it.name == n } }
+        fun newName(words: Words, existing: List<Macro>): String =
+            generateSequence(1) { it + 1 }.map { words.get(R.string.macro_new_name, it) }.first { n -> existing.none { it.name == n } }
 
         /** The macro [key] plays for a player ([withHotkey]: with the hotkey button held), or null. */
         fun forKey(macros: List<Macro>, key: Int, withHotkey: Boolean): Macro? =

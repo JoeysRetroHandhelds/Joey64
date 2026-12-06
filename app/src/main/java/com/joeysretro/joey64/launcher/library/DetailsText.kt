@@ -45,13 +45,13 @@ object DetailsText {
     }
 
     /** "USA · NTSC". */
-    fun region(code: Char?): String = if (code == null) "" else RomRegion.of(code).label
+    fun region(code: Char?, w: Words): String = if (code == null) "" else RomRegion.of(code).label(w)
 
     /** "12 MB" (N64 ROMs are whole MiB: 4, 8, 12, 16, 32, 64); "0.5 MB" for smaller homebrew. */
-    fun size(bytes: Long?): String {
+    fun size(bytes: Long?, w: Words): String {
         if (bytes == null || bytes <= 0) return ""
         val mb = bytes / (1024.0 * 1024.0)
-        return if (mb >= 1) "${Math.round(mb)} MB" else "%.1f MB".format(Locale.ROOT, mb)
+        return if (mb >= 1) w.get(R.string.game_details_size_mb, Math.round(mb)) else w.get(R.string.game_details_size_mb_small, "%.1f".format(Locale.ROOT, mb))
     }
 
 }

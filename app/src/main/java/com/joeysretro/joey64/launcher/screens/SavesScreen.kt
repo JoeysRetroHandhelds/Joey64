@@ -107,6 +107,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                 /** The Saves | Screenshots tab row under the header (approved paksmenu mockup 2026-11-17, screen 2). */
                 tabs: (@Composable () -> Unit)? = null, onClose: () -> Unit) {
     val context = LocalContext.current
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
     val manager = remember(g.saveName) { SaveManager(context.applicationContext, g.saveName) }
@@ -199,7 +200,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                 onFocused = { if (it) focused = "del" }) { if (hasSave) popup = SvPopup.DeleteSave }
             SectionLabel("Save states")
             for (st in d.states) {
-                JoeyRow(SaveManager.stateLabel(st.slot), Modifier.initialFocus(at == "s:${st.slot}"), value = SlotDates.withTime(st.savedAt, now),
+                JoeyRow(SaveManager.stateLabel(words, st.slot), Modifier.initialFocus(at == "s:${st.slot}"), value = SlotDates.withTime(st.savedAt, now),
                     onFocused = { if (it) focused = "s:${st.slot}" }) { popup = SvPopup.StateOptions(st) }
             }
             SaveManager.emptySlots(d.states.map { it.slot }.toSet())?.let {
@@ -218,7 +219,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                 }
                 Spacer(Modifier.height(8.dp))
                 if (state != null) {
-                    Text(SaveManager.stateLabel(state.slot), style = JoeyTheme.type.rowBold, color = c.text)
+                    Text(SaveManager.stateLabel(words, state.slot), style = JoeyTheme.type.rowBold, color = c.text)
                     Text("${SaveManager.sizeLabel(state.size)} · ${SlotDates.withTime(state.savedAt, now)}", style = JoeyTheme.type.note, color = c.textSecondary)
                 } else {
                     // The save the three rows act on (a 64DD disk game's disk save on a line of its own).
@@ -248,7 +249,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             "del" -> "Delete save" to if (hasSave) "Deletes $name's save. A backup is kept first. Save states aren't touched." else "$name has no save to delete."
             else -> {
                 val slot = at.removePrefix("s:").toInt()
-                SaveManager.stateLabel(slot) to when {
+                SaveManager.stateLabel(words, slot) to when {
                     slot == SaveManager.RECOVERY -> "Saved while playing, in case Joey64 closed. A plays from here or deletes it."
                     StateSlots.isAuto(slot) -> "Saved when the game was quit. A plays from here or deletes it."
                     else -> "A save state: the game exactly as it was. A plays from here or deletes it."
@@ -294,7 +295,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         }
         is SvPopup.StateOptions -> JoeyDialog(onDismiss = { popup = null }, hints = hints, width = 330.dp) {
             Column {
-                PopupTitle(SaveManager.stateLabel(p.state.slot))
+                PopupTitle(SaveManager.stateLabel(words, p.state.slot))
                 JoeyRow("Play from here", Modifier.initialFocus(!p.fromDelete), detail = "Starts the game from this save state.") {
                     if (com.joeysretro.joey64.achievements.RaHardcore.wanted(context)) { popup = SvPopup.HardcoreState(p.state); return@JoeyRow }
                     popup = null
@@ -304,7 +305,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                 JoeyOption("Delete", Modifier.initialFocus(p.fromDelete)) { popup = SvPopup.DeleteState(p.state) }
             }
         }
-        is SvPopup.HardcoreState -> PlayFromStateCard("${SaveManager.stateLabel(p.state.slot)} · ${SlotDates.withTime(p.state.savedAt, System.currentTimeMillis())}") { how ->
+        is SvPopup.HardcoreState -> PlayFromStateCard("${SaveManager.stateLabel(words, p.state.slot)} · ${SlotDates.withTime(p.state.savedAt, System.currentTimeMillis())}") { how ->
             popup = if (how == null) SvPopup.StateOptions(p.state) else null
             when (how) {
                 HardcoreStart.Casual -> onPlay(stateLoad(p.state.slot), true)
@@ -315,7 +316,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         is SvPopup.DeleteState -> JoeyDialog(onDismiss = { popup = SvPopup.StateOptions(p.state, fromDelete = true) },
             hints = listOf(Hint("A", "Select"), Hint("B", "Back")), width = 470.dp) {
             Column {
-                PopupTitle("Delete ${SaveManager.stateLabel(p.state.slot)}?", "The save state and its picture go. This can't be undone.")
+                PopupTitle("Delete ${SaveManager.stateLabel(words, p.state.slot)}?", "The save state and its picture go. This can't be undone.")
                 JoeyOption("Keep it", Modifier.initialFocus()) { popup = SvPopup.StateOptions(p.state, fromDelete = true) }
                 JoeyOption("Delete") { work("Couldn't delete the save state", "it's still there") { manager.deleteState(p.state.slot) } }
             }

@@ -13,12 +13,12 @@ class GameCropTest {
 
     @Test fun donkeyKong64GetsNormalInEveryRegion() {
         for (code in listOf("NDOE", "NDOJ", "NDOP")) assertEquals(code, 8, GameCrop.of(code, unset))
-        assertEquals("Normal (this game's default)", GameCrop.label("NDOE", unset))
+        assertEquals("Normal (this game's default)", GameCrop.label(com.joeysretro.joey64.TestWords, "NDOE", unset))
     }
 
     @Test fun beetleAdventureRacingGetsExact14() {
         for (code in listOf("NNSE", "NNSP")) assertEquals(code, 14, GameCrop.of(code, unset))
-        assertEquals("Exact, 14 lines (this game's default)", GameCrop.label("NNSE", unset))
+        assertEquals("Exact, 14 lines (this game's default)", GameCrop.label(com.joeysretro.joey64.TestWords, "NNSE", unset))
     }
 
     @Test fun theCropSheetsSizes() {
@@ -54,7 +54,7 @@ class GameCropTest {
         val dkrRev1 = GameCrop.keyOf("NDYP", "6b2bafe540e0af052a78e85b992be999")
         assertNull("Diddy Kong Racing (Europe) (Rev 1) has no border (Joey 2026-11-28)", GameCrop.lines(dkrRev1, unset))
         assertEquals(0, GameCrop.of(dkrRev1, unset))
-        assertEquals("Off", GameCrop.label(dkrRev1, unset))
+        assertEquals("Off", GameCrop.label(com.joeysretro.joey64.TestWords, dkrRev1, unset))
         assertEquals(12, GameCrop.of(dkrRev1, VideoSettings.resolve(mapOf(VideoKey.Crop to "12"), null)))
         assertEquals(8, GameCrop.of(GameCrop.keyOf("NDYP", "0f0b7b78b345fbf2581d834cb4a81245"), unset)) // the original keeps Normal
         // Joey 2026-11-28 "Yes, no crop": copies with no border that share a cropped code
@@ -78,7 +78,7 @@ class GameCropTest {
         assertEquals("NDOE", GameCrop.keyOf("NDOE", "00000000000000000000000000000000"))
         assertNull(GameCrop.keyOf(null, null))
         assertNull(GameCrop.lines("md5:00000000000000000000000000000000", unset))
-        assertEquals("Normal (this game's default)", GameCrop.label("md5:$toonPanic", unset))
+        assertEquals("Normal (this game's default)", GameCrop.label(com.joeysretro.joey64.TestWords, "md5:$toonPanic", unset))
     }
 
     @Test fun otherGamesKeepCropOff() {
@@ -98,11 +98,11 @@ class GameCropTest {
     }
 
     @Test fun theRowShowsTheGamesDefault() {
-        assertEquals("Normal (this game's default)", GameCrop.label("CZLE", unset))
-        assertEquals("Off", GameCrop.label("NKTE", unset))
-        assertEquals("Thin (this game's default)", GameCrop.label("NSME", unset))
-        assertEquals("Off", GameCrop.label("CZLE", VideoSettings.resolve(mapOf(VideoKey.Crop to "0"), null)))
-        assertEquals("Wide", GameCrop.label("NZLP", VideoSettings.resolve(emptyMap(), mapOf(VideoKey.Crop to "12"))))
+        assertEquals("Normal (this game's default)", GameCrop.label(com.joeysretro.joey64.TestWords, "CZLE", unset))
+        assertEquals("Off", GameCrop.label(com.joeysretro.joey64.TestWords, "NKTE", unset))
+        assertEquals("Thin (this game's default)", GameCrop.label(com.joeysretro.joey64.TestWords, "NSME", unset))
+        assertEquals("Off", GameCrop.label(com.joeysretro.joey64.TestWords, "CZLE", VideoSettings.resolve(mapOf(VideoKey.Crop to "0"), null)))
+        assertEquals("Wide", GameCrop.label(com.joeysretro.joey64.TestWords, "NZLP", VideoSettings.resolve(emptyMap(), mapOf(VideoKey.Crop to "12"))))
     }
     @Test fun waveRaceAndChameleonTwist2CropEachEdge() {
         // The host cuts round(size * tenths / 2400) of the frame (display_opts.h cutOf): each must be the black measured.
@@ -114,7 +114,7 @@ class GameCropTest {
         assertEquals(listOf(35, 21, 36, 21), px("N2VP", 640, 288))
         // Not also a same-on-every-edge default, and the row says so.
         for (code in listOf("NWRE", "NWRP", "N2VE", "NV2J", "N2VP")) assertNull(code, GameCrop.lines(code, unset))
-        assertEquals("Each edge (this game's default)", GameCrop.label("NWRE", unset))
+        assertEquals("Each edge (this game's default)", GameCrop.label(com.joeysretro.joey64.TestWords, "NWRE", unset))
     }
 
     @Test fun southParkEuropeCropsTopAndBottomOnlyAndUsaNothing() {
@@ -122,7 +122,7 @@ class GameCropTest {
         assertNull(GameCrop.lines("NCYP", unset))
         assertNull(GameCrop.edges("NCYE", unset))
         assertNull(GameCrop.lines("NCYE", unset))
-        assertEquals("Off", GameCrop.label("NCYE", unset))
+        assertEquals("Off", GameCrop.label(com.joeysretro.joey64.TestWords, "NCYE", unset))
     }
 
     @Test fun fightersDestinyEuropeCropsEachEdgeOthersKeepThin() {

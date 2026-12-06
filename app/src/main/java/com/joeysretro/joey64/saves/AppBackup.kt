@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.saves
 
+import com.joeysretro.joey64.R
+import androidx.annotation.StringRes
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.data.LibraryDb
@@ -24,10 +26,10 @@ import java.util.zip.ZipOutputStream
 enum class BackupPart { Saves, Screenshots, Settings }
 
 /** Back up Joey64's popup: Everything, Saves only, Settings only. */
-enum class BackupChoice(val label: String, val detail: String, val parts: Set<BackupPart>) {
-    Everything("Everything", "Saves, save states, screenshots, settings, library lists", BackupPart.entries.toSet()),
-    SavesOnly("Saves only", "In-game saves and save states", setOf(BackupPart.Saves)),
-    SettingsOnly("Settings only", "Settings, favourites, collections, play time", setOf(BackupPart.Settings)),
+enum class BackupChoice(@StringRes val label: Int, @StringRes val detail: Int, val parts: Set<BackupPart>) {
+    Everything(R.string.saves_choice_backup_everything, R.string.saves_choice_backup_everything_detail, BackupPart.entries.toSet()),
+    SavesOnly(R.string.saves_choice_backup_saves_only, R.string.saves_choice_backup_saves_only_detail, setOf(BackupPart.Saves)),
+    SettingsOnly(R.string.saves_choice_backup_settings_only, R.string.saves_choice_backup_settings_only_detail, setOf(BackupPart.Settings)),
 }
 
 /** A backup's `joey64-backup.json`: when it was made and what's in it. */

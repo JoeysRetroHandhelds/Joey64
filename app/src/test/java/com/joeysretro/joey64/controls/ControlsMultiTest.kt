@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.controls
 
+import com.joeysretro.joey64.TestWords
 import android.view.KeyEvent
 import android.view.MotionEvent
 import org.json.JSONObject
@@ -55,13 +56,13 @@ class ControlsMultiTest {
     }
 
     @Test fun theRowSaysThemWithOr() {
-        assertEquals(InputNames.NOT_SET, InputNames.list(emptyList(), null))
-        val n = listOf(a, l3, r3, sel).map { InputNames.of(it, null) }
-        assertEquals(n[0], InputNames.list(listOf(a), null))
-        assertEquals("${n[0]} or ${n[1]}", InputNames.list(listOf(a, l3), null))
-        assertEquals("${n[0]}, ${n[1]} or ${n[2]}", InputNames.list(listOf(a, l3, r3), null))
-        assertEquals("${n[0]} or 3 more", InputNames.list(listOf(a, l3, r3, sel), null))
+        assertEquals(InputNames.notSet(TestWords), InputNames.list(TestWords, emptyList(), null))
+        val n = listOf(a, l3, r3, sel).map { InputNames.of(TestWords, it, null) }
+        assertEquals(n[0], InputNames.list(TestWords, listOf(a), null))
+        assertEquals("${n[0]} or ${n[1]}", InputNames.list(TestWords, listOf(a, l3), null))
+        assertEquals("${n[0]}, ${n[1]} or ${n[2]}", InputNames.list(TestWords, listOf(a, l3, r3), null))
+        assertEquals("${n[0]} or 3 more", InputNames.list(TestWords, listOf(a, l3, r3, sel), null))
         // A D-pad direction with a second button isn't "D-pad" any more.
-        assertEquals(null, InputNames.group(base.withAdded(N64Button.DUp, l3), N64Button.DPAD))
+        assertEquals(null, InputNames.group(TestWords, base.withAdded(N64Button.DUp, l3), N64Button.DPAD))
     }
 }

@@ -2,6 +2,9 @@ package com.joeysretro.joey64.controls
 
 import android.view.KeyEvent
 import android.view.MotionEvent
+import androidx.annotation.StringRes
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -66,11 +69,11 @@ sealed interface PadInput {
 }
 
 /** What moves the N64 stick. With the D-pad on the stick (either D-pad choice) the D-pad no longer presses the N64 D-pad. */
-enum class StickSource(val label: String, val detail: String? = null, val usesDPad: Boolean = false) {
-    LeftStick("Left stick"), RightStick("Right stick"),
-    DPad("D-pad · digital", "The D-pad moves the stick, full tilt.", usesDPad = true),
+enum class StickSource(@StringRes val label: Int, @StringRes val detail: Int? = null, val usesDPad: Boolean = false) {
+    LeftStick(R.string.controls_stick_left), RightStick(R.string.controls_stick_right),
+    DPad(R.string.controls_stick_dpad, R.string.controls_stick_dpad_detail, usesDPad = true),
     /** Stick feel mockup screen 8 (2026-11-07): both move it, the D-pad at full tilt while held. */
-    LeftStickDPad("Left stick and D-pad", "Both move it; the D-pad no longer works as the N64 D-pad.", usesDPad = true),
+    LeftStickDPad(R.string.controls_stick_left_dpad, R.string.controls_stick_left_dpad_detail, usesDPad = true),
 }
 
 /**
@@ -78,16 +81,16 @@ enum class StickSource(val label: String, val detail: String? = null, val usesDP
  * core's game list (PakDb). [Transfer] is set for one game only and reads the Game Boy game picked for it
  * (PlayerSetup.gbGame; approved paks mockup 2026-11-08, scratchpad build_paks2.py).
  */
-enum class Pak(val label: String, val core: String?) {
-    Auto("Auto", null), Controller("Controller Pak", "memory"), Rumble("Rumble Pak", "rumble"),
-    Transfer("Transfer Pak", "transfer"), None("None", "none")
+enum class Pak(@StringRes val label: Int, val core: String?) {
+    Auto(R.string.paks_auto, null), Controller(R.string.paks_controller, "memory"), Rumble(R.string.paks_rumble, "rumble"),
+    Transfer(R.string.paks_transfer, "transfer"), None(R.string.paks_none, "none")
 }
 
 /** Where a player's Rumble Pak shakes (approved paks mockup 2026-11-08, screen 3). */
-enum class RumbleOn(val label: String, val detail: String) {
-    Controller("Controller", "Its own motor. Built-in controls shake this device."),
-    Device("This device", "The handheld shakes, whichever controller you hold."),
-    Off("Off", "No shaking. The game still sees a Rumble Pak."),
+enum class RumbleOn(@StringRes val label: Int, @StringRes val detail: Int) {
+    Controller(R.string.controls_rumble_controller, R.string.controls_rumble_controller_detail),
+    Device(R.string.controls_rumble_device, R.string.controls_rumble_device_detail),
+    Off(R.string.common_off, R.string.controls_rumble_off_detail),
 }
 
 /** Which controller a player plays with. */
@@ -300,74 +303,74 @@ data class ControlsSet(val players: List<PlayerSetup>) {
 }
 
 /** What a hotkey does (approved Hotkeys page; seven more in the approved hotkeys mockup, 2026-11-07). */
-enum class HotkeyAction(val label: String, /** null: not set until the user picks a button. */ val default: Int?, /** Pressed on its own by default, without the hotkey button ([Hotkeys.alone] has the user's choice). */ val aloneByDefault: Boolean = false) {
-    Save("Save state", KeyEvent.KEYCODE_BUTTON_R1),
-    Load("Load state", KeyEvent.KEYCODE_BUTTON_L1),
-    NextSlot("Next slot", KeyEvent.KEYCODE_DPAD_RIGHT),
-    PrevSlot("Previous slot", KeyEvent.KEYCODE_DPAD_LEFT),
+enum class HotkeyAction(@StringRes val label: Int, /** null: not set until the user picks a button. */ val default: Int?, /** Pressed on its own by default, without the hotkey button ([Hotkeys.alone] has the user's choice). */ val aloneByDefault: Boolean = false) {
+    Save(R.string.hotkeys_action_save, KeyEvent.KEYCODE_BUTTON_R1),
+    Load(R.string.hotkeys_action_load, KeyEvent.KEYCODE_BUTTON_L1),
+    NextSlot(R.string.hotkeys_action_next_slot, KeyEvent.KEYCODE_DPAD_RIGHT),
+    PrevSlot(R.string.hotkeys_action_prev_slot, KeyEvent.KEYCODE_DPAD_LEFT),
     /** 5% steps, saved as Settings › Audio's Volume (the game's own if it has one). */
-    VolumeUp("Volume up", KeyEvent.KEYCODE_DPAD_UP),
-    VolumeDown("Volume down", KeyEvent.KEYCODE_DPAD_DOWN),
+    VolumeUp(R.string.hotkeys_action_volume_up, KeyEvent.KEYCODE_DPAD_UP),
+    VolumeDown(R.string.hotkeys_action_volume_down, KeyEvent.KEYCODE_DPAD_DOWN),
     /** Settings › Audio's All games Mute. */
-    Mute("Mute", null),
+    Mute(R.string.hotkeys_action_mute, null),
     /** Resolution one step up or down for this play only, parallel-RDP only. */
-    UpscaleUp("Upscale up", null),
-    UpscaleDown("Upscale down", null),
+    UpscaleUp(R.string.hotkeys_action_upscale_up, null),
+    UpscaleDown(R.string.hotkeys_action_upscale_down, null),
     /** Steps through the shaders and presets for this play (approved Picture mockup 2026-11-08). Not set by default. */
-    NextShader("Next shader", null),
+    NextShader(R.string.hotkeys_action_next_shader, null),
     /** The shader off for this play, and on again. Not set by default. */
-    ShaderToggle("Shader on/off", null),
-    PauseMenu("Pause menu", KeyEvent.KEYCODE_BACK, aloneByDefault = true),
+    ShaderToggle(R.string.hotkeys_action_shader_toggle, null),
+    PauseMenu(R.string.hotkeys_action_pause_menu, KeyEvent.KEYCODE_BACK, aloneByDefault = true),
     /** Stops the game with no menu until pressed again. */
-    Pause("Pause", null),
+    Pause(R.string.hotkeys_action_pause, null),
     /** Paused: one more frame, still paused. Running: pauses, as Pause does (Joey's call 2026-11-07, next to Pause). */
-    FrameAdvance("Frame advance", null),
+    FrameAdvance(R.string.hotkeys_action_frame_advance, null),
     /** Hotkey button + R2 (Joey 2026-11-07; was R3 on its own). */
-    FastForward("Fast-forward", KeyEvent.KEYCODE_BUTTON_R2),
+    FastForward(R.string.hotkeys_action_fast_forward, KeyEvent.KEYCODE_BUTTON_R2),
     /** Slows the game to [Hotkeys.slowSpeed] (approved Slow motion and Rewind mockup, 2026-11-08). Not set by default. */
-    SlowMotion("Slow motion", null),
+    SlowMotion(R.string.hotkeys_action_slow_motion, null),
     /** Held: the game goes back in time while [Hotkeys.rewindOn] records (same mockup). Hotkey button + L2, the mirror of Fast-forward. */
-    Rewind("Rewind", KeyEvent.KEYCODE_BUTTON_L2),
+    Rewind(R.string.hotkeys_action_rewind, KeyEvent.KEYCODE_BUTTON_L2),
     /** Not set by default (Joey 2026-11-13: "dont auto map hotkeys for screenshot and gameshark"; was hotkey button + Y). */
-    Screenshot("Screenshot", null),
+    Screenshot(R.string.hotkeys_action_screenshot, null),
     /** Steps Settings › On screen › Stats: Off, Simple, Full, Custom (approved Stats overlay mockup, 2026-11-07). */
-    Stats("Stats overlay", KeyEvent.KEYCODE_BUTTON_X),
+    Stats(R.string.hotkeys_action_stats, KeyEvent.KEYCODE_BUTTON_X),
     /** Opens the pause menu's Achievements page; B goes back to the game. */
-    Achievements("Achievements", null),
+    Achievements(R.string.hotkeys_action_achievements, null),
     /** Approved turbo and undo mockups (2026-11-08): all Not set. */
-    UndoLoad("Undo load state", null),
-    UndoSave("Undo save state", null),
-    Turbo("Turbo", null),
+    UndoLoad(R.string.hotkeys_action_undo_load, null),
+    UndoSave(R.string.hotkeys_action_undo_save, null),
+    Turbo(R.string.hotkeys_action_turbo, null),
     /**
      * Joey 2026-11-13 ("add it as a hotkey option", no mockup): for players whose stick is on the D-pad, the D-pad
      * works as the N64 D-pad until pressed again, for this play only. Not set by default.
      */
-    DPadSwap("Swap D-pad", null),
+    DPadSwap(R.string.hotkeys_action_d_pad_swap, null),
     /** Held for as long as the buttons are (approved 2026-11-07). Not set by default (Joey 2026-11-13; was hotkey button + L3). */
-    GameShark("GameShark button", null),
+    GameShark(R.string.hotkeys_action_game_shark, null),
     /** Not set by default (Joey 2026-11-07). */
-    Reset("Reset game", null),
+    Reset(R.string.hotkeys_action_reset, null),
     /** Hotkey button + Start (Joey 2026-11-07; was + B, and Start was Reset). */
-    Quit("Quit game", KeyEvent.KEYCODE_BUTTON_START),
+    Quit(R.string.hotkeys_action_quit, KeyEvent.KEYCODE_BUTTON_START),
 }
 
 /** How the fast-forward hotkey works (approved fast-forward popup, 2026-11-07). */
-enum class FastForwardMode(val label: String, val detail: String, val experimental: Boolean = false) {
-    Toggle("Toggle", "Press once to start, again to stop."),
-    Hold("Hold", "Only while you hold the button"),
-    Adaptive("Adaptive", "Press harder to go faster. Needs a trigger, like L2 or R2.", experimental = true),
+enum class FastForwardMode(@StringRes val label: Int, @StringRes val detail: Int, val experimental: Boolean = false) {
+    Toggle(R.string.hotkeys_mode_toggle, R.string.hotkeys_mode_toggle_detail),
+    Hold(R.string.hotkeys_mode_hold, R.string.hotkeys_mode_hold_detail),
+    Adaptive(R.string.hotkeys_mode_adaptive, R.string.hotkeys_mode_adaptive_detail, experimental = true),
 }
 
 /** How the slow motion hotkey works (approved Slow motion and Rewind mockup, 2026-11-08): no Adaptive. */
-enum class SlowMode(val label: String, val detail: String) {
-    Toggle("Toggle", "Press once to start, again to stop."),
-    Hold("Hold", "Only while you hold the button"),
+enum class SlowMode(@StringRes val label: Int, @StringRes val detail: Int) {
+    Toggle(R.string.hotkeys_mode_toggle, R.string.hotkeys_mode_toggle_detail),
+    Hold(R.string.hotkeys_mode_hold, R.string.hotkeys_mode_hold_detail),
 }
 
 /** Where Quit game goes after the auto slot is written (approved Quit game popup, 2026-11-07). */
-enum class QuitTo(val label: String, val detail: String, val menuRow: String) {
-    Library("Library", "Back to the Joey64 library", "Quit to library"),
-    Exit("Exit Joey64", "Closes Joey64, back to your frontend or home screen.", "Quit and exit Joey64"),
+enum class QuitTo(@StringRes val label: Int, @StringRes val detail: Int, @StringRes val menuRow: Int) {
+    Library(R.string.hotkeys_quit_to_library, R.string.hotkeys_quit_to_library_detail, R.string.hotkeys_quit_to_library_row),
+    Exit(R.string.hotkeys_quit_to_exit, R.string.hotkeys_quit_to_exit_detail, R.string.hotkeys_quit_to_exit_row),
 }
 
 /** The hotkey button (held) and each hotkey's second button; null is cleared. */
@@ -451,10 +454,11 @@ data class Hotkeys(
         const val REWIND_KB_PER_MOMENT = 80
 
         /** "10 s", "1 min", "2 min". */
-        fun rewindSecondsLabel(s: Int) = if (s < 60) "$s s" else "${s / 60} min"
+        fun rewindSecondsLabel(words: Words, s: Int) =
+            if (s < 60) words.get(R.string.hotkeys_rewind_seconds, s) else words.get(R.string.hotkeys_rewind_minutes, s / 60)
 
         /** "Every frame", "Every 2 frames". */
-        fun rewindEveryLabel(n: Int) = if (n == 1) "Every frame" else "Every $n frames"
+        fun rewindEveryLabel(words: Words, n: Int) = words.plural(R.plurals.hotkeys_rewind_every, n, n)
 
         /** About how much memory rewind takes for [seconds] at one moment every [every] frames (60 a second), in MB. */
         fun rewindMb(seconds: Int, every: Int): Int = (seconds * 60 / every * REWIND_KB_PER_MOMENT + 512) / 1024

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.controls
 
+import com.joeysretro.joey64.TestWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -16,20 +17,20 @@ class NewPadCardTest {
 
     @Test fun aNewControllerFocusesPlayer1AndTheBuiltInControlsMove() {
         val c = card()
-        assertEquals("New controller: 8BitDo 64 BT", c.title)
+        assertEquals("New controller: 8BitDo 64 BT", c.title(TestWords))
         assertEquals(0, c.focus)
-        assertEquals(listOf(0, 1, 2, 3), c.rows.map { it.player })
-        assertEquals("You play on it · the built-in controls move to Player 2", c.rows[0].detail)
-        assertEquals("Built-in controls", c.rows[0].who)
-        assertEquals("Plays alongside the built-in controls.", c.rows[1].detail)
-        assertEquals("Free", c.rows[1].who)
+        assertEquals(listOf(0, 1, 2, 3), c.rows(TestWords).map { it.player })
+        assertEquals("You play on it · the built-in controls move to Player 2", c.rows(TestWords)[0].detail)
+        assertEquals("Built-in controls", c.rows(TestWords)[0].who)
+        assertEquals("Plays alongside the built-in controls.", c.rows(TestWords)[1].detail)
+        assertEquals("Free", c.rows(TestWords)[1].who)
         assertEquals(1, c.movesTo(0))
     }
 
     @Test fun turnOffLeavesTheBuiltInControlsWithNoPlayer() {
         val c = card(s = ConnectSettings(builtIn = BuiltInTaken.Off))
-        assertEquals("You play on it · the built-in controls turn off", c.rows[0].detail)
-        assertNull(c.rows[1].detail)
+        assertEquals("You play on it · the built-in controls turn off", c.rows(TestWords)[0].detail)
+        assertNull(c.rows(TestWords)[1].detail)
         assertEquals(-1, c.movesTo(0))
         val out = c.pick(0, fresh())
         assertEquals(pad, out.players[0].device)
@@ -48,19 +49,19 @@ class NewPadCardTest {
         val set = card().pick(0, fresh()) // P1 8BitDo, P2 built in
         val c = card(set, p = xbox)
         assertEquals(2, c.focus)
-        assertEquals(listOf(2, 0, 1, 3), c.rows.map { it.player })
-        assertEquals("The next free player", c.rows[0].detail)
-        assertEquals("Takes it from 8BitDo 64 BT, which moves to Player 3.", c.rows[1].detail)
+        assertEquals(listOf(2, 0, 1, 3), c.rows(TestWords).map { it.player })
+        assertEquals("The next free player", c.rows(TestWords)[0].detail)
+        assertEquals("Takes it from 8BitDo 64 BT, which moves to Player 3.", c.rows(TestWords)[1].detail)
     }
 
     @Test fun aControllerSeenBeforeFocusesItsLastPlayer() {
         val set = defaults.with(2, defaults.players[2].copy(device = pad))
         val c = card(set, seen = true, s = ConnectSettings(ask = AskWhen.Every))
-        assertEquals("8BitDo 64 BT connected", c.title)
+        assertEquals("8BitDo 64 BT connected", c.title(TestWords))
         assertEquals(2, c.current)
         assertEquals(2, c.focus)
-        assertEquals("Last time", c.rows[0].detail)
-        assertEquals("Leave it unused this time.", c.notNowDetail)
+        assertEquals("Last time", c.rows(TestWords)[0].detail)
+        assertEquals("Leave it unused this time.", c.notNowDetail(TestWords))
         assertEquals(set, c.pick(2, fresh()))
     }
 

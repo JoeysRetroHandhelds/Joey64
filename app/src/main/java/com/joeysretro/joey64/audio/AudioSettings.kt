@@ -1,6 +1,9 @@
 package com.joeysretro.joey64.audio
 
 import android.content.Context
+import androidx.annotation.StringRes
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.controls.ControlsStore
 import org.json.JSONObject
@@ -28,24 +31,27 @@ enum class AudioKey(val key: String, val default: String) {
     }
 }
 
-data class AudioChoice(val value: String, val label: String, val detail: String? = null, val experimental: Boolean = false)
+data class AudioChoice(val value: String, @StringRes val label: Int, @StringRes val detail: Int? = null, val experimental: Boolean = false) {
+    fun label(words: Words): String = words.get(label)
+    fun detail(words: Words): String? = detail?.let { words.get(it) }
+}
 
 object AudioChoices {
     val volumeSteps: List<Int> = (0..100 step 5).toList()
-    private val onOff = listOf(AudioChoice("off", "Off"), AudioChoice("on", "On"))
-    val mute = listOf(AudioChoice("off", "Off"), AudioChoice("on", "On", "Silent, the game still runs at its own speed."))
-    val mono = listOf(AudioChoice("off", "Off", "Stereo"), AudioChoice("on", "On", "Both sides play the same sound."))
+    private val onOff = listOf(AudioChoice("off", R.string.common_off), AudioChoice("on", R.string.common_on))
+    val mute = listOf(AudioChoice("off", R.string.common_off), AudioChoice("on", R.string.common_on, R.string.audio_choice_mute_on_detail))
+    val mono = listOf(AudioChoice("off", R.string.common_off, R.string.audio_choice_mono_off_detail), AudioChoice("on", R.string.common_on, R.string.audio_choice_mono_on_detail))
     val apps = listOf(
-        AudioChoice("off", "Off", "A game pauses other apps' sound."),
-        AudioChoice("on", "On", "Other apps keep playing, mixed with the game."))
+        AudioChoice("off", R.string.common_off, R.string.audio_choice_apps_off_detail),
+        AudioChoice("on", R.string.common_on, R.string.audio_choice_apps_on_detail))
     val ffSound = listOf(
-        AudioChoice("mute", "Mute", "Silent while fast-forwarding"),
-        AudioChoice("quieter", "Quieter", "Half volume, sped up"),
-        AudioChoice("full", "Full", "Full volume, sped up"))
+        AudioChoice("mute", R.string.audio_choice_ff_mute, R.string.audio_choice_ff_mute_detail),
+        AudioChoice("quieter", R.string.audio_choice_ff_quieter, R.string.audio_choice_ff_quieter_detail),
+        AudioChoice("full", R.string.audio_choice_ff_full, R.string.audio_choice_ff_full_detail))
     val latency = listOf(
-        AudioChoice("auto", "Auto", "Small, grows only when the sound breaks up."),
-        AudioChoice("low", "Low", "Smallest, may crackle in heavy games.", experimental = true),
-        AudioChoice("safe", "Safe", "Larger, sound never breaks up, a little behind."))
+        AudioChoice("auto", R.string.audio_choice_latency_auto, R.string.audio_choice_latency_auto_detail),
+        AudioChoice("low", R.string.audio_choice_latency_low, R.string.audio_choice_latency_low_detail, experimental = true),
+        AudioChoice("safe", R.string.audio_choice_latency_safe, R.string.audio_choice_latency_safe_detail))
 
     fun of(key: AudioKey): List<AudioChoice> = when (key) {
         AudioKey.Mute -> mute
@@ -56,8 +62,8 @@ object AudioChoices {
         AudioKey.Volume -> emptyList()
     }
 
-    fun label(key: AudioKey, value: String): String =
-        if (key == AudioKey.Volume) "$value%" else of(key).firstOrNull { it.value == value }?.label ?: value
+    fun label(words: Words, key: AudioKey, value: String): String =
+        if (key == AudioKey.Volume) words.get(R.string.audio_choice_percent, value) else of(key).firstOrNull { it.value == value }?.label(words) ?: value
 }
 
 /** Audio settings with every key filled in: All games over the defaults, then a game's own (Volume, Latency). */

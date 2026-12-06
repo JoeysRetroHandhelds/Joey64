@@ -93,10 +93,10 @@ class VideoSettingsTest {
         assertEquals("auto", VideoChoices.pacing.first().value)
         VideoKey.highRefresh = true; VideoKey.refreshHz = 120
         try {
-            assertEquals("Steady, less lag on this 120 Hz screen", VideoChoices.pacing.first().detail)
+            assertEquals("Steady, less lag on this 120 Hz screen", VideoChoices.pacing.first().detail(com.joeysretro.joey64.TestWords))
             assertEquals("2", VideoApply.of(VideoSettings(mapOf(VideoKey.Pacing to "auto")), true).env["N64_SWAP_INTERVAL"])
         } finally { VideoKey.highRefresh = false; VideoKey.refreshHz = 60 }
-        assertEquals("Lowest lag on this 60 Hz screen", VideoChoices.pacing.first().detail)
+        assertEquals("Lowest lag on this 60 Hz screen", VideoChoices.pacing.first().detail(com.joeysretro.joey64.TestWords))
         assertEquals(null, VideoApply.of(VideoSettings(mapOf(VideoKey.Pacing to "auto")), true).env["N64_SWAP_INTERVAL"])
     }
 
@@ -141,9 +141,9 @@ class VideoSettingsTest {
     @Test fun cropEdges() {
         // Off by default; named amounts, any other even amount up to 32 is Exact.
         assertEquals(0, VideoSettings.DEFAULTS.int(VideoKey.Crop))
-        assertEquals("Off", VideoChoices.label(VideoKey.Crop, "0"))
-        assertEquals("Normal", VideoChoices.label(VideoKey.Crop, "8"))
-        assertEquals("Exact, 10 lines", VideoChoices.label(VideoKey.Crop, "10"))
+        assertEquals("Off", VideoChoices.label(com.joeysretro.joey64.TestWords, VideoKey.Crop, "0"))
+        assertEquals("Normal", VideoChoices.label(com.joeysretro.joey64.TestWords, VideoKey.Crop, "8"))
+        assertEquals("Exact, 10 lines", VideoChoices.label(com.joeysretro.joey64.TestWords, VideoKey.Crop, "10"))
         assertEquals(listOf(0, 2, 4), VideoChoices.CROP_STEPS.take(3))
         assertEquals(32, VideoChoices.CROP_STEPS.last())
         // It changes while the game runs, so it isn't a start-only row.

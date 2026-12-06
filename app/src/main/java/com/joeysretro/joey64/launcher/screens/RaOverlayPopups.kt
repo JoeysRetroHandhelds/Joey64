@@ -195,10 +195,11 @@ internal fun RaOverlayPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
             else -> null
         }
     }
-    val otherLabel = Picture.SIDES_OTHER.firstOrNull { it.value == ctx.v[VideoKey.SidesRaOther] }?.label ?: stringResource(R.string.picture_none)
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
+    val otherLabel = Picture.SIDES_OTHER.firstOrNull { it.value == ctx.v[VideoKey.SidesRaOther] }?.label(words) ?: stringResource(R.string.picture_none)
     if (otherOpen) {
         val opts = Picture.SIDES_OTHER
-        ChoicePopup(stringResource(R.string.raoverlay_games_without), ctx.whoName(), opts.map { Choice(it.label, it.detail, it.value == ctx.v[VideoKey.SidesRaOther]) },
+        ChoicePopup(stringResource(R.string.raoverlay_games_without), ctx.whoName(), opts.map { Choice(it.label(words), it.detail(words), it.value == ctx.v[VideoKey.SidesRaOther]) },
             { otherOpen = false }) { i -> ctx.set(VideoKey.SidesRaOther, opts[i].value); otherOpen = false }
         return
     }

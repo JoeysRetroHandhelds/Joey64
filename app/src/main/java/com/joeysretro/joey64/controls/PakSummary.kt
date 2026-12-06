@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.controls
 
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
+
 /**
  * The Paks row's value in a game's options and the pause menu (approved paksmenu mockup 2026-11-17, joey64-notes
  * docs/img/paksmenu.png, Joey: "Approve as drawn"): the pak player 1 gets ("Rumble Pak"), or each player's when the
@@ -7,15 +10,16 @@ package com.joeysretro.joey64.controls
  */
 object PakSummary {
     /** [paks]: each player's pak as the game gets it (Auto resolved), null for a player with no controller. */
-    fun label(paks: List<Pak?>): String {
+    fun label(words: Words, paks: List<Pak?>): String {
         val on = paks.withIndex().filter { it.value != null }
-        if (on.isEmpty()) return Pak.None.label
-        if (on.all { it.value == on[0].value }) return on[0].value!!.label
-        return on.joinToString(" · ") { (i, p) -> "P${i + 1} ${short(p!!)}" }
+        if (on.isEmpty()) return words.get(Pak.None.label)
+        if (on.all { it.value == on[0].value }) return words.get(on[0].value!!.label)
+        return on.joinToString(words.get(R.string.paks_summary_separator)) { (i, p) -> words.get(R.string.paks_summary_player, i + 1, words.get(short(p!!))) }
     }
 
     private fun short(p: Pak) = when (p) {
-        Pak.Auto -> "Auto"; Pak.Controller -> "Controller"; Pak.Rumble -> "Rumble"; Pak.Transfer -> "Transfer"; Pak.None -> "None"
+        Pak.Auto -> R.string.paks_short_auto; Pak.Controller -> R.string.paks_short_controller; Pak.Rumble -> R.string.paks_short_rumble
+        Pak.Transfer -> R.string.paks_short_transfer; Pak.None -> R.string.paks_short_none
     }
 
     /**

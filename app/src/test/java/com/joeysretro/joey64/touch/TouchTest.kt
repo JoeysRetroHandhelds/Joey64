@@ -209,7 +209,7 @@ class TouchTest {
 
     @Test fun gameSettingsCountsAndResetsTouch() {
         TouchStore(File(File(tmp.root, "controls"), "touch")).saveGame("Mario", TouchSettings(stick = TouchStick.Fixed))
-        val m = GameSettingsModel(tmp.root)
+        val m = GameSettingsModel(tmp.root, com.joeysretro.joey64.TestWords)
         val ch = m.summary("Mario").changes
         assertEquals(listOf("Touch controls · Stick"), ch.map { it.name })
         m.reset("Mario")

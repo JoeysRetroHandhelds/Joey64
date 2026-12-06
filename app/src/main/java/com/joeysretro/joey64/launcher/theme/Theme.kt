@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.theme
 
+import com.joeysretro.joey64.R
+import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -15,11 +17,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Settings › Appearance › Theme (approved 2026-11-04): Dark is the default. */
-enum class ThemeChoice(val label: String) { Dark("Dark"), Light("Light"), MatchSystem("Match system") }
+enum class ThemeChoice(@StringRes val label: Int) { Dark(R.string.appearance_choice_theme_dark), Light(R.string.appearance_choice_theme_light), MatchSystem(R.string.appearance_choice_theme_match_system) }
 
 /** Settings › Appearance › Pop-ups (approved appearance.html, 2026-11-05): the pop-ups over a game. Dark as the mockup shows. */
-enum class PopupTheme(val label: String) {
-    MatchTheme("Match theme"), Dark("Dark"), Light("Light");
+enum class PopupTheme(@StringRes val label: Int) {
+    MatchTheme(R.string.appearance_choice_popups_match_theme), Dark(R.string.appearance_choice_popups_dark), Light(R.string.appearance_choice_popups_light);
 
     fun resolve(theme: ThemeChoice) = when (this) { MatchTheme -> theme; Dark -> ThemeChoice.Dark; Light -> ThemeChoice.Light }
 }

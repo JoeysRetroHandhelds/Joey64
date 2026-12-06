@@ -33,6 +33,7 @@ data class TouchEditMarks(val selected: Int = -1, val grid: Boolean = true)
  * At the page's default Opacity (60%) the colours are the mockup's; other opacities scale them.
  */
 class TouchDraw(context: Context) {
+    private val words = com.joeysretro.joey64.launcher.text.ContextWords(context)
     private val font: Typeface = try {
         Typeface.create(ResourcesCompat.getFont(context, R.font.rubik_variable) ?: Typeface.DEFAULT, 700, false)
     } catch (e: Exception) { Typeface.DEFAULT_BOLD }
@@ -129,8 +130,9 @@ class TouchDraw(context: Context) {
             TouchShape.Pill -> {
                 face(canvas, p.cx, p.cy, p.w, p.h, false, lk, m, u, on)
                 label(canvas, p, when (c.kind) {
-                    TouchKind.Start -> "START"; TouchKind.SaveState -> "SAVE"; TouchKind.LoadState -> "LOAD"
-                    TouchKind.Macro -> (c.macro ?: "Macro").uppercase()
+                    TouchKind.Start -> words.get(R.string.touch_draw_start); TouchKind.SaveState -> words.get(R.string.touch_draw_save)
+                    TouchKind.LoadState -> words.get(R.string.touch_draw_load)
+                    TouchKind.Macro -> (c.macro ?: words.get(R.string.touch_kind_macro)).uppercase()
                     else -> c.kind.button?.label ?: ""
                 }, lk, u, m)
             }

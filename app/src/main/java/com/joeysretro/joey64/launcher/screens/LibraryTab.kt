@@ -94,7 +94,7 @@ fun LibrarySortPopup(onDismiss: () -> Unit) {
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column {
             PopupTitle(stringResource(R.string.library_tab_row_sort))
-            for (by in SortBy.entries) JoeyRow(stringResource(sortLabel(by)), Modifier.initialFocus(by == s.sortBy), detail = by.detail,
+            for (by in SortBy.entries) JoeyRow(stringResource(sortLabel(by)), Modifier.initialFocus(by == s.sortBy), detail = stringResource(by.detail),
                 trailing = if (by == s.sortBy) { _ -> PickerTick() } else null) { set { setSortBy(by) }; onDismiss() }
             PopupDivider()
             JoeyRow(stringResource(R.string.library_tab_favourites_first), detail = stringResource(R.string.library_tab_favourites_first_detail),
@@ -198,19 +198,19 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
         com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(label(it), detail(it), it == cur) }) { i -> on(all[i]) }
     val info = when (focused) {
-        "size" -> pick(CoverSize.entries, s.coverSize, { it.label }, { words.get(R.string.library_tab_across, LibraryArrange.columns(base, it)) }) { z -> set { setCoverSize(z) } }
-        "names" -> pick(NamesMode.entries, s.names, { it.label }, { it.detail }) { n -> set { setNames(n) } }
+        "size" -> pick(CoverSize.entries, s.coverSize, { words.get(it.label) }, { words.get(R.string.library_tab_across, LibraryArrange.columns(base, it)) }) { z -> set { setCoverSize(z) } }
+        "names" -> pick(NamesMode.entries, s.names, { words.get(it.label) }, { words.get(it.detail) }) { n -> set { setNames(n) } }
         "style" -> if (s.names == NamesMode.Off) com.joeysretro.joey64.launcher.components.PanelInfo(title, text)
-            else pick(NameStyle.entries, s.nameStyle, { it.label }, { words.get(if (it == NameStyle.Short) R.string.library_tab_style_short_eg else R.string.library_tab_style_full_eg) }) { n -> set { setNameStyle(n) } }
-        "look" -> pick(LookFor.entries, s.lookFor, { it.label }, { it.detail }) { l -> set { setLookFor(l) } }
+            else pick(NameStyle.entries, s.nameStyle, { words.get(it.label) }, { words.get(if (it == NameStyle.Short) R.string.library_tab_style_short_eg else R.string.library_tab_style_full_eg) }) { n -> set { setNameStyle(n) } }
+        "look" -> pick(LookFor.entries, s.lookFor, { words.get(it.label) }, { words.get(it.detail) }) { l -> set { setLookFor(l) } }
         // Rows that open a popup of their own: what's set inside.
         "sort" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
             lines = listOf(words.get(R.string.library_tab_row_sort) to words.get(sortLabel(s.sortBy)),
                 words.get(R.string.library_tab_favourites_first) to (if (s.favouritesFirst) on else off)))
         "regions" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
-            lines = listOf(words.get(R.string.library_tab_row_regions) to LibraryArrange.regionsLabel(s.regions),
+            lines = listOf(words.get(R.string.library_tab_row_regions) to LibraryArrange.regionsLabel(words, s.regions),
                 words.get(R.string.library_tab_one_version) to (if (s.oneVersion) on else off),
-                words.get(R.string.library_tab_betas) to s.betas.label))
+                words.get(R.string.library_tab_betas) to words.get(s.betas.label)))
         "hidden" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text, lines = hidden.take(8).map { it.title to words.get(R.string.library_tab_hidden_value) })
         else -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text)
     }
@@ -218,17 +218,17 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
         run {
             SectionLabel(stringResource(R.string.library_tab_section_show))
             row("sort", stringResource(R.string.library_tab_row_sort), more(words.get(sortLabel(s.sortBy)))) { popup = LibPopup.Sort }
-            row("regions", stringResource(R.string.library_tab_row_regions), more(LibraryArrange.regionsLabel(s.regions))) { backFromBetas = false; popup = LibPopup.Regions }
+            row("regions", stringResource(R.string.library_tab_row_regions), more(LibraryArrange.regionsLabel(words, s.regions))) { backFromBetas = false; popup = LibPopup.Regions }
             row("hidden", stringResource(R.string.library_tab_row_hidden), more(if (hidden.isEmpty()) words.get(R.string.library_tab_none) else gamesWord(hidden.size))) { popup = LibPopup.Hidden }
             SectionLabel(stringResource(R.string.library_tab_section_covers))
-            row("size", stringResource(R.string.library_tab_row_cover_size), more(s.coverSize.label)) { if (!panel.enter()) popup = LibPopup.Size }
-            row("names", stringResource(R.string.library_tab_row_names), more(s.names.label)) { if (!panel.enter()) popup = LibPopup.Names }
-            row("style", stringResource(R.string.library_tab_row_name_style), more(s.nameStyle.label), enabled = s.names != NamesMode.Off) { if (!panel.enter()) popup = LibPopup.Style }
+            row("size", stringResource(R.string.library_tab_row_cover_size), more(words.get(s.coverSize.label))) { if (!panel.enter()) popup = LibPopup.Size }
+            row("names", stringResource(R.string.library_tab_row_names), more(words.get(s.names.label))) { if (!panel.enter()) popup = LibPopup.Names }
+            row("style", stringResource(R.string.library_tab_row_name_style), more(words.get(s.nameStyle.label)), enabled = s.names != NamesMode.Off) { if (!panel.enter()) popup = LibPopup.Style }
             // Not greyed with Names Off (code audit 4, E1-M2): it also names games in popups, page headers and Search.
             row("tidy", stringResource(R.string.library_tab_row_tidy), if (s.tidyNames) on else off) { set { setTidyNames(!s.tidyNames) } }
             SectionLabel(stringResource(R.string.library_tab_section_games))
             row("folders", stringResource(R.string.library_tab_row_rom_folders), more(pluralStringResource(R.plurals.library_tab_folders, folders.size, folders.size))) { popup = LibPopup.Folders }
-            row("look", stringResource(R.string.library_tab_row_look_for), more(s.lookFor.label)) { if (!panel.enter()) popup = LibPopup.Look }
+            row("look", stringResource(R.string.library_tab_row_look_for), more(words.get(s.lookFor.label))) { if (!panel.enter()) popup = LibPopup.Look }
             val r = reading
             row("now", stringResource(R.string.library_tab_row_look_now), when { r != null -> stringResource(R.string.library_tab_reading, r.done, r.total); looking -> stringResource(R.string.library_tab_looking); else -> lookResult }) {
                 library.lookNow(folders.map { it.toUri() })
@@ -253,7 +253,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                 PopupTitle(stringResource(R.string.library_tab_row_regions), stringResource(R.string.library_tab_regions_popup_note))
                 RegionGroup.entries.forEachIndexed { i, r ->
                     val on = r in s.regions
-                    JoeyRow(r.label, Modifier.initialFocus(i == 0 && !backFromBetas), detail = r.detail, leading = { _ -> TickBox(on) }) {
+                    JoeyRow(stringResource(r.label), Modifier.initialFocus(i == 0 && !backFromBetas), detail = r.detail?.let { stringResource(it) }, leading = { _ -> TickBox(on) }) {
                         // The last tick stays: an empty library would look like lost games.
                         if (!on) set { setRegions(s.regions + r) } else if (s.regions.size > 1) set { setRegions(s.regions - r) }
                     }
@@ -265,27 +265,27 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                 // every copy has its own tile, so the row is grey.
                 JoeyRow(stringResource(R.string.library_tab_betas), Modifier.initialFocus(backFromBetas),
                     detail = if (s.oneVersion) stringResource(R.string.library_tab_betas_detail) else stringResource(R.string.library_tab_betas_needs_one),
-                    value = more(s.betas.label), enabled = s.oneVersion, sideways = true,
+                    value = more(words.get(s.betas.label)), enabled = s.oneVersion, sideways = true,
                     onFocused = { onBetas = it }) { popup = LibPopup.Betas }
             }
         }
-        LibPopup.Betas -> ChoiceList(stringResource(R.string.library_tab_betas), BetaMode.entries.map { b -> Triple(b.label, b.detail, b == s.betas) },
+        LibPopup.Betas -> ChoiceList(stringResource(R.string.library_tab_betas), BetaMode.entries.map { b -> Triple(words.get(b.label), words.get(b.detail), b == s.betas) },
             { backFromBetas = true; popup = LibPopup.Regions }) { i ->
             set { setBetas(BetaMode.entries[i]) }; backFromBetas = true; popup = LibPopup.Regions
         }
         LibPopup.Size -> ChoiceList(stringResource(R.string.library_tab_row_cover_size), CoverSize.entries.map { z ->
-            Triple(z.label, words.get(R.string.library_tab_across, LibraryArrange.columns(base, z)), z == s.coverSize) }, close) { i ->
+            Triple(words.get(z.label), words.get(R.string.library_tab_across, LibraryArrange.columns(base, z)), z == s.coverSize) }, close) { i ->
             set { setCoverSize(CoverSize.entries[i]) }; popup = null
         }
-        LibPopup.Names -> ChoiceList(stringResource(R.string.library_tab_row_names), NamesMode.entries.map { n -> Triple(n.label, n.detail, n == s.names) }, close) { i ->
+        LibPopup.Names -> ChoiceList(stringResource(R.string.library_tab_row_names), NamesMode.entries.map { n -> Triple(words.get(n.label), words.get(n.detail), n == s.names) }, close) { i ->
             set { setNames(NamesMode.entries[i]) }; popup = null
         }
         LibPopup.Style -> ChoiceList(stringResource(R.string.library_tab_row_name_style), listOf(
-            Triple(NameStyle.Short.label, stringResource(R.string.library_tab_style_short_eg), s.nameStyle == NameStyle.Short),
-            Triple(NameStyle.Full.label, stringResource(R.string.library_tab_style_full_eg), s.nameStyle == NameStyle.Full)), close) { i ->
+            Triple(stringResource(NameStyle.Short.label), stringResource(R.string.library_tab_style_short_eg), s.nameStyle == NameStyle.Short),
+            Triple(stringResource(NameStyle.Full.label), stringResource(R.string.library_tab_style_full_eg), s.nameStyle == NameStyle.Full)), close) { i ->
             set { setNameStyle(NameStyle.entries[i]) }; popup = null
         }
-        LibPopup.Look -> ChoiceList(stringResource(R.string.library_tab_row_look_for), LookFor.entries.map { l -> Triple(l.label, l.detail, l == s.lookFor) }, close) { i ->
+        LibPopup.Look -> ChoiceList(stringResource(R.string.library_tab_row_look_for), LookFor.entries.map { l -> Triple(words.get(l.label), words.get(l.detail), l == s.lookFor) }, close) { i ->
             set { setLookFor(LookFor.entries[i]) }; popup = null
         }
         LibPopup.Hidden -> HiddenPopup(hidden, close) { library.setHidden(it, false) }

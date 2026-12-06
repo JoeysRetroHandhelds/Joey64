@@ -93,7 +93,7 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val (title, text) = describe(words, focused)
     val help = when {
-        dot(focused) -> words.get(R.string.audio_changed_for_game, AudioChoices.label(focused, AudioSettings.resolve(all, null)[focused]))
+        dot(focused) -> words.get(R.string.audio_changed_for_game, AudioChoices.label(words, focused, AudioSettings.resolve(all, null)[focused]))
         fixed(focused) -> words.get(R.string.audio_same_for_every_game)
         else -> text
     }
@@ -101,13 +101,13 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val info = if (fk == AudioKey.Volume || fixed(fk)) com.joeysretro.joey64.launcher.components.PanelInfo(title, help)
         else AudioChoices.of(fk).let { chs ->
             com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
-                chs.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it.value == a[fk], it.experimental) }) { i -> set(fk, chs[i].value) }
+                chs.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), it.detail(words), it.value == a[fk], it.experimental) }) { i -> set(fk, chs[i].value) }
         }
 
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
         @Composable
         fun row(k: AudioKey, label: String) =
-            JoeyRow(label, Modifier.initialFocus(start == k), value = AudioChoices.label(k, a[k]), sideways = true, enabled = !fixed(k),
+            JoeyRow(label, Modifier.initialFocus(start == k), value = AudioChoices.label(words, k, a[k]), sideways = true, enabled = !fixed(k),
                 dot = dot(k), experimental = AudioChoices.of(k).any { it.value == a[k] && it.experimental },
                 onFocused = { if (it) focused = k }) { if (!panel.enter()) popup = k }
         run {
@@ -156,7 +156,7 @@ private fun AudioChoicePopup(k: AudioKey, current: String, onDismiss: () -> Unit
             PopupTitle(title(words, k), describe(words, k).second) // the row's description (review sheet L9)
             PopupRows { for (ch in AudioChoices.of(k)) {
                 val on = ch.value == current
-                JoeyRow(ch.label, Modifier.initialFocus(on), detail = ch.detail, experimental = ch.experimental,
+                JoeyRow(ch.label(words), Modifier.initialFocus(on), detail = ch.detail(words), experimental = ch.experimental,
                     trailing = if (on) { _ -> PickerTick() } else null) { onPick(ch.value) }
             } }
         }

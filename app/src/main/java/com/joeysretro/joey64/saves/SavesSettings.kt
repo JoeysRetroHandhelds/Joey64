@@ -1,22 +1,24 @@
 package com.joeysretro.joey64.saves
 
+import com.joeysretro.joey64.R
+import androidx.annotation.StringRes
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import org.json.JSONObject
 import java.io.File
 
 /** Settings › Saves › Continue on Play (approved Saves mockup, 2026-11-07: scratchpad build_saves.py). */
-enum class ContinueOnPlay(val label: String, val detail: String) {
-    Never("Never", "Starts the game from the beginning."),
-    Ask("Ask", "Asks each time."),
-    Always("Always", "Goes on from the auto save state."),
+enum class ContinueOnPlay(@StringRes val label: Int, @StringRes val detail: Int) {
+    Never(R.string.saves_choice_continue_never, R.string.saves_choice_continue_never_detail),
+    Ask(R.string.saves_choice_continue_ask, R.string.saves_choice_continue_ask_detail),
+    Always(R.string.saves_choice_continue_always, R.string.saves_choice_continue_always_detail),
 }
 
 /** Settings › Saves › Back up saves: when a game's save RAM is copied into `backups/`. */
-enum class BackupWhen(val label: String, val detail: String) {
-    OnStart("On start", "When a game starts and its save changed"),
-    Daily("Daily", "At most one copy a day per game"),
-    Off("Off", ""),
+enum class BackupWhen(@StringRes val label: Int, @StringRes val detail: Int) {
+    OnStart(R.string.saves_choice_backups_on_start, R.string.saves_choice_backups_on_start_detail),
+    Daily(R.string.saves_choice_backups_daily, R.string.saves_choice_backups_daily_detail),
+    Off(R.string.common_off, R.string.saves_choice_backups_off_detail),
 }
 
 /**

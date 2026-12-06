@@ -33,10 +33,10 @@ class DetailsTextTest {
         assertEquals("Original", DetailsText.revision(0, w))
         assertEquals("Rev 1", DetailsText.revision(1, w))
         assertEquals("", DetailsText.revision(null, w))
-        assertEquals("USA · NTSC", DetailsText.region('E'))
-        assertEquals("Europe · PAL", DetailsText.region('P'))
-        assertEquals("12 MB", DetailsText.size(12L * 1024 * 1024))
-        assertEquals("64 MB", DetailsText.size(64L * 1024 * 1024))
-        assertEquals("0.5 MB", DetailsText.size(512L * 1024))
+        assertEquals("USA · NTSC", DetailsText.region('E', w))
+        assertEquals("Europe · PAL", DetailsText.region('P', w))
+        assertEquals("12 MB", DetailsText.size(12L * 1024 * 1024, w))
+        assertEquals("64 MB", DetailsText.size(64L * 1024 * 1024, w))
+        assertEquals("0.5 MB", DetailsText.size(512L * 1024, w))
     }
 }

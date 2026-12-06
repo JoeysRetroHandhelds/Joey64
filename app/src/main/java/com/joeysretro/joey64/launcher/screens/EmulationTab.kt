@@ -103,8 +103,8 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     // No dot on a greyed row: a game that needs the pak keeps it on whatever its file says.
     fun dot(k: EmuKey) = game && k in own && !fixed(k)
     fun autoGives(k: EmuKey): String? = when (k) {
-        EmuKey.CpuCore -> if (game) words.get(R.string.emulation_auto_gives, EmuChoices.label(k, EmuAuto.cpuCore(code))) else null
-        EmuKey.Overclock -> if (game) EmuAuto.overclock(code, smoother)?.let { words.get(R.string.emulation_auto_gives_device, EmuChoices.label(k, it)) } else null
+        EmuKey.CpuCore -> if (game) words.get(R.string.emulation_auto_gives, EmuChoices.label(words, k, EmuAuto.cpuCore(code))) else null
+        EmuKey.Overclock -> if (game) EmuAuto.overclock(code, smoother)?.let { words.get(R.string.emulation_auto_gives_device, EmuChoices.label(words, k, it)) } else null
         else -> null
     }
 
@@ -141,25 +141,25 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     val fk = keyOf(focused)
     val sameForAll = stringResource(R.string.emulation_same_for_all_help)
     // Run-ahead's device note (approved runahead mockup screen 2): the Resolution note's lower tier.
-    val runAheadNote = remember { com.joeysretro.joey64.video.ResNote.runAhead(com.joeysretro.joey64.video.ResNote.of(context)) }
+    val runAheadNote = remember { com.joeysretro.joey64.video.ResNote.runAhead(com.joeysretro.joey64.video.ResNote.of(context)) }?.let { stringResource(it) }
     val info = if (fk != null) {
         val help = when {
             fk == EmuKey.ExpansionPak && !game -> words.get(R.string.emulation_pak_all_help)
             fk == EmuKey.ExpansionPak && needsPak -> words.get(R.string.emulation_pak_needed_help)
             fk == EmuKey.Thermal && game -> sameForAll
             fk == EmuKey.Overclock && hardcore -> words.get(R.string.emulation_overclock_hardcore_help, describe(words, fk))
-            dot(fk) -> words.get(R.string.emulation_changed_for_game, EmuChoices.label(fk, allE[fk]))
+            dot(fk) -> words.get(R.string.emulation_changed_for_game, EmuChoices.label(words, fk, allE[fk]))
             else -> listOfNotNull(describe(words, fk), autoGives(fk)?.let { words.get(R.string.emulation_sentence, it) }).joinToString(" ")
         }
         if (fixed(fk)) com.joeysretro.joey64.launcher.components.PanelInfo(title(words, fk), help)
         else EmuChoices.of(fk).let { chs -> com.joeysretro.joey64.launcher.components.PanelInfo(title(words, fk), help,
-            chs.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it.value == e[fk]) },
+            chs.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), it.detail(words), it.value == e[fk]) },
             note = when (fk) { EmuKey.RunAhead -> runAheadNote; EmuKey.FrameSkip -> frameSkipNote(words, e); else -> null }) { i -> set(fk, chs[i].value) } }
     } else speedInfo(words, focused, hk, game, sameForAll) { f -> setHk(f) }
 
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
         @Composable
-        fun row(k: EmuKey, label: String, value: String = EmuChoices.label(k, e[k])) =
+        fun row(k: EmuKey, label: String, value: String = EmuChoices.label(words, k, e[k])) =
             JoeyRow(label, Modifier.initialFocus(focused == k.name), value = value, sideways = true, enabled = !fixed(k),
                 dot = dot(k), onFocused = { if (it) focused = k.name }) { if (!fixed(k) && !panel.enter()) popup = k }
         @Composable
@@ -177,7 +177,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
             // All games: on for every game (Joey 2026-11-11: "On" rather than "Auto on"), greyed: it's set per game.
             !game -> stringResource(R.string.common_on)
             needsPak -> stringResource(R.string.emulation_pak_needed)
-            else -> EmuChoices.label(EmuKey.ExpansionPak, e[EmuKey.ExpansionPak])
+            else -> EmuChoices.label(words, EmuKey.ExpansionPak, e[EmuKey.ExpansionPak])
         })
         SectionLabel(stringResource(R.string.emulation_section_speed))
         val h = hk
@@ -188,9 +188,9 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
             first = focused == SPEED_SLOW, enabled = !game, onFocused = { if (it) focused = SPEED_SLOW }) { v -> setHk { it.copy(slowSpeed = v) } }
         speedRow(SPEED_SLOW_MODE, stringResource(R.string.emulation_row_slow_mode), if (game) same else String.format(more, h.slowMode.label))
         speedRow(SPEED_RW, stringResource(R.string.emulation_row_rewind), if (game) same else if (h.rewindOn) stringResource(R.string.common_on) else stringResource(R.string.common_off))
-        speedRow(SPEED_RW_BACK, stringResource(R.string.emulation_row_rewind_back), com.joeysretro.joey64.controls.Hotkeys.rewindSecondsLabel(h.rewindSeconds).let { if (game) same else String.format(more, it) })
+        speedRow(SPEED_RW_BACK, stringResource(R.string.emulation_row_rewind_back), com.joeysretro.joey64.controls.Hotkeys.rewindSecondsLabel(words, h.rewindSeconds).let { if (game) same else String.format(more, it) })
         // Thermal fallback moved here from Advanced: it only changes the fast-forward speed (emuspeed_mock screen 4).
-        row(EmuKey.Thermal, stringResource(R.string.emulation_row_thermal), if (game) same else EmuChoices.label(EmuKey.Thermal, e[EmuKey.Thermal]))
+        row(EmuKey.Thermal, stringResource(R.string.emulation_row_thermal), if (game) same else EmuChoices.label(words, EmuKey.Thermal, e[EmuKey.Thermal]))
         SectionLabel(stringResource(R.string.emulation_section_advanced))
         row(EmuKey.RunAhead, stringResource(R.string.emulation_row_run_ahead))
         row(EmuKey.FrameSkip, stringResource(R.string.emulation_row_frame_skip))
@@ -229,7 +229,7 @@ private fun speedInfo(words: Words, id: String, h: com.joeysretro.joey64.control
                       set: ((com.joeysretro.joey64.controls.Hotkeys) -> com.joeysretro.joey64.controls.Hotkeys) -> Unit):
     com.joeysretro.joey64.launcher.components.PanelInfo {
     fun button(a: com.joeysretro.joey64.controls.HotkeyAction) = words.get(R.string.emulation_line_button) to (if (h.keys[a] == null) words.get(R.string.emulation_button_not_set)
-        else words.get(R.string.emulation_button_change, hotkeyValue(h, a)))
+        else words.get(R.string.emulation_button_change, hotkeyValue(words, h, a)))
     fun g(help: String) = if (game) sameForAll else help
     val hk = com.joeysretro.joey64.controls.Hotkeys
     return when (id) {
@@ -239,7 +239,7 @@ private fun speedInfo(words: Words, id: String, h: com.joeysretro.joey64.control
         SPEED_FF_MODE -> if (game) com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.emulation_row_ff_mode), sameForAll)
             else com.joeysretro.joey64.controls.FastForwardMode.entries.let { m ->
                 com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.emulation_row_ff_mode), words.get(R.string.emulation_mode_help),
-                    m.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it == h.ffMode, it.experimental) }) { i ->
+                    m.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), words.get(it.detail), it == h.ffMode, it.experimental) }) { i ->
                     set { x -> x.copy(ffMode = m[i]) } } }
         SPEED_SLOW -> com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.emulation_row_slow_speed),
             g(words.get(R.string.emulation_slow_speed_help)),
@@ -247,16 +247,16 @@ private fun speedInfo(words: Words, id: String, h: com.joeysretro.joey64.control
         SPEED_SLOW_MODE -> if (game) com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.emulation_row_slow_mode), sameForAll)
             else com.joeysretro.joey64.controls.SlowMode.entries.let { m ->
                 com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.emulation_row_slow_mode), words.get(R.string.emulation_mode_help),
-                    m.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it == h.slowMode) }) { i ->
+                    m.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), words.get(it.detail), it == h.slowMode) }) { i ->
                     set { x -> x.copy(slowMode = m[i]) } } }
         SPEED_RW -> com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.emulation_row_rewind),
             g(words.get(R.string.emulation_rewind_help)),
             lines = listOf(button(com.joeysretro.joey64.controls.HotkeyAction.Rewind),
-                words.get(R.string.emulation_line_memory) to words.get(R.string.emulation_rewind_memory, hk.rewindMb(h.rewindSeconds, h.rewindEvery), hk.rewindSecondsLabel(h.rewindSeconds))))
+                words.get(R.string.emulation_line_memory) to words.get(R.string.emulation_rewind_memory, hk.rewindMb(h.rewindSeconds, h.rewindEvery), hk.rewindSecondsLabel(words, h.rewindSeconds))))
         else -> if (game) com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.emulation_row_rewind_back), sameForAll)
             else hk.REWIND_SECONDS.let { secs ->
                 com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.emulation_row_rewind_back), words.get(R.string.emulation_rewind_back_help),
-                    secs.map { com.joeysretro.joey64.launcher.components.PanelChoice(hk.rewindSecondsLabel(it), words.get(R.string.emulation_about_mb, hk.rewindMb(it, h.rewindEvery)), it == h.rewindSeconds) }) { i ->
+                    secs.map { com.joeysretro.joey64.launcher.components.PanelChoice(hk.rewindSecondsLabel(words, it), words.get(R.string.emulation_about_mb, hk.rewindMb(it, h.rewindEvery)), it == h.rewindSeconds) }) { i ->
                     set { x -> x.copy(rewindSeconds = secs[i]) } } }
     }
 }
@@ -297,12 +297,12 @@ private fun EmuChoicePopup(k: EmuKey, current: String, autoGives: String?, note:
             PopupTitle(title(words, k), listOfNotNull(describeBody(words, k), autoGives).joinToString("\n"))
             if (k == EmuKey.RunAhead) { val ctx = LocalContext.current
                 remember { com.joeysretro.joey64.video.ResNote.runAhead(com.joeysretro.joey64.video.ResNote.of(ctx)) }
-                    ?.let { com.joeysretro.joey64.launcher.components.DeviceNote(it) } }
+                    ?.let { com.joeysretro.joey64.launcher.components.DeviceNote(stringResource(it)) } }
             PopupRows {
             note?.let { com.joeysretro.joey64.launcher.components.DeviceNote(it) }
             for (ch in EmuChoices.of(k)) {
                 val on = ch.value == current
-                JoeyRow(ch.label, Modifier.initialFocus(on), detail = ch.detail,
+                JoeyRow(ch.label(words), Modifier.initialFocus(on), detail = ch.detail(words),
                     trailing = if (on) { _ -> PickerTick() } else null) { onPick(ch.value) }
             }
             com.joeysretro.joey64.launcher.components.PopupNote(stringResource(R.string.emulation_applies_next_start))

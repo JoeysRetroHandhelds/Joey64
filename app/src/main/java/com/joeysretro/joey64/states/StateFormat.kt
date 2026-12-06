@@ -210,7 +210,14 @@ object StateSlots {
     }
 
     /** The pause menu's name for [slot]. */
-    fun label(slot: Int) = when {
+    fun label(words: com.joeysretro.joey64.launcher.text.Words, slot: Int) = when {
+        slot == AUTO -> words.get(com.joeysretro.joey64.R.string.library_start_auto)
+        isAuto(slot) -> words.get(com.joeysretro.joey64.R.string.state_slot_auto_n, autoNumber(slot))
+        else -> words.get(com.joeysretro.joey64.R.string.state_slot_n, slot)
+    }
+
+    /** [slot]'s name in the log, always English. */
+    fun logName(slot: Int) = when {
         slot == AUTO -> "Auto save state"
         isAuto(slot) -> "Auto save state ${autoNumber(slot)}"
         else -> "Slot $slot"

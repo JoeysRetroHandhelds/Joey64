@@ -52,6 +52,7 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
     var focused by remember { mutableStateOf("theme") }
     var picker by remember { mutableStateOf<String?>(null) }
     // One list with the panel beside it (approved 2026-11-11).
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val themeTitle = stringResource(R.string.appearance_row_theme)
     val popupsTitle = stringResource(R.string.appearance_row_popups)
@@ -59,26 +60,26 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
     val popupsText = stringResource(R.string.appearance_popups_text)
     val info = if (focused == "theme") ThemeChoice.entries.let { all ->
         com.joeysretro.joey64.launcher.components.PanelInfo(themeTitle, themeText,
-            all.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, on = it == s.theme) }) { i -> scope.launch { store.setTheme(all[i]) } }
+            all.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), on = it == s.theme) }) { i -> scope.launch { store.setTheme(all[i]) } }
     } else PopupTheme.entries.let { all ->
         com.joeysretro.joey64.launcher.components.PanelInfo(popupsTitle, popupsText,
-            all.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, on = it == s.popupTheme) }) { i -> scope.launch { store.setPopupTheme(all[i]) } }
+            all.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), on = it == s.popupTheme) }) { i -> scope.launch { store.setPopupTheme(all[i]) } }
     }
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_back))), onHints, modifier) {
         SectionLabel(stringResource(R.string.appearance_section_theme))
-        JoeyRow(stringResource(R.string.appearance_row_theme), value = s.theme.label, sideways = true,
+        JoeyRow(stringResource(R.string.appearance_row_theme), value = stringResource(s.theme.label), sideways = true,
             modifier = Modifier.initialFocus(),
             onFocused = { if (it) focused = "theme" }) { if (!panel.enter()) picker = "theme" }
         SectionLabel(stringResource(R.string.appearance_section_during_play))
-        JoeyRow(stringResource(R.string.appearance_row_popups), value = s.popupTheme.label, sideways = true,
+        JoeyRow(stringResource(R.string.appearance_row_popups), value = stringResource(s.popupTheme.label), sideways = true,
             onFocused = { if (it) focused = "pop" }) { if (!panel.enter()) picker = "pop" }
     }
 
     when (picker) {
-        "theme" -> ChoicePicker(themeTitle, ThemeChoice.entries, s.theme, { it.label }, sub = themeText, onDismiss = { picker = null }) { t ->
+        "theme" -> ChoicePicker(themeTitle, ThemeChoice.entries, s.theme, { words.get(it.label) }, sub = themeText, onDismiss = { picker = null }) { t ->
             scope.launch { store.setTheme(t) }; picker = null
         }
-        "pop" -> ChoicePicker(popupsTitle, PopupTheme.entries, s.popupTheme, { it.label }, sub = popupsText, onDismiss = { picker = null }) { t ->
+        "pop" -> ChoicePicker(popupsTitle, PopupTheme.entries, s.popupTheme, { words.get(it.label) }, sub = popupsText, onDismiss = { picker = null }) { t ->
             scope.launch { store.setPopupTheme(t) }; picker = null
         }
     }

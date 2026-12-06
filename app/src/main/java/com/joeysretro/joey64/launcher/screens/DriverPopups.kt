@@ -53,7 +53,7 @@ fun UserDriverCard(d: UserDriver, onUse: () -> Unit, onRemove: () -> Unit, onDis
             Column(Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
                 for ((k, v) in listOfNotNull(stringResource(R.string.driver_card_from) to d.from, stringResource(R.string.driver_card_file) to d.library,
                     stringResource(R.string.driver_card_version) to listOf(d.version, d.author).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { "—" },
-                    UserDrivers.needs(d.minApi)?.let { stringResource(R.string.driver_card_needs) to it }, stringResource(R.string.driver_card_added) to added)) {
+                    UserDrivers.needs(com.joeysretro.joey64.launcher.text.rememberWords(), d.minApi)?.let { stringResource(R.string.driver_card_needs) to it }, stringResource(R.string.driver_card_added) to added)) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
                         Text(k, style = JoeyTheme.type.note, color = c.textDim, modifier = Modifier.width(110.dp))
                         Text(v, style = JoeyTheme.type.note, color = c.text)

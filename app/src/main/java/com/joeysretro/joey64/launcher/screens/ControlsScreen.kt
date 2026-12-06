@@ -92,7 +92,10 @@ import com.joeysretro.joey64.launcher.controls.ControlBus
 import com.joeysretro.joey64.launcher.data.LibraryDb
 import com.joeysretro.joey64.launcher.data.LibraryGame
 import com.joeysretro.joey64.launcher.library.GameLauncher
+import com.joeysretro.joey64.launcher.text.Words
+import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
+import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.states.GameStates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -210,12 +213,20 @@ private const val DPAD = "DPad"
 /** [Target.Button]'s slot for Add a button. */
 private const val ADD = -1
 
-/** An N64 button as Controls names it: "A", "D-pad up", "C left". */
-private fun buttonName(b: N64Button) = when (b) {
-    in N64Button.DPAD -> "D-pad ${b.label.lowercase()}"
-    in N64Button.C -> "C ${b.label.lowercase()}"
+/** An N64 button as Controls names it: "A", "D-pad up", "C left". The letters (and Start) are the N64's own labels. */
+private fun buttonName(words: Words, b: N64Button) = when (b) {
+    N64Button.DUp -> words.get(R.string.controls_n64_dpad_up); N64Button.DDown -> words.get(R.string.controls_n64_dpad_down)
+    N64Button.DLeft -> words.get(R.string.controls_n64_dpad_left); N64Button.DRight -> words.get(R.string.controls_n64_dpad_right)
+    N64Button.CUp -> words.get(R.string.controls_n64_c_up); N64Button.CDown -> words.get(R.string.controls_n64_c_down)
+    N64Button.CLeft -> words.get(R.string.controls_n64_c_left); N64Button.CRight -> words.get(R.string.controls_n64_c_right)
     else -> b.label
 }
+
+/** A D-pad or C direction's row name ("Up"). */
+private fun dirLabel(words: Words, b: N64Button) = words.get(when (b) {
+    N64Button.DUp, N64Button.CUp -> R.string.controls_dir_up; N64Button.DDown, N64Button.CDown -> R.string.controls_dir_down
+    N64Button.DLeft, N64Button.CLeft -> R.string.controls_dir_left; else -> R.string.controls_dir_right
+})
 private val DPAD_KEYS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
 private const val CGROUP = "C"
 private val DEAD_ZONES = listOf(0, 5, 10, 15, 20, 25, 30)
@@ -225,6 +236,7 @@ private val STRENGTHS = PlayerSetup.RUMBLE_STRENGTHS
 private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, sink: ControlsSink, onHints: (List<Hint>) -> Unit, startPlayer: Int = 0,
                             onSearch: (() -> Unit)? = null) {
     val context = LocalContext.current
+    val words = rememberWords()
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
     val store = remember { ControlsStore(context) }
@@ -376,36 +388,41 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     }
 
     // ---- hints ----
-    val backLabel = "Back"
-    val resetLabel = if (target == null) "Reset to default" else "Use global"
+    val backLabel = stringResource(R.string.hint_back)
+    val hChange = stringResource(R.string.hint_change)
+    val hOpen = stringResource(R.string.hint_open)
+    val hResetDefault = stringResource(R.string.hint_reset_to_default)
+    val hUseGlobal = stringResource(R.string.hint_use_global)
+    val hClear = stringResource(R.string.hint_clear)
+    val resetLabel = if (target == null) hResetDefault else hUseGlobal
     // X's word on a row it can clear: Clear once the row has its default, else the reset (queue 39).
-    val xRow = Hint("X", if (!off && focused in CLEARABLE_ROWS && rowAtDefault(editor, player, focused)) "Clear" else resetLabel)
+    val xRow = Hint("X", if (!off && focused in CLEARABLE_ROWS && rowAtDefault(editor, player, focused)) hClear else resetLabel)
     val xHotkey = when {
-        focused == "hkButton" -> if (editor.hotkeys.button == KeyEvent.KEYCODE_BUTTON_SELECT) null else Hint("X", "Reset to default")
-        hotkeyAtDefault(editor, focused) -> Hint("X", "Clear")
-        else -> Hint("X", "Reset to default")
+        focused == "hkButton" -> if (editor.hotkeys.button == KeyEvent.KEYCODE_BUTTON_SELECT) null else Hint("X", hResetDefault)
+        hotkeyAtDefault(editor, focused) -> Hint("X", hClear)
+        else -> Hint("X", hResetDefault)
     }
     val ctlHints = (when {
-            focused == "chipTouch" -> listOf(Hint("A", "Open"), Hint("B", backLabel))
-            focused == "tabs" -> listOf(Hint("A", "Open"), Hint("B", backLabel))
+            focused == "chipTouch" -> listOf(Hint("A", hOpen), Hint("B", backLabel))
+            focused == "tabs" -> listOf(Hint("A", hOpen), Hint("B", backLabel))
             // The list panel adds "▶ Choices" after A.
-            connectingOpen -> listOf(Hint("A", "Change"), Hint("Start", "Reset tab"), Hint("B", backLabel))
-            hotkeysOpen -> listOfNotNull(Hint("A", if (focused == "hkFastForward" || focused == "hkQuit") "Open" else "Change"), xHotkey,
-                Hint("B", "Back"))
-            focused.startsWith("chip") -> listOf(Hint("A", "Select"), Hint("B", backLabel))
-            focused == "DeadZone" || (focused == "RumbleStrength" && !off) -> listOf(Hint("◀▶", "Change"), Hint("X", resetLabel),
+            connectingOpen -> listOf(Hint("A", hChange), Hint("Start", stringResource(R.string.hint_reset_tab)), Hint("B", backLabel))
+            hotkeysOpen -> listOfNotNull(Hint("A", if (focused == "hkFastForward" || focused == "hkQuit") hOpen else hChange), xHotkey,
                 Hint("B", backLabel))
-            focused == "Controller" -> listOf(Hint("A", "Change"), Hint("B", backLabel))
+            focused.startsWith("chip") -> listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", backLabel))
+            focused == "DeadZone" || (focused == "RumbleStrength" && !off) -> listOf(Hint("◀▶", hChange), Hint("X", resetLabel),
+                Hint("B", backLabel))
+            focused == "Controller" -> listOf(Hint("A", hChange), Hint("B", backLabel))
             // Pak and Rumble on: nothing for X to clear (approved paks mockup screen 1's hints).
-            (focused == "Pak" || focused == "RumbleOn") && !off -> listOf(Hint("A", "Change"),
+            (focused == "Pak" || focused == "RumbleOn") && !off -> listOf(Hint("A", hChange),
                 Hint("X", resetLabel), Hint("B", backLabel))
-            focused == "StickFeel" && !off -> listOf(Hint("A", "Open"), Hint("X", resetLabel),
+            focused == "StickFeel" && !off -> listOf(Hint("A", hOpen), Hint("X", resetLabel),
                 Hint("B", backLabel))
             off -> listOf(Hint("B", backLabel))
-            focused in EXTRA_ROWS -> listOfNotNull(Hint("A", "Change"), if (target == null) null else Hint("X", "Use global"),
+            focused in EXTRA_ROWS -> listOfNotNull(Hint("A", hChange), if (target == null) null else Hint("X", hUseGlobal),
                 Hint("B", backLabel))
-            else -> listOf(Hint("A", "Change"), xRow, Hint("B", backLabel))
-        }).let { if (hotkeysOpen || connectingOpen || off) it else withResetHint(com.joeysretro.joey64.launcher.text.rememberWords(), it) }.let { withControlsSearch(it, onSearch != null) }
+            else -> listOf(Hint("A", hChange), xRow, Hint("B", backLabel))
+        }).let { if (hotkeysOpen || connectingOpen || off) it else withResetHint(words, it) }.let { withControlsSearch(words, it, onSearch != null) }
 
     val landing = LocalFocusLanding.current
     LaunchedEffect(touchOpen) { landing?.arm() }
@@ -422,13 +439,13 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 onEdit = { touchEdit = it },
                 onPopup = { row -> popup = when (row) { "Tap" -> Popup.Tap; "Macros" -> Popup.Macros; "tResetLayouts" -> Popup.TouchResetLayouts
                     else -> Popup.TouchChoice(row) } },
-                onSet = { setTouch(it) }, hints = withControlsSearch(touchPageHints(focused, target != null, backLabel), onSearch != null), onHints = onHints, modifier = Modifier.weight(1f))
+                onSet = { setTouch(it) }, hints = withControlsSearch(words, touchPageHints(focused, target != null, backLabel), onSearch != null), onHints = onHints, modifier = Modifier.weight(1f))
         } else {
             // Down from the chip lands on the player tab in use (A8 2026-11-12: it skipped the tabs to Auto map).
             val tabsEntry = remember { androidx.compose.ui.focus.FocusRequester() }
             @Composable
             fun headerChips() {
-                PageChip((targetTitle?.let { com.joeysretro.joey64.launcher.components.gameName(it) } ?: "Global") + "  ›", R.drawable.ic_sliders,
+                PageChip((targetTitle?.let { com.joeysretro.joey64.launcher.components.gameName(it) } ?: stringResource(R.string.settings_global)) + "  ›", R.drawable.ic_sliders,
                     androidx.compose.ui.Modifier.focusProperties { down = tabsEntry }, on = target != null,
                     onFocused = { if (it) focused = "chipGame" }) { popup = Popup.Games }
             }
@@ -440,10 +457,11 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             // Hotkeys is the fifth tab, after Player 4 (Joey 2026-11-11): the same for every game and player.
             com.joeysretro.joey64.launcher.components.TabRow(TAB_COUNT, tabNow(), Modifier.padding(top = 6.dp).tabScroll(rememberScrollState()),
                 onFocused = { if (it) focused = "tabs" }, entry = tabsEntry, onPick = { i -> if (i != tabNow()) openTab(i) }) { i, m ->
-                TabChip(when (i) { HOTKEYS_TAB -> "Hotkeys"; CONNECTING_TAB -> "Connecting"; else -> "Player ${i + 1}" }, i == tabNow(), m)
+                TabChip(when (i) { HOTKEYS_TAB -> stringResource(R.string.controls_tab_hotkeys); CONNECTING_TAB -> stringResource(R.string.controls_tab_connecting)
+                    else -> stringResource(R.string.controls_player_n, i + 1) }, i == tabNow(), m)
             }
             if (connectingOpen) {
-                ConnectingPage(store, focused, ctlHints, onHints, connectVer) { focused = it }
+                ConnectingPage(words, store, focused, ctlHints, onHints, connectVer) { focused = it }
             } else if (hotkeysOpen) {
                 HotkeysPage(editor, version, focused, ctlHints, onHints, onFocused = { focused = it }, onOpen = { popup = it }) { popup = Popup.Remap(it) }
             } else {
@@ -451,75 +469,75 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             // Scrolls sideways like the tabs above: in portrait (PC emulator 2026-12-05) "Profiles" was cut to
             // "Profi..." and Touch controls had no room at all, so touch couldn't reach it.
             Row(Modifier.padding(top = 12.dp, bottom = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PageChip("Auto map", R.drawable.ic_wand, onFocused = { if (it) focused = "chipAuto" }) { if (!off) popup = Popup.AutoConfirm }
-                PageChip("View controller", R.drawable.ic_eye, onFocused = { if (it) focused = "chipView" }) { popup = Popup.Diagram }
-                PageChip("Profiles", R.drawable.ic_bookmark, onFocused = { if (it) focused = "chipProfiles" }) { if (!off) popup = Popup.Profiles }
+                PageChip(stringResource(R.string.controls_chip_auto_map), R.drawable.ic_wand, onFocused = { if (it) focused = "chipAuto" }) { if (!off) popup = Popup.AutoConfirm }
+                PageChip(stringResource(R.string.controls_chip_view), R.drawable.ic_eye, onFocused = { if (it) focused = "chipView" }) { popup = Popup.Diagram }
+                PageChip(stringResource(R.string.controls_chip_profiles), R.drawable.ic_bookmark, onFocused = { if (it) focused = "chipProfiles" }) { if (!off) popup = Popup.Profiles }
                 // Touch controls are Player 1's (approved mockup 2026-11-09, screen 7).
-                if (player == 0 && remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(context) }) PageChip("Touch controls", R.drawable.ic_hand_click, modifier = Modifier.initialFocus(focused == "chipTouch"),
+                if (player == 0 && remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(context) }) PageChip(stringResource(R.string.controls_chip_touch), R.drawable.ic_hand_click, modifier = Modifier.initialFocus(focused == "chipTouch"),
                     onFocused = { if (it) focused = "chipTouch" }) { touchOpen = true; focused = com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW }
             }
             // One list with the panel beside it (approved 2026-11-11): the focused row's help, and the choices of
             // Stick, Pak and Rumble on.
             // The panel's X words follow the hint bar's: clears at the default, else resets / uses global (RP5 check 2026-12-06).
-            val xLine = if (focused !in CLEARABLE_ROWS || rowAtDefault(editor, player, focused)) "X clears it."
-                else if (target == null) "X puts back the default." else "X uses global."
-            val (ctlTitle, ctlHelp) = controlsRowHelp(focused, setup, face, cn, xbox, off, stickless, wide = panel.isWide, xLine = xLine)
+            val xLine = words.get(if (focused !in CLEARABLE_ROWS || rowAtDefault(editor, player, focused)) R.string.controls_x_clears
+                else if (target == null) R.string.controls_x_default else R.string.controls_x_global)
+            val (ctlTitle, ctlHelp) = controlsRowHelp(words, focused, setup, face, cn, xbox, off, stickless, wide = panel.isWide, xLine = xLine)
             val focusedButton = N64Button.entries.firstOrNull { it.name == focused }
             val ctlInfo = when {
                 off -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp)
                 focused == "CHold" -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp,
-                    holdChoices(setup, xbox).map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it.on) }) { i ->
+                    holdChoices(words, setup, xbox).map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it.on) }) { i ->
                     if (i == HOLD_PRESS) popup = Popup.Remap(Target.CHold) else edit { editor.set(player, withHold(setup, HOLD_KEYS[i], face)) } }
                 focused == "Stick" -> StickSource.entries.let { all -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp,
-                    all.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it == setup.stick) }) { i ->
+                    all.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), it.detail?.let { d -> words.get(d) }, it == setup.stick) }) { i ->
                     edit { editor.set(player, setup.copy(stick = all[i])) } } }
                 focused == "RumbleOn" -> {
                     val motor = com.joeysretro.joey64.launcher.layout.Tv.hasVibrator(context)
                     val ons = if (motor) RumbleOn.entries else RumbleOn.entries.filter { it != RumbleOn.Device }
                     com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp,
-                        ons.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, if (!motor && it == RumbleOn.Controller) "Its own motor" else it.detail,
+                        ons.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), words.get(if (!motor && it == RumbleOn.Controller) R.string.controls_rumble_own_motor else it.detail),
                             it == setup.rumbleOn) }) { i -> edit { editor.set(player, setup.copy(rumbleOn = ons[i])) } }
                 }
-                focusedButton != null -> inputsInfo(focusedButton, setup, face, cn, xbox, ctlTitle, ctlHelp) { slot ->
+                focusedButton != null -> inputsInfo(words, focusedButton, setup, face, cn, xbox, ctlTitle, ctlHelp) { slot ->
                     popup = Popup.Remap(Target.Button(focusedButton, slot)) }
                 else -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp)
             }
             // A on a button row: Change (one button) beside the panel; on a narrow screen, the button's list.
             fun onButton(b: N64Button) { popup = if (panel.isWide) Popup.Remap(Target.Button(b)) else Popup.Inputs(b) }
             com.joeysretro.joey64.launcher.components.ListPanel(panel, ctlInfo, ctlHints, onHints, Modifier.weight(1f)) {
-                SectionLabel("Controller")
-                JoeyRow("Controller", Modifier.initialFocus(focused == "Controller"), value = deviceName(setup.device) + (if (stickless) " · no sticks" else "") + "  ›", sideways = true,
+                SectionLabel(stringResource(R.string.controls_section_controller))
+                JoeyRow(stringResource(R.string.controls_row_controller), Modifier.initialFocus(focused == "Controller"), value = deviceName(words, setup.device) + (if (stickless) stringResource(R.string.controls_no_sticks_suffix) else "") + "  ›", sideways = true,
                     onFocused = { if (it) focused = "Controller" }) { popup = Popup.Controller }
-                SectionLabel("Buttons")
+                SectionLabel(stringResource(R.string.controls_section_buttons))
                 for (b in N64Button.BUTTONS) BindingRow(b, b.label, setup, face, cn, xbox, off, b.name in changed, { focused = it }) { onButton(b) }
-                SectionLabel("D-pad and C buttons")
-                for ((key, label, dirs) in listOf(Triple(DPAD, "D-pad", N64Button.DPAD), Triple(CGROUP, "C buttons", N64Button.C))) {
+                SectionLabel(stringResource(R.string.controls_section_dpad_c))
+                for ((key, label, dirs) in listOf(Triple(DPAD, words.get(R.string.controls_group_dpad), N64Button.DPAD), Triple(CGROUP, words.get(R.string.controls_row_c_buttons), N64Button.C))) {
                     // The D-pad moves the stick: its row is greyed (approved stickless mockup 2026-11-13, screen 2).
                     val dpadIsStick = key == DPAD && setup.stick.usesDPad
                     val expanded = key in open && !dpadIsStick
                     val hold = setup.cHold?.takeIf { key == CGROUP }
                     val value = when {
-                        dpadIsStick -> "Moves the stick"
-                        hold != null && expanded -> "Hold " + InputNames.key(hold.code, null, xbox)
-                        hold != null -> holdSummary(setup, xbox)
-                        else -> InputNames.group(setup, dirs, cn) ?: "Split"
+                        dpadIsStick -> words.get(R.string.controls_dpad_moves_stick)
+                        hold != null && expanded -> words.get(R.string.controls_hold_key, InputNames.key(words, hold.code, null, xbox))
+                        hold != null -> holdSummary(words, setup, xbox)
+                        else -> InputNames.group(words, setup, dirs, cn) ?: words.get(R.string.controls_split)
                     }
                     JoeyRow(label, value = value + if (expanded) "  ∨" else "  ›", enabled = !off && !dpadIsStick, sideways = true,
                         dot = dirs.any { it.name in changed } || (key == CGROUP && "CHold" in changed),
                         onFocused = { if (it) focused = key }) { if (!dpadIsStick) open = if (expanded) open - key else open + key }
-                    if (expanded && key == CGROUP) JoeyRow("Hold for C buttons", Modifier.padding(start = 16.dp),
-                        value = (setup.cHold?.let { InputNames.key(it.code, null, xbox) } ?: "None") + "  ›", enabled = !off, sideways = true,
+                    if (expanded && key == CGROUP) JoeyRow(stringResource(R.string.controls_row_c_hold), Modifier.padding(start = 16.dp),
+                        value = (setup.cHold?.let { InputNames.key(words, it.code, null, xbox) } ?: stringResource(R.string.controls_none)) + "  ›", enabled = !off, sideways = true,
                         dot = "CHold" in changed, onFocused = { if (it) focused = "CHold" }) { if (!panel.enter()) popup = Popup.CHold }
-                    if (expanded) for (b in dirs) BindingRow(b, arrow(b) + " " + b.label, setup, face, cn, xbox, off, b.name in changed, { focused = it }, indent = true,
-                        prefix = hold?.let { InputNames.key(it.code, null, xbox) + " + " } ?: "") {
+                    if (expanded) for (b in dirs) BindingRow(b, arrow(b) + " " + dirLabel(words, b), setup, face, cn, xbox, off, b.name in changed, { focused = it }, indent = true,
+                        prefix = hold?.let { InputNames.key(words, it.code, null, xbox) + " + " } ?: "") {
                         onButton(b)
                     }
                 }
-                SectionLabel("Analog stick")
-                JoeyRow("Stick", value = setup.stick.label + "  ›", enabled = !off, sideways = true,
+                SectionLabel(stringResource(R.string.controls_section_stick))
+                JoeyRow(stringResource(R.string.controls_row_stick), value = stringResource(setup.stick.label) + "  ›", enabled = !off, sideways = true,
                     dot = "Stick" in changed,
                     onFocused = { if (it) focused = "Stick" }) { if (!panel.enter()) popup = Popup.Stick }
-                JoeyRow("Dead zone", Modifier.onPreviewKeyEvent { e ->
+                JoeyRow(stringResource(R.string.controls_row_dead_zone), Modifier.onPreviewKeyEvent { e ->
                     val n = e.nativeKeyEvent
                     val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
                     if (step == 0 || off || stickless) return@onPreviewKeyEvent false
@@ -528,26 +546,26 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                         edit { editor.set(player, setup.copy(deadZone = DEAD_ZONES[i.coerceIn(0, DEAD_ZONES.lastIndex)])) }
                     }
                     true
-                }, value = if (stickless) "No stick" else "◀ ${setup.deadZone}% ▶", enabled = !off && !stickless, sideways = true,
+                }, value = if (stickless) stringResource(R.string.controls_no_stick) else "◀ ${setup.deadZone}% ▶", enabled = !off && !stickless, sideways = true,
                     dot = "DeadZone" in changed,
                     onFocused = { if (it) focused = "DeadZone" })
-                JoeyRow("Stick feel", value = if (stickless) "No stick" else stickFeelValue(setup.feel) + "  ›", enabled = !off && !stickless, sideways = true,
+                JoeyRow(stringResource(R.string.controls_row_stick_feel), value = if (stickless) stringResource(R.string.controls_no_stick) else stickFeelValue(words, setup.feel) + "  ›", enabled = !off && !stickless, sideways = true,
                     dot = changed.any { it.startsWith("Feel.") },
                     onFocused = { if (it) focused = "StickFeel" }) { popup = Popup.StickFeel() }
-                SectionLabel("Pak")
-                JoeyRow("Pak", value = (if (setup.pak == Pak.Rumble && cpOnly) "Controller Pak · no rumble here"
-                        else pakValue(setup.pak, autoPak, setup)) + "  ›", enabled = !off, sideways = true,
+                SectionLabel(stringResource(R.string.controls_section_pak))
+                JoeyRow(stringResource(R.string.controls_row_pak), value = (if (setup.pak == Pak.Rumble && cpOnly) stringResource(R.string.paks_no_rumble_here)
+                        else pakValue(words, setup.pak, autoPak, setup)) + "  ›", enabled = !off, sideways = true,
                     dot = "Pak" in changed,
                     // A opens the pak popup at once, never the panel's column first (Joey 2026-11-17: the column, then a
                     // popup for the Transfer Pak, was two steps for one choice).
                     onFocused = { if (it) focused = "Pak" }) { popup = Popup.PakChoice }
                 // Greyed when the pak can't be a Rumble Pak (approved paks mockup 2026-11-08, screens 1 and 4a).
                 val rumble = !off && when (setup.pak) { Pak.Rumble -> !cpOnly; Pak.Auto -> autoPak == null || autoPak == Pak.Rumble; else -> false }
-                JoeyRow("Rumble on", value = setup.rumbleOn.label + "  ›", enabled = rumble, sideways = true,
+                JoeyRow(stringResource(R.string.controls_row_rumble_on), value = stringResource(setup.rumbleOn.label) + "  ›", enabled = rumble, sideways = true,
                     dot = "RumbleOn" in changed,
                     onFocused = { if (it) focused = "RumbleOn" }) { if (rumble && !panel.enter()) popup = Popup.RumbleOnChoice }
                 val strengthWorks = remember(setup.device, setup.rumbleOn, pads) { rumbleStrengthWorks(context, dev, setup) }
-                JoeyRow("Rumble strength", Modifier.onPreviewKeyEvent { e ->
+                JoeyRow(stringResource(R.string.controls_row_rumble_strength), Modifier.onPreviewKeyEvent { e ->
                     val n = e.nativeKeyEvent
                     val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
                     if (step == 0) return@onPreviewKeyEvent false
@@ -556,23 +574,23 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                         edit { editor.set(player, setup.copy(rumbleStrength = STRENGTHS[i.coerceIn(0, STRENGTHS.lastIndex)])) }
                     }
                     true
-                }, value = if (strengthWorks) "◀ ${setup.rumbleStrength}% ▶" else "Full only", enabled = rumble, sideways = true,
+                }, value = if (strengthWorks) "◀ ${setup.rumbleStrength}% ▶" else stringResource(R.string.controls_full_only), enabled = rumble, sideways = true,
                     dot = "RumbleStrength" in changed,
                     onFocused = { if (it) focused = "RumbleStrength" })
-                SectionLabel("Extras")
-                JoeyRow("Tap to hold", value = com.joeysretro.joey64.controls.latchLabel(setup.latch) + "  ›", enabled = !off, sideways = true,
+                SectionLabel(stringResource(R.string.controls_section_extras))
+                JoeyRow(stringResource(R.string.controls_row_tap), value = com.joeysretro.joey64.controls.latchLabel(words, setup.latch) + "  ›", enabled = !off, sideways = true,
                     dot = "Tap" in changed, onFocused = { if (it) focused = "Tap" }) { popup = Popup.Tap }
-                JoeyRow("Turbo", value = com.joeysretro.joey64.controls.turboLabel(setup.turbo) + "  ›", enabled = !off, sideways = true,
+                JoeyRow(stringResource(R.string.controls_row_turbo), value = com.joeysretro.joey64.controls.turboLabel(words, setup.turbo) + "  ›", enabled = !off, sideways = true,
                     dot = "Turbo" in changed, onFocused = { if (it) focused = "Turbo" }) { popup = Popup.Turbo }
-                JoeyRow("Macros", value = macrosValue(setup.macros.size) + "  ›", enabled = !off, sideways = true,
+                JoeyRow(stringResource(R.string.controls_row_macros), value = macrosValue(words, setup.macros.size) + "  ›", enabled = !off, sideways = true,
                     dot = "Macros" in changed, onFocused = { if (it) focused = "Macros" }) { popup = Popup.Macros }
             }
         }
         }
         }
     loaded?.let { name ->
-        com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_circle_check, "Profiles", "$name loaded",
-            "Player ${player + 1}, ${targetTitle ?: "Global"}", Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp))
+        com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_circle_check, stringResource(R.string.controls_chip_profiles), stringResource(R.string.controls_profile_loaded, name),
+            stringResource(R.string.controls_profile_loaded_where, player + 1, targetTitle ?: stringResource(R.string.settings_global)), Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp))
     }
     }
 
@@ -580,19 +598,19 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     val close = { popup = null }
     when (val p = popup) {
         null -> {}
-        Popup.ResetConnecting -> ResetTabPopup("Reset Connecting?", "When a controller connects and Built-in controls go back to " +
-            "Ask every time and Move to the next free player. Players keep their controllers.", "Keep my settings", "Reset to defaults", close) {
+        Popup.ResetConnecting -> ResetTabPopup(words.get(R.string.connecting_reset_title), words.get(R.string.connecting_reset_text),
+            words.get(R.string.settings_reset_keep_mine), words.get(R.string.settings_reset_to_defaults), close) {
             store.saveConnecting(com.joeysretro.joey64.controls.ConnectSettings()); connectVer++; close() }
         Popup.Controller -> ControllerPopup(player, shown.players.map { it.device }, pads, close) { choice, d ->
             edit { editor.setDevice(player, choice, PadDevices.autoSetup(d, choice, keep = setup)) }
             close()
         }
-        Popup.AutoConfirm -> AutoMapConfirm(player, deviceName(setup.device), dev, close) {
+        Popup.AutoConfirm -> AutoMapConfirm(player, deviceName(words, setup.device), dev, close) {
             val layouts = dev?.let { PadDevices.layouts(it) }.orEmpty()
             if (layouts.size > 1) popup = Popup.OnePress(layouts)
             else { edit { editor.autoMap(player, PadDevices.autoSetup(dev, setup.device)) }; close() }
         }
-        is Popup.OnePress -> OnePressPopup(deviceName(setup.device)) { code ->
+        is Popup.OnePress -> OnePressPopup(deviceName(words, setup.device)) { code ->
             val layout = code?.let { AutoMap.pickByPress(p.layouts, it) }
             val mapped = if (layout != null) AutoMap.fromLayout(setup.device, layout, face ?: AutoMap.FaceCodes.POSITION)
                 else AutoMap.byPosition(setup.device, PadDevices.face(dev))
@@ -623,39 +641,39 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         is Popup.FastForward -> FastForwardPopup(editor, version, p.row, close, editor.shown.players[0],
             onButton = { popup = Popup.Remap(Target.Hotkey(HotkeyAction.FastForward), Popup.FastForward("button")) },
             onMode = { popup = Popup.FfMode }) { h -> edit { editor.setHotkeys(h) } }
-        Popup.FfMode -> ChoicePopup("Mode", null,
-            FastForwardMode.entries.map { Choice(it.label, it.detail, it == editor.hotkeys.ffMode, experimental = it.experimental) }, { popup = Popup.FastForward("mode") }) { i ->
+        Popup.FfMode -> ChoicePopup(words.get(R.string.hotkeys_mode), null,
+            FastForwardMode.entries.map { Choice(words.get(it.label), words.get(it.detail), it == editor.hotkeys.ffMode, experimental = it.experimental) }, { popup = Popup.FastForward("mode") }) { i ->
             edit { editor.setHotkeys(editor.hotkeys.copy(ffMode = FastForwardMode.entries[i])) }; popup = Popup.FastForward("mode")
         }
         is Popup.SlowMotion -> SlowMotionPopup(editor, version, p.row, close, editor.shown.players[0],
             onButton = { popup = Popup.Remap(Target.Hotkey(HotkeyAction.SlowMotion), Popup.SlowMotion("button")) },
             onMode = { popup = Popup.SlowModeChoice }) { h -> edit { editor.setHotkeys(h) } }
-        Popup.SlowModeChoice -> ChoicePopup("Mode", null,
-            SlowMode.entries.map { Choice(it.label, it.detail, it == editor.hotkeys.slowMode) }, { popup = Popup.SlowMotion("mode") }) { i ->
+        Popup.SlowModeChoice -> ChoicePopup(words.get(R.string.hotkeys_mode), null,
+            SlowMode.entries.map { Choice(words.get(it.label), words.get(it.detail), it == editor.hotkeys.slowMode) }, { popup = Popup.SlowMotion("mode") }) { i ->
             edit { editor.setHotkeys(editor.hotkeys.copy(slowMode = SlowMode.entries[i])) }; popup = Popup.SlowMotion("mode")
         }
         is Popup.Rewind -> RewindPopup(editor, version, p.row, close, editor.shown.players[0],
             onButton = { popup = Popup.Remap(Target.Hotkey(HotkeyAction.Rewind), Popup.Rewind("button")) },
             onBack = { popup = Popup.RewindBack }, onSteps = { popup = Popup.RewindSteps }) { h -> edit { editor.setHotkeys(h) } }
-        Popup.RewindBack -> ChoicePopup("How far back", "Longer takes more memory.",
-            Hotkeys.REWIND_SECONDS.map { s -> Choice(Hotkeys.rewindSecondsLabel(s), "About ${Hotkeys.rewindMb(s, editor.hotkeys.rewindEvery)} MB of memory",
+        Popup.RewindBack -> ChoicePopup(words.get(R.string.hotkeys_how_far_back), words.get(R.string.hotkeys_how_far_back_sub),
+            Hotkeys.REWIND_SECONDS.map { s -> Choice(Hotkeys.rewindSecondsLabel(words, s), words.get(R.string.hotkeys_about_mb_memory, Hotkeys.rewindMb(s, editor.hotkeys.rewindEvery)),
                 s == editor.hotkeys.rewindSeconds) }, { popup = Popup.Rewind("back") }) { i ->
             edit { editor.setHotkeys(editor.hotkeys.copy(rewindSeconds = Hotkeys.REWIND_SECONDS[i])) }; popup = Popup.Rewind("back")
         }
-        Popup.RewindSteps -> ChoicePopup("Steps", "How often a moment is kept. More often goes back more smoothly and takes more memory.",
-            Hotkeys.REWIND_STEPS.map { n -> Choice(Hotkeys.rewindEveryLabel(n), "About ${Hotkeys.rewindMb(editor.hotkeys.rewindSeconds, n)} MB for ${Hotkeys.rewindSecondsLabel(editor.hotkeys.rewindSeconds)}",
+        Popup.RewindSteps -> ChoicePopup(words.get(R.string.hotkeys_steps), words.get(R.string.hotkeys_steps_sub),
+            Hotkeys.REWIND_STEPS.map { n -> Choice(Hotkeys.rewindEveryLabel(words, n), words.get(R.string.hotkeys_about_mb_for, Hotkeys.rewindMb(editor.hotkeys.rewindSeconds, n), Hotkeys.rewindSecondsLabel(words, editor.hotkeys.rewindSeconds)),
                 n == editor.hotkeys.rewindEvery) }, { popup = Popup.Rewind("steps") }) { i ->
             edit { editor.setHotkeys(editor.hotkeys.copy(rewindEvery = Hotkeys.REWIND_STEPS[i])) }; popup = Popup.Rewind("steps")
         }
         is Popup.QuitGame -> QuitGamePopup(editor, version, p.row, close, editor.shown.players[0],
             onButton = { popup = Popup.Remap(Target.Hotkey(HotkeyAction.Quit), Popup.QuitGame("button")) },
             onQuitTo = { popup = Popup.QuitTo }) { h -> edit { editor.setHotkeys(h) } }
-        Popup.QuitTo -> ChoicePopup("Quit to", null,
-            QuitTo.entries.map { Choice(it.label, it.detail, it == editor.hotkeys.quitTo) }, { popup = Popup.QuitGame("to") }) { i ->
+        Popup.QuitTo -> ChoicePopup(words.get(R.string.hotkeys_quit_to), null,
+            QuitTo.entries.map { Choice(words.get(it.label), words.get(it.detail), it == editor.hotkeys.quitTo) }, { popup = Popup.QuitGame("to") }) { i ->
             edit { editor.setHotkeys(editor.hotkeys.copy(quitTo = QuitTo.entries[i])) }; popup = Popup.QuitGame("to")
         }
-        Popup.Stick -> ChoicePopup("Player ${player + 1} stick", "What moves the N64 stick.",
-            StickSource.entries.map { Choice(it.label, it.detail, it == setup.stick) }, close) { i ->
+        Popup.Stick -> ChoicePopup(words.get(R.string.controls_stick_title, player + 1), words.get(R.string.controls_stick_help),
+            StickSource.entries.map { Choice(words.get(it.label), it.detail?.let { d -> words.get(d) }, it == setup.stick) }, close) { i ->
             edit { editor.set(player, setup.copy(stick = StickSource.entries[i])) }; close()
         }
         is Popup.StickFeel -> StickFeelPopup(player, setup, changed, if (target == null) null else editor.all.players[player].feel, p.row, close,
@@ -663,17 +681,17 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             onReset = { row -> edit { editor.resetRow(player, row) } },
             onChoice = { row -> popup = Popup.FeelChoice(row) })
         is Popup.FeelChoice -> {
-            val choices = feelChoices(setup.feel, p.row)
-            ChoicePopup(feelLabel(p.row), null, choices.map { it.first }, { popup = Popup.StickFeel(p.row) }) { i ->
+            val choices = feelChoices(words, setup.feel, p.row)
+            ChoicePopup(feelLabel(words, p.row), null, choices.map { it.first }, { popup = Popup.StickFeel(p.row) }) { i ->
                 edit { editor.set(player, setup.copy(feel = choices[i].second)) }; popup = Popup.StickFeel(p.row)
             }
         }
-        Popup.PakChoice -> ChoicePopup("Player ${player + 1} pak", "What's in the back of the controller.",
+        Popup.PakChoice -> ChoicePopup(words.get(R.string.controls_pak_title, player + 1), words.get(R.string.paks_choice_sub),
             Pak.entries.map {
                 // Transfer Pak is set for one game: each game needs its own Game Boy game (screen 2).
                 val oneGame = it == Pak.Transfer && target == null
                 val noRumble = it == Pak.Rumble && cpOnly
-                Choice(pakValue(it, autoPak), if (oneGame) "For one game: pick it in the chip." else if (noRumble) NO_RUMBLE else pakDetail(it),
+                Choice(pakValue(words, it, autoPak), if (oneGame) words.get(R.string.paks_one_game) else if (noRumble) words.get(NO_RUMBLE) else pakDetail(words, it),
                     it == setup.pak, enabled = !oneGame && !noRumble)
             }, close) { i ->
             val pak = Pak.entries[i]
@@ -685,8 +703,8 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             // A TV has no motor of its own: no This device (Android TV mockup 2026-11-09, screen 7).
             val motor = com.joeysretro.joey64.launcher.layout.Tv.hasVibrator(context)
             val ons = if (motor) RumbleOn.entries else RumbleOn.entries.filter { it != RumbleOn.Device }
-            ChoicePopup("Player ${player + 1} rumble", "Where the Rumble Pak's shaking goes.",
-                ons.map { Choice(it.label, if (!motor && it == RumbleOn.Controller) "Its own motor" else it.detail, it == setup.rumbleOn) }, close) { i ->
+            ChoicePopup(words.get(R.string.controls_rumble_title, player + 1), words.get(R.string.controls_rumble_help),
+                ons.map { Choice(words.get(it.label), words.get(if (!motor && it == RumbleOn.Controller) R.string.controls_rumble_own_motor else it.detail), it == setup.rumbleOn) }, close) { i ->
                 edit { editor.set(player, setup.copy(rumbleOn = ons[i])) }; close()
             }
         }
@@ -701,65 +719,67 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             edit { editor.set(player, setup.copy(gbSave = save)) }; popup = Popup.TransferSetup("save")
         }
         is Popup.GbFolders -> GameBoyFoldersPopup { popup = if (p.games) Popup.GbGame else Popup.GbSave }
-        Popup.Games -> GamesForPopup("Controls for", "A game's own controls are used instead of global when it starts.", target,
-            gamesWithOwn = { editor.gamesWithOwn() }, changeCount = { editor.changeCount(it) }, what = "controls",
+        Popup.Games -> GamesForPopup(words.get(R.string.controls_games_for_title), words.get(R.string.controls_games_for_sub), target,
+            gamesWithOwn = { editor.gamesWithOwn() }, changeCount = { editor.changeCount(it) }, what = words.get(R.string.controls_games_for_what),
             onDismiss = close, onPick = { save, title -> target = save; targetTitle = title; close() },
             onPickGame = { popup = Popup.PickGame }, onRemoved = { save -> edit { editor.removeGame(save) } })
-        Popup.PickGame -> PickGamePopup("Its controls start as a copy of global.", { popup = Popup.Games }) { save, title -> target = save; targetTitle = title; close() }
-        Popup.Diagram -> JoeyDialog(onDismiss = close, hints = listOf(Hint("B", "Close")), width = 760.dp) {
-            ControllerDiagram(player, deviceName(setup.device), setup, face, cn, xbox)
+        Popup.PickGame -> PickGamePopup(words.get(R.string.controls_pick_game_sub), { popup = Popup.Games }) { save, title -> target = save; targetTitle = title; close() }
+        Popup.Diagram -> JoeyDialog(onDismiss = close, hints = listOf(Hint("B", words.get(R.string.hint_close))), width = 760.dp) {
+            ControllerDiagram(player, deviceName(words, setup.device), setup, face, cn, xbox)
         }
-        Popup.CHold -> ChoicePopup("Hold for C buttons", "Hold it, then the face buttons press the C buttons.", holdChoices(setup, xbox), close) { i ->
+        Popup.CHold -> ChoicePopup(words.get(R.string.controls_row_c_hold), words.get(R.string.controls_c_hold_sub), holdChoices(words, setup, xbox), close) { i ->
             if (i == HOLD_PRESS) popup = Popup.Remap(Target.CHold) else { edit { editor.set(player, withHold(setup, HOLD_KEYS[i], face)) }; close() }
         }
         Popup.Tap -> TapToHoldPopup(player, setup.latch, { l -> edit { editor.set(player, setup.copy(latch = l)) } }, close)
         Popup.Turbo -> TurboPopup(player, setup.turbo, setup.turboSpeed, setup.latch,
             { t, s -> edit { editor.set(player, setup.copy(turbo = t, turboSpeed = s)) } }, close)
         Popup.Macros -> MacrosPopup(player, setup.macros, editor.hotkeys, { m -> setMacros(player, setup, m) }, close)
-        Popup.Profiles -> ProfilesPopup(player, deviceName(setup.device), targetTitle ?: target, editor, version,
+        Popup.Profiles -> ProfilesPopup(player, deviceName(words, setup.device), targetTitle ?: target, editor, version,
             onChanged = { version++ }, onLoaded = { name -> loaded = name; close() }, onDismiss = close)
         is Popup.TouchChoice -> when (p.row) {
-            com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW -> ChoicePopup("Show touch controls", null,
-                com.joeysretro.joey64.touch.TouchShow.entries.map { Choice(it.label, it.detail, it == touchNow.show) }, close) { i ->
+            com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW -> ChoicePopup(words.get(R.string.controls_touch_show_title), null,
+                com.joeysretro.joey64.touch.TouchShow.entries.map { Choice(words.get(it.label), words.get(it.detail), it == touchNow.show) }, close) { i ->
                 setTouch(touchNow.copy(show = com.joeysretro.joey64.touch.TouchShow.entries[i])); close() }
-            com.joeysretro.joey64.touch.TouchSettings.ROW_HIDE -> ChoicePopup("Hide when not touched", "Touch the screen to bring them back.",
-                com.joeysretro.joey64.touch.TouchSettings.HIDE_STEPS.map { Choice(com.joeysretro.joey64.touch.TouchSettings.hideLabel(it), null, it == touchNow.hideAfter) }, close) { i ->
+            com.joeysretro.joey64.touch.TouchSettings.ROW_HIDE -> ChoicePopup(words.get(R.string.controls_touch_hide_title), words.get(R.string.controls_touch_hide_sub),
+                com.joeysretro.joey64.touch.TouchSettings.HIDE_STEPS.map { Choice(com.joeysretro.joey64.touch.TouchSettings.hideLabel(words, it), null, it == touchNow.hideAfter) }, close) { i ->
                 setTouch(touchNow.copy(hideAfter = com.joeysretro.joey64.touch.TouchSettings.HIDE_STEPS[i])); close() }
-            else -> ChoicePopup("Stick", "How the on-screen stick follows your thumb.",
-                com.joeysretro.joey64.touch.TouchStick.entries.map { Choice(it.label, it.detail, it == touchNow.stick) }, close) { i ->
+            else -> ChoicePopup(words.get(R.string.controls_row_stick), words.get(R.string.controls_touch_stick_sub),
+                com.joeysretro.joey64.touch.TouchStick.entries.map { Choice(words.get(it.label), words.get(it.detail), it == touchNow.stick) }, close) { i ->
                 setTouch(touchNow.copy(stick = com.joeysretro.joey64.touch.TouchStick.entries[i])); close() }
         }
-        Popup.TouchResetLayouts -> ResetTabPopup("Reset layouts?",
-            "Landscape and portrait go back to " + (if (target == null) "the layouts Joey64 starts with." else "the global layouts."),
-            "Keep my layouts", "Reset layouts", close) {
+        Popup.TouchResetLayouts -> ResetTabPopup(words.get(R.string.controls_touch_reset_layouts_title),
+            words.get(if (target == null) R.string.controls_touch_reset_layouts_text_all else R.string.controls_touch_reset_layouts_text_game),
+            words.get(R.string.controls_touch_keep_layouts), words.get(R.string.controls_touch_reset_layouts), close) {
             setTouch(touchNow.copy(landscape = touchBase.landscape, portrait = touchBase.portrait)); close()
         }
         Popup.TouchResetPage -> {
             val g = targetTitle ?: target
-            if (target == null) ResetTabPopup("Reset touch controls?", "Every row on this page and both layouts go back to their defaults. " +
-                "Tap to hold and Macros stay: they're Player 1's Controls rows.", "Keep my settings", "Reset to defaults", close) {
+            if (target == null) ResetTabPopup(words.get(R.string.controls_touch_reset_title), words.get(R.string.controls_touch_reset_text),
+                words.get(R.string.settings_reset_keep_mine), words.get(R.string.settings_reset_to_defaults), close) {
                 setTouch(com.joeysretro.joey64.touch.TouchSettings()); JLog.i(TAG, "reset page: touch controls, All games"); close()
-            } else if (touchNow.changedFrom(touchBase).isEmpty()) NothingToResetPopup("$g uses global touch controls", "It has none of its own.", close)
-            else ResetTabPopup("Use global for touch controls?", "$g's own touch controls go, and it uses global again.",
-                "Keep its settings", "Use global", close) {
+            } else if (touchNow.changedFrom(touchBase).isEmpty()) NothingToResetPopup(words.get(R.string.controls_touch_nothing_title, g ?: ""),
+                words.get(R.string.controls_touch_nothing_text), close)
+            else ResetTabPopup(words.get(R.string.controls_touch_use_global_title), words.get(R.string.controls_touch_use_global_text, g ?: ""),
+                words.get(R.string.settings_reset_keep_its), words.get(R.string.settings_reset_use_global), close) {
                 touchStore.removeGame(target!!); touchVer++; JLog.i(TAG, "reset page: touch controls, a game"); close()
             }
         }
-        Popup.TouchGames -> GamesForPopup("Touch controls for", "A game's own touch controls are used instead of global when it starts.", target,
-            gamesWithOwn = { touchStore.gamesWithOwn() }, changeCount = { touchStore.changeCount(it) }, what = "touch controls",
+        Popup.TouchGames -> GamesForPopup(words.get(R.string.controls_touch_games_for_title), words.get(R.string.controls_touch_games_for_sub), target,
+            gamesWithOwn = { touchStore.gamesWithOwn() }, changeCount = { touchStore.changeCount(it) }, what = words.get(R.string.controls_touch_games_for_what),
             onDismiss = close, onPick = { save, title -> target = save; targetTitle = title; close() },
             onPickGame = { popup = Popup.TouchPickGame }, onRemoved = { save -> touchStore.removeGame(save); touchVer++ })
-        Popup.TouchPickGame -> PickGamePopup("Its touch controls start as a copy of global.", { popup = Popup.TouchGames }) { save, title ->
+        Popup.TouchPickGame -> PickGamePopup(words.get(R.string.controls_touch_pick_game_sub), { popup = Popup.TouchGames }) { save, title ->
             target = save; targetTitle = title; close() }
         Popup.ResetPlayer -> {
-            val who = "Player ${player + 1}"
-            val g = targetTitle ?: target
-            if (target == null) ResetTabPopup("Reset $who?", "$who's buttons, stick, dead zone, stick feel and pak go back to what Auto map gives " +
-                "${deviceName(setup.device)}. The controller and the hotkeys stay.", "Keep my settings", "Reset to defaults", close) {
+            val who = words.get(R.string.controls_player_n, player + 1)
+            val g = targetTitle ?: target ?: ""
+            if (target == null) ResetTabPopup(words.get(R.string.controls_reset_player_title, who), words.get(R.string.controls_reset_player_text, who, deviceName(words, setup.device)),
+                words.get(R.string.settings_reset_keep_mine), words.get(R.string.settings_reset_to_defaults), close) {
                 edit { editor.resetPlayer(player) }; JLog.i(TAG, "reset tab: player ${player + 1}, All games"); close()
-            } else if (changed.isEmpty()) NothingToResetPopup("$who uses global controls", "$g has none of its own for $who.", close)
-            else ResetTabPopup("Use global for $who?", "${changesGo(com.joeysretro.joey64.launcher.text.rememberWords(), changed.size, "for $who in $g")}, and $who uses global controls again.",
-                "Keep its settings", "Use global", close) {
+            } else if (changed.isEmpty()) NothingToResetPopup(words.get(R.string.controls_player_nothing_title, who), words.get(R.string.controls_player_nothing_text, g, who), close)
+            else ResetTabPopup(words.get(R.string.controls_player_use_global_title, who),
+                words.get(R.string.controls_player_use_global_text, changesGo(words, changed.size, words.get(R.string.controls_where_player_game, who, g)), who),
+                words.get(R.string.settings_reset_keep_its), words.get(R.string.settings_reset_use_global), close) {
                 edit { editor.resetPlayer(player) }; JLog.i(TAG, "reset tab: player ${player + 1}, a game"); close()
             }
         }
@@ -788,42 +808,41 @@ private const val TAG = "Joey64Controls"
 private val EXTRA_ROWS = setOf("Tap", "Turbo", "Macros")
 
 /** The Macros row's value: "None", "1 macro", "2 macros". */
-private fun macrosValue(n: Int) = when (n) { 0 -> "None"; 1 -> "1 macro"; else -> "$n macros" }
+private fun macrosValue(words: Words, n: Int) = if (n == 0) words.get(R.string.controls_none) else words.plural(R.plurals.controls_macros_count, n, n)
 
 /** The player page's panel title and help for the focused row (approved list + panel, 2026-11-11). */
-private fun controlsRowHelp(row: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, off: Boolean, stickless: Boolean = false,
-                            wide: Boolean = true, xLine: String = "X clears it."): Pair<String, String> {
-    if (off) return "No controller" to "This player has no controller. Pick one in Controller to set their buttons."
+private fun controlsRowHelp(words: Words, row: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, off: Boolean, stickless: Boolean = false,
+                            wide: Boolean = true, xLine: String = words.get(R.string.controls_x_clears)): Pair<String, String> {
+    fun t(id: Int) = words.get(id)
+    if (off) return t(R.string.controls_help_off_title) to t(R.string.controls_help_off)
     N64Button.entries.firstOrNull { it.name == row }?.let { b ->
         // Titled as the popups are, "C up" / "D-pad up", not the row's bare "Up" (5g, Joey 2026-11-28).
-        return buttonName(b) to "What presses the N64's ${buttonName(b)}: ${InputNames.list(setup.inputs(b), face, cn, xbox)}. " +
-            if (wide) "A changes it to one button, ▶ adds more, $xLine" else "A opens the list, $xLine"
+        return buttonName(words, b) to words.get(R.string.controls_help_button, buttonName(words, b), InputNames.list(words, setup.inputs(b), face, cn, xbox),
+            words.get(if (wide) R.string.controls_help_button_wide else R.string.controls_help_button_narrow, xLine))
     }
-    val hold = setup.cHold?.let { InputNames.key(it.code, null, xbox) }
+    val hold = setup.cHold?.let { InputNames.key(words, it.code, null, xbox) }
     return when (row) {
-        "Controller" -> "Controller" to (if (stickless && setup.device == DeviceChoice.BuiltIn)
-            "Built in. This device has no sticks, so the D-pad moves the N64 stick" + (hold?.let { " and $it held gives the C buttons." } ?: ".")
-            else "Which controller this player uses: the built-in controls, a pad, or None.")
-        DPAD -> "D-pad" to (if (setup.stick.usesDPad) "The D-pad moves the N64 stick (Stick), so it doesn't press the N64 D-pad."
-            else "The N64 D-pad's four directions. A shows them one by one.")
-        CGROUP -> "C buttons" to (if (hold != null) "Hold $hold, then the four face buttons are the C buttons, each in its own place. A opens them."
-            else "The N64's four C buttons. A shows them one by one.")
-        "CHold" -> "Hold for C buttons" to "While this button is held, the buttons below press the C buttons instead of their own; a button used only for C buttons presses them without it too. None: each C button has a button of its own."
-        "Stick" -> "Stick" to "What moves the N64 stick."
-        "DeadZone" -> "Dead zone" to (if (stickless) "This device has no stick." else "How far the stick moves before the game sees it. Raise it if the game moves on its own.")
-        "StickFeel" -> "Stick feel" to (if (stickless) "This device has no stick." else "Range, response curve, octagon gate, invert and more. A opens them, with a live preview.")
-        "Pak" -> "Pak" to "What's in the back of the controller: Auto picks the Rumble Pak for games that use it, the Transfer Pak for Pokémon Stadium, else the Controller Pak."
-        "RumbleOn" -> "Rumble on" to "Where the Rumble Pak's shaking goes."
-        "RumbleStrength" -> "Rumble strength" to "How hard it shakes. Some motors only have full strength."
-        "Tap" -> "Tap to hold" to "Ticked buttons stay held after a tap until the next tap."
-        "Turbo" -> "Turbo" to "Ticked buttons press again and again while held."
-        "Macros" -> "Macros" to "One button plays a list of presses. Up to 8 a player."
-        "tabs" -> "Players" to TABS_HELP
-        "chipGame" -> "Global or one game" to "Controls for every game, or for one game only."
-        "chipAuto" -> "Auto map" to "Sets this player's buttons from the controller's known layout."
-        "chipView" -> "View controller" to "A picture of the controller with what each button does."
-        "chipProfiles" -> "Profiles" to "Save this player's buttons under a name, or load a saved one."
-        "chipTouch" -> "Touch controls" to "Player 1's buttons on the screen."
+        "Controller" -> t(R.string.controls_row_controller) to (if (stickless && setup.device == DeviceChoice.BuiltIn)
+            (hold?.let { words.get(R.string.controls_help_controller_stickless_hold, it) } ?: t(R.string.controls_help_controller_stickless))
+            else t(R.string.controls_help_controller))
+        DPAD -> t(R.string.controls_group_dpad) to t(if (setup.stick.usesDPad) R.string.controls_help_dpad_stick else R.string.controls_help_dpad)
+        CGROUP -> t(R.string.controls_row_c_buttons) to (if (hold != null) words.get(R.string.controls_help_c_hold, hold) else t(R.string.controls_help_c))
+        "CHold" -> t(R.string.controls_row_c_hold) to t(R.string.controls_help_c_hold_row)
+        "Stick" -> t(R.string.controls_row_stick) to t(R.string.controls_stick_help)
+        "DeadZone" -> t(R.string.controls_row_dead_zone) to t(if (stickless) R.string.controls_help_no_stick else R.string.controls_help_dead_zone)
+        "StickFeel" -> t(R.string.controls_row_stick_feel) to t(if (stickless) R.string.controls_help_no_stick else R.string.controls_help_stick_feel)
+        "Pak" -> t(R.string.controls_row_pak) to t(R.string.controls_help_pak)
+        "RumbleOn" -> t(R.string.controls_row_rumble_on) to t(R.string.controls_rumble_help)
+        "RumbleStrength" -> t(R.string.controls_row_rumble_strength) to t(R.string.controls_help_rumble_strength)
+        "Tap" -> t(R.string.controls_row_tap) to t(R.string.controls_help_tap)
+        "Turbo" -> t(R.string.controls_row_turbo) to t(R.string.controls_help_turbo)
+        "Macros" -> t(R.string.controls_row_macros) to t(R.string.controls_help_macros)
+        "tabs" -> t(R.string.controls_players) to t(TABS_HELP)
+        "chipGame" -> t(R.string.controls_chip_game_title) to t(R.string.controls_help_chip_game)
+        "chipAuto" -> t(R.string.controls_chip_auto_map) to t(R.string.controls_help_chip_auto)
+        "chipView" -> t(R.string.controls_chip_view) to t(R.string.controls_help_chip_view)
+        "chipProfiles" -> t(R.string.controls_chip_profiles) to t(R.string.controls_help_chip_profiles)
+        "chipTouch" -> t(R.string.controls_chip_touch) to t(R.string.controls_help_chip_touch)
         else -> "" to ""
     }
 }
@@ -831,7 +850,7 @@ private fun controlsRowHelp(row: String, setup: PlayerSetup, face: AutoMap.FaceC
 @Composable
 private fun BindingRow(b: N64Button, label: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, off: Boolean, changed: Boolean,
                       onFocused: (String) -> Unit, indent: Boolean = false, prefix: String = "", onClick: () -> Unit) {
-    JoeyRow(label, Modifier.padding(start = if (indent) 16.dp else 0.dp), value = prefix + InputNames.list(setup.inputs(b), face, cn, xbox),
+    JoeyRow(label, Modifier.padding(start = if (indent) 16.dp else 0.dp), value = prefix + InputNames.list(rememberWords(), setup.inputs(b), face, cn, xbox),
         enabled = !off, sideways = true, dot = changed,
         onFocused = { if (it) onFocused(b.name) }, onClick = onClick)
 }
@@ -840,19 +859,20 @@ private fun BindingRow(b: N64Button, label: String, setup: PlayerSetup, face: Au
  * A button row's panel (approved multimap mockup A1/A2): what presses it, each one A to change and X to remove, then
  * Add a button (greyed at [PlayerSetup.MAX_INPUTS]). ▶ goes in, landing on Add a button.
  */
-private fun inputsInfo(b: N64Button, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, title: String, help: String,
+private fun inputsInfo(words: Words, b: N64Button, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, title: String, help: String,
                        onSlot: (Int) -> Unit): com.joeysretro.joey64.launcher.components.PanelInfo {
     val ins = setup.inputs(b)
     val full = ins.size >= PlayerSetup.MAX_INPUTS
-    val head = "Presses the N64's ${buttonName(b)}"
-    val choices = ins.mapIndexed { i, x -> com.joeysretro.joey64.launcher.components.PanelChoice(InputNames.of(x, face, cn, xbox), section = if (i == 0) head else null) } +
-        com.joeysretro.joey64.launcher.components.PanelChoice("+ Add a button",
-            if (full) "Up to ${PlayerSetup.MAX_INPUTS} on one button" else "Another button that presses ${buttonName(b)} too",
+    val head = words.get(R.string.controls_presses_head, buttonName(words, b))
+    val choices = ins.mapIndexed { i, x -> com.joeysretro.joey64.launcher.components.PanelChoice(InputNames.of(words, x, face, cn, xbox), section = if (i == 0) head else null) } +
+        com.joeysretro.joey64.launcher.components.PanelChoice(words.get(R.string.controls_add_button),
+            if (full) words.get(R.string.controls_add_full, PlayerSetup.MAX_INPUTS) else words.get(R.string.controls_add_detail, buttonName(words, b)),
             enabled = !full, section = if (ins.isEmpty()) head else null)
-    return com.joeysretro.joey64.launcher.components.PanelInfo(title, help, choices, enterLabel = "Add more", landAt = ins.size,
+    return com.joeysretro.joey64.launcher.components.PanelInfo(title, help, choices, enterLabel = words.get(R.string.controls_add_more), landAt = ins.size,
         insideHints = { i ->
-            if (i in ins.indices) listOfNotNull(Hint("A", "Change"), if (ins.size > 1) Hint("X", "Remove") else null, Hint("◀", "Back"))
-            else listOf(Hint("A", "Add"), Hint("◀", "Back"))
+            if (i in ins.indices) listOfNotNull(Hint("A", words.get(R.string.hint_change)), if (ins.size > 1) Hint("X", words.get(R.string.hint_remove)) else null,
+                Hint("◀", words.get(R.string.hint_back)))
+            else listOf(Hint("A", words.get(R.string.controls_hint_add)), Hint("◀", words.get(R.string.hint_back)))
         }) { i -> onSlot(if (i in ins.indices) i else ADD) }
 }
 
@@ -862,18 +882,20 @@ private fun InputsPopup(b: N64Button, setup: PlayerSetup, face: AutoMap.FaceCode
                         onRemove: (Int) -> Unit) {
     val ins = setup.inputs(b)
     val full = ins.size >= PlayerSetup.MAX_INPUTS
+    val words = rememberWords()
     var focused by remember { mutableIntStateOf(-1) }
     JoeyDialog(onDismiss = onDismiss, width = 460.dp,
-        hints = if (focused in ins.indices) listOfNotNull(Hint("A", "Change"), if (ins.size > 1) Hint("X", "Remove") else null, Hint("B", "Back"))
-            else listOf(Hint("A", "Add"), Hint("B", "Back")),
+        hints = if (focused in ins.indices) listOfNotNull(Hint("A", words.get(R.string.hint_change)), if (ins.size > 1) Hint("X", words.get(R.string.hint_remove)) else null,
+                Hint("B", words.get(R.string.hint_back)))
+            else listOf(Hint("A", words.get(R.string.controls_hint_add)), Hint("B", words.get(R.string.hint_back))),
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_X && focused in ins.indices && ins.size > 1) onRemove(focused) }) {
         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-            PopupTitle(buttonName(b), "What presses the N64's ${buttonName(b)}")
+            PopupTitle(buttonName(words, b), words.get(R.string.controls_what_presses, buttonName(words, b)))
             ins.forEachIndexed { i, x ->
-                JoeyRow(InputNames.of(x, face, cn, xbox), Modifier.initialFocus(full && i == 0), onFocused = { if (it) focused = i }) { onPick(i) }
+                JoeyRow(InputNames.of(words, x, face, cn, xbox), Modifier.initialFocus(full && i == 0), onFocused = { if (it) focused = i }) { onPick(i) }
             }
-            JoeyRow("+ Add a button", Modifier.initialFocus(!full), enabled = !full,
-                detail = if (full) "Up to ${PlayerSetup.MAX_INPUTS} on one button" else "Another button that presses ${buttonName(b)} too",
+            JoeyRow(words.get(R.string.controls_add_button), Modifier.initialFocus(!full), enabled = !full,
+                detail = if (full) words.get(R.string.controls_add_full, PlayerSetup.MAX_INPUTS) else words.get(R.string.controls_add_detail, buttonName(words, b)),
                 onFocused = { if (it) focused = -1 }) { onPick(ADD) }
         }
     }
@@ -891,37 +913,37 @@ private fun faceFor(dev: android.view.InputDevice?): AutoMap.FaceCodes? = when {
     else -> PadDevices.face(dev)
 }
 
-internal fun deviceName(d: DeviceChoice) = when (d) {
-    DeviceChoice.BuiltIn -> "Built-in controls"
-    DeviceChoice.None -> "None"
+internal fun deviceName(words: Words, d: DeviceChoice) = when (d) {
+    DeviceChoice.BuiltIn -> words.get(R.string.controls_device_built_in)
+    DeviceChoice.None -> words.get(R.string.controls_none)
     is DeviceChoice.Pad -> d.name
 }
 
 /** C buttons' value with Hold for C buttons: "Hold R2 + A B X Y" (the C buttons' keys, by name). */
-private fun holdSummary(setup: PlayerSetup, xbox: Boolean): String {
+private fun holdSummary(words: Words, setup: PlayerSetup, xbox: Boolean): String {
     val hold = setup.cHold ?: return ""
     val keys = N64Button.C.map { setup.buttons[it] }
-    val names = if (keys.all { it is PadInput.Key }) keys.map { InputNames.key((it as PadInput.Key).code, null, xbox) }.sorted().joinToString(" ") else null
-    return "Hold " + InputNames.key(hold.code, null, xbox) + (names?.let { " + $it" } ?: "")
+    val names = if (keys.all { it is PadInput.Key }) keys.map { InputNames.key(words, (it as PadInput.Key).code, null, xbox) }.sorted().joinToString(" ") else null
+    return words.get(R.string.controls_hold_key, InputNames.key(words, hold.code, null, xbox)) + (names?.let { " + $it" } ?: "")
 }
 
 /** Hold for C buttons' choices, in order: R2, L2, Press a button…, None (approved stickless mockup 2026-11-13, screen 4). */
 private val HOLD_KEYS = listOf(KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_L2, null, null)
 private const val HOLD_PRESS = 2
 
-private fun holdChoices(setup: PlayerSetup, xbox: Boolean): List<Choice> {
+private fun holdChoices(words: Words, setup: PlayerSetup, xbox: Boolean): List<Choice> {
     val now = setup.cHold?.code
     fun detail(code: Int): String {
         val takers = N64Button.entries.filter { it !in N64Button.C && (setup.buttons[it] as? PadInput.Key)?.code == code }
-        if (takers.isEmpty() || code == now) return "Not used by anything else" + if (code == AutoMap.C_HOLD) " (recommended)" else ""
-        val who = takers.joinToString(" and ") { it.label }
-        return if (now != null) "$who moves to ${InputNames.key(now, null, xbox)}." else "Takes it from $who."
+        if (takers.isEmpty() || code == now) return words.get(if (code == AutoMap.C_HOLD) R.string.controls_hold_unused_recommended else R.string.controls_hold_unused)
+        val who = takers.joinToString(words.get(R.string.controls_list_and)) { it.label }
+        return if (now != null) words.get(R.string.controls_hold_moves, who, InputNames.key(words, now, null, xbox)) else words.get(R.string.controls_hold_takes, who)
     }
     return listOf(
         Choice("R2", detail(KeyEvent.KEYCODE_BUTTON_R2), now == KeyEvent.KEYCODE_BUTTON_R2),
         Choice("L2", detail(KeyEvent.KEYCODE_BUTTON_L2), now == KeyEvent.KEYCODE_BUTTON_L2),
-        Choice("Press a button…", "Any button on the controller", now != null && now != KeyEvent.KEYCODE_BUTTON_R2 && now != KeyEvent.KEYCODE_BUTTON_L2),
-        Choice("None", "C buttons get buttons of their own.", now == null),
+        Choice(words.get(R.string.controls_press_a_button_choice), words.get(R.string.controls_any_button), now != null && now != KeyEvent.KEYCODE_BUTTON_R2 && now != KeyEvent.KEYCODE_BUTTON_L2),
+        Choice(words.get(R.string.controls_none), words.get(R.string.controls_hold_none_detail), now == null),
     )
 }
 
@@ -944,11 +966,11 @@ private fun withHold(setup: PlayerSetup, code: Int?, face: AutoMap.FaceCodes?): 
     return s.copy(cHold = code?.let { PadInput.Key(it) })
 }
 
-internal fun pakValue(p: Pak, auto: Pak?, setup: PlayerSetup? = null) = when {
-    p == Pak.Auto && auto != null -> "Auto · ${auto.label}"
+internal fun pakValue(words: Words, p: Pak, auto: Pak?, setup: PlayerSetup? = null) = when {
+    p == Pak.Auto && auto != null -> words.get(R.string.paks_auto_value, words.get(auto.label))
     // "Transfer Pak · Pokémon Gold (USA)" on the page (approved paks mockup screen 4a).
-    p == Pak.Transfer && setup != null -> "Transfer Pak · " + (setup.gbGame?.let { GameBoyFiles.title(it.name) } ?: "No game")
-    else -> p.label
+    p == Pak.Transfer && setup != null -> words.get(R.string.paks_transfer_value, setup.gbGame?.let { GameBoyFiles.title(it.name) } ?: words.get(R.string.paks_no_game))
+    else -> words.get(p.label)
 }
 
 /**
@@ -967,15 +989,15 @@ private fun rumbleStrengthWorks(context: android.content.Context, dev: android.v
 }
 
 /** A Controller-Pak-only game's greyed Rumble Pak (PakDb.resolve). */
-internal const val NO_RUMBLE ="This game has no Rumble Pak support: it gets the Controller Pak."
+internal val NO_RUMBLE = R.string.paks_no_rumble
 
-internal fun pakDetail(p: Pak) = when (p) {
-    Pak.Auto -> "The Rumble Pak for games that use one, the Transfer Pak for Pokémon Stadium, else the Controller Pak"
-    Pak.Controller -> "For games that save to the pak"
-    Pak.Rumble -> "Vibrates the controller, or this device."
-    Pak.Transfer -> "Reads a Game Boy game, for the Pokémon Stadium games."
-    Pak.None -> "Nothing in the back of the controller"
-}
+internal fun pakDetail(words: Words, p: Pak) = words.get(when (p) {
+    Pak.Auto -> R.string.paks_detail_auto
+    Pak.Controller -> R.string.paks_detail_controller
+    Pak.Rumble -> R.string.paks_detail_rumble
+    Pak.Transfer -> R.string.paks_detail_transfer
+    Pak.None -> R.string.paks_detail_none
+})
 
 private fun clearRow(editor: ControlsEditor, p: Int, row: String) {
     val s = editor.shown.players[p]
@@ -1009,10 +1031,10 @@ private fun rowAtDefault(editor: ControlsEditor, p: Int, row: String): Boolean =
 }
 
 /** Y Search settings after the first hint, where Controls has a search to open (not the hints that have B alone first). */
-internal fun withControlsSearch(hints: List<Hint>, searchable: Boolean): List<Hint> {
+internal fun withControlsSearch(words: Words, hints: List<Hint>, searchable: Boolean): List<Hint> {
     if (!searchable || hints.any { it.key == "Y" }) return hints
     val at = if (hints.firstOrNull()?.key == "B") 0 else 1
-    return hints.take(at) + Hint("Y", "Search settings") + hints.drop(at)
+    return hints.take(at) + Hint("Y", words.get(R.string.hint_search_settings)) + hints.drop(at)
 }
 
 private fun hotkeyAtDefault(editor: ControlsEditor, row: String): Boolean = hotkeyReset(editor, row)?.let { it == editor.hotkeys } ?: true
@@ -1042,10 +1064,10 @@ private fun hotkeyReset(editor: ControlsEditor, row: String): Hotkeys? {
 // ---- Hotkeys (mockups 6 and 7) ----
 
 /** A button in a hotkey's name: the D-pad's directions short ("Select + Right"), the rest as the Controls page names them. */
-fun hotkeyKey(code: Int) = when (code) {
-    KeyEvent.KEYCODE_DPAD_UP -> "Up"; KeyEvent.KEYCODE_DPAD_DOWN -> "Down"
-    KeyEvent.KEYCODE_DPAD_LEFT -> "Left"; KeyEvent.KEYCODE_DPAD_RIGHT -> "Right"
-    else -> InputNames.key(code, null)
+fun hotkeyKey(words: Words, code: Int) = when (code) {
+    KeyEvent.KEYCODE_DPAD_UP -> words.get(R.string.controls_dir_up); KeyEvent.KEYCODE_DPAD_DOWN -> words.get(R.string.controls_dir_down)
+    KeyEvent.KEYCODE_DPAD_LEFT -> words.get(R.string.controls_dir_left); KeyEvent.KEYCODE_DPAD_RIGHT -> words.get(R.string.controls_dir_right)
+    else -> InputNames.key(words, code, null)
 }
 
 /** The Controls tab row's Hotkeys tab (after Player 1-4), and Connecting after it (approved newpad3 mockup 2026-11-17). */
@@ -1058,26 +1080,26 @@ private const val TAB_COUNT = 6
  * for every game and player, one list with the panel. The new controller card has the same two rows at its foot.
  */
 @Composable
-private fun ConnectingPage(store: ControlsStore, focused: String, hints: List<Hint>, onHints: (List<Hint>) -> Unit, version: Int,
+private fun ConnectingPage(words: Words, store: ControlsStore, focused: String, hints: List<Hint>, onHints: (List<Hint>) -> Unit, version: Int,
                            onFocused: (String) -> Unit) {
     var c by remember(version) { mutableStateOf(store.connecting()) }
     fun set(n: com.joeysretro.joey64.controls.ConnectSettings) { c = n; store.saveConnecting(n) }
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val info = when (focused) {
-        "cnAsk" -> com.joeysretro.joey64.launcher.components.PanelInfo("When a controller connects", com.joeysretro.joey64.controls.ConnectSettings.ASK_HELP,
-            com.joeysretro.joey64.controls.AskWhen.entries.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it == c.ask) }) { i ->
+        "cnAsk" -> com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.connecting_row_ask), words.get(com.joeysretro.joey64.controls.ConnectSettings.ASK_HELP),
+            com.joeysretro.joey64.controls.AskWhen.entries.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), words.get(it.detail), it == c.ask) }) { i ->
             set(c.copy(ask = com.joeysretro.joey64.controls.AskWhen.entries[i])) }
-        "cnBuiltIn" -> com.joeysretro.joey64.launcher.components.PanelInfo("Built-in controls", com.joeysretro.joey64.controls.ConnectSettings.BUILT_IN_HELP,
-            com.joeysretro.joey64.controls.BuiltInTaken.entries.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it == c.builtIn) }) { i ->
+        "cnBuiltIn" -> com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.connecting_row_builtin), words.get(com.joeysretro.joey64.controls.ConnectSettings.BUILT_IN_HELP),
+            com.joeysretro.joey64.controls.BuiltInTaken.entries.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), words.get(it.detail), it == c.builtIn) }) { i ->
             set(c.copy(builtIn = com.joeysretro.joey64.controls.BuiltInTaken.entries[i])) }
-        "tabs" -> com.joeysretro.joey64.launcher.components.PanelInfo("Players", TABS_HELP)
-        else -> com.joeysretro.joey64.launcher.components.PanelInfo("Connecting", com.joeysretro.joey64.controls.ConnectSettings.TAB_HELP)
+        "tabs" -> com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.controls_players), words.get(TABS_HELP))
+        else -> com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.controls_tab_connecting), words.get(com.joeysretro.joey64.controls.ConnectSettings.TAB_HELP))
     }
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, Modifier.fillMaxSize()) {
-        SectionLabel("Controllers")
-        JoeyRow("When a controller connects", Modifier.initialFocus(), value = c.ask.label + "  ›", sideways = true,
+        SectionLabel(stringResource(R.string.connecting_section_controllers))
+        JoeyRow(stringResource(R.string.connecting_row_ask), Modifier.initialFocus(), value = stringResource(c.ask.label) + "  ›", sideways = true,
             onFocused = { if (it) onFocused("cnAsk") }) { panel.enter() }
-        JoeyRow("Built-in controls", value = c.builtIn.label + "  ›", sideways = true,
+        JoeyRow(stringResource(R.string.connecting_row_builtin), value = stringResource(c.builtIn.label) + "  ›", sideways = true,
             onFocused = { if (it) onFocused("cnBuiltIn") }) { panel.enter() }
     }
 }
@@ -1086,44 +1108,47 @@ private fun ConnectingPage(store: ControlsStore, focused: String, hints: List<Hi
 private fun HotkeysPage(editor: ControlsEditor, version: Int, focused: String, hints: List<Hint>, onHints: (List<Hint>) -> Unit,
                         onFocused: (String) -> Unit, onOpen: (Popup) -> Unit, onChange: (Target) -> Unit) {
     val c = JoeyTheme.colors
+    val words = rememberWords()
     @Suppress("UNUSED_EXPRESSION") version
     val h = editor.hotkeys
     // Fast-forward and Quit game open their own popups (their button and how they work); every other row opens HotkeyPopup.
     val popupRows = mapOf(HotkeyAction.FastForward to Popup.FastForward(), HotkeyAction.SlowMotion to Popup.SlowMotion(),
         HotkeyAction.Rewind to Popup.Rewind(), HotkeyAction.Quit to Popup.QuitGame())
     @Composable
-    fun row(a: HotkeyAction) = JoeyRow(a.label, value = hotkeyValue(h, a) + if (a in popupRows) "  ›" else "", sideways = true,
+    fun row(a: HotkeyAction) = JoeyRow(stringResource(a.label), value = hotkeyValue(words, h, a) + if (a in popupRows) "  ›" else "", sideways = true,
         onFocused = { if (it) onFocused("hk" + a.name) }) {
         onOpen(popupRows[a] ?: Popup.Hotkey(a))
     }
     Column(Modifier.fillMaxSize()) {
     // One list with the panel beside it (approved 2026-11-11, Hotkeys included).
     val hkPanel = com.joeysretro.joey64.launcher.components.rememberListPanel()
-    val hkInfo = if (focused == "hkButton") com.joeysretro.joey64.launcher.components.PanelInfo("Hotkey button",
-            "Hold it with another button for a hotkey. Pressed alone it does nothing in the game while it's the hotkey button.",
-            lines = listOf("Now" to hotkeyKey(h.button)))
+    val hkInfo = if (focused == "hkButton") com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.hotkeys_button_title),
+            words.get(R.string.hotkeys_button_help),
+            lines = listOf(words.get(R.string.hotkeys_line_now) to hotkeyKey(words, h.button)))
         else HotkeyAction.entries.firstOrNull { "hk" + it.name == focused }?.let { a ->
-            com.joeysretro.joey64.launcher.components.PanelInfo(a.label, hotkeyDescription(a) ?: "", lines = listOf("Button" to hotkeyValue(h, a)) + when (a) {
+            val mode = words.get(R.string.hotkeys_mode); val speed = words.get(R.string.hotkeys_speed)
+            com.joeysretro.joey64.launcher.components.PanelInfo(words.get(a.label), hotkeyDescription(a)?.let { words.get(it) } ?: "",
+                lines = listOf(words.get(R.string.hotkeys_line_button) to hotkeyValue(words, h, a)) + when (a) {
                 // D6 (approved 2026-11-11): the panel shows each speed hotkey's mode and speed too.
-                HotkeyAction.FastForward -> listOf("Mode" to h.ffMode.label, "Speed" to "${h.ffSpeed}%")
-                HotkeyAction.SlowMotion -> listOf("Mode" to h.slowMode.label, "Speed" to "${h.slowSpeed}%")
-                HotkeyAction.Rewind -> listOf("Rewind" to (if (h.rewindOn) "On" else "Off"),
-                    "How far back" to Hotkeys.rewindSecondsLabel(h.rewindSeconds))
+                HotkeyAction.FastForward -> listOf(mode to words.get(h.ffMode.label), speed to "${h.ffSpeed}%")
+                HotkeyAction.SlowMotion -> listOf(mode to words.get(h.slowMode.label), speed to "${h.slowSpeed}%")
+                HotkeyAction.Rewind -> listOf(words.get(R.string.hotkeys_action_rewind) to words.get(if (h.rewindOn) R.string.common_on else R.string.common_off),
+                    words.get(R.string.hotkeys_how_far_back) to Hotkeys.rewindSecondsLabel(words, h.rewindSeconds))
                 else -> emptyList()
             })
-        } ?: if (focused == "tabs") com.joeysretro.joey64.launcher.components.PanelInfo("Players", TABS_HELP)
-        else com.joeysretro.joey64.launcher.components.PanelInfo("Hotkeys", "")
+        } ?: if (focused == "tabs") com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.controls_players), words.get(TABS_HELP))
+        else com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.controls_tab_hotkeys), "")
     com.joeysretro.joey64.launcher.components.ListPanel(hkPanel, hkInfo, hints, onHints, Modifier.weight(1f)) {
-            SectionLabel("Hotkey button")
-            JoeyRow("Hotkey button", Modifier.initialFocus(), value = hotkeyKey(h.button) + "  ›", sideways = true,
+            SectionLabel(stringResource(R.string.hotkeys_button_title))
+            JoeyRow(stringResource(R.string.hotkeys_button_title), Modifier.initialFocus(), value = hotkeyKey(words, h.button) + "  ›", sideways = true,
                 onFocused = { if (it) onFocused("hkButton") }) { onChange(Target.HotkeyButton) }
-            SectionLabel("Save states")
+            SectionLabel(stringResource(R.string.hotkeys_section_states))
             for (a in listOf(HotkeyAction.Save, HotkeyAction.Load, HotkeyAction.NextSlot, HotkeyAction.PrevSlot, HotkeyAction.UndoLoad, HotkeyAction.UndoSave)) row(a)
-            SectionLabel("Sound")
+            SectionLabel(stringResource(R.string.hotkeys_section_sound))
             for (a in listOf(HotkeyAction.VolumeUp, HotkeyAction.VolumeDown, HotkeyAction.Mute)) row(a)
-            SectionLabel("Picture")
+            SectionLabel(stringResource(R.string.hotkeys_section_picture))
             for (a in listOf(HotkeyAction.UpscaleUp, HotkeyAction.UpscaleDown, HotkeyAction.NextShader, HotkeyAction.ShaderToggle)) row(a)
-            SectionLabel("Game")
+            SectionLabel(stringResource(R.string.hotkeys_section_game))
             for (a in listOf(HotkeyAction.PauseMenu, HotkeyAction.Pause, HotkeyAction.FrameAdvance, HotkeyAction.FastForward, HotkeyAction.SlowMotion, HotkeyAction.Rewind, HotkeyAction.Turbo, HotkeyAction.DPadSwap, HotkeyAction.Screenshot, HotkeyAction.Stats,
                 HotkeyAction.Achievements, HotkeyAction.GameShark, HotkeyAction.Reset, HotkeyAction.Quit)) row(a)
     }
@@ -1132,71 +1157,72 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, focused: String, h
 
 /** A hotkey's value on the page and in its popup: "Select + R1", just "Back" on its own, or Not set. */
 /** The tab row's help, on a player's tab and on Hotkeys (it was a bare "Hotkeys" there, Thor 2026-11-12). */
-private const val TABS_HELP = "Each player's controller and buttons, then the hotkeys and what happens when a controller connects. ◀ ▶ and A pick one."
+private val TABS_HELP = R.string.controls_tabs_help
 
-internal fun hotkeyValue(h: Hotkeys, a: HotkeyAction): String {
-    val k = h.keys[a] ?: return InputNames.NOT_SET
-    return if (h.isAlone(a)) hotkeyKey(k) else hotkeyKey(h.button) + " + " + hotkeyKey(k)
+internal fun hotkeyValue(words: Words, h: Hotkeys, a: HotkeyAction): String {
+    val k = h.keys[a] ?: return InputNames.notSet(words)
+    return if (h.isAlone(a)) hotkeyKey(words, k) else hotkeyKey(words, h.button) + " + " + hotkeyKey(words, k)
 }
 
 /** The page's line for a focused hotkey (approved hotkeys mockup 2026-11-07 for Volume up and Upscale up). */
-private fun hotkeyDescription(a: HotkeyAction): String? = when (a) {
-    HotkeyAction.FastForward -> "Speeds the game up. Pick its button, Toggle, Hold or Adaptive, and how fast."
-    HotkeyAction.Quit -> "Makes an auto save state, then goes to the library or exits Joey64."
-    HotkeyAction.SlowMotion -> "Slows the game down. Pick its button, Toggle or Hold, and how slow."
-    HotkeyAction.Rewind -> "Hold to go back in time. Turn recording on, and pick how far back and how often a moment is kept."
-    HotkeyAction.Stats -> "Steps through Off, Simple, Full and Custom. Settings › On screen sets the rest."
-    HotkeyAction.VolumeUp -> "The game's sound 5% louder. Saved as Settings › Audio's Volume: the game's own if it has one, else global's."
-    HotkeyAction.VolumeDown -> "The game's sound 5% quieter. Saved as Settings › Audio's Volume: the game's own if it has one, else global's."
-    HotkeyAction.Mute -> "Turns the game's sound off, and on again. It's Settings › Audio's Mute, the same for every game."
-    HotkeyAction.UpscaleUp -> "Draws the game one step sharper, up to 8x. For this play only, on parallel-RDP. Settings › Video keeps its own."
-    HotkeyAction.UpscaleDown -> "Draws the game one step less sharp. For this play only, on parallel-RDP. Settings › Video keeps its own."
-    HotkeyAction.Pause -> "Stops the game where it is, with no menu, until you press it again."
-    HotkeyAction.FrameAdvance -> "Paused, each press runs the game one frame, without sound. Playing, it pauses."
-    HotkeyAction.Achievements -> "Opens the pause menu's Achievements page. B goes back to the game."
-    HotkeyAction.UndoLoad -> "Goes back to where you were just before the last load state, if it was the wrong slot."
-    HotkeyAction.UndoSave -> "Puts back the slot the last save state wrote over, with its picture and date."
-    HotkeyAction.Turbo -> "Turns turbo off for this play, and on again. Which buttons repeat is set in Controls › Turbo."
-    HotkeyAction.DPadSwap -> "When the D-pad moves the stick, makes it the N64 D-pad for this play, and back again. Controls › Stick keeps its own."
-    HotkeyAction.NextShader -> "Steps through the shaders and your presets for this play. Settings › Video keeps its own."
-    HotkeyAction.ShaderToggle -> "Turns the shader off for this play, and on again. Settings › Video keeps its own."
+private fun hotkeyDescription(a: HotkeyAction): Int? = when (a) {
+    HotkeyAction.FastForward -> R.string.hotkeys_desc_fast_forward
+    HotkeyAction.Quit -> R.string.hotkeys_desc_quit
+    HotkeyAction.SlowMotion -> R.string.hotkeys_desc_slow_motion
+    HotkeyAction.Rewind -> R.string.hotkeys_desc_rewind
+    HotkeyAction.Stats -> R.string.hotkeys_desc_stats
+    HotkeyAction.VolumeUp -> R.string.hotkeys_desc_volume_up
+    HotkeyAction.VolumeDown -> R.string.hotkeys_desc_volume_down
+    HotkeyAction.Mute -> R.string.hotkeys_desc_mute
+    HotkeyAction.UpscaleUp -> R.string.hotkeys_desc_upscale_up
+    HotkeyAction.UpscaleDown -> R.string.hotkeys_desc_upscale_down
+    HotkeyAction.Pause -> R.string.hotkeys_desc_pause
+    HotkeyAction.FrameAdvance -> R.string.hotkeys_desc_frame_advance
+    HotkeyAction.Achievements -> R.string.hotkeys_desc_achievements
+    HotkeyAction.UndoLoad -> R.string.hotkeys_desc_undo_load
+    HotkeyAction.UndoSave -> R.string.hotkeys_desc_undo_save
+    HotkeyAction.Turbo -> R.string.hotkeys_desc_turbo
+    HotkeyAction.DPadSwap -> R.string.hotkeys_desc_d_pad_swap
+    HotkeyAction.NextShader -> R.string.hotkeys_desc_next_shader
+    HotkeyAction.ShaderToggle -> R.string.hotkeys_desc_shader_toggle
     else -> null
 }
 
 /** The popup's line under its title: what the hotkey does. */
-private fun hotkeyPopupLine(a: HotkeyAction): String = when (a) {
-    HotkeyAction.Save -> "Saves to the current slot."
-    HotkeyAction.Load -> "Loads the current slot."
-    HotkeyAction.NextSlot -> "The next save slot."
-    HotkeyAction.PrevSlot -> "The previous save slot."
-    HotkeyAction.VolumeUp -> "The game's sound 5% louder. Held, it keeps going."
-    HotkeyAction.VolumeDown -> "The game's sound 5% quieter. Held, it keeps going."
-    HotkeyAction.Mute -> "Turns the game's sound off, and on again."
-    HotkeyAction.UpscaleUp -> "One step sharper, for this play only."
-    HotkeyAction.UpscaleDown -> "One step less sharp, for this play only."
-    HotkeyAction.PauseMenu -> "Opens the pause menu."
-    HotkeyAction.Pause -> "Stops the game with no menu, until you press it again."
-    HotkeyAction.FrameAdvance -> "Paused, one frame a press. Playing, it pauses."
-    HotkeyAction.Screenshot -> "Saves a picture of the game."
-    HotkeyAction.Stats -> "Steps through Off, Simple, Full and Custom."
-    HotkeyAction.Achievements -> "Opens the Achievements page."
-    HotkeyAction.GameShark -> "The GameShark's button, held for as long as you hold it."
-    HotkeyAction.Reset -> "Starts the game over, as the console's Reset."
-    HotkeyAction.UndoLoad -> "Back to just before the last load state."
-    HotkeyAction.UndoSave -> "Puts back the slot the last save wrote over."
-    HotkeyAction.Turbo -> "Turbo off for this play, and on again."
-    HotkeyAction.DPadSwap -> "The D-pad as the N64 D-pad, and back to the stick, for this play only."
-    HotkeyAction.NextShader -> "The next shader, for this play only."
-    HotkeyAction.ShaderToggle -> "The shader off, and on again, for this play only."
-    HotkeyAction.FastForward, HotkeyAction.SlowMotion, HotkeyAction.Rewind, HotkeyAction.Quit -> ""
+private fun hotkeyPopupLine(a: HotkeyAction): Int? = when (a) {
+    HotkeyAction.Save -> R.string.hotkeys_line_save
+    HotkeyAction.Load -> R.string.hotkeys_line_load
+    HotkeyAction.NextSlot -> R.string.hotkeys_line_next_slot
+    HotkeyAction.PrevSlot -> R.string.hotkeys_line_prev_slot
+    HotkeyAction.VolumeUp -> R.string.hotkeys_line_volume_up
+    HotkeyAction.VolumeDown -> R.string.hotkeys_line_volume_down
+    HotkeyAction.Mute -> R.string.hotkeys_line_mute
+    HotkeyAction.UpscaleUp -> R.string.hotkeys_line_upscale_up
+    HotkeyAction.UpscaleDown -> R.string.hotkeys_line_upscale_down
+    HotkeyAction.PauseMenu -> R.string.hotkeys_line_pause_menu
+    HotkeyAction.Pause -> R.string.hotkeys_line_pause
+    HotkeyAction.FrameAdvance -> R.string.hotkeys_line_frame_advance
+    HotkeyAction.Screenshot -> R.string.hotkeys_line_screenshot
+    HotkeyAction.Stats -> R.string.hotkeys_line_stats
+    HotkeyAction.Achievements -> R.string.hotkeys_line_achievements
+    HotkeyAction.GameShark -> R.string.hotkeys_line_game_shark
+    HotkeyAction.Reset -> R.string.hotkeys_line_reset
+    HotkeyAction.UndoLoad -> R.string.hotkeys_line_undo_load
+    HotkeyAction.UndoSave -> R.string.hotkeys_line_undo_save
+    HotkeyAction.Turbo -> R.string.hotkeys_line_turbo
+    HotkeyAction.DPadSwap -> R.string.hotkeys_line_d_pad_swap
+    HotkeyAction.NextShader -> R.string.hotkeys_line_next_shader
+    HotkeyAction.ShaderToggle -> R.string.hotkeys_line_shader_toggle
+    HotkeyAction.FastForward, HotkeyAction.SlowMotion, HotkeyAction.Rewind, HotkeyAction.Quit -> null
 }
 
 /** "Needs the hotkey button" (approved hotkeys mockup 2026-11-07): A turns it On or Off. */
 @Composable
 private fun NeedsHotkeyRow(h: Hotkeys, a: HotkeyAction, start: Boolean, onRow: () -> Unit, onSet: (Hotkeys) -> Unit) {
     val alone = h.isAlone(a)
-    JoeyRow("Needs the hotkey button", Modifier.initialFocus(start), value = if (alone) "Off" else "On",
-        detail = if (alone) "Off: the button does it on its own." else "On: hold ${hotkeyKey(h.button)}, then press the button.",
+    val words = rememberWords()
+    JoeyRow(stringResource(R.string.hotkeys_needs_button), Modifier.initialFocus(start), value = stringResource(if (alone) R.string.common_off else R.string.common_on),
+        detail = if (alone) stringResource(R.string.hotkeys_needs_off_detail) else stringResource(R.string.hotkeys_needs_on_detail, hotkeyKey(words, h.button)),
         onFocused = { if (it) onRow() }) { onSet(h.withAlone(a, !alone)) }
 }
 
@@ -1206,13 +1232,12 @@ private fun TakenFromPlayer1(h: Hotkeys, a: HotkeyAction, player1: PlayerSetup) 
     val k = h.keys[a] ?: return
     if (!h.isAlone(a)) return
     val b = N64Button.entries.firstOrNull { b -> player1.inputs(b).any { (it as? PadInput.Key)?.code == k } }
+    val words = rememberWords()
     val name = when {
-        b == null -> if (player1.stick.usesDPad && k in DPAD_KEYS) "the stick" else return
-        b in N64Button.DPAD -> "D-pad ${b.label.lowercase()}"
-        b in N64Button.C -> "C ${b.label.lowercase()}"
-        else -> b.label
+        b == null -> if (player1.stick.usesDPad && k in DPAD_KEYS) words.get(R.string.hotkeys_the_stick) else return
+        else -> buttonName(words, b)
     }
-    PopupWarnNote("${hotkeyKey(k)} is $name for Player 1. While ${a.label} has it on its own, the game doesn't get $name.")
+    PopupWarnNote(words.get(R.string.hotkeys_taken_warn, hotkeyKey(words, k), name, words.get(a.label)))
 }
 
 /** Approved hotkeys mockup (2026-11-07): a hotkey's Button and whether it needs the hotkey button. */
@@ -1221,11 +1246,12 @@ private fun HotkeyPopup(a: HotkeyAction, editor: ControlsEditor, version: Int, s
                         player1: PlayerSetup, onButton: () -> Unit, onSet: (Hotkeys) -> Unit) {
     @Suppress("UNUSED_EXPRESSION") version
     val h = editor.hotkeys
+    val words = rememberWords()
     var row by remember { mutableStateOf(startRow) }
-    JoeyDialog(onDismiss = onDismiss, width = 420.dp, hints = listOf(Hint("A", "Select"), Hint("B", "Close"))) {
+    JoeyDialog(onDismiss = onDismiss, width = 420.dp, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close)))) {
         Column {
-            PopupTitle(a.label, hotkeyPopupLine(a))
-            JoeyRow("Button", Modifier.initialFocus(startRow == "button"), value = (h.keys[a]?.let { hotkeyKey(it) } ?: InputNames.NOT_SET) + "  ›",
+            PopupTitle(stringResource(a.label), hotkeyPopupLine(a)?.let { stringResource(it) } ?: "")
+            JoeyRow(stringResource(R.string.hotkeys_line_button), Modifier.initialFocus(startRow == "button"), value = (h.keys[a]?.let { hotkeyKey(words, it) } ?: InputNames.notSet(words)) + "  ›",
                 onFocused = { if (it) row = "button" }, onClick = onButton)
             NeedsHotkeyRow(h, a, startRow == "alone", { row = "alone" }, onSet)
             TakenFromPlayer1(h, a, player1)
@@ -1241,21 +1267,21 @@ private fun FastForwardPopup(editor: ControlsEditor, version: Int, startRow: Str
     val h = editor.hotkeys
     var row by remember { mutableStateOf(startRow) }
     val button = h.keys[HotkeyAction.FastForward]
-    val buttonName = hotkeyValue(h, HotkeyAction.FastForward)
+    val words = rememberWords()
+    val buttonName = hotkeyValue(words, h, HotkeyAction.FastForward)
     JoeyDialog(onDismiss = onDismiss, width = 400.dp,
         hints = when (row) {
-            "speed" -> listOf(Hint("◀▶", "Change"), Hint("B", "Close"))
-            "button" -> listOf(Hint("A", "Change"), Hint("X", "Clear"), Hint("B", "Close"))
-            else -> listOf(Hint("A", "Select"), Hint("B", "Close"))
+            "speed" -> listOf(Hint("◀▶", words.get(R.string.hint_change)), Hint("B", words.get(R.string.hint_close)))
+            else -> buttonHints(words, row)
         },
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_X && row == "button") onSet(h.withKey(HotkeyAction.FastForward, null)) }) {
         Column {
-            PopupTitle("Fast-forward")
-            JoeyRow("Button", Modifier.initialFocus(startRow == "button"), value = buttonName, onFocused = { if (it) row = "button" }, onClick = onButton)
+            PopupTitle(stringResource(R.string.hotkeys_action_fast_forward))
+            JoeyRow(stringResource(R.string.hotkeys_line_button), Modifier.initialFocus(startRow == "button"), value = buttonName, onFocused = { if (it) row = "button" }, onClick = onButton)
             NeedsHotkeyRow(h, HotkeyAction.FastForward, startRow == "alone", { row = "alone" }, onSet)
-            JoeyRow("Mode", Modifier.initialFocus(startRow == "mode"), value = h.ffMode.label + "  ›", experimental = h.ffMode.experimental,
+            JoeyRow(stringResource(R.string.hotkeys_mode), Modifier.initialFocus(startRow == "mode"), value = stringResource(h.ffMode.label) + "  ›", experimental = h.ffMode.experimental,
                 onFocused = { if (it) row = "mode" }, onClick = onMode)
-            JoeyRow("Speed", Modifier.initialFocus(startRow == "speed").onPreviewKeyEvent { e ->
+            JoeyRow(stringResource(R.string.hotkeys_speed), Modifier.initialFocus(startRow == "speed").onPreviewKeyEvent { e ->
                 val n = e.nativeKeyEvent
                 val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
                 if (step == 0) return@onPreviewKeyEvent false
@@ -1266,24 +1292,28 @@ private fun FastForwardPopup(editor: ControlsEditor, version: Int, startRow: Str
                 true
             }, value = "◀ ${h.ffSpeed}% ▶", sideways = true, onFocused = { if (it) row = "speed" })
             if (h.ffMode == FastForwardMode.Adaptive && button != null && !Hotkeys.hasPressure(button))
-                PopupInfoNote("${hotkeyKey(button)} can't sense how hard it's pressed, so Adaptive works like Hold.")
+                PopupInfoNote(stringResource(R.string.hotkeys_ff_no_pressure, hotkeyKey(words, button)))
             if (row == "alone") TakenFromPlayer1(h, HotkeyAction.FastForward, player1)
             Spacer(Modifier.height(6.dp))
             when (row) {
-                "speed" -> DescriptionLine("Speed", "The top speed. Adaptive goes from normal speed up to this as you press harder.")
-                "mode" -> DescriptionLine("Mode", "Toggle, Hold or Adaptive. Adaptive is experimental.")
+                "speed" -> DescriptionLine(stringResource(R.string.hotkeys_speed), stringResource(R.string.hotkeys_ff_speed_desc))
+                "mode" -> DescriptionLine(stringResource(R.string.hotkeys_mode), stringResource(R.string.hotkeys_ff_mode_desc))
                 "alone" -> {}
-                else -> DescriptionLine("Button", if (h.isAlone(HotkeyAction.FastForward)) "On its own, without the hotkey button." else "Held with ${hotkeyKey(h.button)}, the hotkey button.")
+                else -> DescriptionLine(stringResource(R.string.hotkeys_line_button), buttonLine(words, h, HotkeyAction.FastForward))
             }
         }
     }
 }
 
 /** The Button row of the Slow motion and Rewind popups: X clears it, as Fast-forward's. */
-private fun buttonHints(row: String, extra: List<Hint> = emptyList()) = when (row) {
-    "button" -> listOf(Hint("A", "Change"), Hint("X", "Clear"), Hint("B", "Close"))
-    else -> extra.ifEmpty { listOf(Hint("A", "Select"), Hint("B", "Close")) }
+private fun buttonHints(words: Words, row: String, extra: List<Hint> = emptyList()) = when (row) {
+    "button" -> listOf(Hint("A", words.get(R.string.hint_change)), Hint("X", words.get(R.string.hint_clear)), Hint("B", words.get(R.string.hint_close)))
+    else -> extra.ifEmpty { listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close))) }
 }
+
+/** A hotkey popup's Button line: on its own, or held with the hotkey button. */
+private fun buttonLine(words: Words, h: Hotkeys, a: HotkeyAction) =
+    if (h.isAlone(a)) words.get(R.string.hotkeys_button_alone_desc) else words.get(R.string.hotkeys_button_held_desc, hotkeyKey(words, h.button))
 
 /** Approved Slow motion popup (2026-11-08): Button, Needs the hotkey button, Mode (Toggle or Hold), Speed 20-90%. */
 @Composable
@@ -1293,15 +1323,16 @@ private fun SlowMotionPopup(editor: ControlsEditor, version: Int, startRow: Stri
     val h = editor.hotkeys
     var row by remember { mutableStateOf(startRow) }
     val a = HotkeyAction.SlowMotion
+    val words = rememberWords()
     JoeyDialog(onDismiss = onDismiss, width = 400.dp,
-        hints = buttonHints(row, if (row == "speed") listOf(Hint("◀▶", "Change"), Hint("B", "Close")) else emptyList()),
+        hints = buttonHints(words, row, if (row == "speed") listOf(Hint("◀▶", words.get(R.string.hint_change)), Hint("B", words.get(R.string.hint_close))) else emptyList()),
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_X && row == "button") onSet(h.withKey(a, null)) }) {
         Column {
-            PopupTitle("Slow motion", "Slows the game down while you need it.")
-            JoeyRow("Button", Modifier.initialFocus(startRow == "button"), value = hotkeyValue(h, a) + "  ›", onFocused = { if (it) row = "button" }, onClick = onButton)
+            PopupTitle(stringResource(R.string.hotkeys_action_slow_motion), stringResource(R.string.hotkeys_slow_sub))
+            JoeyRow(stringResource(R.string.hotkeys_line_button), Modifier.initialFocus(startRow == "button"), value = hotkeyValue(words, h, a) + "  ›", onFocused = { if (it) row = "button" }, onClick = onButton)
             NeedsHotkeyRow(h, a, startRow == "alone", { row = "alone" }, onSet)
-            JoeyRow("Mode", Modifier.initialFocus(startRow == "mode"), value = h.slowMode.label + "  ›", onFocused = { if (it) row = "mode" }, onClick = onMode)
-            JoeyRow("Speed", Modifier.initialFocus(startRow == "speed").onPreviewKeyEvent { e ->
+            JoeyRow(stringResource(R.string.hotkeys_mode), Modifier.initialFocus(startRow == "mode"), value = stringResource(h.slowMode.label) + "  ›", onFocused = { if (it) row = "mode" }, onClick = onMode)
+            JoeyRow(stringResource(R.string.hotkeys_speed), Modifier.initialFocus(startRow == "speed").onPreviewKeyEvent { e ->
                 val n = e.nativeKeyEvent
                 val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
                 if (step == 0) return@onPreviewKeyEvent false
@@ -1314,10 +1345,11 @@ private fun SlowMotionPopup(editor: ControlsEditor, version: Int, startRow: Stri
             if (row == "alone") TakenFromPlayer1(h, a, player1)
             Spacer(Modifier.height(6.dp))
             when (row) {
-                "speed" -> DescriptionLine("Speed", "How slow: ${h.slowSpeed}% is ${if (h.slowSpeed == 50) "half" else "${h.slowSpeed}% of full"} speed.")
-                "mode" -> DescriptionLine("Mode", "Toggle or Hold.")
+                "speed" -> DescriptionLine(stringResource(R.string.hotkeys_speed),
+                    stringResource(if (h.slowSpeed == 50) R.string.hotkeys_slow_speed_half else R.string.hotkeys_slow_speed_desc, h.slowSpeed))
+                "mode" -> DescriptionLine(stringResource(R.string.hotkeys_mode), stringResource(R.string.hotkeys_slow_mode_desc))
                 "alone" -> {}
-                else -> DescriptionLine("Button", if (h.isAlone(a)) "On its own, without the hotkey button." else "Held with ${hotkeyKey(h.button)}, the hotkey button.")
+                else -> DescriptionLine(stringResource(R.string.hotkeys_line_button), buttonLine(words, h, a))
             }
         }
     }
@@ -1331,29 +1363,30 @@ private fun RewindPopup(editor: ControlsEditor, version: Int, startRow: String, 
     val h = editor.hotkeys
     var row by remember { mutableStateOf(startRow) }
     val a = HotkeyAction.Rewind
-    JoeyDialog(onDismiss = onDismiss, width = 420.dp, hints = buttonHints(row),
+    val words = rememberWords()
+    JoeyDialog(onDismiss = onDismiss, width = 420.dp, hints = buttonHints(words, row),
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_X && row == "button") onSet(h.withKey(a, null)) }) {
         Column {
-            PopupTitle("Rewind", "Hold the button to go back in time.")
-            JoeyRow("Button", Modifier.initialFocus(startRow == "button"), value = hotkeyValue(h, a) + "  ›", onFocused = { if (it) row = "button" }, onClick = onButton)
+            PopupTitle(stringResource(R.string.hotkeys_action_rewind), stringResource(R.string.hotkeys_rewind_sub))
+            JoeyRow(stringResource(R.string.hotkeys_line_button), Modifier.initialFocus(startRow == "button"), value = hotkeyValue(words, h, a) + "  ›", onFocused = { if (it) row = "button" }, onClick = onButton)
             NeedsHotkeyRow(h, a, startRow == "alone", { row = "alone" }, onSet)
-            JoeyRow("Rewind", Modifier.initialFocus(startRow == "on"), value = if (h.rewindOn) "On" else "Off",
-                detail = if (h.rewindOn) "Records while you play." else "Not recording",
+            JoeyRow(stringResource(R.string.hotkeys_action_rewind), Modifier.initialFocus(startRow == "on"), value = stringResource(if (h.rewindOn) R.string.common_on else R.string.common_off),
+                detail = stringResource(if (h.rewindOn) R.string.hotkeys_rewind_on_detail else R.string.hotkeys_rewind_off_detail),
                 onFocused = { if (it) row = "on" }) { onSet(h.copy(rewindOn = !h.rewindOn)) }
-            JoeyRow("How far back", Modifier.initialFocus(startRow == "back"), value = Hotkeys.rewindSecondsLabel(h.rewindSeconds) + "  ›",
+            JoeyRow(stringResource(R.string.hotkeys_how_far_back), Modifier.initialFocus(startRow == "back"), value = Hotkeys.rewindSecondsLabel(words, h.rewindSeconds) + "  ›",
                 onFocused = { if (it) row = "back" }, onClick = onBack)
-            JoeyRow("Steps", Modifier.initialFocus(startRow == "steps"), value = Hotkeys.rewindEveryLabel(h.rewindEvery) + "  ›",
+            JoeyRow(stringResource(R.string.hotkeys_steps), Modifier.initialFocus(startRow == "steps"), value = Hotkeys.rewindEveryLabel(words, h.rewindEvery) + "  ›",
                 onFocused = { if (it) row = "steps" }, onClick = onSteps)
-            PopupInfoNote("About ${Hotkeys.rewindMb(h.rewindSeconds, h.rewindEvery)} MB of memory for ${Hotkeys.rewindSecondsLabel(h.rewindSeconds)} at " +
-                "${Hotkeys.rewindEveryLabel(h.rewindEvery).lowercase()}, and about 3 ms of work for each moment kept (Thor).")
+            PopupInfoNote(stringResource(R.string.hotkeys_rewind_note, Hotkeys.rewindMb(h.rewindSeconds, h.rewindEvery), Hotkeys.rewindSecondsLabel(words, h.rewindSeconds),
+                Hotkeys.rewindEveryLabel(words, h.rewindEvery).lowercase()))
             if (row == "alone") TakenFromPlayer1(h, a, player1)
             Spacer(Modifier.height(6.dp))
             when (row) {
-                "on" -> DescriptionLine("Rewind", "Off by default: recording takes memory and a little work every frame.")
-                "back" -> DescriptionLine("How far back", "The oldest moment rewind can go back to.")
-                "steps" -> DescriptionLine("Steps", "How often a moment is kept.")
+                "on" -> DescriptionLine(stringResource(R.string.hotkeys_action_rewind), stringResource(R.string.hotkeys_rewind_on_desc))
+                "back" -> DescriptionLine(stringResource(R.string.hotkeys_how_far_back), stringResource(R.string.hotkeys_rewind_back_desc))
+                "steps" -> DescriptionLine(stringResource(R.string.hotkeys_steps), stringResource(R.string.hotkeys_rewind_steps_desc))
                 "alone" -> {}
-                else -> DescriptionLine("Button", if (h.isAlone(a)) "On its own, without the hotkey button." else "Held with ${hotkeyKey(h.button)}, the hotkey button.")
+                else -> DescriptionLine(stringResource(R.string.hotkeys_line_button), buttonLine(words, h, a))
             }
         }
     }
@@ -1366,22 +1399,23 @@ private fun QuitGamePopup(editor: ControlsEditor, version: Int, startRow: String
     @Suppress("UNUSED_EXPRESSION") version
     val h = editor.hotkeys
     var row by remember { mutableStateOf(startRow) }
-    val buttonName = hotkeyValue(h, HotkeyAction.Quit)
+    val words = rememberWords()
+    val buttonName = hotkeyValue(words, h, HotkeyAction.Quit)
     JoeyDialog(onDismiss = onDismiss, width = 400.dp,
-        hints = if (row == "button") listOf(Hint("A", "Change"), Hint("X", "Clear"), Hint("B", "Close")) else listOf(Hint("A", "Select"), Hint("B", "Close")),
+        hints = buttonHints(words, row),
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_X && row == "button") onSet(h.withKey(HotkeyAction.Quit, null)) }) {
         Column {
-            PopupTitle("Quit game")
-            JoeyRow("Button", Modifier.initialFocus(startRow == "button"), value = buttonName, onFocused = { if (it) row = "button" }, onClick = onButton)
+            PopupTitle(stringResource(R.string.hotkeys_action_quit))
+            JoeyRow(stringResource(R.string.hotkeys_line_button), Modifier.initialFocus(startRow == "button"), value = buttonName, onFocused = { if (it) row = "button" }, onClick = onButton)
             NeedsHotkeyRow(h, HotkeyAction.Quit, startRow == "alone", { row = "alone" }, onSet)
-            JoeyRow("Quit to", Modifier.initialFocus(startRow == "to"), value = h.quitTo.label + "  ›", onFocused = { if (it) row = "to" }, onClick = onQuitTo)
+            JoeyRow(stringResource(R.string.hotkeys_quit_to), Modifier.initialFocus(startRow == "to"), value = stringResource(h.quitTo.label) + "  ›", onFocused = { if (it) row = "to" }, onClick = onQuitTo)
             if (row == "alone") TakenFromPlayer1(h, HotkeyAction.Quit, player1)
             Spacer(Modifier.height(6.dp))
             when (row) {
-                "to" -> DescriptionLine("Quit to", "Where you land after quitting. An auto save state is made either way.")
+                "to" -> DescriptionLine(stringResource(R.string.hotkeys_quit_to), stringResource(R.string.hotkeys_quit_to_desc))
                 "alone" -> {}
-                else -> DescriptionLine("Button", (if (h.isAlone(HotkeyAction.Quit)) "On its own, without the hotkey button." else "Held with ${hotkeyKey(h.button)}, the hotkey button.") +
-                    " The pause menu's Quit follows Quit to.")
+                else -> DescriptionLine(stringResource(R.string.hotkeys_line_button), if (h.isAlone(HotkeyAction.Quit)) stringResource(R.string.hotkeys_quit_button_alone_desc)
+                    else stringResource(R.string.hotkeys_quit_button_held_desc, hotkeyKey(words, h.button)))
             }
         }
     }
@@ -1394,12 +1428,12 @@ internal data class Choice(val label: String, val detail: String?, val on: Boole
 
 @Composable
 private fun Tick() {
-    Icon(painterResource(R.drawable.ic_tick), contentDescription = "Chosen", tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
+    Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.controls_chosen), tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
 }
 
 @Composable
 internal fun ChoicePopup(title: String, subtitle: String?, choices: List<Choice>, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column {
             PopupTitle(title, subtitle)
             PopupRows { choices.forEachIndexed { i, ch ->
@@ -1415,25 +1449,26 @@ internal fun ChoicePopup(title: String, subtitle: String?, choices: List<Choice>
 private fun ControllerPopup(player: Int, devices: List<DeviceChoice>, pads: List<android.view.InputDevice>, onDismiss: () -> Unit,
                             onPick: (DeviceChoice, android.view.InputDevice?) -> Unit) {
     val mine = devices[player]
-    fun takenBy(d: DeviceChoice) = devices.indices.firstOrNull { it != player && devices[it] == d }?.let { "Player ${it + 1}" }
+    val words = rememberWords()
+    fun takenBy(d: DeviceChoice) = devices.indices.firstOrNull { it != player && devices[it] == d }?.let { words.get(R.string.controls_player_n, it + 1) }
     val entries = buildList {
         val builtIn = pads.firstOrNull { PadDevices.isBuiltIn(it) }
         if (builtIn != null || mine == DeviceChoice.BuiltIn || devices.contains(DeviceChoice.BuiltIn))
-            add(Triple(DeviceChoice.BuiltIn as DeviceChoice, builtIn, "This device's own buttons and sticks"))
-        for (d in pads) if (!PadDevices.isBuiltIn(d)) add(Triple(PadDevices.choiceFor(d), d, if (d.isExternal) "Connected" else null))
+            add(Triple(DeviceChoice.BuiltIn as DeviceChoice, builtIn, words.get(R.string.controls_device_built_in_detail)))
+        for (d in pads) if (!PadDevices.isBuiltIn(d)) add(Triple(PadDevices.choiceFor(d), d, if (d.isExternal) words.get(R.string.controls_device_connected) else null))
         // Controllers players have that aren't connected now.
-        for (d in devices) if (d is DeviceChoice.Pad && none { it.first == d }) add(Triple(d as DeviceChoice, null, "Not connected"))
+        for (d in devices) if (d is DeviceChoice.Pad && none { it.first == d }) add(Triple(d as DeviceChoice, null, words.get(R.string.controls_device_not_connected)))
     }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 470.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close))), width = 470.dp) {
         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-            PopupTitle("Player ${player + 1} controller", "The buttons and sticks Player ${player + 1} plays with.")
+            PopupTitle(words.get(R.string.controls_controller_title, player + 1), words.get(R.string.controls_controller_sub, player + 1))
             for ((choice, d, detail) in entries) {
                 val on = choice == mine
-                JoeyRow(deviceName(choice), Modifier.initialFocus(on), detail = detail, value = takenBy(choice),
+                JoeyRow(deviceName(words, choice), Modifier.initialFocus(on), detail = detail, value = takenBy(choice),
                     trailing = if (on) { _ -> Tick() } else null) { onPick(choice, d) }
             }
             PopupDivider()
-            JoeyRow("None", Modifier.initialFocus(mine == DeviceChoice.None), detail = "Player ${player + 1} isn't plugged in.",
+            JoeyRow(words.get(R.string.controls_none), Modifier.initialFocus(mine == DeviceChoice.None), detail = words.get(R.string.controls_controller_none_detail, player + 1),
                 trailing = if (mine == DeviceChoice.None) { _ -> Tick() } else null) { onPick(DeviceChoice.None, null) }
         }
     }
@@ -1443,18 +1478,18 @@ private fun ControllerPopup(player: Int, devices: List<DeviceChoice>, pads: List
 @Composable
 private fun AutoMapConfirm(player: Int, name: String, dev: android.view.InputDevice?, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val known = dev?.let { PadDevices.layouts(it) }.orEmpty()
-    val p = "Player ${player + 1}"
+    val words = rememberWords()
+    val p = words.get(R.string.controls_player_n, player + 1)
     val text = if (known.isNotEmpty())
-        "Sets $p's buttons from Joey64's list for this controller (${known.first().name}${if (known.size > 1) ", or another that shares its ID" else ""}). Buttons you changed for $p go back to these."
-    else "Sets $p's buttons by where they sit on this controller: A on the bottom face button, B on the left one, Z on the left trigger, " +
-        "the C buttons on the right stick. Buttons you changed for $p go back to these."
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Cancel")), width = 470.dp) {
+        words.get(if (known.size > 1) R.string.controls_auto_map_known_shared else R.string.controls_auto_map_known, p, known.first().name)
+    else words.get(R.string.controls_auto_map_position, p)
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_cancel))), width = 470.dp) {
         Column {
-            PopupTitle("Auto map $name?")
+            PopupTitle(words.get(R.string.controls_auto_map_ask, name))
             PopupNote(text)
             ButtonRow(Modifier.padding(horizontal = 10.dp).padding(top = 12.dp, bottom = 2.dp)) {
-                JoeyButton("Auto map", primary = true, modifier = Modifier.initialFocus(), onClick = onConfirm)
-                JoeyButton("Cancel", primary = false, onClick = onDismiss)
+                JoeyButton(words.get(R.string.controls_chip_auto_map), primary = true, modifier = Modifier.initialFocus(), onClick = onConfirm)
+                JoeyButton(words.get(R.string.controls_cancel), primary = false, onClick = onDismiss)
             }
         }
     }
@@ -1487,12 +1522,12 @@ internal fun PressBody(title: String, line: String, note: String) {
 private fun OnePressPopup(name: String, onResult: (Int?) -> Unit) {
     var done by remember { mutableStateOf(false) }
     fun finish(code: Int?) { if (!done) { done = true; onResult(code) } }
-    JoeyDialog(onDismiss = { finish(null) }, hints = listOf(Hint("", "Any button you press is used")), dismissible = false, width = 400.dp) {
+    JoeyDialog(onDismiss = { finish(null) }, hints = listOf(Hint("", stringResource(R.string.controls_any_button_used))), dismissible = false, width = 400.dp) {
         CaptureInput(active = !done) { input, _ -> if (input is PadInput.Key) finish(input.code) }
         Column(Modifier.padding(horizontal = 8.dp)) {
-            PressBody("Auto map $name", "Press A on the controller.", "")
+            PressBody(stringResource(R.string.controls_auto_map_name, name), stringResource(R.string.controls_press_a), "")
             Box(Modifier.padding(horizontal = 10.dp)) { TimeBar { finish(null) } }
-            PopupNote("Several controllers share this one's ID. The button you press tells Joey64 which one it is.")
+            PopupNote(stringResource(R.string.controls_one_press_note))
         }
     }
 }
@@ -1504,34 +1539,36 @@ private fun RemapPopup(target: Target, setup: PlayerSetup, editor: ControlsEdito
     fun finish(input: PadInput?, code: Int?) { if (!done) { done = true; onResult(input, code) } }
     var refused by remember { mutableStateOf(false) }
     val h = editor.hotkeys
+    val words = rememberWords()
+    fun t(id: Int, vararg a: Any) = words.get(id, *a)
     val (title, line, note) = when (target) {
         is Target.Button -> {
-            val name = buttonName(target.b)
+            val name = buttonName(words, target.b)
             val ins = setup.inputs(target.b)
-            val names = ins.map { InputNames.of(it, face, cn, xbox) }
+            val names = ins.map { InputNames.of(words, it, face, cn, xbox) }
             when (val slot = target.slot) {
                 // Add a button (approved multimap mockup 3): "Adds it: A and R2 stay".
-                ADD -> Triple(name, "Press another button.", when (names.size) {
-                    0 -> "Stays not set if you don't press anything."
-                    1 -> "Adds it: ${names[0]} stays."
-                    else -> "Adds it: ${names.dropLast(1).joinToString(", ")} and ${names.last()} stay."
+                ADD -> Triple(name, t(R.string.controls_press_another), when (names.size) {
+                    0 -> t(R.string.controls_stays_not_set)
+                    1 -> t(R.string.controls_adds_one, names[0])
+                    else -> t(R.string.controls_adds_many, names.dropLast(1).joinToString(", "), names.last())
                 })
-                null -> Triple(name, "Press a button.", if (ins.isEmpty()) "Stays not set if you don't press anything."
-                    else "Keeps ${InputNames.list(ins, face, cn, xbox)} if you don't press anything.")
-                else -> Triple(name, "Press a button.", "Keeps ${names.getOrElse(slot) { InputNames.NOT_SET }} if you don't press anything.")
+                null -> Triple(name, t(R.string.controls_press_a_button), if (ins.isEmpty()) t(R.string.controls_stays_not_set)
+                    else t(R.string.controls_keeps, InputNames.list(words, ins, face, cn, xbox)))
+                else -> Triple(name, t(R.string.controls_press_a_button), t(R.string.controls_keeps, names.getOrElse(slot) { InputNames.notSet(words) }))
             }
         }
-        Target.CHold -> Triple("Hold for C buttons", "Press the button to hold for the C buttons.",
-            setup.cHold?.let { "Keeps ${InputNames.key(it.code, null, xbox)} if you don't press anything." } ?: "Stays None if you don't press anything.")
-        Target.HotkeyButton -> Triple("Hotkey button", "Press the button to hold for hotkeys.",
-            "Keeps ${hotkeyKey(h.button)} if you don't press anything. The game won't see the button you pick, so choose one it doesn't need.")
+        Target.CHold -> Triple(t(R.string.controls_row_c_hold), t(R.string.controls_press_c_hold),
+            setup.cHold?.let { t(R.string.controls_keeps, InputNames.key(words, it.code, null, xbox)) } ?: t(R.string.controls_stays_none))
+        Target.HotkeyButton -> Triple(t(R.string.hotkeys_button_title), t(R.string.hotkeys_press_button),
+            t(R.string.hotkeys_button_keeps, hotkeyKey(words, h.button)))
         is Target.Hotkey -> {
             val now = h.keys[target.action]
-            Triple(target.action.label, if (h.isAlone(target.action)) "Press a button." else "Press the button to use with ${hotkeyKey(h.button)}.",
-                if (now == null) "Stays not set if you don't press anything." else "Keeps ${hotkeyKey(now)} if you don't press anything.")
+            Triple(t(target.action.label), if (h.isAlone(target.action)) t(R.string.controls_press_a_button) else t(R.string.hotkeys_press_with, hotkeyKey(words, h.button)),
+                if (now == null) t(R.string.controls_stays_not_set) else t(R.string.controls_keeps, hotkeyKey(words, now)))
         }
     }
-    JoeyDialog(onDismiss = { finish(null, null) }, hints = listOf(Hint("", "Any button you press is used, even B")), dismissible = false, width = 380.dp) {
+    JoeyDialog(onDismiss = { finish(null, null) }, hints = listOf(Hint("", t(R.string.controls_any_button_used_b))), dismissible = false, width = 380.dp) {
         CaptureInput(active = !done, keysOnly = target !is Target.Button) { input, _ ->
             val code = (input as? PadInput.Key)?.code
             // A hotkey on the hotkey button's own key can't be pressed ("L3 + L3"): that press isn't taken.
@@ -1540,7 +1577,7 @@ private fun RemapPopup(target: Target, setup: PlayerSetup, editor: ControlsEdito
         Column(Modifier.padding(horizontal = 8.dp)) {
             PressBody(title, line, note)
             Box(Modifier.padding(horizontal = 10.dp)) { TimeBar { finish(null, null) } }
-            PopupNote(if (refused) "${hotkeyKey(h.button)} is the hotkey button. Press another button." else note)
+            PopupNote(if (refused) t(R.string.hotkeys_refused, hotkeyKey(words, h.button)) else note)
         }
     }
 }

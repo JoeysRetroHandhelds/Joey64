@@ -1,6 +1,9 @@
 package com.joeysretro.joey64.emulation
 
 import android.content.Context
+import androidx.annotation.StringRes
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.controls.ControlsStore
 import org.json.JSONObject
@@ -41,34 +44,37 @@ enum class EmuKey(val key: String, val default: String) {
     }
 }
 
-data class EmuChoice(val value: String, val label: String, val detail: String? = null)
+data class EmuChoice(val value: String, @StringRes val label: Int, @StringRes val detail: Int? = null) {
+    fun label(words: Words): String = words.get(label)
+    fun detail(words: Words): String? = detail?.let { words.get(it) }
+}
 
 object EmuChoices {
     val overclock = listOf(
-        EmuChoice("auto", "Auto", "Joey64 picks per game."),
-        EmuChoice("normal", "Normal", "The speed of a real N64"),
-        EmuChoice("2x", "2x", "Less slowdown in busy scenes"),
-        EmuChoice("4x", "4x", "Needs a strong device; can break a game's timing."))
+        EmuChoice("auto", R.string.emu_choice_auto, R.string.emu_choice_auto_detail),
+        EmuChoice("normal", R.string.emu_choice_normal, R.string.emu_choice_normal_detail),
+        EmuChoice("2x", R.string.emu_choice_2x, R.string.emu_choice_2x_detail),
+        EmuChoice("4x", R.string.emu_choice_4x, R.string.emu_choice_4x_detail))
     val cpuCore = listOf(
-        EmuChoice("auto", "Auto", "Joey64 picks per game."),
-        EmuChoice("recompiler", "Recompiler", "Fast. Right for almost every game."),
-        EmuChoice("interpreter", "Interpreter", "Slower, for a game that crashes or glitches with the recompiler"))
+        EmuChoice("auto", R.string.emu_choice_auto, R.string.emu_choice_auto_detail),
+        EmuChoice("recompiler", R.string.emu_choice_recompiler, R.string.emu_choice_recompiler_detail),
+        EmuChoice("interpreter", R.string.emu_choice_interpreter, R.string.emu_choice_interpreter_detail))
     val expansionPak = listOf(
-        EmuChoice("on", "On", "The extra 4 MB of memory, as most players had"),
-        EmuChoice("off", "Off", "Can help speed in a few games. Games that need it won't run."))
+        EmuChoice("on", R.string.common_on, R.string.emu_choice_pak_on_detail),
+        EmuChoice("off", R.string.common_off, R.string.emu_choice_pak_off_detail))
     val thermal = listOf(
-        EmuChoice("off", "Off"),
-        EmuChoice("on", "On", "Lowers the fast-forward speed as the device gets hot."))
+        EmuChoice("off", R.string.common_off),
+        EmuChoice("on", R.string.common_on, R.string.emu_choice_thermal_on_detail))
     val runAhead = listOf(
-        EmuChoice("off", "Off", "The N64's own timing"),
-        EmuChoice("1", "1 frame", "About 17 ms less lag"),
-        EmuChoice("2", "2 frames", "About 33 ms less"),
-        EmuChoice("3", "3 frames", "About 50 ms less; strong devices only"),
-        EmuChoice("4", "4 frames", "About 67 ms less; strong devices only"))
+        EmuChoice("off", R.string.common_off, R.string.emu_choice_run_ahead_off_detail),
+        EmuChoice("1", R.string.emu_choice_run_ahead_1, R.string.emu_choice_run_ahead_1_detail),
+        EmuChoice("2", R.string.emu_choice_run_ahead_2, R.string.emu_choice_run_ahead_2_detail),
+        EmuChoice("3", R.string.emu_choice_run_ahead_3, R.string.emu_choice_run_ahead_3_detail),
+        EmuChoice("4", R.string.emu_choice_run_ahead_4, R.string.emu_choice_run_ahead_4_detail))
     val frameSkip = listOf(
-        EmuChoice("off", "Off", "Every picture drawn; a slow game runs slow."),
-        EmuChoice("behind", "When behind", "Skips only while the game falls behind."),
-        EmuChoice("every_other", "Every other frame", "Always half the pictures; for very slow devices"))
+        EmuChoice("off", R.string.common_off, R.string.emu_choice_frame_skip_off_detail),
+        EmuChoice("behind", R.string.emu_choice_frame_skip_behind, R.string.emu_choice_frame_skip_behind_detail),
+        EmuChoice("every_other", R.string.emu_choice_frame_skip_every_other, R.string.emu_choice_frame_skip_every_other_detail))
 
     fun of(k: EmuKey): List<EmuChoice> = when (k) {
         EmuKey.Overclock -> overclock
@@ -79,7 +85,7 @@ object EmuChoices {
         EmuKey.FrameSkip -> frameSkip
     }
 
-    fun label(k: EmuKey, value: String): String = of(k).firstOrNull { it.value == value }?.label ?: value
+    fun label(words: Words, k: EmuKey, value: String): String = of(k).firstOrNull { it.value == value }?.label(words) ?: value
 }
 
 /** Emulation settings with every key filled in: All games over the defaults, then a game's own keys. */

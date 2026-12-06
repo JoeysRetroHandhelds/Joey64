@@ -23,8 +23,8 @@ class PictureTest {
         assertFalse(Picture.autoSharp(2, 1080))  // upscaled: None
         assertEquals(listOf("sharp"), Picture.setup(VideoSettings.DEFAULTS, noPresets, autoSharp = true).stack)
         assertTrue(Picture.setup(VideoSettings.DEFAULTS, noPresets, autoSharp = false).stack.isEmpty())
-        assertEquals("Sharp pixels on this screen", Picture.autoLabel(true))
-        assertEquals("None on this screen", Picture.autoLabel(false))
+        assertEquals("Sharp pixels on this screen", Picture.autoLabel(com.joeysretro.joey64.TestWords, true))
+        assertEquals("None on this screen", Picture.autoLabel(com.joeysretro.joey64.TestWords, false))
     }
 
     @Test fun theDefaultsSendNothingButAutosSharpPixels() {
@@ -38,8 +38,8 @@ class PictureTest {
         val s = v(VideoKey.Shader to "ntsc+crt_heavy", VideoKey.ShaderParams to "crt_heavy=40,1,2,0,5", VideoKey.ShaderScale to "3")
         val setup = Picture.setup(s, noPresets, true)
         assertEquals(listOf("ntsc", "crt_heavy"), setup.stack)
-        assertEquals("NTSC composite + CRT heavy", setup.label)
-        assertEquals("NTSC composite + CRT heavy", Picture.rowLabel(s))
+        assertEquals("NTSC composite + CRT heavy", setup.label(com.joeysretro.joey64.TestWords))
+        assertEquals("NTSC composite + CRT heavy", Picture.rowLabel(com.joeysretro.joey64.TestWords, s))
         val n = Picture.native(s, setup)
         assertArrayEquals(intArrayOf(6, 4, 0, 0), n.ids)
         assertEquals(listOf(50, 50), n.params.slice(0..1))          // NTSC's defaults
@@ -49,13 +49,13 @@ class PictureTest {
 
     @Test fun crtHeavyDefaultsAreTheMockups() {
         assertEquals(listOf(60, 0, 1, 20, 10), Shaders.CRT_HEAVY.defaults)
-        assertEquals(listOf("Scanlines", "Mask", "Curve", "Glow", "Brightness"), Shaders.CRT_HEAVY.params.map { it.label })
-        assertEquals("Aperture grille", Shaders.CRT_HEAVY.params[1].label(0))
-        assertEquals("Low", Shaders.CRT_HEAVY.params[2].label(1))
-        assertEquals("+10%", Shaders.CRT_HEAVY.params[4].label(10))
-        assertEquals(listOf("Scanlines", "Glow"), Shaders.CRT_LIGHT.params.map { it.label })
-        assertEquals(listOf("Grid", "Ghosting"), Shaders.LCD.params.map { it.label })
-        assertEquals(listOf("Blur", "Colour bleed"), Shaders.NTSC.params.map { it.label })
+        assertEquals(listOf("Scanlines", "Mask", "Curve", "Glow", "Brightness"), Shaders.CRT_HEAVY.params.map { com.joeysretro.joey64.TestWords.get(it.label) })
+        assertEquals("Aperture grille", Shaders.CRT_HEAVY.params[1].label(com.joeysretro.joey64.TestWords, 0))
+        assertEquals("Low", Shaders.CRT_HEAVY.params[2].label(com.joeysretro.joey64.TestWords, 1))
+        assertEquals("+10%", Shaders.CRT_HEAVY.params[4].label(com.joeysretro.joey64.TestWords, 10))
+        assertEquals(listOf("Scanlines", "Glow"), Shaders.CRT_LIGHT.params.map { com.joeysretro.joey64.TestWords.get(it.label) })
+        assertEquals(listOf("Grid", "Ghosting"), Shaders.LCD.params.map { com.joeysretro.joey64.TestWords.get(it.label) })
+        assertEquals(listOf("Blur", "Colour bleed"), Shaders.NTSC.params.map { com.joeysretro.joey64.TestWords.get(it.label) })
         assertTrue(Shaders.SHARP.params.isEmpty() && Shaders.SMOOTH.params.isEmpty())
         for (d in Shaders.BUILT_IN) assertTrue(d.params.size <= 8)
     }
@@ -64,7 +64,7 @@ class PictureTest {
         val glsl = File("src/main/cpp/shaders/look.glsl").readText()
         val ids = Regex("""#define SH_(\w+) (\d+)u""").findAll(glsl).associate { it.groupValues[1] to it.groupValues[2].toInt() }
         assertEquals(mapOf("SHARP" to 1, "SMOOTH" to 2, "CRT_LIGHT" to 3, "CRT_HEAVY" to 4, "LCD" to 5, "NTSC" to 6), ids)
-        for (d in Shaders.BUILT_IN) assertEquals(d.label, ids[d.id.uppercase()], d.nativeId)
+        for (d in Shaders.BUILT_IN) assertEquals(d.id, ids[d.id.uppercase()], d.nativeId)
     }
 
     @Test fun paramsRoundTripAndUnknownShadersAreDropped() {
@@ -83,7 +83,7 @@ class PictureTest {
         assertEquals(240, n.placeX); assertEquals(130, n.placeY); assertEquals(520, n.placeW)
         assertEquals(30, n.overlay); assertEquals("grid.png", n.overlayImage)
         assertEquals(2, n.colourBlind)
-        assertEquals("Left 24% · Top 13% · Width 52%", Picture.placeLabel(240, 130, 520))
+        assertEquals("Left 24% · Top 13% · Width 52%", Picture.placeLabel(com.joeysretro.joey64.TestWords, 240, 130, 520))
         // Your own image picked but no file: no sides; the frame: the generated picture.
         assertEquals(0, Picture.native(v(VideoKey.Sides to "image"), ShaderSetup(emptyList())).sides)
         val frame = Picture.native(v(VideoKey.Sides to "frame"), ShaderSetup(emptyList()))
@@ -94,10 +94,10 @@ class PictureTest {
 
     @Test fun sidesRowSaysNoneAtWideShapes() {
         val s = v(VideoKey.Sides to "blur")
-        assertEquals("Blurred game", Picture.sidesLabel(s, false))
-        assertEquals("None at this shape", Picture.sidesLabel(VideoSettings(s.values + (VideoKey.Aspect to "stretch")), false))
-        assertEquals("None at this shape", Picture.sidesLabel(s, widescreenOn = true))
-        assertEquals("Blurred game", Picture.sidesLabel(VideoSettings(s.values + (VideoKey.Aspect to "4:3")), true))
+        assertEquals("Blurred game", Picture.sidesLabel(com.joeysretro.joey64.TestWords, s, false))
+        assertEquals("None at this shape", Picture.sidesLabel(com.joeysretro.joey64.TestWords, VideoSettings(s.values + (VideoKey.Aspect to "stretch")), false))
+        assertEquals("None at this shape", Picture.sidesLabel(com.joeysretro.joey64.TestWords, s, widescreenOn = true))
+        assertEquals("Blurred game", Picture.sidesLabel(com.joeysretro.joey64.TestWords, VideoSettings(s.values + (VideoKey.Aspect to "4:3")), true))
     }
 
     @Test fun presetsSaveRenameAndDelete() {
@@ -110,7 +110,7 @@ class PictureTest {
         video.saveAll(mapOf(VideoKey.Shader to "preset:Zelda CRT"))
         video.saveGame("Zelda", mapOf(VideoKey.Shader to "preset:Zelda CRT"))
         val s = video.forGame("Zelda")
-        assertEquals("Zelda CRT", Picture.rowLabel(s))
+        assertEquals("Zelda CRT", Picture.rowLabel(com.joeysretro.joey64.TestWords, s))
         assertEquals(listOf(70, 1, 2, 30, 15), Picture.setup(s, store::preset, false).paramsOf("crt_heavy"))
         assertTrue(store.rename("Zelda CRT", "Night CRT", video))
         assertEquals("preset:Night CRT", video.all()[VideoKey.Shader])
@@ -127,8 +127,8 @@ class PictureTest {
         val list = Picture.cycle(listOf("Zelda CRT"))
         assertEquals(9, list.size) // Auto, None, six built-ins, a preset: "6 of 9" is CRT heavy
         assertEquals("crt_heavy", list[5])
-        assertEquals("CRT heavy", Picture.valueLabel(list[5]))
-        assertEquals("Zelda CRT", Picture.valueLabel(list[8]))
+        assertEquals("CRT heavy", Picture.valueLabel(com.joeysretro.joey64.TestWords, list[5]))
+        assertEquals("Zelda CRT", Picture.valueLabel(com.joeysretro.joey64.TestWords, list[8]))
     }
 
     @Test fun previewDrawsWhatItIsGiven() {

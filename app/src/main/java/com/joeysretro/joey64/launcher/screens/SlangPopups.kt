@@ -233,7 +233,7 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
             }
             Spacer(Modifier.height(6.dp))
             when {
-                f is SlRow.Preset && err != null -> DescriptionLine(Slang.name(f.value), Slang.plainError(err))
+                f is SlRow.Preset && err != null -> DescriptionLine(Slang.name(f.value), Slang.plainError(com.joeysretro.joey64.launcher.text.rememberWords(), err))
                 f is SlRow.Preset -> DescriptionLine(Slang.name(f.value),
                     if (f.folder.isEmpty()) stringResource(R.string.slang_uses_it) else stringResource(R.string.slang_uses_it_from, f.folder))
                 folder == null -> DescriptionLine(stringResource(R.string.picture_pick_a_folder), stringResource(R.string.slang_pick_text))
@@ -274,7 +274,7 @@ internal fun SlangAdjustPopup(ctx: PictureCtx, value: String, onDone: () -> Unit
                 Column(Modifier.weight(1f)) {
                     when {
                         loaded == null -> PopupNote(stringResource(R.string.slang_reading))
-                        params == null -> PopupNote(Slang.plainError(loaded?.second ?: ""))
+                        params == null -> PopupNote(Slang.plainError(com.joeysretro.joey64.launcher.text.rememberWords(), loaded?.second ?: ""))
                         params.isEmpty() -> PopupNote(stringResource(R.string.slang_no_settings))
                         else -> LazyColumn(Modifier.heightIn(max = 360.dp)) {
                             itemsIndexed(params) { i, p ->

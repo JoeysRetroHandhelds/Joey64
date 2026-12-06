@@ -222,11 +222,4 @@ internal fun viewLabel(v: LibraryView): String = when (v) {
 
 /** A filter's name in Show and on the Filter chip. */
 @androidx.annotation.StringRes
-internal fun filterLabel(f: AutoFilter): Int = when (f) {
-    AutoFilter.FourPlayers -> R.string.library_filter_four_players
-    AutoFilter.Hacks -> R.string.library_filter_hacks
-    AutoFilter.NeverPlayed -> R.string.library_filter_never_played
-    AutoFilter.HasAchievements -> R.string.library_filter_has_achievements
-    AutoFilter.HasWidescreen -> R.string.library_filter_has_widescreen
-    AutoFilter.HasFps -> R.string.library_filter_has_fps
-}
+internal fun filterLabel(f: AutoFilter): Int = f.label

@@ -123,7 +123,7 @@ class SaveManager(private val context: Context, val saveName: String) {
         fun backupExt(saveName: String, saveFile: String): String =
             if (saveFile.endsWith(".srm")) ".srm" else saveFile.removePrefix(saveName) + ".zip"
 
-        fun stateLabel(slot: Int) = if (slot == RECOVERY) "Recovery" else StateSlots.label(slot)
+        fun stateLabel(words: com.joeysretro.joey64.launcher.text.Words, slot: Int) = if (slot == RECOVERY) words.get(com.joeysretro.joey64.R.string.state_recovery) else StateSlots.label(words, slot)
 
         /** "290 KB", "1.1 MB", "64.9 MB". */
         fun sizeLabel(bytes: Long): String = when {

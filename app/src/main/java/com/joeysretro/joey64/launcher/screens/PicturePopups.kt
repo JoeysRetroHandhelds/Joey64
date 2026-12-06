@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.components.ButtonRow
 import com.joeysretro.joey64.launcher.components.ControllerTextField
 import com.joeysretro.joey64.launcher.components.DescriptionLine
@@ -176,7 +177,7 @@ internal fun PicturePopups(page: PicPage, ctx: PictureCtx, onPage: (PicPage?) ->
             else { ctx.store.save(ShaderPreset(n, page.setup)); ctx.presetsChanged(); onPage(PicPage.Shader) }
         }
         is PicPage.Replace -> ResetTabPopup(stringResource(R.string.picture_replace_title, page.name),
-            stringResource(R.string.picture_replace_note, page.name, page.setup.label),
+            stringResource(R.string.picture_replace_note, page.name, page.setup.label(rememberWords())),
             stringResource(R.string.picture_keep_it), stringResource(R.string.picture_replace), { onPage(PicPage.Save(page.setup, page.name)) }) {
             ctx.store.save(ShaderPreset(page.name, page.setup)); ctx.presetsChanged(); onPage(PicPage.Shader)
         }
@@ -421,7 +422,7 @@ private fun setupOf(e: ShEntry, ctx: PictureCtx): ShaderSetup = when (e) {
 private fun entryLabel(e: ShEntry, v: VideoSettings? = null): String = when (e) {
     ShEntry.Auto -> stringResource(R.string.picture_auto)
     ShEntry.None -> stringResource(R.string.picture_none)
-    is ShEntry.BuiltIn -> e.def.label
+    is ShEntry.BuiltIn -> stringResource(e.def.label)
     is ShEntry.Preset -> e.p.name
     ShEntry.Own -> v?.get(VideoKey.Shader)?.takeIf { Slang.isSlang(it) }?.let { stringResource(R.string.picture_your_own_named, Slang.name(it)) }
         ?: stringResource(R.string.picture_your_own_preset)
@@ -430,10 +431,10 @@ private fun entryLabel(e: ShEntry, v: VideoSettings? = null): String = when (e) 
 
 @Composable
 private fun entryText(e: ShEntry, ctx: PictureCtx): String = when (e) {
-    ShEntry.Auto -> stringResource(R.string.picture_auto_text, Picture.autoLabel(ctx.autoSharp))
+    ShEntry.Auto -> stringResource(R.string.picture_auto_text, Picture.autoLabel(rememberWords(), ctx.autoSharp))
     ShEntry.None -> stringResource(R.string.picture_none_text)
-    is ShEntry.BuiltIn -> e.def.detail
-    is ShEntry.Preset -> stringResource(R.string.picture_preset_text, e.p.setup.label)
+    is ShEntry.BuiltIn -> stringResource(e.def.detail)
+    is ShEntry.Preset -> stringResource(R.string.picture_preset_text, e.p.setup.label(rememberWords()))
     ShEntry.Own -> ctx.v[VideoKey.Shader].takeIf { Slang.isSlang(it) }?.let { v ->
         val from = Slang.folder(v.removePrefix(Slang.PREFIX).substringAfter('/', "")).ifEmpty { null }
         if (from != null) stringResource(R.string.picture_own_text_from, from) else stringResource(R.string.picture_own_text)
@@ -465,6 +466,7 @@ private fun pick(e: ShEntry, ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
 
 @Composable
 private fun ShaderPopup(ctx: PictureCtx, rows: MutableMap<PicPage, String>, onPage: (PicPage?) -> Unit) {
+    val pWords = rememberWords()
     val list = entries(ctx)
     // Back from a page over it (Adjust, Save as preset, a preset's options, Advanced): the row you left from.
     val back = remember { rows[PicPage.Shader]?.takeIf { k -> list.any { it.key == k } } }
@@ -494,7 +496,7 @@ private fun ShaderPopup(ctx: PictureCtx, rows: MutableMap<PicPage, String>, onPa
                     else if (e == ShEntry.Own && ownOn) onPage(PicPage.SlangAdjust(ctx.v[VideoKey.Shader]))
                 KeyEvent.KEYCODE_BUTTON_Y -> if (e != ShEntry.Own || ownOn) {
                     val s = setupOf(e, ctx)
-                    onPage(PicPage.Save(s, if (e is ShEntry.Preset) e.p.name else s.label))
+                    onPage(PicPage.Save(s, if (e is ShEntry.Preset) e.p.name else s.label(pWords)))
                 }
             }
         }) {
@@ -509,8 +511,8 @@ private fun ShaderPopup(ctx: PictureCtx, rows: MutableMap<PicPage, String>, onPa
                         val on = isOn(e, ctx.v)
                         JoeyRow(entryLabel(e, ctx.v), Modifier.initialFocus(if (back != null) e.key == back else on || (e == ShEntry.Auto && list.none { isOn(it, ctx.v) })),
                             detail = when (e) {
-                                ShEntry.Auto -> Picture.autoLabel(ctx.autoSharp)
-                                is ShEntry.Preset -> stringResource(R.string.picture_preset_detail, e.p.setup.label)
+                                ShEntry.Auto -> Picture.autoLabel(rememberWords(), ctx.autoSharp)
+                                is ShEntry.Preset -> stringResource(R.string.picture_preset_detail, e.p.setup.label(rememberWords()))
                                 ShEntry.Own -> if (on) stringResource(R.string.picture_retroarch_preset) else null
                                 else -> null
                             },
@@ -521,7 +523,7 @@ private fun ShaderPopup(ctx: PictureCtx, rows: MutableMap<PicPage, String>, onPa
                     }
                 }
                 Spacer(Modifier.width(12.dp))
-                PicturePreview(PreviewSpec(setupOf(f, ctx)), ctx.store, if (f == ShEntry.Own && !ownOn) null else setupOf(f, ctx).label, 300.dp,
+                PicturePreview(PreviewSpec(setupOf(f, ctx)), ctx.store, if (f == ShEntry.Own && !ownOn) null else setupOf(f, ctx).label(rememberWords()), 300.dp,
                     Modifier.padding(top = 4.dp), stock = "shader")
             }
             Spacer(Modifier.height(6.dp))
@@ -555,41 +557,27 @@ private fun AdjustPopup(def: ShaderDef, ctx: PictureCtx, onDone: () -> Unit) {
             if (code == KeyEvent.KEYCODE_BUTTON_Y) def.params.getOrNull(row)?.let { setParam(ctx, def.id, row, it.default) }
         }) {
         Column {
-            PopupTitle(def.label, stringResource(R.string.picture_adjust_sub, ctx.whoName()))
+            PopupTitle(stringResource(def.label), stringResource(R.string.picture_adjust_sub, ctx.whoName()))
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     for ((k, p) in def.params.withIndex()) {
                         val n = values[k]
-                        StepRow(p.label, p.label(n), p.steps, n, focused = row == k, first = k == 0, onFocused = { if (it) row = k }) {
+                        StepRow(stringResource(p.label), p.label(rememberWords(), n), p.steps, n, focused = row == k, first = k == 0, onFocused = { if (it) row = k }) {
                             setParam(ctx, def.id, k, it)
                         }
                     }
                 }
                 Spacer(Modifier.width(12.dp))
-                PicturePreview(PreviewSpec(setup), ctx.store, def.label, 300.dp, Modifier.padding(top = 4.dp), stock = "adjust")
+                PicturePreview(PreviewSpec(setup), ctx.store, stringResource(def.label), 300.dp, Modifier.padding(top = 4.dp), stock = "adjust")
             }
             Spacer(Modifier.height(6.dp))
-            def.params.getOrNull(row)?.let { DescriptionLine(it.label, paramText(def, row)) }
+            def.params.getOrNull(row)?.let { DescriptionLine(stringResource(it.label), paramText(def, row)) }
         }
     }
 }
 
 @Composable
-private fun paramText(def: ShaderDef, k: Int): String {
-    // The parameters' names are the model's (video/Picture.kt), still English: matched by them.
-    val p = def.params[k]
-    return stringResource(when {
-        p.label == "Scanlines" -> R.string.picture_param_scanlines
-        p.label == "Mask" -> R.string.picture_param_mask
-        p.label == "Curve" -> R.string.picture_param_curve
-        p.label == "Glow" -> R.string.picture_param_glow
-        p.label == "Brightness" -> R.string.picture_param_brightness
-        p.label == "Grid" -> R.string.picture_param_grid
-        p.label == "Ghosting" -> R.string.picture_param_ghosting
-        p.label == "Blur" -> R.string.picture_param_blur
-        else -> R.string.picture_param_bleed
-    })
-}
+private fun paramText(def: ShaderDef, k: Int): String = stringResource(def.params[k].help)
 
 // ---- Advanced (screen 4) ----
 
@@ -638,7 +626,7 @@ private fun AdvancedShaderPopup(ctx: PictureCtx, rows: MutableMap<PicPage, Strin
             PopupTitle(stringResource(R.string.picture_advanced_title), ctx.whoName())
             SectionLabel(stringResource(R.string.picture_stack_order))
             for ((i, id) in stack.withIndex()) {
-                JoeyRow(stringResource(R.string.picture_stack_row, i + 1, Shaders.of(id)?.label ?: id), Modifier.initialFocus(i == landRow), value = "›", sideways = true,
+                JoeyRow(stringResource(R.string.picture_stack_row, i + 1, Shaders.of(id)?.let { stringResource(it.label) } ?: id), Modifier.initialFocus(i == landRow), value = "›", sideways = true,
                     onFocused = { if (it) row = i }) { onPage(PicPage.StackPick(i)) }
             }
             if (stack.size < Shaders.MAX_STACK)
@@ -646,11 +634,11 @@ private fun AdvancedShaderPopup(ctx: PictureCtx, rows: MutableMap<PicPage, Strin
                     onFocused = { if (it) row = stack.size }) { onPage(PicPage.StackPick(-1)) }
             PopupDivider()
             JoeyRow(stringResource(R.string.picture_shader_scale), Modifier.initialFocus(landRow == 99), detail = stringResource(R.string.picture_shader_scale_detail),
-                value = Picture.SCALES.firstOrNull { it.value == setup.scale }?.label ?: stringResource(R.string.picture_auto),
+                value = Picture.SCALES.firstOrNull { it.value == setup.scale }?.label(rememberWords()) ?: stringResource(R.string.picture_auto),
                 sideways = true, onFocused = { if (it) row = 99 }) { onPage(PicPage.Scale) }
             Spacer(Modifier.height(6.dp))
             when {
-                row < stack.size -> DescriptionLine(Shaders.of(stack[row])?.label ?: "", stringResource(R.string.picture_stack_row_text))
+                row < stack.size -> DescriptionLine(Shaders.of(stack[row])?.let { stringResource(it.label) } ?: "", stringResource(R.string.picture_stack_row_text))
                 row == 99 -> DescriptionLine(stringResource(R.string.picture_shader_scale), stringResource(R.string.picture_shader_scale_text))
                 else -> DescriptionLine(stringResource(R.string.picture_add_shader), stringResource(R.string.picture_add_shader_text))
             }
@@ -682,7 +670,7 @@ private fun StackPickPopup(ctx: PictureCtx, index: Int, onDone: () -> Unit) {
     val stack = ctx.setup.stack
     val cur = stack.getOrNull(index)
     ChoicePopup(if (index < 0) stringResource(R.string.picture_add_shader) else stringResource(R.string.picture_shader_n, index + 1), null,
-        Shaders.BUILT_IN.map { Choice(it.label, null, it.id == cur) }, onDone) { i ->
+        Shaders.BUILT_IN.map { Choice(stringResource(it.label), null, it.id == cur) }, onDone) { i ->
         val id = Shaders.BUILT_IN[i].id
         setStack(ctx, if (index < 0) stack + id else stack.mapIndexed { j, s -> if (j == index) id else s })
         onDone()
@@ -692,7 +680,8 @@ private fun StackPickPopup(ctx: PictureCtx, index: Int, onDone: () -> Unit) {
 @Composable
 private fun ScalePopup(ctx: PictureCtx, onDone: () -> Unit) {
     val cur = ctx.setup.scale
-    ChoicePopup(stringResource(R.string.picture_shader_scale), stringResource(R.string.picture_shader_scale_detail), Picture.SCALES.map { Choice(it.label, it.detail, it.value == cur) }, onDone) { i ->
+    val words = rememberWords()
+    ChoicePopup(stringResource(R.string.picture_shader_scale), stringResource(R.string.picture_shader_scale_detail), Picture.SCALES.map { Choice(it.label(words), it.detail(words), it.value == cur) }, onDone) { i ->
         setStack(ctx, ctx.setup.stack, Picture.SCALES[i].value)
         onDone()
     }
@@ -707,7 +696,7 @@ private fun SavePresetPopup(setup: ShaderSetup, initial: String, onDismiss: () -
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_type)), Hint("Start", stringResource(R.string.hint_save)), Hint("B", stringResource(R.string.hint_cancel))), width = 500.dp,
         atTop = true, onOptions = ::save) {
         Column {
-            PopupTitle(stringResource(R.string.picture_save_title), stringResource(R.string.picture_save_sub, setup.label))
+            PopupTitle(stringResource(R.string.picture_save_title), stringResource(R.string.picture_save_sub, setup.label(rememberWords())))
             ControllerTextField(name, { name = it }, stringResource(R.string.picture_name), Modifier.initialFocus().padding(horizontal = 4.dp), startTyping = true, onSubmit = ::save)
             ButtonRow(Modifier.padding(horizontal = 10.dp).padding(top = 12.dp, bottom = 2.dp)) {
                 JoeyButton(stringResource(R.string.picture_save), primary = true, onClick = ::save)
@@ -758,11 +747,11 @@ private fun SidesPopup(ctx: PictureCtx, rows: MutableMap<PicPage, String>, onPag
                 Column(Modifier.weight(1f)) {
                     for (ch in Picture.SIDES) {
                         val on = v[VideoKey.Sides] == ch.value && (ch.value != "image" || image != null) && (ch.value != "retroarch" || raSel.isNotEmpty())
-                        JoeyRow(ch.label, Modifier.initialFocus(if (back != null) back == ch.value else v[VideoKey.Sides] == ch.value),
+                        JoeyRow(ch.label(rememberWords()), Modifier.initialFocus(if (back != null) back == ch.value else v[VideoKey.Sides] == ch.value),
                             detail = when {
                                 ch.value == "image" && image != null -> image
-                                ch.value == "retroarch" && raSel.isNotEmpty() -> Picture.raLabel(raSel).removePrefix("RetroArch: ")
-                                else -> ch.detail
+                                ch.value == "retroarch" && raSel.isNotEmpty() -> Picture.raName(rememberWords(), raSel)
+                                else -> ch.detail(rememberWords())
                             },
                             value = if (ch.value == "image" || ch.value == "retroarch") "›" else null, sideways = true,
                             trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) { focused = ch.value; rows[PicPage.Sides] = ch.value } }) {
@@ -922,7 +911,7 @@ private fun PlacePopup(ctx: PictureCtx, ra: RaPlace?, onDone: () -> Unit) {
                     }
                 }
                 val f = if (raValue != null) found() else null
-                val label = if (raValue != null && f == Triple(x, y, w)) stringResource(R.string.picture_found_in_image, Picture.placeLabel(x, y, w)) else Picture.placeLabel(x, y, w)
+                val label = if (raValue != null && f == Triple(x, y, w)) stringResource(R.string.picture_found_in_image, Picture.placeLabel(rememberWords(), x, y, w)) else Picture.placeLabel(rememberWords(), x, y, w)
                 Text(label, style = JoeyTheme.type.note, color = gold, modifier = Modifier.offset(left, (top - 24.dp).coerceAtLeast(4.dp))
                     .background(JoeyTheme.colors.page.copy(alpha = 0.85f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
             }
@@ -988,6 +977,7 @@ private fun OverlayPopup(ctx: PictureCtx, onDone: () -> Unit) {
  */
 @Composable
 internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, onDone: () -> Unit) {
+    val pWords = rememberWords()
     val context = LocalContext.current
     val store = remember { VideoStore(context) }
     val pictures = remember { PictureStore(context) }
@@ -1050,7 +1040,7 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
                 KeyEvent.KEYCODE_BUTTON_X -> if (e is ShEntry.BuiltIn && e.def.params.isNotEmpty()) page = PicPage.Adjust(e.def.id)
                     else if (e == ShEntry.Own && Slang.isSlang(v[VideoKey.Shader])) page = PicPage.SlangAdjust(v[VideoKey.Shader])
                 KeyEvent.KEYCODE_BUTTON_Y -> if (e != ShEntry.Own || Slang.isSlang(v[VideoKey.Shader])) {
-                    val s = setupOf(e, ctx); page = PicPage.Save(s, if (e is ShEntry.Preset) e.p.name else s.label)
+                    val s = setupOf(e, ctx); page = PicPage.Save(s, if (e is ShEntry.Preset) e.p.name else s.label(pWords))
                 }
             }
         }) {
@@ -1066,7 +1056,7 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
                 val on = isOn(e, v)
                 // Approved screen 6: the Shader section ends with Your own, the preset's name beside it.
                 JoeyRow(if (e == ShEntry.Own) stringResource(R.string.picture_your_own) else entryLabel(e), Modifier.initialFocus(if (backTo != null) backTo == "sh:" + e.key else row == "sh" && on),
-                    detail = when (e) { ShEntry.Auto -> Picture.autoLabel(autoSharp).removeSuffix(stringResource(R.string.picture_on_this_screen)); is ShEntry.Preset -> stringResource(R.string.picture_preset); else -> null },
+                    detail = when (e) { ShEntry.Auto -> Picture.autoGives(rememberWords(), autoSharp); is ShEntry.Preset -> stringResource(R.string.picture_preset); else -> null },
                     value = if (e == ShEntry.Own) (v[VideoKey.Shader].takeIf { Slang.isSlang(it) }?.let { Slang.name(it) + "  ›" } ?: "›") else null,
                     sideways = e == ShEntry.Own,
                     trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) { focused = e; back = "sh:" + e.key } }) { pick(e, ctx) { page = it } }
@@ -1076,8 +1066,8 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
             for (ch in Picture.SIDES) {
                 val on = v[VideoKey.Sides] == ch.value && (ch.value != "retroarch" || raSel.isNotEmpty())
                 val more = ch.value == "image" || ch.value == "retroarch"
-                JoeyRow(ch.label, Modifier.initialFocus(if (backTo != null) backTo == "sd:" + ch.value else row == "sd" && on),
-                    value = when { ch.value == "retroarch" && raSel.isNotEmpty() -> Picture.raLabel(raSel).removePrefix("RetroArch: ") + "  ›"; more -> "›"; else -> null },
+                JoeyRow(ch.label(rememberWords()), Modifier.initialFocus(if (backTo != null) backTo == "sd:" + ch.value else row == "sd" && on),
+                    value = when { ch.value == "retroarch" && raSel.isNotEmpty() -> Picture.raName(rememberWords(), raSel) + "  ›"; more -> "›"; else -> null },
                     sideways = more, detail = if (ch.value == "image") image else null,
                     trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) { focused = null; back = "sd:" + ch.value } }) {
                     when (ch.value) {

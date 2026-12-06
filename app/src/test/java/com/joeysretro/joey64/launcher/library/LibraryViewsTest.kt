@@ -31,10 +31,18 @@ class LibraryViewsTest {
         assertEquals(listOf(1L, 2L), ids(LibraryView.Filter(AutoFilter.HasAchievements)))
     }
 
+    private fun name(v: LibraryView): String = when (v) {
+        LibraryView.All -> com.joeysretro.joey64.TestWords.get(com.joeysretro.joey64.R.string.library_view_all)
+        LibraryView.Favourites -> com.joeysretro.joey64.TestWords.get(com.joeysretro.joey64.R.string.library_view_favourites)
+        LibraryView.Hidden -> com.joeysretro.joey64.TestWords.get(com.joeysretro.joey64.R.string.library_view_hidden)
+        is LibraryView.Collection -> v.name
+        is LibraryView.Filter -> com.joeysretro.joey64.TestWords.get(v.filter.label)
+    }
+
     @Test fun countsListFavouritesThenCollectionsThenFilters() {
         val counts = LibraryViews.counts(games, listOf(GameCollection(7, "Party games")), facts)
         assertEquals(listOf("All games", "Favourites", "Party games", "4 players", "Hacks and translations", "Never played", "Has achievements",
-            "Has widescreen", "Has 60 fps"), counts.keys.map { it.label })
+            "Has widescreen", "Has 60 fps"), counts.keys.map { name(it) })
         assertEquals(listOf(3, 1, 2, 1, 1, 2, 2, 0, 0), counts.values.toList())
     }
 

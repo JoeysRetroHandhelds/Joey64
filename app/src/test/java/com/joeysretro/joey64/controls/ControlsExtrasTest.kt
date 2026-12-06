@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.controls
 
 import android.view.KeyEvent
+import com.joeysretro.joey64.TestWords as W
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -47,18 +48,18 @@ class ControlsExtrasTest {
     }
 
     @Test fun labels() {
-        assertEquals("Off", latchLabel(emptySet()))
-        assertEquals("Z, R", latchLabel(setOf(N64Button.R, N64Button.Z)))
-        assertEquals("C up", latchLabel(setOf(N64Button.CUp)))
-        assertEquals("Z held · tap Z to let go", heldLine(setOf(N64Button.Z)))
+        assertEquals("Off", latchLabel(W, emptySet()))
+        assertEquals("Z, R", latchLabel(W, setOf(N64Button.R, N64Button.Z)))
+        assertEquals("C up", latchLabel(W, setOf(N64Button.CUp)))
+        assertEquals("Z held · tap Z to let go", heldLine(W, setOf(N64Button.Z)))
         val m = Macro("Fast text", KeyEvent.KEYCODE_BUTTON_THUMBR, repeat = true, steps = listOf(
             MacroStep(setOf(N64Button.A)), MacroStep(frames = 4), MacroStep(setOf(N64Button.A)), MacroStep(frames = 4), MacroStep(setOf(N64Button.A))))
-        assertEquals("A, wait, A, wait, A · repeats while held", m.summary())
-        assertEquals("Nothing", MacroStep(frames = 4).label())
-        assertEquals("B + Stick left", MacroStep(setOf(N64Button.B), setOf(StickDir.Left)).label())
-        assertEquals("About 33 ms", MacroStep(frames = 2).msLabel())
-        assertEquals("1 frame", MacroStep(frames = 1).framesLabel())
-        assertEquals("Macro 2", Macro.newName(listOf(Macro("Macro 1"), Macro("Macro 3"))))
+        assertEquals("A, wait, A, wait, A · repeats while held", m.summary(W))
+        assertEquals("Nothing", MacroStep(frames = 4).label(W))
+        assertEquals("B + Stick left", MacroStep(setOf(N64Button.B), setOf(StickDir.Left)).label(W))
+        assertEquals("About 33 ms", MacroStep(frames = 2).msLabel(W))
+        assertEquals("1 frame", MacroStep(frames = 1).framesLabel(W))
+        assertEquals("Macro 2", Macro.newName(W, listOf(Macro("Macro 1"), Macro("Macro 3"))))
     }
 
     @Test fun macroStepsGiveMaskAndStick() {
@@ -144,15 +145,15 @@ class ControlsExtrasTest {
     // ---- Turbo (approved mockup 2026-11-08) ----
 
     @Test fun turboLabelsMaskAndNames() {
-        assertEquals("Off", turboLabel(emptySet()))
-        assertEquals("A, B", turboLabel(setOf(N64Button.B, N64Button.A)))
-        assertEquals("Z, C up", turboLabel(setOf(N64Button.CUp, N64Button.Z)))
+        assertEquals("Off", turboLabel(W, emptySet()))
+        assertEquals("A, B", turboLabel(W, setOf(N64Button.B, N64Button.A)))
+        assertEquals("Z, C up", turboLabel(W, setOf(N64Button.CUp, N64Button.Z)))
         // A button held by a tap doesn't repeat; Start can't be ticked.
         assertEquals(1 shl N64Button.A.retroBit, turboMask(setOf(N64Button.A, N64Button.Z), setOf(N64Button.Z)))
         assertEquals(0, turboMask(setOf(N64Button.Start), emptySet()))
-        assertEquals("A and B", turboNames(setOf(N64Button.A, N64Button.B), and = true))
-        assertEquals("A, B and Z", turboNames(setOf(N64Button.Z, N64Button.A, N64Button.B), and = true))
-        assertEquals("A, B", turboNames(setOf(N64Button.A, N64Button.B)))
+        assertEquals("A and B", turboNames(W, setOf(N64Button.A, N64Button.B), and = true))
+        assertEquals("A, B and Z", turboNames(W, setOf(N64Button.Z, N64Button.A, N64Button.B), and = true))
+        assertEquals("A, B", turboNames(W, setOf(N64Button.A, N64Button.B)))
         assertEquals(10, DEFAULT_TURBO_SPEED)
         assertEquals(listOf(5, 8, 10, 15, 20), TURBO_SPEEDS)
     }

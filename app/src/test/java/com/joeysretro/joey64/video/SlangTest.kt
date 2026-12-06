@@ -142,9 +142,9 @@ class SlangTest {
     }
 
     @Test fun plainErrors() {
-        assertTrue(Slang.plainError("could not find file \"../include/gamma.h\"").startsWith("A file it uses is missing"))
-        assertTrue(Slang.plainError("not in the picked folder: x").startsWith("A file it uses is missing"))
-        assertEquals("librashader couldn't load it.", Slang.plainError("something odd"))
+        assertTrue(Slang.plainError(com.joeysretro.joey64.TestWords, "could not find file \"../include/gamma.h\"").startsWith("A file it uses is missing"))
+        assertTrue(Slang.plainError(com.joeysretro.joey64.TestWords, "not in the picked folder: x").startsWith("A file it uses is missing"))
+        assertEquals("librashader couldn't load it.", Slang.plainError(com.joeysretro.joey64.TestWords, "something odd"))
     }
 
     @Test fun shaderRowAndPresetsKnowSlang() {
@@ -153,9 +153,9 @@ class SlangTest {
         assertEquals("slang:s/crt/crt-geom.slangp", s.slang)
         assertEquals(mapOf("CRTgamma" to 2.2f), s.slangParams)
         assertTrue(s.stack.isEmpty())
-        assertEquals("crt-geom", s.label)
-        assertEquals("Your own: crt-geom", Picture.rowLabel(v))
-        assertEquals("crt-geom didn't load", Picture.rowLabel(v, setOf("slang:s/crt/crt-geom.slangp")))
+        assertEquals("crt-geom", s.label(com.joeysretro.joey64.TestWords))
+        assertEquals("Your own: crt-geom", Picture.rowLabel(com.joeysretro.joey64.TestWords, v))
+        assertEquals("crt-geom didn't load", Picture.rowLabel(com.joeysretro.joey64.TestWords, v, setOf("slang:s/crt/crt-geom.slangp")))
         // The host gets no built-in shader with it.
         assertTrue(Picture.native(v, s).ids.all { it == 0 })
         val back = ShaderPreset.fromJson(s.toJson("Geom"))!!

@@ -128,7 +128,7 @@ class TexConvertService : Service() {
         store = TexPackStore(applicationContext)
         nm = getSystemService(NotificationManager::class.java)
         channel()
-        val first = note("Converting texture packs", "Getting ready", null, ongoing = true)
+        val first = note(getString(R.string.texpack_model_note_converting), getString(R.string.texpack_model_note_getting_ready), null, ongoing = true)
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(RUNNING_ID, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             else startForeground(RUNNING_ID, first)
@@ -193,10 +193,10 @@ class TexConvertService : Service() {
             publish(TexConvStatus(null, 0, room.toMap(), failed.toMap(), System.currentTimeMillis()), force = true)
             wake?.let { if (it.isHeld) it.release() }
             stopForeground(STOP_FOREGROUND_REMOVE)
-            for (j in ready) nm.notify(resultId(j.pack.id), note("${j.pack.shown} is ready", "HD textures from the game's next start", null, ongoing = false, job = j))
+            for (j in ready) nm.notify(resultId(j.pack.id), note(getString(R.string.texpack_model_note_ready, j.pack.shown), getString(R.string.texpack_model_note_ready_text), null, ongoing = false, job = j))
             for ((id, r) in room) TexConvert.jobFor(applicationContext, id)?.let { j ->
-                nm.notify(resultId(id), note("${j.pack.shown} waits for room",
-                    "Needs ${TexPacks.sizeLabel(r.first)}, ${TexPacks.sizeLabel(r.second)} free. Goes on by itself once there's room.", null, ongoing = false, job = j))
+                nm.notify(resultId(id), note(getString(R.string.texpack_model_note_room, j.pack.shown),
+                    getString(R.string.texpack_model_note_room_text, TexPacks.sizeLabel(r.first), TexPacks.sizeLabel(r.second)), null, ongoing = false, job = j))
             }
             // A start that came after the list was last read (a pack added as this run ended) gets a run of its own
             // (audit 0.2.9: it was taken by this run and lost).
@@ -204,7 +204,7 @@ class TexConvertService : Service() {
                 if (lastStart != startSeen && !timedOut) {
                     JLog.i(TAG, "texture packs: asked again as the run ended, going on")
                     try {
-                        val n = note("Converting texture packs", "Getting ready", null, ongoing = true)
+                        val n = note(getString(R.string.texpack_model_note_converting), getString(R.string.texpack_model_note_getting_ready), null, ongoing = true)
                         if (Build.VERSION.SDK_INT >= 29) startForeground(RUNNING_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
                         else startForeground(RUNNING_ID, n)
                         worker = Thread({ runAll() }, "texconv").apply { priority = Thread.MIN_PRIORITY; start() }
@@ -455,18 +455,20 @@ class TexConvertService : Service() {
         val c = status.cur ?: return
         if (!force && now - lastNote < 1000) return
         lastNote = now
-        val stepText = when (c.step) { 1 -> "Step 1 of 2 · Copying the PNGs"; 2 -> "Step 2 of 2 · Making the pack file"; 4 -> "Taking the pack out"; 5 -> "Copying the pack"; else -> "Making the pack file" }
-        val more = if (status.after > 0) " · ${status.after} more after it" else ""
-        val n = if (c.playing != null) note("${c.shown} waits while you play",
-                (if (c.step >= 3) "" else "Step ${c.step} of 2 · ") + "${c.percent}% · goes on when you stop$more", c.percent, ongoing = true)
-            else note(when (c.step) { 4 -> "Taking out ${c.shown}"; 5 -> "Copying ${c.shown}"; else -> "Converting ${c.shown}" }, "$stepText · ${c.percent}%$more", c.percent, ongoing = true)
+        val stepText = getString(when (c.step) { 1 -> R.string.texpack_model_step_copying_pngs; 2 -> R.string.texpack_model_step_making_file
+            4 -> R.string.texpack_model_step_taking_out; 5 -> R.string.texpack_model_step_copying_pack; else -> R.string.texpack_model_step_making_file_alone })
+        val more = if (status.after > 0) getString(R.string.texpack_model_note_more_after, status.after) else ""
+        val n = if (c.playing != null) note(getString(R.string.texpack_model_note_waits_play, c.shown),
+                (if (c.step >= 3) "" else getString(R.string.texpack_model_note_step_of_2, c.step)) + getString(R.string.texpack_model_note_goes_on, c.percent, more), c.percent, ongoing = true)
+            else note(getString(when (c.step) { 4 -> R.string.texpack_model_note_taking_out; 5 -> R.string.texpack_model_note_copying; else -> R.string.texpack_model_note_converting_pack }, c.shown),
+                getString(R.string.texpack_model_note_progress, stepText, c.percent, more), c.percent, ongoing = true)
         nm.notify(RUNNING_ID, n)
     }
 
     private fun channel() {
         if (nm.getNotificationChannel(CHANNEL) == null)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Texture packs", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Converting texture packs made of PNGs or HTC files"
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.texpack_model_channel), NotificationManager.IMPORTANCE_LOW).apply {
+                description = getString(R.string.texpack_model_channel_text)
             })
     }
 

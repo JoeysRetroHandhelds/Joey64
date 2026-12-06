@@ -303,7 +303,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         // Another view starts at its first game, at the top.
         if (v != _view.value) { libraryFocus = null; libraryScroll = 0 to 0 }
         _view.value = v
-        JLog.i(TAG, "showing ${v.label}")
+        JLog.i(TAG, "showing $v")
     }
 
     /** Signed in: fetches which games have achievements when that list is a day old, then the filters read it. */

@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -232,15 +234,15 @@ object Slang {
     }
 
     /** librashader's message in plain words, for the list's description line. */
-    fun plainError(message: String): String {
+    fun plainError(words: Words, message: String): String {
         val m = message.lowercase(Locale.ROOT)
         return when {
             "not in the picked folder" in m || "could not find" in m || "no such file" in m || "not found" in m || "missing" in m ->
-                "A file it uses is missing from the folder you picked. Pick the whole shaders_slang folder so the files it shares with other presets come along."
-            "isn't in this build" in m -> "This build of Joey64 doesn't have librashader, which draws RetroArch presets."
+                words.get(R.string.slang_model_missing)
+            "isn't in this build" in m -> words.get(R.string.slang_model_no_librashader)
             "compil" in m || "reflect" in m || "spirv" in m || "glsl" in m || "shader" in m ->
-                "One of its shaders uses something librashader can't build on this device."
-            else -> "librashader couldn't load it."
+                words.get(R.string.slang_model_cant_build)
+            else -> words.get(R.string.slang_model_couldnt_load)
         }
     }
 }

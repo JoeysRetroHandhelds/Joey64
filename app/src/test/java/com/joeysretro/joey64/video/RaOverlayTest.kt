@@ -36,9 +36,9 @@ class RaOverlayTest {
 
     @Test fun valuesAndNames() {
         assertEquals("Retro TV", RaOverlay.name("raov:overlays/borders/Retro TV.cfg"))
-        assertEquals("RetroArch: Retro TV", Picture.raLabel("raov:overlays/borders/Retro TV.cfg"))
-        assertEquals("RetroArch: each game", Picture.raLabel("match:N64"))
-        assertEquals("RetroArch overlay", Picture.raLabel(""))
+        assertEquals("RetroArch: Retro TV", Picture.raLabel(com.joeysretro.joey64.TestWords, "raov:overlays/borders/Retro TV.cfg"))
+        assertEquals("RetroArch: each game", Picture.raLabel(com.joeysretro.joey64.TestWords, "match:N64"))
+        assertEquals("RetroArch overlay", Picture.raLabel(com.joeysretro.joey64.TestWords, ""))
     }
 
     private fun alpha(w: Int, h: Int, clear: (Int, Int) -> Boolean) = IntArray(w * h) { if (clear(it % w, it / w)) 0 else 255 }

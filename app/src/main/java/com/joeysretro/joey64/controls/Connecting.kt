@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.controls
 
+import androidx.annotation.StringRes
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
 import org.json.JSONObject
 
 /**
@@ -7,25 +10,25 @@ import org.json.JSONObject
  * happens when a controller connects, the same for every game on this device, in `files/controls/connecting.json`. The
  * same two rows are at the foot of the new controller card ([NewPadCard]).
  */
-enum class AskWhen(val label: String, val detail: String) {
-    Once("Ask once", "The first time a controller connects; then it keeps its player."),
-    Every("Ask every time", "Every time one connects, its last player focused."),
-    Never("Don't ask", "New ones take the first free player, known ones their own."),
+enum class AskWhen(@StringRes val label: Int, @StringRes val detail: Int) {
+    Once(R.string.connecting_ask_once, R.string.connecting_ask_once_detail),
+    Every(R.string.connecting_ask_every, R.string.connecting_ask_every_detail),
+    Never(R.string.connecting_ask_never, R.string.connecting_ask_never_detail),
 }
 
 /** Where the built-in controls go when a controller takes their player. */
-enum class BuiltInTaken(val label: String, val detail: String) {
-    Move("Move to the next free player", "Two can play: the device and the controller."),
-    Off("Turn off", "Only the controller plays · no stray presses on the device"),
+enum class BuiltInTaken(@StringRes val label: Int, @StringRes val detail: Int) {
+    Move(R.string.connecting_builtin_move, R.string.connecting_builtin_move_detail),
+    Off(R.string.connecting_builtin_off, R.string.connecting_builtin_off_detail),
 }
 
 data class ConnectSettings(val ask: AskWhen = AskWhen.Every, val builtIn: BuiltInTaken = BuiltInTaken.Move) {
     fun toJson(): JSONObject = JSONObject().put("ask", ask.name).put("builtIn", builtIn.name)
 
     companion object {
-        const val ASK_HELP = "Whether Joey64 asks which player a controller is."
-        const val BUILT_IN_HELP = "When a controller takes the built-in controls' player."
-        const val TAB_HELP = "What happens when a controller connects, on this device for every game."
+        @StringRes val ASK_HELP = R.string.connecting_ask_help
+        @StringRes val BUILT_IN_HELP = R.string.connecting_builtin_help
+        @StringRes val TAB_HELP = R.string.connecting_tab_help
 
         fun fromJson(o: JSONObject) = ConnectSettings(
             AskWhen.entries.firstOrNull { it.name == o.optString("ask") } ?: AskWhen.Every,
@@ -42,8 +45,10 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
     /** One player row: [player] 0-3, [who] has it now, [detail] what a pick does. */
     data class Row(val player: Int, val label: String, val who: String, val detail: String?)
 
-    val title = if (seen) "${pad.name} connected" else "New controller: ${pad.name}"
-    val notNowDetail = if (seen) "Leave it unused this time." else "Leave it unused · set it in Controls"
+    /** The card's title, in English for the log. */
+    val logTitle = if (seen) "${pad.name} connected" else "New controller: ${pad.name}"
+    fun title(words: Words) = if (seen) words.get(R.string.connecting_card_title_seen, pad.name) else words.get(R.string.connecting_card_title_new, pad.name)
+    fun notNowDetail(words: Words) = words.get(if (seen) R.string.connecting_card_not_now_seen else R.string.connecting_card_not_now_new)
 
     /** The player that has this controller now, or -1. */
     val current = set.players.indexOfFirst { same(it.device, pad) }
@@ -59,30 +64,35 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
     }
 
     /** The rows, the focused one first and the rest in order (the mockup's screen 6). */
-    val rows: List<Row> = (listOf(focus) + (0..3).filter { it != focus }).map { row(it) }
+    fun rows(words: Words): List<Row> = (listOf(focus) + (0..3).filter { it != focus }).map { row(words, it) }
 
-    private fun who(d: DeviceChoice) = when (d) {
-        DeviceChoice.BuiltIn -> "Built-in controls"
-        DeviceChoice.None -> "Free"
+    private fun who(words: Words, d: DeviceChoice) = when (d) {
+        DeviceChoice.BuiltIn -> words.get(R.string.connecting_card_built_in)
+        DeviceChoice.None -> words.get(R.string.connecting_card_free)
         is DeviceChoice.Pad -> d.name
     }
 
-    private fun row(p: Int): Row {
+    private fun row(words: Words, p: Int): Row {
         val d = set.players[p].device
-        val lead = when { p != focus -> ""; seen && p == current -> "Last time · "; else -> "You play on it · " }
+        // The lead's words alone ("Last time"), or before what moves ("Last time · the built-in controls ...").
+        val leadAlone = when { p != focus -> null; seen && p == current -> R.string.connecting_card_last_time; else -> R.string.connecting_card_you_play }
         val dest = movesTo(p)
         val detail = when {
-            same(d, pad) -> if (lead.isNotEmpty()) lead.removeSuffix(" · ") else null
-            d == DeviceChoice.BuiltIn -> lead + (if (dest >= 0) "the built-in controls move to Player ${dest + 1}" else "the built-in controls turn off")
-                .let { if (lead.isEmpty()) it.replaceFirstChar(Char::uppercase) else it }
-            d is DeviceChoice.Pad -> "Takes it from ${d.name}, " + (if (dest >= 0) "which moves to Player ${dest + 1}." else "which then has no player.")
-            p == focus && seen && p == current -> "Last time"
-            p == focus -> "The next free player".takeIf { p != 0 || set.players.none { it.device == DeviceChoice.BuiltIn } }
+            same(d, pad) -> leadAlone?.let { words.get(it) }
+            d == DeviceChoice.BuiltIn -> when {
+                leadAlone == null -> words.get(if (dest >= 0) R.string.connecting_card_builtin_moves_alone else R.string.connecting_card_builtin_off_alone, dest + 1)
+                else -> words.get(R.string.connecting_card_lead, words.get(leadAlone),
+                    words.get(if (dest >= 0) R.string.connecting_card_builtin_moves else R.string.connecting_card_builtin_off, dest + 1))
+            }
+            d is DeviceChoice.Pad -> if (dest >= 0) words.get(R.string.connecting_card_takes_moves, d.name, dest + 1)
+                else words.get(R.string.connecting_card_takes_no_player, d.name)
+            p == focus && seen && p == current -> words.get(R.string.connecting_card_last_time)
+            p == focus -> words.get(R.string.connecting_card_next_free).takeIf { p != 0 || set.players.none { it.device == DeviceChoice.BuiltIn } }
             settings.builtIn == BuiltInTaken.Move && set.players.any { it.device == DeviceChoice.BuiltIn } &&
-                p == set.players.indexOfFirst { it.device == DeviceChoice.None } -> "Plays alongside the built-in controls."
+                p == set.players.indexOfFirst { it.device == DeviceChoice.None } -> words.get(R.string.connecting_card_alongside)
             else -> null
         }
-        return Row(p, "Player ${p + 1}", who(d), detail)
+        return Row(p, words.get(R.string.controls_player_n, p + 1), who(words, d), detail)
     }
 
     /** Where player [p]'s controller goes when this one takes [p]: a player, or -1 (it has none then). */

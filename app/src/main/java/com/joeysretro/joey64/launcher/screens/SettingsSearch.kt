@@ -42,9 +42,9 @@ class SearchRow(
 class SearchHit(val row: SearchRow, val labelMatch: IntRange?, val choice: String?, val choiceMatch: IntRange?, val rank: Int)
 
 object SettingsSearch {
-    private fun vk(k: VideoKey) = VideoChoices.of(k).map { it.label }
-    private fun ek(k: EmuKey) = EmuChoices.of(k).map { it.label }
-    private fun ak(k: AudioKey) = AudioChoices.of(k).map { it.label }
+    private fun vk(words: Words, k: VideoKey) = VideoChoices.of(k).map { it.label(words) }
+    private fun ek(words: Words, k: EmuKey) = EmuChoices.of(k).map { it.label(words) }
+    private fun ak(words: Words, k: AudioKey) = AudioChoices.of(k).map { it.label(words) }
 
     /** Every row, in tab order, with its names read through [words] (the tabs' own string resources). */
     fun rows(words: Words): List<SearchRow> {
@@ -53,16 +53,16 @@ object SettingsSearch {
         fun row(tab: SettingsTab, section: Int, label: Int, choices: List<String> = emptyList(), perGame: Boolean = false,
                       video: ((VideoSettings) -> String)? = null, emu: ((EmuSettings) -> String)? = null, audio: ((AudioSettings) -> String)? = null) =
             SearchRow(tab, section, label, if (section == 0) "" else t(section), t(label), choices, perGame, video, emu, audio)
-        fun v(section: Int, label: Int, k: VideoKey, choices: List<String> = vk(k)) =
-            row(SettingsTab.Video, section, label, choices, perGame = true, video = { VideoChoices.label(k, it[k]) })
+        fun v(section: Int, label: Int, k: VideoKey, choices: List<String> = vk(words, k)) =
+            row(SettingsTab.Video, section, label, choices, perGame = true, video = { VideoChoices.label(words, k, it[k]) })
         fun e(section: Int, label: Int, k: EmuKey, perGame: Boolean = true) =
-            row(SettingsTab.Emulation, section, label, ek(k), perGame = perGame, emu = { EmuChoices.label(k, it[k]) })
+            row(SettingsTab.Emulation, section, label, ek(words, k), perGame = perGame, emu = { EmuChoices.label(words, k, it[k]) })
         fun a(section: Int, label: Int, k: AudioKey) =
-            row(SettingsTab.Audio, section, label, ak(k), perGame = k in AudioKey.PER_GAME, audio = { AudioChoices.label(k, it[k]) })
+            row(SettingsTab.Audio, section, label, ak(words, k), perGame = k in AudioKey.PER_GAME, audio = { AudioChoices.label(words, k, it[k]) })
         fun r(tab: SettingsTab, section: Int, label: Int, choices: List<String> = emptyList()) = row(tab, section, label, choices)
 
         return listOf(
-            r(SettingsTab.Appearance, R.string.appearance_section_theme, R.string.appearance_row_theme, com.joeysretro.joey64.launcher.theme.ThemeChoice.entries.map { it.label }),
+            r(SettingsTab.Appearance, R.string.appearance_section_theme, R.string.appearance_row_theme, com.joeysretro.joey64.launcher.theme.ThemeChoice.entries.map { t(it.label) }),
             r(SettingsTab.Appearance, R.string.appearance_section_during_play, R.string.appearance_row_popups),
 
             v(R.string.video_section_picture, R.string.video_row_resolution, VideoKey.Resolution),
@@ -75,19 +75,19 @@ object SettingsSearch {
             v(R.string.video_section_picture, R.string.video_row_cutout, VideoKey.Cutout),
             row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_colour, listOf(t(R.string.video_brightness), t(R.string.video_contrast), t(R.string.video_saturation), t(R.string.video_gamma), t(R.string.video_colour_blind)), perGame = true,
                 video = { s -> t(if (COLOUR_ROW_KEYS.all { s[it] == it.default }) R.string.video_colour_default else R.string.video_colour_changed) }),
-            row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_sharpening, vk(VideoKey.Sharpen), perGame = true, video = { VideoChoices.label(VideoKey.Sharpen, it[VideoKey.Sharpen]) }),
+            row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_sharpening, vk(words, VideoKey.Sharpen), perGame = true, video = { VideoChoices.label(words, VideoKey.Sharpen, it[VideoKey.Sharpen]) }),
             row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_shader, listOf(t(R.string.settings_search_choice_sharp_pixels), t(R.string.settings_search_choice_smooth), t(R.string.settings_search_choice_crt_light), t(R.string.settings_search_choice_crt_heavy), t(R.string.settings_search_choice_lcd_grid), t(R.string.settings_search_choice_ntsc),
-                t(R.string.picture_your_presets), t(R.string.picture_your_own_preset)), perGame = true, video = { com.joeysretro.joey64.video.Picture.rowLabel(it, emptySet()) }),
+                t(R.string.picture_your_presets), t(R.string.picture_your_own_preset)), perGame = true, video = { com.joeysretro.joey64.video.Picture.rowLabel(words, it, emptySet()) }),
             row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_texture_packs, perGame = true),
             row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_sides, listOf(t(R.string.picture_sides_blur), t(R.string.picture_sides_frame), t(R.string.picture_your_own_image), t(R.string.picture_sides_retroarch)), perGame = true,
-                video = { com.joeysretro.joey64.video.Picture.sidesLabel(it, false) }),
-            row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_overlay, perGame = true, video = { com.joeysretro.joey64.video.Picture.overlayLabel(it) }),
+                video = { com.joeysretro.joey64.video.Picture.sidesLabel(words, it, false) }),
+            row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_overlay, perGame = true, video = { com.joeysretro.joey64.video.Picture.overlayLabel(words, it) }),
             v(R.string.video_section_look, R.string.video_row_bfi, VideoKey.Bfi),
             v(R.string.video_section_advanced, R.string.video_row_renderer, VideoKey.Renderer),
             v(R.string.video_section_advanced, R.string.video_row_driver, VideoKey.Driver),
             v(R.string.video_section_advanced, R.string.video_row_pacing, VideoKey.Pacing),
-            row(SettingsTab.Video, R.string.video_section_advanced, R.string.video_row_filters, VideoChoices.look.map { it.label } + listOf(t(R.string.settings_search_choice_deinterlace), t(R.string.video_filter_ss)),
-                perGame = true, video = { it.lookLabel() }),
+            row(SettingsTab.Video, R.string.video_section_advanced, R.string.video_row_filters, VideoChoices.look.map { it.label(words) } + listOf(t(R.string.settings_search_choice_deinterlace), t(R.string.video_filter_ss)),
+                perGame = true, video = { it.lookLabel(words) }),
 
             e(R.string.emulation_section_console, R.string.emulation_row_expansion_pak, EmuKey.ExpansionPak),
             r(SettingsTab.Emulation, R.string.emulation_section_speed, R.string.emulation_row_ff_speed),
@@ -105,11 +105,11 @@ object SettingsSearch {
             a(R.string.audio_section_fast_forward, R.string.audio_row_ff_sound, AudioKey.FfSound),
             a(R.string.audio_section_advanced, R.string.audio_row_latency, AudioKey.Latency),
 
-            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_stats, com.joeysretro.joey64.onscreen.StatsMode.entries.map { it.label }),
-            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_layout, com.joeysretro.joey64.onscreen.StatsLayout.entries.map { it.label }),
-            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_graph, com.joeysretro.joey64.onscreen.StatsGraph.entries.map { it.label }),
-            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_position, com.joeysretro.joey64.onscreen.StatsCorner.entries.map { it.label }),
-            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_size, com.joeysretro.joey64.onscreen.StatsSize.entries.map { it.label }),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_stats, com.joeysretro.joey64.onscreen.StatsMode.entries.map { t(it.label) }),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_layout, com.joeysretro.joey64.onscreen.StatsLayout.entries.map { t(it.label) }),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_graph, com.joeysretro.joey64.onscreen.StatsGraph.entries.map { t(it.label) }),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_position, com.joeysretro.joey64.onscreen.StatsCorner.entries.map { t(it.label) }),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_size, com.joeysretro.joey64.onscreen.StatsSize.entries.map { t(it.label) }),
             r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_lines),
             r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_save_states, onOff),
             r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_screenshots, onOff),
@@ -125,9 +125,9 @@ object SettingsSearch {
             r(SettingsTab.OnScreen, R.string.onscreen_section_popups, R.string.onscreen_row_always),
 
             r(SettingsTab.Saves, R.string.saves_section_quit, R.string.saves_row_auto_state, onOff),
-            r(SettingsTab.Saves, R.string.saves_section_quit, R.string.saves_row_continue, com.joeysretro.joey64.saves.ContinueOnPlay.entries.map { it.label }),
+            r(SettingsTab.Saves, R.string.saves_section_quit, R.string.saves_row_continue, com.joeysretro.joey64.saves.ContinueOnPlay.entries.map { t(it.label) }),
             r(SettingsTab.Saves, R.string.saves_section_quit, R.string.saves_row_keep),
-            r(SettingsTab.Saves, R.string.saves_section_backups, R.string.saves_row_back_up_saves, com.joeysretro.joey64.saves.BackupWhen.entries.map { it.label }),
+            r(SettingsTab.Saves, R.string.saves_section_backups, R.string.saves_row_back_up_saves, com.joeysretro.joey64.saves.BackupWhen.entries.map { t(it.label) }),
             r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_back_up_joey64),
             r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_restore),
             r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_import_ra),

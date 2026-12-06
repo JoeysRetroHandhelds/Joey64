@@ -80,23 +80,25 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     var o by remember { mutableStateOf(store.read()) }
     var focused by remember { mutableStateOf(startRow) }
     var popup by remember { mutableStateOf<String?>(null) }
-    // A row's progress or outcome ("Saved · 120 files"), by row key. A working row's text ends with "…" (saves_*_busy strings).
+    // A row's progress or outcome ("Saved · 120 files"), by row key.
     var status by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // The row in [status] is still working (a backup, restore or move), whatever its text says (it's translated).
+    var working by remember { mutableStateOf(false) }
     var backupParts by remember { mutableStateOf(BackupChoice.Everything.parts) }
     var restoring by remember { mutableStateOf<Pair<Uri, BackupInfo>?>(null) }
     var folderTree by remember { mutableStateOf(DataFolders.treeUri(context)) }
     // What the last move did that the row's value can't say: the description line shows it while Data folder has focus, until the tab closes.
     var folderNote by remember { mutableStateOf<String?>(null) }
-    val busy = status?.second?.endsWith("…") == true
+    val busy = status != null && working
 
     fun set(next: SavesOptions) { store.save(next); o = next }
-    fun show(row: String, text: String) { status = row to text }
+    fun show(row: String, text: String, busy: Boolean = false) { status = row to text; working = busy }
 
     // A move runs on its own (code audit 3, M5: leaving this tab mid-move cut it off half done), so coming back shows it.
     val move by DataFolderMove.state.collectAsState()
     LaunchedEffect(move) {
         when (move) {
-            is DataFolderMove.State.Moving -> show("folder", words.get(R.string.saves_moving_busy))
+            is DataFolderMove.State.Moving -> show("folder", words.get(R.string.saves_moving_busy), busy = true)
             is DataFolderMove.State.Done -> DataFolderMove.take()?.let { d ->
                 folderTree = DataFolders.treeUri(context)
                 show("folder", moveText(words, d.outcome))
@@ -109,14 +111,14 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     val createZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         landing?.arm()
         uri ?: return@rememberLauncherForActivityResult
-        show("backup", words.get(R.string.saves_backing_up_busy))
+        show("backup", words.get(R.string.saves_backing_up_busy), busy = true)
         scope.launch {
             val n = withContext(Dispatchers.IO) {
                 try {
                     SrmSync.pushAll(context)
                     com.joeysretro.joey64.states.GameStates.commitAllNow(context)
                     context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
-                        AppBackup.write(context, DataFolders.current(context).space, backupParts, out) { k -> if (k % 20 == 0) status = "backup" to words.get(R.string.saves_backing_up_files_busy, k) }
+                        AppBackup.write(context, DataFolders.current(context).space, backupParts, out) { k -> if (k % 20 == 0) show("backup", words.get(R.string.saves_backing_up_files_busy, k), busy = true) }
                     }
                 } catch (e: Exception) { JLog.e(TAG, "backup failed: $e"); null }
             }
@@ -147,11 +149,11 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
         com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(label(it), detail(it), it == cur) }) { i -> set(all[i]) }
     val info = when (focused) {
-        "cont" -> pick(ContinueOnPlay.entries, o.continueOnPlay, { it.label }, { it.detail }) { set(o.copy(continueOnPlay = it)) }
+        "cont" -> pick(ContinueOnPlay.entries, o.continueOnPlay, { words.get(it.label) }, { words.get(it.detail) }) { set(o.copy(continueOnPlay = it)) }
         "keep" -> pick(SavesOptions.QUIT_SAVES, o.quitSaves, { "$it" }, { if (it == 1) words.get(R.string.saves_keep_one_detail) else null }) { set(o.copy(quitSaves = it)) }
         "rec" -> pick(SavesOptions.RECOVERY_MINUTES, o.recoveryMinutes, { recoveryLabel(words, it) }, { null }) { set(o.copy(recoveryMinutes = it)) }
         "bk" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
-            lines = listOf(words.get(R.string.saves_line_when) to o.backups.label, words.get(R.string.saves_copies_to_keep) to "${o.backupsKeep}"))
+            lines = listOf(words.get(R.string.saves_line_when) to words.get(o.backups.label), words.get(R.string.saves_copies_to_keep) to "${o.backupsKeep}"))
         "fzimport" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text, lines = fzLastImport(context, words))
         else -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text)
     }
@@ -167,10 +169,10 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             fun more(v: String) = words.get(R.string.saves_value_more, v)
             SectionLabel(stringResource(R.string.saves_section_quit))
             row("quit", stringResource(R.string.saves_row_auto_state), if (o.saveOnQuit) stringResource(R.string.common_on) else stringResource(R.string.common_off)) { set(o.copy(saveOnQuit = !o.saveOnQuit)) }
-            row("cont", stringResource(R.string.saves_row_continue), more(o.continueOnPlay.label)) { if (!panel.enter()) popup = "cont" }
+            row("cont", stringResource(R.string.saves_row_continue), more(words.get(o.continueOnPlay.label))) { if (!panel.enter()) popup = "cont" }
             row("keep", stringResource(R.string.saves_row_keep), more("${o.quitSaves}")) { if (!panel.enter()) popup = "keep" }
             SectionLabel(stringResource(R.string.saves_section_backups))
-            row("bk", stringResource(R.string.saves_row_back_up_saves), more(o.backups.label)) { popup = "bk" }
+            row("bk", stringResource(R.string.saves_row_back_up_saves), more(words.get(o.backups.label))) { popup = "bk" }
             SectionLabel(stringResource(R.string.saves_section_data))
             row("backup", stringResource(R.string.saves_row_back_up_joey64), opens) { popup = "backup" }
             row("restore", stringResource(R.string.saves_row_restore), opens) { openZip.launch(arrayOf("application/zip", "application/octet-stream")) }
@@ -184,7 +186,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
 
     val close = { popup = null }
     when (popup) {
-        "cont" -> ChoiceList(stringResource(R.string.saves_row_continue), ContinueOnPlay.entries.map { Triple(it.label, it.detail, it == o.continueOnPlay) }, close,
+        "cont" -> ChoiceList(stringResource(R.string.saves_row_continue), ContinueOnPlay.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.continueOnPlay) }, close,
             sub = stringResource(R.string.saves_continue_popup_note)) { set(o.copy(continueOnPlay = ContinueOnPlay.entries[it])); popup = null }
         "keep" -> ChoiceList(stringResource(R.string.saves_row_keep), SavesOptions.QUIT_SAVES.map { Triple("$it", if (it == 1) words.get(R.string.saves_keep_one_detail) else null, it == o.quitSaves) }, close,
             sub = stringResource(R.string.saves_keep_popup_note)) { set(o.copy(quitSaves = SavesOptions.QUIT_SAVES[it])); popup = null }
@@ -194,7 +196,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             sub = stringResource(R.string.saves_copies_popup_note)) { set(o.copy(backupsKeep = SavesOptions.BACKUPS_KEEP[it])); popup = "bkback" }
         "rec" -> ChoiceList(stringResource(R.string.saves_row_recovery), SavesOptions.RECOVERY_MINUTES.map { Triple(recoveryLabel(words, it), null, it == o.recoveryMinutes) }, close,
             sub = stringResource(R.string.saves_recovery_popup_note)) { set(o.copy(recoveryMinutes = SavesOptions.RECOVERY_MINUTES[it])); popup = null }
-        "backup" -> ChoiceList(stringResource(R.string.saves_row_back_up_joey64), BackupChoice.entries.map { Triple(it.label, it.detail, false) }, close,
+        "backup" -> ChoiceList(stringResource(R.string.saves_row_back_up_joey64), BackupChoice.entries.map { Triple(words.get(it.label), words.get(it.detail), false) }, close,
             sub = stringResource(R.string.saves_back_up_popup_note, AppBackup.fileName())) {
             backupParts = BackupChoice.entries[it].parts; popup = null
             createZip.launch(AppBackup.fileName())
@@ -202,7 +204,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
         "restore" -> restoring?.let { (uri, info) ->
             RestorePopup(info, { popup = null; restoring = null }) { parts ->
                 popup = null; restoring = null
-                show("restore", words.get(R.string.saves_restoring_busy))
+                show("restore", words.get(R.string.saves_restoring_busy), busy = true)
                 scope.launch {
                     val n = withContext(Dispatchers.IO) {
                         try { context.contentResolver.openInputStream(uri)?.use { AppBackup.restore(context, DataFolders.current(context).space, parts, it) } }
@@ -278,7 +280,7 @@ private fun BackupsPopup(o: SavesOptions, fromKeep: Boolean, onDismiss: () -> Un
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column {
             PopupTitle(stringResource(R.string.saves_row_back_up_saves), stringResource(R.string.saves_backups_popup_note))
-            for (w in BackupWhen.entries) JoeyRow(w.label, Modifier.initialFocus(!fromKeep && w == o.backups), detail = w.detail.ifEmpty { null },
+            for (w in BackupWhen.entries) JoeyRow(stringResource(w.label), Modifier.initialFocus(!fromKeep && w == o.backups), detail = stringResource(w.detail).ifEmpty { null },
                 trailing = if (w == o.backups) { _ -> PickerTick() } else null) { onPick(w) }
             PopupDivider()
             JoeyRow(stringResource(R.string.saves_copies_to_keep), Modifier.initialFocus(fromKeep), value = stringResource(R.string.saves_value_more, "${o.backupsKeep}"),

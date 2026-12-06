@@ -1,14 +1,16 @@
 package com.joeysretro.joey64.achievements
 
+import com.joeysretro.joey64.R
+import androidx.annotation.StringRes
 import android.content.Context
 import com.joeysretro.joey64.JLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Where an over-the-game pop-up sits (approved Pop-up place picker, 2026-11-05). */
-enum class PopupSpot(val label: String) {
-    TopLeft("Top left"), TopMiddle("Top middle"), TopRight("Top right"),
-    BottomLeft("Bottom left"), BottomMiddle("Bottom middle"), BottomRight("Bottom right");
+enum class PopupSpot(@StringRes val label: Int) {
+    TopLeft(R.string.ra_choice_spot_top_left), TopMiddle(R.string.ra_choice_spot_top_middle), TopRight(R.string.ra_choice_spot_top_right),
+    BottomLeft(R.string.ra_choice_spot_bottom_left), BottomMiddle(R.string.ra_choice_spot_bottom_middle), BottomRight(R.string.ra_choice_spot_bottom_right);
 
     companion object {
         fun of(name: String?, default: PopupSpot) = entries.firstOrNull { it.name == name } ?: default

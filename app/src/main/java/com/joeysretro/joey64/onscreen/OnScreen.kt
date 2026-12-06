@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.onscreen
 
+import com.joeysretro.joey64.R
+import androidx.annotation.StringRes
 import com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind as K
 import android.content.Context
 import com.joeysretro.joey64.JLog
@@ -9,45 +11,45 @@ import org.json.JSONObject
 import java.io.File
 
 /** Settings › On screen › Stats (approved Stats overlay mockup, 2026-11-07: scratchpad build_stats.py). */
-enum class StatsMode(val label: String, val detail: String) {
-    Off("Off", "Nothing over the game"),
-    Simple("Simple", "FPS and speed, one line"),
-    Full("Full", "Speed, frame times, load, battery, heat, RAM, device"),
-    Custom("Custom", "The lines you pick");
+enum class StatsMode(@StringRes val label: Int, @StringRes val detail: Int) {
+    Off(R.string.common_off, R.string.onscreen_choice_stats_off_detail),
+    Simple(R.string.onscreen_choice_stats_simple, R.string.onscreen_choice_stats_simple_detail),
+    Full(R.string.onscreen_choice_stats_full, R.string.onscreen_choice_stats_full_detail),
+    Custom(R.string.onscreen_choice_stats_custom, R.string.onscreen_choice_stats_custom_detail);
 
     /** The hotkey's step: Off, Simple, Full, Custom, then Off again. */
     val next: StatsMode get() = entries[(ordinal + 1) % entries.size]
 }
 
-enum class StatsCorner(val label: String, val spot: PopupSpot) {
-    TopRight("Top right", PopupSpot.TopRight), TopLeft("Top left", PopupSpot.TopLeft),
-    BottomRight("Bottom right", PopupSpot.BottomRight), BottomLeft("Bottom left", PopupSpot.BottomLeft);
+enum class StatsCorner(@StringRes val label: Int, val spot: PopupSpot) {
+    TopRight(R.string.onscreen_choice_corner_top_right, PopupSpot.TopRight), TopLeft(R.string.onscreen_choice_corner_top_left, PopupSpot.TopLeft),
+    BottomRight(R.string.onscreen_choice_corner_bottom_right, PopupSpot.BottomRight), BottomLeft(R.string.onscreen_choice_corner_bottom_left, PopupSpot.BottomLeft);
 
     val top get() = this == TopRight || this == TopLeft
     val left get() = this == TopLeft || this == BottomLeft
 }
 
 /** Text size in sp: the mockup's 11, 13 and 15 px at its 870 px screen. */
-enum class StatsSize(val label: String, val sp: Float) { Small("Small", 11f), Medium("Medium", 13f), Large("Large", 15f) }
+enum class StatsSize(@StringRes val label: Int, val sp: Float) { Small(R.string.onscreen_choice_size_small, 11f), Medium(R.string.onscreen_choice_size_medium, 13f), Large(R.string.onscreen_choice_size_large, 15f) }
 
 /**
  * Layout (approved stats mockup 2, 2026-11-10: scratchpad build_stats2.py): Auto puts the stats down the black bar
  * beside the picture when it is wide enough, else in the corner.
  */
-enum class StatsLayout(val label: String, val detail: String) {
-    Auto("Auto", "Down the side when the picture leaves room, else in the corner"),
-    Side("Down the side", "One stat a line"),
-    Corner("In the corner", "Several stats a line"),
+enum class StatsLayout(@StringRes val label: Int, @StringRes val detail: Int) {
+    Auto(R.string.onscreen_choice_layout_auto, R.string.onscreen_choice_layout_auto_detail),
+    Side(R.string.onscreen_choice_layout_side, R.string.onscreen_choice_layout_side_detail),
+    Corner(R.string.onscreen_choice_layout_corner, R.string.onscreen_choice_layout_corner_detail),
 }
 
 /** Graph (approved stats mockup 2): the frame times as a line (default) or bars. */
-enum class StatsGraph(val label: String) { Line("Line"), Bars("Bars") }
+enum class StatsGraph(@StringRes val label: Int) { Line(R.string.onscreen_choice_graph_line), Bars(R.string.onscreen_choice_graph_bars) }
 
 /** The eleven lines of What it shows (Full is all eleven). Game settings: approved stats mockup 2, 2026-11-10. */
-enum class StatsLine(val label: String) {
-    Fps("FPS"), Vps("VPS"), Speed("Speed"), Graph("Frame times graph"), Load("CPU and GPU load"),
-    Battery("Battery and heat"), Ram("RAM"), Device("Device, chip and GPU"), Driver("Driver and version"),
-    Renderer("Renderer and resolution"), Game("Game settings");
+enum class StatsLine(@StringRes val label: Int) {
+    Fps(R.string.onscreen_choice_line_fps), Vps(R.string.onscreen_choice_line_vps), Speed(R.string.onscreen_choice_line_speed), Graph(R.string.onscreen_choice_line_graph), Load(R.string.onscreen_choice_line_load),
+    Battery(R.string.onscreen_choice_line_battery), Ram(R.string.onscreen_choice_line_ram), Device(R.string.onscreen_choice_line_device), Driver(R.string.onscreen_choice_line_driver),
+    Renderer(R.string.onscreen_choice_line_renderer), Game(R.string.onscreen_choice_line_game);
 
     companion object {
         /** Custom's lines until changed, as the approved mockups show them (9 of 11). */

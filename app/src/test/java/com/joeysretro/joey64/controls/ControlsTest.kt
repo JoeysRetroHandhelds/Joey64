@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.controls
 
+import com.joeysretro.joey64.TestWords
 import android.view.KeyEvent
 import android.view.MotionEvent
 import org.json.JSONObject
@@ -26,8 +27,8 @@ class ControlsTest {
         assertEquals(PadInput.Key(KeyEvent.KEYCODE_BUTTON_A), p.buttons[N64Button.A])
         assertEquals(PadInput.Key(KeyEvent.KEYCODE_BUTTON_X), p.buttons[N64Button.B])
         assertEquals(PadInput.Key(KeyEvent.KEYCODE_BUTTON_L2), p.buttons[N64Button.Z])
-        assertEquals("Right stick", InputNames.group(p, N64Button.C))
-        assertEquals("D-pad", InputNames.group(p, N64Button.DPAD))
+        assertEquals("Right stick", InputNames.group(TestWords, p, N64Button.C))
+        assertEquals("D-pad", InputNames.group(TestWords, p, N64Button.DPAD))
         assertEquals(StickSource.LeftStick, p.stick)
         assertEquals(10, p.deadZone)
         assertEquals(Pak.Auto, p.pak)
@@ -207,8 +208,8 @@ class ControlsTest {
         assertNull(Hotkeys.fromJson(JSONObject("""{"version":4,"button":109,"keys":{"Mute":${KeyEvent.KEYCODE_BUTTON_L2}}}""")).keys[HotkeyAction.Rewind])
         // The popup's memory line: 1 min at every 2 frames is about 141 MB (80 KB a moment).
         assertEquals(141, Hotkeys.rewindMb(60, 2))
-        assertEquals("1 min", Hotkeys.rewindSecondsLabel(60)); assertEquals("30 s", Hotkeys.rewindSecondsLabel(30))
-        assertEquals("Every frame", Hotkeys.rewindEveryLabel(1)); assertEquals("Every 2 frames", Hotkeys.rewindEveryLabel(2))
+        assertEquals("1 min", Hotkeys.rewindSecondsLabel(TestWords, 60)); assertEquals("30 s", Hotkeys.rewindSecondsLabel(TestWords, 30))
+        assertEquals("Every frame", Hotkeys.rewindEveryLabel(TestWords, 1)); assertEquals("Every 2 frames", Hotkeys.rewindEveryLabel(TestWords, 2))
     }
 
     @Test fun fastForwardAndQuitSettingsAreKept() {
@@ -248,10 +249,10 @@ class ControlsTest {
     @Test fun the8BitDo64HasItsCButtonsOnTheRightStick() {
         val l = AutoMap.layoutsFor(0x2dc8, 0x3019, "8BitDo 64", allKeys, hasRx = false).single()
         val s = AutoMap.fromLayout(DeviceChoice.Pad("x", "8BitDo 64"), l)
-        assertEquals("Right stick", InputNames.group(s, N64Button.C))
+        assertEquals("Right stick", InputNames.group(TestWords, s, N64Button.C))
         assertEquals(PadInput.Key(KeyEvent.KEYCODE_BUTTON_L2), s.buttons[N64Button.Z])
         // The D-pad isn't in the table: it keeps the position rule's.
-        assertEquals("D-pad", InputNames.group(s, N64Button.DPAD))
+        assertEquals("D-pad", InputNames.group(TestWords, s, N64Button.DPAD))
     }
 
     @Test fun aPadRetroidPassesOnIsKnownByItsName() {
@@ -260,7 +261,7 @@ class ControlsTest {
         val s = AutoMap.fromLayout(DeviceChoice.Pad("x", "8BitDo 64 BT"), l)
         assertEquals(PadInput.Key(KeyEvent.KEYCODE_BUTTON_A), s.buttons[N64Button.A])
         assertEquals(PadInput.Key(KeyEvent.KEYCODE_BUTTON_B), s.buttons[N64Button.B])
-        assertEquals("Right stick", InputNames.group(s, N64Button.C))
+        assertEquals("Right stick", InputNames.group(TestWords, s, N64Button.C))
         assertTrue(AutoMap.retroidPassThrough(0x2022, 0x3001, "8BitDo 64 BT"))
         // The handheld's own pad, in both toggle positions, and its mouse, stay the handheld's.
         assertFalse(AutoMap.retroidPassThrough(0x2022, 0x3001, "Retroid Pocket Controller"))
@@ -426,21 +427,21 @@ class ControlsTest {
     }
 
     @Test fun inputNamesForThePage() {
-        assertEquals("A (bottom)", InputNames.key(KeyEvent.KEYCODE_BUTTON_A, AutoMap.FaceCodes.POSITION))
-        assertEquals("X (left)", InputNames.key(KeyEvent.KEYCODE_BUTTON_X, AutoMap.FaceCodes.POSITION))
-        assertEquals("A (right)", InputNames.key(KeyEvent.KEYCODE_BUTTON_A, AutoMap.FaceCodes.NINTENDO_LABELS))
-        assertEquals("Button 7", InputNames.key(KeyEvent.KEYCODE_BUTTON_7, null))
+        assertEquals("A (bottom)", InputNames.key(TestWords, KeyEvent.KEYCODE_BUTTON_A, AutoMap.FaceCodes.POSITION))
+        assertEquals("X (left)", InputNames.key(TestWords, KeyEvent.KEYCODE_BUTTON_X, AutoMap.FaceCodes.POSITION))
+        assertEquals("A (right)", InputNames.key(TestWords, KeyEvent.KEYCODE_BUTTON_A, AutoMap.FaceCodes.NINTENDO_LABELS))
+        assertEquals("Button 7", InputNames.key(TestWords, KeyEvent.KEYCODE_BUTTON_7, null))
         // issue #17: a built-in pad in its Xbox position (codes kept as the Nintendo position's) names its Xbox letters
-        assertEquals("A (bottom)", InputNames.key(KeyEvent.KEYCODE_BUTTON_B, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
-        assertEquals("B (right)", InputNames.key(KeyEvent.KEYCODE_BUTTON_A, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
-        assertEquals("X (left)", InputNames.key(KeyEvent.KEYCODE_BUTTON_Y, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
-        assertEquals("Y (top)", InputNames.key(KeyEvent.KEYCODE_BUTTON_X, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
-        assertEquals("L1", InputNames.key(KeyEvent.KEYCODE_BUTTON_L1, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
-        assertEquals("A or R2", InputNames.list(listOf(PadInput.Key(KeyEvent.KEYCODE_BUTTON_B), PadInput.Key(KeyEvent.KEYCODE_BUTTON_R2)), null, xbox = true))
-        assertEquals("R stick ←", InputNames.of(PadInput.Axis(MotionEvent.AXIS_Z, false), null))
-        assertEquals("Not set", InputNames.of(null, null))
-        assertNotNull(InputNames.group(ControlsSet.defaults().players[0], N64Button.C))
-        assertNull(InputNames.group(ControlsSet.defaults().players[0].with(N64Button.CUp, PadInput.Key(KeyEvent.KEYCODE_BUTTON_Y)), N64Button.C))
+        assertEquals("A (bottom)", InputNames.key(TestWords, KeyEvent.KEYCODE_BUTTON_B, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
+        assertEquals("B (right)", InputNames.key(TestWords, KeyEvent.KEYCODE_BUTTON_A, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
+        assertEquals("X (left)", InputNames.key(TestWords, KeyEvent.KEYCODE_BUTTON_Y, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
+        assertEquals("Y (top)", InputNames.key(TestWords, KeyEvent.KEYCODE_BUTTON_X, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
+        assertEquals("L1", InputNames.key(TestWords, KeyEvent.KEYCODE_BUTTON_L1, AutoMap.FaceCodes.NINTENDO_LABELS, xbox = true))
+        assertEquals("A or R2", InputNames.list(TestWords, listOf(PadInput.Key(KeyEvent.KEYCODE_BUTTON_B), PadInput.Key(KeyEvent.KEYCODE_BUTTON_R2)), null, xbox = true))
+        assertEquals("R stick ←", InputNames.of(TestWords, PadInput.Axis(MotionEvent.AXIS_Z, false), null))
+        assertEquals("Not set", InputNames.of(TestWords, null, null))
+        assertNotNull(InputNames.group(TestWords, ControlsSet.defaults().players[0], N64Button.C))
+        assertNull(InputNames.group(TestWords, ControlsSet.defaults().players[0].with(N64Button.CUp, PadInput.Key(KeyEvent.KEYCODE_BUTTON_Y)), N64Button.C))
     }
 
     // Approved stickless mockup 2026-11-13 (KONKR Pocket Block).

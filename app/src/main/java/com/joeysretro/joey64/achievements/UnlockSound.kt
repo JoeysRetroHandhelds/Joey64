@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.achievements
 
+import androidx.annotation.StringRes
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
@@ -13,8 +14,8 @@ import java.io.File
  * Joey64's three (made by devtools/make-sounds.py, ours under the app's licence) or the user's own
  * file, which Joey64 copies to `files/sounds/` (a Settings folder, so backups carry it).
  */
-enum class UnlockSoundChoice(val label: String) {
-    None("None"), Chime("Joey64 chime"), Ping("Soft ping"), Coin("Coin"), Own("Your own sound");
+enum class UnlockSoundChoice(@StringRes val label: Int) {
+    None(R.string.ra_choice_sound_none), Chime(R.string.ra_choice_sound_chime), Ping(R.string.ra_choice_sound_ping), Coin(R.string.ra_choice_sound_coin), Own(R.string.ra_choice_sound_own);
 
     companion object {
         fun of(name: String?, default: UnlockSoundChoice) = entries.firstOrNull { it.name == name } ?: default
@@ -77,7 +78,7 @@ object UnlockSound {
         val part = File(target.parentFile, target.name + ".part")
         try {
             target.parentFile?.mkdirs()
-            val input = context.contentResolver.openInputStream(uri) ?: return "Joey64 can't open that file."
+            val input = context.contentResolver.openInputStream(uri) ?: return context.getString(R.string.ra_sound_cant_open)
             var size = 0L
             input.use { inp ->
                 part.outputStream().use { out ->
@@ -86,7 +87,7 @@ object UnlockSound {
                         val n = inp.read(buf)
                         if (n < 0) break
                         size += n
-                        if (size > MAX_BYTES) return "That file is too big: unlock sounds can be up to 5 MB."
+                        if (size > MAX_BYTES) return context.getString(R.string.ra_sound_too_big)
                         out.write(buf, 0, n)
                     }
                 }
@@ -95,12 +96,12 @@ object UnlockSound {
                 MediaPlayer().run { try { setDataSource(part.path); prepare(); duration } finally { release() } }
                 true
             } catch (e: Exception) { false }
-            if (!playable) return "Joey64 can't play that file. Try a .wav, .ogg or .mp3."
-            if (!part.renameTo(target)) { target.delete(); if (!part.renameTo(target)) return "Joey64 couldn't keep a copy." }
+            if (!playable) return context.getString(R.string.ra_sound_cant_play)
+            if (!part.renameTo(target)) { target.delete(); if (!part.renameTo(target)) return context.getString(R.string.ra_sound_cant_keep) }
             return null
         } catch (e: Exception) {
             JLog.e(TAG, "own sound import failed: $e")
-            return "Joey64 couldn't keep a copy."
+            return context.getString(R.string.ra_sound_cant_keep)
         } finally {
             part.delete()
         }

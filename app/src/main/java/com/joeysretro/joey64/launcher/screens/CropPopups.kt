@@ -91,7 +91,7 @@ private fun cropText(words: com.joeysretro.joey64.launcher.text.Words, n: Int?):
     0 -> words.get(R.string.common_off) to words.get(R.string.crop_off_help)
     else -> {
         // An Exact amount (2, 6, 10 ... 32) has no named choice: it reads as Exact (code audit 4, D-H1: `first` crashed).
-        val label = VideoChoices.crop.firstOrNull { it.value == n.toString() }?.label ?: words.get(R.string.crop_exact)
+        val label = VideoChoices.crop.firstOrNull { it.value == n.toString() }?.label(words) ?: words.get(R.string.crop_exact)
         label to when (n) {
             4 -> words.get(R.string.crop_4_help)
             8 -> words.get(R.string.crop_8_help)
@@ -106,11 +106,12 @@ private fun cropText(words: com.joeysretro.joey64.launcher.text.Words, n: Int?):
  */
 @Composable
 private fun CropRows(current: Int, short: Boolean, onFocus: (Int?) -> Unit, onPick: (Int) -> Unit) {
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val exact = VideoChoices.crop.none { it.value == current.toString() }
     for (ch in VideoChoices.crop) {
         val n = ch.value.toInt()
         val on = n == current
-        JoeyRow(ch.label, Modifier.initialFocus(on), detail = if (short) (if (n == 0) null else stringResource(R.string.crop_lines, n)) else ch.detail,
+        JoeyRow(ch.label(words), Modifier.initialFocus(on), detail = if (short) (if (n == 0) null else stringResource(R.string.crop_lines, n)) else ch.detail(words),
             trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) onFocus(n) }) { onPick(n) }
     }
     PopupDivider()

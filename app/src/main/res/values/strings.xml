@@ -1024,7 +1024,6 @@
     <string name="picture_your_own">Your own</string>
     <string name="picture_preset">preset</string>
     <!-- Auto's line with " on this screen" taken off (the panel is narrow): Picture.autoLabel ends with it. -->
-    <string name="picture_on_this_screen">" on this screen"</string>
 
     <!-- Your own RetroArch preset (SlangPopups.kt) -->
     <string name="slang_title">RetroArch presets</string>
@@ -1561,5 +1560,1366 @@
     <string name="games_for_cant_read">%1$s: its ROMs folder can\'t be reached.</string>
     <string name="games_for_reading">Reading the library</string>
     <string name="games_for_no_games">The library has no games yet.</string>
+
+    <!-- Controls › Stick: what moves the N64 stick. -->
+    <string name="controls_stick_left">Left stick</string>
+    <string name="controls_stick_right">Right stick</string>
+    <string name="controls_stick_dpad">D-pad · digital</string>
+    <string name="controls_stick_dpad_detail">The D-pad moves the stick, full tilt.</string>
+    <string name="controls_stick_left_dpad">Left stick and D-pad</string>
+    <string name="controls_stick_left_dpad_detail">Both move it; the D-pad no longer works as the N64 D-pad.</string>
+
+    <!-- Paks: the pak in the back of the controller. -->
+    <string name="paks_auto">Auto</string>
+    <string name="paks_controller">Controller Pak</string>
+    <string name="paks_rumble">Rumble Pak</string>
+    <string name="paks_transfer">Transfer Pak</string>
+    <string name="paks_none">None</string>
+
+    <!-- Controls › Rumble on: where a player's Rumble Pak shakes (Off is common_off). -->
+    <string name="controls_rumble_controller">Controller</string>
+    <string name="controls_rumble_controller_detail">Its own motor. Built-in controls shake this device.</string>
+    <string name="controls_rumble_device">This device</string>
+    <string name="controls_rumble_device_detail">The handheld shakes, whichever controller you hold.</string>
+    <string name="controls_rumble_off_detail">No shaking. The game still sees a Rumble Pak.</string>
+
+    <!-- Controls › Hotkeys: each hotkey's name. -->
+    <string name="hotkeys_action_save">Save state</string>
+    <string name="hotkeys_action_load">Load state</string>
+    <string name="hotkeys_action_next_slot">Next slot</string>
+    <string name="hotkeys_action_prev_slot">Previous slot</string>
+    <string name="hotkeys_action_volume_up">Volume up</string>
+    <string name="hotkeys_action_volume_down">Volume down</string>
+    <string name="hotkeys_action_mute">Mute</string>
+    <string name="hotkeys_action_upscale_up">Upscale up</string>
+    <string name="hotkeys_action_upscale_down">Upscale down</string>
+    <string name="hotkeys_action_next_shader">Next shader</string>
+    <string name="hotkeys_action_shader_toggle">Shader on/off</string>
+    <string name="hotkeys_action_pause_menu">Pause menu</string>
+    <string name="hotkeys_action_pause">Pause</string>
+    <string name="hotkeys_action_frame_advance">Frame advance</string>
+    <string name="hotkeys_action_fast_forward">Fast-forward</string>
+    <string name="hotkeys_action_slow_motion">Slow motion</string>
+    <string name="hotkeys_action_rewind">Rewind</string>
+    <string name="hotkeys_action_screenshot">Screenshot</string>
+    <string name="hotkeys_action_stats">Stats overlay</string>
+    <string name="hotkeys_action_achievements">Achievements</string>
+    <string name="hotkeys_action_undo_load">Undo load state</string>
+    <string name="hotkeys_action_undo_save">Undo save state</string>
+    <string name="hotkeys_action_turbo">Turbo</string>
+    <string name="hotkeys_action_d_pad_swap">Swap D-pad</string>
+    <string name="hotkeys_action_game_shark">GameShark button</string>
+    <string name="hotkeys_action_reset">Reset game</string>
+    <string name="hotkeys_action_quit">Quit game</string>
+
+    <!-- Fast-forward's and Slow motion's Mode. -->
+    <string name="hotkeys_mode_toggle">Toggle</string>
+    <string name="hotkeys_mode_toggle_detail">Press once to start, again to stop.</string>
+    <string name="hotkeys_mode_hold">Hold</string>
+    <string name="hotkeys_mode_hold_detail">Only while you hold the button</string>
+    <string name="hotkeys_mode_adaptive">Adaptive</string>
+    <string name="hotkeys_mode_adaptive_detail">Press harder to go faster. Needs a trigger, like L2 or R2.</string>
+
+    <!-- Quit game's Quit to, and the pause menu's Quit row for each. -->
+    <string name="hotkeys_quit_to_library">Library</string>
+    <string name="hotkeys_quit_to_library_detail">Back to the Joey64 library</string>
+    <string name="hotkeys_quit_to_library_row">Quit to library</string>
+    <string name="hotkeys_quit_to_exit">Exit Joey64</string>
+    <string name="hotkeys_quit_to_exit_detail">Closes Joey64, back to your frontend or home screen.</string>
+    <string name="hotkeys_quit_to_exit_row">Quit and exit Joey64</string>
+
+    <!-- Rewind's How far back: "10 s", "2 min". -->
+    <string name="hotkeys_rewind_seconds">%1$d s</string>
+    <string name="hotkeys_rewind_minutes">%1$d min</string>
+    <!-- Rewind's Steps: how often a moment is kept. -->
+    <plurals name="hotkeys_rewind_every">
+        <item quantity="one">Every frame</item>
+        <item quantity="other">Every %1$d frames</item>
+    </plurals>
+
+    <!-- Controls › Connecting: its two rows, their choices and help. -->
+    <string name="connecting_section_controllers">Controllers</string>
+    <string name="connecting_row_ask">When a controller connects</string>
+    <string name="connecting_row_builtin">Built-in controls</string>
+    <string name="connecting_ask_once">Ask once</string>
+    <string name="connecting_ask_once_detail">The first time a controller connects; then it keeps its player.</string>
+    <string name="connecting_ask_every">Ask every time</string>
+    <string name="connecting_ask_every_detail">Every time one connects, its last player focused.</string>
+    <string name="connecting_ask_never">Don\'t ask</string>
+    <string name="connecting_ask_never_detail">New ones take the first free player, known ones their own.</string>
+    <string name="connecting_builtin_move">Move to the next free player</string>
+    <string name="connecting_builtin_move_detail">Two can play: the device and the controller.</string>
+    <string name="connecting_builtin_off">Turn off</string>
+    <string name="connecting_builtin_off_detail">Only the controller plays · no stray presses on the device</string>
+    <string name="connecting_ask_help">Whether Joey64 asks which player a controller is.</string>
+    <string name="connecting_builtin_help">When a controller takes the built-in controls\' player.</string>
+    <string name="connecting_tab_help">What happens when a controller connects, on this device for every game.</string>
+    <string name="connecting_reset_title">Reset Connecting?</string>
+    <string name="connecting_reset_text">When a controller connects and Built-in controls go back to Ask every time and Move to the next free player. Players keep their controllers.</string>
+
+    <!-- The new controller card. %1$s the controller's name. -->
+    <string name="connecting_card_title_seen">%1$s connected</string>
+    <string name="connecting_card_title_new">New controller: %1$s</string>
+    <string name="connecting_card_not_now_seen">Leave it unused this time.</string>
+    <string name="connecting_card_not_now_new">Leave it unused · set it in Controls</string>
+    <!-- Who has a player now. -->
+    <string name="connecting_card_built_in">Built-in controls</string>
+    <string name="connecting_card_free">Free</string>
+    <!-- What picking a player does. connecting_card_lead joins the focused row's words and what moves: "You play on it · the built-in controls move to Player 2". -->
+    <string name="connecting_card_last_time">Last time</string>
+    <string name="connecting_card_you_play">You play on it</string>
+    <string name="connecting_card_lead">%1$s · %2$s</string>
+    <!-- %1$d the player the built-in controls move to. -->
+    <string name="connecting_card_builtin_moves">the built-in controls move to Player %1$d</string>
+    <string name="connecting_card_builtin_off">the built-in controls turn off</string>
+    <string name="connecting_card_builtin_moves_alone">The built-in controls move to Player %1$d</string>
+    <string name="connecting_card_builtin_off_alone">The built-in controls turn off</string>
+    <!-- %1$s the controller that has the player now, %2$d where it moves. -->
+    <string name="connecting_card_takes_moves">Takes it from %1$s, which moves to Player %2$d.</string>
+    <string name="connecting_card_takes_no_player">Takes it from %1$s, which then has no player.</string>
+    <string name="connecting_card_next_free">The next free player</string>
+    <string name="connecting_card_alongside">Plays alongside the built-in controls.</string>
+
+    <!-- A player by number: "Player 2". -->
+    <string name="controls_player_n">Player %1$d</string>
+
+    <!-- How the Controls page names a controller's buttons. The letters (A, L1, R2, Start, Select) are what the pads print. -->
+    <string name="controls_not_set">Not set</string>
+    <!-- A face button and where it sits: "A (bottom)". -->
+    <string name="controls_face_with_place">%1$s (%2$s)</string>
+    <string name="controls_face_bottom">bottom</string>
+    <string name="controls_face_right">right</string>
+    <string name="controls_face_left">left</string>
+    <string name="controls_face_top">top</string>
+    <string name="controls_key_dpad_up">D-pad up</string>
+    <string name="controls_key_dpad_down">D-pad down</string>
+    <string name="controls_key_dpad_left">D-pad left</string>
+    <string name="controls_key_dpad_right">D-pad right</string>
+    <string name="controls_key_dpad_centre">D-pad centre</string>
+    <string name="controls_key_button_n">Button %1$d</string>
+    <string name="controls_axis_r_right">R stick →</string>
+    <string name="controls_axis_r_left">R stick ←</string>
+    <string name="controls_axis_r_down">R stick ↓</string>
+    <string name="controls_axis_r_up">R stick ↑</string>
+    <string name="controls_axis_l_right">L stick →</string>
+    <string name="controls_axis_l_left">L stick ←</string>
+    <string name="controls_axis_l_down">L stick ↓</string>
+    <string name="controls_axis_l_up">L stick ↑</string>
+    <!-- %1$d the axis number, %2$s + or -. -->
+    <string name="controls_axis_n">Axis %1$d%2$s</string>
+    <!-- Everything that presses one N64 button: "A or R2", "A, R2 or Y", "A or 3 more". -->
+    <string name="controls_list_two">%1$s or %2$s</string>
+    <string name="controls_list_three">%1$s, %2$s or %3$s</string>
+    <string name="controls_list_more">%1$s or %2$d more</string>
+    <string name="controls_group_dpad">D-pad</string>
+
+    <!-- A game's Paks row and the pause menu's: "P1 Rumble · P2 Transfer". -->
+    <string name="paks_summary_separator">" · "</string>
+    <string name="paks_summary_player">P%1$d %2$s</string>
+    <string name="paks_short_auto">Auto</string>
+    <string name="paks_short_controller">Controller</string>
+    <string name="paks_short_rumble">Rumble</string>
+    <string name="paks_short_transfer">Transfer</string>
+    <string name="paks_short_none">None</string>
+
+    <!-- Controls: the tabs, chips, sections and rows (Player 1-4 is controls_player_n). -->
+    <string name="controls_tab_hotkeys">Hotkeys</string>
+    <string name="controls_tab_connecting">Connecting</string>
+    <string name="controls_players">Players</string>
+    <string name="controls_tabs_help">Each player\'s controller and buttons, then the hotkeys and what happens when a controller connects. ◀ ▶ and A pick one.</string>
+    <string name="controls_chip_auto_map">Auto map</string>
+    <string name="controls_chip_view">View controller</string>
+    <string name="controls_chip_profiles">Profiles</string>
+    <string name="controls_chip_touch">Touch controls</string>
+    <string name="controls_chip_game_title">Global or one game</string>
+    <string name="controls_section_controller">Controller</string>
+    <string name="controls_row_controller">Controller</string>
+    <string name="controls_section_buttons">Buttons</string>
+    <string name="controls_section_dpad_c">D-pad and C buttons</string>
+    <string name="controls_row_c_buttons">C buttons</string>
+    <string name="controls_row_c_hold">Hold for C buttons</string>
+    <string name="controls_section_stick">Analog stick</string>
+    <string name="controls_row_stick">Stick</string>
+    <string name="controls_row_dead_zone">Dead zone</string>
+    <string name="controls_row_stick_feel">Stick feel</string>
+    <string name="controls_section_pak">Pak</string>
+    <string name="controls_row_pak">Pak</string>
+    <string name="controls_row_rumble_on">Rumble on</string>
+    <string name="controls_row_rumble_strength">Rumble strength</string>
+    <string name="controls_section_extras">Extras</string>
+    <string name="controls_row_tap">Tap to hold</string>
+    <string name="controls_row_turbo">Turbo</string>
+    <string name="controls_row_macros">Macros</string>
+    <!-- The N64's D-pad and C buttons by name ("D-pad up", "C left"); the D-pad and C rows' own names ("Up"). -->
+    <string name="controls_n64_dpad_up">D-pad up</string>
+    <string name="controls_n64_dpad_down">D-pad down</string>
+    <string name="controls_n64_dpad_left">D-pad left</string>
+    <string name="controls_n64_dpad_right">D-pad right</string>
+    <string name="controls_n64_c_up">C up</string>
+    <string name="controls_n64_c_down">C down</string>
+    <string name="controls_n64_c_left">C left</string>
+    <string name="controls_n64_c_right">C right</string>
+    <string name="controls_dir_up">Up</string>
+    <string name="controls_dir_down">Down</string>
+    <string name="controls_dir_left">Left</string>
+    <string name="controls_dir_right">Right</string>
+
+    <!-- Row values. -->
+    <string name="controls_none">None</string>
+    <string name="controls_no_sticks_suffix">" · no sticks"</string>
+    <string name="controls_dpad_moves_stick">Moves the stick</string>
+    <!-- %1$s the button held for the C buttons: "Hold R2". -->
+    <string name="controls_hold_key">Hold %1$s</string>
+    <string name="controls_split">Split</string>
+    <string name="controls_no_stick">No stick</string>
+    <string name="controls_full_only">Full only</string>
+    <string name="paks_no_rumble_here">Controller Pak · no rumble here</string>
+    <plurals name="controls_macros_count">
+        <item quantity="one">%1$d macro</item>
+        <item quantity="other">%1$d macros</item>
+    </plurals>
+    <string name="controls_device_built_in">Built-in controls</string>
+    <!-- A profile loaded: "Mario Kart loaded", "Player 1, Global". -->
+    <string name="controls_profile_loaded">%1$s loaded</string>
+    <string name="controls_profile_loaded_where">Player %1$d, %2$s</string>
+
+    <!-- The panel's line after a button row's help: what X does there. -->
+    <string name="controls_x_clears">X clears it.</string>
+    <string name="controls_x_default">X puts back the default.</string>
+    <string name="controls_x_global">X uses global.</string>
+    <!-- Each row's help in the panel. -->
+    <string name="controls_help_off_title">No controller</string>
+    <string name="controls_help_off">This player has no controller. Pick one in Controller to set their buttons.</string>
+    <!-- %1$s the N64 button, %2$s what presses it, %3$s controls_help_button_wide or _narrow. -->
+    <string name="controls_help_button">What presses the N64\'s %1$s: %2$s. %3$s</string>
+    <!-- %1$s one of controls_x_*. -->
+    <string name="controls_help_button_wide">A changes it to one button, ▶ adds more, %1$s</string>
+    <string name="controls_help_button_narrow">A opens the list, %1$s</string>
+    <!-- %1$s the button held for the C buttons. -->
+    <string name="controls_help_controller_stickless_hold">Built in. This device has no sticks, so the D-pad moves the N64 stick and %1$s held gives the C buttons.</string>
+    <string name="controls_help_controller_stickless">Built in. This device has no sticks, so the D-pad moves the N64 stick.</string>
+    <string name="controls_help_controller">Which controller this player uses: the built-in controls, a pad, or None.</string>
+    <string name="controls_help_dpad_stick">The D-pad moves the N64 stick (Stick), so it doesn\'t press the N64 D-pad.</string>
+    <string name="controls_help_dpad">The N64 D-pad\'s four directions. A shows them one by one.</string>
+    <string name="controls_help_c_hold">Hold %1$s, then the four face buttons are the C buttons, each in its own place. A opens them.</string>
+    <string name="controls_help_c">The N64\'s four C buttons. A shows them one by one.</string>
+    <string name="controls_help_c_hold_row">While this button is held, the buttons below press the C buttons instead of their own; a button used only for C buttons presses them without it too. None: each C button has a button of its own.</string>
+    <string name="controls_help_no_stick">This device has no stick.</string>
+    <string name="controls_help_dead_zone">How far the stick moves before the game sees it. Raise it if the game moves on its own.</string>
+    <string name="controls_help_stick_feel">Range, response curve, octagon gate, invert and more. A opens them, with a live preview.</string>
+    <string name="controls_help_pak">What\'s in the back of the controller: Auto picks the Rumble Pak for games that use it, the Transfer Pak for Pokémon Stadium, else the Controller Pak.</string>
+    <string name="controls_help_rumble_strength">How hard it shakes. Some motors only have full strength.</string>
+    <string name="controls_help_tap">Ticked buttons stay held after a tap until the next tap.</string>
+    <string name="controls_help_turbo">Ticked buttons press again and again while held.</string>
+    <string name="controls_help_macros">One button plays a list of presses. Up to 8 a player.</string>
+    <string name="controls_help_chip_game">Controls for every game, or for one game only.</string>
+    <string name="controls_help_chip_auto">Sets this player\'s buttons from the controller\'s known layout.</string>
+    <string name="controls_help_chip_view">A picture of the controller with what each button does.</string>
+    <string name="controls_help_chip_profiles">Save this player\'s buttons under a name, or load a saved one.</string>
+    <string name="controls_help_chip_touch">Player 1\'s buttons on the screen.</string>
+
+    <!-- A button's list of what presses it. %1$s the N64 button. -->
+    <string name="controls_presses_head">Presses the N64\'s %1$s</string>
+    <string name="controls_what_presses">What presses the N64\'s %1$s</string>
+    <string name="controls_add_button">+ Add a button</string>
+    <!-- %1$d the most one button can have. -->
+    <string name="controls_add_full">Up to %1$d on one button</string>
+    <string name="controls_add_detail">Another button that presses %1$s too</string>
+    <string name="controls_add_more">Add more</string>
+    <string name="controls_hint_add">Add</string>
+
+    <!-- Hold for C buttons' choices. %1$s the N64 buttons that had the key, %2$s the key they move to. -->
+    <string name="controls_hold_unused">Not used by anything else</string>
+    <string name="controls_hold_unused_recommended">Not used by anything else (recommended)</string>
+    <!-- Between N64 button names: "A and B". -->
+    <string name="controls_list_and">" and "</string>
+    <string name="controls_hold_moves">%1$s moves to %2$s.</string>
+    <string name="controls_hold_takes">Takes it from %1$s.</string>
+    <string name="controls_press_a_button_choice">Press a button…</string>
+    <string name="controls_any_button">Any button on the controller</string>
+    <string name="controls_hold_none_detail">C buttons get buttons of their own.</string>
+    <string name="controls_c_hold_sub">Hold it, then the face buttons press the C buttons.</string>
+
+    <!-- Popups. %1$d the player. -->
+    <string name="controls_stick_title">Player %1$d stick</string>
+    <string name="controls_stick_help">What moves the N64 stick.</string>
+    <string name="controls_pak_title">Player %1$d pak</string>
+    <string name="controls_rumble_title">Player %1$d rumble</string>
+    <string name="controls_rumble_help">Where the Rumble Pak\'s shaking goes.</string>
+    <string name="controls_rumble_own_motor">Its own motor</string>
+    <string name="controls_games_for_title">Controls for</string>
+    <string name="controls_games_for_sub">A game\'s own controls are used instead of global when it starts.</string>
+    <!-- Filled into "Remove the game's %1$s settings?". -->
+    <string name="controls_games_for_what">controls</string>
+    <string name="controls_pick_game_sub">Its controls start as a copy of global.</string>
+    <string name="controls_chosen">Chosen</string>
+
+    <!-- Controls › Touch controls' choice popups and resets (on the Controls page). %1$s the game. -->
+    <string name="controls_touch_show_title">Show touch controls</string>
+    <string name="controls_touch_hide_title">Hide when not touched</string>
+    <string name="controls_touch_hide_sub">Touch the screen to bring them back.</string>
+    <string name="controls_touch_stick_sub">How the on-screen stick follows your thumb.</string>
+    <string name="controls_touch_reset_layouts_title">Reset layouts?</string>
+    <string name="controls_touch_reset_layouts_text_all">Landscape and portrait go back to the layouts Joey64 starts with.</string>
+    <string name="controls_touch_reset_layouts_text_game">Landscape and portrait go back to the global layouts.</string>
+    <string name="controls_touch_keep_layouts">Keep my layouts</string>
+    <string name="controls_touch_reset_layouts">Reset layouts</string>
+    <string name="controls_touch_reset_title">Reset touch controls?</string>
+    <string name="controls_touch_reset_text">Every row on this page and both layouts go back to their defaults. Tap to hold and Macros stay: they\'re Player 1\'s Controls rows.</string>
+    <string name="controls_touch_nothing_title">%1$s uses global touch controls</string>
+    <string name="controls_touch_nothing_text">It has none of its own.</string>
+    <string name="controls_touch_use_global_title">Use global for touch controls?</string>
+    <string name="controls_touch_use_global_text">%1$s\'s own touch controls go, and it uses global again.</string>
+    <string name="controls_touch_games_for_title">Touch controls for</string>
+    <string name="controls_touch_games_for_sub">A game\'s own touch controls are used instead of global when it starts.</string>
+    <!-- Filled into "Remove the game's %1$s settings?". -->
+    <string name="controls_touch_games_for_what">touch controls</string>
+    <string name="controls_touch_pick_game_sub">Its touch controls start as a copy of global.</string>
+
+    <!-- Start: Reset tab on a player. %1$s the player ("Player 2"), %2$s the controller (or the game, in _nothing_text). -->
+    <string name="controls_reset_player_title">Reset %1$s?</string>
+    <string name="controls_reset_player_text">%1$s\'s buttons, stick, dead zone, stick feel and pak go back to what Auto map gives %2$s. The controller and the hotkeys stay.</string>
+    <string name="controls_player_nothing_title">%1$s uses global controls</string>
+    <!-- %1$s the game, %2$s the player. -->
+    <string name="controls_player_nothing_text">%1$s has none of its own for %2$s.</string>
+    <string name="controls_player_use_global_title">Use global for %1$s?</string>
+    <!-- %1$s "Its 2 changes for Player 2 in Mario Kart 64 go" (reset_changes_go), %2$s the player. -->
+    <string name="controls_player_use_global_text">%1$s, and %2$s uses global controls again.</string>
+    <!-- Where a game's own changes are, filled into reset_changes_go: %1$s the player, %2$s the game. -->
+    <string name="controls_where_player_game">for %1$s in %2$s</string>
+
+    <!-- Controller popup. %1$d the player. -->
+    <string name="controls_controller_title">Player %1$d controller</string>
+    <string name="controls_controller_sub">The buttons and sticks Player %1$d plays with.</string>
+    <string name="controls_device_built_in_detail">This device\'s own buttons and sticks</string>
+    <string name="controls_device_connected">Connected</string>
+    <string name="controls_device_not_connected">Not connected</string>
+    <string name="controls_controller_none_detail">Player %1$d isn\'t plugged in.</string>
+
+    <!-- Auto map. %1$s the player ("Player 2"), %2$s the controller's name in Joey64's list. -->
+    <string name="controls_auto_map_known">Sets %1$s\'s buttons from Joey64\'s list for this controller (%2$s). Buttons you changed for %1$s go back to these.</string>
+    <string name="controls_auto_map_known_shared">Sets %1$s\'s buttons from Joey64\'s list for this controller (%2$s, or another that shares its ID). Buttons you changed for %1$s go back to these.</string>
+    <string name="controls_auto_map_position">Sets %1$s\'s buttons by where they sit on this controller: A on the bottom face button, B on the left one, Z on the left trigger, the C buttons on the right stick. Buttons you changed for %1$s go back to these.</string>
+    <!-- %1$s the controller. -->
+    <string name="controls_auto_map_ask">Auto map %1$s?</string>
+    <string name="controls_auto_map_name">Auto map %1$s</string>
+    <string name="controls_cancel">Cancel</string>
+    <string name="controls_any_button_used">Any button you press is used</string>
+    <string name="controls_press_a">Press A on the controller.</string>
+    <string name="controls_one_press_note">Several controllers share this one\'s ID. The button you press tells Joey64 which one it is.</string>
+
+    <!-- Press a button (remap). %1$s what the row keeps. -->
+    <string name="controls_press_another">Press another button.</string>
+    <string name="controls_press_a_button">Press a button.</string>
+    <string name="controls_stays_not_set">Stays not set if you don\'t press anything.</string>
+    <string name="controls_adds_one">Adds it: %1$s stays.</string>
+    <!-- %1$s the first ones ("A, R2"), %2$s the last. -->
+    <string name="controls_adds_many">Adds it: %1$s and %2$s stay.</string>
+    <string name="controls_keeps">Keeps %1$s if you don\'t press anything.</string>
+    <string name="controls_press_c_hold">Press the button to hold for the C buttons.</string>
+    <string name="controls_stays_none">Stays None if you don\'t press anything.</string>
+    <string name="controls_any_button_used_b">Any button you press is used, even B</string>
+
+    <!-- Paks: the choices' help. %1$s the pak Auto picks, or the Game Boy game. -->
+    <string name="paks_choice_sub">What\'s in the back of the controller.</string>
+    <string name="paks_one_game">For one game: pick it in the chip.</string>
+    <string name="paks_no_rumble">This game has no Rumble Pak support: it gets the Controller Pak.</string>
+    <string name="paks_auto_value">Auto · %1$s</string>
+    <string name="paks_transfer_value">Transfer Pak · %1$s</string>
+    <string name="paks_no_game">No game</string>
+    <string name="paks_detail_auto">The Rumble Pak for games that use one, the Transfer Pak for Pokémon Stadium, else the Controller Pak</string>
+    <string name="paks_detail_controller">For games that save to the pak</string>
+    <string name="paks_detail_rumble">Vibrates the controller, or this device.</string>
+    <string name="paks_detail_transfer">Reads a Game Boy game, for the Pokémon Stadium games.</string>
+    <string name="paks_detail_none">Nothing in the back of the controller</string>
+
+    <!-- Controls › Hotkeys: the page, panel and popups. -->
+    <string name="hotkeys_section_states">Save states</string>
+    <string name="hotkeys_section_sound">Sound</string>
+    <string name="hotkeys_section_picture">Picture</string>
+    <string name="hotkeys_section_game">Game</string>
+    <string name="hotkeys_button_title">Hotkey button</string>
+    <string name="hotkeys_button_help">Hold it with another button for a hotkey. Pressed alone it does nothing in the game while it\'s the hotkey button.</string>
+    <string name="hotkeys_line_now">Now</string>
+    <string name="hotkeys_line_button">Button</string>
+    <string name="hotkeys_mode">Mode</string>
+    <string name="hotkeys_speed">Speed</string>
+    <string name="hotkeys_how_far_back">How far back</string>
+    <string name="hotkeys_how_far_back_sub">Longer takes more memory.</string>
+    <string name="hotkeys_steps">Steps</string>
+    <string name="hotkeys_steps_sub">How often a moment is kept. More often goes back more smoothly and takes more memory.</string>
+    <!-- %1$d megabytes, %2$s how far back ("1 min"). -->
+    <string name="hotkeys_about_mb_memory">About %1$d MB of memory</string>
+    <string name="hotkeys_about_mb_for">About %1$d MB for %2$s</string>
+    <string name="hotkeys_quit_to">Quit to</string>
+    <string name="hotkeys_needs_button">Needs the hotkey button</string>
+    <string name="hotkeys_needs_off_detail">Off: the button does it on its own.</string>
+    <!-- %1$s the hotkey button. -->
+    <string name="hotkeys_needs_on_detail">On: hold %1$s, then press the button.</string>
+    <string name="hotkeys_the_stick">the stick</string>
+    <!-- %1$s the button, %2$s what it is for Player 1 ("D-pad up"), %3$s the hotkey. -->
+    <string name="hotkeys_taken_warn">%1$s is %2$s for Player 1. While %3$s has it on its own, the game doesn\'t get %2$s.</string>
+    <string name="hotkeys_ff_no_pressure">%1$s can\'t sense how hard it\'s pressed, so Adaptive works like Hold.</string>
+    <string name="hotkeys_ff_speed_desc">The top speed. Adaptive goes from normal speed up to this as you press harder.</string>
+    <string name="hotkeys_ff_mode_desc">Toggle, Hold or Adaptive. Adaptive is experimental.</string>
+    <string name="hotkeys_button_alone_desc">On its own, without the hotkey button.</string>
+    <string name="hotkeys_button_held_desc">Held with %1$s, the hotkey button.</string>
+    <string name="hotkeys_slow_sub">Slows the game down while you need it.</string>
+    <!-- %1$d the speed in percent. -->
+    <string name="hotkeys_slow_speed_half">How slow: %1$d%% is half speed.</string>
+    <string name="hotkeys_slow_speed_desc">How slow: %1$d%% is %1$d%% of full speed.</string>
+    <string name="hotkeys_slow_mode_desc">Toggle or Hold.</string>
+    <string name="hotkeys_rewind_sub">Hold the button to go back in time.</string>
+    <string name="hotkeys_rewind_on_detail">Records while you play.</string>
+    <string name="hotkeys_rewind_off_detail">Not recording</string>
+    <!-- %1$d megabytes, %2$s how far back, %3$s the steps in lower case ("every 2 frames"). -->
+    <string name="hotkeys_rewind_note">About %1$d MB of memory for %2$s at %3$s, and about 3 ms of work for each moment kept (Thor).</string>
+    <string name="hotkeys_rewind_on_desc">Off by default: recording takes memory and a little work every frame.</string>
+    <string name="hotkeys_rewind_back_desc">The oldest moment rewind can go back to.</string>
+    <string name="hotkeys_rewind_steps_desc">How often a moment is kept.</string>
+    <string name="hotkeys_quit_to_desc">Where you land after quitting. An auto save state is made either way.</string>
+    <string name="hotkeys_quit_button_alone_desc">On its own, without the hotkey button. The pause menu\'s Quit follows Quit to.</string>
+    <string name="hotkeys_quit_button_held_desc">Held with %1$s, the hotkey button. The pause menu\'s Quit follows Quit to.</string>
+    <string name="hotkeys_press_button">Press the button to hold for hotkeys.</string>
+    <string name="hotkeys_button_keeps">Keeps %1$s if you don\'t press anything. The game won\'t see the button you pick, so choose one it doesn\'t need.</string>
+    <string name="hotkeys_press_with">Press the button to use with %1$s.</string>
+    <string name="hotkeys_refused">%1$s is the hotkey button. Press another button.</string>
+    <!-- What each hotkey does: the panel's help, then the popup's line under its title. -->
+    <string name="hotkeys_desc_fast_forward">Speeds the game up. Pick its button, Toggle, Hold or Adaptive, and how fast.</string>
+    <string name="hotkeys_desc_quit">Makes an auto save state, then goes to the library or exits Joey64.</string>
+    <string name="hotkeys_desc_slow_motion">Slows the game down. Pick its button, Toggle or Hold, and how slow.</string>
+    <string name="hotkeys_desc_rewind">Hold to go back in time. Turn recording on, and pick how far back and how often a moment is kept.</string>
+    <string name="hotkeys_desc_stats">Steps through Off, Simple, Full and Custom. Settings › On screen sets the rest.</string>
+    <string name="hotkeys_desc_volume_up" formatted="false">The game\'s sound 5% louder. Saved as Settings › Audio\'s Volume: the game\'s own if it has one, else global\'s.</string>
+    <string name="hotkeys_desc_volume_down" formatted="false">The game\'s sound 5% quieter. Saved as Settings › Audio\'s Volume: the game\'s own if it has one, else global\'s.</string>
+    <string name="hotkeys_desc_mute">Turns the game\'s sound off, and on again. It\'s Settings › Audio\'s Mute, the same for every game.</string>
+    <string name="hotkeys_desc_upscale_up">Draws the game one step sharper, up to 8x. For this play only, on parallel-RDP. Settings › Video keeps its own.</string>
+    <string name="hotkeys_desc_upscale_down">Draws the game one step less sharp. For this play only, on parallel-RDP. Settings › Video keeps its own.</string>
+    <string name="hotkeys_desc_pause">Stops the game where it is, with no menu, until you press it again.</string>
+    <string name="hotkeys_desc_frame_advance">Paused, each press runs the game one frame, without sound. Playing, it pauses.</string>
+    <string name="hotkeys_desc_achievements">Opens the pause menu\'s Achievements page. B goes back to the game.</string>
+    <string name="hotkeys_desc_undo_load">Goes back to where you were just before the last load state, if it was the wrong slot.</string>
+    <string name="hotkeys_desc_undo_save">Puts back the slot the last save state wrote over, with its picture and date.</string>
+    <string name="hotkeys_desc_turbo">Turns turbo off for this play, and on again. Which buttons repeat is set in Controls › Turbo.</string>
+    <string name="hotkeys_desc_d_pad_swap">When the D-pad moves the stick, makes it the N64 D-pad for this play, and back again. Controls › Stick keeps its own.</string>
+    <string name="hotkeys_desc_next_shader">Steps through the shaders and your presets for this play. Settings › Video keeps its own.</string>
+    <string name="hotkeys_desc_shader_toggle">Turns the shader off for this play, and on again. Settings › Video keeps its own.</string>
+    <string name="hotkeys_line_save">Saves to the current slot.</string>
+    <string name="hotkeys_line_load">Loads the current slot.</string>
+    <string name="hotkeys_line_next_slot">The next save slot.</string>
+    <string name="hotkeys_line_prev_slot">The previous save slot.</string>
+    <string name="hotkeys_line_volume_up" formatted="false">The game\'s sound 5% louder. Held, it keeps going.</string>
+    <string name="hotkeys_line_volume_down" formatted="false">The game\'s sound 5% quieter. Held, it keeps going.</string>
+    <string name="hotkeys_line_mute">Turns the game\'s sound off, and on again.</string>
+    <string name="hotkeys_line_upscale_up">One step sharper, for this play only.</string>
+    <string name="hotkeys_line_upscale_down">One step less sharp, for this play only.</string>
+    <string name="hotkeys_line_pause_menu">Opens the pause menu.</string>
+    <string name="hotkeys_line_pause">Stops the game with no menu, until you press it again.</string>
+    <string name="hotkeys_line_frame_advance">Paused, one frame a press. Playing, it pauses.</string>
+    <string name="hotkeys_line_screenshot">Saves a picture of the game.</string>
+    <string name="hotkeys_line_stats">Steps through Off, Simple, Full and Custom.</string>
+    <string name="hotkeys_line_achievements">Opens the Achievements page.</string>
+    <string name="hotkeys_line_game_shark">The GameShark\'s button, held for as long as you hold it.</string>
+    <string name="hotkeys_line_reset">Starts the game over, as the console\'s Reset.</string>
+    <string name="hotkeys_line_undo_load">Back to just before the last load state.</string>
+    <string name="hotkeys_line_undo_save">Puts back the slot the last save wrote over.</string>
+    <string name="hotkeys_line_turbo">Turbo off for this play, and on again.</string>
+    <string name="hotkeys_line_d_pad_swap">The D-pad as the N64 D-pad, and back to the stick, for this play only.</string>
+    <string name="hotkeys_line_next_shader">The next shader, for this play only.</string>
+    <string name="hotkeys_line_shader_toggle">The shader off, and on again, for this play only.</string>
+
+    <!-- The game's Paks card (library options and pause menu). -->
+    <string name="paks_title">Paks</string>
+    <string name="paks_sub">This game\'s paks. A dot is this game\'s own; the rest follow Global. Rumble and strength stay in Controls.</string>
+
+    <!-- Transfer Pak setup. %1$s the N64 game's name. -->
+    <string name="tpak_setup_sub">Pick the Game Boy game and its save for %1$s.</string>
+    <string name="tpak_row_game">Game Boy game</string>
+    <string name="tpak_row_save">Game Boy save</string>
+    <string name="tpak_new_save">New save</string>
+    <string name="tpak_setup_note">Joey64 looks in your ROMs folder\'s gb and gbc folders. It plays a copy of the save in its own folder, so the original isn\'t changed. Takes effect when the game next starts.</string>
+    <!-- The Game Boy game and save lists. %1$s the N64 game's name. -->
+    <string name="tpak_none_fit_games">None of your Game Boy games work with %1$s.</string>
+    <string name="tpak_none_fit_saves">None of your Game Boy saves are for games that work with %1$s.</string>
+    <string name="tpak_none_games">Joey64 can\'t see your Game Boy games yet.</string>
+    <string name="tpak_none_saves">Joey64 can\'t see your Game Boy saves yet.</string>
+    <!-- %1$s the Game Boy game's name. -->
+    <string name="tpak_for_game">For %1$s.</string>
+    <!-- %1$s the folders the list came from: "SD card › ROMs › gb and gbc". -->
+    <string name="tpak_from">From %1$s.</string>
+    <string name="tpak_looking">Looking…</string>
+    <string name="tpak_choose_gb_folder">Choose your Game Boy folder</string>
+    <string name="tpak_choose_gb_folder_detail">Your gb or gbc folder, or the ROMs folder that holds them</string>
+    <string name="tpak_choose_saves_folder">Choose your saves folder</string>
+    <string name="tpak_choose_saves_folder_detail">Where your Game Boy saves are, like RetroArch\'s saves folder</string>
+    <string name="tpak_none_detail">No game in the Transfer Pak</string>
+    <string name="tpak_new_save_detail">A blank save for this game</string>
+    <string name="tpak_folders">Game Boy folders</string>
+    <plurals name="tpak_folders_n">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <!-- Game Boy folders popup. %1$s a folder: "SD card › ROMs". -->
+    <string name="tpak_remove_title">Remove %1$s?</string>
+    <string name="tpak_remove_sub">Joey64 stops looking there for Game Boy games and saves. Nothing in it is deleted.</string>
+    <string name="tpak_keep_it">Keep it</string>
+    <string name="tpak_remove">Remove</string>
+    <string name="tpak_folders_sub">Where Joey64 looks for Game Boy games and saves.</string>
+    <string name="tpak_add_folder">Add a folder</string>
+    <string name="tpak_picked_folder">Picked folder</string>
+    <string name="tpak_your_folders">your folders</string>
+    <string name="tpak_cant_read">Can\'t be read now</string>
+    <!-- %1$d how many, %2$s folder names: "Games: 94, in its gb and gbc folders". -->
+    <string name="tpak_games_n">Games: %1$d</string>
+    <string name="tpak_games_in">Games: %1$d, in its %2$s folders</string>
+    <string name="tpak_saves_n">Saves: %1$d</string>
+    <string name="tpak_saves_in">Saves: in its %1$s folders</string>
+    <string name="tpak_nothing_found">No Game Boy games or saves found</string>
+    <string name="tpak_choose_file">Choose a file</string>
+    <!-- %1$s the picked file's name. -->
+    <string name="tpak_not_gb_game">%1$s isn\'t a Game Boy game.</string>
+    <string name="tpak_not_gb_save">%1$s isn\'t a Game Boy save.</string>
+
+    <!-- Controls extras: a button's name on its own, out of its group (the N64 button letters stay in the code). -->
+    <string name="extras_button_c_up">C up</string>
+    <string name="extras_button_c_down">C down</string>
+    <string name="extras_button_c_left">C left</string>
+    <string name="extras_button_c_right">C right</string>
+    <string name="extras_button_dpad_up">D-pad up</string>
+    <string name="extras_button_dpad_down">D-pad down</string>
+    <string name="extras_button_dpad_left">D-pad left</string>
+    <string name="extras_button_dpad_right">D-pad right</string>
+    <!-- The last two of a list: %1$s "A, B", %2$s "Z": "A, B and Z". -->
+    <string name="extras_names_and">%1$s and %2$s</string>
+    <!-- In game while one button is held by a tap: %1$s the button, twice. -->
+    <string name="extras_held_one">%1$s held · tap %1$s to let go</string>
+    <!-- %1$s the buttons held ("Z, R"). -->
+    <string name="extras_held_many">%1$s held · tap one to let go</string>
+    <string name="extras_stick_up">Stick up</string>
+    <string name="extras_stick_down">Stick down</string>
+    <string name="extras_stick_left">Stick left</string>
+    <string name="extras_stick_right">Stick right</string>
+
+    <!-- Controls › Tap to hold. %1$d the player. -->
+    <string name="extras_tap_title">Player %1$d tap to hold</string>
+    <string name="extras_tap_subtitle">A ticked button stays held after one tap, until it\'s tapped again. For holding Z to aim, R to shield, A to run.</string>
+    <!-- %1$s the button, twice. -->
+    <string name="extras_tap_help">Tap %1$s and the game sees it held; tap it again to let go. The other buttons work as always.</string>
+
+    <!-- Controls › Turbo. %1$d the player. -->
+    <string name="turbo_title">Player %1$d turbo</string>
+    <string name="turbo_subtitle">A ticked button presses itself again and again while you hold it. For mashing A through text, firing with Z or B.</string>
+    <string name="turbo_tap_to_hold_value">Tap to hold</string>
+    <string name="turbo_speed">Speed</string>
+    <string name="turbo_speed_detail">How many presses a second</string>
+    <!-- %1$d presses a second. -->
+    <string name="turbo_speed_value">◀ %1$d a second ▶</string>
+    <string name="turbo_speed_help">5, 8, 10, 15 or 20 presses a second, with Left and Right. 10 is the default.</string>
+    <!-- %1$s the button, %2$d presses a second. -->
+    <string name="turbo_button_help">Hold %1$s and the game sees it pressed and let go %2$d times a second. Let go and it stops. Unticked buttons work as always.</string>
+
+    <!-- Controls › Macros -->
+    <string name="macro_step_nothing">Nothing</string>
+    <!-- A wait step in the macro list's line ("A, wait, A"). -->
+    <string name="macro_step_wait">wait</string>
+    <plurals name="macro_frames">
+        <item quantity="one">%1$d frame</item>
+        <item quantity="other">%1$d frames</item>
+    </plurals>
+    <!-- %1$d milliseconds. -->
+    <string name="macro_about_ms">About %1$d ms</string>
+    <string name="macro_no_steps">No steps</string>
+    <!-- %1$s the steps ("A, wait, A"). -->
+    <string name="macro_repeats_while_held">%1$s · repeats while held</string>
+    <!-- A new macro's name; %1$d the first number not taken. -->
+    <string name="macro_new_name">Macro %1$d</string>
+    <!-- A macro's button with the hotkey button: %1$s the button ("Y"). -->
+    <string name="macro_key_with_hotkey">Hotkey + %1$s</string>
+    <!-- %1$s the macro's name. -->
+    <string name="macro_remove_title">Remove %1$s?</string>
+    <!-- %1$s the macro's button. -->
+    <string name="macro_remove_text">%1$s goes back to what it does in the game.</string>
+    <string name="macro_keep_it">Keep it</string>
+    <string name="macro_remove">Remove</string>
+    <string name="macro_name">Name</string>
+    <string name="macro_while_held">While held</string>
+    <string name="macro_once">Once</string>
+    <string name="macro_once_detail">Plays it once per press.</string>
+    <string name="macro_repeat">Repeat</string>
+    <string name="macro_repeat_detail">Plays it again and again while held.</string>
+    <!-- %1$d the player. -->
+    <string name="macro_list_title">Player %1$d macros</string>
+    <string name="macro_list_subtitle">One button plays a run of N64 presses.</string>
+    <string name="macro_add">Add a macro</string>
+    <!-- %1$d the most macros a player can have. -->
+    <string name="macro_max">%1$d is the most a player can have.</string>
+    <string name="macro_row_button">Button</string>
+    <string name="macro_row_button_detail">The controller button that plays it</string>
+    <string name="macro_section_steps">Steps</string>
+    <string name="macro_add_step">Add a step</string>
+    <!-- %1$s the button. -->
+    <string name="macro_clash_hotkey_button">%1$s is the hotkey button, so it can\'t play a macro on its own.</string>
+    <!-- %1$s the macro's button, %2$s the hotkey that has it ("Save state"). -->
+    <string name="macro_clash_hotkey">%1$s is %2$s\'s button too, and the hotkey wins. Pick another, or change Hotkeys.</string>
+    <string name="macro_hint_any_button">Any button you press is used, even B</string>
+    <!-- %1$s the hotkey button. -->
+    <string name="macro_press_with_hotkey">Now press the button to use with %1$s.</string>
+    <!-- %1$s the hotkey button. -->
+    <string name="macro_press">Press a button, or %1$s and then a button.</string>
+    <string name="macro_stays_not_set">Stays not set if you don\'t press anything.</string>
+    <!-- %1$s the macro's button now. -->
+    <string name="macro_keeps">Keeps %1$s if you don\'t press anything.</string>
+    <!-- %1$d the step's number. -->
+    <string name="macro_step_title">Step %1$d</string>
+    <string name="macro_time">Time</string>
+    <string name="macro_step_help">Ticked buttons and stick directions are held together for its time; nothing ticked is a wait. A frame is 1/60 s.</string>
+
+    <!-- Controls › Macros and Profiles: the name popup, and Profiles. -->
+    <string name="extras_hint_edit">Edit</string>
+    <string name="extras_name">Name</string>
+    <!-- %1$s the name typed. -->
+    <string name="extras_name_taken">There\'s already one called %1$s.</string>
+    <!-- %1$d the player. -->
+    <string name="extras_player">Player %1$d</string>
+    <!-- %1$s the profile. -->
+    <string name="extras_profile_replace_title">Replace %1$s?</string>
+    <!-- %1$s the profile, %2$s the player ("Player 1"). -->
+    <string name="extras_profile_replace_text">The saved %1$s becomes %2$s\'s setup now.</string>
+    <string name="extras_keep_it">Keep it</string>
+    <string name="extras_profile_replace">Replace</string>
+    <string name="extras_profile_rename">Rename</string>
+    <string name="extras_profile_delete">Delete</string>
+    <!-- %1$s the profile. -->
+    <string name="extras_profile_rename_title">Rename %1$s</string>
+    <!-- %1$s the profile. -->
+    <string name="extras_profile_delete_title">Delete %1$s?</string>
+    <string name="extras_profile_delete_text">Players who loaded it keep their controls.</string>
+    <!-- A profile's line: "8BitDo pad · saved Nov 6"; %1$s the date. -->
+    <string name="extras_profile_saved">saved %1$s</string>
+    <string name="extras_profiles_title">Profiles</string>
+    <!-- %1$s the player ("Player 1"). -->
+    <string name="extras_profile_save_as">Save %1$s as a profile</string>
+    <string name="extras_profile_load">Load</string>
+    <string name="extras_profile_save_subtitle">Buttons, stick, Stick feel, tap to hold and macros.</string>
+    <string name="extras_cancel">Cancel</string>
+    <string name="extras_save">Save</string>
+    <!-- %1$s the profile, %2$s the player ("Player 1"). -->
+    <string name="extras_profile_load_title">Load %1$s for %2$s?</string>
+    <!-- %1$s the player ("Player 1"), %2$s the game or extras_global. -->
+    <string name="extras_profile_load_note">%1$s\'s buttons, stick, tap to hold and macros (%2$s) become the profile\'s. The controller and pak stay.</string>
+    <string name="extras_global">Global</string>
+
+    <!-- Controls › Stick feel -->
+    <string name="stickfeel_value_default">Default</string>
+    <string name="stickfeel_value_changed">Changed</string>
+    <string name="stickfeel_row_range">Range</string>
+    <string name="stickfeel_row_curve">Response curve</string>
+    <string name="stickfeel_row_gate">Octagon gate</string>
+    <string name="stickfeel_row_invert">Invert</string>
+    <string name="stickfeel_row_swap">Swap up/down and left/right</string>
+    <string name="stickfeel_row_anti">Anti-dead zone</string>
+    <string name="stickfeel_row_trigger">Trigger threshold</string>
+    <string name="stickfeel_help_range" formatted="false">How far the N64 stick goes at full tilt. 100% is a real N64 stick (80 each way). Higher makes full speed easier to reach; lower gives finer control.</string>
+    <string name="stickfeel_help_curve">How the tilt turns into movement.</string>
+    <string name="stickfeel_help_gate">Full diagonals reach as far as on an N64 stick (70, 70) instead of a round stick\'s (57, 57).</string>
+    <string name="stickfeel_help_invert">Turns the stick around, for flight controls or a stick mounted the other way.</string>
+    <string name="stickfeel_help_swap">For sticks that report up/down as left/right.</string>
+    <string name="stickfeel_help_anti" formatted="false">For games that ignore small tilts: starts the stick past the game\'s own dead zone. 0% is off.</string>
+    <string name="stickfeel_help_trigger" formatted="false">How far L2 or R2 goes down before it counts. 50% is halfway, as before.</string>
+    <string name="stickfeel_curve_linear">Linear</string>
+    <string name="stickfeel_curve_linear_detail">The game gets what you tilt.</string>
+    <string name="stickfeel_curve_precise">Precise</string>
+    <string name="stickfeel_curve_precise_detail">Small tilts move less: easier to walk and aim.</string>
+    <string name="stickfeel_curve_quick">Quick</string>
+    <string name="stickfeel_curve_quick_detail">Small tilts move more: less tilt to run.</string>
+    <string name="stickfeel_invert_up_down">Up/down</string>
+    <string name="stickfeel_invert_up_down_detail">Push up to go down, as flight games\' option.</string>
+    <string name="stickfeel_invert_left_right">Left/right</string>
+    <string name="stickfeel_invert_both">Both</string>
+    <string name="stickfeel_gate_off_detail">Round, as your stick</string>
+    <string name="stickfeel_gate_on_detail">Diagonals reach as far as on an N64 stick.</string>
+    <string name="stickfeel_swap_on_detail">Up/down and left/right swapped</string>
+    <!-- %1$d the player. -->
+    <string name="stickfeel_title">Player %1$d stick feel</string>
+    <string name="stickfeel_section_advanced">Advanced</string>
+    <!-- %1$s what Global has for the row. -->
+    <string name="stickfeel_changed_for_game">Changed for this game. Global is %1$s.</string>
+    <string name="stickfeel_preview_dpad">The D-pad moves the stick at full tilt.</string>
+    <string name="stickfeel_preview_try">Move the stick to try it.</string>
+    <!-- What the game gets: %1$d across, %2$d up, each out of 80. -->
+    <string name="stickfeel_preview_n64">N64 stick %1$d, %2$d of 80</string>
+    <!-- The preview's key; keep the two spaces between the parts. -->
+    <string name="stickfeel_preview_key">○ your stick  ● what the game gets</string>
+
+    <!-- View controller (the controller drawing). %1$d the player, %2$s the controller. -->
+    <string name="diagram_title">Player %1$d · %2$s</string>
+    <string name="diagram_subtitle">N64 button, and what it\'s mapped to. Not set: not mapped</string>
+    <string name="diagram_z_back">Z (back)</string>
+    <string name="diagram_dpad">D-pad</string>
+    <string name="diagram_moves_stick">Moves the stick</string>
+    <string name="diagram_start">Start</string>
+    <string name="diagram_stick">Stick</string>
+    <string name="diagram_dpad_full_tilt">D-pad: full tilt</string>
+    <string name="diagram_c_buttons">C buttons</string>
+
+    <!-- The new controller card -->
+    <string name="newpad_seen_subtitle">Which player is it this time?</string>
+    <!-- %1$s the layout Auto map knows it by. -->
+    <string name="newpad_known_subtitle">Auto map knows it: %1$s. Which player is it?</string>
+    <string name="newpad_by_position_subtitle">Its buttons are set by where they sit. Which player is it?</string>
+    <string name="newpad_not_now">Not now</string>
+    <string name="newpad_section_every">For every controller</string>
+    <string name="newpad_row_when">When a controller connects</string>
+    <string name="newpad_row_built_in">Built-in controls</string>
+    <string name="newpad_row_built_in_detail">When a controller takes their player</string>
+
+    <!-- Controls › Touch controls: the page, its rows and their help. -->
+    <string name="touch_title">Touch controls</string>
+    <string name="touch_header_controls">Controls</string>
+    <string name="touch_header_sub">› Touch controls</string>
+    <string name="touch_global">Global</string>
+    <string name="touch_panel_now">Now</string>
+    <string name="touch_section_showing">Showing</string>
+    <string name="touch_section_layouts">Layouts</string>
+    <string name="touch_section_stick">Stick</string>
+    <string name="touch_section_buttons">Buttons</string>
+    <string name="touch_row_show">Show touch controls</string>
+    <string name="touch_row_opacity">Opacity</string>
+    <string name="touch_row_haptics">Haptics</string>
+    <string name="touch_row_hide">Hide when not touched</string>
+    <string name="touch_row_landscape">Landscape layout</string>
+    <string name="touch_row_portrait">Portrait layout</string>
+    <string name="touch_row_reset_layouts">Reset layouts</string>
+    <string name="touch_row_stick">Stick</string>
+    <string name="touch_row_sensitivity">Sensitivity</string>
+    <string name="touch_row_dead_zone">Dead zone</string>
+    <string name="touch_row_full_speed">Full speed at</string>
+    <string name="touch_row_slide">Slide between buttons</string>
+    <string name="touch_row_tap">Tap to hold</string>
+    <string name="touch_row_macros">Macros</string>
+    <string name="touch_row_global_or_game">Global or one game</string>
+    <string name="touch_row_edit_layout">Edit layout</string>
+    <string name="touch_value_edit">Edit</string>
+    <string name="touch_macros_none">None</string>
+    <plurals name="touch_macros_count">
+        <item quantity="one">%1$d macro</item>
+        <item quantity="other">%1$d macros</item>
+    </plurals>
+    <string name="touch_help_show">When the buttons show on the screen: when no controller is connected, always, or never.</string>
+    <string name="touch_help_opacity">How see-through the buttons are.</string>
+    <string name="touch_help_haptics">A small tick when you press a button.</string>
+    <string name="touch_help_hide">The buttons fade away after a while without a touch, and come back at the next one.</string>
+    <string name="touch_help_landscape">Move and resize the buttons for when the device is sideways.</string>
+    <string name="touch_help_portrait">Move and resize the buttons for when the device is upright.</string>
+    <string name="touch_help_reset_layouts">Puts both layouts back as they came.</string>
+    <string name="touch_help_stick">Fixed in place, where you touch, or anywhere on the left half.</string>
+    <string name="touch_help_sensitivity">How far your thumb moves for a full tilt.</string>
+    <string name="touch_help_dead_zone">How far your thumb moves before the stick does.</string>
+    <string name="touch_help_full_speed">How far out counts as a full tilt.</string>
+    <string name="touch_help_slide">Slide your thumb from one button to the next without lifting it.</string>
+    <string name="touch_help_tap">Player 1\'s: ticked buttons stay held after a tap. Shared with the controller.</string>
+    <string name="touch_help_macros">Player 1\'s macros, shared with the controller. A Macro button on the screen plays one.</string>
+    <string name="touch_help_global_or_game">Touch controls for every game, or for one game only.</string>
+    <string name="touch_help_edit_layout">Move and resize the buttons.</string>
+    <string name="touch_hint_reset_page">Reset page</string>
+    <string name="touch_hint_edit">Edit</string>
+    <string name="touch_hint_add">Add</string>
+    <!-- Show touch controls' and Stick's choices. -->
+    <string name="touch_show_no_controller">When no controller</string>
+    <string name="touch_show_no_controller_detail">A controller\'s press hides them; touch the screen to bring them back.</string>
+    <string name="touch_show_always">Always</string>
+    <string name="touch_show_always_detail">Shown while you play, controller or not.</string>
+    <string name="touch_show_never">Never</string>
+    <string name="touch_show_never_detail">No touch controls.</string>
+    <string name="touch_stick_fixed">Fixed in place</string>
+    <string name="touch_stick_fixed_detail">The stick stays where the layout puts it.</string>
+    <string name="touch_stick_recentre">Recentres where you touch</string>
+    <string name="touch_stick_recentre_detail">Touch anywhere on the stick and that spot becomes the centre.</string>
+    <string name="touch_stick_left_half">Anywhere on the left half</string>
+    <string name="touch_stick_left_half_detail">Touch anywhere left of the game; the stick appears under your thumb.</string>
+    <!-- Hide when not touched's choices: Never, or %1$d seconds (5, 10, 30). -->
+    <string name="touch_hide_never">Never</string>
+    <string name="touch_hide_after">After %1$d seconds</string>
+
+    <!-- The layout editor: the controls by kind (the sheet's title, Add a control), its bar and sheet. -->
+    <string name="touch_kind_l">L button</string>
+    <string name="touch_kind_r">R button</string>
+    <string name="touch_kind_z">Z button</string>
+    <string name="touch_kind_start">Start button</string>
+    <string name="touch_kind_menu">Menu button</string>
+    <string name="touch_kind_stick">Stick</string>
+    <string name="touch_kind_c">C buttons</string>
+    <string name="touch_kind_b">B button</string>
+    <string name="touch_kind_a">A button</string>
+    <string name="touch_kind_dpad">D-pad</string>
+    <string name="touch_kind_fast_forward">Fast-forward</string>
+    <string name="touch_kind_save_state">Save state</string>
+    <string name="touch_kind_load_state">Load state</string>
+    <string name="touch_kind_screenshot">Screenshot</string>
+    <string name="touch_kind_macro">Macro</string>
+    <!-- Written on the on-screen buttons themselves (capitals, short). -->
+    <string name="touch_draw_start">START</string>
+    <string name="touch_draw_save">SAVE</string>
+    <string name="touch_draw_load">LOAD</string>
+    <string name="touch_editor_title">Edit touch controls</string>
+    <string name="touch_editor_add">+ Add</string>
+    <string name="touch_editor_grid">Grid</string>
+    <string name="touch_editor_reset">Reset</string>
+    <string name="touch_editor_done">Done</string>
+    <string name="touch_sheet_drag">Drag to move · pinch to resize</string>
+    <string name="touch_sheet_size">Size</string>
+    <string name="touch_sheet_opacity">Opacity</string>
+    <string name="touch_sheet_show">Show</string>
+    <string name="touch_sheet_hide">Hide</string>
+    <string name="touch_sheet_same_size">Same size for all</string>
+    <string name="touch_add_title">Add a control</string>
+    <string name="touch_add_subtitle">Added controls appear in the middle, ready to drag.</string>
+    <string name="touch_add_dpad_detail">For the few games that use it</string>
+    <string name="touch_add_fast_forward_detail">Tap to turn on or off, hold for while held.</string>
+    <string name="touch_add_save_state_detail">Saves to the current slot, like the Save state hotkey.</string>
+    <string name="touch_add_load_state_detail">Loads the current slot, like the Load state hotkey.</string>
+    <string name="touch_add_macro_detail">One of Player 1\'s macros, as its own button</string>
+    <string name="touch_macro_title">Macro button</string>
+    <string name="touch_macro_subtitle">Pick one of Player 1\'s macros. Its button shows the macro\'s name.</string>
+    <string name="touch_macro_none">Player 1 has no macros yet.</string>
+    <string name="touch_macro_make">Make a macro</string>
+    <string name="touch_macro_make_value">Controls › Macros</string>
+
+    <!-- Settings › Video: the choices of each row and the line under each (video/VideoSettings.kt, VideoChoices). -->
+    <string name="video_choice_auto">Auto</string>
+    <string name="video_choice_none">None</string>
+    <string name="video_choice_native">Native</string>
+    <!-- A resolution: %1$d the scale ("4x"). -->
+    <string name="video_choice_times">%1$dx</string>
+    <string name="video_choice_2x">2x</string>
+    <string name="video_choice_3x">3x</string>
+    <string name="video_choice_4x">4x</string>
+    <string name="video_choice_8x">8x</string>
+    <string name="video_choice_res_native">Native (1x)</string>
+    <string name="video_choice_res_native_detail">320 × 240 · the N64\'s own size: the most accurate and the fastest</string>
+    <string name="video_choice_res_2x_detail">640 × 480 · best for 720p screens</string>
+    <string name="video_choice_res_4x_detail">1280 × 960 · best for 1080p screens</string>
+    <string name="video_choice_res_8x_detail">2560 × 1920 · best for 4K screens, strong devices only</string>
+    <string name="video_choice_aspect_auto_detail">4:3, or 16:9 when Widescreen is on</string>
+    <string name="video_choice_4_3">4:3</string>
+    <string name="video_choice_aspect_4_3_detail">The N64\'s own shape</string>
+    <string name="video_choice_16_9">16:9</string>
+    <string name="video_choice_aspect_16_9_detail">For widescreen cheats and hacks</string>
+    <string name="video_choice_stretch">Stretch to the screen</string>
+    <string name="video_choice_stretch_detail">Fills the screen, the picture is pulled wider.</string>
+    <string name="video_choice_landscape">Landscape</string>
+    <string name="video_choice_portrait">Portrait</string>
+    <string name="video_choice_portrait_detail">For phones held upright</string>
+    <string name="video_choice_follow_device">Follow the device</string>
+    <string name="video_choice_follow_device_detail">Turns with the device.</string>
+    <string name="video_choice_cas">CAS</string>
+    <string name="video_choice_cas_detail">Light, works at any resolution.</string>
+    <string name="video_choice_fsr">FSR</string>
+    <string name="video_choice_fsr_detail">Stronger, best with Resolution 2x or more</string>
+    <string name="video_choice_renderer_auto_detail">Picks by GPU and game.</string>
+    <string name="video_choice_parallel">parallel-RDP</string>
+    <string name="video_choice_parallel_detail">Draws like the real N64. Needs Vulkan.</string>
+    <string name="video_choice_gliden64">GLideN64</string>
+    <string name="video_choice_gliden64_detail">The fallback for GPUs that can\'t run parallel-RDP</string>
+    <!-- GPU driver: the bundled drivers' own names stay as they are; these are the lines under them. -->
+    <string name="video_choice_driver_auto_detail">Picks by GPU; on a GPU it hasn\'t run, tries the next driver until one shows a picture.</string>
+    <string name="video_choice_driver_bundled">Joey64\'s Turnip</string>
+    <string name="video_choice_driver_adreno_only">Adreno GPUs only</string>
+    <string name="video_choice_driver_turnip_detail">Adreno 6xx-8xx</string>
+    <string name="video_choice_driver_purple19_detail">Adreno 6xx, Android 11 and up</string>
+    <string name="video_choice_driver_turnipz_detail">Adreno 650, Android 11 and up</string>
+    <string name="video_choice_driver_armsx2_detail">Adreno 6xx-7xx</string>
+    <string name="video_choice_driver_malisx2_detail">Mali GPUs</string>
+    <string name="video_choice_driver_panvk_detail">Mali GPUs, Android 15 and up</string>
+    <string name="video_choice_driver_system">The system driver</string>
+    <string name="video_choice_driver_system_detail">The one the device came with</string>
+    <!-- Frame pacing. -->
+    <string name="video_choice_pacing_lowest">Lowest lag</string>
+    <string name="video_choice_pacing_lowest_detail">Each frame shows as soon as it\'s ready.</string>
+    <string name="video_choice_pacing_steady">Steady</string>
+    <string name="video_choice_pacing_steady_detail">Each frame shows for the same time. More lag.</string>
+    <string name="video_choice_pacing_timed">Steady, less lag</string>
+    <string name="video_choice_pacing_timed_detail">Steady, with frames timed to the screen</string>
+    <!-- Auto's line: %1$s what Auto picks here (video_choice_pacing_lowest or _timed), %2$d the screen's refresh rate. -->
+    <string name="video_choice_pacing_auto_detail">%1$s on this %2$d Hz screen</string>
+    <!-- Look (the N64 filters' presets). -->
+    <string name="video_choice_look_auto_detail">Sharp at 2x and up, Original at Native</string>
+    <string name="video_choice_look_original">Original</string>
+    <string name="video_choice_look_original_detail">The N64\'s own soft picture</string>
+    <string name="video_choice_look_sharp">Sharp</string>
+    <string name="video_choice_look_sharp_detail">Edge smoothing and soft scaling off</string>
+    <string name="video_choice_look_sharper">Sharper</string>
+    <string name="video_choice_look_sharper_detail">Dither smoothing off too, so the dither grain shows.</string>
+    <string name="video_choice_look_custom">Custom</string>
+    <!-- Look Auto's value: %1$s what it gives ("Auto · Sharp"). -->
+    <string name="video_choice_look_auto_gives">Auto · %1$s</string>
+    <!-- %1$s what it gives, %2$s the resolution (video_choice_native or video_choice_times): "Auto · Sharp at 4x". -->
+    <string name="video_choice_look_auto_gives_at">Auto · %1$s at %2$s</string>
+    <string name="video_choice_bob">Bob</string>
+    <string name="video_choice_bob_detail">Smooth, a little flicker</string>
+    <string name="video_choice_weave">Weave</string>
+    <string name="video_choice_weave_detail">Sharp, combing on movement</string>
+    <!-- All games' Widescreen and 60 fps. -->
+    <string name="video_choice_extras_off_detail">Only games you turn it on for</string>
+    <string name="video_choice_extras_auto">When a game has one</string>
+
+    <!-- Crop edges' choices (VideoChoices.crop, GameCrop). -->
+    <string name="crop_choice_off_detail">The whole picture, border and all</string>
+    <string name="crop_choice_thin">Thin</string>
+    <string name="crop_choice_thin_detail">4 lines of 240 off each edge</string>
+    <string name="crop_choice_normal">Normal</string>
+    <string name="crop_choice_normal_detail">8 lines: most games\' black border</string>
+    <string name="crop_choice_wide">Wide</string>
+    <string name="crop_choice_wide_detail">12 lines</string>
+    <string name="crop_choice_widest">Widest</string>
+    <string name="crop_choice_widest_detail">16 lines</string>
+    <!-- %1$s an even number of lines that has no name ("Exact, 10 lines"). -->
+    <string name="crop_choice_exact_lines">Exact, %1$s lines</string>
+    <string name="crop_choice_each_edge">Each edge</string>
+    <!-- The Crop edges row while a game's own default applies: %1$s the amount ("Normal (this game's default)"). -->
+    <string name="crop_choice_game_default">%1$s (this game\'s default)</string>
+
+    <!-- Texture packs: the conversion's notifications and their channel (video/TexConvertService.kt). -->
+    <string name="texpack_model_channel">Texture packs</string>
+    <string name="texpack_model_channel_text">Converting texture packs made of PNGs or HTC files</string>
+    <string name="texpack_model_note_converting">Converting texture packs</string>
+    <string name="texpack_model_note_getting_ready">Getting ready</string>
+    <!-- %1$s the pack's name. -->
+    <string name="texpack_model_note_ready">%1$s is ready</string>
+    <string name="texpack_model_note_ready_text">HD textures from the game\'s next start</string>
+    <!-- %1$s the pack's name. -->
+    <string name="texpack_model_note_room">%1$s waits for room</string>
+    <!-- %1$s the room it needs, %2$s the room there is ("Needs 1.2 GB, 800 MB free. …"). -->
+    <string name="texpack_model_note_room_text">Needs %1$s, %2$s free. Goes on by itself once there\'s room.</string>
+    <string name="texpack_model_step_copying_pngs">Step 1 of 2 · Copying the PNGs</string>
+    <string name="texpack_model_step_making_file">Step 2 of 2 · Making the pack file</string>
+    <string name="texpack_model_step_taking_out">Taking the pack out</string>
+    <string name="texpack_model_step_copying_pack">Copying the pack</string>
+    <string name="texpack_model_step_making_file_alone">Making the pack file</string>
+    <!-- Added after the progress: %1$d how many packs wait after this one. -->
+    <string name="texpack_model_note_more_after">" · %1$d more after it"</string>
+    <!-- %1$s the pack's name. -->
+    <string name="texpack_model_note_waits_play">%1$s waits while you play</string>
+    <!-- Put before texpack_model_note_goes_on: %1$d the step (1 or 2). -->
+    <string name="texpack_model_note_step_of_2">"Step %1$d of 2 · "</string>
+    <!-- %1$d the percent done, %2$s texpack_model_note_more_after or nothing. -->
+    <string name="texpack_model_note_goes_on">%1$d%% · goes on when you stop%2$s</string>
+    <!-- %1$s the pack's name. -->
+    <string name="texpack_model_note_taking_out">Taking out %1$s</string>
+    <string name="texpack_model_note_copying">Copying %1$s</string>
+    <string name="texpack_model_note_converting_pack">Converting %1$s</string>
+    <!-- %1$s the step's words, %2$d the percent done, %3$s texpack_model_note_more_after or nothing. -->
+    <string name="texpack_model_note_progress">%1$s · %2$d%%%3$s</string>
+
+    <!-- Your own RetroArch preset: librashader's error in plain words (video/Slang.kt). -->
+    <string name="slang_model_missing">A file it uses is missing from the folder you picked. Pick the whole shaders_slang folder so the files it shares with other presets come along.</string>
+    <string name="slang_model_no_librashader">This build of Joey64 doesn\'t have librashader, which draws RetroArch presets.</string>
+    <string name="slang_model_cant_build">One of its shaders uses something librashader can\'t build on this device.</string>
+    <string name="slang_model_couldnt_load">librashader couldn\'t load it.</string>
+
+    <!-- Resolution's note when this device is slow at higher resolutions, and Run-ahead's (video/ResNote.kt). -->
+    <string name="resnote_gpu">On this device 2x and higher can run below full speed in heavier games.</string>
+    <string name="resnote_ram">This device has 2 GB of memory: 4x and 8x don\'t fit, and 2x runs below full speed in most games.</string>
+    <string name="resnote_needs_ram">Needs more than 2 GB of memory</string>
+    <string name="resnote_gpu4x">On this device 4x and higher can run below full speed in heavier games. 2x with the Sharp look is almost as crisp.</string>
+    <string name="resnote_gpu8x">On this device 8x runs below full speed in most games. 4x holds full speed.</string>
+    <string name="resnote_gpu8x_heavier">On this device 8x can run below full speed in heavier games.</string>
+    <string name="resnote_sharp_link">Use 2x and the Sharp look</string>
+    <string name="resnote_run_ahead">On this device run-ahead can run below full speed.</string>
+
+    <!-- Settings › Video › Shader, Sides and Overlay: the built-in shaders, their settings and the choices (video/Picture.kt). -->
+    <string name="picture_choice_sharp">Sharp pixels</string>
+    <string name="picture_choice_sharp_detail">Every pixel the same size and crisp, at any screen size.</string>
+    <string name="picture_choice_smooth">Smooth</string>
+    <string name="picture_choice_smooth_detail">A soft picture, with the pixels\' edges blended.</string>
+    <string name="picture_choice_crt_light">CRT light</string>
+    <string name="picture_choice_crt_light_detail">Soft scanlines and a little glow, like a good TV.</string>
+    <string name="picture_choice_crt_heavy">CRT heavy</string>
+    <string name="picture_choice_crt_heavy_detail">Strong scanlines, a shadow mask and rounded corners, like a TV from the 90s.</string>
+    <string name="picture_choice_lcd">LCD grid</string>
+    <string name="picture_choice_lcd_detail">A handheld\'s screen: thin lines between the pixels.</string>
+    <string name="picture_choice_ntsc">NTSC composite</string>
+    <string name="picture_choice_ntsc_detail">The soft picture and bleeding colours of a composite cable.</string>
+    <string name="picture_choice_param_scanlines">Scanlines</string>
+    <string name="picture_choice_param_scanlines_detail">How dark the lines between rows are</string>
+    <string name="picture_choice_param_glow">Glow</string>
+    <string name="picture_choice_param_glow_detail">Bright parts bleed light.</string>
+    <string name="picture_choice_param_mask">Mask</string>
+    <string name="picture_choice_param_mask_detail">The TV\'s coloured dot pattern</string>
+    <string name="picture_choice_mask_aperture">Aperture grille</string>
+    <string name="picture_choice_mask_slot">Slot</string>
+    <string name="picture_choice_param_curve">Curve</string>
+    <string name="picture_choice_param_curve_detail">Rounded screen glass</string>
+    <string name="picture_choice_curve_low">Low</string>
+    <string name="picture_choice_curve_high">High</string>
+    <string name="picture_choice_param_brightness">Brightness</string>
+    <string name="picture_choice_param_brightness_detail">Makes up for the darker lines.</string>
+    <string name="picture_choice_param_grid">Grid</string>
+    <string name="picture_choice_param_grid_detail">How dark the lines between pixels are</string>
+    <string name="picture_choice_param_ghosting">Ghosting</string>
+    <string name="picture_choice_param_ghosting_detail">Moving things leave a short trail.</string>
+    <string name="picture_choice_param_blur">Blur</string>
+    <string name="picture_choice_param_blur_detail">How soft the picture is along each line</string>
+    <string name="picture_choice_param_bleed">Colour bleed</string>
+    <string name="picture_choice_param_bleed_detail">How far colours run into each other</string>
+    <!-- %1$s what Shader's Auto gives here (picture_choice_sharp or picture_none): "Sharp pixels on this screen". -->
+    <string name="picture_choice_auto_on_screen">%1$s on this screen</string>
+    <!-- %1$s a RetroArch preset's name. -->
+    <string name="picture_choice_didnt_load">%1$s didn\'t load</string>
+    <string name="picture_choice_scale_auto_detail">What each shader needs</string>
+    <string name="picture_choice_scale_game">The game\'s size</string>
+    <string name="picture_choice_scale_screen">The screen\'s</string>
+    <string name="picture_choice_sides_blur">Blurred game</string>
+    <string name="picture_choice_sides_blur_detail">The game, blurred and dimmed</string>
+    <string name="picture_choice_sides_frame">Joey64 frame</string>
+    <string name="picture_choice_sides_frame_detail">Navy, faint stripes, a yellow edge</string>
+    <string name="picture_choice_sides_image_detail">A PNG you pick</string>
+    <string name="picture_choice_sides_retroarch">RetroArch overlay</string>
+    <string name="picture_choice_sides_retroarch_detail">A bezel or border from a RetroArch pack</string>
+    <string name="picture_choice_red_weak">Red-weak</string>
+    <string name="picture_choice_green_weak">Green-weak</string>
+    <string name="picture_choice_blue_weak">Blue-weak</string>
+    <string name="picture_choice_none_at_shape">None at this shape</string>
+    <!-- %1$s the overlay's name, or picture_choice_ra_each_game: "RetroArch: Retro TV". -->
+    <string name="picture_choice_ra_named">RetroArch: %1$s</string>
+    <string name="picture_choice_ra_each_game">each game</string>
+    <!-- Place the game: where the game sits, in percent of the screen ("Left 12% · Top 5% · Width 76%"). -->
+    <string name="picture_choice_place">Left %1$d%% · Top %2$d%% · Width %3$d%%</string>
+
+    <!-- A game's Widescreen and 60 fps versions: the line under each (video/GameExtras.kt). -->
+    <string name="gamecodes_16_9">For most phones and handhelds</string>
+    <string name="gamecodes_21_9">For extra-wide screens; black bars at the top and bottom on 16:9</string>
+    <string name="gamecodes_may_glitch">May glitch</string>
+    <!-- %1$s one of the lines above, %2$s the cheat list's own note (as the list has it, in English). -->
+    <string name="gamecodes_join">%1$s. %2$s</string>
+
+    <!-- Add a driver…: why a zip wasn't taken (video/UserDrivers.kt). <b>…</b> marks the words shown bold. -->
+    <!-- %1$s the zip's file name. -->
+    <string name="driver_check_not_zip">&lt;b&gt;%1$s&lt;/b&gt; isn\'t a .zip file.</string>
+    <string name="driver_check_too_big">It\'s over 64 MB, too big for a GPU driver.</string>
+    <string name="driver_check_outside">It has a file that would unpack outside its folder, so Joey64 won\'t open it.</string>
+    <string name="driver_check_unpacks_too_big">It unpacks to over 256 MB, too big for a GPU driver.</string>
+    <!-- %1$s the zip's file name. -->
+    <string name="driver_check_no_meta">&lt;b&gt;%1$s&lt;/b&gt; has no meta.json. A driver zip holds a meta.json and the driver\'s .so file, as AdrenoTools drivers do.</string>
+    <string name="driver_check_meta_unreadable">Its meta.json can\'t be read.</string>
+    <!-- %1$s the library file meta.json names. -->
+    <string name="driver_check_lib_missing">Its meta.json names &lt;b&gt;%1$s&lt;/b&gt;, which isn\'t in the zip.</string>
+    <!-- %1$s the Android version the driver needs, %2$d its meta.json minApi, %3$s this device's Android version. -->
+    <string name="driver_check_needs_android">It needs Android %1$s (meta.json minApi %2$d). This device has Android %3$s.</string>
+    <string name="driver_check_unreadable">It can\'t be read.</string>
+    <string name="driver_check_not_copied">It couldn\'t be copied.</string>
+    <!-- Stands in for the picked file's name when it has none. -->
+    <string name="driver_check_the_file">the file</string>
+    <!-- An added driver's line: %1$s the Android version ("Android 11 and up"). -->
+    <string name="driver_check_needs">Android %1$s and up</string>
+    <!-- The greyed Add a driver… line's GPU: %1$s the Mali's number ("a Mali-G57"). -->
+    <string name="driver_check_mali_g">a Mali-G%1$s</string>
+    <string name="driver_check_mali">a Mali GPU</string>
+
+    <!-- Settings › Emulation: each row's choices and their lines (EmuChoices). -->
+    <string name="emu_choice_auto">Auto</string>
+    <string name="emu_choice_auto_detail">Joey64 picks per game.</string>
+    <string name="emu_choice_normal">Normal</string>
+    <string name="emu_choice_normal_detail">The speed of a real N64</string>
+    <string name="emu_choice_2x">2x</string>
+    <string name="emu_choice_2x_detail">Less slowdown in busy scenes</string>
+    <string name="emu_choice_4x">4x</string>
+    <string name="emu_choice_4x_detail">Needs a strong device; can break a game\'s timing.</string>
+    <string name="emu_choice_recompiler">Recompiler</string>
+    <string name="emu_choice_recompiler_detail">Fast. Right for almost every game.</string>
+    <string name="emu_choice_interpreter">Interpreter</string>
+    <string name="emu_choice_interpreter_detail">Slower, for a game that crashes or glitches with the recompiler</string>
+    <string name="emu_choice_pak_on_detail">The extra 4 MB of memory, as most players had</string>
+    <string name="emu_choice_pak_off_detail">Can help speed in a few games. Games that need it won\'t run.</string>
+    <string name="emu_choice_thermal_on_detail">Lowers the fast-forward speed as the device gets hot.</string>
+    <string name="emu_choice_run_ahead_off_detail">The N64\'s own timing</string>
+    <string name="emu_choice_run_ahead_1">1 frame</string>
+    <string name="emu_choice_run_ahead_1_detail">About 17 ms less lag</string>
+    <string name="emu_choice_run_ahead_2">2 frames</string>
+    <string name="emu_choice_run_ahead_2_detail">About 33 ms less</string>
+    <string name="emu_choice_run_ahead_3">3 frames</string>
+    <string name="emu_choice_run_ahead_3_detail">About 50 ms less; strong devices only</string>
+    <string name="emu_choice_run_ahead_4">4 frames</string>
+    <string name="emu_choice_run_ahead_4_detail">About 67 ms less; strong devices only</string>
+    <string name="emu_choice_frame_skip_off_detail">Every picture drawn; a slow game runs slow.</string>
+    <string name="emu_choice_frame_skip_behind">When behind</string>
+    <string name="emu_choice_frame_skip_behind_detail">Skips only while the game falls behind.</string>
+    <string name="emu_choice_frame_skip_every_other">Every other frame</string>
+    <string name="emu_choice_frame_skip_every_other_detail">Always half the pictures; for very slow devices</string>
+
+    <!-- Settings › Audio: each row's choices and their lines (AudioChoices). -->
+    <!-- %1$s the volume ("100"). -->
+    <string name="audio_choice_percent">%1$s%%</string>
+    <string name="audio_choice_mute_on_detail">Silent, the game still runs at its own speed.</string>
+    <string name="audio_choice_mono_off_detail">Stereo</string>
+    <string name="audio_choice_mono_on_detail">Both sides play the same sound.</string>
+    <string name="audio_choice_apps_off_detail">A game pauses other apps\' sound.</string>
+    <string name="audio_choice_apps_on_detail">Other apps keep playing, mixed with the game.</string>
+    <string name="audio_choice_ff_mute">Mute</string>
+    <string name="audio_choice_ff_mute_detail">Silent while fast-forwarding</string>
+    <string name="audio_choice_ff_quieter">Quieter</string>
+    <string name="audio_choice_ff_quieter_detail">Half volume, sped up</string>
+    <string name="audio_choice_ff_full">Full</string>
+    <string name="audio_choice_ff_full_detail">Full volume, sped up</string>
+    <string name="audio_choice_latency_auto">Auto</string>
+    <string name="audio_choice_latency_auto_detail">Small, grows only when the sound breaks up.</string>
+    <string name="audio_choice_latency_low">Low</string>
+    <string name="audio_choice_latency_low_detail">Smallest, may crackle in heavy games.</string>
+    <string name="audio_choice_latency_safe">Safe</string>
+    <string name="audio_choice_latency_safe_detail">Larger, sound never breaks up, a little behind.</string>
+
+    <!-- A save state's name (StateSlots.label; Auto save state is library_start_auto). %1$d which Auto (2-10) or which slot (1-10). -->
+    <string name="state_slot_auto_n">Auto save state %1$d</string>
+    <string name="state_slot_n">Slot %1$d</string>
+    <string name="state_recovery">Recovery</string>
+
+    <!-- Settings › RetroAchievements › Unlock sound › Your own sound: why a file wasn't taken (UnlockSound.importOwn). -->
+    <string name="ra_sound_cant_open">Joey64 can\'t open that file.</string>
+    <string name="ra_sound_too_big">That file is too big: unlock sounds can be up to 5 MB.</string>
+    <string name="ra_sound_cant_play">Joey64 can\'t play that file. Try a .wav, .ogg or .mp3.</string>
+    <string name="ra_sound_cant_keep">Joey64 couldn\'t keep a copy.</string>
+
+    <!-- A game's Details: Region ("USA · NTSC") and Size. -->
+    <!-- %1$s the region, %2$s region_pal or region_ntsc. -->
+    <string name="region_line">%1$s · %2$s</string>
+    <string name="region_pal">PAL</string>
+    <string name="region_ntsc">NTSC</string>
+    <string name="region_usa_japan">USA and Japan</string>
+    <string name="region_brazil">Brazil</string>
+    <string name="region_china">China</string>
+    <string name="region_germany">Germany</string>
+    <string name="region_usa">USA</string>
+    <string name="region_france">France</string>
+    <string name="region_gateway">Gateway 64</string>
+    <string name="region_netherlands">Netherlands</string>
+    <string name="region_italy">Italy</string>
+    <string name="region_japan">Japan</string>
+    <string name="region_korea">Korea</string>
+    <string name="region_canada">Canada</string>
+    <string name="region_europe">Europe</string>
+    <string name="region_spain">Spain</string>
+    <string name="region_australia">Australia</string>
+    <string name="region_scandinavia">Scandinavia</string>
+    <string name="region_beta">Beta</string>
+    <string name="region_any">Any region</string>
+    <string name="region_unknown">Unknown</string>
+    <!-- %1$d whole MB ("12 MB"). -->
+    <string name="game_details_size_mb">%1$d MB</string>
+    <!-- %1$s MB with one decimal ("0.5 MB"). -->
+    <string name="game_details_size_mb_small">%1$s MB</string>
+    <!-- Settings › Library › Regions with every region ticked; else the ticked ones joined by library_regions_separator. -->
+    <string name="library_regions_all">All regions</string>
+    <string name="library_regions_separator">", "</string>
+
+    <!-- Game settings: the summary a game's options and the pause menu show, and the change list (GameSettingsModel). -->
+    <plurals name="game_settings_changed">
+        <item quantity="one">%1$d changed</item>
+        <item quantity="other">%1$d changed</item>
+    </plurals>
+    <string name="game_settings_pack_picked">A pack picked</string>
+    <!-- %1$d the player, %2$s the row ("Player 2 · Dead zone"). -->
+    <string name="game_settings_player_row">Player %1$d · %2$s</string>
+    <!-- %1$s a touch controls row. -->
+    <string name="game_settings_touch_row">Touch controls · %1$s</string>
+    <!-- %1$s a Stick feel row ("Range"). -->
+    <string name="game_settings_stick_feel_row">Stick feel · %1$s</string>
+    <string name="game_settings_percent">%1$d%%</string>
+
+    <!-- Game settings page (GameSettingsScreen). %1$s in the part helps is the game's short name. -->
+    <!-- %1$s the game the settings were copied to. -->
+    <string name="game_settings_copied_to">Copied to %1$s</string>
+    <string name="game_settings_tab_emulation_help">This game\'s overclock, CPU core, Expansion Pak and thermal fallback.</string>
+    <string name="game_settings_tab_audio_help">This game\'s own volume and latency.</string>
+    <string name="game_settings_tab_video_help">How this game\'s picture looks and which renderer and driver draw it.</string>
+    <string name="game_settings_video_none">%1$s follows global Video. Change a row there to give it its own.</string>
+    <string name="game_settings_video_in_game">%1$s\'s own Video settings. Most rows apply when you go back to the game. Resolution, Renderer, GPU driver and Frame pacing apply when it next starts.</string>
+    <string name="game_settings_video_own">%1$s\'s own Video settings. The rows with a dot are its own; the rest follow global.</string>
+    <string name="game_settings_emulation_none">%1$s follows global Emulation. Change a row there to give it its own.</string>
+    <string name="game_settings_emulation_in_game">%1$s\'s own Emulation settings. They apply when it next starts.</string>
+    <string name="game_settings_emulation_own">%1$s\'s own Emulation settings. The rows with a dot are its own; the rest follow global.</string>
+    <string name="game_settings_audio_none">%1$s follows global Audio. A game can have its own Volume and Latency.</string>
+    <string name="game_settings_audio_in_game">%1$s\'s own Audio settings. Volume applies when you go back to the game, Latency when it next starts.</string>
+    <string name="game_settings_audio_own">%1$s\'s own Audio settings: Volume and Latency.</string>
+    <string name="game_settings_controls_none">%1$s follows global Controls. Change a row there to give it its own.</string>
+    <string name="game_settings_controls_in_game">%1$s\'s own Controls. They apply when you go back to the game.</string>
+    <string name="game_settings_controls_own">%1$s\'s own Controls. The rows with a dot are its own; the rest follow global.</string>
+    <string name="game_settings_reset_row">Reset to global</string>
+    <string name="game_settings_nothing_to_reset">Nothing to reset: %1$s uses global.</string>
+    <string name="game_settings_reset_help">Drops this game\'s own settings.</string>
+    <string name="game_settings_copy_row">Copy to another game</string>
+    <string name="game_settings_nothing_to_copy">Nothing to copy: %1$s uses global.</string>
+    <string name="game_settings_copy_help">Gives another game these settings.</string>
+    <!-- %1$s the game's value, %2$s global's. -->
+    <string name="game_settings_change_help">%1$s for this game, %2$s in global. A opens it.</string>
+    <string name="game_settings_value_global">%1$s · Global: %2$s</string>
+    <string name="game_settings_section_this_game">This game</string>
+    <string name="game_settings_value_more">"%1$s  ›"</string>
+    <string name="game_settings_section_all_of_it">All of it</string>
+    <string name="game_settings_section_changed">Changed for this game</string>
+    <string name="game_settings_nothing_yet">Nothing yet: %1$s uses global Video, Emulation, Audio and Controls.</string>
+    <string name="game_settings_global_is">Global: %1$s</string>
+    <plurals name="game_settings_rows">
+        <item quantity="one">%1$d row</item>
+        <item quantity="other">%1$d rows</item>
+    </plurals>
+    <string name="game_settings_reset_title">Reset to global?</string>
+    <string name="game_settings_reset_text">%1$s uses global Video, Audio and Controls again. Its cheats, saves and states stay.</string>
+    <string name="game_settings_reset">Reset</string>
+    <string name="game_settings_copy_text">What to copy from %1$s.</string>
+    <string name="game_settings_nothing_to_copy_part">Global, nothing to copy</string>
+    <!-- %1$s the game copied from, %2$s the parts ("Video and Audio"). -->
+    <string name="game_settings_pick_gets">Gets %1$s\'s %2$s.</string>
+    <!-- %1$d how many rows, %2$s the part: "2 Video". -->
+    <string name="game_settings_count_part">%1$d %2$s</string>
+    <string name="game_settings_row_word">row</string>
+    <string name="game_settings_rows_word">rows</string>
+    <!-- %1$s the game copied to, %2$s the parts. -->
+    <string name="game_settings_replace_title">Replace %1$s\'s %2$s?</string>
+    <!-- %1$s the game copied to, %2$s its counts ("2 Video and 1 Audio"), %3$s game_settings_row_word or _rows_word, %4$s the game copied from. -->
+    <string name="game_settings_replace_text">%1$s has %2$s %3$s of its own. They\'re replaced by %4$s\'s.</string>
+    <!-- Added after game_settings_replace_text, with its leading space: %1$s the parts copied as well. -->
+    <string name="game_settings_replace_also_one">" Its %1$s is copied as well."</string>
+    <string name="game_settings_replace_also_more">" Its %1$s are copied as well."</string>
+    <string name="game_settings_replace_and_copy">Replace and copy</string>
+
+    <!-- Settings › On screen › Stats choices (StatsMode). -->
+    <string name="onscreen_choice_stats_off_detail">Nothing over the game</string>
+    <string name="onscreen_choice_stats_simple">Simple</string>
+    <string name="onscreen_choice_stats_simple_detail">FPS and speed, one line</string>
+    <string name="onscreen_choice_stats_full">Full</string>
+    <string name="onscreen_choice_stats_full_detail">Speed, frame times, load, battery, heat, RAM, device</string>
+    <string name="onscreen_choice_stats_custom">Custom</string>
+    <string name="onscreen_choice_stats_custom_detail">The lines you pick</string>
+
+    <!-- Settings › On screen › Position choices (StatsCorner). -->
+    <string name="onscreen_choice_corner_top_right">Top right</string>
+    <string name="onscreen_choice_corner_top_left">Top left</string>
+    <string name="onscreen_choice_corner_bottom_right">Bottom right</string>
+    <string name="onscreen_choice_corner_bottom_left">Bottom left</string>
+
+    <!-- Settings › On screen › Size choices (StatsSize). -->
+    <string name="onscreen_choice_size_small">Small</string>
+    <string name="onscreen_choice_size_medium">Medium</string>
+    <string name="onscreen_choice_size_large">Large</string>
+
+    <!-- Settings › On screen › Layout choices (StatsLayout). -->
+    <string name="onscreen_choice_layout_auto">Auto</string>
+    <string name="onscreen_choice_layout_auto_detail">Down the side when the picture leaves room, else in the corner</string>
+    <string name="onscreen_choice_layout_side">Down the side</string>
+    <string name="onscreen_choice_layout_side_detail">One stat a line</string>
+    <string name="onscreen_choice_layout_corner">In the corner</string>
+    <string name="onscreen_choice_layout_corner_detail">Several stats a line</string>
+
+    <!-- Settings › On screen › Graph choices (StatsGraph). -->
+    <string name="onscreen_choice_graph_line">Line</string>
+    <string name="onscreen_choice_graph_bars">Bars</string>
+
+    <!-- Settings › On screen › What it shows: the lines (StatsLine). -->
+    <string name="onscreen_choice_line_fps">FPS</string>
+    <string name="onscreen_choice_line_vps">VPS</string>
+    <string name="onscreen_choice_line_speed">Speed</string>
+    <string name="onscreen_choice_line_graph">Frame times graph</string>
+    <string name="onscreen_choice_line_load">CPU and GPU load</string>
+    <string name="onscreen_choice_line_battery">Battery and heat</string>
+    <string name="onscreen_choice_line_ram">RAM</string>
+    <string name="onscreen_choice_line_device">Device, chip and GPU</string>
+    <string name="onscreen_choice_line_driver">Driver and version</string>
+    <string name="onscreen_choice_line_renderer">Renderer and resolution</string>
+    <string name="onscreen_choice_line_game">Game settings</string>
+
+    <!-- Settings › Library › Sort by: each choice's line (SortBy; the names are library_sort_*). -->
+    <string name="library_choice_sort_name_detail">A to Z</string>
+    <string name="library_choice_sort_recently_played_detail">The last game played first</string>
+    <string name="library_choice_sort_most_played_detail">The most play time first</string>
+    <string name="library_choice_sort_recently_added_detail">New in the ROM folders first</string>
+
+    <!-- Settings › Library › Regions (RegionGroup). -->
+    <string name="library_choice_region_usa">USA</string>
+    <string name="library_choice_region_usa_detail">North America</string>
+    <string name="library_choice_region_europe">Europe</string>
+    <string name="library_choice_region_europe_detail">Includes Australia</string>
+    <string name="library_choice_region_japan">Japan</string>
+    <string name="library_choice_region_other">Other</string>
+    <string name="library_choice_region_other_detail">Brazil, China, Korea, and the rest</string>
+
+    <!-- Settings › Library › Cover size (CoverSize). -->
+    <string name="library_choice_cover_small">Small</string>
+    <string name="library_choice_cover_medium">Medium</string>
+    <string name="library_choice_cover_large">Large</string>
+
+    <!-- Settings › Library › Names (NamesMode). -->
+    <string name="library_choice_names_off_detail">The cover alone</string>
+    <string name="library_choice_names_under">Under the cover</string>
+    <string name="library_choice_names_under_detail">Every game\'s name under its cover</string>
+    <string name="library_choice_names_no_art">Only without box art</string>
+    <string name="library_choice_names_no_art_detail">A game with no cover shows its name.</string>
+
+    <!-- Settings › Library › Name style (NameStyle). -->
+    <string name="library_choice_name_style_short">Short</string>
+    <string name="library_choice_name_style_full">Full</string>
+
+    <!-- Settings › Library › Betas and demos (BetaMode). -->
+    <string name="library_choice_betas_with_game">With the game</string>
+    <string name="library_choice_betas_with_game_detail">In the game\'s Versions, not a tile of their own</string>
+    <string name="library_choice_betas_own_tile">On their own</string>
+    <string name="library_choice_betas_own_tile_detail">Each one has its own tile.</string>
+    <string name="library_choice_betas_hidden">Hidden</string>
+    <string name="library_choice_betas_hidden_detail">Only in Search</string>
+
+    <!-- Settings › Library › Look for new games (LookFor). -->
+    <string name="library_choice_look_for_start">When Joey64 starts</string>
+    <string name="library_choice_look_for_start_detail">A quick check each time; new and changed files are read.</string>
+    <string name="library_choice_look_for_daily">Once a day</string>
+    <string name="library_choice_look_for_daily_detail">The first start each day</string>
+    <string name="library_choice_look_for_asked">Only when I ask</string>
+    <string name="library_choice_look_for_asked_detail">Look now on this page</string>
+
+    <!-- Settings › Saves › Continue on Play (ContinueOnPlay). -->
+    <string name="saves_choice_continue_never">Never</string>
+    <string name="saves_choice_continue_never_detail">Starts the game from the beginning.</string>
+    <string name="saves_choice_continue_ask">Ask</string>
+    <string name="saves_choice_continue_ask_detail">Asks each time.</string>
+    <string name="saves_choice_continue_always">Always</string>
+    <string name="saves_choice_continue_always_detail">Goes on from the auto save state.</string>
+
+    <!-- Settings › Saves › Back up saves (BackupWhen). -->
+    <string name="saves_choice_backups_on_start">On start</string>
+    <string name="saves_choice_backups_on_start_detail">When a game starts and its save changed</string>
+    <string name="saves_choice_backups_daily">Daily</string>
+    <string name="saves_choice_backups_daily_detail">At most one copy a day per game</string>
+    <string name="saves_choice_backups_off_detail"></string>
+
+    <!-- Settings › Saves › Back up Joey64 (BackupChoice). -->
+    <string name="saves_choice_backup_everything">Everything</string>
+    <string name="saves_choice_backup_everything_detail">Saves, save states, screenshots, settings, library lists</string>
+    <string name="saves_choice_backup_saves_only">Saves only</string>
+    <string name="saves_choice_backup_saves_only_detail">In-game saves and save states</string>
+    <string name="saves_choice_backup_settings_only">Settings only</string>
+    <string name="saves_choice_backup_settings_only_detail">Settings, favourites, collections, play time</string>
+
+    <!-- Settings › Appearance › Theme (ThemeChoice). -->
+    <string name="appearance_choice_theme_dark">Dark</string>
+    <string name="appearance_choice_theme_light">Light</string>
+    <string name="appearance_choice_theme_match_system">Match system</string>
+
+    <!-- Settings › Appearance › Pop-ups (PopupTheme). -->
+    <string name="appearance_choice_popups_match_theme">Match theme</string>
+    <string name="appearance_choice_popups_dark">Dark</string>
+    <string name="appearance_choice_popups_light">Light</string>
+
+    <!-- Pop-up place (PopupSpot). -->
+    <string name="ra_choice_spot_top_left">Top left</string>
+    <string name="ra_choice_spot_top_middle">Top middle</string>
+    <string name="ra_choice_spot_top_right">Top right</string>
+    <string name="ra_choice_spot_bottom_left">Bottom left</string>
+    <string name="ra_choice_spot_bottom_middle">Bottom middle</string>
+    <string name="ra_choice_spot_bottom_right">Bottom right</string>
+
+    <!-- Settings › RetroAchievements › Unlock sound (UnlockSoundChoice). -->
+    <string name="ra_choice_sound_none">None</string>
+    <string name="ra_choice_sound_chime">Joey64 chime</string>
+    <string name="ra_choice_sound_ping">Soft ping</string>
+    <string name="ra_choice_sound_coin">Coin</string>
+    <string name="ra_choice_sound_own">Your own sound</string>
 
 </resources>

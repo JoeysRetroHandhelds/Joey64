@@ -87,7 +87,7 @@ class GameStates(
         val ok = NativeBridge.loadState(u.mem, u.achv, u.vru, TIMEOUT_MS)
         if (!ok) { JLog.e(TAG, "undo load: FAILED"); return null }
         undoLoad = null
-        JLog.i(TAG, "undo load: back to before ${StateSlots.label(u.slot)} was loaded")
+        JLog.i(TAG, "undo load: back to before ${StateSlots.logName(u.slot)} was loaded")
         return u.slot
     }
 
@@ -104,10 +104,10 @@ class GameStates(
                 if (u.savedAt != null) { space.setModified(path(name), u.savedAt); if (u.picture != null) space.setModified(path(thumb), u.savedAt) }
             }
         } catch (e: IOException) {
-            JLog.e(TAG, "undo save: can't put ${StateSlots.label(u.slot)} back: $e"); return null
+            JLog.e(TAG, "undo save: can't put ${StateSlots.logName(u.slot)} back: $e"); return null
         }
         undoSave = null
-        JLog.i(TAG, "undo save: ${StateSlots.label(u.slot)} back to " + (u.savedAt?.toString() ?: "empty"))
+        JLog.i(TAG, "undo save: ${StateSlots.logName(u.slot)} back to " + (u.savedAt?.toString() ?: "empty"))
         return UndoneSave(u.slot, u.savedAt)
     }
 
@@ -421,7 +421,7 @@ class GameStates(
         val a = StateSlots.fileName(saveName, from)
         if (!space.exists(path(a))) return
         removeSlot(to)
-        if (!space.rename(path(a), StateSlots.fileName(saveName, to))) JLog.e(TAG, "can't move $a to ${StateSlots.label(to)}")
+        if (!space.rename(path(a), StateSlots.fileName(saveName, to))) JLog.e(TAG, "can't move $a to ${StateSlots.logName(to)}")
         val t = StateSlots.thumbnailName(saveName, from)
         if (space.exists(path(t))) space.rename(path(t), StateSlots.thumbnailName(saveName, to))
     }

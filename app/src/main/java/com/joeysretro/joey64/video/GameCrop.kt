@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
+
 /**
  * Games that draw junk into the border a TV hid, so Crop edges gets a default for them: used only while neither
  * All games nor the game sets Crop edges, so any choice the player makes wins (Off included). By the header's game
@@ -278,13 +281,13 @@ object GameCrop {
 
     /** The Crop edges row's value for [gameCode] (Joey 2026-11-12: "Yes, show the default"): "Normal (this game's
      *  default)" while the game's default applies, else the setting's own label. */
-    fun label(gameCode: String?, v: VideoSettings): String =
-        edges(gameCode, v)?.let { "$EDGES_LABEL (this game's default)" }
-            ?: lines(gameCode, v)?.let { "${VideoChoices.label(VideoKey.Crop, it.toString())} (this game's default)" }
-            ?: VideoChoices.label(VideoKey.Crop, v[VideoKey.Crop])
+    fun label(words: Words, gameCode: String?, v: VideoSettings): String =
+        edges(gameCode, v)?.let { words.get(R.string.crop_choice_game_default, words.get(EDGES_LABEL)) }
+            ?: lines(gameCode, v)?.let { words.get(R.string.crop_choice_game_default, VideoChoices.label(words, VideoKey.Crop, it.toString())) }
+            ?: VideoChoices.label(words, VideoKey.Crop, v[VideoKey.Crop])
 
     /** The row's word for [EDGES] (UI words wait on Joey's OK). */
-    const val EDGES_LABEL = "Each edge"
+    val EDGES_LABEL = R.string.crop_choice_each_edge
 
     /** The game's [keyOf] key for [saveName] from the library, off the main thread; null when it isn't there. */
     fun codeFor(context: android.content.Context, saveName: String): String? = try {

@@ -26,13 +26,13 @@ class GameExtrasTest {
 
     @Test fun versionsComeFromTheFirstSourceWithThem() {
         val x = GameExtras.from(mk64, "3E5055B6-2E92DA52-45")
-        assertEquals(listOf("16:9", "21:9"), x.widescreen.map { it.label })
-        assertEquals("For most phones and handhelds", x.widescreen[0].detail)
-        assertEquals("For extra-wide screens; black bars at the top and bottom on 16:9", x.widescreen[1].detail)
+        assertEquals(listOf("16:9", "21:9"), x.widescreen.map { it.label(com.joeysretro.joey64.TestWords) })
+        assertEquals("For most phones and handhelds", x.widescreen[0].detail(com.joeysretro.joey64.TestWords))
+        assertEquals("For extra-wide screens; black bars at the top and bottom on 16:9", x.widescreen[1].detail(com.joeysretro.joey64.TestWords))
         assertEquals(21 to 9, x.widescreen[1].shape)
-        assertEquals(listOf("60 fps (1 player)", "60 fps hack"), x.fps.map { it.label })
+        assertEquals(listOf("60 fps (1 player)", "60 fps hack"), x.fps.map { it.label(com.joeysretro.joey64.TestWords) })
         assertEquals(listOf(false, true), x.fps.map { it.wip })
-        assertEquals("May glitch", x.fps[1].detail)
+        assertEquals("May glitch", x.fps[1].detail(com.joeysretro.joey64.TestWords))
         assertEquals("project64", x.source[ExtraKind.Widescreen])
         assertFalse(x.pal)
     }
@@ -50,7 +50,7 @@ class GameExtrasTest {
 
     @Test fun oneVersionReadsOn() {
         val x = GameExtras.from(mapOf("project64" to listOf(c("Widescreen", "widescreen"))), null)
-        assertEquals(listOf("On"), x.widescreen.map { it.label })
+        assertEquals(listOf("On"), x.widescreen.map { it.label(com.joeysretro.joey64.TestWords) })
         assertEquals(16 to 9, x.widescreen[0].shape)
         assertTrue(x.fps.isEmpty())
     }
@@ -106,8 +106,8 @@ class GameExtrasTest {
         assertEquals("off", VideoSettings.DEFAULTS[VideoKey.Widescreen])
         assertEquals("off", VideoSettings.DEFAULTS[VideoKey.Fps])
         assertTrue(VideoKey.Widescreen in VideoKey.AT_START && VideoKey.Fps in VideoKey.AT_START)
-        assertEquals("When a game has one", VideoChoices.label(VideoKey.Widescreen, "auto"))
-        assertEquals("60 fps (1 player)", VideoChoices.label(VideoKey.Fps, "Sixty Frames (1P Mode)"))
+        assertEquals("When a game has one", VideoChoices.label(com.joeysretro.joey64.TestWords, VideoKey.Widescreen, "auto"))
+        assertEquals("60 fps (1 player)", VideoChoices.label(com.joeysretro.joey64.TestWords, VideoKey.Fps, "Sixty Frames (1P Mode)"))
     }
 
     @Test fun ownWidescreenMode() {
