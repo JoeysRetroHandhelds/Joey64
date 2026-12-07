@@ -51,7 +51,12 @@ object UserDrivers {
 
     fun dir(context: Context) = File(context.filesDir, "gpu_driver/user")
 
+    /** The Google Play build has no Add a driver (Joey 2026-12-07: Play doesn't allow code from outside Play, and
+     *  Joey64 gets its own driver): no user driver is listed, loaded or added there. */
+    val allowed: Boolean get() = !com.joeysretro.joey64.BuildConfig.PLAY
+
     fun load(context: Context): List<UserDriver> {
+        if (!allowed) { listed = emptyList(); return emptyList() }
         val out = dir(context).listFiles { f -> f.isDirectory && !f.name.startsWith(".") }?.mapNotNull { read(it) }
             ?.sortedBy { it.addedAt } ?: emptyList()
         listed = out
@@ -59,7 +64,7 @@ object UserDrivers {
     }
 
     fun byValue(context: Context, value: String?): UserDriver? {
-        if (value == null || !value.startsWith(UserDriver.PREFIX)) return null
+        if (!allowed || value == null || !value.startsWith(UserDriver.PREFIX)) return null
         return read(File(dir(context), value.removePrefix(UserDriver.PREFIX)))
     }
 
@@ -102,8 +107,9 @@ object UserDrivers {
 
     /** Reads the picked [uri] once (no access kept), checks it and copies it in. Not on the main thread. */
     fun add(context: Context, uri: Uri, sdk: Int = android.os.Build.VERSION.SDK_INT): Result {
-        val cr = context.contentResolver
         val words = ContextWords(context)
+        if (!allowed) return Result.Bad(uri.lastPathSegment ?: "", words.get(R.string.driver_check_unreadable))
+        val cr = context.contentResolver
         var name = uri.lastPathSegment?.substringAfterLast('/') ?: words.get(R.string.driver_check_the_file)
         var size = -1L
         try {

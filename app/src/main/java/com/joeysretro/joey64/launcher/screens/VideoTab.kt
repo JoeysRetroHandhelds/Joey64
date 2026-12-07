@@ -329,8 +329,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), bad ?: already ?: fastest ?: it.detail(words), it.value == v[VideoKey.Driver],
                     it.experimental, detailWarn = bad != null, section = if (i == firstUser) words.get(R.string.video_added_by_you) else null,
                     value = if (user) words.get(R.string.video_added) else null)
-            } + com.joeysretro.joey64.launcher.components.PanelChoice(words.get(ADD_DRIVER),
-                if (drvAdreno.first) words.get(ADD_DRIVER_LINE) else addDriverOff(words, drvAdreno.second), enabled = drvAdreno.first, lock = !drvAdreno.first)
+            } + (if (!com.joeysretro.joey64.video.UserDrivers.allowed) emptyList() else listOf(com.joeysretro.joey64.launcher.components.PanelChoice(words.get(ADD_DRIVER),
+                if (drvAdreno.first) words.get(ADD_DRIVER_LINE) else addDriverOff(words, drvAdreno.second), enabled = drvAdreno.first, lock = !drvAdreno.first)))
             com.joeysretro.joey64.launcher.components.PanelInfo(title, help, choices = rows,
                 landAt = drvLand?.let { l -> if (l == DRV_ADD_ROW) chs.size else chs.indexOfFirst { it.value == l }.takeIf { it >= 0 } }) { i ->
                 drvLand = null
@@ -697,7 +697,8 @@ private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteA
                     trailing = if (on) { _ -> PickerTick() } else null) { if (grey) Unit else if (user && onUserDriver != null) onUserDriver(ch.value) else onPick(ch.value) }
             }
             // Queue 5k: Add a driver…, always last; greyed with a lock off Adreno (screen 6).
-            if (k == VideoKey.Driver) JoeyRow(stringResource(ADD_DRIVER), Modifier.initialFocus(land == DRV_ADD_ROW), detail = if (onAddDriver != null) stringResource(ADD_DRIVER_LINE) else addDriverOff(words, addDriverOff),
+            // Not in the Google Play build (UserDrivers.allowed).
+            if (k == VideoKey.Driver && com.joeysretro.joey64.video.UserDrivers.allowed) JoeyRow(stringResource(ADD_DRIVER), Modifier.initialFocus(land == DRV_ADD_ROW), detail = if (onAddDriver != null) stringResource(ADD_DRIVER_LINE) else addDriverOff(words, addDriverOff),
                 enabled = onAddDriver != null, lock = onAddDriver == null) { onAddDriver?.invoke() }
             }
         }
