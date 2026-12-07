@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Google Play build has no box art (Joey 2026-12-07, "Yes, hide it"): main's wording without it. -->
+<resources>
+    <string name="datafolder_note">材質包仍儲存在 Joey64 內。之後可以在「設定 › 存檔」中更改資料位置。</string>
+    <string name="saves_data_folder_help">用於存放存檔、即時存檔、截圖、已啟用的金手指、存檔備份、BIOS 檔案以及設定副本。材質包仍保留在 Joey64 專屬儲存空間中。</string>
+    <string name="reports_subtitle">協助為各裝置搭配最佳驅動程式與設定並修復當機問題。</string>
+    <string name="reports_ask_text">是否允許傳送遊戲執行情況與當機報告？不包含個人隱私資訊，您隨時可在「設定 › 關於」中關閉。</string>
+    <string name="reports_whats_sent_2">"\n資料匯入\n  • 每次從 M64Plus FZ 或 RetroArch 匯入：來源應用程式、資料夾結構、掃描到的遊戲/存檔/即時存檔數量，以及成功複製、保留或失敗的數量。不包含任何檔案或資料夾名稱\n\n遊戲庫\n  • 每次 Joey64 掃描 ROM 資料夾：掃描到的資料夾、檔案與遊戲數量，以及被跳過檔案的類型（如 .rar 或命名類似 ROM 的 zip）。不包含任何檔案或資料夾名稱\n\n當機報告\n  • 發生位置與錯誤前幾行；若模擬器核心當機，則為當時執行的程式碼位置（僅含函式庫名稱）\n\n絕不傳送：你的姓名、帳號或 RetroAchievements 登入資訊、資料夾、ROM、存檔及位置資訊。伺服器僅會檢視你的 IP 位址以防止惡意洗流量，且僅保留經去識別化處理的部分資訊一天。"</string>
+</resources>

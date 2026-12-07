@@ -155,8 +155,10 @@ object SettingsSearch {
             r(SettingsTab.Library, R.string.library_tab_section_games, R.string.library_tab_row_look_for),
             r(SettingsTab.Library, R.string.library_tab_section_games, R.string.library_tab_row_look_now),
             r(SettingsTab.Library, R.string.library_tab_section_bios, R.string.library_tab_row_bios_64dd),
+            *(if (com.joeysretro.joey64.BuildConfig.PLAY) emptyArray() else arrayOf( // Play: no box art rows
             r(SettingsTab.Library, R.string.library_tab_section_downloads, R.string.library_tab_row_dl_box_art, onOff),
             r(SettingsTab.Library, R.string.library_tab_section_downloads, R.string.library_tab_row_box_art_quality, listOf(t(R.string.library_tab_quality_high), t(R.string.library_tab_quality_low))),
+            )),
             r(SettingsTab.Library, R.string.library_tab_section_downloads, R.string.library_tab_row_dl_cheats, onOff),
 
             r(SettingsTab.RetroAchievements, R.string.ra_section_account, R.string.ra_row_achievements, onOff),

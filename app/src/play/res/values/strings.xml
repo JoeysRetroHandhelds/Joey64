@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Google Play build has no box art (Joey 2026-12-07, "Yes, hide it"): main's wording without it. -->
+<resources>
+    <string name="datafolder_note">Texture packs stay in Joey64. You can change this later in Settings › Saves.</string>
+    <string name="saves_data_folder_help">Where your saves, save states, screenshots, the cheats you turn on, save backups, BIOS files and a copy of your settings live. Texture packs stay in Joey64\'s own storage.</string>
+    <string name="reports_subtitle">Helps find the best driver and settings for each device, and crashes to fix.</string>
+    <string name="reports_ask_text">Send reports on how games run on this device and on crashes? Nothing about you, and you can turn it off any time in Settings › About.</string>
+    <string name="reports_whats_sent_2">"\nImports\n  • Each copy from M64Plus FZ or RetroArch: which app, how its folder is laid out, how many games, saves and save states it found, and how many were copied, kept or failed. No file or folder names\n\nLibrary\n  • Each time Joey64 looks through your ROM folders: how many folders, files and games it found, and what kind of file each one it left out is (a .rar, a zip named like a ROM). No file or folder names\n\nCrashes\n  • Where it happened and the first lines of the error, or for a crash in the emulator, the code it was running (library names only)\n\nNever sent: your name, accounts or RetroAchievements sign-in, folders, ROMs, saves, location. The server sees your IP address to stop floods. It keeps only a scrambled part of it, for one day."</string>
+</resources>
