@@ -77,6 +77,9 @@ data class JoeyType(
     /** The Library's letter rail and its big letter (approved liblett mockup). */
     val railLetter: TextStyle,
     val bigLetter: TextStyle,
+    /** The big tile's month ("Nov") and the year under it, sorted by Recently added (approved libletall mockup). */
+    val bigMonth: TextStyle,
+    val bigYear: TextStyle,
 )
 
 val DefaultType = JoeyType(
@@ -103,6 +106,8 @@ val DefaultType = JoeyType(
     playerNumber = TextStyle(fontFamily = Rubik, fontWeight = FontWeight.Black, fontSize = 12.sp),
     railLetter = TextStyle(fontFamily = Rubik, fontWeight = FontWeight.Bold, fontSize = 10.sp),
     bigLetter = TextStyle(fontFamily = RubikTitle, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, fontSize = 40.sp),
+    bigMonth = TextStyle(fontFamily = RubikTitle, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, fontSize = 24.sp),
+    bigYear = TextStyle(fontFamily = Rubik, fontWeight = FontWeight.Bold, fontSize = 13.sp),
 )
 
 val LocalJoeyType = staticCompositionLocalOf { DefaultType }

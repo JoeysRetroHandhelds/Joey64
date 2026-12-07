@@ -209,8 +209,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     val chipFocused = MutableStateFlow(false)
     /** The Library's Search chip has focus: the hint row says A Search. */
     val searchChipFocused = MutableStateFlow(false)
-    /** The letter rail beside the grid has focus (approved liblett mockup): the hint row says ▲▼ Letter, A Jump. */
-    val letterRailFocused = MutableStateFlow(false)
+    /** The rail beside the grid has focus (approved liblett / libletall mockups): its ▲▼ word ("Letter", "Month") for the hint row, else null. */
+    val letterRailFocused = MutableStateFlow<String?>(null)
 
     /** The focused tile's game and what it has (queue 5aa, approved mockup widescreen5aa.png): "Widescreen code", "Own
      *  16:9 mode", "60 fps code", "(WIP)" after a code whose versions are all marked WIP; the 60 fps filter puts its own first. */
