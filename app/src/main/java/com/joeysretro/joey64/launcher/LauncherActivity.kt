@@ -344,7 +344,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             val home = folders.isNotEmpty() && s.setupDone
             // After a Language pick the launcher starts again in that language: back on Settings › Appearance, not the Library.
             var place by remember {
-                mutableStateOf(if (com.joeysretro.joey64.launcher.text.AppLanguage.takeReopen(this@LauncherActivity)) RailPlace.Settings else RailPlace.Library)
+                mutableStateOf(if (com.joeysretro.joey64.launcher.text.AppLanguage.takeReopen(context)) RailPlace.Settings else RailPlace.Library)
             }
             val backHint = androidx.compose.ui.res.stringResource(R.string.hint_back)
             var settingsHints by remember { mutableStateOf(listOf(Hint("B", backHint))) }
