@@ -271,8 +271,8 @@ private fun DetailsBody(game: LibraryGame, d: GameDetails, model: LibraryModel, 
     BoxWithConstraints(Modifier.padding(horizontal = 10.dp).padding(top = 4.dp, bottom = 8.dp)) {
     // Only on a portrait screen: on a short landscape one (4:3 at a high density) the art above pushed Size and RA
     // hash out of the popup, which doesn't scroll; beside it they all show, a long value cut at worst.
-    val conf = androidx.compose.ui.platform.LocalConfiguration.current
-    val stacked = conf.screenHeightDp > conf.screenWidthDp && maxWidth < 190.dp + 18.dp + 280.dp
+    val win = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current
+    val stacked = win.heightDp > win.widthDp && maxWidth < 190.dp + 18.dp + 280.dp
     val art: @Composable () -> Unit = {
         val (source, focused) = rememberFocusState()
         val shape = RoundedCornerShape(5.dp)

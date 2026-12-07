@@ -510,6 +510,12 @@ bool VkContext::createSwapchain() {
         extent_.width = (uint32_t)ANativeWindow_getWidth(window_);
         extent_.height = (uint32_t)ANativeWindow_getHeight(window_);
     }
+    if (const uint32_t ww = wantW_, wh = wantH_; ww && wh && (extent_.width != ww || extent_.height != wh)) {
+        // currentExtent can lag a turn of the screen (wantSize): build at the size Android gave.
+        LOGI("vulkan: the surface says %ux%u, the window is %ux%u: using the window's", extent_.width, extent_.height, ww, wh);
+        extent_.width = std::max(caps.minImageExtent.width, std::min(caps.maxImageExtent.width, ww));
+        extent_.height = std::max(caps.minImageExtent.height, std::min(caps.maxImageExtent.height, wh));
+    }
     // DEV N64_SWAP_SCALE=<percent> (azahar-rf deep dive idea 3, their e27e9d128): a swapchain that share of the
     // window's size, the window's shape kept; Android's swapchain asks the compositor to scale each buffer to the window
     // (NATIVE_WINDOW_SCALING_MODE_SCALE_TO_WINDOW), so the clear, the blit and every Look pass write fewer pixels and the

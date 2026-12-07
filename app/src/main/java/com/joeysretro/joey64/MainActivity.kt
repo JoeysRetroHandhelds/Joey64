@@ -162,6 +162,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // games and runs a 120 Hz vsync loop in our process (Duo: ~17 ms of CPU a second). The window's
         // views no longer draw, so the FPS counter is its own panel window (showFpsCounter).
         window.takeSurface(this)
+        // Fill the camera cutout Off: the cutout's insets as they come (a fold, a turn) go to the host (updateSafeArea).
+        window.decorView.setOnApplyWindowInsetsListener { v, insets ->
+            updateSafeArea(insets.displayCutout)
+            v.onApplyWindowInsets(insets)
+        }
         hideSystemBars()
         requestUnbufferedJoystick(late = false)
         registerDebugStick()
@@ -1544,6 +1549,31 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return if (same.size > 1) top else null
     }
 
+    private var surfaceW = 0
+    private var surfaceH = 0
+    private var safeLogged = ""
+
+    /**
+     * Fill the camera cutout Off (Fold 8, Joey 2026-12-07): from Android 15 a full-screen window is laid out behind the
+     * cutout whatever layoutInDisplayCutoutMode asks, so NEVER no longer kept the picture out of it. The cutout's safe
+     * insets go to the host, which fits the picture inside them when it would cover the cutout (display_opts.h fit).
+     * On, or no cutout: zeros.
+     */
+    private fun updateSafeArea(cutout: android.view.DisplayCutout? = window.decorView.rootWindowInsets?.displayCutout) {
+        val c = if (video.on(com.joeysretro.joey64.video.VideoKey.Cutout)) null else cutout
+        val w = if (surfaceW > 0) surfaceW else window.decorView.width
+        val h = if (surfaceH > 0) surfaceH else window.decorView.height
+        val ins = if (c == null || w <= 0 || h <= 0) intArrayOf(0, 0, 0, 0)
+            else intArrayOf(c.safeInsetLeft, c.safeInsetTop, c.safeInsetRight, c.safeInsetBottom)
+        NativeBridge.setSafeArea(ins[0], ins[1], ins[2], ins[3], w, h)
+        val line = "${ins.joinToString(",")} of ${w}x$h"
+        if (line == safeLogged) return
+        safeLogged = line
+        JLog.i(TAG, "camera cutout kept clear: $line (left, top, right, bottom)")
+        held?.place() // the held picture goes where the game's will, cutout included
+        if (started) NativeBridge.showAgain()
+    }
+
     /** Fill the camera cutout (the window reaches behind it only when asked; it matters for Stretch) and Screen orientation. */
     private fun applyWindowVideo() {
         window.attributes = window.attributes.apply {
@@ -1558,6 +1588,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 preferredDisplayModeId = it.modeId
             }
         }
+        updateSafeArea()
         // Which way: the game's own, else All games' unless Use it for is The library only (orient mockup 2026-12-07).
         val store = com.joeysretro.joey64.video.VideoStore(this)
         requestedOrientation = com.joeysretro.joey64.video.ScreenTurn.game(store.all(), earlySaveName()?.takeIf { it.isNotEmpty() }?.let { store.game(it) })
@@ -2229,6 +2260,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The start once the state to load is known: the held picture, then [prepareGame] off the main thread. */
     private fun beginStart() {
         if (preparing || prepared != null) return
+        // The touch controls' room in portrait before the held picture is placed: set only when they came up, the held
+        // picture went up centred and the game then drew near the top (Joey 2026-12-07, Fold 8 cover screen).
+        if (com.joeysretro.joey64.launcher.layout.Tv.hasTouch(this))
+            NativeBridge.setPortraitTop(portraitTopFor(com.joeysretro.joey64.touch.TouchStore(this).forGame(earlySaveName())))
         showHeldPicture()
         // The file work before a game loads (unpacking the ROM, the 64DD BIOS, a picked data folder's saves, the
         // save backups: a 64DD disk save is 64.9 MB) runs off the main thread (code audit 2, finding 1).
@@ -3816,7 +3851,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
         if (!mine) return
-        NativeBridge.surfaceResized()
+        surfaceW = w; surfaceH = h
+        updateSafeArea()
+        NativeBridge.surfaceResized(w, h)
         if (started) NativeBridge.showAgain()
     }
     override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceUp = false; if (mine) NativeBridge.setSurface(null) }
@@ -4018,13 +4055,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
     }
 
+    /** Where a portrait picture sits: near the top, room for the touch controls under it, unless they're never shown. */
+    private fun portraitTopFor(s: com.joeysretro.joey64.touch.TouchSettings) =
+        if (s.show == com.joeysretro.joey64.touch.TouchShow.Never) -1 else PORTRAIT_TOP_PER_MILLE
+
     /** The touch controls for this game (All games, or its own): at the start ([fresh]), or after a change in the pause menu. */
     private fun applyTouch(fresh: Boolean) {
         val t = touch ?: return
         val s = com.joeysretro.joey64.touch.TouchStore(this).forGame(currentSaveName.ifEmpty { null })
         touchSettings = s
         if (fresh) t.apply(s, controllerConnected = PadDevices.pads().isNotEmpty()) else t.reapply(s)
-        NativeBridge.setPortraitTop(if (s.show == com.joeysretro.joey64.touch.TouchShow.Never) -1 else PORTRAIT_TOP_PER_MILLE)
+        NativeBridge.setPortraitTop(portraitTopFor(s))
         t.setActive(touchActive())
     }
 

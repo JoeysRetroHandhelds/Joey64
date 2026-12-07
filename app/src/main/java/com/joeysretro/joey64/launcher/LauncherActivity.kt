@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -338,7 +340,10 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
 
         // The whole window's shape decides the layout (one column, the bottom bar); debug builds can set another size.
         com.joeysretro.joey64.launcher.layout.DevFrame { com.joeysretro.joey64.launcher.layout.TvSafeArea(JoeyTheme.colors.page) { ProvideScreenLayout(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize()) {
+        // The library keeps out of the camera cutout (Fold 8, Joey 2026-12-07: the cover screen's camera sat over the UI;
+        // from Android 15 the window is laid out behind it whatever it asks). The page colour still fills behind it.
+        Box(Modifier.fillMaxSize().background(JoeyTheme.colors.page)
+            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout)) {
         Column(Modifier.fillMaxSize().background(JoeyTheme.colors.page)) {
             if (s == null) return@Column
             val folders = s.romFolders.map { it.toUri() }

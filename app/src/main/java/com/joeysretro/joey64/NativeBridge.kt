@@ -61,6 +61,8 @@ object NativeBridge {
 
     /** Touch controls in portrait: the picture's top in per mille of the screen's height (-1: centred, as without them). Any time. */
     external fun setPortraitTop(perMille: Int)
+    /** Fill the camera cutout Off: the cutout's safe insets (px of a refW x refH window) the picture keeps out of; zeros for none. */
+    external fun setSafeArea(l: Int, t: Int, r: Int, b: Int, refW: Int, refH: Int)
 
     /** A panel down the right over the paused game: per mille of the window's width it covers (0 none); showAgain shows it. */
     external fun setPanelRight(perMille: Int)
@@ -131,7 +133,7 @@ object NativeBridge {
 
     external fun setSurface(surface: Surface?)
     /** The surface set by setSurface changed size (e.g. once the system bars are hidden). */
-    external fun surfaceResized()
+    external fun surfaceResized(w: Int, h: Int)
     external fun start()
     external fun pause(paused: Boolean)
     /** Frame advance: while paused, the game runs one more frame (without sound) and stays paused. */

@@ -473,23 +473,31 @@ fun TexPacksPopup(info: PanelInfo, onDismiss: () -> Unit) {
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_pick)), Hint("B", stringResource(R.string.hint_close))), width = 720.dp) {
         Column {
             PopupTitle(info.title, stringResource(R.string.texpack_global))
-            Row(Modifier.weight(1f, fill = false), verticalAlignment = androidx.compose.ui.Alignment.Top) {
-                Column(Modifier.weight(1.3f).heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
-                    for (i in 0 until minOf(4, info.choices.size)) {
-                        if (i == 2) com.joeysretro.joey64.launcher.components.PopupDivider()
-                        row(i)
-                    }
+            val left: @Composable () -> Unit = {
+                for (i in 0 until minOf(4, info.choices.size)) {
+                    if (i == 2) com.joeysretro.joey64.launcher.components.PopupDivider()
+                    row(i)
                 }
+            }
+            val right: @Composable () -> Unit = {
+                val first = info.choices.getOrNull(4)
+                com.joeysretro.joey64.launcher.components.SectionLabel((first?.section ?: stringResource(R.string.texpack_your_packs)).uppercase())
+                for (i in 4 until info.choices.size) row(i)
+            }
+            // A narrow window (one column, as the Settings tabs): one list, the packs under the rows; side by side the
+            // rows' lines were cut ("The folder isn't kept or cha..."; 2026-12-07, a 475 x 751 dp sweep).
+            if (com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings)
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { left(); right() }
+            else Row(Modifier.weight(1f, fill = false), verticalAlignment = androidx.compose.ui.Alignment.Top) {
+                Column(Modifier.weight(1.3f).heightIn(max = 400.dp).verticalScroll(rememberScrollState())) { left() }
                 androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f).heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
-                    val first = info.choices.getOrNull(4)
-                    com.joeysretro.joey64.launcher.components.SectionLabel((first?.section ?: stringResource(R.string.texpack_your_packs)).uppercase())
-                    for (i in 4 until info.choices.size) row(i)
-                }
+                Column(Modifier.weight(1f).heightIn(max = 400.dp).verticalScroll(rememberScrollState())) { right() }
             }
             androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
             // As drawn: the setting in use, "On · <help>" (a pack's name there pushed the help past the line's two lines).
-            com.joeysretro.joey64.launcher.components.DescriptionLine(info.choices.firstOrNull { it.on }?.label ?: info.title, info.help)
+            com.joeysretro.joey64.launcher.components.DescriptionLine(info.choices.firstOrNull { it.on }?.label ?: info.title, info.help,
+                // Narrow: its help is long and 3 lines cut it ("...finds ea..."; 2026-12-07, a 475 x 751 dp sweep).
+                lines = if (com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings) 6 else null)
         }
     }
 }

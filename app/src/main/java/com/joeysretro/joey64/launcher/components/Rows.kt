@@ -325,7 +325,7 @@ fun InfoRow(
 
 /** The line under a page's rows that says what the focused one does: "**Check for updates** · Also checked when ...". */
 @Composable
-fun DescriptionLine(title: String, text: String, modifier: Modifier = Modifier) {
+fun DescriptionLine(title: String, text: String, modifier: Modifier = Modifier, /** More lines than the layout's, for a long help text. */ lines: Int? = null) {
     val c = JoeyTheme.colors
     Text(
         androidx.compose.ui.text.buildAnnotatedString {
@@ -333,7 +333,7 @@ fun DescriptionLine(title: String, text: String, modifier: Modifier = Modifier) 
             if (text.isNotEmpty()) append(" · $text")
         },
         style = JoeyTheme.type.small, color = c.textDim, overflow = TextOverflow.Ellipsis,
-        maxLines = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.descriptionLines,
+        maxLines = lines ?: com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.descriptionLines,
         modifier = modifier.padding(horizontal = JoeyTheme.spacing.rowPadH),
     )
 }

@@ -44,11 +44,14 @@
              Saves) and a picked data folder are how saves are kept. -->
         <!-- Every config change is handled in place: a recreated activity would stop the running game
              (dark mode switching at sunset, docking to a TV, font size, density) -->
+        <!-- No screenOrientation: onCreate sets Settings › Video › Screen orientation's (ScreenTurn.game). A fixed
+             sensorLandscape here turned the screen landscape for the start and back again when the setting was Auto or
+             Portrait held upright (Joey 2026-12-07, Fold 8 cover screen); unset, the start keeps the way the device is
+             held and turns once at most. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:theme="@style/JoeyGame"
-            android:screenOrientation="sensorLandscape"
             android:preferMinimalPostProcessing="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale|keyboard|keyboardHidden|navigation|touchscreen|locale|layoutDirection|colorMode">
             <!-- Lets launchers / file managers hand us a ROM; the app icon opens the launcher below -->

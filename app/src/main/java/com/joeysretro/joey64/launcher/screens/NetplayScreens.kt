@@ -396,9 +396,11 @@ private fun HostPickPopup(model: LibraryModel, onDismiss: () -> Unit, onPick: (L
     var pageTo by remember { mutableIntStateOf(-1) }
     var focusedAt by remember { mutableIntStateOf(-1) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // 3 on a narrow window: 4 cut most names ("Diddy Kong Ra..."; 2026-12-07, a 475 x 751 dp sweep).
+    val hostCols = if (com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.widthDp < 600f) 3 else 4
     fun page(dir: Int) {
         if (focusedAt !in sorted.indices || pageLanding.pending) return
-        val per = 4 * maxOf(1, gridState.layoutInfo.visibleItemsInfo.size / 4 - 1)
+        val per = hostCols * maxOf(1, gridState.layoutInfo.visibleItemsInfo.size / hostCols - 1)
         val to = (focusedAt + dir * per).coerceIn(0, sorted.lastIndex)
         if (to == focusedAt) return
         pageTo = to
@@ -423,7 +425,7 @@ private fun HostPickPopup(model: LibraryModel, onDismiss: () -> Unit, onPick: (L
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides
                 remember(nameRoom) { TileNameSpec(nameRoom) }) {
             androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(4), state = gridState,
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(hostCols), state = gridState,
                 modifier = Modifier.heightIn(max = 380.dp).padding(horizontal = 8.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),

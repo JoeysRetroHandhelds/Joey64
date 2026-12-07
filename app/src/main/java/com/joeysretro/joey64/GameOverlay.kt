@@ -22,6 +22,8 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -299,7 +301,8 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
         }
         // On a TV, inside the safe area (TV audit 2026-11-29); the window itself spans the screen.
         val pad = if (tv) Modifier.padding(horizontal = com.joeysretro.joey64.launcher.layout.Tv.SAFE_SIDES, vertical = com.joeysretro.joey64.launcher.layout.Tv.SAFE_ENDS) else Modifier
-        Box(Modifier.fillMaxWidth().then(pad), contentAlignment = align) { content() }
+        // Out of the camera cutout whatever Fill the camera cutout says (Fold 8, 2026-12-07): pop-ups are UI, not picture.
+        Box(Modifier.fillMaxWidth().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout).then(pad), contentAlignment = align) { content() }
     }
     private val tv by lazy { com.joeysretro.joey64.launcher.layout.Tv.isTv(activity) }
 

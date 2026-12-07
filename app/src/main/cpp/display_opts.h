@@ -35,6 +35,10 @@ struct Opts {
     // A panel down the right over the paused game (the in-game Crop edges panel, Joey 2026-11-12: "Yes, shrink it"):
     // per mille of the window's width it covers; the whole picture fits the space left of it (0 = none).
     std::atomic<int> panelRight{0};
+    // Fill the camera cutout Off (Fold 8, Joey 2026-12-07): the cutout's safe insets, left, top, right, bottom, in px
+    // of a refW x refH window (Android 15+ lays a non-floating window behind the cutout whatever it asks, so the
+    // picture keeps out of it here). All 0 = none (On, or no cutout).
+    std::atomic<int> safe[4] = {}, safeRefW{0}, safeRefH{0};
     // Crop edges › Trim the game's border (Joey 2026-11-12: a setting, on by default): off shows the game's border.
     std::atomic<bool> trim{true};
     // Crop edges (approved mockup 2026-11-09): lines of the N64's 240 cut off every edge, the same share of the
@@ -188,7 +192,7 @@ inline bool envAspect(int& w, int& h) {
 // whole window for stretch. Integer scaling makes the height a whole multiple of the image's
 // (the width follows the shape), unless even 1x doesn't fit (then it scales down as usual).
 // shape: the kept part's shape next to the whole picture's (cutShape), 1 when nothing or only Crop edges went.
-inline void fit(int winW, int winH, int imgW, int imgH, int& x, int& y, int& w, int& h, double shape = 1.0) {
+inline void fitWhole(int winW, int winH, int imgW, int imgH, int& x, int& y, int& w, int& h, double shape) {
     const Opts& o = opts();
     int aw = o.aspW, ah = o.aspH;
     int ew, eh;
@@ -228,6 +232,33 @@ inline void fit(int winW, int winH, int imgW, int imgH, int& x, int& y, int& w, 
     // Touch controls in portrait (approved mockup 2026-11-09, screen 6): the game on top, the controls below.
     int top = o.portraitTop;
     if (top >= 0 && winH > winW) y = std::min(y, (int)((long long)winH * top / 1000));
+}
+
+// fitWhole, kept out of the camera cutout when Fill the camera cutout is Off (Opts::safe): a picture that would cover
+// part of the cutout's strip is fitted again in the space inside it. One that clears it (a 4:3 game whose bar holds
+// the cutout) stays where it was. Place the game and a panel beside the picture place it on the whole window as before.
+inline void fit(int winW, int winH, int imgW, int imgH, int& x, int& y, int& w, int& h, double shape = 1.0) {
+    fitWhole(winW, winH, imgW, imgH, x, y, w, h, shape);
+    const Opts& o = opts();
+    if (o.panelRight > 0 || ((o.sides == 3 || o.sides == 4) && o.placeW > 0)) return;
+    const int rw = o.safeRefW, rh = o.safeRefH;
+    if (rw <= 0 || rh <= 0 || winW <= 0 || winH <= 0) return;
+    // The insets were measured on the window; scale them to this size (a smaller swapchain).
+    const int sl = (int)((long long)o.safe[0] * winW / rw), st = (int)((long long)o.safe[1] * winH / rh);
+    const int sr = (int)((long long)o.safe[2] * winW / rw), sb = (int)((long long)o.safe[3] * winH / rh);
+    if (!(sl || st || sr || sb)) return;
+    if (x >= sl && y >= st && x + w <= winW - sr && y + h <= winH - sb) return;
+    const int iw = winW - sl - sr, ih = winH - st - sb;
+    if (iw < winW / 2 || ih < winH / 2) return; // nonsense insets: leave the picture as it was
+    // Slid clear first, at its size (portrait's picture at the top moves just under a top cutout, Fold 8 cover screen);
+    // fitted again in the space inside only when it doesn't fit there (Stretch, a full-width picture).
+    if (w <= iw && h <= ih) {
+        x = std::max(sl, std::min(x, winW - sr - w));
+        y = std::max(st, std::min(y, winH - sb - h));
+        return;
+    }
+    fitWhole(iw, ih, imgW, imgH, x, y, w, h, shape);
+    x += sl; y += st;
 }
 
 } // namespace Display

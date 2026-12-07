@@ -1119,6 +1119,7 @@ private fun ConnectingPage(words: Words, store: ControlsStore, focused: String, 
     var c by remember(version) { mutableStateOf(store.connecting()) }
     fun set(n: com.joeysretro.joey64.controls.ConnectSettings) { c = n; store.saveConnecting(n) }
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
+    var picker by remember { mutableStateOf<String?>(null) }
     val info = when (focused) {
         "cnAsk" -> com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.connecting_row_ask), words.get(com.joeysretro.joey64.controls.ConnectSettings.ASK_HELP),
             com.joeysretro.joey64.controls.AskWhen.entries.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), words.get(it.detail), it == c.ask) }) { i ->
@@ -1132,9 +1133,23 @@ private fun ConnectingPage(words: Words, store: ControlsStore, focused: String, 
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, Modifier.fillMaxSize()) {
         SectionLabel(stringResource(R.string.connecting_section_controllers))
         JoeyRow(stringResource(R.string.connecting_row_ask), Modifier.initialFocus(), value = stringResource(c.ask.label) + "  ›", sideways = true,
-            onFocused = { if (it) onFocused("cnAsk") }) { panel.enter() }
+            onFocused = { if (it) onFocused("cnAsk") }) { if (!panel.enter()) picker = "cnAsk" }
         JoeyRow(stringResource(R.string.connecting_row_builtin), value = stringResource(c.builtIn.label) + "  ›", sideways = true,
-            onFocused = { if (it) onFocused("cnBuiltIn") }) { panel.enter() }
+            onFocused = { if (it) onFocused("cnBuiltIn") }) { if (!panel.enter()) picker = "cnBuiltIn" }
+    }
+    // A narrow screen has no panel (ListPanel.enter is false): the row's choices open as a popup, as on every other tab
+    // (2026-12-07, a 475 x 751 dp sweep: A on these rows did nothing there).
+    picker?.let { k ->
+        val ask = k == "cnAsk"
+        val (title, choices) = if (ask) words.get(R.string.connecting_row_ask) to com.joeysretro.joey64.controls.AskWhen.entries.map {
+                Choice(words.get(it.label), words.get(it.detail), it == c.ask) }
+            else words.get(R.string.connecting_row_builtin) to com.joeysretro.joey64.controls.BuiltInTaken.entries.map {
+                Choice(words.get(it.label), words.get(it.detail), it == c.builtIn) }
+        ChoicePopup(title, null, choices, onDismiss = { picker = null }) { i ->
+            if (ask) set(c.copy(ask = com.joeysretro.joey64.controls.AskWhen.entries[i]))
+            else set(c.copy(builtIn = com.joeysretro.joey64.controls.BuiltInTaken.entries[i]))
+            picker = null
+        }
     }
 }
 

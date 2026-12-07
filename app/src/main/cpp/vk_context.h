@@ -38,6 +38,14 @@ public:
     bool init(const retro_hw_render_context_negotiation_interface_vulkan* negotiation);
     void attachWindow(ANativeWindow* win); // nullptr detaches (swapchain + surface destroyed)
     void resizeSwapchain();                // rebuild at the window's current size
+    // The size Android's surfaceChanged gave (Fold 8 cover screen 2026-12-07: turned, the driver's currentExtent
+    // sometimes still had the old orientation's size, so the swapchain was built at it and stretched to the screen).
+    void wantSize(int w, int h) { wantW_ = w > 0 ? (uint32_t)w : 0; wantH_ = h > 0 ? (uint32_t)h : 0; }
+    // A swapchain whose size isn't the one Android gave: the run loop rebuilds it.
+    bool sizeOff() const {
+        const uint32_t w = wantW_, h = wantH_;
+        return swapchain_ != VK_NULL_HANDLE && w && h && (fullExtent_.width != w || fullExtent_.height != h);
+    }
     bool hasWindow() const { return swapchain_ != VK_NULL_HANDLE; }
     // A window without a swapchain (its create failed) or whose surface was lost: the run loop calls retrySwapchain
     // every 250 ms, or for a lost surface attaches the window again (code audit 3, p5 L1). Before, the screen stayed
@@ -156,6 +164,7 @@ private:
     VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
     VkExtent2D extent_{};
     VkExtent2D fullExtent_{}; // the window's size; extent_ is smaller only with the dev switch N64_SWAP_SCALE
+    std::atomic<uint32_t> wantW_{0}, wantH_{0}; // wantSize's, 0 = not known
     std::vector<VkImage> images_;
     // Frames in flight = the core's sync indices. Fixed for the device's lifetime, since the core
     // sizes per-frame resources from the mask: swapchain rebuilds (fast-forward switches to

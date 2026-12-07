@@ -373,7 +373,10 @@ internal fun PicturePreview(spec: PreviewSpec, store: PictureStore, label: Strin
         }
     }
     val shape = RoundedCornerShape(6.dp)
-    Box(modifier.width(width).aspectRatio(if (spec.wide) 16f / 9f else 4f / 3f).clip(shape).background(JoeyTheme.colors.page)) {
+    // At most 40% of the window's width: a 300 dp preview on a narrow portrait screen left the list beside it a quarter of
+    // the popup, its names cut off ("Pick a fol...", "Your own RetroArc..."; Joey 2026-12-07, Fold 8 cover screen).
+    val shownW = minOf(width, (com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.widthDp * 0.4f).dp)
+    Box(modifier.width(shownW).aspectRatio(if (spec.wide) 16f / 9f else 4f / 3f).clip(shape).background(JoeyTheme.colors.page)) {
         shown?.let { Image(it, contentDescription = stringResource(R.string.picture_preview), contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
         if (label != null) Text(label, style = JoeyTheme.type.small, color = JoeyTheme.colors.text,
             modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).background(JoeyTheme.colors.surface, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
