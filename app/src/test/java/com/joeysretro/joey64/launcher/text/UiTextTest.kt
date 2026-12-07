@@ -29,7 +29,7 @@ class UiTextTest {
     private val KEEP = setOf(
         "Joey64", "ScreenScraper", "No-Intro · libretro", "Project64 · RMG · FZ · libretro", "SDL · RetroArch",
         // Data folder's real folder names (DataFolderStep).
-        "saves · states · screenshots · cheats · backups · bios · settings",
+        "saves · states · screenshots · cheats · backups · bios · settings · boxart · textures",
         // The touch controls' window title: never on screen.
         "Joey64 touch controls",
         // Compose animation labels (tooling only).

@@ -119,7 +119,7 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
             else -> {
                 SetupHeading(stringResource(R.string.datafolder_goes_here))
                 FolderBox(u.place, u.folders, Modifier.padding(top = 16.dp))
-                Text("saves · states · screenshots · cheats · backups · bios · settings", style = JoeyTheme.type.small,
+                Text("saves · states · screenshots · cheats · backups · bios · settings · boxart · textures", style = JoeyTheme.type.small,
                     color = JoeyTheme.colors.textDim, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
                     JoeyButton(stringResource(R.string.datafolder_continue), primary = true, modifier = Modifier.initialFocus(), onClick = onDone)
