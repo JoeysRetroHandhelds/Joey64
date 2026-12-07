@@ -1888,6 +1888,11 @@ void runLoop() {
     // Windows the judging waited because the lower level reached less than the level before: it is still compiling
     // pipelines after the rebuild (a first 2x: reached 1.03x against 4x's 1.74x, then 4.00x once settled).
     int ffJudgeWaits = 0;
+    // ... and windows it waited while the core's pipelines were compiling (a compile running, or one finished since
+    // the last window): with an empty cache the lower level keeps climbing while they finish (Odin 3 Portal 2026-12-07,
+    // ql25c-o3p: 2x reached 1.00, 1.10, 1.21, 1.33x and was judged "no faster" against 4x's 1.30x, then 4x ran with 222
+    // of 889 frames late). Up to 12 (6 s); [ffCompSeen] the counter at the last window.
+    int ffCompileWaits = 0; uint64_t ffCompSeen = 0;
     int ffLate = 0, ffFrames = 0;
     int rewindTick = 0;
     bool rewindStepped = false;
@@ -2062,7 +2067,7 @@ void runLoop() {
             ffNext = std::chrono::steady_clock::now();
             // each fast-forward starts again from the chosen speed (even pacing, below)
             ffWorkEma = 0; ffPace = 0; ffLate = 0; ffFrames = 0; ffShort = 0; ffWinFrames = 0;
-            ffHoldsBefore = 0; ffJudgeStep = false; ffStepsOff = false; ffReachedBefore = 0; ffJudgeWaits = 0;
+            ffHoldsBefore = 0; ffJudgeStep = false; ffStepsOff = false; ffReachedBefore = 0; ffJudgeWaits = 0; ffCompileWaits = 0;
             ffLastWake = ffStepAt = ffLogAt = ffNext;
         }
         if (ff) {
@@ -2097,17 +2102,23 @@ void runLoop() {
                 ffShort = (holds < want * 0.9 || reached < want * 0.9) ? ffShort + 1 : 0;
                 // The last step down, once settled: less than 10% more speed held means the GPU wasn't what held it
                 // back, so it goes back up and stays there for this fast-forward.
-                if (ffJudgeStep && ffShort >= 0 && reached < ffReachedBefore && ffJudgeWaits < 4) {
+                const uint64_t comp = g_rdpCompiling ? g_rdpCompiling() : 0;
+                const bool compiling = g_rdpCompiling && ((comp & 0xffff) != 0 || (comp >> 16) != (ffCompSeen >> 16));
+                ffCompSeen = comp;
+                if (ffJudgeStep && ffShort >= 0 && compiling && ffCompileWaits < 12) {
+                    ffCompileWaits++; ffShort = -1; workEma = 0;
+                    LOGI("fast-forward: %s reached %.2fx while pipelines compile: judged in 0.5 s", g_optionOverrides[kUpscaleKey].c_str(), reached);
+                } else if (ffJudgeStep && ffShort >= 0 && reached < ffReachedBefore && ffJudgeWaits < 4) {
                     ffJudgeWaits++; ffShort = -1; workEma = 0;
                     LOGI("fast-forward: %s reached %.2fx, less than %.2fx before: still settling, judged in 0.5 s", g_optionOverrides[kUpscaleKey].c_str(), reached, ffReachedBefore);
                 } else if (ffJudgeStep && ffShort >= 0) {
-                    ffJudgeStep = false; ffJudgeWaits = 0;
+                    ffJudgeStep = false; ffJudgeWaits = 0; ffCompileWaits = 0;
                     LOGI("fast-forward: step judged: work holds %.2fx -> %.2fx, reached %.2fx -> %.2fx", ffHoldsBefore, holds, ffReachedBefore, reached);
                     // Back up only when neither the work nor the speed reached got 10% better.
                     if (holds < ffHoldsBefore * 1.1 && reached < ffReachedBefore * 1.1) { ffStepUp(); ffStepsOff = true; ffShort = -2; workEma = 0; pace = want; }
                 }
                 if (!ffStepsOff && ffShort >= 2 && ffStepDown()) {
-                    ffHoldsBefore = holds; ffReachedBefore = reached; ffJudgeStep = true;
+                    ffHoldsBefore = holds; ffReachedBefore = reached; ffJudgeStep = true; ffCompileWaits = 0;
                     ffShort = -2; // the renderer rebuilds: give the new level 1 s more before judging it
                     workEma = 0; pace = want; // not 0: this frame's sleep divides by it (review 2026-11-15)
                 }
