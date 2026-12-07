@@ -1847,7 +1847,7 @@ void runLoop() {
         s.frame = frame;
         rbMarkFn(s.np);
         size_t n = core.serialize_size();
-        s.st.resize(n);
+        sizeState(s.st, n);
         g_rbState = true;
         s.ok = n > 0 && core.serialize(s.st.data(), n);
         g_rbState = false;
@@ -2481,7 +2481,7 @@ void runLoop() {
             if (ms < 0) continue;
             auto s0 = clk::now();
             size_t n = core.serialize_size();
-            raState.resize(n);
+            sizeState(raState, n);
             g_raState = true;
             bool saved = n > 0 && core.serialize(raState.data(), n);
             g_raState = false;
@@ -2580,7 +2580,7 @@ void runLoop() {
         if (stateWait > 0 && --stateWait == 0) {
             std::vector<char> s;
             if (FILE* f = fopen(statePath, "rb")) {
-                fseek(f, 0, SEEK_END); s.resize(ftell(f)); fseek(f, 0, SEEK_SET);
+                fseek(f, 0, SEEK_END); sizeState(s, (size_t)ftell(f)); fseek(f, 0, SEEK_SET);
                 s.resize(fread(s.data(), 1, s.size(), f)); fclose(f);
             }
             bool ok = !s.empty() && core.unserialize(s.data(), s.size());
@@ -3884,7 +3884,7 @@ JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data,
     StateRequest req;
     req.save = false;
     jsize n = env->GetArrayLength(data);
-    req.data.resize((size_t)n);
+    sizeState(req.data, (size_t)n);
     env->GetByteArrayRegion(data, 0, n, reinterpret_cast<jbyte*>(req.data.data()));
     if (achv) {
         jsize a = env->GetArrayLength(achv);
