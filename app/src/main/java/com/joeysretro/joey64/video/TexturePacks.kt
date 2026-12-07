@@ -288,7 +288,7 @@ class TexPackStore(private val context: Context) {
         val leftOut = ArrayList<Pair<String, TexFail>>()
         val found = ArrayList<TexPack>()
         val key = uri.toString()
-        var name = if (file) "The file" else "the folder"
+        var name = context.getString(if (file) com.joeysretro.joey64.R.string.texpack_the_file else com.joeysretro.joey64.R.string.texpack_the_folder)
         if (file) {
             var picked: String? = null
             var size = 0L

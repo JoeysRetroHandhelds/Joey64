@@ -37,10 +37,10 @@ class BiosImportTest {
     }
 
     @Test fun rowValue() {
-        assertNull(BiosImport.label(emptyMap()))
-        assertEquals("Japan v1.2", BiosImport.label(mapOf("IPL_USA.n64" to ipl("USA (prototype)"), "IPL_JPN.n64" to ipl("Japan v1.2"))))
-        assertEquals("USA (prototype)", BiosImport.label(mapOf("IPL_USA.n64" to ipl("USA (prototype)"))))
-        assertEquals("Set", BiosImport.label(mapOf("IPL_JPN.n64" to null)))
+        assertNull(BiosImport.label(com.joeysretro.joey64.TestWords, emptyMap()))
+        assertEquals("Japan v1.2", BiosImport.label(com.joeysretro.joey64.TestWords, mapOf("IPL_USA.n64" to ipl("USA (prototype)"), "IPL_JPN.n64" to ipl("Japan v1.2"))))
+        assertEquals("USA (prototype)", BiosImport.label(com.joeysretro.joey64.TestWords, mapOf("IPL_USA.n64" to ipl("USA (prototype)"))))
+        assertEquals("Set", BiosImport.label(com.joeysretro.joey64.TestWords, mapOf("IPL_JPN.n64" to null)))
     }
 
     @Test fun disksAreFoundByName() {

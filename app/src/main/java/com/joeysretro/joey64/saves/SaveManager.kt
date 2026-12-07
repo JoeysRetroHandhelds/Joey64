@@ -130,7 +130,7 @@ class SaveManager(private val context: Context, val saveName: String) {
         fun sizeLabel(words: com.joeysretro.joey64.launcher.text.Words, bytes: Long): String = when {
             bytes < 1024 -> words.get(com.joeysretro.joey64.R.string.saves_page_size_bytes, bytes.toInt())
             bytes < 1024 * 1024 -> words.get(com.joeysretro.joey64.R.string.saves_page_size_kb, ((bytes + 512) / 1024).toInt())
-            else -> words.get(com.joeysretro.joey64.R.string.saves_page_size_mb, String.format(java.util.Locale.US, "%.1f", bytes / (1024.0 * 1024.0)))
+            else -> words.get(com.joeysretro.joey64.R.string.saves_page_size_mb, bytes / (1024.0 * 1024.0))
         }
 
         /** The empty slots in one line: "Slots 3-10 are empty", "Slots 2, 4-10 are empty", "Slot 10 is empty"; null when none are. */

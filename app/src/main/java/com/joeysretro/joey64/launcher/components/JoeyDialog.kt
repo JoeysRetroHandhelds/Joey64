@@ -569,10 +569,11 @@ fun PopupBackButton(modifier: Modifier = Modifier) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     if (!androidx.compose.runtime.remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(ctx) }) return
     val c = JoeyTheme.colors
+    val backWord = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_back)
     Box(modifier.size(30.dp).background(c.chip, androidx.compose.foundation.shape.CircleShape)
         .focusProperties { canFocus = false }
-        .clickable(onClickLabel = "Back") { back() }
-        .semantics { contentDescription = "Back" },
+        .clickable(onClickLabel = backWord) { back() }
+        .semantics { contentDescription = backWord },
         contentAlignment = Alignment.Center) {
         Text("‹", style = JoeyTheme.type.heading, color = c.text)
     }

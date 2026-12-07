@@ -214,10 +214,13 @@ object RaLists {
      * subsets it's the main set's, and the others are counted: "13 of 115 unlocked · 130 points · + 2 sets".
      */
     fun gameLine(words: Words, g: RaGame): String {
-        val line = if (g.mastered) words.get(R.string.ach_line_all, g.achievements, n(g.points))
-            else words.get(R.string.ach_line_some, g.unlocked, g.achievements, n(g.pointsUnlocked))
         val more = g.sets.size - 1
-        return if (more > 0) words.plural(R.plurals.ach_line_more_sets, more, line, more) else line
+        return when {
+            more > 0 && g.mastered -> words.plural(R.plurals.ach_line_all_more_sets, more, g.achievements, n(g.points), more)
+            more > 0 -> words.plural(R.plurals.ach_line_some_more_sets, more, g.unlocked, g.achievements, n(g.pointsUnlocked), more)
+            g.mastered -> words.get(R.string.ach_line_all, g.achievements, n(g.points))
+            else -> words.get(R.string.ach_line_some, g.unlocked, g.achievements, n(g.pointsUnlocked))
+        }
     }
 
     /**
@@ -244,7 +247,7 @@ object RaLists {
 
     /** The games page's header line: "JoeyRetro · 2,184 points", or with a filter "In progress · 5 of 7". */
     fun pageSummary(words: Words, user: String, points: Int?, f: GameFilter, shown: Int, total: Int) =
-        if (f == GameFilter.All) listOfNotNull(user, points?.let { words.get(R.string.ach_points, n(it)) }).joinToString(words.get(R.string.ach_separator))
+        if (f == GameFilter.All) (if (points == null) user else words.get(R.string.ach_user_points, user, n(points)))
         else words.get(R.string.ach_filtered, words.get(f.label), shown, total)
 
     /** "8.4% of players"; null when RetroAchievements gave none. */

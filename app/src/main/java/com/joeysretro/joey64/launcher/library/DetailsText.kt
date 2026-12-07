@@ -51,7 +51,7 @@ object DetailsText {
     fun size(bytes: Long?, w: Words): String {
         if (bytes == null || bytes <= 0) return ""
         val mb = bytes / (1024.0 * 1024.0)
-        return if (mb >= 1) w.get(R.string.game_details_size_mb, Math.round(mb)) else w.get(R.string.game_details_size_mb_small, "%.1f".format(Locale.ROOT, mb))
+        return if (mb >= 1) w.get(R.string.game_details_size_mb, Math.round(mb)) else w.get(R.string.game_details_size_mb_small, mb)
     }
 
 }

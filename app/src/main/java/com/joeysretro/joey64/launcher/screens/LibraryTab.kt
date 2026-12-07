@@ -234,7 +234,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                 library.lookNow(folders.map { it.toUri() })
             }
             SectionLabel(stringResource(R.string.library_tab_section_bios))
-            val biosLabel = biosHave?.let { BiosImport.label(it) }
+            val biosLabel = biosHave?.let { BiosImport.label(words, it) }
             row("bios", stringResource(R.string.library_tab_row_bios_64dd), when { biosLooking -> stringResource(R.string.library_tab_looking); biosLabel != null -> stringResource(R.string.library_tab_bios_have, biosLabel); biosHave == null -> null; else -> stringResource(R.string.library_tab_bios_not_set) }) {
                 if (!biosLooking) biosPicker.launch(null)
             }

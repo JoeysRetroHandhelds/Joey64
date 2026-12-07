@@ -1653,7 +1653,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     private fun lostOf(tree: String): LostFolder {
         val app = getApplication<Application>()
-        val path = try { FolderNames.of(app, tree.toUri()).let { (listOf(it.place) + it.folders).joinToString(" › ") } } catch (e: Exception) { "your ROMs folder" }
+        val path = try { FolderNames.of(app, tree.toUri()).let { (listOf(it.place) + it.folders).joinToString(" › ") } } catch (e: Exception) { app.getString(com.joeysretro.joey64.R.string.problem_lost_your_roms_folder) }
         return LostFolder(tree, path)
     }
 

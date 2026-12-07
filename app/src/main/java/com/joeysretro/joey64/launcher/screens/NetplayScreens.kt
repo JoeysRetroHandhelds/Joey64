@@ -634,7 +634,7 @@ fun NetplayRoomPopups(model: LibraryModel) {
         is PlayTogether.Closed -> JoeyDialog(onDismiss = { PlayTogether.endedSeen() }, hints = listOf(Hint("A", stringResource(R.string.hint_ok))), width = 470.dp) {
             Column {
                 LandAgain()
-                PopupTitle(stringResource(R.string.netplay_closed_title, state.hostName))
+                PopupTitle(stringResource(R.string.netplay_closed_title, state.hostName ?: stringResource(R.string.netplay_the_host_start)))
                 PromptText(androidx.compose.ui.text.AnnotatedString(stringResource(R.string.netplay_closed_text)))
                 com.joeysretro.joey64.launcher.components.JoeyOption(stringResource(R.string.common_ok), Modifier.initialFocus()) { PlayTogether.endedSeen() }
             }

@@ -2742,7 +2742,7 @@
     <!-- %1$d whole MB ("12 MB"). -->
     <string name="game_details_size_mb">%1$d MB</string>
     <!-- %1$s MB with one decimal ("0.5 MB"). -->
-    <string name="game_details_size_mb_small">%1$s MB</string>
+    <string name="game_details_size_mb_small">%1$.1f MB</string>
     <!-- Settings › Library › Regions with every region ticked; else the ticked ones joined by library_regions_separator. -->
     <string name="library_regions_all">All regions</string>
     <string name="library_regions_separator">", "</string>
@@ -3563,16 +3563,21 @@
     <!-- Achievements: header and row lines. Points are written with their digits grouped ("2,184"), so they are %…$s. -->
     <!-- Between the parts of a line. -->
     <string name="ach_separator">" · "</string>
-    <!-- %1$s points. -->
-    <string name="ach_points">%1$s points</string>
+    <!-- The games page's header: %1$s the user's name, %2$s their points. -->
+    <string name="ach_user_points">%1$s · %2$s points</string>
     <!-- %1$d achievements, %2$s points. -->
     <string name="ach_line_all">All %1$d unlocked · %2$s points</string>
     <!-- %1$d unlocked of %2$d, %3$s points. -->
     <string name="ach_line_some">%1$d of %2$d unlocked · %3$s points</string>
-    <!-- %1$s ach_line_*, %2$d the game's other sets. -->
-    <plurals name="ach_line_more_sets">
-        <item quantity="one">%1$s · + %2$d set</item>
-        <item quantity="other">%1$s · + %2$d sets</item>
+    <!-- ach_line_all with the game's other sets: %1$d achievements, %2$s points, %3$d other sets. -->
+    <plurals name="ach_line_all_more_sets">
+        <item quantity="one">All %1$d unlocked · %2$s points · + %3$d set</item>
+        <item quantity="other">All %1$d unlocked · %2$s points · + %3$d sets</item>
+    </plurals>
+    <!-- ach_line_some with the game's other sets: %1$d unlocked of %2$d, %3$s points, %4$d other sets. -->
+    <plurals name="ach_line_some_more_sets">
+        <item quantity="one">%1$d of %2$d unlocked · %3$s points · + %4$d set</item>
+        <item quantity="other">%1$d of %2$d unlocked · %3$s points · + %4$d sets</item>
     </plurals>
     <string name="ach_main_set">Main set</string>
     <!-- A subset with no name: %1$d its place. -->
@@ -3698,7 +3703,7 @@
     <!-- File sizes: "300 bytes", "290 KB", "1.1 MB". -->
     <string name="saves_page_size_bytes">%1$d bytes</string>
     <string name="saves_page_size_kb">%1$d KB</string>
-    <string name="saves_page_size_mb">%1$s MB</string>
+    <string name="saves_page_size_mb">%1$.1f MB</string>
     <!-- %1$s the size, %2$s when (slot_date_*). -->
     <string name="saves_page_size_when">%1$s · %2$s</string>
     <!-- A game with two saves: %1$s which (saves_page_label_*), %2$s the size, %3$s when. -->
@@ -4247,5 +4252,34 @@
     <string name="stats_driver_system">System driver</string>
     <!-- %1$s what the driver says it is ("Mesa 24.1"). -->
     <string name="stats_driver_system_named">System driver %1$s</string>
+
+
+    <!-- Languages batch 8: storage names, row words. -->
+    <!-- A picked folder's storage when it's the device's own. -->
+    <string name="storage_internal">Internal storage</string>
+    <!-- A picked folder's storage when it's a card Android gives no name. -->
+    <string name="storage_sd_card">SD card</string>
+    <!-- Not enough space to save, when the picked folder's storage can't be named. -->
+    <string name="storage_picked_folder">the picked folder\'s storage</string>
+    <!-- ROMs folder can't be reached, when the folder can't be named (bold in problem_lost_text). -->
+    <string name="problem_lost_your_roms_folder">your ROMs folder</string>
+    <!-- TalkBack: a row's yellow dot. -->
+    <string name="row_game_own_setting">This game\'s own setting</string>
+    <!-- TalkBack: a row's padlock. -->
+    <string name="row_locked">Locked</string>
+    <!-- TalkBack: a row's ◀ and ▶ chips. -->
+    <string name="row_less">Less</string>
+    <string name="row_more">More</string>
+    <!-- The tag after an experimental row's name. -->
+    <string name="row_experimental">Experimental</string>
+    <!-- Settings › Library › 64DD BIOS: a BIOS file Joey64 doesn't know is there. -->
+    <string name="library_tab_bios_set">Set</string>
+
+    <!-- TalkBack: the eye after a password field. -->
+    <string name="field_show_password">Show password</string>
+    <string name="field_hide_password">Hide password</string>
+    <!-- Texture packs: what was picked, when Android gives no name (starts a line of the left-out list). -->
+    <string name="texpack_the_file">The file</string>
+    <string name="texpack_the_folder">the folder</string>
 
 </resources>

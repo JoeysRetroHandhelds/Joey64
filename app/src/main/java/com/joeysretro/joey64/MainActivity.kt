@@ -4425,9 +4425,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val place = com.joeysretro.joey64.saves.NoSpace.placeOf(this, tree)
         val free = devFree ?: place.free
         if (free == null || !com.joeysretro.joey64.saves.NoSpace.isFull(free, need)) return false
-        JLog.e(TAG, "not enough space: ${what.name} needs $need bytes, ${place.name} has $free free")
+        JLog.e(TAG, "not enough space: ${what.name} needs $need bytes, ${place.kind} storage has $free free")
         if (!menuOpen) openMenu(force = true)
-        overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.NoSpace(com.joeysretro.joey64.saves.NoSpace.text(com.joeysretro.joey64.launcher.text.ContextWords(this), what, slot, place.name, free, need))
+        overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.NoSpace(com.joeysretro.joey64.saves.NoSpace.text(com.joeysretro.joey64.launcher.text.ContextWords(this), what, slot, place.name, place.kind, free, need))
         return true
     }
 

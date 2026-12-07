@@ -185,7 +185,14 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
     private fun rowName(r: String) = when (r) {
         "Stick" -> words.get(R.string.controls_row_stick); "DeadZone" -> words.get(R.string.controls_row_dead_zone); "Pak" -> words.get(R.string.controls_row_pak)
         in StickFeel.ROWS -> words.get(R.string.game_settings_stick_feel_row, feelLabel(words, r))
-        else -> N64Button.entries.firstOrNull { it.name == r }?.label ?: r
+        else -> N64Button.entries.firstOrNull { it.name == r }?.let { b ->
+            // The D-pad and C directions by their row's own word ("Up"), as before; the letters and Start are the N64's.
+            when (b) {
+                N64Button.DUp, N64Button.CUp -> words.get(R.string.controls_dir_up); N64Button.DDown, N64Button.CDown -> words.get(R.string.controls_dir_down)
+                N64Button.DLeft, N64Button.CLeft -> words.get(R.string.controls_dir_left); N64Button.DRight, N64Button.CRight -> words.get(R.string.controls_dir_right)
+                else -> b.label
+            }
+        } ?: r
     }
 
     private fun rowValue(s: PlayerSetup, r: String) = when (r) {

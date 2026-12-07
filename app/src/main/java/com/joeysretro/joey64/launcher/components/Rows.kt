@@ -114,6 +114,7 @@ fun JoeyRow(
         if (hostView.isInTouchMode) hostView.requestFocusFromTouch()
         if (runCatching { self.requestFocus() }.isSuccess) { seek.label = null; seek.lit = label }
     }
+    val ownSetting = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_game_own_setting)
     val lit = panel != null && seek != null && seek.lit == label
     Row(
         modifier = modifier
@@ -125,7 +126,7 @@ fun JoeyRow(
             // Locked rows stay a focus stop (enabled = true) but ignore the press.
             .pressable(source, onLongClick = if (onLongClick != null) { if (enabled) onLongClick else null } else actions, onClick = tap)
             // TalkBack (code audit 3, M33): a locked row is read as disabled, the yellow dot as the row's state.
-            .semantics { if (!enabled) disabled(); if (dot) stateDescription = "This game's own setting" }
+            .semantics { if (!enabled) disabled(); if (dot) stateDescription = ownSetting }
             .padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = JoeyTheme.spacing.rowPadV),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -148,7 +149,7 @@ fun JoeyRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
-                if (lock) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_lock), contentDescription = "Locked",
+                if (lock) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_lock), contentDescription = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_locked),
                     tint = labelColor, modifier = Modifier.padding(start = 8.dp).size(14.dp))
                 if (experimental) ExperimentalTag()
                 if (dot) Box(Modifier.padding(start = 8.dp).size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
@@ -211,12 +212,13 @@ private fun StepButton(step: Int, rowFocused: Boolean, row: FocusRequester) {
         row.requestFocus()
     }
     val glyph = if (step < 0) "◀" else "▶"
+    val stepWord = androidx.compose.ui.res.stringResource(if (step < 0) com.joeysretro.joey64.R.string.row_less else com.joeysretro.joey64.R.string.row_more)
     Box(
         Modifier
             // The touch area is a little wider than the chip.
             .padding(horizontal = 2.dp)
             .semantics {
-                contentDescription = if (step < 0) "Less" else "More"
+                contentDescription = stepWord
                 role = androidx.compose.ui.semantics.Role.Button
                 onClick { scope.launch { focusRow(); send() }; true }
             }
@@ -436,7 +438,7 @@ fun ThinBar(fraction: Float, modifier: Modifier = Modifier, height: androidx.com
 
 /** The Experimental tag (Joey 2026-11-08, the WIP tag's look): [JoeyRow]'s `experimental`. */
 @Composable
-fun ExperimentalTag() = RowTag("Experimental", JoeyTheme.colors.gold, JoeyTheme.colors.chip)
+fun ExperimentalTag() = RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_experimental), JoeyTheme.colors.gold, JoeyTheme.colors.chip)
 
 /** A small tag after an achievement's name (approved ach3.html): "Missable" orange with a warning sign. */
 @Composable

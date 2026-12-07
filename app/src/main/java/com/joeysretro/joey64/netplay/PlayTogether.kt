@@ -69,7 +69,8 @@ object PlayTogether {
     data class InRoom(val hostName: String, val game: Game, val players: List<Player>, val hostPing: Int?) : State
     /** How a join or a room ended before the game; the library shows it. */
     sealed interface Ended : State
-    data class Closed(val hostName: String) : Ended
+    /** [hostName] null when the host gave none: the popup says "The host". */
+    data class Closed(val hostName: String?) : Ended
     data class Full(val hostName: String?, val again: Target) : Ended
     data class Mismatch(val hostName: String?, val hostGame: Game, val mine: Game) : Ended
     /** [fromCode]: the player typed the room's code (else they picked it from a list). */
@@ -669,12 +670,12 @@ object PlayTogether {
                     }
                 }
                 if (gone && startedAt > 0 && !closed && joinSocket === sock && goWhenRoomOpens(me, target, slot, game, startKey)) gone = false
-                if (gone && joinSocket === sock) { JLog.i(TAG, "${hostName ?: "the host"} closed the room"); _state.value = Closed(hostName ?: "The host") }
+                if (gone && joinSocket === sock) { JLog.i(TAG, "${hostName ?: "the host"} closed the room"); _state.value = Closed(hostName) }
             } catch (e: Exception) {
                 if (joinSocket !== sock) return@launch // left
                 if (startedAt > 0 && !closed && goWhenRoomOpens(me, target, slot, game, startKey)) return@launch
                 JLog.i(TAG, com.joeysretro.joey64.LogMask.addresses("can't reach ${target.ip}:${target.port}: $e"))
-                _state.value = if (game == null) Unreachable(hostName, target.fromCode) else Closed(hostName ?: "The host")
+                _state.value = if (game == null) Unreachable(hostName, target.fromCode) else Closed(hostName)
             } finally {
                 pinger?.cancel()
                 try { sock.close() } catch (e: Exception) { }
