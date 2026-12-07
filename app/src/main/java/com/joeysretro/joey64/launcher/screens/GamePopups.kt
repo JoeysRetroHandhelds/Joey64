@@ -256,7 +256,7 @@ private fun VersionsBody(v: com.joeysretro.joey64.launcher.library.LibraryArrang
             own.takeIf { it.lowercase() != name },
             copy.playSeconds.takeIf { it > 0 }?.let { w.get(R.string.game_options_played, DetailsText.playTime(it, w).replaceFirstChar { c -> c.lowercase() }) },
             states?.takeIf { it > 0 }?.let { w.plural(R.plurals.game_options_save_states, it, it) },
-        ).joinToString(com.joeysretro.joey64.launcher.library.CopyLabels.SEPARATOR).ifEmpty { null }
+        ).joinToString(stringResource(R.string.common_separator)).ifEmpty { null }
         val plays = copy.id == v.plays.id
         JoeyRow(labels.getOrNull(i)?.ifEmpty { null } ?: copy.title, Modifier.initialFocus(plays), detail = detail,
             trailing = if (plays) { _ -> PickerTick() } else null) { onPick(copy) }
@@ -316,7 +316,7 @@ private fun savesLabel(c: LibraryModel.SavesCounts): String {
     val states = if (c.states == 0) stringResource(R.string.game_options_no_save_states)
         else pluralStringResource(R.plurals.game_options_save_states, c.states, c.states)
     return if (c.screenshots == 0) states
-        else states + com.joeysretro.joey64.launcher.library.CopyLabels.SEPARATOR + pluralStringResource(R.plurals.game_options_screenshots, c.screenshots, c.screenshots)
+        else states + stringResource(R.string.common_separator) + pluralStringResource(R.plurals.game_options_screenshots, c.screenshots, c.screenshots)
 }
 
 @Composable

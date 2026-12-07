@@ -322,7 +322,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             val chs = VideoChoices.of(VideoKey.Driver)
             val firstUser = chs.indexOfFirst { it.value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) }
             val rows = chs.mapIndexed { i, it ->
-                val bad = com.joeysretro.joey64.GpuRules.failedLabel(failedDrivers[it.value])
+                val bad = com.joeysretro.joey64.GpuRules.failedText(words, failedDrivers[it.value])
                 val fastest = if (it.value == "auto") speedDetail(words, speedTried) else null
                 val user = i >= firstUser && firstUser >= 0
                 val already = if (user && it.value == drvAlready) words.get(R.string.video_already_added) else null
@@ -344,7 +344,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         choiceKey != null -> VideoChoices.of(choiceKey).let { chs ->
             com.joeysretro.joey64.launcher.components.PanelInfo(title, help, note = if (choiceKey == VideoKey.Resolution) resNote else null,
                 noteAction = sharpLink.takeIf { choiceKey == VideoKey.Resolution }, choices =
-                chs.map { val bad = if (choiceKey == VideoKey.Driver) com.joeysretro.joey64.GpuRules.failedLabel(failedDrivers[it.value]) else null
+                chs.map { val bad = if (choiceKey == VideoKey.Driver) com.joeysretro.joey64.GpuRules.failedText(words, failedDrivers[it.value]) else null
                     val fastest = if (choiceKey == VideoKey.Driver && it.value == "auto") speedDetail(words, speedTried) else null
                     val grey = choiceKey == VideoKey.Resolution && com.joeysretro.joey64.video.ResNote.greyed(it.value, lowRam)
                     com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), if (grey) words.get(com.joeysretro.joey64.video.ResNote.NEEDS_RAM) else bad ?: fastest ?: it.detail(words),
@@ -683,7 +683,7 @@ private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteA
             PopupRows {
             for (ch in choices) {
                 val on = ch.value == current
-                val bad = com.joeysretro.joey64.GpuRules.failedLabel(failed[ch.value])
+                val bad = com.joeysretro.joey64.GpuRules.failedText(words, failed[ch.value])
                 val fastest = if (k == VideoKey.Driver && ch.value == "auto") speedDetail(words, tried) else null
                 val user = k == VideoKey.Driver && ch.value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX)
                 if (user && choices.first { it.value.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) } == ch)

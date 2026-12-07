@@ -141,7 +141,8 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
             battery = bat.first, heatC = bat.second, ramUsedGb = mem?.first, ramTotalGb = mem?.second,
             device = device, driver = driver, renderer = renderer, app = app,
             game = if (StatsLine.Game in lines) game() else emptyList())
-        val sideRows = StatsText.sideRows(s, lines)
+        val words = com.joeysretro.joey64.launcher.text.ContextWords(activity)
+        val sideRows = StatsText.sideRows(words, s, lines)
         val side = when (settings.layout) {
             StatsLayout.Side -> { view.sideScale = 1f; true }
             StatsLayout.Corner -> false
@@ -150,7 +151,7 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
             // window sits 4 dp in), down to Small's. The corner only when the picture fills the width.
             StatsLayout.Auto -> sideBar().let { bar -> if (bar > 0) view.fitSide(sideRows, bar - 6 * dp); bar > 0 }
         }
-        view.set(if (side) sideRows else StatsText.rows(s, lines), bars, count, target, side)
+        view.set(if (side) sideRows else StatsText.rows(words, s, lines), bars, count, target, side)
     }
 
     // ---- readings ---------------------------------------------------------------------------

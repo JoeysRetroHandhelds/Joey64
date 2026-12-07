@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.onscreen
 
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -18,8 +20,11 @@ data class StatsSample(
     val game: List<GameSetting> = emptyList(),
 )
 
-/** One of This game's lines: "Run-ahead" "2". [RESOLUTION]'s is left out where the renderer line already says it. */
-data class GameSetting(val name: String, val value: String) {
+/**
+ * One of This game's lines: "Run-ahead" "2", as shown. [key] says which it is ([RESOLUTION]'s is left out where the
+ * renderer line already says it); it's the name unless the name is worded for the screen.
+ */
+data class GameSetting(val name: String, val value: String, val key: String = name) {
     companion object { const val RESOLUTION = "Resolution" }
 }
 
@@ -32,7 +37,6 @@ data class StatsRow(val text: String, val dim: Boolean = false, val graph: Boole
                     val heading: Boolean = false, val gap: Boolean = false)
 
 object StatsText {
-    private const val DOT = " · "
 
     private fun f0(v: Double) = String.format(Locale.US, "%.0f", v)
 
@@ -42,37 +46,38 @@ object StatsText {
     private fun f1(v: Double) = String.format(Locale.US, "%.1f", v)
 
     /** The overlay's rows for [lines], top to bottom, as the approved Full screen shows them. */
-    fun rows(s: StatsSample, lines: Set<StatsLine>): List<StatsRow> {
+    fun rows(w: Words, s: StatsSample, lines: Set<StatsLine>): List<StatsRow> {
         val out = ArrayList<StatsRow>()
+        val dot = w.get(R.string.common_separator)
         val top = listOfNotNull(
-            if (StatsLine.Fps in lines) "${padded(f0(s.fps), 2)} FPS" else null,
-            if (StatsLine.Vps in lines) "${padded(f0(s.vps), 2)} VPS" else null,
-            if (StatsLine.Speed in lines) "${padded(f0(s.speed), 3)}%" else null)
-        if (top.isNotEmpty()) out += StatsRow(top.joinToString(DOT))
+            if (StatsLine.Fps in lines) w.get(R.string.stats_fps, padded(f0(s.fps), 2)) else null,
+            if (StatsLine.Vps in lines) w.get(R.string.stats_vps, padded(f0(s.vps), 2)) else null,
+            if (StatsLine.Speed in lines) w.get(R.string.stats_percent, padded(f0(s.speed), 3)) else null)
+        if (top.isNotEmpty()) out += StatsRow(top.joinToString(dot))
         if (StatsLine.Graph in lines) {
-            if (s.frameMs != null) out += StatsRow("Frame ${f1(s.frameMs)} ms" + (s.slowestMs?.let { DOT + "slowest " + f1(it) } ?: ""), dim = true)
+            if (s.frameMs != null) out += StatsRow(w.get(R.string.stats_frame_line, f1(s.frameMs)) + (s.slowestMs?.let { dot + w.get(R.string.stats_slowest_part, f1(it)) } ?: ""), dim = true)
             out += StatsRow("", graph = true)
         }
         if (StatsLine.Load in lines) {
-            val l = listOfNotNull(s.cpu?.let { "CPU $it%" }, s.gpu?.let { "GPU $it%" })
-            if (l.isNotEmpty()) out += StatsRow(l.joinToString(DOT))
+            val l = listOfNotNull(s.cpu?.let { w.get(R.string.stats_cpu, it) }, s.gpu?.let { w.get(R.string.stats_gpu, it) })
+            if (l.isNotEmpty()) out += StatsRow(l.joinToString(dot))
         }
         if (StatsLine.Battery in lines) {
-            val l = listOfNotNull(s.battery?.let { "Battery $it%" }, s.heatC?.let { "${it.roundToInt()}°C" })
-            if (l.isNotEmpty()) out += StatsRow(l.joinToString(DOT))
+            val l = listOfNotNull(s.battery?.let { w.get(R.string.stats_battery, it) }, s.heatC?.let { w.get(R.string.stats_heat, it.roundToInt()) })
+            if (l.isNotEmpty()) out += StatsRow(l.joinToString(dot))
         }
         if (StatsLine.Ram in lines && s.ramUsedGb != null && s.ramTotalGb != null)
-            out += StatsRow("RAM ${f1(s.ramUsedGb)} of ${s.ramTotalGb.roundToInt()} GB")
+            out += StatsRow(w.get(R.string.stats_ram, f1(s.ramUsedGb), s.ramTotalGb.roundToInt()))
         // The game's settings fold into one line here (mockup 2 screen 3): "Widescreen 16:9 · Run-ahead 2".
         if (StatsLine.Game in lines) {
-            val g = s.game.filter { !(it.name == GameSetting.RESOLUTION && StatsLine.Renderer in lines && s.renderer.isNotEmpty()) }
-            if (g.isNotEmpty()) out += StatsRow(g.joinToString(DOT) { "${it.name} ${it.value}" })
+            val g = s.game.filter { !(it.key == GameSetting.RESOLUTION && StatsLine.Renderer in lines && s.renderer.isNotEmpty()) }
+            if (g.isNotEmpty()) out += StatsRow(g.joinToString(dot) { w.get(R.string.stats_game_setting, it.name, it.value) })
         }
         if (StatsLine.Device in lines && s.device.isNotEmpty()) out += StatsRow(s.device, dim = true)
         val run = listOfNotNull(
             s.driver.takeIf { StatsLine.Driver in lines && it.isNotEmpty() },
             s.renderer.takeIf { StatsLine.Renderer in lines && it.isNotEmpty() })
-        if (run.isNotEmpty()) out += StatsRow(run.joinToString(DOT), dim = true)
+        if (run.isNotEmpty()) out += StatsRow(run.joinToString(dot), dim = true)
         if (StatsLine.Driver in lines && s.app.isNotEmpty()) out += StatsRow(s.app, dim = true)
         return out
     }
@@ -81,31 +86,36 @@ object StatsText {
      * Down the side (approved stats mockup 2, screen 1): one stat a line, name left and number right; the graph;
      * THIS GAME; then device, driver and renderer one a line, dimmer, without the build in brackets.
      */
-    fun sideRows(s: StatsSample, lines: Set<StatsLine>): List<StatsRow> {
+    fun sideRows(w: Words, s: StatsSample, lines: Set<StatsLine>): List<StatsRow> {
         val out = ArrayList<StatsRow>()
         fun r(name: String, value: String) { out += StatsRow(name, value = value) }
-        if (StatsLine.Fps in lines) r("FPS", f0(s.fps))
-        if (StatsLine.Vps in lines) r("VPS", f0(s.vps))
-        if (StatsLine.Speed in lines) r("Speed", "${f0(s.speed)}%")
+        fun pc(v: Any) = w.get(R.string.stats_percent, v)
+        if (StatsLine.Fps in lines) r(w.get(R.string.stats_name_fps), f0(s.fps))
+        if (StatsLine.Vps in lines) r(w.get(R.string.stats_name_vps), f0(s.vps))
+        if (StatsLine.Speed in lines) r(w.get(R.string.stats_name_speed), pc(f0(s.speed)))
         if (StatsLine.Graph in lines) {
-            s.frameMs?.let { r("Frame", "${f1(it)} ms") }
-            s.slowestMs?.let { r("Slowest", f1(it)) }
+            s.frameMs?.let { r(w.get(R.string.stats_name_frame), w.get(R.string.stats_ms, f1(it))) }
+            s.slowestMs?.let { r(w.get(R.string.stats_name_slowest), f1(it)) }
             out += StatsRow("", graph = true)
         }
-        if (StatsLine.Load in lines) { s.cpu?.let { r("CPU", "$it%") }; s.gpu?.let { r("GPU", "$it%") } }
-        if (StatsLine.Battery in lines) { s.battery?.let { r("Battery", "$it%") }; s.heatC?.let { r("Heat", "${it.roundToInt()}°C") } }
-        if (StatsLine.Ram in lines && s.ramUsedGb != null && s.ramTotalGb != null) r("RAM", "${f1(s.ramUsedGb)}/${s.ramTotalGb.roundToInt()} GB")
+        if (StatsLine.Load in lines) { s.cpu?.let { r(w.get(R.string.stats_name_cpu), pc(it)) }; s.gpu?.let { r(w.get(R.string.stats_name_gpu), pc(it)) } }
+        if (StatsLine.Battery in lines) {
+            s.battery?.let { r(w.get(R.string.stats_name_battery), pc(it)) }; s.heatC?.let { r(w.get(R.string.stats_name_heat), w.get(R.string.stats_heat, it.roundToInt())) }
+        }
+        if (StatsLine.Ram in lines && s.ramUsedGb != null && s.ramTotalGb != null)
+            r(w.get(R.string.stats_name_ram), w.get(R.string.stats_ram_side, f1(s.ramUsedGb), s.ramTotalGb.roundToInt()))
         val game = if (StatsLine.Game in lines) s.game else emptyList()
         if (game.isNotEmpty()) {
-            out += StatsRow("", gap = true); out += StatsRow("THIS GAME", heading = true)
+            out += StatsRow("", gap = true); out += StatsRow(w.get(R.string.stats_this_game), heading = true)
             for (g in game) r(g.name, g.value)
         }
         val quiet = ArrayList<String>()
-        if (StatsLine.Device in lines) quiet += s.device.split(DOT).filter { it.isNotEmpty() }
+        // The device line is put together with " · " in English (MainActivity's device name, chip and GPU: names).
+        if (StatsLine.Device in lines) quiet += s.device.split(" · ").filter { it.isNotEmpty() }
         if (StatsLine.Driver in lines && s.driver.isNotEmpty()) quiet += s.driver
         if (StatsLine.Renderer in lines && s.renderer.isNotEmpty())
             // "parallel-RDP 2x": the 2x is THIS GAME's Resolution line when that shows.
-            quiet += if (game.any { it.name == GameSetting.RESOLUTION }) s.renderer.replace(Regex(" \\d+x$"), "") else s.renderer
+            quiet += if (game.any { it.key == GameSetting.RESOLUTION }) s.renderer.replace(Regex(" \\d+x$"), "") else s.renderer
         if (StatsLine.Driver in lines && s.app.isNotEmpty()) quiet += s.app.substringBefore(" (")
         if (quiet.isNotEmpty()) {
             if (out.isNotEmpty()) out += StatsRow("", gap = true)

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import androidx.compose.ui.res.stringResource
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,7 +80,7 @@ object LibraryLetters {
         var from = 0
         if (favouritesFirst) {
             val n = list.indexOfFirst { !it.favourite }
-            if (n > 0) { entries += RailEntry("Favourites", RailIcon.Star, start = 0, lineAfter = true); from = n }
+            if (n > 0) { entries += RailEntry("", RailIcon.Star, start = 0, lineAfter = true, word = com.joeysretro.joey64.R.string.letters_favourites); from = n }
         }
         val rest = list.subList(from, list.size)
         fun letters(off: Int) {
@@ -88,22 +89,22 @@ object LibraryLetters {
                 entries += RailEntry(l.toString(), start = i?.let { it + from } ?: -1)
             }
         }
-        fun played(icon: RailIcon, name: String, isPlayed: (LibraryGame) -> Boolean) {
+        fun played(icon: RailIcon, isPlayed: (LibraryGame) -> Boolean) {
             val n = rest.indexOfFirst { !isPlayed(it) }.let { if (it < 0) rest.size else it }
-            if (n > 0) entries += RailEntry(name, icon, start = from, lineAfter = true)
+            if (n > 0) entries += RailEntry("", icon, start = from, lineAfter = true, word = com.joeysretro.joey64.R.string.letters_played)
             letters(from + n)
         }
         when (by) {
             SortBy.Name -> letters(from)
-            SortBy.RecentlyPlayed -> played(RailIcon.Clock, "Played") { it.lastPlayedAt != null }
-            SortBy.MostPlayed -> played(RailIcon.Hourglass, "Played") { it.playSeconds > 0 }
+            SortBy.RecentlyPlayed -> played(RailIcon.Clock) { it.lastPlayedAt != null }
+            SortBy.MostPlayed -> played(RailIcon.Hourglass) { it.playSeconds > 0 }
             SortBy.RecentlyAdded -> {
                 val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().withDayOfMonth(1)
                 val firstMonth = today.minusMonths(11)
                 val month = DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
                 val seen = HashSet<String>()
                 rest.forEachIndexed { i, g ->
-                    val e = if (g.addedAt <= 0) RailEntry("Older") else {
+                    val e = if (g.addedAt <= 0) RailEntry("", word = com.joeysretro.joey64.R.string.letters_older) else {
                         val d = Instant.ofEpochMilli(g.addedAt).atZone(zone).toLocalDate()
                         if (!d.isBefore(firstMonth)) RailEntry(d.format(month).take(3), sub = d.year.toString())
                         else RailEntry(d.year.toString())
@@ -123,9 +124,15 @@ private val RAIL_INSET = 10.dp
 enum class RailIcon { Star, Clock, Hourglass }
 
 /** One place on the rail: a letter, month or year ([sub]: the month's year), or an [icon]; [start] is -1 when it has no games. */
-data class RailEntry(val label: String, val icon: RailIcon? = null, val sub: String? = null, val start: Int = -1, val lineAfter: Boolean = false) {
+data class RailEntry(val label: String, val icon: RailIcon? = null, val sub: String? = null, val start: Int = -1, val lineAfter: Boolean = false,
+                     /** A word entry (Favourites, Played, Older): its string, shown in place of [label]. */
+                     @androidx.annotation.StringRes val word: Int? = null) {
     val present: Boolean get() = start >= 0
 }
+
+/** What [e] shows (and TalkBack says for an icon). */
+@Composable
+private fun railText(e: RailEntry): String = e.word?.let { stringResource(it) } ?: e.label
 
 /** A rail's entries in list order; [months] rails list only the entries with games, from the top. */
 data class RailPlan(val entries: List<RailEntry>, val months: Boolean) {
@@ -231,12 +238,13 @@ internal fun LetterRail(plan: RailPlan, current: Int, centres: SnapshotStateMap<
         entries.forEachIndexed { k, e ->
             val on = k == lit
             val colour = when { on -> c.navy; e.present -> c.textSecondary; else -> c.textFaint }
-            Box(Modifier.width(if (e.label.length > 1 && e.icon == null) cell * 24f / 17f else cell).height(cell)
+            val text = railText(e)
+            Box(Modifier.width(if (text.length > 1 && e.icon == null) cell * 24f / 17f else cell).height(cell)
                 .onPlaced { p -> val y = p.positionInParent().y + p.size.height / 2f; if (centres[k] != y) centres[k] = y }
                 .then(if (on) Modifier.background(c.accent, RoundedCornerShape(5.dp * scale)) else Modifier),
                 contentAlignment = Alignment.Center) {
-                if (e.icon != null) Icon(painterResource(e.icon.drawable()), contentDescription = e.label, tint = colour, modifier = Modifier.size(cell * 0.8f))
-                else Text(e.label, style = JoeyTheme.type.railLetter, maxLines = 1, softWrap = false,
+                if (e.icon != null) Icon(painterResource(e.icon.drawable()), contentDescription = text, tint = colour, modifier = Modifier.size(cell * 0.8f))
+                else Text(text, style = JoeyTheme.type.railLetter, maxLines = 1, softWrap = false,
                     modifier = Modifier.wrapContentSize(unbounded = true).graphicsLayer { scaleX = scale; scaleY = scale }, color = colour)
             }
             if (e.lineAfter) Box(Modifier.height(7.dp), contentAlignment = Alignment.Center) {
@@ -256,14 +264,15 @@ internal fun BigLetter(entry: RailEntry, centreY: Float, modifier: Modifier = Mo
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
     val y = with(LocalDensity.current) { (centreY.toDp() + RAIL_INSET - 36.dp).coerceIn(8.dp, (maxHeight - 72.dp - 16.dp).coerceAtLeast(8.dp)) }
     Box(Modifier.offset(y = y).size(72.dp).background(c.accent, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+        val text = railText(entry)
         when {
-            entry.icon != null -> Icon(painterResource(entry.icon.drawable()), contentDescription = entry.label, tint = c.navy, modifier = Modifier.size(40.dp))
+            entry.icon != null -> Icon(painterResource(entry.icon.drawable()), contentDescription = text, tint = c.navy, modifier = Modifier.size(40.dp))
             entry.sub != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(entry.label, style = JoeyTheme.type.bigMonth, color = c.navy, maxLines = 1)
+                Text(text, style = JoeyTheme.type.bigMonth, color = c.navy, maxLines = 1)
                 Text(entry.sub, style = JoeyTheme.type.bigYear, color = c.navy, maxLines = 1)
             }
-            entry.label.length > 1 -> Text(entry.label, style = JoeyTheme.type.bigMonth, color = c.navy, maxLines = 1)
-            else -> Text(entry.label, style = JoeyTheme.type.bigLetter, color = c.navy)
+            text.length > 1 -> Text(text, style = JoeyTheme.type.bigMonth, color = c.navy, maxLines = 1)
+            else -> Text(text, style = JoeyTheme.type.bigLetter, color = c.navy)
         }
     }
     }

@@ -130,8 +130,16 @@ object GpuRules {
     fun withFailedPick(pref: String?, install: String, id: String, why: String): String =
         (failedPicks(pref, install) + (id to why)).entries.joinToString(",", prefix = "$install|") { "${it.key}:${it.value}" }
 
-    /** The pop-up's and the picker's words for [why]. */
+    /** [why] in English, for the log lines. */
     fun failedLabel(why: String?): String? = when (why) { LOAD -> "Didn't load"; PRDP -> "Can't run parallel-RDP"; CPU -> "Needs a newer CPU"; OS -> "Needs a newer Android"; else -> null }
+
+    /** The picker's words for [why] (Settings › Video › GPU driver). */
+    @androidx.annotation.StringRes
+    fun failedRes(why: String?): Int? = when (why) {
+        LOAD -> R.string.driver_failed_load; PRDP -> R.string.driver_failed_prdp; CPU -> R.string.driver_failed_cpu; OS -> R.string.driver_failed_os; else -> null
+    }
+
+    fun failedText(words: com.joeysretro.joey64.launcher.text.Words, why: String?): String? = failedRes(why)?.let { words.get(it) }
 
     /** Whether [d] can run on this CPU: [lse] is the CPU's LSE atomics ([CpuFeatures.lse]). */
     fun runsOnCpu(d: Driver, lse: Boolean): Boolean = !d.needsLse || lse

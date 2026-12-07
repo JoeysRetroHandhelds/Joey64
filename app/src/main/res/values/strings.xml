@@ -4124,4 +4124,128 @@
     <string name="voice_play_without">Play without voice</string>
     <string name="voice_downloading">Downloading the %1$s speech model. The game starts when it\'s done.</string>
 
+
+    <!-- Settings › Video › GPU driver: why a picked driver isn't used (GpuRules.failedRes). -->
+    <string name="driver_failed_load">Didn\'t load</string>
+    <string name="driver_failed_prdp">Can\'t run parallel-RDP</string>
+    <string name="driver_failed_cpu">Needs a newer CPU</string>
+    <string name="driver_failed_os">Needs a newer Android</string>
+
+    <!-- Cheats (CheatsScreen.kt, cheats/Cheats.kt). -->
+    <string name="cheats_title">Cheats</string>
+    <string name="cheats_still_reading">Joey64 is still reading this game. Its cheats come once it has.</string>
+    <string name="cheats_none_yet">No cheats for this game yet</string>
+    <string name="cheats_go_online">Go online to get this game\'s cheats.</string>
+    <string name="cheats_downloads_off">Downloading cheats is off in Settings › Library.</string>
+    <string name="cheats_hint_add_code">Add code</string>
+    <string name="cheats_hint_press">Press</string>
+    <string name="cheats_hint_turn_on">Turn on</string>
+    <string name="cheats_hint_turn_off">Turn off</string>
+    <string name="cheats_hint_choose">Choose</string>
+    <string name="cheats_hardcore">Hardcore</string>
+    <!-- How many cheats are on. -->
+    <string name="cheats_count_on">%1$d on</string>
+    <string name="cheats_hardcore_line">Cheats can\'t be used while RetroAchievements Hardcore is on.</string>
+    <string name="cheats_press_gs">Press GameShark button</string>
+    <!-- A folder's count, with the arrow into it. -->
+    <plurals name="cheats_folder_count">
+        <item quantity="one">%1$d cheat  ›</item>
+        <item quantity="other">%1$d cheats  ›</item>
+    </plurals>
+    <string name="cheats_getting">Getting cheats…</string>
+    <string name="cheats_gs_help">Resumes the game with the GameShark button held for a second, for codes that say to press it.</string>
+    <!-- %1$s the hotkey ("Select + L3"). -->
+    <string name="cheats_gs_help_keys">Resumes the game with the GameShark button held for a second, for codes that say to press it. In game, hold %1$s.</string>
+    <!-- TalkBack: the tick on the choice in use. -->
+    <string name="cheats_chosen">Chosen</string>
+    <string name="cheats_error_no_name">Give it a name.</string>
+    <!-- %1$s the name. -->
+    <string name="cheats_error_taken">There\'s already one called %1$s.</string>
+    <string name="cheats_error_codes">Codes look like 8018ED10 0001, one per line.</string>
+    <string name="cheats_add_code">Add code</string>
+    <string name="cheats_edit_code">Edit code</string>
+    <string name="cheats_name">Name</string>
+    <string name="cheats_code_label">Code (GameShark)</string>
+    <string name="cheats_save">Save</string>
+    <string name="cheats_edit">Edit</string>
+    <string name="cheats_delete">Delete</string>
+    <!-- The grey line under a cheat. -->
+    <string name="cheats_note_gs">Needs the GameShark button</string>
+    <!-- %1$s the list's note (English, from the cheat list). -->
+    <string name="cheats_note_gs_with">Needs the GameShark button: %1$s</string>
+    <string name="cheats_note_boot">Takes effect after a reset</string>
+
+
+    <!-- The library rail's word entries (LetterRail.kt): TalkBack's names for the star and the clock / hourglass, and the
+         entry for games added before Joey64 kept the date. -->
+    <string name="letters_favourites">Favourites</string>
+    <string name="letters_played">Played</string>
+    <string name="letters_older">Older</string>
+
+    <!-- The line under look-alike copies (CopyLabels.kt), when it comes from the header (the name's own tags stay as named). -->
+    <string name="copy_region_japan_usa">Japan, USA</string>
+    <!-- A "[b]" tag in the file name. -->
+    <string name="copy_bad_dump">Bad dump</string>
+
+    <!-- The note at the bottom of the library (LibraryModel). -->
+    <string name="library_note_library">Library</string>
+    <!-- %1$s the game. -->
+    <string name="library_note_back">%1$s is back in the library</string>
+    <string name="library_note_save_state">Save state</string>
+    <string name="library_note_state_thanks">Thanks! The save state is on its way.</string>
+    <!-- Settings › Library › Look now's result. -->
+    <string name="library_look_up_to_date">Up to date</string>
+    <plurals name="library_look_new">
+        <item quantity="one">%1$d new game</item>
+        <item quantity="other">%1$d new games</item>
+    </plurals>
+    <plurals name="library_look_gone">
+        <item quantity="one">%1$d game gone</item>
+        <item quantity="other">%1$d games gone</item>
+    </plurals>
+
+    <!-- The stats overlay (StatsText.kt). FPS, VPS, CPU, GPU and RAM are the usual short names. -->
+    <string name="stats_fps">%1$s FPS</string>
+    <string name="stats_vps">%1$s VPS</string>
+    <string name="stats_percent">%1$s%%</string>
+    <!-- %1$s ms. -->
+    <string name="stats_frame_line">Frame %1$s ms</string>
+    <string name="stats_slowest_part">slowest %1$s</string>
+    <string name="stats_cpu">CPU %1$d%%</string>
+    <string name="stats_gpu">GPU %1$d%%</string>
+    <string name="stats_battery">Battery %1$d%%</string>
+    <string name="stats_heat">%1$d°C</string>
+    <!-- %1$s GB used, %2$d GB in all. -->
+    <string name="stats_ram">RAM %1$s of %2$d GB</string>
+    <string name="stats_ram_side">%1$s/%2$d GB</string>
+    <string name="stats_ms">%1$s ms</string>
+    <!-- Down the side: each line's name. -->
+    <string name="stats_name_fps">FPS</string>
+    <string name="stats_name_vps">VPS</string>
+    <string name="stats_name_speed">Speed</string>
+    <string name="stats_name_frame">Frame</string>
+    <string name="stats_name_slowest">Slowest</string>
+    <string name="stats_name_cpu">CPU</string>
+    <string name="stats_name_gpu">GPU</string>
+    <string name="stats_name_battery">Battery</string>
+    <string name="stats_name_heat">Heat</string>
+    <string name="stats_name_ram">RAM</string>
+    <string name="stats_this_game">THIS GAME</string>
+    <!-- In the corner, a game setting: %1$s its name, %2$s its value ("Run-ahead 2"). -->
+    <string name="stats_game_setting">%1$s %2$s</string>
+    <string name="stats_game_resolution">Resolution</string>
+    <string name="stats_game_run_ahead">Run-ahead</string>
+    <string name="stats_game_frame_skip">Frame skip</string>
+    <string name="stats_game_when_behind">when behind</string>
+    <string name="stats_game_every_other">every other frame</string>
+    <string name="stats_game_widescreen">Widescreen</string>
+    <string name="stats_game_60fps">60 fps</string>
+    <string name="stats_game_shader">Shader</string>
+    <string name="stats_game_overclock">Overclock</string>
+    <!-- The driver line: %1$s the driver's name and version. -->
+    <string name="stats_driver_yours">Your driver %1$s</string>
+    <string name="stats_driver_system">System driver</string>
+    <!-- %1$s what the driver says it is ("Mesa 24.1"). -->
+    <string name="stats_driver_system_named">System driver %1$s</string>
+
 </resources>

@@ -212,7 +212,10 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /** Each copy's line in its game's Versions and the hint row: "USA", "USA · Rev 2", "Europe · GameCube". */
     fun versionLabels(v: LibraryArrange.Versions): List<String> =
-        com.joeysretro.joey64.launcher.library.CopyLabels.lines(v.copies.map { it.title to it.region })
+        com.joeysretro.joey64.launcher.library.CopyLabels.lines(words(), v.copies.map { it.title to it.region })
+
+    /** UI words from the resources, read each time (they follow the locale). */
+    private fun words() = com.joeysretro.joey64.launcher.text.ContextWords(getApplication<Application>())
 
     /** The library grid's focused tile, for the hint row's line (approved mockup 2A); null while focus is elsewhere. */
     val focusedTile = MutableStateFlow<Long?>(null)
@@ -238,7 +241,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             listOfNotNull(label.takeIf { l -> l.isNotEmpty() }?.let { l -> w.get(com.joeysretro.joey64.R.string.library_tile_plays, l) },
                 w.plural(com.joeysretro.joey64.R.plurals.library_tile_versions, it.copies.size, it.copies.size))
         }.orEmpty()
-        (listOfNotNull(extras) + versions).takeIf { it.isNotEmpty() }?.joinToString(com.joeysretro.joey64.launcher.library.CopyLabels.SEPARATOR)
+        (listOfNotNull(extras) + versions).takeIf { it.isNotEmpty() }?.joinToString(words().get(com.joeysretro.joey64.R.string.common_separator))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** [game]'s part of [tileEnd]: the kept index says which it has, its kept lists whether they're only WIP. */
@@ -264,7 +267,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val fps = if ("60fps" in ex) wip(w.get(com.joeysretro.joey64.R.string.library_tile_fps), x?.fps) else null
         val fpsFirst = view == com.joeysretro.joey64.launcher.library.LibraryView.Filter(com.joeysretro.joey64.launcher.library.AutoFilter.HasFps)
         return (if (fpsFirst) listOfNotNull(fps, ws) else listOfNotNull(ws, fps))
-            .joinToString(com.joeysretro.joey64.launcher.library.CopyLabels.SEPARATOR).takeIf { it.isNotEmpty() }
+            .joinToString(w.get(com.joeysretro.joey64.R.string.common_separator)).takeIf { it.isNotEmpty() }
     }
 
     /** Versions › Select: [copy] is what its game's tile plays from now on (until another copy is played or picked). */
@@ -296,7 +299,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             _all.value = games
             JLog.i(TAG, "${game.title} ${if (hide) "hidden" else "shown again"}")
             if (!hide) {
-                _libraryNote.value = LibraryNote("Library", "${game.title} is back in the library")
+                _libraryNote.value = words().let { w -> LibraryNote(w.get(com.joeysretro.joey64.R.string.library_note_library), w.get(com.joeysretro.joey64.R.string.library_note_back, game.title)) }
                 if (_view.value == com.joeysretro.joey64.launcher.library.LibraryView.Hidden && _all.value.orEmpty().none { it.hiddenAt != null }) {
                     show(com.joeysretro.joey64.launcher.library.LibraryView.All)
                     libraryFocus = game.id
@@ -718,7 +721,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             com.joeysretro.joey64.staterequest.StateRequests.answer(app, ask, answer, saveName)
             if (answer == com.joeysretro.joey64.staterequest.StateRequests.Answer.Yes) {
                 // "Thanks! The save state is on its way." at the bottom for 3 s (approved mockup 2026-11-12, screen 6).
-                _libraryNote.value = LibraryNote("Save state", "Thanks! The save state is on its way.")
+                _libraryNote.value = words().let { w -> LibraryNote(w.get(com.joeysretro.joey64.R.string.library_note_save_state), w.get(com.joeysretro.joey64.R.string.library_note_state_thanks)) }
                 com.joeysretro.joey64.staterequest.StateUpload.maybeSend(app)
             }
         }
@@ -917,10 +920,11 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         viewModelScope.launch {
             job.join()
             val n = (_all.value?.size ?: 0) - (before ?: 0)
+            val w = words()
             _lookResult.value = when {
-                before == null || n == 0 -> "Up to date"
-                n > 0 -> if (n == 1) "1 new game" else "$n new games"
-                else -> if (n == -1) "1 game gone" else "${-n} games gone"
+                before == null || n == 0 -> w.get(com.joeysretro.joey64.R.string.library_look_up_to_date)
+                n > 0 -> w.plural(com.joeysretro.joey64.R.plurals.library_look_new, n, n)
+                else -> w.plural(com.joeysretro.joey64.R.plurals.library_look_gone, -n, -n)
             }
         }
     }

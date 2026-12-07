@@ -279,6 +279,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val onScreenStore by lazy { com.joeysretro.joey64.onscreen.OnScreenStore(this) }
     private var onScreen = com.joeysretro.joey64.onscreen.OnScreen()
     private var statsDriver = ""
+    /** [statsDriver] as the stats overlay says it (the reports keep the English). */
+    private var statsDriverShown = ""
     private var statsRenderer = ""
 
     // Android batches joystick moves (sticks, hat D-pads, analog triggers) to the next frame:
@@ -324,7 +326,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (stats != null || destroyed) return
         stats = StatsOverlay(this, windowManager).also {
             it.device = statsDevice()
-            it.driver = statsDriver
+            it.driver = statsDriverShown
             it.renderer = statsRenderer
             it.game = ::statsGame
             it.sideBar = ::statsSideBar
@@ -339,28 +341,29 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun statsGame(): List<com.joeysretro.joey64.onscreen.GameSetting> {
         val out = ArrayList<com.joeysretro.joey64.onscreen.GameSetting>()
-        fun add(name: String, value: String) { out += com.joeysretro.joey64.onscreen.GameSetting(name, value) }
+        val w = com.joeysretro.joey64.launcher.text.ContextWords(this)
+        fun add(name: Int, value: String) { out += com.joeysretro.joey64.onscreen.GameSetting(w.get(name), value, key = w.get(name)) }
         val inRoom = android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null
         val res = if (inRoom) 1 else if (parallel) playUpscale?.removeSuffix("x")?.toIntOrNull() ?: 1
             else video.int(com.joeysretro.joey64.video.VideoKey.Resolution)
-        if (res > 1) add(com.joeysretro.joey64.onscreen.GameSetting.RESOLUTION, "${res}x")
+        if (res > 1) out += com.joeysretro.joey64.onscreen.GameSetting(w.get(R.string.stats_game_resolution), "${res}x", key = com.joeysretro.joey64.onscreen.GameSetting.RESOLUTION)
         // Run-ahead: Settings › Emulation's, or --es env N64_RUNAHEAD (libretro_host.cpp: 1-4, off in a netplay room).
         val ahead = android.system.Os.getenv("N64_RUNAHEAD")?.toIntOrNull()?.coerceIn(0, 4) ?: 0
-        if (ahead > 0 && !inRoom) add("Run-ahead", "$ahead")
+        if (ahead > 0 && !inRoom) add(R.string.stats_game_run_ahead, "$ahead")
         // Frame skip: Settings › Emulation's, or --es env N64_FRAMESKIP (the core's parallel-RDP: 1 every other, 2 when
         // behind; the host drops it in a netplay room).
         if (parallel && !inRoom) when (android.system.Os.getenv("N64_FRAMESKIP")) {
-            "2" -> add("Frame skip", "when behind"); "1" -> add("Frame skip", "every other frame") }
-        extrasOn.shape?.let { (w, h) -> add("Widescreen", "$w:$h") }
-        if (extrasOn.fps) add("60 fps", "On")
+            "2" -> add(R.string.stats_game_frame_skip, w.get(R.string.stats_game_when_behind)); "1" -> add(R.string.stats_game_frame_skip, w.get(R.string.stats_game_every_other)) }
+        extrasOn.shape?.let { (sw, sh) -> add(R.string.stats_game_widescreen, "$sw:$sh") }
+        if (extrasOn.fps) add(R.string.stats_game_60fps, w.get(R.string.common_on))
         val shader = playShader ?: video[com.joeysretro.joey64.video.VideoKey.Shader]
-        if (shaderOff) add("Shader", "Off")
+        if (shaderOff) add(R.string.stats_game_shader, w.get(R.string.common_off))
         else if (shader != com.joeysretro.joey64.video.VideoKey.Shader.default)
-            add("Shader", if (com.joeysretro.joey64.video.Slang.isSlang(shader)) com.joeysretro.joey64.video.Slang.name(shader)
-                else com.joeysretro.joey64.video.Picture.valueLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), shader))
+            add(R.string.stats_game_shader, if (com.joeysretro.joey64.video.Slang.isSlang(shader)) com.joeysretro.joey64.video.Slang.name(shader)
+                else com.joeysretro.joey64.video.Picture.valueLabel(w, shader))
         val oc = emuAtStart[com.joeysretro.joey64.emulation.EmuKey.Overclock]
         if (oc != com.joeysretro.joey64.emulation.EmuKey.Overclock.default && !overclockSetAside)
-            add("Overclock", com.joeysretro.joey64.emulation.EmuChoices.overclock.firstOrNull { it.value == oc }?.label(com.joeysretro.joey64.launcher.text.ContextWords(this)) ?: oc)
+            add(R.string.stats_game_overclock, com.joeysretro.joey64.emulation.EmuChoices.overclock.firstOrNull { it.value == oc }?.label(w) ?: oc)
         return out
     }
 
@@ -835,6 +838,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         customDriverInUse = custom != null
         statsDriver = if (userDriver != null && custom != null) "Your driver ${userDriver.name} ${userDriver.version}".trim().take(96)
             else statsDriverName(lib?.takeIf { custom != null }, dev != null, gpu?.driver.orEmpty())
+        statsDriverShown = com.joeysretro.joey64.launcher.text.ContextWords(this).let { w ->
+            val sysName = gpu?.driver.orEmpty().substringAfter(", ", "").takeIf { it.isNotEmpty() && it.length <= 24 }
+            when {
+                userDriver != null && custom != null -> w.get(R.string.stats_driver_yours, "${userDriver.name} ${userDriver.version}".trim()).take(96)
+                lib == null || custom == null -> if (sysName != null) w.get(R.string.stats_driver_system_named, sysName) else w.get(R.string.stats_driver_system)
+                else -> statsDriver   // a bundled driver's release name, or a dev driver's file
+            }
+        }
         driverIdNow = when { custom == null -> "system"; dev != null -> "custom"; userDriver != null -> "user"; else -> stepDriver.id }
         userDriverNow = userDriver?.takeIf { custom != null }
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (e: Exception) { null }

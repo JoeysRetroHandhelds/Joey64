@@ -323,8 +323,8 @@ class GpuRulesTest {
         val gone = setOf("faux123", "r2", "apex", "purple", "duo", "k11")
         assertTrue(GpuRules.Driver.entries.none { it.id in gone })
         assertTrue(GpuRules.Driver.byId("faux123") == null)
-        assertEquals("Needs a newer CPU", GpuRules.failedLabel(GpuRules.CPU))
-        assertEquals("Needs a newer Android", GpuRules.failedLabel(GpuRules.OS))
+        assertEquals("Needs a newer CPU", GpuRules.failedText(TestWords, GpuRules.CPU))
+        assertEquals("Needs a newer Android", GpuRules.failedText(TestWords, GpuRules.OS))
         // PanVK (minSdk 35) on Android 13 / 14 / 15, the names its notes show
         assertEquals(false, GpuRules.runsOnOs(GpuRules.Driver.PANVK, 33))
         assertEquals(false, GpuRules.runsOnOs(GpuRules.Driver.PANVK, 34))
@@ -378,8 +378,10 @@ class GpuRulesTest {
         val u = GpuRules.withFailedPick(p2, "1", "user:abc123", GpuRules.LOAD)          // a user driver's id has a ':'
         assertEquals(mapOf("k11" to "load", "apex" to "prdp", "user:abc123" to "load"), GpuRules.failedPicks(u, "1"))
         assertEquals("load", GpuRules.failedPicks(GpuRules.withFailedPick(u, "1", "k11", GpuRules.PRDP), "1")["user:abc123"])
-        assertEquals("Didn't load", GpuRules.failedLabel(GpuRules.LOAD))
-        assertNull(GpuRules.failedLabel(null))
+        assertEquals("Didn't load", GpuRules.failedText(TestWords, GpuRules.LOAD))
+        assertEquals("Can't run parallel-RDP", GpuRules.failedText(TestWords, GpuRules.PRDP))
+        assertEquals("Didn't load", GpuRules.failedLabel(GpuRules.LOAD)) // the log's English
+        assertNull(GpuRules.failedText(TestWords, null))
     }
 
     @Test fun pictureTest() {

@@ -145,7 +145,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     model.askHardcoreState.collectAsStateWithLifecycle().value?.let { a ->
         val at = a.ask.states.firstOrNull { it.slot == a.slot }?.savedAt
         PlayFromStateCard(com.joeysretro.joey64.states.StateSlots.label(com.joeysretro.joey64.launcher.text.rememberWords(), a.slot) +
-            (at?.let { " · " + com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(com.joeysretro.joey64.launcher.text.rememberWords(), it, System.currentTimeMillis()) } ?: "")) { how ->
+            (at?.let { androidx.compose.ui.res.stringResource(R.string.common_separator) + com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(com.joeysretro.joey64.launcher.text.rememberWords(), it, System.currentTimeMillis()) } ?: "")) { how ->
             model.hardcoreStateAnswered(how) { context.startActivity(it) }
         }
     }
@@ -315,7 +315,8 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
     val tidy = look?.tidyNames ?: true
     val greyed by model.greyed.collectAsStateWithLifecycle()
     // Copies that would look alike here get a line under the name: "USA", "USA · v2 · Beta" (approved mockup A, 2026-11-11).
-    val copyLines = remember(list) { com.joeysretro.joey64.launcher.library.CopyLabels.of(list) }
+    val copyWords = com.joeysretro.joey64.launcher.text.rememberWords()
+    val copyLines = remember(list, copyWords) { com.joeysretro.joey64.launcher.library.CopyLabels.of(copyWords, list) }
     // keepPlace: the game focus lands on, read as the grid is made (null: the first game, as before).
     val landId = remember(list, landOn) { (if (keepPlace) model.libraryFocus else landOn)?.takeIf { id -> list.any { it.id == id } } }
     val landing = LocalFocusLanding.current

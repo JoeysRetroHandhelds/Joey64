@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.joeysretro.joey64.launcher.text.rememberWords
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -165,15 +168,16 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
     // Bumped to land focus on [focusKey] (or the first row): the list scrolls there first, since a
     // lazy row that isn't composed can't take focus (a folder far down, a code just added at the top).
     var landTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val words = rememberWords()
 
     LaunchedEffect(game) {
         choices = withContext(Dispatchers.IO) { store.read() }
-        if (game.keys.isEmpty()) { lists = Lists.Empty("Joey64 is still reading this game. Its cheats come once it has."); return@LaunchedEffect }
+        if (game.keys.isEmpty()) { lists = Lists.Empty(words.get(R.string.cheats_still_reading)); return@LaunchedEffect }
         val download = SettingsStore(context).settings.first().downloadCheats
         lists = when (val r = CheatLists(context).forGame(game.keys, download)) {
             is CheatLists.Outcome.Found -> Lists.Ready(CheatLogic.tree(r.cheats))
-            CheatLists.Outcome.None -> Lists.Empty("No cheats for this game yet")
-            CheatLists.Outcome.Offline -> Lists.Empty(if (download) "Go online to get this game's cheats." else "Downloading cheats is off in Settings › Library.")
+            CheatLists.Outcome.None -> Lists.Empty(words.get(R.string.cheats_none_yet))
+            CheatLists.Outcome.Offline -> Lists.Empty(words.get(if (download) R.string.cheats_go_online else R.string.cheats_downloads_off))
         }
         landTick++
     }
@@ -226,21 +230,22 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
         }
     }
 
-    LaunchedEffect(focused, hardcore, choices) {
-        val add = Hint("X", "Add code")
-        val back = Hint("B", "Back")
+    LaunchedEffect(focused, hardcore, choices, words) {
+        val add = Hint("X", words.get(R.string.cheats_hint_add_code))
+        val back = Hint("B", words.get(R.string.hint_back))
+        val offOn = { on: Boolean -> words.get(if (on) R.string.cheats_hint_turn_off else R.string.cheats_hint_turn_on) }
         onHints(if (hardcore) listOf(back) else when (val f = focused) {
-            FocusedRow.Folder -> listOf(Hint("A", "Open"), add, back)
-            FocusedRow.GameShark -> listOf(Hint("A", "Press"), add, back)
-            is FocusedRow.Plain -> listOf(Hint("A", if (f.name in current.on) "Turn off" else "Turn on"), add, back)
-            FocusedRow.Choice -> listOf(Hint("A", "Choose"), add, back)
-            is FocusedRow.Own -> listOf(Hint("A", if (current.own.any { it.name == f.name && it.on }) "Turn off" else "Turn on"), Hint("Start", "Options"), add, back)
+            FocusedRow.Folder -> listOf(Hint("A", words.get(R.string.hint_open)), add, back)
+            FocusedRow.GameShark -> listOf(Hint("A", words.get(R.string.cheats_hint_press)), add, back)
+            is FocusedRow.Plain -> listOf(Hint("A", offOn(f.name in current.on)), add, back)
+            FocusedRow.Choice -> listOf(Hint("A", words.get(R.string.cheats_hint_choose)), add, back)
+            is FocusedRow.Own -> listOf(Hint("A", offOn(current.own.any { it.name == f.name && it.on })), Hint("Start", words.get(R.string.hint_options)), add, back)
             null -> listOf(add, back)
         })
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 6.dp)) {
-        com.joeysretro.joey64.launcher.components.PageHeader("Cheats") {
+        com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.cheats_title)) {
             Row(
                 Modifier.background(c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -250,7 +255,7 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
                     modifier = Modifier.padding(end = 2.dp).widthIn(max = 320.dp))
             }
             Spacer(Modifier.width(10.dp))
-            Text(if (hardcore) "Hardcore" else "${current.count} on", style = JoeyTheme.type.note, color = c.textDim)
+            Text(if (hardcore) stringResource(R.string.cheats_hardcore) else stringResource(R.string.cheats_count_on, current.count), style = JoeyTheme.type.note, color = c.textDim)
         }
         if (path.isNotEmpty()) Text(path.joinToString("  ›  "), style = JoeyTheme.type.small, color = c.textDim,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = s.rowPadH, top = 4.dp))
@@ -259,12 +264,12 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = c.value, modifier = Modifier.size(16.dp))
-            Text("Cheats can't be used while RetroAchievements Hardcore is on.", style = JoeyTheme.type.note, color = c.text)
+            Text(stringResource(R.string.cheats_hardcore_line), style = JoeyTheme.type.note, color = c.text)
         }
         val gs = gameShark?.takeIf { path.isEmpty() && !hardcore }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp), state = listState) {
             if (gs != null) item(key = "gs") {
-                JoeyRow("Press GameShark button", Modifier.initialFocus(focusKey == "gs" || focusKey == null), value = gs.keys,
+                JoeyRow(stringResource(R.string.cheats_press_gs), Modifier.initialFocus(focusKey == "gs" || focusKey == null), value = gs.keys,
                     onFocused = { if (it) { focused = FocusedRow.GameShark; focusKey = "gs" } },
                     leading = { f -> Icon(painterResource(R.drawable.ic_hand_click), contentDescription = null, tint = c.gold,
                         modifier = Modifier.padding(end = 10.dp).size(18.dp)) }) { gs.press() }
@@ -272,7 +277,7 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
             items(own, key = { "o:" + it.name }) { o ->
                 val key = "o:" + o.name
                 JoeyRow(o.name, Modifier.initialFocus(focusKey == key || (focusKey == null && gs == null && o === own.first())), enabled = !hardcore,
-                    value = if (o.on) "On" else null,
+                    value = if (o.on) stringResource(R.string.common_on) else null,
                     onFocused = { if (it) { focused = FocusedRow.Own(o.name); focusKey = key } },
                     onLongClick = { popup = CheatPopup.OwnOptions(o) },
                     trailing = { f -> if (!o.on) OffText(f) }) { toggleOwn(o) }
@@ -284,7 +289,7 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
                         val key = "f:" + n.label
                         JoeyRow(n.label, Modifier.initialFocus(focusKey == key || (focusKey == null && first)), enabled = !hardcore,
                             onFocused = { if (it) { focused = FocusedRow.Folder; focusKey = key } },
-                            trailing = { f -> Text(if (n.count == 1) "1 cheat  ›" else "${n.count} cheats  ›", style = JoeyTheme.type.rowValue, color = rowTextColor(c, f, c.textDim)) }) {
+                            trailing = { f -> Text(pluralStringResource(R.plurals.cheats_folder_count, n.count, n.count), style = JoeyTheme.type.rowValue, color = rowTextColor(c, f, c.textDim)) }) {
                             openFolder(n.label)
                         }
                     }
@@ -294,8 +299,8 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
                         val on = current.on[ch.name]
                         val choice = on?.value?.let { v -> ch.options.firstOrNull { it.value.equals(v, ignoreCase = true) }?.label ?: v }
                         JoeyRow(n.label, Modifier.initialFocus(focusKey == key || (focusKey == null && first)), enabled = !hardcore,
-                            detail = CheatLogic.noteLine(ch),
-                            value = when { on == null -> null; ch.options.isEmpty() -> "On"; else -> choice },
+                            detail = CheatLogic.noteLine(words, ch),
+                            value = when { on == null -> null; ch.options.isEmpty() -> stringResource(R.string.common_on); else -> choice },
                             onFocused = { if (it) { focused = if (ch.options.isEmpty()) FocusedRow.Plain(ch.name) else FocusedRow.Choice; focusKey = key } },
                             trailing = { f -> if (on == null) OffText(f) }) {
                             if (ch.options.isEmpty()) toggle(ch) else popup = CheatPopup.Options(ch)
@@ -306,13 +311,12 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
         }
         val l = lists
         if (own.isEmpty() && path.isEmpty()) when (l) {
-            Lists.Loading -> EmptyLine("Getting cheats…")
+            Lists.Loading -> EmptyLine(stringResource(R.string.cheats_getting))
             is Lists.Empty -> EmptyLine(l.why)
-            is Lists.Ready -> if (l.nodes.isEmpty()) EmptyLine("No cheats for this game yet")
+            is Lists.Ready -> if (l.nodes.isEmpty()) EmptyLine(stringResource(R.string.cheats_none_yet))
         } else if (path.isEmpty() && l is Lists.Empty) EmptyLine(l.why)
         if (gs != null) Text(
-            "Resumes the game with the GameShark button held for a second, for codes that say to press it." +
-                (gs.keys?.let { " In game, hold $it." } ?: ""),
+            gs.keys?.let { stringResource(R.string.cheats_gs_help_keys, it) } ?: stringResource(R.string.cheats_gs_help),
             style = JoeyTheme.type.note, color = c.textDim, modifier = Modifier.padding(start = s.rowPadH, top = 8.dp, bottom = 4.dp))
     }
 
@@ -346,7 +350,7 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
 @Composable
 private fun OffText(focused: Boolean) {
     val c = JoeyTheme.colors
-    Text("Off", style = JoeyTheme.type.rowValue, color = rowTextColor(c, focused, c.textDim))
+    Text(stringResource(R.string.common_off), style = JoeyTheme.type.rowValue, color = rowTextColor(c, focused, c.textDim))
 }
 
 @Composable
@@ -359,15 +363,15 @@ private fun EmptyLine(text: String) {
 @Composable
 private fun OptionPopup(cheat: Cheat, current: String?, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
     val c = JoeyTheme.colors
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 400.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 400.dp) {
         Column {
             PopupTitle(cheat.label)
             Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
                 @Composable
                 fun tick(on: Boolean, f: Boolean) {
-                    if (on) Icon(painterResource(R.drawable.ic_tick), contentDescription = "Chosen", tint = rowValueColor(c, f), modifier = Modifier.size(16.dp))
+                    if (on) Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.cheats_chosen), tint = rowValueColor(c, f), modifier = Modifier.size(16.dp))
                 }
-                JoeyRow("Off", Modifier.initialFocus(current == null), trailing = { f -> tick(current == null, f) }) { onPick(null) }
+                JoeyRow(stringResource(R.string.common_off), Modifier.initialFocus(current == null), trailing = { f -> tick(current == null, f) }) { onPick(null) }
                 for (o in cheat.options) {
                     val on = current != null && o.value.equals(current, ignoreCase = true)
                     JoeyRow(o.label, Modifier.initialFocus(on), trailing = { f -> tick(on, f) }) { onPick(o.value) }
@@ -387,27 +391,28 @@ private fun AddCodePopup(editing: OwnCode?, taken: Set<String>, onDismiss: () ->
     var name by remember { mutableStateOf(editing?.name ?: "") }
     var code by remember { mutableStateOf(editing?.codes?.joinToString("\n") ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
+    val words = rememberWords()
     fun save() {
         val n = name.trim()
         val codes = CheatLogic.parseTyped(code)
         error = when {
-            n.isEmpty() -> "Give it a name."
-            n in taken -> "There's already one called $n."
-            codes == null -> "Codes look like 8018ED10 0001, one per line."
+            n.isEmpty() -> words.get(R.string.cheats_error_no_name)
+            n in taken -> words.get(R.string.cheats_error_taken, n)
+            codes == null -> words.get(R.string.cheats_error_codes)
             else -> null
         }
         if (error == null && codes != null) onSave(n, codes)
     }
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Type"), Hint("B", "Cancel")), width = 460.dp, atTop = true) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_type)), Hint("B", stringResource(R.string.hint_cancel))), width = 460.dp, atTop = true) {
         Column {
-            PopupTitle(if (editing == null) "Add code" else "Edit code")
-            Text("Name", style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 3.dp))
-            ControllerTextField(name, { name = it; error = null }, "Name", Modifier.initialFocus().padding(horizontal = 4.dp),
+            PopupTitle(stringResource(if (editing == null) R.string.cheats_add_code else R.string.cheats_edit_code))
+            Text(stringResource(R.string.cheats_name), style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 3.dp))
+            ControllerTextField(name, { name = it; error = null }, stringResource(R.string.cheats_name), Modifier.initialFocus().padding(horizontal = 4.dp),
                 startTyping = editing == null)
-            Text("Code (GameShark)", style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 3.dp))
+            Text(stringResource(R.string.cheats_code_label), style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 3.dp))
             ControllerTextField(code, { code = it; error = null }, "8018ED10 0001", Modifier.padding(horizontal = 4.dp), code = true)
             error?.let { Text(it, style = JoeyTheme.type.small, color = c.error, modifier = Modifier.padding(start = 4.dp, top = 6.dp)) }
-            Row(Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp)) { JoeyButton("Save", primary = true, onClick = ::save) }
+            Row(Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp)) { JoeyButton(stringResource(R.string.cheats_save), primary = true, onClick = ::save) }
         }
     }
 }
@@ -415,11 +420,11 @@ private fun AddCodePopup(editing: OwnCode?, taken: Set<String>, onDismiss: () ->
 /** Start on one of the user's codes: Edit, Delete (no "are you sure", Joey's rule). */
 @Composable
 private fun OwnCodePopup(code: OwnCode, onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 340.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 340.dp) {
         Column {
             PopupTitle(code.name)
-            JoeyOption("Edit", modifier = Modifier.initialFocus(), onClick = onEdit)
-            JoeyOption("Delete", onClick = onDelete)
+            JoeyOption(stringResource(R.string.cheats_edit), modifier = Modifier.initialFocus(), onClick = onEdit)
+            JoeyOption(stringResource(R.string.cheats_delete), onClick = onDelete)
         }
     }
 }
