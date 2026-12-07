@@ -245,8 +245,10 @@ internal fun LetterRail(plan: RailPlan, current: Int, centres: SnapshotStateMap<
 @Composable
 internal fun BigLetter(entry: RailEntry, centreY: Float, modifier: Modifier = Modifier) {
     val c = JoeyTheme.colors
-    val y = with(LocalDensity.current) { (centreY.toDp() - 36.dp).coerceAtLeast(0.dp) }
-    Box(modifier.offset(y = y).size(72.dp).background(c.accent, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+    // Kept inside the grid at both ends: at Z it ran past the bottom and was cut off (Joey 2026-12-06, Thor: "The popup Z").
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+    val y = with(LocalDensity.current) { (centreY.toDp() - 36.dp).coerceIn(0.dp, (maxHeight - 72.dp).coerceAtLeast(0.dp)) }
+    Box(Modifier.offset(y = y).size(72.dp).background(c.accent, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
         when {
             entry.icon != null -> Icon(painterResource(entry.icon.drawable()), contentDescription = entry.label, tint = c.navy, modifier = Modifier.size(40.dp))
             entry.sub != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -256,5 +258,6 @@ internal fun BigLetter(entry: RailEntry, centreY: Float, modifier: Modifier = Mo
             entry.label.length > 1 -> Text(entry.label, style = JoeyTheme.type.bigMonth, color = c.navy, maxLines = 1)
             else -> Text(entry.label, style = JoeyTheme.type.bigLetter, color = c.navy)
         }
+    }
     }
 }
