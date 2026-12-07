@@ -21,6 +21,12 @@ design the screens and play it on real handhelds.
 **Status:** early. Releases are on this repo's Releases page as an APK to install by hand; the app tells you
 when a new one is out.
 
+## Video guide
+
+A walkthrough of the app and how to set it up: [youtu.be/C5irosIq14s](https://youtu.be/C5irosIq14s)
+
+<a href="https://youtu.be/C5irosIq14s"><img src="https://img.youtube.com/vi/C5irosIq14s/hqdefault.jpg" alt="Joey64 walkthrough and setup guide on YouTube" width="480"></a>
+
 ## Help test the Play Store release
 
 Joey64 is getting ready for the Google Play Store, and Google wants testers first: people who install the Play
