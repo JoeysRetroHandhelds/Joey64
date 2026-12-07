@@ -385,7 +385,15 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         val gap = with(LocalDensity.current) { 16.dp.toPx() }
         val cols = com.joeysretro.joey64.launcher.library.LibraryArrange.columns(LocalScreenLayout.current.boxArtColumns, size)
         // keepPlace: the scroll it had (made again after a game's page, the grid started at the top).
-        val start = remember { if (keepPlace) model.libraryScroll else 0 to 0 }
+        // A game that moved up while away (Recently played puts the game just played first; a game that started the
+        // launcher again in a new process) starts the grid at its row, so it isn't drawn at the old scroll first.
+        val start = remember {
+            if (!keepPlace) 0 to 0
+            else model.libraryScroll.let { s ->
+                val at = landId?.let { id -> list.indexOfFirst { it.id == id } } ?: -1
+                if (at in 0 until s.first) (if (at < cols) 0 else at - at % cols) to 0 else s
+            }
+        }
         val gridState = rememberLazyGridState(start.first, start.second)
         // [firstTileInView]: the first tile of the top row on screen (game 0 when the grid is at the top).
         var anchorTiles by remember { mutableStateOf(0) }
@@ -502,6 +510,15 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
             if (index < 0 || wholeOnScreen(index)) return@LaunchedEffect
             showRow(index)
             goTo(index, up = true)
+        }
+        // Gone behind a game it started: the game moves to its new place now, and its row is put in view, while the library
+        // is hidden, so coming back shows it there at once with the highlight on it (Joey 2026-12-06: the highlight went
+        // from the old place to the new one).
+        if (keepPlace) androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+            val id = model.hiddenBehindGame() ?: return@LifecycleEventEffect
+            model.libraryFocus = id
+            val index = model.shown.value.orEmpty().indexOfFirst { it.id == id }
+            if (index >= 0 && !wholeOnScreen(index)) gridState.requestScrollToItem(if (index < cols) 0 else index - index % cols)
         }
         LaunchedEffect(closedOn) {
             val c = closedOn ?: return@LaunchedEffect

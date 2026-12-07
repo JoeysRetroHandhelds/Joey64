@@ -82,14 +82,25 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
+    /**
+     * A game started from the library whose play isn't written yet (its id, and when it counts as played), so the list
+     * already has it where the play puts it (Recently played: first) while the library is hidden behind it, and when a
+     * game started the launcher again in a new process. Done only once the play was written, on return, the library
+     * showed the old order for a few frames and the highlight jumped to the game's new place (Joey 2026-12-06, Thor;
+     * Odin 2 Portal recordings: Cruis'n USA lit in row 2 for 4 frames, then first). The play written later is newer.
+     */
+    private val _playing = MutableStateFlow(plays.takeIf { it.contains("game") }?.let { it.getLong("game", 0) to it.getLong("wall", 0) })
+    private fun withPlay(l: List<LibraryGame>, play: Pair<Long, Long>?): List<LibraryGame> =
+        if (play == null) l else l.map { if (it.id == play.first && (it.lastPlayedAt ?: 0L) < play.second) it.copy(lastPlayedAt = play.second) else it }
+
     /** Every game in the ROM folders, hidden ones too, by title; null until the database has been read once. */
     private val _all = MutableStateFlow<List<LibraryGame>?>(null)
     /**
      * The games without hidden ones, in Settings › Library's Sort by order (approved mockup 2026-11-08):
      * what Search, the options and the Show popup's collections read. Null until the database has been read once.
      */
-    val games: StateFlow<List<LibraryGame>?> = combine(_all, settings.settings) { all, s ->
-        all?.let { l -> LibraryArrange.sort(l.filter { it.hiddenAt == null }, s.sortBy, s.favouritesFirst) }
+    val games: StateFlow<List<LibraryGame>?> = combine(_all, settings.settings, _playing) { all, s, play ->
+        all?.let { l -> LibraryArrange.sort(withPlay(l, play).filter { it.hiddenAt == null }, s.sortBy, s.favouritesFirst) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     /** Settings › Library › Hidden games: the hidden ones, the last hidden first. */
     val hidden: StateFlow<List<LibraryGame>> = combine(_all, settings.settings) { all, _ ->
@@ -573,6 +584,22 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     private fun started(game: LibraryGame) {
         plays.edit().putLong("game", game.id).putLong("uptime", android.os.SystemClock.uptimeMillis())
             .putLong("wall", System.currentTimeMillis()).putString("md5", game.md5).apply()
+    }
+
+    // The start [hiddenBehindGame] already moved (its uptime), so it moves once (LauncherActivity and the grid both call it).
+    private var movedPlay = -1L
+
+    /**
+     * The launcher went behind a game it started: the game takes its place as played now ([_playing]) while the library
+     * is hidden, and its id is returned. The play's real end and length are written on return ([resumed]).
+     */
+    fun hiddenBehindGame(): Long? {
+        val p = plays
+        if (!p.contains("game")) return null
+        val up = p.getLong("uptime", 0)
+        val id = p.getLong("game", 0)
+        if (up != movedPlay) { movedPlay = up; _playing.value = id to System.currentTimeMillis() }
+        return id
     }
 
     // ---- Continue and the recovery state (plan, Phase 3) ---------------------------------------------
