@@ -35,6 +35,7 @@ object TexConvert {
     fun pending(context: Context): List<TexJob> {
         val store = TexPackStore(context)
         val index = store.index() ?: return emptyList()
+        index.forEach { store.endCrashedRepack(it) }
         val todo = index.filter { it.converts && ((!store.isConverted(it) && !store.isCopied(it)) || store.needsRepack(it)) }
         if (todo.isEmpty()) return emptyList()
         val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(context)

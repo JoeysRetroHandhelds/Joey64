@@ -468,6 +468,16 @@ class TexPackStore(private val context: Context) {
      */
     fun isRepacked(p: TexPack) = File(convDir(p), "lz4").isFile
     fun markRepacked(p: TexPack, how: String) = try { File(convDir(p), "lz4").writeText(how) } catch (e: Exception) { }
+    /**
+     * A pass that never came back (the core crashed in it: the marker still says "trying"): its part-written copy goes
+     * and the pack keeps the file it had, so a crash happens once, not at every start (audit of batch-1207, 2026-12-07).
+     */
+    fun endCrashedRepack(p: TexPack) {
+        val m = File(convDir(p), "lz4")
+        if (!m.isFile || runCatching { m.readText() }.getOrNull() != "trying") return
+        convDir(p).listFiles { f -> f.name.endsWith(".lz4tmp") }?.forEach { it.delete() }
+        markRepacked(p, "kept: crashed")
+    }
     /** Made, but its LZ4 pass is still to do. */
     fun needsRepack(p: TexPack) = p.converts && isConverted(p) && !isRepacked(p)
     /** The PNG copy is in place (the core builds the .hts from it at the game's next start). */

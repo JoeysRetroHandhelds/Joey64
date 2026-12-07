@@ -164,6 +164,11 @@ class TexConvertService : Service() {
                     continue
                 }
                 val (need, free) = store.room(job.pack)
+                // A pack that plays already doesn't wait for room for its LZ4 pass: it's skipped until there is room.
+                if (free < need && store.needsRepack(job.pack)) {
+                    JLog.i(TAG, "texture packs: ${job.pack.shown} LZ4 pass skipped: needs ${TexPacks.sizeLabel(need)}, ${TexPacks.sizeLabel(free)} free")
+                    continue
+                }
                 if (free < need) {
                     JLog.w(TAG, "texture packs: ${job.pack.shown} waits for room: needs ${TexPacks.sizeLabel(need)}, ${TexPacks.sizeLabel(free)} free")
                     room[job.pack.id] = need to free
@@ -294,6 +299,8 @@ class TexConvertService : Service() {
         if (timedOut) throw TimedOut()
         val core = TexBuild.corePath(applicationContext)
         val t0 = System.currentTimeMillis()
+        // "trying" until it comes back: a crash in the core is ended once at the next start (endCrashedRepack).
+        store.markRepacked(p, "trying")
         building = true
         val n = try {
             TexBuild.repack(core, hts.path, tmp.path) { kb ->
@@ -301,7 +308,8 @@ class TexConvertService : Service() {
                 hold(job, after)
             }
         } finally { building = false }
-        if (timedOut) { tmp.delete(); throw TimedOut() }
+        // Android's time limit: the pass is tried again next time.
+        if (timedOut) { tmp.delete(); File(store.convDir(p), "lz4").delete(); throw TimedOut() }
         val s = (System.currentTimeMillis() - t0) / 1000
         val how = when {
             n == -1 -> "no call in this core"
