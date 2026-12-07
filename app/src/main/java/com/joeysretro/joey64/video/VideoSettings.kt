@@ -23,6 +23,8 @@ enum class VideoKey(val key: String, private val base: String) {
     Trim("trim_border", "on"),
     Integer("integer", "off"),
     Orientation("orientation", "landscape"),
+    /** Screen orientation › Use it for (approved orient mockup 2026-12-07; video/ScreenTurn.kt): games, both, library. All games only. */
+    OrientationUse("orientation_use", "games"),
     Cutout("cutout", "off"),
     Brightness("brightness", "0"),
     Contrast("contrast", "0"),
@@ -143,9 +145,16 @@ object VideoChoices {
         VideoChoice("16:9", R.string.video_choice_16_9, R.string.video_choice_aspect_16_9_detail),
         VideoChoice("stretch", R.string.video_choice_stretch, R.string.video_choice_stretch_detail))
     val onOff = listOf(VideoChoice("off", R.string.common_off), VideoChoice("on", R.string.common_on))
+    /** Which way, as the orient mockup draws it: Auto, Landscape, Portrait. */
     val orientation = listOf(
-        VideoChoice("landscape", R.string.video_choice_landscape), VideoChoice("portrait", R.string.video_choice_portrait, R.string.video_choice_portrait_detail),
-        VideoChoice("auto", R.string.video_choice_follow_device, R.string.video_choice_follow_device_detail))
+        VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_orient_auto_detail),
+        VideoChoice("landscape", R.string.video_choice_landscape, R.string.video_choice_landscape_detail),
+        VideoChoice("portrait", R.string.video_choice_portrait, R.string.video_choice_orient_portrait_detail))
+    /** Use it for (All games only): games only is how Joey64 was before. */
+    val orientationUse = listOf(
+        VideoChoice("both", R.string.video_orient_use_both, R.string.video_orient_use_both_detail),
+        VideoChoice("games", R.string.video_orient_use_games, R.string.video_orient_use_games_detail),
+        VideoChoice("library", R.string.video_orient_use_library, R.string.video_orient_use_library_detail))
     val sharpen = listOf(
         VideoChoice("off", R.string.common_off), VideoChoice("cas", R.string.video_choice_cas, R.string.video_choice_cas_detail),
         VideoChoice("fsr", R.string.video_choice_fsr, R.string.video_choice_fsr_detail))
@@ -227,6 +236,7 @@ object VideoChoices {
         VideoKey.Resolution -> resolution
         VideoKey.Aspect -> aspect
         VideoKey.Orientation -> orientation
+        VideoKey.OrientationUse -> orientationUse
         VideoKey.Sharpen -> sharpen
         VideoKey.Renderer -> renderer
         VideoKey.Driver -> driver

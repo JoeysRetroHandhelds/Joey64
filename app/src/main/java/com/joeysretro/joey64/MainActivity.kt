@@ -1558,11 +1558,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 preferredDisplayModeId = it.modeId
             }
         }
-        requestedOrientation = when (video[com.joeysretro.joey64.video.VideoKey.Orientation]) {
-            "portrait" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-            "auto" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
-            else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        }
+        // Which way: the game's own, else All games' unless Use it for is The library only (orient mockup 2026-12-07).
+        val store = com.joeysretro.joey64.video.VideoStore(this)
+        requestedOrientation = com.joeysretro.joey64.video.ScreenTurn.game(store.all(), earlySaveName()?.takeIf { it.isNotEmpty() }?.let { store.game(it) })
     }
 
     /**

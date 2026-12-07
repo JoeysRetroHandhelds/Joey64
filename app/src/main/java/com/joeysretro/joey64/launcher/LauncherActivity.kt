@@ -156,8 +156,14 @@ class LauncherActivity : ComponentActivity() {
 
     // Texture packs (approved mockup texpacks4): with the launcher up no game is played, so a conversion waiting on one
     // goes on, and PNG packs still to convert start (a pack that waited for room is tried again).
+    /** Screen orientation's Use it for (orient mockup 2026-12-07): the library held one way, or turning with the device. */
+    fun applyTurn() {
+        requestedOrientation = com.joeysretro.joey64.video.ScreenTurn.library(com.joeysretro.joey64.video.VideoStore(this).all())
+    }
+
     override fun onResume() {
         super.onResume()
+        applyTurn()
         // Again on every resume (Joey 2026-11-29: devices with a 60/120 Hz switch): a rate changed in the system's settings
         // while Joey64 was in the background reaches Frame pacing's Auto and Black frame insertion's greying.
         com.joeysretro.joey64.video.ScreenRefresh.update(this)
@@ -207,6 +213,7 @@ class LauncherActivity : ComponentActivity() {
         com.joeysretro.joey64.video.ScreenRefresh.update(this)
         super.onCreate(savedInstanceState)
         com.joeysretro.joey64.Controllers.init(this)
+        applyTurn()
         // Settings' GPU driver lists only this GPU family's drivers (VideoChoices.driversFor).
         com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(this)
         // Analog-only triggers press L2 / R2 for the library's pages (TriggerKeys.Callback).

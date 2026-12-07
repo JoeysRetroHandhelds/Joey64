@@ -114,12 +114,15 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     fun set(changes: Map<VideoKey, String>) {
         if (target == null) store.saveAll(store.all() + changes) else store.saveGame(target, (store.game(target) ?: emptyMap()) + changes)
         version++
+        // All games' Screen orientation turns the library at once (orient mockup 2026-12-07); in game it waits for the library.
+        if (target == null && (VideoKey.Orientation in changes || VideoKey.OrientationUse in changes)) turnLibrary(context)
     }
     fun set(k: VideoKey, value: String) = set(mapOf(k to value))
     /** Y: the focused row back to All games (a game) or to its default (All games). */
     fun reset(keys: Collection<VideoKey>) {
         if (target == null) store.saveAll(store.all() - keys.toSet()) else store.saveGame(target, (store.game(target) ?: emptyMap()) - keys.toSet())
         version++
+        if (target == null && (VideoKey.Orientation in keys || VideoKey.OrientationUse in keys)) turnLibrary(context)
     }
     fun dot(vararg keys: VideoKey) = target != null && keys.any { it in own }
 
@@ -256,7 +259,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
 
     val rowKeys: Map<String, List<VideoKey>> = mapOf(
         "res" to listOf(VideoKey.Resolution), "asp" to listOf(VideoKey.Aspect), "crop" to listOf(VideoKey.Crop, VideoKey.Trim), "int" to listOf(VideoKey.Integer),
-        "ori" to listOf(VideoKey.Orientation), "cut" to listOf(VideoKey.Cutout), "col" to COLOUR_ROW_KEYS,
+        "ori" to listOf(VideoKey.Orientation, VideoKey.OrientationUse), "cut" to listOf(VideoKey.Cutout), "col" to COLOUR_ROW_KEYS,
         "sh" to SHADER_KEYS, "sd" to SIDES_KEYS, "ov" to OVERLAY_KEYS,
         "ws" to listOf(VideoKey.Widescreen), "fps" to listOf(VideoKey.Fps),
         "shp" to listOf(VideoKey.Sharpen, VideoKey.SharpenStrength), "bfi" to listOf(VideoKey.Bfi),
@@ -341,6 +344,20 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 }
             }
         }
+        choiceKey == VideoKey.Orientation -> {
+            val which = VideoChoices.orientation
+            val uses = if (target == null) VideoChoices.orientationUse else emptyList()
+            val rows = which.mapIndexed { i, it ->
+                com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), it.detail(words), it.value == v[VideoKey.Orientation],
+                    section = if (i == 0) words.get(if (target == null) R.string.video_orient_which else R.string.video_orient_which_game) else null)
+            } + uses.mapIndexed { i, it ->
+                com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), it.detail(words), it.value == v[VideoKey.OrientationUse],
+                    section = if (i == 0) words.get(R.string.video_orient_use) else null)
+            }
+            com.joeysretro.joey64.launcher.components.PanelInfo(title, help, note = if (target != null) orientGameNote(words, VideoSettings.resolve(all, null)) else null, choices = rows) { i ->
+                if (i < which.size) pick(VideoKey.Orientation, which[i].value) else pick(VideoKey.OrientationUse, uses[i - which.size].value)
+            }
+        }
         choiceKey != null -> VideoChoices.of(choiceKey).let { chs ->
             com.joeysretro.joey64.launcher.components.PanelInfo(title, help, note = if (choiceKey == VideoKey.Resolution) resNote else null,
                 noteAction = sharpLink.takeIf { choiceKey == VideoKey.Resolution }, choices =
@@ -398,7 +415,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             row("int", stringResource(R.string.video_row_integer), VideoKey.Integer)
             // A TV is always landscape and has no camera hole (Android TV mockup 2026-11-09, screen 7).
             if (!remember { com.joeysretro.joey64.launcher.layout.Tv.isTv(context) }) {
-                row("ori", stringResource(R.string.video_row_orientation), VideoKey.Orientation)
+                JoeyRow(stringResource(R.string.video_row_orientation), Modifier.initialFocus(startRow == "ori"),
+                    value = orientValue(words, v, target == null), sideways = true, dot = dot(VideoKey.Orientation),
+                    onFocused = { if (it) focused = "ori" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Orientation, row = "ori") }
                 row("cut", stringResource(R.string.video_row_cutout), VideoKey.Cutout)
             }
             SectionLabel(stringResource(R.string.video_section_look))
@@ -506,6 +525,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             onAddDriver = if (drvAdreno.first) { { pickDriver() } } else null, addDriverOff = drvAdreno.second,
             onUserDriver = { value -> drvCard = userDrivers.firstOrNull { it.value == value } },
             noteAction = if (p.key == VideoKey.Resolution) sharpLink?.let { (l, act) -> l to { act(); popup = p.back } } else null,
+            use = if (p.key == VideoKey.Orientation && target == null) v[VideoKey.OrientationUse] else null,
+            onUse = if (p.key == VideoKey.Orientation && target == null) { { u -> set(VideoKey.OrientationUse, u); popup = p.back } } else null,
+            note = if (p.key == VideoKey.Orientation && target != null) orientGameNote(words, VideoSettings.resolve(all, null)) else null,
             onDismiss = { popup = p.back; drvLand = null }) { pick(p.key, it) { popup = p.back; drvLand = null } } }
         VPopup.Crop -> CropPopup(com.joeysretro.joey64.video.GameCrop.of(gameCode, v), target ?: stringResource(R.string.video_global),
             trim = v.on(VideoKey.Trim), onTrim = { set(VideoKey.Trim, if (it) "on" else "off") }, onDismiss = { popup = null }) { set(VideoKey.Crop, it.toString()) }
@@ -668,7 +690,8 @@ private fun ExtraPopup(title: String, subtitle: String?, options: List<ExtraOpti
 @Composable
 private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteAction: Pair<String, () -> Unit>? = null,
                         onAddDriver: (() -> Unit)? = null, addDriverOff: String? = null, onUserDriver: ((String) -> Unit)? = null,
-                        land: String? = null, already: String? = null, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+                        land: String? = null, already: String? = null, use: String? = null, onUse: ((String) -> Unit)? = null,
+                        note: String? = null, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val choices = VideoChoices.of(k)
     val lowRam = if (k == VideoKey.Resolution) { val ctx = LocalContext.current; remember { com.joeysretro.joey64.video.ResNote.lowRam(ctx) } } else false
     val failed = if (k == VideoKey.Driver) failedDrivers(LocalContext.current) else emptyMap()
@@ -696,6 +719,12 @@ private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteA
                     value = if (user && !on) stringResource(R.string.video_added) else null,
                     trailing = if (on) { _ -> PickerTick() } else null) { if (grey) Unit else if (user && onUserDriver != null) onUserDriver(ch.value) else onPick(ch.value) }
             }
+            if (k == VideoKey.Orientation && onUse != null) {
+                com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.video_orient_use))
+                for (u in VideoChoices.orientationUse) JoeyRow(u.label(words), detail = u.detail(words),
+                    trailing = if (u.value == use) { _ -> PickerTick() } else null) { onUse(u.value) }
+            }
+            if (k == VideoKey.Orientation && note != null) PopupNote(note)
             // Queue 5k: Add a driver…, always last; greyed with a lock off Adreno (screen 6).
             if (k == VideoKey.Driver) JoeyRow(stringResource(ADD_DRIVER), Modifier.initialFocus(land == DRV_ADD_ROW), detail = if (onAddDriver != null) stringResource(ADD_DRIVER_LINE) else addDriverOff(words, addDriverOff),
                 enabled = onAddDriver != null, lock = onAddDriver == null) { onAddDriver?.invoke() }
@@ -965,3 +994,28 @@ private fun LookPopup(current: String, onDismiss: () -> Unit, onPick: (String) -
 
 /** drvLand for the Add a driver… row (not a driver value). */
 private const val DRV_ADD_ROW = "+add"
+
+/** Screen orientation's row value: Which way, and on All games what it's used for when that isn't games only. */
+private fun orientValue(words: com.joeysretro.joey64.launcher.text.Words, v: VideoSettings, allGames: Boolean): String {
+    val which = VideoChoices.label(words, VideoKey.Orientation, v[VideoKey.Orientation])
+    return when (if (allGames) v[VideoKey.OrientationUse] else com.joeysretro.joey64.video.ScreenTurn.GAMES) {
+        com.joeysretro.joey64.video.ScreenTurn.BOTH -> words.get(R.string.video_orient_value_both, which)
+        com.joeysretro.joey64.video.ScreenTurn.LIBRARY -> words.get(R.string.video_orient_value_library, which)
+        else -> which
+    }
+}
+
+/** A game's own Which way: the library keeps All games' setting, said under the choices. */
+private fun orientGameNote(words: com.joeysretro.joey64.launcher.text.Words, all: VideoSettings): String {
+    val use = all[VideoKey.OrientationUse]
+    val lib = if (use == com.joeysretro.joey64.video.ScreenTurn.GAMES) words.get(R.string.video_orient_lib_turns)
+        else words.get(R.string.video_orient_lib_held, VideoChoices.label(words, VideoKey.Orientation, all[VideoKey.Orientation]))
+    return words.get(R.string.video_orient_game_note, lib)
+}
+
+/** The launcher turns with All games' Screen orientation at once ([com.joeysretro.joey64.launcher.LauncherActivity.applyTurn]). */
+private fun turnLibrary(context: android.content.Context) {
+    var c: android.content.Context? = context
+    while (c is android.content.ContextWrapper && c !is com.joeysretro.joey64.launcher.LauncherActivity) c = c.baseContext
+    (c as? com.joeysretro.joey64.launcher.LauncherActivity)?.applyTurn()
+}
