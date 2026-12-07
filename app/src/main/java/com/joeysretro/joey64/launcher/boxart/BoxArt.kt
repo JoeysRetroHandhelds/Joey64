@@ -63,6 +63,13 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
     /** A picture the user chose (Details, Change box art), kept apart so Downloaded art can come back. */
     fun customFile(md5: String) = File(File(dir, "custom"), "$md5.jpg")
 
+    /** Removes [md5]'s chosen picture, here and in the data folder's boxart/custom/. */
+    fun dropCustom(md5: String) {
+        val f = customFile(md5)
+        if (f.exists() && !f.delete()) JLog.w(TAG, "can't remove ${f.name}")
+        CoverMirror(context, dir).drop(md5, custom = true)
+    }
+
     /**
      * Keeps the picked image [uri] as [md5]'s own cover: decoded at most [CUSTOM_WIDTH] wide (a
      * phone photo is far bigger than any tile), as a JPEG, written whole or not at all.

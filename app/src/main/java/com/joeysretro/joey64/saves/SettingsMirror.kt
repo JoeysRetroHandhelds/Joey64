@@ -40,6 +40,9 @@ object SettingsMirror {
     private const val FIXED_TIME = 1_577_836_800_000L
 
     private val lock = Mutex()
+
+    /** Counts first-run bring-ins ([moved]): the library lists changed under the launcher, which reads them again. */
+    val broughtIn = kotlinx.coroutines.flow.MutableStateFlow(0)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val PATH = listOf(DIR, FILE)
 
@@ -79,6 +82,7 @@ object SettingsMirror {
         val fresh = try { !com.joeysretro.joey64.launcher.settings.SettingsStore(context).settings.first().setupDone } catch (e: Exception) { false }
         if (fresh && pull(context)) {
             JLog.i(TAG, "first run: the folder's settings and library lists brought in")
+            broughtIn.value++
             return@withLock
         }
         keepAside(context)

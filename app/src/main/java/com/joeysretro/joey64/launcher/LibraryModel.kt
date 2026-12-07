@@ -164,6 +164,22 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
      */
     private val _saveCounts = MutableStateFlow<Map<Long, Int>>(emptyMap())
     init {
+        // The data folder step answered in first run: the box-art run held back by [fetchArt] goes now.
+        viewModelScope.launch {
+            var before: Boolean? = null
+            settings.settings.map { it.setupDone || it.dataAsked }.collect { now ->
+                if (before == false && now) fetchArt(newGames = false)
+                before = now
+            }
+        }
+        // A first-run bring-in replaced the library lists (favourites, collections, No box art): read them again.
+        viewModelScope.launch {
+            com.joeysretro.joey64.saves.SettingsMirror.broughtIn.collect { n ->
+                if (n == 0) return@collect
+                _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
+                com.joeysretro.joey64.launcher.boxart.CoverImages.changed()
+            }
+        }
         viewModelScope.launch {
             _all.collectLatest { all ->
                 if (all == null) return@collectLatest
@@ -477,7 +493,12 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         // broke ... didn't rescrape new ones". So the run goes again for them when it ends.
         if (art?.isActive == true) { if (newGames) artAgain = true; return }
         artAgain = false
-        if (!settings.settings.first().downloadBoxArt) return
+        val s = settings.settings.first()
+        if (!s.downloadBoxArt) return
+        // First run: not before the data folder is answered, so a reinstall onto a folder with covers, chosen pictures
+        // and No box art takes them from there instead of looking every game up again (RG477M 2026-12-07: the run
+        // started at the ROMs folder pick and downloaded all four). The answer starts it ([init]).
+        if (!s.setupDone && !s.dataAsked) return
         art = viewModelScope.launch {
             var got = 0
             val started = android.os.SystemClock.elapsedRealtime()
@@ -569,7 +590,12 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /** Change box art: Downloaded art or No box art. */
     suspend fun chooseArt(game: LibraryGame, kind: com.joeysretro.joey64.launcher.data.ArtKind) {
-        withContext(Dispatchers.IO) { db.chooseArt(game.id, kind) }
+        withContext(Dispatchers.IO) {
+            db.chooseArt(game.id, kind)
+            // Away from a chosen picture: there's no way back to it but picking it again, so it goes, here and in the
+            // data folder, or a new install on the folder would bring it back as the game's cover.
+            if (kind != com.joeysretro.joey64.launcher.data.ArtKind.Custom) boxArt.dropCustom(game.md5)
+        }
         _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
     }
 

@@ -384,12 +384,16 @@ class LibraryDb private constructor(context: Context) :
     fun exportLists(): org.json.JSONObject {
         val db = readableDatabase
         val games = org.json.JSONArray()
-        db.rawQuery("SELECT md5, crc32, header_id, title, added_at, last_played_at, favorite, hidden_at, picked_at FROM games", null).use { c ->
+        db.rawQuery("SELECT g.md5, g.crc32, g.header_id, g.title, g.added_at, g.last_played_at, g.favorite, g.hidden_at, g.picked_at, a.kind" +
+            " FROM games g LEFT JOIN box_art a ON a.game_id = g.id", null).use { c ->
             while (c.moveToNext()) games.put(org.json.JSONObject().apply {
                 put("md5", c.getString(0)); put("crc32", c.getString(1)); if (!c.isNull(2)) put("header_id", c.getString(2))
                 put("title", c.getString(3)); put("added_at", c.getLong(4)); if (!c.isNull(5)) put("last_played_at", c.getLong(5))
                 put("favorite", c.getInt(6) != 0); if (!c.isNull(7)) put("hidden_at", c.getLong(7))
                 if (!c.isNull(8)) put("picked_at", c.getLong(8))
+                // Box-art choices (Joey 2026-12-07, "Yes, keep them"): No box art travels here; a chosen picture
+                // travels as the data folder's boxart/custom/ copy (CoverMirror), so only the mark is needed.
+                if (c.getString(9) == ArtKind.Hidden.db) put("art", ArtKind.Hidden.db)
             })
         }
         val sessions = org.json.JSONArray()
@@ -405,7 +409,7 @@ class LibraryDb private constructor(context: Context) :
                 collections.put(org.json.JSONObject().apply { put("name", c.getString(1)); put("position", c.getInt(2)); put("created_at", c.getLong(3)); put("games", list) })
             }
         }
-        return org.json.JSONObject().apply { put("games", games); put("sessions", sessions); put("collections", collections) }
+        return org.json.JSONObject().apply { put("games", games); put("sessions", sessions); put("collections", collections); put("art_choices", true) }
     }
 
     /**
@@ -430,6 +434,16 @@ class LibraryDb private constructor(context: Context) :
                     // A backup from before Versions keeps the picks made here.
                     if (g.has("picked_at")) put("picked_at", g.optLong("picked_at"))
                 }, "md5 = ?", arrayOf(md5))
+                // No box art comes back; a backup that carries the choices ("art_choices") and doesn't hide this
+                // game's cover takes a No box art made here away, so it is looked up again.
+                val id = idOf(md5) ?: continue
+                if (g.optString("art") == ArtKind.Hidden.db) {
+                    val row = ContentValues().apply { put("kind", ArtKind.Hidden.db) }
+                    if (update("box_art", row, "game_id = ?", arrayOf(id.toString())) == 0)
+                        insertOrThrow("box_art", null, row.apply { put("game_id", id); put("checked_at", 0L) })
+                } else if (o.optBoolean("art_choices")) {
+                    delete("box_art", "game_id = ? AND kind = ?", arrayOf(id.toString(), ArtKind.Hidden.db))
+                }
             }
             val touched = mutableSetOf<Long>()
             val sessions = o.optJSONArray("sessions") ?: org.json.JSONArray()

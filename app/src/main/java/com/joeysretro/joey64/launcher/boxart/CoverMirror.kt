@@ -62,6 +62,14 @@ internal class CoverMirror(context: Context, private val local: File) {
         }
     }
 
+    /** Removes [md5]'s copy from the data folder (a chosen picture when [custom]). */
+    fun drop(md5: String, custom: Boolean) {
+        if (!on) return
+        val path = if (custom) listOf(DIR, CUSTOM, "$md5.jpg") else listOf(DIR, "$md5.jpg")
+        runCatching { folder.space.delete(path) }.onFailure { JLog.w(TAG, "cover $md5: not removed from the data folder ($it)") }
+        if (custom) listedCustom = listedCustom?.minus("$md5.jpg") else listed = listed?.minus("$md5.jpg")
+    }
+
     /** Copies every kept cover the data folder doesn't have yet into it. Returns how many. */
     fun fill(): Int {
         if (!on) return 0
