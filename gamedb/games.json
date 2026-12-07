@@ -1,6 +1,6 @@
 {
   "about": "Joey64 per-game database: what each game needs, what is wrong with it and where, and what was fixed. Seed for the M3 profile DB. Rules: gamedb/README.md. Update this file in the same commit as any change to a game's status (new problem found, fixed, regressed, setting added or dropped).",
-  "updated": "2026-11-30",
+  "updated": "2026-12-07",
   "games": [
     {
       "id": "NPF", "title": "Pokemon Snap",
@@ -1656,6 +1656,18 @@
       "notes": [
         "Not a mouse game (N64Brew lists only the Mario Artist disks): with the N64 Mouse in port 1 (dev N64_MOUSE=1) it stays on PUSH START BUTTON, so it gets the standard controller (RG 55G1 mouse1, 2026-12-01); its missing hardware is the cartridge's SmartMedia slot (photos in and out)",
         "Plays with the standard controller: title, Mario's room, doors, the stick moves him; it says no SmartMedia card is in"
+      ]
+    },
+    {
+      "id": "NNC", "title": "Nightmare Creatures",
+      "settings": [
+        {"what": "CountPerOp=5 + CountPerOpDenomPot=2 (counter factor 1.25)", "where": "core mupen64plus.ini (both copies), by MD5 4116CF43 ([!]); the [b1]/[b2]/[t1]/[t2] dumps follow by RefMD5 (core timing-1207 235b5aa, local)", "why": "the game's logic runs once per drawn picture, so it runs at the speed the emulated CPU draws: at the default 2 it drew 18 a second at the level start (about 60% of console speed) and 10-12 in heavy stretches; a real N64 draws 28-30 there and 15-20 when heavy (YouTube console clip, mean 25.8 over 225 s). 1.25 gave mean 27.2, heavy 17-21; 1.375 gave 23.7 / 14-18; 1.5 gave 22.3 / 12-16 (Odin 2 Portal, 90 s from a level-start state, both passes identical)"}
+      ],
+      "notes": [
+        "Light scenes still overshoot at 1.25 (up to 47 drawn a second where the console stays near 30): the emulated cost per picture does not scale like the console's, so no single factor matches both light and heavy scenes",
+        "Needed the core fix in timing-1207: CountPerOpDenomPot used to be applied only to the block count in do_cc, not to the other recompiler cycle amounts, so 3/1 (1.5) ran slower than 2/0",
+        "VI refresh 2200 (Project64's value for this game) barely helped from a fresh boot (16-22 drawn a second); a loaded state also overrides the VI refresh setting (queued)",
+        "Checked 2026-12-07 on the Odin 2 Portal (o2p-gl2): no options = the same pictures a second as 5/2 set by hand, 2/0 = 10-15"
       ]
     }
   ]
