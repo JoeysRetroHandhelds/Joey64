@@ -166,6 +166,10 @@ android {
     androidResources { generateLocaleConfig = true }
     lint { disable += "MissingTranslation" }
     sourceSets["main"].assets.srcDir(buildInfoAssets)
+    // The Settings previews' stock pictures (assets/previews, frames of N64 games we captured) are in the GitHub builds
+    // only: the Google Play build shows no games (Joey 2026-12-07: "Just don't show games"), its previews use
+    // LookPreview.builtIn's drawn scene.
+    for (bt in listOf("debug", "release")) sourceSets[bt].assets.srcDir("src/previews/assets")
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     packaging { jniLibs { useLegacyPackaging = true } } // core .so must be extracted for dlopen
     compileOptions {

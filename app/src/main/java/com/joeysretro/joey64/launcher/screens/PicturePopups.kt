@@ -205,9 +205,10 @@ internal fun PicturePopups(page: PicPage, ctx: PictureCtx, onPage: (PicPage?) ->
  * window (Joey 2026-11-12: "we have to take our own and use them", "Don't use the same game for each window").
  * crop Banjo-Kazooie (its border shows), shader Ocarina of Time, adjust Majora's Mask, sides Mario Kart 64, place
  * Donkey Kong 64, overlay Paper Mario, retroarch Super Mario 64, slang Pokemon Snap, slangadjust Perfect Dark,
- * colour Yoshi's Story, touch Super Smash Bros. Null when it can't be read.
+ * colour Yoshi's Story, touch Super Smash Bros. Null when it can't be read, and always in the Google Play build, which
+ * shows no games (Joey 2026-12-07; the pictures are in src/previews, packed in the GitHub builds only).
  */
-internal fun stockPicture(context: Context, name: String): Bitmap? = try {
+internal fun stockPicture(context: Context, name: String): Bitmap? = if (com.joeysretro.joey64.BuildConfig.PLAY) null else try {
     context.assets.open("previews/$name.png").use { BitmapFactory.decodeStream(it) }
 } catch (e: Exception) { com.joeysretro.joey64.JLog.e("Joey64Video", "stock picture $name: $e"); null }
 
