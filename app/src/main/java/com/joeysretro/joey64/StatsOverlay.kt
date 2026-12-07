@@ -106,7 +106,12 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
         if (lastTime != 0L && now > lastTime) {
             val vps = (frames - lastFrames) * 1000.0 / (now - lastTime)
             val fps = (drawn - lastDrawn) * 1000.0 / (now - lastTime)
-            val speed = if (target > 0) vps * 100 / target else 0.0
+            // Speed over the last 2 s (4 samples), not one 0.5 s window: a window holds whole frames and the Handler
+            // stretches it a few ms, so one window wobbled about 3% and a full-speed game read 99% (RP5, 2026-12-07).
+            val (oldFrames, oldTime) = speedRing[speedAt]
+            val span = if (oldTime != 0L && now > oldTime) oldFrames to oldTime else lastFrames to lastTime
+            val speedVps = (frames - span.first) * 1000.0 / (now - span.second)
+            val speed = if (target > 0) speedVps * 100 / target else 0.0
             // Kept while hidden too, so the hotkey turning the stats on shows today's speeds at once ([apply]).
             lastVps = vps; lastFps = fps; lastSpeed = speed; lastTarget = target; measured = true
             // Read every tick, shown or not: it needs the reading before, so a layout that adds CPU has it at once (B5).
@@ -117,8 +122,14 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
                 else render()
             }
         }
+        if (lastTime == 0L) speedRing.fill(0 to 0L)
+        speedRing[speedAt] = frames to now; speedAt = (speedAt + 1) % speedRing.size
         lastFrames = frames; lastDrawn = drawn; lastTime = now
     }
+
+    /** The last 4 samples' (framesRun, time), oldest at [speedAt]; cleared when sampling starts again. */
+    private val speedRing = Array(4) { 0 to 0L }
+    private var speedAt = 0
 
     private var lastVps = 0.0; private var lastFps = 0.0; private var lastSpeed = 0.0; private var lastTarget = 0.0
     private var measured = false
