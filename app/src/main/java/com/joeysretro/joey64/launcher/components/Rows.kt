@@ -105,9 +105,13 @@ fun JoeyRow(
     // Settings search (approved setsearch mockup screen 5): the row it went to takes focus after the tab's own landing
     // (two frames), then is lit for a second.
     val seek = LocalRowSeek.current
-    if (panel != null && seek != null && seek.label == label) androidx.compose.runtime.LaunchedEffect(seek, label) {
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    if (panel != null && seek != null && seek.wants(label)) androidx.compose.runtime.LaunchedEffect(seek, label) {
         androidx.compose.runtime.withFrameNanos { }
         androidx.compose.runtime.withFrameNanos { }
+        // A result picked with a tap leaves the window in touch mode, where the row couldn't take focus (RG477M
+        // 2026-12-06: the tab opened with nothing focused); leave touch mode first, as a key press would.
+        if (hostView.isInTouchMode) hostView.requestFocusFromTouch()
         if (runCatching { self.requestFocus() }.isSuccess) { seek.label = null; seek.lit = label }
     }
     val lit = panel != null && seek != null && seek.lit == label

@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.launcher
 
 import com.joeysretro.joey64.launcher.storage.withChannel
+import com.joeysretro.joey64.launcher.storage.openChannel
 import com.joeysretro.joey64.launcher.library.ArchiveReader
 import com.joeysretro.joey64.JLog
 import android.app.Application
@@ -81,14 +82,25 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
+    /**
+     * A game started from the library whose play isn't written yet (its id, and when it counts as played), so the list
+     * already has it where the play puts it (Recently played: first) while the library is hidden behind it, and when a
+     * game started the launcher again in a new process. Done only once the play was written, on return, the library
+     * showed the old order for a few frames and the highlight jumped to the game's new place (Joey 2026-12-06, Thor;
+     * Odin 2 Portal recordings: Cruis'n USA lit in row 2 for 4 frames, then first). The play written later is newer.
+     */
+    private val _playing = MutableStateFlow(plays.takeIf { it.contains("game") }?.let { it.getLong("game", 0) to it.getLong("wall", 0) })
+    private fun withPlay(l: List<LibraryGame>, play: Pair<Long, Long>?): List<LibraryGame> =
+        if (play == null) l else l.map { if (it.id == play.first && (it.lastPlayedAt ?: 0L) < play.second) it.copy(lastPlayedAt = play.second) else it }
+
     /** Every game in the ROM folders, hidden ones too, by title; null until the database has been read once. */
     private val _all = MutableStateFlow<List<LibraryGame>?>(null)
     /**
      * The games without hidden ones, in Settings › Library's Sort by order (approved mockup 2026-11-08):
      * what Search, the options and the Show popup's collections read. Null until the database has been read once.
      */
-    val games: StateFlow<List<LibraryGame>?> = combine(_all, settings.settings) { all, s ->
-        all?.let { l -> LibraryArrange.sort(l.filter { it.hiddenAt == null }, s.sortBy, s.favouritesFirst) }
+    val games: StateFlow<List<LibraryGame>?> = combine(_all, settings.settings, _playing) { all, s, play ->
+        all?.let { l -> LibraryArrange.sort(withPlay(l, play).filter { it.hiddenAt == null }, s.sortBy, s.favouritesFirst) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     /** Settings › Library › Hidden games: the hidden ones, the last hidden first. */
     val hidden: StateFlow<List<LibraryGame>> = combine(_all, settings.settings) { all, _ ->
@@ -208,8 +220,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     val chipFocused = MutableStateFlow(false)
     /** The Library's Search chip has focus: the hint row says A Search. */
     val searchChipFocused = MutableStateFlow(false)
-    /** The letter rail beside the grid has focus (approved liblett mockup): the hint row says ▲▼ Letter, A Jump. */
-    val letterRailFocused = MutableStateFlow(false)
+    /** The rail beside the grid has focus (approved liblett / libletall mockups): its ▲▼ word's string ("Letter", "Month") for the hint row, else null. */
+    val letterRailFocused = MutableStateFlow<Int?>(null)
 
     /** The focused tile's game and what it has (queue 5aa, approved mockup widescreen5aa.png): "Widescreen code", "Own
      *  16:9 mode", "60 fps code", "(WIP)" after a code whose versions are all marked WIP; the 60 fps filter puts its own first. */
@@ -238,6 +250,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val keys = com.joeysretro.joey64.cheats.CheatLogic.keys(game.headerKey)
         val x = if (ex.isEmpty()) null else try {
             cheatLists.sourcesForGame(keys, download = false)?.let { com.joeysretro.joey64.video.GameExtras.from(it, keys.firstOrNull()) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e   // a newer read replaced this one: not a failure (it was logged as one, RG477M 2026-12-06)
         } catch (e: Exception) { JLog.w(TAG, "can't read ${game.title}'s lists: $e"); null }
         val w = com.joeysretro.joey64.launcher.text.ContextWords(getApplication<Application>())
         fun wip(text: String, vs: List<com.joeysretro.joey64.video.ExtraVersion>?) =
@@ -576,6 +590,34 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             .putLong("wall", System.currentTimeMillis()).putString("md5", game.md5).apply()
     }
 
+    // The start [hiddenBehindGame] already moved (its uptime), so it moves once (LauncherActivity and the grid both call it).
+    private var movedPlay = -1L
+
+    /**
+     * The launcher went behind a game it started: the game takes its place as played now ([_playing]) while the library
+     * is hidden, and its id is returned. The play's real end and length are written on return ([resumed]).
+     */
+    fun hiddenBehindGame(): Long? {
+        val p = plays
+        if (!p.contains("game")) return null
+        val up = p.getLong("uptime", 0)
+        val id = p.getLong("game", 0)
+        if (up != movedPlay) { movedPlay = up; _playing.value = id to System.currentTimeMillis() }
+        return id
+    }
+
+    /**
+     * The play of [id] is written ([games], the library as read after it) or won't be (null: a restart lost its length):
+     * [_playing] lets go of it, so a play under a second or never written doesn't stay first (audit 2026-12-06).
+     */
+    private fun playWritten(id: Long, games: List<LibraryGame>?) {
+        if (games != null) _all.value = games
+        _playing.update { if (it?.first == id) null else it }
+    }
+
+    /** [l] as the library shows it with the game just started counted as played ([_playing]). */
+    fun withPlaying(l: List<LibraryGame>): List<LibraryGame> = withPlay(l, _playing.value)
+
     // ---- Continue and the recovery state (plan, Phase 3) ---------------------------------------------
 
     /** A recovery state left by a game that didn't quit cleanly, and how long before the close it was written. */
@@ -801,10 +843,12 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         p.edit().clear().apply()
         val ms = android.os.SystemClock.uptimeMillis() - up
         // Negative: the device restarted since (uptime begins again), so the length isn't known.
-        if (ms <= 0) { checkStates(); return }
+        if (ms <= 0) { playWritten(id, null); checkStates(); return }
         viewModelScope.launch(Dispatchers.IO) {
             db.recordPlay(id, wall, ms / 1000)
             JLog.i(TAG, "played game $id for ${ms / 1000} s")
+            // The list takes the play as written (and earlier ones the list hadn't read yet), then drops [_playing]'s.
+            playWritten(id, db.libraryGames())
             // After the play is recorded: Continue is the game just played.
             checkStates()
         }
@@ -1698,7 +1742,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                         val input = app.contentResolver.openInputStream(f.uri) ?: return@submit false
                         val seven = input.buffered().use { s ->
                             if (ArchiveReader.kindOf(f.name, s) == ArchiveReader.Kind.SEVEN_Z) true
-                            else return@submit RomCheck.isN64(f.name, s)
+                            else return@submit RomCheck.isN64(f.name, s, { app.contentResolver.openChannel(f.uri) }, { app.contentResolver.openInputStream(f.uri) })
                         }
                         seven && app.contentResolver.withChannel(f.uri) { RomCheck.isN64In7z(it) }
                     } catch (e: Exception) { false }

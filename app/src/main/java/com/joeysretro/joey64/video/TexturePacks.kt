@@ -240,8 +240,15 @@ object TexPacks {
      * devices (they report ~7.3-7.6 GB), else the core's 256. 5u, Odin 3 Portal 2026-11-28, Mario Kart 64 with an
      * 11.2 GB pack: at 256 MB the races' textures didn't fit and replacements used 8 frames before were evicted over and
      * over (3443 in 2 minutes, flickering between the pack's and the N64's); 512 with the core's row reclaim: 383.
+     * Since 2026-12-06 (Joey: "1 GB where allowed", "Grow as needed") this is a cap: the core starts the image at
+     * 128 MB and grows it in 128 MB steps only when what was drawn in the last 10 s doesn't fit. 12 GB devices
+     * (they report ~11.2 GB) get 1 GB where the GPU allows a 16384-wide image, else the core keeps 512.
      */
-    fun bufferMb(totalMemMb: Long): Int = if (totalMemMb >= 7000) 512 else 256
+    fun bufferMb(totalMemMb: Long): Int = when {
+        totalMemMb >= 10_500 -> 1024
+        totalMemMb >= 7000 -> 512
+        else -> 256
+    }
 }
 
 /**

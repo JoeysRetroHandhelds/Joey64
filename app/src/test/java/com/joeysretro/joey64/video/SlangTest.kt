@@ -10,13 +10,17 @@ class SlangTest {
     fun nativeWhenTheFirstPassTakesTheSource() {
         val files = mapOf(
             "crt/crt-geom.slangp" to "shaders = 1\nshader0 = shaders/crt-geom.slang\n",
+            "crt/two-pass.slangp" to "shaders = \"2\"\nshader0 = a.slang\nshader1 = b.slang\n",
             "crt/royal.slangp" to "shaders = 2\nshader0 = a.slang\nscale_type0 = source\nscale0 = 1.0\nshader1 = b.slang\n",
             "fx/sharpen.slangp" to "shaders = 1\nshader0 = sharpen.slang\nscale_type0 = viewport\n",
             "fx/abs.slangp" to "shader0 = x.slang\nscale_type_x0 = \"absolute\"\n",
             "mine/saved.slangp" to "#reference \"../crt/royal.slangp\"\nparam = 0.5\n",
             "mine/override.slangp" to "#reference \"../crt/royal.slangp\"\nscale_type0 = viewport\n")
         fun native(p: String) = Slang.wantsNative(Slang.presetValues(p, { files[it] }))
-        org.junit.Assert.assertTrue("no scale: source", native("crt/crt-geom.slangp"))
+        // No scale: the last pass draws at the screen's size (0.2.13 audit S7), so one pass keeps the upscale and
+        // only a chain's first pass takes the source
+        org.junit.Assert.assertFalse("one pass, no scale: viewport", native("crt/crt-geom.slangp"))
+        org.junit.Assert.assertTrue("two passes, no scale: source", native("crt/two-pass.slangp"))
         org.junit.Assert.assertTrue(native("crt/royal.slangp"))
         org.junit.Assert.assertFalse(native("fx/sharpen.slangp"))
         org.junit.Assert.assertFalse(native("fx/abs.slangp"))

@@ -886,11 +886,13 @@ private fun speedLine(words: Words, tried: List<Pair<String, Double?>>): String?
 private fun driverFailNote(words: Words, picked: String, failed: Map<String, String>): String? {
     val why = failed[picked] ?: return null
     val name = com.joeysretro.joey64.GpuRules.Driver.byId(picked)?.shown ?: return null
-    return words.get(when (why) {
-        com.joeysretro.joey64.GpuRules.PRDP -> R.string.video_driver_failed_prdp
-        com.joeysretro.joey64.GpuRules.CPU -> R.string.video_driver_failed_cpu
-        else -> R.string.video_driver_failed_load
-    }, name)
+    return when (why) {
+        com.joeysretro.joey64.GpuRules.PRDP -> words.get(R.string.video_driver_failed_prdp, name)
+        com.joeysretro.joey64.GpuRules.CPU -> words.get(R.string.video_driver_failed_cpu, name)
+        com.joeysretro.joey64.GpuRules.OS -> words.get(R.string.video_driver_failed_os, name,
+            com.joeysretro.joey64.GpuRules.androidName(com.joeysretro.joey64.GpuRules.Driver.byId(picked)?.minSdk ?: 0))
+        else -> words.get(R.string.video_driver_failed_load, name)
+    }
 }
 
 /** The rows inside N64 video filters: a dot on its row when the game has any of them (code audit 2026-11-07 note). */

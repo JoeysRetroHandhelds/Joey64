@@ -10,11 +10,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,21 +25,36 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.data.LibraryGame
+import com.joeysretro.joey64.launcher.library.SortBy
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
- * Library letters (approved liblett mockup 2026-12-06, joey64-notes docs/img/liblett.png, Joey: "Approve as drawn").
- * Sorted by Name, a letter rail runs down the grid's right side: the top row's letter is lit (where you are), letters with
- * no games are dim and skipped. Right from the last column lands on it; Up / Down move a letter with the big letter showing
- * where A will jump; A jumps, ◀ goes back to the games. A tap or a drag on it jumps too.
+ * Library rail (approved liblett mockup 2026-12-06, then libletall 2026-12-06, joey64-notes docs/img/libletall.png, Joey:
+ * "Approve as drawn"). Every library view longer than one screen gets a rail down the grid's right side, whatever the sort:
+ * Name the letters # to Z; Recently played a clock for the played part, then # to Z for the never-played rest (Most played
+ * the same with an hourglass); Recently added the months there are (older than a year by year), from the top; Favourites
+ * first puts a star before all of it. The entry of the row in view is lit, entries with no games are dim and skipped. Right
+ * from the last column lands on it; Up / Down move an entry with the big tile showing where A will jump; A jumps, ◀ goes
+ * back to the games. A tap or a drag on it jumps too.
  */
 object LibraryLetters {
     val LETTERS: List<Char> = listOf('#') + ('A'..'Z')
@@ -51,40 +69,118 @@ object LibraryLetters {
     /** The index of the first game with [letter] in [titles], or -1. */
     fun firstIndex(titles: List<String>, letter: Char): Int = titles.indexOfFirst { of(it) == letter }
 
-    /** The next letter with games from [from] in [dir] (±1), or [from] when there is none. */
-    fun step(present: Set<Char>, from: Char, dir: Int): Char {
-        var i = LETTERS.indexOf(from)
-        while (true) {
-            i += dir
-            if (i !in LETTERS.indices) return from
-            if (LETTERS[i] in present) return LETTERS[i]
+    /**
+     * The rail for [list] as the library shows it, sorted [by] (favourites first when [favouritesFirst]): its entries in
+     * order, each with the index of its first game. Months and years are in [zone], counted back from [now].
+     */
+    fun plan(list: List<LibraryGame>, by: SortBy, favouritesFirst: Boolean,
+             now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): RailPlan {
+        val entries = ArrayList<RailEntry>()
+        var from = 0
+        if (favouritesFirst) {
+            val n = list.indexOfFirst { !it.favourite }
+            if (n > 0) { entries += RailEntry("Favourites", RailIcon.Star, start = 0, lineAfter = true); from = n }
         }
+        val rest = list.subList(from, list.size)
+        fun letters(off: Int) {
+            for (l in LETTERS) {
+                val i = (off - from until rest.size).firstOrNull { of(rest[it].title) == l }
+                entries += RailEntry(l.toString(), start = i?.let { it + from } ?: -1)
+            }
+        }
+        fun played(icon: RailIcon, name: String, isPlayed: (LibraryGame) -> Boolean) {
+            val n = rest.indexOfFirst { !isPlayed(it) }.let { if (it < 0) rest.size else it }
+            if (n > 0) entries += RailEntry(name, icon, start = from, lineAfter = true)
+            letters(from + n)
+        }
+        when (by) {
+            SortBy.Name -> letters(from)
+            SortBy.RecentlyPlayed -> played(RailIcon.Clock, "Played") { it.lastPlayedAt != null }
+            SortBy.MostPlayed -> played(RailIcon.Hourglass, "Played") { it.playSeconds > 0 }
+            SortBy.RecentlyAdded -> {
+                val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().withDayOfMonth(1)
+                val firstMonth = today.minusMonths(11)
+                val month = DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
+                val seen = HashSet<String>()
+                rest.forEachIndexed { i, g ->
+                    val e = if (g.addedAt <= 0) RailEntry("Older") else {
+                        val d = Instant.ofEpochMilli(g.addedAt).atZone(zone).toLocalDate()
+                        if (!d.isBefore(firstMonth)) RailEntry(d.format(month).take(3), sub = d.year.toString())
+                        else RailEntry(d.year.toString())
+                    }
+                    if (seen.add(e.label + "|" + e.sub)) entries += e.copy(start = from + i)
+                }
+            }
+        }
+        return RailPlan(entries, months = by == SortBy.RecentlyAdded)
     }
 }
 
+/** Space between the rail's outline and its first and last cells. */
+private val RAIL_INSET = 10.dp
+
+/** What an icon entry stands for: the favourites, or the played part of Recently played / Most played. */
+enum class RailIcon { Star, Clock, Hourglass }
+
+/** One place on the rail: a letter, month or year ([sub]: the month's year), or an [icon]; [start] is -1 when it has no games. */
+data class RailEntry(val label: String, val icon: RailIcon? = null, val sub: String? = null, val start: Int = -1, val lineAfter: Boolean = false) {
+    val present: Boolean get() = start >= 0
+}
+
+/** A rail's entries in list order; [months] rails list only the entries with games, from the top. */
+data class RailPlan(val entries: List<RailEntry>, val months: Boolean) {
+    /** The entry lit for the game at list index [i]: the last one with games that starts at or before it. */
+    fun litAt(i: Int): Int {
+        var lit = -1
+        entries.forEachIndexed { k, e -> if (e.present && e.start <= i && (lit < 0 || e.start >= entries[lit].start)) lit = k }
+        return if (lit >= 0) lit else entries.indexOfFirst { it.present }
+    }
+
+    /** The next entry with games from [from] in [dir] (±1), or [from] when there is none. */
+    fun step(from: Int, dir: Int): Int {
+        var i = from
+        while (true) {
+            i += dir
+            if (i !in entries.indices) return from
+            if (entries[i].present) return i
+        }
+    }
+
+    /** "Month" on a months rail, "Letter" on the others: the hint row's ▲▼. */
+    val hint: Int get() = if (months) com.joeysretro.joey64.R.string.hint_month else com.joeysretro.joey64.R.string.hint_letter
+}
+
+private fun RailIcon.drawable(): Int = when (this) {
+    RailIcon.Star -> R.drawable.ic_star
+    RailIcon.Clock -> R.drawable.ic_history
+    RailIcon.Hourglass -> R.drawable.ic_hourglass
+}
+
 /**
- * The rail itself, [current] lit (the top row's letter). [onJump] with fromKey true moves focus to the game too; a tap
- * or drag only scrolls. [onFocused] reports focus, for the hint row and the big letter ([onPicked]: the letter A will jump to).
+ * The rail itself, entry [current] lit (the row in view). [onJump] with fromKey true moves focus to the game too; a tap or
+ * drag only scrolls. [onFocused] reports focus, for the hint row and the big tile ([onPicked]: the entry A will jump to).
+ * [centres] gets each entry's centre on the rail, for the big tile.
  */
 @Composable
-internal fun LetterRail(present: Set<Char>, current: Char, modifier: Modifier = Modifier, onFocused: (Boolean) -> Unit,
-                        onPicked: (Char?) -> Unit, onLeft: () -> Unit, onJump: (Char, Boolean) -> Unit) {
+internal fun LetterRail(plan: RailPlan, current: Int, centres: SnapshotStateMap<Int, Float>, modifier: Modifier = Modifier,
+                        onFocused: (Boolean) -> Unit, onPicked: (Int?) -> Unit, onLeft: () -> Unit, onJump: (Int, Boolean) -> Unit) {
     val c = JoeyTheme.colors
+    val entries = plan.entries
     var focused by remember { mutableStateOf(false) }
-    var picked by remember { mutableStateOf(current) }
+    var picked by remember { mutableIntStateOf(current) }
     var height by remember { mutableIntStateOf(1) }
-    val letters = LibraryLetters.LETTERS
-    fun at(y: Float): Char = letters[(y / height * letters.size).toInt().coerceIn(0, letters.lastIndex)]
-    var dragged by remember { mutableStateOf<Char?>(null) }
+    // The present entry nearest to y, by where each was placed.
+    fun at(y: Float): Int? = entries.indices.filter { entries[it].present && centres[it] != null }.minByOrNull { kotlin.math.abs(centres[it]!! - y) }
+    var dragged by remember { mutableStateOf<Int?>(null) }
+    fun firstPick(): Int = if (entries.getOrNull(current)?.present == true) current else plan.step(current, 1).let { if (entries.getOrNull(it)?.present == true) it else plan.step(-1, 1) }
     Column(
         modifier
             .width(28.dp)
             .fillMaxHeight()
             .padding(vertical = 8.dp)
-            .onSizeChanged { height = maxOf(1, it.height) }
             .onFocusChanged {
                 focused = it.isFocused
-                if (it.isFocused) picked = if (current in present) current else LibraryLetters.step(present, current, 1)
+                if (it.isFocused) picked = firstPick()
                 onFocused(it.isFocused)
                 onPicked(if (it.isFocused) picked else null)
             }
@@ -93,7 +189,7 @@ internal fun LetterRail(present: Set<Char>, current: Char, modifier: Modifier = 
                 when (n.keyCode) {
                     KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
                         if (n.action == KeyEvent.ACTION_DOWN) {
-                            picked = LibraryLetters.step(present, picked, if (n.keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1)
+                            picked = plan.step(picked, if (n.keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1)
                             onPicked(picked)
                         }
                         true
@@ -109,56 +205,66 @@ internal fun LetterRail(present: Set<Char>, current: Char, modifier: Modifier = 
             }
             .focusable()
             .then(if (focused) Modifier.border(2.dp, c.accent, RoundedCornerShape(14.dp)) else Modifier)
-            .pointerInput(present) { detectTapGestures { o -> at(o.y).takeIf { it in present }?.let { onJump(it, false) } } }
-            .pointerInput(present) {
+            // Room inside the outline's rounded ends, so # (or the top icon) and Z aren't on it (Joey 2026-12-06, Thor).
+            .padding(vertical = RAIL_INSET)
+            .onSizeChanged { height = maxOf(1, it.height) }
+            .pointerInput(plan) { detectTapGestures { o -> at(o.y)?.let { onJump(it, false) } } }
+            .pointerInput(plan) {
                 detectVerticalDragGestures(onDragEnd = { dragged = null; onPicked(null) }, onDragCancel = { dragged = null; onPicked(null) }) { ch, _ ->
-                    val l = at(ch.position.y)
-                    if (l != dragged && l in present) { dragged = l; onPicked(l); onJump(l, false) }
+                    val k = at(ch.position.y)
+                    if (k != null && k != dragged) { dragged = k; onPicked(k); onJump(k, false) }
                 }
             },
-        verticalArrangement = Arrangement.SpaceEvenly,
+        verticalArrangement = if (plan.months) Arrangement.Top else Arrangement.SpaceEvenly,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val lit = if (focused) picked else current
-        for (l in letters) {
-            val on = l == lit
-            Box(Modifier.size(17.dp).then(if (on) Modifier.background(c.accent, RoundedCornerShape(5.dp)) else Modifier),
+        // Each cell takes its share of the rail, at most 17 dp, and its label is drawn smaller to match (the type style stays
+        // the theme's): 27 cells of 17 dp need 459 dp, and a 1080-line screen at the Thor's density has about 310 dp of rail
+        // (Joey 2026-12-06). A line after an icon entry takes 7 dp of it.
+        val d = LocalDensity.current
+        val lines = entries.count { it.lineAfter }
+        // Whole pixels: a cell's size is rounded to pixels, so with 28 entries a fractional share overran the rail by a few
+        // pixels and Z touched the focus outline (Odin 2 Portal, the clock rail).
+        val cell = with(d) { minOf(17.dp.roundToPx(), ((height - 7.dp.roundToPx() * lines) / maxOf(1, entries.size)).coerceAtLeast(0)).toDp() }
+        val scale = cell / 17.dp
+        entries.forEachIndexed { k, e ->
+            val on = k == lit
+            val colour = when { on -> c.navy; e.present -> c.textSecondary; else -> c.textFaint }
+            Box(Modifier.width(if (e.label.length > 1 && e.icon == null) cell * 24f / 17f else cell).height(cell)
+                .onPlaced { p -> val y = p.positionInParent().y + p.size.height / 2f; if (centres[k] != y) centres[k] = y }
+                .then(if (on) Modifier.background(c.accent, RoundedCornerShape(5.dp * scale)) else Modifier),
                 contentAlignment = Alignment.Center) {
-                Text(l.toString(), style = JoeyTheme.type.railLetter, maxLines = 1,
-                    color = when { on -> c.navy; l in present -> c.textSecondary; else -> c.textFaint })
+                if (e.icon != null) Icon(painterResource(e.icon.drawable()), contentDescription = e.label, tint = colour, modifier = Modifier.size(cell * 0.8f))
+                else Text(e.label, style = JoeyTheme.type.railLetter, maxLines = 1, softWrap = false,
+                    modifier = Modifier.wrapContentSize(unbounded = true).graphicsLayer { scaleX = scale; scaleY = scale }, color = colour)
+            }
+            if (e.lineAfter) Box(Modifier.height(7.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.width(12.dp).height(1.dp).background(c.border))
             }
         }
     }
 }
 
-/** The big letter (mockup screen 3): beside the rail at its letter's height. */
+/** The big tile (mockup screen 3): beside the rail at its entry's height; a letter, an icon, or a month over its year. */
 @Composable
-internal fun BigLetter(letter: Char, railHeightPx: Int, modifier: Modifier = Modifier) {
+internal fun BigLetter(entry: RailEntry, centreY: Float, modifier: Modifier = Modifier) {
     val c = JoeyTheme.colors
-    val i = LibraryLetters.LETTERS.indexOf(letter).coerceAtLeast(0)
-    val y = with(LocalDensity.current) { ((railHeightPx * (i + 0.5f) / LibraryLetters.LETTERS.size).toDp() - 36.dp).coerceAtLeast(0.dp) }
-    Box(modifier.offset(y = y).size(72.dp).background(c.accent, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-        Text(letter.toString(), style = JoeyTheme.type.bigLetter, color = c.navy)
-    }
-}
-
-/** Other sorts (mockup screen 4): a thin bar for where the top row is, and "Game 25 of 214" beside it while paging. */
-@Composable
-internal fun PositionBar(first: Int, shown: Int, total: Int, tag: String?, modifier: Modifier = Modifier) {
-    val c = JoeyTheme.colors
-    var h by remember { mutableIntStateOf(1) }
-    val d = LocalDensity.current
-    val frac = if (total <= 0) 0f else first.toFloat() / total
-    val size = if (total <= 0) 1f else (shown.toFloat() / total).coerceIn(0.06f, 1f)
-    Box(modifier.width(28.dp).fillMaxHeight().padding(vertical = 8.dp).onSizeChanged { h = maxOf(1, it.height) }) {
-        Box(Modifier.align(Alignment.TopEnd).padding(end = 10.dp).width(3.dp).fillMaxHeight().background(c.chip, RoundedCornerShape(2.dp)))
-        val top = with(d) { (h * frac.coerceIn(0f, 1f - size)).toDp() }
-        Box(Modifier.align(Alignment.TopEnd).padding(end = 10.dp).offset(y = top).width(3.dp).size(3.dp, with(d) { (h * size).toDp() })
-            .background(c.accent, RoundedCornerShape(2.dp)))
-        if (tag != null) Box(Modifier.align(Alignment.TopEnd).offset(x = (-20).dp, y = top)
-            .background(c.surface, RoundedCornerShape(12.dp)).border(1.dp, c.border, RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp, vertical = 4.dp)) {
-            Text(tag, style = JoeyTheme.type.small, color = c.text, maxLines = 1, softWrap = false)
+    // Kept inside the grid at both ends, 16 dp in from its top and bottom edges (with the caller's 8 dp at the top): at Z it
+    // ran past the bottom and was cut off, and flush with an edge it looked cut too (Joey 2026-12-06, Thor: "The popup Z",
+    // "top and bottom popups should have a bit of padding").
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+    val y = with(LocalDensity.current) { (centreY.toDp() + RAIL_INSET - 36.dp).coerceIn(8.dp, (maxHeight - 72.dp - 16.dp).coerceAtLeast(8.dp)) }
+    Box(Modifier.offset(y = y).size(72.dp).background(c.accent, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+        when {
+            entry.icon != null -> Icon(painterResource(entry.icon.drawable()), contentDescription = entry.label, tint = c.navy, modifier = Modifier.size(40.dp))
+            entry.sub != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(entry.label, style = JoeyTheme.type.bigMonth, color = c.navy, maxLines = 1)
+                Text(entry.sub, style = JoeyTheme.type.bigYear, color = c.navy, maxLines = 1)
+            }
+            entry.label.length > 1 -> Text(entry.label, style = JoeyTheme.type.bigMonth, color = c.navy, maxLines = 1)
+            else -> Text(entry.label, style = JoeyTheme.type.bigLetter, color = c.navy)
         }
+    }
     }
 }

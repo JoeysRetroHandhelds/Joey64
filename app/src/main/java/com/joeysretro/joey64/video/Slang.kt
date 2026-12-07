@@ -130,10 +130,14 @@ object Slang {
      * or no scale at all, as CRT and scaler presets are written): such a preset is given the game at native 1x, not
      * upscaled (Joey 2026-12-06, "Native when preset asks"; shader audit (1): at 4x a CRT drew 960 scanlines and turned
      * interlaced, scalers did nothing, and source-scaled chains grew to 16384^2). Viewport or absolute: as it is.
+     * No scale counts as source only when the preset has more than one pass: the last pass with no scale draws at the
+     * screen's size in RetroArch and librashader, so a one-pass colour, LUT or sharpen preset keeps the upscale
+     * (0.2.13 audit S7).
      */
     fun wantsNative(values: Map<String, String>): Boolean {
         if (values.isEmpty()) return false
-        val t = values["scale_type0"] ?: values["scale_type_x0"] ?: return true
+        val passes = values["shaders"]?.trim()?.toIntOrNull() ?: 1
+        val t = values["scale_type0"] ?: values["scale_type_x0"] ?: return passes > 1
         return t.trim().equals("source", ignoreCase = true)
     }
 

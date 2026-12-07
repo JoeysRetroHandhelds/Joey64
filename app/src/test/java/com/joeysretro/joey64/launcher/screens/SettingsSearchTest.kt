@@ -40,6 +40,28 @@ class SettingsSearchTest {
         assertEquals(emptyList<String>(), missing)
     }
 
+    /**
+     * Release audit 0.2.13, S6: a game's Video tab names two rows differently ("Texture pack"; "50 fps" on a PAL game), and
+     * the jump only found a row named exactly as the result, so it landed nowhere.
+     */
+    @Test fun jumpFindsAGamesOwnRowNames() {
+        val tex = rows.first { it.label == "Texture packs" }
+        val fps = rows.first { it.label == "60 fps" }
+        val seek = com.joeysretro.joey64.launcher.components.RowSeek()
+        seek.seek(tex.label, tex.also)
+        assertTrue(seek.wants("Texture pack"))
+        assertTrue(seek.wants("Texture packs"))
+        assertTrue(!seek.wants("Shader"))
+        seek.seek(fps.label, fps.also)
+        assertTrue(seek.wants("50 fps"))
+        assertTrue(!seek.wants("Texture pack"))
+        // A PAL game's own name is found too, shown as the matched name.
+        val pal = SettingsSearch.search("50 fps", rows, gameOnly = true)
+        assertEquals(listOf("60 fps"), pal.map { it.row.label })
+        assertEquals("50 fps", pal.first().choice)
+        assertTrue(!com.joeysretro.joey64.launcher.components.RowSeek().wants("60 fps"))
+    }
+
     @Test fun findsByNameAndChoice() {
         val hits = SettingsSearch.search("sha", rows)
         val names = hits.map { it.row.label }
@@ -60,6 +82,23 @@ class SettingsSearchTest {
         assertTrue(game.all { it.row.perGame })
         assertTrue(SettingsSearch.search("thermal", rows, gameOnly = true).isEmpty())
         assertTrue(SettingsSearch.search("latency", rows, gameOnly = true).isNotEmpty())
+    }
+
+    /** Release audit 0.2.13, M2: a game on Settings' chip leaves out the game tabs' rows it can't have; other tabs stay. */
+    @Test fun chipGameKeepsOtherTabs() {
+        val chip = SettingsSearch.search("e", rows, gameOnly = true, otherTabs = true)
+        assertTrue(chip.none { it.row.tab in SettingsSearch.GAME_TABS && !it.row.perGame })
+        assertTrue(SettingsSearch.search("thermal", rows, gameOnly = true, otherTabs = true).isEmpty())
+        assertTrue(SettingsSearch.search("mute", rows, gameOnly = true, otherTabs = true).isEmpty())
+        assertEquals(listOf("Theme"), SettingsSearch.search("theme", rows, gameOnly = true, otherTabs = true).map { it.row.label })
+        assertTrue(SettingsSearch.search("theme", rows, gameOnly = true).isEmpty())
+        assertTrue(SettingsSearch.search("latency", rows, gameOnly = true, otherTabs = true).isNotEmpty())
+    }
+
+    /** Release audit 0.2.13, M4: inside a row's choices Y is neither shown nor taken. */
+    @Test fun noSearchInsideChoices() {
+        assertTrue(insideChoices(TestWords, listOf(Hint("A", w(R.string.hint_pick)), Hint("◀", w(R.string.hint_back_to_the_list)), Hint("B", w(R.string.hint_back)))))
+        assertTrue(!insideChoices(TestWords, listOf(Hint("A", w(R.string.hint_change)), Hint("B", w(R.string.hint_back)))))
     }
 
     @Test fun placeNamesTabAndSection() {

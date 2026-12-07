@@ -243,7 +243,7 @@ static unsigned (*g_rdpWaits)() = nullptr;
 // Nanoseconds the core has waited for the GPU so far (joey64_rdp_wait_ns; null on an older core), for the stats line.
 static uint64_t (*g_rdpWaitNs)() = nullptr;
 // The GPU's own time on the RDP's render passes so far (joey64_rdp_gpu_ns, counted while N64_GPU_TIME=1, which the
-// host sets for every play unless the env says 0; null on an older core). Low-end work 2026-12-05: the stats line says
+// host sets where the driver has hostQueryReset unless the env says otherwise, audit 0.2.13 S4; null on an older core). Low-end work 2026-12-05: the stats line says
 // how long the GPU took to draw a frame, so a player's log tells a GPU-bound device (Mali-G52, Adreno 610: one 24 ms
 // read-back wait a frame) from a CPU-bound one. 0 where the driver lacks hostQueryReset (Vulkan 1.1 Malis, PowerVR).
 static uint64_t (*g_rdpGpuNs)() = nullptr;
@@ -327,6 +327,15 @@ static void runCoreFrame() {
     if (hangAt > 0 && ++frames == hangAt) { LOGE("hang test: the core stops in this frame for good"); for (volatile unsigned x = 0;; x++) {} }
     core.run();
     g_runSince = 0;
+    // Dev (2026-12-06, texture pack check layer 2): N64_PAUSE_AT=<frame> pauses after that many frames from boot, the
+    // picture left on screen, so GLideN64 and parallel-RDP can be screenshotted at the same emulated frame (with
+    // N64_PRESS_SCRIPT for presses on fixed frames).
+    static const long pauseAt = getenv("N64_PAUSE_AT") ? atol(getenv("N64_PAUSE_AT")) : 0;
+    static long runs = 0;
+    if (pauseAt > 0 && !g_paused && ++runs >= pauseAt) {
+        static bool done = false;
+        if (!done) { done = true; g_paused = true; LOGI("pause at frame %ld (N64_PAUSE_AT)", pauseAt); }
+    }
 }
 // Frame advance (the hotkey): frames still to run while paused, one per press.
 std::atomic<int> g_stepFrames{0};
@@ -1872,6 +1881,13 @@ void runLoop() {
     int ffShort = 0, ffWinFrames = 0;
     // A step down is judged once its settling second is over: [ffHoldsBefore] what the level before held.
     double ffHoldsBefore = 0; bool ffJudgeStep = false, ffStepsOff = false;
+    // ... and [ffReachedBefore] the speed it really reached. A GPU-bound level is held back by the GPU, not the frame
+    // work, so a step judged by the work alone looked "no faster" and went back up (Odin 2 Portal SM64 4x, 2026-12-06:
+    // 4x reached 1.7x, 2x reached 4.00x when kept, but was sent back to 4x in 3 of 4 tries).
+    double ffReachedBefore = 0;
+    // Windows the judging waited because the lower level reached less than the level before: it is still compiling
+    // pipelines after the rebuild (a first 2x: reached 1.03x against 4x's 1.74x, then 4.00x once settled).
+    int ffJudgeWaits = 0;
     int ffLate = 0, ffFrames = 0;
     int rewindTick = 0;
     bool rewindStepped = false;
@@ -1882,6 +1898,9 @@ void runLoop() {
         if (g_vulkan && g_vk.lost()) {
             if (!g_gpuLost.exchange(true)) { flushSave(); g_coreShutDown = true; LOGE("the GPU stopped answering: save RAM written, the game stops"); }
             serveStateRequest(false, true);
+            // Waiting isn't a frame (audit 0.2.13 M5: the start-up window stayed open here and logged a false "HANG
+            // while starting" every 5 s); the same in the two waits below.
+            hitch::unmeasured();
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
             continue;
         }
@@ -1895,6 +1914,7 @@ void runLoop() {
             // whole 500 ms for a thread that no longer passed the frame loop's surface step).
             applySurfaceIfChanged();
             serveStateRequest(false, true);
+            hitch::unmeasured();
             std::unique_lock<std::mutex> lk(g_pauseMutex);
             g_pauseCv.wait_for(lk, std::chrono::milliseconds(50), [] { return !g_running || g_surfaceChanged || g_statePending; });
             continue;
@@ -1949,7 +1969,7 @@ void runLoop() {
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
         applySurfaceIfChanged();
         bool hasWindow = g_vulkan ? g_vk.hasWindow() : g_egl.hasWindow();
-        if (!hasWindow) { retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
+        if (!hasWindow) { hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
         if (g_bench && !benchApplied) {
             benchApplied = true;
             if (g_vulkan) g_vk.setUnthrottled(true);
@@ -2042,7 +2062,7 @@ void runLoop() {
             ffNext = std::chrono::steady_clock::now();
             // each fast-forward starts again from the chosen speed (even pacing, below)
             ffWorkEma = 0; ffPace = 0; ffLate = 0; ffFrames = 0; ffShort = 0; ffWinFrames = 0;
-            ffHoldsBefore = 0; ffJudgeStep = false; ffStepsOff = false;
+            ffHoldsBefore = 0; ffJudgeStep = false; ffStepsOff = false; ffReachedBefore = 0; ffJudgeWaits = 0;
             ffLastWake = ffStepAt = ffLogAt = ffNext;
         }
         if (ff) {
@@ -2077,12 +2097,17 @@ void runLoop() {
                 ffShort = (holds < want * 0.9 || reached < want * 0.9) ? ffShort + 1 : 0;
                 // The last step down, once settled: less than 10% more speed held means the GPU wasn't what held it
                 // back, so it goes back up and stays there for this fast-forward.
-                if (ffJudgeStep && ffShort >= 0) {
-                    ffJudgeStep = false;
-                    if (holds < ffHoldsBefore * 1.1) { ffStepUp(); ffStepsOff = true; ffShort = -2; workEma = 0; pace = want; }
+                if (ffJudgeStep && ffShort >= 0 && reached < ffReachedBefore && ffJudgeWaits < 4) {
+                    ffJudgeWaits++; ffShort = -1; workEma = 0;
+                    LOGI("fast-forward: %s reached %.2fx, less than %.2fx before: still settling, judged in 0.5 s", g_optionOverrides[kUpscaleKey].c_str(), reached, ffReachedBefore);
+                } else if (ffJudgeStep && ffShort >= 0) {
+                    ffJudgeStep = false; ffJudgeWaits = 0;
+                    LOGI("fast-forward: step judged: work holds %.2fx -> %.2fx, reached %.2fx -> %.2fx", ffHoldsBefore, holds, ffReachedBefore, reached);
+                    // Back up only when neither the work nor the speed reached got 10% better.
+                    if (holds < ffHoldsBefore * 1.1 && reached < ffReachedBefore * 1.1) { ffStepUp(); ffStepsOff = true; ffShort = -2; workEma = 0; pace = want; }
                 }
                 if (!ffStepsOff && ffShort >= 2 && ffStepDown()) {
-                    ffHoldsBefore = holds; ffJudgeStep = true;
+                    ffHoldsBefore = holds; ffReachedBefore = reached; ffJudgeStep = true;
                     ffShort = -2; // the renderer rebuilds: give the new level 1 s more before judging it
                     workEma = 0; pace = want; // not 0: this frame's sleep divides by it (review 2026-11-15)
                 }
@@ -3279,9 +3304,22 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // so the screen went black but for the text (RG353P 2026-11-23, fskre-*: black in 3 of 3 runs with draws left out,
     // whole with only scanouts skipped). The core's texture rule can't see a read that isn't the RDP's.
     static const char* const kNoFrameSkipGames[] = {"NRE"};
-    // GPU time in the stats line (g_rdpGpuNs): on unless the env already says (N64_GPU_TIME=0 turns it off). The core
-    // reads it once, when parallel-RDP starts, so it is set before the game loads.
-    if (!getenv("N64_GPU_TIME")) setenv("N64_GPU_TIME", "1", 1);
+    // GPU time in the stats line (g_rdpGpuNs): on where the driver has hostQueryReset (Vulkan 1.2 core or
+    // VK_EXT_host_query_reset, from the probe), unless the env already says (N64_GPU_TIME=1 or 0 wins). Audit 0.2.13 S4:
+    // without hostQueryReset the core resets its timestamp queries inside the command buffers, a path barely run, so
+    // there (older Malis, PowerVR) it stays off and the stats line has no "GPU drew" part. The core reads it once, when
+    // parallel-RDP starts, so it is set before the game loads; one we set for an earlier game in this process is
+    // decided again.
+    {
+        static bool gpuTimeOurs = false;
+        if (gpuTimeOurs) { unsetenv("N64_GPU_TIME"); gpuTimeOurs = false; }
+        if (!getenv("N64_GPU_TIME")) {
+            const int reset = VkContext::hostQueryReset();
+            if (reset == 1) { setenv("N64_GPU_TIME", "1", 1); gpuTimeOurs = true; }
+            LOGI("GPU time: %s", reset == 1 ? "on (the driver has hostQueryReset)"
+                                 : reset == 0 ? "off (the driver has no hostQueryReset)" : "off (no Vulkan probe)");
+        }
+    }
     if (g_netplay && getenv("N64_FRAMESKIP")) { unsetenv("N64_FRAMESKIP"); LOGI("frame skip: off in a netplay room"); }
     else if (idIn(kNoFrameSkipGames) && getenv("N64_FRAMESKIP")) { unsetenv("N64_FRAMESKIP"); LOGI("frame skip: off for this game (it reads its last picture back)"); }
     else if (const char* fs = getenv("N64_FRAMESKIP"))
@@ -3436,6 +3474,11 @@ JNIEXPORT jint JNICALL JNI(vruMicAsks)(JNIEnv*, jobject) {
 
 JNIEXPORT jlong JNICALL JNI(coreCompiling)(JNIEnv*, jobject) {
     return g_rdpCompiling ? (jlong)g_rdpCompiling() : -1;
+}
+
+// Vulkan: failed swapchain creates in a row (0 once one is made, and on GLES).
+JNIEXPORT jint JNICALL JNI(swapchainFails)(JNIEnv*, jobject) {
+    return g_vulkan ? (jint)g_vk.swapchainFails() : 0;
 }
 
 // Paused: draws the last picture again with the display settings as they are now. Does nothing if running.

@@ -387,7 +387,15 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         val gap = with(LocalDensity.current) { 16.dp.toPx() }
         val cols = com.joeysretro.joey64.launcher.library.LibraryArrange.columns(LocalScreenLayout.current.boxArtColumns, size)
         // keepPlace: the scroll it had (made again after a game's page, the grid started at the top).
-        val start = remember { if (keepPlace) model.libraryScroll else 0 to 0 }
+        // A game that moved up while away (Recently played puts the game just played first; a game that started the
+        // launcher again in a new process) starts the grid at its row, so it isn't drawn at the old scroll first.
+        val start = remember {
+            if (!keepPlace) 0 to 0
+            else model.libraryScroll.let { s ->
+                val at = landId?.let { id -> list.indexOfFirst { it.id == id } } ?: -1
+                if (at in 0 until s.first) (if (at < cols) 0 else at - at % cols) to 0 else s
+            }
+        }
         val gridState = rememberLazyGridState(start.first, start.second)
         // [firstTileInView]: the first tile of the top row on screen (game 0 when the grid is at the top).
         var anchorTiles by remember { mutableStateOf(0) }
@@ -422,10 +430,8 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         // where tiles are on screen, and with a key held the next row isn't laid out yet: holding Up from the last game
         // landed in another column (Joey 2026-11-10). Down from a row with nothing under it goes to the last game.
         var focusedIndex by remember { mutableStateOf(-1) }
-        // A page went past a letter (Name) or the place after a page (other sorts), each with when, so a repeat restarts.
-        var flash by remember { mutableStateOf<Pair<Char, Long>?>(null) }
-        var pageTag by remember { mutableStateOf<Pair<String, Long>?>(null) }
-        val words = com.joeysretro.joey64.launcher.text.rememberWords()
+        // A page went past a rail entry (its index), with when, so a repeat restarts.
+        var flash by remember { mutableStateOf<Pair<Int, Long>?>(null) }
         val listNow by rememberUpdatedState(list)
         // Moving focus to a game by its place in the list (Up, Down, a page, a reorder), the JoeyOS way (docs/input-rewrite.md:
         // no frame waits, no retries): the target is marked and armed, scrolled in if it isn't on screen, and its tile asks
@@ -457,24 +463,33 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         }
         /** Puts [index]'s row at the top; the first row scrolls the grid right back to its start. */
         suspend fun showRow(index: Int) = gridState.scrollToItem(if (index < cols) 0 else index - index % cols)
-        // Library letters (approved liblett mockup 2026-12-06): the library's own grid, when it doesn't fit on one screen.
-        // Sorted by Name a letter rail; other sorts a thin position bar with "Game 25 of 214" while paging.
-        val byName = look?.sortBy == com.joeysretro.joey64.launcher.library.SortBy.Name
+        // Library rail (approved liblett mockup, then libletall 2026-12-06, Joey: "It should show in all scenarios where there's
+        // more games than one screen"): the library's own grid, whenever it doesn't fit on one screen, in every sort.
+        val plan = remember(list, look?.sortBy, look?.favouritesFirst) {
+            LibraryLetters.plan(list, look?.sortBy ?: com.joeysretro.joey64.launcher.library.SortBy.Name, look?.favouritesFirst == true) }
         val overflows by remember { androidx.compose.runtime.derivedStateOf { gridState.canScrollForward || gridState.canScrollBackward } }
-        val showSide = keepPlace && list.isNotEmpty() && overflows
-        val present = remember(list) { list.mapTo(HashSet()) { LibraryLetters.of(it.title) } }
-        val topLetter by remember(list) { androidx.compose.runtime.derivedStateOf {
-            listNow.getOrNull(gridState.firstVisibleItemIndex)?.let { LibraryLetters.of(it.title) } ?: '#' } }
-        var railPicked by remember { mutableStateOf<Char?>(null) }
-        var railHeight by remember { mutableStateOf(1) }
+        val showSide = keepPlace && list.isNotEmpty() && overflows && plan.entries.any { it.present }
+        // The lit entry: the focused game's while it's on screen (a jump to H lands on the first H game, whose row can
+        // start with an F game), else the top row's.
+        val litEntry by remember(plan) { androidx.compose.runtime.derivedStateOf {
+            val f = focusedGame?.let { g -> listNow.indexOfFirst { it.id == g.id } }
+                ?.takeIf { i -> gridState.layoutInfo.visibleItemsInfo.any { it.index == i } }
+            plan.litAt(f ?: gridState.firstVisibleItemIndex) } }
+        val centres = remember(plan) { androidx.compose.runtime.mutableStateMapOf<Int, Float>() }
+        var railPicked by remember { mutableStateOf<Int?>(null) }
         LaunchedEffect(flash) { if (flash != null) { kotlinx.coroutines.delay(500); flash = null } }
-        LaunchedEffect(pageTag) { if (pageTag != null) { kotlinx.coroutines.delay(1000); pageTag = null } }
-        DisposableEffect(Unit) { onDispose { model.letterRailFocused.value = false } }
-        fun jump(l: Char, focus: Boolean) {
-            val i = listNow.indexOfFirst { LibraryLetters.of(it.title) == l }
-            if (i < 0) return
-            scope.launch { showRow(i) }
-            if (focus) goTo(i, up = true)
+        DisposableEffect(Unit) { onDispose { model.letterRailFocused.value = null } }
+        fun jump(k: Int, focus: Boolean) {
+            val i = plan.entries.getOrNull(k)?.start ?: return
+            if (i !in listNow.indices) return
+            // The row first, then the landing, one after the other: goTo's own scroll (up = true moves a row up when the
+            // target is near) ran beside showRow and the two fought, so H landed on another row's tile (Joey 2026-12-06:
+            // "I select H, it just brings me to Earthworm Jim"; Odin 2 Portal, H lit F-Zero X). Once showRow is done the
+            // letter's first game is placed, and only the landing is left.
+            scope.launch {
+                showRow(i)
+                if (focus) { moveTo = listNow[i].id; move.arm() }
+            }
         }
         androidx.compose.runtime.SideEffect {
             pageBy[0] = { dir ->
@@ -484,11 +499,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
                     val to = (from + dir * perPage).coerceIn(0, listNow.lastIndex)
                     if (to != from) {
                         goTo(to, dir < 0)
-                        if (keepPlace) {
-                            val l = LibraryLetters.of(listNow[to].title)
-                            if (byName && l != LibraryLetters.of(listNow[from].title)) flash = l to System.nanoTime()
-                            if (!byName) pageTag = words.get(R.string.library_page_place, to + 1, listNow.size) to System.nanoTime()
-                        }
+                        if (keepPlace) plan.litAt(to).takeIf { it >= 0 && it != plan.litAt(from) }?.let { flash = it to System.nanoTime() }
                     }
                 }
             }
@@ -501,6 +512,21 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
             if (index < 0 || wholeOnScreen(index)) return@LaunchedEffect
             showRow(index)
             goTo(index, up = true)
+        }
+        // Gone behind a game it started: the game moves to its new place now, and its row is put in view, while the library
+        // is hidden, so coming back shows it there at once with the highlight on it (Joey 2026-12-06: the highlight went
+        // from the old place to the new one).
+        if (keepPlace) androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+            val id = model.hiddenBehindGame() ?: return@LifecycleEventEffect
+            model.libraryFocus = id
+            // Its place in this grid's own list (a view or filter shows part of the library), sorted again with the play;
+            // a list not in the sort's order (Hidden, by name) isn't moved by it (audit 2026-12-06).
+            val now = listNow
+            val by = look?.sortBy ?: com.joeysretro.joey64.launcher.library.SortBy.Name
+            val favs = look?.favouritesFirst == true
+            if (com.joeysretro.joey64.launcher.library.LibraryArrange.sort(now, by, favs) != now) return@LifecycleEventEffect
+            val index = com.joeysretro.joey64.launcher.library.LibraryArrange.sort(model.withPlaying(now), by, favs).indexOfFirst { it.id == id }
+            if (index >= 0 && !wholeOnScreen(index)) gridState.requestScrollToItem(if (index < cols) 0 else index - index % cols)
         }
         LaunchedEffect(closedOn) {
             val c = closedOn ?: return@LaunchedEffect
@@ -527,7 +553,11 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize()
-                .focusRestorer(if (firstTileInView && firstTile != null && anchorTiles > 0) firstTile else FocusRequester.Default)
+                // Not while a landing is pending: the rail's jump asks a tile for focus from outside the grid, and the
+                // restorer sent it to the top row's first tile (J landed on F-Zero X, not Jet Force Gemini; Odin 2 Portal
+                // 2026-12-06).
+                .then(if (move.pending) Modifier else
+                    Modifier.focusRestorer(if (firstTileInView && firstTile != null && anchorTiles > 0) firstTile else FocusRequester.Default))
                 .focusGroup().onPreviewKeyEvent { event ->
                 val k = event.nativeKeyEvent
                 val up = k.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP
@@ -564,12 +594,14 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
                     onOptions = { keep(g); popup = g.id to GamePopup.Options }) { keep(g); model.playAsked(g) { context.startActivity(it) } }
             }
         }
-        // The big letter: where A on the rail will jump, or the letter a page just went past.
+        // The big tile: where A on the rail will jump, or the entry a page just went past.
         val big = railPicked ?: flash?.first
-        if (showSide && byName && big != null) BigLetter(big, railHeight, Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 8.dp))
+        val bigAt = big?.let { centres[it] }
+        if (showSide && big != null && bigAt != null) plan.entries.getOrNull(big)?.let {
+            BigLetter(it, bigAt, Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 8.dp)) }
         }
-        if (showSide && byName) LetterRail(present, topLetter, Modifier.onSizeChanged { railHeight = it.height },
-            onFocused = { model.letterRailFocused.value = it },
+        if (showSide) LetterRail(plan, litEntry, centres,
+            onFocused = { model.letterRailFocused.value = if (it) plan.hint else null },
             onPicked = { railPicked = it },
             onLeft = {
                 // Back to the games: the focused one if it's still on screen, else the top row's last tile.
@@ -577,8 +609,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
                     ?: (gridState.firstVisibleItemIndex / cols * cols + cols - 1).coerceAtMost(listNow.lastIndex)
                 goTo(at, up = true)
             },
-            onJump = { l, focus -> jump(l, focus) })
-        else if (showSide) PositionBar(gridState.firstVisibleItemIndex, gridState.layoutInfo.visibleItemsInfo.size, list.size, pageTag?.first)
+            onJump = { k, focus -> jump(k, focus) })
         }
         }
     }

@@ -79,7 +79,8 @@ object LibraryArrange {
 
     /** The library's order; Favourites first moves favourites to the top, each part in that order. */
     fun sort(games: List<LibraryGame>, by: SortBy, favouritesFirst: Boolean): List<LibraryGame> {
-        val name = compareBy<LibraryGame, String>(String.CASE_INSENSITIVE_ORDER) { it.title }
+        val name = compareBy<LibraryGame, String>(String.CASE_INSENSITIVE_ORDER) { sortName(it.title) }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
         val order = when (by) {
             SortBy.Name -> name
             SortBy.RecentlyPlayed -> compareByDescending<LibraryGame> { it.lastPlayedAt ?: Long.MIN_VALUE }.then(name)
@@ -89,6 +90,16 @@ object LibraryArrange {
         val sorted = games.sortedWith(order)
         return if (favouritesFirst) sorted.filter { it.favourite } + sorted.filterNot { it.favourite } else sorted
     }
+
+    private val MARKS = Regex("\\p{Mn}+")
+
+    /**
+     * The name Name sorts by: accents dropped, so "Éxcitebike 64" sorts with the E games, where the letter rail
+     * (`LibraryLetters.of`) puts it; it sorted after Z (release audit 0.2.13, S5).
+     */
+    fun sortName(title: String): String =
+        if (title.all { it.code < 0x80 }) title
+        else MARKS.replace(java.text.Normalizer.normalize(title, java.text.Normalizer.Form.NFD), "")
 
     /**
      * What the grid shows of [games]: only the ticked [regions]; with [oneVersion], each game once ([arrange]).

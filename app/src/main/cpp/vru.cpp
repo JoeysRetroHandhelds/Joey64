@@ -57,9 +57,13 @@ struct Vosk {
     const char* (*final_result)(VoskRecognizer*) = nullptr;
     void (*set_log_level)(int) = nullptr;
     void (*set_max_alt)(VoskRecognizer*, int) = nullptr;
+    void (*model_free)(VoskModel*) = nullptr;
     VoskModel* model = nullptr;
-    bool broken = false;        // libvosk.so or the model files can't be used: no retry this process
+    std::string modelDir;       // the folder the loaded model came from (audit 0.2.13 S2: one per game, not per process)
+    bool broken = false;        // libvosk.so can't be used: no retry this process
+    std::string failedDir;      // the last folder whose model failed to load: not tried again while it's the one asked for
     std::string missingDir;     // the last folder found with no model (logged once, looked at again each time)
+    int liveRecs = 0;           // recognizers made from the loaded model and not freed yet (under g_loadLock)
 };
 
 std::mutex g_lock;
@@ -78,7 +82,7 @@ float g_resLast = 0;
 Vosk g_vosk;
 // The model's words that aren't plain ASCII (graph/words.txt; the Japanese model's ~200k, the English model's none):
 // a kana word the game sends is split into these for the grammar (phraseOf), as most of Densha de Go! 64's 39 aren't
-// one word in the model (ひゃくにじゅうご -> ひゃく にじゅ うご). Filled once, when the model loads.
+// one word in the model (ひゃくにじゅうご -> ひゃく にじゅ うご). Filled when a model loads (under g_loadLock).
 std::unordered_set<std::string> g_vocab;
 std::string g_systemDir;   // the core's system folder (<system>/vru/model)
 std::atomic<int> g_micAsks{0};   // times the game turned the mic on this play (the app's "Microphone off" pop-up)
@@ -171,13 +175,69 @@ void closeMic()
 // listen, 113 audio underruns), so it starts on its own thread when the game loads or sends its words (preloadVosk);
 // anything that needs it before then waits on this lock.
 std::mutex g_loadLock;
-bool loadVosk()
+std::condition_variable g_recsGone;   // liveRecs fell to 0 (under g_loadLock)
+
+// libvosk.so and its functions, once a process (g_loadLock held).
+bool loadLib()
 {
-    std::lock_guard<std::mutex> load(g_loadLock);
-    if (g_vosk.model) return true;
+    if (g_vosk.lib) return true;
     if (g_vosk.broken) return false;
+    g_vosk.broken = true;   // until every function is found below
+    g_vosk.lib = dlopen("libvosk.so", RTLD_NOW);
+    if (!g_vosk.lib) {
+        LOGW("VRU: libvosk.so not loaded (%s), so nothing is ever heard", dlerror());
+        return false;
+    }
+#define VSYM(f, n) g_vosk.f = reinterpret_cast<decltype(g_vosk.f)>(dlsym(g_vosk.lib, n))
+    VSYM(model_new, "vosk_model_new");
+    VSYM(model_free, "vosk_model_free");
+    VSYM(rec_new_grm, "vosk_recognizer_new_grm");
+    VSYM(rec_free, "vosk_recognizer_free");
+    VSYM(accept, "vosk_recognizer_accept_waveform");
+    VSYM(final_result, "vosk_recognizer_final_result");
+    VSYM(set_log_level, "vosk_set_log_level");
+    VSYM(set_max_alt, "vosk_recognizer_set_max_alternatives");
+#undef VSYM
+    if (!g_vosk.model_new || !g_vosk.rec_new_grm || !g_vosk.rec_free || !g_vosk.accept || !g_vosk.final_result) {
+        LOGW("VRU: libvosk.so is missing functions");
+        dlclose(g_vosk.lib);
+        g_vosk.lib = nullptr;
+        return false;
+    }
+    if (g_vosk.set_log_level) g_vosk.set_log_level(-1);
+    g_vosk.broken = false;
+    return true;
+}
+
+// Audit 0.2.13 S2: a process can run several games (Hey You, Pikachu! then Densha de Go! 64), each with its own
+// model (N64_VRU_MODEL, set by MainActivity per game). The loaded model is freed when another folder is asked for, but
+// only once no recognizer made from it is left: micLoop holds at most one and frees it when the game closes (vruDetach
+// bumps g_recGen), so this waits up to 2 s for it; still in use, the model stays and false is returned, and the next
+// call (micLoop's own, which never holds one then) swaps it.
+bool unloadModel(std::unique_lock<std::mutex>& load)
+{
+    if (!g_vosk.model) return true;
+    if (!g_recsGone.wait_for(load, std::chrono::seconds(2), [] { return g_vosk.liveRecs == 0; })) {
+        LOGW("VRU: the %s model is still in use; it's swapped at the next listen", g_vosk.modelDir.c_str());
+        return false;
+    }
+    LOGI("VRU: speech model %s let go", g_vosk.modelDir.c_str());
+    if (g_vosk.model_free) g_vosk.model_free(g_vosk.model);   // older libvosk without it: left loaded (never seen)
+    g_vosk.model = nullptr;
+    g_vosk.modelDir.clear();
+    g_vosk.failedDir.clear();
+    g_vocab.clear();
+    return true;
+}
+
+// The model for the folder asked for now loaded (g_loadLock held through `load`).
+bool loadVoskLocked(std::unique_lock<std::mutex>& load)
+{
     const char* picked = getenv("N64_VRU_MODEL");
     std::string modelDir = picked && *picked ? std::string(picked) : g_systemDir + "/vru/model";
+    if (g_vosk.model && g_vosk.modelDir == modelDir) return true;
+    if (g_vosk.model && !unloadModel(load)) return false;
+    if (g_vosk.broken) return false;
     // Audit 0.2.12 app 1 (2026-12-01): a missing model is looked for again on the next call, so a model downloaded
     // after a game ran without one (Play without voice, then Download and play) is used without restarting Joey64.
     struct stat st{};
@@ -188,42 +248,31 @@ bool loadVosk()
         return false;
     }
     g_vosk.missingDir.clear();
-    g_vosk.broken = true;   // until the model loads below
-    g_vosk.lib = dlopen("libvosk.so", RTLD_NOW);
-    if (!g_vosk.lib) {
-        LOGW("VRU: libvosk.so not loaded (%s), so nothing is ever heard", dlerror());
-        return false;
-    }
-#define VSYM(f, n) g_vosk.f = reinterpret_cast<decltype(g_vosk.f)>(dlsym(g_vosk.lib, n))
-    VSYM(model_new, "vosk_model_new");
-    VSYM(rec_new_grm, "vosk_recognizer_new_grm");
-    VSYM(rec_free, "vosk_recognizer_free");
-    VSYM(accept, "vosk_recognizer_accept_waveform");
-    VSYM(final_result, "vosk_recognizer_final_result");
-    VSYM(set_log_level, "vosk_set_log_level");
-    VSYM(set_max_alt, "vosk_recognizer_set_max_alternatives");
-#undef VSYM
-    if (!g_vosk.model_new || !g_vosk.rec_new_grm || !g_vosk.rec_free || !g_vosk.accept || !g_vosk.final_result) {
-        LOGW("VRU: libvosk.so is missing functions");
-        return false;
-    }
-    if (g_vosk.set_log_level) g_vosk.set_log_level(-1);
+    if (modelDir == g_vosk.failedDir) return false;   // this folder's files can't be used: not again until another is asked for
+    if (!loadLib()) return false;
     g_vosk.model = g_vosk.model_new(modelDir.c_str());
-    LOGI("VRU: speech model %s", g_vosk.model ? "loaded" : "failed to load");
-    if (g_vosk.model) {
-        if (FILE* f = fopen((modelDir + "/graph/words.txt").c_str(), "r")) {
-            char line[512];
-            while (fgets(line, sizeof line, f)) {
-                if (static_cast<unsigned char>(line[0]) < 0x80) continue;
-                char* sp = strrchr(line, ' ');
-                if (sp) g_vocab.emplace(line, sp - line);
-            }
-            fclose(f);
+    LOGI("VRU: speech model %s %s", modelDir.c_str(), g_vosk.model ? "loaded" : "failed to load");
+    if (!g_vosk.model) { g_vosk.failedDir = modelDir; return false; }
+    g_vosk.failedDir.clear();
+    g_vosk.modelDir = modelDir;
+    g_vocab.clear();
+    if (FILE* f = fopen((modelDir + "/graph/words.txt").c_str(), "r")) {
+        char line[512];
+        while (fgets(line, sizeof line, f)) {
+            if (static_cast<unsigned char>(line[0]) < 0x80) continue;
+            char* sp = strrchr(line, ' ');
+            if (sp) g_vocab.emplace(line, sp - line);
         }
-        if (!g_vocab.empty()) LOGI("VRU: the model has %zu non-English words for kana words", g_vocab.size());
+        fclose(f);
     }
-    g_vosk.broken = g_vosk.model == nullptr;
-    return g_vosk.model != nullptr;
+    if (!g_vocab.empty()) LOGI("VRU: the model has %zu non-English words for kana words", g_vocab.size());
+    return true;
+}
+
+bool loadVosk()
+{
+    std::unique_lock<std::mutex> load(g_loadLock);
+    return loadVoskLocked(load);
 }
 
 std::string hexOf(const uint16_t* w, uint16_t n)
@@ -323,6 +372,25 @@ VoskRecognizer* newRecognizer(const std::vector<std::string>& uniq)
     return rec;
 }
 
+// A recognizer from the model the current game asks for, loaded or swapped first (audit 0.2.13 S2). Made under
+// g_loadLock, so the model and g_vocab can't change under it, and counted, so the model isn't freed while it's alive.
+VoskRecognizer* makeRecognizer(const std::vector<std::string>& uniq)
+{
+    std::unique_lock<std::mutex> load(g_loadLock);
+    if (!loadVoskLocked(load)) return nullptr;
+    VoskRecognizer* rec = newRecognizer(uniq);
+    if (rec) ++g_vosk.liveRecs;
+    return rec;
+}
+
+void freeRecognizer(VoskRecognizer* rec)
+{
+    if (!rec) return;
+    g_vosk.rec_free(rec);
+    std::lock_guard<std::mutex> load(g_loadLock);
+    if (--g_vosk.liveRecs == 0) g_recsGone.notify_all();
+}
+
 void micLoop()
 {
     VoskRecognizer* rec = nullptr;
@@ -339,7 +407,7 @@ void micLoop()
             g_cv.wait_for(l, std::chrono::milliseconds(50));
         if (gen != g_recGen || fed > g_audio.size()) {   // a new recording: nothing of the last one carries over
             gen = g_recGen; fed = 0;
-            if (rec) { VoskRecognizer* old = rec; rec = nullptr; l.unlock(); g_vosk.rec_free(old); l.lock(); }
+            if (rec) { VoskRecognizer* old = rec; rec = nullptr; l.unlock(); freeRecognizer(old); l.lock(); }
         }
         bool on = g_micOn, finish = g_finishAsked, open = g_stream != nullptr;
         if (!on) tried = false;
@@ -354,7 +422,7 @@ void micLoop()
             std::vector<int16_t> chunk(g_audio.begin() + fed, g_audio.end());
             std::vector<std::string> uniq = g_grammarWords;
             l.unlock();
-            if (!rec && loadVosk()) rec = newRecognizer(uniq);
+            if (!rec) rec = makeRecognizer(uniq);
             if (rec) { g_vosk.accept(rec, reinterpret_cast<const char*>(chunk.data()), (int)(chunk.size() * sizeof(int16_t))); }
             l.lock();
             if (rec) fed += chunk.size();
@@ -364,11 +432,11 @@ void micLoop()
             std::vector<std::string> uniq = g_grammarWords;   // copied under the lock (VRU leftovers: it was read after unlocking)
             l.unlock();
             std::vector<std::string> heard;
-            if (!rec && loadVosk()) rec = newRecognizer(uniq);   // nothing was recorded
+            if (!rec) rec = makeRecognizer(uniq);   // nothing was recorded
+            const bool noModel = rec == nullptr;   // no model (or none for this game's folder): nothing to ask
             auto t0 = std::chrono::steady_clock::now();
-            if (rec) { heard = heardTexts(g_vosk.final_result(rec)); g_vosk.rec_free(rec); rec = nullptr; }
+            if (rec) { heard = heardTexts(g_vosk.final_result(rec)); freeRecognizer(rec); rec = nullptr; }
             const int finalMs = (int)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
-            const bool noModel = g_vosk.model == nullptr;   // set under g_loadLock by loadVosk, which this thread just ran
             l.lock();
             g_finalMs = finalMs;   // written under the lock cbReadResults reads it under
             g_heard = heard; g_heardSamples = samples; g_noRecognizer = noModel;
@@ -379,7 +447,8 @@ void micLoop()
     }
 }
 
-// One background load at a time; another may start later while no model is loaded (audit 0.2.12 app 1).
+// One background load at a time; another may start later while no model is loaded (audit 0.2.12 app 1), and after
+// each game closes (vruDetach clears g_modelReady), so the next game's folder is checked (audit 0.2.13 S2).
 std::atomic<bool> g_preloading{false}, g_modelReady{false};
 void preloadVosk()
 {
@@ -545,7 +614,8 @@ void vruDetach()
         g_wordCount = 0;
         g_wordListSize = 0;
     }
-    g_cv.notify_all();
+    g_cv.notify_all();   // micLoop frees its recognizer, so the next game can swap the model
+    g_modelReady.store(false);   // the next game may want another model (audit 0.2.13 S2)
     closeMic();   // at once, not at the thread's next turn
 }
 

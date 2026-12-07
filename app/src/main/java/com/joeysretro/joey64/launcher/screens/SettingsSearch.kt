@@ -36,6 +36,11 @@ class SearchRow(
     val video: ((VideoSettings) -> String)? = null,
     val emu: ((EmuSettings) -> String)? = null,
     val audio: ((AudioSettings) -> String)? = null,
+    /**
+     * The row's other names on screen: a game's Video row is "Texture pack", a PAL game's "50 fps" (release audit 0.2.13,
+     * S6). The jump lands on a row with any of them, and search finds them too.
+     */
+    val also: List<String> = emptyList(),
 )
 
 /** A result: the row, and where the words matched (in the label, or in [choice]). */
@@ -51,8 +56,9 @@ object SettingsSearch {
         fun t(@StringRes id: Int) = words.get(id)
         val onOff = listOf(t(R.string.common_on), t(R.string.common_off))
         fun row(tab: SettingsTab, section: Int, label: Int, choices: List<String> = emptyList(), perGame: Boolean = false,
-                      video: ((VideoSettings) -> String)? = null, emu: ((EmuSettings) -> String)? = null, audio: ((AudioSettings) -> String)? = null) =
-            SearchRow(tab, section, label, if (section == 0) "" else t(section), t(label), choices, perGame, video, emu, audio)
+                      video: ((VideoSettings) -> String)? = null, emu: ((EmuSettings) -> String)? = null, audio: ((AudioSettings) -> String)? = null,
+                      also: List<String> = emptyList()) =
+            SearchRow(tab, section, label, if (section == 0) "" else t(section), t(label), choices, perGame, video, emu, audio, also)
         fun v(section: Int, label: Int, k: VideoKey, choices: List<String> = vk(words, k)) =
             row(SettingsTab.Video, section, label, choices, perGame = true, video = { VideoChoices.label(words, k, it[k]) })
         fun e(section: Int, label: Int, k: EmuKey, perGame: Boolean = true) =
@@ -69,7 +75,7 @@ object SettingsSearch {
             v(R.string.video_section_picture, R.string.video_row_aspect, VideoKey.Aspect),
             row(SettingsTab.Video, R.string.video_section_picture, R.string.video_row_crop, listOf(t(R.string.common_off), t(R.string.settings_search_choice_thin), t(R.string.settings_search_choice_normal), t(R.string.settings_search_choice_wide), t(R.string.settings_search_choice_widest), t(R.string.crop_exact)), perGame = true),
             row(SettingsTab.Video, R.string.video_section_picture, R.string.video_row_widescreen, perGame = true),
-            row(SettingsTab.Video, R.string.video_section_picture, R.string.video_row_60fps, perGame = true),
+            row(SettingsTab.Video, R.string.video_section_picture, R.string.video_row_60fps, perGame = true, also = listOf(t(R.string.video_row_50fps))),
             v(R.string.video_section_picture, R.string.video_row_integer, VideoKey.Integer),
             v(R.string.video_section_picture, R.string.video_row_orientation, VideoKey.Orientation),
             v(R.string.video_section_picture, R.string.video_row_cutout, VideoKey.Cutout),
@@ -78,7 +84,7 @@ object SettingsSearch {
             row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_sharpening, vk(words, VideoKey.Sharpen), perGame = true, video = { VideoChoices.label(words, VideoKey.Sharpen, it[VideoKey.Sharpen]) }),
             row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_shader, listOf(t(R.string.settings_search_choice_sharp_pixels), t(R.string.settings_search_choice_smooth), t(R.string.settings_search_choice_crt_light), t(R.string.settings_search_choice_crt_heavy), t(R.string.settings_search_choice_lcd_grid), t(R.string.settings_search_choice_ntsc),
                 t(R.string.picture_your_presets), t(R.string.picture_your_own_preset)), perGame = true, video = { com.joeysretro.joey64.video.Picture.rowLabel(words, it, emptySet()) }),
-            row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_texture_packs, perGame = true),
+            row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_texture_packs, perGame = true, also = listOf(t(R.string.texpack_title_one))),
             row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_sides, listOf(t(R.string.picture_sides_blur), t(R.string.picture_sides_frame), t(R.string.picture_your_own_image), t(R.string.picture_sides_retroarch)), perGame = true,
                 video = { com.joeysretro.joey64.video.Picture.sidesLabel(words, it, false) }),
             row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_overlay, perGame = true, video = { com.joeysretro.joey64.video.Picture.overlayLabel(words, it) }),
@@ -182,6 +188,9 @@ object SettingsSearch {
         )
     }
 
+    /** The tabs a game can have its own of (the chip's tabs). */
+    val GAME_TABS = setOf(SettingsTab.Video, SettingsTab.Emulation, SettingsTab.Audio)
+
     /** "Video › Look", or the tab alone for rows above any section. */
     fun place(words: Words, row: SearchRow) = if (row.section.isEmpty()) words.get(row.tab.label)
         else words.get(R.string.settings_search_place, words.get(row.tab.label), row.section)
@@ -190,13 +199,15 @@ object SettingsSearch {
      * The rows whose name, or one of whose choices, holds [query] (any case, spaces at the ends dropped), in tab order (as
      * the mockup lists them), and in each tab best first: a name starting with it, a word in the name starting with it,
      * the name holding it, then a choice starting with it (a word of it), then a choice holding it; row order after that. [gameOnly]: only rows a game can have its own of.
+     * [otherTabs] with [gameOnly]: only the game tabs' (Video, Emulation, Audio) rows are held to that; the rest are all
+     * listed (Settings with a game on its chip, release audit 0.2.13, M2).
      */
-    fun search(query: String, rows: List<SearchRow>, gameOnly: Boolean = false): List<SearchHit> {
+    fun search(query: String, rows: List<SearchRow>, gameOnly: Boolean = false, otherTabs: Boolean = false): List<SearchHit> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
         val hits = ArrayList<SearchHit>()
         for ((i, row) in rows.withIndex()) {
-            if (gameOnly && !row.perGame) continue
+            if (gameOnly && !row.perGame && (!otherTabs || row.tab in GAME_TABS)) continue
             val at = row.label.indexOf(q, ignoreCase = true)
             if (at >= 0) {
                 val rank = when { at == 0 -> 0; row.label[at - 1] == ' ' -> 1; else -> 2 }
@@ -204,6 +215,15 @@ object SettingsSearch {
                 continue
             }
             var best: SearchHit? = null
+            // Another name the row has on screen (a PAL game's "50 fps"): ranked as a name, shown as a choice line is.
+            for (name in row.also) {
+                val c = name.indexOf(q, ignoreCase = true)
+                if (c < 0) continue
+                val rank = if (c == 0 || name[c - 1] == ' ') 1 else 2
+                val score = row.tab.ordinal * 100_000 + rank * 1000 + i
+                if (best == null || score < best.rank) best = SearchHit(row, null, name, c until c + q.length, score)
+            }
+            if (best != null) { hits.add(best); continue }
             for (ch in row.choices) {
                 val c = ch.indexOf(q, ignoreCase = true)
                 if (c < 0) continue

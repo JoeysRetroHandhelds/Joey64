@@ -36,10 +36,11 @@ import com.joeysretro.joey64.launcher.text.rememberWords
  * name shows that choice. Down (or the keyboard's Done) moves into the results, Up from the first is the field again;
  * on a result A goes there ([onPick]), Y is back to typing, B closes.
  *
- * [gameSave]: a game's Settings: only rows a game can have its own of, and its own values.
+ * [gameSave]: a game's Settings: only rows a game can have its own of, and its own values. [otherTabs]: Settings with a
+ * game on its chip, where the tabs with no chip (Appearance, Saves...) are still searched.
  */
 @Composable
-fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, onPick: (SearchRow) -> Unit) {
+fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTabs: Boolean = false, onPick: (SearchRow) -> Unit) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     // Y on a result: a fresh field that starts typing again (as the Library's Search does).
@@ -59,13 +60,17 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, onPick:
     }
     val words = rememberWords()
     val rows = remember(words) { SettingsSearch.rows(words) }
-    val hits = remember(query, rows) { SettingsSearch.search(query, rows, gameOnly = gameSave != null) }
-    if (hits.isEmpty() && onResult) onResult = false
     val hints = if (onResult) listOf(Hint("A", stringResource(R.string.hint_go_there)), Hint("Y", stringResource(R.string.hint_edit_search), search = true), Hint("B", stringResource(R.string.hint_close)))
         else listOf(Hint("A", stringResource(R.string.hint_type)), Hint("▼", stringResource(R.string.hint_results)), Hint("B", stringResource(R.string.hint_close)))
     val c = JoeyTheme.colors
     JoeyDialog(onDismiss = onDismiss, hints = hints, width = 560.dp, atTop = true,
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_Y && onResult) { onResult = false; edit++ } }) {
+        // The results are worked out here, inside the popup's own window, from the same query the field shows. Worked
+        // out outside, they reached this window a frame after the field's text did, so each letter showed the last
+        // letter's results first, the lit part jumping, and a first letter "No settings match" for a frame (Joey
+        // 2026-12-06: "the flash of the highlight on what you search for underneath the textbox"; RG477M recording).
+        val hits = remember(query, rows) { SettingsSearch.search(query, rows, gameOnly = gameSave != null, otherTabs = otherTabs) }
+        if (hits.isEmpty() && onResult) androidx.compose.runtime.SideEffect { onResult = false }
         Column {
             PopupTitle(stringResource(R.string.settings_search_title))
             key(edit) {
@@ -84,7 +89,12 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, onPick:
             if (hits.isNotEmpty()) PopupRows {
                 hits.forEachIndexed { i, h ->
                     val place = SettingsSearch.place(words, h.row)
-                    val detail = if (h.choice != null) words.get(R.string.settings_search_choice_detail, place, h.choice) else place
+                    // A match in one of the row's other names ([SearchRow.also]) shows that name, without "choice".
+                    val detail = when {
+                        h.choice == null -> place
+                        h.choice in h.row.also -> words.get(R.string.settings_search_also_detail, place, h.choice)
+                        else -> words.get(R.string.settings_search_choice_detail, place, h.choice)
+                    }
                     val detailMatch = h.choiceMatch?.let { r -> val at = detail.lastIndexOf(h.choice!!); (r.first + at)..(r.last + at) }
                     JoeyRow(h.row.label,
                         (if (i == 0) Modifier.focusRequester(firstResult).focusProperties { up = field } else Modifier),

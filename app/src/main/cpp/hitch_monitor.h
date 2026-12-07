@@ -88,7 +88,8 @@ struct Span {
 void emuThread(uint64_t (*rdpWaitNs)(), unsigned (*rdpWaits)());
 // The game's frame rate (retro_get_system_av_info), for the thresholds.
 void rates(double gameFps);
-// The open window isn't measured after all (the swapchain was rebuilt in it, or the game is paused).
+// The open window isn't measured after all (the swapchain was rebuilt in it, the game is paused, or the loop waits
+// for a window, after a lost GPU or a core shut down: audit 0.2.13 M5).
 void unmeasured();
 // The emulation thread is ending: no window stays open and the watchdog never signals the thread again (release audit
 // 2026-11-17: a pause or a finished thread read as a hang, and a sample could pthread_kill a thread that was gone).

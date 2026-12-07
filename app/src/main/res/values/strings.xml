@@ -26,6 +26,7 @@
     <string name="hint_change_box_art">Change box art</string>
     <string name="hint_add_remove">Add / Remove</string>
     <string name="hint_letter">Letter</string>
+    <string name="hint_month">Month</string>
     <string name="hint_jump">Jump</string>
     <string name="hint_games">Games</string>
     <string name="hint_pick">Pick</string>
@@ -97,7 +98,6 @@
     <string name="library_getting_box_art">Getting box art</string>
     <string name="library_empty_view">No games here yet</string>
     <!-- Where a page landed, on the position bar (sorts other than Name): "Game 25 of 214". -->
-    <string name="library_page_place">Game %1$d of %2$d</string>
     <!-- TalkBack: a tile's game name and which copy it is. -->
     <string name="library_tile_name_copy">%1$s, %2$s</string>
     <string name="library_tile_unreachable">Its ROMs folder can\'t be reached</string>
@@ -481,6 +481,7 @@
     <string name="settings_search_place">%1$s › %2$s</string>
     <!-- A result found by one of its choices: "Video › Advanced · choice Sharp". -->
     <string name="settings_search_choice_detail">%1$s · choice %2$s</string>
+    <string name="settings_search_also_detail">%1$s · %2$s</string>
 
     <!-- Choice names Settings search finds rows by, where the tab shows them from elsewhere. -->
     <string name="settings_search_choice_thin">Thin</string>
@@ -902,6 +903,7 @@
     <string name="video_tried_ms">%1$s %2$s ms</string>
     <string name="video_driver_failed_prdp">%1$s can\'t run parallel-RDP on this GPU, so Joey64 used Auto\'s pick.</string>
     <string name="video_driver_failed_cpu">%1$s needs a newer CPU than this device has, so Joey64 used Auto\'s pick.</string>
+    <string name="video_driver_failed_os">%1$s needs Android %2$s or newer, so Joey64 used Auto\'s pick.</string>
     <string name="video_driver_failed_load">%1$s didn\'t load on this GPU the last time it was picked, so Joey64 used Auto\'s pick.</string>
     <!-- N64 video filters: rows, then each one's title and line under the popup. -->
     <string name="video_filter_aa_row">Edge smoothing (VI AA)</string>
@@ -3003,6 +3005,7 @@
     <!-- In game: GPU driver notes (Auto's trial and speed check; a driver picked in Settings). %1$s a driver's name. -->
     <string name="ingame_gpu_pick_prdp">%1$s can\'t run parallel-RDP here</string>
     <string name="ingame_gpu_pick_cpu">%1$s needs a newer CPU</string>
+    <string name="ingame_gpu_pick_os">%1$s needs Android %2$s or newer</string>
     <string name="ingame_gpu_pick_load">%1$s didn\'t load on this GPU</string>
     <string name="ingame_gpu_pick_using">Using %1$s, Auto\'s pick</string>
     <string name="ingame_gpu_pick_another">Pick another in Settings › Video › GPU driver.</string>

@@ -2,6 +2,7 @@ package com.joeysretro.joey64
 
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import com.joeysretro.joey64.launcher.storage.openChannel
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -701,6 +702,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val cpuBlocked = pickChecked && GpuRules.Driver.byId(videoDriver)?.let { !GpuRules.runsOnCpu(it, cpuLse) } == true
         if (cpuBlocked && GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] != GpuRules.CPU)
             devicePrefs.edit().putString("driver_failed", GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, videoDriver!!, GpuRules.CPU)).commit()
+        // A pick that needs a newer Android (GpuRules.OS: PanVK on Android 13/14 never made a swapchain) is never loaded either.
+        val osBlocked = pickChecked && !cpuBlocked && GpuRules.Driver.byId(videoDriver)?.let { !GpuRules.runsOnOs(it, Build.VERSION.SDK_INT) } == true
+        if (osBlocked && GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] != GpuRules.OS)
+            devicePrefs.edit().putString("driver_failed", GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, videoDriver!!, GpuRules.OS)).commit()
         val pickFailed = if (pickChecked) GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] else null
         val autoInstead = if (pickFailed == null) null else
             GpuRules.Driver.byId(devicePrefs.getString("driver", null))?.takeIf { it.id != videoDriver } ?: auto.value
@@ -785,6 +790,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 RestartActivity.restart(this, trialNextStart())
                 return "gliden64"
             }
+            // It loads and has what parallel-RDP needs, but its swapchain may never come (PanVK on the RG477M,
+            // VK_ERROR_INVALID_EXTERNAL_HANDLE on every try; report 928): [swapWatch] notes that as a failed load.
+            val id = userDriver?.value ?: stepDriver.id
+            val name = userDriver?.name ?: stepDriver.shown
+            swapPickFailed = {
+                devicePrefs.edit().putString("driver_failed",
+                    GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, id, GpuRules.LOAD)).commit()
+                JLog.w(TAG, "GPU driver $name picked in Settings: no swapchain in ${SWAP_FAIL_TRIES} tries, ${GpuRules.failedLabel(GpuRules.LOAD)}; starting again with Auto's pick")
+            }
         }
         // A speed try's driver that doesn't load, or can't run parallel-RDP: failed, and the next start says so.
         if (speedTry != null && (custom == null || !custom.canParallel)) {
@@ -795,7 +809,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val picked = GpuRules.Driver.byId(videoDriver)?.shown ?: userPick?.name ?: videoDriver.orEmpty()
             JLog.w(TAG, "GPU driver $picked picked in Settings: ${GpuRules.failedLabel(pickFailed)} before; using Auto's pick ${autoInstead.shown}")
             val p = InGamePopup("gpupick", InGamePopup.Kind.GpuNote,
-                getString(when (pickFailed) { GpuRules.PRDP -> R.string.ingame_gpu_pick_prdp; GpuRules.CPU -> R.string.ingame_gpu_pick_cpu; else -> R.string.ingame_gpu_pick_load }, picked),
+                when (pickFailed) { GpuRules.PRDP -> getString(R.string.ingame_gpu_pick_prdp, picked); GpuRules.CPU -> getString(R.string.ingame_gpu_pick_cpu, picked)
+                    GpuRules.OS -> getString(R.string.ingame_gpu_pick_os, picked, GpuRules.androidName(GpuRules.Driver.byId(videoDriver)?.minSdk ?: 0))
+                    else -> getString(R.string.ingame_gpu_pick_load, picked) },
                 getString(R.string.ingame_gpu_pick_using, autoInstead.shown), getString(R.string.ingame_gpu_pick_another), stayMs = 6_000, warn = true)
             overlay?.show(p) ?: earlyPops.add(p)
         }
@@ -1218,6 +1234,30 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (trialRunMs >= TRIAL_BLACK_MAX_MS) return true
         val fps = NativeBridge.contentFps().takeIf { it > 1.0 } ?: 60.0
         return NativeBridge.framesRun() >= TRIAL_BLACK_MS / 1000.0 * fps
+    }
+
+    /** Set when this start runs a driver picked in Settings for the first time: notes it as a failed load. */
+    private var swapPickFailed: (() -> Unit)? = null
+
+    /**
+     * A picked driver whose swapchain never comes (every create fails, the run loop retrying every 250 ms, a black screen
+     * for good): after [SWAP_FAIL_TRIES] in a row before any picture it is a failed pick, and the game screen starts again
+     * on Auto's pick with the GpuNote pop-up, as for a driver that doesn't load. Only until the first picture.
+     */
+    private val swapWatch = object : Runnable {
+        override fun run() {
+            val fail = swapPickFailed ?: return
+            if (isFinishing || quitting || NativeBridge.framesDrawn() > 0) { swapPickFailed = null; return }
+            if (NativeBridge.swapchainFails() >= SWAP_FAIL_TRIES) {
+                swapPickFailed = null
+                fail()
+                trialRestarting = true
+                finish()
+                RestartActivity.restart(this@MainActivity, trialNextStart())
+                return
+            }
+            fpsHandler.postDelayed(this, SWAP_POLL_MS)
+        }
     }
 
     private val trialWatch = object : Runnable {
@@ -2010,6 +2050,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /**
+     * [path] when it is a file in Joey64's own external folder (Android/data/<package>, read by path with no grant; the
+     * folder picker can't grant Android/data, so asking for it would be a dead end, batch item 36 on the RP5). Compared
+     * by canonical path, so /sdcard/... links and ".." can't reach outside it.
+     */
+    private fun ownExternalFile(path: String): File? = try {
+        val own = getExternalFilesDir(null)?.parentFile?.canonicalFile
+        val f = File(path).canonicalFile
+        if (own != null && f.isFile && f.path.startsWith(own.path + File.separator)) f else null
+    } catch (e: Exception) { null }
+
+    /**
      * The ROM path and its save name (the file name without extension, as RetroArch names saves).
      * ROM comes from a VIEW intent, else (dev) `--es rom <file>` in roms/, else test.z64, whose save
      * is named by content hash since different games get pushed there. M5 replaces this with a game list.
@@ -2023,7 +2074,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val uri = if (given.scheme != "file") given else {
                 val path = given.path.orEmpty()
                 val trees = contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }
-                com.joeysretro.joey64.launcher.storage.FileLaunch.documentFor(trees, path)
+                ownExternalFile(path)?.let { Uri.fromFile(it) }
+                    ?.also { JLog.i(TAG, "ROM file path in Joey64's own Android/data folder: read directly") }
+                    ?: com.joeysretro.joey64.launcher.storage.FileLaunch.documentFor(trees, path)
                     ?.also { JLog.i(TAG, "ROM file path read through a granted folder") }
                     ?: run {
                         JLog.w(TAG, "ROM file path in no granted folder: asking for its folder")
@@ -2044,7 +2097,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 ?: run { JLog.e(TAG, "ROM $name not found in roms/"); return null }
             if (!RomFiles.isArchive(rom.inputStream().use { i -> ByteArray(4).also { i.read(it) } }))
                 return rom.absolutePath to saveName(rom.name)
-            val inner = RomFiles.extract({ rom.inputStream() }, romCache)
+            val inner = RomFiles.extract(rom, romCache)
                 ?: run { JLog.e(TAG, "No N64 ROM in $name"); return null }
             JLog.i(TAG, "ROM $inner from archive $name")
             return placeDisk(inner, saveName(rom.name)) to saveName(rom.name)
@@ -2077,10 +2130,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val out = File(cacheDir, "dd-cart.rom")
         val given = launcherString(EXTRA_DD_CART)
         val inner = when {
-            given != null -> try { RomFiles.extract({ contentResolver.openInputStream(Uri.parse(given)) }, out) } catch (e: Exception) { JLog.e(TAG, "64DD cartridge $given: $e"); null }
+            given != null -> try { Uri.parse(given).let { u -> RomFiles.extract({ contentResolver.openInputStream(u) }, out) { contentResolver.openChannel(u) } } } catch (e: Exception) { JLog.e(TAG, "64DD cartridge $given: $e"); null }
             else -> devString("ddcart")?.let { name ->
                 listOfNotNull(getExternalFilesDir(null), filesDir).map { File(it, "roms/$name") }.firstOrNull { it.exists() }
-                    ?.let { f -> RomFiles.extract({ f.inputStream() }, out) }
+                    ?.let { f -> RomFiles.extract(f, out) }
             }
         } ?: return null
         JLog.i(TAG, "64DD cartridge ${inner.ifEmpty { given ?: "" }}")
@@ -2134,7 +2187,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * ROM, or null when it holds no N64 ROM.
      */
     private fun copyToCache(uri: Uri, name: String?): String? =
-        try { RomFiles.extract({ contentResolver.openInputStream(uri) }, romCache, name) }
+        try { RomFiles.extract({ contentResolver.openInputStream(uri) }, romCache, name) { contentResolver.openChannel(uri) } }
         catch (e: Exception) { JLog.e(TAG, "ROM $uri can't be read: ${e.javaClass.simpleName}: ${e.message?.take(120)}"); null }
 
     /** What [prepareGame] got ready off the main thread: the ROM, its save name, a 64DD disk's cartridge, Settings › Saves. */
@@ -2202,8 +2255,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         gameIo.execute {
             var trim: IntArray? = null
             val bmp = try {
-                GameStates(this, name).startPicture(slot)?.let {
+                val states = GameStates(this, name)
+                states.startPicture(slot)?.let {
+                    // Only a picture from before borders were saved borrows one: since then a picture without one is a
+                    // game with no border at that moment, and a border borrowed from another slot would cut it.
                     trim = com.joeysretro.joey64.states.FramePicture.trimOf(it)
+                        ?: if (slot != null && (states.savedAt(slot) ?: Long.MAX_VALUE) < BORDERS_SAVED_FROM) borrowedTrim(states, slot) else null
                     android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)
                 }
             } catch (e: Exception) { JLog.w(TAG, "held picture: can't read it: $e"); null }
@@ -2211,6 +2268,25 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (!destroyed && !started && held == null) held = HeldPicture(this, bmp, trim).takeIf { it.show() }
             }
         }
+    }
+
+    /**
+     * The game's border from another of its state pictures, for a picture saved before borders were kept with it
+     * (066e105c, 2026-11-17): without it the picture went up uncut and zoomed in as the game took over (Joey
+     * 2026-12-06, Thor, Banjo-Kazooie Slot 1 from 11-13: cut [0, 0, 0, 0], the game's own l 80 t 26 r 60 b 28).
+     * A game keeps one border, so its newest quit save or any slot that has one stands for it; null when none does.
+     */
+    private fun borrowedTrim(states: GameStates, skip: Int?): IntArray? {
+        val slots = listOf<Int?>(StateSlots.AUTO, null) + (1..StateSlots.COUNT).toList()
+        for (s in slots) {
+            if (s == skip) continue
+            val png = try { states.startPicture(s) } catch (e: Exception) { null } ?: continue
+            com.joeysretro.joey64.states.FramePicture.trimOf(png)?.let {
+                JLog.i(TAG, "held picture: its picture has no border saved, using ${if (s == null) "the recovery picture" else "slot $s"}'s ${it.joinToString(" ")}")
+                return it
+            }
+        }
+        return null
     }
 
     /**
@@ -2526,6 +2602,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (NativeBridge.loadGame(rom, saveName)) {
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
             if (trial != null) fpsHandler.postDelayed(trialWatch, TRIAL_POLL_MS)
+            if (swapPickFailed != null) fpsHandler.postDelayed(swapWatch, SWAP_POLL_MS)
             if (micOffWatch) fpsHandler.postDelayed(micOffCheck, MIC_POLL_MS)
             if (speed != null && android.system.Os.getenv("N64_NETPLAY") == null && android.system.Os.getenv("N64_NETPLAY_SERVE") == null) {
                 speedFlushAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(speedSample, SPEED_POLL_MS)
@@ -5021,6 +5098,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val SHUTDOWN_POLL_MS = 500L
         /** The driver trial's watch (approved gputry mockup 2026-11-15): how often, and how long a start gets. */
         private const val TRIAL_POLL_MS = 500L
+        /** [swapWatch]: failed swapchain creates in a row (one every 250 ms, so 5 s) that make a picked driver a failed load. */
+        private const val SWAP_FAIL_TRIES = 20
+        private const val SWAP_POLL_MS = 1_000L
         /** When in a play with a texture pack its picture is taken (Joey 2026-11-15): past the title screens in most games. */
         private const val TEXPACK_SHOT_MS = 60_000L
         private const val SPEED_POLL_MS = 1_000L
@@ -5104,6 +5184,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val GPU_LOST_CLOSE_MS = 3_000L
         /** "slot:<n>": the state in StateSlots' slot n (the Saves page's Play from here). */
         const val STATE_SLOT = "slot:"
+        /** The first release that saved the game's border with a state's picture (0.2.6, 2026-11-22 10:50 -0600; 066e105c). */
+        const val BORDERS_SAVED_FROM = 1_795_366_227_000L
         private const val SRM_PUSH_MS = 30_000L
         /** "Every few minutes" (approved 2026-11-05). */
         /** The pause menu's "Press GameShark button": how long it holds it (approved 2026-11-07: a second). */

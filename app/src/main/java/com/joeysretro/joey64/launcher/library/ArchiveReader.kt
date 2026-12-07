@@ -96,6 +96,7 @@ object ArchiveReader {
         while (found == null) {
             val e = zip.nextEntry ?: break
             if (e.isDirectory || skip(e.name)) continue
+            checkStored(e)
             found = take(e.name, zip)
         }
         found
@@ -108,28 +109,124 @@ object ArchiveReader {
     /**
      * [firstInZip] through Apache Commons Compress (already here for 7z), which also reads Deflate64 and stored entries
      * with a data descriptor. The second try for a zip java.util.zip couldn't read; throws [ZipUnreadable] when this
-     * can't either (an entry's method it lacks too, or damaged data). Names that aren't UTF-8 are read with stand-ins,
-     * as only extensions and folders are looked at. Doesn't close [input].
+     * can't either (an entry's method it lacks too, or damaged or cut-off data). Names that aren't UTF-8 are read with
+     * stand-ins, as only extensions and folders are looked at.
+     *
+     * The zip is read through the seekable channel [channel] opens when it gives one: Commons' ZipFile takes each
+     * entry's sizes from the central directory and streams it. Only when there is no channel, or the zip's directory
+     * can't be read through it (a pipe that can't seek, a cut-off zip), is the zip read from the stream [open] gives
+     * ([firstInZipStream]), which holds a stored entry with a data descriptor whole in memory (0.2.13 audit S1: a
+     * folder of 32-64 MB such zips, read 6 at a time, ran the scan out of memory).
      */
-    fun <T : Any> firstInZipCompat(input: InputStream, take: (String, InputStream) -> T?): T? = try {
-        val zip = org.apache.commons.compress.archivers.zip.ZipArchiveInputStream(input, "UTF-8", true, true)
+    fun <T : Any> firstInZipCompat(channel: (() -> SeekableByteChannel?)?, open: () -> InputStream?, take: (String, InputStream) -> T?): T? {
+        val ch = try { channel?.invoke() } catch (e: IOException) { null } catch (e: SecurityException) { null }
+        if (ch != null) {
+            val zip = try {
+                org.apache.commons.compress.archivers.zip.ZipFile.builder().setSeekableByteChannel(ch).get()
+            } catch (e: IOException) {
+                ch.close()
+                null   // the stream below
+            }
+            if (zip != null) return zip.use { firstInZipFile(it, take) }
+        }
+        val input = open() ?: throw IOException("no stream")
+        return input.buffered(256 * 1024).use { firstInZipStream(it, take) }
+    }
+
+    /** [firstInZipCompat] on a zip Commons' ZipFile opened: the entries in the central directory's order. */
+    private fun <T : Any> firstInZipFile(zip: org.apache.commons.compress.archivers.zip.ZipFile, take: (String, InputStream) -> T?): T? = try {
+        var found: T? = null
+        val entries = zip.entries
+        while (found == null && entries.hasMoreElements()) {
+            val e = entries.nextElement()
+            if (e.isDirectory || skip(e.name)) continue
+            if (!zip.canReadEntryData(e)) throw ZipUnreadable("compression method ${e.method} isn't supported")
+            found = zip.getInputStream(e).use { take(e.name, it) }
+        }
+        found
+    } catch (e: java.util.zip.ZipException) {   // Commons' UnsupportedZipFeatureException is one too
+        throw e as? ZipUnreadable ?: ZipUnreadable(e.message ?: "ZipException", e)
+    } catch (e: java.io.EOFException) {         // the data ends before the directory's sizes say
+        throw ZipUnreadable(e.message ?: "cut off", e)
+    }
+
+    /**
+     * The most a stored entry with a data descriptor may take from a stream: an N64 ROM is at most 64 MB, a 64DD disk
+     * 64.9 MB, and Commons holds such an entry whole in memory before giving any of it.
+     */
+    const val MAX_STREAMED_STORED = 72L * 1024 * 1024
+
+    /**
+     * [firstInZipCompat] from a stream, the last try when there is no seekable channel. A stored entry with a data
+     * descriptor that runs past [maxHeld] bytes of the stream, or runs the app out of memory, is [ZipUnreadable]
+     * instead of a crash (an OutOfMemoryError isn't an Exception: the scan stopped, a game start closed the app;
+     * 0.2.13 audit S1). Doesn't close [input].
+     */
+    fun <T : Any> firstInZipStream(input: InputStream, take: (String, InputStream) -> T?, maxHeld: Long = MAX_STREAMED_STORED): T? = try {
+        val counted = CountedStream(input)
+        val zip = org.apache.commons.compress.archivers.zip.ZipArchiveInputStream(counted, "UTF-8", true, true)
         var found: T? = null
         while (found == null) {
             val e = zip.nextEntry ?: break
             if (e.isDirectory || skip(e.name)) continue
             if (!zip.canReadEntryData(e)) throw ZipUnreadable("compression method ${e.method} isn't supported")
-            found = take(e.name, zip)
+            val held = e.method == java.util.zip.ZipEntry.STORED && e.generalPurposeBit.usesDataDescriptor()
+            found = if (!held) take(e.name, zip) else try {
+                counted.limit = counted.count + maxHeld
+                take(e.name, zip)
+            } catch (oom: OutOfMemoryError) {
+                throw ZipUnreadable("a stored entry with a data descriptor too big to read from a stream", oom)
+            } finally {
+                counted.limit = Long.MAX_VALUE
+            }
         }
         found
     } catch (e: java.util.zip.ZipException) {   // Commons' UnsupportedZipFeatureException is one too
         throw e as? ZipUnreadable ?: ZipUnreadable(e.message ?: "ZipException", e)
+    } catch (e: java.io.EOFException) {
+        throw ZipUnreadable(e.message ?: "cut off", e)
     }
 
+    /** [input] counting what is read from it; past [limit] it throws [ZipUnreadable]. */
+    private class CountedStream(input: InputStream) : java.io.FilterInputStream(input) {
+        var count = 0L
+        var limit = Long.MAX_VALUE
+        override fun read(): Int = super.read().also { if (it >= 0) add(1) }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) add(it) }
+        override fun skip(n: Long): Long = super.skip(n).also { if (it > 0) add(it) }
+        private fun add(n: Number) {
+            count += n.toLong()
+            if (count > limit) throw ZipUnreadable("a stored entry with a data descriptor too long to read from a stream")
+        }
+    }
+
+    /**
+     * Whether an older scan's "not a ROM" for the zip in [channel] may be wrong, read from its central directory alone
+     * (no entry is unpacked, local headers aren't read): true when an entry has a method java.util.zip lacks (Deflate64
+     * and the like) or is stored with a data descriptor (Android read those as empty), which before 2026-12-05 made a
+     * zip "not a ROM" unread, or when the directory can't be read. Every other zip java.util.zip read through, so its
+     * answer stands (0.2.13 audit M7: the one-time re-read read every not-ROM zip whole). Closes [channel].
+     */
+    fun javaZipMayHaveMissed(channel: SeekableByteChannel): Boolean = try {
+        org.apache.commons.compress.archivers.zip.ZipFile.builder().setSeekableByteChannel(channel).setIgnoreLocalFileHeader(true).get().use { zip ->
+            zip.entries.asSequence().any { e ->
+                !e.isDirectory && !skip(e.name) && (e.method !in JAVA_ZIP_METHODS ||
+                    (e.method == java.util.zip.ZipEntry.STORED && e.generalPurposeBit.usesDataDescriptor()))
+            }
+        }
+    } catch (e: IOException) {
+        channel.close()
+        true
+    }
+    private val JAVA_ZIP_METHODS = setOf(java.util.zip.ZipEntry.STORED, java.util.zip.ZipEntry.DEFLATED)
+
     /** [readZip] through [firstInZipCompat]. */
-    fun readZipCompat(input: InputStream): ArchivedRom? = firstInZipCompat(input) { name, s -> RomReader.read(name, s)?.let { ArchivedRom(name, it) } }
+    fun readZipCompat(channel: (() -> SeekableByteChannel?)?, open: () -> InputStream?): ArchivedRom? =
+        firstInZipCompat(channel, open) { name, s -> RomReader.read(name, s)?.let { ArchivedRom(name, it) } }
 
     /** [headerInZip] through [firstInZipCompat]. */
-    fun headerInZipCompat(input: InputStream): HeaderRead? = firstInZipCompat(input, ::headerOf)
+    fun headerInZipCompat(channel: (() -> SeekableByteChannel?)?, open: () -> InputStream?): HeaderRead? =
+        firstInZipCompat(channel, open, ::headerOf)
 
     /** Reads the 7z in [channel]. Null when no entry is an N64 ROM (or the 7z is damaged). Closes [channel]. */
     fun read7z(channel: SeekableByteChannel): ArchivedRom? = firstIn7z(channel) { name, input ->
@@ -152,6 +249,18 @@ object ArchiveReader {
         }
     } catch (e: IOException) {
         null
+    }
+
+    /**
+     * Throws a ZipException for a stored entry whose sizes are only in a data descriptor after its data. The JDK's
+     * ZipInputStream throws for one itself, but Android's reads it as an empty entry, so such a zip was kept as "not a ROM"
+     * with nothing in the log and never reached Commons Compress (RG477M, batch item 56, 2026-12-06). Each reader of ROM
+     * zips calls this after nextEntry; its existing ZipException catch then opens the zip with Commons Compress.
+     * A real empty stored file is sent there too, which reads it the same.
+     */
+    fun checkStored(e: java.util.zip.ZipEntry) {
+        if (!e.isDirectory && e.method == java.util.zip.ZipEntry.STORED && e.compressedSize <= 0)
+            throw java.util.zip.ZipException("a stored entry with a data descriptor")
     }
 
     /** macOS adds `__MACOSX/` and `._name` copies of every file; they're never the game. */
