@@ -173,6 +173,8 @@ class TexConvertService : Service() {
                 failed.remove(job.pack.id)
                 // One pack's crash (an out-of-memory error unpacking a .7z) ends only that pack (audit 0.2.9): it ended the
                 // run before, unrecorded, and came first again next time, so the packs after it never went.
+                // A pack made before the LZ4 pass gets only that pass, and no "is ready" note after it.
+                val onlyLz4 = store.needsRepack(job.pack)
                 curJob = job
                 val why = try { convert(job, jobs.size - 1, room, failed) } catch (e: TimedOut) { throw e } catch (e: Removed) {
                     JLog.i(TAG, "texture packs: ${job.pack.shown} was removed, stopped"); store.tidy(); continue
@@ -182,7 +184,7 @@ class TexConvertService : Service() {
                 // Removed meanwhile (a step that swallows [hold]'s Removed comes back with a reason): nothing is noted.
                 if (!stillListed(job)) { JLog.i(TAG, "texture packs: ${job.pack.shown} was removed, stopped"); store.tidy(); continue }
                 // Its grant is given back by Joey64's own process (TexConvert.kick), which reads the settings fresh.
-                if (why == null) { ready.add(job); store.noteFailure(job.pack, null) }
+                if (why == null) { if (!onlyLz4) ready.add(job); store.noteFailure(job.pack, null) }
                 else {
                     failed[job.pack.id] = why
                     if (!why.reason.retried) store.noteFailure(job.pack, why)
@@ -227,6 +229,7 @@ class TexConvertService : Service() {
     private fun convert(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, TexFail>): TexFail? {
         val p = job.pack
         fun cur(step: Int, done: Long, total: Long) = TexConvStatus.Cur(p.id, p.shown, step, done, total, playingTitle)
+        if (store.needsRepack(p)) return repackOnly(job, after, room, failed)
         nm.cancel(resultId(p.id)) // a note from an earlier conversion of this pack ("is ready") no longer holds
         if (p.copies) return copyIn(job, after, room, failed)
         if (p.takenOut) return takeOut(job, after, room, failed)
@@ -261,7 +264,61 @@ class TexConvertService : Service() {
         if (n <= 0 || hts == null || !TexPacks.htsLoads(hts)) return TexFail(TexFail.Reason.NotMade)
         store.dropPngs(p)
         JLog.i(TAG, "texture packs: ${p.shown} made into ${hts.name} (${TexPacks.sizeLabel(hts.length())}, $n textures) in ${(System.currentTimeMillis() - t0) / 1000} s")
+        repack(job, after, hts)
         return null
+    }
+
+    /** A pack made before the LZ4 pass: only that pass (it plays meanwhile, from the copy as it was). */
+    private fun repackOnly(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, TexFail>): TexFail? {
+        val p = job.pack
+        val hts = store.converted(p) ?: return null
+        publish(TexConvStatus(TexConvStatus.Cur(p.id, p.shown, 3, 0, hts.length(), playingTitle), after, room, failed, 0), force = true)
+        awake(true)
+        repack(job, after, hts)
+        return null
+    }
+
+    /**
+     * Research idea 2 (2026-12-07): [hts]'s entries written again with LZ4 by the core's joey64_texpack_repack (zlib took
+     * 2-5x as long to unpack in play: Odin 3 Portal 1,224 against 5,974 MB/s, worst entry 9.3 against 1.7 ms), into
+     * `<name>.lz4tmp` beside it, checked, then renamed over it. Any failure keeps [hts] as it was. Marked `lz4` either way
+     * (with how it went), so each pack gets the pass once. A game playing it meanwhile keeps the file it opened.
+     */
+    private fun repack(job: TexJob, after: Int, hts: File) {
+        val p = job.pack
+        val total = hts.length()
+        fun cur(done: Long) = TexConvStatus.Cur(p.id, p.shown, 3, done, total, playingTitle)
+        val tmp = File(hts.parentFile, hts.name.removeSuffix(TexPacks.SUFFIX) + ".lz4tmp")
+        publish(status.copy(cur = cur(0)), force = true)
+        hold(job, after)
+        if (timedOut) throw TimedOut()
+        val core = TexBuild.corePath(applicationContext)
+        val t0 = System.currentTimeMillis()
+        building = true
+        val n = try {
+            TexBuild.repack(core, hts.path, tmp.path) { kb ->
+                publish(status.copy(cur = cur(kb.toLong() shl 10)))
+                hold(job, after)
+            }
+        } finally { building = false }
+        if (timedOut) { tmp.delete(); throw TimedOut() }
+        val s = (System.currentTimeMillis() - t0) / 1000
+        val how = when {
+            n == -1 -> "no call in this core"
+            n == -2 -> "core not opened"
+            n <= 0 -> "not made"
+            !TexPacks.htsLoads(tmp) -> "doesn't load"
+            !tmp.renameTo(hts) -> "not renamed"
+            else -> null
+        }
+        if (how != null) {
+            tmp.delete()
+            JLog.w(TAG, "texture packs: ${p.shown} kept as it was, LZ4 pass: $how ($s s)")
+            store.markRepacked(p, "kept: $how")
+            return
+        }
+        JLog.i(TAG, "texture packs: ${p.shown} LZ4 pass: ${TexPacks.sizeLabel(total)} -> ${TexPacks.sizeLabel(hts.length())}, $n textures, $s s")
+        store.markRepacked(p, "lz4 $n")
     }
 
     /**
@@ -304,6 +361,7 @@ class TexConvertService : Service() {
         if (n == -1) return TexFail(TexFail.Reason.NoHtc)
         if (n <= 0 || !out.isFile || !TexPacks.htsLoads(out)) { dir.deleteRecursively(); return TexFail(TexFail.Reason.NotMade) }
         JLog.i(TAG, "texture packs: ${p.shown} (${p.file}) made into ${out.name} (${TexPacks.sizeLabel(out.length())}, $n textures) in ${(System.currentTimeMillis() - t0) / 1000} s")
+        repack(job, after, out)
         return null
     }
 
@@ -316,6 +374,7 @@ class TexConvertService : Service() {
         // Loads whole, not only a header (audit 0.2.9): a file cut after its header passed, and its pick was given back.
         if (!TexPacks.htsLoads(out)) { store.convDir(p).deleteRecursively(); return TexFail(TexFail.Reason.NotWhole) }
         JLog.i(TAG, "texture packs: ${p.shown} taken out of ${p.archive} (${TexPacks.sizeLabel(out.length())}) in ${(System.currentTimeMillis() - t0) / 1000} s")
+        repack(job, after, out)
         return null
     }
 
@@ -364,6 +423,7 @@ class TexConvertService : Service() {
         if (!part.renameTo(out)) { dir.deleteRecursively(); return TexFail(TexFail.Reason.NotCopied) }
         if (!TexPacks.htsLoads(out)) { dir.deleteRecursively(); return TexFail(TexFail.Reason.NotWhole) }
         JLog.i(TAG, "texture packs: ${p.shown} copied in (${TexPacks.sizeLabel(out.length())}) in ${(System.currentTimeMillis() - t0) / 1000} s")
+        repack(job, after, out)
         return null
     }
 
