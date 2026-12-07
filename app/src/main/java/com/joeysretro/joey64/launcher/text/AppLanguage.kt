@@ -28,6 +28,7 @@ object AppLanguage {
     private val ENGLISH: Locale = Locale.ENGLISH
     private const val PREFS = "language"
     private const val KEY = "tag"
+    private const val REOPEN = "reopen_settings"
 
     /** The translations in this build (values-xx folders with lang_translated true), as language tags. */
     fun available(): List<String> = com.joeysretro.joey64.BuildConfig.TRANSLATIONS.split(',').filter { it.isNotEmpty() }
@@ -57,12 +58,20 @@ object AppLanguage {
      * recreated here (the game screen and other screens take it when they next open).
      */
     fun choose(activity: Activity, tag: String) {
-        activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, tag).commit()
+        activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, tag).putBoolean(REOPEN, true).commit()
         cache = null
         if (Build.VERSION.SDK_INT >= 33) {
             activity.getSystemService(LocaleManager::class.java)?.applicationLocales =
                 if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
         } else activity.recreate()
+    }
+
+    /** True once after [choose]: the launcher that starts again in the new language opens on Settings, where it was. */
+    fun takeReopen(context: Context): Boolean {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!p.getBoolean(REOPEN, false)) return false
+        p.edit().putBoolean(REOPEN, false).apply()
+        return true
     }
 
     /** Before Android 13: the picked language's locale, when it's English or a translation this build has. */
