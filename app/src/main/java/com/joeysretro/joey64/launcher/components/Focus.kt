@@ -168,10 +168,46 @@ fun Modifier.pressable(
     enabled: Boolean = true,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
-): Modifier =
-    if (onLongClick == null) this.clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
-    else this.combinedClickable(interactionSource = source, indication = null, enabled = enabled,
-        onLongClick = onLongClick, onClick = onClick)
+): Modifier = composed {
+    // Noted for [PressedFocus]: the element a popup opened from, even when a tap left it unfocused.
+    val view = androidx.compose.ui.platform.LocalView.current
+    val self = remember { FocusRequester() }
+    val click = { PressedFocus.note(view, self); onClick() }
+    val long = onLongClick?.let { l -> { PressedFocus.note(view, self); l() } }
+    this.focusRequester(self).then(
+        if (long == null) Modifier.clickable(interactionSource = source, indication = null, enabled = enabled, onClick = click)
+        else Modifier.combinedClickable(interactionSource = source, indication = null, enabled = enabled,
+            onLongClick = long, onClick = click))
+}
+
+/**
+ * Where focus goes in a window under a popup (Joey 2026-12-07, Fold 8: "why does Global flash when I open Advanced
+ * in the Shader window or when I close the shader window"). A tap puts Android in touch mode, where the tapped row
+ * gives up focus; every popup window then asks for keyboard mode ([JoeyDialog]), which reaches the windows under it
+ * too, and a window with nothing focused hands focus to its first item: the page's Global chip lit under the dim at
+ * each popup open, swap and close, and stayed lit after. Each [pressable] notes itself here when pressed (a tap, A
+ * or a long press), per window; while a popup window is up, focus coming into a window ([keepPressedFocus] at the
+ * launcher's root, a popup card's onEnter) goes to that window's pressed element instead, as with the D-pad, so B
+ * comes back to the row the popup came from.
+ */
+internal object PressedFocus {
+    private val pressed = java.util.WeakHashMap<android.view.View, FocusRequester>()
+    /** Popup windows up now (JoeyDialog's PopupWindowSetup). */
+    var popupWindows = 0
+        internal set
+    fun note(view: android.view.View, element: FocusRequester) { pressed[view] = element }
+    /** Focus to [view]'s last pressed element; false when there is none or it's gone. */
+    fun restore(view: android.view.View): Boolean {
+        val element = pressed[view] ?: return false
+        return runCatching { element.requestFocus() }.getOrDefault(false)
+    }
+}
+
+/** A window's root: focus coming in while a popup is up goes to the element pressed last ([PressedFocus]). */
+fun Modifier.keepPressedFocus(): Modifier = composed {
+    val view = androidx.compose.ui.platform.LocalView.current
+    this.focusProperties { onEnter = { if (PressedFocus.popupWindows > 0) PressedFocus.restore(view) } }.focusGroup()
+}
 
 /**
  * Makes a read-only row a focus stop. Android only scrolls a list to follow focus, so a row with

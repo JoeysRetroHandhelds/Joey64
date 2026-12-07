@@ -285,6 +285,11 @@ private fun PopupWindowSetup(blur: Boolean) {
     // nothing looked selected until a second press (found on device in JoeyOS and Chameleon).
     // Launched ahead of the content's effects, so it's in place before an item asks for focus.
     val inputMode = LocalInputModeManager.current
+    // Counted before the keyboard-mode request, so the windows under it keep their pressed element ([PressedFocus]).
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        PressedFocus.popupWindows++
+        onDispose { PressedFocus.popupWindows-- }
+    }
     LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard) }
 }
 
@@ -441,6 +446,8 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                         else {
                             val t = landing.target
                             if (landing.pending && t != null && t.requestFocus()) landing.landedAt = landing.armedAt
+                            // A popup window over this one (a tap here opened it): back to the row tapped, not the first.
+                            else if (!landing.pending && PressedFocus.popupWindows > 1) PressedFocus.restore(view)
                         }
                     }
                 }

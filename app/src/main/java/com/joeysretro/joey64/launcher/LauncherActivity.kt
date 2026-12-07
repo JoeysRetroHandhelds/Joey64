@@ -49,6 +49,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.joeysretro.joey64.launcher.components.FocusLanding
+import com.joeysretro.joey64.launcher.components.keepPressedFocus
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.HintRow
 import com.joeysretro.joey64.launcher.components.LauncherRail
@@ -343,7 +344,9 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
         // The library keeps out of the camera cutout (Fold 8, Joey 2026-12-07: the cover screen's camera sat over the UI;
         // from Android 15 the window is laid out behind it whatever it asks). The page colour still fills behind it.
         Box(Modifier.fillMaxSize().background(JoeyTheme.colors.page)
-            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout)) {
+            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout)
+            // Under a popup, focus stays on the row the popup came from (Global chip flash, Fold 8 2026-12-07).
+            .keepPressedFocus()) {
         Column(Modifier.fillMaxSize().background(JoeyTheme.colors.page)) {
             if (s == null) return@Column
             val folders = s.romFolders.map { it.toUri() }
