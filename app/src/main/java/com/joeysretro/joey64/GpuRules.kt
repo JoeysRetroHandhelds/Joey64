@@ -404,13 +404,17 @@ object GpuRules {
     }
 
     /** After the driver is chosen, by the family of the GPU in use (the custom driver's, else the system's). */
-    fun settings(f: Family): List<Setting> = buildList {
+    fun settings(f: Family, littleCoresOnly: Boolean = false): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
         val adreno = f.vendor == Vendor.ADRENO
         // Preparing graphics (approved prepgfx mockup 2026-12-07, Joey: "Approved, build it"): the first frame waits for the
         // game's whole pre-build list, with the window and Skip while a real compile runs (the first start after a
-        // shader-changing update), so that start plays at full speed. Only where the list is pre-built (not Adreno, below).
-        if (!adreno) add(Setting("N64_RDP_PREPARE", "1", false, "Preparing graphics before the first frame"))
+        // shader-changing update), so that start plays at full speed. Only on CPUs with only little cores (Joey: "Slow
+        // GPUs only"): Conker after a cache wipe, the RG353P (4x A55) ran 4-45 fps for ~50 s with 7.5 s of stalls without
+        // it (0.2.13 core) and 57-59.7 after a 45 s wait with it; the T820 and D8300, with big cores, stayed at 180+ and
+        // 337+ fps uncapped from the first 5 s without it, so there it only delayed the start (4.5-7.9 s). Not Adreno,
+        // which pre-builds nothing (below).
+        if (!adreno && littleCoresOnly) add(Setting("N64_RDP_PREPARE", "1", false, "Preparing graphics before the first frame (only little CPU cores)"))
         // Early acquire on Mali (Joey 2026-11-05): after 30 new frames in a row the next frame acquires its swapchain
         // image early. Flip compat 82/82 (flip-early30); no gain on the 120 Hz Adrenos, where GoldenEye judders with it.
         if (mali) add(Setting("N64_EARLY_ACQUIRE", "30", false, "Mali: early acquire"))

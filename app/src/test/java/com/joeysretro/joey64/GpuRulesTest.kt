@@ -151,7 +151,7 @@ class GpuRulesTest {
         val f = GpuRules.family(arm, "Mali-G52 MC2", null)
         assertEquals(GpuRules.Vendor.MALI, f.vendor)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f).value)
-        assertEquals(mapOf("N64_RDP_PREPARE" to "1", "N64_EARLY_ACQUIRE" to "30", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RDP_RING_LAZY" to "0",
+        assertEquals(mapOf("N64_EARLY_ACQUIRE" to "30", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RDP_RING_LAZY" to "0",
             "N64_DRC_THREAD" to "1", "N64_DRC_JCACHE" to "0"), env(f))
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f).value)
         assertEquals(8, GpuRules.upscaleTop(f).value)
@@ -205,7 +205,7 @@ class GpuRulesTest {
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 530", null)).value)
         val other = GpuRules.family(0x1010, "PowerVR B-Series BXM-8-256", null)
         assertEquals(GpuRules.Vendor.OTHER, other.vendor)
-        assertEquals(mapOf("N64_RDP_PREPARE" to "1", "N64_RSP_BJIT" to "1", "N64_RDP_RING_LAZY" to "0", "N64_DRC_JCACHE" to "0"), env(other))
+        assertEquals(mapOf("N64_RSP_BJIT" to "1", "N64_RDP_RING_LAZY" to "0", "N64_DRC_JCACHE" to "0"), env(other))
         assertEquals("gliden64", GpuRules.autoRenderer(true, false, true, other).value)
     }
 
@@ -453,5 +453,11 @@ class GpuRulesTest {
         assertTrue(w.building(raw(4, 1), 500)) // 2 s of building: the cap
         assertFalse(w.building(raw(4, 1), 500)) // a driver stuck in its compiler still fails
         assertEquals(2_000L, w.buildingMs)
+    }
+    // Preparing graphics only where every CPU core is a little one (Joey 2026-12-07: "Slow GPUs only").
+    @Test fun prepareOnlyOnLittleCores() {
+        val mali = GpuRules.family(arm, "Mali-G52 MC2", null)
+        assertEquals("1", GpuRules.settings(mali, littleCoresOnly = true).associate { it.key to it.value }["N64_RDP_PREPARE"])
+        assertEquals(null, GpuRules.settings(mali).associate { it.key to it.value }["N64_RDP_PREPARE"])
     }
 }
