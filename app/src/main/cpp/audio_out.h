@@ -69,6 +69,7 @@ private:
     static void onError(AAudioStream*, void* user, aaudio_result_t error);
     bool openStream();
     void reopenIfLost();
+    void endStream();   // stops and closes stream_ (streamMutex_ held), see audio_out.cpp
     std::mutex streamMutex_;  // stream_ lifetime vs setPaused (UI thread)
     std::atomic<bool> lost_{false};
     bool stalled_ = false;    // push gave up on a full ring; the emulation thread's own (push, open)

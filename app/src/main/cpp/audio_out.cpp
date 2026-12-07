@@ -23,7 +23,7 @@ int64_t nowNs() {
 bool AudioOut::open(int srcRate) {
     std::lock_guard<std::mutex> lk(streamMutex_);
     // A second open (another game in this process) closes the stream it had first.
-    if (stream_) { AAudioStream_requestStop(stream_); AAudioStream_close(stream_); stream_ = nullptr; }
+    endStream();
     stalled_ = false;
     fed_.store(false, std::memory_order_relaxed);
     { const char* pe = getenv("N64_AUDIO_PLAIN"); plain_ = pe && *pe == '1'; }
@@ -43,6 +43,28 @@ void AudioOut::onError(AAudioStream*, void* user, aaudio_result_t error) {
     static_cast<AudioOut*>(user)->lost_ = true;
 }
 
+// A started stream that never asked for sound since its start or resume is paused, not stopped, before it closes: on
+// an exclusive (MMAP) stream a stop first works out when the DSP has read what was written, from a clock model that
+// never got a timestamp, and Android aborted there (report 1268, Retroid Pocket Duo, 0.2.12: SIGABRT "ubsan:
+// mul-overflow" in IsochronousClockModel::convertPositionToTime <- prepareBuffersForStop <- requestStop, from the
+// stall watchdog's reopen after a resume). Close stops a stream that is still active, so it is left paused first.
+void AudioOut::endStream() {
+    if (!stream_) return;
+    const aaudio_stream_state_t st = AAudioStream_getState(stream_);
+    const bool silent = cbNs_.load(std::memory_order_relaxed) < startedNs_;
+    if (silent && (st == AAUDIO_STREAM_STATE_STARTING || st == AAUDIO_STREAM_STATE_STARTED)) {
+        if (AAudioStream_requestPause(stream_) == AAUDIO_OK) {
+            aaudio_stream_state_t next = AAUDIO_STREAM_STATE_UNINITIALIZED;
+            AAudioStream_waitForStateChange(stream_, AAUDIO_STREAM_STATE_PAUSING, &next, 200000000LL);
+        }
+        LOGI("audio: a silent stream (state %d) paused before closing, not stopped", (int)st);
+    } else {
+        AAudioStream_requestStop(stream_);
+    }
+    AAudioStream_close(stream_);
+    stream_ = nullptr;
+}
+
 void AudioOut::reopenIfLost() {
     if (!lost_ && !retryNs_) return;
     if (retryNs_ && nowNs() < retryNs_) return;
@@ -60,7 +82,7 @@ void AudioOut::reopenIfLost() {
                  (now - timeoutTimes_[0]) / 1e9);
         }
     }
-    if (stream_) { AAudioStream_requestStop(stream_); AAudioStream_close(stream_); stream_ = nullptr; }
+    endStream();
     if (openStream()) {
         retryNs_ = 0;
         LOGI("audio: stream reopened");
@@ -183,9 +205,7 @@ void AudioOut::close() {
     std::lock_guard<std::mutex> lk(streamMutex_);
     retryNs_ = 0;
     if (!stream_) return;
-    AAudioStream_requestStop(stream_);
-    AAudioStream_close(stream_);
-    stream_ = nullptr;
+    endStream();
 }
 
 void AudioOut::setPaused(bool p) {
