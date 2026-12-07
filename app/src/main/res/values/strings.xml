@@ -1572,8 +1572,10 @@
     <string name="reports_already_sending">Already sending</string>
     <string name="reports_report_id">Report ID</string>
     <string name="reports_new_id_made">New ID made</string>
-    <string name="reports_reset_value">"Reset  ›"</string>
-    <string name="reports_id_detail">A random number, not tied to you or this device</string>
+    <!-- Report ID's line (approved reportid mockup 2026-12-07): the ID is how a player asks for their reports to be deleted. -->
+    <string name="reports_id_line">To have your reports deleted, give us this ID · A copies it</string>
+    <string name="reports_make_new_id">Make a new ID</string>
+    <string name="reports_make_new_id_line">Reports after this can\'t be linked to the ones before</string>
     <string name="reports_ask_title">Help make Joey64 better?</string>
     <string name="reports_ask_text">Send reports on how games run on this device, games without box art, and crashes? Nothing about you, and you can turn it off any time in Settings › About.</string>
     <string name="reports_no_thanks">No thanks</string>

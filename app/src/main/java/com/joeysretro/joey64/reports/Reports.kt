@@ -83,7 +83,13 @@ object ReportPrefs {
     /** The random report ID (a UUID v4), made the first time it's needed. */
     fun install(ctx: Context): String = p(ctx).getString("install", null) ?: newId(ctx)
 
-    /** Report ID › Reset: a new random ID; reports from before can no longer be linked to the next ones. */
+    /**
+     * The Report ID as Settings shows it (approved reportid mockup 2026-12-07): the UUID's first 8 hex characters, enough
+     * to find a player's reports when they ask for them to be deleted (the privacy policy; server README).
+     */
+    fun shownId(ctx: Context): String = install(ctx).take(8)
+
+    /** Make a new ID: a new random ID; reports from before can no longer be linked to the next ones. */
     fun newId(ctx: Context): String = UUID.randomUUID().toString().also { p(ctx).edit().putString("install", it).apply() }
 
     /** The UTC day (yyyy-mm-dd) of the last report the server took. */

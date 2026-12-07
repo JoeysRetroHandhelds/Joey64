@@ -121,6 +121,26 @@ wrangler d1 execute joey64-reports --remote --file queries/missing-covers.sql
 Session logs: since 2026-11-18 the app sends them gzipped in base64 behind `gz1:` (`ReportJson.packLog`), so a
 report holds several; `python -I devtools/report-log.py` (`--last N`, `--md5`, `--out <folder>`) prints them unpacked.
 
+## Delete a player's reports (a privacy request)
+
+Settings › About › Send reports shows the Report ID as the first 8 characters of `reports.install` (approved reportid
+mockup 2026-12-07); a player gives it in a GitHub issue. With `ID` the 8 characters they gave (hex only: check it
+before pasting it in):
+
+```
+wrangler d1 execute joey64-reports --remote --command "SELECT count(*) FROM reports WHERE install LIKE 'ID%'"
+wrangler d1 execute joey64-reports --remote --command "SELECT log_key FROM sessions WHERE log_key IS NOT NULL AND report IN (SELECT id FROM reports WHERE install LIKE 'ID%')"
+```
+
+Delete each listed log (`wrangler r2 object delete joey64-logs/<log_key> --remote`), then the rows, children first:
+
+```
+wrangler d1 execute joey64-reports --remote --command "DELETE FROM sessions WHERE report IN (SELECT id FROM reports WHERE install LIKE 'ID%'); DELETE FROM covers WHERE report IN (SELECT id FROM reports WHERE install LIKE 'ID%'); DELETE FROM crashes WHERE report IN (SELECT id FROM reports WHERE install LIKE 'ID%'); DELETE FROM imports WHERE report IN (SELECT id FROM reports WHERE install LIKE 'ID%'); DELETE FROM library_scans WHERE report IN (SELECT id FROM reports WHERE install LIKE 'ID%'); DELETE FROM start_failures WHERE report IN (SELECT id FROM reports WHERE install LIKE 'ID%'); DELETE FROM reports WHERE install LIKE 'ID%'"
+```
+
+Sent save states carry no Report ID (only the game and the day), so they can't be found this way; the daily cleanup
+deletes them after a year.
+
 ## Deploy
 
 `wrangler deploy`, after `npm test`, `sh test/local-run.sh` and `sh test/local-state.sh` (POST /v1/state with joey64-data's wanted list served on this PC). Schema changes: new tables and indexes go in
