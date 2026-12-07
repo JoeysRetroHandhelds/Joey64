@@ -137,6 +137,11 @@ android {
             isPseudoLocalesEnabled = true
         }
     }
+    // Languages (issue #10): Android 13+'s per-app language setting lists every values-xx folder (res/resources.properties
+    // says the plain values/ folder is English); a translation is a pull request with values-xx/strings.xml and lang.xml
+    // (CONTRIBUTING.md). A translation may leave strings out: those show in English.
+    androidResources { generateLocaleConfig = true }
+    lint { disable += "MissingTranslation" }
     sourceSets["main"].assets.srcDir(buildInfoAssets)
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     packaging { jniLibs { useLegacyPackaging = true } } // core .so must be extracted for dlopen
