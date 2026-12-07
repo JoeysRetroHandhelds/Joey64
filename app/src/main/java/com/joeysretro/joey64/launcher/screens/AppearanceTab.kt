@@ -41,7 +41,8 @@ import com.joeysretro.joey64.R
  * Settings › Appearance (plan, Phase 8; approved appearance.html, 2026-11-05). Left: Theme (Dark,
  * Light, Match system) for the launcher and the pause menu. Right, During play: Pop-ups (Match
  * theme, Dark, Light) for the achievement, leaderboard and cheat pop-ups over a game. Each opens a
- * small popup with the tick on the one in use; it applies at once.
+ * small popup with the tick on the one in use; it applies at once. Language on top (approved langrow mockup
+ * 2026-12-07): Match system, English and each translation in itself; a pick restarts the launcher in it (AppLanguage).
  */
 @Composable
 fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) {
@@ -49,7 +50,7 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
     val store = remember { SettingsStore(context) }
     val s by store.settings.collectAsState(initial = LauncherSettings())
     val scope = rememberCoroutineScope()
-    var focused by remember { mutableStateOf("theme") }
+    var focused by remember { mutableStateOf("lang") }
     var picker by remember { mutableStateOf<String?>(null) }
     // One list with the panel beside it (approved 2026-11-11).
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
@@ -58,7 +59,24 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
     val popupsTitle = stringResource(R.string.appearance_row_popups)
     val themeText = stringResource(R.string.appearance_theme_text)
     val popupsText = stringResource(R.string.appearance_popups_text)
-    val info = if (focused == "theme") ThemeChoice.entries.let { all ->
+    // Language (approved langrow mockup 2026-12-07): Match system, English, then each translation, each in itself.
+    val langTitle = stringResource(R.string.appearance_row_language)
+    val langText = stringResource(R.string.appearance_language_text)
+    val langSystem = stringResource(R.string.appearance_choice_language_system)
+    val language = remember { com.joeysretro.joey64.launcher.text.AppLanguage.chosen(context) }
+    val langs = remember(language) {
+        com.joeysretro.joey64.launcher.text.AppLanguage.choices().let { if (language in it) it else it + language }
+    }
+    fun langName(tag: String) = if (tag.isEmpty()) langSystem else com.joeysretro.joey64.launcher.text.AppLanguage.name(tag)
+    fun pickLanguage(tag: String) {
+        if (tag == language) return
+        var c: android.content.Context = context
+        while (c !is android.app.Activity && c is android.content.ContextWrapper) c = c.baseContext
+        (c as? android.app.Activity)?.let { com.joeysretro.joey64.launcher.text.AppLanguage.choose(it, tag) }
+    }
+    val info = if (focused == "lang") com.joeysretro.joey64.launcher.components.PanelInfo(langTitle, langText,
+        langs.map { com.joeysretro.joey64.launcher.components.PanelChoice(langName(it), on = it == language) }) { i -> pickLanguage(langs[i]) }
+    else if (focused == "theme") ThemeChoice.entries.let { all ->
         com.joeysretro.joey64.launcher.components.PanelInfo(themeTitle, themeText,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), on = it == s.theme) }) { i -> scope.launch { store.setTheme(all[i]) } }
     } else PopupTheme.entries.let { all ->
@@ -66,9 +84,12 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), on = it == s.popupTheme) }) { i -> scope.launch { store.setPopupTheme(all[i]) } }
     }
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_back))), onHints, modifier) {
+        SectionLabel(stringResource(R.string.appearance_section_language))
+        JoeyRow(langTitle, value = langName(language), sideways = true,
+            modifier = Modifier.initialFocus(),
+            onFocused = { if (it) focused = "lang" }) { if (!panel.enter()) picker = "lang" }
         SectionLabel(stringResource(R.string.appearance_section_theme))
         JoeyRow(stringResource(R.string.appearance_row_theme), value = stringResource(s.theme.label), sideways = true,
-            modifier = Modifier.initialFocus(),
             onFocused = { if (it) focused = "theme" }) { if (!panel.enter()) picker = "theme" }
         SectionLabel(stringResource(R.string.appearance_section_during_play))
         JoeyRow(stringResource(R.string.appearance_row_popups), value = stringResource(s.popupTheme.label), sideways = true,
@@ -76,6 +97,9 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
     }
 
     when (picker) {
+        "lang" -> ChoicePicker(langTitle, langs, language, { langName(it) }, sub = langText, onDismiss = { picker = null }) { t ->
+            picker = null; pickLanguage(t)
+        }
         "theme" -> ChoicePicker(themeTitle, ThemeChoice.entries, s.theme, { words.get(it.label) }, sub = themeText, onDismiss = { picker = null }) { t ->
             scope.launch { store.setTheme(t) }; picker = null
         }

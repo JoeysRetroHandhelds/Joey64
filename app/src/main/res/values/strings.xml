@@ -252,9 +252,11 @@
 
     <!-- Settings › Appearance: section and row names (Settings search reads the same ones). -->
     <string name="appearance_section_theme">Theme</string>
+    <string name="appearance_section_language">Language</string>
     <string name="appearance_section_during_play">During play</string>
     <string name="appearance_row_theme">Theme</string>
     <string name="appearance_row_popups">Pop-ups</string>
+    <string name="appearance_row_language">Language</string>
 
     <!-- Settings › Video: section and row names (Settings search reads the same ones). -->
     <string name="video_section_picture">Picture</string>
@@ -467,6 +469,7 @@
     <!-- Settings › Appearance -->
     <string name="appearance_theme_text">Match system follows Android\'s dark mode setting.</string>
     <string name="appearance_popups_text">Achievement, leaderboard and cheat pop-ups shown during play. Match theme uses the Theme setting.</string>
+    <string name="appearance_language_text">Match system uses your device\'s language. Words not translated yet show in English. Players add languages: see CONTRIBUTING.</string>
 
     <!-- Search settings (Y on a Settings tab) -->
     <string name="settings_search_title">Search settings</string>
@@ -2941,6 +2944,9 @@
     <string name="appearance_choice_popups_match_theme">Match theme</string>
     <string name="appearance_choice_popups_dark">Dark</string>
     <string name="appearance_choice_popups_light">Light</string>
+
+    <!-- Settings › Appearance › Language: the first choice (the others are each language's name in itself). -->
+    <string name="appearance_choice_language_system">Match system</string>
 
     <!-- Pop-up place (PopupSpot). -->
     <string name="ra_choice_spot_top_left">Top left</string>

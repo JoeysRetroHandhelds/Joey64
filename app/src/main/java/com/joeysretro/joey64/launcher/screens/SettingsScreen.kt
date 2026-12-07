@@ -297,6 +297,12 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                         val d = com.joeysretro.joey64.launcher.settings.LauncherSettings()
                         val store = com.joeysretro.joey64.launcher.settings.SettingsStore(context)
                         scope.launch { store.setTheme(d.theme); store.setPopupTheme(d.popupTheme) }
+                        // Language back to Match system too (every row of the tab); it restarts the launcher's screen
+                        if (com.joeysretro.joey64.launcher.text.AppLanguage.chosen(context).isNotEmpty()) {
+                            var c: android.content.Context = context
+                            while (c !is android.app.Activity && c is android.content.ContextWrapper) c = c.baseContext
+                            (c as? android.app.Activity)?.let { com.joeysretro.joey64.launcher.text.AppLanguage.choose(it, "") }
+                        }
                     }
                     SettingsTab.Video -> videoStore.saveAll(emptyMap())
                     SettingsTab.Emulation -> {

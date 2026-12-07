@@ -109,6 +109,20 @@ android {
         buildConfigField("long", "BUILD_TIME", "${System.currentTimeMillis()}L")
         buildConfigField("String", "SS_DEV_ID", "\"${ssScramble(localProperties.getProperty("screenscraper.devId", ""))}\"")
         buildConfigField("String", "SS_DEV_PASSWORD", "\"${ssScramble(localProperties.getProperty("screenscraper.devPassword", ""))}\"")
+        // Settings › Appearance › Language's list (2026-12-07): every values-xx folder whose lang.xml says it is a
+        // translation, as a language tag ("values-zh-rCN" -> "zh-CN", "values-b+sr+Latn" -> "sr-Latn").
+        val translations = file("src/main/res").listFiles().orEmpty()
+            .filter { d ->
+                val lang = d.resolve("lang.xml")
+                d.isDirectory && d.name.startsWith("values-") && lang.isFile &&
+                    Regex("""lang_translated"\s*>\s*true""").containsMatchIn(lang.readText())
+            }
+            .map { d ->
+                val q = d.name.removePrefix("values-")
+                if (q.startsWith("b+")) q.removePrefix("b+").replace('+', '-') else q.replace("-r", "-")
+            }
+            .sorted()
+        buildConfigField("String", "TRANSLATIONS", "\"${translations.joinToString(",")}\"")
     }
     buildFeatures { buildConfig = true }
 
