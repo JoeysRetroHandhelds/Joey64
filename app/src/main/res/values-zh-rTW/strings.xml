@@ -612,7 +612,7 @@
     <string name="texpack_no_game">遊戲庫中沒有對應遊戲</string>
     <string name="texpack_your_packs">你的材質包</string>
     <string name="texpack_your_packs_total">你的材質包 · %1$s</string>
-    <string name="texpack_all_help">實驗性功能。部分材質包可能顯示異常。Joey64 會將 GLideN64 高畫質材質包（.hts、.htc 或 PNG 資料夾）複製到應用程式儲存空間，並依遊戲名稱配對。僅支援 parallel-RDP，將於下次啟動遊戲時生效。</string>
+    <string name="texpack_all_help">實驗性功能。部分材質包可能顯示異常。Joey64 會將 GLideN64 高畫質材質包（.hts、.htc 或 PNG 資料夾）複製到材質資料夾（已選擇資料資料夾時位於其中），並依遊戲名稱配對。僅支援 parallel-RDP，將於下次啟動遊戲時生效。</string>
     <plurals name="texpack_row_on">
         <item quantity="other">開啟 · %1$d 個材質包</item>
     </plurals>
@@ -656,7 +656,7 @@
     <plurals name="texpack_add_fit">
         <item quantity="other">新增可容納的 %1$d 個</item>
     </plurals>
-    <string name="texpack_card_stored">適用於 %1$s · 佔用 %2$s 應用程式儲存空間 · 來自 %3$s</string>
+    <string name="texpack_card_stored">適用於 %1$s · 佔用 %2$s 材質資料夾 · 來自 %3$s</string>
     <string name="texpack_card_read">適用於 %1$s · %2$s · 讀取自 %3$s</string>
     <string name="texpack_remove">移除此材質包</string>
     <string name="texpack_remove_copy_detail">刪除 Joey64 的副本並釋出 %1$s。保留原檔案 %2$s。</string>
@@ -1079,7 +1079,7 @@
     <string name="saves_restore_help">還原 Joey64 備份。同名檔案將被取代，其餘檔案保留。</string>
     <string name="saves_import_ra_help">將 RetroArch 的 N64 存檔和即時存檔複製到 Joey64，不會修改 RetroArch 的原有檔案。</string>
     <string name="saves_import_fz_help">從 M64Plus FZ 的遊戲資料資料夾或匯出副本中複製 N64 存檔和即時存檔到 Joey64，不會修改 M64Plus FZ 的原有檔案。</string>
-    <string name="saves_data_folder_help">用於存放存檔、即時存檔、截圖、已啟用的金手指、存檔備份、BIOS 檔案以及設定副本。封面圖和材質包仍保留在 Joey64 專屬儲存空間中。</string>
+    <string name="saves_data_folder_help">用於存放存檔、即時存檔、截圖、已啟用的金手指、存檔備份、BIOS 檔案、封面圖、材質包以及設定副本。</string>
     <string name="saves_recovery_help">遊玩時每隔幾分鐘自動儲存一次；若 Joey64 意外結束，下次啟動時將提示還原。關閉則不再提示閃退還原。</string>
     <string name="saves_line_last_import">上次匯入</string>
     <string name="saves_line_copied">已複製</string>
@@ -3059,7 +3059,7 @@
     <string name="datafolder_title">要將 Joey64 的資料存放在哪裡？</string>
     <string name="datafolder_body">此處存放遊戲存檔、即時存檔、截圖、已啟用的金手指、存檔備份、BIOS 和設定複本。請選擇檔案管理員或同步應用程式可存取的目錄，例如內部儲存空間或 SD 卡中的 Joey64 資料夾。</string>
     <string name="datafolder_choose">選擇資料夾</string>
-    <string name="datafolder_note">封面和材質包仍儲存在 Joey64 內。之後可以在「設定 › 存檔」中更改資料位置。</string>
+    <string name="datafolder_note">封面和材質包也儲存在這裡。之後可以在「設定 › 存檔」中更改資料位置。</string>
     <string name="datafolder_goes_here">資料將儲存在這裡</string>
     <string name="datafolder_continue">繼續</string>
     <plurals name="import_count_saves">

@@ -1398,6 +1398,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val name = romPackName(rom) ?: return
         val store = com.joeysretro.joey64.video.TexPackStore(this)
         store.finishConversions()
+        try { store.adoptKept() } catch (e: Exception) { JLog.w(TAG, "texture packs: reading the data folder's textures/: $e") }
         val index = store.index() ?: return
         val choice = video[com.joeysretro.joey64.video.VideoKey.TexPack]
         val note = { title: String, line: String ->
@@ -1427,7 +1428,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 }
                 texPack = pick
                 val building = pick.png && !store.isConverted(pick)
-                val playsSize = if (pick.png) store.converted(pick)?.length() ?: pick.size else pick.size
+                val playsSize = if (pick.png) store.made(pick)?.second ?: pick.size else pick.size
                 JLog.i(TAG, "texture packs: ${pick.shown} (${pick.file}, ${com.joeysretro.joey64.video.TexPacks.sizeLabel(playsSize)}) for $name" +
                     if (building) ", converting it this play" else "")
                 // The picture waits for a play with the pack whole (while it's converted, HD textures aren't in yet).

@@ -9,6 +9,8 @@ import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.Locale
+import com.joeysretro.joey64.launcher.storage.DataFolders
+import com.joeysretro.joey64.launcher.storage.DataKind
 
 /**
  * Texture packs (approved mockup 2026-11-15, scratchpad build_texpacks3.py, "Approve as drawn"): GLideN64 packs in folders
@@ -53,6 +55,12 @@ data class TexPack(
     val addedFrom: String? = null,
     /** When it was added (ms), 0 when unknown. */
     val addedAt: Long = 0,
+    /**
+     * Its .hts's name in the data folder's `textures/` (Joey 2026-12-07: "textures should go with the chosen folder into
+     * the textures folder, and like box art, get found by new installs"): made or copied in conv/, then moved there, and
+     * played from there. Null while it's still in conv/ (or always, with no data folder picked and nothing moved back).
+     */
+    val kept: String? = null,
 ) {
     /** Played from a .hts Joey64 makes or copies into its storage ([png], [htc], one in an archive, [copy]), not read where it is. */
     val converts get() = png || htc || archiveUri != null || copy
@@ -70,12 +78,13 @@ data class TexPack(
         .put("file", file).put("size", size).put("png", png).put("htc", htc)
         .apply { if (archiveUri != null) put("archiveUri", archiveUri).put("archive", archive).put("entry", entry) }
         .apply { if (copy) put("copy", true); if (addedFrom != null) put("addedFrom", addedFrom); if (addedAt > 0) put("addedAt", addedAt) }
+        .apply { if (kept != null) put("kept", kept) }
 
     companion object {
         fun of(o: JSONObject) = TexPack(o.getString("id"), o.getString("folder"), o.getString("packName"), o.getString("shown"),
             o.getString("file"), o.optLong("size"), o.optBoolean("png"), o.optBoolean("htc"),
             o.optString("archiveUri").ifEmpty { null }, o.optString("archive").ifEmpty { null }, if (o.has("entry")) o.getString("entry") else null,
-            o.optBoolean("copy"), o.optString("addedFrom").ifEmpty { null }, o.optLong("addedAt"))
+            o.optBoolean("copy"), o.optString("addedFrom").ifEmpty { null }, o.optLong("addedAt"), o.optString("kept").ifEmpty { null })
     }
 }
 
@@ -437,6 +446,7 @@ class TexPackStore(private val context: Context) {
 
     private fun forget(p: TexPack) {
         if (p.converts) convDir(p).deleteRecursively()
+        p.kept?.let { unkeep(it) }
         // Its "is ready" / "waits for room" note goes too (Pocket Block 2026-11-16: it stayed after the folder was removed).
         try { context.getSystemService(android.app.NotificationManager::class.java)?.cancel(TexConvertService.resultId(p.id)) }
         catch (e: Exception) { }
@@ -461,7 +471,7 @@ class TexPackStore(private val context: Context) {
     fun convDir(p: TexPack): File = File(dir, "conv/" + Integer.toHexString(p.id.hashCode()) + "-" + com.joeysretro.joey64.controls.ControlsStore.safe(p.packName))
     /** The .hts the core made from [p]'s PNGs (named after the ROM it was made at), or null before. */
     fun converted(p: TexPack): File? = convDir(p).listFiles { f -> f.isFile && f.name.endsWith(TexPacks.SUFFIX) }?.firstOrNull()
-    fun isConverted(p: TexPack) = converted(p)?.let { TexPacks.htsWhole(it) } == true
+    fun isConverted(p: TexPack) = p.kept != null || converted(p)?.let { TexPacks.htsWhole(it) } == true
     /**
      * The copy's entries were written again as LZ4, or that was tried (research idea 2, 2026-12-07): `lz4` in its folder.
      * Copies made before it get the pass once, in the background, as a conversion step.
@@ -479,7 +489,7 @@ class TexPackStore(private val context: Context) {
         markRepacked(p, "kept: crashed")
     }
     /** Made, but its LZ4 pass is still to do. */
-    fun needsRepack(p: TexPack) = p.converts && isConverted(p) && !isRepacked(p)
+    fun needsRepack(p: TexPack) = p.kept == null && p.converts && isConverted(p) && !isRepacked(p)
     /** The PNG copy is in place (the core builds the .hts from it at the game's next start). */
     fun isCopied(p: TexPack) = File(convDir(p), "copied").isFile
 
@@ -491,6 +501,8 @@ class TexPackStore(private val context: Context) {
      *  and the room free.
      */
     fun room(p: TexPack): Pair<Long, Long> {
+        // Moving a made pack to the data folder needs no room here (the folder's own is found out by the copy).
+        if (needsKeep(p)) return 0L to 1L
         // The LZ4 pass writes a second copy beside the first (about as big, a little smaller) before replacing it.
         if (needsRepack(p)) return ((converted(p)?.length() ?: 0L) + (64L shl 20)) to dir.apply { mkdirs() }.usableSpace
         if (p.copies) return (p.size + (64L shl 20)) to freeSpace()
@@ -631,6 +643,12 @@ class TexPackStore(private val context: Context) {
      */
     fun prepare(p: TexPack, romName: String): Prep {
         release()
+        // In the data folder's textures/: read there through a descriptor, as a pack read in place.
+        p.kept?.let { name ->
+            val pfd = try { DataFolders.current(context).openFd(DataKind.Textures, name, "r") } catch (e: Exception) {
+                JLog.w(TAG, "texture packs: can't open textures/$name: $e"); null } ?: return NotReady(Why.Unreachable)
+            return linked(pfd, p, romName, name)
+        }
         // A .hts still being copied in (queue 5ad) is read where it is meanwhile; its pick's grant is held until it's in.
         if (p.converts && !(p.copies && !isConverted(p))) {
             // A copied or taken-out .hts the core can't load whole is never handed over (audit 0.2.9: GLideN64 writes an
@@ -647,20 +665,111 @@ class TexPackStore(private val context: Context) {
             nameFor(p, romName)
             return Ready(convDir(p), p)
         }
-        val run = File(dir, "run")
-        run.deleteRecursively(); run.mkdirs()
         val pfd = try { context.contentResolver.openFileDescriptor(Uri.parse(p.id), "r") } catch (e: Exception) { JLog.w(TAG, "texture packs: can't open ${p.file}: $e"); null }
             ?: return NotReady(Why.Unreachable)
+        return linked(pfd, p, romName, p.file)
+    }
+
+    /** [pfd] (held for the process) linked as `run/<romName>_HIRESTEXTURES.hts` and checked to load whole through the link. */
+    private fun linked(pfd: android.os.ParcelFileDescriptor, p: TexPack, romName: String, shownFile: String): Prep {
+        val run = File(dir, "run")
+        run.deleteRecursively(); run.mkdirs()
         heldFd = pfd
         val link = File(run, romName + TexPacks.SUFFIX)
         val why = try {
             android.system.Os.symlink("/proc/self/fd/${pfd.fd}", link.path)
-            if (TexPacks.htsLoadable(link)) null else { JLog.w(TAG, "texture packs: ${p.file} isn't a pack the core loads whole"); Why.NotAPack }
-        } catch (e: Exception) { JLog.w(TAG, "texture packs: can't read ${p.file} through its link: $e"); Why.Unreachable }
+            if (TexPacks.htsLoadable(link)) null else { JLog.w(TAG, "texture packs: $shownFile isn't a pack the core loads whole"); Why.NotAPack }
+        } catch (e: Exception) { JLog.w(TAG, "texture packs: can't read $shownFile through its link: $e"); Why.Unreachable }
         if (why == null) return Ready(run, p)
         release()
         run.deleteRecursively()
-        return NotReady(if (p.copies) Why.NotCopied else why)
+        return NotReady(if (p.copies && p.kept == null) Why.NotCopied else why)
+    }
+
+    // ---- The data folder's textures/ (Joey 2026-12-07) -------------------------------------------------------------
+
+    /** The made .hts's name and size, wherever it is (textures/ or conv/), or null before it's made. */
+    fun made(p: TexPack): Pair<String, Long>? = p.kept?.let { it to p.size } ?: converted(p)?.takeIf { TexPacks.htsWhole(it) }?.let { it.name to it.length() }
+
+    /** [p] is made (and past its LZ4 pass) in conv/ while a data folder is picked: it moves to the folder's textures/. */
+    fun needsKeep(p: TexPack): Boolean = p.kept == null && p.converts && !needsRepack(p) &&
+        converted(p)?.let { TexPacks.htsWhole(it) } == true && !DataFolders.current(context).isInternal
+
+    /** A free name in textures/ for [p]: `<pack name>_HIRESTEXTURES.hts`, else `... (2).hts` and on. */
+    fun keptName(space: com.joeysretro.joey64.launcher.storage.FileSpace, p: TexPack, size: Long, same: (String) -> Boolean): String {
+        val base = com.joeysretro.joey64.controls.ControlsStore.safe(p.packName) + "_HIRESTEXTURES"
+        var n = 1
+        while (true) {
+            val name = if (n == 1) "$base.hts" else "$base ($n).hts"
+            val there = space.list(listOf(DataKind.Textures.dir)).firstOrNull { it.name == name } ?: return name
+            // Copied before, cut off before the list was written: the same file is used again.
+            if (there.size == size && same(name)) return name
+            n++
+        }
+    }
+
+    /** [p] is now played from textures/[name]: the list says so, the sidecar keeps its names, and its conv/ copy goes. */
+    @Synchronized fun markKept(p: TexPack, name: String, size: Long) {
+        val list = index() ?: return
+        writeIndex(list.map { if (it.id == p.id) it.copy(kept = name, size = size) else it })
+        writeSidecar { o -> o.put(name, JSONObject().put("shown", p.shown).put("packName", p.packName)
+            .put("addedFrom", p.source).put("addedAt", p.addedAt)) }
+        convDir(p).deleteRecursively()
+        JLog.i(TAG, "texture packs: ${p.shown} moved to the data folder as textures/$name")
+    }
+
+    private val sidecarName = "joey64-packs.json"
+
+    /** textures/joey64-packs.json: what each kept file is called in the lists, so a new install shows the same names. */
+    private fun readSidecar(space: com.joeysretro.joey64.launcher.storage.FileSpace): JSONObject? = try {
+        space.openRead(listOf(DataKind.Textures.dir, sidecarName))?.use { JSONObject(it.readBytes().toString(Charsets.UTF_8)) }
+    } catch (e: Exception) { null }
+
+    private fun writeSidecar(change: (JSONObject) -> Unit) {
+        try {
+            val space = DataFolders.current(context).space
+            val o = readSidecar(space) ?: JSONObject()
+            change(o)
+            com.joeysretro.joey64.launcher.storage.FileCopy.writeChecked(o.toString(1).byteInputStream(), space, listOf(DataKind.Textures.dir, sidecarName))
+        } catch (e: Exception) { JLog.w(TAG, "texture packs: can't write textures/$sidecarName: $e") }
+    }
+
+    /** Remove: the kept file goes from textures/, and its sidecar line. */
+    private fun unkeep(name: String) {
+        try {
+            val space = DataFolders.current(context).space
+            if (!space.delete(listOf(DataKind.Textures.dir, name))) JLog.w(TAG, "texture packs: can't delete textures/$name")
+            if (readSidecar(space)?.has(name) == true) writeSidecar { it.remove(name) }
+        } catch (e: Exception) { JLog.w(TAG, "texture packs: removing textures/$name: $e") }
+    }
+
+    /**
+     * The data folder's textures/ against the list (each launcher start and Video tab read, through TexConvert.kick): a
+     * .hts there that isn't on the list is added, played where it is (a new install on the same folder, or one put
+     * there by hand), named as the sidecar says; a kept pack whose file is gone from a folder that was read goes off the list.
+     */
+    @Synchronized fun adoptKept() {
+        if (indexFile.exists() && index() == null) return
+        val space = DataFolders.current(context).space
+        val files = (if (space is com.joeysretro.joey64.launcher.storage.TreeSpace) space.listOrNull(listOf(DataKind.Textures.dir))
+            else space.list(listOf(DataKind.Textures.dir))) ?: return
+        val hts = files.filter { !it.isDir && it.name.endsWith(".hts", ignoreCase = true) && it.name.contains("_HIRESTEXTURES", ignoreCase = true) }
+        val list = index().orEmpty()
+        val names = hts.map { it.name }.toSet()
+        val gone = list.filter { it.kept != null && it.kept !in names }
+        val have = list.mapNotNull { it.kept }.toSet()
+        val side = if (hts.any { it.name !in have }) readSidecar(space) else null
+        val found = hts.filter { it.name !in have }.map { e ->
+            val o = side?.optJSONObject(e.name)
+            val packName = o?.optString("packName")?.ifEmpty { null } ?: e.name.substringBefore("_HIRESTEXTURES").substringBefore("_hirestextures")
+            TexPack("kept:" + e.name, "", packName, o?.optString("shown")?.ifEmpty { null } ?: packName, e.name, e.size, png = false,
+                copy = true, addedFrom = o?.optString("addedFrom")?.ifEmpty { null } ?: e.name,
+                addedAt = o?.optLong("addedAt")?.takeIf { it > 0 } ?: e.modified, kept = e.name)
+        }
+        if (found.isEmpty() && gone.isEmpty()) return
+        writeIndex(list.filter { it !in gone } + found)
+        for (p in gone) JLog.w(TAG, "texture packs: textures/${p.kept} is gone from the data folder, ${p.shown} off the list")
+        if (found.isNotEmpty()) JLog.i(TAG, "texture packs: found ${found.size} in the data folder's textures/: ${found.joinToString { it.shown }}")
     }
 
     private fun release() {

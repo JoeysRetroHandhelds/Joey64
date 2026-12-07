@@ -179,7 +179,7 @@ class TexConvertService : Service() {
                 // One pack's crash (an out-of-memory error unpacking a .7z) ends only that pack (audit 0.2.9): it ended the
                 // run before, unrecorded, and came first again next time, so the packs after it never went.
                 // A pack made before the LZ4 pass gets only that pass, and no "is ready" note after it.
-                val onlyLz4 = store.needsRepack(job.pack)
+                val onlyLz4 = store.needsRepack(job.pack) || store.needsKeep(job.pack)
                 curJob = job
                 val why = try { convert(job, jobs.size - 1, room, failed) } catch (e: TimedOut) { throw e } catch (e: Removed) {
                     JLog.i(TAG, "texture packs: ${job.pack.shown} was removed, stopped"); store.tidy(); continue
@@ -230,8 +230,70 @@ class TexConvertService : Service() {
     /** [job]'s pack is still on the list (not removed while it was converted). */
     private fun stillListed(job: TexJob) = store.index()?.any { it.id == job.pack.id } != false
 
-    /** One pack: copy, then build. Null when it's ready, else why not. */
+    /**
+     * One pack: made ([make]: copy, then build), then moved to the picked data folder's textures/ ([keep], Joey 2026-12-07).
+     * Null when it's ready, else why not.
+     */
     private fun convert(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, TexFail>): TexFail? {
+        if (!store.needsKeep(job.pack)) make(job, after, room, failed)?.let { return it }
+        if (!store.needsKeep(job.pack)) return null
+        return keep(job, after, room, failed)
+    }
+
+    /**
+     * [job]'s made .hts copied from conv/ to the data folder's textures/ (checked as it's written: FileCopy), waiting while
+     * a game is played; then the list plays it from there and the conv/ copy goes. Step 5's words ("Copying"). A copy that
+     * fails (the folder full or gone) leaves the pack playing from conv/, tried again next run.
+     */
+    private fun keep(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, TexFail>): TexFail? {
+        val p = job.pack
+        val hts = store.converted(p) ?: return null
+        val folder = com.joeysretro.joey64.launcher.storage.DataFolders.current(applicationContext)
+        if (folder.isInternal) return null
+        val total = hts.length()
+        fun cur(done: Long) = TexConvStatus.Cur(p.id, p.shown, 5, done, total, playingTitle)
+        publish(TexConvStatus(cur(0), after, room, failed, 0), force = true)
+        awake(true)
+        hold(job, after)
+        if (timedOut) throw TimedOut()
+        val space = folder.space
+        com.joeysretro.joey64.launcher.storage.DataFolderRules.hideFromGallery(space, listOf(com.joeysretro.joey64.launcher.storage.DataKind.Textures))
+        val dir = com.joeysretro.joey64.launcher.storage.DataKind.Textures.dir
+        val local = com.joeysretro.joey64.launcher.storage.DirSpace(hts.parentFile!!)
+        val name = try {
+            store.keptName(space, p, total) { n -> com.joeysretro.joey64.launcher.storage.FileCopy.sameContent(local, listOf(hts.name), space, listOf(dir, n)) }
+        } catch (e: Exception) { JLog.w(TAG, "texture packs: can't read the data folder's textures/: $e"); return TexFail(TexFail.Reason.NotCopied) }
+        val t0 = System.currentTimeMillis()
+        if (!space.exists(listOf(dir, name))) {
+            var done = 0L
+            val ok = try {
+                java.io.FileInputStream(hts).use { raw ->
+                    val counted = object : java.io.FilterInputStream(raw) {
+                        override fun read(b: ByteArray, off: Int, len: Int): Int {
+                            val n = super.read(b, off, len)
+                            if (n > 0) {
+                                val before = done shr 24
+                                done += n
+                                if (done shr 24 != before) { publish(status.copy(cur = cur(done))); hold(job, after); if (timedOut) throw TimedOut() }
+                            }
+                            return n
+                        }
+                    }
+                    com.joeysretro.joey64.launcher.storage.FileCopy.writeChecked(counted, space, listOf(dir, name))
+                }
+            } catch (e: TimedOut) { throw e } catch (e: Removed) { throw e } catch (e: Exception) {
+                JLog.w(TAG, "texture packs: moving ${p.shown} to the data folder: $e"); false }
+            if (!ok) { JLog.w(TAG, "texture packs: ${p.shown} couldn't be copied to the data folder, it plays from Joey64's storage meanwhile"); return TexFail(TexFail.Reason.NotCopied) }
+        }
+        // A game started meanwhile keeps the file it opened (deleted under it, it stays readable until it's closed).
+        hold(job, after)
+        store.markKept(p, name, total)
+        JLog.i(TAG, "texture packs: ${p.shown} in the data folder (${TexPacks.sizeLabel(total)}) in ${(System.currentTimeMillis() - t0) / 1000} s")
+        return null
+    }
+
+    /** One pack: copy, then build. Null when it's made, else why not. */
+    private fun make(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, TexFail>): TexFail? {
         val p = job.pack
         fun cur(step: Int, done: Long, total: Long) = TexConvStatus.Cur(p.id, p.shown, step, done, total, playingTitle)
         if (store.needsRepack(p)) return repackOnly(job, after, room, failed)

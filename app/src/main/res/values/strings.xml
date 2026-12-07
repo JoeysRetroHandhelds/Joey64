@@ -744,7 +744,7 @@
     <string name="texpack_no_game">No game in your library</string>
     <string name="texpack_your_packs">Your packs</string>
     <string name="texpack_your_packs_total">Your packs · %1$s</string>
-    <string name="texpack_all_help">Experimental: some packs don\'t show right yet. HD textures made for one game, drawn in place of its own. Joey64 copies GLideN64 packs (.hts, .htc, or a folder of PNGs) into its own storage and finds each game\'s by its name. parallel-RDP only. Applies when the game next starts.</string>
+    <string name="texpack_all_help">Experimental: some packs don\'t show right yet. HD textures made for one game, drawn in place of its own. Joey64 copies GLideN64 packs (.hts, .htc, or a folder of PNGs) into its textures folder (in your data folder, when you picked one) and finds each game\'s by its name. parallel-RDP only. Applies when the game next starts.</string>
     <!-- The Texture packs row's value on Global: "On · 4 packs". -->
     <plurals name="texpack_row_on">
         <item quantity="one">On · %1$d pack</item>
@@ -800,7 +800,7 @@
         <item quantity="other">Add the %1$d that fit</item>
     </plurals>
     <!-- %1$s the game, %2$s the size, %3$s what it was added from. -->
-    <string name="texpack_card_stored">For %1$s · %2$s in Joey64\'s storage · added from %3$s</string>
+    <string name="texpack_card_stored">For %1$s · %2$s in Joey64\'s textures folder · added from %3$s</string>
     <string name="texpack_card_read">For %1$s · %2$s · read from %3$s</string>
     <string name="texpack_remove">Remove this pack</string>
     <!-- %1$s the size freed, %2$s the file or folder it came from. -->
@@ -1335,7 +1335,7 @@
     <string name="saves_restore_help">Brings back a Joey64 backup. Files with the same name are replaced; the rest stay.</string>
     <string name="saves_import_ra_help">Copies RetroArch\'s N64 saves and save states into Joey64. RetroArch\'s own files aren\'t changed.</string>
     <string name="saves_import_fz_help">Copies M64Plus FZ\'s N64 saves and save states into Joey64, from its game data folder or an exported copy. M64Plus FZ\'s own files aren\'t changed.</string>
-    <string name="saves_data_folder_help">Where your saves, save states, screenshots, the cheats you turn on, save backups, BIOS files and a copy of your settings live. Box art and texture packs stay in Joey64\'s own storage.</string>
+    <string name="saves_data_folder_help">Where your saves, save states, screenshots, the cheats you turn on, save backups, BIOS files, box art, texture packs and a copy of your settings live.</string>
     <string name="saves_recovery_help">Saved every few minutes while you play, and offered if Joey64 closes by itself. Off: no crash question.</string>
     <string name="saves_line_last_import">Last import</string>
     <string name="saves_line_copied">Copied</string>
@@ -3859,7 +3859,7 @@
     <string name="datafolder_title">Where should Joey64 keep your data?</string>
     <string name="datafolder_body">Your saves, save states, screenshots, the cheats you turn on, save backups, BIOS files and a copy of your settings. Pick a folder you can reach from a file manager or a sync app, like a Joey64 folder on internal storage or your SD card.</string>
     <string name="datafolder_choose">Choose folder</string>
-    <string name="datafolder_note">Box art and texture packs stay in Joey64. You can change this later in Settings › Saves.</string>
+    <string name="datafolder_note">Box art and texture packs go here too. You can change this later in Settings › Saves.</string>
     <string name="datafolder_goes_here">Your data goes here</string>
     <string name="datafolder_continue">Continue</string>
 

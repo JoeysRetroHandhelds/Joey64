@@ -87,6 +87,7 @@ data class TexConv(val htsName: String?, val htsSize: Long?, val gameMakesIt: Bo
 fun readTexState(context: Context, target: String?, rescan: Boolean): TexState {
     val store = TexPackStore(context)
     if (rescan) store.tidy() else store.migrate()
+    try { store.adoptKept() } catch (e: Exception) { }
     val index = store.index().orEmpty()
     val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(context)
     val library = try { db.libraryGames().filter { !it.packName.isNullOrEmpty() } } catch (e: Exception) { emptyList() }
@@ -96,8 +97,8 @@ fun readTexState(context: Context, target: String?, rescan: Boolean): TexState {
     TexConvert.kick(context)
     TexConvert.refresh(context)
     val conv = index.filter { it.converts }.associate { p ->
-        val hts = store.converted(p)?.takeIf { TexPacks.htsWhole(it) }
-        p.id to TexConv(hts?.name, hts?.length(), store.isCopied(p))
+        val hts = store.made(p)
+        p.id to TexConv(hts?.first, hts?.second, store.isCopied(p))
     }
     return TexState(store.oldFolders(), index, games, name, conv)
 }

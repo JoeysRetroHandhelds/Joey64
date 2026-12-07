@@ -36,7 +36,8 @@ object TexConvert {
         val store = TexPackStore(context)
         val index = store.index() ?: return emptyList()
         index.forEach { store.endCrashedRepack(it) }
-        val todo = index.filter { it.converts && ((!store.isConverted(it) && !store.isCopied(it)) || store.needsRepack(it)) }
+        // Made ones still in conv/ move to the picked data folder's textures/ (Joey 2026-12-07).
+        val todo = index.filter { it.converts && ((!store.isConverted(it) && !store.isCopied(it)) || store.needsRepack(it) || store.needsKeep(it)) }
         if (todo.isEmpty()) return emptyList()
         val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(context)
         val games = try { db.libraryGames().filter { !it.packName.isNullOrEmpty() && it.hiddenAt == null }.groupBy { it.packName!!.uppercase() } }
@@ -61,6 +62,8 @@ object TexConvert {
     fun kick(context: Context) {
         val app = context.applicationContext
         val store = TexPackStore(app)
+        // Packs in the data folder's textures/ that aren't on the list (a new install on the same folder) are added.
+        try { store.adoptKept() } catch (e: Exception) { JLog.w(TAG, "texture packs: reading the data folder's textures/: $e") }
         // Grants of packs now in are given back here, in Joey64's own process (audit 0.2.9): :texconv read the settings
         // through its own cache, which may not have a folder picked since.
         try { store.index()?.map { it.folder }?.distinct()?.forEach { store.releaseIfDone(it) } }

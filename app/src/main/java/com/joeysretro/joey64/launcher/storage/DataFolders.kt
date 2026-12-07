@@ -12,13 +12,13 @@ import java.io.IOException
  *
  * What moves with it ([KINDS]): saves, states, screenshots, the cheats turned on, save backups, the BIOS files, and
  * a copy of the settings ([com.joeysretro.joey64.saves.SettingsMirror]; Joey64 reads its own, which
- * are read before anything else). Box art and texture packs stay in Joey64's own storage (box art is
- * downloaded again; it's read as plain files).
+ * are read before anything else), and the texture packs Joey64 made or copied (textures/, played from there; Joey
+ * 2026-12-07). Box art is shown from Joey64's own storage and copied into the folder (boxart/, CoverMirror).
  */
 object DataFolders {
     private const val PREFS = "data_folder"
     private const val KEY = "tree"
-    val KINDS = listOf(DataKind.Saves, DataKind.States, DataKind.Screenshots, DataKind.Cheats, DataKind.Backups, DataKind.Bios)
+    val KINDS = listOf(DataKind.Saves, DataKind.States, DataKind.Screenshots, DataKind.Cheats, DataKind.Backups, DataKind.Bios, DataKind.Textures)
 
     /** The picked folder's tree URI, or null for Joey64's own storage. */
     fun treeUri(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
