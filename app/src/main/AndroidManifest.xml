@@ -5,6 +5,11 @@
     <!-- Android TV (approved mockup 2026-11-09): no touchscreen needed, and offered on TVs -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
+    <!-- Google Play reads these from the Wi-Fi permissions and the landscape activities and would require them (2026-12-07,
+         the first Play upload's Required features): Ethernet-only TV boxes have no Wi-Fi, and Joey64 also plays in portrait.
+         Every WifiManager use is null-safe. -->
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- the Voice Recognition Unit (Hey You, Pikachu!): asked for only when such a game starts -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
