@@ -88,6 +88,8 @@ val OSS_ENTRIES = listOf(
         listOf("xxhash.txt")),
     OssEntry("Emulator", "zlib, minizip, MD5", "zlib", "zlib licence", "zlib.net",
         listOf("zlib.txt")),
+    OssEntry("Emulator", "Zstandard", "BSD 3-Clause", "BSD 3-Clause", "github.com/facebook/zstd",
+        listOf("zstd.txt")),
     OssEntry("Emulator", "libretro-common", "MIT", "MIT", "github.com/libretro/libretro-common",
         listOf("libretro-common.txt")),
     OssEntry("Emulator", "ares", "ISC", "ISC", "ares-emu.net",
