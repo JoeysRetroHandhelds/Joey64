@@ -89,12 +89,57 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
             bmp.recycle()
             part.delete()
         }
+        CoverMirror(context, dir).put(to, custom = true)
     }
 
     /** Looks up and downloads the cover of every library game not looked up yet (or found with none over a week ago). [onCover] after each new one. */
     suspend fun fetch(maxWidth: Int = HIGH_WIDTH, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
                       /** True while a lookup got no answer and waits to try again (offline, most likely); false once one answers. */
                       onNoAnswer: (Boolean) -> Unit = {}, onCover: () -> Unit = {}): Outcome = withContext(Dispatchers.IO) {
+        // The data folder's covers first (a new install on the same folder), and every cover kept here goes there
+        // after the run, however it ends ([CoverMirror]).
+        val mirror = CoverMirror(context, dir)
+        val back = fromDataFolder(mirror, onCover)
+        try {
+            fetchHere(maxWidth, onProgress, onNoAnswer, onCover).let { o -> if (back > 0 && o is Outcome.Done) o.copy(found = o.found + back) else o }
+        } finally {
+            runCatching { mirror.fill() }.onFailure { JLog.w(TAG, "covers: not copied to the data folder ($it)") }
+        }
+    }
+
+    /**
+     * Covers of games not looked up yet that the data folder has: a chosen picture comes back as the game's own (Custom),
+     * a downloaded one as Downloaded ("datafolder"), without asking ScreenScraper. Returns how many.
+     */
+    private fun fromDataFolder(mirror: CoverMirror, onCover: () -> Unit): Int {
+        if (!mirror.on) return 0
+        val now = System.currentTimeMillis()
+        var n = 0
+        for (g in db.artToLookUp(now - RETRY_NONE_MS)) {
+            try {
+                val custom = mirror.read(g.md5, custom = true)
+                if (custom != null) {
+                    customFile(g.md5).parentFile?.mkdirs()
+                    keep(custom, customFile(g.md5))
+                    db.chooseArt(g.gameId, ArtKind.Custom)
+                } else {
+                    val got = mirror.read(g.md5, custom = false) ?: continue
+                    dir.mkdirs()
+                    keep(got, file(g.md5))
+                    db.setLookedUpArt(g.gameId, ArtKind.Downloaded.db, "datafolder", now)
+                }
+                n++
+                onCover()
+            } catch (e: IOException) {
+                JLog.w(TAG, "cover for ${g.md5} from the data folder: $e (looked up as usual)")
+            }
+        }
+        if (n > 0) JLog.i(TAG, "box art: $n covers from the data folder")
+        return n
+    }
+
+    private suspend fun fetchHere(maxWidth: Int, onProgress: (done: Int, total: Int) -> Unit,
+                                  onNoAnswer: (Boolean) -> Unit, onCover: () -> Unit): Outcome {
         val t0 = SystemClock.elapsedRealtime()
         val now = System.currentTimeMillis()
         // A game found with no cover before this build was installed, that this build's fixes.tsv lists with a game,
@@ -104,10 +149,10 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         db.retryNone(listed, installed).takeIf { it > 0 }?.let { JLog.i(TAG, "box art: $it games without a cover are listed in fixes.tsv now, looking them up again") }
         val ours = joeyCovers(now, onCover)
         val todo = db.artToLookUp(now - RETRY_NONE_MS)
-        if (todo.isEmpty()) return@withContext Outcome.Done(ours, 0, 0)
+        if (todo.isEmpty()) return Outcome.Done(ours, 0, 0)
         if (!ScreenScraper.usable) {
             JLog.w(TAG, "box art: this build has no ScreenScraper login (local.properties), ${todo.size} games not looked up")
-            return@withContext Outcome.Done(0, 0, 0)
+            return Outcome.Done(0, 0, 0)
         }
         File(dir, "listing.txt").delete() // libretro's cover listing, no longer used
         val table = BoxArtTable.get(context)
@@ -135,13 +180,13 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
                 Result.Busy -> { busy = todo.size - found - none - failed; break }
                 Result.Offline -> {
                     JLog.w(TAG, "box art: offline after $found covers")
-                    return@withContext if (found == 0) Outcome.Offline else Outcome.Done(found, none, failed)
+                    return if (found == 0) Outcome.Offline else Outcome.Done(found, none, failed)
                 }
             }
         }
         JLog.i(TAG, "box art: ${todo.size} to look up, ${found - ours} downloaded ($ours of Joey64's own before), $none without a cover, $failed failed, $busy left for later (busy), " +
             "${SystemClock.elapsedRealtime() - t0} ms")
-        Outcome.Done(found, none, failed, busy = busy > 0)
+        return Outcome.Done(found, none, failed, busy = busy > 0)
     }
 
     /**
