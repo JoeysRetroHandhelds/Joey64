@@ -74,6 +74,14 @@ big, 429 with Retry-After (the rate limiter 60 s; 10 a day an address block, 200
   file name without its folder.
 - The install id is random, not tied to the device, and the user can reset it.
 
+## How long things are kept
+
+A daily cron trigger (`[triggers]` in wrangler.toml, 04:17 UTC; `scheduled` in src/index.js, `src/cleanup.js`) deletes
+what is past the privacy policy's periods (Joey 2026-12-07): reports and every row of theirs after 2 years, whole
+session logs after 90 days (the R2 objects of older report days, and the sessions' `log_key` / `log_bytes`, which frees
+the log storage cap), sent save states after 1 year (R2 objects and rows). Its log line: `cleanup: N reports, N logs,
+N states deleted` (`npx wrangler tail`). test/cleanup.test.js runs it on a real SQLite with schema.sql.
+
 ## Files
 
 - `schema.sql`: the tables (reports, sessions, covers, crashes; days and posters, the daily caps' counts), as a

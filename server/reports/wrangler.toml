@@ -35,3 +35,7 @@ bucket_name = "joey64-states"
 [[r2_buckets]]
 binding = "LOGS"
 bucket_name = "joey64-logs"
+
+# Every day at 04:17 UTC: delete reports, whole logs and sent states past the privacy policy's periods (src/cleanup.js).
+[triggers]
+crons = ["17 4 * * *"]
