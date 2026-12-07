@@ -37,7 +37,9 @@ object TestWords : Words {
 
     private fun unescape(s: String): String {
         var t = s
+        // aapt2 makes a run of spaces one space unless the text is in quotes (review 2026-12-06: "•  %1${'$'}s" lost a space).
         if (t.length >= 2 && t.startsWith("\"") && t.endsWith("\"")) t = t.substring(1, t.length - 1)
+        else t = t.replace(Regex(" {2,}"), " ")
         val out = StringBuilder()
         var i = 0
         while (i < t.length) {

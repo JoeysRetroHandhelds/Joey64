@@ -28,6 +28,7 @@ Your language then appears in Android's own per-app language setting (Android 13
 
 - **Values.** `%1$s`, `%2$d` and the like are filled in by the app: a game's name, a count, a size. Keep every one. You can move them within the sentence.
 - **Apostrophes.** Write `\'`, not `'`. Quotes are `\"`.
+- **Quoted strings.** Some strings are written in quotes, like `"%1$s  ›"` or `" · "`. Keep the quotes: without them Android turns two spaces into one and drops spaces at the ends.
 - **Plurals.** Fill in every form your language has under `<plurals>`. Russian needs `one`, `few`, `many` and `other`, for example. A form you leave out falls back to `other`.
 - **Untranslated names.** Button letters (A, B, L1, Start, Select), and the names of games, GPU drivers, shaders and other projects.
 - **Partial translations.** A string you don't translate can be left out. Joey64 then shows the English one, so a partial translation still works.

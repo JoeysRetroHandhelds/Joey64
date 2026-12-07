@@ -62,6 +62,15 @@ class SettingsSearchTest {
         assertTrue(!com.joeysretro.joey64.launcher.components.RowSeek().wants("60 fps"))
     }
 
+    /** The rows' other names ([SearchRow.also]) are the ones the game's Video tab writes (lost in the main merge, review 2026-12-06). */
+    @Test fun otherNamesAreOnTheVideoTab() {
+        val video = src(SettingsTab.Video)
+        assertTrue("R.string.video_row_50fps" in video)
+        assertTrue("R.string.texpack_title_one" in video)
+        assertEquals(listOf(w(R.string.video_row_50fps)), rows.first { it.labelRes == R.string.video_row_60fps }.also)
+        assertEquals(listOf(w(R.string.texpack_title_one)), rows.first { it.labelRes == R.string.video_row_texture_packs }.also)
+    }
+
     @Test fun findsByNameAndChoice() {
         val hits = SettingsSearch.search("sha", rows)
         val names = hits.map { it.row.label }

@@ -44,7 +44,6 @@ object CopyLabels {
         return parts.zip(lines).map { (p, line) -> listOf(line, p.languages.orEmpty()).filter { it.isNotEmpty() }.joinToString(sep) }
     }
 
-    const val SEPARATOR = " · "
 
     /** [region]: the name's region tag; else [headerRegion], the header's as a string id. */
     private class Parts(val region: String?, val headerRegion: Int?, val languages: String?, val other: List<String>)

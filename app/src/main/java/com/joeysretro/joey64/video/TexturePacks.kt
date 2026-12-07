@@ -316,7 +316,7 @@ class TexPackStore(private val context: Context) {
                 }
             }
         } else {
-            name = displayName(uri) ?: "the folder"
+            name = displayName(uri) ?: context.getString(com.joeysretro.joey64.R.string.texpack_the_folder)
             val space = try { com.joeysretro.joey64.launcher.storage.TreeSpace(context.contentResolver, uri) } catch (e: Exception) { null }
             val walked = try { space?.walkOrNull(maxDepth = 6) } catch (e: Exception) { null }
             if (space == null || walked == null) leftOut.add(name to TexFail(TexFail.Reason.PickUnreadable))

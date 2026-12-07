@@ -97,7 +97,6 @@
     <string name="library_box_art_busy_short">Box art paused · ScreenScraper is busy</string>
     <string name="library_getting_box_art">Getting box art</string>
     <string name="library_empty_view">No games here yet</string>
-    <!-- Where a page landed, on the position bar (sorts other than Name): "Game 25 of 214". -->
     <!-- TalkBack: a tile's game name and which copy it is. -->
     <string name="library_tile_name_copy">%1$s, %2$s</string>
     <string name="library_tile_unreachable">Its ROMs folder can\'t be reached</string>
@@ -4048,7 +4047,7 @@
     <string name="staterq_sent_save">Your in-game save for this game</string>
     <string name="staterq_sent_version">The Joey64 version. No name, account or device details</string>
     <!-- A line of the list. -->
-    <string name="staterq_bullet">•  %1$s</string>
+    <string name="staterq_bullet">"•  %1$s"</string>
     <string name="staterq_help_with">Help Joey64 with %1$s</string>
 
 
@@ -4154,8 +4153,8 @@
     <string name="cheats_press_gs">Press GameShark button</string>
     <!-- A folder's count, with the arrow into it. -->
     <plurals name="cheats_folder_count">
-        <item quantity="one">%1$d cheat  ›</item>
-        <item quantity="other">%1$d cheats  ›</item>
+        <item quantity="one">"%1$d cheat  ›"</item>
+        <item quantity="other">"%1$d cheats  ›"</item>
     </plurals>
     <string name="cheats_getting">Getting cheats…</string>
     <string name="cheats_gs_help">Resumes the game with the GameShark button held for a second, for codes that say to press it.</string>
