@@ -54,13 +54,17 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
             com.joeysretro.joey64.audio.AudioSettings.resolve(s.all(), gameSave?.let { s.game(it) }) }
         Triple(video, emu, audio)
     }
-    val hits = remember(query) { SettingsSearch.search(query, gameOnly = gameSave != null, otherTabs = otherTabs) }
-    if (hits.isEmpty() && onResult) onResult = false
     val hints = if (onResult) listOf(Hint("A", "Go there"), Hint("Y", "Edit search"), Hint("B", "Close"))
         else listOf(Hint("A", "Type"), Hint("▼", "Results"), Hint("B", "Close"))
     val c = JoeyTheme.colors
     JoeyDialog(onDismiss = onDismiss, hints = hints, width = 560.dp, atTop = true,
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_Y && onResult) { onResult = false; edit++ } }) {
+        // The results are worked out here, inside the popup's own window, from the same query the field shows. Worked
+        // out outside, they reached this window a frame after the field's text did, so each letter showed the last
+        // letter's results first, the lit part jumping, and a first letter "No settings match" for a frame (Joey
+        // 2026-12-06: "the flash of the highlight on what you search for underneath the textbox"; RG477M recording).
+        val hits = remember(query) { SettingsSearch.search(query, gameOnly = gameSave != null, otherTabs = otherTabs) }
+        if (hits.isEmpty() && onResult) androidx.compose.runtime.SideEffect { onResult = false }
         Column {
             PopupTitle("Search settings")
             key(edit) {

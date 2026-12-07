@@ -606,7 +606,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                 // The filter chip (it showed the grid's Play and Options, Thor 2026-11-12).
                 libraryChip -> listOf(Hint("A", "Change"), Hint("Y", "Search"))
                 searchChip -> listOf(Hint("A", "Search"))
-                letterRail -> listOf(Hint("▲▼", "Letter"), Hint("A", "Jump"), Hint("◀", "Games"), Hint("B", "Back"))
+                letterRail != null -> listOf(Hint("▲▼", letterRail!!), Hint("A", "Jump"), Hint("◀", "Games"), Hint("B", "Back"))
                 else -> listOf(Hint("A", "Play"), Hint("Start", "Options"), Hint("Y", "Search"))
             }, end = tileEnd.takeIf { home && setupShown == null && !importAgain && !fzAgain && !onRail && !onPage && heldPage == null })
             if (home) updates.prompt.collectAsStateWithLifecycle().value?.let { UpdatePopup(it, updates) }
