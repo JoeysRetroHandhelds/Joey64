@@ -183,6 +183,8 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onStop() {
         com.joeysretro.joey64.saves.SettingsMirror.pushSoon(this)
+        // A game it started covers it now: the game takes its new place in the list while hidden, from Search too.
+        model.hiddenBehindGame()
         super.onStop()
         started = false
     }

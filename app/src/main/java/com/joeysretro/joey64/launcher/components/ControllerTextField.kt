@@ -93,6 +93,12 @@ fun ControllerTextField(
     val (boxSource, boxFocused) = rememberFocusState()
     val (fieldSource, fieldFocused) = rememberFocusState()
     val lit = boxFocused || fieldFocused
+    // Typing stopped and the field still has focus (it stays focusable until the box takes it, see its canFocus): the
+    // box takes it, also when the landing's own request was refused (seen once on the Odin 2 Portal), so A types again.
+    val boxFocus = remember { FocusRequester() }
+    LaunchedEffect(typing, fieldFocused) {
+        if (!typing && fieldFocused) { androidx.compose.runtime.withFrameNanos { }; runCatching { boxFocus.requestFocus() } }
+    }
     // A B / Back press that stopped typing: its key-up is eaten as well.
     var eatBackUp by remember { mutableStateOf(false) }
 
@@ -189,13 +195,17 @@ fun ControllerTextField(
                         }
                     }
                     .focusRequester(fieldFocus)
-                    .focusProperties { canFocus = typing },
+                    // Still focusable while it has focus after typing stops, until the box below takes it: dropped at
+                    // once, Android moved focus to the next item first (Search settings: B lit the first result, then
+                    // the box; Joey 2026-12-06, Thor).
+                    .focusProperties { canFocus = typing || fieldFocused },
             )
             if (!typing) {
                 // The focus stop while not typing. Pressing it (A or a tap) starts typing.
                 Box(
                     modifier = Modifier
                         .matchParentSize()
+                        .focusRequester(boxFocus)
                         .landFocus(backToBox)
                         .clickable(interactionSource = boxSource, indication = null) { typing = true },
                 )
