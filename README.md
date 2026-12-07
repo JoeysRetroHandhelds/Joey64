@@ -21,6 +21,18 @@ design the screens and play it on real handhelds.
 **Status:** early. Releases are on this repo's Releases page as an APK to install by hand; the app tells you
 when a new one is out.
 
+## Help test the Play Store release
+
+Joey64 is getting ready for the Google Play Store, and Google wants testers first: people who install the Play
+Store build and actually play with it (Google checks that it's used).
+
+1. Join the testers group: [groups.google.com/g/joey64-testers](https://groups.google.com/g/joey64-testers)
+2. Then get the app here: [play.google.com/apps/testing/com.joeysretro.joey64](https://play.google.com/apps/testing/com.joeysretro.joey64)
+
+At least 12 people need to stay opted in for 14 days in a row, so please stay in for the whole time. The Play
+Store build should install right over the GitHub build and gets the same updates; for now there's no real
+difference between the two.
+
 ## What's special
 
 - **It sets itself up for your device.** Joey64 looks at the GPU and its driver and picks the renderer
