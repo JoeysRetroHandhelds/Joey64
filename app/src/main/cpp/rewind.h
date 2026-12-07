@@ -10,6 +10,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include "state_pad.h"
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -82,7 +83,7 @@ void Rewind::record(Size sizeFn, Ser serFn, Progress progressFn) {
     }
     auto t0 = std::chrono::steady_clock::now();
     size_t n = sizeFn();
-    snap_.resize(n);
+    sizeState(snap_, n);
     if (n == 0 || !serFn(snap_.data(), n)) return;
     progressFn(snapProg_);
     double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

@@ -630,6 +630,20 @@ std::atomic<float> g_sessHeadroomMax{-1};
 std::chrono::steady_clock::time_point g_loadStart;   // loadGame's start, for the time to the first frame
 std::atomic<double> g_firstFrameMs{-1};
 std::atomic<int> g_sessInterpreter{-1};             // the CPU core loadGame chose: 1 interpreter, 0 dynarec
+int g_sessStatWindows = 0;                          // stats windows since the load (the first two aren't counted)
+
+// Every game starts its numbers at nothing. A quit to the library keeps the process (only a switch, a restart or a stuck
+// core starts a fresh one), and these were never reset: each later game in the process reported the totals of every game
+// before it (report 1326, RP5, Pokemon Stadium 2: 22072, 22074, 22078, 22148 underruns in four sessions of 112-950 s,
+// the one bad play's 22 thousand carried along; its plays from a restart had 0).
+void resetSessionStats() {
+    for (auto& b : g_sessFrameHist) b.store(0, std::memory_order_relaxed);
+    g_sessSlowFrames = 0;
+    g_sessUnderruns = 0; g_sessLatWindows = 0; g_sessThermalMax = -1; g_sessGovernorDrops = 0;
+    g_sessLatSum = 0; g_sessLatMax = 0; g_sessHeadroomMax = -1;
+    g_firstFrameMs = -1;
+    g_sessStatWindows = 0;
+}
 
 // Tester logs (Joey 2026-11-14): the stats window's frames over 33 ms with when they came (seconds since the game
 // started loading) and how long they took, the first kSlowList of them, so a dip in a session log can be put next to
@@ -1173,12 +1187,11 @@ void logStats() {
     Thermal::update();
     // Reports: underruns and lag from the third window on. The first 10 s are the boot and the audio buffer
     // settling (Super Mario 64 on the Thor 2026-11-08: 89 + 40 underruns and a 486 ms lag max, then none).
-    static int windows = 0;
     // Only windows at the game's own speed: fast-forward drops sound by design, and rewind / slow motion empty the ring
     // (refill), so their underruns aren't the player's crackle (player reports 161 + 176, 2026-11-30, Star Fox 64:
     // 1331 underruns in one fast-forward window, 0 in every normal one; the session read as crackling at full speed).
     const bool normalSpeed = !g_fastForward && refill == 0 && g_statRuns / secs <= 1.05 * g_av.timing.fps;
-    const bool settled = ++windows > 2 && normalSpeed;
+    const bool settled = ++g_sessStatWindows > 2 && normalSpeed;
     if (settled) g_sessUnderruns += underruns;
     if (settled && lat[0]) {
         g_sessLatSum = g_sessLatSum.load() + latMean; ++g_sessLatWindows;
@@ -1847,7 +1860,7 @@ void runLoop() {
         s.frame = frame;
         rbMarkFn(s.np);
         size_t n = core.serialize_size();
-        s.st.resize(n);
+        sizeState(s.st, n);
         g_rbState = true;
         s.ok = n > 0 && core.serialize(s.st.data(), n);
         g_rbState = false;
@@ -2511,7 +2524,7 @@ void runLoop() {
             if (ms < 0) continue;
             auto s0 = clk::now();
             size_t n = core.serialize_size();
-            raState.resize(n);
+            sizeState(raState, n);
             g_raState = true;
             bool saved = n > 0 && core.serialize(raState.data(), n);
             g_raState = false;
@@ -2610,7 +2623,7 @@ void runLoop() {
         if (stateWait > 0 && --stateWait == 0) {
             std::vector<char> s;
             if (FILE* f = fopen(statePath, "rb")) {
-                fseek(f, 0, SEEK_END); s.resize(ftell(f)); fseek(f, 0, SEEK_SET);
+                fseek(f, 0, SEEK_END); sizeState(s, (size_t)ftell(f)); fseek(f, 0, SEEK_SET);
                 s.resize(fread(s.data(), 1, s.size(), f)); fclose(f);
             }
             bool ok = !s.empty() && core.unserialize(s.data(), s.size());
@@ -3233,6 +3246,7 @@ JNIEXPORT void JNICALL JNI(setTransferPak)(JNIEnv* env, jobject, jobjectArray ro
 }
 
 JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstring saveName) {
+    resetSessionStats();
     g_loadStart = std::chrono::steady_clock::now();
     vruGameLoading();   // Hey You, Pikachu!'s speech model, off this thread
     g_coreShutDown = false;
@@ -3914,7 +3928,7 @@ JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data,
     StateRequest req;
     req.save = false;
     jsize n = env->GetArrayLength(data);
-    req.data.resize((size_t)n);
+    sizeState(req.data, (size_t)n);
     env->GetByteArrayRegion(data, 0, n, reinterpret_cast<jbyte*>(req.data.data()));
     if (achv) {
         jsize a = env->GetArrayLength(achv);

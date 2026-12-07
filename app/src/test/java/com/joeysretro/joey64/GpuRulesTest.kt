@@ -177,6 +177,10 @@ class GpuRulesTest {
         // kgsl fills in a name without a number; the name's number wins over kgsl's
         assertEquals(650, GpuRules.family(adreno, "Adreno (TM) A1", "Adreno650v2").model)
         assertEquals(740, GpuRules.family(adreno, "Adreno (TM) 740", "Adreno999v1").model)
+        // names without "(TM)": Mr Purple's PurpleVK, Turnip Gen8's 830v1; kgsl still wins over them
+        assertEquals(610, GpuRules.family(adreno, "PurpleVK-public Adreno 610 (git-62ac221a33)", null).model)
+        assertEquals(830, GpuRules.family(adreno, "Adreno 830v1", null).model)
+        assertEquals(613, GpuRules.family(adreno, "PurpleVK-public Adreno 610 (git-62ac221a33)", "Adreno613v1").model)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 530", null)).value)
         val other = GpuRules.family(0x1010, "PowerVR B-Series BXM-8-256", null)
         assertEquals(GpuRules.Vendor.OTHER, other.vendor)

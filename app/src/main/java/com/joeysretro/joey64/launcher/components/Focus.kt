@@ -136,7 +136,15 @@ fun Modifier.landFocus(landing: FocusLanding?, enabled: Boolean = true): Modifie
         val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
         LaunchedEffect(landing, generation, windowFocused, keys) {
             if (!windowFocused) return@LaunchedEffect
-            if (requester.requestFocus(FocusDirection.Enter)) landing.landedAt = generation
+            // The element can still be composed while its focus node is already gone (the library
+            // coming back after a game, window focus gained mid-teardown): requestFocus then throws
+            // "FocusRequester is not initialized" (report 1220, Thor, 0.2.12, the launcher crashed).
+            // Taken as a refusal: the next attached candidate or the next window focus lands it.
+            val landed = try { requester.requestFocus(FocusDirection.Enter) } catch (e: IllegalStateException) {
+                JLog.i(TAG, "A focus request found its element detached (landing $generation): ${e.message}")
+                false
+            }
+            if (landed) landing.landedAt = generation
             // Refused (not focusable now, or in touch mode): logged, since the only symptom is
             // "nothing highlighted"; it tries again on the next window focus or input mode change.
             else JLog.i(TAG, "A focus request was refused (landing $generation)")
