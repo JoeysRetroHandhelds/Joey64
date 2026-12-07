@@ -70,9 +70,9 @@ private fun Modifier.sideways(enabled: Boolean = true, onStep: (Int) -> Unit) = 
 }
 
 /** The Macros popup's button name: "R3", "Hotkey + Y", Not set. */
-internal fun macroKeyLabel(words: Words, m: Macro): String {
+internal fun macroKeyLabel(words: Words, m: Macro, xbox: Boolean = builtInXbox()): String {
     val k = m.key ?: return InputNames.notSet(words)
-    return if (m.withHotkey) words.get(R.string.macro_key_with_hotkey, hotkeyKey(words, k)) else hotkeyKey(words, k)
+    return if (m.withHotkey) words.get(R.string.macro_key_with_hotkey, hotkeyKey(words, k, xbox)) else hotkeyKey(words, k, xbox)
 }
 
 // ---- Tap to hold (screen 2) ----
@@ -157,12 +157,13 @@ private sealed interface MacroPage {
 
 /** Player [player]'s macros: the list, a macro, a step. [onSet] saves the player's macros as they change. */
 @Composable
-internal fun MacrosPopup(player: Int, macros: List<Macro>, hotkeys: Hotkeys, onSet: (List<Macro>) -> Unit, onDismiss: () -> Unit) {
+internal fun MacrosPopup(player: Int, macros: List<Macro>, hotkeys: Hotkeys, onSet: (List<Macro>) -> Unit, onDismiss: () -> Unit,
+                         xbox: Boolean = builtInXbox()) {
     var page by remember { mutableStateOf<MacroPage>(MacroPage.List()) }
     val words = rememberWords()
     fun setMacro(i: Int, m: Macro) = onSet(macros.toMutableList().also { it[i] = m })
     when (val p = page) {
-        is MacroPage.List -> MacroList(player, macros, p.focus, onDismiss,
+        is MacroPage.List -> MacroList(player, macros, xbox, p.focus, onDismiss,
             onEdit = { i -> page = MacroPage.Edit(i) },
             onAdd = {
                 onSet(macros + Macro(Macro.newName(words, macros)))
@@ -171,14 +172,14 @@ internal fun MacrosPopup(player: Int, macros: List<Macro>, hotkeys: Hotkeys, onS
             onRemove = { i -> page = MacroPage.Remove(i) })
         is MacroPage.Remove -> {
             val m = macros.getOrNull(p.index) ?: run { page = MacroPage.List(); return }
-            ResetTabPopup(stringResource(R.string.macro_remove_title, m.name), stringResource(R.string.macro_remove_text, macroKeyLabel(words, m)),
+            ResetTabPopup(stringResource(R.string.macro_remove_title, m.name), stringResource(R.string.macro_remove_text, macroKeyLabel(words, m, xbox)),
                 stringResource(R.string.macro_keep_it), stringResource(R.string.macro_remove), { page = MacroPage.List(p.index) }) {
                 onSet(macros.filterIndexed { i, _ -> i != p.index }); page = MacroPage.List((p.index - 1).coerceAtLeast(0))
             }
         }
         is MacroPage.Edit -> {
             val m = macros.getOrNull(p.index) ?: run { page = MacroPage.List(); return }
-            MacroEditor(m, hotkeys, p.row, {
+            MacroEditor(m, hotkeys, xbox, p.row, {
                     // A macro left with nothing set goes (a new one: back on Add a macro, where it was made).
                     if (m.blank) { onSet(macros.filterIndexed { i, _ -> i != p.index }); page = MacroPage.List(if (p.index >= macros.lastIndex) -1 else p.index) }
                     else page = MacroPage.List(p.index) },
@@ -195,7 +196,7 @@ internal fun MacrosPopup(player: Int, macros: List<Macro>, hotkeys: Hotkeys, onS
         }
         is MacroPage.Button -> {
             val m = macros.getOrNull(p.index) ?: run { page = MacroPage.List(); return }
-            MacroButtonPopup(m, hotkeys) { code, withHotkey ->
+            MacroButtonPopup(m, hotkeys, xbox) { code, withHotkey ->
                 if (code != null) setMacro(p.index, m.copy(key = code, withHotkey = withHotkey))
                 page = MacroPage.Edit(p.index, "button")
             }
@@ -220,7 +221,7 @@ internal fun MacrosPopup(player: Int, macros: List<Macro>, hotkeys: Hotkeys, onS
 private inline fun <T> List<T>.anyIndexed(pred: (Int, T) -> Boolean): Boolean { forEachIndexed { i, t -> if (pred(i, t)) return true }; return false }
 
 @Composable
-private fun MacroList(player: Int, macros: List<Macro>, focus: Int, onDismiss: () -> Unit, onEdit: (Int) -> Unit, onAdd: () -> Unit, onRemove: (Int) -> Unit) {
+private fun MacroList(player: Int, macros: List<Macro>, xbox: Boolean, focus: Int, onDismiss: () -> Unit, onEdit: (Int) -> Unit, onAdd: () -> Unit, onRemove: (Int) -> Unit) {
     var focused by remember { mutableIntStateOf(if (macros.isEmpty() || focus < 0) -1 else focus.coerceIn(0, macros.lastIndex)) }
     val words = rememberWords()
     val hClose = Hint("B", stringResource(R.string.hint_close))
@@ -233,7 +234,7 @@ private fun MacroList(player: Int, macros: List<Macro>, focus: Int, onDismiss: (
         Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
             PopupTitle(stringResource(R.string.macro_list_title, player + 1), stringResource(R.string.macro_list_subtitle))
             macros.forEachIndexed { i, m ->
-                JoeyRow(m.name, Modifier.initialFocus(i == focused), detail = m.summary(words), value = macroKeyLabel(words, m), sideways = true,
+                JoeyRow(m.name, Modifier.initialFocus(i == focused), detail = m.summary(words), value = macroKeyLabel(words, m, xbox), sideways = true,
                     onFocused = { if (it) focused = i }) { onEdit(i) }
             }
             if (macros.size < Macro.MAX) JoeyRow(stringResource(R.string.macro_add), Modifier.initialFocus(focused < 0), value = "›", sideways = true,
@@ -244,7 +245,7 @@ private fun MacroList(player: Int, macros: List<Macro>, focus: Int, onDismiss: (
 }
 
 @Composable
-private fun MacroEditor(m: Macro, hotkeys: Hotkeys, startRow: String, onDismiss: () -> Unit, onName: () -> Unit, onButton: () -> Unit,
+private fun MacroEditor(m: Macro, hotkeys: Hotkeys, xbox: Boolean, startRow: String, onDismiss: () -> Unit, onName: () -> Unit, onButton: () -> Unit,
                         onHeld: () -> Unit, onStep: (Int) -> Unit, onAddStep: () -> Unit, onSet: (Macro) -> Unit) {
     var row by remember { mutableStateOf(startRow) }
     val c = JoeyTheme.colors
@@ -270,12 +271,12 @@ private fun MacroEditor(m: Macro, hotkeys: Hotkeys, startRow: String, onDismiss:
             JoeyRow(stringResource(R.string.macro_name), Modifier.initialFocus(startRow == "name"), value = m.name + "  ›", sideways = true,
                 onFocused = { if (it) row = "name" }, onClick = onName)
             JoeyRow(stringResource(R.string.macro_row_button), Modifier.initialFocus(startRow == "button"), detail = stringResource(R.string.macro_row_button_detail),
-                value = macroKeyLabel(words, m) + "  ›",
+                value = macroKeyLabel(words, m, xbox) + "  ›",
                 sideways = true, onFocused = { if (it) row = "button" }, onClick = onButton)
             JoeyRow(stringResource(R.string.macro_while_held), Modifier.initialFocus(startRow == "held"),
                 value = stringResource(if (m.repeat) R.string.macro_repeat else R.string.macro_once) + "  ›", sideways = true,
                 onFocused = { if (it) row = "held" }, onClick = onHeld)
-            macroClash(words, m, hotkeys)?.let { PopupWarnNote(it) }
+            macroClash(words, m, hotkeys, xbox)?.let { PopupWarnNote(it) }
             SectionLabel(stringResource(R.string.macro_section_steps))
             m.steps.forEachIndexed { i, s ->
                 val on = row == "s$i"
@@ -291,16 +292,16 @@ private fun MacroEditor(m: Macro, hotkeys: Hotkeys, startRow: String, onDismiss:
 }
 
 /** A macro's button that a hotkey already has (the hotkey wins), or the hotkey button itself. */
-private fun macroClash(words: Words, m: Macro, h: Hotkeys): String? {
+private fun macroClash(words: Words, m: Macro, h: Hotkeys, xbox: Boolean): String? {
     val k = m.key ?: return null
-    if (!m.withHotkey && k == h.button) return words.get(R.string.macro_clash_hotkey_button, hotkeyKey(words, k))
+    if (!m.withHotkey && k == h.button) return words.get(R.string.macro_clash_hotkey_button, hotkeyKey(words, k, xbox))
     val a = h.actionFor(k, alone = !m.withHotkey) ?: return null
-    return words.get(R.string.macro_clash_hotkey, macroKeyLabel(words, m), words.get(a.label))
+    return words.get(R.string.macro_clash_hotkey, macroKeyLabel(words, m, xbox), words.get(a.label))
 }
 
 /** Screen 5's Button: press the one to use, or the hotkey button and then a button. 5 s, as the remap popup. */
 @Composable
-private fun MacroButtonPopup(m: Macro, h: Hotkeys, onResult: (Int?, Boolean) -> Unit) {
+private fun MacroButtonPopup(m: Macro, h: Hotkeys, xbox: Boolean, onResult: (Int?, Boolean) -> Unit) {
     var done by remember { mutableStateOf(false) }
     var withHotkey by remember { mutableStateOf(false) }
     fun finish(code: Int?, hk: Boolean) { if (!done) { done = true; onResult(code, hk) } }
@@ -312,12 +313,12 @@ private fun MacroButtonPopup(m: Macro, h: Hotkeys, onResult: (Int?, Boolean) -> 
             if (!withHotkey && code == h.button) withHotkey = true else finish(code, withHotkey)
         }
         Column(Modifier.padding(horizontal = 8.dp)) {
-            PressBody(stringResource(R.string.macro_row_button), if (withHotkey) stringResource(R.string.macro_press_with_hotkey, hotkeyKey(words, h.button))
-                else stringResource(R.string.macro_press, hotkeyKey(words, h.button)), "")
+            PressBody(stringResource(R.string.macro_row_button), if (withHotkey) stringResource(R.string.macro_press_with_hotkey, hotkeyKey(words, h.button, xbox))
+                else stringResource(R.string.macro_press, hotkeyKey(words, h.button, xbox)), "")
             // A new bar once the hotkey button is pressed.
             if (withHotkey) Box(Modifier.padding(horizontal = 10.dp)) { TimeBar { finish(null, false) } }
             else Box(Modifier.padding(horizontal = 10.dp)) { TimeBar { finish(null, false) } }
-            PopupNote(if (now == null) stringResource(R.string.macro_stays_not_set) else stringResource(R.string.macro_keeps, macroKeyLabel(words, m)))
+            PopupNote(if (now == null) stringResource(R.string.macro_stays_not_set) else stringResource(R.string.macro_keeps, macroKeyLabel(words, m, xbox)))
         }
     }
 }

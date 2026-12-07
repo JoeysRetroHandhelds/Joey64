@@ -759,7 +759,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         Popup.Tap -> TapToHoldPopup(player, setup.latch, { l -> edit { editor.set(player, setup.copy(latch = l)) } }, close)
         Popup.Turbo -> TurboPopup(player, setup.turbo, setup.turboSpeed, setup.latch,
             { t, s -> edit { editor.set(player, setup.copy(turbo = t, turboSpeed = s)) } }, close)
-        Popup.Macros -> MacrosPopup(player, setup.macros, editor.hotkeys, { m -> setMacros(player, setup, m) }, close)
+        Popup.Macros -> MacrosPopup(player, setup.macros, editor.hotkeys, { m -> setMacros(player, setup, m) }, close, xbox)
         Popup.Profiles -> ProfilesPopup(player, deviceName(words, setup.device), targetTitle ?: target, editor, version,
             onChanged = { version++ }, onLoaded = { name -> loaded = name; close() }, onDismiss = close)
         is Popup.TouchChoice -> when (p.row) {
@@ -816,7 +816,8 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         val p1 = editor.shown.players[0]
         TouchEditor(portrait, touchNow.layout(portrait), touchBase.layout(portrait), touchNow.opacity, p1.macros, inGame,
             macrosPopup = { onClose -> MacrosPopup(0, editor.shown.players[0].macros, editor.hotkeys,
-                { m -> setMacros(0, editor.shown.players[0], m) }, onClose) }) { edited ->
+                { m -> setMacros(0, editor.shown.players[0], m) }, onClose,
+                com.joeysretro.joey64.Controllers.xboxLetters(PadDevices.deviceFor(editor.shown.players[0].device))) }) { edited ->
             touchEdit = null
             // The editor's own list still has the names from when it opened.
             val seen = editor.shown.players[0].macros.map { it.name }.toSet()
