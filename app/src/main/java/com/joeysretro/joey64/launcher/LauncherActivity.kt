@@ -207,6 +207,8 @@ class LauncherActivity : ComponentActivity() {
         com.joeysretro.joey64.video.ScreenRefresh.update(this)
         super.onCreate(savedInstanceState)
         com.joeysretro.joey64.Controllers.init(this)
+        // Settings' GPU driver lists only this GPU family's drivers (VideoChoices.driversFor).
+        com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(this)
         // Analog-only triggers press L2 / R2 for the library's pages (TriggerKeys.Callback).
         window.callback = com.joeysretro.joey64.controls.TriggerKeys.Callback(window.callback)
         // The session log (files/logs) starts here when the app opens to the launcher, so first run, the

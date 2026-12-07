@@ -136,6 +136,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onCreate(savedInstanceState)
         LogFiles.start(this, intent)
         Controllers.init(this)
+        // The pause menu's Game settings lists only this GPU family's drivers too (VideoChoices.driversFor).
+        com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(this)
         // GammaOS Nano still holds the screens: nothing drawn here would show (Joey 2026-12-06, "Log it and close").
         if (GammaOsNano.holdsScreens()) { JLog.w(TAG, GammaOsNano.WHY); finish(); return }
         if (gameLoaded && hasRom(intent)) { switching = true; afterLauncherSaved { if (!isDestroyed) switchGame() }; return }

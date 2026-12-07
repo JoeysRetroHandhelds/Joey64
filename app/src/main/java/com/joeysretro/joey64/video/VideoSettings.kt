@@ -155,8 +155,31 @@ object VideoChoices {
         VideoChoice("gliden64", R.string.video_choice_gliden64, R.string.video_choice_gliden64_detail))
     /** Bundled drivers taken out 2026-12-05 (GpuRules.Driver): a saved pick of one runs as Auto. */
     val REMOVED_DRIVERS = setOf("faux123", "r2", "apex", "purple", "duo", "k11")
-    /** The bundled drivers, then the ones the user added (queue 5k, [UserDrivers.listed]) as "user:<key>". */
-    val driver get() = DRIVERS + UserDrivers.listed.map { d -> VideoChoice(d.value, 0, labelText = { d.name }, detailText = { w -> d.line(w) }) }
+    /** The bundled drivers this GPU can run ([gpuFamily]), then the ones the user added (queue 5k, [UserDrivers.listed]) as "user:<key>". */
+    val driver get() = driversFor(gpuFamily) + userDrivers()
+    private fun userDrivers() = UserDrivers.listed.map { d -> VideoChoice(d.value, 0, labelText = { d.name }, detailText = { w -> d.line(w) }) }
+
+    /** This device's GPU family, "adreno" or "mali" (null: not known, every driver listed); the launcher sets it ([familyOf]). */
+    @Volatile var gpuFamily: String? = null
+    /** Bundled drivers for one GPU family only (Joey 2026-12-07: "mali devices should see mali drivers and adreno sees adreno"). */
+    private val ADRENO_DRIVERS = setOf("bundled", "turnip", "purple19", "turnipz", "armsx2")
+    private val MALI_DRIVERS = setOf("malisx2", "panvk")
+    /** The bundled choices shown on [family]: Auto and System everywhere, the Turnip family on Adreno, malisx2 and PanVK on Mali. */
+    fun driversFor(family: String?): List<VideoChoice> = when (family) {
+        "adreno" -> DRIVERS.filter { it.value !in MALI_DRIVERS }
+        "mali" -> DRIVERS.filter { it.value !in ADRENO_DRIVERS }
+        else -> DRIVERS
+    }
+    /** The family from the `device` pref gpu_family the game screen keeps, else kgsl (Adreno) or /dev/mali0 (Mali), else null. */
+    fun familyOf(context: android.content.Context): String? {
+        val kept = context.getSharedPreferences("device", android.content.Context.MODE_PRIVATE).getString("gpu_family", null)
+        return when {
+            kept != null -> kept.takeIf { it.startsWith("adreno") || it.startsWith("mali") }?.let { if (it.startsWith("adreno")) "adreno" else "mali" }
+            java.io.File("/sys/class/kgsl/kgsl-3d0/gpu_model").exists() -> "adreno"
+            java.io.File("/dev/mali0").exists() -> "mali"
+            else -> null
+        }
+    }
     /** A bundled driver: its own name, never translated. */
     private fun named(value: String, name: String, @StringRes detail: Int) = VideoChoice(value, 0, detail, labelText = { name })
     private val DRIVERS = listOf(
@@ -215,7 +238,8 @@ object VideoChoices {
         else -> onOff
     }
 
-    fun label(words: Words, key: VideoKey, value: String): String = of(key).firstOrNull { it.value == value }?.label(words)
+    fun label(words: Words, key: VideoKey, value: String): String = (if (key == VideoKey.Driver) DRIVERS + userDrivers() else of(key))
+        .firstOrNull { it.value == value }?.label(words)
         // An added driver that isn't there any more, or a bundled one taken out (2026-12-05), runs as Auto (MainActivity.setupGpu).
         ?: if (key == VideoKey.Driver && (value.startsWith(UserDriver.PREFIX) || value in REMOVED_DRIVERS)) words.get(R.string.video_choice_auto)
         // A game's own Widescreen / 60 fps: the version's cheat name, as its popup names it.

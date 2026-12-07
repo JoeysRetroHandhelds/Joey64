@@ -149,4 +149,12 @@ class VideoSettingsTest {
         // It changes while the game runs, so it isn't a start-only row.
         assertFalse(VideoKey.Crop in VideoKey.AT_START)
     }
+
+    @Test fun driverListFollowsTheGpuFamily() {
+        val adreno = VideoChoices.driversFor("adreno").map { it.value }
+        val mali = VideoChoices.driversFor("mali").map { it.value }
+        assertEquals(listOf("auto", "bundled", "turnip", "purple19", "turnipz", "armsx2", "system"), adreno)
+        assertEquals(listOf("auto", "malisx2", "panvk", "system"), mali)
+        assertEquals(9, VideoChoices.driversFor(null).size)
+    }
 }
