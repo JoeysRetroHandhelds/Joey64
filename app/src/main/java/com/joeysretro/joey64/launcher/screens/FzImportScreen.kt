@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.text.rememberWords
+import com.joeysretro.joey64.launcher.text.Words
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -89,68 +92,68 @@ fun FzImportScreen(model: FzImportModel, dataFolder: String?, firstRun: Boolean,
     // cancelled pick leaves this page's first step up.
     LaunchedEffect(Unit) { if (pickAtOnce && step is FzStep.Offer) choose() }
     var asking by remember(step) { mutableStateOf<FzAsking?>(null) }
+    val words = rememberWords()
     LaunchedEffect(step) { landing?.arm() }
 
     SetupPage {
         when (val s = step) {
             FzStep.Offer -> {
-                SetupHeading("Copy your saves from M64Plus FZ")
-                SetupBody(WHERE)
+                SetupHeading(stringResource(R.string.fzimport_title))
+                SetupBody(stringResource(R.string.fzimport_where))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton("Choose FZ folder", primary = true, modifier = Modifier.initialFocus(), onClick = choose)
-                    JoeyButton("Back", primary = false, onClick = onBack)
+                    JoeyButton(stringResource(R.string.fzimport_choose), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                    JoeyButton(stringResource(R.string.fzimport_back), primary = false, onClick = onBack)
                 }
-                SetupSmall(COPIES)
+                SetupSmall(stringResource(R.string.fzimport_copies_only))
             }
-            FzStep.Looking -> SetupHeading("Looking for saves and save states")
+            FzStep.Looking -> SetupHeading(stringResource(R.string.import_looking))
             is FzStep.Found -> if (s.plan.all.isEmpty()) {
-                SetupHeading(if (s.plan.notInLibrary.isEmpty()) "No M64Plus FZ saves in that folder" else "None of these games are in your library")
-                SetupBody(if (s.plan.notInLibrary.isEmpty())
-                    "Pick the folder that has FZ's game folders in it, named like \"Banjo-Kazooie (U) B29599651A13F681C9923D69354BF4A3\"."
-                    else "M64Plus FZ has saves for " + names(s.plan.notInLibrary) + ", and no game in your library is the same copy.")
+                SetupHeading(stringResource(if (s.plan.notInLibrary.isEmpty()) R.string.fzimport_no_saves else R.string.fzimport_none_in_library))
+                SetupBody(if (s.plan.notInLibrary.isEmpty()) stringResource(R.string.fzimport_pick_hint)
+                    else stringResource(R.string.fzimport_has_saves_for, names(words, s.plan.notInLibrary)))
                 FolderBox(s.place, s.folders, Modifier.padding(top = 16.dp))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton("Choose FZ folder", primary = true, modifier = Modifier.initialFocus(), onClick = choose)
-                    JoeyButton("Back", primary = false) { model.back() }
+                    JoeyButton(stringResource(R.string.fzimport_choose), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
+                    JoeyButton(stringResource(R.string.fzimport_back), primary = false) { model.back() }
                 }
             } else {
                 // What isn't in Joey64 yet; what an earlier import already copied gets one grey line (approved fzagain
                 // mockup 2026-11-30, screen 2). Everything there already: the whole list, as before.
                 val fresh = s.plan.toCopy + s.plan.clashes.map { it.item }
                 val listed = fresh.ifEmpty { s.plan.all }
-                SetupHeading("Found " + ImportText.counts(listed.count { it.kind == DataKind.Saves }, listed.count { it.kind == DataKind.States }))
-                SetupBody("For ${games(listed)}, in M64Plus FZ's folder:")
+                SetupHeading(stringResource(R.string.import_found, ImportText.counts(words, listed.count { it.kind == DataKind.Saves }, listed.count { it.kind == DataKind.States })))
+                SetupBody(stringResource(R.string.fzimport_for_games, games(words, listed)))
                 FolderBox(s.place, s.folders, Modifier.padding(top = 16.dp))
                 GameLines(s.plan, listed, if (fresh.isEmpty()) emptyList() else s.plan.alreadyThere)
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton("Copy to Joey64", primary = true, modifier = Modifier.initialFocus()) {
+                    JoeyButton(stringResource(R.string.import_copy), primary = true, modifier = Modifier.initialFocus()) {
                         if (s.plan.clashes.isEmpty()) model.copy(s, emptySet(), dataFolder) else asking = FzAsking(0, emptySet())
                     }
-                    JoeyButton("Choose another folder", primary = false, onClick = choose)
+                    JoeyButton(stringResource(R.string.import_choose_another), primary = false, onClick = choose)
                 }
-                SetupSmall(COPIES)
+                SetupSmall(stringResource(R.string.fzimport_copies_only))
             }
             is FzStep.Copying -> {
-                SetupHeading("Copying " + ImportText.counts(s.saves, s.states))
+                SetupHeading(stringResource(R.string.import_copying, ImportText.counts(words, s.saves, s.states)))
                 ProgressLine(s.progress, Modifier.padding(top = 20.dp))
             }
             is FzStep.Done -> {
                 val total = s.saves + s.states
-                SetupHeading(if (total == 0) "Nothing copied" else "Copied from M64Plus FZ")
+                SetupHeading(stringResource(if (total == 0) R.string.import_nothing_copied else R.string.fzimport_copied_title))
                 SetupBody(buildString {
                     append(when {
-                        total == 0 -> "Joey64 kept its own saves and save states."
-                        else -> ImportText.counts(s.saves, s.states) + (if (total == 1) " is" else " are") + " in Joey64 now."
+                        total == 0 -> words.get(R.string.import_kept_own)
+                        else -> words.plural(R.plurals.fzimport_now_in, total, ImportText.counts(words, s.saves, s.states))
                     })
-                    if (total > 0 && s.kept > 0 && s.keptItems.isEmpty()) append(" ${s.kept} kept Joey64's own.")
-                    if (s.failed > 0) append(" ${if (s.failed == 1) "1 file" else "${s.failed} files"} couldn't be copied. M64Plus FZ still has them.")
+                    if (total > 0 && s.kept > 0 && s.keptItems.isEmpty()) append(" " + words.plural(R.plurals.fzimport_kept_n, s.kept, s.kept))
+                    if (s.failed > 0) append(" " + words.plural(R.plurals.fzimport_failed, s.failed, s.failed))
                 })
                 if (s.keptItems.isNotEmpty()) KeptBox(s.keptItems, Modifier.padding(top = 14.dp))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(if (firstRun) "Next" else "Done", primary = true, modifier = Modifier.initialFocus(), onClick = onDone)
-                    if (onRetroArch != null) JoeyButton("Also from RetroArch", primary = false, onClick = onRetroArch)
+                    JoeyButton(stringResource(if (firstRun) R.string.fzimport_next else R.string.fzimport_done), primary = true, modifier = Modifier.initialFocus(), onClick = onDone)
+                    if (onRetroArch != null) JoeyButton(stringResource(R.string.fzimport_also_ra), primary = false, onClick = onRetroArch)
                 }
-                if (firstRun) SetupSmall(LATER)
+                if (firstRun) SetupSmall(stringResource(R.string.import_later))
             }
         }
     }
@@ -173,36 +176,35 @@ fun FzImportScreen(model: FzImportModel, dataFolder: String?, firstRun: Boolean,
     }
 }
 
-private const val WHERE = "Pick the folder M64Plus FZ keeps its game data in: the one set in its Settings › Data › External game data " +
-    "location. If FZ keeps it inside the app, export it first (Tools › Import/Export Data › Export Game Data) and pick the folder you exported to."
-private const val COPIES = "Copies only. M64Plus FZ keeps its own files."
-private const val LATER = "You can do this later in Settings › Saves."
-
-private fun names(games: List<FzGame>) = games.map { it.folder.substringBeforeLast(' ') }.let { n ->
-    if (n.size <= 3) n.joinToString(", ") else n.take(3).joinToString(", ") + " and ${n.size - 3} more"
+private fun names(words: Words, games: List<FzGame>) = games.map { it.folder.substringBeforeLast(' ') }.let { n ->
+    val sep = words.get(R.string.common_list_separator)
+    if (n.size <= 3) n.joinToString(sep) else words.plural(R.plurals.fzimport_names_more, n.size - 3, n.take(3).joinToString(sep), n.size - 3)
 }
 
-private fun games(items: List<FzItem>): String {
+private fun games(words: Words, items: List<FzItem>): String {
     val n = items.map { it.game.md5 }.distinct().size
-    return if (n == 1) "1 of your games" else "$n of your games"
+    return words.plural(R.plurals.fzimport_of_your_games, n, n)
 }
 
 /** One line a game: its name in the library (the save name) and what it brings; then the games left out. */
 @Composable
 private fun GameLines(plan: FzPlan, items: List<FzItem>, already: List<FzItem>) {
     val byGame = items.groupBy { it.saveName }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+    val words = rememberWords()
+    val sep = words.get(R.string.common_list_separator)
     Column(Modifier.padding(top = 10.dp).widthIn(max = 470.dp).fillMaxWidth()) {
         val shown = byGame.entries.take(MAX_LINES)
         for ((game, items) in shown) {
             val saves = items.count { it.kind == DataKind.Saves }
             val states = items.count { it.kind == DataKind.States }
-            val what = listOfNotNull(if (saves > 0) "save" else null, if (states == 1) "1 save state" else if (states > 1) "$states save states" else null).joinToString(", ")
-            Text("$game · $what", style = JoeyTheme.type.small, color = JoeyTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val what = listOfNotNull(if (saves > 0) words.get(R.string.import_what_save) else null,
+                if (states > 0) words.plural(R.plurals.fzimport_line_states, states, states) else null).joinToString(sep)
+            Text(words.get(R.string.fzimport_game_line, game, what), style = JoeyTheme.type.small, color = JoeyTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (byGame.size > MAX_LINES) Text("and ${byGame.size - MAX_LINES} more games", style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim)
-        if (already.isNotEmpty()) Text(ImportText.alreadyIn(already.count { it.kind == DataKind.Saves }, already.count { it.kind == DataKind.States }),
+        if (byGame.size > MAX_LINES) Text(words.plural(R.plurals.fzimport_more_games, byGame.size - MAX_LINES, byGame.size - MAX_LINES), style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim)
+        if (already.isNotEmpty()) Text(ImportText.alreadyIn(words, already.count { it.kind == DataKind.Saves }, already.count { it.kind == DataKind.States }),
             style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim, modifier = Modifier.padding(top = 2.dp))
-        if (plan.notInLibrary.isNotEmpty()) Text("Not in your library, left out: " + names(plan.notInLibrary), style = JoeyTheme.type.small,
+        if (plan.notInLibrary.isNotEmpty()) Text(words.get(R.string.fzimport_left_out, names(words, plan.notInLibrary)), style = JoeyTheme.type.small,
             color = JoeyTheme.colors.textDim, modifier = Modifier.padding(top = 2.dp))
     }
 }
@@ -215,12 +217,10 @@ private fun KeptBox(items: List<FzItem>, modifier: Modifier = Modifier) {
     val c = JoeyTheme.colors
     val shape = RoundedCornerShape(8.dp)
     Column(modifier.widthIn(max = 470.dp).background(c.surface, shape).border(1.dp, c.border, shape).padding(horizontal = 14.dp, vertical = 10.dp)) {
-        Text(ImportText.keptFor(items.map { it.saveName to it.kind }), style = JoeyTheme.type.small, color = c.text)
-        Text(KEPT_HOW, style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(top = 2.dp))
+        Text(ImportText.keptFor(rememberWords(), items.map { it.saveName to it.kind }), style = JoeyTheme.type.small, color = c.text)
+        Text(stringResource(R.string.fzimport_kept_how), style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(top = 2.dp))
     }
 }
-
-private const val KEPT_HOW = "To use M64Plus FZ's instead, run the import again and pick Use M64Plus FZ's."
 
 private data class FzAsking(val index: Int, val useFz: Set<FzItem>)
 
@@ -237,24 +237,24 @@ private fun FzClashPopup(clash: FzClash, index: Int, total: Int, onCancel: () ->
     val fzNewer = clash.item.modified > clash.ours.modified
     val oursNewer = clash.ours.modified > clash.item.modified
     val played = clash.playedSeconds
-    val noun = if (kind == DataKind.States) "save state" else "save"
-    JoeyDialog(onDismiss = onCancel, hints = listOf(Hint("A", "Select"), Hint("B", "Close")), width = 440.dp) {
+    val words = rememberWords()
+    JoeyDialog(onDismiss = onCancel, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 440.dp) {
         Column {
-            PopupTitle(ImportText.clashTitle(kind, clash.item.name), ImportText.clashQuestion(kind, index + 1, total))
+            PopupTitle(ImportText.clashTitle(words, kind, clash.item.name), ImportText.clashQuestion(words, kind, index + 1, total))
             // Joey64's line: its date, then the game's play time here in gold ("Today, 9:12 pm · 2 min played"); with no play
             // in Joey64, today's "· newer" tag instead.
-            JoeyRow(ImportText.keepOurs(kind), modifier = Modifier.initialFocus(!clash.fzFirst), trailing = { focused ->
+            JoeyRow(ImportText.keepOurs(words, kind), modifier = Modifier.initialFocus(!clash.fzFirst), trailing = { focused ->
                 val c = JoeyTheme.colors
                 Text(buildAnnotatedString {
-                    append(ImportText.date(clash.ours.modified, now, zone, h24, oursNewer && played <= 0))
-                    if (played > 0) { append(" · "); withStyle(SpanStyle(color = c.gold)) { append(ImportText.played(played)) } }
+                    append(ImportText.date(words, clash.ours.modified, now, zone, h24, oursNewer && played <= 0))
+                    if (played > 0) { append(words.get(R.string.common_separator)); withStyle(SpanStyle(color = c.gold)) { append(ImportText.played(words, played)) } }
                 }, style = JoeyTheme.type.rowValue, color = rowValueColor(c, focused), maxLines = 1)
             }) { onAnswer(false, forRest) }
-            JoeyOption("Use M64Plus FZ's $noun", modifier = Modifier.initialFocus(clash.fzFirst),
-                value = ImportText.date(clash.item.modified, now, zone, h24, fzNewer)) { onAnswer(true, forRest) }
+            JoeyOption(stringResource(if (kind == DataKind.States) R.string.fzimport_use_fz_state else R.string.fzimport_use_fz_save), modifier = Modifier.initialFocus(clash.fzFirst),
+                value = ImportText.date(words, clash.item.modified, now, zone, h24, fzNewer)) { onAnswer(true, forRest) }
             if (others > 0) {
                 PopupDivider()
-                JoeyRow(ImportText.doTheSame(others), leading = { focused ->
+                JoeyRow(ImportText.doTheSame(words, others), leading = { focused ->
                     Icon(painterResource(if (forRest) R.drawable.ic_check_on else R.drawable.ic_check_off), contentDescription = null,
                         tint = rowTextColor(JoeyTheme.colors, focused, JoeyTheme.colors.text), modifier = Modifier.size(18.dp))
                 }) { forRest = !forRest }

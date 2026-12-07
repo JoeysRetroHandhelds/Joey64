@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.screens
 
+import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,7 +43,6 @@ private fun shortDate(ms: Long): String {
 internal fun SpeechModelPopup(code: String?, m: SpeechModels.Model, ready: Boolean, model: LibraryModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val pikachu = SpeechModels.isPikachu(code)
-    val who = if (pikachu) "Pikachu" else "The game"
     var removing by remember { mutableStateOf(false) }
     // Back from the Remove ask: focus lands on Remove again, the row that opened it (RP5 check 2026-12-06).
     var backFromRemove by remember { mutableStateOf(false) }
@@ -52,19 +53,20 @@ internal fun SpeechModelPopup(code: String?, m: SpeechModels.Model, ready: Boole
     val dl = model.speechDownload.collectAsStateWithLifecycle().value?.takeIf { it.model == m }
 
     if (dl != null) {
-        val hints = if (dl.phase == Phase.Downloading) listOf(Hint("A", "Cancel"), Hint("B", "Cancel")) else listOf(Hint("A", "Select"), Hint("B", "Back"))
+        val hints = if (dl.phase == Phase.Downloading) listOf(Hint("A", stringResource(R.string.hint_cancel)), Hint("B", stringResource(R.string.hint_cancel)))
+            else listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_back)))
         JoeyDialog(onDismiss = { model.speechModelCancelled() }, hints = hints, width = 460.dp) {
             key(dl.phase) { Column {
                 LandAgain()
                 if (dl.phase == Phase.Failed) {
-                    PopupTitle("Couldn't download the speech model", dl.why ?: SpeechModels.NO_NET)
-                    JoeyRow("Try again", Modifier.initialFocus(true)) { model.speechModelDownload(m, dl.fresh, onDismiss) }
-                    JoeyRow("Back") { model.speechModelCancelled() }
+                    PopupTitle(stringResource(R.string.speech_failed_title), dl.why ?: stringResource(R.string.speech_no_net))
+                    JoeyRow(stringResource(R.string.speech_try_again), Modifier.initialFocus(true)) { model.speechModelDownload(m, dl.fresh, onDismiss) }
+                    JoeyRow(stringResource(R.string.speech_back)) { model.speechModelCancelled() }
                 } else {
-                    PopupTitle("Speech model", if (dl.fresh) "Downloading a fresh copy of the ${m.name} speech model. The one you have stays until it's done."
-                        else "Downloading the ${m.name} speech model.")
+                    PopupTitle(stringResource(R.string.speech_model_title), if (dl.fresh) stringResource(R.string.speech_downloading_fresh, stringResource(m.label))
+                        else stringResource(R.string.speech_downloading, stringResource(m.label)))
                     VoiceProgress(m, dl.done)
-                    JoeyRow("Cancel", Modifier.initialFocus(true)) { model.speechModelCancelled() }
+                    JoeyRow(stringResource(R.string.speech_cancel), Modifier.initialFocus(true)) { model.speechModelCancelled() }
                 }
             } }
         }
@@ -72,29 +74,34 @@ internal fun SpeechModelPopup(code: String?, m: SpeechModels.Model, ready: Boole
     }
 
     if (removing) {
-        JoeyDialog(onDismiss = { removing = false; backFromRemove = true }, hints = listOf(Hint("A", "Select"), Hint("B", "Keep it")), width = 460.dp) {
+        JoeyDialog(onDismiss = { removing = false; backFromRemove = true }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.speech_keep_it))), width = 460.dp) {
             Column {
-                PopupTitle("Remove the speech model?", "$who won't hear you until it's downloaded again (${m.mb} MB, needs internet).")
-                JoeyRow("Keep it", Modifier.initialFocus(true)) { removing = false; backFromRemove = true }
-                JoeyRow("Remove") { model.speechModelRemove(m, onDismiss) }
+                PopupTitle(stringResource(R.string.speech_remove_title),
+                    stringResource(if (pikachu) R.string.speech_remove_text_pikachu else R.string.speech_remove_text_game, m.mb))
+                JoeyRow(stringResource(R.string.speech_keep_it), Modifier.initialFocus(true)) { removing = false; backFromRemove = true }
+                JoeyRow(stringResource(R.string.speech_remove)) { model.speechModelRemove(m, onDismiss) }
             }
         }
         return
     }
 
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", "Select"), Hint("B", "Back")), width = 460.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_back))), width = 460.dp) {
         key(ready) { Column {
+            val lang = stringResource(m.label)
             if (ready) {
                 val freesMb = onDevice?.second?.takeIf { it > 0 }?.let { (it + 500_000) / 1_000_000 } ?: m.mb
-                PopupTitle("Speech model", "${m.name} · ${m.mb} MB" + (onDevice?.first?.takeIf { it > 0 }?.let { " · downloaded ${shortDate(it)}" } ?: "") +
-                    ". $who hears you offline with it.")
-                JoeyRow("Download again", Modifier.initialFocus(!backFromRemove), detail = "Gets a fresh copy (${m.mb} MB), then replaces this one") {
+                val at = onDevice?.first?.takeIf { it > 0 }
+                val what = if (at != null) stringResource(R.string.speech_have_dated, lang, m.mb, shortDate(at)) else stringResource(R.string.speech_have, lang, m.mb)
+                PopupTitle(stringResource(R.string.speech_model_title),
+                    stringResource(if (pikachu) R.string.speech_ready_pikachu else R.string.speech_ready_game, what))
+                JoeyRow(stringResource(R.string.speech_download_again), Modifier.initialFocus(!backFromRemove), detail = stringResource(R.string.speech_download_again_detail, m.mb)) {
                     model.speechModelDownload(m, fresh = true, onDismiss)
                 }
-                JoeyRow("Remove", Modifier.initialFocus(backFromRemove), detail = "Frees $freesMb MB. The game plays without voice until you download it again") { removing = true }
+                JoeyRow(stringResource(R.string.speech_remove), Modifier.initialFocus(backFromRemove), detail = stringResource(R.string.speech_remove_detail, freesMb)) { removing = true }
             } else {
-                PopupTitle("Speech model", "${m.name} · ${m.mb} MB, not downloaded. $who needs it to hear you; after that it works offline.")
-                JoeyRow("Download", Modifier.initialFocus(true)) { model.speechModelDownload(m, fresh = false, onDismiss) }
+                PopupTitle(stringResource(R.string.speech_model_title),
+                    stringResource(if (pikachu) R.string.speech_not_downloaded_pikachu else R.string.speech_not_downloaded_game, lang, m.mb))
+                JoeyRow(stringResource(R.string.speech_download), Modifier.initialFocus(true)) { model.speechModelDownload(m, fresh = false, onDismiss) }
             }
         } }
     }

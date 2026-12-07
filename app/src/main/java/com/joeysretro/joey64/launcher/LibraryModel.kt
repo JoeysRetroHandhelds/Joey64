@@ -1159,6 +1159,13 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     val needsVoice: StateFlow<NeedsVoice?> = _needsVoice
     private var voiceJob: Job? = null
 
+    /** The failed card's line for [e]; null: an IOException outside the download (the storage, most likely). */
+    private fun speechWhy(e: com.joeysretro.joey64.voice.SpeechModels.Failed?): String {
+        val w = com.joeysretro.joey64.launcher.text.ContextWords(getApplication<Application>())
+        if (e == null) return w.get(com.joeysretro.joey64.R.string.speech_failed_storage)
+        return if (e.arg != null) w.get(e.res, e.arg) else w.get(e.res)
+    }
+
     /** Starts the game, unless it listens through the Voice Recognition Unit and its speech model isn't here yet. */
     private fun voiceThen(game: LibraryGame, intent: Intent, start: (Intent) -> Unit) {
         val m = com.joeysretro.joey64.voice.SpeechModels.forCode(game.headerId)
@@ -1186,9 +1193,9 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                     }, { isActive })
                     null
                 } catch (e: com.joeysretro.joey64.voice.SpeechModels.Failed) {
-                    JLog.w(TAG, "${ask.model.name} speech model: ${e.message}${e.cause?.let { " ($it)" } ?: ""}"); e.message
+                    JLog.w(TAG, "${ask.model.name} speech model: ${e.message}${e.cause?.let { " ($it)" } ?: ""}"); speechWhy(e)
                 } catch (e: java.io.IOException) {
-                    JLog.e(TAG, "${ask.model.name} speech model: $e"); "Couldn't save the speech model. Is the storage full?"
+                    JLog.e(TAG, "${ask.model.name} speech model: $e"); speechWhy(null)
                 }
             }
             if (!isActive) return@launch
@@ -1247,9 +1254,9 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                     else com.joeysretro.joey64.voice.SpeechModels.download(app, m, progress, { isActive })
                     null
                 } catch (e: com.joeysretro.joey64.voice.SpeechModels.Failed) {
-                    JLog.w(TAG, "${m.name} speech model: ${e.message}${e.cause?.let { " ($it)" } ?: ""}"); e.message
+                    JLog.w(TAG, "${m.name} speech model: ${e.message}${e.cause?.let { " ($it)" } ?: ""}"); speechWhy(e)
                 } catch (e: java.io.IOException) {
-                    JLog.e(TAG, "${m.name} speech model: $e"); "Couldn't save the speech model. Is the storage full?"
+                    JLog.e(TAG, "${m.name} speech model: $e"); speechWhy(null)
                 }
             }
             if (!isActive) return@launch

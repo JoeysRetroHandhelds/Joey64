@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.library
 
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.text.Words
+
 /**
  * How far a long job has got (copying saves and states, reading the games), for a progress bar
  * with "37 of 211 · about 20 s left". [doneBytes]/[totalBytes] are 0 when the job counts files
@@ -11,8 +14,8 @@ data class Progress(
     val startedAt: Long,
     val doneBytes: Long = 0,
     val totalBytes: Long = 0,
-    /** After the total: " MB" for a download ("12 of 28 MB"). */
-    val unit: String = "",
+    /** The counts are megabytes, for a download ("12 of 28 MB"). */
+    val megabytes: Boolean = false,
 ) {
     /** 0..1, by bytes when they're known, else by count. */
     val fraction: Float
@@ -34,15 +37,18 @@ data class Progress(
         return ((elapsed * (1 - f) / f) / 1000).toLong()
     }
 
+    /** "37 of 211", "12 of 28 MB": the count alone. */
+    fun count(words: Words): String = words.get(if (megabytes) R.string.progress_of_mb else R.string.progress_of, done, total)
+
     /** "37 of 211 · about 20 s left", "… about 2 min left", "… about 2 h left" (from 90 min), "37 of 211". */
-    fun text(now: Long): String {
-        val left = secondsLeft(now) ?: return "$done of $total$unit"
+    fun text(words: Words, now: Long): String {
+        val left = secondsLeft(now) ?: return count(words)
         val eta = when {
-            left < 5 -> "a few seconds left"
-            left < 60 -> "about ${(left + 4) / 5 * 5} s left"
-            left < 90 * 60 -> "about ${(left + 30) / 60} min left"
-            else -> "about ${(left + 1800) / 3600} h left"
+            left < 5 -> words.get(R.string.progress_few_seconds)
+            left < 60 -> ((left + 4) / 5 * 5).toInt().let { words.plural(R.plurals.progress_seconds_left, it, it) }
+            left < 90 * 60 -> ((left + 30) / 60).toInt().let { words.plural(R.plurals.progress_minutes_left, it, it) }
+            else -> ((left + 1800) / 3600).toInt().let { words.plural(R.plurals.progress_hours_left, it, it) }
         }
-        return "$done of $total$unit · $eta"
+        return words.get(R.string.progress_with_eta, count(words), eta)
     }
 }

@@ -50,7 +50,13 @@ data class Hint(val key: String, val action: String, val search: Boolean = false
 fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, end: String? = null) {
     ReportPageHints(hints) // a page's long press offers its X / Y / Start (review sheet M30)
     // A TV remote has OK and Back, not a controller's buttons (approved Android TV mockup 2026-11-09, screen 4).
-    val hints = if (com.joeysretro.joey64.launcher.layout.RemoteKeys.active) com.joeysretro.joey64.launcher.layout.RemoteKeys.hints(hints, androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_options)) else hints
+    val remote = com.joeysretro.joey64.launcher.layout.RemoteKeys.active
+    val hints = if (remote) com.joeysretro.joey64.launcher.layout.RemoteKeys.hints(hints, androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_options)) else hints
+    // The remote's keys by name (OK, Hold OK, Back); the hints keep the English keys, which the code goes by.
+    val remoteOk = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.remote_key_ok)
+    val remoteHoldOk = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.remote_key_hold_ok)
+    val remoteBack = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.remote_key_back)
+    fun keyName(k: String) = if (!remote) k else when (k) { "OK" -> remoteOk; "Hold OK" -> remoteHoldOk; "Back" -> remoteBack; else -> k }
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
     Box(modifier.fillMaxWidth().background(c.surface)) {
@@ -63,7 +69,7 @@ fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, end: String? = nul
             content = {
                 for (hint in hints) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (hint.key.isNotEmpty()) KeyBadge(hint.key) // a hint with no key is a line of text ("Any button you press is used")
+                        if (hint.key.isNotEmpty()) KeyBadge(keyName(hint.key)) // a hint with no key is a line of text ("Any button you press is used")
                         Text(hint.action, style = JoeyTheme.type.hint, color = c.textSecondary, maxLines = 1, softWrap = false)
                     }
                 }

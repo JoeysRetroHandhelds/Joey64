@@ -3768,4 +3768,360 @@
     <!-- The viewer's bar: %1$s the game, %2$s when, %3$d of %4$d. -->
     <string name="shots_viewer_end">%1$s · %2$s · %3$d of %4$d</string>
 
+
+    <!-- Between the items of a shown list ("save, save state"). -->
+    <string name="common_list_separator">", "</string>
+
+    <!-- First run: the ROMs folder (FirstRunScreen.kt). -->
+    <string name="firstrun_looking">Looking for N64 games</string>
+    <string name="firstrun_title">Choose your ROMs folder</string>
+    <string name="firstrun_body">Android\'s folder picker opens at your N64 games folder when it finds one, else at your ROMs folder. Pick the folder with your N64 games, or the ROMs folder that holds an n64 folder.</string>
+    <string name="firstrun_choose">Choose ROMs folder</string>
+    <string name="firstrun_none">No N64 games found</string>
+    <string name="firstrun_choose_another">Choose another folder</string>
+    <!-- %1$s firstrun_n64_games ("81 N64 games"). -->
+    <string name="firstrun_found">Found %1$s</string>
+    <plurals name="firstrun_n64_games">
+        <item quantity="one">%1$d N64 game</item>
+        <item quantity="other">%1$d N64 games</item>
+    </plurals>
+    <!-- Under a folder: how many games it has. -->
+    <plurals name="firstrun_games">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+    <!-- Only with two folders or more. -->
+    <plurals name="firstrun_found_folders">
+        <item quantity="one">Found N64 games in %1$d folder</item>
+        <item quantity="other">Found N64 games in %1$d folders</item>
+    </plurals>
+    <string name="firstrun_remove">Remove</string>
+    <string name="firstrun_add_another">Add another folder</string>
+    <!-- %1$s the folder. -->
+    <string name="firstrun_not_added">No N64 games in %1$s, so it wasn\'t added.</string>
+    <plurals name="firstrun_use">
+        <item quantity="one">Use this folder</item>
+        <item quantity="other">Use these folders</item>
+    </plurals>
+
+    <!-- First run: where Joey64 keeps your data (DataFolderStep.kt). -->
+    <!-- A folder whose name can't be read. -->
+    <string name="datafolder_picked">Picked folder</string>
+    <string name="datafolder_moving">Moving your data</string>
+    <string name="datafolder_failed_title">Couldn\'t use that folder</string>
+    <string name="datafolder_failed_body">Joey64 couldn\'t write there. Pick another folder, or use app storage for now.</string>
+    <string name="datafolder_choose_another">Choose another folder</string>
+    <string name="datafolder_use_app">Use app storage</string>
+    <string name="datafolder_title">Where should Joey64 keep your data?</string>
+    <string name="datafolder_body">Your saves, save states, screenshots, the cheats you turn on, save backups, BIOS files and a copy of your settings. Pick a folder you can reach from a file manager or a sync app, like a Joey64 folder on internal storage or your SD card.</string>
+    <string name="datafolder_choose">Choose folder</string>
+    <string name="datafolder_note">Box art and texture packs stay in Joey64. You can change this later in Settings › Saves.</string>
+    <string name="datafolder_goes_here">Your data goes here</string>
+    <string name="datafolder_continue">Continue</string>
+
+    <!-- Import from RetroArch (ImportScreen.kt, ImportText.kt) and the words both imports share. -->
+    <plurals name="import_count_saves">
+        <item quantity="one">%1$d save</item>
+        <item quantity="other">%1$d saves</item>
+    </plurals>
+    <plurals name="import_count_states">
+        <item quantity="one">%1$d save state</item>
+        <item quantity="other">%1$d save states</item>
+    </plurals>
+    <!-- %1$s import_count_saves, %2$s import_count_states. -->
+    <string name="import_counts_and">%1$s and %2$s</string>
+    <!-- %1$s the game. -->
+    <string name="import_clash_save">%1$s already has a save in Joey64</string>
+    <string name="import_clash_this_state">%1$s already has this save state in Joey64</string>
+    <string name="import_clash_auto_state">%1$s already has an auto save state in Joey64</string>
+    <!-- %1$s the game, %2$s the slot. -->
+    <string name="import_clash_slot_state">%1$s already has a save state in slot %2$s</string>
+    <string name="import_which_save">Which save do you want to keep?</string>
+    <string name="import_which_state">Which save state do you want to keep?</string>
+    <!-- %1$s import_which_save or _state, %2$d of %3$d clashes (quantity by %3$d, never 1). -->
+    <plurals name="import_which_of">
+        <item quantity="one">%1$s %2$d of %3$d clashes.</item>
+        <item quantity="other">%1$s %2$d of %3$d clashes.</item>
+    </plurals>
+    <string name="import_keep_ours_save">Keep Joey64\'s save</string>
+    <string name="import_keep_ours_state">Keep Joey64\'s save state</string>
+    <string name="import_use_ra_save">Use RetroArch\'s save</string>
+    <string name="import_use_ra_state">Use RetroArch\'s save state</string>
+    <plurals name="import_do_the_same">
+        <item quantity="one">Do the same for the other %1$d</item>
+        <item quantity="other">Do the same for the other %1$d</item>
+    </plurals>
+    <!-- %1$s the day of the last import ("Nov 28"). -->
+    <string name="import_fz_again">Joey64 now also copies the in-game saves and save state slots M64Plus FZ keeps loose in its GameData folder. Your import on %1$s may have missed them. Pick FZ\'s folder again to copy them.</string>
+    <!-- %1$s the counts ("3 save states"). -->
+    <string name="import_already_in">Already in Joey64: %1$s from your last import</string>
+    <string name="import_fz_again_later">You can do this later in Settings › Saves › Import from M64Plus FZ.</string>
+    <string name="import_played_under_min">under 1 min played</string>
+    <string name="import_played_min">%1$d min played</string>
+    <string name="import_played_h">%1$d h played</string>
+    <string name="import_played_h_min">%1$d h %2$d min played</string>
+    <!-- %1$s the games, each as import_kept_game. -->
+    <string name="import_kept_for">Kept Joey64\'s own for %1$s</string>
+    <!-- %1$s the game, %2$s what kept ("save, save state"). -->
+    <string name="import_kept_game">%1$s (%2$s)</string>
+    <string name="import_what_save">save</string>
+    <plurals name="import_what_states">
+        <item quantity="one">save state</item>
+        <item quantity="other">%1$d save states</item>
+    </plurals>
+    <!-- %1$s the time. -->
+    <string name="import_date_today">Today, %1$s</string>
+    <!-- %1$s the day ("2 Nov"), %2$s the time. -->
+    <string name="import_date_day_time">%1$s, %2$s</string>
+    <!-- On the newer file's date. -->
+    <string name="import_date_newer">%1$s · newer</string>
+    <string name="import_offer_any_title">Copy your saves from another emulator?</string>
+    <string name="import_offer_any_body">Joey64 can copy your N64 saves and save states from RetroArch or M64Plus FZ, so you carry on where you left off.</string>
+    <string name="import_from_ra">From RetroArch</string>
+    <string name="import_from_fz">From M64Plus FZ</string>
+    <string name="import_skip">Skip</string>
+    <string name="import_later">You can do this later in Settings › Saves.</string>
+    <string name="import_offer_ra_title">Copy your saves from RetroArch?</string>
+    <string name="import_offer_ra_body">Joey64 can copy your N64 saves and save states from RetroArch, so your games carry on where you left off. RetroArch\'s own files aren\'t changed.</string>
+    <string name="import_choose_ra">Choose RetroArch folder</string>
+    <string name="import_looking">Looking for saves and save states</string>
+    <string name="import_is_ra_saves">This is RetroArch\'s saves folder</string>
+    <string name="import_is_ra_states">This is RetroArch\'s states folder</string>
+    <string name="import_inside_ra_saves">This folder is inside RetroArch\'s saves folder</string>
+    <string name="import_inside_ra_states">This folder is inside RetroArch\'s states folder</string>
+    <string name="import_pick_ra_for_states">Choose the RetroArch folder instead, the one that holds both saves and save states, so your states are copied too.</string>
+    <string name="import_pick_ra_for_saves">Choose the RetroArch folder instead, the one that holds both saves and save states, so your saves are copied too.</string>
+    <string name="import_use_this_folder">Use this folder</string>
+    <string name="import_none_found">No N64 saves or save states found</string>
+    <string name="import_choose_another">Choose another folder</string>
+    <!-- %1$s the counts ("104 saves and 119 save states"). -->
+    <string name="import_found">Found %1$s</string>
+    <string name="import_copy">Copy to Joey64</string>
+    <string name="import_copies_only_ra">Copies only. RetroArch keeps its own files.</string>
+    <string name="import_copying">Copying %1$s</string>
+    <string name="import_nothing_copied">Nothing copied</string>
+    <string name="import_copied">Copied %1$s</string>
+    <plurals name="import_failed_ra">
+        <item quantity="one">%1$d file couldn\'t be copied. RetroArch still has them.</item>
+        <item quantity="other">%1$d files couldn\'t be copied. RetroArch still has them.</item>
+    </plurals>
+    <string name="import_kept_own">Joey64 kept its own saves and save states.</string>
+    <string name="import_continue_from">Your games continue from them in Joey64.</string>
+    <string name="import_continue">Continue</string>
+    <string name="import_also_fz">Also from M64Plus FZ</string>
+
+    <!-- Import from M64Plus FZ (FzImportScreen.kt, FzAgainPopup.kt). -->
+    <string name="fzimport_title">Copy your saves from M64Plus FZ</string>
+    <string name="fzimport_where">Pick the folder M64Plus FZ keeps its game data in: the one set in its Settings › Data › External game data location. If FZ keeps it inside the app, export it first (Tools › Import/Export Data › Export Game Data) and pick the folder you exported to.</string>
+    <string name="fzimport_choose">Choose FZ folder</string>
+    <string name="fzimport_back">Back</string>
+    <string name="fzimport_no_saves">No M64Plus FZ saves in that folder</string>
+    <string name="fzimport_none_in_library">None of these games are in your library</string>
+    <string name="fzimport_pick_hint">Pick the folder that has FZ\'s game folders in it, named like \"Banjo-Kazooie (U) B29599651A13F681C9923D69354BF4A3\".</string>
+    <!-- %1$s the games. -->
+    <string name="fzimport_has_saves_for">M64Plus FZ has saves for %1$s, and no game in your library is the same copy.</string>
+    <!-- %1$s the first three games, %2$d how many more. -->
+    <plurals name="fzimport_names_more">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
+    <!-- %1$s fzimport_of_your_games. -->
+    <string name="fzimport_for_games">For %1$s, in M64Plus FZ\'s folder:</string>
+    <plurals name="fzimport_of_your_games">
+        <item quantity="one">%1$d of your games</item>
+        <item quantity="other">%1$d of your games</item>
+    </plurals>
+    <string name="fzimport_copies_only">Copies only. M64Plus FZ keeps its own files.</string>
+    <string name="fzimport_copied_title">Copied from M64Plus FZ</string>
+    <!-- %1$s the counts; quantity by how many files. -->
+    <plurals name="fzimport_now_in">
+        <item quantity="one">%1$s is in Joey64 now.</item>
+        <item quantity="other">%1$s are in Joey64 now.</item>
+    </plurals>
+    <plurals name="fzimport_kept_n">
+        <item quantity="one">%1$d kept Joey64\'s own.</item>
+        <item quantity="other">%1$d kept Joey64\'s own.</item>
+    </plurals>
+    <plurals name="fzimport_failed">
+        <item quantity="one">%1$d file couldn\'t be copied. M64Plus FZ still has them.</item>
+        <item quantity="other">%1$d files couldn\'t be copied. M64Plus FZ still has them.</item>
+    </plurals>
+    <string name="fzimport_next">Next</string>
+    <string name="fzimport_done">Done</string>
+    <string name="fzimport_also_ra">Also from RetroArch</string>
+    <!-- A game's line: %1$s the game, %2$s what it brings ("save, 2 save states"). -->
+    <string name="fzimport_game_line">%1$s · %2$s</string>
+    <plurals name="fzimport_line_states">
+        <item quantity="one">%1$d save state</item>
+        <item quantity="other">%1$d save states</item>
+    </plurals>
+    <plurals name="fzimport_more_games">
+        <item quantity="one">and %1$d more games</item>
+        <item quantity="other">and %1$d more games</item>
+    </plurals>
+    <string name="fzimport_left_out">Not in your library, left out: %1$s</string>
+    <string name="fzimport_kept_how">To use M64Plus FZ\'s instead, run the import again and pick Use M64Plus FZ\'s.</string>
+    <string name="fzimport_use_fz_save">Use M64Plus FZ\'s save</string>
+    <string name="fzimport_use_fz_state">Use M64Plus FZ\'s save state</string>
+    <string name="fzagain_title">Copy the rest from M64Plus FZ?</string>
+    <string name="fzagain_not_now">Not now</string>
+
+
+    <!-- A progress bar's line (ProgressLine): "37 of 211 · about 20 s left". -->
+    <string name="progress_of">%1$d of %2$d</string>
+    <string name="progress_of_mb">%1$d of %2$d MB</string>
+    <!-- %1$s progress_of, %2$s how long is left. -->
+    <string name="progress_with_eta">%1$s · %2$s</string>
+    <string name="progress_few_seconds">a few seconds left</string>
+    <plurals name="progress_seconds_left">
+        <item quantity="one">about %1$d s left</item>
+        <item quantity="other">about %1$d s left</item>
+    </plurals>
+    <plurals name="progress_minutes_left">
+        <item quantity="one">about %1$d min left</item>
+        <item quantity="other">about %1$d min left</item>
+    </plurals>
+    <plurals name="progress_hours_left">
+        <item quantity="one">about %1$d h left</item>
+        <item quantity="other">about %1$d h left</item>
+    </plurals>
+
+    <!-- The updater's popups (UpdatePopups.kt). <b>…</b> marks the words shown bold. -->
+    <string name="update_available">Update available</string>
+    <string name="update_testing_tag">Testing build</string>
+    <!-- %1$s the new version, %2$s the one installed. -->
+    <string name="update_testing_text">Joey64 &lt;b&gt;%1$s&lt;/b&gt; is ready. You have %2$s. Testing builds get fixes first and can have new bugs; your saves and settings are kept.</string>
+    <!-- %1$s the new version, %2$s the one installed, %3$d its size in MB. -->
+    <string name="update_ready_size">Joey64 &lt;b&gt;%1$s&lt;/b&gt; is ready. You have %2$s. It\'s %3$d MB, and your games, saves and settings are kept.</string>
+    <string name="update_ready">Joey64 &lt;b&gt;%1$s&lt;/b&gt; is ready. You have %2$s. Your games, saves and settings are kept.</string>
+    <string name="update_whats_new">What\'s new in %1$s</string>
+    <string name="update_update">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_updating">Updating Joey64</string>
+    <!-- %1$s the version. -->
+    <string name="update_downloading">Downloading &lt;b&gt;%1$s&lt;/b&gt;. Android asks you to confirm the install when it\'s done.</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_permission_title">Let Joey64 install its updates</string>
+    <!-- "Allow from this source" is Android's own switch: use the name Android shows in your language. -->
+    <string name="update_permission_text">Android asks this once. On the next screen, turn on &lt;b&gt;Allow from this source&lt;/b&gt;, then come back. The update installs as soon as you do.</string>
+    <string name="update_open_settings">Open Android settings</string>
+    <string name="update_not_now">Not now</string>
+    <string name="update_failed_title">Couldn\'t download the update</string>
+    <!-- %1$d of %2$d MB. -->
+    <string name="update_dropped">The connection dropped at %1$d of %2$d MB.</string>
+    <string name="update_not_started">The download didn\'t start.</string>
+    <!-- %1$s update_dropped or update_not_started, %2$s the version installed. -->
+    <string name="update_failed_text">%1$s Nothing was changed: you\'re still on %2$s.</string>
+    <string name="update_try_again">Try again</string>
+
+    <!-- Can you send us a save state? (StateRequestPopup.kt) -->
+    <string name="staterq_title">Can you send us a save state?</string>
+    <!-- %1$s the game. -->
+    <string name="staterq_sub">For %1$s, the game you just played</string>
+    <string name="staterq_yes">Yes, send it</string>
+    <string name="staterq_yes_detail">About 2 MB, in the background</string>
+    <string name="staterq_no">Not now</string>
+    <string name="staterq_no_detail">We may ask after another play.</string>
+    <string name="staterq_not_this_game">Don\'t ask for this game</string>
+    <string name="staterq_never">Don\'t ask again</string>
+    <string name="staterq_never_detail">For any game</string>
+    <!-- %1$s what goes wrong, from the wanted list (English), without its last full stop. -->
+    <string name="staterq_why_problem">%1$s. A save state from your play helps us find the cause.</string>
+    <string name="staterq_why_60fps">We\'re making a 60 fps code for this game and need a save state from real play to test it on.</string>
+    <string name="staterq_why_compat">We haven\'t seen this game past its start yet. A save state from real play helps us check it runs right.</string>
+    <string name="staterq_why_widescreen">We\'re making a widescreen code for this game and need a save state from real play to test it on.</string>
+    <string name="staterq_why_other">We\'re working on this game and need a save state from real play to test it on.</string>
+    <plurals name="staterq_from">
+        <item quantity="one">A save state from %1$d minute into this play</item>
+        <item quantity="other">A save state from %1$d minutes into this play</item>
+    </plurals>
+    <string name="staterq_no_panel">Nothing is sent. If you play this game again for 3 minutes or more, we may ask once more.</string>
+    <!-- %1$s the game. -->
+    <string name="staterq_not_this_game_panel">Nothing is sent, and Joey64 won\'t ask about %1$s again. Other games may still ask.</string>
+    <string name="staterq_never_panel">Nothing is sent, and Joey64 won\'t ask for a save state of any game again. You can turn it back on in Settings › About › Ask for save states.</string>
+    <string name="staterq_whats_sent">WHAT\'S SENT</string>
+    <string name="staterq_sent_save">Your in-game save for this game</string>
+    <string name="staterq_sent_version">The Joey64 version. No name, account or device details</string>
+    <!-- A line of the list. -->
+    <string name="staterq_bullet">•  %1$s</string>
+    <string name="staterq_help_with">Help Joey64 with %1$s</string>
+
+
+    <!-- A TV remote's keys in the hint row (approved Android TV mockup, screen 4). -->
+    <string name="remote_key_ok">OK</string>
+    <!-- A long press of OK. -->
+    <string name="remote_key_hold_ok">Hold OK</string>
+    <string name="remote_key_back">Back</string>
+
+    <!-- Connect a controller (TvPopups.kt). -->
+    <string name="tv_connect_title">Connect a controller</string>
+    <!-- %1$s the game. -->
+    <string name="tv_connect_text">N64 games need a controller. Pair one in the TV\'s Bluetooth settings, and %1$s starts as soon as it connects.</string>
+    <string name="tv_bluetooth_settings">Bluetooth settings</string>
+    <string name="tv_bluetooth_settings_detail">Opens the TV\'s settings to pair a controller.</string>
+    <string name="tv_not_now">Not now</string>
+
+    <!-- Play from this state? in Hardcore (HardcorePopups.kt). -->
+    <string name="hcstate_title">Play from this state?</string>
+    <!-- %1$s the state ("Slot 3 · Today, 2:02 pm"). -->
+    <string name="hcstate_sub">Hardcore doesn\'t load states. %1$s</string>
+    <string name="hcstate_casual">Play from here in Casual</string>
+    <string name="hcstate_casual_detail">This play only; Hardcore stays on for the next.</string>
+    <string name="hcstate_fresh">Start fresh in Hardcore</string>
+    <string name="hcstate_fresh_detail">From power-on; in-game saves still load.</string>
+    <string name="hcstate_cancel">Cancel</string>
+
+    <!-- Speech models (VoicePopups.kt, SpeechModelPopup.kt, voice/SpeechModels.kt). -->
+    <string name="speech_lang_english">English</string>
+    <string name="speech_lang_japanese">Japanese</string>
+    <!-- The language in speech_* sentences, with its article: "needs an English speech model". -->
+    <string name="speech_lang_english_article">an English</string>
+    <string name="speech_lang_japanese_article">a Japanese</string>
+    <string name="speech_failed_title">Couldn\'t download the speech model</string>
+    <string name="speech_no_net">No internet connection. Joey64 needs it once; after that, Pikachu hears you offline.</string>
+    <string name="speech_failed_unpack">Couldn\'t unpack the speech model.</string>
+    <string name="speech_failed_not_available">This speech model isn\'t available yet.</string>
+    <string name="speech_failed_broke_off">The download broke off. Try again starts it again.</string>
+    <!-- %1$d the HTTP code. -->
+    <string name="speech_failed_server">The server answered %1$d. Try again later.</string>
+    <string name="speech_failed_bad_zip">The speech model\'s zip isn\'t right.</string>
+    <string name="speech_failed_wrong">The download came out wrong. Try again starts it again.</string>
+    <string name="speech_failed_storage">Couldn\'t save the speech model. Is the storage full?</string>
+    <string name="speech_try_again">Try again</string>
+    <string name="speech_back">Back</string>
+    <string name="speech_cancel">Cancel</string>
+    <string name="speech_model_title">Speech model</string>
+    <!-- %1$s the language. -->
+    <string name="speech_downloading_fresh">Downloading a fresh copy of the %1$s speech model. The one you have stays until it\'s done.</string>
+    <string name="speech_downloading">Downloading the %1$s speech model.</string>
+    <string name="speech_keep_it">Keep it</string>
+    <string name="speech_remove">Remove</string>
+    <string name="speech_remove_title">Remove the speech model?</string>
+    <!-- %1$d MB. -->
+    <string name="speech_remove_text_pikachu">Pikachu won\'t hear you until it\'s downloaded again (%1$d MB, needs internet).</string>
+    <string name="speech_remove_text_game">The game won\'t hear you until it\'s downloaded again (%1$d MB, needs internet).</string>
+    <!-- %1$s the language, %2$d MB, %3$s when it was downloaded ("Dec 1"). -->
+    <string name="speech_have">%1$s · %2$d MB</string>
+    <string name="speech_have_dated">%1$s · %2$d MB · downloaded %3$s</string>
+    <!-- %1$s speech_have or speech_have_dated. -->
+    <string name="speech_ready_pikachu">%1$s. Pikachu hears you offline with it.</string>
+    <string name="speech_ready_game">%1$s. The game hears you offline with it.</string>
+    <string name="speech_download_again">Download again</string>
+    <string name="speech_download_again_detail">Gets a fresh copy (%1$d MB), then replaces this one</string>
+    <string name="speech_remove_detail">Frees %1$d MB. The game plays without voice until you download it again</string>
+    <!-- %1$s the language, %2$d MB. -->
+    <string name="speech_not_downloaded_pikachu">%1$s · %2$d MB, not downloaded. Pikachu needs it to hear you; after that it works offline.</string>
+    <string name="speech_not_downloaded_game">%1$s · %2$d MB, not downloaded. The game needs it to hear you; after that it works offline.</string>
+    <string name="speech_download">Download</string>
+    <!-- The download bar: "English speech model", "18 of 40 MB". -->
+    <string name="speech_bar_name">%1$s speech model</string>
+    <string name="speech_bar_of">%1$d of %2$d MB</string>
+    <string name="voice_talk_pikachu">Talk to Pikachu</string>
+    <string name="voice_talk_game">Talk to the game</string>
+    <!-- %1$s the game, %2$s speech_lang_*_article, %3$d MB. -->
+    <string name="voice_ask_text">%1$s listens to you through its microphone unit. To hear you, Joey64 needs %2$s speech model: %3$d MB, downloaded once. After that it works offline, and what you say never leaves this device.</string>
+    <string name="voice_download_and_play">Download and play · %1$d MB</string>
+    <string name="voice_play_without">Play without voice</string>
+    <string name="voice_downloading">Downloading the %1$s speech model. The game starts when it\'s done.</string>
+
 </resources>

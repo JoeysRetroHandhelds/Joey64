@@ -201,7 +201,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
                         value = (paksValue ?: "") + "  ›") { paksOpen = true; speechBack = false }
                     if (speech != null) JoeyOption(stringResource(R.string.game_options_speech_model), modifier = Modifier.initialFocus(speechBack && from == null),
                         value = when (speechReady) {
-                            true -> stringResource(R.string.game_options_speech_model_value, speech.name, speech.mb)
+                            true -> stringResource(R.string.game_options_speech_model_value, stringResource(speech.label), speech.mb)
                             false -> stringResource(R.string.game_options_speech_not_downloaded)
                             null -> ""
                         } + "  ›") {

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -43,9 +44,9 @@ fun UpdatePopup(prompt: Prompt, model: UpdateModel) {
     // flicker on Update; filmed on the Thor, 2026-11-06).
     val failed = prompt is Prompt.Failed
     val hints = when (prompt) {
-        is Prompt.Downloading -> listOf(Hint("A", "Cancel"))
-        is Prompt.Failed -> listOf(Hint("A", "Select"), Hint("B", "Later"))
-        else -> listOf(Hint("A", "Select"))
+        is Prompt.Downloading -> listOf(Hint("A", stringResource(R.string.hint_cancel)))
+        is Prompt.Failed -> listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_later)))
+        else -> listOf(Hint("A", stringResource(R.string.hint_select)))
     }
     JoeyDialog(onDismiss = { if (failed) model.later() }, dismissible = failed, hints = hints, width = 440.dp) {
         // The window stays, so focus has to land again on each new step's first option.
@@ -55,53 +56,48 @@ fun UpdatePopup(prompt: Prompt, model: UpdateModel) {
             when (prompt) {
                 is Prompt.Available -> {
                     if (r.testing) {
-                        PromptHeader(R.drawable.ic_flask, "Update available", tag = "Testing build", tagIcon = R.drawable.ic_flask)
-                        PromptText(bold("Joey64 ", r.version, " is ready. You have $installed. Testing builds get fixes first and can have new bugs; your saves and settings are kept."))
+                        PromptHeader(R.drawable.ic_flask, stringResource(R.string.update_available), tag = stringResource(R.string.update_testing_tag), tagIcon = R.drawable.ic_flask)
+                        PromptText(bold(stringResource(R.string.update_testing_text, r.version, installed)))
                     } else {
-                        PromptHeader(R.drawable.ic_download, "Update available")
-                        val size = if (r.bytes > 0) "It's ${Releases.megabytes(r.bytes)} MB, and your" else "Your"
-                        PromptText(bold("Joey64 ", r.version, " is ready. You have $installed. $size games, saves and settings are kept."))
+                        PromptHeader(R.drawable.ic_download, stringResource(R.string.update_available))
+                        PromptText(bold(if (r.bytes > 0) stringResource(R.string.update_ready_size, r.version, installed, Releases.megabytes(r.bytes))
+                            else stringResource(R.string.update_ready, r.version, installed)))
                     }
-                    if (r.notes.isNotBlank()) PromptNotes("What's new in ${r.version}", r.notes)
-                    JoeyOption("Update", modifier = Modifier.initialFocus()) { model.update() }
-                    JoeyOption("Later") { model.later() }
+                    if (r.notes.isNotBlank()) PromptNotes(stringResource(R.string.update_whats_new, r.version), r.notes)
+                    JoeyOption(stringResource(R.string.update_update), modifier = Modifier.initialFocus()) { model.update() }
+                    JoeyOption(stringResource(R.string.update_later)) { model.later() }
                 }
                 is Prompt.Downloading -> {
-                    PromptHeader(R.drawable.ic_download, "Updating Joey64")
-                    PromptText(bold("Downloading ", r.version, ". Android asks you to confirm the install when it's done."))
+                    PromptHeader(R.drawable.ic_download, stringResource(R.string.update_updating))
+                    PromptText(bold(stringResource(R.string.update_downloading, r.version)))
                     val total = if (r.bytes > 0) r.bytes else prompt.bytes
                     ProgressLine(
                         Progress(done = Releases.megabytes(prompt.bytes).toInt(), total = Releases.megabytes(total).toInt(),
-                            startedAt = prompt.startedAt, doneBytes = prompt.bytes, totalBytes = r.bytes, unit = " MB"),
+                            startedAt = prompt.startedAt, doneBytes = prompt.bytes, totalBytes = r.bytes, megabytes = true),
                         width = 400.dp, centred = false,
                         modifier = Modifier.padding(horizontal = 10.dp).padding(bottom = 10.dp),
                     )
-                    JoeyOption("Cancel", modifier = Modifier.initialFocus()) { model.cancel() }
+                    JoeyOption(stringResource(R.string.update_cancel), modifier = Modifier.initialFocus()) { model.cancel() }
                 }
                 is Prompt.NeedPermission -> {
-                    PromptHeader(R.drawable.ic_shield_check, "Let Joey64 install its updates")
-                    PromptText(bold("Android asks this once. On the next screen, turn on ", "Allow from this source",
-                        ", then come back. The update installs as soon as you do."))
-                    JoeyOption("Open Android settings", modifier = Modifier.initialFocus()) { model.openPermission() }
-                    JoeyOption("Not now") { model.notNow() }
+                    PromptHeader(R.drawable.ic_shield_check, stringResource(R.string.update_permission_title))
+                    PromptText(bold(stringResource(R.string.update_permission_text)))
+                    JoeyOption(stringResource(R.string.update_open_settings), modifier = Modifier.initialFocus()) { model.openPermission() }
+                    JoeyOption(stringResource(R.string.update_not_now)) { model.notNow() }
                 }
                 is Prompt.Failed -> {
-                    PromptHeader(R.drawable.ic_wifi_off, "Couldn't download the update")
+                    PromptHeader(R.drawable.ic_wifi_off, stringResource(R.string.update_failed_title))
                     val where = if (prompt.bytes > 0 && r.bytes > 0)
-                        "The connection dropped at ${Releases.megabytes(prompt.bytes)} of ${Releases.megabytes(r.bytes)} MB."
-                    else "The download didn't start."
-                    PromptText(AnnotatedString("$where Nothing was changed: you're still on $installed."))
-                    JoeyOption("Try again", modifier = Modifier.initialFocus()) { model.update() }
-                    JoeyOption("Later") { model.later() }
+                        stringResource(R.string.update_dropped, Releases.megabytes(prompt.bytes), Releases.megabytes(r.bytes))
+                    else stringResource(R.string.update_not_started)
+                    PromptText(AnnotatedString(stringResource(R.string.update_failed_text, where, installed)))
+                    JoeyOption(stringResource(R.string.update_try_again), modifier = Modifier.initialFocus()) { model.update() }
+                    JoeyOption(stringResource(R.string.update_later)) { model.later() }
                 }
             }
         }
     }
 }
 
-/** [before], then [strong] in bold, then [after]. */
-private fun bold(before: String, strong: String, after: String) = buildAnnotatedString {
-    append(before)
-    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(strong) }
-    append(after)
-}
+/** [s] with its <b>…</b> parts in bold. */
+private fun bold(s: String) = com.joeysretro.joey64.launcher.ingame.boldParts(s, SpanStyle(fontWeight = FontWeight.Bold))

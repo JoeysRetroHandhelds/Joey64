@@ -268,10 +268,10 @@ private fun describe(words: Words, row: String, o: SavesOptions): Pair<String, S
 /** The FZ import panel's lines (approved mockup 2026-11-13 screen 7): when the last one was and what it copied; none before one. */
 private fun fzLastImport(context: android.content.Context, words: Words): List<Pair<String, String>> {
     val last = com.joeysretro.joey64.launcher.FzImportModel.lastImport(context) ?: return emptyList()
-    val when_ = com.joeysretro.joey64.launcher.library.ImportText.date(last.at, System.currentTimeMillis(), java.time.ZoneId.systemDefault(),
+    val when_ = com.joeysretro.joey64.launcher.library.ImportText.date(words, last.at, System.currentTimeMillis(), java.time.ZoneId.systemDefault(),
         android.text.format.DateFormat.is24HourFormat(context), false)
     return listOf(words.get(R.string.saves_line_last_import) to when_,
-        words.get(R.string.saves_line_copied) to com.joeysretro.joey64.launcher.library.ImportText.counts(last.saves, last.states).ifEmpty { words.get(R.string.saves_nothing) })
+        words.get(R.string.saves_line_copied) to com.joeysretro.joey64.launcher.library.ImportText.counts(words, last.saves, last.states).ifEmpty { words.get(R.string.saves_nothing) })
 }
 
 /** Back up saves (mockup screen 6): On start, Daily, Off, then Copies to keep. */

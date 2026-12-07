@@ -48,8 +48,9 @@ fun ProgressLine(progress: Progress, modifier: Modifier = Modifier, width: Dp = 
         while (true) { delay(1000); now = SystemClock.elapsedRealtime() }
     }
     val shown by animateFloatAsState(progress.fraction, label = "progress")
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
     if (label != null) {
-        val full = progress.text(now)
+        val full = progress.text(words, now)
         val measurer = rememberTextMeasurer()
         val density = LocalDensity.current
         BoxWithConstraints(modifier, contentAlignment = Alignment.CenterEnd) {
@@ -58,7 +59,7 @@ fun ProgressLine(progress: Progress, modifier: Modifier = Modifier, width: Dp = 
             val small = JoeyTheme.type.small
             fun need(n: String, bar: Dp) =
                 labelW + with(density) { (bar + 24.dp).roundToPx() } + measurer.measure(n, small).size.width
-            val count = full.substringBefore(" · ")
+            val count = progress.count(words)
             val (n, bar) = when {
                 !fit || max == Constraints.Infinity || need(full, width) <= max -> full to width
                 need(count, width) <= max -> count to width
@@ -80,7 +81,7 @@ fun ProgressLine(progress: Progress, modifier: Modifier = Modifier, width: Dp = 
         Box(Modifier.fillMaxWidth().height(6.dp).background(c.chip, shape)) {
             Box(Modifier.fillMaxWidth(shown).fillMaxHeight().background(c.buttonPrimary, shape))
         }
-        Text(progress.text(now),
+        Text(progress.text(words, now),
             style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(top = 8.dp))
     }
 }
