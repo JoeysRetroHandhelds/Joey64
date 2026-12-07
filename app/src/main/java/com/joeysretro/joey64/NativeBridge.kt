@@ -156,6 +156,10 @@ object NativeBridge {
     external fun coreStuckMs(): Long
     /** parallel-RDP's pipeline compiles: running now in the low 16 bits, finished so far above them; -1 on an older core. */
     external fun coreCompiling(): Long
+    /** parallel-RDP's Preparing graphics wait: done (bits 0-15), total (16-31), state (32-39: 0 none, 1 waiting, 2 compiling); -1 on an older core. */
+    external fun corePrepare(): Long
+    /** Stops that wait: the game starts and the rest builds while it runs. */
+    external fun corePrepareSkip()
     /** Vulkan: failed swapchain creates in a row, 0 once one is made (and on GLES). The run loop tries every 250 ms. */
     external fun swapchainFails(): Int
     /** Times the game turned the Voice Recognition Unit's microphone on this play (vru.cpp). */

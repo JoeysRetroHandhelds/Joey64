@@ -4345,4 +4345,9 @@
     <string name="texpack_the_file">The file</string>
     <string name="texpack_the_folder">the folder</string>
 
+    <string name="prepgfx_title">Preparing graphics</string>
+    <string name="prepgfx_text">Joey64 was updated, so this game\'s graphics are built again. This happens once per update; the next start skips it.</string>
+    <string name="prepgfx_count">%1$d of %2$d</string>
+    <string name="prepgfx_left">About %1$d s left</string>
+    <string name="prepgfx_starting">Starting</string>
 </resources>

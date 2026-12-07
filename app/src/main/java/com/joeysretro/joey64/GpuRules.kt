@@ -407,6 +407,10 @@ object GpuRules {
     fun settings(f: Family): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
         val adreno = f.vendor == Vendor.ADRENO
+        // Preparing graphics (approved prepgfx mockup 2026-12-07, Joey: "Approved, build it"): the first frame waits for the
+        // game's whole pre-build list, with the window and Skip while a real compile runs (the first start after a
+        // shader-changing update), so that start plays at full speed. Only where the list is pre-built (not Adreno, below).
+        if (!adreno) add(Setting("N64_RDP_PREPARE", "1", false, "Preparing graphics before the first frame"))
         // Early acquire on Mali (Joey 2026-11-05): after 30 new frames in a row the next frame acquires its swapchain
         // image early. Flip compat 82/82 (flip-early30); no gain on the 120 Hz Adrenos, where GoldenEye judders with it.
         if (mali) add(Setting("N64_EARLY_ACQUIRE", "30", false, "Mali: early acquire"))

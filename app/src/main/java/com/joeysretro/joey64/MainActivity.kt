@@ -1303,6 +1303,50 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
     }
 
+    // Preparing graphics (approved prepgfx mockup 2026-12-07): the core's wait before the first frame for this game's list.
+    // The window shows once the wait has had a real compile (state 2) and has run half a second, never over another card
+    // or the pause menu; it goes when the wait ends (built, or skipped) or a picture is drawn.
+    private var prepStartedAt = 0L
+    private var prepSeenAt = 0L
+    private var prepShownAt = 0L
+    private var prepDoneAtShow = 0
+    private var prepSkipped = false
+    private val prepareWatch = object : Runnable {
+        override fun run() {
+            if (isFinishing || quitting) return
+            val raw = NativeBridge.corePrepare()
+            if (raw < 0) return // an older core: no wait
+            val now = android.os.SystemClock.elapsedRealtime()
+            val done = (raw and 0xffff).toInt()
+            val total = ((raw ushr 16) and 0xffff).toInt()
+            val state = ((raw ushr 32) and 0xff).toInt()
+            val o = overlay
+            if (state != 0 && prepSeenAt == 0L) prepSeenAt = now
+            val over = NativeBridge.framesDrawn() > 0 || (state == 0 && prepSeenAt != 0L)
+            if (over || now - prepStartedAt > PREP_WATCH_MAX_MS) {
+                if (o?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing) o.screen = null
+                if (prepShownAt != 0L) JLog.i(TAG, "Preparing graphics: window closed after ${now - prepShownAt} ms, $done of $total${if (prepSkipped) ", skipped" else ""}")
+                return
+            }
+            if (state == 2 && !prepSkipped && now - prepSeenAt >= PREP_SHOW_AFTER_MS && o != null && !menuOpen &&
+                (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing)) {
+                if (prepShownAt == 0L) {
+                    prepShownAt = now; prepDoneAtShow = done
+                    JLog.i(TAG, "Preparing graphics: window up, $done of $total built")
+                }
+                // Seconds left from the rate since the wait began (its first items include the slowest, so early guesses run
+                // long rather than short; the Flip's rate since the window said 5 s with 10 left), once 5 are built; up to 5 s.
+                val left = if (done >= 5 && done < total) {
+                    val s = (total - done).toLong() * (now - prepSeenAt) / done / 1000
+                    ((s + 4) / 5 * 5).coerceAtLeast(5)
+                } else null
+                o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
+                    launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", done, total, left)
+            }
+            fpsHandler.postDelayed(this, PREP_POLL_MS)
+        }
+    }
+
     private val trialWatch = object : Runnable {
         override fun run() {
             if (trial == null || isFinishing || quitting) return
@@ -2693,6 +2737,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (NativeBridge.loadGame(rom, saveName)) {
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
             if (trial != null) fpsHandler.postDelayed(trialWatch, TRIAL_POLL_MS)
+            prepStartedAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(prepareWatch, PREP_POLL_MS)
             if (swapPickFailed != null) fpsHandler.postDelayed(swapWatch, SWAP_POLL_MS)
             if (micOffWatch) fpsHandler.postDelayed(micOffCheck, MIC_POLL_MS)
             if (speed != null && android.system.Os.getenv("N64_NETPLAY") == null && android.system.Os.getenv("N64_NETPLAY_SERVE") == null) {
@@ -3232,6 +3277,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         // The trial card's B: the start doesn't count against the driver (it wasn't given its time).
         override fun gpuQuit() { cancelTrial(); trial = null; quit() }
+        override fun prepareSkip() {
+            prepSkipped = true
+            NativeBridge.corePrepareSkip()
+            if (overlay?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing) overlay?.screen = null
+            JLog.i(TAG, "Preparing graphics: skipped")
+        }
         override fun gpuStart(send: Boolean) {
             GpuTrial(trialStore(), packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString(), trialGpuName, trialChain.size).told()
             if (send) {
@@ -5200,6 +5251,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val SHUTDOWN_POLL_MS = 500L
         /** The driver trial's watch (approved gputry mockup 2026-11-15): how often, and how long a start gets. */
         private const val TRIAL_POLL_MS = 500L
+        private const val PREP_POLL_MS = 200L
+        private const val PREP_SHOW_AFTER_MS = 500L
+        /** The watch gives up after this long without a picture (a stuck start is the trial's and the hang monitor's). */
+        private const val PREP_WATCH_MAX_MS = 300_000L
         /** [swapWatch]: failed swapchain creates in a row (one every 250 ms, so 5 s) that make a picked driver a failed load. */
         private const val SWAP_FAIL_TRIES = 20
         private const val SWAP_POLL_MS = 1_000L

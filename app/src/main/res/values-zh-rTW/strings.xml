@@ -3420,4 +3420,9 @@
     <string name="field_hide_password">隱藏密碼</string>
     <string name="texpack_the_file">該檔案</string>
     <string name="texpack_the_folder">該資料夾</string>
+    <string name="prepgfx_title">正在準備圖形</string>
+    <string name="prepgfx_text">Joey64 已更新，因此需要重新建立此遊戲的圖形。每次更新只需一次；下次啟動會略過。</string>
+    <string name="prepgfx_count">%1$d / %2$d</string>
+    <string name="prepgfx_left">大約還剩 %1$d 秒</string>
+    <string name="prepgfx_starting">正在啟動</string>
 </resources>
