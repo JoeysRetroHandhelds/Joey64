@@ -831,9 +831,12 @@ internal fun sortLabel(s: com.joeysretro.joey64.launcher.library.SortBy): Int = 
  */
 @Composable
 private fun RecoveryPopup(offer: LibraryModel.RecoveryOffer, onAnswer: (Boolean?) -> Unit) {
+    // Hours from an hour, days from two days (a Flip's state, 2026-12-07, read "7585 minutes before it closed").
     val ago = when (val m = offer.minutesBefore) {
         0 -> stringResource(R.string.library_recovery_less_than_a_minute)
-        else -> pluralStringResource(R.plurals.library_recovery_minutes, m, m)
+        in 1 until 60 -> pluralStringResource(R.plurals.library_recovery_minutes, m, m)
+        in 60 until 48 * 60 -> (m / 60).let { pluralStringResource(R.plurals.library_recovery_hours, it, it) }
+        else -> (m / (24 * 60)).let { pluralStringResource(R.plurals.library_recovery_days, it, it) }
     }
     JoeyDialog(onDismiss = { onAnswer(null) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_later))), width = 440.dp) {
         Column {

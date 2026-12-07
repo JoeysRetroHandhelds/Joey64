@@ -115,6 +115,12 @@
     <plurals name="library_recovery_minutes">
         <item quantity="other">%1$d 分钟</item>
     </plurals>
+    <plurals name="library_recovery_hours">
+        <item quantity="other">%1$d 小时</item>
+    </plurals>
+    <plurals name="library_recovery_days">
+        <item quantity="other">%1$d 天</item>
+    </plurals>
     <string name="library_recovery_continue">继续</string>
     <string name="library_recovery_delete">删除</string>
     <string name="library_start_note">选择从哪里继续。任何选项都不会影响游戏内存档。</string>
