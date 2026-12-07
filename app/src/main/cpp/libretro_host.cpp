@@ -1894,6 +1894,13 @@ void runLoop() {
     // of 889 frames late). Up to 12 (6 s); [ffCompSeen] the counter at the last window.
     int ffCompileWaits = 0; uint64_t ffCompSeen = 0;
     int ffLate = 0, ffFrames = 0;
+    // Late frames in the 0.5 s window, and a level kept by "no faster": [ffKeptAt] when, [ffKeptLate]/[ffKeptFrames]
+    // the counts then, [ffRetries] how often it tried again this fast-forward (2 at most). A judgment made while a cold
+    // cache was still building kept 4x for the rest of a long press with 19-25% of frames late, where 2x ran with none
+    // (Odin 3 Portal 2026-12-07, ql25d-o3p); now a window with over 10% late counts as one that can't hold, and a kept
+    // level still that late 5 s on tries the step down again.
+    int ffWinLate = 0, ffKeptLate = 0, ffKeptFrames = 0, ffRetries = 0;
+    std::chrono::steady_clock::time_point ffKeptAt{};
     int rewindTick = 0;
     bool rewindStepped = false;
     if (!g_vulkan) g_egl.makeCurrent();
@@ -2068,6 +2075,7 @@ void runLoop() {
             // each fast-forward starts again from the chosen speed (even pacing, below)
             ffWorkEma = 0; ffPace = 0; ffLate = 0; ffFrames = 0; ffShort = 0; ffWinFrames = 0;
             ffHoldsBefore = 0; ffJudgeStep = false; ffStepsOff = false; ffReachedBefore = 0; ffJudgeWaits = 0; ffCompileWaits = 0;
+            ffWinLate = 0; ffRetries = 0;
             ffLastWake = ffStepAt = ffLogAt = ffNext;
         }
         if (ff) {
@@ -2085,7 +2093,7 @@ void runLoop() {
             const double work = std::chrono::duration<double, std::milli>(now - lastWake).count();
             const double slotMs = 1e3 / (g_av.timing.fps * pace);
             if (frames > 0 && work < 250) workEma = workEma > 0 ? workEma * 0.9 + work * 0.1 : work;
-            if (frames > 0 && work > slotMs * 1.5) late++;
+            if (frames > 0 && work > slotMs * 1.5) { late++; ffWinLate++; }
             frames++; ffWinFrames++;
             if (!even) pace = want;
             else if (now - stepAt >= std::chrono::milliseconds(500) && workEma > 0) {
@@ -2093,13 +2101,21 @@ void runLoop() {
                 // (Perfect Dark at 2x on the Odin 2 Portal, 2026-11-14: work 3.1 ms, paced 2.9x of 4x) hold it back.
                 const double winS = std::chrono::duration<double>(now - stepAt).count();
                 const double reached = ffWinFrames / (winS * g_av.timing.fps);
-                ffWinFrames = 0;
+                const bool winLate = ffWinFrames >= 8 && ffWinLate * 10 > ffWinFrames;
+                ffWinFrames = 0; ffWinLate = 0;
                 stepAt = now;
                 const double holds = 1e3 / (g_av.timing.fps * workEma);
                 pace = std::max(1.0, std::min({want, holds * 0.9, pace * 1.1}));
                 // Step the resolution down one level after 1 s that can't hold, or doesn't reach, 90% of the chosen
                 // speed; it goes on down to 1x while that lasts.
-                ffShort = (holds < want * 0.9 || reached < want * 0.9) ? ffShort + 1 : 0;
+                ffShort = (holds < want * 0.9 || reached < want * 0.9 || winLate) ? ffShort + 1 : 0;
+                if (ffStepsOff && ffRetries < 2 && now - ffKeptAt >= std::chrono::seconds(5)) {
+                    const int lt = late - ffKeptLate, fr = frames - ffKeptFrames;
+                    if (fr >= 30 && lt * 10 > fr) {
+                        ffStepsOff = false; ffRetries++; ffShort = 0;
+                        LOGI("fast-forward: %s still late (%d of %d frames in 5 s): trying the step down again", g_optionOverrides[kUpscaleKey].c_str(), lt, fr);
+                    } else { ffKeptAt = now; ffKeptLate = late; ffKeptFrames = frames; }
+                }
                 // The last step down, once settled: less than 10% more speed held means the GPU wasn't what held it
                 // back, so it goes back up and stays there for this fast-forward.
                 const uint64_t comp = g_rdpCompiling ? g_rdpCompiling() : 0;
@@ -2115,7 +2131,10 @@ void runLoop() {
                     ffJudgeStep = false; ffJudgeWaits = 0; ffCompileWaits = 0;
                     LOGI("fast-forward: step judged: work holds %.2fx -> %.2fx, reached %.2fx -> %.2fx", ffHoldsBefore, holds, ffReachedBefore, reached);
                     // Back up only when neither the work nor the speed reached got 10% better.
-                    if (holds < ffHoldsBefore * 1.1 && reached < ffReachedBefore * 1.1) { ffStepUp(); ffStepsOff = true; ffShort = -2; workEma = 0; pace = want; }
+                    if (holds < ffHoldsBefore * 1.1 && reached < ffReachedBefore * 1.1) {
+                        ffStepUp(); ffStepsOff = true; ffShort = -2; workEma = 0; pace = want;
+                        ffKeptAt = now; ffKeptLate = late; ffKeptFrames = frames;
+                    }
                 }
                 if (!ffStepsOff && ffShort >= 2 && ffStepDown()) {
                     ffHoldsBefore = holds; ffReachedBefore = reached; ffJudgeStep = true; ffCompileWaits = 0;
