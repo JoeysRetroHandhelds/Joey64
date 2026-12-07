@@ -239,10 +239,8 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                 if (!biosLooking) biosPicker.launch(null)
             }
             SectionLabel(stringResource(R.string.library_tab_section_downloads))
-            if (!com.joeysretro.joey64.BuildConfig.PLAY) {
             row("art", stringResource(R.string.library_tab_row_dl_box_art), if (s.downloadBoxArt) on else off) { set { setDownloadBoxArt(!s.downloadBoxArt) } }
             row("artq", stringResource(R.string.library_tab_row_box_art_quality), if (s.boxArtLow) stringResource(R.string.library_tab_quality_low) else stringResource(R.string.library_tab_quality_high)) { set { setBoxArtLow(!s.boxArtLow) } }
-            } // Play: no box art (SettingsStore.downloadBoxArt)
             row("cheats", stringResource(R.string.library_tab_row_dl_cheats), if (s.downloadCheats) on else off) { set { setDownloadCheats(!s.downloadCheats) } }
         }
     }

@@ -510,7 +510,7 @@ private fun AboutTab(updates: UpdateModel, onHints: (List<Hint>) -> Unit, modifi
             }
             SectionLabel(stringResource(R.string.about_section_credits))
             JoeyRow(stringResource(R.string.about_row_oss), value = "${OSS_ENTRIES.size} ›", sideways = true, onFocused = { if (it) focused = "oss" }) { open = "oss" }
-            if (!BuildConfig.PLAY) JoeyRow(stringResource(R.string.about_box_art), value = "ScreenScraper", sideways = true, onFocused = { if (it) focused = "art" })
+            JoeyRow(stringResource(R.string.about_box_art), value = "ScreenScraper", sideways = true, onFocused = { if (it) focused = "art" })
             JoeyRow(stringResource(R.string.about_game_list), value = "No-Intro · libretro", sideways = true, onFocused = { if (it) focused = "db" })
             JoeyRow(stringResource(R.string.about_cheats), value = "Project64 · RMG · FZ · libretro", sideways = true, onFocused = { if (it) focused = "cht" })
             JoeyRow(stringResource(R.string.about_controllers), value = "SDL · RetroArch", sideways = true, onFocused = { if (it) focused = "ctl" })

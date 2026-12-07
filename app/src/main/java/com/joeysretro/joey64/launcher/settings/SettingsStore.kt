@@ -92,9 +92,7 @@ class SettingsStore(context: Context) {
             romFolders = p[ROM_FOLDERS] ?: emptySet(),
             gbFolders = p[GB_FOLDERS] ?: emptySet(),
             dataFolder = p[DATA_FOLDER],
-            // The Google Play build gets no covers (Joey 2026-12-07, "Yes, hide it": ScreenScraper's and our own are
-            // Nintendo's box art, an IP risk on Play). Off here stops the library's run, Joey64's covers and room covers.
-            downloadBoxArt = !com.joeysretro.joey64.BuildConfig.PLAY && (p[BOX_ART] ?: true),
+            downloadBoxArt = p[BOX_ART] ?: true,
             downloadCheats = p[CHEATS] ?: true,
             boxArtLow = p[BOX_ART_LOW] ?: false,
             setupDone = p[SETUP_DONE] ?: false,
