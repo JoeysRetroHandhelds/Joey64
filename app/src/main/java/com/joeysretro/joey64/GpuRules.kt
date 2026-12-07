@@ -46,6 +46,9 @@ object GpuRules {
         if (vendorId == 0x5143 || "Adreno" in vkName) {
             Regex("""Adreno \(TM\) (\d{3})""").find(vkName)?.let { return Family(Vendor.ADRENO, it.groupValues[1].toInt(), vkName, "Vulkan name") }
             Regex("""Adreno\D{0,8}(\d{3})""").find(kgslModel.orEmpty())?.let { return Family(Vendor.ADRENO, it.groupValues[1].toInt(), vkName, "kgsl gpu_model") }
+            // Mr Purple's PurpleVK names the GPU without "(TM)": "PurpleVK-public Adreno 610 (git-62ac221a33)" (2026-12-07
+            // reports), and Turnip Gen8 "Adreno 830v1". After kgsl, so a readable gpu_model still wins as before.
+            Regex("""Adreno (\d{3})""").find(vkName)?.let { return Family(Vendor.ADRENO, it.groupValues[1].toInt(), vkName, "Vulkan name") }
             Regex("""Adreno \(TM\) (\w+)""").find(vkName)?.groupValues?.get(1)?.let { MARKETING[it] }
                 ?.let { return Family(Vendor.ADRENO, it, vkName, "marketing name") }
             return Family(Vendor.ADRENO, 0, vkName)

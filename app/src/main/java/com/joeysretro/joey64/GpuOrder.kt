@@ -13,9 +13,17 @@ import java.io.IOException
  * 15 minutes old ([refresh], off the main thread; [DataFeed]); the game screen only reads the kept copy ([cached]).
  */
 object GpuOrder {
-    /** "Adreno (TM) 750", "Turnip Adreno 750" -> "adreno 750": the system's and Turnip's names of one GPU alike. */
-    fun key(gpuName: String): String = gpuName.lowercase().replace("(tm)", " ").replace(Regex("^\\s*turnip\\s+"), "")
-        .replace(Regex("\\s+"), " ").trim()
+    /**
+     * "Adreno (TM) 750", "Turnip Adreno 750" -> "adreno 750": one GPU's names from every driver alike. An Adreno is keyed
+     * by its number alone, so Mr Purple's "PurpleVK-public Adreno 610 (git-62ac221a33)/unknown" and Turnip Gen8's
+     * "Adreno 830v1" join their GPU's other sessions (2026-12-07 reports: they were GPUs of their own in the ranking).
+     * Kept the same as devtools/driver-order.py's key().
+     */
+    fun key(gpuName: String): String {
+        val s = gpuName.lowercase().replace("(tm)", " ").replace(Regex("\\s+"), " ").trim()
+        Regex("adreno (\\d{3}|a\\d{2})").find(s)?.let { return "adreno " + it.groupValues[1] }
+        return s.replace(Regex("^turnip "), "")
+    }
 
     fun parse(text: String): Map<String, List<String>> {
         val o = org.json.JSONObject(text)

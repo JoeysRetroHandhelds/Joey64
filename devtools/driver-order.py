@@ -23,9 +23,13 @@ QUERY = ("SELECT r.gpu AS gpu, s.md5 AS md5, COALESCE(s.scale, 1) AS scale, s.dr
 
 
 def key(name):
-    s = name.lower().replace("(tm)", " ")
-    s = re.sub(r"^\s*turnip\s+", "", s)
-    return re.sub(r"\s+", " ", s).strip()
+    # One GPU's names from every driver alike: an Adreno by its number alone ("PurpleVK-public Adreno 610 (git-...)",
+    # "Turnip Adreno 750", "Adreno (TM) 830v1"). Kept the same as the app's GpuOrder.key.
+    s = re.sub(r"\s+", " ", name.lower().replace("(tm)", " ")).strip()
+    m = re.search(r"adreno (\d{3}|a\d{2})", s)
+    if m:
+        return "adreno " + m.group(1)
+    return re.sub(r"^turnip ", "", s)
 
 
 def query():
