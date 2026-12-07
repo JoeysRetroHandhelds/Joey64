@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.key.Key
@@ -95,9 +96,18 @@ fun ControllerTextField(
     val lit = boxFocused || fieldFocused
     // Typing stopped and the field still has focus (it stays focusable until the box takes it, see its canFocus): the
     // box takes it, also when the landing's own request was refused (seen once on the Odin 2 Portal), so A types again.
+    // The field's focus as it changes (the interaction source's flag can lag a frame, and the backstop must not pull
+    // focus back from the result Down or Done moved it to). Refused (the box can't take focus in touch mode), the field
+    // lets go of it, as before, instead of holding focus while not typing (audit 2026-12-06).
     val boxFocus = remember { FocusRequester() }
-    LaunchedEffect(typing, fieldFocused) {
-        if (!typing && fieldFocused) { androidx.compose.runtime.withFrameNanos { }; runCatching { boxFocus.requestFocus() } }
+    var fieldHasFocus by remember { mutableStateOf(false) }
+    var letGo by remember { mutableStateOf(false) }
+    LaunchedEffect(typing, fieldHasFocus) {
+        if (typing) letGo = false
+        else if (fieldHasFocus) {
+            androidx.compose.runtime.withFrameNanos { }
+            if (!typing && fieldHasFocus && !runCatching { boxFocus.requestFocus(FocusDirection.Enter) }.getOrDefault(false)) letGo = true
+        }
     }
     // A B / Back press that stopped typing: its key-up is eaten as well.
     var eatBackUp by remember { mutableStateOf(false) }
@@ -198,7 +208,8 @@ fun ControllerTextField(
                     // Still focusable while it has focus after typing stops, until the box below takes it: dropped at
                     // once, Android moved focus to the next item first (Search settings: B lit the first result, then
                     // the box; Joey 2026-12-06, Thor).
-                    .focusProperties { canFocus = typing || fieldFocused },
+                    .onFocusChanged { fieldHasFocus = it.hasFocus }
+                    .focusProperties { canFocus = typing || (fieldHasFocus && !letGo) },
             )
             if (!typing) {
                 // The focus stop while not typing. Pressing it (A or a tap) starts typing.

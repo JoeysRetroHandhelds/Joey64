@@ -517,7 +517,13 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         if (keepPlace) androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
             val id = model.hiddenBehindGame() ?: return@LifecycleEventEffect
             model.libraryFocus = id
-            val index = model.shown.value.orEmpty().indexOfFirst { it.id == id }
+            // Its place in this grid's own list (a view or filter shows part of the library), sorted again with the play;
+            // a list not in the sort's order (Hidden, by name) isn't moved by it (audit 2026-12-06).
+            val now = listNow
+            val by = look?.sortBy ?: com.joeysretro.joey64.launcher.library.SortBy.Name
+            val favs = look?.favouritesFirst == true
+            if (com.joeysretro.joey64.launcher.library.LibraryArrange.sort(now, by, favs) != now) return@LifecycleEventEffect
+            val index = com.joeysretro.joey64.launcher.library.LibraryArrange.sort(model.withPlaying(now), by, favs).indexOfFirst { it.id == id }
             if (index >= 0 && !wholeOnScreen(index)) gridState.requestScrollToItem(if (index < cols) 0 else index - index % cols)
         }
         LaunchedEffect(closedOn) {

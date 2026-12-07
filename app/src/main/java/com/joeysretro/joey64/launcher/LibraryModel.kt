@@ -602,6 +602,18 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         return id
     }
 
+    /**
+     * The play of [id] is written ([games], the library as read after it) or won't be (null: a restart lost its length):
+     * [_playing] lets go of it, so a play under a second or never written doesn't stay first (audit 2026-12-06).
+     */
+    private fun playWritten(id: Long, games: List<LibraryGame>?) {
+        if (games != null) _all.value = games
+        _playing.update { if (it?.first == id) null else it }
+    }
+
+    /** [l] as the library shows it with the game just started counted as played ([_playing]). */
+    fun withPlaying(l: List<LibraryGame>): List<LibraryGame> = withPlay(l, _playing.value)
+
     // ---- Continue and the recovery state (plan, Phase 3) ---------------------------------------------
 
     /** A recovery state left by a game that didn't quit cleanly, and how long before the close it was written. */
@@ -827,10 +839,12 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         p.edit().clear().apply()
         val ms = android.os.SystemClock.uptimeMillis() - up
         // Negative: the device restarted since (uptime begins again), so the length isn't known.
-        if (ms <= 0) { checkStates(); return }
+        if (ms <= 0) { playWritten(id, null); checkStates(); return }
         viewModelScope.launch(Dispatchers.IO) {
             db.recordPlay(id, wall, ms / 1000)
             JLog.i(TAG, "played game $id for ${ms / 1000} s")
+            // The list takes the play as written (and earlier ones the list hadn't read yet), then drops [_playing]'s.
+            playWritten(id, db.libraryGames())
             // After the play is recorded: Continue is the game just played.
             checkStates()
         }
