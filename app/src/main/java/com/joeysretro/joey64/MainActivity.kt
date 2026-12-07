@@ -2243,8 +2243,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         gameIo.execute {
             var trim: IntArray? = null
             val bmp = try {
-                GameStates(this, name).startPicture(slot)?.let {
+                val states = GameStates(this, name)
+                states.startPicture(slot)?.let {
+                    // Only a picture from before borders were saved borrows one: since then a picture without one is a
+                    // game with no border at that moment, and a border borrowed from another slot would cut it.
                     trim = com.joeysretro.joey64.states.FramePicture.trimOf(it)
+                        ?: if (slot != null && (states.savedAt(slot) ?: Long.MAX_VALUE) < BORDERS_SAVED_FROM) borrowedTrim(states, slot) else null
                     android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)
                 }
             } catch (e: Exception) { JLog.w(TAG, "held picture: can't read it: $e"); null }
@@ -2252,6 +2256,25 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (!destroyed && !started && held == null) held = HeldPicture(this, bmp, trim).takeIf { it.show() }
             }
         }
+    }
+
+    /**
+     * The game's border from another of its state pictures, for a picture saved before borders were kept with it
+     * (066e105c, 2026-11-17): without it the picture went up uncut and zoomed in as the game took over (Joey
+     * 2026-12-06, Thor, Banjo-Kazooie Slot 1 from 11-13: cut [0, 0, 0, 0], the game's own l 80 t 26 r 60 b 28).
+     * A game keeps one border, so its newest quit save or any slot that has one stands for it; null when none does.
+     */
+    private fun borrowedTrim(states: GameStates, skip: Int?): IntArray? {
+        val slots = listOf<Int?>(StateSlots.AUTO, null) + (1..StateSlots.COUNT).toList()
+        for (s in slots) {
+            if (s == skip) continue
+            val png = try { states.startPicture(s) } catch (e: Exception) { null } ?: continue
+            com.joeysretro.joey64.states.FramePicture.trimOf(png)?.let {
+                JLog.i(TAG, "held picture: its picture has no border saved, using ${if (s == null) "the recovery picture" else "slot $s"}'s ${it.joinToString(" ")}")
+                return it
+            }
+        }
+        return null
     }
 
     /**
@@ -5140,6 +5163,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val GPU_LOST_CLOSE_MS = 3_000L
         /** "slot:<n>": the state in StateSlots' slot n (the Saves page's Play from here). */
         const val STATE_SLOT = "slot:"
+        /** The first release that saved the game's border with a state's picture (0.2.6, 2026-11-22 10:50 -0600; 066e105c). */
+        const val BORDERS_SAVED_FROM = 1_795_366_227_000L
         private const val SRM_PUSH_MS = 30_000L
         /** "Every few minutes" (approved 2026-11-05). */
         /** The pause menu's "Press GameShark button": how long it holds it (approved 2026-11-07: a second). */
