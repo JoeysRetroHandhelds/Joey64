@@ -1635,7 +1635,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         "CpuCore" -> R.string.ingame_restart_row_cpu_core; "ExpansionPak" -> R.string.ingame_restart_row_expansion_pak; "RunAhead" -> R.string.ingame_restart_row_run_ahead
         "FrameSkip" -> R.string.ingame_restart_row_frame_skip; "Resolution" -> R.string.ingame_restart_row_resolution; "Renderer" -> R.string.ingame_restart_row_renderer
         "Widescreen" -> R.string.ingame_restart_row_widescreen; "TexPack" -> R.string.ingame_restart_row_tex_pack; "Overclock" -> R.string.ingame_restart_row_overclock
-        "Latency" -> R.string.ingame_restart_row_latency
+        "Latency" -> R.string.ingame_restart_row_latency; "ViRefresh" -> R.string.ingame_restart_row_vi_refresh
         else -> null
     }?.let { getString(it) } ?: key
 

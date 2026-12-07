@@ -1159,6 +1159,15 @@
     <string name="emulation_thermal_help">Lowers the fast-forward speed as the device gets hot.</string>
     <string name="emulation_run_ahead_help">Runs the game ahead in the background, so a press shows on screen sooner. Each frame is run once more for every frame ahead, so it needs a fast device. More frames than the game\'s own delay can make it skip. Off in netplay rooms.</string>
     <string name="emulation_frame_skip_help">When the game can\'t keep full speed, leaves some pictures undrawn so the game and its sound stay at the right speed. The picture moves less smoothly.</string>
+    <string name="emulation_row_vi_refresh">VI refresh</string>
+    <string name="emulation_auto_in_hardcore">Auto in Hardcore</string>
+    <string name="emulation_vi_refresh_help">How long the N64 takes to draw each line of the picture. Auto is right for most games; 1500 fixes sound drifting out of step in some PAL games\' cutscenes (Perfect Dark, Smash Bros., Rayman 2, DK64). Hardcore plays use Auto.</string>
+    <string name="emu_choice_vi_auto_detail">The core\'s own timing</string>
+    <string name="emu_choice_vi_1500" translatable="false">1500</string>
+    <string name="emu_choice_vi_1500_detail">Fixes sound out of step in some PAL cutscenes</string>
+    <string name="emu_choice_vi_2200" translatable="false">2200</string>
+    <string name="emu_choice_vi_2200_detail">Slower refresh; for a game that runs too fast</string>
+    <string name="ingame_restart_row_vi_refresh">VI refresh</string>
     <string name="emulation_applies_next_start">Applies when the game next starts.</string>
     <!-- %1$s a row's description, %2$s emulation_applies_next_start. -->
     <string name="emulation_help_and_applies">%1$s %2$s</string>
