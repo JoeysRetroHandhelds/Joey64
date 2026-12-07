@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
@@ -31,7 +32,8 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 fun SetupPage(content: @Composable ColumnScope.() -> Unit) {
     val l = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current
     val tooSmall = l.widthDp < 600f || l.heightDp < 420f
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Above the on-screen keyboard (Fold 8, 2026-12-07): the sign-in page's Sign in and Skip sat under it on a phone.
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
         // The space the page gets under the top bar, not the window: on 1920x1080 (832 x 468 dp) the sign-in page
         // was taller than that, scrolled to its Username field, and the wordmark sat partly under the bar.
         val small = tooSmall || maxHeight < 440.dp

@@ -216,7 +216,9 @@ private fun SignInPopup(onDismiss: () -> Unit) {
                 Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = c.error, modifier = Modifier.size(15.dp))
                 Text(problem, style = JoeyTheme.type.note, color = c.error, modifier = Modifier.padding(start = 7.dp))
             }
-            if (!keyboardUp) {
+            // Drawn with the keyboard up too (Fold 8, Joey 2026-12-07: on a touch phone the button vanished with nothing
+            // else to tap); only the busy row's focus request waits for the keyboard to go (the LaunchedEffect above).
+            run {
                 Row(Modifier.padding(top = 12.dp)) {
                     // The focus stop while signing in, so B still reaches the popup.
                     if (busy) Row(
@@ -309,7 +311,8 @@ fun RaSetupStep(debugOnly: Boolean = false, onDone: () -> Unit) {
             if (problem != null) Text(problem, style = JoeyTheme.type.note, color = c.error, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
         }
-        if (!keyboardUp) {
+        // As the Settings popup: Sign in and Skip stay with the keyboard up (Fold 8, 2026-12-07).
+        run {
             com.joeysretro.joey64.launcher.components.ButtonRow(Modifier.padding(top = com.joeysretro.joey64.launcher.components.SetupButtonsTop)) {
                 // The focus stop while signing in, so B still reaches the page.
                 if (busy) Row(
