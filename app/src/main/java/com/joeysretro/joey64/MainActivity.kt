@@ -1309,7 +1309,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var prepStartedAt = 0L
     private var prepSeenAt = 0L
     private var prepShownAt = 0L
-    private var prepDoneAtShow = 0
+    private var prepLeft: Long? = null // the last time left shown, kept while nothing new is built
+    private val prepSamples = ArrayDeque<LongArray>() // (time, built) every poll, the last PREP_RATE_MS kept
     private var prepSkipped = false
     private val prepareWatch = object : Runnable {
         override fun run() {
@@ -1331,15 +1332,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (state == 2 && !prepSkipped && now - prepSeenAt >= PREP_SHOW_AFTER_MS && o != null && !menuOpen &&
                 (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing)) {
                 if (prepShownAt == 0L) {
-                    prepShownAt = now; prepDoneAtShow = done
+                    prepShownAt = now
                     JLog.i(TAG, "Preparing graphics: window up, $done of $total built")
                 }
-                // Seconds left from the rate since the wait began (its first items include the slowest, so early guesses run
-                // long rather than short; the Flip's rate since the window said 5 s with 10 left), once 5 are built; up to 5 s.
-                val left = if (done >= 5 && done < total) {
-                    val s = (total - done).toLong() * (now - prepSeenAt) / done / 1000
+                // Seconds left from the last PREP_RATE_MS's rate, once 4 s of it are seen; up to 5 s. The first ones come out of
+                // the list in a burst (RG353P Conker: 20 in 6 s, then 1 a second), so the rate since the wait began said 10 s
+                // with 19 left.
+                prepSamples.addLast(longArrayOf(now, done.toLong()))
+                while (prepSamples.size > 1 && now - prepSamples.first()[0] > PREP_RATE_MS) prepSamples.removeFirst()
+                val first = prepSamples.first()
+                val left = if (done < total && now - first[0] >= 4000 && done > first[1]) {
+                    val s = (total - done).toLong() * (now - first[0]) / (done - first[1]) / 1000
                     ((s + 4) / 5 * 5).coerceAtLeast(5)
-                } else null
+                } else if (done < total) prepLeft else null
+                prepLeft = left
                 o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
                     launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", done, total, left)
             }
@@ -5255,6 +5261,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val PREP_SHOW_AFTER_MS = 500L
         /** The watch gives up after this long without a picture (a stuck start is the trial's and the hang monitor's). */
         private const val PREP_WATCH_MAX_MS = 300_000L
+        private const val PREP_RATE_MS = 8_000L
         /** [swapWatch]: failed swapchain creates in a row (one every 250 ms, so 5 s) that make a picked driver a failed load. */
         private const val SWAP_FAIL_TRIES = 20
         private const val SWAP_POLL_MS = 1_000L
