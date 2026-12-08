@@ -65,6 +65,71 @@ object StateFormat {
     }
 
     /**
+     * [wrap] for a core state in the file [src], written to [dst] (RASTATE with its MEM block, RZIP-compressed) a
+     * 128 KB chunk at a time, so neither the ~16.8 MB state nor the file is ever whole in the heap. The state request's
+     * Yes read the ring's state and wrapped it in memory: 3 copies of ~16 MB, an OutOfMemoryError on the Retroid
+     * Pocket 2S's 192 MB heap (player crash, 0.2.13, 2026-12-08, Pokemon Puzzle League).
+     */
+    fun wrapFile(src: java.io.File, dst: java.io.File) {
+        val size = src.length()
+        if (size <= 0 || size > MAX_STATE) throw IOException("state ${src.name}: size $size")
+        val aligned = (size + 7) and 7L.inv()
+        val total = 16 + aligned + 8
+        val head = ByteArray(16).also {
+            RASTATE.toByteArray(Charsets.ISO_8859_1).copyInto(it, 0)
+            it[7] = RASTATE_VERSION.toByte()
+            block(it, 8, "MEM ", size.toInt())
+        }
+        val end = ByteArray(8).also { block(it, 0, "END ", 0) }
+        val chunk = ByteArray(RZIP_CHUNK)
+        val buf = ByteArray(RZIP_CHUNK + RZIP_CHUNK / 8 + 64)
+        val deflater = Deflater(RZIP_LEVEL)
+        try {
+            src.inputStream().buffered().use { input ->
+                java.io.BufferedOutputStream(dst.outputStream()).use { out ->
+                    out.write(RZIP_MAGIC.toByteArray(Charsets.ISO_8859_1))
+                    out.write(le(RZIP_CHUNK.toLong(), 4))
+                    out.write(le(total, 8))
+                    var at = 0L   // place in the plain RASTATE file
+                    var read = 0L // bytes of src read
+                    while (at < total) {
+                        val n = minOf(RZIP_CHUNK.toLong(), total - at).toInt()
+                        // The chunk's bytes: the 16-byte head, then src, then src's padding (zeros), then END.
+                        var i = 0
+                        while (i < n) {
+                            val p = at + i
+                            when {
+                                p < 16 -> { chunk[i] = head[p.toInt()]; i++ }
+                                p < 16 + size -> {
+                                    val want = minOf(n - i, (16 + size - p).toInt())
+                                    val got = input.read(chunk, i, want)
+                                    if (got <= 0) throw IOException("state ${src.name} ended at $read of $size bytes")
+                                    read += got; i += got
+                                }
+                                p < 16 + aligned -> { chunk[i] = 0; i++ }
+                                else -> { chunk[i] = end[(p - 16 - aligned).toInt()]; i++ }
+                            }
+                        }
+                        deflater.reset()
+                        deflater.setInput(chunk, 0, n)
+                        deflater.finish()
+                        var len = 0
+                        while (!deflater.finished()) {
+                            if (len == buf.size) throw IOException("rzip chunk grew past its buffer")
+                            len += deflater.deflate(buf, len, buf.size - len)
+                        }
+                        out.write(le(len.toLong(), 4))
+                        out.write(buf, 0, len)
+                        at += n
+                    }
+                }
+            }
+        } finally {
+            deflater.end()
+        }
+    }
+
+    /**
      * The core's data in a state file's [bytes] (RZIP or not, RASTATE or bare), or null when it
      * isn't a state this can read.
      */

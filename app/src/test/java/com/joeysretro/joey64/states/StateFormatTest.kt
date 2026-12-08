@@ -25,6 +25,20 @@ class StateFormatTest {
         assertArrayEquals(data, StateFormat.unwrap(file))
     }
 
+    @Test fun wrapFileWritesWhatWrapDoes() {
+        // Streamed a chunk at a time (state requests' Yes, 2026-12-08): the same bytes as wrap, at sizes that end
+        // inside a chunk, on a chunk's edge (the MEM head and END spill over) and not a multiple of 8.
+        for (size in listOf(9, 4321, 131072 - 24, 131072 - 16, 131072, 3 * 131072 + 4321, 16_793_456 / 8)) {
+            val data = coreData(size)
+            val src = java.io.File.createTempFile("state", ".raw").apply { writeBytes(data) }
+            val dst = java.io.File.createTempFile("state", ".wrapped")
+            try {
+                StateFormat.wrapFile(src, dst)
+                assertArrayEquals("size $size", StateFormat.wrap(data), dst.readBytes())
+            } finally { src.delete(); dst.delete() }
+        }
+    }
+
     @Test fun achievementProgressGoesInAnAchvBlock() {
         val data = coreData(4321)
         val achv = ByteArray(37) { (it * 5).toByte() }
