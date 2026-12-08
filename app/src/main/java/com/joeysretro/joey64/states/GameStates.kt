@@ -229,7 +229,9 @@ class GameStates(
         }
     }
 
-    /** Auto, then Slots 1-10, then the older quit saves there are (Auto 2 ...), read from the folder in one listing. */
+    /** Auto, then Slots 1-10, then the older quit saves there are (Auto 2 ...), read from the folder in one listing.
+     * A picture that doesn't fit in memory is left out ([SlotFile.picture] null): report 1385, a Retroid Pocket 2S
+     * (192 MB heap) closed the launcher on Play with an OutOfMemoryError reading one. */
     fun slotFiles(): List<SlotFile> {
         settled()
         return synchronized(viewLock(saveName)) {
@@ -248,6 +250,7 @@ class GameStates(
                         val thumb = StateSlots.thumbnailName(saveName, f)
                         val picture = if (state != null && thumb in entries) {
                             try { space.openRead(path(thumb))?.use { it.readBytes() } } catch (e: IOException) { null }
+                            catch (e: OutOfMemoryError) { JLog.w(TAG, "slot $slot picture: no memory for it, shown without"); null }
                         } else null
                         SlotFile(slot, state?.modified, picture)
                     }
@@ -641,6 +644,12 @@ class GameStates(
 
     companion object {
         private const val TAG = "Joey64States"
+
+        /** A slot picture as a Bitmap, or null when it can't be read or doesn't fit in memory (report 1385). */
+        fun decodePicture(bytes: ByteArray, sample: Int = 1): android.graphics.Bitmap? = try {
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+                android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+        } catch (e: OutOfMemoryError) { JLog.w(TAG, "slot picture: no memory to show it"); null }
 
         // ---- quit saves written after quitting (Joey 2026-11-13: "why does quitting a game take so long?") ----
         // One thread for the whole app, so they're written in order; it outlives the game screen.

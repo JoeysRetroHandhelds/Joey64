@@ -1,6 +1,5 @@
 package com.joeysretro.joey64.launcher.screens
 
-import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import com.joeysretro.joey64.JLog
 import androidx.compose.foundation.Image
@@ -130,7 +129,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         value = withContext(Dispatchers.IO) {
             val states = manager.states()
             SavesData(manager.gameSaves(), states,
-                states.mapNotNull { st -> st.picture?.let { p -> BitmapFactory.decodeByteArray(p, 0, p.size)?.asImageBitmap()?.let { st.slot to it } } }.toMap(),
+                states.mapNotNull { st -> st.picture?.let { p -> com.joeysretro.joey64.states.GameStates.decodePicture(p)?.asImageBitmap()?.let { st.slot to it } } }.toMap(),
                 manager.backups())
         }
     }

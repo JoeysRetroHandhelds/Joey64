@@ -32,7 +32,7 @@ internal object QuitStage {
         fun mem(): ByteArray = File(dir, STATE).readBytes()
         fun achv(): ByteArray? = File(dir, ACHV).takeIf { it.isFile }?.readBytes()
         fun vru(): ByteArray? = File(dir, VRU).takeIf { it.isFile }?.readBytes()
-        fun picture(): ByteArray? = try { File(dir, PICTURE).takeIf { it.isFile }?.readBytes() } catch (e: IOException) { null }
+        fun picture(): ByteArray? = try { File(dir, PICTURE).takeIf { it.isFile }?.readBytes() } catch (e: IOException) { null } catch (e: OutOfMemoryError) { null } // report 1385: shown without its picture
     }
 
     fun rootOf(context: Context) = File(context.filesDir, DIR)
