@@ -43,11 +43,11 @@
       "used_on": "Auto first on Adreno 740, 722 and 650-690; step-down elsewhere",
       "repo": "bmdhacks/armsx2-turnip",
       "match": "",
-      "release": "ours004: built by us from armsx2-turnip 90852cba6f0 (their axfl3-004) with NDK r29 / clang 21; replaced their prebuilt axfl3-002 (4ee0a634) 2026-11-24, Joey: yes",
-      "shown": "ARMSX2 Turnip 004 (Joey64 build)",
-      "tag": "90852cba6f0",
-      "md5": "30a556f32b7521cf8b1c0b11a0b44d10",
-      "bundled": "2026-11-24"
+      "release": "ours007: built by us from armsx2-turnip e7de771b6a (their axfl3-007: Mesa of 12-03 with the Adreno 6xx GPU-hang fix, Adreno 812-850 recognised, their PGO profile) with NDK r29; replaced ours004 (90852cba6f0) 2026-12-08 for 0.2.14, Joey: Yes, after the Duo",
+      "shown": "ARMSX2 Turnip 007 (Joey64 build)",
+      "tag": "e7de771b6a",
+      "md5": "6b8c1e988c19b957f14412be19d8dae3",
+      "bundled": "2026-12-08"
     },
     {
       "name": "malisx2 (bmdhacks)",

@@ -176,7 +176,7 @@ object GpuRules {
             // But the 610-640 keep the system driver first: on the 613 TurnipZ 0.3.0 and 0.4.0 both lost the GPU mid-game
             // in DK64, Paper Mario, Perfect Dark and Conker (short compat 17/21; the system driver 21/21), which the
             // trial, deciding at the first picture, can't catch.
-            // The 613 itself: our Turnip (ours004, bundled as ARMSX2) first since 2026-11-24: short list + Mario Party 3
+            // The 613 itself: our Turnip (ours004, now ours007 since 2026-12-08, bundled as ARMSX2) first since 2026-11-24: short list + Mario Party 3
             // 22/22 with no lost-GPU line (od-55g), 10-minute plays of those four games alive with 0 lost-GPU, hang or
             // crash lines (long613-55g), 1.25x the system driver uncapped (k819b)
             // The rest of the 610-640 the same since 2026-12-01 (Joey: "yes try our driver"): players' reports 250/251 (moto
