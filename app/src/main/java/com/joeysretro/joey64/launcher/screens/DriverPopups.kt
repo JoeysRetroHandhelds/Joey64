@@ -24,7 +24,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.video.UserDriver
 import com.joeysretro.joey64.video.UserDrivers
 
-/** Queue 5k (approved mockup drivers5k 2026-11-28): the Add a driver… row's line, greyed with the reason off Adreno. */
+/** Queue 5k (approved mockup drivers5k 2026-11-28): the Add a driver… row's line, greyed with the reason off Adreno and Mali. */
 internal val ADD_DRIVER = R.string.driver_add
 internal val ADD_DRIVER_LINE = R.string.driver_add_line
 internal fun addDriverOff(words: com.joeysretro.joey64.launcher.text.Words, gpu: String?) =

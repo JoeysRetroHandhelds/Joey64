@@ -500,7 +500,7 @@
     <string name="about_whats_new">%1$s 更新內容</string>
     <string name="driver_add">新增驅動程式…</string>
     <string name="driver_add_line">適用於本裝置的驅動程式 .zip 封裝檔（meta.json + .so）</string>
-    <string name="driver_add_off">僅限 Adreno GPU。目前裝置為 %1$s。</string>
+    <string name="driver_add_off">僅限 Adreno 和 Mali GPU。目前裝置為 %1$s。</string>
     <string name="driver_another_gpu">其他 GPU</string>
     <string name="driver_card_from">來源</string>
     <string name="driver_card_file">驅動程式檔案</string>

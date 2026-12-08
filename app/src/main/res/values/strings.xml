@@ -600,7 +600,7 @@
     <string name="driver_add">Add a driver…</string>
     <string name="driver_add_line">A driver .zip from this device (meta.json + .so)</string>
     <!-- %1$s the GPU ("Mali-G615"), or driver_another_gpu. -->
-    <string name="driver_add_off">Adreno GPUs only. This device has %1$s.</string>
+    <string name="driver_add_off">Adreno and Mali GPUs only. This device has %1$s.</string>
     <string name="driver_another_gpu">another GPU</string>
     <string name="driver_card_from">From</string>
     <string name="driver_card_file">Driver file</string>
