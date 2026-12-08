@@ -1,0 +1,13 @@
+LZMA SDK 25.01 (7-Zip's C sources), by Igor Pavlov
+https://www.7-zip.org/sdk.html - https://github.com/ip7z/7zip, tag 25.01
+
+Joey64 uses the part of 7-Zip's C directory that reads .7z archives (the archive
+reader, the LZMA, LZMA2 and PPMd decoders, the BCJ, BCJ2, ARM, ARM64 and Delta
+filters and the CRC code) to read 7z ROM files in the library.
+
+These files are placed in the public domain by their author. Each states it in
+its header: "This code is in the public domain" / "Public domain".
+
+Anyone is free to copy, modify, publish, use, compile, sell, or distribute the
+original LZMA SDK code, either in source code form or as a compiled binary, for
+any purpose, commercial or non-commercial, and by any means.

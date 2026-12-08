@@ -61,3 +61,15 @@ target_link_libraries(joey64host android log EGL GLESv3 aaudio dl adrenotools rc
 # Optimized even in debug builds (the only kind so far): at -O0 the host's audio resampler and
 # ring took 4-7% of all CPU on the Retroid Flip.
 target_compile_options(joey64host PRIVATE -O2)
+
+# 7z reading for the library scan (sevenz_jni.c): 7-Zip's C decoder, LZMA SDK 25.01 (public domain). Its own small
+# library, loaded by the launcher without the host. -O2 in debug builds too: the scan's speed is the point.
+set(LZ ${CMAKE_CURRENT_SOURCE_DIR}/third_party/lzma-sdk)
+add_library(joey64sevenz SHARED sevenz_jni.c
+    ${LZ}/7zAlloc.c ${LZ}/7zArcIn.c ${LZ}/7zBuf.c ${LZ}/7zCrc.c ${LZ}/7zCrcOpt.c ${LZ}/7zDec.c ${LZ}/7zStream.c
+    ${LZ}/Bcj2.c ${LZ}/Bra.c ${LZ}/Bra86.c ${LZ}/BraIA64.c ${LZ}/CpuArch.c ${LZ}/Delta.c ${LZ}/Lzma2Dec.c ${LZ}/LzmaDec.c
+    ${LZ}/Ppmd7.c ${LZ}/Ppmd7Dec.c)
+target_include_directories(joey64sevenz PRIVATE ${LZ})
+target_compile_definitions(joey64sevenz PRIVATE Z7_PPMD_SUPPORT)
+target_compile_options(joey64sevenz PRIVATE -O2 -w)
+target_link_libraries(joey64sevenz log)

@@ -108,7 +108,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         // Several files at a time: each is inflated and hashed whole, one core's work, and the
         // picked-folder reads wait on storage (Thor, 82 zips one at a time: 32 s, six at a time: 8.8 s).
         val threads = readThreads()
-        JLog.i(TAG, "reading $threads files at a time, 7z ${SevenZGate.permits} at a time (heap ${Runtime.getRuntime().maxMemory() shr 20} MB)")
+        JLog.i(TAG, "reading $threads files at a time, 7z ${NativeSevenZ.permits} at a time natively, ${SevenZGate.permits} through Java (heap ${Runtime.getRuntime().maxMemory() shr 20} MB)")
         val job = coroutineContext[Job]
         val pool = Executors.newFixedThreadPool(threads)
         try {
@@ -202,9 +202,21 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         return READ_THREADS
     }
 
+    /**
+     * The 7z [f] read by the native reader ([NativeSevenZ], each entry offered to [take]); one it can't read goes
+     * through Commons Compress ([java]) under [SevenZGate], as every 7z did before 2026-12-07.
+     */
+    private fun <T : Any> sevenZ(f: FoundRom, take: (String, java.io.InputStream) -> T?, java: (java.nio.channels.SeekableByteChannel) -> T?): T? {
+        when (val o = NativeSevenZ.read(context.contentResolver, f.uri.toUri(), take)) {
+            is NativeSevenZ.Outcome.Read -> return o.value
+            is NativeSevenZ.Outcome.Unavailable -> JLog.w(TAG, "${f.name}: the native 7z reader can't read it (${o.why}), using Commons Compress")
+        }
+        return SevenZGate.run(f.name) { context.contentResolver.withChannel(f.uri.toUri()) { java(it) } }
+    }
+
     /** Only the header of [f] (a 64DD disk: none). Null = no ROM in it any more. Throws when the file can't be opened. */
     private fun readHeader(f: FoundRom): ArchiveReader.HeaderRead? {
-        if (ArchiveReader.is7z(f.name)) return SevenZGate.run(f.name) { context.contentResolver.withChannel(f.uri.toUri()) { ArchiveReader.headerIn7z(it) } }
+        if (ArchiveReader.is7z(f.name)) return sevenZ(f, ArchiveReader::headerOf) { ArchiveReader.headerIn7z(it) }
         val input = context.contentResolver.openInputStream(f.uri.toUri()) ?: throw IOException("no stream")
         val seven = input.buffered(64 * 1024).use { s ->
             when (ArchiveReader.kindOf(f.name, s)) {
@@ -213,7 +225,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 ArchiveReader.Kind.PLAIN -> return ArchiveReader.headerOf(f.name, s)
             }
         }
-        return if (seven) SevenZGate.run(f.name) { context.contentResolver.withChannel(f.uri.toUri()) { ArchiveReader.headerIn7z(it) } } else null
+        return if (seven) sevenZ(f, ArchiveReader::headerOf) { ArchiveReader.headerIn7z(it) } else null
     }
 
     /**
@@ -242,7 +254,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
 
     /** Null = not an N64 ROM (recorded so it isn't read again). Throws when the file can't be opened or read. */
     private fun readFile(f: FoundRom): RomInfo? {
-        if (ArchiveReader.is7z(f.name)) return SevenZGate.run(f.name) { context.contentResolver.withChannel(f.uri.toUri()) { ArchiveReader.read7z(it)?.info } }
+        if (ArchiveReader.is7z(f.name)) return sevenZ(f, { n, s -> RomReader.read(n, s) }) { ArchiveReader.read7z(it)?.info }
         val input = context.contentResolver.openInputStream(f.uri.toUri()) ?: throw IOException("no stream")
         val seven = input.buffered(256 * 1024).use { s ->
             when (ArchiveReader.kindOf(f.name, s)) {
@@ -251,7 +263,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 ArchiveReader.Kind.PLAIN -> return RomReader.read(f.name, s)
             }
         }
-        return if (seven) SevenZGate.run(f.name) { context.contentResolver.withChannel(f.uri.toUri()) { ArchiveReader.read7z(it)?.info } } else null
+        return if (seven) sevenZ(f, { n, s -> RomReader.read(n, s) }) { ArchiveReader.read7z(it)?.info } else null
     }
 
     private companion object {
