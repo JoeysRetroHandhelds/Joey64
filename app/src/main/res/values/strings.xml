@@ -1391,6 +1391,7 @@
     <string name="bios_cancel">Cancel</string>
     <string name="bios_needed_title">This game needs the 64DD BIOS</string>
     <string name="bios_needed_note">64DD disks start from the 64DD\'s own BIOS. Pick the folder with your Japan v1.2 file and Joey64 will keep a copy.</string>
+    <string name="bios_needed_note_dev">Development disks start from the development 64DD BIOS. Pick the folder with that file and Joey64 will keep a copy.</string>
     <!-- %1$s the cartridge: "F-Zero X (Japan)". -->
     <string name="bios_cart_none_in_folder">No %1$s in that folder</string>
     <string name="bios_cart_needed_title">This disk needs %1$s</string>

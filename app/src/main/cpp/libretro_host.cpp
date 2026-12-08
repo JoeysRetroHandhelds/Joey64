@@ -688,6 +688,8 @@ std::atomic<bool> g_coreShutDown{false};
 // The core said it could not load the 64DD IPL (its region's file, else IPL.n64, is missing): why a disk didn't start,
 // as against a disk or disk save it could not read.
 std::atomic<bool> g_ddIplMissing{false};
+// The disk the IPL was missing for is a development one (the core's error line says so since core paintbios-1208): coreShutDown 9.
+std::atomic<bool> g_ddIplDev{false};
 // Netplay as the core reports it (a joining player has no room server here): the connection was lost (the core then
 // stops), and the room's status byte as last heard (bit 0 de-synced, bits 1-4 player 1-4 left).
 std::atomic<bool> g_netplayLost{false};
@@ -768,7 +770,7 @@ void log_cb(enum retro_log_level level, const char* fmt, ...) {
         va_list cp; va_copy(cp, ap);
         vsnprintf(line, sizeof line, fmt, cp);
         va_end(cp);
-        if (strstr(line, "Failed to load DD IPL ROM")) g_ddIplMissing = true;
+        if (strstr(line, "Failed to load DD IPL ROM")) { g_ddIplMissing = true; if (strstr(line, "(development disk)")) g_ddIplDev = true; }
         // The game jumped where no code can be (Featherlight v1.1, the 64DD modem cart; README Full-run fixes (b)/(e)):
         // the core (bogus-stop) carries on with an exception instead of closing the app, and the game stops here
         // (coreShutDown 1: the library's "won't start" Problem screen).
@@ -3265,6 +3267,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     g_coreShutDown = false;
     g_gpuLost = false;
     g_ddIplMissing = false;
+    g_ddIplDev = false;
     g_netplayLost = false;
     g_netplayStatus = 0;
     g_netplayHostLeftMs = 0;
@@ -3734,7 +3737,7 @@ JNIEXPORT jint JNICALL JNI(waitRumble)(JNIEnv*, jobject, jint wasMask, jint time
 JNIEXPORT jint JNICALL JNI(coreShutDown)(JNIEnv*, jobject) {
     if (!g_coreShutDown) return 0;
     if (g_gpuLost) return 7;
-    if (g_ddIplMissing) return 2;
+    if (g_ddIplMissing) return g_ddIplDev ? 9 : 2;
     if (g_netplayJoinFailed) return g_netplayJoinFailed.load();
     if (g_netplayLost) {
         const int64_t left = g_netplayHostLeftMs.load();

@@ -444,8 +444,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                     JLog.i(TAG, "${game.title} didn't start (its $code cartridge didn't unpack): asking for it")
                     _needsCart.value = NeedsCart(game, code, failed.intent.getStringExtra(com.joeysretro.joey64.MainActivity.EXTRA_LOAD_STATE))
                 } else if (failed.need == GameStartFailed.Need.Bios) {
-                    JLog.i(TAG, "${game.title} didn't start (no IPL for its region): asking for the 64DD BIOS")
-                    _needsBios.value = NeedsBios(game, failed.intent, failedStart = true)
+                    JLog.i(TAG, "${game.title} didn't start (no IPL for " + (if (failed.development) "a development disk" else "its region") + "): asking for the 64DD BIOS")
+                    _needsBios.value = NeedsBios(game, failed.intent, failedStart = true, development = failed.development)
                 } else if (failed.need in NET_ENDS) {
                     JLog.i(TAG, "${game.title}: netplay ended (${failed.need.name}): saying so")
                     _netEnded.value = NetEnded(failed.need, game,
@@ -1135,9 +1135,10 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /**
      * A 64DD disk's Play with no 64DD BIOS in the data folder's bios/ (approved 2026-11-07); [missed]: the last pick had none.
      * [failedStart]: the disk was started and the core shut down (its region's IPL wasn't there, code audit 2): a pick then
-     * counts only when bios/ has the Japan IPL every retail disk starts from.
+     * counts only when bios/ has the Japan IPL every retail disk starts from; with [development] (a development disk,
+     * Mario Artist Paint Studio's 1999 beta) only when it has IPL_DEV.n64 or IPL.n64, and the popup says so (Joey 2026-12-08).
      */
-    data class NeedsBios(val game: LibraryGame, val intent: Intent, val missed: Boolean = false, val failedStart: Boolean = false)
+    data class NeedsBios(val game: LibraryGame, val intent: Intent, val missed: Boolean = false, val failedStart: Boolean = false, val development: Boolean = false)
     private val _needsBios = MutableStateFlow<NeedsBios?>(null)
     /** "This game needs the 64DD BIOS", or null. */
     val needsBios: StateFlow<NeedsBios?> = _needsBios
@@ -1149,7 +1150,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             val app = getApplication<Application>()
             val ready = withContext(Dispatchers.IO) {
                 try { com.joeysretro.joey64.launcher.storage.BiosImport.importFolder(app, folder) } catch (e: Exception) { JLog.e(TAG, "64DD BIOS: $e") }
-                if (ask.failedStart) com.joeysretro.joey64.launcher.storage.BiosImport.readyForRetail(app)
+                if (ask.development) com.joeysretro.joey64.launcher.storage.BiosImport.readyForDevelopment(app)
+                else if (ask.failedStart) com.joeysretro.joey64.launcher.storage.BiosImport.readyForRetail(app)
                 else com.joeysretro.joey64.launcher.storage.BiosImport.ready(app)
             }
             if (ready) { _needsBios.value = null; go(ask.game, ask.intent, start) } else _needsBios.value = ask.copy(missed = true)

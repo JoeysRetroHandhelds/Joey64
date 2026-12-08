@@ -92,6 +92,12 @@ object BiosImport {
         return listOf("IPL_JPN.n64", "IPL.n64").any { try { space.exists(listOf(BiosSync.DIR, it)) } catch (e: Exception) { false } }
     }
 
+    /** A development disk starts from IPL_DEV.n64, else IPL.n64 (the core never tries IPL_JPN.n64 for one: a41be3e). */
+    fun readyForDevelopment(context: Context): Boolean {
+        val space = DataFolders.current(context).space
+        return listOf("IPL_DEV.n64", "IPL.n64").any { try { space.exists(listOf(BiosSync.DIR, it)) } catch (e: Exception) { false } }
+    }
+
     fun ready(context: Context): Boolean {
         val space = DataFolders.current(context).space
         return BiosSync.IPL_NAMES.any { try { space.exists(listOf(BiosSync.DIR, it)) } catch (e: Exception) { false } }

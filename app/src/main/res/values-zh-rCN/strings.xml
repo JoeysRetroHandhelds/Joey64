@@ -1133,6 +1133,7 @@
     <string name="bios_cancel">取消</string>
     <string name="bios_needed_title">此游戏需要 64DD BIOS</string>
     <string name="bios_needed_note">64DD 磁盘游戏需要通过 64DD BIOS 启动。请选择包含日版 v1.2 文件的文件夹，Joey64 会保存一份副本。</string>
+    <string name="bios_needed_note_dev">开发版磁盘需要通过开发版 64DD BIOS 启动。请选择包含该文件的文件夹，Joey64 会保存一份副本。</string>
     <string name="bios_cart_none_in_folder">该文件夹中未找到 %1$s</string>
     <string name="bios_cart_needed_title">此磁盘需要 %1$s</string>
     <string name="bios_cart_needed_note">%1$s 需要配合 %2$s 卡带运行。请选择包含该卡带的文件夹，Joey64 会将其添加到游戏库。</string>

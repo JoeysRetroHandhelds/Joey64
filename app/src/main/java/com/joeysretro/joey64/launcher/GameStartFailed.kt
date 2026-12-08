@@ -30,13 +30,14 @@ object GameStartFailed {
         Refused(com.joeysretro.joey64.R.string.problem_why_refused),
         Stopped(com.joeysretro.joey64.R.string.problem_why_stopped),
     }
-    class Failed(val need: Need, val intent: Intent, val why: Why? = null)
+    /** [development]: a [Need.Bios] for a development disk, which starts from IPL_DEV.n64 or IPL.n64, not Japan v1.2. */
+    class Failed(val need: Need, val intent: Intent, val why: Why? = null, val development: Boolean = false)
 
     private val _failed = MutableStateFlow<Failed?>(null)
     /** The disk start that failed, until the library takes it. */
     val failed: StateFlow<Failed?> = _failed
 
-    fun diskNeedsBios(intent: Intent) { _failed.value = Failed(Need.Bios, intent) }
+    fun diskNeedsBios(intent: Intent, development: Boolean = false) { _failed.value = Failed(Need.Bios, intent, development = development) }
     fun diskNeedsCart(intent: Intent) { _failed.value = Failed(Need.Cart, intent) }
     fun romFailed(intent: Intent, why: Why) { _failed.value = Failed(Need.Rom, intent, why) }
     /** A netplay game that ended or didn't start: [code] is [com.joeysretro.joey64.NativeBridge.coreShutDown]'s 3, 4, 5, 6 or 8. */

@@ -71,7 +71,7 @@ internal fun NeedsBiosPopup(model: LibraryModel, start: (Intent) -> Unit) {
                 PopupTitle(stringResource(R.string.bios_none_in_folder))
                 JoeyOption(stringResource(R.string.bios_choose_again), modifier = Modifier.initialFocus()) { picker.launch(null) }
             } else {
-                PopupTitle(stringResource(R.string.bios_needed_title), stringResource(R.string.bios_needed_note))
+                PopupTitle(stringResource(R.string.bios_needed_title), stringResource(if (ask.development) R.string.bios_needed_note_dev else R.string.bios_needed_note))
                 JoeyOption(stringResource(R.string.bios_choose_folder), modifier = Modifier.initialFocus()) { picker.launch(null) }
             }
             JoeyOption(stringResource(R.string.bios_cancel)) { model.biosCancelled() }

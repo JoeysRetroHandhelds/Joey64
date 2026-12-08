@@ -2706,15 +2706,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 fpsHandler.postDelayed({ if (!destroyed && !isFinishing) finish() }, GPU_LOST_CLOSE_MS)
                 return
             }
-            val noIpl = why == 2
-            val why2 = when (why) { 2 -> " (no 64DD IPL BIOS for the disk's region)"; 3 -> " (netplay: lost the connection to the room)"
+            val noIpl = why == 2 || why == 9
+            val why2 = when (why) { 2 -> " (no 64DD IPL BIOS for the disk's region)"; 9 -> " (no 64DD IPL BIOS for a development disk: IPL_DEV.n64 or IPL.n64)"; 3 -> " (netplay: lost the connection to the room)"
                 4 -> " (netplay: can't reach the room)"; 5 -> " (netplay: the room turned this player down)"
                 6 -> " (netplay: this ROM isn't the host's)"; 8 -> " (netplay: the host closed the room)"; else -> "" }
             JLog.e(TAG, "the core shut down: the game stopped$why2, closing the game screen")
             // Not the GPU's doing: the start doesn't count against Auto's trial (a no-op once a frame was drawn).
             cancelTrial()
             // Only a missing IPL is asked for; a damaged disk or disk save just goes back.
-            if (noIpl) intent?.let { com.joeysretro.joey64.launcher.GameStartFailed.diskNeedsBios(it) }
+            if (noIpl) intent?.let { com.joeysretro.joey64.launcher.GameStartFailed.diskNeedsBios(it, development = why == 9) }
             // Netplay: the room was lost, couldn't be reached, turned this player down, or has another copy (approved netplay screens).
             // A quit the player asked for stops the room's wait (joey64_netplay_abort), and the core then says the
             // connection was lost or the room can't be reached: no problem screen for that.
