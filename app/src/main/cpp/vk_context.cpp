@@ -515,6 +515,10 @@ bool VkContext::createSwapchain() {
         LOGI("vulkan: the surface says %ux%u, the window is %ux%u: using the window's", extent_.width, extent_.height, ww, wh);
         extent_.width = std::max(caps.minImageExtent.width, std::min(caps.maxImageExtent.width, ww));
         extent_.height = std::max(caps.minImageExtent.height, std::min(caps.maxImageExtent.height, wh));
+        if (extent_.width != ww || extent_.height != wh) {
+            triedW_ = ww; triedH_ = wh;
+            LOGI("vulkan: %ux%u is outside what the surface takes, built at %ux%u", ww, wh, extent_.width, extent_.height);
+        }
     }
     // DEV N64_SWAP_SCALE=<percent> (azahar-rf deep dive idea 3, their e27e9d128): a swapchain that share of the
     // window's size, the window's shape kept; Android's swapchain asks the compositor to scale each buffer to the window

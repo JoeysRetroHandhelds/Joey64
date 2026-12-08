@@ -129,7 +129,8 @@ object UserDrivers {
         }
         if (r !is Ok) { tmp.deleteRecursively(); return (r as? Result) ?: Result.Bad(name, words.get(R.string.driver_check_unreadable)) }
         load(context).firstOrNull { it.md5 == r.md5 }?.let { tmp.deleteRecursively(); return Result.Already(it) }
-        File(tmp, "info.json").writeText(JSONObject().put("from", name).put("addedAt", System.currentTimeMillis()).put("md5", r.md5).toString())
+        File(tmp, "info.json").writeText(JSONObject().put("from", name).put("addedAt", System.currentTimeMillis()).put("md5", r.md5)
+            .apply { vendor(context)?.let { put("vendor", it) } }.toString())
         val dst = File(root, r.md5.take(10))
         dst.deleteRecursively()
         if (!tmp.renameTo(dst)) { tmp.deleteRecursively(); return Result.Bad(name, words.get(R.string.driver_check_not_copied)) }
@@ -217,6 +218,14 @@ object UserDrivers {
         }
         load(context)
         JLog.i(TAG, "user driver removed: ${d.name} ${d.version}")
+    }
+
+    /** This device's GPU vendor for added drivers, "adreno" or "mali"; null when not known yet or another. */
+    fun vendor(context: Context): String? {
+        val key = context.getSharedPreferences("device", Context.MODE_PRIVATE).getString("gpu_family", null)
+            ?: try { File("/sys/class/kgsl/kgsl-3d0/gpu_model").takeIf { it.exists() }?.let { "adreno" } } catch (e: Exception) { null }
+            ?: return null
+        return when { key.startsWith("adreno") -> "adreno"; key.startsWith("mali") -> "mali"; else -> null }
     }
 
     /** Whether this device can add one (Adreno or Mali; true when the GPU isn't known yet). [gpu] names another GPU for the greyed line. */

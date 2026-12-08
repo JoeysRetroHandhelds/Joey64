@@ -46,8 +46,8 @@ internal class CoverMirror(context: Context, private val local: File) {
     }
 
     /** Copies [file] (a kept cover) into the data folder, over the copy there. */
-    fun put(file: File, custom: Boolean) {
-        if (!on || !file.isFile) return
+    fun put(file: File, custom: Boolean): Boolean {
+        if (!on || !file.isFile) return false
         val dir = if (custom) listOf(DIR, CUSTOM) else listOf(DIR)
         val part = dir + (file.name + ".part")
         try {
@@ -56,9 +56,11 @@ internal class CoverMirror(context: Context, private val local: File) {
             folder.space.delete(dir + file.name)
             if (!folder.space.rename(part, file.name)) throw IOException("can't rename ${file.name}.part")
             if (custom) listedCustom = listedCustom?.plus(file.name) else listed = listed?.plus(file.name)
+            return true
         } catch (e: Exception) {
             runCatching { folder.space.delete(part) }
             JLog.w(TAG, "cover ${file.name}: not copied to the data folder ($e)")
+            return false
         }
     }
 
@@ -78,7 +80,7 @@ internal class CoverMirror(context: Context, private val local: File) {
             val dir = if (custom) File(local, CUSTOM) else local
             val there = names(custom)
             dir.listFiles { f -> f.isFile && f.name.endsWith(".jpg") }?.forEach { f ->
-                if (f.name !in there) { put(f, custom); n++ }
+                if (f.name !in there && put(f, custom)) n++
             }
         }
         if (n > 0) JLog.i(TAG, "covers: $n copied to the data folder")

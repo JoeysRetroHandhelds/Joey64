@@ -44,7 +44,10 @@ public:
     // A swapchain whose size isn't the one Android gave: the run loop rebuilds it.
     bool sizeOff() const {
         const uint32_t w = wantW_, h = wantH_;
-        return swapchain_ != VK_NULL_HANDLE && w && h && (fullExtent_.width != w || fullExtent_.height != h);
+        // Not again for a size already tried that came out different (outside the surface's min/max extent: release
+        // audit 0.2.14, finding 5, it would be rebuilt every 100 ms for the whole play).
+        return swapchain_ != VK_NULL_HANDLE && w && h && (fullExtent_.width != w || fullExtent_.height != h) &&
+               !(triedW_ == w && triedH_ == h);
     }
     bool hasWindow() const { return swapchain_ != VK_NULL_HANDLE; }
     // A window without a swapchain (its create failed) or whose surface was lost: the run loop calls retrySwapchain
@@ -165,6 +168,7 @@ private:
     VkExtent2D extent_{};
     VkExtent2D fullExtent_{}; // the window's size; extent_ is smaller only with the dev switch N64_SWAP_SCALE
     std::atomic<uint32_t> wantW_{0}, wantH_{0}; // wantSize's, 0 = not known
+    std::atomic<uint32_t> triedW_{0}, triedH_{0}; // a wanted size built once and clamped to another
     std::vector<VkImage> images_;
     // Frames in flight = the core's sync indices. Fixed for the device's lifetime, since the core
     // sizes per-frame resources from the mask: swapchain rebuilds (fast-forward switches to

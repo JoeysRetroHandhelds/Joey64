@@ -14,6 +14,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <sys/stat.h>
+#include <pthread.h>
 
 #include "7z.h"
 #include "7zAlloc.h"
@@ -84,8 +85,9 @@ static Archive *archiveOf(jlong h) { return (Archive *)(intptr_t)h; }
 
 JNIEXPORT jlong JNICALL
 Java_com_joeysretro_joey64_launcher_library_NativeSevenZ_open(JNIEnv *env, jclass cls, jint fd) {
-    static int crcReady = 0;
-    if (!crcReady) { CrcGenerateTable(); crcReady = 1; }
+    /* Up to 6 scan threads open archives at once: the CRC table is made once, before any of them reads it. */
+    static pthread_once_t crcOnce = PTHREAD_ONCE_INIT;
+    pthread_once(&crcOnce, CrcGenerateTable);
     struct stat st;
     if (fstat(fd, &st) != 0) return 0;
     Archive *a = (Archive *)calloc(1, sizeof(Archive));
