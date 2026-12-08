@@ -41,6 +41,27 @@ class DataMoverTest {
         assertFalse(File(from.root, "screenshots").exists())
     }
 
+    @Test fun boxArtAloneMovesCoversAndCustomPictures() {
+        // DataFolderMove's second pass between two picked folders (folderart-1208): only boxart/, custom/ with it.
+        val from = space("old picked")
+        val to = space("new picked")
+        from.put("boxart/0123abcd.jpg", "cover")
+        from.put("boxart/custom/0123abcd.png", "mine")
+        from.put("saves/Zelda.srm", "save")
+        to.put("boxart/4567ef01.jpg", "there already")
+
+        val r = DataMover.move(from, to, listOf(DataKind.BoxArt))
+
+        assertEquals(2, r.moved)
+        assertTrue(r.complete)
+        assertEquals("cover", to.read("boxart/0123abcd.jpg"))
+        assertEquals("mine", to.read("boxart/custom/0123abcd.png"))
+        assertEquals("there already", to.read("boxart/4567ef01.jpg"))
+        assertFalse(File(from.root, "boxart").exists())
+        assertEquals("save", from.read("saves/Zelda.srm"))
+        assertEquals(null, to.read("saves/Zelda.srm"))
+    }
+
     @Test fun putsBackAFileACutOffReplaceLeftAside() {
         // FileCopy.swapIn cut off between its renames: the old copy aside, none under the real name (code audit 3, p3 L3).
         val from = space("internal")
