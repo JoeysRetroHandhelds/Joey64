@@ -31,6 +31,7 @@ object DriverMirror {
 
     /** Takes back the folder's drivers this install lacks, then copies this install's drivers the folder lacks. Blocking. */
     suspend fun sync(context: Context) = lock.withLock {
+        if (!UserDrivers.allowed) return@withLock // the Google Play build: no user drivers, none taken back into app storage
         val space = folder(context) ?: return@withLock
         try {
             val there = space.list(listOf(DIR)).filter { it.isDir && !it.name.startsWith(".") }.map { it.name }.toSet()
