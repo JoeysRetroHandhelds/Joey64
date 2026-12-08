@@ -806,7 +806,10 @@
     <string name="texpack_left_out">Left out: %1$s</string>
     <!-- One thing left out and why: "notes.txt (not a pack)". -->
     <string name="texpack_left_out_item">%1$s (%2$s)</string>
-    <string name="texpack_add_them">Add them</string>
+    <plurals name="texpack_add_them">
+        <item quantity="one">Add it</item>
+        <item quantity="other">Add them</item>
+    </plurals>
     <plurals name="texpack_add_fit">
         <item quantity="one">Add the one that fits</item>
         <item quantity="other">Add the %1$d that fit</item>

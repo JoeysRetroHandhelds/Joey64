@@ -663,7 +663,9 @@
     <string name="texpack_doesnt_fit">%1$s · 空间不足</string>
     <string name="texpack_left_out">已跳过：%1$s</string>
     <string name="texpack_left_out_item">%1$s（%2$s）</string>
-    <string name="texpack_add_them">添加</string>
+    <plurals name="texpack_add_them">
+        <item quantity="other">添加</item>
+    </plurals>
     <plurals name="texpack_add_fit">
         <item quantity="other">添加可容纳的 %1$d 个</item>
     </plurals>

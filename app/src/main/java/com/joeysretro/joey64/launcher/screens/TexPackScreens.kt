@@ -401,7 +401,7 @@ fun TexAddPopup(s: TexState, look: TexPackStore.Look, onAdd: (List<TexPack>) -> 
                 look.leftOut.map { words.get(R.string.texpack_left_out_item, it.first, it.second.short(words)) }.reduce { a, b -> join(words, a, b) }),
                 style = JoeyTheme.type.note, color = c.warn, modifier = pad.padding(vertical = 6.dp))
             val adding = look.packs.filterIndexed { i, _ -> i in fit }
-            if (adding.isNotEmpty()) JoeyRow(if (!short) stringResource(R.string.texpack_add_them)
+            if (adding.isNotEmpty()) JoeyRow(if (!short) pluralStringResource(R.plurals.texpack_add_them, adding.size)
                 else pluralStringResource(R.plurals.texpack_add_fit, adding.size, adding.size), Modifier.initialFocus(true)) { onAdd(adding) }
             JoeyRow(if (n == 0) stringResource(R.string.common_ok) else no, Modifier.initialFocus(adding.isEmpty())) { onCancel() }
         }
