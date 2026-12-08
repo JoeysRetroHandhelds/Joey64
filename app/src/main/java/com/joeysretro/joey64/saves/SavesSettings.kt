@@ -14,6 +14,16 @@ enum class ContinueOnPlay(@StringRes val label: Int, @StringRes val detail: Int)
     Always(R.string.saves_choice_continue_always, R.string.saves_choice_continue_always_detail),
 }
 
+/**
+ * Settings › Saves › Continue from (player request via Joey 2026-12-08, approved mockup mock_continuefrom_b.png): which state
+ * Continue on Play = Always goes on from. Manual skips the auto save state (written on every exit) and goes on from the
+ * newest state the player saved; with none, the game starts fresh.
+ */
+enum class ContinueFrom(@StringRes val label: Int, @StringRes val detail: Int) {
+    Auto(R.string.saves_choice_from_auto, R.string.saves_choice_from_auto_detail),
+    Manual(R.string.saves_choice_from_manual, R.string.saves_choice_from_manual_detail),
+}
+
 /** Settings › Saves › Back up saves: when a game's save RAM is copied into `backups/`. */
 enum class BackupWhen(@StringRes val label: Int, @StringRes val detail: Int) {
     OnStart(R.string.saves_choice_backups_on_start, R.string.saves_choice_backups_on_start_detail),
@@ -37,10 +47,12 @@ data class SavesOptions(
     val backupsKeep: Int = 5,
     /** Minutes between recovery states; 0 = Off ([RECOVERY_MINUTES]). */
     val recoveryMinutes: Int = 2,
+    /** Which state Always goes on from ([ContinueFrom]); Auto by default (Joey 2026-12-08; last, so positional calls keep their meaning). */
+    val continueFrom: ContinueFrom = ContinueFrom.Auto,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("version", 1)
-        put("saveOnQuit", saveOnQuit); put("continueOnPlay", continueOnPlay.name); put("quitSaves", quitSaves)
+        put("saveOnQuit", saveOnQuit); put("continueOnPlay", continueOnPlay.name); put("continueFrom", continueFrom.name); put("quitSaves", quitSaves)
         put("backups", backups.name); put("backupsKeep", backupsKeep); put("recoveryMinutes", recoveryMinutes)
     }
 
@@ -56,6 +68,7 @@ data class SavesOptions(
             return SavesOptions(
                 saveOnQuit = o.optBoolean("saveOnQuit", d.saveOnQuit),
                 continueOnPlay = pick(ContinueOnPlay.entries, "continueOnPlay", d.continueOnPlay),
+                continueFrom = pick(ContinueFrom.entries, "continueFrom", d.continueFrom),
                 quitSaves = num("quitSaves", QUIT_SAVES, d.quitSaves),
                 backups = pick(BackupWhen.entries, "backups", d.backups),
                 backupsKeep = num("backupsKeep", BACKUPS_KEEP, d.backupsKeep),

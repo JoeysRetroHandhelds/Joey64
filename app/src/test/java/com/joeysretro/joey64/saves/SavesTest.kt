@@ -96,4 +96,20 @@ class SavesTest {
         assertFalse(AppBackup.settingsFile("video/all.json.part"))
         assertFalse(AppBackup.settingsFile("boxart/x.jpg"))
     }
+
+    // Settings › Saves › Continue from (Joey 2026-12-08): Auto by default; Manual skips every auto save state.
+    @Test fun continueFromPicksTheState() {
+        fun f(slot: Int, at: Long?) = com.joeysretro.joey64.states.GameStates.SlotFile(slot, at, null)
+        fun pick(l: List<com.joeysretro.joey64.states.GameStates.SlotFile>, c: ContinueFrom) = com.joeysretro.joey64.launcher.alwaysSlot(l, c)
+        val states = listOf(f(StateSlots.AUTO, 900), f(StateSlots.auto(2), 800), f(1, 300), f(2, 500), f(3, null))
+        assertEquals(StateSlots.AUTO, pick(states, ContinueFrom.Auto))
+        assertEquals(2, pick(states, ContinueFrom.Manual))
+        // Only auto save states: Manual starts fresh. No auto save state: Auto starts fresh.
+        assertEquals(null, pick(states.take(2), ContinueFrom.Manual))
+        assertEquals(null, pick(states.drop(2), ContinueFrom.Auto))
+        assertEquals(ContinueFrom.Auto, SavesOptions().continueFrom)
+        val o = SavesOptions(continueOnPlay = ContinueOnPlay.Always, continueFrom = ContinueFrom.Manual)
+        assertEquals(o, SavesOptions.fromJson(JSONObject(o.toJson().toString())))
+        assertEquals(ContinueFrom.Auto, SavesOptions.fromJson(JSONObject("""{"continueFrom":"Newest"}""")).continueFrom)
+    }
 }

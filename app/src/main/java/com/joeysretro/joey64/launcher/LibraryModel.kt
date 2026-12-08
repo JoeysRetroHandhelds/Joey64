@@ -765,14 +765,24 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         if (starting) return
         viewModelScope.launch {
             val app = getApplication<Application>()
-            val how = withContext(Dispatchers.IO) { com.joeysretro.joey64.saves.SavesStore(app).read().continueOnPlay }
+            val opts = withContext(Dispatchers.IO) { com.joeysretro.joey64.saves.SavesStore(app).read() }
+            val how = opts.continueOnPlay
             val states = if (how == com.joeysretro.joey64.saves.ContinueOnPlay.Never) emptyList()
                 else withContext(Dispatchers.IO) { launcher.saveNameFor(game)?.let { carryOnStates(GameStates(app, it).slotFiles()) }.orEmpty() }
-            val quit = states.any { it.slot == StateSlots.AUTO }
             when {
                 // No states at all: Play starts at once (approved E4 screen 4).
                 states.isEmpty() -> play(game, null, start)
-                how == com.joeysretro.joey64.saves.ContinueOnPlay.Always -> play(game, if (quit) com.joeysretro.joey64.MainActivity.STATE_AUTO else null, start)
+                how == com.joeysretro.joey64.saves.ContinueOnPlay.Always -> {
+                    val slot = alwaysSlot(states, opts.continueFrom)
+                    JLog.i(TAG, "Continue on Play (Always, from ${opts.continueFrom.name}): ${slot?.let { "slot $it" } ?: "no state, fresh"}")
+                    when {
+                        slot == null -> play(game, null, start)
+                        slot == StateSlots.AUTO -> play(game, com.joeysretro.joey64.MainActivity.STATE_AUTO, start)
+                        // A manual state with Hardcore wanted asks "Play from this state?" as the popup's pick does.
+                        com.joeysretro.joey64.achievements.RaHardcore.wanted(app) -> _askHardcoreState.value = AskHardcoreState(AskContinue(game, states), slot, null)
+                        else -> play(game, com.joeysretro.joey64.MainActivity.STATE_SLOT + slot, start)
+                    }
+                }
                 else -> _askContinue.value = AskContinue(game, states)
             }
         }
@@ -1817,6 +1827,16 @@ private val NET_ENDS = setOf(GameStartFailed.Need.NetLost, GameStartFailed.Need.
 const val FRESH = -1
 
 /** The popup's order (approved E4): Where you quit (Auto), the older quit saves (newest first), then the slots; empty ones left out. */
+/**
+ * Continue on Play = Always: the slot Settings › Saves › Continue from picks among [states], or null (start fresh).
+ * Auto: the auto save state. Manual: the newest state the player saved, never an auto save state.
+ */
+internal fun alwaysSlot(states: List<com.joeysretro.joey64.states.GameStates.SlotFile>, from: com.joeysretro.joey64.saves.ContinueFrom): Int? = when (from) {
+    com.joeysretro.joey64.saves.ContinueFrom.Auto -> states.firstOrNull { it.slot == com.joeysretro.joey64.states.StateSlots.AUTO && it.savedAt != null }?.slot
+    com.joeysretro.joey64.saves.ContinueFrom.Manual -> states.filter { !com.joeysretro.joey64.states.StateSlots.isAuto(it.slot) && it.savedAt != null }
+        .maxByOrNull { it.savedAt!! }?.slot
+}
+
 internal fun carryOnStates(files: List<com.joeysretro.joey64.states.GameStates.SlotFile>): List<com.joeysretro.joey64.states.GameStates.SlotFile> {
     val have = files.filter { it.savedAt != null }
     val auto = have.filter { it.slot == com.joeysretro.joey64.states.StateSlots.AUTO }

@@ -2395,6 +2395,12 @@
     <string name="saves_choice_continue_ask_detail">每次启动都会询问。</string>
     <string name="saves_choice_continue_always">总是</string>
     <string name="saves_choice_continue_always_detail">从自动即时存档继续。</string>
+    <string name="saves_row_continue_from">继续自</string>
+    <string name="saves_continue_from_help">“启动时继续游戏”设为“总是”时，从哪个即时存档继续。</string>
+    <string name="saves_choice_from_auto">自动即时存档</string>
+    <string name="saves_choice_from_auto_detail">从退出时生成的自动即时存档继续。</string>
+    <string name="saves_choice_from_manual">手动即时存档</string>
+    <string name="saves_choice_from_manual_detail">跳过自动即时存档，从你最后一次手动即时存档继续。</string>
     <string name="saves_choice_backups_on_start">启动时</string>
     <string name="saves_choice_backups_on_start_detail">启动游戏时，若存档有变化就备份</string>
     <string name="saves_choice_backups_daily">每天</string>

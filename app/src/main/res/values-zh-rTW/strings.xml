@@ -2395,6 +2395,12 @@
     <string name="saves_choice_continue_ask_detail">每次啟動都會詢問。</string>
     <string name="saves_choice_continue_always">總是</string>
     <string name="saves_choice_continue_always_detail">從自動即時存檔繼續。</string>
+    <string name="saves_row_continue_from">繼續自</string>
+    <string name="saves_continue_from_help">「啟動時繼續遊戲」設為「總是」時，從哪個即時存檔繼續。</string>
+    <string name="saves_choice_from_auto">自動即時存檔</string>
+    <string name="saves_choice_from_auto_detail">從退出時產生的自動即時存檔繼續。</string>
+    <string name="saves_choice_from_manual">手動即時存檔</string>
+    <string name="saves_choice_from_manual_detail">跳過自動即時存檔，從你最後一次手動即時存檔繼續。</string>
     <string name="saves_choice_backups_on_start">啟動時</string>
     <string name="saves_choice_backups_on_start_detail">啟動遊戲時，若存檔有變更即備份</string>
     <string name="saves_choice_backups_daily">每天</string>
