@@ -1,7 +1,7 @@
 // Hey You, Pikachu! (USA) Voice Recognition Unit words: the game sends each word it listens for as a
 // string of 16-bit sound codes; this maps those codes (as big-endian hex) to the English words to listen
 // for. From Rosalie's Mupen GUI, Source/RMG-Input/VRUwords.cpp (https://github.com/Rosalie241/RMG),
-// Copyright (C) 2020-2026 Rosalie Wanders, GNU GPL version 3. Generated 2026-12-01; 717 entries.
+// Copyright (C) 2020-2026 Rosalie Wanders, GNU GPL version 3. Generated 2026-12-01; 717 entries, 719 with the two added 2026-12-07.
 #pragma once
 
 struct VruWord { const char* hex; const char* words; };
@@ -167,6 +167,10 @@ static const VruWord kVruWords[] = {
     {"037B014D00060387009F02EE000303CC0087000303B402F10042035A", "bottle cap ring"},
     {"03B101AA02F700A8000303C603FC02D900060390", "pirate sword"},
     {"03B101AA02F10045000303C603FC02D900060390", "pirate sword"},
+    // 2026-12-07: two codes from gopher64 (issue 1186 / PR 1188 "pirate sword", PR 1204 "krabby", written
+    // "crabby" as the speech model has no Pokemon names); the first one crashed gopher64 after a Thunderbolt.
+    {"03B101AA02F10045000303C603FC0126030000060390", "pirate sword"},
+    {"03D802F400870006036F0024", "crabby"},
     {"03C301D403FC0126030000060390", "toy sword"},
     {"037502340006039003F00069036C0234", "bird feather"},
     {"037B020A02EE000303C6", "bolt"},
