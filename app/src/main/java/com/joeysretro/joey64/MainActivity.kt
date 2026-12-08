@@ -1217,6 +1217,31 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * once each play, the first time player 1 holds Z to talk (the game turns the unit's mic on: `vruMicAsks`), for 6 s.
      */
     private var micOffWatch = false
+    /**
+     * 2S Pikachu report (2026-12-08): Android can hand an app's microphone recording silence when another app holds the
+     * mic (CDD 5.4, an always-on assistant say), and vru.cpp can't tell that from a quiet room. From Android 10 the
+     * recording's own configuration says so: each time our recording starts, stops or changes, the app log gets one
+     * "voice:" line with its input and whether Android silenced it, so the next Share log shows it.
+     */
+    private var micSilencedCb: android.media.AudioManager.AudioRecordingCallback? = null
+    private var micSilencedLast: String? = null
+
+    private fun watchMicSilenced() {
+        if (android.os.Build.VERSION.SDK_INT < 29 || micSilencedCb != null) return
+        val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+        val cb = object : android.media.AudioManager.AudioRecordingCallback() {
+            override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>?) {
+                val line = if (configs.isNullOrEmpty()) "voice: microphone recording ended"
+                else configs.joinToString("; ", "voice: microphone recording, ") {
+                    "source ${it.audioSource}, device ${it.audioDevice?.productName ?: "?"} (type ${it.audioDevice?.type ?: -1}), " +
+                        if (it.isClientSilenced) "SILENCED by Android (another app holds the mic)" else "not silenced"
+                }
+                if (line != micSilencedLast) { micSilencedLast = line; JLog.i(TAG, line) }
+            }
+        }
+        am.registerAudioRecordingCallback(cb, null)
+        micSilencedCb = cb
+    }
     private var micOffPikachu = true
     private var micOffShown = false
     private val micOffCheck = object : Runnable {
@@ -2616,6 +2641,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         micOffShown = false
         micOffPikachu = com.joeysretro.joey64.voice.SpeechModels.isPikachu(code)
         micOffWatch = speech(code) && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (speech(code) && !micOffWatch) watchMicSilenced()
         // The router's address for a hosted room's NAT-PMP (when no UPnP router answers): from the network's default
         // route, since Android's main route table that libnatpmp reads has none. --es env N64_NETPLAY_GW=<ip> wins.
         if (devString("env")?.contains("N64_NETPLAY_GW=") != true) com.joeysretro.joey64.netplay.RouterAddress.set(this)
@@ -4944,6 +4970,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     override fun onDestroy() {
+        micSilencedCb?.let { (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).unregisterAudioRecordingCallback(it) }
+        micSilencedCb = null
         // The Hardcore pause-hold thread, if one was made (audit 0.2.10 Low 2: one idle thread per game screen otherwise).
         if (pauseHoldLazy.isInitialized()) pauseHoldThread.shutdownNow()
         if (trialRestarting) { super.onDestroy(); return }
