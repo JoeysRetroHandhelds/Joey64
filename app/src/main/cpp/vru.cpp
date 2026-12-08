@@ -86,6 +86,14 @@ Vosk g_vosk;
 std::unordered_set<std::string> g_vocab;
 std::string g_systemDir;   // the core's system folder (<system>/vru/model)
 std::atomic<int> g_micAsks{0};   // times the game turned the mic on this play (the app's "Microphone off" pop-up)
+// The microphone's input preset (2026-12-08, a player's Retroid Pocket 2S, Unisoc T618, Android 11: the stream opened
+// and ran, 0.6-4.5 s per press, yet vosk heard nothing every time; the phone's recorder app worked). Voice recognition
+// first; a recording of 0.3 s or more that is digital silence (peak under 4: a real microphone's noise floor is far
+// above that) moves the next one to the next preset, for the rest of the process. N64_VRU_PRESET=<0-3> (dev) picks one.
+const aaudio_input_preset_t kPresets[] = { AAUDIO_INPUT_PRESET_VOICE_RECOGNITION, AAUDIO_INPUT_PRESET_GENERIC,
+                                           AAUDIO_INPUT_PRESET_CAMCORDER, AAUDIO_INPUT_PRESET_UNPROCESSED };
+const char* const kPresetNames[] = { "voice recognition", "generic", "camcorder", "unprocessed" };
+int g_preset = -1;   // index into kPresets (-1: not read yet; under g_lock)
 
 aaudio_data_callback_result_t onAudio(AAudioStream*, void*, void* data, int32_t frames)
 {
@@ -139,7 +147,16 @@ void openMic()
     AAudioStreamBuilder_setSampleRate(b, kRate);
     AAudioStreamBuilder_setChannelCount(b, 1);
     AAudioStreamBuilder_setFormat(b, AAUDIO_FORMAT_PCM_I16);
-    AAudioStreamBuilder_setInputPreset(b, AAUDIO_INPUT_PRESET_VOICE_RECOGNITION);
+    int preset;
+    {
+        std::lock_guard<std::mutex> l(g_lock);
+        if (g_preset < 0) {
+            const char* e = getenv("N64_VRU_PRESET");
+            g_preset = (e && e[0] >= '0' && e[0] <= '3') ? e[0] - '0' : 0;
+        }
+        preset = g_preset;
+    }
+    AAudioStreamBuilder_setInputPreset(b, kPresets[preset]);
     AAudioStreamBuilder_setDataCallback(b, onAudio, nullptr);
     AAudioStream* st = nullptr;
     aaudio_result_t r = AAudioStreamBuilder_openStream(b, &st);
@@ -155,7 +172,8 @@ void openMic()
         g_resPos = 0; g_resLast = 0;
     }
     r = AAudioStream_requestStart(st);
-    LOGI("VRU: microphone open, %d Hz%s (start %s)", rate, rate > 0 && rate != kRate ? ", turned into 16000 for the recognizer" : "",
+    LOGI("VRU: microphone open, %d Hz%s, %s input (start %s)", rate,
+         rate > 0 && rate != kRate ? ", turned into 16000 for the recognizer" : "", kPresetNames[preset],
          AAudio_convertResultToText(r));
     std::lock_guard<std::mutex> l(g_lock);
     g_stream = st;
@@ -429,6 +447,19 @@ void micLoop()
         }
         if (finish && (fed >= g_audio.size() || !rec)) {
             size_t samples = g_audio.size();
+            // the recording's level, for the log (and reports), and the silent-microphone check above
+            int peak = 0;
+            double sq = 0;
+            for (int16_t v : g_audio) { const int a = v < 0 ? -(int)v : v; if (a > peak) peak = a; sq += (double)v * v; }
+            const int rms = samples ? (int)std::lrint(std::sqrt(sq / (double)samples)) : 0;
+            const int usedPreset = g_preset < 0 ? 0 : g_preset;
+            LOGI("VRU: recording %zu ms, level peak %d rms %d (%s input)", samples * 1000 / kRate, peak, rms,
+                 kPresetNames[usedPreset]);
+            if (samples >= (size_t)kRate * 3 / 10 && peak < 4 && usedPreset < 3 && !getenv("N64_VRU_PRESET")) {
+                g_preset = usedPreset + 1;
+                LOGW("VRU: the microphone gave only silence with the %s input; the next recording tries %s",
+                     kPresetNames[usedPreset], kPresetNames[g_preset]);
+            }
             std::vector<std::string> uniq = g_grammarWords;   // copied under the lock (VRU leftovers: it was read after unlocking)
             l.unlock();
             std::vector<std::string> heard;
