@@ -2971,6 +2971,12 @@
     <string name="saves_choice_continue_ask_detail">Asks each time.</string>
     <string name="saves_choice_continue_always">Always</string>
     <string name="saves_choice_continue_always_detail">Goes on from the auto save state.</string>
+    <string name="saves_row_continue_from">Continue from</string>
+    <string name="saves_continue_from_help">Which state Continue on Play goes on from when it is Always.</string>
+    <string name="saves_choice_from_auto">Auto save state</string>
+    <string name="saves_choice_from_auto_detail">Goes on from the auto save state made on exit.</string>
+    <string name="saves_choice_from_manual">Manual state</string>
+    <string name="saves_choice_from_manual_detail">Skips the auto save state; goes on from your last manual save state.</string>
 
     <!-- Settings › Saves › Back up saves (BackupWhen). -->
     <string name="saves_choice_backups_on_start">On start</string>

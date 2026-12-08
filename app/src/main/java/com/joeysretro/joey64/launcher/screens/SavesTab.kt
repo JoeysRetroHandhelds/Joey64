@@ -54,6 +54,7 @@ import com.joeysretro.joey64.saves.BackupChoice
 import com.joeysretro.joey64.saves.BackupInfo
 import com.joeysretro.joey64.saves.BackupPart
 import com.joeysretro.joey64.saves.BackupWhen
+import com.joeysretro.joey64.saves.ContinueFrom
 import com.joeysretro.joey64.saves.ContinueOnPlay
 import com.joeysretro.joey64.saves.SavesOptions
 import com.joeysretro.joey64.saves.SavesStore
@@ -150,6 +151,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(label(it), detail(it), it == cur) }) { i -> set(all[i]) }
     val info = when (focused) {
         "cont" -> pick(ContinueOnPlay.entries, o.continueOnPlay, { words.get(it.label) }, { words.get(it.detail) }) { set(o.copy(continueOnPlay = it)) }
+        "cfrom" -> pick(ContinueFrom.entries, o.continueFrom, { words.get(it.label) }, { words.get(it.detail) }) { set(o.copy(continueFrom = it)) }
         "keep" -> pick(SavesOptions.QUIT_SAVES, o.quitSaves, { "$it" }, { if (it == 1) words.get(R.string.saves_keep_one_detail) else null }) { set(o.copy(quitSaves = it)) }
         "rec" -> pick(SavesOptions.RECOVERY_MINUTES, o.recoveryMinutes, { recoveryLabel(words, it) }, { null }) { set(o.copy(recoveryMinutes = it)) }
         "bk" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
@@ -170,6 +172,9 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             SectionLabel(stringResource(R.string.saves_section_quit))
             row("quit", stringResource(R.string.saves_row_auto_state), if (o.saveOnQuit) stringResource(R.string.common_on) else stringResource(R.string.common_off)) { set(o.copy(saveOnQuit = !o.saveOnQuit)) }
             row("cont", stringResource(R.string.saves_row_continue), more(words.get(o.continueOnPlay.label))) { if (!panel.enter()) popup = "cont" }
+            // Only with Always (approved mockup mock_continuefrom_a.png).
+            if (o.continueOnPlay == ContinueOnPlay.Always)
+                row("cfrom", stringResource(R.string.saves_row_continue_from), more(words.get(o.continueFrom.label))) { if (!panel.enter()) popup = "cfrom" }
             row("keep", stringResource(R.string.saves_row_keep), more("${o.quitSaves}")) { if (!panel.enter()) popup = "keep" }
             SectionLabel(stringResource(R.string.saves_section_backups))
             row("bk", stringResource(R.string.saves_row_back_up_saves), more(words.get(o.backups.label))) { popup = "bk" }
@@ -188,6 +193,8 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     when (popup) {
         "cont" -> ChoiceList(stringResource(R.string.saves_row_continue), ContinueOnPlay.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.continueOnPlay) }, close,
             sub = stringResource(R.string.saves_continue_popup_note)) { set(o.copy(continueOnPlay = ContinueOnPlay.entries[it])); popup = null }
+        "cfrom" -> ChoiceList(stringResource(R.string.saves_row_continue_from), ContinueFrom.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.continueFrom) }, close) {
+            set(o.copy(continueFrom = ContinueFrom.entries[it])); popup = null }
         "keep" -> ChoiceList(stringResource(R.string.saves_row_keep), SavesOptions.QUIT_SAVES.map { Triple("$it", if (it == 1) words.get(R.string.saves_keep_one_detail) else null, it == o.quitSaves) }, close,
             sub = stringResource(R.string.saves_keep_popup_note)) { set(o.copy(quitSaves = SavesOptions.QUIT_SAVES[it])); popup = null }
         // Copies to keep's B or pick comes back to its row ("bkback", A8 2026-11-12; it landed on On start).
@@ -255,6 +262,7 @@ private fun moveNote(words: Words, o: DataFolderMove.Outcome): String? = when (o
 private fun describe(words: Words, row: String, o: SavesOptions): Pair<String, String> = when (row) {
     "quit" -> words.get(R.string.saves_row_auto_state) to words.get(if (o.saveOnQuit) R.string.saves_auto_state_on_help else R.string.saves_auto_state_off_help)
     "cont" -> words.get(R.string.saves_row_continue) to words.get(R.string.saves_continue_help)
+    "cfrom" -> words.get(R.string.saves_row_continue_from) to words.get(R.string.saves_continue_from_help)
     "keep" -> words.get(R.string.saves_row_keep) to words.get(R.string.saves_keep_help)
     "bk" -> words.get(R.string.saves_row_back_up_saves) to words.get(R.string.saves_back_up_saves_help, o.backupsKeep)
     "backup" -> words.get(R.string.saves_row_back_up_joey64) to words.get(R.string.saves_back_up_joey64_help)

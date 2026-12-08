@@ -2423,7 +2423,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         pickingStart = true
         gameIo.execute {
-            val how = com.joeysretro.joey64.saves.SavesStore(this).read().continueOnPlay
+            val opts = com.joeysretro.joey64.saves.SavesStore(this).read()
+            val how = opts.continueOnPlay
             val name = earlySaveName()?.takeIf { it.isNotEmpty() }
             val states = if (how == com.joeysretro.joey64.saves.ContinueOnPlay.Never || name == null) emptyList()
                 else try { com.joeysretro.joey64.launcher.carryOnStates(GameStates(this, name).slotFiles()) }
@@ -2433,8 +2434,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 when {
                     states.isEmpty() -> JLog.i(TAG, "Continue on Play (${how.name}), start from another app: no state, the game starts fresh")
                     how == com.joeysretro.joey64.saves.ContinueOnPlay.Always -> {
-                        outsideLoad = if (states.any { it.slot == StateSlots.AUTO }) STATE_AUTO else null
-                        JLog.i(TAG, "Continue on Play (Always), start from another app: ${outsideLoad ?: "no auto save state, fresh"}")
+                        outsideLoad = when (val slot = com.joeysretro.joey64.launcher.alwaysSlot(states, opts.continueFrom)) {
+                            null -> null
+                            StateSlots.AUTO -> STATE_AUTO
+                            else -> STATE_SLOT + slot
+                        }
+                        JLog.i(TAG, "Continue on Play (Always, from ${opts.continueFrom.name}), start from another app: ${outsideLoad ?: "no state, fresh"}")
                     }
                     else -> {
                         JLog.i(TAG, "Continue on Play (Ask), start from another app: Pick where to start, ${states.size} states")
