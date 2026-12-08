@@ -116,8 +116,8 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
 ### Video
 - Renderers: parallel-RDP (Vulkan, accurate) and GLideN64 (OpenGL ES), chosen per device and per game, or by
   hand.
-- GPU driver: Auto, any of the bundled drivers, or on Adreno a Vulkan driver you add yourself (a driver .zip with
-  its meta.json, as other emulators use).
+- GPU driver: Auto, any of the bundled drivers, or a Vulkan driver you add yourself, on Adreno or Mali (a driver
+  .zip with its meta.json, as other emulators use; not in the Google Play build).
 - Resolution: native by default, upscaling up to 4x or 8x where the GPU allows it. On devices where the higher
   sizes run slow, the setting says so.
 - Texture packs (on parallel-RDP): GLideN64 .hts and .htc packs and PNG packs, from a folder or a pack file, also
@@ -180,15 +180,18 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
 - Global or one game: Video, Emulation, Audio and Controls settings are set for every game (Global), then
   changed for a single game, which keeps only what you changed. Game settings shows and resets what a game has of its own, and copies it to another game.
 - Search with Y: type a few letters and jump straight to the row, in Settings, a game's settings and Controls.
-- Data folder: saves, states, screenshots, the cheats you turned on, save backups, BIOS files and a copy of your
-  settings, in Joey64's own storage or any folder you pick, moved over for you. Box art and texture packs stay in
-  Joey64's own storage.
+- Languages: English, Simplified Chinese and Traditional Chinese (translations by zjz1012), in Settings ›
+  Appearance › Language or Android's per-app language setting.
+- Data folder: saves, states, screenshots, the cheats you turned on, save backups, BIOS files, box art, texture
+  packs, the GPU drivers you added and a copy of your settings, in Joey64's own storage or any folder you pick,
+  moved over for you. A new install that picks the same folder brings your settings, library lists and covers back.
 - Save backups on every start or daily, and a full Joey64 backup (everything, saves only or settings only) to a
   .zip you can restore.
 - First run: ROM folder, where saves go, import from RetroArch or M64Plus FZ, RetroAchievements sign-in.
-- Updates: the app checks this repo's releases and installs a new version when you say so.
+- Updates: the app checks this repo's releases and installs a new version when you say so (the Google Play build
+  updates through Play).
 - Optional, off unless you turn it on: anonymous reports (sessions per GPU and driver, crashes, missing covers),
-  and an occasional request to send a save state for a game we're working on. Settings › About › Share logs
+  shown under a Report ID you can copy to ask for your reports to be deleted, and an occasional request to send a save state for a game we're working on. Settings › About › Share logs
   makes a zip of recent session logs to send with a bug report.
 
 ## Devices
