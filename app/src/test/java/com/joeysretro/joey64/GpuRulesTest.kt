@@ -181,6 +181,11 @@ class GpuRulesTest {
         assertEquals(610, GpuRules.family(adreno, "PurpleVK-public Adreno 610 (git-62ac221a33)", null).model)
         assertEquals(830, GpuRules.family(adreno, "Adreno 830v1", null).model)
         assertEquals(613, GpuRules.family(adreno, "PurpleVK-public Adreno 610 (git-62ac221a33)", "Adreno613v1").model)
+        // Turnip's names for the A635 family (report 1361: 642L) have no number: 635, in the 600-649 rules
+        for (n in listOf("Adreno 7c+ Gen 3", "Turnip Adreno 7c+ Gen 3 Lite", "Adreno 8c Gen 3"))
+            assertEquals(635, GpuRules.family(adreno, n, null).model)
+        assertEquals(642, GpuRules.family(adreno, "Adreno 7c+ Gen 3", "Adreno642Lv1").model)
+        assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno 7c+ Gen 3", null)).value)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 530", null)).value)
         val other = GpuRules.family(0x1010, "PowerVR B-Series BXM-8-256", null)
         assertEquals(GpuRules.Vendor.OTHER, other.vendor)

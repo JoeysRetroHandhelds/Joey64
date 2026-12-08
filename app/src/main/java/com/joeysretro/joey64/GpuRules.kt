@@ -51,6 +51,10 @@ object GpuRules {
             Regex("""Adreno (\d{3})""").find(vkName)?.let { return Family(Vendor.ADRENO, it.groupValues[1].toInt(), vkName, "Vulkan name") }
             Regex("""Adreno \(TM\) (\w+)""").find(vkName)?.groupValues?.get(1)?.let { MARKETING[it] }
                 ?.let { return Family(Vendor.ADRENO, it, vkName, "marketing name") }
+            // Turnip names the A635 family (642L, 643, 7c+ Gen 3, 8c Gen 3: Mesa freedreno_devices.py) "Adreno 7c+ Gen 3" or
+            // "Adreno 8c Gen 3" with no model number (report 1361, Galaxy A52s SM7325, 2026-12-08: the system driver's 642L
+            // had picked the 600-649 rule). After kgsl, so a readable gpu_model still wins.
+            if (Regex("""Adreno [78]c\+? Gen 3""").containsMatchIn(vkName)) return Family(Vendor.ADRENO, 635, vkName, "Mesa name")
             return Family(Vendor.ADRENO, 0, vkName)
         }
         if (vendorId == 0x13B5 || "Mali" in vkName)
