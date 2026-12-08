@@ -253,6 +253,18 @@ object TexPacks {
      * 128 MB and grows it in 128 MB steps only when what was drawn in the last 10 s doesn't fit. 12 GB devices
      * (they report ~11.2 GB) get 1 GB where the GPU allows a 16384-wide image, else the core keeps 512.
      */
+    /**
+     * The core's warm-up list for [pack] played as [romName] (N64_RDP_TEXPACK_WARM; Joey 2026-12-08: texture packs warm up
+     * the way the pipeline lists do): the replacements this device's plays asked for, loaded before the first frame of the
+     * next play. One file per game and pack in app storage (`files/video/texpacks/warm/`); a pack whose file or size
+     * changed gets a new list.
+     */
+    fun warmFile(filesDir: File, pack: TexPack, romName: String): File {
+        val d = java.security.MessageDigest.getInstance("SHA-1")
+            .digest("${pack.id}|${pack.size}|$romName".toByteArray()).joinToString("") { "%02x".format(it) }.take(20)
+        return File(File(filesDir, "video/texpacks/warm").apply { mkdirs() }, "$d.bin")
+    }
+
     fun bufferMb(totalMemMb: Long): Int = when {
         totalMemMb >= 10_500 -> 1024
         totalMemMb >= 7000 -> 512

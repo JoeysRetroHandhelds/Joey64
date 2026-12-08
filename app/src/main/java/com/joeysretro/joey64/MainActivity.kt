@@ -1421,6 +1421,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val p = when (ready) {
             is com.joeysretro.joey64.video.TexPackStore.Ready -> {
                 android.system.Os.setenv("N64_RDP_TEXPACK", ready.dir.path, true)
+                // The pack's warm-up list for this game (the core keeps it and loads its first replacements before the
+                // first frame); --es env N64_RDP_TEXPACK_WARM wins.
+                if (devString("env")?.contains("N64_RDP_TEXPACK_WARM=") != true)
+                    android.system.Os.setenv("N64_RDP_TEXPACK_WARM", com.joeysretro.joey64.video.TexPacks.warmFile(filesDir, pick, name).path, true)
                 if (devString("env")?.contains("N64_RDP_TEXPACK_MB=") != true) {
                     val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
                     val mem = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem shr 20
@@ -2641,6 +2645,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // set here. The env lives on in the process, so it's cleared for every other start; --es env N64_RDP_TEXPACK wins.
         if (devString("env")?.contains("N64_RDP_TEXPACK=") != true) {
             android.system.Os.unsetenv("N64_RDP_TEXPACK")
+            if (devString("env")?.contains("N64_RDP_TEXPACK_WARM=") != true) android.system.Os.unsetenv("N64_RDP_TEXPACK_WARM")
             if (parallel) setUpTexPack(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom)
         }
         trial?.begin()
