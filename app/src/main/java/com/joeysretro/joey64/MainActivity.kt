@@ -2389,8 +2389,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * sent (Cocoon, ES-DE, Daijisho...), not through Joey64's own [GAME_START]. The state is always this game's own,
      * picked here, never one the other app names (its launcher extras are still dropped).
      */
-    private val outsideStart: Boolean get() = intent?.component?.className != GAME_START && intent?.data != null &&
-        intent?.getStringExtra(EXTRA_LOAD_STATE) == null
+    private val outsideStart: Boolean get() = intent?.getStringExtra(EXTRA_LOAD_STATE) == null &&
+        ((intent?.component?.className != GAME_START && intent?.data != null) ||
+            // switchGame's relaunch of a start from another app (a player report 2026-12-08, ES-DE: once a game had run
+            // in this process, the next ES-DE start came back through GAME_START and Continue on Play was skipped).
+            (intent?.component?.className == GAME_START && intent?.getBooleanExtra(EXTRA_OUTSIDE_START, false) == true))
     /** The state Continue on Play (or its Ask popup) picked for an [outsideStart]: STATE_AUTO, "slot:<n>" or null (fresh). */
     private var outsideLoad: String? = null
     /** "Play will always ..." after Y on the outside start's popup, shown as the game opens (as the launcher's EXTRA_PLAY_NOTE). */
@@ -3954,6 +3957,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // library's Play after Quit to library): the task keeps the library under the new game screen, so its Quit to
         // library goes back there (2026-11-07: CLEAR_TASK here sent every second game's quit to the home screen).
         val clearTask = owner != null
+        // A start from another app stays one through the relaunch, so Continue on Play is looked at there.
+        val fromOutside = outsideStart
         // The game before is closed on purpose: nothing to recover for it (only its own; another game's stays, F3).
         val closing = owner?.states?.saveName
         // The process is ended for the new game before the old screen's onDestroy runs: a start that hadn't shown a
@@ -3992,6 +3997,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     }
                     putExtra(EXTRA_ROM_PATH, rom)
                     putExtra(EXTRA_SAVE_NAME, saveName)
+                    if (fromOutside) putExtra(EXTRA_OUTSIDE_START, true) else removeExtra(EXTRA_OUTSIDE_START)
                     md5?.let { putExtra(EXTRA_KNOWN_MD5, it) } ?: removeExtra(EXTRA_KNOWN_MD5)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     if (clearTask) addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -5211,6 +5217,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         /** switchGame -> the next process: the ROM already unpacked, and its save name. */
         const val EXTRA_ROM_PATH = "com.joeysretro.joey64.ROM_PATH"
         const val EXTRA_SAVE_NAME = "com.joeysretro.joey64.SAVE_NAME"
+        /** switchGame -> the next process: this game was sent by another app, so Continue on Play applies ([outsideStart]). */
+        const val EXTRA_OUTSIDE_START = "com.joeysretro.joey64.OUTSIDE_START"
         /** The launcher: load this state once the game is up, [STATE_AUTO] (Continue) or [STATE_RECOVERY] (after a crash). */
         const val EXTRA_LOAD_STATE = "com.joeysretro.joey64.LOAD_STATE"
         /** The launcher: [EXTRA_LOAD_STATE] is a state the user chose to play in Casual with Hardcore wanted ("Play from this state?"). */
@@ -5259,7 +5267,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         /** Extras only Joey64's own starts may carry ([fromJoey64]); a start from another app has them dropped. */
         private val LAUNCHER_EXTRAS = listOf(EXTRA_ROM_PATH, EXTRA_SAVE_NAME, EXTRA_LOAD_STATE, EXTRA_SOURCE_URI, EXTRA_SOURCE_NAME,
             EXTRA_TITLE, EXTRA_MD5, EXTRA_GAME_CODE, EXTRA_KNOWN_MD5, EXTRA_DD_CART, EXTRA_NETPLAY_HOST, EXTRA_NETPLAY_JOIN, EXTRA_NETPLAY_NAME,
-            EXTRA_NETPLAY_KEYS, EXTRA_NETPLAY_KEY, EXTRA_PLAY_NOTE, EXTRA_CASUAL_STATE, EXTRA_WAS_HARDCORE, EXTRA_HARDCORE_PLAY,
+            EXTRA_NETPLAY_KEYS, EXTRA_NETPLAY_KEY, EXTRA_PLAY_NOTE, EXTRA_CASUAL_STATE, EXTRA_WAS_HARDCORE, EXTRA_HARDCORE_PLAY, EXTRA_OUTSIDE_START,
             com.joeysretro.joey64.launcher.library.GameLauncher.EXTRA_IS_DISK, com.joeysretro.joey64.launcher.library.GameLauncher.EXTRA_NEEDS_CART)
         const val STATE_AUTO = "auto"
         /** Play's popup set Continue on Play (Y, Always do this; approved E4 2026-11-11): the line shown as the game opens. */
