@@ -88,7 +88,14 @@ object DataFolderMove {
                 com.joeysretro.joey64.states.GameStates.commitAllNow(context)
                 DataMover.settleSaves(from.space, target.space, DataMover.move(from.space, target.space, DataFolders.KINDS), fromIsWorkingCopy = from.isInternal)
             }
-            DataFolderRules.hideFromGallery(target.space, DataFolders.KINDS)
+            // Covers (boxart/, CoverMirror) go along from one picked folder to another; the old folder kept them before.
+            // Not out of Joey64's own storage (files/boxart is where the library shows them from: the next box-art run
+            // copies them in) and not into it (it has its own).
+            val art = if (res == null || from.isInternal || target.isInternal) null
+                else DataMover.move(from.space, target.space, listOf(DataKind.BoxArt)).also {
+                    JLog.i(TAG, "data folder: covers moved ${it.moved}, already there ${it.alreadyThere}, left ${it.conflicts.size}, failed ${it.failed.size}")
+                }
+            DataFolderRules.hideFromGallery(target.space, if (art != null) DataFolders.KINDS + DataKind.BoxArt else DataFolders.KINDS)
             DataFolders.set(context, tree)
             SettingsStore(context).setDataFolder(tree)
             // The settings' copy follows (Joey 2026-11-07: "Move settings too").
@@ -98,7 +105,8 @@ object DataFolderMove {
             // A folder that couldn't be read keeps its permission: its files are still there.
             // One with files left in it (a clash, or one that failed to copy) keeps it too, so they can still be reached
             // and moved again (code audit 4, B-M2).
-            val leftBehind = res != null && (res.conflicts.isNotEmpty() || res.failed.isNotEmpty())
+            val leftBehind = res != null && (res.conflicts.isNotEmpty() || res.failed.isNotEmpty()) ||
+                art != null && (art.conflicts.isNotEmpty() || art.failed.isNotEmpty())
             if (oldReadable && old != null && old != tree && !leftBehind) RomFolders.releaseIfUnused(context, old)
             else if (leftBehind) JLog.i(TAG, "data folder: the old folder keeps its permission, files were left there")
             if (res == null) {
