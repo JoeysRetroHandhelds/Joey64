@@ -216,9 +216,11 @@
     <string name="collection_name">昵称</string>
     <string name="collection_name_taken">已存在名为 %1$s 的合集。</string>
     <string name="appearance_section_theme">主题</string>
+    <string name="appearance_section_language">语言</string>
     <string name="appearance_section_during_play">游戏中</string>
     <string name="appearance_row_theme">主题</string>
     <string name="appearance_row_popups">弹窗</string>
+    <string name="appearance_row_language">语言</string>
     <string name="video_section_picture">画面</string>
     <string name="video_section_look">视觉效果</string>
     <string name="video_section_advanced">高级</string>
@@ -400,6 +402,7 @@
     </plurals>
     <string name="appearance_theme_text">跟随系统会使用 Android 的深色模式设置。</string>
     <string name="appearance_popups_text">设置游戏中成就、排行榜和金手指弹窗的外观。跟随主题会使用应用的主题设置。</string>
+    <string name="appearance_language_text">跟随系统会使用设备的语言。尚未翻译的文案将显示为英文。欢迎玩家参与贡献翻译，详情见 CONTRIBUTING。</string>
     <string name="settings_search_title">搜索设置</string>
     <string name="settings_search_field">设置名称</string>
     <string name="settings_search_no_match">没有匹配的设置</string>
@@ -944,6 +947,13 @@
     <string name="emulation_thermal_help">设备发热时降低快进速度。</string>
     <string name="emulation_run_ahead_help">在后台预先运行游戏帧，让按键反馈更早出现在屏幕上。预运行的帧数越多，对设备性能的要求越高。超过游戏本身的延迟可能导致画面跳动。联机房间中关闭。</string>
     <string name="emulation_frame_skip_help">游戏无法全速运行时跳过部分画面的绘制，以保持游戏和声音的速度。画面会变得不那么流畅。</string>
+    <string name="emulation_row_vi_refresh">VI 刷新率</string>
+    <string name="emulation_auto_in_hardcore">硬核模式下为自动</string>
+    <string name="emulation_vi_refresh_help">设置 N64 绘制每行画面的耗时。大多数游戏选择“自动”即可；设为 1500 可修复部分 PAL 游戏过场音画不同步的问题（《完美黑暗》《任天堂明星大乱斗》《雷曼 2》《大金刚 64》）。硬核模式下始终使用“自动”。</string>
+    <string name="emu_choice_vi_auto_detail">使用核心默认时序</string>
+    <string name="emu_choice_vi_1500_detail">修复部分 PAL 游戏过场音画不同步</string>
+    <string name="emu_choice_vi_2200_detail">降低刷新速度；适用于运行过快的游戏</string>
+    <string name="ingame_restart_row_vi_refresh">VI 刷新率</string>
     <string name="emulation_applies_next_start">下次启动游戏时生效。</string>
     <string name="emulation_help_and_applies">%1$s %2$s</string>
     <string name="audio_changed_for_game">此游戏使用自定义设置。全局值为 %1$s。</string>
@@ -2393,6 +2403,7 @@
     <string name="appearance_choice_popups_match_theme">跟随主题</string>
     <string name="appearance_choice_popups_dark">深色</string>
     <string name="appearance_choice_popups_light">浅色</string>
+    <string name="appearance_choice_language_system">跟随系统</string>
     <string name="ra_choice_spot_top_left">左上</string>
     <string name="ra_choice_spot_top_middle">上方居中</string>
     <string name="ra_choice_spot_top_right">右上</string>
