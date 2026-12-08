@@ -331,4 +331,25 @@ class ReportsTest {
         // sending a nameless record again changes nothing
         assertEquals(sent.getString("names"), ReportJson.libraryEvent(JSONObject(r.toString()))!!.getString("names"))
     }
+    /** How the scan went (Joey 2026-12-07, a Retroid Pocket 2S's scan that ran out of memory and never finished). */
+    @Test fun libraryScanTimeAsSent() {
+        val oom = java.util.concurrent.ExecutionException(OutOfMemoryError("Failed to allocate a 33554448 byte allocation with 725440 free bytes"))
+        val why = LibraryRecords.errorText(oom)
+        assertEquals("OutOfMemoryError: Failed to allocate a 33554448 byte allocation with 725440 free bytes", why)
+        val r = LibraryRecords.partial(1, 0, 1356, 40, 0, 0, LibraryRecords.ScanTime("failed", 40, 41, 1356, 61_000, 1356, why))
+        val sent = ReportJson.libraryEvent(JSONObject(r.toString()))!!
+        assertEquals("failed", sent.getString("outcome"))
+        assertEquals(41, sent.getInt("done")); assertEquals(1356, sent.getInt("total")); assertEquals(61_000L, sent.getLong("readMs"))
+        assertEquals(1356, sent.getInt("sevenZ")); assertTrue(sent.getLong("heapMb") > 0); assertEquals(why, sent.getString("error"))
+        // no names or paths in an error
+        val io = java.io.IOException("can't open \"Zelda (USA).7z\" at content://com.android.externalstorage.documents/tree/x and /storage/emulated/0/ROMs")
+        val clean = LibraryRecords.errorText(RuntimeException(io))
+        assertEquals("IOException: can't open <name> at <path> and <path>", clean)
+        // an outcome the server doesn't know isn't sent
+        assertFalse(ReportJson.libraryEvent(JSONObject(r.toString()).put("outcome", "stuck"))!!.has("outcome"))
+        // a finished scan that read nothing sends no time, so a quiet scan's record stays the same and isn't sent again
+        val result = com.joeysretro.joey64.launcher.library.LibraryScanner.Result(folders = 1, foldersSkipped = 0, files = 3, read = 0,
+            notRoms = 0, unchanged = 3, gone = 0, threads = 6, failed = 0, games = 2, listMillis = 1, readMillis = 1)
+        assertFalse(ReportJson.libraryEvent(LibraryRecords.record(result, emptyList(), emptyList(), emptyList(), emptyList()))!!.has("outcome"))
+    }
 }

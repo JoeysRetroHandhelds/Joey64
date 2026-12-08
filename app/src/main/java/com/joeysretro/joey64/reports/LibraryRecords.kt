@@ -24,13 +24,54 @@ object LibraryRecords {
     fun file(ctx: Context) = File(ReportFiles.dir(ctx), "library.json")
     private fun sentFile(ctx: Context) = File(ReportFiles.dir(ctx), "library-sent.txt")
 
-    fun record(r: LibraryScanner.Result, otherFiles: List<String>, otherDirs: List<String>, notRoms: List<String>, failed: List<String>): JSONObject =
+    fun record(r: LibraryScanner.Result, otherFiles: List<String>, otherDirs: List<String>, notRoms: List<String>, failed: List<String>,
+               time: ScanTime? = null): JSONObject =
         JSONObject().apply {
             put("type", "library")
             put("folders", r.folders); put("foldersSkipped", r.foldersSkipped); put("files", r.files); put("games", r.games)
             put("notRoms", notRoms.size); put("failed", failed.size); put("otherFiles", otherFiles.size)
             put("names", nameless(otherFiles, notRoms, failed))
+            time?.let { putTime(it) }
         }
+
+    /**
+     * How the scan went (Joey 2026-12-07: "Our reports should also catch something like this", after a Retroid Pocket 2S's
+     * scan ran out of memory on 7z files and began again at every resume, and no report said so: a record was kept only
+     * when a scan finished). [outcome] "done", "failed" (with [error]) or "running" (still reading after 2 minutes);
+     * [done] of [total] files to read, [read] of them read as games, [readMs] spent reading, [sevenZ] 7z files found.
+     * Server: migrations/0015.
+     */
+    data class ScanTime(val outcome: String, val read: Int, val done: Int, val total: Int, val readMs: Long, val sevenZ: Int,
+                        val error: String? = null)
+
+    /** A record for a scan that hasn't finished: its counts so far, no names. */
+    fun partial(folders: Int, foldersSkipped: Int, files: Int, games: Int, notRoms: Int, failed: Int, time: ScanTime): JSONObject =
+        JSONObject().apply {
+            put("type", "library")
+            put("folders", folders); put("foldersSkipped", foldersSkipped); put("files", files); put("games", games)
+            put("notRoms", notRoms); put("failed", failed)
+            put("names", nameless(emptyList(), emptyList(), emptyList()))
+            putTime(time)
+        }
+
+    private fun JSONObject.putTime(t: ScanTime) {
+        put("outcome", t.outcome); put("read", t.read); put("done", t.done); put("total", t.total); put("readMs", t.readMs)
+        put("sevenZ", t.sevenZ); put("heapMb", Runtime.getRuntime().maxMemory() shr 20)
+        t.error?.let { put("error", it) }
+    }
+
+    /**
+     * A failed scan's error without names: the class and message of the innermost cause (an ExecutionException wraps the
+     * worker's), with anything quoted, any content:// or file path, cut out.
+     */
+    fun errorText(e: Throwable): String {
+        var c = e
+        while (c.cause != null && c.cause !== c) c = c.cause!!
+        val msg = (c.message ?: "").replace(PATHS, "<path>").replace(QUOTED, "<name>")
+        return ReportJson.clean(c.javaClass.simpleName + if (msg.isEmpty()) "" else ": $msg", 200) ?: c.javaClass.simpleName
+    }
+    private val PATHS = Regex("(content|file)://\\S+|/(storage|sdcard|data|mnt)/\\S+")
+    private val QUOTED = Regex("\"[^\"]*\"|'[^']*'")
 
     /**
      * What's left out, without names (Joey 2026-12-01, "Stop sending names", release audit: the names weren't on What's

@@ -161,7 +161,16 @@ CREATE TABLE IF NOT EXISTS library_scans (
   not_roms        INTEGER,  -- files read that aren't N64 ROMs
   failed          INTEGER,  -- files that couldn't be read
   other_files     INTEGER,  -- files without a ROM name, left out
-  names           TEXT      -- JSON: {"other": [...], "dirs": [...], "notRom": [...], "failed": [...]}, 30 names each at most
+  names           TEXT,     -- JSON: {"other": [...], "dirs": [...], "notRom": [...], "failed": [...]}, 30 names each at most
+  -- How the scan went (migrations/0015-library-scan-time.sql); null from apps before it
+  outcome         TEXT,     -- done, failed, running
+  read_files      INTEGER,  -- files read whole this scan
+  done_files      INTEGER,  -- of the files to read, how many were done
+  total_files     INTEGER,  -- files this scan had to read
+  read_ms         INTEGER,  -- time spent reading so far
+  seven_z         INTEGER,  -- 7z files among the files with ROM names
+  heap_mb         INTEGER,  -- the launcher's Java heap limit
+  error           TEXT      -- a failed scan's error, no names
 );
 
 -- A game that didn't start (migrations/0011-start-failures.sql): ID, header, why, the try's log excerpt.

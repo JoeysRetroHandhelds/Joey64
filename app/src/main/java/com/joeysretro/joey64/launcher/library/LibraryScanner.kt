@@ -108,6 +108,26 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         // Several files at a time: each is inflated and hashed whole, one core's work, and the
         // picked-folder reads wait on storage (Thor, 82 zips one at a time: 32 s, six at a time: 8.8 s).
         val threads = readThreads()
+        val sevenZ = found.count { ArchiveReader.is7z(it.name) }
+        // For reports (Joey 2026-12-07): a scan still reading after 2 minutes keeps a "running" record every minute, and
+        // one that fails a "failed" record, so a scan that never ends shows in the reports (Retroid Pocket 2S).
+        val reporting = com.joeysretro.joey64.reports.ReportPrefs.on(context)
+        var lastKept = 0L
+        fun scanRecord(outcome: String, error: String? = null) = com.joeysretro.joey64.reports.LibraryRecords.partial(
+            treeUris.size, skipped, found.size, db.gameCount(), notRoms.get(), failed.get(),
+            com.joeysretro.joey64.reports.LibraryRecords.ScanTime(outcome, read.get(), done.get(), toRead.size,
+                SystemClock.elapsedRealtime() - t1, sevenZ, error))
+        fun step(n: Int) {
+            onProgress(n, toRead.size)
+            if (!reporting) return
+            val at = SystemClock.elapsedRealtime()
+            if (at - t1 < RUNNING_AFTER_MS || at - lastKept < RUNNING_EVERY_MS) return
+            synchronized(this@LibraryScanner) {
+                if (at - lastKept < RUNNING_EVERY_MS) return
+                lastKept = at
+            }
+            com.joeysretro.joey64.reports.LibraryRecords.keep(context, scanRecord("running"))
+        }
         JLog.i(TAG, "reading $threads files at a time, 7z ${NativeSevenZ.permits} at a time natively, ${SevenZGate.permits} through Java (heap ${Runtime.getRuntime().maxMemory() shr 20} MB)")
         val job = coroutineContext[Job]
         val pool = Executors.newFixedThreadPool(threads)
@@ -116,7 +136,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 pool.submit {
                     if (job?.isActive == false) return@submit   // cancelled: the rest wait for the next scan
                     if (i >= firstRecheck) {
-                        if (!mayHaveMissed(f)) { onProgress(done.incrementAndGet(), toRead.size); return@submit }
+                        if (!mayHaveMissed(f)) { step(done.incrementAndGet()); return@submit }
                         rechecked.incrementAndGet()
                     }
                     val info = try {
@@ -130,14 +150,20 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                         // don't read it whole and count it failed again; a changed file is read again (0.2.13 audit M6).
                         // Other errors (a card pulled, a grant gone) leave it to be tried again.
                         if (e is ArchiveReader.ZipUnreadable) synchronized(db) { db.saveRead(f, null, ScanPlanner.titleOf(f.name), now) }
-                        onProgress(done.incrementAndGet(), toRead.size)
+                        step(done.incrementAndGet())
                         return@submit
                     }
                     synchronized(db) { db.saveRead(f, info, ScanPlanner.titleOf(f.name), now) }
                     if (info == null) notRoms.incrementAndGet() else read.incrementAndGet()
-                    onProgress(done.incrementAndGet(), toRead.size)
+                    step(done.incrementAndGet())
                 }
             }.forEach { it.get() }
+        } catch (e: Throwable) {
+            if (e !is kotlinx.coroutines.CancellationException && reporting) {
+                val why = com.joeysretro.joey64.reports.LibraryRecords.errorText(e)
+                try { com.joeysretro.joey64.reports.LibraryRecords.keep(context, scanRecord("failed", why)) } catch (k: Exception) { JLog.w(TAG, "reports: $k") }
+            }
+            throw e
         } finally {
             pool.shutdown()
         }
@@ -171,7 +197,9 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             // Send reports off nothing is kept, so the not-ROM files aren't opened for it either (0.2.11 audit low).
             if (it.foldersSkipped < it.folders && com.joeysretro.joey64.reports.ReportPrefs.on(context))
                 com.joeysretro.joey64.reports.LibraryRecords.keep(context,
-                com.joeysretro.joey64.reports.LibraryRecords.record(it, skips.files, skips.dirs, notRomsTagged(), failedNames.toList()))
+                com.joeysretro.joey64.reports.LibraryRecords.record(it, skips.files, skips.dirs, notRomsTagged(), failedNames.toList(),
+                    // Only a scan that read files: a quiet one's time changes every scan, and the record would be sent again every day
+                    if (toRead.isEmpty()) null else com.joeysretro.joey64.reports.LibraryRecords.ScanTime("done", it.read, toRead.size, toRead.size, it.readMillis, sevenZ)))
         }
     }
 
@@ -270,6 +298,9 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         const val TAG = "Joey64Library"
         /** Files read at once on a first read. Thor, 82 zips: 1 = 32.0 s, 2 = 18.5, 4 = 11.2, 6 = 8.8, 8 = 8.6. */
         const val READ_THREADS = 6
+        /** A scan still reading this long keeps a "running" record for reports, again every [RUNNING_EVERY_MS]. */
+        const val RUNNING_AFTER_MS = 120_000L
+        const val RUNNING_EVERY_MS = 60_000L
         const val SCAN_PREFS = "library_scan"
         /** Set once a whole scan has read again the zips older scans kept as not ROMs (ScanPlanner.plan rereadNotRomZips). */
         const val ZIP_REREAD_KEY = "zips_reread_20261205"

@@ -462,8 +462,17 @@ object ReportJson {
             for (k in LIBRARY_COUNTS) stored.optLong(k, -1).takeIf { it >= 0 }?.let { put(k, it.coerceAtMost(1_000_000)) }
             // Never names (Joey 2026-12-01): a record kept before then is made nameless here.
             stored.optJSONObject("names")?.let { LibraryRecords.nameless(it).toString() }?.takeIf { it.length <= 8000 }?.let { put("names", it) }
+            // How the scan went (2026-12-07, migrations/0015); older Workers ignore these
+            stored.optString("outcome").takeIf { it in LIBRARY_OUTCOMES }?.let { put("outcome", it) }
+            for ((k, max) in LIBRARY_SCAN) stored.optLong(k, -1).takeIf { it >= 0 }?.let { put(k, it.coerceAtMost(max)) }
+            clean(stored.optString("error").takeIf { stored.has("error") }, 200)?.let { put("error", it) }
         }
     }
+
+    val LIBRARY_OUTCOMES = setOf("done", "failed", "running")
+    /** How the scan went: the app's name and the most the server takes (validate.js LIBRARY_SCAN). */
+    val LIBRARY_SCAN = listOf("read" to 1_000_000L, "done" to 1_000_000L, "total" to 1_000_000L, "readMs" to 1_000_000_000L,
+        "sevenZ" to 1_000_000L, "heapMb" to 1_000_000L)
 
     /** A kept failed start ([StartFailRecords]) as the server takes it, with its header and its try's packed log excerpt. */
     fun startFailEvent(stored: JSONObject, header: String?, log: String?): JSONObject? {
