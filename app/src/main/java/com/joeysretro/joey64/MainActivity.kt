@@ -2585,6 +2585,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Settings › Emulation: Overclock, CPU core, Expansion Pak (never Off for a game that needs it). --es opts wins.
         val code = romGameCode(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom)
         gameCode = com.joeysretro.joey64.video.GameCrop.keyOf(code, gameMd5) // header code, or the MD5 key of a game with none
+        // Trim the game's border: one border for the whole play, the measured one when we have it (GameTrim).
+        val trim = com.joeysretro.joey64.video.GameTrim.of(this, code)
+        NativeBridge.setTrimFixed(trim?.get(0) ?: 0, trim?.get(1) ?: 0, trim?.get(2) ?: 0, trim?.get(3) ?: 0, trim != null)
         askMicForVoice(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom)
         com.joeysretro.joey64.video.GameCrop.edges(gameCode, video)?.let { JLog.i(TAG, "crop edges: this game's default, each edge ${it.joinToString(" ")} tenths of a line"); applyVideoDisplay() }
             ?: com.joeysretro.joey64.video.GameCrop.lines(gameCode, video)?.let { JLog.i(TAG, "crop edges: this game's default, $it lines"); applyVideoDisplay() }

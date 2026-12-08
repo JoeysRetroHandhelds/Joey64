@@ -253,10 +253,31 @@ static uint64_t (*g_rdpGpuNs)() = nullptr;
 static uint64_t (*g_rdpCompiling)() = nullptr;
 // Dev: the core's joey64_rdp_settle (waits until RDRAM holds everything the RDP drew), for N64_HASH_RAM.
 static void (*g_rdpSettle)() = nullptr;
+// One border for the whole play (Joey 2026-12-08: the border "that is consistent throughout the game, not doing it
+// scene by scene"): a game we measured gets its border from assets/gametrim.tsv (NativeBridge.setTrimFixed); any
+// other keeps the first border the core reports and never changes it. The core's area follows the game's VI: Pokemon
+// Stadium 2 blanks the screen (VI area H 0..0) at every screen change and the core waits 20 pictures before it reports
+// the area again, so the picture showed uncut and then zoomed in each time (player video, 2026-12-08).
+static std::atomic<bool> g_trimFixed{false};
+static std::atomic<int> g_trimFix[4] = {};
+static bool g_trimLocked = false; // emulation thread only; loadGame starts it over
+static int g_trimLock[4] = {};
 static void readViTrim() {
     static const bool off = getenv("N64_VI_TRIM") && *getenv("N64_VI_TRIM") == '0';
     int t[4] = {0, 0, 0, 0};
-    if (g_viTrim && !off) g_viTrim(t);
+    if (off) {
+    } else if (g_trimFixed.load(std::memory_order_acquire)) {
+        for (int i = 0; i < 4; ++i) t[i] = g_trimFix[i].load(std::memory_order_relaxed);
+    } else if (g_trimLocked) {
+        for (int i = 0; i < 4; ++i) t[i] = g_trimLock[i];
+    } else if (g_viTrim) {
+        g_viTrim(t);
+        if (t[0] || t[1] || t[2] || t[3]) {
+            g_trimLocked = true;
+            for (int i = 0; i < 4; ++i) g_trimLock[i] = t[i];
+            LOGI("border: not measured for this game, keeping the first one it showed (%d %d %d %d) for the play", t[0], t[1], t[2], t[3]);
+        }
+    }
     std::atomic<int>* v = Display::viTrim();
     for (int i = 0; i < 4; ++i) if (v[i].load() != t[i]) v[i].store(t[i]);
 }
@@ -3052,6 +3073,15 @@ JNIEXPORT void JNICALL JNI(setTrim)(JNIEnv*, jobject, jboolean on) {
     Display::opts().trim = on == JNI_TRUE;
 }
 
+// The game's measured border for the whole play (assets/gametrim.tsv, ten thousandths of the picture: left, top,
+// right, bottom), or [on] false: none measured, so the first border the core reports is kept (readViTrim).
+JNIEXPORT void JNICALL JNI(setTrimFixed)(JNIEnv*, jobject, jint l, jint t, jint r, jint b, jboolean on) {
+    const jint v[4] = {l, t, r, b};
+    for (int i = 0; i < 4; ++i) g_trimFix[i].store(std::max(0, std::min(4000, (int)v[i])), std::memory_order_relaxed);
+    g_trimFixed.store(on == JNI_TRUE, std::memory_order_release);
+    if (on == JNI_TRUE) LOGI("border: this game's measured one for the play (%d %d %d %d)", l, t, r, b);
+}
+
 // The game's own border as the core last reported it (left, top, right, bottom in ten thousandths; all 0 for none),
 // for the Crop edges preview over the paused game.
 JNIEXPORT jintArray JNICALL JNI(viTrim)(JNIEnv* env, jobject) {
@@ -3271,6 +3301,7 @@ JNIEXPORT void JNICALL JNI(setTransferPak)(JNIEnv* env, jobject, jobjectArray ro
 JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstring saveName) {
     resetSessionStats();
     g_loadStart = std::chrono::steady_clock::now();
+    g_trimLocked = false;
     vruGameLoading();   // Hey You, Pikachu!'s speech model, off this thread
     g_coreShutDown = false;
     g_gpuLost = false;

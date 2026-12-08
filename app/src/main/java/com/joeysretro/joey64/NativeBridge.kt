@@ -81,6 +81,8 @@ object NativeBridge {
 
     /** Crop edges › Trim the game's border: on cuts off the black a game leaves around its own picture; the next present shows it. */
     external fun setTrim(on: Boolean)
+    /** The game's measured border for the whole play ([com.joeysretro.joey64.video.GameTrim]), ten thousandths; [on] false: none measured. */
+    external fun setTrimFixed(left: Int, top: Int, right: Int, bottom: Int, on: Boolean)
 
     /** The game's own border as the core last reported it: left, top, right, bottom in ten thousandths (all 0: none). */
     external fun viTrim(): IntArray?
