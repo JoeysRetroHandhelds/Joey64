@@ -116,6 +116,7 @@ class TreeSpace(
         val name = dir.last()
         val listing = childrenOrNull(parent) ?: return null
         val found = listing.firstOrNull { it.entry.isDir && it.entry.name == name }?.docId
+            ?: (if (create || listing.isEmpty()) direct(parent, name)?.takeIf { it.entry.isDir }?.docId else null)
             ?: if (create) createDocument(parent, Document.MIME_TYPE_DIR, name) else null
         if (found != null) synchronized(lock) { dirIds[dir] = found }
         return found
@@ -127,7 +128,8 @@ class TreeSpace(
     private fun childId(path: List<String>): Child? {
         if (path.isEmpty()) return null
         val parent = dirId(path.dropLast(1), create = false) ?: return null
-        return children(parent).firstOrNull { it.entry.name == path.last() }
+        val listing = children(parent)
+        return listing.firstOrNull { it.entry.name == path.last() } ?: if (listing.isEmpty()) direct(parent, path.last()) else null
     }
 
     /** [childId], with the folder read again once when it isn't there: for a rename or delete, which must not miss it. */
@@ -135,8 +137,45 @@ class TreeSpace(
         childId(path)?.let { return it }
         val parent = dirId(path.dropLast(1), create = false) ?: return null
         changed(parent)
-        return children(parent).firstOrNull { it.entry.name == path.last() }
+        return children(parent).firstOrNull { it.entry.name == path.last() } ?: direct(parent, path.last())
     }
+
+    /**
+     * [name] in the folder [parentId], looked up by its document id instead of the folder's listing, for providers whose
+     * ids are paths ("primary:Joey64Data/saves": the device's own storage and SD cards). Asked before anything is
+     * created, and when a listing comes back empty: the Duo's storage provider (Android 16, 2026-12-08) listed every
+     * folder of the data folder as empty while each one could still be opened by name, so every write took "saves" and
+     * "states" for missing and created "saves (1)" up to "saves (32)", until the provider ran out of names and the
+     * saves and save states stopped going in at all. Null when there's none, or the id can't be guessed.
+     */
+    private fun direct(parentId: String, name: String): Child? {
+        if (':' !in parentId || '/' in name) return null
+        val id = if (parentId.endsWith(":")) parentId + name else "$parentId/$name"
+        val child = try {
+            resolver.query(documentUri(id), PROJECTION, null, null, null)?.use { c ->
+                if (!c.moveToFirst() || c.getString(1) != name) null
+                else Child(
+                    docId = c.getString(0),
+                    entry = SpaceEntry(
+                        name = name,
+                        isDir = c.getString(2) == Document.MIME_TYPE_DIR,
+                        size = if (c.isNull(3)) 0 else c.getLong(3),
+                        modified = if (c.isNull(4)) 0 else c.getLong(4),
+                    ),
+                )
+            }
+        } catch (e: Exception) {
+            null // Not there (the provider throws FileNotFoundException), or not a provider with path ids.
+        }
+        if (child != null && !listingSaidSo) {
+            listingSaidSo = true
+            JLog.w(TAG, "the listing of $parentId left out $name, found it by name: this storage's folder listings are incomplete")
+        }
+        return child
+    }
+
+    /** Whether [direct] found something a listing left out yet (logged once per folder picked). */
+    @Volatile private var listingSaidSo = false
 
     private fun createDocument(parentId: String, mime: String, name: String): String? = try {
         DocumentsContract.createDocument(resolver, documentUri(parentId), mime, name)
@@ -159,6 +198,7 @@ class TreeSpace(
         changed(parent)
         val name = path.last()
         (childrenOrNull(parent) ?: return null).firstOrNull { it.entry.name == name }?.let { return if (it.entry.isDir) null else it.docId }
+        direct(parent, name)?.let { return if (it.entry.isDir) null else it.docId }
         val mime = if (name.endsWith(".png", ignoreCase = true)) "image/png" else "application/octet-stream"
         return createDocument(parent, mime, name)
     }
