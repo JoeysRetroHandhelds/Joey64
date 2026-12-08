@@ -13,6 +13,19 @@ class GpuRulesTest {
 
     private fun env(f: GpuRules.Family) = GpuRules.settings(f).associate { it.key to it.value }
 
+    @Test fun adreno610And613SingleThreadedOnTurnip() {
+        val st = "PARALLEL_RDP_SINGLE_THREADED_COMMAND"
+        // our Turnip loaded: the name is Turnip's (Duo Lite 610, RG 55G1 613 on the 0.2.14 candidate)
+        assertEquals("1", env(GpuRules.family(adreno, "Turnip Adreno (TM) 610", null))[st])
+        assertEquals("1", env(GpuRules.family(adreno, "Turnip Adreno (TM) 613", null))[st])
+        // the Qualcomm driver keeps the ring (the 613 was mixed there on 11-22)
+        assertNull(env(GpuRules.family(adreno, "Adreno (TM) 610", null))[st])
+        assertNull(env(GpuRules.family(adreno, "Adreno (TM) 613", null))[st])
+        // other 6xx below 650 not measured: the ring
+        assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 618", null))[st])
+        assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 640", null))[st])
+    }
+
     @Test fun thorAndPortal740() {
         val f = GpuRules.family(adreno, "Adreno (TM) 740", null)
         assertEquals(740, f.model)
