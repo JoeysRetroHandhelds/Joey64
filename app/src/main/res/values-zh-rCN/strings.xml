@@ -1316,8 +1316,6 @@
     <string name="reports_already_sending">正在发送中</string>
     <string name="reports_report_id">报告 ID</string>
     <string name="reports_new_id_made">已生成新 ID</string>
-    <string name="reports_reset_value">"重置  ›"</string>
-    <string name="reports_id_detail">一串随机编号，不关联您的个人身份或设备</string>
     <string name="reports_ask_title">帮助改进 Joey64？</string>
     <string name="reports_ask_text">是否允许发送游戏运行情况、缺失封面与崩溃报告？不包含个人隐私信息，您随时可在“设置 › 关于”中关闭。</string>
     <string name="reports_no_thanks">不了，谢谢</string>

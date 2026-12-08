@@ -3,6 +3,7 @@ import { BLOCK_DAY_BYTES, BLOCK_DAY_ROWS, DAY_ROWS, PER_INSTALL_DAY, rowsOf, sto
 import { blockOf, limiterKeyOf, scramble } from "./address.js";
 import { handleState } from "./state.js";
 import { handleLog } from "./logs.js";
+import { cleanup } from "./cleanup.js";
 
 /**
  * Joey64's report server (Joey 2026-11-07: "a server collecting reports, so that we can get information on
@@ -18,6 +19,11 @@ import { handleLog } from "./logs.js";
  */
 
 export default {
+  /** The daily cron trigger (wrangler.toml): deletes what is past the privacy policy's periods (cleanup.js). */
+  async scheduled(event, env) {
+    const out = await cleanup(env, new Date(event.scheduledTime));
+    console.log(`cleanup: ${out.reports} reports, ${out.logs} logs, ${out.states} states deleted`);
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/health") return text(200, "ok");

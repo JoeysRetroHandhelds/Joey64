@@ -40,7 +40,7 @@ internal fun whatsSent(words: Words, version: String): String =
         (if (com.joeysretro.joey64.launcher.update.Releases.isTesting(version)) words.get(R.string.reports_whats_sent_testing) else "") +
         words.get(R.string.reports_whats_sent_2)
 
-/** Screen 2: Off or On, What's sent, Report ID (Reset makes a new random one). */
+/** Screen 2: Off or On, Send now, What's sent, Report ID (shown, A copies it) and Make a new ID. */
 @Composable
 fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Unit, onResetId: () -> Unit) {
     var whatsSent by remember { mutableStateOf(false) }
@@ -96,8 +96,21 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
             }
             PopupDivider()
             JoeyOption(stringResource(R.string.reports_whats_sent_title), Modifier.initialFocus(fromSent), value = "›") { whatsSent = true }
-            JoeyRow(stringResource(R.string.reports_report_id), value = if (reset) stringResource(R.string.reports_new_id_made) else stringResource(R.string.reports_reset_value), detail = stringResource(R.string.reports_id_detail)) {
-                onResetId(); reset = true
+            // Report ID (approved reportid mockup 2026-12-07, Joey: "Approve as drawn"): the ID itself, A copies it
+            // ("Copied" for 3 s, as About's Copy device info); Make a new ID is the old Reset.
+            var shown by remember { mutableStateOf(com.joeysretro.joey64.reports.ReportPrefs.shownId(ctx)) }
+            var copied by remember { mutableStateOf(false) }
+            androidx.compose.runtime.LaunchedEffect(copied) { if (copied) { kotlinx.coroutines.delay(3_000L); copied = false } }
+            JoeyRow(stringResource(R.string.reports_report_id), value = if (copied) stringResource(R.string.about_copied) else shown,
+                detail = stringResource(R.string.reports_id_line)) {
+                val clip = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clip.setPrimaryClip(android.content.ClipData.newPlainText(words.get(R.string.reports_report_id), shown))
+                copied = true
+            }
+            JoeyRow(stringResource(R.string.reports_make_new_id), value = if (reset) stringResource(R.string.reports_new_id_made) else "›",
+                detail = stringResource(R.string.reports_make_new_id_line)) {
+                onResetId(); reset = true; copied = false
+                shown = com.joeysretro.joey64.reports.ReportPrefs.shownId(ctx)
             }
         }
     }

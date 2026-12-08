@@ -142,7 +142,7 @@ private val STOCK_CROP_TRIM = intArrayOf(625, 541, 468, 583)
 private fun trimFractions(on: Boolean): FloatArray {
     if (!on) return FloatArray(4)
     val t = if (com.joeysretro.joey64.MainActivity.gameRunning) try { com.joeysretro.joey64.NativeBridge.viTrim() } catch (e: Throwable) { null }
-        else STOCK_CROP_TRIM
+        else if (com.joeysretro.joey64.BuildConfig.PLAY) null else STOCK_CROP_TRIM // Play: the drawn scene has no border
     if (t == null || t.size < 4) return FloatArray(4)
     val f = FloatArray(4) { t[it] / 10000f }
     return if (f[0] + f[2] >= 0.5f || f[1] + f[3] >= 0.5f) FloatArray(4) else f

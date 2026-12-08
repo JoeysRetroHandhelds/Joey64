@@ -423,7 +423,7 @@ private fun AboutTab(updates: UpdateModel, onHints: (List<Hint>) -> Unit, modifi
     val s = JoeyTheme.spacing
     val row by updates.row.collectAsStateWithLifecycle()
     val testing by updates.testing.collectAsStateWithLifecycle()
-    var focused by remember { mutableStateOf("chk") }
+    var focused by remember { mutableStateOf(if (BuildConfig.PLAY) "core" else "chk") } // Play: no Check for updates row
     var copied by remember { mutableStateOf(false) }
     // The popup open over About: "oss" (the licences list), "gpl" (Joey64's licence) or "reports" (Send reports).
     var open by remember { mutableStateOf<String?>(null) }
@@ -480,9 +480,10 @@ private fun AboutTab(updates: UpdateModel, onHints: (List<Hint>) -> Unit, modifi
             // A tap leaves nothing focused, and Compose won't focus a row in touch mode: back to
             // controller mode, then focus goes to Check for updates, as the mockup shows.
             VersionRow(updates, testing) { inputMode.requestInputMode(InputMode.Keyboard); landing?.arm() }
-            JoeyRow(stringResource(R.string.about_row_check), modifier = Modifier.initialFocus(), sideways = true, onFocused = { if (it) focused = "chk" },
+            // The Google Play build has no Check for updates (Play updates it), so focus starts on Core.
+            if (!BuildConfig.PLAY) JoeyRow(stringResource(R.string.about_row_check), modifier = Modifier.initialFocus(), sideways = true, onFocused = { if (it) focused = "chk" },
                 trailing = { f -> CheckValue(row, updates.lastCheck, now, f) }) { updates.checkNow() }
-            JoeyRow(stringResource(R.string.about_core), value = info.core, sideways = true, onFocused = { if (it) focused = "core" })
+            JoeyRow(stringResource(R.string.about_core), modifier = if (BuildConfig.PLAY) Modifier.initialFocus() else Modifier, value = info.core, sideways = true, onFocused = { if (it) focused = "core" })
             JoeyRow(stringResource(R.string.about_renderer), value = AboutInfo.renderer(context), sideways = true, onFocused = { if (it) focused = "rdr" })
             JoeyRow(stringResource(R.string.about_device), value = info.device, sideways = true, onFocused = { if (it) focused = "dev" })
             JoeyRow(stringResource(R.string.about_row_copy), value = if (copied) stringResource(R.string.about_copied) else null, sideways = true, onFocused = { if (it) focused = "copy" }) {
