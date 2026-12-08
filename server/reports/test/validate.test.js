@@ -157,8 +157,14 @@ test("library scan: counts and the names left out, as one JSON text", () => {
   const names = JSON.stringify({ other: ["Zelda OoT.rar"], dirs: [], notRom: ["Ocarina.z64"], failed: [] });
   const lib = (x) => good([{ type: "library", folders: 1, foldersSkipped: 0, files: 3, games: 2, notRoms: 1, failed: 0, otherFiles: 1, names, ...x }]);
   const e = validate(lib({})).events[0];
-  assert.deepEqual(e, { type: "library", folders: 1, folders_skipped: 0, files: 3, games: 2, not_roms: 1, failed: 0, other_files: 1, names });
+  assert.deepEqual(e, { type: "library", folders: 1, folders_skipped: 0, files: 3, games: 2, not_roms: 1, failed: 0, other_files: 1, names,
+    outcome: null, read_files: null, done_files: null, total_files: null, read_ms: null, seven_z: null, heap_mb: null, error: null });
   assert.equal(validate(lib({ names: undefined })).events[0].names, null);
+  const run = validate(lib({ outcome: "failed", read: 4, done: 40, total: 1356, readMs: 61000, sevenZ: 1356, heapMb: 192,
+    error: "OutOfMemoryError: Failed to allocate a 33554448 byte allocation" })).events[0];
+  assert.equal(run.outcome, "failed"); assert.equal(run.total_files, 1356); assert.equal(run.read_ms, 61000); assert.equal(run.heap_mb, 192);
+  for (const x of [{ outcome: "stuck" }, { readMs: -1 }, { done: 1.5 }, { error: "x".repeat(201) }, { error: "a\u0001b" }])
+    assert.throws(() => validate(lib(x)), Invalid);
   for (const x of [{ games: -1 }, { files: 1.5 }, { names: "{" }, { names: "[]" }, { names: JSON.stringify({ paths: [] }) },
     { names: JSON.stringify({ other: ["a\u0001b"] }) }, { names: JSON.stringify({ other: Array(31).fill("x") }) }, { names: "x".repeat(8001) }])
     assert.throws(() => validate(lib(x)), Invalid);

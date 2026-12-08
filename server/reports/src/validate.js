@@ -171,6 +171,10 @@ function event(e) {
         type: "library",
         ...Object.fromEntries(LIBRARY_COUNTS.map(([k, col]) => [col, num(e[k], k, 0, 1e6, { int: true })])),
         names: libraryNames(e.names),
+        // Added 2026-12-07 (migrations/0015): how the scan went. Absent: null (apps before it).
+        outcome: e.outcome === undefined || e.outcome === null ? null : oneOf(e.outcome, "outcome", ["done", "failed", "running"]),
+        ...Object.fromEntries(LIBRARY_SCAN.map(([k, col, max]) => [col, num(e[k], k, 0, max, { int: true })])),
+        error: str(e.error, "error", 200),
       };
     case "startfail":
       // Added 2026-11-30 (migrations/0011-start-failures.sql): a game that didn't start, with its try's log excerpt.
@@ -201,6 +205,12 @@ export const LAYOUTS = ["pergame", "flat", "mixed", "folders"];
 const LIBRARY_COUNTS = [
   ["folders", "folders"], ["foldersSkipped", "folders_skipped"], ["files", "files"], ["games", "games"],
   ["notRoms", "not_roms"], ["failed", "failed"], ["otherFiles", "other_files"],
+];
+
+/** How the scan went (migrations/0015): the app's name, the column's, the most it can be. */
+const LIBRARY_SCAN = [
+  ["read", "read_files", 1e6], ["done", "done_files", 1e6], ["total", "total_files", 1e6], ["readMs", "read_ms", 1e9],
+  ["sevenZ", "seven_z", 1e6], ["heapMb", "heap_mb", 1e6],
 ];
 
 /** The library record's names: a JSON object of string lists (other, dirs, notRom, failed), 8000 characters at most. */

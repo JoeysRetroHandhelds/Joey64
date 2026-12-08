@@ -68,8 +68,9 @@ export async function store(db, r, day, count) {
         ).bind(id, e.source, e.layout, e.games, e.in_library, e.saves_found, e.states_found, e.saves_copied, e.states_copied, e.already, e.replaced, e.kept, e.failed, e.unmatched, e.failed_why ?? null);
       case "library":
         return db.prepare(
-          "INSERT INTO library_scans (report, folders, folders_skipped, files, games, not_roms, failed, other_files, names) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        ).bind(id, e.folders, e.folders_skipped, e.files, e.games, e.not_roms, e.failed, e.other_files, e.names);
+          "INSERT INTO library_scans (report, folders, folders_skipped, files, games, not_roms, failed, other_files, names, outcome, read_files, done_files, total_files, read_ms, seven_z, heap_mb, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ).bind(id, e.folders, e.folders_skipped, e.files, e.games, e.not_roms, e.failed, e.other_files, e.names,
+          e.outcome ?? null, e.read_files ?? null, e.done_files ?? null, e.total_files ?? null, e.read_ms ?? null, e.seven_z ?? null, e.heap_mb ?? null, e.error ?? null);
       case "startfail":
         return db.prepare("INSERT INTO start_failures (report, md5, header, why, format, log) VALUES (?, ?, ?, ?, ?, ?)")
           .bind(id, e.md5, e.header, e.why, e.format, e.log);
