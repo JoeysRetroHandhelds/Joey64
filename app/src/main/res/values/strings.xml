@@ -781,6 +781,18 @@
     <!-- %1$s the room needed, %2$s the room free. -->
     <string name="texpack_short_smaller">Needs %1$s, %2$s free. Free up space, or add the smaller ones.</string>
     <string name="texpack_short">Needs %1$s, %2$s free. Free up space.</string>
+    <!-- %1$s the packs' size, %2$s the room free there, %3$s the data folder's storage ("SD card"); by how many packs. -->
+    <plurals name="texpack_add_note_file_place">
+        <item quantity="one">It goes to your data folder (%3$s): %1$s, %2$s free there. The file isn\'t changed, and it can be deleted once it\'s in.</item>
+        <item quantity="other">They go to your data folder (%3$s): %1$s, %2$s free there. The file isn\'t changed, and it can be deleted once they\'re in.</item>
+    </plurals>
+    <plurals name="texpack_add_note_folder_place">
+        <item quantity="one">It goes to your data folder (%3$s): %1$s, %2$s free there. The folder isn\'t changed, and it can be deleted once it\'s in.</item>
+        <item quantity="other">They go to your data folder (%3$s): %1$s, %2$s free there. The folder isn\'t changed, and it can be deleted once they\'re in.</item>
+    </plurals>
+    <!-- %1$s the packs' size, %2$s the room free in the data folder, %3$s its storage. -->
+    <string name="texpack_short_place">Needs %1$s in your data folder (%3$s), %2$s free there. Free up space.</string>
+    <string name="texpack_short_place_smaller">Needs %1$s in your data folder (%3$s), %2$s free there. Free up space, or add the smaller ones.</string>
     <!-- %1$s the packs' size, %2$s the room free; by how many packs. -->
     <plurals name="texpack_add_note_file">
         <item quantity="one">It\'s copied into Joey64\'s storage: %1$s, %2$s free. The file isn\'t changed, and it can be deleted once it\'s in.</item>

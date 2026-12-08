@@ -362,8 +362,15 @@ fun TexAddPopup(s: TexState, look: TexPackStore.Look, onAdd: (List<TexPack>) -> 
     val c = JoeyTheme.colors
     val n = look.packs.size
     val need = look.needs.sum()
-    val short = need > look.free
-    val fit = if (short) TexPacks.fits(look.needs, look.free) else look.packs.indices.toSet()
+    // Made here (Joey64's storage needs the working room), then moved to a picked data folder's textures/ (it needs their size).
+    val herShort = need > look.free
+    val placeShort = look.placeShort(look.packs.indices.toList())
+    val short = herShort || placeShort
+    val fit = if (!short) look.packs.indices.toSet() else {
+        val here = TexPacks.fits(look.needs, look.free)
+        if (look.placeFree == null || look.place == null) here
+        else here.intersect(TexPacks.fits(look.packs.map { it.size }, look.placeFree))
+    }
     val pad = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH)
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val no = stringResource(if (look.old) R.string.texpack_not_now else R.string.texpack_cancel)
@@ -373,9 +380,14 @@ fun TexAddPopup(s: TexState, look: TexPackStore.Look, onAdd: (List<TexPack>) -> 
                 PopupTitle(stringResource(R.string.texpack_none_in, look.name), stringResource(R.string.texpack_none_in_note))
             } else {
                 Text(pluralStringResource(R.plurals.texpack_add_title, n, n, look.name), style = JoeyTheme.type.popupTitle, color = c.text, modifier = pad)
-                Text(if (short) stringResource(if (n > 1 && fit.isNotEmpty()) R.string.texpack_short_smaller else R.string.texpack_short, TexPacks.sizeLabel(need), TexPacks.sizeLabel(look.free))
+                val total = look.packs.sumOf { it.size }
+                Text(if (placeShort && !herShort) stringResource(if (n > 1 && fit.isNotEmpty()) R.string.texpack_short_place_smaller else R.string.texpack_short_place,
+                        TexPacks.sizeLabel(total), TexPacks.sizeLabel(look.placeFree ?: 0L), look.place ?: "")
+                    else if (short) stringResource(if (n > 1 && fit.isNotEmpty()) R.string.texpack_short_smaller else R.string.texpack_short, TexPacks.sizeLabel(need), TexPacks.sizeLabel(look.free))
+                    else if (look.place != null) pluralStringResource(if (look.file) R.plurals.texpack_add_note_file_place else R.plurals.texpack_add_note_folder_place, n,
+                        TexPacks.sizeLabel(total), look.placeFree?.let { TexPacks.sizeLabel(it) } ?: "?", look.place)
                     else pluralStringResource(if (look.file) R.plurals.texpack_add_note_file else R.plurals.texpack_add_note_folder, n,
-                        TexPacks.sizeLabel(look.packs.sumOf { it.size }), TexPacks.sizeLabel(look.free)),
+                        TexPacks.sizeLabel(total), TexPacks.sizeLabel(look.free)),
                     style = JoeyTheme.type.note, color = if (short) c.warn else c.textDim, modifier = pad.padding(bottom = 6.dp))
             }
             for ((i, p) in look.packs.withIndex()) {

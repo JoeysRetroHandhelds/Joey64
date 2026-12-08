@@ -646,6 +646,14 @@
     </plurals>
     <string name="texpack_short_smaller">需要 %1$s，目前剩餘 %2$s。請釋出空間，或僅新增較小的材質包。</string>
     <string name="texpack_short">需要 %1$s，目前剩餘 %2$s。請釋出儲存空間。</string>
+    <plurals name="texpack_add_note_file_place">
+        <item quantity="other">將放入你的資料資料夾（%3$s）：%1$s，該處剩餘 %2$s。原檔案不會被修改，加入完成後可以刪除。</item>
+    </plurals>
+    <plurals name="texpack_add_note_folder_place">
+        <item quantity="other">將放入你的資料資料夾（%3$s）：%1$s，該處剩餘 %2$s。原資料夾不會被修改，加入完成後可以刪除。</item>
+    </plurals>
+    <string name="texpack_short_place">資料資料夾（%3$s）需要 %1$s，該處剩餘 %2$s。請釋出儲存空間。</string>
+    <string name="texpack_short_place_smaller">資料資料夾（%3$s）需要 %1$s，該處剩餘 %2$s。請釋出儲存空間，或只加入較小的材質包。</string>
     <plurals name="texpack_add_note_file">
         <item quantity="other">將複製到 Joey64 儲存空間（%1$s，可用 %2$s）。原檔案不會被修改，匯入完成後即可刪除。</item>
     </plurals>

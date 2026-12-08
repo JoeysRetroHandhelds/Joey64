@@ -286,7 +286,19 @@ class TexPackStore(private val context: Context) {
      * a folder picked before 5ad, its .hts packs read where they are.
      */
     data class Look(val uri: String, val name: String, val file: Boolean, val packs: List<TexPack>, val needs: List<Long>, val free: Long,
-                    val leftOut: List<Pair<String, TexFail>>, val old: Boolean = false)
+                    val leftOut: List<Pair<String, TexFail>>, val old: Boolean = false,
+                    /** A picked data folder, where each pack ends up (textures/): its storage's name, and the room free there (null: unknown). */
+                    val place: String? = null, val placeFree: Long? = null) {
+        /** The packs at [idx] need more than the data folder has free (they're made here, then moved there at their size). */
+        fun placeShort(idx: Collection<Int>): Boolean = place != null && placeFree != null && idx.sumOf { packs[it].size } > placeFree
+    }
+
+    /** The picked data folder's storage name and free room, or null with Joey64's own storage (item 15, 2026-12-08). */
+    private fun dataPlace(): Pair<String, Long?>? {
+        val tree = com.joeysretro.joey64.launcher.storage.DataFolders.treeUri(context) ?: return null
+        val p = try { com.joeysretro.joey64.saves.NoSpace.placeOf(context, android.net.Uri.parse(tree)) } catch (e: Exception) { return null }
+        return p.name to p.free
+    }
 
     /**
      * Looks through a picked folder (or, [file], a picked file) for packs, as the scans did: .hts, .htc, folders of PNGs, and
@@ -350,7 +362,8 @@ class TexPackStore(private val context: Context) {
         // A .htc folded into its .hts from the same pick (one archive holding both) isn't named: that file is being added.
         for (p in dupes) if (packs.none { it.source == p.source } && leftOut.none { it.first == p.source }) leftOut.add(p.source to TexFail(TexFail.Reason.AlreadyAdded))
         JLog.i(TAG, "texture packs: ${packs.size} to add from $name" + if (leftOut.isEmpty()) "" else ", left out: ${leftOut.joinToString { it.first + " (" + it.second + ")" }}")
-        return Look(key, name, file, packs, packs.map { room(it).first }, freeSpace(), leftOut)
+        val dp = dataPlace()
+        return Look(key, name, file, packs, packs.map { room(it).first }, freeSpace(), leftOut, place = dp?.first, placeFree = dp?.second)
     }
 
     /**
@@ -401,7 +414,9 @@ class TexPackStore(private val context: Context) {
         val list = folders().mapNotNull { f -> index.filter { it.folder == f.uri && !it.converts }.takeIf { it.isNotEmpty() }?.let { f to it } }
         if (list.isEmpty()) return emptyList()
         val free = freeSpace()
-        return list.map { (f, packs) -> Look(f.uri, f.name, f.file, packs, packs.map { it.size + (64L shl 20) }, free, emptyList(), old = true) }
+        val dp = dataPlace()
+        return list.map { (f, packs) -> Look(f.uri, f.name, f.file, packs, packs.map { it.size + (64L shl 20) }, free, emptyList(), old = true,
+            place = dp?.first, placeFree = dp?.second) }
     }
 
     /**
