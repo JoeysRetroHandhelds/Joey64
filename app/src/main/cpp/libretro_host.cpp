@@ -3300,9 +3300,12 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // Monsters (async on the Flip's Mali: black at 0.2 fps, the game spinning on "Unaligned dword write"; the cached
     // interpreter too; sync plays the title and intro, 2026-11-16 og2-flip), Knife Edge (async on Mali: the VI goes off ~5 s in
     // with Unaligned dword write 800cbc84, black from then on; every region, RG 476H and RG477M; sync plays it, as the
-    // Odin 3 Portal's default sync did, 2026-11-29 blk1 gp3 / keA-keE). An
-    // explicit option override (--es opts) wins.
-    static const char* const kSyncRdpGames[] = {"NPF", "NRI", "NRE", "NCU", "NYS", "NSL", "NBC", "NTQ", "NOM", "NKE"};
+    // Odin 3 Portal's default sync did, 2026-11-29 blk1 gp3 / keA-keE), Hey You, Pikachu! (async on Mali: leaving the
+    // bedroom, the game frees the Z buffer at 8038f800 and loads a compressed scene file there; the RDP's late Z writes
+    // land on it, its LZH decoder builds a table from the bad data, writes past it over the OS event table and the game
+    // crashes, picture and sound stopped; one player's RG 406H twice, our RG477M 3 of 3 async, sync 0 of 2 at 59.5-60
+    // fps, 2026-12-07 rw1/rw2i/sync1-2; Pikachuu Genki de Chuu shares the code). An explicit option override (--es opts) wins.
+    static const char* const kSyncRdpGames[] = {"NPF", "NRI", "NRE", "NCU", "NYS", "NSL", "NBC", "NTQ", "NOM", "NKE", "NPG"};
     std::string id = romGameId(buf);
     std::vector<std::pair<size_t, uint8_t>> cartUndo;
     if (!disk) { const std::string fix = applyCartFix(buf, cartUndo); if (!fix.empty()) LOGI("%s", fix.c_str()); }
