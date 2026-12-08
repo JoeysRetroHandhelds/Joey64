@@ -206,10 +206,10 @@
       "id": "NSM", "crc": "DC493C8DE033E6F2", "title": "SM64 Last Impact (hack)",
       "settings": [
         {"what": "PI DMA keeps bit 0 of the cart address (all ROMs not in the database)", "where": "core 22aa47a", "why": "ERET crash at boot in every libretro build; upstream PR libretro #675"},
-        {"what": "Auto renderer GLideN64 (with the HLE RSP) where the GPU rule gives parallel-RDP", "where": "app GpuRules.gameRenderer (ROM MD5 70059d4d7ba7ac0f0741b44aec8b44dc)", "why": "every LLE setup and parallel-n64's HLE geometry cut the file-select pad and sign; GLideN64 + HLE draws them whole (Joey 2026-11-09)"}
+        {"what": "its 56 camera frustums with a negative far plane (-26986, old SM64 Editor) set to far 32639 (0x7F7F) in the loaded ROM", "where": "core lifar-1208 aa88d54 (rom.c fix_negative_far; N64_FAR_FIX=0 turns it off)", "why": "a negative far gives guPerspective's perspNorm 0xFFFF, which only the real microcode reads: every LLE RSP drew wrong depths; Origami64's console-compatibility fix"}
       ],
       "fixed": [
-        {"what": "file-select pad and SELECT A FILE sign cut by the floor (LLE RSP on every driver, and parallel-n64's HLE geometry)", "fix": "Auto runs it on GLideN64 + HLE (setting above), app 2026-11-09; Portal portal-lirule-43: whole at 60 fps"}
+        {"what": "file-select pad and SELECT A FILE sign cut by the floor (LLE RSP on every driver, Qualcomm's too, and parallel-n64's HLE geometry)", "fix": "2026-11-09 to 2026-12-08 Auto ran it on GLideN64 + HLE (GpuRules.gameRenderer); since 2026-12-08 the core's negative-far fix (setting above) and parallel-RDP + LLE as any game. RP5 lifar2/lifar3/lifar4-rp5: whole on ARMSX2 Turnip and the Adreno 650's own driver, cut with N64_FAR_FIX=0. Faint dotted lines near Mario's waist remain (none on GLideN64 HLE), queue line"}
       ]
     },
     {

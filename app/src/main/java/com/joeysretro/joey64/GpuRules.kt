@@ -286,10 +286,9 @@ object GpuRules {
      * (the library's md5, RetroAchievements' N64 hash). Settings › Video › Renderer and --es renderer still win.
      */
     private val GLIDEN_GAMES = mapOf(
-        // SM64 Last Impact (hack), README bug queue (k), Joey 2026-11-09 "GLideN64 for it": with any LLE RSP (parallel
-        // RSP, cxd4) and with parallel-n64's HLE geometry the file-select pad and sign are cut, on every driver;
-        // GLideN64's HLE draws them whole, as M64Plus FZ does.
-        "70059d4d7ba7ac0f0741b44aec8b44dc" to "SM64 Last Impact: GLideN64 + HLE draws its file select whole",
+        // SM64 Last Impact left this list 2026-12-08: its file-select cut on every LLE RSP was the hack's negative
+        // camera far plane (perspNorm 0xFFFF, which only the real microcode reads); the core sets it positive in
+        // memory (fix_negative_far, N64_FAR_FIX), so parallel-RDP draws it whole.
         // Onegai Monsters (Japan), 2026-11-16: parallel-RDP draws black and striped blocks over the bedroom intro and
         // after, on every GPU and driver (Odin 2 Portal Turnip, Odin 3 Qualcomm, Flip Mali), async, smart or plain sync,
         // whole-page RDRAM uploads and early page locks alike; only a GPU wait after every command list clears it (a race
