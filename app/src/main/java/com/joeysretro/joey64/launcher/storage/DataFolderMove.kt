@@ -93,6 +93,8 @@ object DataFolderMove {
             SettingsStore(context).setDataFolder(tree)
             // The settings' copy follows (Joey 2026-11-07: "Move settings too").
             com.joeysretro.joey64.saves.SettingsMirror.moved(context, old)
+            // GPU drivers the user added: the new folder's come in (a reinstall), this install's go out.
+            com.joeysretro.joey64.video.DriverMirror.sync(context)
             // A folder that couldn't be read keeps its permission: its files are still there.
             // One with files left in it (a clash, or one that failed to copy) keeps it too, so they can still be reached
             // and moved again (code audit 4, B-M2).

@@ -134,6 +134,7 @@ object UserDrivers {
         if (!tmp.renameTo(dst)) { tmp.deleteRecursively(); return Result.Bad(name, words.get(R.string.driver_check_not_copied)) }
         val d = read(dst) ?: return Result.Bad(name, words.get(R.string.driver_check_meta_unreadable))
         load(context)
+        DriverMirror.syncSoon(context)
         JLog.i(TAG, "user driver added: ${d.name} ${d.version} (${d.library}, md5 ${d.md5}) from $name")
         return Result.Added(d)
     }
@@ -205,6 +206,7 @@ object UserDrivers {
     /** Deletes Joey64's copy (card 2's Remove); All games and each game set to it go back to Auto. */
     fun remove(context: Context, d: UserDriver) {
         d.dir.deleteRecursively()
+        DriverMirror.removed(context, d.dir.name)
         val store = VideoStore(context)
         val all = store.all()
         if (all[VideoKey.Driver] == d.value) store.saveAll(all - VideoKey.Driver)

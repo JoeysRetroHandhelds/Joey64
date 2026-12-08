@@ -155,6 +155,7 @@ class LauncherActivity : ComponentActivity() {
         started = true
         // Settings that came in: every screen starts again, so none keeps (and later saves) the old ones.
         com.joeysretro.joey64.saves.SettingsMirror.sync(this) { runOnUiThread { if (!isFinishing && !isDestroyed) recreate() } }
+        com.joeysretro.joey64.video.DriverMirror.syncSoon(this)
     }
 
     // Texture packs (approved mockup texpacks4): with the launcher up no game is played, so a conversion waiting on one
