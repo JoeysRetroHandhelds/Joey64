@@ -10,6 +10,7 @@
 
 #include <jni.h>
 #include <atomic>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -357,9 +358,17 @@ static void startLoad() {
     rc_client_begin_load_game(g_client, g_hash, gameDone, nullptr);
 }
 
-void gameLoaded(const uint8_t* rom, size_t romSize, uint8_t* ram, size_t ramSize) {
+void gameLoaded(const uint8_t* rom, size_t romSize, uint8_t* ram, size_t ramSize, const char* knownHash) {
     g_resetAsked = false; // the play's mode was set before it loaded: nothing to restart
-    hashRom(rom, romSize, g_hash);
+    g_hash[0] = 0;
+    if (knownHash) {
+        // A 64DD disk: rc_hash_n64 hashes an .ndd as the whole file, unswapped, which is the library's disk MD5.
+        size_t n = strlen(knownHash);
+        bool hex = n == 32;
+        for (size_t i = 0; hex && i < n; i++) hex = isxdigit((unsigned char)knownHash[i]) != 0;
+        if (hex) { for (size_t i = 0; i < n; i++) g_hash[i] = (char)tolower((unsigned char)knownHash[i]); g_hash[32] = 0; }
+    } else hashRom(rom, romSize, g_hash);
+    if (!g_hash[0]) RLOGE("no game hash (%s): achievements can't load for this play", knownHash ? "a 64DD disk with no MD5" : "the ROM is empty");
     {
         std::lock_guard<std::mutex> lk(g_ramMutex);
         g_ram = ram; g_ramSize = ram ? ramSize : 0;

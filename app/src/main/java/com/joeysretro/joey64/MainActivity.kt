@@ -2571,6 +2571,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             frontendPlay = FrontendPlay(p.md5, System.currentTimeMillis(), android.os.SystemClock.uptimeMillis())
         startRom = rom; startSave = saveName
         NativeBridge.setDdCart(ddCart ?: "")
+        // RetroAchievements hashes a 64DD disk as the whole file (rc_hash_n64): the dump's MD5, before any DiskFixes bytes.
+        NativeBridge.setDiskHash(if (RomFiles.isDiskName(rom)) p.md5 ?: "" else "")
         NativeBridge.setTransferPak(Array(4) { p.tpak?.get(it)?.first ?: "" }, Array(4) { p.tpak?.get(it)?.second ?: "" })
         applyControls(rom, saveName)
         extrasOn = p.extras // before applyCheats, which hands the core their codes

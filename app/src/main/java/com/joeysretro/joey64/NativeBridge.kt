@@ -34,6 +34,13 @@ object NativeBridge {
     external fun setDdCart(path: String)
 
     /**
+     * Before loadGame: a 64DD disk's RetroAchievements hash, the MD5 of the whole disk file as dumped (rc_hash_n64 hashes
+     * an .ndd unswapped), "" for a cartridge. Used for a disk on its own (a disk with a cartridge keeps the cartridge's hash,
+     * as RetroAchievements keys the F-Zero X Expansion Kit subset); without it such a disk never loaded its set (report 1423).
+     */
+    external fun setDiskHash(md5: String)
+
+    /**
      * Before loadGame: each player's (port 1-4) Transfer Pak Game Boy game and save (files the core opens itself), ""
      * for none; four of each. The host starts the cartridge through the core's Transfer Pak subsystem and gives every
      * port its own pair (core tpak-ports: N64_TPAK_ROM_<n> / N64_TPAK_RAM_<n>, README work order (44)).

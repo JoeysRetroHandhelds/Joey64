@@ -236,6 +236,7 @@ struct Core {
 
 std::string g_systemDir, g_saveDir;
 std::string g_ddCart; // a 64DD disk's cartridge (NativeBridge.setDdCart), "" = the disk alone
+std::string g_diskHash; // a 64DD disk's RetroAchievements hash (NativeBridge.setDiskHash), "" for a cartridge
 // The game's own border (display_opts.h viTrim), from the core after each new picture; null: a core without it.
 static void (*g_viTrim)(int*) = nullptr;
 // The core's smart-sync CPU waits on the GPU so far (joey64_rdp_waits; null on an older core).
@@ -3236,6 +3237,13 @@ JNIEXPORT void JNICALL JNI(setDdCart)(JNIEnv* env, jobject, jstring path) {
     env->ReleaseStringUTFChars(path, s);
 }
 
+// A 64DD disk's RetroAchievements hash (the whole disk file's MD5), "" for a cartridge: see Cheevos::gameLoaded.
+JNIEXPORT void JNICALL JNI(setDiskHash)(JNIEnv* env, jobject, jstring md5) {
+    const char* s = env->GetStringUTFChars(md5, nullptr);
+    g_diskHash = s;
+    env->ReleaseStringUTFChars(md5, s);
+}
+
 // Each port's Game Boy game and save (four of each, "" = none). The core's subsystem takes one pair for the play (the
 // first port's that has one); the core (tpak-ports) reads each port's own from N64_TPAK_ROM_<n> / N64_TPAK_RAM_<n>, set
 // (empty for a port without one) whenever any port has one, so players 2-4 don't get player 1's game (README (44)).
@@ -3472,8 +3480,12 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     }
     loadSave();
     crashArm();
+    // A disk on its own is hashed as the disk (the library's MD5 of the whole file, as rc_hash_n64 hashes an .ndd; report
+    // 1423: SimCity 64 had no hash, so its set never loaded). A disk with a cartridge keeps the cartridge's hash (buf):
+    // RetroAchievements keys F-Zero X [Subset - Expansion Kit] to F-Zero X (Japan)'s 58d200d4.
+    const bool diskAlone = disk && g_ddCart.empty();
     Cheevos::gameLoaded(buf.data(), buf.size(), static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM)),
-                        core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM));
+                        core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM), diskAlone ? g_diskHash.c_str() : nullptr);
     core.get_system_av_info(&g_av);
     LOGI("game loaded: %ux%u max, %.2f fps, %.0f Hz", g_av.geometry.max_width, g_av.geometry.max_height,
          g_av.timing.fps, g_av.timing.sample_rate);

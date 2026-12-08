@@ -10,7 +10,8 @@ namespace Cheevos {
 // After retro_load_game: the ROM as loaded (any byte order) for the RetroAchievements hash, and the
 // core's RDRAM for the memory reads. Starts identifying the game if the user is signed in (or a
 // sign-in is under way; rc_client waits for it).
-void gameLoaded(const uint8_t* rom, size_t romSize, uint8_t* ram, size_t ramSize);
+// knownHash: a 64DD disk's hash (the whole file's MD5, from the library), used in place of hashing rom.
+void gameLoaded(const uint8_t* rom, size_t romSize, uint8_t* ram, size_t ramSize, const char* knownHash = nullptr);
 // mupen64plus-next has no RDRAM until its first retro_run: while waitingForRam(), the host gives it
 // with ramReady after each frame, and the set loads then.
 bool waitingForRam();
