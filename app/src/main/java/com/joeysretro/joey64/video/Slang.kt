@@ -147,7 +147,55 @@ object Slang {
         if (t.startsWith("#include")) unquote(t.removePrefix("#include").trim().substringBefore("//").trim()).takeIf { it.isNotEmpty() } else null
     }
 
-    data class Deps(val files: List<String>, val missing: List<String>)
+    /**
+     * [moved]: per copied preset or shader, the paths it names as written that were found elsewhere in the picked
+     * folder (an absolute path, or one leaving the folder), with where they are relative to that file's folder; the
+     * copy step writes those in ([relink]).
+     */
+    data class Deps(val files: List<String>, val missing: List<String>, val moved: Map<String, Map<String, String>> = emptyMap())
+
+    /**
+     * Shader audit 2026-12-06 (6b): a path a preset names that is absolute ("/storage/emulated/0/RetroArch/shaders/
+     * shaders_slang/crt/crt-geom.slangp", "C:\\RetroArch\\shaders\\...") or leaves the picked folder ("../../shaders/
+     * shaders_slang/..." from RetroArch's config folder, where its Save Shader Preset writes) looked missing. Found
+     * by its last parts instead, longest first, down to two (a folder and the file), so a bare file name never
+     * matches some other folder's file of that name. Null when no such tail is in the folder.
+     */
+    fun findInside(ref: String, exists: (String) -> Boolean): String? {
+        val parts = ref.replace('\\', '/').split('/').filter { it.isNotEmpty() && it != "." && it != ".." && !it.endsWith(":") }
+        for (n in parts.size downTo 2) {
+            val tail = parts.takeLast(n).joinToString("/")
+            if (exists(tail)) return tail
+        }
+        return null
+    }
+
+    /** [to] (a path in the picked folder) as a path relative to the folder [fromDir] ("" = the top). */
+    fun relative(fromDir: String, to: String): String {
+        val a = fromDir.split('/').filter { it.isNotEmpty() }
+        val b = to.split('/').filter { it.isNotEmpty() }
+        var i = 0
+        while (i < a.size && i < b.size - 1 && a[i] == b[i]) i++
+        return (List(a.size - i) { ".." } + b.drop(i)).joinToString("/")
+    }
+
+    private fun absolute(ref: String): Boolean {
+        val r = ref.replace('\\', '/')
+        return r.startsWith("/") || Regex("^[A-Za-z]:/").containsMatchIn(r)
+    }
+
+    /** A copied file's text with each path [moved] names put where it was found (quoted or not, as written). */
+    fun relink(text: String, moved: Map<String, String>): String {
+        if (moved.isEmpty()) return text
+        return text.lines().joinToString("\n") { raw ->
+            val line = raw.trim()
+            val pathLine = line.startsWith("#reference") || line.startsWith("#include") || (line.indexOf('=') > 0 && !line.startsWith("#") && !line.startsWith("//"))
+            if (!pathLine) return@joinToString raw
+            var out = raw
+            for ((from, to) in moved) if (out.contains(from)) { out = out.replace(from, to); break }
+            out
+        }
+    }
 
     /**
      * Every file [preset] (a path in the picked folder) uses, itself first: shaders and their #includes, textures,
@@ -157,6 +205,7 @@ object Slang {
     fun deps(preset: String, read: (String) -> String?, exists: (String) -> Boolean = { read(it) != null }): Deps {
         val files = LinkedHashSet<String>()
         val missing = ArrayList<String>()
+        val moved = LinkedHashMap<String, MutableMap<String, String>>()
         fun visit(path: String, from: String) {
             if (path in files) return
             val lower = path.lowercase(Locale.ROOT)
@@ -174,11 +223,20 @@ object Slang {
             val next = if (lower.endsWith(".slangp")) presetRefs(text) else includes(text)
             for (r in next) {
                 val p = resolve(dir, r)
-                if (p == null) missing.add("$path: $r") else visit(p, path)
+                // In the folder as written: as before. Absolute, or leaving the folder, or not there as written but
+                // absolute-looking: look for it by its tail (6b), and note it so the copy names where it is.
+                val asIs = p != null && !absolute(r) && exists(p)
+                val found = if (asIs) null else findInside(r, exists)
+                when {
+                    asIs -> visit(p!!, path)
+                    found != null -> { moved.getOrPut(path) { LinkedHashMap() }[r] = relative(dir, found); visit(found, path) }
+                    p == null || absolute(r) -> missing.add("$path: $r")
+                    else -> visit(p, path)
+                }
             }
         }
         visit(preset, preset)
-        return Deps(files.toList(), missing)
+        return Deps(files.toList(), missing, moved)
     }
 
     fun paramsOf(s: String): Map<String, Float> = s.split(';').mapNotNull { part ->
@@ -341,7 +399,10 @@ class SlangStore(private val context: Context) {
             if (!tree.copy(p, out)) { val msg = "can't copy $p"; fail(value, msg); return msg }
             if (p.lowercase(Locale.ROOT).endsWith(".slangp")) {
                 val t = try { out.readText() } catch (e: java.io.IOException) { null }
-                if (t != null) { val f2 = Slang.forwardSlashes(t); if (f2 != t) out.writeText(f2) }
+                if (t != null) { val f2 = Slang.relink(Slang.forwardSlashes(t), deps.moved[p].orEmpty().mapKeys { it.key.replace('\\', '/') }); if (f2 != t) out.writeText(f2) }
+            } else deps.moved[p]?.let { m ->
+                val t = try { out.readText() } catch (e: java.io.IOException) { null }
+                if (t != null) { val f2 = Slang.relink(t, m); if (f2 != t) out.writeText(f2) }
             }
         }
         JLog.i(TAG, "slang: copied ${deps.files.size} files for $rel")

@@ -75,6 +75,38 @@ class SlangTest {
         assertEquals(listOf("crt/shaders/geom.slang: include/compat.h"), m.missing)
     }
 
+    @Test fun referencesOutsideTheFolderAreFoundByTheirTail() {
+        // Picked folder = RetroArch's shaders folder; the preset was saved in config/ (outside it) or names absolute paths.
+        val files = mapOf(
+            "mine/saved.slangp" to "#reference \"../../shaders/shaders_slang/crt/crt-geom.slangp\"\nSamplerLUT1 = \"C:\\RetroArch\\shaders\\shaders_slang\\crt\\mask.png\"",
+            "shaders_slang/crt/crt-geom.slangp" to "shaders = 1\nshader0 = /storage/emulated/0/RetroArch/shaders/shaders_slang/crt/shaders/geom.slang",
+            "shaders_slang/crt/shaders/geom.slang" to "// geom",
+            "shaders_slang/crt/mask.png" to "")
+        val d = Slang.deps("mine/saved.slangp", { files[it] })
+        assertTrue(d.missing.toString(), d.missing.isEmpty())
+        assertEquals(listOf("mine/saved.slangp", "shaders_slang/crt/crt-geom.slangp", "shaders_slang/crt/shaders/geom.slang",
+            "shaders_slang/crt/mask.png"), d.files)
+        assertEquals("../shaders_slang/crt/crt-geom.slangp", d.moved["mine/saved.slangp"]!!["../../shaders/shaders_slang/crt/crt-geom.slangp"])
+        assertEquals("shaders/geom.slang",
+            d.moved["shaders_slang/crt/crt-geom.slangp"]!!["/storage/emulated/0/RetroArch/shaders/shaders_slang/crt/shaders/geom.slang"])
+
+        val text = Slang.relink(Slang.forwardSlashes(files["mine/saved.slangp"]!!),
+            d.moved["mine/saved.slangp"]!!.mapKeys { it.key.replace('\\', '/') })
+        assertEquals("#reference \"../shaders_slang/crt/crt-geom.slangp\"\nSamplerLUT1 = \"../shaders_slang/crt/mask.png\"", text)
+    }
+
+    @Test fun aBareFileNameIsNotLookedForElsewhere() {
+        val files = mapOf("a/x.slangp" to "shader0 = ../../geom.slang", "b/geom.slang" to "")
+        assertEquals(listOf("a/x.slangp: ../../geom.slang"), Slang.deps("a/x.slangp", { files[it] }).missing)
+    }
+
+    @Test fun relativePaths() {
+        assertEquals("../b/c.png", Slang.relative("a", "b/c.png"))
+        assertEquals("c.png", Slang.relative("a", "a/c.png"))
+        assertEquals("a/c.png", Slang.relative("", "a/c.png"))
+        assertEquals("../../x/y.slang", Slang.relative("a/b", "x/y.slang"))
+    }
+
     @Test fun includeCyclesStop() {
         val files = mapOf("a.slangp" to "shader0 = a.slang", "a.slang" to "#include \"b.h\"", "b.h" to "#include \"a.slang\"")
         assertEquals(listOf("a.slangp", "a.slang", "b.h"), Slang.deps("a.slangp", { files[it] }).files)
