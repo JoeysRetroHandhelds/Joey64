@@ -126,7 +126,7 @@ class ControlsTest {
         assertEquals(pm, Hotkeys.fromJson(pm.toJson()))
     }
 
-    /** Joey 2026-11-13: Screenshot and the GameShark button aren't mapped by default; older files lose those old defaults. */
+    /** 2026-11-13: Screenshot and the GameShark button aren't mapped by default; older files lose those old defaults. */
     @Test fun screenshotAndGameSharkAreNotSetByDefault() {
         val y = KeyEvent.KEYCODE_BUTTON_Y
         val l3 = KeyEvent.KEYCODE_BUTTON_THUMBL
@@ -146,7 +146,7 @@ class ControlsTest {
         assertEquals(mine, Hotkeys.fromJson(mine.toJson()))
     }
 
-    /** Joey 2026-11-12: the newest pick wins; a hotkey never sits on the hotkey button's own key ("L3 + L3"). */
+    /** 2026-11-12: the newest pick wins; a hotkey never sits on the hotkey button's own key ("L3 + L3"). */
     @Test fun theHotkeyButtonAndAHotkeyNeverShareAKey() {
         val l3 = KeyEvent.KEYCODE_BUTTON_THUMBL
         val gs = Hotkeys().withKey(HotkeyAction.GameShark, l3)
@@ -397,7 +397,7 @@ class ControlsTest {
         assertEquals(Pak.Controller, PakDb.resolve(Pak.Controller, emptySet(), transfer, emptySet(), "0e85a098d0f0e8a7eb572a69612a6873"))
     }
 
-    // Joey 2026-12-01, "On by game": the Bio Sensor for player 1 on Auto in Tetris 64, the N64 Mouse for Paint Studio.
+    // 2026-12-01: the Bio Sensor for player 1 on Auto in Tetris 64, the N64 Mouse for Paint Studio.
     @Test fun autoPlugsInTheBioSensorAndTheMouseByGame() {
         val tetris = "7C8EFCF4FBA28F9F5B5EA10A71283BF3"
         assertEquals(true, PakDb.bioSensor(0, Pak.Auto, tetris))
@@ -480,7 +480,7 @@ class ControlsTest {
         assertEquals(0, i.buttons() and bit(N64Button.DRight))
     }
 
-    // Player via Joey 2026-12-01: X and A on C-Up and C-Right without the hold, and the hold + Y/B/X/A for all four.
+    // Player via 2026-12-01: X and A on C-Up and C-Right without the hold, and the hold + Y/B/X/A for all four.
     @Test fun aKeyOnCButtonsOnlyPressesThemWithoutTheHoldToo() {
         val k = { c: Int -> PadInput.Key(c) }
         val p = AutoMap.byPosition(DeviceChoice.BuiltIn, AutoMap.FaceCodes.POSITION)

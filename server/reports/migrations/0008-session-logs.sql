@@ -1,4 +1,4 @@
--- 2026-11-24: whole session logs (Joey: reports should carry everything the log does; the 16,000-character excerpt left
+-- 2026-11-24: whole session logs (reports should carry everything the log does; the 16,000-character excerpt left
 -- out the session's start: device, firmware, display, options). A session event may carry logId (32 hex, made by the
 -- app); the app then posts that session's whole cleaned log, gzipped, to POST /v1/log?id=<logId> (src/logs.js), which
 -- goes to the R2 bucket joey64-logs under log_key, with its size in log_bytes. Run once on a database made from the

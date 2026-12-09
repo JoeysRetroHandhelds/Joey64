@@ -94,7 +94,7 @@ class NewPadCardTest {
         val s = ConnectSettings(AskWhen.Never, BuiltInTaken.Off)
         assertEquals(s, ConnectSettings.fromJson(s.toJson()))
         assertEquals(ConnectSettings(), ConnectSettings.fromJson(org.json.JSONObject()))
-        // Joey 2026-11-26 (queue 5p): Ask every time is the default, and what a file without the row reads as.
+        // 2026-11-26 (queue 5p): Ask every time is the default, and what a file without the row reads as.
         assertEquals(AskWhen.Every, ConnectSettings().ask)
         assertEquals(AskWhen.Every, ConnectSettings.fromJson(org.json.JSONObject()).ask)
     }

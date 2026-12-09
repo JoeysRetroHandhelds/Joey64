@@ -55,7 +55,7 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
 
     /**
      * The row focused first: a controller seen before, the player it has (its last); a new one, Player 1 unless a controller
-     * someone picked has it, else the next free player (Joey 2026-11-17: "a) player 1").
+     * someone picked has it, else the next free player (2026-11-17).
      */
     val focus: Int = when {
         seen && current >= 0 -> current
@@ -109,7 +109,7 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
      * [p] had moves as [movesTo] says, with its setup; a swap swaps the two setups (as the Controls page's Controller row).
      */
     fun pick(p: Int, fresh: PlayerSetup): ControlsSet {
-        // Kept its player: with Turn off, the built-in controls an earlier pick moved elsewhere go off now (Joey 2026-11-26:
+        // Kept its player: with Turn off, the built-in controls an earlier pick moved elsewhere go off now (2026-11-26:
         // Turn off chosen on the card for a controller already on Player 1 left them on Player 2).
         if (current == p) return if (settings.builtIn != BuiltInTaken.Off) set
             else ControlsSet(set.players.map { if (it.device == DeviceChoice.BuiltIn) it.copy(device = DeviceChoice.None) else it })

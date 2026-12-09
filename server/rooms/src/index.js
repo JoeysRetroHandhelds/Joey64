@@ -3,7 +3,7 @@ import { blockOf, ipv4, limiterKeyOf, newSalt, scramble } from "./address.js";
 import { decode } from "./code.js";
 
 /**
- * Joey64's public Netplay rooms (Joey 2026-11-10: "public vs private rooms, with a lobby browser to see open
+ * Joey64's public Netplay rooms (2026-11-10: "public vs private rooms, with a lobby browser to see open
  * public rooms", kept on our Cloudflare Worker). Only the list lives here: the games connect device to device with
  * the room code, which is the host's address. A host whose room is Public (and whose router opened the port)
  * posts it every 30 s; a room not posted for 75 s is gone. Private rooms never come here.

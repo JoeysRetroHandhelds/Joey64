@@ -9,7 +9,7 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /**
- * The progress cache (decided by Joey 2026-11-04): while a game runs, what rc_client knows about
+ * The progress cache (decided by 2026-11-04): while a game runs, what rc_client knows about
  * its set (the game summary and every achievement with its measured progress) is kept in the
  * library's `ra_sets`, replaced each time. The Achievements pages read it when no game runs, so
  * the bars there are from the last session (stale if the game later resets a counter). Kept when

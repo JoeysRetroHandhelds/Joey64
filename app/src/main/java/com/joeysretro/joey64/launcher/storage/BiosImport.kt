@@ -107,7 +107,7 @@ object BiosImport {
     private const val MAX_FILE = 16L * 1024 * 1024
 
     /**
-     * The folder the user picked (Joey 2026-11-07: pick a folder, Joey64 searches it): every file in it and in its
+     * The folder the user picked (2026-11-07: pick a folder, Joey64 searches it): every file in it and in its
      * folders two levels down, up to [MAX_FILE], goes through [import]. The folder's grant isn't kept: it's read now.
      */
     fun importFolder(context: Context, tree: Uri): List<Ipl> {

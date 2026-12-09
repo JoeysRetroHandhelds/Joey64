@@ -32,18 +32,18 @@ struct Opts {
     std::atomic<int> scale{0}, sides{0}, colourBlind{0}, overlay{0};
     std::atomic<int> placeX{0}, placeY{0}, placeW{0};
     std::atomic<int> portraitTop{-1};
-    // A panel down the right over the paused game (the in-game Crop edges panel, Joey 2026-11-12: "Yes, shrink it"):
+    // A panel down the right over the paused game (the in-game Crop edges panel, 2026-11-12):
     // per mille of the window's width it covers; the whole picture fits the space left of it (0 = none).
     std::atomic<int> panelRight{0};
-    // Fill the camera cutout Off (Fold 8, Joey 2026-12-07): the cutout's safe insets, left, top, right, bottom, in px
+    // Fill the camera cutout Off (Fold 8, 2026-12-07): the cutout's safe insets, left, top, right, bottom, in px
     // of a refW x refH window (Android 15+ lays a non-floating window behind the cutout whatever it asks, so the
     // picture keeps out of it here). All 0 = none (On, or no cutout).
     std::atomic<int> safe[4] = {}, safeRefW{0}, safeRefH{0};
-    // Crop edges › Trim the game's border (Joey 2026-11-12: a setting, on by default): off shows the game's border.
+    // Crop edges › Trim the game's border (2026-11-12: a setting, on by default): off shows the game's border.
     std::atomic<bool> trim{true};
     // Crop edges (approved mockup 2026-11-09): lines of the N64's 240 cut off every edge, the same share of the
     // width and the height, so the picture keeps its shape (0 = off): cropWord's lines, below.
-    // A game's own crop for each edge (Joey 2026-11-28: "Per-edge crop", for borders thicker at the top and bottom
+    // A game's own crop for each edge (2026-11-28, for borders thicker at the top and bottom
     // than at the sides: Wave Race 64, Chameleon Twist 2): left, top, right, bottom in tenths of a line of 240 of the
     // whole picture (a share of the width for the sides, of the height for the top and bottom). Used instead of
     // [crop] while any is set; each edge loses the larger of the game's border (Trim) and its amount, and the kept
@@ -76,7 +76,7 @@ struct Opts {
 
 inline Opts& opts() { static Opts o; return o; }
 
-// The game's own border (Joey 2026-11-12: "fix the crop across all games without removing pixels"): the black a
+// The game's own border (2026-11-12): the black a
 // game leaves around its picture by drawing in only part of the N64's screen (its VI H_START/V_START; Banjo-Kazooie),
 // from the core's joey64_vi_trim after each picture: left, top, right, bottom in ten thousandths of the picture.
 // All 0 on GLideN64, on a core without it, or with the dev switch N64_VI_TRIM=0.
@@ -219,7 +219,7 @@ inline void fitWhole(int winW, int winH, int imgW, int imgH, int& x, int& y, int
             int k = h / imgH;
             if (k >= 1) { h = imgH * k; w = (int)std::lround(h * ratio); }
         }
-        // Fill a sliver (Joey 2026-11-16: "users would want full 16:9 no black bars"): bars under 3% of the screen
+        // Fill a sliver (2026-11-16): bars under 3% of the screen
         // on one side get filled, a stretch too small to see. Trim the game's border alone leaves ~1% (Paper Mario's
         // VI border is wider than it is tall: 10 + 11 px of 1920 at 16:9). Not with integer scaling.
         if (!o.integer) {

@@ -6,7 +6,7 @@ import com.joeysretro.joey64.JLog
 import kotlin.math.abs
 
 /**
- * Drops the touch a closing lid makes (Joey 2026-11-30, "Yes, build it"; queue "Thor lid closing seems to open a game /
+ * Drops the touch a closing lid makes (2026-11-30; queue "Thor lid closing seems to open a game /
  * press A"). On the AYN Thor the lid presses the main touchscreen about a second before the screen goes off: Joey's
  * Share logs (2026-11-30 16:00:14) have 5 pointers going down on the same pixel within 13 ms, lifted 19 ms later 400 px
  * away. Android hands that to whatever is on screen as a tap or a swipe, so it could open or start a game. No hand puts

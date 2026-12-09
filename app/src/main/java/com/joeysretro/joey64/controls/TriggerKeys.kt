@@ -62,7 +62,7 @@ class TriggerKeys {
 
     /**
      * [inner] (a window's callback) with analog-only triggers as L2 / R2 key presses, so every screen that reads L2 / R2
-     * keys works on a pad on Analog (Joey 2026-11-30 on the Duo: "l2/r2 not working to cycle between tabs"): the library,
+     * keys works on a pad on Analog (2026-11-30 on the Duo: "l2/r2 not working to cycle between tabs"): the library,
      * Settings, every popup and the in-game pause menu. On Both, a key coming after its axis already gave the press is
      * dropped, so a press is never seen twice. In a game, MainActivity's own window does this for the hotkeys itself.
      */

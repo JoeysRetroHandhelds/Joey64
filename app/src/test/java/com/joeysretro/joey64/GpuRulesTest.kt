@@ -53,7 +53,7 @@ class GpuRulesTest {
         // 8x: system driver, and parallel-RDP on it
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, 8).value)
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f, upscale = 8).value)
-        // 4x: system driver + parallel-RDP too (Joey 2026-11-09)
+        // 4x: system driver + parallel-RDP too (2026-11-09)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, 4).value)
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f, upscale = 4).value)
         // 1x and 2x: the system driver too (2026-11-10), and parallel-RDP on it, never GLideN64
@@ -243,7 +243,7 @@ class GpuRulesTest {
         assertEquals(GpuTrial.Pick(0, "trial at level 0"), GpuTrial(st, "2", "Adreno (TM) 999", 3).decide())
     }
 
-    /** Joey 2026-12-06, "Need a 2nd game" (report 826: one dump that never draws took a phone down to GLideN64). */
+    /** 2026-12-06 (report 826: one dump that never draws took a phone down to GLideN64). */
     @Test fun oneGameFailingMovesOnlyThatGame() {
         val st = MapStore()
         fun t(g: String) = GpuTrial(st, "1", "Adreno (TM) 660", 4, g)
@@ -454,7 +454,7 @@ class GpuRulesTest {
         assertFalse(w.building(raw(4, 1), 500)) // a driver stuck in its compiler still fails
         assertEquals(2_000L, w.buildingMs)
     }
-    // Preparing graphics only where every CPU core is a little one (Joey 2026-12-07: "Slow GPUs only").
+    // Preparing graphics only where every CPU core is a little one (2026-12-07).
     @Test fun prepareOnlyOnLittleCores() {
         val mali = GpuRules.family(arm, "Mali-G52 MC2", null)
         assertEquals("1", GpuRules.settings(mali, littleCoresOnly = true).associate { it.key to it.value }["N64_RDP_PREPARE"])

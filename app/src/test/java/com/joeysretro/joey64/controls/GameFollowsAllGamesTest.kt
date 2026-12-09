@@ -12,7 +12,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /**
- * A change on All games reaches every game; a game keeps only the rows it changed (Joey 2026-11-17: Stick feel's Range
+ * A change on All games reaches every game; a game keeps only the rows it changed (2026-11-17: Stick feel's Range
  * and Precise on All games didn't reach games with their own controls, they showed as changes in Game settings).
  */
 class GameFollowsAllGamesTest {

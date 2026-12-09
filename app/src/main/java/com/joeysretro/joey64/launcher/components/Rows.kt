@@ -76,7 +76,7 @@ fun JoeyRow(
     dot: Boolean = false,
     /** A padlock after the label: locked until something else allows it (Hardcore "Not approved yet"). */
     lock: Boolean = false,
-    /** The gold Experimental tag after the label (Joey 2026-11-08): a setting or choice that may misbehave. */
+    /** The gold Experimental tag after the label (2026-11-08): a setting or choice that may misbehave. */
     experimental: Boolean = false,
     /** The detail line in gold: a warning about the row ("Didn't load", approved RetroArch preset mockup screen 5). */
     detailWarn: Boolean = false,
@@ -366,7 +366,7 @@ fun TwoColumns(
 }
 
 /**
- * The achievements row (approved template, Joey 2026-11-04 "reuse the same template"; ach3.html):
+ * The achievements row (approved template, 2026-11-04; ach3.html):
  * a 40 dp picture | bold title (a tag after it), a grey line, an optional thin bar | one or two
  * lines on the right. One focus target. Game rows and achievement rows are both this.
  */
@@ -436,7 +436,7 @@ fun ThinBar(fraction: Float, modifier: Modifier = Modifier, height: androidx.com
 
 
 
-/** The Experimental tag (Joey 2026-11-08, the WIP tag's look): [JoeyRow]'s `experimental`. */
+/** The Experimental tag (2026-11-08, the WIP tag's look): [JoeyRow]'s `experimental`. */
 @Composable
 fun ExperimentalTag() = RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_experimental), JoeyTheme.colors.gold, JoeyTheme.colors.chip)
 

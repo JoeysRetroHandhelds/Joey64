@@ -1,7 +1,7 @@
-# UI feedback, Joey 2026-11-11 (going through the UI on the Thor)
+# UI feedback, 2026-11-11 (going through the UI on the Thor)
 
 Every item stays on this list until it has a result. Groups: A is one piece of work (the controls rewrite),
-B and C are fixes, D needs a mockup or a decision from Joey first.
+B and C are fixes, D needs a mockup or a decision first.
 
 ## A. Controls and focus rewrite (Android TV guidance, as JoeyOS did it)
 
@@ -18,8 +18,8 @@ Controls, then Settings tabs, then popups.
       explicit requests). "Going from right side window to left side icons is finicky."
 - [x] A2 (built 484da07, Thor-checked 2026-11-12) Search box: Down goes to the first result, not the second (`focusProperties { down = grid }`, the
       grid's restorer picks the item; JoeyOS device finding).
-- [x] A3 (built f817b7c + 484da07, device-checked on the Thor 2026-11-12: L1/R1 move along the top bar on every page under it, L2/R2 a page of the grid) L1/R1 and L2/R2 in the library (Joey: "shoulders and triggers should work on library screen").
-      L2/R2 built 484da07 (a page of the grid, device-checked 2026-11-12); L1/R1: Joey picked "option 1" (they move
+- [x] A3 (built f817b7c + 484da07, device-checked on the Thor 2026-11-12: L1/R1 move along the top bar on every page under it, L2/R2 a page of the grid) L1/R1 and L2/R2 in the library.
+      L2/R2 built 484da07 (a page of the grid, device-checked 2026-11-12); L1/R1: option 1 (they move
       along the top bar everywhere; see docs/tv-guidelines-audit-2026-11-11.md).
 - [x] A4 (built 2c98d4b, device-checked on the Thor 2026-11-12: L1/R1 are the bar's; in the game picker L2/R2 go a page of the grid (FocusLanding); its D-pad is the grid's own, like the library's, which waits for a device) Host a room: L1/R1, L2/R2, and the same D-pad fix as the library.
 - [x] A5 (built d34a52c + a3bf87a, Thor-checked 2026-11-12: the sets are D-pad tabs, L2/R2 a page; L2/R2
@@ -51,32 +51,32 @@ Controls, then Settings tabs, then popups.
 - [x] C3 (built, device-checked on the Thor 2026-11-12: a focused outline reaches 5 dp past a chip (8 in light mode) and the chips were 6 dp apart; every TabRow and Controls' chips are 12 dp apart now, the chips 12 dp under the tabs, tabScroll gives 10 dp at the ends) Controls: the Auto map / View controller tabs' borders overlap (check every tab row).
 - [x] C4 (built, device-checked on the Thor 2026-11-12: C up's value ends 4 dp above its button and grows upward; C left / right 4 dp clear of theirs) View controls: R stick up (C-up) label is behind the yellow circle.
 - [x] C5 (measured on the Thor 2026-11-12; dad49db, 2517850) A on a game takes a few seconds to start: measure where the time goes (tap to first frame).
-- [x] C6 (built beaf692, device-checked on the Thor 2026-11-12: Hotkeys is the fifth tab, the chip is gone, L1/R1 go round all five) Controls: Hotkeys moves to the right of Player 4 (Joey's layout).
-- [x] C7 (eb71e7c) Library: Sort by Recently played by default (Joey). Anyone who picked a sort keeps it.
-- [x] C8 (eb71e7c) Fast forward shows an on-screen sign while it's on (Joey). Slow motion and Rewind already show the
+- [x] C6 (built beaf692, device-checked on the Thor 2026-11-12: Hotkeys is the fifth tab, the chip is gone, L1/R1 go round all five) Controls: Hotkeys moves to the right of Player 4.
+- [x] C7 (eb71e7c) Library: Sort by Recently played by default. Anyone who picked a sort keeps it.
+- [x] C8 (eb71e7c) Fast forward shows an on-screen sign while it's on. Slow motion and Rewind already show the
       shared in-game popup (`InGamePopup`, MainActivity ~440); fast forward gets the same one, "Fast forward"
       with its speed (Adaptive: the speed it's at).
 
 ## D. Decisions and mockups
 
-- [x] D1 (Joey: "remove the play icon"; removed ffc61e7) The rail's first (play) icon is Continue: it resumes the last game (Mario Kart 64 here), by the
-      approved launcher design. Joey expected it to open the library. Decide: drop it from the rail, give it
+- [x] D1 (removed ffc61e7) The rail's first (play) icon is Continue: it resumes the last game (Mario Kart 64 here), by the
+      approved launcher design. It was expected to open the library. Decide: drop it from the rail, give it
       a different icon, or something else.
-- [x] D2 (built f817b7c with the top bar) (decided 2026-11-11 with the top bar: every filter and game chip is the first thing under the bar; see the TV audit doc) Top-right corner items are hard to reach: lay out per Android TV guidance (Joey: "we may need to
-      avoid top right menu and change that everywhere"). Mockup of the new layout first.
-- [x] D3 (built 1379db5; real first run on the Odin 3 Portal 2026-11-12, uninstalled and installed fresh: ROMs folder picker, saves folder, Import, sign-in page, reports question over the library, box art downloaded. Found: the sign-in page came up with nothing highlighted; fixed 1096174, it lands on Username (also seen on the Odin 2 Portal). The look-up after the scan, checked 2026-11-12 with Joey's own sign-in on the same fresh install: the 4 games with a set got theirs with Joey's unlocks, the 2 whose copies aren't in RetroAchievements' list got none; page 4; RaLibraryFetch looks up achievementsets + unlocks for each game with a set after each scan, kept in ra_sets as "fetched", again after a week; a played game keeps rc_client's own) (approved as drawn 2026-11-11: rasetup1_mock.png, one setup page with Username, Password, Sign in, Skip; no
+- [x] D2 (built f817b7c with the top bar) (decided 2026-11-11 with the top bar: every filter and game chip is the first thing under the bar; see the TV audit doc) Top-right corner items are hard to reach: lay out per Android TV guidance ().
+      Mockup of the new layout first.
+- [x] D3 (built 1379db5; real first run on the Odin 3 Portal 2026-11-12, uninstalled and installed fresh: ROMs folder picker, saves folder, Import, sign-in page, reports question over the library, box art downloaded. Found: the sign-in page came up with nothing highlighted; fixed 1096174, it lands on Username (also seen on the Odin 2 Portal). The look-up after the scan, checked 2026-11-12 with a real sign-in on the same fresh install: the 4 games with a set got theirs with the account's unlocks, the 2 whose copies aren't in RetroAchievements' list got none; page 4; RaLibraryFetch looks up achievementsets + unlocks for each game with a set after each scan, kept in ra_sets as "fetched", again after a week; a played game keeps rc_client's own) (approved as drawn 2026-11-11: rasetup1_mock.png, one setup page with Username, Password, Sign in, Skip; no
       progress page, the look-up joins the library's box art and cheats scan; wrong password shown on the same page) Achievements without playing first: fetch every library game's achievements when the ROMs folder
       is scanned (with the covers and game list), once signed in to RetroAchievements.
-- [x] D4 (built c58abd9; Send now pressed once on the Thor 2026-11-12 (Joey: "Yes, once on the Thor"): Sending…, then Sent, the line "Last sent today, 10:55 am", server 204 for 16 sessions) (approved as drawn 2026-11-11, feedback1_mock.png screen 7) Send reports popup: a Send now row (mockup).
+- [x] D4 (built c58abd9; Send now pressed once on the Thor 2026-11-12: Sending…, then Sent, the line "Last sent today, 10:55 am", server 204 for 16 sessions) (approved as drawn 2026-11-11, feedback1_mock.png screen 7) Send reports popup: a Send now row (mockup).
 - [x] D5 (built 46e905e, device-checked on the Thor 2026-11-12) (approved 2026-11-11: Your name as an action in the Netplay rows, netrows_mock.png; its popup as drawn in feedback1_mock.png screen 9) Netplay: set your own name (now: the RetroAchievements username, else the device name). Mockup.
-- [x] D6 (built b8b3783, device-checked on the Thor 2026-11-12) Fast-forward speed, approved 2026-11-11 (Joey: "looks good", scratchpad build_emuspeed.py / emuspeed_mock.png):
+- [x] D6 (built b8b3783, device-checked on the Thor 2026-11-12) Fast-forward speed, approved 2026-11-11 (scratchpad build_emuspeed.py / emuspeed_mock.png):
       Settings › Emulation gets a Speed group, the same settings as Controls › Hotkeys' popups (one setting, two
       places): Fast-forward speed (◀▶) and mode, Slow motion speed (◀▶) and mode, Rewind, Rewind: how far back;
       Thermal fallback moves from Advanced into Speed. Same for every game: greyed "Same for every game" with a
       game picked. Hotkeys' panel shows each hotkey's button, mode and speed too. To build.
-      Expansion Pak under All games (Joey: "yes on"): the greyed row reads On, and the panel says "On for every
+      Expansion Pak under All games: the greyed row reads On, and the panel says "On for every
       game. To turn it off for one game, pick that game in the chip above." (was "Set for one game"). To build.
-- [x] D7 (built 6153885 + 9a95aa8, device-checked on the Thor 2026-11-12) Unhiding a game, approved as drawn 2026-11-11 (Joey: "Add to the Filter", scratchpad build_hidden.py /
+- [x] D7 (built 6153885 + 9a95aa8, device-checked on the Thor 2026-11-12) Unhiding a game, approved as drawn 2026-11-11 (scratchpad build_hidden.py /
       hidden_mock.png): the Show popup gets Hidden as the last filter with its count, only while a game is hidden;
       the Hidden view's options have Show again where Hide game is; a line "<game> is back in the library"; the
       last one shown goes back to All games. Settings › Library › Hidden games stays. To build.
@@ -84,12 +84,12 @@ Controls, then Settings tabs, then popups.
 
 ## Added later the same day
 
-- [x] E1 Resolution's choices show their sizes and the screen each suits (Joey; 8419f38).
-- [x] E2 (done on main 04d475d + 5b35552, the Joey64 perf session, 2026-11-12: the game draws the mark itself, on both renderers, at the edge a TV hid; on Joey's "Yes, OoT only" Ocarina of Time defaults to Crop edges Normal, 8 lines, when Crop edges isn't set for All games or the game, and the Video row reads "Normal (this game's default)", checked on the Odin 2 Portal. Merging phase0: keep main's GameCrop, VideoTab and CropPopups changes) Ocarina of Time on the Thor and the Odin 2 Portal: a small box glitch top left (Joey). Screenshot taken
+- [x] E1 Resolution's choices show their sizes and the screen each suits (8419f38).
+- [x] E2 (done on main 04d475d + 5b35552, the Joey64 perf session, 2026-11-12: the game draws the mark itself, on both renderers, at the edge a TV hid; on Ocarina of Time defaults to Crop edges Normal, 8 lines, when Crop edges isn't set for All games or the game, and the Video row reads "Normal (this game's default)", checked on the Odin 2 Portal. Merging phase0: keep main's GameCrop, VideoTab and CropPopups changes) Ocarina of Time on the Thor and the Odin 2 Portal: a small box glitch top left. Screenshot taken
       2026-11-11 23:00 (Thor, parallel-RDP, 0.1.0.1, a dungeon room): a teal "]" about 2 N64 pixels wide in the first
       ~3 N64 pixels of the top and left edges, the overscan border. Guess, unchecked: junk the game draws where a TV hid
       it (Crop edges would hide it). Handed to the Joey64 (perf) session for its rendering list.
-- [x] E3 (built f817b7c, device-checked on the Thor 2026-11-12) The rail as a row across the top in landscape (Joey: "show me a mockup"): toprail_mock.png,
+- [x] E3 (built f817b7c, device-checked on the Thor 2026-11-12) The rail as a row across the top in landscape: toprail_mock.png,
       version A icons only, version B icons with names. Decided: the top bar with names (topbar2_mock.png),
       with the rest of the decisions in docs/tv-guidelines-audit-2026-11-11.md. To build.
 - [x] E4 (built f34cf1b, device-checked on the Thor 2026-11-12; the "Play will always ..." line is the in-game pop-up (shared JoeyToast at the pop-up place), not a bottom line of its own) Carry on from a state. Approved as drawn 2026-11-11 (scratchpad build_contplay.py / contplay_mock.png):
@@ -98,17 +98,17 @@ Controls, then Settings tabs, then popups.
       big picture follows focus; A plays, B closes. No states: Play starts at once. Y, Always do this (only on
       Where you quit and Start fresh): sets Always / Never and starts, with a line in game for a few seconds
       ("Play will always ... Change it in Settings › Saves."). Replaces today's AskContinuePopup. To build.
-- [x] E5 (built b8b3783, 37d8aa2, 6a259c9, device-checked on the Thor 2026-11-12; Video's Shader, Sides and Overlay rows stay pages of their own (their pickers have previews)) Settings-type pages as one list with a detail panel (Joey: "yes one list + panel for everything,
-      thats perfect", setlist_mock.png): every Settings tab, Game settings, Controls, Touch controls. Details
+- [x] E5 (built b8b3783, 37d8aa2, 6a259c9, device-checked on the Thor 2026-11-12; Video's Shader, Sides and Overlay rows stay pages of their own (their pickers have previews)) Settings-type pages as one list with a detail panel (
+      setlist_mock.png): every Settings tab, Game settings, Controls, Touch controls. Details
       in docs/tv-guidelines-audit-2026-11-11.md. To build.
 
-Feature freeze (Joey 2026-11-11): everything approved in this review is usability, not a new feature ("these are
+Feature freeze (2026-11-11): everything approved in this review is usability, not a new feature ("these are
 necessary for usability"), so all of it is built before the first test build.
 
 
 ## Waiting for a device (2026-11-12, overnight)
 
-Nothing below is checked on a device; the Thor waits for Joey's OK. APK joey64-db20e54-3d2f0234.apk (debug, core rel2).
+Nothing below is checked on a device; the Thor waits for approval. APK joey64-db20e54-3d2f0234.apk (debug, core rel2).
 
 - Every item marked "not device-checked" above.
 - A8 (B back to where you were): found case by case on a device.
@@ -158,7 +158,7 @@ Second round (00:38-00:48 CST, APK 30a2498f):
 - Found: the library's filter chip showed the grid's hints (A Play, Start Options); it says "A Change, Y Search" (577c2b2).
 - Seen, not changed: Up from a top-row game outside the first column goes to the bar, not the filter chip (it's only
   above the first column). Mario Kart 64's "Where you quit" picture (20:41) is a black frame; its log was rotated out,
-  and trying again means quitting Mario Kart over Joey's quit save, so it's left.
+  and trying again means quitting Mario Kart over the quit save, so it's left.
 
 Still not device-checked: a real TV (the TV paths were checked on the Thor as a TV). A9's joiner side, D3's first run and look-up after the scan, and D4's Send now were checked 2026-11-12 (seventh round, at the end).
 
@@ -279,14 +279,14 @@ Ninth round (02:25-03:10 CST, APKs ob-0afb465d, oh-e37a843e, oi-972af808):
   picked); Settings › Library › Sort by's popup (back on Sort by); B on a Settings row goes to the bar, B there to the
   library on the tile last played from.
 
-Joey's answers to the morning report (2026-11-12, asked one by one):
+Answers to the morning report (2026-11-12, asked one by one):
 
 - [x] F1 The game screen opens and closes without Android's slide (dad49db): keep it.
 - [x] F2 One shared popup window for every popup, so a popup over a popup keeps one dim and never flashes: build in
   steps, each Thor-checked.
-  Joey 2026-11-12 (after asking if it's a guideline: it isn't; Material Design 2 lets other dialogs appear only over
+  2026-11-12 (after asking if it's a guideline: it isn't; Material Design 2 lets other dialogs appear only over
   full-screen dialogs): shared window for swaps + an audit of every card opened over another card, each with a
-  proposed fix (a swap or a full-screen page) for Joey's OK before any is changed.
+  proposed fix (a swap or a full-screen page) for approval before any is changed.
   Step 1 built (04105f5): launcher cards share one window; Thor 2026-11-12: Options -> Details -> back (one dim, right
   width in the first frame), the recovery popup's Later, Continue and Delete it. Found on the way: each game's close
   time is kept under its own key now (f609325; OoT read 139 minutes after another game's crash). Next: the audit, then
@@ -307,7 +307,7 @@ Joey's answers to the morning report (2026-11-12, asked one by one):
       then; proposed: they wait until no card is open, as the reports question does.
   Already swaps: the pause menu, Controls (one popup at a time), Settings tabs, Saves, Screenshots, Profiles,
   Macros, Picture, Game settings, Game Boy folders, a game's options (Play closes them first).
-  Joey 2026-11-12: "Yes, all ten". Built as swaps (commit below), B coming back to the row it was opened from; 8 also
+  2026-11-12. Built as swaps (commit below), B coming back to the row it was opened from; 8 also
   covers the popups that say why a join ended (Couldn't reach the room and the like) (4dadaad).
   Thor 2026-11-12 (f2d build): 1-3 with a Test collection made and deleted (options and Rename each take Show's
   place, back on Test; after Delete on All games), 2 and 4 (name entry alone, B back on New collection…), 7 (back on
@@ -315,7 +315,7 @@ Joey's answers to the morning report (2026-11-12, asked one by one):
   SHOW lost-folder over the Netplay card (the note waited, then came up when the card closed), 6 with a made-up Video
   file for Duke (Keep them back on Duke, Remove back on All games; file and folder removed). Not pressed there: 5
   (Change box art; checked 2026-11-12 on Duke, p1-5d0f142a: the Box art card took Details' place in the same window, B only, back on Details with the cover focused, Downloaded art kept). 8's Joining… and 9 checked later the same day through SHOW net-room (f2g-1aae7f7c): the question in the room's place in the same window (94f913d), Cancel back on Who can join and on Sam; SHOW net-joining (f2h-4bb4a78b) over Duke's Netplay card: Joining Sam's room… in its place in the same window (705810), B Cancel brings the card back.
-  Step 2 (built, Joey 2026-11-12 "Yes, start step 2"): the game screen has its own host (GameOverlay), so the pause
+  Step 2 (built, 2026-11-12): the game screen has its own host (GameOverlay), so the pause
   menu, slot picker, Restart and the problem and netplay cards share one window; and every full-screen page, side
   panel and bare popup gets a host of its own, so the cards opened over it share one window above it (in the
   launcher too). Thor 2026-11-12 (f2e-8cb88b45, Duke): pause menu, Load state picker and B back; Game settings page,
@@ -327,7 +327,7 @@ Joey's answers to the morning report (2026-11-12, asked one by one):
 - [x] F4 Send reports' line with only the day known: "Last sent today" / "Last sent Nov 11", not "Nothing sent yet" (627c875, `ReportPrefs.sentDayLabel`, ReportsTest; Thor 2026-11-12: sent_day today with no sent_at, Send now reads "Last sent today").
 - [x] F5 With focus on a tab row or the top bar the panel shows that tab's or place's own help, as Controls' tab row does (`LocalPanelHelp`; Thor 2026-11-12: Settings' tab row follows the focused tab, the bar shows Settings / Controls help, Down brings the tab's and then the row's help back; Game settings' Video / Emulation tabs).
 
-Seventh round (2026-11-12 10:50-12:25 CST, APKs p1-5d0f142a, p2-0ab4f904, p3-b69306e0; Joey's one-by-one answers):
+Seventh round (2026-11-12 10:50-12:25 CST, APKs p1-5d0f142a, p2-0ab4f904, p3-b69306e0; the one-by-one answers):
 
 - All games chip: its own help in the panel, "These settings are for every game. Pick a game to give it its own." (0bc02e7).
 - D4 Send now, once on the Thor: Sending…, Sent, "Last sent today, 10:55 am"; before it the line read "Last sent
@@ -351,7 +351,7 @@ Seventh round (2026-11-12 10:50-12:25 CST, APKs p1-5d0f142a, p2-0ab4f904, p3-b69
   Pokémon Snap (114, 3), each with its list. AeroGauge and Wave Race 64 got none: their copies' MD5s aren't in
   RetroAchievements' N64 hash list (files/ra/n64-sets.json), so that's right. Put back after as above (fb70c6e3, file
   list and library.db identical, external folder).
-- Top bar on the setup pages (Joey: "should the top bar be in the setup screens?", then "Yes, hide it"): the bar could
+- Top bar on the setup pages (then "Yes, hide it"): the bar could
   take no controller focus there and the setup page always won over a tapped place, so nothing could be skipped, but
   its places looked usable. Now no bar on any first-run page; the pages get the whole screen. The debug setup pages
   (SHOW ra-setup, first-run, data, import) leave it out too and show the first run's "A Select" hint row (they showed
@@ -365,13 +365,13 @@ Seventh round (2026-11-12 10:50-12:25 CST, APKs p1-5d0f142a, p2-0ab4f904, p3-b69
   identical).
 - Found: the setup pages' wordmark sat partly under the top bar on 1920x1080 (the sign-in page was taller than the
   space under the bar and scrolled to Username). Setup pages now take their smaller sizes when that space is under
-  440 dp (Joey: "fix it"); Thor (p4-6099d01b): the sign-in page fits whole with the wordmark clear of the bar, and
+  440 dp; Thor (p4-6099d01b): the sign-in page fits whole with the wordmark clear of the bar, and
   the ROMs folder, saves folder and Import pages look as before with the smaller wordmark.
 
 ## A8 sweep (2026-11-12, Thor, APKs p9 to p16-ab1f3e6a)
 
-Joey: "Yes, start A8". Every page and popup opened with A, closed with B, the landing seen on a screenshot each time.
-Two changes Joey asked for mid-sweep came first (a5842b2): Search left the top bar for a Search chip next to All
+. Every page and popup opened with A, closed with B, the landing seen on a screenshot each time.
+Two changes asked for mid-sweep came first (a5842b2): Search left the top bar for a Search chip next to All
 games (Y as before), and Settings › Library › Tidy names (On).
 
 Found and fixed (each rechecked on the Thor after the fix):
@@ -405,39 +405,39 @@ on the game); the Search chip's B (on the chip, p8's open check); a game's optio
 four parts, Cheats with a group and Add code, Achievements, Saves with the Auto state's popup, Screenshots with the
 viewer, the tile's Start popup and Delete, using a copied picture that the page's Delete then removed).
 
-Seen, for Joey:
+Seen:
 
 - A greyed row takes focus in some places (options › Screenshots "None", Saves' Back up now / Restore / Delete with
-  no save) while options › Netplay "1 player only" is skipped. Joey: "Focus them everywhere". Every greyed JoeyRow
+  no save) while options › Netplay "1 player only" is skipped.. Every greyed JoeyRow
   already was a focus stop; the Thor showed Netplay "1 player only" takes focus too (the sweep's note was a miscounted
   Down). The one greyed item focus skipped was the pause menu's Save state picker's dimmed Auto: now a focus stop, A
   does nothing, the title line says "Auto · Quitting saves here" and the hints drop A (95c0eaa). Seen on the Thor
   (p20, p21-a07fb764) in Duke Nukem 64; the app's data was backed up first and put back after (md5s match).
-- B on a new blank macro keeps an empty Macro 1. Joey: "Drop empty macros": done (`Macro.blank`: no Button and no
+- B on a new blank macro keeps an empty Macro 1. : done (`Macro.blank`: no Button and no
   step that presses something); seen on the Thor (p19-95879bec): Add a macro, B, the list is empty again with focus
   on Add a macro and the row says None.
-- Popup titles show the file name ("Legend of Zelda, The - Ocarina of Time (USA)"), not the tidied one. Joey: "Yes
-  tidy should change popup too": done (`gameName`, every popup title and page header naming a game, the pause menu
+- Popup titles show the file name ("Legend of Zelda, The - Ocarina of Time (USA)"), not the tidied one.:
+  done (`gameName`, every popup title and page header naming a game, the pause menu
   too); seen on the Thor (p18-83c01bbe): the recovery question, OoT's options title, Saves' header and help line.
 - A game's achievements Show popup counts more than the header: Mario Kart 64's main set "All 73 · Unlocked 4"
   against "3 of 72". The extra one is RetroAchievements' "Warning: Unknown Emulator" (id 101000000), which the server
   adds when it doesn't know the client, shown as a recent unlock; it means RetroAchievements doesn't know Joey64
-  (Hardcore would be refused). Joey: "Keep it shown" (no change); then (2026-11-12) "unknown emulator shouldnt count
+  (Hardcore would be refused). (no change); then (2026-11-12) "unknown emulator shouldnt count
   as a numbered achievement": it's still shown but the Show counts and a filtered "N of M" leave it out
   (`RaAchievement.isWarning`, 0f380f1; Thor p30: Banjo-Kazooie All 60, Unlocked 4, "Unlocked · 4 of 60"). The fetched lists also keep Unofficial achievements,
   which All counts and the header doesn't (Yoshi's Story 240 against 121; about 40 of the Thor's games have some).
-  Joey: "Yes, follow setting": a game's page leaves them out while Settings › Achievements › Unofficial achievements is
+  : a game's page leaves them out while Settings › Achievements › Unofficial achievements is
   off (its default) and shows them in their Unofficial section when it's on (`RaAchievement.forSetting`; the in-game
   list is rc_client's, which already follows it). Seen on the Thor (p22-852e3d92): Star Fox 64's tabs 51 + 17 = 68
   (was 91), Show's All 51 matching the header; the app's data put back after (md5s match).
-- On the Settings page the tab row sat 14 dp + 6 dp under the bar. Joey: "Yes trim" (after a before/after picture): 8 dp now (2 + the row's 6 for the focus outline) when the tabs are first under the bar; Video, Emulation and Audio keep 14 above their All games chip. Thor p17-532132b9: the outline clears the bar.
+- On the Settings page the tab row sat 14 dp + 6 dp under the bar. (after a before/after picture): 8 dp now (2 + the row's 6 for the focus outline) when the tabs are first under the bar; Video, Emulation and Audio keep 14 above their All games chip. Thor p17-532132b9: the outline clears the bar.
 - The viewer shows ◀ ▶ Previous, next with one screenshot; the Search chip's hint row has A Search and no B.
 - Up from the set tabs on a game's achievements goes to the bar, past the All chip (Right from the last tab reaches it).
   Fixed 2026-11-12 (d4a6fc1): Up from the tabs and from the list's first row goes to the chips (below).
 
 ## Sort chips round (2026-11-12 afternoon, Thor, APKs p25 to p31-ae47cc28)
 
-Joey approved sortchip_mock.png and showlist_mock.png as drawn. Built and seen on the Thor:
+sortchip_mock.png and showlist_mock.png approved as drawn. Built and seen on the Thor:
 
 - Library chips [All games] [Sort] [Search]. Sort opens Settings › Library's own Sort by popup (`LibrarySortPopup`,
   one setting in both places): its title is "Sort by" and each sort has its line under it, so it differs a little from
@@ -454,7 +454,7 @@ Joey approved sortchip_mock.png and showlist_mock.png as drawn. Built and seen o
   game's set tabs, `TabRow`'s new `up`) now goes to the chips, a focusRestorer group (the last chip used, else the
   first). Seen on the games list, Banjo-Kazooie (no tabs) and Mario Kart 64 (tabs).
 - The games list's Show and Sort reset on B from a game (the list is made again): kept one level up now (b011ef5).
-- Joey: "right align the retroachievements username and points": the avatar, name and points sit at the right edge
+- : the avatar, name and points sit at the right edge
   of the Achievements page's header ("how come its not fully right": the space was shared with a spacer; fixed).
 - Sands of Time showed Ocarina's cover though joey64-data's release has our own (2589aba): the Thor's list of our
   covers was from 2026-11-07, read again once a week. Read again by hand, the cover came, but the tile kept the old

@@ -1,7 +1,7 @@
 # joey64-rooms
 
-The worldwide list of public Netplay rooms (Joey 2026-11-10: "Our Cloudflare Worker"): a Cloudflare Worker with a
-D1 database, in the Joey64 account like `server/reports`. Deployed 2026-11-10 (Joey's go) at
+The worldwide list of public Netplay rooms (2026-11-10): a Cloudflare Worker with a
+D1 database, in the Joey64 account like `server/reports`. Deployed 2026-11-10 at
 `https://joey64-rooms.joeysretrohandhelds.workers.dev`, D1 `joey64-rooms` (region WNAM).
 
 Only public rooms that can be reached from anywhere are listed. Private rooms are never sent here; rooms on the

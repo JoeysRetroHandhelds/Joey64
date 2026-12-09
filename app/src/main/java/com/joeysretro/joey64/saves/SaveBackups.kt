@@ -22,7 +22,7 @@ import java.util.zip.ZipOutputStream
  * from the newest copy; Daily also waits for a new day. The newest [SavesOptions.backupsKeep] are kept.
  *
  * A 64DD disk save (`<save name>.ndd.disk_save`, the whole 64.9 MB disk as RetroArch keeps it) is backed up the
- * same way, zipped (Joey 2026-11-07: "Zipped whole disk"): "<save name> <stamp>.ndd.disk_save.zip" holds the one
+ * same way, zipped (2026-11-07): "<save name> <stamp>.ndd.disk_save.zip" holds the one
  * file under its own name, so unzipping it into `saves/` restores it by hand, as a .srm copy is. Its CRC and size
  * ride in the zip entry's extra field ([DiskZip]), so telling whether the save changed reads no compressed data.
  */

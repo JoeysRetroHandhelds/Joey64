@@ -16,11 +16,11 @@ import com.joeysretro.joey64.Controllers
 object PadDevices {
     /** Handhelds' own pads that report external. AYN: Odin 2/3, Thor, Portal ("Odin Controller"). */
     private val BUILT_IN_IDS = setOf(0x2020 shl 16 or 0x0111,
-        // The same AYN pad in its Xbox/Odin toggle's Xbox position ("Xbox Wireless Controller", Joey 2026-11-16).
+        // The same AYN pad in its Xbox/Odin toggle's Xbox position ("Xbox Wireless Controller", 2026-11-16).
         0x2020 shl 16 or 0x0112,
         // Retroid Pocket: both toggle positions report external and change descriptor (Flip, 2026-11-16).
         0x2022 shl 16 or 0x3001,
-        // The RP5 / G2 / Nova pad in its Xbox position ("Xbox Wireless Controller", 2022:3002, Joey 2026-12-01): taken for
+        // The RP5 / G2 / Nova pad in its Xbox position ("Xbox Wireless Controller", 2022:3002, 2026-12-01): taken for
         // an outside pad, it became player 1 on its own, and the switch back to Retro paused the game as disconnected.
         0x2022 shl 16 or 0x3002)
 

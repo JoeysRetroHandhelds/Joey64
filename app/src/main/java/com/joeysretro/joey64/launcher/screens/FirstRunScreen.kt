@@ -42,10 +42,10 @@ import com.joeysretro.joey64.launcher.storage.RomFolders
 import kotlinx.coroutines.launch
 
 /**
- * First run (Play-safe first run, approved by Joey 2026-11-05, screens 1 and 2):
+ * First run (Play-safe first run, approved by 2026-11-05, screens 1 and 2):
  *  1. "Choose your ROMs folder": Android's folder picker, opened at the N64 folder in ROMs when
  *     there is one, else at ROMs.
- *  2. "Found N N64 games" in that folder. The folders are a list (Joey, 2026-11-06): each with its
+ * 2. "Found N N64 games" in that folder. The folders are a list (2026-11-06): each with its
  *     games and a Remove button, then "Add another folder", which picks one more. Use this folder
  *     (Use these folders) saves them all.
  * A folder with no games isn't added; the screen says so ("No N64 games found" with Choose
@@ -79,7 +79,7 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
         }
     }
     val choose = { picker.launch(RomFolders.initialPickerUri(context)) }
-    // Back from the data folder step (Joey 2026-11-29, "Previous page"): the folders already in use, as picked.
+    // Back from the data folder step (2026-11-29): the folders already in use, as picked.
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (initial.isEmpty()) return@LaunchedEffect
         looking = true

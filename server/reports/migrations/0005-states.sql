@@ -1,5 +1,5 @@
 -- 2026-11-12: states players send for games on the wanted list (POST /v1/state). Run once on the live database before
--- deploying the Worker that writes them (needs Joey's go, as does creating the R2 bucket joey64-states):
+-- deploying the Worker that writes them (needs the maintainer's go, as does creating the R2 bucket joey64-states):
 -- wrangler d1 execute joey64-reports --remote --file migrations/0005-states.sql
 CREATE TABLE IF NOT EXISTS states (
   id INTEGER PRIMARY KEY,

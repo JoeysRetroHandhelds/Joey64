@@ -25,12 +25,12 @@ object Controllers {
 
     // By USB vendor/product id. Odin 3 built-in pad: "Odin Controller", 2020:0111; its stick reached
     // 77% forward and 93% back in getevent.
-    // Anbernic RG477M built-in pad "retrogame_joypad", 484b:1101 (Joey 2026-11-16, getevent both ways, results/abxy):
+    // Anbernic RG477M built-in pad "retrogame_joypad", 484b:1101 (2026-11-16, getevent both ways, results/abxy):
     // Nintendo labels (A right, B bottom, X top, Y left); its toggle's NS position sends them by label (A = BTN_SOUTH,
     // BUTTON_A), its Xbox position swaps A/B and X/Y (A = BTN_EAST) and sets Settings.System abxy_mode=1 (0, or no key
     // before the first flip, in NS). [faceKey] turns the Xbox position's codes back into the NS position's, so a setup
     // (Auto map's or a hand-made one) keeps each N64 button on the same physical button whichever way the toggle is.
-    // AYN (Odin 3, Odin 3 Portal, Odin 2 Portal; Joey 2026-11-16, getevent both ways, results/abxy): the Xbox/Odin
+    // AYN (Odin 3, Odin 3 Portal, Odin 2 Portal; 2026-11-16, getevent both ways, results/abxy): the Xbox/Odin
     // toggle decides the codes, not the printed letters (the Odin 3 has Nintendo letters, the Odin 3 Portal Xbox ones).
     // Odin mode is "Odin Controller" 2020:0111 and sends Nintendo-style (bottom BUTTON_B, right A, left Y, top X); Xbox
     // mode re-enumerates as "Xbox Wireless Controller" 2020:0112, a new device, and sends by position (bottom A, right B,
@@ -44,7 +44,7 @@ object Controllers {
         // each button sends its own letter; Xbox position = "X-Box Controller", same ids, positional codes,
         // Settings.System flip_button_layout=1 (absent until the first flip).
         (0x2022 shl 16) or 0x3001 to Profile("Retroid Pocket", FaceCodes.NINTENDO_LABELS, 0.9f, "flip_button_layout" to "1"),
-        // Retroid Pocket 5 (and the G2 / Nova, same firmware; Joey 2026-12-01, getevent both ways, scratchpad padlog1):
+        // Retroid Pocket 5 (and the G2 / Nova, same firmware; 2026-12-01, getevent both ways, scratchpad padlog1):
         // Retro mode is "Retroid Pocket Controller" 2022:3001 sending Nintendo letters (bottom BUTTON_B, right A, left Y,
         // top X; flip_button_layout 0 or absent); Xbox mode re-enumerates as "Xbox Wireless Controller" 2022:3002, a new
         // device, sending by position (bottom A, right B, left X, top Y; flip_button_layout 1). So 3002 is the same
@@ -94,7 +94,7 @@ object Controllers {
         }
     }
 
-    // For pads not in [KNOWN] yet: what a report needs to add one (Joey 2026-11-16, "start logging this for devices we
+    // For pads not in [KNOWN] yet: what a report needs to add one (2026-11-16, "start logging this for devices we
     // don't know"). Each face button's first press per pad is logged with its Linux code, and the pad's first use with
     // the Settings.System values that look like a layout toggle, so both toggle positions can be read from two logs.
     private val faceSeen = java.util.Collections.synchronizedSet(HashSet<Long>())

@@ -109,7 +109,7 @@ void work(int port) {
     const bool skipUpnp = only && !strcmp(only, "natpmp"), skipNatpmp = only && !strcmp(only, "upnp");
     char lan[64] = "", wan[64] = "";
 
-    // NAT-PMP first (2026-11-10): one UDP round trip to the router, so it answers in well under a second (Joey's
+    // NAT-PMP first (2026-11-10): one UDP round trip to the router, so it answers in well under a second (our
     // router: 62 ms, UPnP's discovery and SOAP calls 4.4 s for the same port). The router is the default route's,
     // the app's N64_NETPLAY_GW. A router without NAT-PMP mostly refuses at once (port unreachable); one that keeps
     // quiet costs the 1 s wait before UPnP.

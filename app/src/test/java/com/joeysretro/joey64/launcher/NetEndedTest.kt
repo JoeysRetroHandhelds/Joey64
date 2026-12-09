@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class NetEndedTest {
-    // coreShutDown's netplay codes to what the library says (Joey 2026-11-12: 8 = the host closed the room).
+    // coreShutDown's netplay codes to what the library says (2026-11-12: 8 = the host closed the room).
     @Test fun codes() {
         assertEquals(GameStartFailed.Need.NetLost, GameStartFailed.needOf(3))
         assertEquals(GameStartFailed.Need.NetUnreachable, GameStartFailed.needOf(4))

@@ -23,7 +23,7 @@ val keystoreProperties = Properties().apply {
     val file = rootProject.file("keystore.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
-// ScreenScraper's developer login (Joey's account; box art, BoxArt.kt), shipped as ES-DE ships its own: from
+// ScreenScraper's developer login (the project's account; box art, BoxArt.kt), shipped as ES-DE ships its own: from
 // local.properties (gitignored) `screenscraper.devId` / `screenscraper.devPassword`, XOR-scrambled into BuildConfig so the
 // APK holds no plain copy. Without them the build looks up no box art.
 val localProperties = Properties().apply {
@@ -147,7 +147,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (keystoreProperties.containsKey("storeFile")) signingConfig = signingConfigs.getByName("release")
         }
-        // Google Play (Joey 2026-11-16: "Start fixes"): the release build without the GitHub updater, which Play doesn't
+        // Google Play (2026-11-16): the release build without the GitHub updater, which Play doesn't
         // allow (an app updates only through Play). ./gradlew bundlePlay makes the .aab.
         create("play") {
             initWith(getByName("release"))
@@ -167,7 +167,7 @@ android {
     lint { disable += "MissingTranslation" }
     sourceSets["main"].assets.srcDir(buildInfoAssets)
     // The Settings previews' stock pictures (assets/previews, frames of N64 games we captured) are in the GitHub builds
-    // only: the Google Play build shows no games (Joey 2026-12-07: "Just don't show games"), its previews use
+    // only: the Google Play build shows no games (2026-12-07), its previews use
     // LookPreview.builtIn's drawn scene.
     for (bt in listOf("debug", "release")) sourceSets[bt].assets.srcDir("src/previews/assets")
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
@@ -204,7 +204,7 @@ dependencies {
 
 dependencies {
     // .7z ROMs (RomFiles): Apache Commons Compress (Apache-2.0; pulls commons-io and commons-lang3, Apache-2.0) and
-    // XZ for Java (public domain, 0BSD) for its LZMA/LZMA2 decoders. Joey's go 2026-11-06.
+    // XZ for Java (public domain, 0BSD) for its LZMA/LZMA2 decoders. Approved 2026-11-06.
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("org.tukaani:xz:1.10")
 }

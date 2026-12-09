@@ -1,4 +1,4 @@
-// POST /v1/state: a player's save state for a game on the wanted list (Joey 2026-11-12: the in-app popup asks once,
+// POST /v1/state: a player's save state for a game on the wanted list (2026-11-12: the in-app popup asks once,
 // "Yes" sends it; joey64-notes queue.md "Ask players for a state of games we need data for"). The file goes to R2,
 // private: a state holds the game's memory, its code included, so it is never served back or shared; we pull states
 // only for our own test runs (the widescreen finder, problem games). One D1 row per state for the counts.

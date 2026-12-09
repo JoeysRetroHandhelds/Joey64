@@ -88,7 +88,7 @@ import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 
 /*
- * Netplay (the old Play together; Joey 2026-11-10: "Netplay is a better name"). Approved: the v2 screens (2026-11-06,
+ * Netplay (the old Play together; 2026-11-10). Approved: the v2 screens (2026-11-06,
  * build_netplay2.py), the netplay5 mockup (2026-11-10: 8-character code, router lines, X moves a player, a mistyped
  * code, the joiner's room, the host closed the room) and the netplay6 mockup (2026-11-10: the Netplay page on the rail,
  * public rooms, Who can join, Host a room's game picker). Later the same day: no Private rooms section anywhere
@@ -104,7 +104,7 @@ private fun pingText(words: Words, ms: Int) = words.get(R.string.netplay_ping, m
 private fun shortGame(title: String) = LibraryArrange.shortTitle(title)
 
 /**
- * The Netplay page as rows (approved netrows_mock.png, Joey 2026-11-11; Google TV's "categories on the vertical axis,
+ * The Netplay page as rows (approved netrows_mock.png, 2026-11-11; Google TV's "categories on the vertical axis,
  * items on the horizontal"): the actions (Host a room, Join by code, Your name), then the rooms on this Wi-Fi (private
  * ones only here, with a lock), then the public rooms with All games / Games I have in the row's heading line. Up and
  * Down move between rows, Left and Right along one. Focus opens on Host a room. B from any row: the page goes back to
@@ -112,7 +112,7 @@ private fun shortGame(title: String) = LibraryArrange.shortTitle(title)
  */
 /**
  * Android 17 (SDK 37) and up: asks once per install for ACCESS_LOCAL_NETWORK, which rooms On this Wi-Fi need there
- * (Azahar 3e4c09de5a; Joey 2026-11-21: "Add it"). Android's own dialog; a grant starts the room search again.
+ * (Azahar 3e4c09de5a; 2026-11-21). Android's own dialog; a grant starts the room search again.
  */
 @Composable
 private fun LanPermission(model: LibraryModel) {
@@ -378,13 +378,13 @@ private fun RoomRow(model: LibraryModel, game: LibraryGame?, md5: String, gameTi
 @Composable
 private fun HostPickPopup(model: LibraryModel, onDismiss: () -> Unit, onPick: (LibraryGame) -> Unit) {
     // The games the library shows: one per game when One version per game is on, in the ticked Regions. Every copy
-    // (model.games) listed Conker's Bad Fur Day twice (Joey 2026-11-11).
+    // (model.games) listed Conker's Bad Fur Day twice (2026-11-11).
     val games = model.shown.collectAsStateWithLifecycle().value.orEmpty()
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     val facts = model.facts.collectAsStateWithLifecycle().value
     val sorted = remember(games, query, facts) {
-        // 1-player games can't be hosted (Joey 2026-11-10); a game whose count isn't known stays.
+        // 1-player games can't be hosted (2026-11-10); a game whose count isn't known stays.
         val hostable = games.filter { !model.onePlayerOnly(it) }
         val played = hostable.filter { it.lastPlayedAt != null }.sortedByDescending { it.lastPlayedAt }
         val rest = hostable.filter { it.lastPlayedAt == null }.sortedBy { it.title.lowercase() }
@@ -472,7 +472,7 @@ private fun PickTile(model: LibraryModel, game: LibraryGame, modifier: Modifier,
             if (pic != null) androidx.compose.foundation.Image(pic, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else Text(shortGame(com.joeysretro.joey64.launcher.components.gameName(game.title)), style = JoeyTheme.type.small, color = c.textSecondary, modifier = Modifier.padding(6.dp))
         }
-        // Like the library's tiles (Joey 2026-11-10): the focused game's name is gold and scrolls when it doesn't fit.
+        // Like the library's tiles (2026-11-10): the focused game's name is gold and scrolls when it doesn't fit.
         Text(shortGame(com.joeysretro.joey64.launcher.components.gameName(game.title)), style = JoeyTheme.type.small, color = if (focused) c.gold else c.textSecondary, maxLines = 1,
             overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
             // 8 dp: clear of the focus ring, which ran through the name's top at 3 (Thor 2026-11-12); the library has 6.
@@ -504,7 +504,7 @@ fun NetplayGamePopup(model: LibraryModel) {
     // A join that starts from Join by code: the code popup is done; the card comes back on its row.
     LaunchedEffect(state) { if (state is PlayTogether.Connecting && joinCode) { joinCode = false; backToCode = true } }
     // The room screens take over while there's a room, and so do Joining… and the popups that say why a join ended
-    // (F2 audit 8, Joey 2026-11-12: one card at a time); this card comes back after them.
+    // (F2 audit 8, 2026-11-12: one card at a time); this card comes back after them.
     val ended = model.netEnded.collectAsStateWithLifecycle().value
     if (state is PlayTogether.Hosting || state is PlayTogether.InRoom || state is PlayTogether.Connecting || state is PlayTogether.Closed || ended != null) return
     // Join by code takes this card's place (F2 audit 7).
@@ -623,7 +623,7 @@ fun NetplayRoomPopups(model: LibraryModel) {
     when (state) {
         is PlayTogether.Hosting -> YourRoom(model, state)
         is PlayTogether.InRoom -> TheirRoom(state, model.netPlaces(state.game.md5))
-        // Joey 2026-11-10: a popup while a join connects (up to 5 s), B Cancel.
+        // 2026-11-10: a popup while a join connects (up to 5 s), B Cancel.
         is PlayTogether.Connecting -> JoeyDialog(onDismiss = { PlayTogether.leave() }, hints = listOf(Hint("B", stringResource(R.string.hint_cancel))), width = 470.dp,
             tapOutsideCloses = false) {
             Column {
@@ -653,7 +653,7 @@ private fun ReachLine(reach: PlayTogether.Reach) {
         PlayTogether.Reach.Anywhere -> Triple(R.drawable.ic_world_check, c.good, stringResource(R.string.netplay_reach_anywhere))
         PlayTogether.Reach.RouterSaidNo -> Triple(R.drawable.ic_world_off, c.warn, stringResource(R.string.netplay_reach_router_no))
         PlayTogether.Reach.SharedAddress -> Triple(R.drawable.ic_world_off, c.warn, stringResource(R.string.netplay_reach_shared_address))
-        // Not drawn in a mockup; wording approved by Joey 2026-11-10 ("Keep it").
+        // Not drawn in a mockup; wording approved by 2026-11-10 ("Keep it").
         PlayTogether.Reach.AllPortsTaken -> Triple(R.drawable.ic_world_off, c.warn, stringResource(R.string.netplay_reach_ports_taken))
     }
     Row(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -680,7 +680,7 @@ private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
     val context = LocalContext.current
     val c = JoeyTheme.colors
     val words = rememberWords()
-    // Focus follows the player X moved (Joey 2026-11-10), so X again moves the same player on.
+    // Focus follows the player X moved (2026-11-10), so X again moves the same player on.
     val slotFocus = remember { List(5) { androidx.compose.ui.focus.FocusRequester() } }
     var followTo by remember { mutableIntStateOf(0) }
     LaunchedEffect(followTo, s.players) {
@@ -690,7 +690,7 @@ private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
     // does nothing (code audit 3, M31).
     // X only on a player's row, where it works (a long press offers it there too: review sheet M30).
     var askClose by remember { mutableStateOf(false) }
-    // Close the room? takes the room's place (F2 audit 9, Joey 2026-11-12: one card at a time); Cancel comes back to
+    // Close the room? takes the room's place (F2 audit 9, 2026-11-12: one card at a time); Cancel comes back to
     // the row B or Close the room was pressed on ("start", "who", "close", or a player's "p<n>").
     var roomRow by remember { mutableStateOf("start") }
     var landOn by remember { mutableStateOf<String?>(null) }
@@ -707,7 +707,7 @@ private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
     fun land(row: String) = Modifier.initialFocus(if (landOn != null) landOn == row else row == "start")
     fun seen(row: String): (Boolean) -> Unit = { if (it) roomRow = row }
     // The player row focus is on, from the same row the landing uses: a second tracker cleared by the old card's rows
-    // after the new card's row took focus, so the hints lost "X Move a player" for a frame (Joey 2026-11-13).
+    // after the new card's row took focus, so the hints lost "X Move a player" for a frame (2026-11-13).
     val focusedSlot = if (roomRow.startsWith("p")) roomRow.drop(1).toIntOrNull() ?: 0 else 0
     val hSelect = Hint("A", stringResource(R.string.hint_select))
     val hClose = Hint("B", stringResource(R.string.hint_close_the_room))

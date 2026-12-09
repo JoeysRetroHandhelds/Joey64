@@ -493,7 +493,7 @@ void emuThread(uint64_t (*rdpWaitNs)(), unsigned (*rdpWaits)()) {
     if (off && *off == '0') { g_on = false; LOGI("monitor: off (N64_HITCH=0)"); return; }
 #if defined(__aarch64__)
     // The timer's rate as CNTFRQ_EL0 reports it, checked once against CLOCK_MONOTONIC over 10 ms (RetroArch 8ceffb1466
-    // and c99a2ca1a0, Joey 2026-11-21: "Add it"): some SoCs' firmware sets it wrong, and every span and stutter would
+    // and c99a2ca1a0, 2026-11-21): some SoCs' firmware sets it wrong, and every span and stutter would
     // then be off by that factor. More than 2% apart: the measured rate is used.
     static double nsPerTick = 0;
     if (nsPerTick == 0) {

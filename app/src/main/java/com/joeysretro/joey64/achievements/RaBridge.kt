@@ -105,7 +105,7 @@ object RaBridge {
             cm?.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
                 // A kept sign-in that got no answer (Joey64 opened offline) is tried again first: until it's in,
                 // rc_client has no account, so no game loads its set and no waiting unlock can be sent
-                // (Joey 2026-12-02: "Offline retroachievements, our own, doesn't work", "Tried both ways").
+                // (2026-12-02).
                 override fun onAvailable(network: android.net.Network) { signInAgain("back online"); sendLater(5_000) }
             })
         } catch (e: Exception) { JLog.w(TAG, "no network callback: $e") }
@@ -240,7 +240,7 @@ object RaBridge {
 
     /**
      * PPSSPP's rules (its AchievementsHostOverrideReceiver.isAllowedHost, the strictest of the emulators RAOfflineProxy
-     * reaches; Joey 2026-11-07): plain http to a loopback address with a port, nothing else in it (no user info, path
+     * reaches; 2026-11-07): plain http to a loopback address with a port, nothing else in it (no user info, path
      * past "/", query or fragment). RAOfflineProxy sends "http://127.0.0.1:<port>". [::1] is taken as well.
      */
     fun isLocalHost(host: String): Boolean {

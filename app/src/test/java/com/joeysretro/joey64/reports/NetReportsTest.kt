@@ -9,7 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Reports' netplay figures, session endings and log excerpts (Joey 2026-11-14). */
+/** Reports' netplay figures, session endings and log excerpts (2026-11-14). */
 class NetReportsTest {
     private fun room(waitingFor: Int = 0, pausedBy: Int = 0, out: Boolean = false, left: Int = 0, delay: Int = 4) =
         NetInfo(true, false, 0b11, out, left, pausedBy, waitingFor, me = 2, delay = delay)

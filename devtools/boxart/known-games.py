@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Known games for box art (Joey 2026-11-07): turns the covers a Joey64 library found on ScreenScraper
+Known games for box art (2026-11-07): turns the covers a Joey64 library found on ScreenScraper
 into lines of app/src/main/assets/boxart/fixes.tsv, so those games' covers are fetched by ID with no
 lookup (BoxArtFixes.kt).
 

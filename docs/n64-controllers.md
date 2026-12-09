@@ -1,6 +1,6 @@
 # N64-style controllers: what Auto map knows out of the box
 
-Joey asked (2026-11-06) for every N64-style controller to work with Auto map out of the box. This is the research: every pad and adapter found, the buttons each sends on Android, and how sure each entry is. Nothing here is built yet. It's the data behind Phase 4's Auto map.
+The aim (2026-11-06): every N64-style controller works with Auto map out of the box. This is the research: every pad and adapter found, the buttons each sends on Android, and how sure each entry is. Nothing here is built yet. It's the data behind Phase 4's Auto map.
 
 ## Sources
 
@@ -94,7 +94,7 @@ Left out, because other pads report the same name: HuiJia USB GamePad (Mayflash 
 
 Every row not marked **Checked** needs a test on a real pad: connect it, press each button, and compare with the table. Joey64's dev log can show each key code as it arrives.
 
-Joey has none of these pads yet (2026-11-06), so the rows stay as they are until one turns up. Auto map uses them as they are; a wrong row is fixed by hand in Controls, and reported rows get corrected in the table.
+None of these pads were on hand (2026-11-06), so the rows stay as they are until one turns up. Auto map uses them as they are; a wrong row is fixed by hand in Controls, and reported rows get corrected in the table.
 
 The rows that matter most:
 - the Switch Online N64 (both kernels)

@@ -197,7 +197,7 @@ private fun PageShell(onClose: () -> Unit, onTab: ((Int) -> Unit)? = null, onPag
             when (ctl) {
                 Control.TabPrev -> onTab?.invoke(-1)
                 Control.TabNext -> onTab?.invoke(1)
-                // L2 / R2: a page of the list (Joey 2026-11-11: "l2/r2 should work ... to scroll").
+                // L2 / R2: a page of the list (2026-11-11).
                 Control.PagePrev -> onPage?.invoke(-1)
                 Control.PageNext -> onPage?.invoke(1)
                 else -> {}
@@ -252,7 +252,7 @@ private fun GamesList(onHints: (List<Hint>) -> Unit, onClose: () -> Unit, focusG
     val chips = remember { FocusRequester() }
     Column(Modifier.fillMaxSize().padding(horizontal = JoeyTheme.spacing.margin).padding(top = 14.dp, bottom = 6.dp)) {
         val a = account
-        // A place on the top bar: no title, and the filter chip is the first thing on the page (Joey 2026-11-11).
+        // A place on the top bar: no title, and the filter chip is the first thing on the page (2026-11-11).
         Header(
             title = null,
             line = RaLists.pageSummary(words, a?.display ?: "", a?.softcore, filter, shown.size, all.size),
@@ -314,14 +314,14 @@ private fun GameAchievementsContent(
     val onLb = tabIdx == lbIdx
     val setIdx = if (onLb) 0 else tabIdx
     val landing = LocalFocusLanding.current
-    // The set tabs have focus (Joey 2026-11-09, D-pad tabs): a set opened there keeps focus on the row.
+    // The set tabs have focus (2026-11-09, D-pad tabs): a set opened there keeps focus on the row.
     var onTabs by remember { mutableStateOf(false) }
     // A new tab: focus lands on its first row, as when the page opens. Armed in the event that changes the tab
     // (JoeyOS docs/input-rewrite.md): it was armed from an effect a frame later, and for that frame the old rows were
-    // gone and focus fell out of the page to the rail (Joey 2026-11-11: "l1/r1 on achievements page jumps to the rail").
+    // gone and focus fell out of the page to the rail (2026-11-11).
     fun pickSet(i: Int) { setPicked = i; if (!onTabs) landing?.arm() }
     tabs?.onStep = { delta -> if (showTabs) pickSet((tabIdx + delta + tabCount) % tabCount) }
-    // L/R changes the set only in game: in the launcher L1/R1 move along the top bar (Joey 2026-11-11, option 1),
+    // L/R changes the set only in game: in the launcher L1/R1 move along the top bar (2026-11-11, option 1),
     // so the hint said "L/R Set" while R1 opened Search (Thor 2026-11-12); the sets are D-pad tabs there.
     // Read through snapshotFlow, not effect keys: R1 from the Leaderboards tab gives the tab row focus for a frame and
     // its "false" came after the keyed effect had run, so "A Open" stayed over achievement rows (Portal 2026-11-16).
@@ -414,7 +414,7 @@ private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier:
     val challenge = live && a.section == RaAchievement.ACTIVE_CHALLENGE
     IconRow(a.title, a.description, modifier, bar = if (tracked) a.percent / 100f else null, rightText = right, rightNote = RaLists.rarity(words, a),
         dim = !a.isUnlocked,
-        // Locked: RetroAchievements' grey badge (Joey 2026-11-10, "greyed badges yes"); the padlock tile only when it has none.
+        // Locked: RetroAchievements' grey badge (2026-11-10); the padlock tile only when it has none.
         picture = { when {
             a.isUnlocked -> Picture(badgeFile(a.badge), 40.dp)
             a.badgeLocked.isNotEmpty() -> Picture(badgeFile(a.badgeLocked), 40.dp)
@@ -448,7 +448,7 @@ private fun Header(title: String?, line: String, picture: @Composable () -> Unit
                 on = chipOn, onFocused = onChipFocused, onClick = onChip)
             sortChipView()
         }
-        // The Achievements place: the name and points at the right, the picture just before them (Joey 2026-11-12:
+        // The Achievements place: the name and points at the right, the picture just before them (2026-11-12:
         // "right align the retroachievements username and points").
         if (title == null) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
         picture()

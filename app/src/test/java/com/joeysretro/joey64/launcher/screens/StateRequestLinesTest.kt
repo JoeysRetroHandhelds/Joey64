@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The state request popup's panel lines by the wanted list's why (approved mockup 2026-11-12; compat: Joey 2026-11-12). */
+/** The state request popup's panel lines by the wanted list's why (approved mockup 2026-11-12; compat: 2026-11-12). */
 class StateRequestLinesTest {
     private fun ask(kind: StateRequests.Kind, why: String, need: String = "A save state while playing", playAt: Long = 720) =
         StateRequests.Ask(StateRequests.Wanted("0123456789abcdef0123456789abcdef", kind, need, "Game", why),

@@ -56,7 +56,7 @@ class TexPacksTest {
     }
 
     @Test fun htsAndHtcOfOneGameFoldIntoOne() {
-        // One pick with both (Joey 2026-11-29, "Fold into one"): the .hts is added, the .htc left out, whichever comes first.
+        // One pick with both (2026-11-29): the .hts is added, the .htc left out, whichever comes first.
         val packs = find(seen("Paper Mario/PAPER MARIO_HIRESTEXTURES.htc", 60), seen("PAPER MARIO_HIRESTEXTURES.hts", 61))
         val (add, out) = TexPacks.pickOrder(packs.sortedByDescending { it.htc }, emptyList())
         assertEquals(listOf(false), add.map { it.htc })

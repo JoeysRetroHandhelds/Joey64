@@ -13,7 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /**
- * GPU drivers the user added ([UserDrivers]) kept in the data folder too (Joey 2026-12-07, "Yes, keep them"): a reinstall,
+ * GPU drivers the user added ([UserDrivers]) kept in the data folder too (2026-12-07): a reinstall,
  * or another Adreno device on the same folder, gets them back, so a game set to one ("user:<key>", which travels in the
  * settings copy) doesn't quietly run as Auto. Joey64 still loads them from `files/gpu_driver/user/<key>/` (a driver is
  * loaded from a real file); the folder holds `drivers/<key>/` with the same files, info.json written last, so a copy

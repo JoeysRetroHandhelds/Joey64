@@ -18,7 +18,7 @@ import com.joeysretro.joey64.R
  *
  * Titles use the static Black Italic from branding/joey64/font. Body text uses google/fonts' Rubik
  * variable font (`rubik_variable.ttf`, weights 300-900, OFL in assets/licenses/rubik-ofl.txt;
- * Joey approved the download 2026-11-06), one file set to each weight the styles use.
+ * download approved 2026-11-06), one file set to each weight the styles use.
  *
  * Sizes are in sp and nothing caps the font scale: text never shrinks to fit (plan, Phase 0).
  * Sizes are the mockups' CSS px at their 832 px wide 16:9 frame, which maps 1:1 to dp on a 16:9

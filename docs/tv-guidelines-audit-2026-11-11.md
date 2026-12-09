@@ -1,6 +1,6 @@
 # Joey64 against Android's TV navigation guidance (2026-11-11)
 
-Joey asked: does the UI follow developer.android.com/training/tv/get-started/navigation (the page JoeyOS's
+The question: does the UI follow developer.android.com/training/tv/get-started/navigation (the page JoeyOS's
 `docs/input-rewrite.md` is built on), where does it fail, and does a top bar fit. Read for this:
 training/tv/get-started/navigation, design/ui/tv/guides/foundations/navigation-on-tv,
 design/ui/tv/guides/components/navigation-drawer, .../components/tabs, .../styles/focus-system, and JoeyOS's
@@ -23,23 +23,23 @@ optional icon).
   Thor's bottom screen the names don't fit, and dropping them gives version A.
 - Handheld screens are short and wide: a top bar costs rows of covers, the rail costs width the grid
   doesn't use (4 across is the cap). Recommendation: keep the left drawer and fix what it fails below.
-- **Joey's choice (2026-11-11): the top bar with names** (scratchpad topbar2_mock.png, 7 screens: pill tabs
+- **Chosen (2026-11-11): the top bar with names** (scratchpad topbar2_mock.png, 7 screens: pill tabs
   for the places, underline tabs inside pages, no page titles, Back to the bar, the bar scrolls on 4:3).
-  Cover size under it (Joey 2026-11-11, covers_mock.png): **5 across** on 16:9 by default (146 dp covers;
+  Cover size under it (2026-11-11, covers_mock.png): **5 across** on 16:9 by default (146 dp covers;
   M64Plus FZ gives 5 at ~154 dp on the Thor), so Cover size Small = 6 and Large = 4; 4:3 screens get 4.
-- L1/R1 (Joey 2026-11-11, "let's try option 1 for now"): they always move along the top bar, on every page
+- L1/R1 (2026-11-11): they always move along the top bar, on every page
   under it. A page's own tabs (Settings, Controls' players, a game's achievement sets) are reached with the
   D-pad only. Where the bar isn't on screen (popups, the pause menu's pages, the picture viewer) L1/R1 keep
   their own job (my reading, to confirm on the device). The library's L1/R1 for views is dropped.
-- Back (Joey 2026-11-11, "Yes, that order"): in a popup, B closes it onto the row it came from; on a page
+- Back (2026-11-11): in a popup, B closes it onto the row it came from; on a page
   opened from a game's options (Cheats, Saves, Screenshots, Game settings, its Achievements), B goes back to
   the Library on that game's cover; on any page's content, B scrolls to the top and focuses that page's tab in
   the bar; on the bar, B on Library leaves Joey64 without asking, on any other place it opens the Library with
   focus still on the bar. Search: the first B clears the words. Netplay room: B leaves it, the host is asked
   first with Cancel focused. In game nothing changes. This settles failures 1 and 2 below.
-- Screens that cover the bar (Joey 2026-11-11, "Keep today's job"): L1/R1 keep their own use there (in-game
+- Screens that cover the bar (2026-11-11): L1/R1 keep their own use there (in-game
   Achievements: sets; the picture viewer: pictures; long popups: a page or a folder).
-- One place for a page's filter or game chip (Joey 2026-11-11: "lets be consistent ... under the bar"): the
+- One place for a page's filter or game chip (2026-11-11): the
   first thing under the bar, at the start of the page. Library's Filter, Settings' and Controls' game chip
   (topbar2_mock.png), and now the Achievements page's filter. Netplay's All games / Games I have is drawn over
   the public rooms column instead. Then (Google: related content in one panel, categories down, items across)
@@ -47,7 +47,7 @@ optional icon).
   an actions row (Host a room, Join by code, Your name), On this Wi-Fi (private rooms only here, with a lock),
   Public rooms with All games / Games I have at the start of its heading; room cards with cover, name, game,
   players, ping. Settles failure 3.
-- Settings-type pages (Joey 2026-11-11: "yes one list + panel for everything, thats perfect", scratchpad
+- Settings-type pages (2026-11-11, scratchpad
   build_setlist.py / setlist_mock.png): the two independent columns become **one list with a detail panel**,
   on every Settings tab, Game settings, Controls and Touch controls. One column of rows in group order
   (Picture, Look, Advanced...), so Down goes through all of them; the panel on the right shows the focused
@@ -74,18 +74,18 @@ optional icon).
    inside a catch in 5 files (RowActions, NetplayScreens, RaTab, ScreenshotsScreen, ControlsScreen). These
    are JoeyOS's rule breaks, and the likely cause of "finicky", the flashes and focus jumping.
 5. **Popups don't open on their marked row at once** (Player 2 › Controller visibly moves to None; A7).
-6. **B doesn't return to where you were** (Joey on the Thor: "not correct almost every time"; A8). Needs the
+6. **B doesn't return to where you were** (on the Thor: "not correct almost every time"; A8). Needs the
    Thor to find each case.
 7. **The ‹ back arrow** in full-screen popups shows on TV too. Google: no on-screen back button on TV. It's
-   for touch and takes no focus, so hide it when there's no touchscreen (`Tv.hasTouch`). Joey 2026-11-11: "Yes, hide it". To build.
+   for touch and takes no focus, so hide it when there's no touchscreen (`Tv.hasTouch`). 2026-11-11. To build.
 8. **Tabs inside a page use the page-level pill** (Controls' players, achievement sets, Netplay's two lists).
    Google: pill for a page's sections, the bar indicator inside content. Only matters much with top bar B.
 9. **The portrait bottom bar is icons only.** Google's drawer shows names when open; the portrait bar never
-   does. Small: Material's bottom bar puts a name under each icon. Joey 2026-11-11: "a, names under icons"
+   does. Small: Material's bottom bar puts a name under each icon. 2026-11-11
    (scratchpad portrait_mock.png option A). Material 3 (m3.material.io navigation-bar guidelines): the bar sits
    at the bottom "for convenient access", each item is an icon and a label, labels never removed, three to
    five destinations, no more than five. Joey64 has six when signed in to RetroAchievements: one has to leave
-   the portrait bar. Joey 2026-11-11: "Search": in portrait Search leaves the bar and is a search icon at
+   the portrait bar. 2026-11-11: in portrait Search leaves the bar and is a search icon at
    the top of the Library page (and Y there, as today). Landscape keeps all six in the top bar.
 
 ## Deliberate departures (keep, say so)

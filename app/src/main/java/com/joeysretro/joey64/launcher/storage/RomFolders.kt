@@ -62,7 +62,7 @@ object RomFolderRules {
 
     /**
      * Where the picker opens, as a document id: the chosen volume's N64 folder when its `ROMs`
-     * has one (`6439-6232:ROMs/n64`), else its `ROMs` (Joey, 2026-11-06: open at ROMs/n64 when
+     * has one (`6439-6232:ROMs/n64`), else its `ROMs` (2026-11-06: open at ROMs/n64 when
      * it's there). With no `ROMs` folder there, the volume's top: a document id for a folder that doesn't exist breaks
      * Android's picker on the Retroid Pocket Duo ("Can't use this folder", no items, even after going to the top), so the
      * user couldn't pick any folder (found 2026-11-11).
@@ -167,7 +167,7 @@ object RomFolders {
      * (review 2026-11-15: one such folder stopped every rescan of the whole picked folder, silently). That needs path
      * document ids (a child's id is its parent's + "/"); with any other kind it throws as before.
      */
-    /** What a scan left out, for the reports' library record (Joey 2026-11-30): file names that aren't ROM names, and
+    /** What a scan left out, for the reports' library record (2026-11-30): file names that aren't ROM names, and
      *  the picked folder's subfolders not scanned (only its N64-named ones are, when it has any). */
     class Skips { val files = ArrayList<String>(); val dirs = ArrayList<String>() }
 

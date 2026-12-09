@@ -68,7 +68,7 @@ data class TexConvStatus(
 }
 
 /**
- * Converts PNG packs in the background (Joey 2026-11-15, approved mockup texpacks4): copies a pack's PNGs into Joey64's
+ * Converts PNG packs in the background (2026-11-15, approved mockup texpacks4): copies a pack's PNGs into Joey64's
  * storage (picking up where it left off), then has the core make the .hts from them (TexBuild), one pack at a time,
  * outside play. A foreground service in its own process (:texconv), so it goes on after the user leaves Joey64 and a
  * crash in it never takes a game down; its notification shows how far it is. While a game is played (the game screen
@@ -231,7 +231,7 @@ class TexConvertService : Service() {
     private fun stillListed(job: TexJob) = store.index()?.any { it.id == job.pack.id } != false
 
     /**
-     * One pack: made ([make]: copy, then build), then moved to the picked data folder's textures/ ([keep], Joey 2026-12-07).
+     * One pack: made ([make]: copy, then build), then moved to the picked data folder's textures/ ([keep], 2026-12-07).
      * Null when it's ready, else why not.
      */
     private fun convert(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, TexFail>): TexFail? {

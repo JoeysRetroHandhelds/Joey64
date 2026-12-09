@@ -4,7 +4,7 @@ Base: the merge cca5848 (main 0899577 into launcher/phase0 a1ff2db; main fast-fo
 merge only adds main's libretro_host.cpp lines (per-port Transfer Pak, the bogus-address stop), NativeBridge's new
 setTransferPak and core-version.txt rel3: no conflicts there, the host diff is line for line main's, and
 MainActivity's call matches the new signature. Compared with audit 3's base 8419abe. Findings are ranked and checked
-against the code; nothing is fixed until Joey answers.
+against the code; nothing is fixed until answered.
 
 ## High
 
@@ -60,7 +60,7 @@ free). Fix idea: at most 2 unregistered connections per address, and close a con
 **L2. The game jumping to a bogus address mid-play shows "won't start".** main `libretro_host.cpp:571`. The line
 sets `g_coreShutDown` (1), which the library shows as the "<game> won't start" Problem screen, also for a game that
 has run for an hour. The save is written: the normal unload runs `flushSave` (`:1768`). Fix idea: a second code for
-"stopped while playing" and its own line (Joey's wording).
+"stopped while playing" and its own line.
 
 **L3. Closing a room with players waits 400 ms while holding the room lock.** `netplay_server.cpp` stopLocked. It
 runs on the quit path (`libretro_host.cpp:2515`). It is only 400 ms, but no other start() or stop() can run in that

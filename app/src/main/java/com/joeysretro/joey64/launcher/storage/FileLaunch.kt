@@ -5,7 +5,7 @@ import android.provider.DocumentsContract
 
 /**
  * A game handed to Joey64 as a file:// path (GammaOS Nano's N64 intent template, `{file.uri}`): Joey64 has no storage
- * permission, so the file is read through a folder grant instead (Joey 2026-11-30, "Ask for the folder"): a granted
+ * permission, so the file is read through a folder grant instead (2026-11-30): a granted
  * tree that holds the path (a library ROM folder usually does), else the player is asked once for the file's folder.
  * Paths map to the external storage provider's document ids: /storage/emulated/0/X (or /sdcard/X) is "primary:X",
  * /storage/ABCD-1234/X is "ABCD-1234:X".

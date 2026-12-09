@@ -109,7 +109,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         // picked-folder reads wait on storage (Thor, 82 zips one at a time: 32 s, six at a time: 8.8 s).
         val threads = readThreads()
         val sevenZ = found.count { ArchiveReader.is7z(it.name) }
-        // For reports (Joey 2026-12-07): a scan still reading after 2 minutes keeps a "running" record every minute, and
+        // For reports (2026-12-07): a scan still reading after 2 minutes keeps a "running" record every minute, and
         // one that fails a "failed" record, so a scan that never ends shows in the reports (Retroid Pocket 2S).
         val reporting = com.joeysretro.joey64.reports.ReportPrefs.on(context)
         var lastKept = 0L
@@ -193,7 +193,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             failed = failed.get(), headers = headers, games = db.gameCount(), listMillis = t1 - t0, readMillis = t2 - t1,
         ).also {
             JLog.i(TAG, "scan: $it")
-            // For reports (Joey 2026-11-30: a player's Ocarina of Time never showed and no report could say why). With
+            // For reports (2026-11-30: a player's Ocarina of Time never showed and no report could say why). With
             // Send reports off nothing is kept, so the not-ROM files aren't opened for it either (0.2.11 audit low).
             if (it.foldersSkipped < it.folders && com.joeysretro.joey64.reports.ReportPrefs.on(context))
                 com.joeysretro.joey64.reports.LibraryRecords.keep(context,
@@ -205,7 +205,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
 
     /**
      * The files kept as not N64 ROMs (read once and never again), each tagged with what its first bytes are (`FileKind`,
-     * Joey 2026-11-30): a peek of 8 bytes each, at most [com.joeysretro.joey64.reports.LibraryRecords.MAX_NAMES] files.
+     * 2026-11-30): a peek of 8 bytes each, at most [com.joeysretro.joey64.reports.LibraryRecords.MAX_NAMES] files.
      * Logged one a line, so Share logs says it too.
      */
     private fun notRomsTagged(): List<String> =

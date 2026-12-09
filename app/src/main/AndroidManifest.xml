@@ -44,14 +44,14 @@
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
         <!-- enableOnBackInvokedCallback false (2026-11-16, target 36): targeting Android 16 turns predictive back on, which
              stops onBackPressed and KEYCODE_BACK reaching the app; Joey64's Back (the pause menu, every page) runs on them. -->
-        <!-- No Android backup (Joey 2026-11-08): its scheduled full backup force-stops the app, and on the Thor
+        <!-- No Android backup (2026-11-08): its scheduled full backup force-stops the app, and on the Thor
              it killed a game mid-play (2026-11-07 23:17, signal 9). Joey64's own Back up Joey64 (Settings ›
              Saves) and a picked data folder are how saves are kept. -->
         <!-- Every config change is handled in place: a recreated activity would stop the running game
              (dark mode switching at sunset, docking to a TV, font size, density) -->
         <!-- No screenOrientation: onCreate sets Settings › Video › Screen orientation's (ScreenTurn.game). A fixed
              sensorLandscape here turned the screen landscape for the start and back again when the setting was Auto or
-             Portrait held upright (Joey 2026-12-07, Fold 8 cover screen); unset, the start keeps the way the device is
+             Portrait held upright (2026-12-07, Fold 8 cover screen); unset, the start keeps the way the device is
              held and turns once at most. -->
         <activity
             android:name=".MainActivity"

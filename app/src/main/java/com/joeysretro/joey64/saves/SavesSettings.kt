@@ -15,7 +15,7 @@ enum class ContinueOnPlay(@StringRes val label: Int, @StringRes val detail: Int)
 }
 
 /**
- * Settings › Saves › Continue from (player request via Joey 2026-12-08, approved mockup mock_continuefrom_b.png): which state
+ * Settings › Saves › Continue from (2026-12-08, approved mockup mock_continuefrom_b.png): which state
  * Continue on Play = Always goes on from. Manual skips the auto save state (written on every exit) and goes on from the
  * newest state the player saved; with none, the game starts fresh.
  */
@@ -47,7 +47,7 @@ data class SavesOptions(
     val backupsKeep: Int = 5,
     /** Minutes between recovery states; 0 = Off ([RECOVERY_MINUTES]). */
     val recoveryMinutes: Int = 2,
-    /** Which state Always goes on from ([ContinueFrom]); Auto by default (Joey 2026-12-08; last, so positional calls keep their meaning). */
+    /** Which state Always goes on from ([ContinueFrom]); Auto by default (2026-12-08; last, so positional calls keep their meaning). */
     val continueFrom: ContinueFrom = ContinueFrom.Auto,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {

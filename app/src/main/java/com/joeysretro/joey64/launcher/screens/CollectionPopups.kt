@@ -78,7 +78,7 @@ fun ShowPopup(model: LibraryModel, onDismiss: () -> Unit) {
     val hidden by model.hidden.collectAsStateWithLifecycle()
     var options by remember { mutableStateOf<GameCollection?>(null) }
     var naming by remember { mutableStateOf(false) }
-    // Back from a swap (F2 audit 1-3, Joey 2026-11-12): the row it was opened from ("new" or a collection's id).
+    // Back from a swap (F2 audit 1-3, 2026-11-12): the row it was opened from ("new" or a collection's id).
     var landOn by remember { mutableStateOf<Any?>(null) }
     fun pick(v: LibraryView) { model.show(v); onDismiss() }
     // One just deleted never reports losing focus: drop it.
@@ -132,7 +132,7 @@ fun ShowPopup(model: LibraryModel, onDismiss: () -> Unit) {
     }
 }
 
-/** Start on a collection in Show (approved): Rename, Delete ("Deleting keeps the games"). No "are you sure" (Joey's rule). */
+/** Start on a collection in Show (approved): Rename, Delete ("Deleting keeps the games"). No "are you sure" (project rule). */
 @Composable
 private fun CollectionOptionsPopup(col: GameCollection, model: LibraryModel, onDismiss: () -> Unit) {
     var renaming by remember { mutableStateOf(false) }

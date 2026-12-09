@@ -53,7 +53,7 @@ object PlayTogether {
     private const val HELLO_MS = 10_000L
 
     data class Me(val name: String, val device: String)
-    /** [places]: how many players the room takes, the game's most (Joey 2026-11-10: a 2-player game's room has 2). */
+    /** [places]: how many players the room takes, the game's most (2026-11-10: a 2-player game's room has 2). */
     data class Game(val title: String, val md5: String, val file: String, val places: Int = 4)
     enum class Reach { Looking, Anywhere, RouterSaidNo, SharedAddress, AllPortsTaken }
     data class Player(val slot: Int, val name: String, val device: String, val pingMs: Int?, val you: Boolean, val host: Boolean, val thisWifi: Boolean)
@@ -62,7 +62,7 @@ object PlayTogether {
     data object Idle : State
     /**
      * [public]: on the worldwide list too (approved netplay6 mockup: rooms start Private). Every room shows on this Wi-Fi's
-     * lists (Joey 2026-11-10); a private one is never on the worldwide list.
+     * lists (2026-11-10); a private one is never on the worldwide list.
      */
     data class Hosting(val game: Game, val code: String?, val reach: Reach, val players: List<Player>, val public: Boolean) : State
     data class Connecting(val hostName: String?) : State

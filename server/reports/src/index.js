@@ -6,7 +6,7 @@ import { handleLog } from "./logs.js";
 import { cleanup } from "./cleanup.js";
 
 /**
- * Joey64's report server (Joey 2026-11-07: "a server collecting reports, so that we can get information on
+ * Joey64's report server (2026-11-07: "a server collecting reports, so that we can get information on
  * best drivers to use, settings, box art fixed and more"). Devices whose user turned reports on POST a
  * batch of events to /v1/report; nothing is ever served back. See README.md for what a report holds and
  * what is kept out of it.

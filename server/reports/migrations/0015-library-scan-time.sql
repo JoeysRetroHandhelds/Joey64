@@ -1,5 +1,5 @@
--- 2026-12-07: how the library scan went, not only what it found (Joey: "Our reports should also catch something like
--- this", after a Retroid Pocket 2S's scan ran out of memory on 7z files and started over at every resume, "4 hours or
+-- 2026-12-07: how the library scan went, not only what it found
+-- (after a Retroid Pocket 2S's scan ran out of memory on 7z files and started over at every resume, "4 hours or
 -- more", and no report said so: the record was only kept when a scan finished). A scan that fails, or is still reading
 -- after 2 minutes, now keeps a record too.
 -- Run once on the live database, before deploying the Worker that writes it.

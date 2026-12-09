@@ -9,7 +9,7 @@ import java.net.URL
 /**
  * joey64-data's files the app keeps (the cheat index, Joey64's covers' index, the wanted states list, the drivers'
  * ranking) are looked at again whenever the kept copy is [RECHECK_MS] old, so a change on the `release` branch reaches
- * players the next time they open Joey64 (Joey 2026-11-16, option 1: "we force it"; it was once a week). Each look
+ * players the next time they open Joey64 (2026-11-16, option 1: "we force it"; it was once a week). Each look
  * asks only whether the file changed: the kept copy's ETag (or Last-Modified, from a feed without ETags) goes with it,
  * and an unchanged file is a 304 with no body; the kept copy's time is then moved on, so the next look waits again.
  * The tag sits beside the kept file as `<name>.tag`; a kept file without one (from before) is fetched once whole.

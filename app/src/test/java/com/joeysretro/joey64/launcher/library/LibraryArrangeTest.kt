@@ -130,7 +130,7 @@ class LibraryArrangeTest {
         assertEquals(3L, arrange(picked, ootU2, played).versions.getValue(50L).plays.id)
     }
 
-    // Queue 5s (Joey 2026-11-26/27): the most saves and states plays, only when no copy was last played or picked.
+    // Queue 5s (2026-11-26/27): the most saves and states plays, only when no copy was last played or picked.
     @Test fun theCopyWithTheMostSavesPlaysWhenNoneWasPlayedOrPicked() {
         val gc = g(50, "Legend of Zelda, The - Ocarina of Time (USA) (GameCube)", 'E', "CZLE", rev = 15)
         fun plays(saves: Map<Long, Int>, vararg gs: LibraryGame) =

@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit
  * menu: its home sets the launch props, SystemServer starts the app as the home and Nano stops DRM (read from the Duo
  * Lite's gammaos-nano.rc and services.jar, 2026-11-29). An app started any other way (adb, another launcher) is never
  * composited while `sys.gammaos.nano.drm_active` is 1, so Joey64's first frame waits in dequeueBuffer forever and the
- * device looks hung. A note can't reach the screen then either, so (Joey 2026-12-06, "Log it and close") the screen logs
+ * device looks hung. A note can't reach the screen then either, so (2026-12-06) the screen logs
  * why and closes at once.
  */
 object GammaOsNano {

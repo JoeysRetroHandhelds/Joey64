@@ -67,8 +67,8 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_Y && onResult) { onResult = false; edit++ } }) {
         // The results are worked out here, inside the popup's own window, from the same query the field shows. Worked
         // out outside, they reached this window a frame after the field's text did, so each letter showed the last
-        // letter's results first, the lit part jumping, and a first letter "No settings match" for a frame (Joey
-        // 2026-12-06: "the flash of the highlight on what you search for underneath the textbox"; RG477M recording).
+        // letter's results first, the lit part jumping, and a first letter "No settings match" for a frame
+        // (2026-12-06; RG477M recording).
         val hits = remember(query, rows) { SettingsSearch.search(query, rows, gameOnly = gameSave != null, otherTabs = otherTabs) }
         if (hits.isEmpty() && onResult) androidx.compose.runtime.SideEffect { onResult = false }
         Column {

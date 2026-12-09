@@ -1,5 +1,5 @@
--- 2026-11-30: each M64Plus FZ or RetroArch import (Joey: "No report field records FZ imports - why not?", then "just do
--- it"): where from, FZ's layout, the games and files it found and what became of them. Counts only, no file or folder
+-- 2026-11-30: each M64Plus FZ or RetroArch import:
+-- where from, FZ's layout, the games and files it found and what became of them. Counts only, no file or folder
 -- names. Run once on the live database, before deploying the Worker that writes it.
 -- wrangler d1 execute joey64-reports --remote --file migrations/0009-imports.sql
 CREATE TABLE IF NOT EXISTS imports (

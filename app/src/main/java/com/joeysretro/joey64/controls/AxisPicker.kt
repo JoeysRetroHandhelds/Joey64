@@ -3,7 +3,7 @@ package com.joeysretro.joey64.controls
 import android.view.KeyEvent
 
 /**
- * Picks the stick direction or trigger a "press a button" capture means (Joey 2026-11-07: Dolphin and
+ * Picks the stick direction or trigger a "press a button" capture means (2026-11-07: Dolphin and
  * NetherSX2 on the Thor sometimes map a stick as a full tilt in another direction). Three guards:
  *  1. An input counts only once it has been seen at rest since the capture opened, so a stick already
  *     off centre (a thumb on it, drift) or a trigger that reads pressed while untouched isn't taken.
@@ -16,7 +16,7 @@ import android.view.KeyEvent
  *
  * [restedAtStart]: stick directions known to be at rest when the capture opened ([AxisRest.atRest]), so a C button
  * the pad sends as a stick axis (8BitDo 64: 0 to 1 in its first event, no reading in between) counts on its first
- * press; only the second did (player via Joey 2026-12-01: "can't map the c-buttons from my 8bitdo 64").
+ * press; only the second did (2026-12-01).
  */
 class AxisPicker(private val sticks: Boolean = true, restedAtStart: Set<String> = emptySet()) {
     private val rested = HashSet<String>(restedAtStart)

@@ -29,8 +29,8 @@ object FramePicture {
 
     /**
      * A [NativeBridge.captureFrame] capture as PNG bytes, or null if it isn't one. Separate from taking it so a save
-     * state holds the game only for the capture (~15 ms) and encodes on its own thread (2026-11-14, Joey: "saving
-     * states takes too long": on the Thor at 4x the encode was most of the 0.2-0.4 s a save paused).
+     * state holds the game only for the capture (~15 ms) and encodes on its own thread (2026-11-14:
+     * on the Thor at 4x the encode was most of the 0.2-0.4 s a save paused).
      */
     fun encodePng(capture: ByteArray, maxWidth: Int = Int.MAX_VALUE): ByteArray? {
         val (w, h) = size(capture) ?: return null

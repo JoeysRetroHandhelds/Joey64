@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * The launcher's colours, taken from the approved mockups (dark) and the approved light mode
- * (scratchpad build_light.py, Joey 2026-11-04). Every screen reads these through [JoeyTheme.colors];
+ * (scratchpad build_light.py, 2026-11-04). Every screen reads these through [JoeyTheme.colors];
  * nothing hardcodes a hex.
  */
 @Immutable

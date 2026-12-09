@@ -77,7 +77,7 @@ class ControlsEditor(
         set(player, resetOf(player, row) ?: return)
     }
 
-    /** Whether [row] already has its default (Auto map's on All games, All games' on a game): X then clears it (queue 39, Joey: "X: Reset, then Clear"). */
+    /** Whether [row] already has its default (Auto map's on All games, All games' on a game): X then clears it (queue 39). */
     fun rowAtBase(player: Int, row: String): Boolean = resetOf(player, row)?.let { it == shown.players[player] } ?: true
 
     /** [resetGroup]'s check: the whole group (with Hold for C buttons on the C row) has its default. */

@@ -81,7 +81,7 @@ object NetplayWords {
         HotkeyAction.Rewind -> R.string.netplay_blocked_rewind
         HotkeyAction.FrameAdvance -> R.string.netplay_blocked_frame_advance
         HotkeyAction.GameShark -> R.string.netplay_blocked_gameshark
-        // A room renders at 1x (Joey 2026-11-10: "Keep netplay to 1x only, same way we turn off runahead").
+        // A room renders at 1x (2026-11-10).
         HotkeyAction.UpscaleUp, HotkeyAction.UpscaleDown -> R.string.netplay_blocked_upscale
         else -> null
     }
@@ -95,7 +95,7 @@ object NetplayWords {
     /** The host's Out of step choice in place of Leave the room (the room closes with the host). */
     fun endForEveryone(words: Words) = words.get(R.string.netplay_end_for_everyone)
 
-    /** Player-left popup (approved 2026-11-05, unchanged in v2) without its Wait row: rejoin isn't built (Joey 2026-11-10: after the first testing build). */
+    /** Player-left popup (approved 2026-11-05, unchanged in v2) without its Wait row: rejoin isn't built (2026-11-10: after the first testing build). */
     fun leftTitle(words: Words, player: Int, name: String? = null) = words.get(R.string.netplay_left_title, name ?: words.get(R.string.netplay_player, player))
     fun leftText(words: Words, player: Int) = words.get(R.string.netplay_left_text, player)
 

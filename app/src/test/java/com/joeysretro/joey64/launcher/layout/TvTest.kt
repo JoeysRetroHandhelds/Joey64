@@ -15,7 +15,7 @@ class TvTest {
     /** Mockup screen 5: a popup's. Keys a remote doesn't have go; the D-pad's arrows stay. */
     @Test fun popupHintsForTheRemote() {
         assertEquals(listOf(Hint("OK", "Select"), Hint("Back", "Close")), RemoteKeys.hints(listOf(Hint("A", "Select"), Hint("B", "Close"))))
-        // A row with an X / Y action: Hold OK opens its options (Joey 2026-11-29, "Yes, Options").
+        // A row with an X / Y action: Hold OK opens its options (2026-11-29).
         assertEquals(listOf(Hint("◀▶", "Adjust"), Hint("Hold OK", "Options"), Hint("Back", "Back")),
             RemoteKeys.hints(listOf(Hint("◀▶", "Adjust"), Hint("Y", "Reset to default"), Hint("L/R", "Player"), Hint("B", "Back"))))
     }

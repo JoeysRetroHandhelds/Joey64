@@ -65,7 +65,7 @@ fun TabChip(text: String, on: Boolean, modifier: Modifier = Modifier) {
 
 /**
  * A row of tabs: Settings' tabs, Controls' players, Game settings' parts, a game's achievement sets. L1 / R1 move along
- * it, and the D-pad reaches it too (Joey 2026-11-09: tabs only L1 / R1 could change left a TV remote, and any D-pad
+ * it, and the D-pad reaches it too (2026-11-09: tabs only L1 / R1 could change left a TV remote, and any D-pad
  * alone, unable to change them; "That needs to be fixed for all versions"). Up from the page lands on the tab in use,
  * ◀ ▶ move along the row, A opens the focused tab. [tab] draws tab i with the modifier it's given (focus, outline, press).
  * [onFocused] says whether a tab has focus, for the hint row. [entry] focuses the tab in use, for a chip above the row
@@ -79,7 +79,7 @@ fun TabRow(
 ) {
     val req = androidx.compose.runtime.remember(count) { List(count) { androidx.compose.ui.focus.FocusRequester() } }
     val current = androidx.compose.runtime.rememberUpdatedState(on)
-    // L1 / R1 while a tab has focus: the outline follows to the tab in use (it stayed on the old one, Joey 2026-11-10).
+    // L1 / R1 while a tab has focus: the outline follows to the tab in use (it stayed on the old one, 2026-11-10).
     val rowFocused = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(on) { if (rowFocused.value) req.getOrNull(on)?.requestFocus() }
     Row(
@@ -87,7 +87,7 @@ fun TabRow(
             .onFocusChanged { rowFocused.value = it.hasFocus; onFocused?.invoke(it.hasFocus) }
             .focusProperties { onEnter = { req.getOrNull(current.value)?.requestFocus() } }
             .focusGroup(),
-        // C3 (Joey 2026-11-11, borders overlapped): a focused tab's outline reaches 5 dp past it (8 in light mode) and it
+        // C3 (2026-11-11, borders overlapped): a focused tab's outline reaches 5 dp past it (8 in light mode) and it
         // grows 3 %, so the tabs sit 12 dp apart; 6 put the outline over the next tab.
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -138,8 +138,8 @@ fun InfoChip(text: String, @DrawableRes icon: Int?, on: Boolean = false) {
  * on the narrowest screens (under 520 dp) the chips go on their own line under it. Chips beside the title get the room
  * the title leaves, a long game name ending in "...".
  * [title] null: a page that is a place on the top bar (Settings, Controls), which has no title (the bar says where you
- * are, approved top bar 2026-11-11); its chips are the first thing under the bar, at the start of the page (Joey:
- * "lets be consistent ... under the bar"), never alone in the top-right corner (TV guidance: a clear path to each stop).
+ * are, approved top bar 2026-11-11); its chips are the first thing under the bar, at the start of the page
+ * never alone in the top-right corner (TV guidance: a clear path to each stop).
  */
 @Composable
 fun PageHeader(title: String?, sub: String? = null, chips: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {

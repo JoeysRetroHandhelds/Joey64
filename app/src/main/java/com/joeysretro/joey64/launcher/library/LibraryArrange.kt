@@ -10,7 +10,7 @@ import com.joeysretro.joey64.launcher.data.LibraryGame
  * and names. Pure, so LibraryArrangeTest checks them.
  */
 
-/** Sort by: Name (A to Z), Recently played (the default, Joey 2026-11-11; never-played games after, A to Z), Most played (play time), Recently added. */
+/** Sort by: Name (A to Z), Recently played (the default, 2026-11-11; never-played games after, A to Z), Most played (play time), Recently added. */
 enum class SortBy(@StringRes val label: Int, @StringRes val detail: Int) {
     Name(R.string.library_sort_name, R.string.library_choice_sort_name_detail),
     RecentlyPlayed(R.string.library_sort_recently_played, R.string.library_choice_sort_recently_played_detail),
@@ -35,7 +35,7 @@ enum class NamesMode(@StringRes val label: Int, @StringRes val detail: Int) {
     NoArt(R.string.library_choice_names_no_art, R.string.library_choice_names_no_art_detail);
 
     companion object {
-        /** Under the cover (Joey 2026-11-08, after a mockup with names on every cover; the mockup had drawn Off). */
+        /** Under the cover (2026-11-08, after a mockup with names on every cover; the mockup had drawn Off). */
         val DEFAULT = Under
     }
 }
@@ -44,7 +44,7 @@ enum class NamesMode(@StringRes val label: Int, @StringRes val detail: Int) {
 enum class NameStyle(@StringRes val label: Int) { Short(R.string.library_choice_name_style_short), Full(R.string.library_choice_name_style_full) }
 
 /**
- * Betas and demos, under One version per game (approved mockup 1A, Joey 2026-11-11: "1A + 2A + 3"; scratchpad
+ * Betas and demos, under One version per game (approved mockup 1A, 2026-11-11; scratchpad
  * regional/build_versions.py): betas, protos, demos, kiosk and sample copies go in their game's Versions (With the
  * game, the default), get a tile each (On their own), or are left out of the library (Hidden: Search still has them).
  */
@@ -118,7 +118,7 @@ object LibraryArrange {
 
     /**
      * Only the ticked [regions]; with [oneVersion], a game you have in several regions, revisions, ports or early
-     * copies shows once (measured on the Odin 3's 1,231-game library 2026-11-11: README; the rule Joey's mockup used):
+     * copies shows once (measured on the Odin 3's 1,231-game library 2026-11-11: README; the rule the mockup used):
      *  - Games No-Intro lists ([listed] MD5s) are one game by the header's game code without its region letter, except
      *    that two names under one code with a copy for the same destination are two games (Ocarina of Time and its
      *    Master Quest, homebrew that took NED or another game's code); names for other destinations are the game's
@@ -128,7 +128,7 @@ object LibraryArrange {
      *    beta has Mortal Kombat 4's). Hidden leaves the early copies out; On their own gives each its own tile.
      *  - Everything else (hacks, unlisted homebrew, 64DD disks) has its own tile: hacks keep the original's code.
      * The tile plays the copy played or picked (Versions) last; with none, the copy with the most saves and states
-     * ([saves]: game id to its in-game saves plus states, [saveFileOf]; Joey 2026-11-26/27, queue 5s: "only when no copy
+     * ([saves]: game id to its in-game saves plus states, [saveFileOf]; 2026-11-26/27, queue 5s: "only when no copy
      * was last played or picked"), a tie or none going to the first in [order]; never played and no saves, the first in [order].
      */
     fun arrange(games: List<LibraryGame>, regions: Set<RegionGroup>, oneVersion: Boolean, listed: Set<String>,
@@ -252,7 +252,7 @@ object LibraryArrange {
     private val TRAILING_ARTICLE = Regex("""^(.+), (The|A|An|Die|Der|Das|Le|La|Les|El|Los|Las|Il|Lo)$""")
 
     /**
-     * Tidy names (Joey 2026-11-12): the article goes back in front, in each " - " part of the name before its tags:
+     * Tidy names (2026-11-12): the article goes back in front, in each " - " part of the name before its tags:
      * "Legend of Zelda, The - Ocarina of Time (USA)" -> "The Legend of Zelda - Ocarina of Time (USA)",
      * "New Tetris, The" -> "The New Tetris". Only the name shown changes; sorting and matching use the file's name.
      */

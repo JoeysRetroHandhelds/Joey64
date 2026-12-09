@@ -49,8 +49,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Library rail (approved liblett mockup 2026-12-06, then libletall 2026-12-06, joey64-notes docs/img/libletall.png, Joey:
- * "Approve as drawn"). Every library view longer than one screen gets a rail down the grid's right side, whatever the sort:
+ * Library rail (approved liblett mockup 2026-12-06, then libletall 2026-12-06, joey64-notes docs/img/libletall.png).
+ * Every library view longer than one screen gets a rail down the grid's right side, whatever the sort:
  * Name the letters # to Z; Recently played a clock for the played part, then # to Z for the never-played rest (Most played
  * the same with an hourglass); Recently added the months there are (older than a year by year), from the top; Favourites
  * first puts a star before all of it. The entry of the row in view is lit, entries with no games are dim and skipped. Right
@@ -212,7 +212,7 @@ internal fun LetterRail(plan: RailPlan, current: Int, centres: SnapshotStateMap<
             }
             .focusable()
             .then(if (focused) Modifier.border(2.dp, c.accent, RoundedCornerShape(14.dp)) else Modifier)
-            // Room inside the outline's rounded ends, so # (or the top icon) and Z aren't on it (Joey 2026-12-06, Thor).
+            // Room inside the outline's rounded ends, so # (or the top icon) and Z aren't on it (2026-12-06, Thor).
             .padding(vertical = RAIL_INSET)
             .onSizeChanged { height = maxOf(1, it.height) }
             .pointerInput(plan) { detectTapGestures { o -> at(o.y)?.let { onJump(it, false) } } }
@@ -228,7 +228,7 @@ internal fun LetterRail(plan: RailPlan, current: Int, centres: SnapshotStateMap<
         val lit = if (focused) picked else current
         // Each cell takes its share of the rail, at most 17 dp, and its label is drawn smaller to match (the type style stays
         // the theme's): 27 cells of 17 dp need 459 dp, and a 1080-line screen at the Thor's density has about 310 dp of rail
-        // (Joey 2026-12-06). A line after an icon entry takes 7 dp of it.
+        // (2026-12-06). A line after an icon entry takes 7 dp of it.
         val d = LocalDensity.current
         val lines = entries.count { it.lineAfter }
         // Whole pixels: a cell's size is rounded to pixels, so with 28 entries a fractional share overran the rail by a few
@@ -259,7 +259,7 @@ internal fun LetterRail(plan: RailPlan, current: Int, centres: SnapshotStateMap<
 internal fun BigLetter(entry: RailEntry, centreY: Float, modifier: Modifier = Modifier) {
     val c = JoeyTheme.colors
     // Kept inside the grid at both ends, 16 dp in from its top and bottom edges (with the caller's 8 dp at the top): at Z it
-    // ran past the bottom and was cut off, and flush with an edge it looked cut too (Joey 2026-12-06, Thor: "The popup Z",
+    // ran past the bottom and was cut off, and flush with an edge it looked cut too (2026-12-06, Thor: "The popup Z",
     // "top and bottom popups should have a bit of padding").
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
     val y = with(LocalDensity.current) { (centreY.toDp() + RAIL_INSET - 36.dp).coerceIn(8.dp, (maxHeight - 72.dp - 16.dp).coerceAtLeast(8.dp)) }

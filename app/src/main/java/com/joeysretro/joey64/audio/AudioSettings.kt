@@ -12,7 +12,7 @@ import java.io.File
 /**
  * Settings › Audio (approved mockup, 2026-11-07: scratchpad build_audio.py). Like Video: every
  * setting is a key with a string value; All games keeps them all, a game only Volume and Latency
- * (Joey's per-game pick), each with the yellow dot, and Y removes one.
+ * (per-game pick), each with the yellow dot, and Y removes one.
  */
 enum class AudioKey(val key: String, val default: String) {
     Volume("volume", "100"),

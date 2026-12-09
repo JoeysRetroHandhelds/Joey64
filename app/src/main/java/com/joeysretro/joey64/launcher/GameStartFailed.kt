@@ -21,7 +21,7 @@ object GameStartFailed {
         NetLost, NetUnreachable, NetMismatch,
         /** The room turned the player down: full, or the player asked for is taken (approved mockup B 2026-11-10, with Try again). */
         NetTurnedDown,
-        /** The host closed the room mid-game (Joey 2026-11-12: "the host closed the room", not "lost the connection"). */
+        /** The host closed the room mid-game (2026-11-12, not "lost the connection"). */
         NetHostClosed }
 
     /** Why a game didn't start, for its Details' What happened line. */

@@ -105,7 +105,7 @@ object TouchLayouts {
 
     /**
      * The approved landscape layout (mockup screen 1, in the 832x374 drawing's units; centres). The D-pad is in it since
-     * 2026-11-30 (approved touch-dpad mockup, joey64-notes docs/img/touch-dpad.png, Joey: "Approve as drawn"): Pokemon
+     * 2026-11-30 (approved touch-dpad mockup, joey64-notes docs/img/touch-dpad.png): Pokemon
      * Stadium's menus take the D-pad only, and a player on touch controls couldn't move them (report 223). A layout never
      * edited is the default, so it gets the D-pad; a saved one keeps its own until Reset layouts.
      */

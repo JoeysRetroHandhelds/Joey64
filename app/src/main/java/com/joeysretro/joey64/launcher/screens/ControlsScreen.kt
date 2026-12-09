@@ -101,7 +101,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Controls (plan, Phase 4; approved mockups 1-11, Joey 2026-11-06). One page whose rows follow the
+ * Controls (plan, Phase 4; approved mockups 1-11, 2026-11-06). One page whose rows follow the
  * player picked with L / R: the Controller row first, then the N64 buttons, the D-pad and C button
  * groups (one row each, A opens the four directions: "Split" when they're not one thing), the stick,
  * its dead zone and the pak. The chips at the top: All games or one game, Hotkeys, Auto map, View
@@ -321,7 +321,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     // A built-in pad in its Xbox position: its face buttons named by its Xbox letters (issue #17). Read when the page draws,
     // not watched: a flip in the device's settings (Retroid Flip, RG477M) shows at the next redraw (the toggle is cached 500 ms).
     val xbox = com.joeysretro.joey64.Controllers.xboxLetters(dev)
-    // N64-shaped pads: their C buttons read "C ↑", not "R stick ↑" (5g option A, Joey 2026-11-28).
+    // N64-shaped pads: their C buttons read "C ↑", not "R stick ↑" (5g option A, 2026-11-28).
     val cn = remember(dev) { dev?.let { InputNames.cNames(PadDevices.layouts(it).firstOrNull()) } }
     // No sticks on this device's own pad (approved stickless mockup 2026-11-13).
     val stickless = remember(dev) { PadDevices.noSticks(dev) }
@@ -363,7 +363,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     val tabLanding = LocalFocusLanding.current
     sink.onControl = { control ->
         val (row, p, hk) = current
-        // Y opens Search settings and X resets (queue 39, Joey 2026-12-06: "Y Search, X Reset", as on Settings).
+        // Y opens Search settings and X resets (queue 39, 2026-12-06, as on Settings).
         if (touchPage) when (control) {
             Control.TabPrev, Control.TabNext, Control.PagePrev, Control.PageNext -> true
             Control.Search -> { search?.invoke(); true }
@@ -386,7 +386,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             Control.Options -> { popup = Popup.ResetConnecting; true }
             else -> false
         } else when (control) {
-            // L2 / R2 too (Joey 2026-11-13): Player 1-4, Hotkeys and Connecting; in the launcher L1 / R1 move along the top bar.
+            // L2 / R2 too (2026-11-13): Player 1-4, Hotkeys and Connecting; in the launcher L1 / R1 move along the top bar.
             Control.TabPrev, Control.PagePrev -> { if (row != "tabs") tabLanding?.arm(); openTab((tabNow() + TAB_COUNT - 1) % TAB_COUNT); true }
             Control.TabNext, Control.PageNext -> { if (row != "tabs") tabLanding?.arm(); openTab((tabNow() + 1) % TAB_COUNT); true }
             Control.Extra -> {
@@ -397,7 +397,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     val i = panel.focusedChoice
                     if (s.inputs(b).size > 1 && i in s.inputs(b).indices) { edit { editor.set(p, s.withRemoved(b, i)) }; panel.reland() }
                 } else if (hk) edit { if (row != "hkButton" && hotkeyAtDefault(editor, row)) clearHotkey(editor, row) else resetHotkey(editor, row) }
-                // X on a changed row resets it; on a row already at its default it clears it (Joey: "X: Reset, then Clear").
+                // X on a changed row resets it; on a row already at its default it clears it.
                 // Tap to hold and Macros: X is Use All games on a game; on All games they have no default but none.
                 else if (row in CLEARABLE_ROWS && rowAtDefault(editor, p, row)) edit { clearRow(editor, p, row) }
                 else if (!(row in EXTRA_ROWS && target == null)) edit { resetRow(editor, p, row) }
@@ -479,8 +479,8 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             // Connecting is for the device, every game alike: no All games chip (approved newpad3 mockup, screen 1).
             if (!connectingOpen) com.joeysretro.joey64.launcher.components.PageHeader(null) { headerChips() }
             // Scrolls sideways on a narrow screen rather than wrapping "Player 4".
-            // A focus stop too (Joey 2026-11-09): Up from the chips, ◀ ▶, A picks the player.
-            // Hotkeys is the fifth tab, after Player 4 (Joey 2026-11-11): the same for every game and player.
+            // A focus stop too (2026-11-09): Up from the chips, ◀ ▶, A picks the player.
+            // Hotkeys is the fifth tab, after Player 4 (2026-11-11): the same for every game and player.
             com.joeysretro.joey64.launcher.components.TabRow(TAB_COUNT, tabNow(), Modifier.padding(top = 6.dp).tabScroll(rememberScrollState()),
                 onFocused = { if (it) focused = "tabs" }, entry = tabsEntry, onPick = { i -> if (i != tabNow()) openTab(i) }) { i, m ->
                 TabChip(when (i) { HOTKEYS_TAB -> stringResource(R.string.controls_tab_hotkeys); CONNECTING_TAB -> stringResource(R.string.controls_tab_connecting)
@@ -582,7 +582,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 JoeyRow(stringResource(R.string.controls_row_pak), value = (if (setup.pak == Pak.Rumble && cpOnly) stringResource(R.string.paks_no_rumble_here)
                         else pakValue(words, setup.pak, autoPak, setup)) + "  ›", enabled = !off, sideways = true,
                     dot = "Pak" in changed,
-                    // A opens the pak popup at once, never the panel's column first (Joey 2026-11-17: the column, then a
+                    // A opens the pak popup at once, never the panel's column first (2026-11-17: the column, then a
                     // popup for the Transfer Pak, was two steps for one choice).
                     onFocused = { if (it) focused = "Pak" }) { popup = Popup.PakChoice }
                 // Greyed when the pak can't be a Rumble Pak (approved paks mockup 2026-11-08, screens 1 and 4a).
@@ -843,7 +843,7 @@ private fun controlsRowHelp(words: Words, row: String, setup: PlayerSetup, face:
     fun t(id: Int) = words.get(id)
     if (off) return t(R.string.controls_help_off_title) to t(R.string.controls_help_off)
     N64Button.entries.firstOrNull { it.name == row }?.let { b ->
-        // Titled as the popups are, "C up" / "D-pad up", not the row's bare "Up" (5g, Joey 2026-11-28).
+        // Titled as the popups are, "C up" / "D-pad up", not the row's bare "Up" (5g, 2026-11-28).
         return buttonName(words, b) to words.get(R.string.controls_help_button, buttonName(words, b), InputNames.list(words, setup.inputs(b), face, cn, xbox),
             words.get(if (wide) R.string.controls_help_button_wide else R.string.controls_help_button_narrow, xLine))
     }

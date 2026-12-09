@@ -2,11 +2,11 @@
 
 A Cloudflare Worker with a D1 database. Joey64 installs whose user turned reports on send what they saw:
 how each game ran on their GPU and driver, games with no cover or a wrong one, and crashes. Nothing is
-sent back. The point (Joey, 2026-11-07): learn the best drivers and settings per GPU and game, find
+sent back. The point (2026-11-07): learn the best drivers and settings per GPU and game, find
 covers to make, and see crashes we never meet ourselves.
 
 Live since 2026-11-08 at https://joey64-reports.joeysretrohandhelds.workers.dev, in the Joey64
-Cloudflare account (JoeysRetroHandhelds, its own account, not Joey's personal one; `account_id` in
+Cloudflare account (JoeysRetroHandhelds, its own account, not a personal one; `account_id` in
 `wrangler.toml` keeps deploys there). The app side (built 2026-11-08, approved mockup version A):
 Settings › About › Send reports, Off by default, asked once over the library; see the app's
 `reports/` package and `docs/launcher-build-plan.md` › Reports.
@@ -77,11 +77,11 @@ big, 429 with Retry-After (the rate limiter 60 s; 10 a day an address block, 200
 ## How long things are kept
 
 A daily cron trigger (`[triggers]` in wrangler.toml, 04:17 UTC; `scheduled` in src/index.js, `src/cleanup.js`) deletes
-what is past the privacy policy's periods (Joey 2026-12-07): reports and every row of theirs after 2 years, whole
+what is past the privacy policy's periods (2026-12-07): reports and every row of theirs after 2 years, whole
 session logs after 90 days (the R2 objects of older report days, and the sessions' `log_key` / `log_bytes`, which frees
 the log storage cap), sent save states after 1 year (R2 objects and rows). Its log line: `cleanup: N reports, N logs,
 N states deleted` (`npx wrangler tail`). test/cleanup.test.js runs it on a real SQLite with schema.sql.
-Deployed 2026-12-07 (Joey: "Yes, deploy it"; version 531cb591, schedule 17 4 * * *; local run first: a planted 2023
+Deployed 2026-12-07 (version 531cb591, schedule 17 4 * * *; local run first: a planted 2023
 report deleted, the six new ones kept; live /health ok, oldest report then 2026-11-08).
 
 ## Files
@@ -153,10 +153,10 @@ The daily caps (code audit 3, not deployed yet) need their two tables first:
 `wrangler d1 execute joey64-reports --remote --file schema.sql` (the rest of it is already there and is left
 as it is), then `wrangler deploy`.
 
-States: deployed 2026-11-12 (Joey's go; version e4cb97c3, the bucket in Western North America, no public URL, a live test state stored and removed). For a new account: `wrangler r2 bucket create joey64-states`,
+States: deployed 2026-11-12 (version e4cb97c3, the bucket in Western North America, no public URL, a live test state stored and removed). For a new account: `wrangler r2 bucket create joey64-states`,
 `wrangler d1 execute joey64-reports --remote --file migrations/0005-states.sql`, then `wrangler deploy`.
 
-Whole session logs: deployed 2026-11-24 (Joey's go; version df1e5820, bucket joey64-logs, no public URL; live checks: an unknown id 404, a bad id 400, GET 405). For a new account: `wrangler r2 bucket create joey64-logs`,
+Whole session logs: deployed 2026-11-24 (version df1e5820, bucket joey64-logs, no public URL; live checks: an unknown id 404, a bad id 400, GET 405). For a new account: `wrangler r2 bucket create joey64-logs`,
 `wrangler d1 execute joey64-reports --remote --file migrations/0008-session-logs.sql`, then `wrangler deploy`.
 
 ## Free plan limits (checked 2026-11-08, Cloudflare's pages of 2026-10-29/30)

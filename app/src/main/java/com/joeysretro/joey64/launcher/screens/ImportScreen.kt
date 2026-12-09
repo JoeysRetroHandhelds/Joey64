@@ -82,7 +82,7 @@ fun ImportScreen(model: ImportModel, dataFolder: String?, debugOnly: Boolean = f
     var lastFz by remember { mutableStateOf(fromFz) }
     val choose = { lastFz = false; if (debugOnly) onDone() else picker.launch(model.pickerUri()) }
     BackHandler(enabled = step is ImportStep.Found) { model.back() }
-    // First run (Joey 2026-11-29, "Previous page"): Back on the offer goes to the data folder step ([onBack]); on Looking or
+    // First run (2026-11-29): Back on the offer goes to the data folder step ([onBack]); on Looking or
     // Done back to the offer; Copying ignores it (the copy goes on).
     BackHandler(enabled = onBack != null && step !is ImportStep.Found) {
         when (step) {

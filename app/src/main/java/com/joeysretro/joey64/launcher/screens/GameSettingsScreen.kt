@@ -124,7 +124,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
     var view by remember { mutableStateOf(startView) }
     var popup by remember { mutableStateOf<GsPopup?>(null) }
     var version by remember { mutableIntStateOf(0) }
-    // "Copied to <game>" at the bottom for 3 s (Joey 2026-11-12, like the library's notes).
+    // "Copied to <game>" at the bottom for 3 s (2026-11-12, like the library's notes).
     var copied by remember { mutableStateOf<String?>(null) }
     copied?.let { LaunchedEffect(it) { kotlinx.coroutines.delay(3_000L); copied = null } }
     // The page's row with focus, kept so B from a part lands back on it: "Video", "Audio", "Controls", "reset", "copy", "ch<i>".
@@ -154,7 +154,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
         when (val v = view) {
             GsView.Page -> false
             is GsView.Tabs -> when (ctl) {
-                // L2 / R2 as on Settings and Controls (Joey 2026-11-13).
+                // L2 / R2 as on Settings and Controls (2026-11-13).
                 Control.TabPrev, Control.TabNext, Control.PagePrev, Control.PageNext -> {
                     val i = TAB_PARTS.indexOf(v.part) + if (ctl == Control.TabNext || ctl == Control.PageNext) 1 else TAB_PARTS.size - 1
                     show(GsView.Tabs(TAB_PARTS[i % TAB_PARTS.size], null)); true
@@ -223,7 +223,7 @@ private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Uni
     val parts = TAB_PARTS
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
         com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.rail_settings)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(game.title), R.drawable.ic_sliders, on = true) }
-        // The tab row has focus: its own hints; the tab's come back when focus goes down (Joey 2026-11-09, D-pad tabs).
+        // The tab row has focus: its own hints; the tab's come back when focus goes down (2026-11-09, D-pad tabs).
         var onTabs by remember { mutableStateOf(false) }
         val words = com.joeysretro.joey64.launcher.text.rememberWords()
         var pageHints by remember { mutableStateOf(listOf(Hint("B", words.get(R.string.hint_back)))) }

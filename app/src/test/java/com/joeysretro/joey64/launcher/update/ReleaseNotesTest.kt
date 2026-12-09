@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
-/** Release notes as plain text in the update popup (Joey 2026-11-15: it showed the Markdown). */
+/** Release notes as plain text in the update popup (2026-11-15: it showed the Markdown). */
 class ReleaseNotesTest {
     // Shaped like 0.2.1's body: wrapped lines, headings, items with wrapped lines, links, code.
     private val md = """

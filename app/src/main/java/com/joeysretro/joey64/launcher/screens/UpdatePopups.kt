@@ -40,7 +40,7 @@ fun UpdatePopup(prompt: Prompt, model: UpdateModel) {
     val r = prompt.release
     val installed = model.installed
     // One popup window for every step, its contents changing: a JoeyDialog per step closed one
-    // window and opened another, and the library showed through undimmed in between (Joey saw it
+    // window and opened another, and the library showed through undimmed in between (saw it
     // flicker on Update; filmed on the Thor, 2026-11-06).
     val failed = prompt is Prompt.Failed
     val hints = when (prompt) {

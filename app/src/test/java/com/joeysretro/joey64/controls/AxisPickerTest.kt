@@ -60,7 +60,7 @@ class AxisPickerTest {
 
     @Test fun aDigitalCButtonOnAStickAxisCountsOnItsFirstPress() {
         // 8BitDo 64: C-right is AXIS_Z jumping 0 -> 1 in the capture's first event. Without a start record it
-        // was never seen at rest, so only the second press counted (player via Joey 2026-12-01).
+        // was never seen at rest, so only the second press counted (2026-12-01).
         AxisRest.clear()
         val p = AxisPicker(restedAtStart = AxisRest.atRest(listOf(x, y, z)))
         assertNull(p.at(0, sz = 1f))

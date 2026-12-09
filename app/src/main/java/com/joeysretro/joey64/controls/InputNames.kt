@@ -11,7 +11,7 @@ import com.joeysretro.joey64.launcher.text.Words
  * pad's face codes are known ([face] non-null); for N64-style pads the plain name is clearer.
  */
 object InputNames {
-    /** A cleared row. No dash glyph: UI strings have no em or en dashes (Joey's rule). */
+    /** A cleared row. No dash glyph: UI strings have no em or en dashes (project rule). */
     val NOT_SET = R.string.controls_not_set
 
     fun notSet(words: Words) = words.get(NOT_SET)
@@ -28,7 +28,7 @@ object InputNames {
     /**
      * N64-shaped pads Auto map knows whose C buttons are stick directions (8BitDo 64, 8BitDo N64 Mod Kit, the Hyperkin and
      * Mayflash N64 adapters): each of those directions by the C button printed on the pad, so the Controls page says "C ↑"
-     * where other pads say "R stick ↑" (5g option A, Joey 2026-11-28). Null for every other pad.
+     * where other pads say "R stick ↑" (5g option A, 2026-11-28). Null for every other pad.
      */
     fun cNames(layout: AutoMap.Layout?): Map<PadInput, N64Button>? {
         val c = layout?.buttons?.filterKeys { it in N64Button.C } ?: return null
@@ -85,7 +85,7 @@ object InputNames {
 
     /**
      * Everything that presses one N64 button, as its row says it: "A", "A or R2", "A, R2 or Y", "A or 3 more" (approved
-     * multimap mockup; "or", Joey 2026-11-17: "+" is a hotkey's or Hold for C buttons' press-together).
+     * multimap mockup; "or", 2026-11-17 is a hotkey's or Hold for C buttons' press-together).
      */
     fun list(words: Words, inputs: List<PadInput>, face: AutoMap.FaceCodes?, c: Map<PadInput, N64Button>? = null, xbox: Boolean = false): String {
         val n = inputs.map { of(words, it, face, c, xbox) }

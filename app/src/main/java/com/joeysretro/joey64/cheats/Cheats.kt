@@ -46,11 +46,11 @@ object CheatLogic {
     /** The order lists are merged in: our own fixes first, then Project64's (the fullest checked list), libretro's last. */
     val SOURCES = listOf("joey64", "project64", "rmg-custom", "fz-retroben", "libretro")
 
-    /** Flags whose codes live outside Cheats, in their own menu spots (Joey, 2026-11-06). */
+    /** Flags whose codes live outside Cheats, in their own menu spots (2026-11-06). */
     val OWN_SPOTS = setOf("widescreen", "60fps")
 
     /**
-     * libretro's cheats go in a folder of their own at the bottom (Joey, 2026-11-06): its lists
+     * libretro's cheats go in a folder of their own at the bottom (2026-11-06): its lists
      * are long and messy (headings typed as cheats, repeats of Project64's codes per player). A
      * game only libretro has cheats for shows them without the folder.
      */
@@ -106,7 +106,7 @@ object CheatLogic {
      */
     fun tidy(c: Cheat): Cheat? {
         if ("needs_value" in c.flags) return null
-        // Widescreen and 60 fps get their own menu spots, not Cheats (Joey, 2026-11-06).
+        // Widescreen and 60 fps get their own menu spots, not Cheats (2026-11-06).
         if (c.flags.any { it in OWN_SPOTS }) return null
         val opts = c.options.filter { !it.label.equals("Off", ignoreCase = true) }
         if (c.options.isNotEmpty() && opts.isEmpty()) return null

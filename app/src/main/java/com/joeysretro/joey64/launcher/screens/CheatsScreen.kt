@@ -72,7 +72,7 @@ import kotlinx.coroutines.withContext
 data class CheatsGame(val title: String, val saveName: String, val keys: List<String>)
 
 /**
- * Cheats (plan, Phase 6; approved mockups, Joey 2026-11-06, scratchpad build_p6show.py): the game's
+ * Cheats (plan, Phase 6; approved mockups, 2026-11-06, scratchpad build_p6show.py): the game's
  * cheats as folders ("Infinite Items  6 cheats ›"), plain ones On / Off, ones with choices showing
  * the one picked (A opens [OptionPopup]). Y adds a code ([AddCodePopup]); the user's own codes come
  * first, Start on one gives Edit / Delete. The chip at the top names the game and how many are on.
@@ -221,7 +221,7 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
     sink.onControl = { ctl ->
         when {
             hardcore -> false
-            // Add code is on X since Search became Y everywhere (Joey 2026-12-06).
+            // Add code is on X since Search became Y everywhere (2026-12-06).
             ctl == Control.Extra -> { popup = CheatPopup.Code(null); true }
             ctl == Control.Options && focusedNow is FocusedRow.Own -> {
                 current.own.firstOrNull { "o:" + it.name == focusKey }?.let { popup = CheatPopup.OwnOptions(it) }; true
@@ -417,7 +417,7 @@ private fun AddCodePopup(editing: OwnCode?, taken: Set<String>, onDismiss: () ->
     }
 }
 
-/** Start on one of the user's codes: Edit, Delete (no "are you sure", Joey's rule). */
+/** Start on one of the user's codes: Edit, Delete (no "are you sure", project rule). */
 @Composable
 private fun OwnCodePopup(code: OwnCode, onDismiss: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 340.dp) {

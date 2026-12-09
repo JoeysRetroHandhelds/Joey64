@@ -11,10 +11,10 @@ import java.io.FileNotFoundException
 import java.io.IOException
 
 /**
- * Asking players for a state of games we need data for (Joey 2026-11-12, joey64-notes queue.md "Ask players for a
+ * Asking players for a state of games we need data for (2026-11-12, joey64-notes queue.md "Ask players for a
  * state of games we need data for"): a wanted list in joey64-data names the games and what we need; when a listed game
  * is quit and both checks pass, the app asks once (Yes / No / Don't ask again for this game / Don't ask again ever).
- * Yes sends a state from a few minutes before the quit and the game's save ([StateUpload]). The popup is Joey's to
+ * Yes sends a state from a few minutes before the quit and the game's save ([StateUpload]). The popup waits on a
  * design: nothing here draws anything, [check] only says whether there is something to ask.
  *
  * The two checks: (1) at least [MIN_PLAY_SECONDS] of counted play (the host counts only the game running: paused, our
@@ -24,8 +24,8 @@ import java.io.IOException
  */
 object StateRequests {
     private const val TAG = "Joey64StateReq"
-    /** Three minutes of counted play (Joey 2026-11-29, "Yes, lower it": five minutes let 2 of 470 reported plays
-     *  through, median play 75 s; Joey 2026-11-12 had five). */
+    /** Three minutes of counted play (2026-11-29: five minutes let 2 of 470 reported plays
+     * through, median play 75 s; 2026-11-12 had five). */
     const val MIN_PLAY_SECONDS = 3 * 60L
     /** A gameplay state taken after this much counted play, past most start menus (it was [MIN_PLAY_SECONDS]). */
     const val MIN_STATE_PLAY_SECONDS = 2 * 60L

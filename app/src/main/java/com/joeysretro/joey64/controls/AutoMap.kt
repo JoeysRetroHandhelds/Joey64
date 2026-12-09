@@ -86,7 +86,7 @@ object AutoMap {
 
     /**
      * A Bluetooth pad on an AYN handheld: AYN's input service (rsinput) holds the pad and passes it on to apps as a copy
-     * with the handheld's own pad's ID, 2020:0111, and the pad's own name (Odin 3 Portal 2026-11-26, Joey's 8BitDo 64:
+     * with the handheld's own pad's ID, 2020:0111, and the pad's own name (Odin 3 Portal 2026-11-26, an 8BitDo 64:
      * "8BitDo 64 BT" as 2020:0111, its real device hidden, so it was taken for the built-in pad: no new controller card,
      * and no player could pick it). The handheld's own pad is "Odin Controller", "Xbox Wireless Controller" (2020:0112)
      * in its Xbox position. Each name counts only on its own ID (audit 0.2.9): a paired Xbox Wireless Controller passed on

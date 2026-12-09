@@ -192,7 +192,7 @@ class RetroArchImportTest {
     }
 
     /**
-     * Joey's own RetroArch folder (`JOEY64_RETROARCH`, e.g. C:/Emulators/RetroArch-Win64), read
+     * A real RetroArch folder (`JOEY64_RETROARCH`, e.g. C:/Emulators/RetroArch-Win64), read
      * only. Expected counts from the shell: 104 distinct 296960-byte .srm names (107 files, three
      * flat copies of names also in Mupen64Plus-Next); 108 N64 states in states/Mupen64Plus-Next
      * (checked with a separate Python reader), of which 107 have names RetroArch loads: the other

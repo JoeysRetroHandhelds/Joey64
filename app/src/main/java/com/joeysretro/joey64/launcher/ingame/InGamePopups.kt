@@ -65,7 +65,7 @@ data class InGamePopup(
         Volume, Mute, Resolution, Paused, NoAchievements,
         /** Approved Slow motion and Rewind mockup (2026-11-08). */
         SlowMotion, Rewind,
-        /** Fast forward while it's on, as Slow motion (Joey 2026-11-11: "fast forward should have an on screen indicator"). */
+        /** Fast forward while it's on, as Slow motion (2026-11-11). */
         FastForward,
         /** Controls extras' Tap to hold: a button held by a tap (approved mockup 2026-11-08). */
         Held,
@@ -83,7 +83,7 @@ data class InGamePopup(
         PlayNote,
         /** The first game on a device with no sticks (approved stickless mockup 2026-11-13, screen 7). */
         NoSticks,
-        /** The Swap D-pad hotkey (Joey 2026-11-13). */
+        /** The Swap D-pad hotkey (2026-11-13). */
         DPadSwap,
         /** Auto's driver trial found one that draws (approved gputry mockup 2026-11-15, screen 3a). */
         GpuOk,

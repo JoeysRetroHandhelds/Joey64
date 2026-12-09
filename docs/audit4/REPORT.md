@@ -1,12 +1,12 @@
 # Audit 4: combined report
 
 Base: cca5848 (main merged into launcher/phase0; main fast-forwarded to it). The audit was split between the two
-sessions, as Joey said:
+sessions:
 - app.md (Kotlin, UI, data files): seven parts, with their evidence in app-parts/.
 - host.md (native host, bundled core, both Workers, release config).
 - The JNI contract was checked from both sides: all 69 `external fun`s match.
 
-Nothing is fixed. Every item waits for Joey's answer.
+Nothing is fixed. Every item waits for an answer.
 
 Totals, with the duplicates merged:
 
@@ -89,7 +89,7 @@ host.md (L1-L4, L6). The ones most worth naming:
 
 Every part checked the audit 3 fixes in its area. All are in place except the two leftovers above (B-L2, A-L3).
 
-## Joey's answers needed
+## Answers needed
 
 1. Which to fix before the tester build? Suggested:
    - all 4 High;

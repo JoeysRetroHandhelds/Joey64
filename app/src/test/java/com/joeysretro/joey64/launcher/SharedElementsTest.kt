@@ -5,7 +5,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * One of each element (Joey, 2026-11-05): one popup whose contents change, one page, one set of
+ * One of each element (2026-11-05): one popup whose contents change, one page, one set of
  * rows, one type scale. A change to the shell then reaches every popup, page and row at once.
  * Like Chameleon's SettingsRowConventionTest, this fails the build when code goes around them.
  * When it trips, use the shared element it names (or grow that element), rather than deleting

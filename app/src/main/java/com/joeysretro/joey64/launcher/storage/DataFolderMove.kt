@@ -98,7 +98,7 @@ object DataFolderMove {
             DataFolderRules.hideFromGallery(target.space, if (art != null) DataFolders.KINDS + DataKind.BoxArt else DataFolders.KINDS)
             DataFolders.set(context, tree)
             SettingsStore(context).setDataFolder(tree)
-            // The settings' copy follows (Joey 2026-11-07: "Move settings too").
+            // The settings' copy follows (2026-11-07).
             com.joeysretro.joey64.saves.SettingsMirror.moved(context, old)
             // GPU drivers the user added: the new folder's come in (a reinstall), this install's go out.
             com.joeysretro.joey64.video.DriverMirror.sync(context)

@@ -1,7 +1,7 @@
 package com.joeysretro.joey64
 
 /**
- * The GPU-specific choices in one place (README order item 15, item 38's proposals a, b, c and e; Joey 2026-11-06:
+ * The GPU-specific choices in one place (README order item 15, item 38's proposals a, b, c and e; 2026-11-06:
  * "After the work order"): the GPU's family, the driver Auto picks for it, the settings that differ by GPU, and the
  * start-up trial that steps Auto's driver + renderer down on a GPU where they never draw. Pure logic, so GpuRulesTest
  * pins what the four GPUs we run get (Adreno 740 Thor/Portal, 830 Odin 3, 722 Duo, Mali-G52 Flip).
@@ -66,7 +66,7 @@ object GpuRules {
      * The drivers Joey64 bundles (assets/drivers/[asset], listed in devtools/drivers/bundled.json) and the system's.
      * [id] is what Settings › Video › GPU driver stores and the `device` pref "driver" says; [shown] is the trial card's
      * and the picker's name; [minSdk] is the driver's own (its meta.json), below which it is never tried. All are Mesa
-     * builds (MIT) or malisx2 (MIT): Qualcomm's own drivers can't be bundled (Joey 2026-11-15: "Let's try everything",
+     * builds (MIT) or malisx2 (MIT): Qualcomm's own drivers can't be bundled (2026-11-15,
      * from his Snapdragon and Mali driver pages).
      */
     enum class Driver(val id: String, val asset: String?, val shown: String, val minSdk: Int = 0, val mali: Boolean = false,
@@ -80,12 +80,12 @@ object GpuRules {
                        * AIR X, Adreno 610: Apex picked in Settings, SIGILL at its `ldsetal`).
                        */
                       val needsLse: Boolean = false) {
-        // faux123, R2, Balemuni Apex, Mr Purple T30, Turnip Duo and K11MCH1 were taken out 2026-12-05 (Joey: "Yes, remove
-        // all six"): in 1,828 Auto sessions from 427 installs Auto never ran any of them (only players' own picks, 67 plays),
+        // faux123, R2, Balemuni Apex, Mr Purple T30, Turnip Duo and K11MCH1 were taken out 2026-12-05 ():
+        // in 1,828 Auto sessions from 427 installs Auto never ran any of them (only players' own picks, 67 plays),
         // and they were ~87 MB of the APK. A Settings pick of one of them now runs as Auto (MainActivity.setupGpu).
         TURNIP("turnip", "libvulkan_freedreno.so", "Turnip Gen8"),
         // T19 (2025, Mesa 25.1): the build that showed 8-bit storage on the Adreno 650 and ran parallel-RDP there (RP Mini V2
-        // and Flip 2 testers 2026-11-08); T30 shows none on the 650 (RP Mini V2 log 2026-11-16). Joey 2026-11-16: "Yes, download T19".
+        // and Flip 2 testers 2026-11-08); T30 shows none on the 650 (RP Mini V2 log 2026-11-16). 2026-11-16.
         PURPLE19("purple19", "purple19/vulkan.purple.so", "Mr Purple T19", minSdk = 30, pages4k = true),
         TURNIPZ("turnipz", "turnipz/libvulkan_freedreno.so", "TurnipZ", minSdk = 30, pages4k = true),
         ARMSX2("armsx2", "armsx2/libvulkan_freedreno.so", "ARMSX2 Turnip"),
@@ -155,10 +155,10 @@ object GpuRules {
     data class Pick<T>(val value: T, val rule: String)
 
     /**
-     * The drivers Auto tries on this GPU, best first (Joey 2026-11-15: "try as much as possible to avoid a new user with
+     * The drivers Auto tries on this GPU, best first (2026-11-15: "try as much as possible to avoid a new user with
      * untested device having to fall back to glide"). The start-up trial ([GpuTrial]) gives each one try with
      * parallel-RDP; after the last, GLideN64 on the system driver. The first is [autoDriver]'s pick, the fastest measured on that GPU
-     * (Joey 2026-11-15: "Auto should be reordered when we get findings, it should put the best first"). Drivers whose [Driver.minSdk] is above [sdk] are left out.
+     * (2026-11-15). Drivers whose [Driver.minSdk] is above [sdk] are left out.
      */
     /** [pageSize] is the device's memory page size: on 16 KB pages a driver built for 4 KB ones ([Driver.pages4k]) is left out. */
     fun chain(f: Family, sdk: Int, upscale: Int = 1, pageSize: Long = 4096, lse: Boolean = true): Pick<List<Driver>> {
@@ -183,13 +183,13 @@ object GpuRules {
             // The 613 itself: our Turnip (ours004, now ours007 since 2026-12-08, bundled as ARMSX2) first since 2026-11-24: short list + Mario Party 3
             // 22/22 with no lost-GPU line (od-55g), 10-minute plays of those four games alive with 0 lost-GPU, hang or
             // crash lines (long613-55g), 1.25x the system driver uncapped (k819b)
-            // The rest of the 610-640 the same since 2026-12-01 (Joey: "yes try our driver"): players' reports 250/251 (moto
+            // The rest of the 610-640 the same since 2026-12-01: players' reports 250/251 (moto
             // g34, Adreno 619: system driver Conker 11-33 emu fps, then failed as black; TurnipZ 53.6) and 259-261 (AIR X,
             // Adreno 610: system GoldenEye 26-31 fps with present 15-22 ms; R2 and Gen8 slower); our Turnip never tried there
             f.vendor == Vendor.ADRENO && f.model in 600..649 -> listOf(Driver.ARMSX2, Driver.SYSTEM, Driver.TURNIPZ, Driver.TURNIP, Driver.PURPLE19)
             // The 650-690: ARMSX2 first since 2026-11-22: TurnipZ draws coloured specks at the top of the picture at 1x
-            // (Elise's file select, DK64, GoldenEye, Conker on the Retroid Pocket 5; Joey: "Elise on the RP5 home screen had a
-            // ton of graphical issues"), ARMSX2 none, within 3% of its speed (drv650-rp5: 582/361/293/348/255 fps against
+            // (Elise's file select, DK64, GoldenEye, Conker on the Retroid Pocket 5)
+            // ARMSX2 none, within 3% of its speed (drv650-rp5: 582/361/293/348/255 fps against
             // TurnipZ 598/361/299/350/251, games 01/12/23/59/81), short compat 21/21 at 1x (armsx2c-rp5)
             f.vendor == Vendor.ADRENO && f.model in 650..699 -> listOf(Driver.ARMSX2, Driver.TURNIPZ, Driver.TURNIP, Driver.PURPLE19, Driver.SYSTEM)
             // Other Adreno 7xx, the A32/A33 (G3 Gen 3, G3x Gen 2) and any Adreno with no model known
@@ -225,22 +225,22 @@ object GpuRules {
     fun autoDriver(f: Family, upscale: Int = 1): Pick<Driver> = when {
         // faux123's Turnip (Duo fixes) draws Mario Party 2's text boxes without the stray lines the general build
         // leaves, and passed the 82-game compat run (2026-11-04)
-        // Best first (Joey 2026-11-15: "Auto should be reordered when we get findings, it should put the best first"):
+        // Best first (2026-11-15):
         // ARMSX2's Turnip on the 722 and the 740 (smoke bench 102% / 105% of faux123 / Gen8, Odin 2 Portal A/B up to
         // +15% uncapped; compat duo-armsx2 and o2p-armsx2 82/82; Mario Party 2's text boxes drawn as faux123 draws them),
-        // malisx2 on the Mali-G615 (0.6.1 since 2026-11-30, Joey: "malisx2 0.6.1": 1.07x the stock driver over 14 games
+        // malisx2 on the Mali-G615 (0.6.1 since 2026-11-30, : 1.07x the stock driver over 14 games
         // uncapped, where the 0.5.0 bundled before had fallen to 0.81x, mxg615a-477m; 0.5.0 measured 113% when picked). On the Mali-G52 malisx2 was ~14% slower.
         f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(Driver.ARMSX2, "Adreno 722: ARMSX2 Turnip (fastest measured)")
         f.vendor == Vendor.ADRENO && f.model == 740 -> Pick(Driver.ARMSX2, "Adreno 740: ARMSX2 Turnip (fastest measured)")
         f.vendor == Vendor.MALI && f.model == 615 -> Pick(Driver.MALISX2, "Mali-G615: malisx2 (fastest measured)")
         // The stock Adreno 740 driver (676.53) fails to compile a parallel-RDP shader; Turnip runs it. Turnip Gen8's
         // device table knows every Adreno 6xx-8xx part (README item 38, offline coverage).
-        // 8x on Adreno 8xx (Odin 3, Adreno 830; Joey 2026-11-09, "Stock driver at 8x"): Turnip draws nothing with a 256 or
+        // 8x on Adreno 8xx (Odin 3, Adreno 830; 2026-11-09): Turnip draws nothing with a 256 or
         // 512 MB upscaled RDRAM buffer although it reports 2047 MB (odin3-t8-*); Qualcomm's driver draws 8x (up8-odin3-sysdrv,
         // odin3-8xsysprdp-compat). Only a8xx: a6xx/a7xx report 128 MB, so 8x is capped to 4x there on any driver.
-        // 4x too (Joey 2026-11-09, "Yes use stock"): on the Odin 3 the stock driver ran the quick set +16% uncapped at 4x
+        // 4x too (2026-11-09): on the Odin 3 the stock driver ran the quick set +16% uncapped at 4x
         // (odin3-drv) and, capped at 60 fps, with 4-9 ms less input lag in every game and no frames over 33 ms
-        // (odin3-drv4xcap60b). 1x and 2x too (2026-11-10, after Joey's "Why driver at 1x if even with stock?"): capped at
+        // (odin3-drv4xcap60b). 1x and 2x too (2026-11-10, after ): capped at
         // 1x the two drivers are even (odin3-drv1xcap60: input lag 21.6 vs 22.0 ms, no frame over 33 ms on either), and the
         // stock driver passed compat at 1x (odin3-sys1x-compat, 82/82, 0 black) and on the 2x set (odin3-sys2x-set).
         f.vendor == Vendor.ADRENO && f.model in 800..899 -> Pick(Driver.SYSTEM, "Adreno 8xx: system driver")
@@ -270,16 +270,16 @@ object GpuRules {
         !canParallel -> Pick("gliden64", "no Vulkan 1.1 features: GLideN64")
         customDriver -> Pick("parallel", "custom driver: parallel-RDP")
         // The stock driver on Adreno 8xx runs parallel-RDP (Odin 3 / Odin 3 Portal, Adreno 830: 82/82 compat at 4x and 8x), so
-        // Auto never gives it GLideN64, at any resolution (Joey 2026-11-09: "Glide shouldn't be offered at auto there at all").
+        // Auto never gives it GLideN64, at any resolution (2026-11-09).
         f.vendor == Vendor.ADRENO && f.model in 800..899 -> Pick("parallel", "stock Adreno 8xx: parallel-RDP")
         // Little-core Malis (RK3566: 4x Cortex-A55, 1-core Mali-G52) had GLideN64 from 2026-11-09 to 11-22, when
         // parallel-RDP held full speed in no game there. With the RSP JIT and single-threaded commands it measured level
         // (RG353P capped 1x, 10 games, geomean 0.996: better in OoT, Paper Mario and Conker and none of GLideN64's 0.7-1 s
-        // hitches, a little slower in GoldenEye, Perfect Dark and SM64), so they get parallel-RDP too (Joey 2026-11-22,
+        // hitches, a little slower in GoldenEye, Perfect Dark and SM64), so they get parallel-RDP too (2026-11-22,
         // "Yes, switch to parallel"). littleCoresOnly stays in the signature and the log.
         f.vendor == Vendor.MALI && littleCoresOnly -> Pick("parallel", "stock Mali, only little CPU cores (A53/A55): parallel-RDP")
         f.vendor == Vendor.MALI -> Pick("parallel", "stock Mali: parallel-RDP")
-        // The trial's system-driver step (Joey 2026-11-15): parallel-RDP is tried on any stock driver with the features;
+        // The trial's system-driver step (2026-11-15): parallel-RDP is tried on any stock driver with the features;
         // the trial steps down to GLideN64 when it shows no picture
         tryStock -> Pick("parallel", "trial: parallel-RDP on the stock driver")
         else -> Pick("gliden64", "stock driver not known to run parallel-RDP: GLideN64")
@@ -302,7 +302,7 @@ object GpuRules {
     )
 
     /**
-     * Chain levels the speed check never tries on [f] (Joey 2026-11-30, "(b) Skip it on weak"): malisx2 on a Mali with a
+     * Chain levels the speed check never tries on [f] (2026-11-30): malisx2 on a Mali with a
      * model number under 600 (G52/G57 class), where it is slower than stock (~14% on the G52) and a try froze 5 s once
      * per game. It stays in [chain] as the trial's fallback when the system driver fails.
      */
@@ -310,11 +310,11 @@ object GpuRules {
         if (f.vendor == Vendor.MALI && f.model in 1 until 600) chain.indices.filter { chain[it] == Driver.MALISX2 }.toSet() else emptySet()
 
     /**
-     * GPUs we run ourselves (Joey 2026-11-15 night: "where we have the devices to test on, we choose the best driver
+     * GPUs we run ourselves (2026-11-15 night: "where we have the devices to test on, we choose the best driver
      * to use and it shouldn't change unless a game is broken"): Auto's pick there is our measured best, so the speed
      * check and the reports' list leave them alone; a broken game gets a [gameDriver] rule. Thor and Odin 2 Portal
      * (Adreno 740), Duo (722), Odin 3 and Odin 3 Portal (830), Retroid Pocket 5 (650), RG 55G1 (613; both since 2026-11-30,
-     * Joey: "Yes, add both"), RG477M (Mali-G615), Flip and Pocket Block (Mali-G52).
+     * ), RG477M (Mali-G615), Flip and Pocket Block (Mali-G52).
      * The trial still steps down from a driver that doesn't load. A new test device's GPU joins once measured.
      * Not the A32 (AYANEO Pocket S, Snapdragon G3x Gen 2): a 740 by its family, but none of ours ([UNTESTED_MARKETING]).
      */
@@ -325,10 +325,10 @@ object GpuRules {
     }
 
     /**
-     * Per-game drivers on a tested GPU (Joey 2026-11-15 night: a game broken on the GPU's chosen driver gets the driver
+     * Per-game drivers on a tested GPU (2026-11-15 night: a game broken on the GPU's chosen driver gets the driver
      * that draws it right, the rest keep the best): ROM MD5 to (GPU family key, driver, why). The key is
      * "adreno740", "mali615" and so on; each line goes in with its fix, its evidence and its gamedb entry.
-     * Pokemon Snap on the Mali-G615 gets the system driver (Joey 2026-11-30, "Do a temporary override for snap to use
+     * Pokemon Snap on the Mali-G615 gets the system driver (2026-11-30, "Do a temporary override for snap to use
      * system driver here", when malisx2 0.6.1 became the G615's pick; mxg615a-477m). Temporary: drop it when our own
      * Mali driver build runs Snap at least as fast (queue: own Mali driver idea).
      */
@@ -398,7 +398,7 @@ object GpuRules {
 
     /** Before the driver loads (the KGSL hook reads it then); by device. */
     fun beforeDriver(deviceModel: String): List<Setting> = buildList {
-        // KGSL GPU priority 1 for the bundled Turnip's contexts on the Odin 3 only (Joey 2026-11-07): +3.6% uncapped
+        // KGSL GPU priority 1 for the bundled Turnip's contexts on the Odin 3 only (2026-11-07): +3.6% uncapped
         // there (odin3-gpu2, 13 of 14 games up); flat on the Portal (portal-gpu2). --es env N64_KGSL_PRIO= turns it off.
         if (deviceModel == "Odin3") add(Setting("N64_KGSL_PRIO", "1", false, "Odin 3: KGSL priority 1"))
     }
@@ -415,18 +415,18 @@ object GpuRules {
     fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
         val adreno = f.vendor == Vendor.ADRENO
-        // Preparing graphics (approved prepgfx mockup 2026-12-07, Joey: "Approved, build it"): the first frame waits for the
+        // Preparing graphics (approved prepgfx mockup 2026-12-07): the first frame waits for the
         // game's whole pre-build list, with the window and Skip while a real compile runs (the first start after a
-        // shader-changing update), so that start plays at full speed. Only on CPUs with only little cores (Joey: "Slow
-        // GPUs only"): Conker after a cache wipe, the RG353P (4x A55) ran 4-45 fps for ~50 s with 7.5 s of stalls without
+        // shader-changing update), so that start plays at full speed. Only on CPUs with only little cores ():
+        // Conker after a cache wipe, the RG353P (4x A55) ran 4-45 fps for ~50 s with 7.5 s of stalls without
         // it (0.2.13 core) and 57-59.7 after a 45 s wait with it; the T820 and D8300, with big cores, stayed at 180+ and
         // 337+ fps uncapped from the first 5 s without it, so there it only delayed the start (4.5-7.9 s). Not Adreno,
         // which pre-builds nothing (below).
         if (!adreno && littleCoresOnly) add(Setting("N64_RDP_PREPARE", "1", false, "Preparing graphics before the first frame (only little CPU cores)"))
-        // Early acquire on Mali (Joey 2026-11-05): after 30 new frames in a row the next frame acquires its swapchain
+        // Early acquire on Mali (2026-11-05): after 30 new frames in a row the next frame acquires its swapchain
         // image early. Flip compat 82/82 (flip-early30); no gain on the 120 Hz Adrenos, where GoldenEye judders with it.
         if (mali) add(Setting("N64_EARLY_ACQUIRE", "30", false, "Mali: early acquire"))
-        // An 18 ms present lead on the Unisoc T610/T618 (ums512) and the RK3566 (rk356x), 2026-12-09 (Joey's T610/T618 plan,
+        // An 18 ms present lead on the Unisoc T610/T618 (ums512) and the RK3566 (rk356x), 2026-12-09 (the T610/T618 plan,
         // the 2S player's Banjo stutters): with the usual lead about one 30 fps frame a second is shown a refresh late
         // (50 ms then 17 ms). Capped 1x, stutters per 120-150 s, default vs 18 ms, two rounds each: Flip Banjo 122-130 ->
         // 16-18 (16 ms 43-47, 20 ms 13-14 at +2 ms lag), Conker 70-81 -> 2, Mario Tennis 109-110 -> 10-11, GoldenEye 84-92 ->
@@ -448,7 +448,7 @@ object GpuRules {
         // alone; moving Smash RP5 164.9 -> 186.9. RG 55G1 (613) mixed (OoT -2%, Conker -3%), so it keeps the ring. Short
         // compat 21/21 with both on the RP5, Odin 2 Portal, Odin 3 Portal, RG353P and Flip.
         if (adreno && f.model >= 650) add(Setting("PARALLEL_RDP_SINGLE_THREADED_COMMAND", "1", false, "Adreno 650+: single-threaded RDP commands"))
-        // The Adreno 610 and 613 on a Turnip (Auto's pick there, our Turnip) too (Joey 2026-12-08: "After 0.2.14 (Recommended)").
+        // The Adreno 610 and 613 on a Turnip (Auto's pick there, our Turnip) too (2026-12-08).
         // strel6-610/613 on the 0.2.14 candidate with our Turnip, uncapped 1x, 3 rounds, the core's "Will use single threaded
         // command processing." in every single-threaded run: 613 OoT +4.5% (frames over 33 ms 63-85 -> 0-1), GoldenEye +0.7%,
         // Perfect Dark +1%, Conker and Mario Tennis the same; 610 OoT +3.8%, the rest within 1%; none slower. The 11-22 mixed
@@ -459,20 +459,20 @@ object GpuRules {
         // RG477M Banjo +19%, Conker +18%, DK64 +11%, SM64 +11% (Smash -3%); Flip Conker +17%, Banjo +6%; RG353P Banjo
         // +25%, capped SM64 52.8 -> 54.9 fps with 72 -> 0 frames over 33 ms; RG 55G1 never slower.
         add(Setting("N64_RSP_BJIT", "1", false, "RSP JIT"))
-        // Lazy waking of parallel-RDP's command worker (core, on unless 0) stays on for Adreno only (Joey 2026-11-07):
+        // Lazy waking of parallel-RDP's command worker (core, on unless 0) stays on for Adreno only (2026-11-07):
         // Portal +4.4%, Duo +3.0%, compat 82/82 on both. Other GPUs were not measured with it.
         if (!adreno) add(Setting("N64_RDP_RING_LAZY", "0", false, "not Adreno: lazy RDP worker off"))
-        // The recompiler's compile thread on Mali only (2026-11-08, Joey: "your call"): Flip MK64 race start worst
+        // The recompiler's compile thread on Mali only (2026-11-08): Flip MK64 race start worst
         // frame 88-90 -> 45 ms, speed -0.4% (flip-drcthread4). Adreno lost on worst frames (odin3-drcthread4).
         if (mali) add(Setting("N64_DRC_THREAD", "1", false, "Mali: recompiler compile thread"))
         // The recompiler's jump cache (core, on unless 0; work order item 13) stays on for Adreno only: Duo +1.6%
         // uncapped, 82/82 (duo-jc1, duo-jc-compat); Odin 3 flat (odin3-jc). The Flip lost Conker -5.8% and GoldenEye
         // -9.6% (flip-jc), so not on Mali; other GPUs were not measured with it.
         if (!adreno) add(Setting("N64_DRC_JCACHE", "0", false, "not Adreno: recompiler jump cache off"))
-        // Smoother timing (CountPerOp=1) for the games that lag on hardware, strong devices only (Joey 2026-11-06;
+        // Smoother timing (CountPerOp=1) for the games that lag on hardware, strong devices only (2026-11-06;
         // compat passed on the Odin 3 and Portal): Adreno 730 and up. The host picks the games (kSmootherGames).
         if (adreno && f.model >= 730) add(Setting("N64_SMOOTHER", "1", false, "Adreno 730+: smoother timing"))
-        // RDP CPU copy (core N64_RDP_CPUCOPY + _ANSWER, Joey 2026-11-24 "Yes, per game"): on a slow GPU the CPU draws a
+        // RDP CPU copy (core N64_RDP_CPUCOPY + _ANSWER, 2026-11-24): on a slow GPU the CPU draws a
         // copy of the RDP's work and answers the game's read-backs from it instead of waiting for the GPU. Only Adreno
         // 610-640 gain (RG 55G1 Conker +37%); fast GPUs gain nothing and pay the CPU cost. The host picks the games
         // (kCpuCopyGames).
@@ -481,17 +481,17 @@ object GpuRules {
         // USA) or halts (New Tetris), and sync costs ~1-2 ms a frame. On Mali sync can cost a third of the frame
         // rate, so async plus kSyncRdpGames.
         if (adreno) add(Setting("mupen64plus-parallel-rdp-synchronous", "True", true, "Adreno: parallel-RDP synchronous"))
-        // Native-first (core, smart sync only; Joey 2026-11-14 "Yes, default it"): upscaled passes go after the 1x ones
+        // Native-first (core, smart sync only; 2026-11-14): upscaled passes go after the 1x ones
         // while the game waits on the GPU, so a CPU wait waits for the 1x work. Odin 2 Portal 4x: Paper Mario 7.08 ->
         // 3.37 ms, Perfect Dark 9.96 -> 3.86, Banjo 7.56 -> 3.90, OoT 4.32 -> 2.83, GoldenEye unchanged (no waits).
         // Adreno only: Mali runs smart sync for Snap alone and wasn't measured.
         if (adreno) add(Setting("N64_RDP_NATIVE_FIRST", "1", false, "Adreno: native-first upscaled passes"))
-        // No pipeline pre-build on Adreno (Joey 2026-11-07): with the driver cache cold (after a driver update or a cleared
+        // No pipeline pre-build on Adreno (2026-11-07): with the driver cache cold (after a driver update or a cleared
         // cache) building the saved list first stalled ~0.6 s at start in every game on the Portal (portal-pbfirst),
         // on-demand compiling 63-170 ms; warm launches wait 0 ms either way. Mali keeps it.
         if (adreno) add(Setting("N64_RDP_PREBUILD", "0", false, "Adreno: no pipeline pre-build"))
         // GPU clock held while the game makes the CPU wait on the GPU (host N64_GPU_TURBO=3: a KGSL power constraint
-        // at 10+ smart-sync waits a second, off after 5 quiet seconds; Joey 2026-11-17 "Yes, default"). The governor
+        // at 10+ smart-sync waits a second, off after 5 quiet seconds; 2026-11-17). The governor
         // keeps the GPU low through wait-bound frames. Odin 2 Portal in Standard mode at 4x (o2p-turbo3b): Cruis'n USA
         // 50.4-57.1 -> 58.8-59.6 fps, frames over 33 ms 502-1,518 -> 128-264, game 24 1,299 -> 0-1, game 38 264-497 ->
         // 222-229; 2x unchanged (already full speed); none worse. Cost (o2p-heat-oot4x, OoT 4x, 10 min each): 3.78-3.89
@@ -514,8 +514,8 @@ object GpuRules {
 }
 
 /**
- * The start-up trial (README item 38 b; one try per driver since 2026-11-15, Joey: "try as much as possible to avoid a
- * new user with untested device having to fall back to glide", and say on screen what happens: approved gputry mockup).
+ * The start-up trial (README item 38 b; one try per driver since 2026-11-15
+ * and say on screen what happens: approved gputry mockup).
  * Auto's drivers for a GPU ([GpuRules.chain]) are a trial until a game has shown a picture with one. Level n is the
  * chain's n-th driver with parallel-RDP; level [top] (the chain's length) is GLideN64 on the system driver. A level
  * fails when its driver can't load or lacks what parallel-RDP needs ([fail], before the game loads), when no picture
@@ -583,7 +583,7 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
     }
 
     /**
-     * Level [level] failed for [g] ([reason]). Second-game rule (Joey 2026-12-06, "Need a 2nd game"; report 826: one bad
+     * Level [level] failed for [g] ([reason]). Second-game rule (2026-12-06; report 826: one bad
      * dump that never draws stepped a Galaxy S21 through all 9 drivers to GLideN64 for every game): a game that fails
      * in play only moves itself to the next level; the GPU's level moves on when a second, different game has failed
      * at that level too. [g] null (a driver that doesn't load or lacks what parallel-RDP needs, or no game known):
@@ -692,7 +692,7 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
     fun told() { val s = read(); write(s.copy(told = true)) }
 
     /**
-     * The trial's watch on the driver's shader compiles before the first picture (2026-12-01, Joey: "Yes, fix it"): a
+     * The trial's watch on the driver's shader compiles before the first picture (2026-12-01): a
      * first start with an empty pipeline cache spends seconds compiling (RG353P 12.3 s; Zero28 report 406, PowerVR GE8300,
      * was failed at the 10 s no-picture rule mid-compile and couldn't even be stopped). A poll where a compile is running,
      * or one finished since the last poll, is building time and doesn't count toward no picture, up to [maxMs] of it,

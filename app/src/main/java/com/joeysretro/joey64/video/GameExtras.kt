@@ -7,7 +7,7 @@ import com.joeysretro.joey64.cheats.Cheat
 import com.joeysretro.joey64.cheats.CheatLogic
 
 /**
- * Widescreen and 60 fps (approved mockup version A, Joey 2026-11-08: two rows in Settings › Video › Picture). Their
+ * Widescreen and 60 fps (approved mockup version A, 2026-11-08: two rows in Settings › Video › Picture). Their
  * codes are in the game's cheat lists, flagged `widescreen` / `60fps` (joey64-data), and kept off the Cheats page.
  */
 enum class ExtraKind(val flag: String) { Widescreen("widescreen"), Fps("60fps") }
@@ -119,7 +119,7 @@ data class GameExtras(val widescreen: List<ExtraVersion>, val fps: List<ExtraVer
  */
 data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val fps: Boolean, val log: String,
                     val widescreenName: String? = null, val fpsName: String? = null,
-                    /** The widescreen code's line alone: the one code Hardcore keeps (Joey 2026-11-16, option A). */
+                    /** The widescreen code's line alone: the one code Hardcore keeps (2026-11-16, option A). */
                     val widescreenLine: String? = null) {
     companion object {
         val NONE = ExtrasOn(emptyList(), null, false, "none")
@@ -135,8 +135,8 @@ data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val
 
         /**
          * Widescreen's "When a game has one" for a game with a 16:9 mode of its own ([OwnWidescreen]) and no code picked:
-         * no code, only the 16:9 picture for Aspect ratio's Auto (Joey 2026-11-10: "Yes, use it"). The game's own option
-         * is still the player's to set in the game. Hardcore too (widescreen stays, Joey 2026-11-16).
+         * no code, only the 16:9 picture for Aspect ratio's Auto (2026-11-10). The game's own option
+         * is still the player's to set in the game. Hardcore too (widescreen stays, 2026-11-16).
          */
         @Suppress("UNUSED_PARAMETER")
         fun withOwnMode(on: ExtrasOn, gameCode: String?, v: VideoSettings, hardcore: Boolean): ExtrasOn {

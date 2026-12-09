@@ -98,7 +98,7 @@ sealed interface PauseScreen {
     /** Not enough space to save (screen 5): [text] says what wasn't saved and how much room there is. OK goes back to the game. */
     data class NoSpace(val text: String) : PauseScreen
     /**
-     * Continue on Play's Ask for a start from another launcher (Joey 2026-11-30: "ask - asks in joey64 for all scenarios"):
+     * Continue on Play's Ask for a start from another launcher (2026-11-30):
      * the library's "Pick where to start" (approved E4) over the game screen before the game starts. [cover] is the game's
      * box art when Joey64 has it.
      */
@@ -423,7 +423,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 PopupDivider()
                 JoeyOption(stringResource(R.string.pause_game_settings), Modifier.initialFocus(screen.from == MenuRow.GameSettings),
                     value = androidx.compose.runtime.remember(screen) { actions.gameSettingsLabel } + "  ›") { actions.openGameSettings() }
-                // No Controls row of its own (Joey 2026-11-27, 5o: "Keep Game settings only"): Game settings › Controls.
+                // No Controls row of its own (2026-11-27, 5o: "Keep Game settings only"): Game settings › Controls.
                 // Approved paksmenu mockup 2026-11-17, screen 5: Paks came after Controls; nothing else moves.
                 JoeyOption(stringResource(R.string.pause_paks), Modifier.initialFocus(screen.from == MenuRow.Paks),
                     value = androidx.compose.runtime.remember(screen) { actions.paksLabel } + "  ›") { actions.openPaks() }
@@ -491,7 +491,7 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(color = c.text, fontWeight = FontWeight.Bold)) { append(sel.name) }
-                        // Auto, dimmed when saving: says why (greyed items take focus, Joey 2026-11-12: "Focus them everywhere").
+                        // Auto, dimmed when saving: says why (greyed items take focus, 2026-11-12).
                         append(" · " + if (picker.save && com.joeysretro.joey64.states.StateSlots.isAuto(sel.slot)) madeOnQuit
                             else (sel.savedAt?.let { SlotDates.label(words, it, now) } ?: empty))
                     },
@@ -526,7 +526,7 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
                 stringResource(if (picker.save) R.string.pause_slot_undo_save else R.string.pause_slot_undo_load),
                 value = picker.undo,
                 detail = stringResource(if (picker.save) R.string.pause_slot_undo_save_line else R.string.pause_slot_undo_load_line),
-                // The header names the slot being undone (Joey 2026-11-29: "Yes, fix it"; mockup screen 3 kept the last slot
+                // The header names the slot being undone (2026-11-29; mockup screen 3 kept the last slot
                 // passed in the grid, Slot 9 after going down through it). The hints change too.
                 onFocused = { if (it) { picker.undoSlot?.let { s -> focused = s }; onFocus(PauseScreen.Picker.UNDO_ROW) } },
                 onClick = onUndo,
@@ -552,7 +552,7 @@ private fun SlotCell(s: SlotView, off: Boolean, now: Long, initial: Boolean, onF
             .clip(shape)
             .background(c.chip)
             .then(if (initial && !off) Modifier.initialFocus() else Modifier)
-            // A dimmed cell is still a focus stop (as greyed rows are, Joey 2026-11-12); A does nothing on it.
+            // A dimmed cell is still a focus stop (as greyed rows are, 2026-11-12); A does nothing on it.
             .pressable(source, onClick = { if (!off) onClick() }),
     ) {
         if (s.picture != null) {
@@ -634,7 +634,7 @@ private fun NetBlockedRow(label: String) =
  *  - **Getting parallel-RDP going on this device** (screens 1-2): which driver didn't start and which one the game screen
  *    restarts with, the list with each driver's result, and a bar. Nothing to press; B quits to the library.
  *  - **parallel-RDP can't run on this device yet** (3b-3c): every driver failed, so GLideN64; Start with GLideN64, and with
- *    Send reports off also Send what happened, then start (this one report only). B starts with GLideN64 (Joey 2026-11-29).
+ * Send reports off also Send what happened, then start (this one report only). B starts with GLideN64 (2026-11-29).
  */
 @Composable
 private fun GpuTrialPopup(screen: PauseScreen, actions: PauseActions) {
@@ -659,7 +659,7 @@ private fun GpuTrialPopup(screen: PauseScreen, actions: PauseActions) {
                 Box(Modifier.size(1.dp).initialFocus().clearAndSetSemantics { }.pressable(rememberFocusState().first, onClick = {}))
             }
         }
-        // B = Start with GLideN64, the safe answer (Joey 2026-11-29, TV audit: the card swallowed Back).
+        // B = Start with GLideN64, the safe answer (2026-11-29, TV audit: the card swallowed Back).
         is PauseScreen.GpuNone -> JoeyDialog(onDismiss = { actions.gpuStart(false) },
             hints = listOf(Hint("A", stringResource(if (screen.reportsOn) R.string.hint_start else R.string.hint_select)), Hint("B", stringResource(R.string.hint_start))), width = 470.dp) {
             Column {
@@ -727,7 +727,7 @@ private fun GpuSteps(steps: List<GpuStep>) {
  *    player's own menu; MainActivity takes it away when they're back.
  *  - **The games are out of step** (screen 5), over the paused game: Keep playing, Leave the room (the host: End for everyone).
  *  - **Player N left the game** (the host; the player-left popup approved 2026-11-05): Carry on without them, Leave the room.
- *    Its Wait row waits for rejoin (after the first testing build, Joey 2026-11-10).
+ * Its Wait row waits for rejoin (after the first testing build, 2026-11-10).
  */
 @Composable
 private fun NetplayPopup(screen: PauseScreen, actions: PauseActions) {

@@ -85,7 +85,7 @@ fun GamesForPopup(
     var focusedGame by remember { mutableStateOf<String?>(null) }
     // X asks first (review sheet M28, approved 2026-11-11): it took all of a game's own settings at once, no undo.
     var asking by remember { mutableStateOf<String?>(null) }
-    // The question takes the list's place, and Keep them / Remove come back to it (F2 audit 6, Joey 2026-11-12): on the
+    // The question takes the list's place, and Keep them / Remove come back to it (F2 audit 6, 2026-11-12): on the
     // game's row, or after Remove on All games (the row is gone).
     var backTo by remember { mutableStateOf<String?>(null) }
     asking?.let { g ->

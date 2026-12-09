@@ -70,7 +70,7 @@ enum class GamePopup { Options, Details, Collections, Versions }
  *    Add to collection (Phase 5). States, Game settings, Controls and Achievements come with their phases.
  *  - **Collections** (Add to collection, approved 2026-11-04, coll.html): see [AddToCollectionBody].
  *    B goes back to Options.
- *  - **Versions** (Options › Version, approved mockup 3, Joey 2026-11-11: "1A + 2A + 3"; scratchpad
+ * - **Versions** (Options › Version, approved mockup 3, 2026-11-11; scratchpad
  *    regional/build_versions.py): a tile that stands for several copies lists them; the ticked one is what the tile
  *    plays, A picks another ([LibraryModel.useVersion]) and Options goes on with that copy. B goes back to Options.
  *  - **Details** (approved 2026-11-04, details2.html): the cover, then Last played, Play time,
@@ -115,7 +115,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
     // Game settings' value (approved mockup 2026-11-07): "3 changed" or "Global".
     // Opened again after a page (A8), they start with the values they last had, so the row focus goes back to is there.
     val kept = model.optionsLabels?.takeIf { it.first == game.id }
-    // Their rows are there from the first frame, values filled in once read (Joey 2026-11-13: the card opened, then
+    // Their rows are there from the first frame, values filled in once read (2026-11-13: the card opened, then
     // grew by three rows when these arrived, slowest with the data folder on an SD card).
     var settingsRead by remember(game.id) { mutableStateOf(kept != null) }
     var countsRead by remember(game.id) { mutableStateOf(kept != null) }
@@ -188,7 +188,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
                         }
                     }
                     // Approved netplay6 screen 8 (the v2 Play together, renamed Netplay).
-                    // A 1-player game can't be hosted (Joey 2026-11-10): greyed "1 player only".
+                    // A 1-player game can't be hosted (2026-11-10): greyed "1 player only".
                     if (model.onePlayerOnly(game)) JoeyOption(stringResource(R.string.game_options_netplay), value = stringResource(R.string.game_options_one_player_only), enabled = false) {}
                     else JoeyOption(stringResource(R.string.game_options_netplay), modifier = at("netplay"), value = "›") { onPopup(null); model.openNetplay(game, fromOptions = true) }
                     JoeyOption(stringResource(R.string.game_options_details), modifier = Modifier.initialFocus(from == GamePopup.Details)) { from = GamePopup.Details; onPopup(GamePopup.Details) }

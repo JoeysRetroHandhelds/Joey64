@@ -8,7 +8,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * The library scan for reports (Joey 2026-11-30, "yes add it", after a player's Ocarina of Time never showed in the
+ * The library scan for reports (2026-11-30, after a player's Ocarina of Time never showed in the
  * library and no report could say why: a report only had played games). The scan's counts and the kinds of what it left
  * out: files that aren't ROM names (a .rar, a .gz), files read that aren't N64 ROMs (with what their bytes are), files that
  * couldn't be read. No file or folder names since 2026-12-01 ([nameless]). One record, replaced by each scan and kept only
@@ -35,7 +35,7 @@ object LibraryRecords {
         }
 
     /**
-     * How the scan went (Joey 2026-12-07: "Our reports should also catch something like this", after a Retroid Pocket 2S's
+     * How the scan went (2026-12-07, after a Retroid Pocket 2S's
      * scan ran out of memory on 7z files and began again at every resume, and no report said so: a record was kept only
      * when a scan finished). [outcome] "done", "failed" (with [error]) or "running" (still reading after 2 minutes);
      * [done] of [total] files to read, [read] of them read as games, [readMs] spent reading, [sevenZ] 7z files found.
@@ -74,7 +74,7 @@ object LibraryRecords {
     private val QUOTED = Regex("\"[^\"]*\"|'[^']*'")
 
     /**
-     * What's left out, without names (Joey 2026-12-01, "Stop sending names", release audit: the names weren't on What's
+     * What's left out, without names (2026-12-01, release audit: the names weren't on What's
      * sent): each file as its kind only, ".rar" or "[zip, 25.3 MB] .z64", counted ("x3"); subfolders not at all.
      */
     internal fun nameless(otherFiles: List<String>, notRoms: List<String>, failed: List<String>) = JSONObject().apply {

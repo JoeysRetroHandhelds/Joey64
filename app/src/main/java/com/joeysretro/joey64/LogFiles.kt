@@ -34,7 +34,7 @@ object JLog {
 }
 
 /**
- * The logs a tester sends us (2026-11-06, Joey: "everything we would need to debug if they run into issues").
+ * The logs a tester sends us (2026-11-06).
  * Each process start is one session in files/logs/, named <yyyyMMdd-HHmmss>-<pid>:
  *  - `-app.log`: every line the app, the host and the core log, written by the native sink (joeylog.cpp), so nothing
  *    depends on logd's level filter (the Duo keeps no info lines). It opens with a header: build, core, device,
@@ -49,7 +49,7 @@ object JLog {
 object LogFiles {
     private const val TAG = "Joey64"
     // 20 since 2026-11-14 (was 5): a whole evening of games, each its own process, so Share logs and the reports'
-    // log excerpts still have the session a problem happened in (Joey's netplay evening was gone by the next day).
+    // log excerpts still have the session a problem happened in (a netplay test evening was gone by the next day).
     private const val KEEP = 20
     private const val PREFS = "logfiles"
     private const val LAST_EXIT = "lastExitTime"
@@ -105,7 +105,7 @@ object LogFiles {
     private fun catchUncaught(app: Context) {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            // The game's save RAM first (Joey 2026-11-13, crash flush): it's written every ~2 s, so a save made just
+            // The game's save RAM first (2026-11-13, crash flush): it's written every ~2 s, so a save made just
             // before the crash would go with the process.
             try { NativeBridge.crashFlush() } catch (x: Throwable) {}
             JLog.e(TAG, "uncaught exception on thread ${t.name}:\n${Log.getStackTraceString(e)}")

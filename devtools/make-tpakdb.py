@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Builds app/src/main/assets/tpakdb.tsv: which Game Boy games each Transfer Pak game takes (Joey 2026-11-17: the Game Boy
-game list "should only load the games that are applicable for the game we are in, save with saves").
+"""Builds app/src/main/assets/tpakdb.tsv: which Game Boy games each Transfer Pak game takes (2026-11-17: only the Game Boy
+game list games that fit the game in play, saved with its saves).
 
 One line per N64 ROM MD5 (lower case, .z64 order, as the library keys games): md5 TAB group. The group names a set of
 Game Boy games in controls/TransferPakDb.kt. Games the core's list (joey64-core/mupen64plus-core/data/mupen64plus.ini,

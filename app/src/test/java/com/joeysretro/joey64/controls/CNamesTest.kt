@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 5g option A (Joey 2026-11-28): N64-shaped pads name their C buttons "C ↑", other pads keep "R stick ↑". */
+/** 5g option A (2026-11-28): N64-shaped pads name their C buttons "C ↑", other pads keep "R stick ↑". */
 class CNamesTest {
     private val allKeys: (IntArray) -> BooleanArray = { BooleanArray(it.size) { true } }
 
@@ -25,7 +25,7 @@ class CNamesTest {
     }
 
     @Test fun passedOnEightBitDo64IsKnownByName() {
-        // Odin 3 Portal 2026-11-26: Joey's pad arrives as 2020:0111 with its own name.
+        // Odin 3 Portal 2026-11-26: an 8BitDo pad arrives as 2020:0111 with its own name.
         val c = cn(0x2020, 0x0111, "8BitDo 64 BT")
         assertEquals("C ↓", InputNames.of(TestWords, PadInput.Axis(MotionEvent.AXIS_RZ, true), null, c))
     }

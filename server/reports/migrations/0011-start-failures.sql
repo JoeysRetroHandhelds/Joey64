@@ -1,4 +1,4 @@
--- 2026-11-30: games that didn't start (Joey: "yes", after a player said 3 of 80 games worked on their Retroid Pocket 5 and
+-- 2026-11-30: games that didn't start (after a player said 3 of 80 games worked on their Retroid Pocket 5 and
 -- no report could show it: a session only begins once the core has loaded the game). The game's ID and header code, why
 -- it didn't start, and the log excerpt of that try, cleaned as a session's is. No file names.
 -- Run once on the live database, before deploying the Worker that writes it.

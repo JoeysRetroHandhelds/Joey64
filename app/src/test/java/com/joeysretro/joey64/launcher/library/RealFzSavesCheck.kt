@@ -11,7 +11,7 @@ import java.io.File
  * FzSaves against real M64Plus FZ game data: every `<game> <MD5>/SramData` folder in `JOEY64_FZ_DATA` is turned into
  * our .srm (each part in its region, the rest the core's blank), and every `.st<n>` / `.v2.sav` under it unzipped into
  * a state our core loads. With `JOEY64_FZ_OUT` set, writes `<MD5>.srm` and `<file>.raw` there for a device check.
- * Skipped unless `JOEY64_FZ_DATA` is set: the files are Joey's own saves, not in the repo.
+ * Skipped unless `JOEY64_FZ_DATA` is set: the files are real saves, not in the repo.
  */
 class RealFzSavesCheck {
     @Test fun realFzSavesConvert() {

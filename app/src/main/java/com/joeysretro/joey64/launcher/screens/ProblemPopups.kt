@@ -118,7 +118,7 @@ internal fun NetEndedPopup(model: LibraryModel) {
                     PromptText(AnnotatedStringOf(w(R.string.netplay_ended_lost)))
                     JoeyOption(w(R.string.common_ok), Modifier.initialFocus()) { model.netEndedSeen() }
                 }
-                // Joey 2026-11-12: when the host leaves on purpose, say so.
+                // 2026-11-12: when the host leaves on purpose, say so.
                 n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetHostClosed -> {
                     PopupTitle(w(R.string.netplay_ended_title))
                     PromptText(AnnotatedStringOf(w(R.string.netplay_ended_host_closed)))
@@ -134,7 +134,7 @@ internal fun NetEndedPopup(model: LibraryModel) {
                 n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetUnreachable -> {
                     PopupTitle(if (n.hostName != null) w(R.string.netplay_ended_cant_reach_named, n.hostName) else w(R.string.netplay_ended_cant_reach))
                     val h = n.hostName
-                    // A room picked from a list had no code typed (Joey 2026-11-10: "That room didn't answer...").
+                    // A room picked from a list had no code typed (2026-11-10).
                     PromptText(AnnotatedStringOf(when {
                         !n.fromCode -> w(R.string.netplay_ended_no_answer)
                         h != null -> w(R.string.netplay_ended_router_named, h)

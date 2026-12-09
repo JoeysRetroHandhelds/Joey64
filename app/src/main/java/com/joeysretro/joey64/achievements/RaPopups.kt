@@ -42,7 +42,7 @@ object RaPopupText {
         words.get(R.string.ra_pop_challenge_failed), a.optString("title"), "", badge = badge, compact = true, stayMs = SHORT_MS)
 
     /**
-     * When a game starts (Settings › Game start summary; approved as built, Joey 2026-11-07):
+     * When a game starts (Settings › Game start summary; approved as built, 2026-11-07):
      * the game's icon, "RetroAchievements · Casual", its name, and how
      * much of the set is unlocked.
      */

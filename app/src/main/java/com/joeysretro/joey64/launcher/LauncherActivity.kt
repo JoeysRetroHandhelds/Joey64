@@ -168,7 +168,7 @@ class LauncherActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         applyTurn()
-        // Again on every resume (Joey 2026-11-29: devices with a 60/120 Hz switch): a rate changed in the system's settings
+        // Again on every resume (2026-11-29: devices with a 60/120 Hz switch): a rate changed in the system's settings
         // while Joey64 was in the background reaches Frame pacing's Auto and Black frame insertion's greying.
         com.joeysretro.joey64.video.ScreenRefresh.update(this)
         InputTrace.mark("resume")
@@ -226,7 +226,7 @@ class LauncherActivity : ComponentActivity() {
         // import and library reads are in what a tester sends, not only what happens once a game is up.
         LogFiles.start(this, intent)
         com.joeysretro.joey64.JLog.i("Joey64", com.joeysretro.joey64.launcher.text.AppLanguage.logLine(this, baseContext))
-        // GammaOS Nano still holds the screens: nothing drawn here would show (Joey 2026-12-06, "Log it and close").
+        // GammaOS Nano still holds the screens: nothing drawn here would show (2026-12-06).
         if (com.joeysretro.joey64.GammaOsNano.holdsScreens()) { com.joeysretro.joey64.JLog.w("Joey64", com.joeysretro.joey64.GammaOsNano.WHY); finish(); return }
         InputTrace.mark("library opened")
         // system broadcasts only (screen on / off, unlocked), so not exported
@@ -260,7 +260,7 @@ class LauncherActivity : ComponentActivity() {
             else registerReceiver(receiver, filter)
             raFake = receiver
             // adb shell am broadcast -a com.joeysretro.joey64.SHOW --es what <screen>: a screen that can't
-            // otherwise be reached without changing Joey's setup, with made-up data, for checks (light
+            // otherwise be reached without changing the device's setup, with made-up data, for checks (light
             // mode). update, update-downloading, update-permission, update-failed (add -testing for a
             // testing build): the updater's prompts, whose buttons only close them. first-run, data, import:
             // the setup pages, shown over the library (nothing on them is kept); none goes back.
@@ -329,7 +329,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
     val scope = rememberCoroutineScope()
     val s = settings
     JoeyTheme(s?.theme ?: com.joeysretro.joey64.launcher.theme.ThemeChoice.Dark) {
-    // The launcher's one popup window (Joey 2026-11-12, F2): every card popup draws in it.
+    // The launcher's one popup window (2026-11-12, F2): every card popup draws in it.
     val popupHost = remember { com.joeysretro.joey64.launcher.components.PopupHost() }
     CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalPopupHost provides popupHost,
         com.joeysretro.joey64.launcher.components.LocalTidyNames provides (s?.tidyNames ?: true)) {
@@ -342,7 +342,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
 
         // The whole window's shape decides the layout (one column, the bottom bar); debug builds can set another size.
         com.joeysretro.joey64.launcher.layout.DevFrame { com.joeysretro.joey64.launcher.layout.TvSafeArea(JoeyTheme.colors.page) { ProvideScreenLayout(Modifier.fillMaxSize()) {
-        // The library keeps out of the camera cutout (Fold 8, Joey 2026-12-07: the cover screen's camera sat over the UI;
+        // The library keeps out of the camera cutout (Fold 8, 2026-12-07: the cover screen's camera sat over the UI;
         // from Android 15 the window is laid out behind it whatever it asks). The page colour still fills behind it.
         Box(Modifier.fillMaxSize().background(JoeyTheme.colors.page)
             .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout)
@@ -404,7 +404,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             LaunchedEffect(raAccount == null) { if (raAccount == null && place == RailPlace.Achievements) place = RailPlace.Library }
             // Signed in: the Has achievements filter's list, fetched again when a day old.
             LaunchedEffect(raAccount != null) { if (raAccount != null) model.refreshSetList() }
-            // The top bar's tabs (approved Back order, Joey 2026-11-11): B on a page's content focuses its tab, B on a
+            // The top bar's tabs (approved Back order, 2026-11-11): B on a page's content focuses its tab, B on a
             // tab other than Library opens the Library with focus still on the bar, B on Library leaves Joey64.
             val bar = remember { com.joeysretro.joey64.launcher.components.BarFocus() }
             val barFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -425,7 +425,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                     else -> { place = RailPlace.Library; barToLibrary = true }
                 }
             }
-            // L1 / R1 move along the bar on every page under it (Joey 2026-11-11, option 1); popups, the pause menu
+            // L1 / R1 move along the bar on every page under it (2026-11-11, option 1); popups, the pause menu
             // and the picture viewer are their own windows and keep L1 / R1 for themselves.
             val barPlaces = RailPlace.entries.filter { (it != RailPlace.Achievements || raAccount != null) && it != RailPlace.Search }
             val barNow by androidx.compose.runtime.rememberUpdatedState(barPlaces)
@@ -480,7 +480,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                 gameSettingsFor == null && savesFor == null && screenshotsFor == null
             androidx.activity.compose.BackHandler(enabled = libraryOpen) { if (onRail) (context as? android.app.Activity)?.finish() else { model.libraryToTop(); bar.focus(RailPlace.Library) } }
             com.joeysretro.joey64.launcher.components.RailLayout(Modifier.weight(1f).fillMaxWidth(), rail = { bottom ->
-                // No bar during the first run (Joey 2026-11-12): its places did nothing there but looked as if they
+                // No bar during the first run (2026-11-12): its places did nothing there but looked as if they
                 // would, and the setup pages get the whole screen. The debug setup pages leave it out too.
                 val setupDebug by model.debugSetup.collectAsStateWithLifecycle()
                 if (home && setupDebug == null) LauncherRail(if (home && place != RailPlace.Search) place else RailPlace.Library, bar, enabled = home,
@@ -583,7 +583,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                     com.joeysretro.joey64.JLog.i("Joey64Settings", "search from Controls: to ${row.tab.name} › ${row.label}")
                                     settingsTab = row.tab; settingsSeek = row.label; place = RailPlace.Settings; settingsFromControls = true
                                 }, back = controlsBack) { backFromPage() } }
-                                // Search is part of the Library (Joey 2026-11-12, not on the bar): B goes back to what opened
+                                // Search is part of the Library (2026-11-12, not on the bar): B goes back to what opened
                                 // it, the Search chip or the tile Y was pressed on (A8).
                                 place == RailPlace.Search -> com.joeysretro.joey64.launcher.screens.SearchScreen(model, onHints = { settingsHints = it }) {
                                     place = RailPlace.Library
@@ -615,8 +615,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             val letterRail by model.letterRailFocused.collectAsStateWithLifecycle()
             // The debug setup pages get the first run's row, not the library's under them.
             val setupShown by model.debugSetup.collectAsStateWithLifecycle()
-            // First run after the ROMs step: Back goes to the previous page (Joey 2026-11-29), so the row says so (Joey:
-            // "Yes, add B Back"); not while saves are copying (Back waits) or on Sign in, where B is Skip (approved D3).
+            // First run after the ROMs step: Back goes to the previous page (2026-11-29), so the row says so
+            //; not while saves are copying (Back waits) or on Sign in, where B is Skip (approved D3).
             val importStep by importModel.step.collectAsStateWithLifecycle()
             val fzStep by fzModel.step.collectAsStateWithLifecycle()
             val setupBack = setupShown == null && !s.setupDone && folders.isNotEmpty() && !backToRoms && when {
@@ -625,7 +625,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                 !s.importAsked -> (importStep !is ImportStep.Copying)
                 else -> false
             }
-            // Sign in to RetroAchievements: B is Skip (approved D3), and the row says so (Joey 2026-11-29, "Yes, both").
+            // Sign in to RetroAchievements: B is Skip (approved D3), and the row says so (2026-11-29).
             val setupSkip = setupShown == null && !s.setupDone && folders.isNotEmpty() && !backToRoms && s.dataAsked && s.importAsked
             val hSelect = androidx.compose.ui.res.stringResource(R.string.hint_select)
             val hSearch = androidx.compose.ui.res.stringResource(R.string.hint_search)
@@ -656,7 +656,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             // A netplay start that couldn't read its file says so on the Netplay page too (the library and Search draw their own).
             if (home && place != RailPlace.Library && place != RailPlace.Search) com.joeysretro.joey64.launcher.screens.StartFailedPopup(model)
         }
-        // "Updated" in the window's top right corner, over the bar's empty end (Joey 2026-11-14: "should be top right
+        // "Updated" in the window's top right corner, over the bar's empty end (2026-11-14: "should be top right
         // aligned"; it sat below the bar), on the library as before.
         if (s != null && s.romFolders.isNotEmpty() && s.setupDone) UpdatedToast(updates, Modifier.align(Alignment.TopEnd))
         }

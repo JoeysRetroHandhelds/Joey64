@@ -33,10 +33,10 @@ data class LauncherSettings(
     val gbFolders: Set<String> = emptySet(),
     /** Tree URI of the picked data folder; null = Joey64's own storage. */
     val dataFolder: String? = null,
-    /** Decision 3: both on by default (Joey, 2026-11-05). */
+    /** Decision 3: both on by default (2026-11-05). */
     val downloadBoxArt: Boolean = true,
     val downloadCheats: Boolean = true,
-    /** Box art quality (Joey 2026-11-07): High = covers 640 px wide (the default), Low = 320. */
+    /** Box art quality (2026-11-07): High = covers 640 px wide (the default), Low = 320. */
     val boxArtLow: Boolean = false,
     /** First run is finished (ROMs folder picked, Import from RetroArch offered); until then the app opens to it. */
     val setupDone: Boolean = false,
@@ -45,7 +45,7 @@ data class LauncherSettings(
     /** First run's Import from RetroArch was answered; Sign in to RetroAchievements comes next (approved D3, 2026-11-11). */
     val importAsked: Boolean = false,
     // Settings › Library (approved mockup 2026-11-08): Show, Covers, Look for new games.
-    // Recently played by default (Joey 2026-11-11; it was Name). A sort someone picked is kept.
+    // Recently played by default (2026-11-11; it was Name). A sort someone picked is kept.
     val sortBy: SortBy = SortBy.RecentlyPlayed,
     val favouritesFirst: Boolean = false,
     val regions: Set<RegionGroup> = RegionGroup.entries.toSet(),
@@ -55,7 +55,7 @@ data class LauncherSettings(
     val coverSize: CoverSize = CoverSize.Medium,
     val names: NamesMode = NamesMode.DEFAULT,
     val nameStyle: NameStyle = NameStyle.Short,
-    /** Tidy names (Joey 2026-11-12, on by default): "Legend of Zelda, The" shows as "The Legend of Zelda". */
+    /** Tidy names (2026-11-12, on by default): "Legend of Zelda, The" shows as "The Legend of Zelda". */
     val tidyNames: Boolean = true,
     val lookFor: LookFor = LookFor.Start,
     /** Once a day: the epoch day the folders were last read. */

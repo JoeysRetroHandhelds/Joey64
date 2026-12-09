@@ -2,7 +2,7 @@
 
 ## The signing key (once)
 
-Joey64 has its own release key (Joey, 2026-11-06), kept outside the repo like JoeyOS's. Joey makes it
+Joey64 has its own release key (2026-11-06), kept outside the repo like JoeyOS's. The maintainer makes it
 and picks the password; it is never typed by anyone else. In PowerShell:
 
 ```
@@ -12,7 +12,7 @@ New-Item -ItemType Directory -Force C:\Users\Joey\keystores
 
 keytool asks for the password twice. Then copy `keystore.properties.example` to
 `C:\Users\Joey\keystores\joey64-release.properties` and fill in both passwords (the same one, unless a
-separate key password was chosen). That is its only copy (Joey 2026-11-16: no copy stays in a repo
+separate key password was chosen). That is its only copy (2026-11-16: no copy stays in a repo
 folder). A release build copies it into the release worktree's root as `keystore.properties`
 (gitignored) and deletes it after the build.
 
@@ -38,5 +38,5 @@ Checked 2026-11-06 on the Thor (a copy signed with the debug key): the library s
   testing builds a fourth ("0.2.0.1"), published as a GitHub pre-release. `versionCode` goes up by one
   every release.
 - The in-app updater reads the joey64 repo's GitHub releases, so the repo has to be public first
-  (Joey's step; Joey 2026-11-06: not yet).
-- A release is made on GitHub only on Joey's go for that build.
+  (the maintainer's step; 2026-11-06: not yet).
+- A release is made on GitHub only on the maintainer's go for that build.

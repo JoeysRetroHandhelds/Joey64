@@ -105,7 +105,7 @@ with open(out, "w", newline="\n") as f:
     for md5 in sorted(rumble): f.write(md5 + "\n")
 print(f"{len(rumble)} Rumble Pak games of {len(entries)} -> {out}")
 
-# Controller-Pak-only games (Joey 2026-11-16: "if cruisn doesnt support the rumble pak, then controller pak should be the
+# Controller-Pak-only games (2026-11-16: "if cruisn doesnt support the rumble pak, then controller pak should be the
 # only option for it"): games the ini says use the Controller Pak (Mempak=Yes) and not the Rumble Pak, whose title isn't
 # in rumble-titles.txt (Nintendo64EVER's Rumble Pak list: the ini misses rumble on Rayman 2, Castlevania, Gex 64...).
 # They read any pak as a Controller Pak (Cruis'n USA: "ERROR ACCESSING PAK!" with a Rumble Pak), so a picked Rumble Pak

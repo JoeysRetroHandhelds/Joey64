@@ -26,7 +26,7 @@ import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.library.GameLauncher
 import com.joeysretro.joey64.launcher.storage.BiosImport
 
-/** The 64DD BIOS picker (and the missing cartridge's): Android's folder picker (Joey 2026-11-07: pick a folder, Joey64 searches it, BiosImport.importFolder). */
+/** The 64DD BIOS picker (and the missing cartridge's): Android's folder picker (2026-11-07: pick a folder, Joey64 searches it, BiosImport.importFolder). */
 @Composable
 internal fun rememberBiosPicker(onPicked: (Uri?) -> Unit) =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> onPicked(uri) }
@@ -80,8 +80,8 @@ internal fun NeedsBiosPopup(model: LibraryModel, start: (Intent) -> Unit) {
 }
 
 /**
- * Play on F-Zero X Expansion Kit or Dezaemon DD with no F-Zero X (Japan) / Dezaemon 3D (Japan) in the library (Joey
- * 2026-11-07, popup A, the BIOS popup's flow): "This disk needs F-Zero X (Japan)" with Choose folder and Cancel; the
+ * Play on F-Zero X Expansion Kit or Dezaemon DD with no F-Zero X (Japan) / Dezaemon 3D (Japan) in the library
+ * (2026-11-07, popup A, the BIOS popup's flow): "This disk needs F-Zero X (Japan)" with Choose folder and Cancel; the
  * picked folder is read into the library ([LibraryModel.cartPicked]) and the disk starts with the cartridge, or "No
  * F-Zero X (Japan) in that folder" with Choose again and Cancel. Shown by the library and Search, where Play is.
  */

@@ -36,7 +36,7 @@ data class RaAchievement(
     val missable get() = type == TYPE_MISSABLE
     /**
      * RetroAchievements' "Warning: Unknown Emulator", which the server adds while it doesn't know the client. Shown
-     * (Joey 2026-11-12, "Keep it shown") but not counted (Joey 2026-11-12: "unknown emulator shouldnt count as a
+     * (2026-11-12) but not counted (2026-11-12: "unknown emulator shouldnt count as a
      * numbered achievement"): the Show counts and "N of M" match the header's.
      */
     val isWarning get() = id == WARNING_ID
@@ -59,7 +59,7 @@ data class RaAchievement(
 
         /**
          * [list] as the Unofficial achievements setting has it: without the Unofficial ones while it's off
-         * (Joey 2026-11-12, "Yes, follow setting"). A list kept from the website has them whatever the setting,
+         * (2026-11-12). A list kept from the website has them whatever the setting,
          * so a game's page counted them in All (Yoshi's Story 240 against the header's 121).
          */
         fun forSetting(list: List<RaAchievement>, unofficial: Boolean) =
@@ -171,7 +171,7 @@ object RaLists {
     fun counted(list: List<RaAchievement>) = list.count { !it.isWarning }
 
     /**
-     * RetroAchievements order (Joey 2026-11-04, RetroArch's rcheevos grouping): Active challenges,
+     * RetroAchievements order (2026-11-04, RetroArch's rcheevos grouping): Active challenges,
      * Recently unlocked, Almost there, Unsynced, Locked, Unofficial, Unsupported, Unlocked. In a
      * running game rc_client has already put them so. Outside a game ([live] false) the cached
      * sections are from the last session: challenges and recent unlocks don't apply any more, so

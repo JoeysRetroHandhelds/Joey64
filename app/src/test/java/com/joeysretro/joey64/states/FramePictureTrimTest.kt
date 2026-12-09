@@ -6,7 +6,7 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 import java.nio.ByteBuffer
 
-/** The game's border saved with a state's picture, for the picture held over a start (Smash, Joey 2026-11-17). */
+/** The game's border saved with a state's picture, for the picture held over a start (Smash, 2026-11-17). */
 class FramePictureTrimTest {
     private fun chunk(type: String, data: ByteArray): ByteArray {
         val t = type.toByteArray(Charsets.ISO_8859_1)

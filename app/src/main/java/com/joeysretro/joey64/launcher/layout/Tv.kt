@@ -114,7 +114,7 @@ object RemoteKeys {
     /**
      * The hint row for the remote: A, Start and B renamed, the D-pad's arrows kept, the rest left out. A row with X / Y
      * actions shows "Hold OK · Options" in Start's place (or before Back), since Hold OK opens its options popup
-     * (`RowActions`, review sheet M30); Joey 2026-11-29: "Yes, Options" (it read "Reset tab" there).
+     * (`RowActions`, review sheet M30); 2026-11-29 (it read "Reset tab" there).
      */
     fun hints(hints: List<Hint>, optionsWord: String = "Options"): List<Hint> {
         val remote = plain(hints)

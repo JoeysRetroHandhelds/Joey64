@@ -1,4 +1,4 @@
-// UPnP port mapping for a netplay room (2026-11-10, Joey: "Yes, add UPnP"). GPL-3.0-or-later.
+// UPnP port mapping for a netplay room (2026-11-10). GPL-3.0-or-later.
 #pragma once
 #include <string>
 

@@ -2,7 +2,7 @@ package com.joeysretro.joey64
 
 /**
  * Auto looks for a faster driver (approved drvspeed mockup 2026-11-15, scratchpad build_drvspeed.py, "Approve as drawn";
- * Joey: "We are picking first driver that loads but what if another driver is faster?"). Works on [GpuTrial]'s chain
+ * ). Works on [GpuTrial]'s chain
  * levels once the trial has a good one, per install and system GPU like the trial:
  *  - a game that ran below full speed, or with its frames' work over 90% of the frame, for [PLAY_MS] of play on the
  *    driver in use gets the next untried level of the chain on its next start ([judge] gives [Verdict.Next]; [start]
@@ -203,7 +203,7 @@ class GpuSpeed(private val store: GpuTrial.Store, install: String, systemGpu: St
 
     companion object {
         const val ANY = "*"
-        /** Play on one game before it's judged (Joey's mockup: 3 minutes). */
+        /** Play on one game before it's judged (the mockup: 3 minutes). */
         const val PLAY_MS = 180_000L
         /** The driver in use needs this much of the same game to be compared with. */
         const val COMPARE_MS = 60_000L

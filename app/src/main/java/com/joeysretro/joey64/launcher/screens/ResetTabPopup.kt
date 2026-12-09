@@ -14,7 +14,7 @@ import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 
 /**
- * Start: Reset tab (approved whole-tab reset mockup B, Joey 2026-11-07: scratchpad build_reset.py).
+ * Start: Reset tab (approved whole-tab reset mockup B, 2026-11-07: scratchpad build_reset.py).
  * The hint row shows "Start Reset tab" on every tab with settings (Appearance, Video, Audio, On
  * screen, Saves, and Controls for a player); Start asks this question. The keep row has focus, so a
  * stray press changes nothing.

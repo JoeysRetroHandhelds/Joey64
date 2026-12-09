@@ -3,7 +3,7 @@ package com.joeysretro.joey64.netplay
 import java.io.File
 
 /**
- * Automatic rollback (Joey 2026-11-24: "No setting. The room uses rollback when every device can afford it, else
+ * Automatic rollback (2026-11-24: "No setting. The room uses rollback when every device can afford it, else
  * today's shared delay"). Each game in a room tells the room how many inputs ahead this device can guess
  * (N64_NETPLAY_RB_CAP, read by the core at its registration); the room runs rollback at the smallest of them, or its
  * shared delay when any is 0 or a game is from a build that doesn't say.

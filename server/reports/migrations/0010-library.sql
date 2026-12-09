@@ -1,4 +1,4 @@
--- 2026-11-30: the library scan (Joey: "yes add it", after a player's Ocarina of Time never showed in the library and no
+-- 2026-11-30: the library scan (after a player's Ocarina of Time never showed in the library and no
 -- report could say why). Counts, and the names of what the scan left out: files that aren't ROM names, files read that
 -- aren't N64 ROMs, files that couldn't be read, and the picked folder's subfolders not scanned. File names only, no paths.
 -- Run once on the live database, before deploying the Worker that writes it.

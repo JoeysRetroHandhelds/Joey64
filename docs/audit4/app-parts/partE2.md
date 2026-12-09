@@ -44,7 +44,7 @@ app/src/main/java/com/joeysretro/joey64/ unless they start with app/ or another 
 - Where: launcher/ingame/PauseScreens.kt:249-250; MainActivity.kt:897-901.
 - What happens: the row's line says "Saves to the auto slot, then starts again from there". Since code audit 3 (M1), restartForSettings writes the recovery state on purpose, so the quit saves don't move. The words describe the old behaviour.
 - Evidence: `JoeyRow("Restart now", ..., detail = "Saves to the auto slot, then starts again from there")` against `// As the recovery state, so the quit saves stay as they were ... val saved = !startLoadFailed && st.saveRecovery()`.
-- Fix: "Keeps where you are, then starts again from there", or Joey's wording.
+- Fix: "Keeps where you are, then starts again from there".
 
 ### L3 Host a room that can't open a port does nothing and says nothing
 - Where: launcher/screens/NetplayScreens.kt:202, 473; launcher/LibraryModel.kt:1149-1152; netplay/PlayTogether.kt:241.

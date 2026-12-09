@@ -3,9 +3,9 @@ package com.joeysretro.joey64.launcher.library
 import java.util.Locale
 
 /**
- * What a file the scan refused as "not an N64 ROM" really is, by its first bytes (Joey 2026-11-30, "Yes, add the tag":
+ * What a file the scan refused as "not an N64 ROM" really is, by its first bytes (2026-11-30:
  * a player's Ocarina of Time .z64 was 25 MB, played in another emulator and never showed; a renamed archive was the
- * likely cause, and Joey: "I'd rather not guess"). The tag goes in front of the name in the reports' library record and
+ * likely cause, and ). The tag goes in front of the name in the reports' library record and
  * in the scan log, so a cut-off long name never loses it: "[zip, 25.1 MB] Ocarina.z64".
  */
 object FileKind {

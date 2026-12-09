@@ -5,7 +5,7 @@ import java.io.InputStream
 import java.util.zip.GZIPInputStream
 
 /**
- * M64Plus FZ's saves turned into ours (queue "Import from M64Plus FZ"). No screen yet: that waits on Joey's mockup.
+ * M64Plus FZ's saves turned into ours (queue "Import from M64Plus FZ"). No screen yet: that waits on a mockup.
  *
  * FZ runs the same Mupen64Plus device code as our core and writes each save type raw from the same memory, one file
  * each, in `GameData/<header name> <country> <ROM MD5>/SramData/`: `.eep` (0x200 for 4K-EEPROM games, 0x800 for 16K),

@@ -19,7 +19,7 @@ data class RaFound(
     val states: List<RaFile>,
     /** The same name in two of RetroArch's folders (sorted by core and not, say): the newest is used, these are left out. */
     val olderCopies: List<RaFile>,
-    /** N64 saves in another emulator's format (`.eep`, `.sra`, `.fla`, `.mpk`): not copied (waiting on Joey's call). */
+    /** N64 saves in another emulator's format (`.eep`, `.sra`, `.fla`, `.mpk`): not copied (not decided yet). */
     val otherFormatSaves: List<RaFile>,
 )
 
@@ -104,7 +104,7 @@ object RetroArchImport {
     /**
      * Walks [dir] and the folders below it to [MAX_DEPTH]. Leaves out RetroArch's folders for
      * other cores ("Beetle PSX", "SwanStation"; [isOtherCore]): they hold no N64 files, and
-     * checking their states was most of the time (Joey's Thor: 1,127 states, 108 of them N64).
+     * checking their states was most of the time (a Thor: 1,127 states, 108 of them N64).
      */
     private fun walk(space: FileSpace, dir: List<String>, depth: Int, visit: (List<String>, List<SpaceEntry>) -> Unit) {
         val entries = space.list(dir)

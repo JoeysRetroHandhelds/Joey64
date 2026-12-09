@@ -6,8 +6,8 @@ import java.io.File
 import java.io.IOException
 
 /**
- * BIOS files live in the data folder's `bios/` (2026-11-07, Joey: "Make sure uploaded bios files get saved into a bios
- * folder, which is checked for bios in case user syncs and moves with data storage"), so a picked folder, a move and a
+ * BIOS files live in the data folder's `bios/` (2026-11-07)
+ * so a picked folder, a move and a
  * backup carry them. The core reads the 64DD IPL from `files/system/Mupen64plus/` (libretro's system directory), so
  * before a disk starts [refresh] makes that a copy of `bios/`: changed files come in, and a name gone from `bios/` is
  * removed. `bios/` is the one place Joey64 checks; files put straight into files/system/Mupen64plus are not kept.

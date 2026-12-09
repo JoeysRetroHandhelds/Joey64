@@ -19,7 +19,7 @@ enum class VideoKey(val key: String, private val base: String) {
     Aspect("aspect", "auto"),
     /** Crop edges (approved mockup 2026-11-09): lines of the N64's 240 off every edge, "0" off (display_opts.h cropOf). */
     Crop("crop", "0"),
-    /** Crop edges › Trim the game's border (Joey 2026-11-12, on by default): the black a game leaves round its picture (display_opts.h cutOf). */
+    /** Crop edges › Trim the game's border (2026-11-12, on by default): the black a game leaves round its picture (display_opts.h cutOf). */
     Trim("trim_border", "on"),
     Integer("integer", "off"),
     Orientation("orientation", "landscape"),
@@ -61,16 +61,16 @@ enum class VideoKey(val key: String, private val base: String) {
     Driver("driver", "auto"),
     /** "auto" (queue 5l, approved mockup pacingauto 2026-11-28): [VideoKey.pacingAuto] at each game start. */
     Pacing("pacing", "auto"),
-    // "auto" (Look Auto, the default since 2026-11-17, Joey: "Yes" to Sharp when upscaled): off at 2x and up, on at
+    // "auto" (Look Auto, the default since 2026-11-17, to Sharp when upscaled): off at 2x and up, on at
     // Native (1x); [VideoSettings.filterOn] / [VideoApply.of] resolve it. "on" / "off" are a pick (Original, Sharp, a row).
     ViAa("vi_aa", "auto"),
     ViBilinear("vi_bilinear", "auto"),
     DitherFilter("dither_filter", "on"),
     Divot("divot", "on"),
     GammaDither("gamma_dither", "on"),
-    Deinterlace("deinterlace", "weave"), // Weave since 2026-11-10 (Joey): upscaled, Bob shook still 480i pictures (THPS2, Spider-Man)
+    Deinterlace("deinterlace", "weave"), // Weave since 2026-11-10 : upscaled, Bob shook still 480i pictures (THPS2, Spider-Man)
     Supersample("supersample", "off"),
-    // On since 2026-11-15 (Joey: "Test on by default all games"): upscaled, Paper Mario's Shooting Star Summit stair tops
+    // On since 2026-11-15: upscaled, Paper Mario's Shooting Star Summit stair tops
     // drew lavender (the LOD picked by the upscaled size). 82/82 on the Odin 3 4x, Duo 2x and RG477M 4x, same speed.
     NativeTexLod("native_tex_lod", "on"),
     NativeTexRect("native_tex_rect", "on"),
@@ -82,10 +82,10 @@ enum class VideoKey(val key: String, private val base: String) {
     TexPack("texpack", "on");
 
     /**
-     * The value a row has when nobody set it. Frame pacing's Auto (queue 5l) picks [pacingAuto]: Steady on a screen running at 120 Hz (Joey 2026-11-15:
+     * The value a row has when nobody set it. Frame pacing's Auto (queue 5l) picks [pacingAuto]: Steady on a screen running at 120 Hz (2026-11-15:
      * RG477M, Paper Mario at 30 fps: Lowest lag showed 9-14% of frames for 3 refreshes instead of 4, Steady none,
      * at the same poll-to-display, 19-33 ms); 60 Hz screens keep Lowest lag (Steady costs 8-16 ms there).
-     * Since 0.2.8 the 120 Hz default is Steady, less lag (Joey 2026-11-25, "Yes, with limit 8": 22/22 short compat on all
+     * Since 0.2.8 the 120 Hz default is Steady, less lag (2026-11-25: 22/22 short compat on all
      * four 120 Hz devices; 10 minutes of DK64 upscaled 191 -> 13, 21 -> 0, 131 -> 1 stutters; Odin 2 Portal Smash 4x
      * 56.6 -> 60.3 fps; 0-9 ms more lag), with a 40 ms audio start (audio_out.cpp) and 8 missed slots allowed (vk_context.cpp).
      */
@@ -97,7 +97,7 @@ enum class VideoKey(val key: String, private val base: String) {
         /** The screen's fastest rate at its size, rounded (Frame pacing's Auto line: "on this 120 Hz screen"). */
         @Volatile var refreshHz = 60
         /** Black frame insertion can work here: a screen at a whole multiple of 60 Hz from 120 up (the host shows a black
-         *  refresh between pictures only then). Off it, the row is greyed "Needs a 120 Hz screen" (Joey 2026-11-29: "Yes, grey it"). */
+         * refresh between pictures only then). Off it, the row is greyed "Needs a 120 Hz screen" (2026-11-29). */
         val bfiScreen: Boolean get() = bfiModes
         /** Some mode of the screen at its size is a BFI rate (set by [ScreenRefresh.update] from every mode, so a 60/120 Hz
          *  switch set to 60, or a 144 Hz screen that also has 120, keeps the row). */
@@ -134,7 +134,7 @@ object VideoChoices {
         "timed" to R.string.video_choice_pacing_timed)
     val resolution = listOf(
         // Each line names the size most games draw at (320 x 240 at native) and the screen it suits: the biggest scale
-        // that still fits under that screen's height (Joey 2026-11-11: "show the resolutions / say best for 1080p / best for 4k").
+        // that still fits under that screen's height (2026-11-11).
         VideoChoice("1", R.string.video_choice_res_native, R.string.video_choice_res_native_detail),
         VideoChoice("2", R.string.video_choice_2x, R.string.video_choice_res_2x_detail),
         VideoChoice("4", R.string.video_choice_4x, R.string.video_choice_res_4x_detail),
@@ -170,7 +170,7 @@ object VideoChoices {
 
     /** This device's GPU family, "adreno" or "mali" (null: not known, every driver listed); the launcher sets it ([familyOf]). */
     @Volatile var gpuFamily: String? = null
-    /** Bundled drivers for one GPU family only (Joey 2026-12-07: "mali devices should see mali drivers and adreno sees adreno"). */
+    /** Bundled drivers for one GPU family only (2026-12-07). */
     private val ADRENO_DRIVERS = setOf("bundled", "turnip", "purple19", "turnipz", "armsx2")
     private val MALI_DRIVERS = setOf("malisx2", "panvk")
     /** The bundled choices shown on [family]: Auto and System everywhere, the Turnip family on Adreno, malisx2 and PanVK on Mali. */
@@ -208,7 +208,7 @@ object VideoChoices {
             w.get(R.string.video_choice_pacing_auto_detail, w.get(PACING_NAMES.getValue(VideoKey.pacingAuto)), VideoKey.refreshHz) }),
         VideoChoice("lowest", R.string.video_choice_pacing_lowest, R.string.video_choice_pacing_lowest_detail),
         VideoChoice("steady", R.string.video_choice_pacing_steady, R.string.video_choice_pacing_steady_detail),
-        // No Experimental tag since it became the 120 Hz default (Joey 2026-11-25, "Yes, drop the tag").
+        // No Experimental tag since it became the 120 Hz default (2026-11-25).
         VideoChoice("timed", R.string.video_choice_pacing_timed, R.string.video_choice_pacing_timed_detail))
     val look = listOf(
         VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_look_auto_detail),
@@ -344,11 +344,11 @@ data class VideoApply(
             }
             val env = LinkedHashMap<String, String>()
             // Steady on a 120 Hz screen is auto (3): Steady until the swapchain queue backs up, then timed pacing
-            // (Joey 2026-11-17, "Yes, limit 4": game 59 45-52 -> 13-16 ms poll->display, other games unchanged).
+            // (2026-11-17: game 59 45-52 -> 13-16 ms poll->display, other games unchanged).
             when (VideoKey.pacing(v[VideoKey.Pacing])) {
                 "steady" -> env["N64_SWAP_INTERVAL"] = if (VideoKey.highRefresh) "3" else "1"
                 // Settings › Audio's Latency Low (10 ms, never grows) crackles under timed pacing's 40 ms-start
-                // audio, so on a 120 Hz screen it plays Steady (auto) instead (Joey 2026-11-30, "Yes, use Steady";
+                // audio, so on a 120 Hz screen it plays Steady (auto) instead (2026-11-30;
                 // Odin 3 Portal Low + Steady: 0 underruns in Banjo and Paper Mario).
                 "timed" -> env["N64_SWAP_INTERVAL"] = if (audioLow && VideoKey.highRefresh) "3" else "2"
             }

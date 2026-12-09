@@ -216,7 +216,7 @@ private fun SignInPopup(onDismiss: () -> Unit) {
                 Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = c.error, modifier = Modifier.size(15.dp))
                 Text(problem, style = JoeyTheme.type.note, color = c.error, modifier = Modifier.padding(start = 7.dp))
             }
-            // Drawn with the keyboard up too (Fold 8, Joey 2026-12-07: on a touch phone the button vanished with nothing
+            // Drawn with the keyboard up too (Fold 8, 2026-12-07: on a touch phone the button vanished with nothing
             // else to tap); only the busy row's focus request waits for the keyboard to go (the LaunchedEffect above).
             run {
                 Row(Modifier.padding(top = 12.dp)) {
@@ -389,7 +389,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
     @Composable
     fun Toggle(key: String, label: String, on: Boolean, first: Boolean = false, change: (RaOptions, Boolean) -> RaOptions) =
         JoeyRow(label, value = if (on) onText else offText, sideways = true,
-            // Up from a column's top row goes to the tab row (Joey 2026-11-09, D-pad tabs; it was kept from the other column's).
+            // Up from a column's top row goes to the tab row (2026-11-09, D-pad tabs; it was kept from the other column's).
             modifier = if (first) Modifier.initialFocus() else Modifier,
             onFocused = { if (it) focused = key }) { set { change(it, !on) } }
 

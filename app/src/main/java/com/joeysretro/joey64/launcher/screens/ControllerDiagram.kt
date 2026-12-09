@@ -56,7 +56,7 @@ fun ControllerDiagram(player: Int, name: String, setup: PlayerSetup, face: AutoM
     val screen = LocalScreenLayout.current
     Column {
         PopupTitle(stringResource(R.string.diagram_title, player + 1, name), stringResource(R.string.diagram_subtitle))
-        // Drawn at DRAW_W x DRAW_H and scaled down, whole, when the window is smaller (Joey 2026-11-13: the KONKR Pocket
+        // Drawn at DRAW_W x DRAW_H and scaled down, whole, when the window is smaller (2026-11-13: the KONKR Pocket
         // Block's 548 x 411 dp cut off the C buttons and the bottom line). The height left for it: the window less the
         // card's margins, its title and the hint row.
         BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -108,7 +108,7 @@ private fun Drawing(setup: PlayerSetup, v: (N64Button) -> String) {
             Dot(c.good, 470.dp, 118.dp, 36.dp, "B"); Value(v(N64Button.B), 470.dp, 158.dp)
             Dot(c.buttonPrimary, 535.dp, 186.dp, 40.dp, "A"); Value(v(N64Button.A), 535.dp, 230.dp)
             val cx = 625.dp; val cy = 134.dp
-            // C4 (Joey 2026-11-11: "R stick up" sat behind the yellow circle): C up's value ends 4 dp above its button, growing
+            // C4 (2026-11-11 sat behind the yellow circle): C up's value ends 4 dp above its button, growing
             // upward with the font size; C left's and right's keep 4 dp from theirs.
             Dot(c.gold, cx, cy - 26.dp, 26.dp, null); ValueAbove(v(N64Button.CUp), cx, cy - 26.dp - 13.dp - 4.dp)
             Dot(c.gold, cx, cy + 26.dp, 26.dp, null); Value(v(N64Button.CDown), cx, cy + 54.dp)

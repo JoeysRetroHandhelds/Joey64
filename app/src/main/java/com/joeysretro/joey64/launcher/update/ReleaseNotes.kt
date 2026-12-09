@@ -2,7 +2,7 @@ package com.joeysretro.joey64.launcher.update
 
 /**
  * A GitHub release body (Markdown) as plain text for the update popup and Settings › About
- * (Joey 2026-11-15: the popup showed "## New", "**Import ...**" and lines broken mid-sentence).
+ * (2026-11-15: the popup showed "## New", "**Import ...**" and lines broken mid-sentence).
  * Headings become their own line, "- " items "• ", emphasis, code marks and links keep only their
  * text, and lines wrapped inside a paragraph or item are joined. Running it twice changes nothing.
  */

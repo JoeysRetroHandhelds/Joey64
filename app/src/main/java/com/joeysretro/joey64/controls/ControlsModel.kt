@@ -9,7 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Phase 4 Controls (approved mockups, Joey 2026-11-06): what each player plays with and which
+ * Phase 4 Controls (approved mockups, 2026-11-06): what each player plays with and which
  * button does what. Plain data, shared by the launcher's Controls page and the game screen.
  *
  * The core runs with its "independent C buttons" mapping (`mupen64plus-alt-map`), so every N64
@@ -145,7 +145,7 @@ data class PlayerSetup(
 
     /**
      * With [cHold] set: the keys that press C buttons and no other N64 button. They press their C buttons without the
-     * hold too (player via Joey, 2026-12-01: X and A on C-Up and C-Right alone, and the hold + Y/B/X/A for all four, as
+     * hold too (player, 2026-12-01: X and A on C-Up and C-Right alone, and the hold + Y/B/X/A for all four, as
      * in Ocarina of Time); a key another N64 button also uses is a C button only while the hold is down.
      */
     fun cAloneKeys(): Set<Int> {
@@ -323,15 +323,15 @@ enum class HotkeyAction(@StringRes val label: Int, /** null: not set until the u
     PauseMenu(R.string.hotkeys_action_pause_menu, KeyEvent.KEYCODE_BACK, aloneByDefault = true),
     /** Stops the game with no menu until pressed again. */
     Pause(R.string.hotkeys_action_pause, null),
-    /** Paused: one more frame, still paused. Running: pauses, as Pause does (Joey's call 2026-11-07, next to Pause). */
+    /** Paused: one more frame, still paused. Running: pauses, as Pause does (2026-11-07, next to Pause). */
     FrameAdvance(R.string.hotkeys_action_frame_advance, null),
-    /** Hotkey button + R2 (Joey 2026-11-07; was R3 on its own). */
+    /** Hotkey button + R2 (2026-11-07; was R3 on its own). */
     FastForward(R.string.hotkeys_action_fast_forward, KeyEvent.KEYCODE_BUTTON_R2),
     /** Slows the game to [Hotkeys.slowSpeed] (approved Slow motion and Rewind mockup, 2026-11-08). Not set by default. */
     SlowMotion(R.string.hotkeys_action_slow_motion, null),
     /** Held: the game goes back in time while [Hotkeys.rewindOn] records (same mockup). Hotkey button + L2, the mirror of Fast-forward. */
     Rewind(R.string.hotkeys_action_rewind, KeyEvent.KEYCODE_BUTTON_L2),
-    /** Not set by default (Joey 2026-11-13: "dont auto map hotkeys for screenshot and gameshark"; was hotkey button + Y). */
+    /** Not set by default (2026-11-13; was hotkey button + Y). */
     Screenshot(R.string.hotkeys_action_screenshot, null),
     /** Steps Settings › On screen › Stats: Off, Simple, Full, Custom (approved Stats overlay mockup, 2026-11-07). */
     Stats(R.string.hotkeys_action_stats, KeyEvent.KEYCODE_BUTTON_X),
@@ -342,15 +342,15 @@ enum class HotkeyAction(@StringRes val label: Int, /** null: not set until the u
     UndoSave(R.string.hotkeys_action_undo_save, null),
     Turbo(R.string.hotkeys_action_turbo, null),
     /**
-     * Joey 2026-11-13 ("add it as a hotkey option", no mockup): for players whose stick is on the D-pad, the D-pad
+     * 2026-11-13 ("add it as a hotkey option", no mockup): for players whose stick is on the D-pad, the D-pad
      * works as the N64 D-pad until pressed again, for this play only. Not set by default.
      */
     DPadSwap(R.string.hotkeys_action_d_pad_swap, null),
-    /** Held for as long as the buttons are (approved 2026-11-07). Not set by default (Joey 2026-11-13; was hotkey button + L3). */
+    /** Held for as long as the buttons are (approved 2026-11-07). Not set by default (2026-11-13; was hotkey button + L3). */
     GameShark(R.string.hotkeys_action_game_shark, null),
-    /** Not set by default (Joey 2026-11-07). */
+    /** Not set by default (2026-11-07). */
     Reset(R.string.hotkeys_action_reset, null),
-    /** Hotkey button + Start (Joey 2026-11-07; was + B, and Start was Reset). */
+    /** Hotkey button + Start (2026-11-07; was + B, and Start was Reset). */
     Quit(R.string.hotkeys_action_quit, KeyEvent.KEYCODE_BUTTON_START),
 }
 
@@ -408,13 +408,13 @@ data class Hotkeys(
 
     /**
      * [a] gets [code]; a hotkey that had the same press (same button, same need for the hotkey button) goes to Not set.
-     * The hotkey button's own key is refused (it read "L3 + L3", which can't be pressed; Joey 2026-11-12).
+     * The hotkey button's own key is refused (it read "L3 + L3", which can't be pressed; 2026-11-12).
      */
     fun withKey(a: HotkeyAction, code: Int?): Hotkeys =
         if (code != null && code == button) this else copy(keys = keys.mapValues { (b, v) -> if (b == a) code else if (code != null && v == code && isAlone(b) == isAlone(a)) null else v })
 
     /**
-     * [code] becomes the hotkey button; a hotkey on that key goes to Not set (Joey 2026-11-12: "if gameshark is l3 and
+     * [code] becomes the hotkey button; a hotkey on that key goes to Not set (2026-11-12: "if gameshark is l3 and
      * they set hotkey as l3, gameshark should unset and hotkey should become l3").
      */
     fun withButton(code: Int): Hotkeys = copy(button = code, keys = keys.mapValues { (_, v) -> if (v == code) null else v })
@@ -434,10 +434,10 @@ data class Hotkeys(
 
     companion object {
         /**
-         * 3 (Joey 2026-11-07): fast-forward hotkey button + R2 (was R3 on its own; version 2 had none),
+         * 3 (2026-11-07): fast-forward hotkey button + R2 (was R3 on its own; version 2 had none),
          * Quit + Start (was + B), Reset not set (was + Start). Files before it saved every default, so
          * those old defaults are moved; anything else the user picked stays.
-         * 5 (Joey 2026-11-13): Screenshot and the GameShark button Not set (were hotkey button + Y and + L3); a file before
+         * 5 (2026-11-13): Screenshot and the GameShark button Not set (were hotkey button + Y and + L3); a file before
          * it that still has those old defaults gets them cleared.
          */
         const val VERSION = 5
@@ -505,7 +505,7 @@ data class Hotkeys(
                 picked.any { (b, v) -> b != a && (b in alone) == (a in alone) && v == a.default }) picked = picked + (a to null)
             val button = o.optInt("button", d.button)
             // Saved before the hotkey button cleared its own key: that action couldn't be pressed ("L3 + L3"), so it's
-            // Not set, as picking the button now leaves it (Joey 2026-11-12).
+            // Not set, as picking the button now leaves it (2026-11-12).
             picked = picked.mapValues { (_, v) -> if (v == button) null else v }
             return Hotkeys(
                 button = button,

@@ -1,5 +1,5 @@
 /*
- * 7z reading for the library scan (Joey 2026-12-07, "Native reader"): 7-Zip's own C decoder (LZMA SDK 25.01, public
+ * 7z reading for the library scan (2026-12-07): 7-Zip's own C decoder (LZMA SDK 25.01, public
  * domain, third_party/lzma-sdk) instead of Commons Compress's Java one. It is a few times faster and keeps the
  * dictionary and the unpacked ROM out of the Java heap, where six 32-64 MB dictionaries ran a 192 MB launcher out of
  * memory (Retroid Pocket 2S, 1356 7z files). Kotlin side: launcher/library/NativeSevenZ.kt.

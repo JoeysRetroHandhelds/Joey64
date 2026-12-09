@@ -7,8 +7,8 @@ import java.io.IOException
 import java.util.Properties
 
 /**
- * A quit save waiting to go into the data folder (2026-11-14, Joey: "exiting a game and trying to get back into that
- * game or another has a delay"): Joey64's own storage takes it in a few tenths of a second, where the Thor's SD card
+ * A quit save waiting to go into the data folder (2026-11-14):
+ * Joey64's own storage takes it in a few tenths of a second, where the Thor's SD card
  * took 1.5-8 s, and [GameStates] shows it as the Auto save state until it's in. One per game, in
  * `files/quitsave/<save name>/`: `mem` (the core's state as it gave it, unpacked: packing it took longer than the
  * write), `achv` (the achievements' progress, when there is some), `picture.png`, `info.properties` (saved_at, keep).

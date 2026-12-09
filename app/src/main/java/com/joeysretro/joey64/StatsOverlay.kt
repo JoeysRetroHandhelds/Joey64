@@ -73,7 +73,7 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT)).apply {
             gravity = (if (o.corner.top) Gravity.TOP else Gravity.BOTTOM) or (if (o.corner.left) Gravity.START else Gravity.END)
-            // tucked into the corner (Joey, 2026-11-04); on a TV inside the safe area (TV audit 2026-11-29)
+            // tucked into the corner (2026-11-04); on a TV inside the safe area (TV audit 2026-11-29)
             val safe = com.joeysretro.joey64.launcher.layout.Tv.safePx(activity)
             x = (4 * dp).toInt() + safe.first; y = (2 * dp).toInt() + safe.second
             token = activity.window.decorView.windowToken
@@ -157,7 +157,7 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
         val side = when (settings.layout) {
             StatsLayout.Side -> { view.sideScale = 1f; true }
             StatsLayout.Corner -> false
-            // Auto: down the side whenever there is a black bar (Joey 2026-11-14: "down the side should just be
+            // Auto: down the side whenever there is a black bar (2026-11-14: "down the side should just be
             // default, how the hotkey worked"), the text made smaller to fit the bar and its gap to the edge (the
             // window sits 4 dp in), down to Small's. The corner only when the picture fills the width.
             StatsLayout.Auto -> sideBar().let { bar -> if (bar > 0) view.fitSide(sideRows, bar - 6 * dp); bar > 0 }

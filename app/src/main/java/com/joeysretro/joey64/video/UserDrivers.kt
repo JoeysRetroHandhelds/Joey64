@@ -17,7 +17,7 @@ import java.util.zip.ZipInputStream
  * (meta.json + the driver's .so) picked with Android's file picker, checked, and copied into
  * `files/gpu_driver/user/<key>/` with an `info.json` (where it came from, when, the .so's md5). Settings › Video ›
  * GPU driver stores one as "user:<key>"; the game screen loads it like a bundled driver, with the same check that
- * it loads and can run parallel-RDP. Adreno and Mali (Joey 2026-12-08: "Yes, open it on Mali"; Mali has its own
+ * it loads and can run parallel-RDP. Adreno and Mali (2026-12-08; Mali has its own
  * drivers, malisx2 and PanVK); the picker's row is greyed on other GPUs.
  */
 data class UserDriver(
@@ -52,7 +52,7 @@ object UserDrivers {
 
     fun dir(context: Context) = File(context.filesDir, "gpu_driver/user")
 
-    /** The Google Play build has no Add a driver (Joey 2026-12-07: Play doesn't allow code from outside Play, and
+    /** The Google Play build has no Add a driver (2026-12-07: Play doesn't allow code from outside Play, and
      *  Joey64 gets its own driver): no user driver is listed, loaded or added there. */
     val allowed: Boolean get() = !com.joeysretro.joey64.BuildConfig.PLAY
 

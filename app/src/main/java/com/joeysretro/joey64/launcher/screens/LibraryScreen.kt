@@ -122,7 +122,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     // on the game you left from (GamesGrid's keepPlace).
     LaunchedEffect(view) { landing?.arm() }
     // The offline note and the lost ROM folder come up on a return to the launcher: they wait until no card is open
-    // (F2 audit 10, Joey 2026-11-12), then stay up until answered. One at a time, too: the second waits for the first.
+    // (F2 audit 10, 2026-11-12), then stay up until answered. One at a time, too: the second waits for the first.
     val popupHost = com.joeysretro.joey64.launcher.components.LocalPopupHost.current
     val cardsOpen = popupHost?.entries?.size ?: 0
     val offline = model.offline.collectAsStateWithLifecycle().value
@@ -149,7 +149,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
             model.hardcoreStateAnswered(how) { context.startActivity(it) }
         }
     }
-    // Reports, asked once (approved reports mockup 2026-11-08, screen 5) when the library first shows (Joey 2026-11-11);
+    // Reports, asked once (approved reports mockup 2026-11-08, screen 5) when the library first shows (2026-11-11);
     // never over another question: it waits for the updater, the offline note, a lost folder, recovery and Continue.
     val askingSomething = model.recovery.collectAsStateWithLifecycle().value != null || model.askContinue.collectAsStateWithLifecycle().value != null ||
         model.askHardcoreState.collectAsStateWithLifecycle().value != null ||
@@ -195,7 +195,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     val chipBack = remember { model.searchFromChip.also { model.searchFromChip = false } }
     var searchChipFocused by remember { mutableStateOf(false) }
     // Coming into the grid (Down from a chip): the game last focused there, else the first game in view (Google's
-    // "Restore focus" page: focusRestorer with a fallback). Joey 2026-11-12: after a new sort, Down from Sort landed
+    // "Restore focus" page: focusRestorer with a fallback). 2026-11-12: after a new sort, Down from Sort landed
     // on the second game, the one under the chip, because the remembered game had moved and there was no fallback.
     val gridTop = remember { FocusRequester() }
 
@@ -219,10 +219,10 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
         }
         // The page can go (L1 / R1) with the chip focused: the hint row mustn't keep its hints then.
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { model.chipFocused.value = false; model.searchChipFocused.value = false } }
-        // The filter chip, and at the right end of its line (Joey 2026-11-07) covers downloading, the same
+        // The filter chip, and at the right end of its line (2026-11-07) covers downloading, the same
         // progress line as reading, or why they paused.
         // 6 dp under the chips is outside the grid, so covers scrolled up stop there instead of running into the chips
-        // (Joey 2026-11-26, Odin 3 Portal); the grid keeps 8 dp (the focus ring), so the first row sits where it did.
+        // (2026-11-26, Odin 3 Portal); the grid keeps 8 dp (the focus ring), so the first row sits where it did.
         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 12.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
             com.joeysretro.joey64.launcher.components.PageChip(viewLabel(view), com.joeysretro.joey64.R.drawable.ic_filter,
@@ -233,13 +233,13 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
             com.joeysretro.joey64.launcher.components.PageChip(stringResource(sortLabel(sortBy ?: com.joeysretro.joey64.launcher.library.SortBy.Name)),
                 com.joeysretro.joey64.R.drawable.ic_sort, modifier = Modifier.padding(start = 8.dp),
                 onFocused = { model.chipFocused.value = it }) { sorting = true }
-            // Search sits by the filter on every screen, not on the bar (Joey 2026-11-12; it was portrait's only, as
+            // Search sits by the filter on every screen, not on the bar (2026-11-12; it was portrait's only, as
             // the bottom bar holds five), and Y opens it from anywhere on the Library. B on Search comes back here.
             com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.library_search_chip), com.joeysretro.joey64.R.drawable.ic_rail_search,
                 modifier = Modifier.padding(start = 8.dp).initialFocus(chipBack),
                 onFocused = { searchChipFocused = it; model.searchChipFocused.value = it }) { model.searchFromChip = true; onSearch() }
         }
-        // Box art progress, or why it paused, on its own line under the chips while it shows (5e option A, Joey 2026-11-28):
+        // Box art progress, or why it paused, on its own line under the chips while it shows (5e option A, 2026-11-28):
         // on the chip row it had no room on narrow screens (it started at the Search chip and the count wrapped). Right-aligned,
         // one line; short of room, the time goes first, then the bar shortens; a paused note says the short reason.
         val boxArt = art?.takeIf { reading == null && !artOffline }
@@ -348,7 +348,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
     }
     val currentFocused by rememberUpdatedState(focusedGame)
     val search by rememberUpdatedState(onSearch)
-    // L2 / R2: a page up or down (Joey 2026-11-11: "shoulders and triggers should work on library screen"); set by the grid.
+    // L2 / R2: a page up or down (2026-11-11); set by the grid.
     val pageBy = remember { arrayOfNulls<(Int) -> Unit>(1) }
     LaunchedEffect(focusedGame != null) { onFocusGame(focusedGame != null) }
     DisposableEffect(Unit) {
@@ -429,7 +429,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         // Up and Down go by index (the tile [cols] before or after), so the column stays. Compose's own search goes by
         // where tiles are on screen, and with a key held the next row isn't laid out yet: holding Up from the last game
-        // landed in another column (Joey 2026-11-10). Down from a row with nothing under it goes to the last game.
+        // landed in another column (2026-11-10). Down from a row with nothing under it goes to the last game.
         var focusedIndex by remember { mutableStateOf(-1) }
         // A page went past a rail entry (its index), with when, so a repeat restarts.
         var flash by remember { mutableStateOf<Pair<Int, Long>?>(null) }
@@ -456,7 +456,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         }
         // A tile counts as shown only when the whole of it is: back from a game the grid kept its scroll while Recently
         // played moved the game to the first tile, which then sat under the filter chips with focus on it, partly
-        // "visible" (Joey 2026-11-26; Odin 3 Portal 2026-11-27, 2048 from the fourth row).
+        // "visible" (2026-11-26; Odin 3 Portal 2026-11-27, 2048 from the fourth row).
         fun wholeOnScreen(index: Int): Boolean {
             val info = gridState.layoutInfo
             val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
@@ -464,12 +464,12 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         }
         /** Puts [index]'s row at the top; the first row scrolls the grid right back to its start. */
         suspend fun showRow(index: Int) = gridState.scrollToItem(if (index < cols) 0 else index - index % cols)
-        // Library rail (approved liblett mockup, then libletall 2026-12-06, Joey: "It should show in all scenarios where there's
-        // more games than one screen"): the library's own grid, whenever it doesn't fit on one screen, in every sort.
+        // Library rail (approved liblett mockup, then libletall 2026-12-06):
+        // the library's own grid, whenever it doesn't fit on one screen, in every sort.
         val plan = remember(list, look?.sortBy, look?.favouritesFirst) {
             LibraryLetters.plan(list, look?.sortBy ?: com.joeysretro.joey64.launcher.library.SortBy.Name, look?.favouritesFirst == true) }
         // Before the grid's first layout it can't say whether it scrolls, so the rail came in a frame late and the covers
-        // narrowed under it (Joey 2026-12-07, Fold 8). Until then: whether the rows' covers alone (names left out, the
+        // narrowed under it (2026-12-07, Fold 8). Until then: whether the rows' covers alone (names left out, the
         // whole screen's height) are taller than the screen, so a grid that surely scrolls has the rail from the start.
         val conf = androidx.compose.ui.platform.LocalConfiguration.current
         val marginDp = JoeyTheme.spacing.margin.value
@@ -496,7 +496,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
             val i = plan.entries.getOrNull(k)?.start ?: return
             if (i !in listNow.indices) return
             // The row first, then the landing, one after the other: goTo's own scroll (up = true moves a row up when the
-            // target is near) ran beside showRow and the two fought, so H landed on another row's tile (Joey 2026-12-06:
+            // target is near) ran beside showRow and the two fought, so H landed on another row's tile (2026-12-06:
             // "I select H, it just brings me to Earthworm Jim"; Odin 2 Portal, H lit F-Zero X). Once showRow is done the
             // letter's first game is placed, and only the landing is left.
             scope.launch {
@@ -527,7 +527,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
             goTo(index, up = true)
         }
         // Gone behind a game it started: the game moves to its new place now, and its row is put in view, while the library
-        // is hidden, so coming back shows it there at once with the highlight on it (Joey 2026-12-06: the highlight went
+        // is hidden, so coming back shows it there at once with the highlight on it (2026-12-06: the highlight went
         // from the old place to the new one).
         if (keepPlace) androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
             val id = model.hiddenBehindGame() ?: return@LifecycleEventEffect
@@ -660,7 +660,7 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
     val picture by rememberCover(cover)
     val shape = RoundedCornerShape(4.dp)
     // Focus brings only the cover into view, and the name under it is taller than the row gap: the bottom row's
-    // names were cut off by the hint row (Joey 2026-11-10). The whole tile comes into view instead.
+    // names were cut off by the hint row (2026-11-10). The whole tile comes into view instead.
     val described = if (copyLine != null) stringResource(R.string.library_tile_name_copy, name, copyLine) else name
     val unreachable = stringResource(R.string.library_tile_unreachable)
     Column(modifier.fillMaxWidth().revealWholeOnFocus()) {
@@ -687,7 +687,7 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
         }
     }
     if (names == com.joeysretro.joey64.launcher.library.NamesMode.Under) {
-        // The focused game's name scrolls when it doesn't fit (Joey 2026-11-10: "titles should probably marquee");
+        // The focused game's name scrolls when it doesn't fit (2026-11-10);
         // the others end in "...".
         Text(name, style = JoeyTheme.type.note, color = if (focused) c.gold else if (greyed) c.textFaint else c.textSecondary, maxLines = 1,
             overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
@@ -734,7 +734,7 @@ internal fun CarryOnPopup(ask: LibraryModel.AskContinue, model: LibraryModel, on
 }
 
 /**
- * [CarryOnPopup]'s drawing, shared with the game screen (Joey 2026-11-30: Continue on Play's Ask "asks in joey64 for all
+ * [CarryOnPopup]'s drawing, shared with the game screen (2026-11-30: Continue on Play's Ask "asks in joey64 for all
  * scenarios", a start from another launcher too): [title] the game's, [states] as `carryOnStates` gives them, [focus] the
  * row to land on (null: the first), [cover] for Start fresh (null: an empty box).
  */

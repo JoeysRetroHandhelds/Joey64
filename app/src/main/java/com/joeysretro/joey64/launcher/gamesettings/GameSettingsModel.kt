@@ -40,7 +40,7 @@ data class GameChange(val part: GamePart, val name: String, val value: String, v
 data class GameSummary(val changes: List<GameChange>, private val words: Words) {
     fun count(p: GamePart) = changes.count { it.part == p }
     val total get() = changes.size
-    /** The library's and pause menu's value: "3 changed", or "Global" (Joey 2026-11-13: was "Same as All games"). */
+    /** The library's and pause menu's value: "3 changed", or "Global" (2026-11-13: was "Same as All games"). */
     val label get() = changed(total)
     fun partLabel(p: GamePart) = changed(count(p))
     private fun changed(n: Int) = if (n == 0) words.get(R.string.settings_global) else words.plural(R.plurals.game_settings_changed, n, n)

@@ -1,4 +1,4 @@
-// State ring for the state-request popup (Joey 2026-11-12: Joey64 asks a player for a state of a game the wanted
+// State ring for the state-request popup (2026-11-12: Joey64 asks a player for a state of a game the wanted
 // list names; joey64-notes queue.md "Ask players for a state of games we need data for"). On only when the game
 // screen sets N64_STATE_RING=<dir> (MainActivity, for a game on the wanted list; dev: --es env).
 // While the game runs at normal play (not paused, fast-forward, rewind, a benchmark or a state load), the emulation

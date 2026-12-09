@@ -45,7 +45,7 @@ import kotlinx.coroutines.withContext
  * Settings › Emulation (approved mockup, 2026-11-08: scratchpad build_emu.py). Left, Console: the
  * Expansion Pak, set for one game only (greyed on All games, and for a game that needs it). Right,
  * Advanced: Overclock, CPU core, Thermal fallback. For one game ([target]) a row set for it has the
- * dot and Y puts it back. Performance mode was dropped (Joey 2026-11-08: measured, no difference on the Thor).
+ * dot and Y puts it back. Performance mode was dropped (2026-11-08: measured, no difference on the Thor).
  */
 @Composable
 fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean)?) -> Unit, modifier: Modifier = Modifier,
@@ -63,7 +63,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     var focused by remember { mutableStateOf(start?.name ?: EmuKey.ExpansionPak.name) }
     var popup by remember { mutableStateOf<EmuKey?>(null) }
     var speedPopup by remember { mutableStateOf<String?>(null) }
-    // The Speed group (approved emuspeed_mock.png, Joey 2026-11-11): the same settings as Controls › Hotkeys'
+    // The Speed group (approved emuspeed_mock.png, 2026-11-11): the same settings as Controls › Hotkeys'
     // Fast-forward, Slow motion and Rewind popups, in hotkeys.json; the same for every game.
     val controls = remember { com.joeysretro.joey64.controls.ControlsStore(context) }
     var hk by remember { mutableStateOf(controls.hotkeys()) }
@@ -174,7 +174,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         val more = stringResource(R.string.emulation_value_more)
         SectionLabel(stringResource(R.string.emulation_section_console))
         row(EmuKey.ExpansionPak, stringResource(R.string.emulation_row_expansion_pak), when {
-            // All games: on for every game (Joey 2026-11-11: "On" rather than "Auto on"), greyed: it's set per game.
+            // All games: on for every game (2026-11-11 rather than "Auto on"), greyed: it's set per game.
             !game -> stringResource(R.string.common_on)
             needsPak -> stringResource(R.string.emulation_pak_needed)
             else -> EmuChoices.label(words, EmuKey.ExpansionPak, e[EmuKey.ExpansionPak])

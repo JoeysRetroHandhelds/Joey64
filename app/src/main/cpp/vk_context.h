@@ -72,7 +72,7 @@ public:
     void paceAhead();
     void dropPaceAhead() { pacedAhead_ = false; }
     // Timed pacing's sleeps since the last call (ms): beginFrame sleeps there, so the host takes them out of the frame's
-    // work (Joey 2026-11-22: Smash on the Thor showed Frame 16.5 ms; every 120 Hz timed frame read about one frame).
+    // work (2026-11-22: Smash on the Thor showed Frame 16.5 ms; every 120 Hz timed frame read about one frame).
     double takePacedMs() { double ms = pacedNs_ / 1e6; pacedNs_ = 0; return ms; }
     void endFrame();
     void videoRefresh(const void* data, unsigned w, unsigned h); // from retro_video_refresh
@@ -95,7 +95,7 @@ public:
     // linearly to the screen (sharp-bilinear), instead of one linear scale. Pixels keep crisp edges
     // without the uneven widths of plain nearest. Can be switched while running.
     void setSharp(bool on) { sharp_ = on; }
-    // Fast-forward below the chosen resolution draws with Sharp pixels' blit (Joey 2026-11-14), so the 1x or 2x
+    // Fast-forward below the chosen resolution draws with Sharp pixels' blit (2026-11-14), so the 1x or 2x
     // picture stays crisp instead of a soft stretch.
     void setFfSharp(bool on) { ffSharp_ = on; }
     // The last picture the core handed over, at its own size, as top-down RGBA8 (screenshots, state

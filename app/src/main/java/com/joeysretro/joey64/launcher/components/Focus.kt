@@ -181,7 +181,7 @@ fun Modifier.pressable(
 }
 
 /**
- * Where focus goes in a window under a popup (Joey 2026-12-07, Fold 8: "why does Global flash when I open Advanced
+ * Where focus goes in a window under a popup (2026-12-07, Fold 8: "why does Global flash when I open Advanced
  * in the Shader window or when I close the shader window"). A tap puts Android in touch mode, where the tapped row
  * gives up focus; every popup window then asks for keyboard mode ([JoeyDialog]), which reaches the windows under it
  * too, and a window with nothing focused hands focus to its first item: the page's Global chip lit under the dim at
@@ -258,7 +258,7 @@ fun Modifier.revealWholeOnFocus(): Modifier = composed {
 }
 
 /**
- * L2 / R2 in a long lazy list (Joey 2026-11-11: "l2/r2 should work ... to scroll"): focus moves a page's worth of rows
+ * L2 / R2 in a long lazy list (2026-11-11): focus moves a page's worth of rows
  * and the list follows. The JoeyOS way: the row a page away is marked and armed, the list scrolls to it if it isn't
  * composed, and the row asks for focus itself once it is ([landFocus]); no frame waits. Each row carries
  * [pagedItem] with its index; the page calls [page] from its PagePrev / PageNext control.

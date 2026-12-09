@@ -124,7 +124,7 @@ bool AudioOut::openStream() {
     // ~20 ms kept queued (stereo samples) to start; the rest of the ring is slack for slow frames.
     // Settings › Audio's Latency: Low starts at 10 ms and stays, Safe starts at 60.
     const int mode = latencyMode_.load();
-    // With run-ahead Auto starts at 40 ms (Joey 2026-11-21): its frames swing 11-22 ms and a 20 ms start crackled until
+    // With run-ahead Auto starts at 40 ms (2026-11-21): its frames swing 11-22 ms and a 20 ms start crackled until
     // the target had grown (Odin 2 Portal, Smash 2x CRT light, run-ahead 1, capped: 0-6 underruns per 5 s after the
     // first window at 20 ms, none at 40 or 60). Netplay turns run-ahead off, so 20 ms there.
     // N64_AUDIO_START_MS=<ms> (dev): Auto's starting target.

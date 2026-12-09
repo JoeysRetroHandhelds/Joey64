@@ -202,11 +202,11 @@ internal fun PicturePopups(page: PicPage, ctx: PictureCtx, onPage: (PicPage?) ->
 
 /**
  * A window's own stock picture (assets/previews/<name>.png): a game we captured ourselves, a different game in each
- * window (Joey 2026-11-12: "we have to take our own and use them", "Don't use the same game for each window").
+ * window (2026-11-12).
  * crop Banjo-Kazooie (its border shows), shader Ocarina of Time, adjust Majora's Mask, sides Mario Kart 64, place
  * Donkey Kong 64, overlay Paper Mario, retroarch Super Mario 64, slang Pokemon Snap, slangadjust Perfect Dark,
  * colour Yoshi's Story, touch Super Smash Bros. Null when it can't be read, and always in the Google Play build, which
- * shows no games (Joey 2026-12-07; the pictures are in src/previews, packed in the GitHub builds only).
+ * shows no games (2026-12-07; the pictures are in src/previews, packed in the GitHub builds only).
  */
 internal fun stockPicture(context: Context, name: String): Bitmap? = if (com.joeysretro.joey64.BuildConfig.PLAY) null else try {
     context.assets.open("previews/$name.png").use { BitmapFactory.decodeStream(it) }
@@ -375,7 +375,7 @@ internal fun PicturePreview(spec: PreviewSpec, store: PictureStore, label: Strin
     }
     val shape = RoundedCornerShape(6.dp)
     // At most 40% of the window's width: a 300 dp preview on a narrow portrait screen left the list beside it a quarter of
-    // the popup, its names cut off ("Pick a fol...", "Your own RetroArc..."; Joey 2026-12-07, Fold 8 cover screen).
+    // the popup, its names cut off ("Pick a fol...", "Your own RetroArc..."; 2026-12-07, Fold 8 cover screen).
     val shownW = minOf(width, (com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.widthDp * 0.4f).dp)
     Box(modifier.width(shownW).aspectRatio(if (spec.wide) 16f / 9f else 4f / 3f).clip(shape).background(JoeyTheme.colors.page)) {
         shown?.let { Image(it, contentDescription = stringResource(R.string.picture_preview), contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }

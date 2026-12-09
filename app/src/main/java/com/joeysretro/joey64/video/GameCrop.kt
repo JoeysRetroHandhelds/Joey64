@@ -8,21 +8,21 @@ import com.joeysretro.joey64.launcher.text.Words
  * All games nor the game sets Crop edges, so any choice the player makes wins (Off included). By the header's game
  * code without the region letter, so every region, revision and hack of the game gets it.
  *
- * Ocarina of Time (Joey 2026-11-12: "Yes, OoT only"): a small teal mark at the top left in dungeons, drawn by the game
+ * Ocarina of Time (2026-11-12): a small teal mark at the top left in dungeons, drawn by the game
  * into its own frame (both renderers, every VI filter; README Full-run fixes (f1)). Normal (8 lines) hides it, Thin
  * leaves a sliver. CZL is the USA and Japan code, NZL Europe's and LodgeNet's.
  *
- * Beetle Adventure Racing! (tester report, Joey 2026-11-21: "needs crop fix like we did for dk64"): in a race the game
+ * Beetle Adventure Racing! (tester report, 2026-11-21): in a race the game
  * draws its own black frame inside its picture, 14.0-17.1 lines of 240 (bottom 14.0, left 14.7, right 16.8, top 17.1;
  * Odin 3 Portal at 1x), so Exact 14 lines, the most that cuts no race picture. Its menus and title fill more of the
  * screen: 14 lines trims the film strip's outer edges there, no text. NNS is the USA and Europe code; Japan's NB8
  * isn't measured yet.
  *
- * Donkey Kong 64 (Joey 2026-11-15: "Yes", build it like OoT): the game draws its own black border inside its picture
+ * Donkey Kong 64 (2026-11-15, build it like OoT): the game draws its own black border inside its picture
  * (the VI area trims only 1%, so Trim the game's border can't take it off): 21-28 px of 960 at the sides and 26 of 720
  * top and bottom, about 8 lines of 240, so Normal. NDO is every region's code.
  *
- * The full-run crop sheet (Joey 2026-11-16: "51, not menu-only"; joey64-notes docs/crop/crop-joey.tsv): the games whose
+ * The full-run crop sheet (2026-11-16; joey64-notes docs/crop/crop-joey.tsv): the games whose
  * border junk was seen in play or a picture scene get the size measured there, the largest of Thin 4 / Normal 8 /
  * Wide 12 lines that cuts no picture in any shot. Dual Heroes (Japan) has none that fits (2 lines at the sides, ~21 top
  * and bottom), so it has no default; three seen only on a menu (Ken Griffey Jr.'s Slugfest, RTL World League Soccer
@@ -30,7 +30,7 @@ import com.joeysretro.joey64.launcher.text.Words
  * Bros.' code, so it gets the Australian one's Thin). Five have no game code in their
  * header (zero bytes: betas, a prototype, homebrew), so they go by their ROM's MD5 ([BY_MD5]).
  *
- * Crop pass 3 (Joey 2026-11-22: "Yes, all of them"; joey64-notes docs/crop/crop8-sum.tsv): 75 more games, one version
+ * Crop pass 3 (2026-11-22; joey64-notes docs/crop/crop8-sum.tsv): 75 more games, one version
  * each, whose border kept 4+ black lines on both shots (7 s and 30 s into their attract scene) on top and bottom or both
  * sides, the largest of Thin 4 / Normal 8 / Wide 12 / Widest 16 that cuts no picture. Many are PAL bars, which the
  * other regions' versions don't have, so these go by the full code with its region letter ([GAMES4], checked first).
@@ -85,7 +85,7 @@ object GameCrop {
 
     /** Crop pass 3: by the full header code, region letter included (PAL bars are the PAL version's only). Since
      *  2026-11-28 (5w) also the other regions of games already cropped, each measured on its own copy
-     *  (joey64-notes docs/crop/regions-2026-11-28.tsv); a copy Joey measured in play keeps its GAMES size. */
+     * (joey64-notes docs/crop/regions-2026-11-28.tsv); a copy measured in play keeps its GAMES size. */
     private val GAMES4 = mapOf(
         "N8WP" to 4, // World Cup 98 (Europe) (En,Fr,De,Es,It,Nl,Sv,Da)
         "N9FP" to 16, // FIFA 99 (Europe) (En,Fr,De,Es,It,Nl,Pt,Sv)
@@ -161,7 +161,7 @@ object GameCrop {
         "NRSP" to 8, // Star Wars - Rogue Squadron (Europe) (En,Fr,De) (Rev 1)
         "NSAJ" to 12, // Sonic Wings Assault (Japan)
         "NSAP" to 16, // AeroFighters Assault (Europe) (En,Fr,De)
-        "NSME" to 4, // Super Mario 64 (USA) (Joey 2026-11-28: "Yes, Thin"; Twintris carries NSME and goes by MD5)
+        "NSME" to 4, // Super Mario 64 (USA) (2026-11-28; Twintris carries NSME and goes by MD5)
         "NSMJ" to 4, // Super Mario 64 (Japan) (Rev 3) (Shindou Edition)
         "NT2X" to 16, // Turok 2 - Seeds of Evil (Europe) (En,Fr,Es,It)
         "NTBJ" to 4, // Transformers - Beast Wars Metals 64 (Japan)
@@ -199,16 +199,16 @@ object GameCrop {
         "975d01545d0803f20d1ee61385c28eed" to 8, // Top Gear Overdrive (USA) (Beta)
         "a74738d03aca4e51690408d203e86d49" to 16, // Twintris (World) (Demo) (Presence of Mind '98) (Unl)
         "40246128052b0aa0fffc7a06a72930f2" to 4, // F1 Racing Championship (USA) (Beta)
-        "6b2bafe540e0af052a78e85b992be999" to 0, // Diddy Kong Racing (Europe) (En,Fr,De) (Rev 1): no border, the original NDYP has 8 (Joey 2026-11-28 "Yes, no crop")
-        "d40fb0e87996af902eff9c194027fc3b" to 0, // Mario Tennis (Europe) (Wii Virtual Console): no border, its code NM8P has 8 (Joey 2026-11-28 "Yes, no crop")
-        "7f919d2e35cbe561e139ae8fe93aca86" to 0, // Star Wars - Rogue Squadron (Europe) (En,Fr,De): no border, its code NRSP has 8 (Joey 2026-11-28 "Yes, no crop")
-        "709f966c30ce6df1833e95740a5a2ab2" to 0, // NFL Quarterback Club 98 (USA): no border, its code NQ8E has 4 (2026-11-29, the rule of Joey 2026-11-28 "Yes, no crop")
-        "8657cba95c409b74c1f5632cbc36643f" to 0, // Duke Nukem 64 (Europe): no border, its code NDNP has 12 (2026-11-29, the rule of Joey 2026-11-28 "Yes, no crop")
-        "e2e79c7167bdb26e176d220904739c91" to 0, // Duke Nukem 64 (France): no border, its code NDNF has 12 (2026-11-29, the rule of Joey 2026-11-28 "Yes, no crop")
+        "6b2bafe540e0af052a78e85b992be999" to 0, // Diddy Kong Racing (Europe) (En,Fr,De) (Rev 1): no border, the original NDYP has 8 (2026-11-28)
+        "d40fb0e87996af902eff9c194027fc3b" to 0, // Mario Tennis (Europe) (Wii Virtual Console): no border, its code NM8P has 8 (2026-11-28)
+        "7f919d2e35cbe561e139ae8fe93aca86" to 0, // Star Wars - Rogue Squadron (Europe) (En,Fr,De): no border, its code NRSP has 8 (2026-11-28)
+        "709f966c30ce6df1833e95740a5a2ab2" to 0, // NFL Quarterback Club 98 (USA): no border, its code NQ8E has 4 (2026-11-29, the rule of 2026-11-28)
+        "8657cba95c409b74c1f5632cbc36643f" to 0, // Duke Nukem 64 (Europe): no border, its code NDNP has 12 (2026-11-29, the rule of 2026-11-28)
+        "e2e79c7167bdb26e176d220904739c91" to 0, // Duke Nukem 64 (France): no border, its code NDNF has 12 (2026-11-29, the rule of 2026-11-28)
     )
 
     /**
-     * Per-edge crop (Joey 2026-11-28: "Per-edge crop"): games whose border is thicker at the top and bottom than at
+     * Per-edge crop (2026-11-28): games whose border is thicker at the top and bottom than at
      * the sides, so the same amount on every edge either leaves border or cuts picture. Left, top, right, bottom in
      * tenths of a line of 240 of the whole picture (the sides a share of the width), by the full code first, then the
      * code without its region letter. Measured 2026-11-28 on the Odin 3 Portal at 1x with Crop 0 and Trim off, in the
@@ -225,20 +225,20 @@ object GameCrop {
         "N2V" to intArrayOf(131, 180, 135, 180), // Chameleon Twist 2 (USA)
         "NV2" to intArrayOf(131, 180, 135, 180), // Chameleon Twist 2 (Japan)
         "N2VP" to intArrayOf(131, 175, 135, 175), // Chameleon Twist 2 (Europe): PAL, 288 lines
-        // South Park - Chef's Luv Shack (Europe) (Joey 2026-11-29: "Yes, set those"): its border is top and bottom only, so
+        // South Park - Chef's Luv Shack (Europe) (2026-11-29): its border is top and bottom only, so
         // 16 lines there and none at the sides (it was Wide 12 on every edge for every region); the USA copy has no
         // border (5w regions sheet, f0912: none), so it gets no default.
         "NCYP" to intArrayOf(0, 160, 0, 160),
-        // NBA Live 2000 (Europe) (Joey 2026-11-29: "Yes, set it"): PAL bars 13.8 lines top and 12 bottom, no side border
+        // NBA Live 2000 (Europe) (2026-11-29): PAL bars 13.8 lines top and 12 bottom, no side border
         // (5w regions check), so Normal 8 cut 8 columns of picture at the sides: the bars exactly, sides 0.
         "NNLP" to intArrayOf(0, 138, 0, 120),
-        // From here the standing rule (Joey 2026-11-29: "Standing rule that you should cut as long as it doesn't cut real
+        // From here the standing rule (2026-11-29: "Standing rule that you should cut as long as it doesn't cut real
         // picture"): each copy's measured border exactly (2026-11-29 recheck, steady shots at 30/60/90 s, Crop edges off, 1x).
         "NQBP" to intArrayOf(86, 210, 35, 250), // NFL Quarterback Club 2000 (Europe): NQB's Normal 8 cut ~4.5 columns at the right
         "NDEP" to intArrayOf(0, 188, 0, 190), // Destruction Derby 64 (Europe): PAL bars, no side border; NDE's Thin 4 cut ~4 columns at the sides
         "NQ9P" to intArrayOf(80, 229, 73, 253), // NFL Quarterback Club 99 (Europe), in play (no default before: black until core 20e62ad)
         "NQ9E" to intArrayOf(80, 33, 73, 64), // NFL Quarterback Club 99 (USA), in play
-        // Fighters Destiny (Europe, France, Germany) (Joey 2026-11-29: "Yes, each edge"): a border of 11.7 / 24.7 / 13.3 /
+        // Fighters Destiny (Europe, France, Germany) (2026-11-29): a border of 11.7 / 24.7 / 13.3 /
         // 24.7 lines steady in fights (2026-11-29 recheck, three shots at 30/60/90 s), which NKA's Thin 4 mostly left and
         // Wide 12 would cut into at the left; USA and Japan's Fighting Cup keep Thin 4.
         "NKAP" to intArrayOf(117, 247, 133, 247),
@@ -279,14 +279,14 @@ object GameCrop {
     /** The lines to crop: [v]'s Crop edges, or [gameCode]'s default when [v] doesn't set it. */
     fun of(gameCode: String?, v: VideoSettings): Int = lines(gameCode, v) ?: v.int(VideoKey.Crop)
 
-    /** The Crop edges row's value for [gameCode] (Joey 2026-11-12: "Yes, show the default"): "Normal (this game's
+    /** The Crop edges row's value for [gameCode] (2026-11-12): "Normal (this game's
      *  default)" while the game's default applies, else the setting's own label. */
     fun label(words: Words, gameCode: String?, v: VideoSettings): String =
         edges(gameCode, v)?.let { words.get(R.string.crop_choice_game_default, words.get(EDGES_LABEL)) }
             ?: lines(gameCode, v)?.let { words.get(R.string.crop_choice_game_default, VideoChoices.label(words, VideoKey.Crop, it.toString())) }
             ?: VideoChoices.label(words, VideoKey.Crop, v[VideoKey.Crop])
 
-    /** The row's word for [EDGES] (UI words wait on Joey's OK). */
+    /** The row's word for [EDGES] (UI words wait on approval). */
     val EDGES_LABEL = R.string.crop_choice_each_edge
 
     /** The game's [keyOf] key for [saveName] from the library, off the main thread; null when it isn't there. */

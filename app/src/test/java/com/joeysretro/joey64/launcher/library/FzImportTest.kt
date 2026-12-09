@@ -36,7 +36,7 @@ class FzImportTest {
     private fun put(root: File, path: String, bytes: ByteArray, modified: Long = 1_700_000_000_000L) =
         File(root, path).apply { parentFile!!.mkdirs(); writeBytes(bytes); setLastModified(modified) }
 
-    /** FZ's external game data as Joey's: `<picked>/GameData/<game> <MD5>/...`. */
+    /** FZ's external game data on a test device: `<picked>/GameData/<game> <MD5>/...`. */
     private fun fzFolder(): File {
         val fz = tmp.newFolder("M64Plus")
         val g = "GameData/Banjo-Kazooie (U) $bk"
@@ -127,7 +127,7 @@ class FzImportTest {
         assertArrayEquals(state(bk, 1), slot1)
     }
 
-    /** The shipped list names every file in Joey's own FZ GameData (2026-11-30, X:/Games/M64Plus). */
+    /** The shipped list names every file in a real FZ GameData folder (2026-11-30, X:/Games/M64Plus). */
     @Test fun fznamesHasFzsNames() {
         val good = File("src/main/assets/fznames.tsv").bufferedReader().useLines { FzImport.goodNames(it) }
         assertTrue(good.size > 3000)

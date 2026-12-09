@@ -14,7 +14,7 @@ import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 
 /**
- * Settings in a picked data folder (Settings › Saves › Data folder, Joey 2026-11-07: "Move settings
+ * Settings in a picked data folder (Settings › Saves › Data folder, 2026-11-07: "Move settings
  * too"). Joey64 keeps reading its settings from its own storage, which is read before anything else
  * and is there even when the folder isn't (permission taken back, card out); the folder gets a copy,
  * `settings/Joey64 settings.zip`: the Settings part of a backup ([AppBackup]) without the cheats,
@@ -78,7 +78,7 @@ object SettingsMirror {
         } catch (e: Exception) { JLog.e(TAG, "can't remove the old folder's copy: $e") }
         // A fresh install (still in first-run setup) picking a folder that has a copy (Joey64 used it before: a
         // reinstall, or a new device) takes that copy's settings and library lists in, instead of setting it aside for
-        // its own defaults (Joey 2026-12-07: "Yes bring them in"; the Fold 8 reinstall came back with defaults).
+        // its own defaults (2026-12-07; the Fold 8 reinstall came back with defaults).
         val fresh = try { !com.joeysretro.joey64.launcher.settings.SettingsStore(context).settings.first().setupDone } catch (e: Exception) { false }
         if (fresh && pull(context)) {
             JLog.i(TAG, "first run: the folder's settings and library lists brought in")

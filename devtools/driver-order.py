@@ -9,7 +9,7 @@ is faster). A driver needs MIN_GAMES such games to be ranked. GPU names are keye
 
   python -I devtools/driver-order.py --out <joey64-data>/drivers/order.json   (reads the live D1 with wrangler)
   python -I devtools/driver-order.py --rows rows.json --out order.json         (from a saved query result)
-Writing the file doesn't publish it: pushing joey64-data's release branch needs Joey's go.
+Writing the file doesn't publish it: pushing joey64-data's release branch needs the maintainer's go.
 """
 import argparse, json, math, os, re, subprocess, sys
 from collections import defaultdict

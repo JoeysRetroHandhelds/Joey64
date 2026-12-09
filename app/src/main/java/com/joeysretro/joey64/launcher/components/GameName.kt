@@ -5,7 +5,7 @@ import androidx.compose.runtime.compositionLocalOf
 import com.joeysretro.joey64.launcher.library.LibraryArrange
 
 /**
- * Settings › Library › Tidy names, for the popups and pages that name a game (Joey 2026-11-12: "Yes tidy should
+ * Settings › Library › Tidy names, for the popups and pages that name a game (2026-11-12: "Yes tidy should
  * change popup too"). Provided by the launcher and the game screen from the settings; On when nothing provides it,
  * as the setting's default.
  */

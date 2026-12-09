@@ -78,7 +78,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
  * at the bottom, and the popup card in the middle. The blur is the window's background blur
  * (Android 12+, where the device allows cross-window blur); elsewhere it's dim only.
  *
- * One window for the launcher's popups (Joey 2026-11-12, F2): where a [PopupHost] is provided (the launcher), a
+ * One window for the launcher's popups (2026-11-12, F2): where a [PopupHost] is provided (the launcher), a
  * card popup doesn't open a window of its own: it draws in the host's one window ([PopupHostWindow]), so a popup
  * that takes another's place in the same frame (a swap) keeps the window, its dim and blur, with nothing in
  * between (each its own window, the old one's 80 ms close hold and the new one's dim stacked, B3). A popup opened
@@ -135,7 +135,7 @@ fun JoeyDialog(
      */
     bare: Boolean = false,
     /**
-     * Up on the first item goes to the last, Down on the last to the first (the pause menu, Joey 2026-11-10:
+     * Up on the first item goes to the last, Down on the last to the first (the pause menu, 2026-11-10:
      * "up from resume should reach quit"). A held key still stops at the end.
      */
     wrap: Boolean = false,
@@ -369,11 +369,11 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     }
     var aDownTime by remember { mutableLongStateOf(-1L) }
     // B and Start act only on a release whose press this popup saw, as A does (queue: "After 0.2.9: menus act only on a
-    // release whose press they saw", Joey 2026-11-29): a release left over from the key that opened it, or from a pad
+    // release whose press they saw", 2026-11-29): a release left over from the key that opened it, or from a pad
     // that dropped mid-press, does nothing.
     var bDownTime by remember { mutableLongStateOf(-1L) }
     var startDownTime by remember { mutableLongStateOf(-1L) }
-    // Opening on the ticked row (Joey 2026-11-17: the Game Boy list scrolled to the highlighted row on screen): the
+    // Opening on the ticked row (2026-11-17: the Game Boy list scrolled to the highlighted row on screen): the
     // card isn't drawn until focus has landed and the list's scroll to it has ended, so it shows already there. Compose
     // glides every bring-into-view with its own spring (foundation 1.8 never reads a spec's scrollAnimationSpec), so
     // the glide happens unseen. Set here once for every popup, so none needs its own; 400 ms at most.
@@ -538,7 +538,7 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     var wasBelow by remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(windowFocused, active) {
         if (!active) { wasBelow = true; return@LaunchedEffect }
-        // Not when focus is already in the card (Joey 2026-11-13, Your room: B, then Cancel on Close the room?): the
+        // Not when focus is already in the card (2026-11-13, Your room: B, then Cancel on Close the room?): the
         // marked row had landed and LandAgain armed the landing again, so this sent focus in from the top, Player 1
         // lit for two frames, then the second landing took it back to Who can join. The marked row's own request lands it.
         if (windowFocused && landing.pending && !bodyHasFocus[0]) body.requestFocus(FocusDirection.Enter)
@@ -572,7 +572,7 @@ val LocalPopupBack = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> 
 @Composable
 fun PopupBackButton(modifier: Modifier = Modifier) {
     val back = LocalPopupBack.current ?: return
-    // Touch only: without a touchscreen (a TV, a controller-only box) there's nothing to tap, so no back arrow (Joey 2026-11-11).
+    // Touch only: without a touchscreen (a TV, a controller-only box) there's nothing to tap, so no back arrow (2026-11-11).
     val ctx = androidx.compose.ui.platform.LocalContext.current
     if (!androidx.compose.runtime.remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(ctx) }) return
     val c = JoeyTheme.colors

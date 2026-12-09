@@ -2,7 +2,7 @@
 // port 4 for those games and hands its calls to us through joey64_vru_set_callbacks:
 //  - the game sends the words it listens for (ClearVRUWords, then SendVRUWord once per word): we look each up in
 //    kVruWords (sound codes -> English) and keep the list, in the game's order; a Japanese game's words come as
-//    kana and are kept as kana, for the Japanese model (issue #18, Joey 2026-12-06: Japanese model first);
+// kana and are kept as kana, for the Japanese model (issue #18, 2026-12-06: Japanese model first);
 //  - player 1 holding Z is "talking": the game turns the mic on (SetMicState) and we record it (AAudio, 16 kHz mono);
 //  - when the player lets go the game asks for the result (ReadVRUResults): the recording is matched against the
 //    word list and up to five matches go back as word numbers, as RMG's input plugin does (Source/RMG-Input/VRU.cpp,

@@ -3,7 +3,7 @@ package com.joeysretro.joey64.launcher.boxart
 import android.content.Context
 
 /**
- * Per-game box-art fixes and known games (Joey 2026-11-07): `assets/boxart/fixes.tsv`, one line per
+ * Per-game box-art fixes and known games (2026-11-07): `assets/boxart/fixes.tsv`, one line per
  * ROM MD5 with the ScreenScraper game whose cover it gets, or "none", and optionally the cover's
  * region. Checked before any lookup, so a listed game gets the same cover on every device; with a
  * region its cover is fetched straight away, with no lookup (about 1.3 s a game instead of 3-6).

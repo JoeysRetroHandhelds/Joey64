@@ -10,7 +10,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** Each game's own recovery state (Joey 2026-11-12, F3), and the move of the old single one into its game's folder. */
+/** Each game's own recovery state (2026-11-12, F3), and the move of the old single one into its game's folder. */
 class RecoveryTest {
     @get:Rule val tmp = TemporaryFolder()
 

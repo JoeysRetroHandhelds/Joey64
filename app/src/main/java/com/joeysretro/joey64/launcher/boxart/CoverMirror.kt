@@ -10,7 +10,7 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Covers kept in the data folder too (Joey 2026-12-07, a reinstall onto the same Joey64 folder downloaded every cover
+ * Covers kept in the data folder too (2026-12-07, a reinstall onto the same Joey64 folder downloaded every cover
  * again: "Yes, keep it there"). Joey64 still shows them from `files/boxart/` (fast, plain files); a picked data folder
  * holds a copy, `boxart/<md5>.jpg` for downloaded covers and `boxart/custom/<md5>.jpg` for pictures the user chose, so
  * a new install, or another device on the same folder, takes them from there instead of ScreenScraper. Nothing to do

@@ -5,7 +5,7 @@ import android.os.PowerManager
 import android.provider.Settings
 
 /**
- * The device's own speed modes when a game starts, for reports and the session log (Joey 2026-11-18: a player's Smash
+ * The device's own speed modes when a game starts, for reports and the session log (2026-11-18: a player's Smash
  * ran below full speed at 2x with run-ahead and the report couldn't say whether the device was in its performance
  * mode). Handheld makers keep them in Settings.System under their own names: AYN and Retroid `performance_mode` and
  * `fan_mode`, AYANEO / KONKR `open_performance_mode`, Anbernic `cpu_mode`; any other name like them is read too, so a

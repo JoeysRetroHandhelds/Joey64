@@ -28,7 +28,7 @@ import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
- * Hey You, Pikachu!'s speech model (approved vrudl mockup 2026-12-01, Joey: "Approve as drawn"), over the library and
+ * Hey You, Pikachu!'s speech model (approved vrudl mockup 2026-12-01), over the library and
  * Search like the BIOS and cartridge cards: 1 "Talk to Pikachu" (Download and play · 40 MB, Play without voice; B back to
  * the library), 2 the download (a bar, "18 of 40 MB", Cancel or B; what came is kept), 5 "Couldn't download the speech
  * model" (Try again carries on, Play without voice). Card 3 is Android's own microphone question, card 4 the in-game
@@ -67,7 +67,7 @@ internal fun NeedsVoicePopup(model: LibraryModel, start: (Intent) -> Unit) {
                 Phase.Ask -> {
                     // The game's name: "Hey You, Pikachu!" (a title, as the box has it) or the library's.
                     PopupTitle(title, stringResource(R.string.voice_ask_text, if (pikachu) "Hey You, Pikachu!" else ask.game.title, stringResource(m.withArticle), m.mb))
-                    // Audit 0.2.12 app 4 (Joey 2026-12-01: "Drop the sentence"): no "remove it in the game's options ›
+                    // Audit 0.2.12 app 4 (2026-12-01): no "remove it in the game's options ›
                     // Speech model" line (the row is built since 2026-12-06, spoff mockup; the card wasn't redrawn).
                     JoeyOption(stringResource(R.string.voice_download_and_play, m.mb), modifier = Modifier.initialFocus()) { model.voiceDownload(start) }
                     JoeyOption(stringResource(R.string.voice_play_without)) { model.voiceSkipped(start) }

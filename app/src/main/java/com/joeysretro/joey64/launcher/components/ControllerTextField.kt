@@ -74,7 +74,7 @@ fun ControllerTextField(
     /** GameShark codes (Add code): monospace, capitals, several lines; Enter starts a new line and B stops typing. */
     code: Boolean = false,
     /**
-     * A password field's eye (issue #16, approved showpw mockup A, Joey 2026-12-06): drawn at the field's end, a tap
+     * A password field's eye (issue #16, approved showpw mockup A, 2026-12-06): drawn at the field's end, a tap
      * shows or hides the password ([showPassword] is the caller's, so its Y press can do the same).
      */
     onToggleShow: (() -> Unit)? = null,
@@ -207,7 +207,7 @@ fun ControllerTextField(
                     .focusRequester(fieldFocus)
                     // Still focusable while it has focus after typing stops, until the box below takes it: dropped at
                     // once, Android moved focus to the next item first (Search settings: B lit the first result, then
-                    // the box; Joey 2026-12-06, Thor).
+                    // the box; 2026-12-06, Thor).
                     .onFocusChanged { fieldHasFocus = it.hasFocus }
                     .focusProperties { canFocus = typing || (fieldHasFocus && !letGo) },
             )

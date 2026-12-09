@@ -38,7 +38,7 @@ class GameCropTest {
         assertEquals(8, GameCrop.of("NABJ", unset))
         assertEquals(8, GameCrop.of("NHOE", unset)) // NHL Blades of Steel '99 (USA) and NHL Pro 99 (Europe) share NHO
         assertEquals(4, GameCrop.of("NHOP", unset))
-        assertEquals("Super Mario 64 (USA): Thin, like Shindou (Joey 2026-11-28)", 4, GameCrop.of("NSME", unset))
+        assertEquals("Super Mario 64 (USA): Thin, like Shindou (2026-11-28)", 4, GameCrop.of("NSME", unset))
         assertEquals(16, GameCrop.of(GameCrop.keyOf("NSME", "a74738d03aca4e51690408d203e86d49"), unset))
         assertEquals(4, GameCrop.of("NSMJ", unset)) // Super Mario 64 (Japan) (Shindou Edition): Thin
     }
@@ -48,16 +48,16 @@ class GameCropTest {
         assertEquals(12, GameCrop.of("NMXE", unset)) // Excitebike 64 (USA), like its LodgeNet copy
         assertEquals(16, GameCrop.of("NPWP", unset)) // Pilotwings 64 (Europe): PAL bars over the NPW Thin
         assertEquals(4, GameCrop.of("NPWE", unset))
-        assertEquals(12, GameCrop.of("NB9P", unset)) // NBA Jam 99 (Europe): the copy Joey measured keeps Wide
+        assertEquals(12, GameCrop.of("NB9P", unset)) // NBA Jam 99 (Europe): the copy measured in play keeps Wide
         assertEquals(4, GameCrop.of(GameCrop.keyOf("NMGE", "40246128052b0aa0fffc7a06a72930f2"), unset)) // F1 Racing Championship (USA) (Beta)
         assertNull("Monaco Grand Prix (USA) shares NMGE and has no border", GameCrop.lines("NMGE", unset))
         val dkrRev1 = GameCrop.keyOf("NDYP", "6b2bafe540e0af052a78e85b992be999")
-        assertNull("Diddy Kong Racing (Europe) (Rev 1) has no border (Joey 2026-11-28)", GameCrop.lines(dkrRev1, unset))
+        assertNull("Diddy Kong Racing (Europe) (Rev 1) has no border (2026-11-28)", GameCrop.lines(dkrRev1, unset))
         assertEquals(0, GameCrop.of(dkrRev1, unset))
         assertEquals("Off", GameCrop.label(com.joeysretro.joey64.TestWords, dkrRev1, unset))
         assertEquals(12, GameCrop.of(dkrRev1, VideoSettings.resolve(mapOf(VideoKey.Crop to "12"), null)))
         assertEquals(8, GameCrop.of(GameCrop.keyOf("NDYP", "0f0b7b78b345fbf2581d834cb4a81245"), unset)) // the original keeps Normal
-        // Joey 2026-11-28 "Yes, no crop": copies with no border that share a cropped code
+        // 2026-11-28: copies with no border that share a cropped code
         assertNull("Mario Tennis (Europe) (Wii Virtual Console) has no border", GameCrop.lines(GameCrop.keyOf("NM8P", "d40fb0e87996af902eff9c194027fc3b"), unset))
         assertEquals(8, GameCrop.of("NM8P", unset)) // its code's other copies keep Normal 8
         assertNull("NFL Quarterback Club 98 (USA) has no border", GameCrop.lines(GameCrop.keyOf("NQ8E", "709f966c30ce6df1833e95740a5a2ab2"), unset))
@@ -144,7 +144,7 @@ class GameCropTest {
     }
 
     @Test fun virtualChess64HasNoDefault() {
-        // Joey 2026-11-29 "Yes, no crop": no real border (the title fills the frame), Thin only trimmed the title.
+        // 2026-11-29: no real border (the title fills the frame), Thin only trimmed the title.
         for (code in listOf("NVCE", "NVCP", "NVCG")) {
             assertNull(code, GameCrop.lines(code, unset)); assertNull(code, GameCrop.edges(code, unset))
         }

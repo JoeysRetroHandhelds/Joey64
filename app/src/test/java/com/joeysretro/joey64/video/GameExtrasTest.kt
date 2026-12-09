@@ -97,7 +97,7 @@ class GameExtrasTest {
         assertEquals(21 to 9, VideoApply.aspect(VideoSettings(emptyMap()), on.shape))
         val off = ExtrasOn.of(x, VideoSettings.DEFAULTS, hardcore = false)
         assertTrue(off.codeLines.isEmpty()); assertNull(off.shape); assertFalse(off.fps)
-        // Hardcore (Joey 2026-11-16, option A): the widescreen code stays, 60 fps goes.
+        // Hardcore (2026-11-16, option A): the widescreen code stays, 60 fps goes.
         val hc = ExtrasOn.of(x, VideoSettings(mapOf(VideoKey.Widescreen to "21:9 Widescreen", VideoKey.Fps to GameExtras.ALL)), hardcore = true)
         assertEquals(1, hc.codeLines.size); assertEquals(hc.widescreenLine, hc.codeLines[0]); assertEquals(21 to 9, hc.shape); assertFalse(hc.fps)
     }

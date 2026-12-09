@@ -6,7 +6,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Games the library started that didn't start (Joey 2026-11-30, "yes", after a player said 3 of 80 games worked on their
+ * Games the library started that didn't start (2026-11-30, after a player said 3 of 80 games worked on their
  * Retroid Pocket 5 and no report could show it: a session only begins once the core has loaded the game). The game's ID,
  * why it didn't start ([com.joeysretro.joey64.launcher.GameStartFailed.Why]), the file's format and the process, whose log
  * excerpt [ReportSender] adds when it sends. No file names. Waits in files/reports/startfails/<time>-<pid>.json and rides

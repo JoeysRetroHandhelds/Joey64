@@ -55,7 +55,7 @@ class PanelChoice(val label: String, val detail: String? = null, val on: Boolean
                   val lock: Boolean = false)
 
 /**
- * What the panel shows for the focused row (approved list + panel, Joey 2026-11-11, scratchpad setlist_mock.png): its
+ * What the panel shows for the focused row (approved list + panel, 2026-11-11, scratchpad setlist_mock.png): its
  * name, its help, and either its [choices] (a row with a short list: A or ▶ goes into them, mockup screen 4) or the
  * [lines] set inside it (a row that opens a page of its own: Colour's four values, screen 5; A opens it as before).
  */
@@ -81,7 +81,7 @@ class PanelInfo(val title: String, val help: String, val choices: List<PanelChoi
 /** The page's panel: [enter] moves focus into the focused row's choices (A on such a row, or ▶). */
 @Stable
 /**
- * True on pages whose tabs take L2 / R2 (Settings, Controls, Game settings; Joey 2026-11-13: "L2 / R2 move between
+ * True on pages whose tabs take L2 / R2 (Settings, Controls, Game settings; 2026-11-13: "L2 / R2 move between
  * tabs"): their lists then leave L2 / R2 to the tabs instead of paging (A5's paging stays on other lists).
  */
 val LocalTabsTakePageKeys = androidx.compose.runtime.staticCompositionLocalOf { false }
@@ -120,7 +120,7 @@ class ListPanelState {
     /** Into the panel's choices; false on a narrow screen (no panel there: the row opens its popup) or with no choices. */
     fun enter(): Boolean {
         if (wide && info?.pickable == true) { inside = true; landing.arm(); return true }
-        // Short screens (TV audit 2026-11-29, Joey: "Fix the short screen cutoffs"): a panel with lines or a list
+        // Short screens (TV audit 2026-11-29): a panel with lines or a list
         // under its help and no choices is read by going in and scrolling it with Up / Down.
         if (canRead) { inside = true; return true }  // the panel takes focus once it's focusable (Panel's effect)
         return false
@@ -137,7 +137,7 @@ class ListPanelState {
 fun rememberListPanel() = remember { ListPanelState() }
 
 /**
- * Help that the panel shows instead of the focused row's while focus is above the list (Joey 2026-11-12, F5): the tab
+ * Help that the panel shows instead of the focused row's while focus is above the list (2026-11-12, F5): the tab
  * in use while the tab row has focus, the focused place while the top bar has it. Null: the row's own help.
  */
 val LocalPanelHelp = androidx.compose.runtime.compositionLocalOf<PanelInfo?> { null }
@@ -250,7 +250,7 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
             }
             .focusRequester(state.list).focusRestorer().focusGroup()
             .verticalScroll(listScroll)) { androidx.compose.runtime.CompositionLocalProvider(LocalListPanel provides state) { list() } }
-        // Its top lines up with the list's first section label, a gap under a chip row above (Joey 2026-11-26: on Controls
+        // Its top lines up with the list's first section label, a gap under a chip row above (2026-11-26: on Controls
         // the panel ran up into the Auto map / Touch controls chips).
         Panel(state, shownInfo, Modifier.weight(0.44f).fillMaxHeight().padding(top = 8.dp, bottom = 6.dp))
     }

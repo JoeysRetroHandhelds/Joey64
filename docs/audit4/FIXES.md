@@ -1,4 +1,4 @@
-# Code audit 4: fixes (Joey 2026-11-12: "Fix the suggested set")
+# Code audit 4: fixes (2026-11-12)
 
 App side (this branch). Host side: audit4/host (H1, M1), merged after.
 
@@ -16,7 +16,7 @@ App side (this branch). Host side: audit4/host (H1, M1), merged after.
 | A-M2 | A full disk at start: an exit file that can't be written is logged, LAST_EXIT still saved | by reading |
 | E2-M1 | In a netplay room no "Restart to use the new settings?"; the rows apply at the next start | by reading |
 | host H1 | A netplay joiner never writes its save RAM during a room (the core fills it with player 1's save) (a5c515b) | peer: Odin 2 Portal hosting, Odin 3 Portal joining, MK64: the joiner's .srm unchanged through play and the pause write |
-| host M1 | POST /v1/state unpacks the first RZIP chunk and takes only a RASTATE/M64+SAVE state of that md5, else 400 "not a state of this game" (5c7bdea) | 52/52 server tests; deployed with Joey's go (e288ceef): junk and another game's state 400, the real ring state 204 |
+| host M1 | POST /v1/state unpacks the first RZIP chunk and takes only a RASTATE/M64+SAVE state of that md5, else 400 "not a state of this game" (5c7bdea) | 52/52 server tests; deployed (e288ceef): junk and another game's state 400, the real ring state 204 |
 
 After tester build 0.2.0.1 (2026-11-12 night, launcher/phase0 3fd43cd, e7fa853, bdd5c8d; local):
 

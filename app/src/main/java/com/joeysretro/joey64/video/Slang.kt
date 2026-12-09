@@ -128,7 +128,7 @@ object Slang {
     /**
      * Whether a preset's first pass takes its size from the picture it is given (scale_type0 or scale_type_x0 "source",
      * or no scale at all, as CRT and scaler presets are written): such a preset is given the game at native 1x, not
-     * upscaled (Joey 2026-12-06, "Native when preset asks"; shader audit (1): at 4x a CRT drew 960 scanlines and turned
+     * upscaled (2026-12-06; shader audit (1): at 4x a CRT drew 960 scanlines and turned
      * interlaced, scalers did nothing, and source-scaled chains grew to 16384^2). Viewport or absolute: as it is.
      * No scale counts as source only when the preset has more than one pass: the last pass with no scale draws at the
      * screen's size in RetroArch and librashader, so a one-pass colour, LUT or sharpen preset keeps the upscale

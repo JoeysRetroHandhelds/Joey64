@@ -1,4 +1,4 @@
-// POST /v1/log?id=<logId>: a session's whole log (Joey 2026-11-24: reports should carry everything the log does; the
+// POST /v1/log?id=<logId>: a session's whole log (2026-11-24: reports should carry everything the log does; the
 // excerpt in the session row starts mid-game, so the device, firmware, display and options lines were never there).
 // The app sends a session event with logId (validate.js), and once the report is taken posts that session's process
 // log, cleaned on the device as the excerpt is (paths, player names, public addresses out) and gzipped. It goes to the

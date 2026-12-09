@@ -1,7 +1,7 @@
 package com.joeysretro.joey64.netplay
 
 /**
- * A Play together room code (Joey 2026-11-10: eight characters in two groups of four, "K7Q4 MD2X", with a check so a
+ * A Play together room code (2026-11-10: eight characters in two groups of four, "K7Q4 MD2X", with a check so a
  * typo says so at once): the host's IPv4 address and which of the room ports 45000-45007 it uses, in seven characters
  * of five bits each, then a check character. The characters leave out O, 0, I and 1 (the approved keyboard).
  * No Joey64 server is involved: the code is the address.

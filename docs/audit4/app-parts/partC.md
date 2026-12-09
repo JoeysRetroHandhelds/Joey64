@@ -37,7 +37,7 @@ No High findings.
 - What happens: `resultOf` maps 410 (and 404 "not wanted") to `Drop(done = true)`, and `maybeSend` then calls
   `StateRequests.done`, which adds the md5 to the `sent` set, which `decide` and `ringFor` treat as final. Nothing
   ever takes an md5 out of `sent`. The server's count goes down when states are deleted from D1/R2 (state.js counts
-  rows: `SELECT count(*) AS n FROM states WHERE md5 = ?`) or when Joey raises the game's `enough` in wanted.json; a
+  rows: `SELECT count(*) AS n FROM states WHERE md5 = ?`) or when the game's `enough` in wanted.json; a
   404 "not wanted" happens when the game is off the server's list (10-minute cache) while the client's copy (up to 7
   days old) still has it, so a game taken off and put back is never asked about again either.
   Note from the client side: `done()` changes nothing in practice, because `answer(Yes)` already added the md5 to

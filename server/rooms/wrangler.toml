@@ -10,7 +10,7 @@ account_id = "f59e0cc0aa0d2f4f5c99f0659d1fb57e"
 workers_dev = true
 preview_urls = false
 
-# The rooms database (created 2026-11-10 in the Joey64 account, Joey's go).
+# The rooms database (created 2026-11-10 in the Joey64 account).
 [[d1_databases]]
 binding = "DB"
 database_name = "joey64-rooms"

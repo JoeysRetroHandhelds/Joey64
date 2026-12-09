@@ -56,8 +56,8 @@ enum : uint8_t { TCP_SEND_SAVE = 1, TCP_RECEIVE_SAVE = 2, TCP_SEND_SETTINGS = 3,
                  // Joey64's own (2026-11-10): [0x40, ROM MD5 as 32 hex characters], answered 2 = the host's ROM,
                  // 1 = another one, 0 = no host ROM within 30 s. The host's is the one from this device (127.0.0.1).
                  TCP_JOEY_ROM_CHECK = 0x40,
-                 // Automatic rollback (2026-11-24, Joey: "No setting. The room uses rollback when every device can
-                 // afford it, else today's shared delay"). This room answers a registration with 3 for ok (older cores
+                 // Automatic rollback (2026-11-24).
+                 // This room answers a registration with 3 for ok (older cores
                  // take any non-zero as ok); a core that sees 3 sends [0x41, the most inputs it can guess ahead, 0 =
                  // none] and, after the registration, [0x42], answered with the room's window: the smallest of every
                  // player's, or 0 = the shared delay when any player said 0 or is a core that never says (its
@@ -110,7 +110,7 @@ struct Client {
 struct Peer { sockaddr_storage addr; socklen_t len; uint32_t asked[4] = {}; bool hasAsked[4] = {}; };
 
 std::atomic<bool> g_running{false};
-// The host is closing the room (Joey 2026-11-12: say "the host closed the room"): the room marks the host's own player as
+// The host is closing the room (2026-11-12: say "the host closed the room"): the room marks the host's own player as
 // left, so the others' cores log "player N has disconnected" before the room goes and their connection is lost.
 std::atomic<bool> g_closing{false};
 std::mutex g_life; // start() and stop(), from the main thread and the emulation thread (code audit 3, p5 L3)
@@ -294,7 +294,7 @@ struct Room {
         size_t n = lateMs.size();
         if (n < 40) { lateMs.clear(); calmSince = now; return; } // too few to say
         size_t waited = 0; for (float v : lateMs) waited += v > 0;
-        // Step down by the 95th percentile (Joey 2026-11-16 "p95 rule": a 1%-late rule tried 2026-11-15 gave 4.07 frames
+        // Step down by the 95th percentile (2026-11-16: a 1%-late rule tried 2026-11-15 gave 4.07 frames
         // mean delay with 17 changes against this rule's 4.31 with 11, sim A/B ab5b on the Portals).
         std::nth_element(lateMs.begin(), lateMs.begin() + n * 95 / 100, lateMs.end());
         float p95 = lateMs[n * 95 / 100];

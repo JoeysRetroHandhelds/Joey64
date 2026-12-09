@@ -135,7 +135,7 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
     // L1 / R1's jump: the row takes focus itself once the list has composed it (FocusLanding, no frame wait).
     val jumpLanding = remember { com.joeysretro.joey64.launcher.components.FocusLanding(armed = false) }
     var jumpTo by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
-    // Opens in the folder of the preset in use, else of the last one picked (Joey 2026-12-05, a player's "Remember
+    // Opens in the folder of the preset in use, else of the last one picked (2026-12-05, a player's "Remember
     // Last Used Shader Directory": "Always open"), on its row there rather than its Recent copy at the top, so the
     // other presets of that folder are a press away; Recent stays above.
     fun rowOf(v: String?, inRecent: Boolean) =

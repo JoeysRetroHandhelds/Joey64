@@ -10,9 +10,9 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Settings › Emulation (approved mockup, 2026-11-08: scratchpad build_emu.py, with Joey's answers:
+ * Settings › Emulation (approved mockup, 2026-11-08: scratchpad build_emu.py, with these answers:
  * Thermal fallback moves here from Video, Overclock is Auto / Normal / 2x / 4x, the Expansion Pak
- * greys out for games that need it; Performance mode measured and dropped, Joey 2026-11-08). Like Video: every
+ * greys out for games that need it; Performance mode measured and dropped, 2026-11-08). Like Video: every
  * setting is a key with a string value; a game stores only the keys changed for it (the yellow
  * dot), and Y removes one. The Expansion Pak is set for one game only.
  */
@@ -22,13 +22,13 @@ enum class EmuKey(val key: String, val default: String) {
     ExpansionPak("expansion_pak", "on"),
     Thermal("thermal", "off"),
     /**
-     * Run-ahead (approved runahead mockup 2026-11-17, Joey: "an option never default", "Emulation › Advanced",
+     * Run-ahead (approved runahead mockup 2026-11-17, 
      * Hardcore "Allowed", the device note "Yes, show it"): Off, or 1-4 frames, the host's N64_RUNAHEAD. Off by
      * default on every device; nothing turns it on but the user. The host leaves it off in a netplay room.
      */
     RunAhead("run_ahead", "off"),
     /**
-     * Frame skip (approved frameskip mockup 2026-11-22, joey64-notes docs/img/frameskip.png; Joey: all three choices,
+     * Frame skip (approved frameskip mockup 2026-11-22, joey64-notes docs/img/frameskip.png; all three choices,
      * allowed in Hardcore, the run-ahead box shown): Off, When behind (the host's N64_FRAMESKIP=2: a frame is left
      * undrawn only while the audio runs low, never two in a row) or Every other frame (N64_FRAMESKIP=1). Off by default
      * on every device; parallel-RDP only; the host leaves it off in a netplay room.
@@ -134,7 +134,7 @@ object ExpansionPak {
  */
 object EmuAuto {
     val INTERPRETER_GAMES = emptySet<String>()
-    val SMOOTHER_GAMES = emptySet<String>() // every game at its original rate since 2026-11-14 (Joey); Overclock is the setting
+    val SMOOTHER_GAMES = emptySet<String>() // every game at its original rate since 2026-11-14; Overclock is the setting
 
     fun cpuCore(gameCode: String?): String = if (gameCode?.take(3) in INTERPRETER_GAMES) "interpreter" else "recompiler"
 
@@ -153,7 +153,7 @@ data class EmuApply(val coreOptions: Map<String, String>, val env: Map<String, S
 
     companion object {
         /**
-         * RetroAchievements Hardcore runs every game at Normal speed (Joey 2026-11-16; approved mockup
+         * RetroAchievements Hardcore runs every game at Normal speed (2026-11-16; approved mockup
          * hardcore-overclock A and A, 2026-11-17): an Overclock of 2x or 4x is set aside for the play. Auto and
          * Normal already are the real N64's speed.
          */
@@ -180,9 +180,9 @@ data class EmuApply(val coreOptions: Map<String, String>, val env: Map<String, S
             if (e[EmuKey.ExpansionPak] == "off" && !needsPak) opts["mupen64plus-ForceDisableExtraMem"] = "True"
             val env = LinkedHashMap<String, String>()
             if (e[EmuKey.Thermal] == "on") env["N64_THERMAL_GOV"] = "1"
-            // Run-ahead: allowed in Hardcore (Joey 2026-11-17); the host turns it off in a netplay room.
+            // Run-ahead: allowed in Hardcore (2026-11-17); the host turns it off in a netplay room.
             e[EmuKey.RunAhead].toIntOrNull()?.takeIf { it in 1..4 }?.let { env["N64_RUNAHEAD"] = "$it" }
-            // Frame skip: allowed in Hardcore (it only leaves pictures undrawn; Joey 2026-11-22); off in a netplay room (the host).
+            // Frame skip: allowed in Hardcore (it only leaves pictures undrawn; 2026-11-22); off in a netplay room (the host).
             when (e[EmuKey.FrameSkip]) {
                 "behind" -> env["N64_FRAMESKIP"] = "2"
                 "every_other" -> env["N64_FRAMESKIP"] = "1"

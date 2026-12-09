@@ -12,7 +12,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Joey64's own covers (Joey 2026-11-07, "we are going to fill the gaps ourselves"): pictures for games
+ * Joey64's own covers (2026-11-07): pictures for games
  * ScreenScraper has none for, kept in the joey64-data repo's `boxart/` folder and read from its `release`
  * branch like the cheat lists. `boxart/index.tsv` lists them: the ROM's MD5, the picture's own MD5 (a
  * changed picture is fetched again) and the game; the picture is `boxart/<rom md5>.png`. The index is

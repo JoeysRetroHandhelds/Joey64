@@ -36,7 +36,7 @@ object TexConvert {
         val store = TexPackStore(context)
         val index = store.index() ?: return emptyList()
         index.forEach { store.endCrashedRepack(it) }
-        // Made ones still in conv/ move to the picked data folder's textures/ (Joey 2026-12-07).
+        // Made ones still in conv/ move to the picked data folder's textures/ (2026-12-07).
         val todo = index.filter { it.converts && ((!store.isConverted(it) && !store.isCopied(it)) || store.needsRepack(it) || store.needsKeep(it)) }
         if (todo.isEmpty()) return emptyList()
         val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(context)

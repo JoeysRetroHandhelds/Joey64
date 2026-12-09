@@ -57,7 +57,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Settings › Video › Texture packs (approved mockup 2026-11-15, scratchpad build_texpacks3.py, "Approve as drawn"; the data
- * side is video/TexturePacks.kt). All games (queue 5ad, mockup teximport5ad, Joey 2026-11-28 "Approve as drawn", the
+ * side is video/TexturePacks.kt). All games (queue 5ad, mockup teximport5ad, 2026-11-28, the
  * Add rows above the list): On / Off, Add packs from a folder, Add a pack file, YOUR PACKS; card 2 before adding, card 3
  * on a pack, card 4 when the room isn't there. One game: Auto (the pack found for it), each of its packs when it has more than one, None, with the two
  * pictures taken in play and the pack's file, the name it's made for and its folder (screen 3).
@@ -247,7 +247,7 @@ private fun gb(words: Words, bytes: Long): String = if (bytes >= 1L shl 30) word
     else words.get(R.string.texpack_mb, bytes shr 20)
 
 /**
- * The All games panel (queue 5ad, mockup teximport5ad screen 1, the Add rows above the list, Joey 2026-11-28): On / Off,
+ * The All games panel (queue 5ad, mockup teximport5ad screen 1, the Add rows above the list, 2026-11-28): On / Off,
  * Add packs from a folder, Add a pack file, then YOUR PACKS with the total and each pack: its game, and its size or how far
  * it is. A on a pack opens card 3.
  */
@@ -462,7 +462,7 @@ fun TexInfoPopup(info: PanelInfo, onDismiss: () -> Unit) {
 }
 
 /**
- * Global's Texture packs as a popup (Joey 2026-11-29: "it's too long for the side"; approved mockup joey64-notes
+ * Global's Texture packs as a popup (2026-11-29; approved mockup joey64-notes
  * docs/img/texpopup.png, "Approve as drawn"): the Shader popup's frame, [info] from [texAllPanel]. Left: On, Off, a divider,
  * Add packs from a folder, Add a pack file; right: YOUR PACKS · total and each pack (A opens card 3); the panel's help
  * under both, after the choice in use. Focus lands on [info]'s landAt (the row a card was opened from), else the ticked choice.

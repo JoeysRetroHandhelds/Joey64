@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.io.File
 
-/** Failed starts for reports (Joey 2026-11-30): what's sent, as the server takes it (validate.js "startfail"). */
+/** Failed starts for reports (2026-11-30): what's sent, as the server takes it (validate.js "startfail"). */
 class StartFailRecordsTest {
     private val md5 = "0123456789ABCDEF0123456789ABCDEF"
 

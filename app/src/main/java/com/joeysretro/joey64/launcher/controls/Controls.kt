@@ -16,7 +16,7 @@ import android.view.KeyEvent
  *    Compose doesn't recognise, so [Controls.translate] turns them into the ones it does.
  *  - **Everything else is a [Control]**, delivered by [ControlBus] to one owner.
  *
- * No hold-A: one button, one job. Options is Start (Joey, 2026-11-05), and by touch a long-press.
+ * No hold-A: one button, one job. Options is Start (2026-11-05), and by touch a long-press.
  */
 enum class Control {
     /** Start (or a remote's Menu): the focused item's options popup. */
@@ -100,7 +100,7 @@ object ControlBus {
     fun pop(handler: (Control) -> Boolean) { handlers.remove(handler) }
 
     /**
-     * The top bar's L1 / R1 (Joey 2026-11-11: they always move along the bar on every page under it). Offered first,
+     * The top bar's L1 / R1 (2026-11-11: they always move along the bar on every page under it). Offered first,
      * before the page in charge; it returns false when it doesn't take the press (no bar, setup pages).
      */
     var bar: ((Control) -> Boolean)? = null

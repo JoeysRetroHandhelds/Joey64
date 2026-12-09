@@ -78,7 +78,7 @@ std::vector<std::pair<std::string, float>> currentParams() {
  * preset_set_param only changes a setting the .slangp itself lists (its parameters line) and skips the rest without an
  * error, and most settings come from the shaders' own #pragma parameter lines: so every chain made also gets [params]
  * set on the chain itself (setChainParams). Without that a changed setting showed in Adjust but not at game start
- * (Joey, 2026-12-05).
+ * (2026-12-05).
  */
 bool loadPreset(const std::string& path, const std::vector<std::pair<std::string, float>>& params,
                 libra_shader_preset_t* out, std::string& err) {

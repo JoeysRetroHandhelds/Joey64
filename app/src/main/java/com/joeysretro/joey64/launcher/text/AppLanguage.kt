@@ -19,7 +19,7 @@ import java.util.Locale
  * A translation says it is one with `<bool name="lang_translated">true</bool>` in its values-xx folder (res/values/lang.xml
  * has false). The debug pseudo-locales (en-XA, ar-XB) are left alone: they're for checking layouts.
  *
- * Settings › Appearance › Language (approved langrow mockup 2026-12-07, Joey: "Yes, build it"): Match system ("") or a
+ * Settings › Appearance › Language (approved langrow mockup 2026-12-07): Match system ("") or a
  * language tag, English or one of [available]. Android 13 and newer keep it as the app's own language
  * (LocaleManager, the same setting as Android's Settings › Apps › Joey64 › Language, so either place changes both);
  * older ones keep it in the `language` prefs and every screen's context gets it here ([apply], [wrap], [resources]).

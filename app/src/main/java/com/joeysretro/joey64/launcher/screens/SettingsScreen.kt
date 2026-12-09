@@ -83,7 +83,7 @@ import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 
 /** The Settings tabs built so far, in the approved order (General, Audio and Library come with their pages). */
-enum class SettingsTab(@StringRes val label: Int, /** The panel's help while the tab row has focus (Joey 2026-11-12, F5). */ @StringRes val help: Int) {
+enum class SettingsTab(@StringRes val label: Int, /** The panel's help while the tab row has focus (2026-11-12, F5). */ @StringRes val help: Int) {
     Appearance(R.string.settings_tab_appearance, R.string.settings_tab_appearance_help),
     Video(R.string.settings_tab_video, R.string.settings_tab_video_help),
     Emulation(R.string.settings_tab_emulation, R.string.settings_tab_emulation_help),
@@ -97,7 +97,7 @@ enum class SettingsTab(@StringRes val label: Int, /** The panel's help while the
 
 /** The tab row's line after a tab's help, as Controls' tab row says it. */
 internal val TAB_ROW_HELP = R.string.settings_tab_row_help
-/** The All games chip's help in the panel (Joey 2026-11-12). */
+/** The All games chip's help in the panel (2026-11-12). */
 internal val CHIP_HELP = R.string.settings_chip_help
 
 /**
@@ -113,7 +113,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                    /** A row to land on and light, as a search result does: Controls' Search settings (queue 39). */
                    startSeek: String? = null, onClose: () -> Unit) {
     var tab by remember { mutableStateOf(startTab) }
-    // Settings search (approved setsearch mockup 2026-12-06; Joey: "Y is Search everywhere"): Y opens it on every tab,
+    // Settings search (approved setsearch mockup 2026-12-06): Y opens it on every tab,
     // and the tabs' Reset to default / Use global moved to X. A result opens its tab with focus on the row ([seek]);
     // B there goes back to the tab searched from ([cameFrom]), as the mockup's last screen says.
     var searching by remember { mutableStateOf(false) }
@@ -180,7 +180,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
             when (ctl) {
                 // Armed here, at the press: by the time LaunchedEffect(tab) runs, the old page's focused row is gone
                 // and focus may have fallen onto the tab row, which skipped the landing (outline left on the tabs).
-                // L2 / R2 too (Joey 2026-11-13): in the launcher L1 / R1 move along the top bar, so they are the tabs' keys.
+                // L2 / R2 too (2026-11-13): in the launcher L1 / R1 move along the top bar, so they are the tabs' keys.
                 Control.TabPrev, Control.PagePrev -> { if (!onTabs) landing?.arm(); cameFrom = null; tab = tabs[(tab.ordinal + tabs.size - 1) % tabs.size]; true }
                 Control.TabNext, Control.PageNext -> { if (!onTabs) landing?.arm(); cameFrom = null; tab = tabs[(tab.ordinal + 1) % tabs.size]; true }
                 Control.Options -> { if (tab in RESETTABLE && !(tab == SettingsTab.Saves && savesBusy)) resetAsk = true; true }
@@ -194,7 +194,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
         ControlBus.push(handler)
         onDispose { ControlBus.pop(handler) }
     }
-    // The tab row first under the bar: 2 dp + the row's own 6 (room for the focus outline), 8 dp in all (Joey 2026-11-12,
+    // The tab row first under the bar: 2 dp + the row's own 6 (room for the focus outline), 8 dp in all (2026-11-12,
     // "Yes trim"; it was 20). With the All games chip first (Video, Emulation, Audio) the chip keeps the pages' 14.
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = if (perGame) 14.dp else 2.dp, bottom = 8.dp)) {
         // No title under the top bar; the game chip is the first thing on the page (approved top bar, 2026-11-11).
@@ -208,7 +208,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
             entry = tabsEntry) { cameFrom = null; tab = SettingsTab.entries[it] }
         val tabHelp = if (onTabs) SettingsTab.entries[focusedTab].let { com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(it.label),
                 stringResource(R.string.settings_help_and_tab_row, stringResource(it.help), stringResource(TAB_ROW_HELP))) }
-            // The All games chip's own help (Joey 2026-11-12); it showed the first row's.
+            // The All games chip's own help (2026-11-12); it showed the first row's.
             else if (onChip && target == null) com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(R.string.settings_global), stringResource(CHIP_HELP))
             else com.joeysretro.joey64.launcher.components.LocalPanelHelp.current
         androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalPanelHelp provides tabHelp,
@@ -491,7 +491,7 @@ private fun AboutTab(updates: UpdateModel, onHints: (List<Hint>) -> Unit, modifi
                 clip.setPrimaryClip(ClipData.newPlainText(words.get(R.string.about_device_info_clip), AboutInfo.report(context, info)))
                 copied = true
             }
-            // Share logs (Joey 2026-11-10: in Settings › About): the kept sessions' logs in one zip, through Android's share sheet.
+            // Share logs (2026-11-10: in Settings › About): the kept sessions' logs in one zip, through Android's share sheet.
             JoeyRow(stringResource(R.string.about_row_share_logs), value = pluralStringResource(R.plurals.about_log_sessions, logSessions, logSessions), sideways = true,
                 onFocused = { if (it) focused = "logs" }) { shareLogs(context, scope, words) }
             // Reports (approved reports mockup 2026-11-08, screen 1): at the top of the right column.

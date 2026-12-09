@@ -13,7 +13,7 @@ import java.util.Locale
 import java.util.zip.ZipFile
 import kotlin.random.Random
 
-/** 64DD disk saves in the per-start backups, zipped whole (Joey 2026-11-07: "Zipped whole disk"). */
+/** 64DD disk saves in the per-start backups, zipped whole (2026-11-07). */
 class DiskBackupsTest {
     @get:Rule val tmp = TemporaryFolder()
     private fun at(s: String) = SimpleDateFormat("yyyy-MM-dd HHmm", Locale.US).parse(s)!!.time

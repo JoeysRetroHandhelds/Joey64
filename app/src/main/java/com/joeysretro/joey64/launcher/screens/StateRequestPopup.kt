@@ -107,7 +107,7 @@ internal fun whyLine(words: Words, ask: StateRequests.Ask): String = when {
     // The need line comes from the wanted list as it is (data, in English).
     ask.wanted.kind == StateRequests.Kind.Problem -> words.get(R.string.staterq_why_problem, ask.wanted.need.trimEnd('.'))
     ask.wanted.why.contains("60") -> words.get(R.string.staterq_why_60fps)
-    // Joey 2026-11-12: a compat check (a Starts game not yet seen past its start).
+    // 2026-11-12: a compat check (a Starts game not yet seen past its start).
     ask.wanted.why == "compat" -> words.get(R.string.staterq_why_compat)
     ask.wanted.why.contains("widescreen") -> words.get(R.string.staterq_why_widescreen)
     else -> words.get(R.string.staterq_why_other)

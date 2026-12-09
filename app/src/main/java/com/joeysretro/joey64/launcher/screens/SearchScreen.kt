@@ -88,7 +88,7 @@ fun SearchScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: ()
             ControllerTextField(query, { query = it }, stringResource(R.string.search_field),
                 Modifier.initialFocus(backTo == null)
                     // Down goes to the first result, as Enter does (JoeyOS's rule for a full-width box over a grid):
-                    // left to Android it took the tile nearest the box's middle, the second one (Joey 2026-11-11).
+                    // left to Android it took the tile nearest the box's middle, the second one (2026-11-11).
                     .focusProperties { if (found.isNotEmpty()) down = firstResult }
                     .padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 12.dp),
                 startTyping = backTo == null,

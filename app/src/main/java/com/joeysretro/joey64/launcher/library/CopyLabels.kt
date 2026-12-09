@@ -5,7 +5,7 @@ import com.joeysretro.joey64.launcher.data.LibraryGame
 import com.joeysretro.joey64.launcher.text.Words
 
 /**
- * Copies of a game that look alike in the grid and in Search (approved mockup A, Joey 2026-11-11: "A, as drawn";
+ * Copies of a game that look alike in the grid and in Search (approved mockup A, 2026-11-11;
  * scratchpad regional/build_regional.py). The 1,231-game test on the Odin 3 showed three identical
  * "007 - The World Is Not Enough" tiles: the Short name style cuts "(USA)", "(v2) (Beta)" and "(Rev 1)" off, and their
  * box art is the same. A game whose short name another game on the same screen also has gets a line under its name

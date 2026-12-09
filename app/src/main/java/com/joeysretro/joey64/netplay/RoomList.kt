@@ -18,7 +18,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Netplay's worldwide list of public rooms (Joey 2026-11-10: "public vs private rooms with a lobby browser", kept by
+ * Netplay's worldwide list of public rooms (2026-11-10, kept by
  * our Cloudflare Worker, server/rooms). Only the list: the games still connect device to device with the room code.
  * A public room the router opened tells the list its game, players, host name and code every 30 s and is gone a
  * minute after it stops; a private room is never on it. The Netplay page reads it every 10 s while it's open.

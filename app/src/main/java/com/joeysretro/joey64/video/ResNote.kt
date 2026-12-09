@@ -5,7 +5,7 @@ import com.joeysretro.joey64.R
 import java.io.File
 
 /**
- * The note in Settings › Video › Resolution (approved mockup resnote layout A, Joey 2026-11-16: "A, rule as is"; Joey
+ * The note in Settings › Video › Resolution (approved mockup resnote layout A, 2026-11-16; Joey
  * 2026-11-15: "based on specs", never by model name): one box under the panel's text when this device's memory or GPU
  * makes the higher sizes slow. It never changes the setting; Native stays the default everywhere.
  *
@@ -14,12 +14,12 @@ import java.io.File
  * - A GPU in the lower tier: an Adreno below 730 (the Duo's 722: GoldenEye's mission folder 53.8 fps at 2x) or a
  *   Mali-G31/G51/G52/G57 (the Flip's G52: every bench game below 60 at 2x): [GPU].
  * - Both: the 2 GB text, the stronger one.
- * - A GPU in the middle tier: an Adreno 730-749 (8 Gen 1, 8 Gen 2; Joey 2026-11-17 "If 8 Gen 2 can't run 4x we
+ * - A GPU in the middle tier: an Adreno 730-749 (8 Gen 1, 8 Gen 2; 2026-11-17 "If 8 Gen 2 can't run 4x we
  *   should have the same warning ... 2x+sharp as it looks just as good as 4x"; Thor reports 53-57 4x: Mario Tennis
  *   51.3 fps with 320 slow frames in 72 s, Smash 50.8): [GPU4X], with "Use 2x and the Sharp look" in the box
  *   (approved resnote2 mockup A). The 750 isn't measured, so it has none.
- * - An Adreno 830 (the Odin 3s): 4x holds full speed, 8x doesn't: [GPU8X] (Joey 2026-11-29, the same box).
- * - An Adreno 840 or 850: [GPU8X_HEAVIER] (Joey 2026-11-30 "Yes, 840 and 850", then "Yes, that wording": only one game
+ * - An Adreno 830 (the Odin 3s): 4x holds full speed, 8x doesn't: [GPU8X] (2026-11-29, the same box).
+ * - An Adreno 840 or 850: [GPU8X_HEAVIER] (2026-11-30, then "Yes, that wording": only one game
  *   measured, player report 200, Red Magic NX819J, Adreno 850: GoldenEye at 8x 35-40 fps; 4x not measured on either).
  * - None of these: no note.
  *
@@ -31,7 +31,7 @@ object ResNote {
     val GPU = R.string.resnote_gpu
     val RAM = R.string.resnote_ram
     /**
-     * 4x and 8x greyed on a 2 GB device (Joey 2026-12-06, "Grey 4x+ with a reason"): Pocket Block 4x killed by lmkd 8 s in,
+     * 4x and 8x greyed on a 2 GB device (2026-12-06): Pocket Block 4x killed by lmkd 8 s in,
      * RG353P 4x at 8 fps with 164 MB in swap, both fine at 2x (2026-11-30). A saved 4x or 8x runs at [RAM_TOP]x there.
      */
     val NEEDS_RAM = R.string.resnote_needs_ram
@@ -51,14 +51,14 @@ object ResNote {
 
     fun lowRam(context: Context) = lowRam(totalMem(context))
     val GPU4X = R.string.resnote_gpu4x
-    /** Adreno 830 (Odin 3, Odin 3 Portal; Joey 2026-11-29 "Keep 8x + warning", wording "Yes, that wording"): at 8x 9 of 10
+    /** Adreno 830 (Odin 3, Odin 3 Portal; 2026-11-29, wording "Yes, that wording"): at 8x 9 of 10
      *  test games ran under full speed (Majora's Mask 38.8 fps, Perfect Dark 22.2), 4x holds full speed. */
     val GPU8X = R.string.resnote_gpu8x
-    /** Adreno 840 / 850: less measured than the 830, so the softer text (Joey 2026-11-30). */
+    /** Adreno 840 / 850: less measured than the 830, so the softer text (2026-11-30). */
     val GPU8X_HEAVIER = R.string.resnote_gpu8x_heavier
     val SHARP_LINK = R.string.resnote_sharp_link
     /**
-     * Settings › Emulation › Run-ahead's note (approved runahead mockup screen 2, Joey 2026-11-17 "Yes, show it"): the
+     * Settings › Emulation › Run-ahead's note (approved runahead mockup screen 2, 2026-11-17): the
      * same lower tier as [GPU] and [RAM] (Flip 2 frames 27-34 fps uncapped, Duo 4 frames 54-65); not the middle tier.
      */
     val RUN_AHEAD = R.string.resnote_run_ahead

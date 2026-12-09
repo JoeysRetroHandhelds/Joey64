@@ -14,7 +14,7 @@ import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 
 /**
- * Settings search (approved setsearch mockup 2026-12-06, joey64-notes docs/img/setsearch.png, Joey: "Approve as drawn";
+ * Settings search (approved setsearch mockup 2026-12-06, joey64-notes docs/img/setsearch.png, 
  * "Y is Search everywhere"): every row on the Settings tabs, found by its name or by one of its choices' names, with its
  * tab and section, and its value now where the row has one in a store.
  *

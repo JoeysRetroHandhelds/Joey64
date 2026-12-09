@@ -605,7 +605,7 @@ void VkContext::updateSwapInterval() {
         // pacing (2) costs 2-7 ms (Portal, Duo, Odin 3) for nearly the same evenness.
         const char* si = getenv("N64_SWAP_INTERVAL");
         swapMode_ = si ? atoi(si) : 0;
-        // 3 = auto (the 120 Hz default with Steady, Joey 2026-11-17): Steady until the swapchain queue backs up, then
+        // 3 = auto (the 120 Hz default with Steady, 2026-11-17): Steady until the swapchain queue backs up, then
         // timed pacing for the rest of the game (autoTimed_, set in collectTiming).
         // Black frames need a spare refresh: a screen at a whole multiple of the game's rate. Without one (a 60 Hz mode, PAL's
         // 50 fps at 120 Hz, 90 Hz) black frame insertion does nothing, so it changes nothing either (BFI and run-ahead audit
@@ -639,7 +639,7 @@ void VkContext::updateSwapInterval() {
         // phase drifted (Flip Banjo-Kazooie: 244-280 stutters in 90 s, all "ready late" 3-refresh gaps after a 1-refresh
         // one; presenting repeats too gave 0 at 44.5 ms poll to display against 28). Timed pacing aims every frame at a
         // refresh and asks for it, so a picture can't come a refresh early, and starts the frame just in time.
-        // The 60 Hz default since 2026-11-30 (Joey: "Yes, default"; N64_PACE60=0 off). Flip 90 s: Banjo 111 -> 22 stutters,
+        // The 60 Hz default since 2026-11-30 (N64_PACE60=0 off). Flip 90 s: Banjo 111 -> 22 stutters,
         // DK64 161 -> 19; RP5 DK64 10 min 685 -> 81 with 6 ms less lag; 3-6 ms more lag on the Flip, Pocket Block and RG353P
         // (queue: PACE60's extra lag). Only within 1% of the game's rate: the audio drain may play at most 1% fast, so a
         // panel further off (RG 55G1, 60.9 Hz for a 60.0 fps game: 1.4%) left the audio clock behind the grid and frames
@@ -889,7 +889,7 @@ void VkContext::paceFrame() {
         fastN_ = 0;
         const int win = ++fastWin_;
         // N64_PACE_FAST_LATE (dev, 2026-11-22): how many missed slots in a window turn it off. 8 with Steady, less lag
-        // (Joey 2026-11-25, "Yes, with limit 8": upscaled, 2 tripped in DK64 / Conker on three of the four 120 Hz devices
+        // (2026-11-25: upscaled, 2 tripped in DK64 / Conker on three of the four 120 Hz devices
         // and cost 3-5 ms of lag; 8 kept it on, 20 added nothing), 2 for Steady's auto pacing (not measured at 8).
         static DevEnv eLate("N64_PACE_FAST_LATE"), eLateLog("N64_PACE_LOG");
         const char* lateEnv = eLate.get();
@@ -1521,7 +1521,7 @@ void VkContext::collectTiming() {
                 } else if (autoTimed_ && timedSeen_ == 480) {
                     // Kept only when it pays: GPU-bound games reach a backed-up queue's present-to-display too (Duo 2x
                     // Perfect Dark at 4.2 refreshes, 48-51 -> 55 ms with timed pacing), so unless timed pacing's poll to
-                    // display is at least 10% under Steady's, Steady for the rest of the game (Joey 2026-11-17).
+                    // display is at least 10% under Steady's, Steady for the rest of the game (2026-11-17).
                     const double timed = autoP2dN_ ? autoP2dSum_ / autoP2dN_ : 0;
                     if (timed > 0 && timed > 0.9 * steadyP2d_) {
                         autoBack_ = true;
@@ -1604,7 +1604,7 @@ void VkContext::collectTiming() {
             // N64_PACE_LEAD_MAX / _LEAD_STEP / _LEAD_DECAY (dev, Run 2, PACE60 lag ideas (1) and (2), 2026-11-30): the most
             // lead missed slots may add, in refreshes (2), what one late frame adds (0.5), and how fast it falls back a
             // frame (0.995); the Flip's 6 ms of extra lag was this lead grown to 16-17 ms.
-            // On a 60 Hz screen the defaults are 0.25 and 0.98 (Run 2 "leadfast", Joey 2026-11-30 "Yes, next batch"): median
+            // On a 60 Hz screen the defaults are 0.25 and 0.98 (Run 2 "leadfast", 2026-11-30): median
             // poll->display back to or below the old pacing's on the RG353P, Flip and Pocket Block (Flip Banjo 31.6 -> 23.5 ms,
             // Conker 50.1 -> 42.6), smoothness the same. Faster screens keep 0.5 / 0.995 (not measured there).
             static DevEnv eLeadMax("N64_PACE_LEAD_MAX"), eLeadStep("N64_PACE_LEAD_STEP"), eLeadDecay("N64_PACE_LEAD_DECAY");

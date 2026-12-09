@@ -8,7 +8,7 @@ import java.io.File
 /**
  * Whether RetroAchievements Hardcore is on for the game being played, for what it locks (RetroAchievements' hardcore
  * compliance requirements): loading states (slots, undo), rewind, slow motion, frame advance, cheats, macros and the
- * GameShark button, and Settings › Video's 60 fps codes. Widescreen codes stay (Joey 2026-11-16, option A).
+ * GameShark button, and Settings › Video's 60 fps codes. Widescreen codes stay (2026-11-16, option A).
  *
  * Part B (approved mockup 2026-11-16, scratchpad build_hcb.py, "Approve, A and A"): Settings › RetroAchievements'
  * Hardcore row ([RaOptions.hardcore], On for a new sign-in), the pause menu's Hardcore row (this play only), the start

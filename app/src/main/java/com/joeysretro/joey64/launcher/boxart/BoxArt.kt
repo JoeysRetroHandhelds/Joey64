@@ -38,7 +38,7 @@ object BoxArtTable {
 }
 
 /**
- * Box art (plan, Phase 2; ScreenScraper since 2026-11-07, Joey's call, libretro-thumbnails before):
+ * Box art (plan, Phase 2; ScreenScraper since 2026-11-07, libretro-thumbnails before):
  * covers from [ScreenScraper], downloaded once and kept in `files/boxart/<md5>.jpg`. One request at
  * a time (its limit without a user account). Each game is looked up by its ROM's MD5; when the game
  * found doesn't fit the name (most hacks hash to the original game), by name, so a hack with a cover

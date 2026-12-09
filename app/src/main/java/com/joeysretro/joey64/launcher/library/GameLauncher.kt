@@ -76,7 +76,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb) {
     /**
      * The cartridge [disk] plays with, [code] from [cartCode]: the newest-played game in the library with that header
      * game code, as a content URI (unpacked when it's in an archive). Null: it isn't in the library (the intent then
-     * carries [EXTRA_NEEDS_CART] and the library asks for it, Joey 2026-11-07).
+     * carries [EXTRA_NEEDS_CART] and the library asks for it, 2026-11-07).
      */
     private fun cartFor(disk: LibraryGame, code: String): Uri? {
         for (cart in db.gamesWithCode(code)) {

@@ -11,7 +11,7 @@ import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 /**
- * Hey You, Pikachu!'s speech models (approved vrudl mockup 2026-12-01, Joey: "Approve as drawn"): vosk's small models,
+ * Hey You, Pikachu!'s speech models (approved vrudl mockup 2026-12-01): vosk's small models,
  * downloaded once from our copy on joey64-data's release (`vru/`) and unpacked to `files/system/vru/<lang>/`, where the
  * host's VRU reads the one the game needs (N64_VRU_MODEL, vru.cpp). The US and European game get English, Japan's
  * Pikachu Genki Dechu Japanese. A download is kept as `<lang>.zip.part` until it's whole, so a cancelled or broken one
@@ -28,7 +28,7 @@ object SpeechModels {
 
     val ENGLISH = Model("en", "English", "vosk-model-small-en-us-0.15.zip", "09ab50ccd62b674cbaa231b825f9c1cb", 41_205_931,
         com.joeysretro.joey64.R.string.speech_lang_english, com.joeysretro.joey64.R.string.speech_lang_english_article)
-    // Issue #18 (Joey 2026-12-06: "Both, (a) first"): vosk-model-small-ja-0.22 as alphacephei publishes it, unchanged.
+    // Issue #18 (2026-12-06): vosk-model-small-ja-0.22 as alphacephei publishes it, unchanged.
     val JAPANESE = Model("ja", "Japanese", "vosk-model-small-ja-0.22.zip", "0e3163dd62dfb0d823353718ac3cbf79", 49_704_573,
         com.joeysretro.joey64.R.string.speech_lang_japanese, com.joeysretro.joey64.R.string.speech_lang_japanese_article)
 

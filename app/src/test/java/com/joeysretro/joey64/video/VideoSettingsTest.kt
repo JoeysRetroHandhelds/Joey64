@@ -16,7 +16,7 @@ class VideoSettingsTest {
         assertEquals(1, v.int(VideoKey.Resolution))
         assertEquals("auto", v.look)
         val a = VideoApply.of(v, parallel = true)
-        // The core's own defaults, so a user who never opens Video plays as before; deinterlace is ours (Weave, Joey 2026-11-10).
+        // The core's own defaults, so a user who never opens Video plays as before; deinterlace is ours (Weave, 2026-11-10).
         assertEquals("1x", a.coreOptions["mupen64plus-parallel-rdp-upscaling"])
         assertEquals("True", a.coreOptions["mupen64plus-parallel-rdp-vi-aa"])
         assertEquals("True", a.coreOptions["mupen64plus-parallel-rdp-native-tex-rect"])
@@ -48,7 +48,7 @@ class VideoSettingsTest {
     }
 
     @Test fun lookAutoIsSharpWhenUpscaled() {
-        // Look Auto (Joey 2026-11-17): Sharp at 2x and up, Original at Native; a picked Look keeps its rows.
+        // Look Auto (2026-11-17): Sharp at 2x and up, Original at Native; a picked Look keeps its rows.
         for ((res, tf) in listOf("1" to "True", "2" to "False", "4" to "False", "8" to "False")) {
             val o = VideoApply.of(VideoSettings(mapOf(VideoKey.Resolution to res)), true).coreOptions
             assertEquals(res, tf, o["mupen64plus-parallel-rdp-vi-aa"])
@@ -74,7 +74,7 @@ class VideoSettingsTest {
     @Test fun pacingGoesToTheEnvironment() {
         assertEquals("1", VideoApply.of(VideoSettings(mapOf(VideoKey.Pacing to "steady")), true).env["N64_SWAP_INTERVAL"])
         assertEquals("2", VideoApply.of(VideoSettings(mapOf(VideoKey.Pacing to "timed")), true).env["N64_SWAP_INTERVAL"])
-        // 120 Hz screens default to Steady, less lag (timed, 2; Joey 2026-11-25); Steady is auto pacing there (3, Joey
+        // 120 Hz screens default to Steady, less lag (timed, 2; 2026-11-25); Steady is auto pacing there (3, Joey
         // 2026-11-17); a value someone set still wins
         VideoKey.highRefresh = true
         try {
@@ -100,7 +100,7 @@ class VideoSettingsTest {
         assertEquals(null, VideoApply.of(VideoSettings(mapOf(VideoKey.Pacing to "auto")), true).env["N64_SWAP_INTERVAL"])
     }
 
-    // Joey 2026-11-29 "Yes, grey it": Black frame insertion greyed only on a screen with no 120 Hz mode. refreshHz is the
+    // 2026-11-29: Black frame insertion greyed only on a screen with no 120 Hz mode. refreshHz is the
     // fastest mode the screen has, so a 60/120 Hz switch set to 60 still counts as 120.
     @Test fun bfiRate() {
         for (hz in listOf(60f, 61f, 90f, 100f, 144f, 165f)) assertEquals("$hz Hz", false, VideoKey.bfiRate(hz))

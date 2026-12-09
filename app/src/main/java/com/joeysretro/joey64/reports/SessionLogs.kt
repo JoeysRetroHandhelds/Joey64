@@ -11,7 +11,7 @@ import java.util.UUID
 import java.util.zip.GZIPOutputStream
 
 /**
- * Whole session logs for reports (Joey 2026-11-24, option 2: "reports should carry everything the log does"; the excerpt
+ * Whole session logs for reports (2026-11-24, option 2: "reports should carry everything the log does"; the excerpt
  * in the report starts mid-game, so the device, firmware, display and options lines never came). A session that sends
  * a log excerpt also gets a log id: its process's app log and system log, cleaned as the excerpt is (paths, player names,
  * public addresses out), gzipped into files/reports/logs/<id>.wait.gz. Once the server takes the report, the file

@@ -97,7 +97,7 @@ class SavesTest {
         assertFalse(AppBackup.settingsFile("boxart/x.jpg"))
     }
 
-    // Settings › Saves › Continue from (Joey 2026-12-08): Auto by default; Manual skips every auto save state.
+    // Settings › Saves › Continue from (2026-12-08): Auto by default; Manual skips every auto save state.
     @Test fun continueFromPicksTheState() {
         fun f(slot: Int, at: Long?) = com.joeysretro.joey64.states.GameStates.SlotFile(slot, at, null)
         fun pick(l: List<com.joeysretro.joey64.states.GameStates.SlotFile>, c: ContinueFrom) = com.joeysretro.joey64.launcher.alwaysSlot(l, c)

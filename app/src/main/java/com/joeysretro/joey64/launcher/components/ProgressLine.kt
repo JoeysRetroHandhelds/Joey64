@@ -35,9 +35,9 @@ import kotlinx.coroutines.delay
  * The one progress bar: a thin bar with "37 of 211 · about 20 s left" under it (copying saves and
  * states, reading the games). The time left is worked out again every second. With a [label], all
  * on one line, "Getting box art ▬▬▬ 37 of 211 · about 2 h left", as tall as a chip (box art beside
- * the library's filter, Joey 2026-11-07); [width] is then the bar's. With [fit] the labelled line fills the width it's
+ * the library's filter, 2026-11-07); [width] is then the bar's. With [fit] the labelled line fills the width it's
  * given, right-aligned, and on one line: when it doesn't fit, the time goes first ("37 of 211"), then the bar is 60 dp
- * (the Library's own line under the chips, 5e option A, Joey 2026-11-28).
+ * (the Library's own line under the chips, 5e option A, 2026-11-28).
  */
 @Composable
 fun ProgressLine(progress: Progress, modifier: Modifier = Modifier, width: Dp = 420.dp, centred: Boolean = true, label: String? = null,

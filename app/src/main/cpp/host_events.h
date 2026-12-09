@@ -1,5 +1,5 @@
 #pragma once
-// Things the app waits on, as a count per kind (2026-11-29, Joey: no timed waits): the host bumps a kind when it
+// Things the app waits on, as a count per kind (2026-11-29, no timed waits): the host bumps a kind when it
 // happens and the app blocks in wait() until the count reaches what it wants, instead of reading the state every
 // 100-250 ms. NativeBridge.hostEvent / waitHostEvent.
 #include <cstdint>

@@ -92,8 +92,8 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
     // Rows that change after a scan (the folder row, the pick) take focus again (the popup's landing).
     val landing = LocalFocusLanding.current
     var scanned by remember { mutableStateOf(0) }
-    // The last scan shows at once, so the popup opens with its rows in and focus already on the ticked one (Joey
-    // 2026-11-17: it opened on Looking…, then scrolled to the highlighted row on screen); the new scan replaces it.
+    // The last scan shows at once, so the popup opens with its rows in and focus already on the ticked one
+    // (2026-11-17: it opened on Looking…, then scrolled to the highlighted row on screen); the new scan replaces it.
     var found by remember { mutableStateOf(lastGameBoyScan) }
     var gbFolders by remember { mutableStateOf<List<String>>(emptyList()) }
     var romFolders by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -111,7 +111,7 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
     val picker = if (canPick) rememberGbFolderPicker { scanned++ } else null
     val current = if (games) setup.gbGame else setup.gbSave
     val game = setup.gbGame
-    // Only the Game Boy games this game takes, and only their saves (Joey 2026-11-17).
+    // Only the Game Boy games this game takes, and only their saves (2026-11-17).
     val fitting = found?.games?.filter { com.joeysretro.joey64.controls.TransferPakDb.fits(group, it.name) }
     val inFolders = found?.let { f ->
         if (games) fitting.orEmpty()

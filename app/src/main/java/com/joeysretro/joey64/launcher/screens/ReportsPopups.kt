@@ -23,7 +23,7 @@ import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 
 /*
- * Reports (approved reports mockup, version A, Joey 2026-11-08): Settings › About › Send reports
+ * Reports (approved reports mockup, version A, 2026-11-08): Settings › About › Send reports
  * (screens 1, 2 and 4) and the question asked once over the library (screen 5).
  */
 
@@ -85,9 +85,9 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
                             com.joeysretro.joey64.reports.ReportSender.Outcome.Sent -> words.get(R.string.reports_sent)
                             com.joeysretro.joey64.reports.ReportSender.Outcome.NothingToSend -> words.get(R.string.reports_nothing_to_send)
                             com.joeysretro.joey64.reports.ReportSender.Outcome.Failed -> words.get(R.string.reports_no_internet)
-                            // Joey 2026-11-17: "Yes, that wording"
+                            // 2026-11-17
                             com.joeysretro.joey64.reports.ReportSender.Outcome.DayLimit -> words.get(R.string.reports_day_limit)
-                            // The per-minute 429 (Joey 2026-11-17: "Yes, word it").
+                            // The per-minute 429 (2026-11-17).
                             com.joeysretro.joey64.reports.ReportSender.Outcome.SlowDown -> words.get(R.string.reports_too_often)
                             null -> words.get(R.string.reports_already_sending)
                         }
@@ -96,7 +96,7 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
             }
             PopupDivider()
             JoeyOption(stringResource(R.string.reports_whats_sent_title), Modifier.initialFocus(fromSent), value = "›") { whatsSent = true }
-            // Report ID (approved reportid mockup 2026-12-07, Joey: "Approve as drawn"): the ID itself, A copies it
+            // Report ID (approved reportid mockup 2026-12-07): the ID itself, A copies it
             // ("Copied" for 3 s, as About's Copy device info); Make a new ID is the old Reset.
             var shown by remember { mutableStateOf(com.joeysretro.joey64.reports.ReportPrefs.shownId(ctx)) }
             var copied by remember { mutableStateOf(false) }
@@ -116,7 +116,7 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
     }
 }
 
-/** Screen 5: asked once, when the library first shows (Joey 2026-11-11); focus on No thanks, B is No thanks. */
+/** Screen 5: asked once, when the library first shows (2026-11-11); focus on No thanks, B is No thanks. */
 @Composable
 fun AskReportsPopup(onAnswer: (Boolean) -> Unit) {
     var whatsSent by remember { mutableStateOf(false) }

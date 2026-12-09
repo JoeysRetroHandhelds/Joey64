@@ -31,12 +31,11 @@ import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /** A place the rail leads to. Only the ones that are built are shown. */
-// Continue (the last game from its auto slot) was the first place until 2026-11-11: Joey removed it ("remove the play
-// icon"), it read as the way to the library and started Mario Kart 64 instead. The library's Continue on Play stays.
+// Continue (the last game from its auto slot) was the first place until 2026-11-11: removed, it read as the way to the library and started Mario Kart 64 instead. The library's Continue on Play stays.
 enum class RailPlace(@DrawableRes val icon: Int, @StringRes val label: Int, /** The panel's help while its tab on the bar has focus (F5). */ @StringRes val help: Int) {
     Library(R.drawable.ic_rail_library, R.string.rail_library, R.string.rail_library_help),
     Search(R.drawable.ic_rail_search, R.string.rail_search, R.string.rail_search_help),
-    /** Every open Netplay room (approved netplay6 mockup 2026-11-10, Joey: "home screen, lobbies icon on the left"). */
+    /** Every open Netplay room (approved netplay6 mockup 2026-11-10). */
     Netplay(R.drawable.ic_rail_netplay, R.string.rail_netplay, R.string.rail_netplay_help),
     /** Only while signed in to RetroAchievements (approved: no signed-out state). */
     Achievements(R.drawable.ic_trophy, R.string.rail_achievements, R.string.rail_achievements_help),
@@ -45,7 +44,7 @@ enum class RailPlace(@DrawableRes val icon: Int, @StringRes val label: Int, /** 
 }
 
 /**
- * The places along the top with the page under them (Joey 2026-11-11, topbar2_mock.png: Google TV's top navigation,
+ * The places along the top with the page under them (2026-11-11, topbar2_mock.png: Google TV's top navigation,
  * pill tabs with a name; docs/tv-guidelines-audit-2026-11-11.md), or the page with a bar along the bottom in portrait
  * (Material's navigation bar: an icon with its name under it, five places at most, so Search is left out there and
  * opened from the library; portrait_mock.png option A).
@@ -69,7 +68,7 @@ class BarFocus {
 }
 
 /**
- * The bar of places (approved top bar, Joey 2026-11-11): J64 at the start (not a stop), then each place as a pill with
+ * The bar of places (approved top bar, 2026-11-11): J64 at the start (not a stop), then each place as a pill with
  * its icon and name; the place you're on is filled yellow. On a narrow screen the bar scrolls sideways to the focused
  * one (4:3, topbar2 screen 6). [bottom]: the portrait bar, icons with names under them, Search left out.
  * Every way into the bar lands on the place you're on (JoeyOS's dock rule).
@@ -80,7 +79,7 @@ fun LauncherRail(selected: RailPlace, focus: BarFocus, modifier: Modifier = Modi
                  onFocused: (Boolean) -> Unit = {}, onPlaceFocused: (RailPlace) -> Unit = {}, onSelect: (RailPlace) -> Unit = {}) {
     val c = JoeyTheme.colors
     val requesters = focus.requesters
-    // Search isn't a place on the bar (Joey 2026-11-12): it's the Library's Search chip, and Y.
+    // Search isn't a place on the bar (2026-11-12): it's the Library's Search chip, and Y.
     val places = RailPlace.entries.filter { (it != RailPlace.Achievements || showAchievements) && it != RailPlace.Search }
     val group = Modifier
         .onFocusChanged { onFocused(it.hasFocus) }
@@ -102,7 +101,7 @@ fun LauncherRail(selected: RailPlace, focus: BarFocus, modifier: Modifier = Modi
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The tabs' height (Joey 2026-11-13: "fix the joey64 logo not being the same size as the highlighted tab"; was 32 dp).
+        // The tabs' height (2026-11-13; was 32 dp).
         Image(painterResource(R.drawable.rail_logo), contentDescription = "Joey64", modifier = Modifier.padding(end = 12.dp).size(TOP_ITEM_HEIGHT))
         for (place in places) TopItem(place, place == selected, enabled,
             Modifier.focusRequester(requesters.getValue(place)).onFocusChanged { if (it.isFocused) onPlaceFocused(place) }) { onSelect(place) }

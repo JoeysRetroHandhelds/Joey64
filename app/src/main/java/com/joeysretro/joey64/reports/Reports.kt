@@ -7,7 +7,7 @@ import java.io.File
 import java.util.UUID
 
 /*
- * Reports (Joey 2026-11-08: approved reports mockup, version A, asked once over the library): when the
+ * Reports (2026-11-08: approved reports mockup, version A, asked once over the library): when the
  * user turns Send reports on, Joey64 sends at most once a day how games ran on this device, games with
  * no cover or a cover the user replaced, and crashes, to the report server (server/reports, a Cloudflare
  * Worker). Off sends nothing and keeps nothing: sessions aren't even recorded. Testing builds start On
@@ -26,8 +26,8 @@ object ReportPrefs {
     private fun p(ctx: Context) = ctx.getSharedPreferences("reports", Context.MODE_PRIVATE)
 
     /**
-     * Testing builds (a fourth version number, Releases.isTesting) start with Send reports on and don't ask (Joey
-     * 2026-11-11: "send reports needs to be on by default for test apks"); Settings › About still turns it off.
+     * Testing builds (a fourth version number, Releases.isTesting) start with Send reports on and don't ask
+     * (2026-11-11); Settings › About still turns it off.
      * Public builds start Off. Only a choice the user made is stored, so a public build installed over a testing
      * one is Off and asks again, unless they set it themselves.
      */
@@ -100,7 +100,7 @@ object ReportPrefs {
 
     /**
      * Send now's line when only the day of the last report is known (a report sent by a build before sent_at was
-     * kept; Joey 2026-11-12, F4): "today", "yesterday", "Nov 11", "Nov 11, 2025", by UTC day as the day is kept.
+     * kept; 2026-11-12, F4): "today", "yesterday", "Nov 11", "Nov 11, 2025", by UTC day as the day is kept.
      * Null for no day or one that doesn't read.
      */
     fun sentDayLabel(day: String?, today: java.time.LocalDate = java.time.LocalDate.now(java.time.ZoneOffset.UTC)): String? {
@@ -325,7 +325,7 @@ object ReportJson {
     }
 
     /**
-     * How a session ended (Joey 2026-11-14): quit; next (Joey64 restarted the process for another game or settings);
+     * How a session ended (2026-11-14): quit; next (Joey64 restarted the process for another game or settings);
      * stuck (the core hung in a frame); and from Android's record of a process that ended without the game screen
      * closing: crash, anr (not responding), killed (Android ended it for memory or resources), closed (swiped away or
      * force stopped), signal (killed by a signal), gone (no record of why).
@@ -357,7 +357,7 @@ object ReportJson {
     /** The log field's most characters as the server takes it (validate.js: 16,000). */
     const val MAX_LOG = 16_000
 
-    /** The excerpt's most characters before [packLog] (Joey 2026-11-18, "Yes, build both"): packed, about a quarter of [MAX_LOG]. */
+    /** The excerpt's most characters before [packLog] (2026-11-18): packed, about a quarter of [MAX_LOG]. */
     const val MAX_RAW_LOG = 32_000
 
     /** Line breaks and tabs stay; other control characters go; at most [MAX_RAW_LOG], the end kept. */
@@ -466,7 +466,7 @@ object ReportJson {
         return JSONObject().apply {
             put("type", "library")
             for (k in LIBRARY_COUNTS) stored.optLong(k, -1).takeIf { it >= 0 }?.let { put(k, it.coerceAtMost(1_000_000)) }
-            // Never names (Joey 2026-12-01): a record kept before then is made nameless here.
+            // Never names (2026-12-01): a record kept before then is made nameless here.
             stored.optJSONObject("names")?.let { LibraryRecords.nameless(it).toString() }?.takeIf { it.length <= 8000 }?.let { put("names", it) }
             // How the scan went (2026-12-07, migrations/0015); older Workers ignore these
             stored.optString("outcome").takeIf { it in LIBRARY_OUTCOMES }?.let { put("outcome", it) }

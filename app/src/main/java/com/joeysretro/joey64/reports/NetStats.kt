@@ -5,7 +5,7 @@ import com.joeysretro.joey64.netplay.NetPlayer
 import org.json.JSONObject
 
 /*
- * A netplay room's figures for the play session's report (Joey 2026-11-14: "send reports needs to have more
+ * A netplay room's figures for the play session's report (2026-11-14: "send reports needs to have more
  * information on net play and crashes as now we can't diagnose what happened yesterday in my sessions"). The game
  * screen feeds it every room check (250 ms); [json] is what the session carries as "netplay". No names, codes or
  * addresses: player numbers, counts, times and pings only.

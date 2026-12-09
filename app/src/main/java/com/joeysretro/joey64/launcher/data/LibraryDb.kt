@@ -391,7 +391,7 @@ class LibraryDb private constructor(context: Context) :
                 put("title", c.getString(3)); put("added_at", c.getLong(4)); if (!c.isNull(5)) put("last_played_at", c.getLong(5))
                 put("favorite", c.getInt(6) != 0); if (!c.isNull(7)) put("hidden_at", c.getLong(7))
                 if (!c.isNull(8)) put("picked_at", c.getLong(8))
-                // Box-art choices (Joey 2026-12-07, "Yes, keep them"): No box art travels here; a chosen picture
+                // Box-art choices (2026-12-07): No box art travels here; a chosen picture
                 // travels as the data folder's boxart/custom/ copy (CoverMirror), so only the mark is needed.
                 if (c.getString(9) == ArtKind.Hidden.db) put("art", ArtKind.Hidden.db)
             })

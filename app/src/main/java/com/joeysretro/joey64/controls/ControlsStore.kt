@@ -11,9 +11,9 @@ import java.io.File
  *  - `all.json`: All games, the four players.
  *  - `games/<save name>.json`: a game's own controls (approved mockups 8 and 9): a whole set, and in "own" each
  *    player's rows the game changed. Only those are the game's; every other row is All games' as it is now, so a
- *    change on All games reaches every game (Joey 2026-11-17: it was a whole copy, and a game kept All games' old
+ * change on All games reaches every game (2026-11-17: it was a whole copy, and a game kept All games' old
  *    values as changes). A file from before has no "own": its own rows are the ones that differ from All games and
- *    from the default (a row it was copied with that All games changed since was still the default, Joey's Stick
+ * from the default (a row it was copied with that All games changed since was still the default, a Stick
  *    feel Range and Curve).
  *    Which controller each player has is always All games'.
  *  - `hotkeys.json`: the hotkey button and the hotkeys.
@@ -34,7 +34,7 @@ class ControlsStore(private val dir: File) {
 
     /**
      * Controllers (by [android.view.InputDevice.descriptor]) Joey64 has given a player or seen in a game, `seen.txt`, one a
-     * line. Only a controller not in it is given to a free player at its first press (Joey 2026-11-17: a player set to None
+     * line. Only a controller not in it is given to a free player at its first press (2026-11-17: a player set to None
      * got the pad back at its next press), so None stays None for one seen before.
      */
     private val seenFile = File(dir, "seen.txt")
@@ -72,7 +72,7 @@ class ControlsStore(private val dir: File) {
     /**
      * The players in all.json saved without buttons (a file holding only some settings, like the test devices' rumble-off
      * one) take [first]'s, this device's first-run set, instead of [ControlsSet.defaults]' position rule, which put N64 A
-     * on the right button of a pad with Nintendo letters (RP5, Joey 2026-12-01). Saved at once; true if any was filled.
+     * on the right button of a pad with Nintendo letters (RP5, 2026-12-01). Saved at once; true if any was filled.
      */
     fun fillButtonsFrom(first: ControlsSet): Boolean {
         val o = read(all) ?: return false
@@ -205,7 +205,7 @@ object PakDb {
     @Volatile private var rumble: Set<String>? = null
 
     /**
-     * Accessories Auto plugs in by game, with no menu (Joey 2026-12-01: "On by game"). The Bio Sensor: Tetris 64, the
+     * Accessories Auto plugs in by game, with no menu (2026-12-01). The Bio Sensor: Tetris 64, the
      * one game the core's ROM database marks Biopak=Yes, and its dumps that point at it (RefMD5); the sensor clips on
      * controller 1, so player 1 with the pak on Auto. The core fakes a steady pulse (biopak.c).
      */
@@ -247,7 +247,7 @@ object PakDb {
 
     @Volatile private var transferAuto: Set<String>? = null
 
-    /** Games whose only pak is the Transfer Pak (assets/tpakauto.tsv: Pokemon Stadium; Joey 2026-11-17). */
+    /** Games whose only pak is the Transfer Pak (assets/tpakauto.tsv: Pokemon Stadium; 2026-11-17). */
     fun loadTransferAuto(context: Context): Set<String> = transferAuto ?: try {
         context.assets.open("tpakauto.tsv").bufferedReader().useLines { lines ->
             lines.map { it.trim().lowercase() }.filter { it.length == 32 && !it.startsWith("#") }.toHashSet()
@@ -257,7 +257,7 @@ object PakDb {
     }.also { transferAuto = it }
 
     /**
-     * Games Auto gives no pak, by ROM MD5 (Joey 2026-11-30, "Yes, None for now"): Pro Mahjong Kiwame 64 (Japan) and its
+     * Games Auto gives no pak, by ROM MD5 (2026-11-30): Pro Mahjong Kiwame 64 (Japan) and its
      * Rev 1 stop on a bare blue background after Start with a Controller Pak in (ares issue 2321, gopher64 1452) and
      * play with none; until the real fix (queue: kiwame-rompatch) lands. A pak picked by the user still wins.
      */

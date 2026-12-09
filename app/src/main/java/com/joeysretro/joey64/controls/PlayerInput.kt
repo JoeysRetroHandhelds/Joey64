@@ -16,7 +16,7 @@ class PlayerInput(setup: PlayerSetup) {
         set(v) { field = v; keyBits = keyBitsFor(v); cKeys = cKeysFor(v); cAlone = v.cAloneKeys(); inputsOf = inputsFor(v); latchMask = maskOf(v.latch); latchedOn = latchedOn and latchMask }
 
     /**
-     * The Swap D-pad hotkey (Joey 2026-11-13): while true, a D-pad that moves the stick ([StickSource.usesDPad]) is the
+     * The Swap D-pad hotkey (2026-11-13): while true, a D-pad that moves the stick ([StickSource.usesDPad]) is the
      * N64 D-pad again, and Left stick and D-pad is the left stick alone. For this play only; MainActivity sets it.
      */
     var dpadSwapped = false
