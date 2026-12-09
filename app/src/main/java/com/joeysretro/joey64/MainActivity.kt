@@ -862,7 +862,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Past the chain's last driver the trial runs GLideN64 on the system driver.
         val trialGl = trialPick != null && level >= chain.value.size
         val parallelForGpu = rendererPick.value == "parallel" && !trialGl
-        // A game Auto runs on GLideN64 (GpuRules.gameRenderer: Onegai Monsters); the GPU's own pick still goes to
+        // A game Auto runs on GLideN64 (GpuRules.gameRenderer, empty since 2026-12-09); the GPU's own pick still goes to
         // Settings' "Auto · ..." below.
         val gamePick = if (parallelForGpu) GpuRules.gameRenderer(earlyMd5()) else null
         val parallel = parallelForGpu && gamePick == null

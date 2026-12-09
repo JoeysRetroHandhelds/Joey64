@@ -175,11 +175,12 @@ class GpuRulesTest {
 
     @Test fun gameRendererByMd5() {
         // SM64 Last Impact runs on parallel-RDP since the core's negative-far fix (2026-12-08), in either case;
-        // Onegai Monsters keeps GLideN64 (either case); plain SM64 and an unknown game have no per-game renderer
+        // Onegai Monsters too since the core's binning fix (2026-12-09); plain SM64 and an unknown game have no
+        // per-game renderer
         assertEquals(null, GpuRules.gameRenderer("70059d4d7ba7ac0f0741b44aec8b44dc"))
         assertEquals(null, GpuRules.gameRenderer("70059D4D7BA7AC0F0741B44AEC8B44DC"))
-        assertEquals("gliden64", GpuRules.gameRenderer("3796829f54958ce103dcf5e3e8eb80b4")?.value)
-        assertEquals("gliden64", GpuRules.gameRenderer("3796829F54958CE103DCF5E3E8EB80B4")?.value)
+        assertEquals(null, GpuRules.gameRenderer("3796829f54958ce103dcf5e3e8eb80b4"))
+        assertEquals(null, GpuRules.gameRenderer("3796829F54958CE103DCF5E3E8EB80B4"))
         assertEquals(null, GpuRules.gameRenderer("20b854b239203baf6c961b850a4a51a2"))
         assertEquals(null, GpuRules.gameRenderer(null))
     }

@@ -289,16 +289,13 @@ object GpuRules {
      * Games Auto starts on GLideN64 (which brings the HLE RSP) where the GPU rule above gave parallel-RDP, by ROM MD5
      * (the library's md5, RetroAchievements' N64 hash). Settings › Video › Renderer and --es renderer still win.
      */
-    private val GLIDEN_GAMES = mapOf(
+    private val GLIDEN_GAMES = mapOf<String, String>(
+        // Onegai Monsters left this list 2026-12-09: its block junk was parallel-RDP's tile binning (a start X left of
+        // x = 0 read as an overflow, so edges were binned over the whole width and a pass ran past the tile-instance
+        // buffers); the core sign-extends it, so parallel-RDP draws its rooms clean.
         // SM64 Last Impact left this list 2026-12-08: its file-select cut on every LLE RSP was the hack's negative
         // camera far plane (perspNorm 0xFFFF, which only the real microcode reads); the core sets it positive in
         // memory (fix_negative_far, N64_FAR_FIX), so parallel-RDP draws it whole.
-        // Onegai Monsters (Japan), 2026-11-16: parallel-RDP draws black and striped blocks over the bedroom intro and
-        // after, on every GPU and driver (Odin 2 Portal Turnip, Odin 3 Qualcomm, Flip Mali), async, smart or plain sync,
-        // whole-page RDRAM uploads and early page locks alike; only a GPU wait after every command list clears it (a race
-        // inside parallel-RDP's RDRAM path, ~1 fps). GLideN64 draws it clean at 60 fps (Portal, with HLE or parallel RSP;
-        // Flip 13.5 ms a frame).
-        "3796829f54958ce103dcf5e3e8eb80b4" to "Onegai Monsters: GLideN64 draws its rooms without parallel-RDP's block junk",
     )
 
     /**
