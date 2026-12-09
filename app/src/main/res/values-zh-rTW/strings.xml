@@ -3425,4 +3425,24 @@
     <string name="prepgfx_count">%1$d / %2$d</string>
     <string name="prepgfx_left">大約還剩 %1$d 秒</string>
     <string name="prepgfx_starting">正在啟動</string>
+    <string name="reports_id_line">如需刪除你的報告，請提供此 ID · 按 A 複製</string>
+    <string name="reports_make_new_id">產生新 ID</string>
+    <string name="reports_make_new_id_line">之後的報告將無法與先前的報告關聯</string>
+    <string name="video_choice_landscape_detail">橫向，兩個方向皆可</string>
+    <string name="video_choice_orient_auto_detail">隨裝置方向旋轉</string>
+    <string name="video_choice_orient_portrait_detail">直向，兩個方向皆可</string>
+    <string name="video_orient_game_note">僅限此遊戲。遊戲庫將保留「全部遊戲」的設定（%1$s）。</string>
+    <string name="video_orient_lib_held">%1$s</string>
+    <string name="video_orient_lib_turns">隨裝置方向旋轉</string>
+    <string name="video_orient_use">套用範圍</string>
+    <string name="video_orient_use_both">遊戲與遊戲庫</string>
+    <string name="video_orient_use_both_detail">遊戲庫、選單與遊戲皆按此方向顯示</string>
+    <string name="video_orient_use_games">僅遊戲</string>
+    <string name="video_orient_use_games_detail">遊戲庫隨裝置方向旋轉（與先前一致）</string>
+    <string name="video_orient_use_library">僅遊戲庫</string>
+    <string name="video_orient_use_library_detail">遊戲隨裝置方向旋轉</string>
+    <string name="video_orient_value_both">%1$s · 遊戲與遊戲庫</string>
+    <string name="video_orient_value_library">%1$s · 僅遊戲庫</string>
+    <string name="video_orient_which">螢幕方向</string>
+    <string name="video_orient_which_game">螢幕方向 · 此遊戲</string>
 </resources>
