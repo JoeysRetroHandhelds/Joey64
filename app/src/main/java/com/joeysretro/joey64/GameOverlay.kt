@@ -199,7 +199,9 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
         (s?.popupTheme ?: com.joeysretro.joey64.launcher.theme.PopupTheme.Dark).resolve(s?.theme ?: ThemeChoice.Dark)
 
     init {
-        activity.addContentView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // Inside a FocusSafeFrame, as the launcher's: a view-tree focus request that finds a Compose element gone is refused.
+        activity.addContentView(com.joeysretro.joey64.launcher.components.FocusSafeFrame(activity).apply { addView(view) },
+            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     /** Shows [p] at Pop-up place (after the one showing, unless it's about the same thing). Main thread. */

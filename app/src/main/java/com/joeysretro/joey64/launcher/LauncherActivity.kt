@@ -6,7 +6,6 @@ import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -317,7 +316,12 @@ class LauncherActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         hideSystemBars()
-        setContent { LauncherApp(model, importModel, fzModel, updates) }
+        // Inside a FocusSafeFrame: a focus request from the view tree that finds a Compose element gone is refused there.
+        setContentView(com.joeysretro.joey64.launcher.components.FocusSafeFrame(this).apply {
+            addView(androidx.compose.ui.platform.ComposeView(this@LauncherActivity).apply {
+                setContent { LauncherApp(model, importModel, fzModel, updates) }
+            })
+        })
     }
 }
 
