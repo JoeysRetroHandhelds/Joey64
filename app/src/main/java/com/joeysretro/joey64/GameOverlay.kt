@@ -200,7 +200,14 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
 
     init {
         // Inside a FocusSafeFrame, as the launcher's: a view-tree focus request that finds a Compose element gone is refused.
-        activity.addContentView(com.joeysretro.joey64.launcher.components.FocusSafeFrame(activity).apply { addView(view) },
+        // MainActivity is a plain Activity, so the window has no view-tree owners: the frame, the window's content child, gets
+        // the overlay's, or the ComposeView's window recomposer (which looks upward from the content child) finds none.
+        activity.addContentView(com.joeysretro.joey64.launcher.components.FocusSafeFrame(activity).apply {
+            setViewTreeLifecycleOwner(owner)
+            setViewTreeSavedStateRegistryOwner(owner)
+            setViewTreeViewModelStoreOwner(owner)
+            addView(view)
+        },
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
