@@ -404,8 +404,13 @@ object GpuRules {
     }
 
     /** After the driver is chosen, by the family of the GPU in use (the custom driver's, else the system's). */
-    /** Chips (ro.board.platform) whose Mali-G52 shows a 30 fps game's frames a refresh late with the usual present lead. */
-    val PACE_LEAD_PLATFORMS = setOf("ums512", "rk356x")
+    /**
+     * Present lead (N64_PACE_BASE_US, microseconds) by chip (ro.board.platform) for Malis whose compositor shows a 30 fps
+     * game's frames a refresh late with the usual lead. Each display asks frames ahead by its own presentation deadline
+     * (dumpsys display presentationDeadlineNanos: Flip and RG353P 16.7 ms, Pocket Block 28.6 ms), but the lead that
+     * works isn't one formula from it (deadline + 1.3 ms on the Flip, + 9 on the Pocket Block), so each is measured.
+     */
+    val PACE_LEAD_US = mapOf("ums512" to 18000, "rk356x" to 18000)
 
     fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
@@ -426,10 +431,13 @@ object GpuRules {
         // (50 ms then 17 ms). Capped 1x, stutters per 120-150 s, default vs 18 ms, two rounds each: Flip Banjo 122-130 ->
         // 16-18 (16 ms 43-47, 20 ms 13-14 at +2 ms lag), Conker 70-81 -> 2, Mario Tennis 109-110 -> 10-11, GoldenEye 84-92 ->
         // 46-51, OoT 185-193 -> 142-148, poll->display the same or lower; RG353P Banjo 114-122 -> 37-43, OoT 154-160 -> 141-144,
-        // the rest level (they run under full speed there). Not the Pocket Block (MT6768, same GPU): mixed (OoT 8-26 -> 73-75).
+        // the rest level (they run under full speed there). Not the Pocket Block (MT6768, the same GPU, a 28.6 ms deadline):
+        // 38 ms fixes its 30 fps games (Banjo 223-234 -> 15-18, Conker 254-265 -> 1-2, GoldenEye 42-43 -> 7-8, lag level)
+        // but hurts the others (Mario Tennis, 60 fps, 17-22 -> 186-204; OoT, 20 fps, 2-12 -> 73): it needs a lead by the
+        // game's own frame rate, not one number.
         // N64_PACE_BASE_US also keeps fast pacing off, as measured.
-        if (mali && platform != null && platform.lowercase() in PACE_LEAD_PLATFORMS)
-            add(Setting("N64_PACE_BASE_US", "18000", false, "T610/T618 and RK3566: 18 ms present lead"))
+        val lead = if (mali && platform != null) PACE_LEAD_US[platform.lowercase()] else null
+        if (lead != null) add(Setting("N64_PACE_BASE_US", lead.toString(), false, "$platform: ${lead / 1000} ms present lead"))
         // Single-threaded RDP command processing on Mali (README item 36): Flip +3.7% uncapped, compat 82/82
         // (flip-st). Adreno keeps the ring (Duo mixed: Banjo -6.4%, Paper Mario -5.7%).
         if (mali) add(Setting("PARALLEL_RDP_SINGLE_THREADED_COMMAND", "1", false, "Mali: single-threaded RDP commands"))
