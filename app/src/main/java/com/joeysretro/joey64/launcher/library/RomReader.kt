@@ -73,7 +73,8 @@ data class RomRegion(val code: Char, @androidx.annotation.StringRes val name: In
  *  - [name]: the internal name at 0x20, 20 bytes, ASCII or Shift-JIS, trimmed. GLideN64 matches
  *    texture packs by it.
  *  - [gameCode]: the four bytes at 0x3B ("NSME": media N, game SM, region E), the core's game ID
- *    and the library's `header_id`; null when it isn't printable (homebrew, test programs).
+ *    and the library's `header_id`; null when it isn't printable (homebrew, test programs), unless [RomCodes] has the
+ *    release's code for this beta by its CRCs ([codeFromTable]).
  *  - [revision]: byte 0x3F, 0 = the original release ("Original"), 1 = "Rev 1".
  *  - [crc1]/[crc2]: the header checksums at 0x10 and 0x14, which mupen64plus.ini also lists.
  */
@@ -89,6 +90,8 @@ data class RomHeader(
      * cut at the first NUL, trailing spaces off, ':' and '/' as '-' (the core's pack_exists, TxHiResCache's removeColon).
      */
     val packName: String = "",
+    /** [gameCode] came from [RomCodes] (the header's own is blank): the core is told it with N64_GAME_CODE. */
+    val codeFromTable: Boolean = false,
 ) {
     val revisionLabel get() = if (revision == 0) "Original" else "Rev $revision"
 }
@@ -216,10 +219,12 @@ object RomReader {
         val name = (SHIFT_JIS?.let { String(nameBytes, it) } ?: String(nameBytes, Charsets.ISO_8859_1))
             .trim { it <= ' ' || it == '\u0000' }
         val code = z64.copyOfRange(0x3B, 0x3F)
-        val gameCode = if (code.all { it in 0x20..0x7E }) String(code, Charsets.US_ASCII) else null
+        val own = if (code.all { it in 0x20..0x7E }) String(code, Charsets.US_ASCII).takeIf { it.isNotBlank() } else null
+        val table = if (own == null) RomCodes.of(u32(z64, 0x10), u32(z64, 0x14)) else null
         return RomHeader(
             name = name,
-            gameCode = gameCode,
+            gameCode = own ?: table,
+            codeFromTable = table != null,
             region = RomRegion.of((z64[0x3E].toInt() and 0xFF).toChar()),
             revision = z64[0x3F].toInt() and 0xFF,
             crc1 = u32(z64, 0x10),
