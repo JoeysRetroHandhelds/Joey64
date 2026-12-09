@@ -2067,9 +2067,13 @@ void runLoop() {
         g_slowNow = slow ? slowPct / 100.0 : 0.0;
         // Black frame insertion's black refresh stays up until the next frame, so below full speed it would cover most
         // refreshes (5j, Odin 3 Portal 2026-11-28, SM64 at 50%: each frame shown 1 refresh, then 1-3 black): off then.
+        // Rewind too (BFI and run-ahead audit 2026-12-08, B-rewind): between its moments the loop runs no frame, so the
+        // black refresh stayed up (a picture 1 refresh in 4 at the default Steps 2), and at Can't go further for good.
+        // N64_BFI_REWIND=0 (dev, changes mid-game): as before.
         static DevEnv eDevSlow("N64_SLOW_PCT");
+        static DevEnv eBfiRewind("N64_BFI_REWIND");
         const bool devSlow = eDevSlow.get() && atoi(eDevSlow.get()) < 100;
-        if (g_vulkan) g_vk.setSlowed(slow || devSlow);
+        if (g_vulkan) g_vk.setSlowed(slow || devSlow || (rewinding && !eBfiRewind.is('0')));
         const bool catchUp = g_netplay && g_catchUpAsked && !ff && !slow && !rewinding && !g_bench && !g_paused;
         g_catchUpNow = catchUp ? kCatchUpSpeed : 0.0;
         if (catchUp != catchUpApplied) {
@@ -2547,10 +2551,25 @@ void runLoop() {
             noteFrameTime(ms);
         } else {
             using clk = std::chrono::steady_clock;
+            // Timed pacing waits here, before the real frame's input poll, not in the shown frame (paceAhead; audit
+            // 2026-12-08, R1). The wait isn't the frame's work. N64_RA_PACE_AHEAD=0 (dev, changes mid-game): as before.
+            static DevEnv eRaPace("N64_RA_PACE_AHEAD");
+            const bool raPaceAhead = !eRaPace.is('0');
+            static int raPaceLogged = -1;
+            if (raPaceLogged != (int)raPaceAhead) {
+                raPaceLogged = (int)raPaceAhead;
+                LOGI("run-ahead: timed pacing waits %s", raPaceAhead ? "before the real frame" : "in the shown frame (N64_RA_PACE_AHEAD=0)");
+            }
+            if (g_vulkan && raPaceAhead) {
+                auto p0 = clk::now();
+                g_vk.paceAhead();
+                g_vk.takePacedMs();
+                g_statWaitMs += std::chrono::duration<double, std::milli>(clk::now() - p0).count();
+            }
             g_raHide = true;
             double ms = runOne(false); // the real frame: its sound plays, its picture is replaced below
             g_raHide = false;
-            if (ms < 0) continue;
+            if (ms < 0) { if (g_vulkan) g_vk.dropPaceAhead(); continue; }
             auto s0 = clk::now();
             size_t n = core.serialize_size();
             sizeState(raState, n);
@@ -2586,6 +2605,7 @@ void runLoop() {
                 }
                 g_raReplay = g_raMute = g_raHide = g_raFresh = false;
             }
+            if (g_vulkan) g_vk.dropPaceAhead(); // no state and nothing new: no shown frame used the pacing
             auto l0 = clk::now();
             if (saved) {
                 g_raState = true;

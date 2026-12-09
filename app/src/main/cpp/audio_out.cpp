@@ -1,6 +1,7 @@
 #include "joeylog.h"
 #include "audio_out.h"
 #include "hitch_monitor.h"
+#include "display_opts.h"
 #include <android/log.h>
 #include <algorithm>
 #include <cstdlib>
@@ -140,7 +141,11 @@ bool AudioOut::openStream() {
     // panel is within 1% of the game's rate, so Lowest lag on a screen that stays free-running (RG 55G1, or a 120 Hz screen
     // set to Lowest lag) also starts at 40 ms: up to 20 ms more sound latency there, no picture lag.
     const bool pace60 = !(getenv("N64_PACE60") && *getenv("N64_PACE60") == '0') && (!si || atoi(si) == 0);
-    const bool timed = (si && atoi(si) == 2) || pace60;
+    // Black frame insertion is timed pacing whatever Frame pacing says (VkContext::updateSwapInterval), so Steady on a
+    // 120 Hz screen (N64_SWAP_INTERVAL=3) starts at 40 ms with it too (BFI and run-ahead audit 2026-12-08). Steady at
+    // 60 Hz (1) has no spare refresh for black frames, so nothing changes there.
+    const bool bfiTimed = Display::opts().bfi && si && atoi(si) == 3;
+    const bool timed = (si && atoi(si) == 2) || pace60 || bfiTimed;
     const int autoStart = sm && atoi(sm) > 0 ? std::min(atoi(sm), (int)kMaxTargetMs)
                         : ((ra && atoi(ra) > 0) || timed) && !netplay ? std::min(40, (int)kMaxTargetMs) : kTargetMs;
     // N64_AUDIO_LOW_MS=<ms> (dev, 2026-11-30): Low's fixed target. 10 ms is under one video frame of audio (16.7 ms), and
