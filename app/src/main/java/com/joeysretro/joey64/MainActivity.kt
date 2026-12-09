@@ -2409,7 +2409,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** The start once the state to load is known: the held picture, then [prepareGame] off the main thread. */
     private fun beginStart() {
-        if (preparing || prepared != null) return
+        // Not once the screen is closing: a cancelled folder picker (fileFolderPicked) finishes it, but the surface still
+        // comes back as the picker goes, and starting again here asked for the folder again, round and round (Duo Lite
+        // 2026-12-08, a Nano-style file:// start: Back in the picker reopened it at once).
+        if (preparing || prepared != null || isFinishing) return
         // The touch controls' room in portrait before the held picture is placed: set only when they came up, the held
         // picture went up centred and the game then drew near the top (2026-12-07, Fold 8 cover screen).
         if (com.joeysretro.joey64.launcher.layout.Tv.hasTouch(this))
@@ -5064,6 +5067,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * the game screen as a start that couldn't read its ROM.
      */
     private fun askFileFolder(path: String) {
+        if (isFinishing) { reportGameState(loading = false); return }
         val pick = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE)
         com.joeysretro.joey64.launcher.storage.FileLaunch.pickerStart(path)?.let { pick.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, it) }
         try { @Suppress("DEPRECATION") startActivityForResult(pick, REQ_FILE_FOLDER) }
