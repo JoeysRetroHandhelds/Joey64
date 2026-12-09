@@ -173,7 +173,8 @@ bool AudioOut::openStream() {
     keep_.store(target_, std::memory_order_relaxed);
     {
         const char* fd = getenv("N64_AUDIO_FADE"); fadeOn_ = fd && *fd == '1';
-        const char* sh = getenv("N64_AUDIO_SHRINK"); shrinkOn_ = sh && *sh == '1';
+        // On by default since 2026-12-08; N64_AUDIO_SHRINK=0 turns it off.
+        const char* sh = getenv("N64_AUDIO_SHRINK"); shrinkOn_ = !(sh && *sh == '0');
         // N64_AUDIO_GROW_ONCE=<ms> (test only): the target grows by this once, as if underruns had grown it, so the shrink
         // can be measured where a game doesn't underrun by itself.
         const char* go = getenv("N64_AUDIO_GROW_ONCE"); growOnceMs_ = go ? atoi(go) : 0; growOnceDone_ = false;
