@@ -402,12 +402,12 @@ object GpuRules {
 
     /** After the driver is chosen, by the family of the GPU in use (the custom driver's, else the system's). */
     /**
-     * Present lead (N64_PACE_BASE_US, microseconds) by chip (ro.board.platform) for Malis whose compositor shows a 30 fps
+     * Present lead (N64_PACE_BASE_US, microseconds) by chip (ro.board.platform) for devices whose compositor shows a 30 fps
      * game's frames a refresh late with the usual lead. Each display asks frames ahead by its own presentation deadline
      * (dumpsys display presentationDeadlineNanos: Flip and RG353P 16.7 ms, Pocket Block 28.6 ms), but the lead that
      * works isn't one formula from it (deadline + 1.3 ms on the Flip, + 9 on the Pocket Block), so each is measured.
      */
-    val PACE_LEAD_US = mapOf("ums512" to 18000, "rk356x" to 18000)
+    val PACE_LEAD_US = mapOf("ums512" to 18000, "rk356x" to 18000, "kona" to 17000)
 
     fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
@@ -432,8 +432,14 @@ object GpuRules {
         // 38 ms fixes its 30 fps games (Banjo 223-234 -> 15-18, Conker 254-265 -> 1-2, GoldenEye 42-43 -> 7-8, lag level)
         // but hurts the others (Mario Tennis, 60 fps, 17-22 -> 186-204; OoT, 20 fps, 2-12 -> 73): it needs a lead by the
         // game's own frame rate, not one number.
+        // A 17 ms lead on the Snapdragon 865 (kona: Retroid Pocket 5, 60 Hz, Adreno 650), 2026-12-09: its SurfaceFlinger
+        // GPU-composes the game (the panel is portrait, the layer ROT_90) and wakes 13.7 ms before the refresh, so fast
+        // pacing's 13.5 ms lead only held while the extra lead from missed slots lasted; at 0.98 a frame it fell back under
+        // the latch about once a second (Banjo 55-61 frames 50 ms apart in 85 s, the same count in SurfaceFlinger's own
+        // present times as in the monitor). Capped 1x, 85 s, default vs 17 ms, two rounds: Banjo 55, 60, 61, 60 -> 4, 3, 5, 7,
+        // DK64 75 -> 3; poll->display 17.9-18.4 -> 18.3-19.4 ms. presentationDeadlineNanos is 16.7 ms there as on the Flip.
         // N64_PACE_BASE_US also keeps fast pacing off, as measured.
-        val lead = if (mali && platform != null) PACE_LEAD_US[platform.lowercase()] else null
+        val lead = if (platform != null) PACE_LEAD_US[platform.lowercase()] else null
         if (lead != null) add(Setting("N64_PACE_BASE_US", lead.toString(), false, "$platform: ${lead / 1000} ms present lead"))
         // Single-threaded RDP command processing on Mali (README item 36): Flip +3.7% uncapped, compat 82/82
         // (flip-st). Adreno keeps the ring (Duo mixed: Banjo -6.4%, Paper Mario -5.7%).

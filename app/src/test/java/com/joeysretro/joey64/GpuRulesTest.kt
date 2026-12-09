@@ -460,12 +460,13 @@ class GpuRulesTest {
         val mali = GpuRules.family(arm, "Mali-G52 MC2", null)
         assertEquals("1", GpuRules.settings(mali, littleCoresOnly = true).associate { it.key to it.value }["N64_RDP_PREPARE"])
         assertEquals(null, GpuRules.settings(mali).associate { it.key to it.value }["N64_RDP_PREPARE"])
-        // the present lead by chip, Mali only (2026-12-09)
+        // the present lead by chip (2026-12-09), the Snapdragon 865's Adreno too
         fun lead(f: GpuRules.Family, p: String?) = GpuRules.settings(f, platform = p).associate { it.key to it.value }["N64_PACE_BASE_US"]
         assertEquals("18000", lead(mali, "ums512"))
         assertEquals("18000", lead(mali, "rk356x"))
         assertEquals(null, lead(mali, "mt6768"))
         assertEquals(null, lead(mali, null))
-        assertEquals(null, lead(GpuRules.family(adreno, "Adreno (TM) 610", null), "ums512"))
+        assertEquals("17000", lead(GpuRules.family(adreno, "Adreno (TM) 650", null), "kona"))
+        assertEquals(null, lead(GpuRules.family(adreno, "Adreno (TM) 740", null), "kalama"))
     }
 }
