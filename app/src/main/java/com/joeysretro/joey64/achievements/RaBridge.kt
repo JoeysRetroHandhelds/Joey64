@@ -33,7 +33,7 @@ import java.util.concurrent.Executors
  */
 object RaBridge {
     private const val TAG = "joey64ra"
-    private const val PREFS = "ra" // the RAOfflineProxy host only; the account is in SignInStore
+    private const val PREFS = "ra" // nothing kept now (the RAOfflineProxy host was, until 2026-12-09); the account is in SignInStore
     private const val SEND_RETRY_MS = 60_000L
 
     /** Events from rc_client, as it sent them: {"event": "unlocked", "achievement": {...}, "game": {...}}. */
@@ -58,7 +58,10 @@ object RaBridge {
     /** The kept sign-in was refused (password changed on the website): the game's "Sign-in expired" pop-up. */
     private val _expired = MutableStateFlow(false)
     val expired: StateFlow<Boolean> = _expired
-    /** RAOfflineProxy's address while it runs (its broadcast), null when it isn't: Settings › Offline unlocks. */
+    /**
+     * RAOfflineProxy's address while its own status provider says it runs ([RaProxyStatus]), null when it isn't:
+     * Settings › Offline unlocks. Never taken from the host-override broadcast, which any app can send.
+     */
     private val _proxyHost = MutableStateFlow<String?>(null)
     val proxyHost: StateFlow<String?> = _proxyHost
     /** Offline unlocks' route ([OfflineRoute]): set while no game runs, fixed for a game once it starts. */
@@ -97,8 +100,10 @@ object RaBridge {
         val p = prefs(app)
         // Until 2026-11-07 a dev build kept the account here unsealed; it lives in SignInStore now.
         if (p.contains("token") || p.contains("user")) p.edit().remove("token").remove("user").apply()
-        _proxyHost.value = p.getString("host", null)?.takeIf { isLocalHost(it) }
+        // The broadcast's saved host isn't trusted any more: RAOfflineProxy's provider says where it runs.
+        if (p.contains("host")) p.edit().remove("host").apply()
         optionsChanged(RaSettings.current(app)) // sets the route too
+        io.launch { checkProxy("start") }
         // Back online: the waiting unlocks go (sendUnsent checks there's an account and no game).
         try {
             val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
@@ -163,10 +168,12 @@ object RaBridge {
     /** Settings › RetroAchievements changed (or the process started): the parts the engine uses. */
     fun optionsChanged(o: RaOptions) {
         richPresence = o.richPresence
+        val was = opts
         opts = o
         if (!ready) return
         if (!gameLoaded()) applyRoute(o)
         setOptions(o.achievements && !route.blocked, o.encore, o.spectator, o.unofficial)
+        if (o.offlineBy == OfflineBy.Proxy && was?.offlineBy != OfflineBy.Proxy) io.launch { checkProxy("RAOfflineProxy picked") }
     }
 
     /**
@@ -206,6 +213,8 @@ object RaBridge {
     fun gameStarting() {
         val o = opts ?: return
         if (!ready) return
+        // The proxy's own answer, now: a proxy killed since the last look sent nothing.
+        if (o.offlineBy == OfflineBy.Proxy) checkProxy("a game is starting")
         applyRoute(o)
         setOptions(o.achievements && !route.blocked, o.encore, o.spectator, o.unofficial)
         // The kept sign-in never got an answer (opened offline, back online since): try it now, so the set loads
@@ -216,26 +225,61 @@ object RaBridge {
     }
 
     /**
-     * RAOfflineProxy's host override. Only addresses on this device are taken (http://127.0.0.1,
-     * localhost or [::1], any port): anything else could send the account's token to another server.
-     * Null clears it (the RetroAchievements server).
+     * RAOfflineProxy's host-override broadcast (SET or CLEAR). Any app can send it, so its address isn't used: it only
+     * makes Joey64 ask RAOfflineProxy's provider again ([checkProxy]). [done] runs once that is over.
      */
-    fun setProxyHost(context: Context, host: String?): Boolean {
-        if (host != null && !isLocalHost(host)) {
-            JLog.e(TAG, "host override refused, not on this device: $host")
-            return false
+    fun proxyNudge(context: Context, host: String?, done: () -> Unit) {
+        JLog.i(TAG, if (host == null) "host override cleared (broadcast): asking RAOfflineProxy" else "host override (broadcast): asking RAOfflineProxy")
+        if (!ready) { done(); return } // init asks it anyway
+        io.launch {
+            try {
+                val live = checkProxy("its broadcast")
+                if (host != null && (live == null || !RaProxyStatus.sameServer(host, live)))
+                    JLog.w(TAG, "host override not used: RAOfflineProxy " + (if (live == null) "isn't running" else "runs elsewhere"))
+            } finally { done() }
         }
-        prefs(context).edit().apply { if (host == null) remove("host") else putString("host", host) }.apply()
-        _proxyHost.value = host
-        JLog.i(TAG, if (host == null) "host override cleared" else "host override: $host")
-        // Used only when RAOfflineProxy is picked, and from the next game if one is running.
+    }
+
+    /**
+     * Asks RAOfflineProxy's provider whether it runs and where ([RaProxyStatus.query]) and keeps [proxyHost] to that.
+     * A change moves the route while no game runs (from the next game otherwise). Returns the proxy's address or null.
+     * A binder call: off the main thread except at game start.
+     */
+    @Synchronized
+    fun checkProxy(why: String): String? {
+        val ctx = appContext ?: return null
+        RaProxyStatus.observe(ctx) { io.launch { checkProxy("its status changed") } }
+        val live = RaProxyStatus.query(ctx)
+        if (live == _proxyHost.value) return live
+        _proxyHost.value = live
+        JLog.i(TAG, (if (live == null) "RAOfflineProxy not running" else "RAOfflineProxy running at $live") + " ($why)")
         val o = opts
         if (ready && o != null && !gameLoaded()) {
             applyRoute(o)
             setOptions(o.achievements && !route.blocked, o.encore, o.spectator, o.unofficial)
         }
-        if (host != null) sendLater(5_000)
-        return true
+        if (live != null) sendLater(5_000)
+        return live
+    }
+
+    /** Settings › RetroAchievements, while open: RAOfflineProxy's line follows the provider (a killed proxy sends nothing). */
+    fun recheckProxy() {
+        if (!ready || opts?.offlineBy != OfflineBy.Proxy) return
+        io.launch { checkProxy("Settings") }
+    }
+
+    /**
+     * Why a request mustn't go out, or null. Only requests to an address on this device are checked: a password
+     * sign-in never goes there, and anything else goes only while RAOfflineProxy's provider says it runs at that
+     * same address (asked again for each request: a killed proxy's port can be taken by another app).
+     */
+    private fun refuse(url: String, post: String?): String? {
+        if (!RaProxyStatus.isLocalUrl(url)) return null
+        if (RaProxyStatus.isPasswordLogin(post)) return "a password goes to RetroAchievements only"
+        val live = checkProxy("a request")
+        if (live == null) return "RAOfflineProxy isn't running"
+        if (!RaProxyStatus.sameServer(url, live)) return "RAOfflineProxy runs at another address"
+        return null
     }
 
     /**
@@ -358,7 +402,9 @@ object RaBridge {
             var status = -2 // RC_API_SERVER_RESPONSE_RETRYABLE_CLIENT_ERROR: rc_client retries (offline queue)
             var body: ByteArray? = null
             try {
-                try {
+                val refused = try { refuse(url, post) } catch (e: Throwable) { "RAOfflineProxy's status not read" }
+                if (refused != null) JLog.w(TAG, "server call not sent ($refused): ${endpoint(url, post)}")
+                else try {
                     val c = URL(url).openConnection() as HttpURLConnection
                     c.connectTimeout = 15_000
                     c.readTimeout = 30_000
@@ -459,6 +505,7 @@ object RaBridge {
 
     /** One POST to RetroAchievements (or the proxy): the status (-2 without an answer) and the body. */
     private fun httpPost(url: String, post: String): Pair<Int, ByteArray?> {
+        refuse(url, post)?.let { JLog.w(TAG, "waiting unlock not sent ($it)"); return -2 to null }
         try {
             val c = URL(url).openConnection() as HttpURLConnection
             c.connectTimeout = 15_000

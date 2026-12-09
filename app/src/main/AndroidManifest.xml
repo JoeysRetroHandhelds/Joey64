@@ -10,6 +10,10 @@
          Every WifiManager use is null-safe. -->
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />
+    <!-- RAOfflineProxy's status provider (achievements/RaProxyStatus.kt): whether it runs, and on which port -->
+    <queries>
+        <package android:name="com.raofflineproxy" />
+    </queries>
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- the Voice Recognition Unit (Hey You, Pikachu!): asked for only when such a game starts -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -115,7 +119,8 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <!-- RAOfflineProxy's host override (RetroAchievementsHostOverrideReceiver.kt): it finds this class by name, keep it -->
+        <!-- RAOfflineProxy's host override (RetroAchievementsHostOverrideReceiver.kt): it finds this class by name, keep it.
+             Open to every app, so it only prompts a look at RAOfflineProxy's own status provider (RaProxyStatus). -->
         <receiver android:name=".achievements.RetroAchievementsHostOverrideReceiver"
             android:exported="true">
             <intent-filter>

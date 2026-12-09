@@ -51,7 +51,7 @@ std::mutex g_ramMutex;               // the RDRAM pointer changes only at game l
 uint8_t* g_ram = nullptr;
 size_t g_ramSize = 0;
 char g_hash[33] = "";
-std::mutex g_hostMutex;
+std::recursive_mutex g_hostMutex;  // recursive: a sign-in that fails at once calls back into Kotlin under loginWithPassword's lock
 std::string g_host;                  // what setHost gave rc_client, for awardRequest
 std::atomic<bool> g_gameWanted{false};
 std::atomic<bool> g_enabled{true};     // Settings › RetroAchievements › Achievements
@@ -475,7 +475,15 @@ JNIEXPORT void JNICALL RAJNI(loginWithPassword)(JNIEnv* env, jclass, jstring use
     const char* u = env->GetStringUTFChars(user, nullptr);
     const char* pw = env->GetStringUTFChars(password, nullptr);
     g_gameWanted = true;
-    rc_client_begin_login_with_password(g_client, u, pw, loginDone, nullptr);
+    // A password goes to RetroAchievements itself, never to a local server (RAOfflineProxy's route): only the token
+    // goes there. rc_client builds the request's URL inside begin_login, so the real server is set for that call only,
+    // under the host lock (no other thread can move it meanwhile), then put back to the route's host as it is then.
+    {
+        std::lock_guard<std::recursive_mutex> l(g_hostMutex);
+        if (!g_host.empty()) rc_client_set_host(g_client, "");
+        rc_client_begin_login_with_password(g_client, u, pw, loginDone, nullptr);
+        if (!g_host.empty()) rc_client_set_host(g_client, g_host.c_str());
+    }
     env->ReleaseStringUTFChars(password, pw);
     env->ReleaseStringUTFChars(user, u);
 }
@@ -511,8 +519,11 @@ JNIEXPORT void JNICALL RAJNI(setHost)(JNIEnv* env, jclass, jstring host) {
     ensureClient();
     const char* h = host ? env->GetStringUTFChars(host, nullptr) : nullptr;
     // rcheevos wants "" for its own server: a null host crashes in rc_buffer_strcpy (seen on the Thor 2026-11-08).
-    rc_client_set_host(g_client, h && *h ? h : "");
-    { std::lock_guard<std::mutex> l(g_hostMutex); g_host = h ? h : ""; }
+    {
+        std::lock_guard<std::recursive_mutex> l(g_hostMutex); // with loginWithPassword's swap to the real server
+        rc_client_set_host(g_client, h && *h ? h : "");
+        g_host = h ? h : "";
+    }
     if (h) env->ReleaseStringUTFChars(host, h);
 }
 
@@ -591,7 +602,7 @@ JNIEXPORT jstring JNICALL RAJNI(awardRequest)(JNIEnv* env, jclass, jint id, jstr
         params.game_hash = h;
         params.seconds_since_unlock = (uint32_t)std::max(secondsSince, 1);
         std::string hostName;
-        { std::lock_guard<std::mutex> l(g_hostMutex); hostName = g_host; }
+        { std::lock_guard<std::recursive_mutex> l(g_hostMutex); hostName = g_host; }
         rc_api_host_t apiHost{hostName.empty() ? nullptr : hostName.c_str(), nullptr};
         rc_api_request_t req{};
         if (rc_api_init_award_achievement_request_hosted(&req, &params, &apiHost) == RC_OK) {

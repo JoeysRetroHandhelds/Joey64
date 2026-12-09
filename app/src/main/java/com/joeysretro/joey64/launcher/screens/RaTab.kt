@@ -367,8 +367,9 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
     fun set(change: (RaOptions) -> RaOptions) = RaSettings.update(context, change)
     // Offline unlocks: RAOfflineProxy running or not, and Joey64's waiting unlocks, kept current while the tab is open.
     val proxyRunning = RaBridge.proxyHost.collectAsStateWithLifecycle().value != null
+    // The running line is RAOfflineProxy's own provider's answer, asked again every 2 s (a killed proxy says nothing).
     val waiting by produceState(RaBridge.unsentCount()) {
-        while (true) { value = RaBridge.unsentCount(); kotlinx.coroutines.delay(2_000L) }
+        while (true) { RaBridge.recheckProxy(); value = RaBridge.unsentCount(); kotlinx.coroutines.delay(2_000L) }
     }
 
     // Hardcore (approved part B mockup 2026-11-16, screen 1): a choice once RetroAchievements approves Joey64 (until

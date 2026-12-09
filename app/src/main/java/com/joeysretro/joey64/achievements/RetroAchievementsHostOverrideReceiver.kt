@@ -7,25 +7,22 @@ import com.joeysretro.joey64.JLog
 
 /**
  * RAOfflineProxy's host override (plan, Phase 7; the same broadcast Mupen64Plus AE takes):
- * `com.joeysretro.joey64.action.SET_RETROACHIEVEMENTS_HOST_OVERRIDE` with the string extra `host`
- * points RetroAchievements at the proxy, `...CLEAR_RETROACHIEVEMENTS_HOST_OVERRIDE` back at the
- * real server. RAOfflineProxy finds this receiver by its class name: keep the name once released.
- * Only addresses on this device are taken ([RaBridge.setProxyHost]); anything else is refused and
- * logged, since it would send the account's sign-in key to another server. Applies from the next
- * game load, or at once when no game runs.
+ * `com.joeysretro.joey64.action.SET_RETROACHIEVEMENTS_HOST_OVERRIDE` with the string extra `host`, and
+ * `...CLEAR_RETROACHIEVEMENTS_HOST_OVERRIDE`. RAOfflineProxy finds this receiver by its class name: keep the name.
+ * Any app can send it and it doesn't say who sent it, so the address in it is never used: either action only makes
+ * Joey64 ask RAOfflineProxy's own status provider again ([RaBridge.proxyNudge], [RaProxyStatus]), which says whether
+ * it runs and on which port.
  */
 class RetroAchievementsHostOverrideReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
-        when {
-            action.endsWith(SET) -> {
-                val host = intent.getStringExtra(EXTRA_HOST)?.trim()
-                if (host.isNullOrEmpty()) { JLog.w(TAG, "host override ignored: no '$EXTRA_HOST' extra"); return }
-                RaBridge.setProxyHost(context, host)
-            }
-            action.endsWith(CLEAR) -> RaBridge.setProxyHost(context, null)
-            else -> JLog.w(TAG, "unknown host-override action: $action")
+        val host = when {
+            action.endsWith(SET) -> intent.getStringExtra(EXTRA_HOST)?.trim()?.takeIf { it.isNotEmpty() }
+            action.endsWith(CLEAR) -> null
+            else -> { JLog.w(TAG, "unknown host-override action: $action"); return }
         }
+        val pending = goAsync()
+        RaBridge.proxyNudge(context, host) { pending.finish() }
     }
 
     private companion object {
