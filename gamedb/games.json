@@ -1,6 +1,6 @@
 {
   "about": "Joey64 per-game database: what each game needs, what is wrong with it and where, and what was fixed. Seed for the M3 profile DB. Rules: gamedb/README.md. Update this file in the same commit as any change to a game's status (new problem found, fixed, regressed, setting added or dropped).",
-  "updated": "2026-12-07",
+  "updated": "2026-12-08",
   "games": [
     {
       "id": "NPF", "title": "Pokemon Snap",
@@ -993,7 +993,20 @@
     {
       "id": "NBV", "crc": "E73C7C4FAF93B838", "title": "Baku Bomberman 2 (Japan)",
       "settings": [
-        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NBVJ: this region's every revision and hack)", "why": "a border on both crop-pass shots (7 s and 30 s into the attract scene), and Thin is the largest size that cuts no picture (joey64-notes docs/crop/crop8-sum.tsv, f0065); Joey 2026-11-22 \"Yes, all of them\""}
+        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NBVJ: this region's every revision and hack)", "why": "a border on both crop-pass shots (7 s and 30 s into the attract scene), and Thin is the largest size that cuts no picture (joey64-notes docs/crop/crop8-sum.tsv, f0065)"},
+        {"what": "a fix in the game's own controller code, put in by the core's game database at start, so left/right on the stick keeps working", "where": "core mupen64plus.ini + custom/mupen64plus-core/main/mupen64plus.ini.h [CA956015B6820DCFF1C814F3532E18B1] Cheat0: four instructions at 0x80003858-0x80003888 index the stick history by the drain count & 7, so a 9th read stays in its own pad's slots (each halfword is written only while it still holds the original)", "why": "left/right on the stick stopped working after a while (a player report, also on M64Plus FZ; Project64 2502, mupen64plus-libretro-nx 313, ares 941): the game drains its 8-read controller ring with no limit into an 8-slot stick history per pad; a late drain with a full ring and a VI landing in it takes 9, and the 9th wrote pad 4's Y (0) over the X stick limit (0x800A0340), so X stayed clamped to 0. Reproduced on the Retroid Pocket 5 with a stall harness (joey64-notes queue, Bomberman line); console-like SI timing alone still failed 0.15% of late drains there"}
+      ],
+      "fixed": [
+        {"what": "lost left/right on the stick after a while", "fix": "core e3711f8 (ROM database Cheat0)"}
+      ]
+    },
+    {
+      "id": "NBV", "crc": "237E73B4D63B6B37", "title": "Bomberman 64 - The Second Attack! (USA)",
+      "settings": [
+        {"what": "a fix in the game's own controller code, put in by the core's game database at start, so left/right on the stick keeps working", "where": "core mupen64plus.ini + custom/mupen64plus-core/main/mupen64plus.ini.h [AEC1FDB0F1CAAD86C9F457989A4CE482] Cheat0: four instructions at 0x80003848-0x80003878 index the stick history by the drain count & 7, so a 9th read stays in its own pad's slots (each halfword is written only while it still holds the original)", "why": "left/right on the stick stopped working after a while (a player report, also on M64Plus FZ; Project64 2502, mupen64plus-libretro-nx 313, ares 941): the game drains its 8-read controller ring with no limit into an 8-slot stick history per pad; a late drain with a full ring and a VI landing in it takes 9, and the 9th wrote pad 4's Y (0) over the X stick limit (0x800A0340), so X stayed clamped to 0. Reproduced on the Retroid Pocket 5 with a stall harness (joey64-notes queue, Bomberman line); console-like SI timing alone still failed 0.15% of late drains there"}
+      ],
+      "fixed": [
+        {"what": "lost left/right on the stick after a while", "fix": "core e3711f8 (ROM database Cheat0)"}
       ]
     },
     {
