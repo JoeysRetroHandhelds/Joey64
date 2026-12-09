@@ -2763,7 +2763,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyAudio(saveName)
         savesOpts = p.savesOpts
         // Settings › Emulation: Overclock, CPU core, Expansion Pak (never Off for a game that needs it). --es opts wins.
-        val code = romGameCode(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom)
+        val header = romHeader(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom, "emulation")
+        val code = header?.gameCode
+        // A beta dumped with a blank header code gets its release's (RomCodes): the host writes it into the copy the core
+        // is given, so the core and host treat it as that game (its VRU, save type, game-list entry, renderer and RSP
+        // lists). Unset for other games, since a process can start more than one. --es env N64_GAME_CODE wins.
+        if (devString("env")?.contains("N64_GAME_CODE=") != true) {
+            if (header?.codeFromTable == true && code != null) {
+                android.system.Os.setenv("N64_GAME_CODE", code, true)
+                JLog.i(TAG, "game code: the header has none, $code from the table")
+            } else android.system.Os.unsetenv("N64_GAME_CODE")
+        }
         gameCode = com.joeysretro.joey64.video.GameCrop.keyOf(code, gameMd5) // header code, or the MD5 key of a game with none
         // Trim the game's border: one border for the whole play, the measured one when we have it (GameTrim).
         val trim = com.joeysretro.joey64.video.GameTrim.of(this, code)
