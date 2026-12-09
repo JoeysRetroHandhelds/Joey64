@@ -404,7 +404,10 @@ object GpuRules {
     }
 
     /** After the driver is chosen, by the family of the GPU in use (the custom driver's, else the system's). */
-    fun settings(f: Family, littleCoresOnly: Boolean = false): List<Setting> = buildList {
+    /** Chips (ro.board.platform) whose Mali-G52 shows a 30 fps game's frames a refresh late with the usual present lead. */
+    val PACE_LEAD_PLATFORMS = setOf("ums512", "rk356x")
+
+    fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
         val adreno = f.vendor == Vendor.ADRENO
         // Preparing graphics (approved prepgfx mockup 2026-12-07, Joey: "Approved, build it"): the first frame waits for the
@@ -418,6 +421,15 @@ object GpuRules {
         // Early acquire on Mali (Joey 2026-11-05): after 30 new frames in a row the next frame acquires its swapchain
         // image early. Flip compat 82/82 (flip-early30); no gain on the 120 Hz Adrenos, where GoldenEye judders with it.
         if (mali) add(Setting("N64_EARLY_ACQUIRE", "30", false, "Mali: early acquire"))
+        // An 18 ms present lead on the Unisoc T610/T618 (ums512) and the RK3566 (rk356x), 2026-12-09 (Joey's T610/T618 plan,
+        // the 2S player's Banjo stutters): with the usual lead about one 30 fps frame a second is shown a refresh late
+        // (50 ms then 17 ms). Capped 1x, stutters per 120-150 s, default vs 18 ms, two rounds each: Flip Banjo 122-130 ->
+        // 16-18 (16 ms 43-47, 20 ms 13-14 at +2 ms lag), Conker 70-81 -> 2, Mario Tennis 109-110 -> 10-11, GoldenEye 84-92 ->
+        // 46-51, OoT 185-193 -> 142-148, poll->display the same or lower; RG353P Banjo 114-122 -> 37-43, OoT 154-160 -> 141-144,
+        // the rest level (they run under full speed there). Not the Pocket Block (MT6768, same GPU): mixed (OoT 8-26 -> 73-75).
+        // N64_PACE_BASE_US also keeps fast pacing off, as measured.
+        if (mali && platform != null && platform.lowercase() in PACE_LEAD_PLATFORMS)
+            add(Setting("N64_PACE_BASE_US", "18000", false, "T610/T618 and RK3566: 18 ms present lead"))
         // Single-threaded RDP command processing on Mali (README item 36): Flip +3.7% uncapped, compat 82/82
         // (flip-st). Adreno keeps the ring (Duo mixed: Banjo -6.4%, Paper Mario -5.7%).
         if (mali) add(Setting("PARALLEL_RDP_SINGLE_THREADED_COMMAND", "1", false, "Mali: single-threaded RDP commands"))

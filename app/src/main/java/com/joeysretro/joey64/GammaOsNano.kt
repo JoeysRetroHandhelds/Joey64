@@ -21,7 +21,7 @@ object GammaOsNano {
         "nothing Joey64 draws can be shown until it is started from GammaOS's game menu, so this screen closes"
 
     /** A system property; android.os.SystemProperties through reflection, else the getprop tool; null if neither answers. */
-    private fun prop(name: String): String? {
+    internal fun prop(name: String): String? {
         try {
             val c = Class.forName("android.os.SystemProperties")
             return (c.getMethod("get", String::class.java).invoke(null, name) as String).ifEmpty { null }
