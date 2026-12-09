@@ -134,18 +134,22 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
     // 64DD BIOS (approved 2026-11-07): what bios/ holds, read again after a pick; the pick's outcome popup.
     var biosHave by remember { mutableStateOf<Map<String, BiosImport.Ipl?>?>(null) }
     var biosLooking by remember { mutableStateOf(false) }
+    // The search's count (read, of) while it looks: a 5,353-file folder took 94 s with only Looking… on the row (2026-12-09).
+    var biosProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var biosFound by remember { mutableStateOf<List<BiosImport.Ipl>?>(null) }
     LaunchedEffect(Unit) { biosHave = withContext(Dispatchers.IO) { BiosImport.installed(context) } }
     val biosPicker = rememberBiosPicker { uri ->
         landing?.arm()
         uri ?: return@rememberBiosPicker
         biosLooking = true
+        biosProgress = null
         tabWork.launch {
             val found = withContext(Dispatchers.IO) {
-                try { BiosImport.importFolder(context, uri) } catch (e: Exception) { JLog.e(TAG, "64DD BIOS: $e"); emptyList() }
+                try { BiosImport.importFolder(context, uri) { done, of -> biosProgress = done to of } } catch (e: Exception) { JLog.e(TAG, "64DD BIOS: $e"); emptyList() }
             }
             biosHave = withContext(Dispatchers.IO) { BiosImport.installed(context) }
             biosLooking = false
+            biosProgress = null
             biosFound = found
         }
     }
@@ -235,7 +239,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
             }
             SectionLabel(stringResource(R.string.library_tab_section_bios))
             val biosLabel = biosHave?.let { BiosImport.label(words, it) }
-            row("bios", stringResource(R.string.library_tab_row_bios_64dd), when { biosLooking -> stringResource(R.string.library_tab_looking); biosLabel != null -> stringResource(R.string.library_tab_bios_have, biosLabel); biosHave == null -> null; else -> stringResource(R.string.library_tab_bios_not_set) }) {
+            row("bios", stringResource(R.string.library_tab_row_bios_64dd), when { biosLooking -> biosProgress?.takeIf { it.second > 0 }?.let { (done, of) -> stringResource(R.string.library_tab_reading, done, of) } ?: stringResource(R.string.library_tab_looking); biosLabel != null -> stringResource(R.string.library_tab_bios_have, biosLabel); biosHave == null -> null; else -> stringResource(R.string.library_tab_bios_not_set) }) {
                 if (!biosLooking) biosPicker.launch(null)
             }
             SectionLabel(stringResource(R.string.library_tab_section_downloads))

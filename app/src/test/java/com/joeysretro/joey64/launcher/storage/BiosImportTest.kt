@@ -70,4 +70,16 @@ class BiosImportTest {
         assertEquals(false, com.joeysretro.joey64.launcher.library.RomCheck.isN64("Impossible Mission.d64", ByteArrayInputStream(c64)))
         assertEquals(true, com.joeysretro.joey64.launcher.library.RomCheck.isN64("Disk.d64", ByteArrayInputStream(ByteArray(RomReader.MIN_DISK_SIZE.toInt()))))
     }
+
+    @Test fun onlyFilesThatCanHoldAnIplAreOpened() {
+        // A big BIOS folder: only 4 MiB plain files (any name), zips (any size) and small 7z files are read; plain first.
+        val mb = 1024L * 1024
+        val files = listOf(
+            "scph1001.bin" to 512 * 1024L, "gba_bios.bin" to 16 * 1024L, "all-bios.zip" to 900 * mb,
+            "N64DD_IPLROM_(J).n64" to 4 * mb, "dc_boot.bin" to 2 * mb, "ipl.7z" to 3 * mb, "huge.7z" to 40 * mb,
+            "64DD IPL.v64" to 4 * mb, "unknown-size" to 0L, "ps2.rom" to 4 * mb + 1,
+        )
+        val kept = BiosImport.candidates(files, { it.first }, { it.second }).map { it.first }
+        assertEquals(listOf("N64DD_IPLROM_(J).n64", "64DD IPL.v64", "unknown-size", "all-bios.zip", "ipl.7z"), kept)
+    }
 }

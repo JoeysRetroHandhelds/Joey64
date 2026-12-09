@@ -103,18 +103,42 @@ object BiosImport {
         return BiosSync.IPL_NAMES.any { try { space.exists(listOf(BiosSync.DIR, it)) } catch (e: Exception) { false } }
     }
 
-    /** Files bigger than this in a picked folder aren't read (an IPL's zip is 3.4 MB; a disk's is tens of MB). */
-    private const val MAX_FILE = 16L * 1024 * 1024
+    /** Every 64DD IPL is 4 MiB, in each byte order. */
+    const val IPL_SIZE = 4L * 1024 * 1024
+
+    /** A 7z bigger than this isn't read (its blocks unpack whole; an IPL's 7z is about 3.4 MB). Zips have no limit: their index is read. */
+    private const val MAX_7Z = 16L * 1024 * 1024
+
+    /** A file in the picked folder: its document, name and size as the folder listing gave them. */
+    data class Candidate(val uri: Uri, val name: String, val size: Long)
 
     /**
-     * The folder the user picked (2026-11-07: pick a folder, Joey64 searches it): every file in it and in its
-     * folders two levels down, up to [MAX_FILE], goes through [import]. The folder's grant isn't kept: it's read now.
+     * The files worth opening, in the order to open them (2026-12-09: a 5,353-file BIOS folder took 94 s, and over 4
+     * minutes on a first try, because every file under 16 MB was opened): plain files of exactly [IPL_SIZE] first (every
+     * IPL is that size, so no other plain file can be one), then zips (by their index, any size), then 7z files up to
+     * [MAX_7Z]. A file whose size the folder doesn't give (0 or less) is opened.
      */
-    fun importFolder(context: Context, tree: Uri): List<Ipl> {
+    fun candidates(files: List<Candidate>): List<Candidate> = candidates(files, { it.name }, { it.size })
+
+    /** [candidates] for anything with a name and a size (tests have no Uri). */
+    fun <T> candidates(files: List<T>, name: (T) -> String, size: (T) -> Long): List<T> {
+        val plain = files.filter { val n = name(it); !ArchiveReader.isZip(n) && !ArchiveReader.is7z(n) && (size(it) == IPL_SIZE || size(it) <= 0) }
+        val zips = files.filter { ArchiveReader.isZip(name(it)) }
+        val sevens = files.filter { ArchiveReader.is7z(name(it)) && size(it) <= MAX_7Z }
+        return plain + zips + sevens
+    }
+
+    /**
+     * The folder the user picked (2026-11-07: pick a folder, Joey64 searches it): the files in it and in its folders
+     * two levels down that [candidates] keeps go through [import]; [progress] hears (read, of). The folder's grant
+     * isn't kept: it's read now.
+     */
+    fun importFolder(context: Context, tree: Uri, progress: (Int, Int) -> Unit = { _, _ -> }): List<Ipl> {
         val space = TreeSpace(context.contentResolver, tree)
-        val files = space.walk(maxDepth = 3).filter { (_, doc) -> doc.second.size in 1..MAX_FILE }.map { (_, doc) -> space.documentUri(doc.first) }
-        JLog.i(TAG, "looking at ${files.size} files in the picked folder")
-        return import(context, files)
+        val all = space.walk(maxDepth = 3).map { (_, doc) -> Candidate(space.documentUri(doc.first), doc.second.name, doc.second.size) }
+        val files = candidates(all)
+        JLog.i(TAG, "looking at ${files.size} of ${all.size} files in the picked folder")
+        return importFiles(context, files, progress)
     }
 
     /**
@@ -123,27 +147,37 @@ object BiosImport {
      */
     fun import(context: Context, uris: List<Uri>): List<Ipl> {
         val r = context.contentResolver
-        val found = ArrayList<Pair<Ipl, ByteArray>>()
-        for (uri in uris) {
+        return importFiles(context, uris.map { uri ->
             val name = try { r.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } } catch (e: Exception) { null } ?: ""
+            Candidate(uri, name, -1)
+        })
+    }
+
+    /** The best IPL: once it's found, archives aren't opened any more (plain files still are: they cost little). */
+    private val BEST = KNOWN.maxBy { it.rank }
+
+    private fun importFiles(context: Context, files: List<Candidate>, progress: (Int, Int) -> Unit = { _, _ -> }): List<Ipl> {
+        val r = context.contentResolver
+        val found = ArrayList<Pair<Ipl, ByteArray>>()
+        val started = android.os.SystemClock.elapsedRealtime()
+        var read = 0
+        for ((i, file) in files.withIndex()) {
+            progress(i, files.size)
+            val archive = ArchiveReader.isZip(file.name) || ArchiveReader.is7z(file.name)
+            if (archive && found.any { it.first == BEST }) break
+            read++
             try {
-                if (ArchiveReader.is7z(name)) {
-                    r.withChannel(uri) { ch -> ArchiveReader.firstIn7z(ch) { _, input -> take(input, found); null } }
-                } else {
-                    r.openInputStream(uri)?.use { input ->
-                        if (ArchiveReader.isZip(name)) {
-                            val zip = ZipInputStream(input.buffered(), ZipNames)
-                            while (true) {
-                                val e = zip.nextEntry ?: break
-                                if (!e.isDirectory && !ArchiveReader.skip(e.name)) take(zip, found)
-                            }
-                        } else take(input, found)
-                    }
+                when {
+                    ArchiveReader.is7z(file.name) -> r.withChannel(file.uri) { ch -> ArchiveReader.firstIn7z(ch) { _, input -> take(input, found); null } }
+                    ArchiveReader.isZip(file.name) -> r.withChannel(file.uri) { ch -> takeZip(ch, found) }
+                    else -> r.openInputStream(file.uri)?.use { take(it, found) }
                 }
             } catch (e: Exception) {
                 JLog.w(TAG, "can't read a picked file: $e")
             }
         }
+        progress(files.size, files.size)
+        JLog.i(TAG, "read $read of ${files.size} files in ${android.os.SystemClock.elapsedRealtime() - started} ms, found ${found.size}")
         val space = DataFolders.current(context).space
         val write = toWrite(found.map { it.first }, installed(space))
         for (ipl in write) {
@@ -154,6 +188,33 @@ object BiosImport {
             JLog.i(TAG, "${ipl.label} saved as ${BiosSync.DIR}/${ipl.file}")
         }
         return found.map { it.first }.distinct().sortedByDescending { it.rank }
+    }
+
+    /**
+     * The zip in [channel] by its index: only entries of [IPL_SIZE] (or of unknown size) are unpacked, so a big zip
+     * of other BIOS files costs one index read. One the index can't be read from is streamed entry by entry instead.
+     */
+    private fun takeZip(channel: java.nio.channels.SeekableByteChannel, found: MutableList<Pair<Ipl, ByteArray>>) {
+        val zip = try {
+            org.apache.commons.compress.archivers.zip.ZipFile.builder().setSeekableByteChannel(channel).setCharset(Charsets.UTF_8).get()
+        } catch (e: Exception) {
+            JLog.w(TAG, "zip index unreadable, reading it through: $e")
+            channel.position(0)
+            val stream = ZipInputStream(java.nio.channels.Channels.newInputStream(channel).buffered(), ZipNames)
+            while (true) {
+                val e2 = stream.nextEntry ?: break
+                if (!e2.isDirectory && !ArchiveReader.skip(e2.name) && (e2.size == IPL_SIZE || e2.size < 0)) take(stream, found)
+            }
+            return
+        }
+        zip.use {
+            for (entry in it.entries) {
+                if (entry.isDirectory || ArchiveReader.skip(entry.name)) continue
+                if (entry.size != IPL_SIZE && entry.size >= 0) continue
+                if (!it.canReadEntryData(entry)) continue
+                it.getInputStream(entry).use { input -> take(input, found) }
+            }
+        }
     }
 
     /** Adds [input] to [found] when it is a known IPL. Reads at most [MAX_SIZE]. */
