@@ -251,6 +251,10 @@ static uint64_t (*g_rdpGpuNs)() = nullptr;
 // The core's pipeline compiles: running now (low 16 bits) and finished so far (joey64_rdp_compiling; null on an older
 // core), for the GPU trial: no picture while the driver still compiles isn't a failed driver (2026-12-01).
 static uint64_t (*g_rdpCompiling)() = nullptr;
+// The core's Preparing graphics wait (joey64_rdp_prepare: done, total, state; joey64_rdp_prepare_skip; null on an older
+// core), for the window over the game's first start after a shader-changing update (approved prepgfx mockup 2026-12-07).
+static uint64_t (*g_rdpPrepare)() = nullptr;
+static void (*g_rdpPrepareSkip)() = nullptr;
 // Dev: the core's joey64_rdp_settle (waits until RDRAM holds everything the RDP drew), for N64_HASH_RAM.
 static void (*g_rdpSettle)() = nullptr;
 // One border for the whole play (Joey 2026-12-08: the border "that is consistent throughout the game, not doing it
@@ -3012,6 +3016,8 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_rdpGpuNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_gpu_ns"));
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
+    g_rdpPrepare = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_prepare"));
+    g_rdpPrepareSkip = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_prepare_skip"));
     vruAttach(core.handle, g_systemDir.c_str());   // Voice Recognition Unit (Hey You, Pikachu!): the core's VRU calls come to vru.cpp
     { std::atomic<int>* v = Display::viTrim(); for (int i = 0; i < 4; ++i) v[i] = 0; }
 
@@ -3600,6 +3606,15 @@ JNIEXPORT jint JNICALL JNI(vruMicAsks)(JNIEnv*, jobject) {
 
 JNIEXPORT jlong JNICALL JNI(coreCompiling)(JNIEnv*, jobject) {
     return g_rdpCompiling ? (jlong)g_rdpCompiling() : -1;
+}
+
+// The core's Preparing graphics wait: done (bits 0-15), total (16-31), state (32-39: 0 none, 1 waiting, 2 compiling); -1 on an older core.
+JNIEXPORT jlong JNICALL JNI(corePrepare)(JNIEnv*, jobject) {
+    return g_rdpPrepare ? (jlong)g_rdpPrepare() : -1;
+}
+
+JNIEXPORT void JNICALL JNI(corePrepareSkip)(JNIEnv*, jobject) {
+    if (g_rdpPrepareSkip) g_rdpPrepareSkip();
 }
 
 // Vulkan: failed swapchain creates in a row (0 once one is made, and on GLES).

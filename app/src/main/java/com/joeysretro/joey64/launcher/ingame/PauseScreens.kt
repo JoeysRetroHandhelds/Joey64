@@ -122,6 +122,13 @@ sealed interface PauseScreen {
                       val speed: Boolean = false) : PauseScreen
     /** No driver worked (screens 3b-3c): starts with GLideN64, the game paused until answered. [reportsOn]: Send reports is on. */
     data class GpuNone(val steps: List<GpuStep>, val reportsOn: Boolean) : PauseScreen
+    /**
+     * Preparing graphics (approved prepgfx mockup 2026-12-07): over the black screen before the first frame, while the core
+     * builds this game's saved pipeline list with real compiles (the first start after a shader-changing update). [left]:
+     * seconds left, null before there's a rate; [done] == [total] says Starting. B skips: the game starts, the rest builds
+     * while it runs.
+     */
+    data class Preparing(val game: String, val done: Int, val total: Int, val left: Long?) : PauseScreen
     /** The pause menu's Hardcore row, Off to On (approved part B mockup 2026-11-16, screen 2): "Turn on Hardcore?", Cancel focused. */
     data object HardcoreOn : PauseScreen
 }
@@ -250,6 +257,8 @@ interface PauseActions {
     fun netLeave() {}
     /** The driver trial card's B: back to the library (the start doesn't count against the driver). */
     fun gpuQuit() {}
+    /** [PauseScreen.Preparing]'s B: start the game now. */
+    fun prepareSkip() {}
     /** The end card's rows: Start with GLideN64, or ([send]) send what happened first (Send reports off). */
     fun gpuStart(send: Boolean) {}
     /** Cheats' "Press GameShark button": back to the game with the button held for a second. */
@@ -318,6 +327,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
     }
     if (screen is PauseScreen.NetPaused || screen is PauseScreen.NetOutOfStep || screen is PauseScreen.NetLeft) { NetplayPopup(screen, actions); return }
     if (screen is PauseScreen.GpuTry || screen is PauseScreen.GpuNone) { GpuTrialPopup(screen, actions); return }
+    if (screen is PauseScreen.Preparing) { PreparingPopup(screen, actions); return }
     if (screen is PauseScreen.HardcoreOn) {
         // Takes the menu's place (one card at a time); Cancel and B go back to the menu's Hardcore row.
         JoeyDialog(onDismiss = { actions.hardcoreOn(false) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_cancel))), width = 470.dp) {
@@ -460,7 +470,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
             }
             is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn,
             is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
-            is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart -> {}
+            is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart, is PauseScreen.Preparing -> {}
         }
     }
 }
@@ -663,6 +673,35 @@ private fun GpuTrialPopup(screen: PauseScreen, actions: PauseActions) {
             }
         }
         else -> {}
+    }
+}
+
+/** Preparing graphics (approved prepgfx mockup 2026-12-07): the text, a thin bar, "23 of 48" and the time left; B Skip. */
+@Composable
+private fun PreparingPopup(screen: PauseScreen.Preparing, actions: PauseActions) {
+    val c = JoeyTheme.colors
+    JoeyDialog(onDismiss = { actions.prepareSkip() }, hints = listOf(Hint("B", stringResource(R.string.hint_skip))), width = 470.dp) {
+        Column {
+            PopupTitle(stringResource(R.string.prepgfx_title), com.joeysretro.joey64.launcher.components.gameName(screen.game))
+            com.joeysretro.joey64.launcher.components.PromptText(androidx.compose.ui.text.AnnotatedString(stringResource(R.string.prepgfx_text)))
+            val frac = if (screen.total > 0) screen.done.toFloat() / screen.total else 0f
+            Box(Modifier.padding(start = 8.dp, end = 8.dp, top = 2.dp).fillMaxWidth().height(4.dp)
+                .clip(RoundedCornerShape(2.dp)).background(c.separator)) {
+                Box(Modifier.fillMaxWidth(frac.coerceIn(0f, 1f)).height(4.dp).background(c.accent))
+            }
+            Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 10.dp).fillMaxWidth()) {
+                Text(stringResource(R.string.prepgfx_count, screen.done, screen.total), color = c.textDim, style = JoeyTheme.type.small,
+                    modifier = Modifier.weight(1f))
+                val right = when {
+                    screen.done >= screen.total -> stringResource(R.string.prepgfx_starting)
+                    screen.left != null -> stringResource(R.string.prepgfx_left, screen.left.toInt())
+                    else -> null
+                }
+                if (right != null) Text(right, color = c.textDim, style = JoeyTheme.type.small)
+            }
+            // Something has to hold focus so B reaches the dialog; nothing to press (as the trial card).
+            Box(Modifier.size(1.dp).initialFocus().clearAndSetSemantics { }.pressable(rememberFocusState().first, onClick = {}))
+        }
     }
 }
 

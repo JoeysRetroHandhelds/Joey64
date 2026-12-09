@@ -454,4 +454,10 @@ class GpuRulesTest {
         assertFalse(w.building(raw(4, 1), 500)) // a driver stuck in its compiler still fails
         assertEquals(2_000L, w.buildingMs)
     }
+    // Preparing graphics only where every CPU core is a little one (Joey 2026-12-07: "Slow GPUs only").
+    @Test fun prepareOnlyOnLittleCores() {
+        val mali = GpuRules.family(arm, "Mali-G52 MC2", null)
+        assertEquals("1", GpuRules.settings(mali, littleCoresOnly = true).associate { it.key to it.value }["N64_RDP_PREPARE"])
+        assertEquals(null, GpuRules.settings(mali).associate { it.key to it.value }["N64_RDP_PREPARE"])
+    }
 }
