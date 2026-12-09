@@ -170,9 +170,9 @@ private:
     float xfade_[kXfadeFrames * 2] = {};
     int xfadeN_ = 0, xfadeAt_ = 0;     // frames in xfade_, and how many of them are played (callback thread)
     int fadeIn_ = 0;                   // frames of fade-in left after an underrun (callback thread)
-    // N64_AUDIO_SHRINK=1: after 10 s (two stats windows) without an underrun, the grown target comes down 5 ms a window,
+    // N64_AUDIO_SHRINK (on unless =0, since 2026-12-08): after 10 s (two stats windows) without an underrun, the grown target comes down 5 ms a window,
     // to where it started, so one bad scene doesn't keep its extra latency for the whole play.
-    bool shrinkOn_ = false;
+    bool shrinkOn_ = true;
     int growOnceMs_ = 0;               // N64_AUDIO_GROW_ONCE (test only)
     bool growOnceDone_ = false;
     size_t startTarget_ = 0;
