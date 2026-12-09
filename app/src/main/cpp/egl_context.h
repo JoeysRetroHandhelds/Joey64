@@ -3,6 +3,8 @@
 #include <GLES3/gl3.h>
 #include <android/native_window.h>
 #include <cstdint>
+#include <mutex>
+#include <string>
 #include <vector>
 #include "libra.h"
 
@@ -21,8 +23,12 @@ public:
     bool capture(int srcW, int srcH, bool bottomLeftOrigin, std::vector<uint8_t>& rgba);
     void destroy();
     bool hasWindow() const { return window_ != EGL_NO_SURFACE; }
+    // GL_RENDERER and GL_VERSION as init() read them, "renderer|version"; "" before the first init.
+    static std::string glInfo();
 
 private:
+    static std::mutex& glInfoLock();
+    static std::string& glInfoText();
     EGLDisplay display_ = EGL_NO_DISPLAY;
     EGLContext context_ = EGL_NO_CONTEXT;
     EGLConfig config_ = nullptr;

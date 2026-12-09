@@ -2743,6 +2743,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         NativeBridge.workTotals(workBase)
         if (NativeBridge.loadGame(rom, saveName)) {
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
+            // No Vulkan GPU: the reports name the chip by the GL context's renderer (Android 10-11 has no SoC name).
+            val gl = if (!parallel && gpuName.isEmpty()) NativeBridge.glInfo().split('|', limit = 2) else emptyList()
+            getSharedPreferences("device", MODE_PRIVATE).edit().putString("report_gl", gl.getOrNull(0).orEmpty())
+                .putString("report_glver", gl.getOrNull(1).orEmpty()).apply()
             if (trial != null) fpsHandler.postDelayed(trialWatch, TRIAL_POLL_MS)
             prepStartedAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(prepareWatch, PREP_POLL_MS)
             if (swapPickFailed != null) fpsHandler.postDelayed(swapWatch, SWAP_POLL_MS)

@@ -251,9 +251,12 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
 
 /** The report the server takes (server/reports/src/validate.js, format 1). Pure: unit tested. */
 object ReportJson {
-    /** [screenW] x [screenH]: the main screen in pixels, long side first; [dpi] its density (dp = px * 160 / dpi). */
+    /** [screenW] x [screenH]: the main screen in pixels, long side first; [dpi] its density (dp = px * 160 / dpi).
+     *  [board], [hardware]: Build.BOARD and Build.HARDWARE; [gl], [glVersion]: GL_RENDERER and GL_VERSION, only when
+     *  there's no Vulkan GPU (the chip on Android 10-11, which has no SoC name). */
     data class Device(val maker: String?, val model: String?, val soc: String?, val gpu: String?, val driver: String?, val android: Int,
-                      val screenW: Int? = null, val screenH: Int? = null, val dpi: Int? = null)
+                      val screenW: Int? = null, val screenH: Int? = null, val dpi: Int? = null,
+                      val board: String? = null, val hardware: String? = null, val gl: String? = null, val glVersion: String? = null)
 
     const val MAX_EVENTS = 200
     private val MD5 = Regex("^[0-9a-f]{32}$")
@@ -283,6 +286,11 @@ object ReportJson {
             d.screenW?.takeIf { it in 100..10000 }?.let { put("screenW", it) }
             d.screenH?.takeIf { it in 100..10000 }?.let { put("screenH", it) }
             d.dpi?.takeIf { it in 60..1000 }?.let { put("dpi", it) }
+            // Added 2026-12-09 (server migrations/0016-device-chip.sql).
+            clean(d.board, 64)?.takeIf { it != "unknown" }?.let { put("board", it) }
+            clean(d.hardware, 64)?.takeIf { it != "unknown" }?.let { put("hardware", it) }
+            clean(d.gl, 96)?.let { put("gl", it) }
+            clean(d.glVersion, 96)?.let { put("glVersion", it) }
         })
         put("events", JSONArray(events))
     }

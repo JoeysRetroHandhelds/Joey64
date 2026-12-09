@@ -167,9 +167,13 @@ object ReportSender {
             if (events.isEmpty()) continue
             anyEvents = true
             val screen = mainScreen(ctx)
+            // No Vulkan GPU: the GL renderer the game screen last read names the chip instead.
+            val noVulkan = gpuDriver.first.isEmpty()
             val device = ReportJson.Device(Build.MANUFACTURER, Build.MODEL, if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null,
                 gpuDriver.first.ifEmpty { null }, gpuDriver.second.ifEmpty { null }, Build.VERSION.SDK_INT,
-                screen?.first, screen?.second, screen?.third)
+                screen?.first, screen?.second, screen?.third, Build.BOARD, Build.HARDWARE,
+                if (noVulkan) devicePrefs.getString("report_gl", null) else null,
+                if (noVulkan) devicePrefs.getString("report_glver", null) else null)
             val keep = fitting(ReportJson.report(install, app, core, device, emptyList()).toString(), events)
             val sentCrashes = crashesHere.take(keep)
             val sentImports = importsHere.take((keep - crashesHere.size).coerceAtLeast(0))

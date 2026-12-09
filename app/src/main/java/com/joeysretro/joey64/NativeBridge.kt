@@ -60,6 +60,9 @@ object NativeBridge {
      */
     external fun probeVulkan(custom: Boolean): String
 
+    /** After a loadGame on GL (no Vulkan): "GL_RENDERER|GL_VERSION" as the GL context read them; "" if none was made. */
+    external fun glInfo(): String
+
     /** Sharp display: whole-number nearest prescale, then linear to the screen. Any time. */
     external fun setSharp(on: Boolean)
 

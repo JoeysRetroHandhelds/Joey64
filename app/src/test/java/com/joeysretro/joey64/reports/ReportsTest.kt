@@ -51,6 +51,17 @@ class ReportsTest {
         assertFalse(none.has("screenW")); assertFalse(none.has("screenH")); assertFalse(none.has("dpi"))
     }
 
+    @Test fun boardHardwareAndGlNameTheChip() {
+        val dev = ReportJson.report("id", "1", null, ReportJson.Device("Anbernic", "RG CubeXX", null, null, null, 29,
+            board = "rgsp", hardware = "sun50iw9p1", gl = "Mali-G31", glVersion = "OpenGL ES 3.2 v1.r20p0"), emptyList())
+            .getJSONObject("device")
+        assertEquals("rgsp", dev.getString("board")); assertEquals("sun50iw9p1", dev.getString("hardware"))
+        assertEquals("Mali-G31", dev.getString("gl")); assertEquals("OpenGL ES 3.2 v1.r20p0", dev.getString("glVersion"))
+        val none = ReportJson.report("id", "1", null, ReportJson.Device("AYN", "Thor", null, null, null, 34,
+            board = "unknown", hardware = "", gl = null), emptyList()).getJSONObject("device")
+        assertFalse(none.has("board")); assertFalse(none.has("hardware")); assertFalse(none.has("gl")); assertFalse(none.has("glVersion"))
+    }
+
     @Test fun deviceLeavesOutWhatTheServerWouldRefuse() {
         val d = ReportJson.Device(null, "x".repeat(100), "", null, "a\u0001b", 5)
         val dev = ReportJson.report("id", "1", null, d, emptyList()).getJSONObject("device")

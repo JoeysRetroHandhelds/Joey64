@@ -3072,6 +3072,10 @@ JNIEXPORT jstring JNICALL JNI(probeVulkan)(JNIEnv* env, jobject, jboolean custom
     return toJava(env, VkContext::probe(custom));
 }
 
+JNIEXPORT jstring JNICALL JNI(glInfo)(JNIEnv* env, jobject) {
+    return toJava(env, EglContext::glInfo());
+}
+
 // Settings › Video (display_opts.h): the picture's shape (0:0 = stretch), integer scaling, black frames.
 JNIEXPORT void JNICALL JNI(setDisplay)(JNIEnv*, jobject, jint aspW, jint aspH, jboolean integer, jboolean bfi) {
     auto& o = Display::opts();

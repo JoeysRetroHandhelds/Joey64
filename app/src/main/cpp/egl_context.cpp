@@ -7,6 +7,8 @@
 #include <android/log.h>
 #include <initializer_list>
 #include <cstring>
+#include <mutex>
+#include <string>
 #define LOGE(...) joeyLog(ANDROID_LOG_ERROR, "joey64host", __VA_ARGS__)
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
 
@@ -34,7 +36,22 @@ bool EglContext::init() {
     // Small pbuffer so the context can be current before a window exists.
     const EGLint pb[] = { EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE };
     pbuffer_ = eglCreatePbufferSurface(display_, config_, pb);
-    return makeCurrent();
+    if (!makeCurrent()) return false;
+    // The GL chip's name, for the reports of devices without a Vulkan GPU (no SoC name before Android 12).
+    auto glStr = [](GLenum e) { const char* s = (const char*)glGetString(e); return std::string(s ? s : ""); };
+    const std::string renderer = glStr(GL_RENDERER), version = glStr(GL_VERSION);
+    LOGI("egl: GL renderer %s, version %s", renderer.c_str(), version.c_str());
+    std::lock_guard<std::mutex> lock(glInfoLock());
+    glInfoText() = renderer + "|" + version;
+    return true;
+}
+
+std::mutex& EglContext::glInfoLock() { static std::mutex m; return m; }
+std::string& EglContext::glInfoText() { static std::string s; return s; }
+
+std::string EglContext::glInfo() {
+    std::lock_guard<std::mutex> lock(glInfoLock());
+    return glInfoText();
 }
 
 bool EglContext::attachWindow(ANativeWindow* win) {
