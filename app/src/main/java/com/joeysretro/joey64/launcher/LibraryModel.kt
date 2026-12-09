@@ -690,7 +690,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     private fun minutesBefore(app: Application, saveName: String, savedAt: Long): Int {
         val kept = app.getSharedPreferences("recovery", android.content.Context.MODE_PRIVATE)
         fun keptFor(suffix: String) = kept.getLong("closed_at$suffix", 0L).takeIf { it > 0 && kept.getLong("saved_at$suffix", 0L) == savedAt }
-        val closedAt = keptFor(":$saveName") ?: keptFor("") ?: try {
+        val closedAt = keptFor(":$saveName") ?: keptFor("") ?: if (android.os.Build.VERSION.SDK_INT < 30) null else try {
             app.getSystemService(android.app.ActivityManager::class.java)
                 ?.getHistoricalProcessExitReasons(app.packageName, 0, 0)
                 ?.map { it.timestamp }?.filter { it >= savedAt }?.minOrNull()

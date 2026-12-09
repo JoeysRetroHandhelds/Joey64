@@ -2,6 +2,7 @@ package com.joeysretro.joey64.staterequest
 
 import android.content.Context
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.launcher.storage.FileCopy.readNBytesCompat
 import com.joeysretro.joey64.launcher.update.AppUpdates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -155,7 +156,7 @@ object StateUpload {
                 out.write("--$BOUNDARY--\r\n".toByteArray())
             }
             val code = c.responseCode
-            val body = try { (if (code >= 400) c.errorStream else c.inputStream)?.use { s -> String(s.readNBytes(64)) }.orEmpty() }
+            val body = try { (if (code >= 400) c.errorStream else c.inputStream)?.use { s -> ByteArray(64).let { b -> String(b, 0, s.readNBytesCompat(b)) } }.orEmpty() }
                 catch (e: IOException) { "" }
             Triple(code, c.getHeaderField("Retry-After")?.trim()?.toLongOrNull(), body)
         } catch (e: IOException) {

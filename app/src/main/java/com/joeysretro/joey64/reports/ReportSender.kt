@@ -362,6 +362,7 @@ object ReportSender {
         return com.joeysretro.joey64.LogMask.addresses(scrub(text))
     }
 
+    @androidx.annotation.RequiresApi(30)
     private fun summary(ctx: Context, x: ApplicationExitInfo): String {
         val head = when (x.reason) {
             ApplicationExitInfo.REASON_CRASH_NATIVE -> "native crash, signal ${x.status}"

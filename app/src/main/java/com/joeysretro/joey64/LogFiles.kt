@@ -192,6 +192,7 @@ object LogFiles {
         exits.maxOfOrNull { it.timestamp }?.let { if (it > seen) prefs.edit().putLong(LAST_EXIT, it).apply() }
     }
 
+    @androidx.annotation.RequiresApi(30)
     private fun describe(x: ApplicationExitInfo): String {
         val reason = when (x.reason) {
             ApplicationExitInfo.REASON_ANR -> "ANR (not responding)"
