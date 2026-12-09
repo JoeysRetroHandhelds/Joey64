@@ -316,6 +316,11 @@ export function validate(body) {
     screen_w: num(d.screenW, "screenW", 100, 10000, { int: true }),
     screen_h: num(d.screenH, "screenH", 100, 10000, { int: true }),
     screen_dpi: num(d.dpi, "dpi", 60, 1000, { int: true }),
+    // Added 2026-12-09 (migrations/0016-device-chip.sql): the chip on Android 10-11, which has no soc. Each may be missing.
+    board: str(d.board, "board", 64),
+    hardware: str(d.hardware, "hardware", 64),
+    gl: str(d.gl, "gl", 96),
+    gl_version: str(d.glVersion, "glVersion", 96),
     events: body.events.map(event),
   };
 }

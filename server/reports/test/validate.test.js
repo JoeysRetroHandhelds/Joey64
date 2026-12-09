@@ -29,6 +29,21 @@ test("a good report keeps every event, trimmed to the tables", () => {
   assert.equal(r.events[0].picked_by, "auto");
 });
 
+test("the device's board and hardware, and the GL renderer when there's no Vulkan, are taken", () => {
+  const b = good();
+  delete b.device.gpu;
+  Object.assign(b.device, { gl: "Mali-G31", glVersion: "OpenGL ES 3.2 v1.r20p0" });
+  const r = validate(b);
+  assert.deepEqual([r.board, r.hardware, r.gl, r.gl_version], ["pineapple", "qcom", "Mali-G31", "OpenGL ES 3.2 v1.r20p0"]);
+});
+
+test("an older app's device, without board, hardware or gl, is taken", () => {
+  const b = good();
+  for (const k of ["board", "hardware", "gl", "glVersion"]) delete b.device[k];
+  const r = validate(b);
+  assert.deepEqual([r.board, r.hardware, r.gl, r.gl_version], [null, null, null, null]);
+});
+
 test("an older app's device, without the screen, is taken", () => {
   const b = good();
   for (const k of ["screenW", "screenH", "dpi"]) delete b.device[k];

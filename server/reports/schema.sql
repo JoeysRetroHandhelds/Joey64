@@ -16,7 +16,11 @@ CREATE TABLE IF NOT EXISTS reports (
   android   INTEGER,        -- SDK level
   screen_w  INTEGER,        -- the main screen in pixels, long side (migrations/0003-screen.sql)
   screen_h  INTEGER,        -- short side
-  screen_dpi INTEGER        -- its density; dp = px * 160 / dpi
+  screen_dpi INTEGER,       -- its density; dp = px * 160 / dpi
+  board     TEXT,           -- Build.BOARD: "rgsp" (migrations/0016-device-chip.sql)
+  hardware  TEXT,           -- Build.HARDWARE: "sun50iw9p1"
+  gl        TEXT,           -- GL_RENDERER, only when no Vulkan GPU was found: "Mali-G31"
+  gl_version TEXT           -- GL_VERSION with it
 );
 CREATE INDEX IF NOT EXISTS reports_install_day ON reports (install, day);
 

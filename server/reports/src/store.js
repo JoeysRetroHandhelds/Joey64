@@ -48,8 +48,9 @@ export async function today(db, day) {
  */
 export async function store(db, r, day, count) {
   const row = await db.prepare(
-    "INSERT INTO reports (install, day, app, core, maker, model, soc, gpu, driver, android, screen_w, screen_h, screen_dpi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
-  ).bind(r.install, day, r.app, r.core, r.maker, r.model, r.soc, r.gpu, r.driver, r.android, r.screen_w, r.screen_h, r.screen_dpi).first();
+    "INSERT INTO reports (install, day, app, core, maker, model, soc, gpu, driver, android, screen_w, screen_h, screen_dpi, board, hardware, gl, gl_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+  ).bind(r.install, day, r.app, r.core, r.maker, r.model, r.soc, r.gpu, r.driver, r.android, r.screen_w, r.screen_h, r.screen_dpi,
+    r.board, r.hardware, r.gl, r.gl_version).first();
   const id = row.id;
   const statements = r.events.map((e) => {
     switch (e.type) {
