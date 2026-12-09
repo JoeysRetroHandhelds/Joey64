@@ -106,6 +106,22 @@ object BiosImport {
     /** Every 64DD IPL is 4 MiB, in each byte order. */
     const val IPL_SIZE = 4L * 1024 * 1024
 
+    /** True when [head] (at least its first 4 bytes) starts like an IPL in any byte order. */
+    fun isIplStart(head: ByteArray): Boolean = head.size >= 4 && (starts(head, Z64) || starts(head, V64) || starts(head, N64))
+
+    /** A 64DD IPL dump by its size and first bytes (a file in a ROM folder the scan didn't take as a game). */
+    fun isIplDump(head: ByteArray, size: Long): Boolean = size == IPL_SIZE && isIplStart(head)
+
+    /** True when bios/ ([have]) already holds the best IPL Joey64 knows for each of its names: nothing more to import. */
+    fun complete(have: Map<String, Ipl?>): Boolean =
+        KNOWN.groupBy { it.file }.all { (file, ipls) -> have[file]?.rank == ipls.maxOf { it.rank } }
+
+    /**
+     * IPL dumps the library scan found in a ROM folder (2026-12-09): read like a picked folder's files, so only an IPL
+     * Joey64 knows is saved, and only over a lower one ([toWrite]). Blocking: off the main thread.
+     */
+    fun importFromLibrary(context: Context, files: List<Candidate>): List<Ipl> = importFiles(context, files)
+
     /** A 7z bigger than this isn't read (its blocks unpack whole; an IPL's 7z is about 3.4 MB). Zips have no limit: their index is read. */
     private const val MAX_7Z = 16L * 1024 * 1024
 

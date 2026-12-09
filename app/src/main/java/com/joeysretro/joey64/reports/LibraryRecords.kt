@@ -2,6 +2,7 @@ package com.joeysretro.joey64.reports
 
 import android.content.Context
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.launcher.library.FileKind
 import com.joeysretro.joey64.launcher.library.LibraryScanner
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,12 +25,17 @@ object LibraryRecords {
     fun file(ctx: Context) = File(ReportFiles.dir(ctx), "library.json")
     private fun sentFile(ctx: Context) = File(ReportFiles.dir(ctx), "library-sent.txt")
 
+    /**
+     * [bios]: 64DD IPL dumps in the ROM folders (2026-12-09). They are in [notRoms] tagged as [FileKind.BIOS], so the
+     * names still show them, but counted as BIOS files, not as not-ROMs.
+     */
     fun record(r: LibraryScanner.Result, otherFiles: List<String>, otherDirs: List<String>, notRoms: List<String>, failed: List<String>,
-               time: ScanTime? = null): JSONObject =
+               bios: Int = 0, time: ScanTime? = null): JSONObject =
         JSONObject().apply {
             put("type", "library")
             put("folders", r.folders); put("foldersSkipped", r.foldersSkipped); put("files", r.files); put("games", r.games)
-            put("notRoms", notRoms.size); put("failed", failed.size); put("otherFiles", otherFiles.size)
+            put("notRoms", notRoms.count { !FileKind.isBios(it) }); put("bios", bios)
+            put("failed", failed.size); put("otherFiles", otherFiles.size)
             put("names", nameless(otherFiles, notRoms, failed))
             time?.let { putTime(it) }
         }

@@ -26,4 +26,17 @@ class FileKindTest {
             FileKind.tagged("The Legend of Zelda - Ocarina of Time (USA).z64", "zip", (25.1 * 1048576).toLong()))
         assertEquals("[can't open, 3 KB] a.n64", FileKind.tagged("a.n64", null, 3000))
     }
+
+    /** A 64DD IPL dump (2026-12-09): its own kind at 4 MiB, plain bytes at any other size. */
+    @Test fun iplDumpIsABios() {
+        val b = ByteArray(8).also { it[0] = 0x80.toByte(); it[1] = 0x27; it[2] = 0x07; it[3] = 0x40 }
+        assertEquals("64DD BIOS", FileKind.of(b, 8, 4L * 1024 * 1024))
+        assertEquals("bytes 80 27 07 40", FileKind.of(b, 8, 3L * 1024 * 1024))
+        val v64 = ByteArray(8).also { it[0] = 0x27; it[1] = 0x80.toByte(); it[2] = 0x40; it[3] = 0x07 }
+        assertEquals("64DD BIOS", FileKind.of(v64, 8, 4L * 1024 * 1024))
+        val tagged = FileKind.tagged("N64DD IPL (J).n64", FileKind.BIOS, 4L * 1024 * 1024)
+        assertEquals("[64DD BIOS, 4.0 MB] N64DD IPL (J).n64", tagged)
+        assertEquals(true, FileKind.isBios(tagged))
+        assertEquals(false, FileKind.isBios(FileKind.tagged("a.n64", "bytes 80 27 07 40", 3000)))
+    }
 }

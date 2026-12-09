@@ -465,8 +465,11 @@ object ReportJson {
         }
     }
 
-    /** The library scan's counts ([LibraryRecords]), as the server takes them (validate.js LIBRARY_COUNTS). */
-    val LIBRARY_COUNTS = listOf("folders", "foldersSkipped", "files", "games", "notRoms", "failed", "otherFiles")
+    /**
+     * The library scan's counts ([LibraryRecords]), as the server takes them (validate.js LIBRARY_COUNTS). "bios" (64DD IPL
+     * dumps in the ROM folders, 2026-12-09) is sent ahead of the server: a Worker without its column leaves it out.
+     */
+    val LIBRARY_COUNTS = listOf("folders", "foldersSkipped", "files", "games", "notRoms", "bios", "failed", "otherFiles")
 
     /** A kept library record as the server takes it: known fields only, counts 0 to a million, the names as one JSON text. */
     fun libraryEvent(stored: JSONObject): JSONObject? {

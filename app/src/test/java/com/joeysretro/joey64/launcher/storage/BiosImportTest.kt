@@ -82,4 +82,26 @@ class BiosImportTest {
         val kept = BiosImport.candidates(files, { it.first }, { it.second }).map { it.first }
         assertEquals(listOf("N64DD_IPLROM_(J).n64", "64DD IPL.v64", "unknown-size", "all-bios.zip", "ipl.7z"), kept)
     }
+
+    /** A 64DD IPL dump in a ROM folder (2026-12-09, reports 316 and 356): 4 MiB starting 80 27 07 40 in any byte order. */
+    @Test fun iplDumpBySizeAndFirstBytes() {
+        val size = BiosImport.IPL_SIZE
+        assertTrue(BiosImport.isIplDump(z64, size))
+        assertTrue(BiosImport.isIplDump(byteArrayOf(0x27, 0x80.toByte(), 0x40, 0x07), size))
+        assertTrue(BiosImport.isIplDump(byteArrayOf(0x40, 0x07, 0x27, 0x80.toByte()), size))
+        assertFalse(BiosImport.isIplDump(z64, size - 1)) // not an IPL's size
+        assertFalse(BiosImport.isIplDump(z64, 8 * 1024 * 1024))
+        assertFalse(BiosImport.isIplDump(byteArrayOf(0x80.toByte(), 0x37, 0x12, 0x40), size)) // a cartridge ROM
+        assertFalse(BiosImport.isIplDump(byteArrayOf(0x80.toByte(), 0x27, 0x07), size)) // too short to tell
+    }
+
+    /** The scan offers its IPL dumps to the import only while bios/ lacks the best of some name. */
+    @Test fun completeOnlyWithTheBestOfEachName() {
+        val v12 = ipl("Japan v1.2"); val beta = ipl("Japan v1.1 (beta)"); val usa = ipl("USA (prototype)"); val dev = ipl("Development")
+        assertFalse(BiosImport.complete(emptyMap()))
+        assertFalse(BiosImport.complete(mapOf("IPL_JPN.n64" to v12)))
+        assertFalse(BiosImport.complete(mapOf("IPL_JPN.n64" to beta, "IPL_USA.n64" to usa, "IPL_DEV.n64" to dev)))
+        assertFalse(BiosImport.complete(mapOf("IPL_JPN.n64" to v12, "IPL_USA.n64" to usa, "IPL_DEV.n64" to null)))
+        assertTrue(BiosImport.complete(mapOf("IPL_JPN.n64" to v12, "IPL_USA.n64" to usa, "IPL_DEV.n64" to dev)))
+    }
 }

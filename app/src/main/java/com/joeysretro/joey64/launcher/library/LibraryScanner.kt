@@ -186,6 +186,10 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             db.saveHeader(f.uri, plan.gameIds.getValue(f.uri), got?.header)
             headers++
         }
+        // 64DD IPL dumps in the ROM folders (2026-12-09, reports 316 and 356): counted as BIOS files, not as not-ROMs,
+        // and given to the 64DD BIOS import; they stay out of the games as before.
+        val bios = biosDumps()
+        offerBios(bios)
         val t2 = SystemClock.elapsedRealtime()
         Result(
             folders = treeUris.size, foldersSkipped = skipped, files = found.size, read = read.get(), notRoms = notRoms.get(),
@@ -198,8 +202,9 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             if (it.foldersSkipped < it.folders && com.joeysretro.joey64.reports.ReportPrefs.on(context))
                 com.joeysretro.joey64.reports.LibraryRecords.keep(context,
                 com.joeysretro.joey64.reports.LibraryRecords.record(it, skips.files, skips.dirs, notRomsTagged(), failedNames.toList(),
+                    bios = bios.size,
                     // Only a scan that read files: a quiet one's time changes every scan, and the record would be sent again every day
-                    if (toRead.isEmpty()) null else com.joeysretro.joey64.reports.LibraryRecords.ScanTime("done", it.read, toRead.size, toRead.size, it.readMillis, sevenZ)))
+                    time = if (toRead.isEmpty()) null else com.joeysretro.joey64.reports.LibraryRecords.ScanTime("done", it.read, toRead.size, toRead.size, it.readMillis, sevenZ)))
         }
     }
 
@@ -215,11 +220,52 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                     val b = ByteArray(FileKind.PEEK)
                     var n = 0
                     while (n < b.size) { val r = s.read(b, n, b.size - n); if (r <= 0) break; n += r }
-                    FileKind.of(b, n)
+                    FileKind.of(b, n, f.size)
                 }
             } catch (e: Exception) { null }
             FileKind.tagged(f.name, kind, f.size).also { JLog.i(TAG, "scan: not an N64 ROM: $it") }
         }
+
+    /**
+     * The not-ROM files that are 64DD IPL dumps: 4 MiB, starting like an IPL in any byte order. A 4-byte peek of each
+     * 4 MiB not-ROM file (the IPL's size), every scan, so the count follows the folders.
+     */
+    private fun biosDumps(): List<LibraryDb.FileRow> =
+        db.notRomFilesOfSize(com.joeysretro.joey64.launcher.storage.BiosImport.IPL_SIZE).filter { f ->
+            try {
+                context.contentResolver.openInputStream(f.uri.toUri())?.use { s ->
+                    val b = ByteArray(4)
+                    var n = 0
+                    while (n < b.size) { val r = s.read(b, n, b.size - n); if (r <= 0) break; n += r }
+                    n == b.size && com.joeysretro.joey64.launcher.storage.BiosImport.isIplStart(b)
+                } ?: false
+            } catch (e: Exception) { false }
+        }
+
+    /**
+     * [dumps] not offered before (by file, size and date) go to the 64DD BIOS import, which saves an IPL it knows in
+     * bios/ unless the one there is as good ([com.joeysretro.joey64.launcher.storage.BiosImport.toWrite]); nothing is
+     * read once bios/ has the best of each. A failed save is tried again at the next scan.
+     */
+    private fun offerBios(dumps: List<LibraryDb.FileRow>) {
+        if (dumps.isEmpty()) return
+        val bios = com.joeysretro.joey64.launcher.storage.BiosImport
+        val prefs = context.getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
+        val offered = prefs.getStringSet(BIOS_OFFERED_KEY, emptySet()) ?: emptySet()
+        val byKey = dumps.associateBy { "${it.uri}|${it.size}|${it.modified}" }
+        val new = byKey.filterKeys { it !in offered }.values
+        if (new.isEmpty()) return
+        try {
+            if (bios.complete(bios.installed(context))) JLog.i(TAG, "scan: ${new.size} 64DD IPL dump(s) in the ROM folders; bios/ already has the best of each")
+            else {
+                val got = bios.importFromLibrary(context, new.map { com.joeysretro.joey64.launcher.storage.BiosImport.Candidate(it.uri.toUri(), it.name, it.size) })
+                JLog.i(TAG, "scan: ${new.size} 64DD IPL dump(s) in the ROM folders, known: " + got.joinToString { it.label }.ifEmpty { "none" })
+            }
+            prefs.edit().putStringSet(BIOS_OFFERED_KEY, HashSet(byKey.keys)).apply()
+        } catch (e: Exception) {
+            JLog.w(TAG, "scan: can't take the 64DD BIOS from the ROM folders: $e")
+        }
+    }
 
     /** [READ_THREADS]; debug builds: the number in `files/dev_read_threads` when there is one (for measuring). */
     private fun readThreads(): Int {
@@ -305,6 +351,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         /** Set once a whole scan has read again the zips older scans kept as not ROMs (ScanPlanner.plan rereadNotRomZips). */
         const val ZIP_REREAD_KEY = "zips_reread_20261205"
         private const val ZIP_REREAD_TRIES_KEY = "zips_reread_20261205_tries"
+        /** The 64DD IPL dumps in the ROM folders already given to the BIOS import ("uri|size|modified"). */
+        private const val BIOS_OFFERED_KEY = "bios_offered"
         /** A folder that had games and lists none is read again after these waits (see scan). */
         val RELIST_WAITS_MS = longArrayOf(1000, 3000)
     }
