@@ -81,8 +81,8 @@ class GpuRulesTest {
         val t = GpuRules.family(adreno, "Adreno (TM) 740", null)
         assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(t, 8).value)
         assertEquals("gliden64", GpuRules.autoRenderer(true, true, false, t, upscale = 8).value)
-        // Turnip on the Duo stays 2x (4x drops geometry); Mali untouched
-        assertEquals(2, GpuRules.upscaleTop(GpuRules.family(adreno, "Turnip Adreno (TM) 722", null), customDriver = true).value)
+        // Turnip on the Duo runs to 4x like every Adreno (the 2x cap was lifted 2026-12-09)
+        assertEquals(4, GpuRules.upscaleTop(GpuRules.family(adreno, "Turnip Adreno (TM) 722", null), customDriver = true).value)
     }
 
     @Test fun duo722() {
@@ -96,8 +96,9 @@ class GpuRulesTest {
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f, upscale = 4).value)
         assertEquals("gliden64", GpuRules.autoRenderer(true, true, false, f, upscale = 2).value)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.chain(f, 34, 4).value.first())
-        assertEquals(2, GpuRules.upscaleTop(f, customDriver = true).value)
-        assertEquals(8, GpuRules.upscaleTop(f).value) // the system driver: the storage range caps it to 4x at start
+        // no 2x cap on either driver: Turnip stops at 4x, the system driver at the storage range's 4x at start
+        assertEquals(4, GpuRules.upscaleTop(f, customDriver = true).value)
+        assertEquals(8, GpuRules.upscaleTop(f).value)
     }
 
     @Test fun maliG615() {

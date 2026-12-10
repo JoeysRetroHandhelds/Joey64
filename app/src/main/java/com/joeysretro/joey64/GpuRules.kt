@@ -230,9 +230,10 @@ object GpuRules {
         // +15% uncapped; compat duo-armsx2 and o2p-armsx2 82/82; Mario Party 2's text boxes drawn as faux123 draws them),
         // malisx2 on the Mali-G615 (0.6.1 since 2026-11-30, : 1.07x the stock driver over 14 games
         // uncapped, where the 0.5.0 bundled before had fallen to 0.81x, mxg615a-477m; 0.5.0 measured 113% when picked). On the Mali-G52 malisx2 was ~14% slower.
-        // 4x on the Adreno 722 (Duo, 2026-12-09): Turnip drops most geometry there, Qualcomm's driver draws it with
-        // parallel-RDP (Duo 4x short list 13/23 at full speed on the system driver); 1x and 2x keep ARMSX2.
-        f.vendor == Vendor.ADRENO && f.model == 722 && upscale >= 4 -> Pick(Driver.SYSTEM, "Adreno 722 at 4x: system driver (Turnip drops geometry past 2x)")
+        // 4x on the Adreno 722 (Duo, 2026-12-09): both drivers draw it right (duo4x2: GoldenEye, SM64, OoT and Conker in
+        // gameplay as at 2x), and Qualcomm's is the faster there (Duo 4x short list 13/23 at full speed against 7/23 on
+        // our Turnip, duoall4x-auto); 1x and 2x keep ARMSX2.
+        f.vendor == Vendor.ADRENO && f.model == 722 && upscale >= 4 -> Pick(Driver.SYSTEM, "Adreno 722 at 4x: system driver (faster at 4x)")
         f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(Driver.ARMSX2, "Adreno 722: ARMSX2 Turnip (fastest measured)")
         f.vendor == Vendor.ADRENO && f.model == 740 -> Pick(Driver.ARMSX2, "Adreno 740: ARMSX2 Turnip (fastest measured)")
         f.vendor == Vendor.MALI && f.model == 615 -> Pick(Driver.MALISX2, "Mali-G615: malisx2 (fastest measured)")
@@ -521,12 +522,11 @@ object GpuRules {
     }
 
     /**
-     * parallel-RDP's highest upscale before the storage buffer range: 4x on the Adreno 722 drops most geometry on both
-     * Turnip builds tried (and runs at 40-55 fps), so Turnip there stops at 2x; Qualcomm's driver runs 4x (Auto takes it
-     * for 4x, 2026-12-09), and the 128 MB storage buffer range caps 8x to 4x as on every a6xx/a7xx. Elsewhere 8x.
+     * parallel-RDP's highest upscale before the storage buffer range. The Adreno 722 had a 2x cap until 2026-12-09 (4x
+     * dropped geometry on the Turnip builds of 2026-11); the 12-09 check (duo4x2) drew 4x right on our Turnip and the
+     * system driver alike, so it runs to 4x like every a6xx/a7xx (the 128 MB storage buffer range caps 8x to 4x).
      */
     fun upscaleTop(f: Family, customDriver: Boolean = false): Pick<Int> = when {
-        f.vendor == Vendor.ADRENO && f.model == 722 && customDriver -> Pick(2, "Turnip on the Adreno 722: 2x")
         // Turnip on Adreno draws nothing past a 128 MB upscaled RDRAM buffer, whatever it reports (Adreno 830: 2047 MB,
         // black at 8x, odin3-t8-*), so 4x there; Auto takes the system driver for 4x and 8x on a8xx.
         f.vendor == Vendor.ADRENO && customDriver -> Pick(4, "Turnip on Adreno: 4x")
