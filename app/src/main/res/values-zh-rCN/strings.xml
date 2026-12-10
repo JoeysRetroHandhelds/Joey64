@@ -176,6 +176,7 @@
     <string name="game_options_show_again">再次显示</string>
     <string name="game_options_hide">隐藏游戏</string>
     <string name="game_options_versions">版本</string>
+    <string name="game_versions_has_achievements">支持成就</string>
     <string name="game_options_versions_note">磁贴将运行勾选的版本，各版本单独保留存档。</string>
     <string name="game_options_played">上次游玩：%1$s</string>
     <string name="game_options_new_collection_note">%1$s 将放入其中。</string>

@@ -247,6 +247,8 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
 @Composable
 private fun VersionsBody(v: com.joeysretro.joey64.launcher.library.LibraryArrange.Versions, model: LibraryModel, onPick: (LibraryGame) -> Unit) {
     val labels = remember(v) { model.versionLabels(v) }
+    val signedIn = com.joeysretro.joey64.achievements.RaBridge.account.collectAsState().value != null
+    val withSets = model.facts.collectAsState().value?.withSets.orEmpty()
     val name = remember(v) { com.joeysretro.joey64.launcher.library.LibraryArrange.shortTitle(v.plays.title).lowercase() }
     val w = com.joeysretro.joey64.launcher.text.rememberWords()
     v.copies.forEachIndexed { i, copy ->
@@ -258,7 +260,12 @@ private fun VersionsBody(v: com.joeysretro.joey64.launcher.library.LibraryArrang
             states?.takeIf { it > 0 }?.let { w.plural(R.plurals.game_options_save_states, it, it) },
         ).joinToString(stringResource(R.string.common_separator)).ifEmpty { null }
         val plays = copy.id == v.plays.id
+        // Signed in, a copy with achievements says so in gold (approved vertrophy mockup C, 2026-12-10); it's also
+        // the one the tile plays first (LibraryArrange.order).
+        val hasSet = signedIn && copy.md5.lowercase() in withSets
         JoeyRow(labels.getOrNull(i)?.ifEmpty { null } ?: copy.title, Modifier.initialFocus(plays), detail = detail,
+            detailLead = if (hasSet) stringResource(R.string.game_versions_has_achievements) else null,
+            detailLeadIcon = R.drawable.ic_trophy,
             trailing = if (plays) { _ -> PickerTick() } else null) { onPick(copy) }
     }
 }

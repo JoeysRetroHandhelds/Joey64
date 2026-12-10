@@ -176,6 +176,7 @@
     <string name="game_options_show_again">再次顯示</string>
     <string name="game_options_hide">隱藏遊戲</string>
     <string name="game_options_versions">版本</string>
+    <string name="game_versions_has_achievements">支援成就</string>
     <string name="game_options_versions_note">圖塊將啟動勾選的版本，各版本會分開保留存檔。</string>
     <string name="game_options_played">上次遊玩：%1$s</string>
     <string name="game_options_new_collection_note">%1$s 將放入其中。</string>

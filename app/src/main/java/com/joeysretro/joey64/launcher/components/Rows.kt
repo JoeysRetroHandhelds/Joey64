@@ -80,6 +80,10 @@ fun JoeyRow(
     experimental: Boolean = false,
     /** The detail line in gold: a warning about the row ("Didn't load", approved RetroArch preset mockup screen 5). */
     detailWarn: Boolean = false,
+    /** Gold words that start the detail line, after [detailLeadIcon] (Versions' "Has achievements", approved vertrophy
+     *  mockup C, 2026-12-10); [detail] follows them after " · ". */
+    detailLead: String? = null,
+    detailLeadIcon: Int? = null,
     onLongClick: (() -> Unit)? = null,
     onFocused: ((Boolean) -> Unit)? = null,
     leading: (@Composable RowScope.(focused: Boolean) -> Unit)? = null,
@@ -142,7 +146,7 @@ fun JoeyRow(
             if (at != null && at.first >= 0 && at.last < text.length)
                 addStyle(androidx.compose.ui.text.SpanStyle(color = lit, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), at.first, at.last + 1)
         }
-        if (!lock && !dot && !experimental && detail == null) Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, modifier = Modifier.weight(1f),
+        if (!lock && !dot && !experimental && detail == null && detailLead == null) Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, modifier = Modifier.weight(1f),
             maxLines = 2, overflow = TextOverflow.Ellipsis)
         else androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             // The label, then its marks: padlock, Experimental, the yellow dot.
@@ -154,7 +158,16 @@ fun JoeyRow(
                 if (experimental) ExperimentalTag()
                 if (dot) Box(Modifier.padding(start = 8.dp).size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
             }
-            if (detail != null) Text(marked(detail, detailMatch), style = JoeyTheme.type.small,
+            if (detailLead != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                val gold = if (!enabled) rowTextColor(c, focused, c.textDim) else rowValueColor(c, focused)
+                if (detailLeadIcon != null) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(detailLeadIcon), contentDescription = null,
+                    tint = gold, modifier = Modifier.padding(end = 4.dp).size(12.dp))
+                Text(androidx.compose.ui.text.buildAnnotatedString {
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = gold)) { append(detailLead) }
+                    if (detail != null) append(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.common_separator) + detail)
+                }, style = JoeyTheme.type.small, color = rowTextColor(c, focused, c.textDim), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            else if (detail != null) Text(marked(detail, detailMatch), style = JoeyTheme.type.small,
                 // A greyed row's reason reads in textDim (review sheet M34); only its label is faint.
                 color = if (!enabled) rowTextColor(c, focused, c.textDim) else if (detailWarn) rowValueColor(c, focused) else rowTextColor(c, focused, c.textDim),
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
