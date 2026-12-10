@@ -1426,6 +1426,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun gameExtrasFromLists(rom: String): com.joeysretro.joey64.video.ExtrasOn {
         val keys = headerKeys(rom)
         if (keys.isEmpty()) return com.joeysretro.joey64.video.ExtrasOn.NONE
+        // A netplay room (settings audit 2026-12-10, N1/P1): no widescreen or 60 fps codes for any player.
+        if (roomPlay && !roomCheatsOld) return com.joeysretro.joey64.video.ExtrasOn.NONE.copy(log = "off in a netplay room")
         val v = videoAtStart
         if (v[com.joeysretro.joey64.video.VideoKey.Widescreen] == "off" && v[com.joeysretro.joey64.video.VideoKey.Fps] == "off")
             return com.joeysretro.joey64.video.ExtrasOn.NONE
@@ -1606,6 +1608,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var emuAtStart = com.joeysretro.joey64.emulation.EmuSettings.DEFAULTS
     /** This game needs the Expansion Pak (ExpansionPak.NEEDED_BY): its row never asks to restart. */
     @Volatile private var pakNeeded = false
+    /** `--es env N64_ROOM_CHEATS=1`: cheats and codes in a netplay room as before the 2026-12-10 audit (N1/P1): each player's own. */
+    private val roomCheatsOld by lazy { devString("env")?.contains("N64_ROOM_CHEATS=1") == true }
     /** `--es env N64_PAK_FRESH=0`: the Expansion Pak as before the 2026-12-10 audit (E1): no 8 MB marker, Restart now loads the state. */
     private val oldPakRestart by lazy { devString("env")?.contains("N64_PAK_FRESH=0") == true }
     /** This play runs overclocked (2x or 4x, Casual): the core takes its speed only at start, so Hardcore turned on
@@ -2298,6 +2302,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (saveName.isEmpty()) return
         // The codes Hardcore keeps: the widescreen code (2026-11-16, option A), also for Hardcore turned on mid-game.
         NativeBridge.setHardcoreCodes(listOfNotNull(extrasOn.widescreenLine).toTypedArray())
+        // A netplay room (settings audit 2026-12-10, N1/P1): every player's cheats and codes are off for the play, host and
+        // guests alike, so everyone plays the same game; the host gives the core none either (applyCheats). One pop-up.
+        if (roomPlay && !roomCheatsOld) {
+            JLog.i(TAG, "cheats: ${userLines.size} left on, not used in a netplay room")
+            if (com.joeysretro.joey64.netplay.RoomCodes.says(true, userLines, videoAtStart[com.joeysretro.joey64.video.VideoKey.Widescreen], videoAtStart[com.joeysretro.joey64.video.VideoKey.Fps]))
+                hardcoreStartPops += InGamePopup("npcodes", InGamePopup.Kind.NetBlocked, getString(R.string.ingame_netplay_room_label),
+                    getString(R.string.ingame_netplay_codes_off), getString(R.string.ingame_netplay_same_game))
+            return
+        }
         // Hardcore: no cheats (RetroAchievements' rules; the host also refuses them), 60 fps off; one pop-up says so
         // (approved part B mockup 2026-11-16, screen 7).
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) {
@@ -2310,7 +2323,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
             return
         }
-        val lines = userLines + extrasOn.codeLines
+        val lines = com.joeysretro.joey64.netplay.RoomCodes.lines(false, userLines, extrasOn.codeLines)
         for (l in lines) NativeBridge.addCheat(l)
         cheatsMost = lines.size
         JLog.i(TAG, "cheats: ${lines.size} on, keys ${cheatKeys.joinToString()}")

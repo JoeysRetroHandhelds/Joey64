@@ -3267,6 +3267,9 @@
 
     <!-- In game: netplay. -->
     <string name="ingame_netplay_label">Netplay</string>
+    <string name="ingame_netplay_room_label">Netplay room</string>
+    <string name="ingame_netplay_codes_off">Cheats and codes are off</string>
+    <string name="ingame_netplay_same_game">Everyone plays the same game</string>
     <string name="netplay_player">Player %1$d</string>
     <!-- Between the players' numbers before the last ("1, 2 and 4"). -->
     <string name="netplay_list_separator">", "</string>

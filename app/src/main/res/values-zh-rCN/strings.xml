@@ -2632,6 +2632,9 @@
     <string name="ingame_held_player">P%1$d %2$s</string>
     <string name="ingame_held_many">已按住 %1$s</string>
     <string name="ingame_netplay_label">联机</string>
+    <string name="ingame_netplay_room_label">联机房间</string>
+    <string name="ingame_netplay_codes_off">金手指和代码已关闭</string>
+    <string name="ingame_netplay_same_game">所有人玩的是同一个游戏</string>
     <string name="netplay_player">玩家 %1$d</string>
     <string name="netplay_list_separator">"、"</string>
     <string name="netplay_players">玩家 %1$s</string>

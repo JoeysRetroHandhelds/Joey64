@@ -597,6 +597,12 @@ std::string gameSharkHeld(const std::string& line) {
 void applyCheats() {
     std::lock_guard<std::mutex> lk(g_cheatsMutex);
     core.cheat_reset();
+    // A netplay room (settings audit 2026-12-10, N1/P1): no cheats, codes or GameShark button for any player, so every
+    // player runs the same game. N64_ROOM_CHEATS=1 gives the old way (each player's own).
+    if (g_netplay && !(getenv("N64_ROOM_CHEATS") && atoi(getenv("N64_ROOM_CHEATS")) == 1)) {
+        LOGI("cheats: %zu not used in a netplay room", g_cheats.size());
+        return;
+    }
     // RetroAchievements Hardcore: no cheats (and no GameShark button), whatever the list holds; only the widescreen code.
     if (Cheevos::hardcore()) {
         for (size_t i = 0; i < g_hcCheats.size(); ++i) { core.cheat_set((unsigned)i, true, g_hcCheats[i].c_str()); LOGI("Hardcore keeps widescreen code: %s", g_hcCheats[i].c_str()); }
