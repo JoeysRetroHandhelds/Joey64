@@ -103,4 +103,15 @@ class GameSettingsModelTest {
         model().reset(banjo)
         assertNull(emu().game(banjo))
     }
+
+    // Settings audit 2026-12-10: every Video row a game can have its own of is counted, so the page, Reset and Copy see it
+    // (a game's own shader, sides or overlay used to read "Global").
+    @Test fun everyGameVideoKeyIsCounted() {
+        val allOnly = setOf(VideoKey.OrientationUse)
+        for (k in VideoKey.entries.filter { it !in allOnly }) {
+            video().removeGame(banjo)
+            video().saveGame(banjo, mapOf(k to if (k.default == "x") "y" else "x"))
+            assertEquals("$k", 1, model().summary(banjo).count(GamePart.Video))
+        }
+    }
 }

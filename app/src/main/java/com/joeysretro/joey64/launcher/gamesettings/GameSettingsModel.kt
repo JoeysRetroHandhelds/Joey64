@@ -107,6 +107,14 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
         one(VideoKey.Orientation, R.string.video_row_orientation, "ori")
         one(VideoKey.Cutout, R.string.video_row_cutout, "cut")
         if (COLOUR.any { it in own }) out += GameChange(GamePart.Video, words.get(R.string.video_row_colour), colour(g), colour(all), "col")
+        // The Picture rows (settings audit 2026-12-10: a game's own shader, sides or overlay wasn't listed, so the page
+        // said Global and Reset / Copy were greyed while the game played with its own).
+        if (SHADER.any { it in own }) out += GameChange(GamePart.Video, words.get(R.string.video_row_shader),
+            com.joeysretro.joey64.video.Picture.rowLabel(words, g), com.joeysretro.joey64.video.Picture.rowLabel(words, all), "sh")
+        if (SIDES.any { it in own }) out += GameChange(GamePart.Video, words.get(R.string.video_row_sides),
+            com.joeysretro.joey64.video.Picture.sidesLabel(words, g, false), com.joeysretro.joey64.video.Picture.sidesLabel(words, all, false), "sd")
+        if (OVERLAY.any { it in own }) out += GameChange(GamePart.Video, words.get(R.string.video_row_overlay),
+            com.joeysretro.joey64.video.Picture.overlayLabel(words, g), com.joeysretro.joey64.video.Picture.overlayLabel(words, all), "ov")
         if (VideoKey.Sharpen in own || VideoKey.SharpenStrength in own) out += GameChange(GamePart.Video, words.get(R.string.video_row_sharpening), sharpenValue(words, g), sharpenValue(words, all), "shp")
         if (VideoKey.TexPack in own) out += GameChange(GamePart.Video, words.get(R.string.texpack_title_one),
             words.get(when { g[VideoKey.TexPack] == "off" -> R.string.texpack_none; g[VideoKey.TexPack] == "on" -> R.string.texpack_auto; else -> R.string.game_settings_pack_picked }),
@@ -208,7 +216,11 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
     private fun look(v: VideoSettings) = v.lookLabel(words)
 
     private companion object {
-        val COLOUR = listOf(VideoKey.Brightness, VideoKey.Contrast, VideoKey.Saturation, VideoKey.Gamma)
+        // Colour-blind help sits in the Colour row (VideoTab.COLOUR_ROW_KEYS).
+        val COLOUR = listOf(VideoKey.Brightness, VideoKey.Contrast, VideoKey.Saturation, VideoKey.Gamma, VideoKey.ColourBlind)
+        val SHADER = listOf(VideoKey.Shader, VideoKey.ShaderParams, VideoKey.ShaderScale, VideoKey.SlangParams)
+        val SIDES = listOf(VideoKey.Sides, VideoKey.SidesImage, VideoKey.SidesPlace, VideoKey.SidesRa, VideoKey.SidesRaOther)
+        val OVERLAY = listOf(VideoKey.Overlay, VideoKey.OverlayImage, VideoKey.OverlayOpacity)
     }
 }
 
