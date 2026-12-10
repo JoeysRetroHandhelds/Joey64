@@ -230,6 +230,9 @@ object GpuRules {
         // +15% uncapped; compat duo-armsx2 and o2p-armsx2 82/82; Mario Party 2's text boxes drawn as faux123 draws them),
         // malisx2 on the Mali-G615 (0.6.1 since 2026-11-30, : 1.07x the stock driver over 14 games
         // uncapped, where the 0.5.0 bundled before had fallen to 0.81x, mxg615a-477m; 0.5.0 measured 113% when picked). On the Mali-G52 malisx2 was ~14% slower.
+        // 4x on the Adreno 722 (Duo, 2026-12-09): Turnip drops most geometry there, Qualcomm's driver draws it with
+        // parallel-RDP (Duo 4x short list 13/23 at full speed on the system driver); 1x and 2x keep ARMSX2.
+        f.vendor == Vendor.ADRENO && f.model == 722 && upscale >= 4 -> Pick(Driver.SYSTEM, "Adreno 722 at 4x: system driver (Turnip drops geometry past 2x)")
         f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(Driver.ARMSX2, "Adreno 722: ARMSX2 Turnip (fastest measured)")
         f.vendor == Vendor.ADRENO && f.model == 740 -> Pick(Driver.ARMSX2, "Adreno 740: ARMSX2 Turnip (fastest measured)")
         f.vendor == Vendor.MALI && f.model == 615 -> Pick(Driver.MALISX2, "Mali-G615: malisx2 (fastest measured)")
@@ -272,6 +275,8 @@ object GpuRules {
         // The stock driver on Adreno 8xx runs parallel-RDP (Odin 3 / Odin 3 Portal, Adreno 830: 82/82 compat at 4x and 8x), so
         // Auto never gives it GLideN64, at any resolution (2026-11-09).
         f.vendor == Vendor.ADRENO && f.model in 800..899 -> Pick("parallel", "stock Adreno 8xx: parallel-RDP")
+        // The stock driver autoDriver picks for 4x on the Adreno 722 runs parallel-RDP (Duo, 2026-12-09).
+        f.vendor == Vendor.ADRENO && f.model == 722 && upscale >= 4 -> Pick("parallel", "stock Adreno 722 at 4x: parallel-RDP")
         // Little-core Malis (RK3566: 4x Cortex-A55, 1-core Mali-G52) had GLideN64 from 2026-11-09 to 11-22, when
         // parallel-RDP held full speed in no game there. With the RSP JIT and single-threaded commands it measured level
         // (RG353P capped 1x, 10 games, geomean 0.996: better in OoT, Paper Mario and Conker and none of GLideN64's 0.7-1 s
@@ -512,10 +517,11 @@ object GpuRules {
 
     /**
      * parallel-RDP's highest upscale before the storage buffer range: 4x on the Adreno 722 drops most geometry on both
-     * Turnip builds tried (and runs at 40-55 fps), 2x is right; elsewhere 8x.
+     * Turnip builds tried (and runs at 40-55 fps), so Turnip there stops at 2x; Qualcomm's driver runs 4x (Auto takes it
+     * for 4x, 2026-12-09), and the 128 MB storage buffer range caps 8x to 4x as on every a6xx/a7xx. Elsewhere 8x.
      */
     fun upscaleTop(f: Family, customDriver: Boolean = false): Pick<Int> = when {
-        f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(2, "Adreno 722: 2x")
+        f.vendor == Vendor.ADRENO && f.model == 722 && customDriver -> Pick(2, "Turnip on the Adreno 722: 2x")
         // Turnip on Adreno draws nothing past a 128 MB upscaled RDRAM buffer, whatever it reports (Adreno 830: 2047 MB,
         // black at 8x, odin3-t8-*), so 4x there; Auto takes the system driver for 4x and 8x on a8xx.
         f.vendor == Vendor.ADRENO && customDriver -> Pick(4, "Turnip on Adreno: 4x")

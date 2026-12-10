@@ -81,7 +81,7 @@ class GpuRulesTest {
         val t = GpuRules.family(adreno, "Adreno (TM) 740", null)
         assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(t, 8).value)
         assertEquals("gliden64", GpuRules.autoRenderer(true, true, false, t, upscale = 8).value)
-        // Duo stays 2x with Turnip; Mali untouched
+        // Turnip on the Duo stays 2x (4x drops geometry); Mali untouched
         assertEquals(2, GpuRules.upscaleTop(GpuRules.family(adreno, "Turnip Adreno (TM) 722", null), customDriver = true).value)
     }
 
@@ -89,7 +89,15 @@ class GpuRulesTest {
         val f = GpuRules.family(adreno, "Turnip Adreno (TM) 722", null)
         assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 722", null)).value)
         assertEquals(mapOf("PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_RDP_PREBUILD" to "0", "N64_GPU_TURBO" to "3"), env(f))
-        assertEquals(2, GpuRules.upscaleTop(f).value)
+        // Turnip at 1x/2x; 4x (and 8x, capped to 4x by the 128 MB storage range) on the system driver with parallel-RDP
+        assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(f, 2).value)
+        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, 4).value)
+        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, 8).value)
+        assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f, upscale = 4).value)
+        assertEquals("gliden64", GpuRules.autoRenderer(true, true, false, f, upscale = 2).value)
+        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.chain(f, 34, 4).value.first())
+        assertEquals(2, GpuRules.upscaleTop(f, customDriver = true).value)
+        assertEquals(8, GpuRules.upscaleTop(f).value) // the system driver: the storage range caps it to 4x at start
     }
 
     @Test fun maliG615() {

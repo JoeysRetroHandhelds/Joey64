@@ -2119,7 +2119,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     // parallel-RDP at 4x on the Adreno 722 (Retroid Pocket Duo) drops most geometry (characters
     // vanish, the screen flickers between layers) on both Turnip builds tried, and runs at 40-55 fps
-    // anyway; 2x renders correctly at 60. The Adreno 740 is fine at 4x.
+    // anyway; 2x renders correctly at 60, so Turnip there stops at 2x (GpuRules.upscaleTop). Since 2026-12-09 Auto runs
+    // the Duo's 4x on Qualcomm's driver (GpuRules.autoDriver). The Adreno 740 is fine at 4x.
     //
     // parallel-RDP binds the upscaled RDRAM (8 MB x factor^2) as one storage buffer, so the factor can't go past
     // what maxStorageBufferRange holds: Adreno reports 128 MB on Qualcomm's driver and Turnip (Thor, 2026-11-07),
