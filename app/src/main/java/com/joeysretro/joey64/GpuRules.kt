@@ -411,10 +411,13 @@ object GpuRules {
      * game's frames a refresh late with the usual lead. Each display asks frames ahead by its own presentation deadline
      * (dumpsys display presentationDeadlineNanos: Flip and RG353P 16.7 ms, Pocket Block 28.6 ms), but the lead that
      * works isn't one formula from it (deadline + 1.3 ms on the Flip, + 9 on the Pocket Block), so each is measured.
+     * Only on a screen of 60 Hz or less ([settings]' refreshHz): each lead was measured on a 60 Hz handheld, and a chip
+     * name covers phones and tablets with faster screens too (kona: every Snapdragon 865/870).
      */
     val PACE_LEAD_US = mapOf("ums512" to 18000, "rk356x" to 18000, "kona" to 17000)
 
-    fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null): List<Setting> = buildList {
+    /** [refreshHz]: the screen's fastest rate at its size, rounded (VideoKey.refreshHz from ScreenRefresh). */
+    fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Int = 60): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
         val adreno = f.vendor == Vendor.ADRENO
         // Preparing graphics (approved prepgfx mockup 2026-12-07): the first frame waits for the
@@ -444,7 +447,9 @@ object GpuRules {
         // present times as in the monitor). Capped 1x, 85 s, default vs 17 ms, two rounds: Banjo 55, 60, 61, 60 -> 4, 3, 5, 7,
         // DK64 75 -> 3; poll->display 17.9-18.4 -> 18.3-19.4 ms. presentationDeadlineNanos is 16.7 ms there as on the Flip.
         // N64_PACE_BASE_US also keeps fast pacing off, as measured.
-        val lead = if (platform != null) PACE_LEAD_US[platform.lowercase()] else null
+        // 60 Hz screens only (2026-12-09): at 120 Hz the 17 ms lead added 3.3-6.2 ms poll->display and never helped
+        // (Odin 2 Portal, Odin 3 Portal; the RG477M the same), so a faster screen keeps fast pacing as by default.
+        val lead = if (platform != null && refreshHz <= 60) PACE_LEAD_US[platform.lowercase()] else null
         if (lead != null) add(Setting("N64_PACE_BASE_US", lead.toString(), false, "$platform: ${lead / 1000} ms present lead"))
         // Single-threaded RDP command processing on Mali (README item 36): Flip +3.7% uncapped, compat 82/82
         // (flip-st). Adreno keeps the ring (Duo mixed: Banjo -6.4%, Paper Mario -5.7%).

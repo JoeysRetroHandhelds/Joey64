@@ -482,12 +482,19 @@ class GpuRulesTest {
         assertEquals("1", GpuRules.settings(mali, littleCoresOnly = true).associate { it.key to it.value }["N64_RDP_PREPARE"])
         assertEquals(null, GpuRules.settings(mali).associate { it.key to it.value }["N64_RDP_PREPARE"])
         // the present lead by chip (2026-12-09), the Snapdragon 865's Adreno too
-        fun lead(f: GpuRules.Family, p: String?) = GpuRules.settings(f, platform = p).associate { it.key to it.value }["N64_PACE_BASE_US"]
+        fun lead(f: GpuRules.Family, p: String?, hz: Int = 60) = GpuRules.settings(f, platform = p, refreshHz = hz).associate { it.key to it.value }["N64_PACE_BASE_US"]
         assertEquals("18000", lead(mali, "ums512"))
         assertEquals("18000", lead(mali, "rk356x"))
         assertEquals(null, lead(mali, "mt6768"))
         assertEquals(null, lead(mali, null))
         assertEquals("17000", lead(GpuRules.family(adreno, "Adreno (TM) 650", null), "kona"))
         assertEquals(null, lead(GpuRules.family(adreno, "Adreno (TM) 740", null), "kalama"))
+        // 60 Hz screens only: a kona phone or tablet at 90-144 Hz gets none, fast pacing stays as by default
+        assertEquals("17000", lead(GpuRules.family(adreno, "Adreno (TM) 650", null), "kona", 60))
+        assertEquals(null, lead(GpuRules.family(adreno, "Adreno (TM) 650", null), "kona", 120))
+        assertEquals(null, lead(GpuRules.family(adreno, "Adreno (TM) 650", null), "kona", 90))
+        assertEquals("18000", lead(mali, "ums512", 60))
+        assertEquals("18000", lead(mali, "rk356x", 60))
+        assertEquals(null, lead(mali, "ums512", 120))
     }
 }
