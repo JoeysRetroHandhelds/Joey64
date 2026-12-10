@@ -30,6 +30,13 @@ object ScanPlanner {
     /** A folder that listed [found] ROMs is read again when it lists none but had [hadGames] games last time. */
     fun relist(found: Int, hadGames: Int) = found == 0 && hadGames > 0
 
+    /**
+     * A file whose read threw [e] is read again once, alone, at the end of the scan: every error but a zip neither reader
+     * can read ([ArchiveReader.ZipUnreadable], the same every time). 2026-12-10: plain .z64 files that failed (reports
+     * 1414, 768, 1253, 1773) were all read by the next scan.
+     */
+    fun readAgain(e: Exception) = e !is ArchiveReader.ZipUnreadable
+
     /** What every document URI inside the folder at [folderUri] starts with (a path id's "/" is encoded). */
     fun childPrefix(folderUri: String) = "$folderUri%2F"
 

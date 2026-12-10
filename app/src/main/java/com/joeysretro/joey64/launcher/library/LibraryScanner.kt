@@ -62,6 +62,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val keepUnder = HashSet<String>()
         val skips = RomFolders.Skips()
         val failedNames = java.util.Collections.synchronizedList(ArrayList<String>())
+        val again = java.util.Collections.synchronizedList(ArrayList<FoundRom>())
         for (tree in treeUris) {
             coroutineContext.ensureActive()
             // Permission gone, the folder isn't there (card out) or a folder in it couldn't be listed: skipped, its games kept.
@@ -143,6 +144,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                         readFile(f)
                     } catch (e: Exception) {   // IOException, SecurityException (grant gone mid-scan)
                         JLog.w(TAG, "can't read ${f.name}" + "\n" + Log.getStackTraceString(e))
+                        // Read again once, alone, after the rest (below)
+                        if (ScanPlanner.readAgain(e)) { again += f; return@submit }
                         failed.incrementAndGet()
                         // Why, first (FileKind's tag style: a cut-off long name keeps it), for the report's record
                         failedNames += if (e is ArchiveReader.ZipUnreadable) "[zip: ${e.reason.take(60)}] ${f.name}" else f.name
@@ -158,6 +161,32 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                     step(done.incrementAndGet())
                 }
             }.forEach { it.get() }
+            // Files whose read failed get one more, one at a time, after a short wait (2026-12-10, reports 1414, 768,
+            // 1253, 1773: 3 to 47 plain .z64 files failed and the next scan read them all, so the errors don't last).
+            if (again.isNotEmpty()) {
+                JLog.i(TAG, "${again.size} file(s) couldn't be read: reading them again, one at a time")
+                kotlinx.coroutines.delay(RETRY_WAIT_MS)
+                var ok = 0
+                for (f in again.sortedBy { it.name }) {
+                    coroutineContext.ensureActive()
+                    val info = try {
+                        readFile(f)
+                    } catch (e: Exception) {
+                        JLog.w(TAG, "can't read ${f.name} again" + "\n" + Log.getStackTraceString(e))
+                        failed.incrementAndGet()
+                        failedNames += if (e is ArchiveReader.ZipUnreadable) "[zip: ${e.reason.take(60)}] ${f.name}"
+                            else com.joeysretro.joey64.reports.LibraryRecords.readFailTag(e) + f.name
+                        if (e is ArchiveReader.ZipUnreadable) synchronized(db) { db.saveRead(f, null, ScanPlanner.titleOf(f.name), now) }
+                        step(done.incrementAndGet())
+                        continue
+                    }
+                    ok++
+                    synchronized(db) { db.saveRead(f, info, ScanPlanner.titleOf(f.name), now) }
+                    if (info == null) notRoms.incrementAndGet() else read.incrementAndGet()
+                    step(done.incrementAndGet())
+                }
+                JLog.i(TAG, "read again: $ok of ${again.size}")
+            }
         } catch (e: Throwable) {
             if (e !is kotlinx.coroutines.CancellationException && reporting) {
                 val why = com.joeysretro.joey64.reports.LibraryRecords.errorText(e)
@@ -347,6 +376,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         /** A scan still reading this long keeps a "running" record for reports, again every [RUNNING_EVERY_MS]. */
         const val RUNNING_AFTER_MS = 120_000L
         const val RUNNING_EVERY_MS = 60_000L
+        /** The wait before the files whose read failed are read again (see scan). */
+        const val RETRY_WAIT_MS = 2_000L
         const val SCAN_PREFS = "library_scan"
         /** Set once a whole scan has read again the zips older scans kept as not ROMs (ScanPlanner.plan rereadNotRomZips). */
         const val ZIP_REREAD_KEY = "zips_reread_20261205"

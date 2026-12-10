@@ -76,6 +76,19 @@ object LibraryRecords {
         val msg = (c.message ?: "").replace(PATHS, "<path>").replace(QUOTED, "<name>")
         return ReportJson.clean(c.javaClass.simpleName + if (msg.isEmpty()) "" else ": $msg", 200) ?: c.javaClass.simpleName
     }
+    /**
+     * The tag a file that couldn't be read keeps in the record (2026-12-10, reports 1414, 768, 1253 and 1773: 13, 3, 5 and
+     * 47 plain .z64 files failed with no reason given, and the Thor's and Pocket Micro's next scans read every one): the
+     * innermost exception's class and, from an Android "open failed: ENOENT (...)" message, the errno name. Never the
+     * message itself, which can hold the file's name.
+     */
+    fun readFailTag(e: Throwable): String {
+        var c = e
+        while (c.cause != null && c.cause !== c) c = c.cause!!
+        val errno = ERRNO.find(c.message ?: "")?.groupValues?.get(1)
+        return "[read: ${c.javaClass.simpleName}${if (errno != null) " $errno" else ""}] "
+    }
+    private val ERRNO = Regex("(?:failed|error): (E[A-Z0-9]{2,14})\\b")
     private val PATHS = Regex("(content|file)://\\S+|/(storage|sdcard|data|mnt)/\\S+")
     private val QUOTED = Regex("\"[^\"]*\"|'[^']*'")
 
