@@ -64,6 +64,26 @@ struct Adaptive {
     void reset() { extraNs = 0; sinceGrow = 1 << 30; grows = decays = 0; }
 };
 
+// Why the late test grew the lead or not, for each frame shown more than 3/4 refresh past its desired time (collectTiming,
+// under timingMutex_; the 5 s adaptive line logs and clears it). Counting only: the rule itself stays in collectTiming.
+// Each missed frame lands in the first reason that applies, in the rule's own order:
+//   compositor: its earliest present time was on time (the compositor chose the later refresh; more lead can't help);
+//   behind:     a catch-up frame, begun behind its slot (behindAt_);
+//   hold:       presented before the last grow showed (N64_LEAD_HOLD);
+//   counted:    a late frame that grew the lead.
+struct LateTally {
+    int missed = 0, compositor = 0, behind = 0, held = 0, counted = 0;
+    void note(bool isMissed, bool earliestLate, bool isBehind, bool inHold) {
+        if (!isMissed) return;
+        ++missed;
+        if (!earliestLate) ++compositor;
+        else if (isBehind) ++behind;
+        else if (inHold) ++held;
+        else ++counted;
+    }
+    void reset() { missed = compositor = behind = held = counted = 0; }
+};
+
 // The whole lead (the part of the budget that isn't the frame's work): the floor-raised base plus the extra.
 inline uint64_t lead(uint64_t baseNs, uint64_t floor, double extraNs) {
     return baseWithFloor(baseNs, floor) + (uint64_t)std::max(0.0, extraNs);

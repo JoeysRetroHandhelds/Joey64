@@ -108,6 +108,19 @@ int main() {
     for (int i = 0; i < 1000; ++i) d.onTime(t1);
     check(near(d.extraNs, r60 * 0.25), "decay 1.0: the lead stays");
 
-    std::printf("%d of %d checks passed\n", checks - fails, checks);
+    // The late test's reasons: each missed frame in the first that applies; frames on time aren't counted.
+    LateTally lt;
+    lt.note(false, true, true, true);     // not missed
+    lt.note(true, false, true, true);     // earliest on time: compositor, even when behind or held
+    lt.note(true, false, false, false);   // compositor
+    lt.note(true, true, true, true);      // behind before hold
+    lt.note(true, true, true, false);     // behind
+    lt.note(true, true, false, true);     // hold
+    lt.note(true, true, false, false);    // counted
+    check(lt.missed == 6 && lt.compositor == 2 && lt.behind == 2 && lt.held == 1 && lt.counted == 1, "late tally by reason");
+    check(lt.missed == lt.compositor + lt.behind + lt.held + lt.counted, "late tally: the reasons add up to the missed frames");
+    lt.reset();
+    check(lt.missed == 0 && lt.compositor == 0 && lt.behind == 0 && lt.held == 0 && lt.counted == 0, "late tally reset");
+
     return fails ? 1 : 0;
 }

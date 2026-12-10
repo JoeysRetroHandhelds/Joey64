@@ -240,6 +240,7 @@ private:
     int paceAdaptiveLogged_ = 0;         // paceFrame: -2 once "N64_PACE_ADAPTIVE on, but the screen is 65 Hz or more" is logged
     std::atomic<bool> paceAdaptiveOn_{false}; // N64_PACE_ADAPTIVE=1 in effect (paceFrame sets it, collectTiming reads it)
     pacelead::Adaptive adapt_;           // its extra lead, hold and counts (timingMutex_)
+    pacelead::LateTally adaptLate_;      // missed frames by the late test's reason, for the 5 s line (timingMutex_)
     int64_t adaptLogNs_ = 0;             // paceFrame: the last 5 s adaptive lead line
     bool pace60Want_ = false, pace60Aside_ = false;
     int p60Frames_ = 0, p60Asides_ = 0, p60Begun_ = 0; int64_t p60From_ = 0;

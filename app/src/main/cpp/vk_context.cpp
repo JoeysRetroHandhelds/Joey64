@@ -912,6 +912,7 @@ void VkContext::paceFrame() {
         std::lock_guard<std::mutex> lk(timingMutex_);
         paceAdaptiveOn_ = adaptiveOn;
         adapt_.reset(); adapt_.extraNs = extraLeadNs_; // carries on from today's extra lead
+        adaptLate_.reset();
         adaptLogNs_ = 0;
     }
     // Fast pacing (2026-11-22, N64_PACE_FAST=0 off): a 13.5 ms lead (at most; auto pacing's is 12) and a work peak that falls
@@ -967,10 +968,16 @@ void VkContext::paceFrame() {
         if (!adaptLogNs_) adaptLogNs_ = t;
         else if (t - adaptLogNs_ >= 5000000000ll) {
             int grows, decays;
-            { std::lock_guard<std::mutex> lk(timingMutex_); grows = adapt_.grows; decays = adapt_.decays; adapt_.grows = adapt_.decays = 0; }
-            LOGI("pacing: adaptive lead: floor %llu us, base %llu us, lead %llu us (extra %.0f us), %d grows, %d decays in %.1f s",
+            pacelead::LateTally lt;
+            { std::lock_guard<std::mutex> lk(timingMutex_); grows = adapt_.grows; decays = adapt_.decays; adapt_.grows = adapt_.decays = 0;
+              lt = adaptLate_; adaptLate_.reset(); }
+            // The missed frames (shown over 3/4 refresh past their desired time) by why the late test did or didn't grow
+            // the lead (pace_lead.h LateTally): compositor-late (earliest time on time), behind (catch-up), hold, counted.
+            LOGI("pacing: adaptive lead: floor %llu us, base %llu us, lead %llu us (extra %.0f us), %d grows, %d decays in %.1f s; "
+                 "missed %d: compositor-late %d, behind %d, hold %d, counted %d",
                  (unsigned long long)(deadlineFloorNs / 1000), (unsigned long long)(baseNs / 1000),
-                 (unsigned long long)(pacelead::lead(baseNs, deadlineFloorNs, extra) / 1000), extra / 1000.0, grows, decays, (t - adaptLogNs_) / 1e9);
+                 (unsigned long long)(pacelead::lead(baseNs, deadlineFloorNs, extra) / 1000), extra / 1000.0, grows, decays, (t - adaptLogNs_) / 1e9,
+                 lt.missed, lt.compositor, lt.behind, lt.held, lt.counted);
             adaptLogNs_ = t;
         }
     }
@@ -1656,6 +1663,10 @@ void VkContext::collectTiming() {
                 const int64_t q = (int64_t)past[i].actualPresentTime - c;
                 if (q > 0 && q < 500000000) { qSumNs_ += (double)q; ++qN_; }
             }
+            // The adaptive line's count of missed frames by reason (before the hold line below moves leadHoldId_).
+            if (paceAdaptiveOn_.load())
+                adaptLate_.note(missed, (int64_t)(past[i].earliestPresentTime - past[i].desiredPresentTime) > (int64_t)(refreshNs_ * 3 / 4),
+                                behind, hold && past[i].presentID <= leadHoldId_);
             if (late && hold && past[i].presentID <= leadHoldId_) late = false;
             else if (late) leadHoldId_ = presentId_;
             // N64_PACE_LEAD_MAX / _LEAD_STEP / _LEAD_DECAY (dev, Run 2, PACE60 lag ideas (1) and (2), 2026-11-30): the most
