@@ -128,6 +128,32 @@ object ExpansionPak {
 }
 
 /**
+ * The Expansion Pak and save states (settings audit 2026-12-10, E1). A state holds all 8 MB of RDRAM, but the console's
+ * memory size is set when the game starts (the core's dram_size; reads past it miss) and the game sizes its own memory at
+ * boot, so a state from an 8 MB play loaded into a 4 MB one breaks. So: turning the pak on mid-play keeps the spot and
+ * takes effect at the next fresh start; turning it off asks to restart fresh (Later keeps 8 MB for this play and any
+ * Continue from its states, until a fresh start). The marker `files/pakplay/<save name>` says the game's last play,
+ * and so its states, had 8 MB; a fresh 4 MB play removes it. One marker per game: a slot state from an older 8 MB play
+ * started after a fresh 4 MB one still loads into 4 MB (as before).
+ */
+object PakPlay {
+    /** This start keeps the pak's 8 MB though the game's setting is Off: it starts from a state of an 8 MB play. */
+    fun keepEight(setOff: Boolean, fromState: Boolean, statesEight: Boolean): Boolean = setOff && fromState && statesEight
+
+    /** The marker after this play starts: true = write it (an 8 MB play), false = remove it (a fresh 4 MB play), null = leave it. */
+    fun markAfter(eight: Boolean, fromState: Boolean): Boolean? = when {
+        eight -> true
+        !fromState -> false
+        else -> null
+    }
+
+    /** A change of the row in game that asks to restart (fresh): only turning it off, never for a game that needs it. */
+    fun asksRestart(atStart: String, now: String, needed: Boolean): Boolean = !needed && atStart != now && now == "off"
+
+    fun marker(context: Context, saveName: String): File = File(File(context.filesDir, "pakplay"), saveName)
+}
+
+/**
  * What Auto picks, for the popups' "Auto gives ..." line. The host decides it (libretro_host.cpp: the recompiler
  * for every game, and kSmootherGames); these copies are checked against it by EmuSettingsTest. No game needs the
  * interpreter since Sin and Punishment runs on the recompiler (core 19eff8c), so the list is empty.

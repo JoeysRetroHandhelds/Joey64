@@ -1148,6 +1148,7 @@
     <string name="emulation_same_for_all_help">The same for every game. Pick Global in the chip above to change it.</string>
     <string name="emulation_pak_all_help">On for every game. To turn it off for one game, pick that game in the chip above.</string>
     <string name="emulation_pak_needed_help">This game needs the Expansion Pak, so it\'s always on.</string>
+    <string name="emulation_pak_next_fresh">Takes effect the next time the game starts fresh.</string>
     <!-- %1$s the row's description. -->
     <string name="emulation_overclock_hardcore_help">%1$s Hardcore plays always run at Normal.\n\nTurn Hardcore off in Settings › RetroAchievements to change it.</string>
     <!-- %1$s the global choice's name. -->
@@ -3354,6 +3355,8 @@
     <string name="pause_restart_casual_line">Keeps where you are · unlocks count as Casual for this play</string>
     <string name="pause_restart_now">Restart now</string>
     <string name="pause_restart_now_line">Keeps where you are, then starts again from there.</string>
+    <string name="pause_restart_pak_off_text">Turning the Expansion Pak off starts the game fresh. Progress since your last in-game save is lost. Later keeps it on until you next start fresh.</string>
+    <string name="pause_restart_fresh">Restart fresh</string>
 
     <!-- The slot picker (Save state / Load state). -->
     <string name="pause_slot_made_on_quit">Made when you quit</string>

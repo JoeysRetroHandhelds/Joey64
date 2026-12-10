@@ -50,7 +50,9 @@ import kotlinx.coroutines.withContext
 @Composable
 fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean)?) -> Unit, modifier: Modifier = Modifier,
                  /** Game settings' changed row to open at. */
-                 start: EmuKey? = null) {
+                 start: EmuKey? = null,
+                 /** Over the paused game: the Expansion Pak row says it comes at the next fresh start (E1). */
+                 inGame: Boolean = false) {
     val context = LocalContext.current
     val words = rememberWords()
     val store = remember { EmuStore(context) }
@@ -154,7 +156,8 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         if (fixed(fk)) com.joeysretro.joey64.launcher.components.PanelInfo(title(words, fk), help)
         else EmuChoices.of(fk).let { chs -> com.joeysretro.joey64.launcher.components.PanelInfo(title(words, fk), help,
             chs.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), it.detail(words), it.value == e[fk]) },
-            note = when (fk) { EmuKey.RunAhead -> runAheadNote; EmuKey.FrameSkip -> frameSkipNote(words, e); else -> null }) { i -> set(fk, chs[i].value) } }
+            note = when (fk) { EmuKey.RunAhead -> runAheadNote; EmuKey.FrameSkip -> frameSkipNote(words, e)
+                EmuKey.ExpansionPak -> if (inGame) words.get(R.string.emulation_pak_next_fresh) else null; else -> null }) { i -> set(fk, chs[i].value) } }
     } else speedInfo(words, focused, hk, game, sameForAll) { f -> setHk(f) }
 
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {

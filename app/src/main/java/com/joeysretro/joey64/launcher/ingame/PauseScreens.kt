@@ -83,7 +83,9 @@ sealed interface PauseScreen {
     /** Game settings over the paused game (approved mockup 2026-11-07, screen 9) for [saveName]. B goes back to the menu. */
     data class GameSettings(val saveName: String) : PauseScreen
     /** Resuming after a row read only at start changed (screen 10): Restart now or Later. [subtitle] names the rows. */
-    data class Restart(val subtitle: String) : PauseScreen
+    data class Restart(val subtitle: String,
+                       /** The Expansion Pak turned off (settings audit 2026-12-10, E1): Later (focused) or Restart fresh. */
+                       val fresh: Boolean = false) : PauseScreen
     /** RetroAchievements' sign-in, from a tap on the Sign-in expired pop-up; closes back to the game. */
     data object SignIn : PauseScreen
     /**
@@ -223,6 +225,8 @@ interface PauseActions {
     /** The menu's Game settings value: "3 changed" or "Global". */
     val gameSettingsLabel: String get() = ""
     fun restartNow()
+    /** Restart fresh: no state written or loaded (the Expansion Pak turned off). */
+    fun restartFresh() {}
     fun restartLater()
     /** Paks (approved paksmenu mockup 2026-11-17, screens 5-6): the card over the paused game. */
     fun openPaks() {}
@@ -449,7 +453,12 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 actions.pick(screen.save, it) }
             // In Hardcore (approved mockup A 2026-11-16, joey64-notes hardcore-restart.png): the line says a restart goes
             // Casual, Later is focused and keeps the change for the next start.
-            is PauseScreen.Restart -> if (hardcore == true) Column {
+            // The Expansion Pak turned off (E1, Joey 2026-12-10): a fresh restart, nothing loaded, so Hardcore isn't touched.
+            is PauseScreen.Restart -> if (screen.fresh) Column {
+                PopupTitle(stringResource(R.string.pause_restart_title), screen.subtitle)
+                com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.pause_restart_later), Modifier.initialFocus()) { actions.restartLater() }
+                com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.pause_restart_fresh)) { actions.restartFresh() }
+            } else if (hardcore == true) Column {
                 // PopupTitle's layout, with the Casual part brighter as drawn.
                 Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp)) {
                     Text(stringResource(R.string.pause_restart_title), style = JoeyTheme.type.popupTitle, color = JoeyTheme.colors.text)

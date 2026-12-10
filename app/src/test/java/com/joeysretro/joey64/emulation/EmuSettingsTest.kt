@@ -160,4 +160,30 @@ class EmuSettingsTest {
         // Settings audit 2026-12-10: not in a netplay room either (the core's netplay doesn't sync it).
         assertNull(EmuApply.of(EmuSettings(mapOf(EmuKey.ViRefresh to "1500")), false, room = true).coreOptions["mupen64plus-virefresh"])
     }
+
+    // The Expansion Pak and states (settings audit 2026-12-10, E1).
+    @Test fun pakTurnedOnKeepsTheSpotOffAsks() {
+        assertFalse(PakPlay.asksRestart("off", "on", needed = false)) // on: next fresh start, no card
+        assertTrue(PakPlay.asksRestart("on", "off", needed = false))  // off: the fresh restart card
+        assertFalse(PakPlay.asksRestart("on", "off", needed = true))  // a game that needs it never asks
+        assertFalse(PakPlay.asksRestart("off", "off", needed = false))
+    }
+
+    @Test fun pakStateOfAnEightMbPlayKeepsEight() {
+        assertTrue(PakPlay.keepEight(setOff = true, fromState = true, statesEight = true))   // Later, then Continue
+        assertFalse(PakPlay.keepEight(setOff = true, fromState = false, statesEight = true)) // a fresh start: 4 MB
+        assertFalse(PakPlay.keepEight(setOff = true, fromState = true, statesEight = false))
+        assertFalse(PakPlay.keepEight(setOff = false, fromState = true, statesEight = true))  // on anyway
+        // The Off row with the keep: the core isn't told to drop the extra memory.
+        val keep = PakPlay.keepEight(true, true, true)
+        assertNull(EmuApply.of(EmuSettings(mapOf(EmuKey.ExpansionPak to "off")), keep).coreOptions["mupen64plus-ForceDisableExtraMem"])
+        assertEquals("True", EmuApply.of(EmuSettings(mapOf(EmuKey.ExpansionPak to "off")), false).coreOptions["mupen64plus-ForceDisableExtraMem"])
+    }
+
+    @Test fun pakMarkerFollowsThePlay() {
+        assertEquals(true, PakPlay.markAfter(eight = true, fromState = false))
+        assertEquals(true, PakPlay.markAfter(eight = true, fromState = true))
+        assertEquals(false, PakPlay.markAfter(eight = false, fromState = false)) // a fresh 4 MB play: its states are 4 MB
+        assertNull(PakPlay.markAfter(eight = false, fromState = true))
+    }
 }

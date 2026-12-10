@@ -189,7 +189,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
             GamePopupsFor(game, summary, model, popup, onPopup = { popup = it }, onChanged = { version++ }, onCopied = { copied = it })
         }
         is GsView.Tabs -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
-            GameTabs(game, v, onHints, { tabControl = it }, onPicturePanel, { tabsFocused = it }, { tabsInsideChoices = it }) { show(GsView.Tabs(it, null)) }
+            GameTabs(game, v, onHints, { tabControl = it }, onPicturePanel, { tabsFocused = it }, { tabsInsideChoices = it }, inGame) { show(GsView.Tabs(it, null)) }
         }
         is GsView.Controls -> Column(Modifier.fillMaxSize()) {
             GameControlsPage(game.saveName, game.title, v.player, inner, onHints, inGame, onSearch = { searching = true })
@@ -217,7 +217,7 @@ private val TAB_PARTS = listOf(GamePart.Video, GamePart.Emulation, GamePart.Audi
 @Composable
 private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean)?) -> Unit,
                      onPicturePanel: ((String) -> Unit)?, onTabsFocused: (Boolean) -> Unit, onInsideChoices: (Boolean) -> Unit,
-                     onTab: (GamePart) -> Unit) {
+                     inGame: Boolean, onTab: (GamePart) -> Unit) {
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
     val parts = TAB_PARTS
@@ -245,7 +245,7 @@ private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Uni
             val onHints: (List<Hint>) -> Unit = { pageHints = it }
             when (v.part) {
                 GamePart.Emulation -> EmulationTab(game.saveName, onHints, onControl, Modifier.weight(1f),
-                    start = v.start?.let { r -> com.joeysretro.joey64.emulation.EmuKey.entries.firstOrNull { it.name == r } })
+                    start = v.start?.let { r -> com.joeysretro.joey64.emulation.EmuKey.entries.firstOrNull { it.name == r } }, inGame = inGame)
                 GamePart.Audio -> AudioTab(game.saveName, onHints, onControl, Modifier.weight(1f),
                     start = v.start?.let { r -> AudioKey.entries.firstOrNull { it.name == r } })
                 else -> VideoTab(game.saveName, onHints, onControl, Modifier.weight(1f), start = v.start, onPicturePanel = onPicturePanel)

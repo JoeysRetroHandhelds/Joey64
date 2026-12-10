@@ -923,6 +923,7 @@
     <string name="emulation_same_for_all_help">所有游戏共用此设置。请在上方选择全局设置后更改。</string>
     <string name="emulation_pak_all_help">默认在所有游戏中开启。要单独关闭，请在上方选择对应游戏。</string>
     <string name="emulation_pak_needed_help">此游戏需要内存扩展卡，因此始终开启。</string>
+    <string name="emulation_pak_next_fresh">下次重新开始游戏时生效。</string>
     <string name="emulation_overclock_hardcore_help">%1$s 硬核模式下始终以“正常”运行。\n\n请在“设置 › RetroAchievements”中关闭硬核模式后再更改。</string>
     <string name="emulation_changed_for_game">此游戏使用自定义设置。全局值为 %1$s。</string>
     <string name="emulation_sentence">%1$s。</string>
@@ -2699,6 +2700,8 @@
     <string name="pause_restart_casual_line">保留当前进度 · 本次游玩的解锁成就计为普通模式</string>
     <string name="pause_restart_now">立即重启</string>
     <string name="pause_restart_now_line">保存当前进度，然后从该位置重新开始。</string>
+    <string name="pause_restart_pak_off_text">关闭内存扩展卡会让游戏重新开始。上次游戏内存档之后的进度将会丢失。选择“稍后”会保持开启，直到下次重新开始游戏。</string>
+    <string name="pause_restart_fresh">重新开始</string>
     <string name="pause_slot_made_on_quit">退出时生成</string>
     <string name="pause_slot_empty">空</string>
     <string name="pause_slot_undo_save">撤销即时存档</string>

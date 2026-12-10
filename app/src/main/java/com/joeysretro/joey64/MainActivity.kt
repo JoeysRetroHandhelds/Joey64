@@ -1604,6 +1604,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var audioAtStart: com.joeysretro.joey64.audio.AudioSettings? = null
     /** Settings › Emulation as the game started (every row is read only at start). */
     private var emuAtStart = com.joeysretro.joey64.emulation.EmuSettings.DEFAULTS
+    /** This game needs the Expansion Pak (ExpansionPak.NEEDED_BY): its row never asks to restart. */
+    @Volatile private var pakNeeded = false
+    /** `--es env N64_PAK_FRESH=0`: the Expansion Pak as before the 2026-12-10 audit (E1): no 8 MB marker, Restart now loads the state. */
+    private val oldPakRestart by lazy { devString("env")?.contains("N64_PAK_FRESH=0") == true }
     /** This play runs overclocked (2x or 4x, Casual): the core takes its speed only at start, so Hardcore turned on
      *  mid-game restarts the game screen instead of resetting the core ([restartInHardcore]). */
     @Volatile private var overclockedPlay = false
@@ -1723,6 +1727,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val e = com.joeysretro.joey64.emulation.EmuStore(this).forGame(saveName)
         for (k in com.joeysretro.joey64.emulation.EmuKey.entries) {
             if (e[k] == emuAtStart[k]) continue
+            // The Expansion Pak (E1): turned on, the play keeps its spot and the pak comes at the next fresh start; turned
+            // off, the restart card asks to restart fresh ([askRestart]). A game that needs it never asks.
+            if (k == com.joeysretro.joey64.emulation.EmuKey.ExpansionPak && !oldPakRestart &&
+                !com.joeysretro.joey64.emulation.PakPlay.asksRestart(emuAtStart[k], e[k], pakNeeded)) continue
             out += Triple("e:" + k.name, startRowName(k.name), com.joeysretro.joey64.emulation.EmuChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), k, e[k]))
         }
         // A Transfer Pak picked or changed in game (approved paksmenu mockup 2026-11-17, screen 7): its Game Boy game
@@ -1775,6 +1783,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Only a Transfer Pak change: the approved line (paksmenu mockup screen 7).
         val sub = if (pending.all { it.first.startsWith("t:") }) getString(R.string.ingame_restart_tpak_only)
             else getString(if (names.size == 1) R.string.ingame_restart_applies_one else R.string.ingame_restart_applies_many, list)
+        // The Expansion Pak turned off (E1): a state of this 8 MB play can't load into 4 MB, so the card asks to restart
+        // fresh, with Later focused (the other rows changed with it start fresh too).
+        if (!oldPakRestart && pending.any { it.first == "e:" + com.joeysretro.joey64.emulation.EmuKey.ExpansionPak.name }) {
+            overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Restart(getString(R.string.pause_restart_pak_off_text), fresh = true)
+            return true
+        }
         overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Restart(sub)
         return true
     }
@@ -1824,7 +1838,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         RestartActivity.restart(this, next)
     }
 
-    private fun restartForSettings() {
+    /**
+     * [fresh]: Restart fresh (the Expansion Pak turned off, E1): no state is written or loaded, the game starts from the
+     * beginning with the new settings (the cartridge's own save stays). Hardcore stays as it was, since nothing loads.
+     */
+    private fun restartForSettings(fresh: Boolean = false) {
         val st = states ?: return
         val rom = startRom ?: return
         if (quitting) return
@@ -1838,9 +1856,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // Always saved, Save on quit or not: the restart loads it straight back. As the recovery state, so the quit
             // saves stay as they were (code audit 3, M1: each restart pushed the oldest kept one out); the restarted
             // game replaces or clears it as any play does.
-            val saved = !startLoadFailed && !roomPlay && st.saveRecovery()
+            val saved = !fresh && !startLoadFailed && !roomPlay && st.saveRecovery()
             if (saved) keepRecovery = true
-            JLog.i(TAG, "game settings: restarting for the new settings, its state ${if (saved) "kept as the recovery state" else "not written"}")
+            JLog.i(TAG, "game settings: restarting for the new settings, ${if (fresh) "fresh (no state)" else "its state ${if (saved) "kept as the recovery state" else "not written"}"}")
             runOnUiThread {
                 val next = gameStart(this).apply {
                     carriedExtras()?.let { putExtras(it) }
@@ -1853,6 +1871,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     putExtra(EXTRA_SAVE_NAME, startSave ?: st.saveName)
                     gameMd5?.let { putExtra(EXTRA_KNOWN_MD5, it) } ?: removeExtra(EXTRA_KNOWN_MD5)
                     if (saved) putExtra(EXTRA_LOAD_STATE, STATE_RECOVERY) else removeExtra(EXTRA_LOAD_STATE)
+                    // A fresh restart of a start from another app: not Continue on Play's question (or its Always) again.
+                    if (fresh) removeExtra(EXTRA_OUTSIDE_START)
                     // Coming back from a state is a state load, so the restarted play is Casual; a Hardcore play says so
                     // with the approved Hardcore off pop-up (part B mockup 2026-11-16, screen 3).
                     putExtra(EXTRA_CASUAL_STATE, saved)
@@ -2665,7 +2685,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             hardcoreStartPops += InGamePopup("hcoverclock", InGamePopup.Kind.Hardcore, getString(R.string.ingame_hardcore_label), getString(R.string.ingame_hardcore_overclock_off),
                 getString(R.string.ingame_hardcore_overclock_line))
         }
-        val eApply = com.joeysretro.joey64.emulation.EmuApply.of(emuAtStart, com.joeysretro.joey64.emulation.ExpansionPak.needed(code), hc, room = roomPlay)
+        // The Expansion Pak and states (settings audit 2026-12-10, E1; PakPlay): a start from a state of an 8 MB play keeps
+        // 8 MB though the setting is Off; the marker follows each play's memory size. Not in a netplay room (player 1's size).
+        val pakNeededNow = com.joeysretro.joey64.emulation.ExpansionPak.needed(code)
+        pakNeeded = pakNeededNow
+        val pakOff = emuAtStart[com.joeysretro.joey64.emulation.EmuKey.ExpansionPak] == "off" && !pakNeededNow
+        val fromState = startLoad() != null
+        val pakMark = com.joeysretro.joey64.emulation.PakPlay.marker(this, saveName)
+        val keepEight = !oldPakRestart && !roomPlay && com.joeysretro.joey64.emulation.PakPlay.keepEight(pakOff, fromState, pakMark.exists())
+        if (keepEight) JLog.i(TAG, "Expansion Pak: off for this game, but this start loads a state of an 8 MB play: 8 MB until a fresh start")
+        if (!oldPakRestart && !roomPlay) try {
+            when (com.joeysretro.joey64.emulation.PakPlay.markAfter(!pakOff || keepEight, fromState)) {
+                true -> { pakMark.parentFile?.mkdirs(); if (!pakMark.exists()) pakMark.writeText("8") }
+                false -> pakMark.delete()
+                null -> {}
+            }
+        } catch (x: Exception) { JLog.e(TAG, "Expansion Pak marker: $x") }
+        val eApply = com.joeysretro.joey64.emulation.EmuApply.of(emuAtStart, pakNeededNow || keepEight, hc, room = roomPlay)
         val devOpts = devString("opts").orEmpty()
         for ((k, v) in eApply.coreOptions) if (!devOpts.contains("$k=")) NativeBridge.setOption(k, v)
         if (eApply.coreOptions.isNotEmpty()) JLog.i(TAG, "emulation ($code): ${eApply.coreOptions}")
@@ -3228,6 +3264,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.launcher.gamesettings.GameSettingsModel(this@MainActivity).summary(it.saveName).label
         } ?: ""
         override fun restartNow() = restartForSettings()
+        override fun restartFresh() = restartForSettings(fresh = true)
         override fun restartLater() = closeMenu()
         override fun openSave() = openPicker(save = true)
         override fun openLoad() = openPicker(save = false)
