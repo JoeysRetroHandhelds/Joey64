@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: relcore-1208
-commit: 8335df12fb0072a479bbbc34190ee9d21a87f312 2026-12-08 09:27:28 -0600 Hey You, Pikachu! (USA, Japan): AiDmaModifier 88 -> 84
+branch: rel-0.2.15
+commit: 8f8b8d0f66850c4577ebb0115de1dd669babb192 2026-12-09 14:51:48 -0600 Cheats: skip writes whose value is already in memory
 uncommitted: none
-built: 2026-12-08 09:27
-md5: 2f68bd404d9234e755f2d297c8ccb2f0
+built: 2026-12-09 21:25
+md5: 5be945bd9e9f182ae290aad8e3ec4cdf
