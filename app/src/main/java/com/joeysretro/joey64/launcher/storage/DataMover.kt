@@ -79,7 +79,10 @@ object DataMover {
             }
         }
 
-        fun walk(dir: List<String>) {
+        // A folder is deleted only when its listing showed entries that then all moved (settings audit 2026-12-10, DF1):
+        // a provider whose listings came back empty (the Duo, 2026-12-08) made every folder look empty, and each was
+        // deleted whole with everything still in it. An empty folder that was empty from the start stays.
+        fun walk(dir: List<String>): Boolean {
             val entries = from.list(dir)
             val names = entries.mapTo(HashSet()) { it.name }
             for (e in entries) {
@@ -90,8 +93,7 @@ object DataMover {
                     // it stays in files/ and doesn't move (code audit 4, C-M4).
                     e.isDir && path == DataKind.RING -> Unit
                     e.isDir -> {
-                        walk(path)
-                        if (from.list(path).isEmpty()) from.delete(path)
+                        if (walk(path) && from.list(path).isEmpty()) from.delete(path)
                     }
                     // A copy this move left half done in the old place is junk.
                     e.name.endsWith(PART_SUFFIX) -> from.delete(path)
@@ -109,12 +111,12 @@ object DataMover {
                     else -> moveFile(path, shown)
                 }
             }
+            return entries.isNotEmpty()
         }
 
         for (kind in kinds) {
             val root = listOf(kind.dir)
-            walk(root)
-            if (from.list(root).isEmpty()) from.delete(root)
+            if (walk(root) && from.list(root).isEmpty()) from.delete(root)
         }
         return MoveResult(moved, already, conflicts, failed)
     }

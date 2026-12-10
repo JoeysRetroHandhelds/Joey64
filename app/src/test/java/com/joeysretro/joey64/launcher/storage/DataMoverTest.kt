@@ -176,4 +176,20 @@ class DataMoverTest {
             return inner.openWrite(path)
         }
     }
+
+    // Settings audit 2026-12-10, DF1: a provider whose listings come back empty (the Duo, 2026-12-08) must not get its
+    // folders deleted: they looked empty, and the provider's delete takes a folder whole.
+    @Test fun blindListingsDeleteNothing() {
+        val real = space("blind")
+        real.put("states/Zelda.state1", "state")
+        val deleted = ArrayList<String>()
+        val blind = object : FileSpace by real {
+            override fun list(dir: List<String>): List<SpaceEntry> = emptyList()
+            override fun delete(path: List<String>): Boolean { deleted += path.joinToString("/"); return real.delete(path) }
+        }
+        val r = DataMover.move(blind, space("new"))
+        assertEquals(0, r.moved)
+        assertEquals(emptyList<String>(), deleted)
+        assertEquals("state", real.read("states/Zelda.state1"))
+    }
 }
