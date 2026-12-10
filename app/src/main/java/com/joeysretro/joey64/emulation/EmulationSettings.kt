@@ -165,7 +165,7 @@ data class EmuApply(val coreOptions: Map<String, String>, val env: Map<String, S
          * keeps the host's per-game smoother timing off. Auto sets nothing. CPU core: Auto sets nothing (the
          * host picks: kInterpreterGames). Expansion Pak Off: never for a game that needs it ([needsPak]).
          */
-        fun of(e: EmuSettings, needsPak: Boolean, hardcore: Boolean = false): EmuApply {
+        fun of(e: EmuSettings, needsPak: Boolean, hardcore: Boolean = false, room: Boolean = false): EmuApply {
             val opts = LinkedHashMap<String, String>()
             when (if (hardcore && hardcoreDrops(e)) "normal" else e[EmuKey.Overclock]) {
                 "normal" -> opts["mupen64plus-CountPerOp"] = "0"
@@ -176,7 +176,9 @@ data class EmuApply(val coreOptions: Map<String, String>, val env: Map<String, S
                 "recompiler" -> opts["mupen64plus-cpucore"] = "dynamic_recompiler"
                 "interpreter" -> opts["mupen64plus-cpucore"] = "cached_interpreter"
             }
-            e[EmuKey.ViRefresh].toIntOrNull()?.takeIf { !hardcore }?.let { opts["mupen64plus-virefresh"] = "$it" }
+            // VI refresh: not in Hardcore, nor in a netplay room (settings audit 2026-12-10: the core's netplay syncs count per op,
+            // the Expansion Pak and the CPU core from player 1, not VI timing, so one player's own value ran other timing).
+            e[EmuKey.ViRefresh].toIntOrNull()?.takeIf { !hardcore && !room }?.let { opts["mupen64plus-virefresh"] = "$it" }
             if (e[EmuKey.ExpansionPak] == "off" && !needsPak) opts["mupen64plus-ForceDisableExtraMem"] = "True"
             val env = LinkedHashMap<String, String>()
             if (e[EmuKey.Thermal] == "on") env["N64_THERMAL_GOV"] = "1"

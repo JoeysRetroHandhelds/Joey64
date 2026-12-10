@@ -157,5 +157,7 @@ class EmuSettingsTest {
         assertNull(apply(EmuKey.ViRefresh to "auto").coreOptions["mupen64plus-virefresh"])
         assertEquals("1500", apply(EmuKey.ViRefresh to "1500").coreOptions["mupen64plus-virefresh"])
         assertNull(EmuApply.of(EmuSettings(mapOf(EmuKey.ViRefresh to "1500")), false, hardcore = true).coreOptions["mupen64plus-virefresh"])
+        // Settings audit 2026-12-10: not in a netplay room either (the core's netplay doesn't sync it).
+        assertNull(EmuApply.of(EmuSettings(mapOf(EmuKey.ViRefresh to "1500")), false, room = true).coreOptions["mupen64plus-virefresh"])
     }
 }
