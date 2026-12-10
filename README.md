@@ -61,7 +61,10 @@ difference between the two.
   On Adreno, the GPU clock is kept up while a game runs, so frames that wait for the GPU don't run long.
   With parallel-RDP, the RSP's recompiler does the chip's vector maths in ARM64 code of its own, and upscaled
   pictures are read back without drawing each frame a second time at the N64's own resolution. Full-width screen
-  and depth clears are written in one go instead of drawn.
+  and depth clears are written in one go instead of drawn. On devices with only small CPU cores, a Preparing
+  graphics window builds each game's graphics before play (with progress, time left and Skip), so the game
+  doesn't stutter while they build. On Adreno 610-640 GPUs, game memory copies that don't touch what the GPU
+  drew no longer wait for it.
 - **Netplay built for handhelds.** Host a room on your own device and share an 8-character room code. Rooms on
   the same Wi-Fi show up by themselves, and public rooms are listed worldwide. The router's port is opened for
   you (NAT-PMP or UPnP). When every device in the room is fast enough, the room uses rollback: your inputs show
@@ -104,14 +107,15 @@ difference between the two.
 - Per-game Saves page (back up, restore or delete the game's save, play from any state), with the game's
   screenshots on a tab of their own (view, share, delete).
 - Continue where you quit, or pick where to start from a list of auto save states and slots with their
-  pictures, also for games started from another launcher (ES-DE, Cocoon, Daijisho and the like).
+  pictures, also for games started from another launcher (ES-DE, Cocoon, Daijisho and the like). Continue from
+  picks whether Play goes on from the auto save state or from the newest state you saved yourself.
 
 ### BIOS
 Cartridge games need no BIOS. 64DD disks need the 64DD's IPL BIOS, which you dump yourself:
 - **Japan v1.2** (MD5 `8d3d9f294b6e174bc7b1d2fd1c727530`) starts every retail disk. This is the one to have.
 - Optional: the USA prototype (`37c36e4286d36892a9fc70eafe4104be`) and the development IPL (`aad37b1492886b892f1821f37fd3ae34`), used only for disks made for them.
 
-Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name works, plain or in a .zip or .7z. Joey64 finds the file by its MD5 and keeps a copy in the data folder's `bios/`.
+Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name works, plain or in a .zip or .7z. Joey64 finds the file by its MD5 and keeps a copy in the data folder's `bios/`. An IPL dump in one of your ROM folders is found by the library scan and added the same way.
 
 ### Video
 - Renderers: parallel-RDP (Vulkan, accurate) and GLideN64 (OpenGL ES), chosen per device and per game, or by
@@ -122,12 +126,12 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
   sizes run slow, the setting says so.
 - Texture packs (on parallel-RDP): GLideN64 .hts and .htc packs and PNG packs, from a folder or a pack file, also
   inside a .zip or .7z. Joey64 copies each one into its own storage once (converting PNG and .htc packs in the
-  background) and matches it to its game, including packs made with GLideN64's strong checksum. They work on GPUs
+  background) and matches it to its game, including packs made with GLideN64's strong checksum and packs dumped with Rice Video. They work on GPUs
   without 8-bit storage too (Adreno 650, Adreno 613).
 - Picture shape: Auto, 4:3, 16:9, stretch, integer scaling. Widescreen and 60 fps: switch them on and each game
   that has a code for it gets one (or pick a game's version yourself); games with their own 16:9 mode get the
   16:9 picture for it.
-- Crop edges and trim the game's own black border.
+- Crop edges and trim the game's own black border (one border for the whole play, for the games we have measured).
 - Look: Auto (the N64's filters at native, sharp when upscaled), the N64's filters (VI anti-aliasing, dither
   filter, bilinear) or sharp presets, deinterlacing,
   supersampling.
@@ -190,7 +194,7 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
 - First run: ROM folder, where saves go, import from RetroArch or M64Plus FZ, RetroAchievements sign-in.
 - Updates: the app checks this repo's releases and installs a new version when you say so (the Google Play build
   updates through Play).
-- Optional, off unless you turn it on: anonymous reports (sessions per GPU and driver, crashes, missing covers),
+- Optional, off unless you turn it on: anonymous reports (sessions per GPU and driver, the device's board and hardware names, crashes, missing covers),
   shown under a Report ID you can copy to ask for your reports to be deleted, and an occasional request to send a save state for a game we're working on. Settings › About › Share logs
   makes a zip of recent session logs to send with a bug report.
 
