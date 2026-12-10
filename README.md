@@ -7,6 +7,7 @@
 
 <p align="center">
   <a href="https://joeysrh.link/discord"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the Discord"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/JoeysRetroHandhelds/joey64"><img src="https://img.shields.io/badge/Obtainium-Add%20Joey64-7C4DFF?style=for-the-badge&logo=android&logoColor=white" alt="Add to Obtainium"></a>
 </p>
 
 A Nintendo 64 emulator for Android handhelds. It runs its own N64 core,
