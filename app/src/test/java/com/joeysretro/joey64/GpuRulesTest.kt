@@ -26,6 +26,19 @@ class GpuRulesTest {
         assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 640", null))[st])
     }
 
+    @Test fun adreno610To640CopyAlias() {
+        val ca = "N64_RDP_SMART_COPY_ALIAS"
+        // our Turnip and the system driver alike (Duo Lite 610, RG 55G1 613; the rest of the 610-640 share the rule)
+        assertEquals("1", env(GpuRules.family(adreno, "Turnip Adreno (TM) 610", null))[ca])
+        assertEquals("1", env(GpuRules.family(adreno, "Turnip Adreno (TM) 613", null))[ca])
+        assertEquals("1", env(GpuRules.family(adreno, "Adreno (TM) 613", null))[ca])
+        assertEquals("1", env(GpuRules.family(adreno, "Adreno (TM) 640", null))[ca])
+        // the Adreno 650 and up, and Mali (no gain there): off
+        assertNull(env(GpuRules.family(adreno, "Adreno (TM) 650", null))[ca])
+        assertNull(env(GpuRules.family(adreno, "Adreno (TM) 740", null))[ca])
+        assertNull(env(GpuRules.family(arm, "Mali-G52 MC2", null))[ca])
+    }
+
     @Test fun thorAndPortal740() {
         val f = GpuRules.family(adreno, "Adreno (TM) 740", null)
         assertEquals(740, f.model)

@@ -480,6 +480,13 @@ object GpuRules {
         // 610-640 gain (RG 55G1 Conker +37%); fast GPUs gain nothing and pay the CPU cost. The host picks the games
         // (kCpuCopyGames).
         if (adreno && f.model in 600..649) add(Setting("N64_CPU_COPY_GPU", "1", false, "Adreno 610-640: RDP CPU copy for its games"))
+        // Smart sync's copy alias (core N64_RDP_SMART_COPY_ALIAS=1, default since 2026-12-08): SI DMA, SP DMA
+        // and the recompiler's code check go through RDRAM's second mapping when their range misses every byte the RDP
+        // drew, instead of waiting for the GPU. Copy alias off -> on, 1x, our Turnip, 3 rounds: RG 55G1 (613) uncapped OoT
+        // 84.6 -> 92.0 fps, Cruis'n USA 71.1 -> 84.3, Pokemon Snap level; Duo Lite (610) capped OoT 35.3 -> 42.4, Cruis'n USA
+        // 32.5 -> 38.2, Snap level; short list 23/23 on both. No gain on Mali (Flip, RG353P, Pocket Block, RG 476H), so
+        // Adreno 610-640 only. It changes where the CPU reads and writes, not the GPU's work, so the system driver gets it too.
+        if (adreno && f.model in 600..649) add(Setting("N64_RDP_SMART_COPY_ALIAS", "1", false, "Adreno 610-640: smart sync copy alias"))
         // parallel-RDP synchronous on Adreno: async there gives black screens (Yoshi's Story, Resident Evil 2, Cruis'n
         // USA) or halts (New Tetris), and sync costs ~1-2 ms a frame. On Mali sync can cost a third of the frame
         // rate, so async plus kSyncRdpGames.
