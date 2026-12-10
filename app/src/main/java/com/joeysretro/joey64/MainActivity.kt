@@ -1698,8 +1698,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyPicture()
         applyWindowVideo()
         if (!devSharp) {
-            val scale = lookScale ?: videoAtStart.int(com.joeysretro.joey64.video.VideoKey.Resolution)
-            val was = com.joeysretro.joey64.video.VideoApply.of(before, parallel, scale)
+            val scale = playScale() // the Upscale hotkeys' resolution too (settings audit 2026-12-10)
+            val was =com.joeysretro.joey64.video.VideoApply.of(before, parallel, scale)
             val now = com.joeysretro.joey64.video.VideoApply.of(next, parallel, scale)
             val changed = now.coreOptions.filter { (k, v) -> was.coreOptions[k] != v }
             if (changed.isNotEmpty()) {
@@ -3498,6 +3498,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** parallel-RDP's Resolution in this play (Settings › Video's at the start, after the Duo's cap); null on GLideN64. */
     private var playUpscale: String? = null
 
+    /** The scale Look Auto goes by now: 1 in a netplay room or for a native preset, else this play's resolution (the Upscale hotkeys included). */
+    private fun playScale(): Int = lookScale
+        ?: (if (parallel) playUpscale?.removeSuffix("x")?.toIntOrNull() else null)
+        ?: videoAtStart.int(com.joeysretro.joey64.video.VideoKey.Resolution)
+
+    private fun lookOptionsChanged(v: com.joeysretro.joey64.video.VideoSettings, from: Int, to: Int): Map<String, String> =
+        if (!parallel) emptyMap() else com.joeysretro.joey64.video.VideoApply.lookChanged(v, from, to)
+
     /** Resolution one step up or down for this play only: parallel-RDP reads it between frames; GLideN64 only at start. */
     private fun stepUpscale(step: Int) {
         val now = playUpscale
@@ -3510,8 +3518,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (i > top) { pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_highest), ""); return }
         if (i < 0) { pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_lowest), ""); return }
         val next = UPSCALES[i]
+        val wasScale = playScale()
         playUpscale = next
-        NativeBridge.setOptionsLive(arrayOf(UPSCALE_KEY), arrayOf(next))
+        // Look Auto's VI filters follow this play's resolution (settings audit 2026-12-10: a 1x start stepped to 4x kept
+        // Original's soft filters; a 4x start stepped to 1x went jagged). Dev N64_HOTKEY_LOOK=0: the old way, upscale only.
+        val look = if (devSharp || devString("env")?.contains("N64_HOTKEY_LOOK=0") == true) emptyMap()
+            else lookOptionsChanged(video, wasScale, playScale())
+        NativeBridge.setOptionsLive(arrayOf(UPSCALE_KEY) + look.keys, arrayOf(next) + look.values)
+        if (look.isNotEmpty()) JLog.i(TAG, "upscale hotkey: Look Auto's filters now $look")
         applyPicture() // Auto follows the resolution
         statsRenderer = "parallel-RDP $next"
         stats?.renderer = statsRenderer

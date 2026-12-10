@@ -477,6 +477,13 @@ static void applyLiveOptions() {
             LOGI("option override (live, after fast-forward): %s = %s", k.c_str(), v.c_str());
             continue;
         }
+        // The same for the VI filters fast-forward's Sharp look holds off (settings audit 2026-12-10): the Upscale
+        // hotkeys now send Look Auto's filters with the resolution, and set now they'd be lost when the look comes back.
+        if (g_upscaleFfApplied && (k == kFfSharpKeys[0] || k == kFfSharpKeys[1])) {
+            g_ffSharpBefore[k == kFfSharpKeys[0] ? 0 : 1] = v;
+            LOGI("option override (live, after fast-forward): %s = %s", k.c_str(), v.c_str());
+            continue;
+        }
         g_optionOverrides[k] = v;
         LOGI("option override (live): %s = %s", k.c_str(), v.c_str());
     }

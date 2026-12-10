@@ -359,6 +359,16 @@ data class VideoApply(
             return VideoApply(opts, env)
         }
 
+        /**
+         * parallel-RDP's N64 filter options (not the resolution) that differ between Look at scale [from] and at [to]: what
+         * an Upscale hotkey must send so Look Auto follows this play's resolution (settings audit 2026-12-10).
+         */
+        fun lookChanged(v: VideoSettings, from: Int, to: Int): Map<String, String> {
+            if (from == to) return emptyMap()
+            val was = of(v, true, from).coreOptions
+            return of(v, true, to).coreOptions.filter { (k, value) -> k != "mupen64plus-parallel-rdp-upscaling" && was[k] != value }
+        }
+
         /** The picture's shape as W:H (0:0 = stretch to the screen); Auto takes the widescreen code's [widescreen] shape. */
         fun aspect(v: VideoSettings, widescreen: Pair<Int, Int>?): Pair<Int, Int> = when (v[VideoKey.Aspect]) {
             "16:9" -> 16 to 9

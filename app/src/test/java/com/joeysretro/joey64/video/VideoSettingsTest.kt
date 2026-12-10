@@ -157,4 +157,17 @@ class VideoSettingsTest {
         assertEquals(listOf("auto", "malisx2", "panvk", "system"), mali)
         assertEquals(9, VideoChoices.driversFor(null).size)
     }
+
+    // Settings audit 2026-12-10: the Upscale hotkeys send Look Auto's filters for the new resolution, and nothing for a pick.
+    @Test fun lookFollowsTheHotkeyScaleOnlyForAuto() {
+        val auto = VideoSettings.DEFAULTS
+        assertEquals(mapOf("mupen64plus-parallel-rdp-vi-aa" to "False", "mupen64plus-parallel-rdp-vi-bilinear" to "False"),
+            VideoApply.lookChanged(auto, 1, 4))
+        assertEquals(mapOf("mupen64plus-parallel-rdp-vi-aa" to "True", "mupen64plus-parallel-rdp-vi-bilinear" to "True"),
+            VideoApply.lookChanged(auto, 4, 1))
+        assertTrue(VideoApply.lookChanged(auto, 2, 4).isEmpty())
+        assertTrue(VideoApply.lookChanged(auto, 4, 4).isEmpty())
+        val original = VideoSettings(VideoSettings.LOOKS.getValue("original"))
+        assertTrue(VideoApply.lookChanged(original, 1, 4).isEmpty())
+    }
 }
