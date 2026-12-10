@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: rel-0.2.15
-commit: ff7833c703e5e3be15238b974de9f9d37c949edc 2026-12-09 23:08:51 -0600 Per-game pipeline list: byte-swap CRC1/CRC2 before formatting the file name so it matches the
+commit: 9ca9d0a281a7498eba4e4cb4be2f586b94121eaf 2026-12-09 23:34:50 -0600 Comment: Preparing graphics wait described as technical text
 uncommitted: none
-built: 2026-12-09 23:09
-md5: ad4723ee04e5973cdef13873710389ed
+built: 2026-12-09 23:35
+md5: 63387c31a547304335037d7eb2b28b0c
