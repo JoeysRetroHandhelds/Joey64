@@ -476,7 +476,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         var on = 0
         while (!destroyed) {
             val now = NativeBridge.waitRumble(on, 1000)
-            if (now != on) { on = now; runOnUiThread { if (resumed) setRumbling(now) } }
+            if (now != on) { on = now; runOnUiThread { if (resumed && !menuOpen && !hotkeyPaused) setRumbling(now) } }
         }
     }, "RumbleWatcher").apply { isDaemon = true }
 
@@ -2520,7 +2520,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (always) {
             val store = com.joeysretro.joey64.saves.SavesStore(this)
             val to = if (slot == com.joeysretro.joey64.launcher.FRESH) com.joeysretro.joey64.saves.ContinueOnPlay.Never else com.joeysretro.joey64.saves.ContinueOnPlay.Always
-            store.save(store.read().copy(continueOnPlay = to))
+            store.save(store.read().alwaysFromPlay(fresh = slot == com.joeysretro.joey64.launcher.FRESH))
             JLog.i(TAG, "Continue on Play set to ${to.name} from the game screen's popup")
             outsideNote = getString(if (slot == com.joeysretro.joey64.launcher.FRESH) R.string.ingame_playnote_fresh else R.string.ingame_playnote_auto)
         }
@@ -2665,7 +2665,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             hardcoreStartPops += InGamePopup("hcoverclock", InGamePopup.Kind.Hardcore, getString(R.string.ingame_hardcore_label), getString(R.string.ingame_hardcore_overclock_off),
                 getString(R.string.ingame_hardcore_overclock_line))
         }
-        val eApply = com.joeysretro.joey64.emulation.EmuApply.of(emuAtStart, com.joeysretro.joey64.emulation.ExpansionPak.needed(code), hc)
+        val eApply = com.joeysretro.joey64.emulation.EmuApply.of(emuAtStart, com.joeysretro.joey64.emulation.ExpansionPak.needed(code), hc, room = roomPlay)
         val devOpts = devString("opts").orEmpty()
         for ((k, v) in eApply.coreOptions) if (!devOpts.contains("$k=")) NativeBridge.setOption(k, v)
         if (eApply.coreOptions.isNotEmpty()) JLog.i(TAG, "emulation ($code): ${eApply.coreOptions}")
@@ -3082,6 +3082,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Held fast-forward, slow motion and rewind end too (settings audit 2026-12-10: their release went to the menu's
         // window, so after Resume they ran on until the hotkey button was pressed again). Toggle modes stay as they are.
         fastForwardRelease(); slowMotionRelease(); rewindRelease()
+        // The motors stop with the game (settings audit 2026-12-10: a rumble's 10 s one-shot ran on over the menu).
+        setRumbling(0)
         releaseAll()
         o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu()
         touch?.setActive(false)
@@ -3188,6 +3190,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Resume goes on after the Pause hotkey too (approved hotkeys mockup 2026-11-07).
         if (hotkeyPaused) { sessionMark(); hotkeyPaused = false; overlay?.hide("paused", waiting = true) }
         if (resumed && !quitting) NativeBridge.pause(false)
+        if (resumed && !quitting && !hotkeyPaused) setRumbling(NativeBridge.rumble())
         touch?.setActive(touchActive())
         // The next controller card waiting (approved newpad3 mockup): never over another card, so after this one.
         if (missingAtStart.isNotEmpty() || newPadQueue.isNotEmpty()) fpsHandler.post { showNextCard() }
@@ -3551,11 +3554,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         sessionMark(); hotkeyPaused = !hotkeyPaused
         if (hotkeyPaused) {
             NativeBridge.pause(true)
+            setRumbling(0)
             releaseAll()
             overlay?.show(InGamePopup("paused", InGamePopup.Kind.Paused, getString(R.string.ingame_paused_label), pausedLine(), "", stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN))
         } else {
             overlay?.hide("paused", waiting = true)
-            if (resumed) NativeBridge.pause(false)
+            if (resumed) { NativeBridge.pause(false); setRumbling(NativeBridge.rumble()) }
         }
         JLog.i(TAG, "pause hotkey: ${if (hotkeyPaused) "paused" else "going on"}")
     }
@@ -5019,7 +5023,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         touch?.setActive(touchActive())
         netWifiLockSet(true)
         stats?.start()
-        setRumbling(NativeBridge.rumble())
+        if (!menuOpen && !hotkeyPaused) setRumbling(NativeBridge.rumble())
         if (!rumbleWatcher.isAlive) rumbleWatcher.start()
     }
     // Item 31 (dev, --es env N64_GAME_STATE=1, Android 13+): tell the system a game is being played
