@@ -17,12 +17,17 @@ import com.joeysretro.joey64.NativeBridge
  * - API 33+: the preferred Choreographer frame timeline's expected presentation minus its deadline, the median of
  *   [SAMPLES] frames. SurfaceFlinger's current work duration: with the game GPU-composed it includes the early-GL wake.
  * - Below 33: Display.getPresentationDeadlineNanos minus 1 ms (SurfaceFlinger's "late" work duration; static).
+ * A later measurement never raises the deadline for the same refresh rate (`kept`): measured while the game is behind
+ * (after a display change), the timeline gives a two-refresh deadline (30333 us at 60 Hz, 31786 at 61), and a floor of
+ * deadline + 1.5 ms then held the game behind for good (adaptive lead, GNL GoldenEye 2026-12-10: 51.4 -> 41.6 fps).
  */
 class PaceDeadline(private val activity: Activity) {
     private val handler = Handler(Looper.getMainLooper())
     private var listener: DisplayManager.DisplayListener? = null
     private var stopped = false
     private var lastUs = -1
+    /** The lowest deadline measured this play per refresh rate (whole Hz). */
+    private val lowest = HashMap<Int, Int>()
     private val samples = ArrayList<Long>()
     private val measure = Runnable { measureNow() }
 
@@ -81,19 +86,29 @@ class PaceDeadline(private val activity: Activity) {
         }
     }
 
-    private fun publish(us: Int, source: String) {
-        if (stopped || us <= 0) return
+    private fun publish(measured: Int, source: String) {
+        if (stopped || measured <= 0) return
+        val hz = Math.round(display()?.refreshRate ?: 0f)
+        val us = kept(lowest, hz, measured)
         NativeBridge.setPaceDeadline(us)
-        if (us != lastUs) JLog.i(TAG, "pacing: Android deadline $us us ($source)")
+        if (us != lastUs || us != measured) JLog.i(TAG, "pacing: Android deadline $us us ($source" +
+            (if (us != measured) ", measured $measured us, kept this play's lowest at $hz Hz)" else ")"))
         lastUs = us
     }
 
-    private companion object {
-        const val TAG = "Joey64"
-        const val SAMPLES = 30
-        const val MAX_NS = 100_000_000L
+    companion object {
+        /** The deadline to use: the lowest measured so far at this refresh rate (0 = unknown, taken as measured). */
+        internal fun kept(lowest: MutableMap<Int, Int>, hz: Int, measured: Int): Int {
+            if (hz <= 0) return measured
+            val us = minOf(lowest[hz] ?: measured, measured)
+            lowest[hz] = us
+            return us
+        }
+        private const val TAG = "Joey64"
+        private const val SAMPLES = 30
+        private const val MAX_NS = 100_000_000L
         /** After the game's first frames, so a GPU-composed layer's early-GL deadline is what the timeline shows. */
-        const val START_DELAY_MS = 3000L
-        const val CHANGE_DELAY_MS = 1000L
+        private const val START_DELAY_MS = 3000L
+        private const val CHANGE_DELAY_MS = 1000L
     }
 }
