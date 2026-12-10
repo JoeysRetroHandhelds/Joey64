@@ -96,6 +96,8 @@ enum class VideoKey(val key: String, private val base: String) {
         @Volatile var highRefresh = false
         /** The screen's fastest rate at its size, rounded (Frame pacing's Auto line: "on this 120 Hz screen"). */
         @Volatile var refreshHz = 60
+        /** The same rate unrounded (GpuRules' 60 Hz class: a "60 Hz" panel can report 60.5-61 Hz). */
+        @Volatile var refreshRate = 60f
         /** Black frame insertion can work here: a screen at a whole multiple of 60 Hz from 120 up (the host shows a black
          * refresh between pictures only then). Off it, the row is greyed "Needs a 120 Hz screen" (2026-11-29). */
         val bfiScreen: Boolean get() = bfiModes

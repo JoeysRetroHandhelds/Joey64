@@ -21,6 +21,6 @@ object ScreenRefresh {
             ?: listOf(hz)
         VideoKey.bfiModes = rates.any { VideoKey.bfiRate(it) }
         VideoKey.highRefresh = hz >= 100f
-        if (hz > 0f) VideoKey.refreshHz = Math.round(hz)
+        if (hz > 0f) { VideoKey.refreshHz = Math.round(hz); VideoKey.refreshRate = hz }
     }
 }
