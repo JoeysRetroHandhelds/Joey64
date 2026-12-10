@@ -7,11 +7,14 @@ import com.joeysretro.joey64.NativeBridge
 import com.joeysretro.joey64.launcher.settings.SignIn
 import com.joeysretro.joey64.launcher.settings.SignInStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -35,6 +38,10 @@ object RaBridge {
     private const val TAG = "joey64ra"
     private const val PREFS = "ra" // nothing kept now (the RAOfflineProxy host was, until 2026-12-09); the account is in SignInStore
     private const val SEND_RETRY_MS = 60_000L
+    /** How long a game start waits for RAOfflineProxy's provider before it takes the proxy as not running. */
+    private const val PROXY_START_WAIT_MS = 500L
+    /** After a start gave up waiting, a late answer doesn't move the route for this long (the game is loading). */
+    private const val START_HOLD_MS = 30_000L
 
     /** Events from rc_client, as it sent them: {"event": "unlocked", "achievement": {...}, "game": {...}}. */
     fun interface Listener { fun onEvent(event: JSONObject) }
@@ -70,6 +77,11 @@ object RaBridge {
     /** This game started without achievements: RAOfflineProxy is picked and isn't running. */
     @Volatile var offThisGame = false
         private set
+    /** [checkProxy]'s own lock: a provider query can take a cold start of RAOfflineProxy's process, and init and the
+     *  rest of RaBridge mustn't wait behind it. */
+    private val proxyLock = Any()
+    /** When a game start stopped waiting for the proxy's answer: a late answer leaves that start's route alone. */
+    @Volatile private var startGaveUpAt = 0L
 
     private val http = Executors.newFixedThreadPool(2) { r -> Thread(r, "ra-http").apply { isDaemon = true } }
     // An exception in one of these jobs is logged, not left to end the app (code audit 3, M10: a keystore that misbehaves
@@ -103,7 +115,8 @@ object RaBridge {
         // The broadcast's saved host isn't trusted any more: RAOfflineProxy's provider says where it runs.
         if (p.contains("host")) p.edit().remove("host").apply()
         optionsChanged(RaSettings.current(app)) // sets the route too
-        io.launch { checkProxy("start") }
+        // Only with RAOfflineProxy picked: a query starts its process when it isn't running.
+        if (opts?.offlineBy == OfflineBy.Proxy) io.launch { checkProxy("start") }
         // Back online: the waiting unlocks go (sendUnsent checks there's an account and no game).
         try {
             val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
@@ -180,8 +193,8 @@ object RaBridge {
      * Offline unlocks: the route from the choice and RAOfflineProxy's address, given to rc_client. Only
      * while no game runs, so a change applies from the next game (approved mockup 2026-11-08).
      */
-    private fun applyRoute(o: RaOptions) {
-        val next = OfflineRoute.of(o.offlineBy, _proxyHost.value)
+    private fun applyRoute(o: RaOptions, proxyHost: String? = _proxyHost.value) {
+        val next = OfflineRoute.of(o.offlineBy, proxyHost)
         if (next != route) JLog.i(TAG, "offline unlocks: ${o.offlineBy.label}" + when {
             next.blocked -> ", RAOfflineProxy not running: achievements off"
             next.host != null -> " at ${next.host}"
@@ -213,9 +226,21 @@ object RaBridge {
     fun gameStarting() {
         val o = opts ?: return
         if (!ready) return
-        // The proxy's own answer, now: a proxy killed since the last look sent nothing.
-        if (o.offlineBy == OfflineBy.Proxy) checkProxy("a game is starting")
-        applyRoute(o)
+        // The proxy's own answer, now: a proxy killed since the last look sent nothing. Asked on the io threads and
+        // waited for at most PROXY_START_WAIT_MS (this runs on the main thread, and the query can cold-start the proxy's
+        // process); no answer by then counts as not running for this game.
+        var host = _proxyHost.value
+        if (o.offlineBy == OfflineBy.Proxy) {
+            startGaveUpAt = 0L
+            val asked = io.async { checkProxy("a game is starting") }
+            val answer = runBlocking { withTimeoutOrNull(PROXY_START_WAIT_MS) { Result.success(asked.await()) } }
+            if (answer == null) {
+                startGaveUpAt = System.currentTimeMillis()
+                JLog.w(TAG, "RAOfflineProxy didn't answer in $PROXY_START_WAIT_MS ms: taken as not running for this game")
+            }
+            host = answer?.getOrNull()
+        }
+        applyRoute(o, host)
         setOptions(o.achievements && !route.blocked, o.encore, o.spectator, o.unofficial)
         // The kept sign-in never got an answer (opened offline, back online since): try it now, so the set loads
         // once it's in (achievements.cpp g_loadAgain) instead of the whole play going without achievements.
@@ -243,10 +268,11 @@ object RaBridge {
     /**
      * Asks RAOfflineProxy's provider whether it runs and where ([RaProxyStatus.query]) and keeps [proxyHost] to that.
      * A change moves the route while no game runs (from the next game otherwise). Returns the proxy's address or null.
-     * A binder call: off the main thread except at game start.
+     * A binder call: off the main thread (game start waits for it on the io threads with a timeout).
      */
-    @Synchronized
-    fun checkProxy(why: String): String? {
+    fun checkProxy(why: String): String? = synchronized(proxyLock) { checkProxyLocked(why) }
+
+    private fun checkProxyLocked(why: String): String? {
         val ctx = appContext ?: return null
         RaProxyStatus.observe(ctx) { io.launch { checkProxy("its status changed") } }
         val live = RaProxyStatus.query(ctx)
@@ -254,7 +280,8 @@ object RaBridge {
         _proxyHost.value = live
         JLog.i(TAG, (if (live == null) "RAOfflineProxy not running" else "RAOfflineProxy running at $live") + " ($why)")
         val o = opts
-        if (ready && o != null && !gameLoaded()) {
+        val startHeld = System.currentTimeMillis() - startGaveUpAt < START_HOLD_MS
+        if (ready && o != null && !gameLoaded() && !startHeld) {
             applyRoute(o)
             setOptions(o.achievements && !route.blocked, o.encore, o.spectator, o.unofficial)
         }
