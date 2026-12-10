@@ -4,6 +4,7 @@
 #include "vk_context.h"
 #include "display_opts.h"
 #include "hitch_monitor.h"
+#include "pace_lead.h"
 #include <android/log.h>
 #include <algorithm>
 #include <cmath>
@@ -875,30 +876,50 @@ void VkContext::paceFrame() {
     // 1.5 ms). The table's N64_PACE_BASE_US (marked N64_PACE_LEAD_TABLE=1 by MainActivity) is ignored; a --es env
     // N64_PACE_BASE_US still wins. Fast pacing stays on while the floor is at most its 13.5 ms. No deadline known yet:
     // today's lead. Off: nothing here changes.
-    static DevEnv eDeadline("N64_PACE_DEADLINE"), eLeadTable("N64_PACE_LEAD_TABLE");
+    // N64_PACE_ADAPTIVE=1 (dev, 2026-12-10; off by default): the same floor plus the extra lead from missed slots on top of
+    // it, held N64_PACE_ADAPTIVE_HOLD timed presents (300) after each grow, then decaying N64_PACE_ADAPTIVE_DECAY a present
+    // (0.999) back toward the floor, never below (pace_lead.h). Screens under 65 Hz only (GpuRules.PACE_LEAD_MAX_HZ): at
+    // 120 Hz the floor (about 11.8 ms) is under fast pacing's 13.5 ms, so there pacing is as today. A floor and its current
+    // lead are logged every 5 s with the grows and decays since the last line.
+    static DevEnv eDeadline("N64_PACE_DEADLINE"), eLeadTable("N64_PACE_LEAD_TABLE"), eAdaptive("N64_PACE_ADAPTIVE");
+    const bool adaptiveWant = eAdaptive.is('1');
+    const bool adaptiveHere = adaptiveWant && pacelead::adaptiveApplies(refreshNs_);
     uint64_t deadlineFloorNs = 0;
-    if (eDeadline.is('1')) {
+    if (adaptiveWant && !adaptiveHere && paceAdaptiveLogged_ != -2) {
+        paceAdaptiveLogged_ = -2;
+        LOGI("pacing: N64_PACE_ADAPTIVE on, but the screen is %.1f Hz (65 Hz or more): pacing as today", 1e9 / (double)refreshNs_);
+    }
+    if (eDeadline.is('1') || adaptiveHere) {
+        const char* mode = adaptiveHere ? "N64_PACE_ADAPTIVE" : "N64_PACE_DEADLINE";
         const int dUs = paceDeadlineUs_.load();
         if (dUs > 0) {
             if (eLeadTable.is('1')) baseUs = -1;
-            if (baseUs < 0) deadlineFloorNs = (uint64_t)dUs * 1000ull + 1500000ull;
+            if (baseUs < 0) deadlineFloorNs = pacelead::floorNs(dUs);
         }
-        const int logKey = dUs > 0 ? (int)(deadlineFloorNs / 1000) : 0;
+        const int logKey = (dUs > 0 ? (int)(deadlineFloorNs / 1000) : 0) * 2 + (adaptiveHere ? 1 : 0);
         if (logKey != paceDeadlineLogged_) {
             paceDeadlineLogged_ = logKey;
-            if (dUs <= 0) LOGI("pacing: N64_PACE_DEADLINE on, no Android deadline yet: today's lead");
-            else if (!deadlineFloorNs) LOGI("pacing: N64_PACE_DEADLINE on, Android deadline %d us, but N64_PACE_BASE_US=%lld from --es env wins", dUs, (long long)baseUs);
-            else LOGI("pacing: N64_PACE_DEADLINE on, Android deadline %d us: lead floor %llu us%s, fast pacing %s", dUs,
+            if (dUs <= 0) LOGI("pacing: %s on, no Android deadline yet: today's lead", mode);
+            else if (!deadlineFloorNs) LOGI("pacing: %s on, Android deadline %d us, but N64_PACE_BASE_US=%lld from --es env wins", mode, dUs, (long long)baseUs);
+            else LOGI("pacing: %s on, Android deadline %d us: lead floor %llu us%s, fast pacing %s", mode, dUs,
                       (unsigned long long)(deadlineFloorNs / 1000), eLeadTable.is('1') ? " (the chip table's lead ignored)" : "",
-                      deadlineFloorNs <= 13500000ull ? "kept" : "off");
+                      pacelead::fastAllowed(deadlineFloorNs) ? "kept" : "off");
         }
+    }
+    // collectTiming's grow / hold / decay rule follows this (the floor known and applied, under 65 Hz).
+    const bool adaptiveOn = adaptiveHere && deadlineFloorNs > 0;
+    if (adaptiveOn != paceAdaptiveOn_.load()) {
+        std::lock_guard<std::mutex> lk(timingMutex_);
+        paceAdaptiveOn_ = adaptiveOn;
+        adapt_.reset(); adapt_.extraNs = extraLeadNs_; // carries on from today's extra lead
+        adaptLogNs_ = 0;
     }
     // Fast pacing (2026-11-22, N64_PACE_FAST=0 off): a 13.5 ms lead (at most; auto pacing's is 12) and a work peak that falls
     // back 2% a frame, until the game misses its slots, then the old lead and 0.5% for the rest of the play. Measured,
     // poll to display: Odin 2 / Odin 3 Portal ~21 -> ~14.5 ms (Conker 46-50 -> 38-40) with 0-6 slots missed; but on the RG
     // 476H at 2x Ocarina of Time missed 625-675 slots of ~4200 against 117-161 for no less lag, while Conker there gained
     // 7 ms: a 300-frame window with more than 2 slots missed (not after a long frame) turns it off.
-    const bool fastOk = !eFast.is('0') && baseUs < 0 && deadlineFloorNs <= 13500000ull; // once off, fast pacing stays off for the play
+    const bool fastOk = !eFast.is('0') && baseUs < 0 && pacelead::fastAllowed(deadlineFloorNs); // once off, fast pacing stays off for the play
     if (!fastOk) fastPace_ = false;
     if (fastPace_ && !fastT0_) fastT0_ = monoNs();
     if (fastPace_ && ++fastN_ >= 300) {
@@ -940,7 +961,19 @@ void VkContext::paceFrame() {
     // poll->display 40 -> 58 ms once fast pacing gave up; a fixed 14 ms gave 49, Pocket Block Banjo 55 -> 45, 2026-11-25).
     const uint64_t oldBase = autoTimed_ ? 12000000ull : timed1_ && swapInterval_ < 2 ? 14000000ull : 2 * refreshNs_ + 1000000;
     const uint64_t baseNs = baseUs >= 0 ? (uint64_t)baseUs * 1000ull : fastPace_ ? std::min<uint64_t>(13500000ull, oldBase) : oldBase;
-    uint64_t budget = (uint64_t)(std::min(workMaxNs_, (double)period) + extra) + std::max(baseNs, deadlineFloorNs);
+    uint64_t budget = (uint64_t)std::min(workMaxNs_, (double)period) + pacelead::lead(baseNs, deadlineFloorNs, extra);
+    if (adaptiveOn) {
+        const int64_t t = monoNs();
+        if (!adaptLogNs_) adaptLogNs_ = t;
+        else if (t - adaptLogNs_ >= 5000000000ll) {
+            int grows, decays;
+            { std::lock_guard<std::mutex> lk(timingMutex_); grows = adapt_.grows; decays = adapt_.decays; adapt_.grows = adapt_.decays = 0; }
+            LOGI("pacing: adaptive lead: floor %llu us, base %llu us, lead %llu us (extra %.0f us), %d grows, %d decays in %.1f s",
+                 (unsigned long long)(deadlineFloorNs / 1000), (unsigned long long)(baseNs / 1000),
+                 (unsigned long long)(pacelead::lead(baseNs, deadlineFloorNs, extra) / 1000), extra / 1000.0, grows, decays, (t - adaptLogNs_) / 1e9);
+            adaptLogNs_ = t;
+        }
+    }
     // N64_PACE_MARGIN=1 (dev, Run 2, PACE60 lag idea (3), 2026-11-30): take off the lead the compositor didn't need, from
     // display timing's presentMargin (how long before its slot it had the frame): collectTiming learns marginTrimNs_.
     {
@@ -1504,6 +1537,7 @@ void VkContext::collectTiming() {
                     if (holdB && k <= leadHoldId_) continue;
                     leadHoldId_ = presentId_;
                     extraLeadNs_ = std::min(extraLeadNs_ + refreshNs_ / 2.0, 2.0 * refreshNs_);
+                    if (paceAdaptiveOn_.load()) { pacelead::Tuning tu; tu.maxRefreshes = 2.0; adapt_.growBy(refreshNs_ / 2.0, refreshNs_, tu); extraLeadNs_ = adapt_.extraNs; }
                 }
             }
             lastSeenId_ = id;
@@ -1635,7 +1669,20 @@ void VkContext::collectTiming() {
             const double leadMax = eLeadMax.get() ? atof(eLeadMax.get()) : 2.0;
             const double leadStep = eLeadStep.get() ? atof(eLeadStep.get()) : (sixty ? 0.25 : 0.5);
             const double leadDecay = eLeadDecay.get() && atof(eLeadDecay.get()) > 0 ? atof(eLeadDecay.get()) : (sixty ? 0.98 : 0.995);
-            extraLeadNs_ = late ? std::min(extraLeadNs_ + refreshNs_ * leadStep, leadMax * refreshNs_) : extraLeadNs_ * leadDecay;
+            if (paceAdaptiveOn_.load()) {
+                // N64_PACE_ADAPTIVE=1 (paceFrame): the same step and cap, but after a grow the lead holds, then decays slower,
+                // back toward the floor (pace_lead.h). The Pocket Block needs about 9 ms over its 29.1 ms floor in 30 fps
+                // games; at 0.98 a frame that extra was gone in under a second and the next slot missed (the RP5's once a
+                // second fall under the latch, 2026-12-09).
+                static DevEnv eAdDecay("N64_PACE_ADAPTIVE_DECAY"), eAdHold("N64_PACE_ADAPTIVE_HOLD");
+                pacelead::Tuning tu;
+                tu.stepRefreshes = leadStep; tu.maxRefreshes = leadMax;
+                if (eAdDecay.get() && atof(eAdDecay.get()) > 0 && atof(eAdDecay.get()) <= 1) tu.decay = atof(eAdDecay.get());
+                if (eAdHold.get()) tu.holdFrames = std::max(0, atoi(eAdHold.get()));
+                if (late) adapt_.grow(refreshNs_, tu); else adapt_.onTime(tu);
+                extraLeadNs_ = adapt_.extraNs;
+            } else
+                extraLeadNs_ = late ? std::min(extraLeadNs_ + refreshNs_ * leadStep, leadMax * refreshNs_) : extraLeadNs_ * leadDecay;
             // N64_PACE_MARGIN's learning: every 60 timed frames, half of the smallest margin above 2 ms comes off the lead
             // (up to 12 ms); a missed slot halves what was taken off.
             static DevEnv eMarginL("N64_PACE_MARGIN");

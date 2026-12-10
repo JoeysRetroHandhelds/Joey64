@@ -1,6 +1,7 @@
 #pragma once
 #define VK_USE_PLATFORM_ANDROID_KHR
 #define VK_NO_PROTOTYPES // all calls go through pointers from the loaded driver (system or Turnip)
+#include "pace_lead.h"
 #include <vulkan/vulkan.h>
 #include <android/native_window.h>
 #include <atomic>
@@ -236,6 +237,10 @@ private:
     bool timed1_ = false;
     std::atomic<int> paceDeadlineUs_{0}; // setPaceDeadlineUs
     int paceDeadlineLogged_ = -1;        // paceFrame: the floor last logged with N64_PACE_DEADLINE=1
+    int paceAdaptiveLogged_ = 0;         // paceFrame: -2 once "N64_PACE_ADAPTIVE on, but the screen is 65 Hz or more" is logged
+    std::atomic<bool> paceAdaptiveOn_{false}; // N64_PACE_ADAPTIVE=1 in effect (paceFrame sets it, collectTiming reads it)
+    pacelead::Adaptive adapt_;           // its extra lead, hold and counts (timingMutex_)
+    int64_t adaptLogNs_ = 0;             // paceFrame: the last 5 s adaptive lead line
     bool pace60Want_ = false, pace60Aside_ = false;
     int p60Frames_ = 0, p60Asides_ = 0, p60Begun_ = 0; int64_t p60From_ = 0;
     uint64_t refreshNs_ = 0;
