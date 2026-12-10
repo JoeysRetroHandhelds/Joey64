@@ -66,6 +66,20 @@ object AppLanguage {
         } else activity.recreate()
     }
 
+    /**
+     * Sets the language without a screen to recreate: a restored backup or the data folder's settings copy (settings
+     * audit 2026-12-10, L1b). Android 13 and newer restart the app's screens in it; older ones take it at the launcher's
+     * restart that follows a restore. A tag this build has no translation for is left alone.
+     */
+    fun restore(context: Context, tag: String) {
+        if (tag.isNotEmpty() && tag != "en" && tag !in available()) return
+        if (tag == chosen(context)) return
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, tag).commit()
+        cache = null
+        if (Build.VERSION.SDK_INT >= 33) context.getSystemService(LocaleManager::class.java)?.applicationLocales =
+            if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+    }
+
     /** True once after [choose]: the launcher that starts again in the new language opens on Settings, where it was. */
     fun takeReopen(context: Context): Boolean {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

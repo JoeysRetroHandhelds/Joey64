@@ -164,6 +164,8 @@ object AppBackup {
                     put("library_betas", s.betas.name)
                     put("library_cover_size", s.coverSize.name); put("library_names", s.names.name)
                     put("library_name_style", s.nameStyle.name); put("library_tidy_names", s.tidyNames); put("library_look_for", s.lookFor.name)
+                    putCarried(this, Carried(com.joeysretro.joey64.launcher.text.AppLanguage.chosen(context),
+                        context.getSharedPreferences(NETPLAY_PREFS, Context.MODE_PRIVATE).getString(NETPLAY_NAME, null) ?: ""))
                 }.toString(1).toByteArray())
                 put("library.json", LibraryDb.get(context).exportLists().toString().toByteArray())
             }
@@ -281,6 +283,12 @@ object AppBackup {
                 com.joeysretro.joey64.launcher.library.NameStyle.entries.firstOrNull { it.name == l.optString("library_name_style") }?.let { store.setNameStyle(it) }
                 if (l.has("library_tidy_names")) store.setTidyNames(l.optBoolean("library_tidy_names"))
                 com.joeysretro.joey64.launcher.library.LookFor.entries.firstOrNull { it.name == l.optString("library_look_for") }?.let { store.setLookFor(it) }
+                // Language and Netplay › Your name (L1b); an older copy without them leaves this device's as they are.
+                val c = carried(l)
+                c.netName?.let { n ->
+                    context.getSharedPreferences(NETPLAY_PREFS, Context.MODE_PRIVATE).edit().apply { if (n.isBlank()) remove(NETPLAY_NAME) else putString(NETPLAY_NAME, n.take(16)) }.commit()
+                }
+                c.language?.let { com.joeysretro.joey64.launcher.text.AppLanguage.restore(context, it) }
             }
             library?.let { LibraryDb.get(context).importLists(it) }
         }
@@ -321,6 +329,23 @@ object AppBackup {
         JLog.i(TAG, "controls from another model: slots ${kept.map { it + 1 }} kept this device's built-in setup")
         return n
     }
+
+    /**
+     * Settings that travel in launcher.json besides SettingsStore's (settings audit 2026-12-10, L1b): Language ("" = Match
+     * system) and Netplay › Your name ("" = none, the default name). Send reports and Ask for save states stay per device.
+     * Null: the copy doesn't have it (made before), so this device's stays.
+     */
+    data class Carried(val language: String?, val netName: String?)
+    private const val NETPLAY_PREFS = "netplay"
+    private const val NETPLAY_NAME = "name"
+    internal fun putCarried(o: JSONObject, c: Carried) {
+        c.language?.let { o.put("language", it) }
+        c.netName?.let { o.put("netplay_name", it) }
+    }
+    internal fun carried(o: JSONObject) = Carried(
+        language = if (o.has("language")) o.optString("language") else null,
+        netName = if (o.has("netplay_name")) o.optString("netplay_name") else null,
+    )
 
     internal fun prefsToJson(all: Map<String, *>): JSONObject = JSONObject().apply {
         for ((k, v) in all) {
