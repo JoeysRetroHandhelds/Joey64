@@ -22,7 +22,8 @@ class ResNoteTest {
     private val mb = 1024L * 1024
 
     @Test fun lowerTierGpus() {
-        assertTrue("Duo", ResNote.lowGpu("adreno722"))
+        assertFalse("Duo: middle tier since 2026-12-09", ResNote.lowGpu("adreno722"))
+        assertTrue(ResNote.lowGpu("adreno720"))
         assertTrue(ResNote.lowGpu("adreno650"))
         assertTrue("Flip", ResNote.lowGpu("mali52"))
         assertTrue(ResNote.lowGpu("mali57"))
@@ -43,7 +44,8 @@ class ResNoteTest {
         assertEquals("Pocket Block", ResNote.RAM, ResNote.text(1934 * mb, "adreno740"))
         assertEquals("2 GB wins over the GPU", ResNote.RAM, ResNote.text(1934 * mb, "mali52"))
         assertEquals(ResNote.RAM, ResNote.text(2200 * mb, null))
-        assertEquals("Duo", ResNote.GPU, ResNote.text(7600 * mb, "adreno722"))
+        assertEquals("Duo", ResNote.GPU4X, ResNote.text(7600 * mb, "adreno722"))
+        assertEquals("Duo's 2 GB rule still wins", ResNote.RAM, ResNote.text(1934 * mb, "adreno722"))
         assertEquals("Odin 2 Portal / Thor", ResNote.GPU4X, ResNote.text(11_000 * mb, "adreno740"))
         assertEquals("8 Gen 1", ResNote.GPU4X, ResNote.text(8_000 * mb, "adreno730"))
         assertNull("8 Gen 3 not measured", ResNote.text(12_000 * mb, "adreno750"))
@@ -58,12 +60,14 @@ class ResNoteTest {
 
     @Test fun sharpLine() {
         assertTrue(ResNote.midGpu("adreno740"))
-        assertFalse(ResNote.midGpu("adreno722"))
+        assertTrue("Duo", ResNote.midGpu("adreno722"))
+        assertFalse(ResNote.midGpu("adreno720"))
         assertFalse(ResNote.midGpu("mali52"))
         assertTrue("4x, Original", ResNote.sharpLink(ResNote.GPU4X, "4", "original"))
         assertTrue("2x, Original", ResNote.sharpLink(ResNote.GPU4X, "2", "original"))
         assertFalse("already 2x + Sharp", ResNote.sharpLink(ResNote.GPU4X, "2", "sharp"))
-        assertFalse("Duo's note has none", ResNote.sharpLink(ResNote.GPU, "1", "original"))
+        assertFalse("the lower tier's note has none", ResNote.sharpLink(ResNote.GPU, "1", "original"))
+        assertTrue("Duo", ResNote.sharpLink(ResNote.text(7600 * mb, "adreno722"), "4", "original"))
         assertFalse(ResNote.sharpLink(null, "4", "original"))
     }
 
@@ -73,5 +77,10 @@ class ResNoteTest {
         assertEquals(ResNote.RUN_AHEAD, ResNote.runAhead(ResNote.RAM))
         assertNull(ResNote.runAhead(ResNote.GPU4X))
         assertNull(ResNote.runAhead(null))
+        // The Duo left the lower tier but keeps run-ahead's note; the rest of the middle tier doesn't get it
+        assertEquals(ResNote.RUN_AHEAD, ResNote.runAhead(ResNote.text(7600 * mb, "adreno722"), "adreno722"))
+        assertNull(ResNote.runAhead(ResNote.GPU4X, "adreno740"))
+        assertNull(ResNote.runAhead(ResNote.GPU8X, "adreno830"))
+        assertEquals(ResNote.RUN_AHEAD, ResNote.runAhead(ResNote.GPU, "mali52"))
     }
 }

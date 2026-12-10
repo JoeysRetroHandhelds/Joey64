@@ -141,7 +141,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     val fk = keyOf(focused)
     val sameForAll = stringResource(R.string.emulation_same_for_all_help)
     // Run-ahead's device note (approved runahead mockup screen 2): the Resolution note's lower tier.
-    val runAheadNote = remember { com.joeysretro.joey64.video.ResNote.runAhead(com.joeysretro.joey64.video.ResNote.of(context)) }?.let { stringResource(it) }
+    val runAheadNote = remember { com.joeysretro.joey64.video.ResNote.runAhead(context) }?.let { stringResource(it) }
     val info = if (fk != null) {
         val help = when {
             fk == EmuKey.ExpansionPak && !game -> words.get(R.string.emulation_pak_all_help)
@@ -300,7 +300,7 @@ private fun EmuChoicePopup(k: EmuKey, current: String, autoGives: String?, note:
             // The row's description (review sheet L9), then "Auto gives ..."; the note below says when it applies.
             PopupTitle(title(words, k), listOfNotNull(describeBody(words, k), autoGives).joinToString("\n"))
             if (k == EmuKey.RunAhead) { val ctx = LocalContext.current
-                remember { com.joeysretro.joey64.video.ResNote.runAhead(com.joeysretro.joey64.video.ResNote.of(ctx)) }
+                remember { com.joeysretro.joey64.video.ResNote.runAhead(ctx) }
                     ?.let { com.joeysretro.joey64.launcher.components.DeviceNote(stringResource(it)) } }
             PopupRows {
             note?.let { com.joeysretro.joey64.launcher.components.DeviceNote(it) }
