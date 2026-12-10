@@ -3076,8 +3076,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         NativeBridge.pause(true)
         // Held buttons and sticks are let go: the menu's window takes the pad from here.
         hotkeyHeld = false
+        hotkeyPresses.clear()
         volumeKey(0, false)
         gameSharkButton(false)
+        // Held fast-forward, slow motion and rewind end too (settings audit 2026-12-10: their release went to the menu's
+        // window, so after Resume they ran on until the hotkey button was pressed again). Toggle modes stay as they are.
+        fastForwardRelease(); slowMotionRelease(); rewindRelease()
         releaseAll()
         o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu()
         touch?.setActive(false)
