@@ -118,6 +118,47 @@ int main() {
     lt.note(true, true, false, true);     // hold
     lt.note(true, true, false, false);    // counted
     check(lt.missed == 6 && lt.compositor == 2 && lt.behind == 2 && lt.held == 1 && lt.counted == 1, "late tally by reason");
+
+    // N64_PACE_ADAPTIVE=2's cadence-slot test. feed() gives gaps in refreshes, each picture eligible (left out as behind)
+    // unless said, and counts the grows.
+    auto feed = [](CadenceSlip& cs, const int* gaps, int n, bool eligible = true) {
+        int grows = 0; static uint32_t id = 100;
+        for (int i = 0; i < n; ++i) { uint32_t s = 0; if (cs.note(++id, gaps[i], eligible, s)) ++grows; }
+        return grows;
+    };
+    int steady2[64]; for (int& g : steady2) g = 2;
+    int steady1[64]; for (int& g : steady1) g = 1;
+    int steady3[64]; for (int& g : steady3) g = 3;
+    {
+        CadenceSlip cs;
+        check(feed(cs, steady2, 15) == 0 && cs.cadence() == 0, "cadence: none before 16 gaps");
+        check(feed(cs, steady2, 49) == 0 && cs.cadence() == 2 && cs.slips == 0, "30 fps steady 2-2: cadence 2, no grow");
+        const int slip[] = {3, 1, 2, 2};
+        check(feed(cs, slip, 4) == 1 && cs.slips == 1 && cs.eligible == 1, "30 fps 3-then-1 slip: one grow");
+        uint32_t s = 0; cs.note(900, 3, true, s); const bool g = cs.note(901, 1, true, s);
+        check(g && s == 900, "the grow names the slipped picture");
+        const int slow[] = {3, 2, 2, 4, 2, 2};
+        check(feed(cs, slow, 6) == 0, "3-then-2 and 4-then-2 (the game slow, no catch-up): no grow");
+        const int brk[] = {3, 0, 1};
+        check(feed(cs, brk, 3) == 0, "a break between the 3 and the 1: no grow");
+        feed(cs, steady2, 16); cs.slips = cs.eligible = 0;
+        check(feed(cs, slip, 4, false) == 0 && cs.slips == 1 && cs.eligible == 0, "a slip of a picture not left out as behind: counted, no grow");
+    }
+    {
+        CadenceSlip cs;
+        feed(cs, steady3, 20);
+        const int slip20[] = {4, 2, 3, 3};
+        check(cs.cadence() == 3 && feed(cs, slip20, 4) == 1, "20 fps 4-then-2 slip: one grow");
+    }
+    {
+        CadenceSlip cs;
+        check(feed(cs, steady1, 64) == 0 && cs.cadence() == 0, "60 fps: no cadence, never a grow");
+        const int s1[] = {2, 1, 2, 1, 1};
+        check(feed(cs, s1, 5) == 0, "60 fps 2-then-1: no grow (the late test as is)");
+        CadenceSlip mix;
+        int mixed[32]; for (int i = 0; i < 32; ++i) mixed[i] = (i % 3 == 0) ? 1 : 2; // GoldenEye-like 1s and 2s
+        check(feed(mix, mixed, 32) == 0 && mix.cadence() == 0, "mixed 1/2 gaps (under 12 of 16 at 2): no cadence, no grow");
+    }
     check(lt.missed == lt.compositor + lt.behind + lt.held + lt.counted, "late tally: the reasons add up to the missed frames");
     lt.reset();
     check(lt.missed == 0 && lt.compositor == 0 && lt.behind == 0 && lt.held == 0 && lt.counted == 0, "late tally reset");

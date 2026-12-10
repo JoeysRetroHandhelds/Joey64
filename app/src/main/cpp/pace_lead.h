@@ -84,6 +84,54 @@ struct LateTally {
     void reset() { missed = compositor = behind = held = counted = 0; }
 };
 
+// N64_PACE_ADAPTIVE=2: the cadence-slot test (collectTiming, under timingMutex_). A game showing a picture every N refreshes
+// (N >= 2, a 30 or 20 fps game on a 60 Hz screen) expects each picture N refreshes after the last. The late test judges
+// pictures against the 60 Hz desired time, and at 30 fps nearly every picture starts behind its 60 Hz slot (catch-up), so
+// the "behind" exemption drops ~99.6% of its misses and the lead never grows (Mario Tennis on the Pocket Block, 2026-12-10).
+// Here a picture is judged against its cadence slot instead: shown N+1 refreshes after the last and the next one N-1 after
+// it (3-then-1 at 30 fps, 4-then-2 at 20 fps) is a slip, a picture later than its slot while the game kept its rhythm. A
+// longer gap with no short one after (2-then-4, 2-then-3-then-2) is the game itself running slow, not a lead problem.
+// Only a slipped picture the late test left out as behind can grow the lead (the caller says which): every other picture
+// is judged as with N64_PACE_ADAPTIVE=1. The cadence is the gap that at least 12 of the last 16 had; none (0) before 16
+// gaps, in a mixed cadence, or at 1 (60 fps: the late test as is).
+struct CadenceSlip {
+    static constexpr int kGaps = 16, kStable = 12;
+    uint8_t gaps[kGaps] = {};
+    int n = 0, at = 0;
+    bool pending = false, pendEligible = false;
+    uint32_t pendId = 0;
+    int pendN = 0;
+    int slips = 0, eligible = 0; // confirmed slips since the last take(), and how many of them were the late test's "behind"
+
+    int cadence() const {
+        if (n < kGaps) return 0;
+        int c[5] = {};
+        for (int i = 0; i < kGaps; ++i) ++c[gaps[i]];
+        for (int k = 2; k <= 4; ++k) if (c[k] >= kStable) return k;
+        return 0;
+    }
+    // One picture's gap after the last one, in whole refreshes (1-4; 0 = no gap known: a break, which forgets a pending
+    // slip). eligible: the late test left this picture out only as behind. Returns true (and the slipped picture's id) when
+    // this picture confirms a slip of an eligible picture just before it.
+    bool note(uint32_t id, int gap, bool isEligible, uint32_t& slipId) {
+        bool grow = false;
+        if (gap <= 0) { pending = false; return false; }
+        if (gap > 4) gap = 4;
+        if (pending) {
+            if (gap == pendN - 1) {
+                ++slips;
+                if (pendEligible) { ++eligible; grow = true; slipId = pendId; }
+            }
+            pending = false;
+        }
+        const int c = cadence();
+        if (c >= 2 && gap == c + 1) { pending = true; pendId = id; pendEligible = isEligible; pendN = c; }
+        gaps[at] = (uint8_t)gap; at = (at + 1) % kGaps; if (n < kGaps) ++n;
+        return grow;
+    }
+    void reset() { *this = CadenceSlip(); }
+};
+
 // The whole lead (the part of the budget that isn't the frame's work): the floor-raised base plus the extra.
 inline uint64_t lead(uint64_t baseNs, uint64_t floor, double extraNs) {
     return baseWithFloor(baseNs, floor) + (uint64_t)std::max(0.0, extraNs);
