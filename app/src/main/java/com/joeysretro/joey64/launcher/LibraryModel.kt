@@ -801,7 +801,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val note = if (always) {
             val store = com.joeysretro.joey64.saves.SavesStore(app)
             val to = if (slot == FRESH) com.joeysretro.joey64.saves.ContinueOnPlay.Never else com.joeysretro.joey64.saves.ContinueOnPlay.Always
-            store.save(store.read().copy(continueOnPlay = to))
+            store.save(store.read().alwaysFromPlay(fresh = slot == FRESH))
             JLog.i(TAG, "Continue on Play set to ${to.name} from Play's popup")
             app.getString(if (slot == FRESH) com.joeysretro.joey64.R.string.ingame_playnote_fresh else com.joeysretro.joey64.R.string.ingame_playnote_auto)
         } else null

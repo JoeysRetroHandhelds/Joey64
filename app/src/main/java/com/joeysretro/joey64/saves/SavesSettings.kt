@@ -50,6 +50,14 @@ data class SavesOptions(
     /** Which state Always goes on from ([ContinueFrom]); Auto by default (2026-12-08; last, so positional calls keep their meaning). */
     val continueFrom: ContinueFrom = ContinueFrom.Auto,
 ) {
+    /**
+     * Play's "Always do this" (Pick where to start's Y): Start fresh sets Never, Auto save state sets Always from the auto save
+     * state (settings audit 2026-12-10: Continue from was left as it was, so a kept Manual state went on from a slot while the
+     * pop-up said the auto save state).
+     */
+    fun alwaysFromPlay(fresh: Boolean): SavesOptions =
+        if (fresh) copy(continueOnPlay = ContinueOnPlay.Never) else copy(continueOnPlay = ContinueOnPlay.Always, continueFrom = ContinueFrom.Auto)
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("version", 1)
         put("saveOnQuit", saveOnQuit); put("continueOnPlay", continueOnPlay.name); put("continueFrom", continueFrom.name); put("quitSaves", quitSaves)

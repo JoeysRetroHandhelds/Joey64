@@ -112,4 +112,15 @@ class SavesTest {
         assertEquals(o, SavesOptions.fromJson(JSONObject(o.toJson().toString())))
         assertEquals(ContinueFrom.Auto, SavesOptions.fromJson(JSONObject("""{"continueFrom":"Newest"}""")).continueFrom)
     }
+
+    // Settings audit 2026-12-10: Always on Auto save state goes on from the auto save state, whatever Continue from was.
+    @Test fun alwaysFromPlaySetsContinueFrom() {
+        val kept = SavesOptions(continueOnPlay = ContinueOnPlay.Ask, continueFrom = ContinueFrom.Manual)
+        val auto = kept.alwaysFromPlay(fresh = false)
+        org.junit.Assert.assertEquals(ContinueOnPlay.Always, auto.continueOnPlay)
+        org.junit.Assert.assertEquals(ContinueFrom.Auto, auto.continueFrom)
+        val fresh = kept.alwaysFromPlay(fresh = true)
+        org.junit.Assert.assertEquals(ContinueOnPlay.Never, fresh.continueOnPlay)
+        org.junit.Assert.assertEquals(ContinueFrom.Manual, fresh.continueFrom)
+    }
 }
