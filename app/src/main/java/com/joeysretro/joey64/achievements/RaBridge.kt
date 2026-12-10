@@ -80,7 +80,8 @@ object RaBridge {
     /** [checkProxy]'s own lock: a provider query can take a cold start of RAOfflineProxy's process, and init and the
      *  rest of RaBridge mustn't wait behind it. */
     private val proxyLock = Any()
-    /** When a game start stopped waiting for the proxy's answer: a late answer leaves that start's route alone. */
+    /** When a game start asked the proxy, then again if it stopped waiting for the answer: while held, an answer
+     *  leaves that start's route and options alone (0 once a start used an answer that came in time). */
     @Volatile private var startGaveUpAt = 0L
 
     private val http = Executors.newFixedThreadPool(2) { r -> Thread(r, "ra-http").apply { isDaemon = true } }
@@ -230,8 +231,11 @@ object RaBridge {
         // waited for at most PROXY_START_WAIT_MS (this runs on the main thread, and the query can cold-start the proxy's
         // process); no answer by then counts as not running for this game.
         var host = _proxyHost.value
+        var answered = false
         if (o.offlineBy == OfflineBy.Proxy) {
-            startGaveUpAt = 0L
+            // Held before the query goes out, so its answer (on time or late) never moves the route or the options
+            // itself: this start is their only writer, and a late answer leaves them alone for START_HOLD_MS.
+            startGaveUpAt = System.currentTimeMillis()
             val asked = io.async { checkProxy("a game is starting") }
             val answer = runBlocking { withTimeoutOrNull(PROXY_START_WAIT_MS) { Result.success(asked.await()) } }
             if (answer == null) {
@@ -239,6 +243,7 @@ object RaBridge {
                 JLog.w(TAG, "RAOfflineProxy didn't answer in $PROXY_START_WAIT_MS ms: taken as not running for this game")
             }
             host = answer?.getOrNull()
+            answered = answer != null
         }
         applyRoute(o, host)
         setOptions(o.achievements && !route.blocked, o.encore, o.spectator, o.unofficial)
@@ -247,6 +252,8 @@ object RaBridge {
         if (o.achievements && !route.blocked) signInAgain("a game is starting")
         offThisGame = o.achievements && route.blocked
         if (offThisGame) JLog.i(TAG, "game starts without achievements: RAOfflineProxy is picked and isn't running")
+        // An answer in time was used above: later changes move the route again (once the route and options are set).
+        if (answered) startGaveUpAt = 0L
     }
 
     /**
