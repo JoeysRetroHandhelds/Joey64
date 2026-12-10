@@ -323,9 +323,20 @@ object GpuRules {
      */
     fun tested(f: Family): Boolean = when (f.vendor) {
         Vendor.ADRENO -> f.model in setOf(740, 722, 830, 650, 613) && marketingName(f) !in UNTESTED_MARKETING
-        Vendor.MALI -> f.model in setOf(615, 52)
+        Vendor.MALI -> f.model in setOf(615, 52) && TESTED_MALI_CORES[f.model].let { it == null || (maliCores(f) ?: it) == it }
         Vendor.OTHER -> false
     }
+
+    /**
+     * Shader cores of the Mali we measured, where its name gives them: the RG477M's "Mali-G615 MC6". A G615 with fewer
+     * (moto g86 5G's "Mali-G615 MC2", reports 1704-1705: Glover 19-21 drawn fps on malisx2) isn't the GPU we tested,
+     * so its trial and speed check run. A name without a count is taken as ours. The G52 isn't listed: ours report
+     * "Mali-G52" and "Mali-G52 MC2".
+     */
+    private val TESTED_MALI_CORES = mapOf(615 to 6)
+
+    /** The core count in a Mali name ("MC6", "MP2"), or null when it has none. */
+    fun maliCores(f: Family): Int? = Regex("""\bM[CP](\d+)\b""").find(f.name)?.groupValues?.get(1)?.toInt()
 
     /**
      * Per-game drivers on a tested GPU (2026-11-15 night: a game broken on the GPU's chosen driver gets the driver

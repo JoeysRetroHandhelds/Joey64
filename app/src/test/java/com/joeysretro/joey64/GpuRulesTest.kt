@@ -124,6 +124,11 @@ class GpuRulesTest {
         for (n in listOf("Adreno (TM) 750", "Adreno (TM) 660", "Adreno (TM) 22"))
             assertFalse(n, GpuRules.tested(GpuRules.family(adreno, n, null)))
         assertFalse(GpuRules.tested(GpuRules.family(arm, "Mali-G57 MC2", null)))
+        // reports 1704-1705: a G615 with 2 cores isn't the RG477M's 6; one without a count is taken as ours
+        assertFalse(GpuRules.tested(GpuRules.family(arm, "Mali-G615 MC2", null)))
+        assertTrue(GpuRules.tested(GpuRules.family(arm, "Mali-G615", null)))
+        assertTrue(GpuRules.tested(GpuRules.family(arm, "Mali-G52", null)))
+        assertTrue(GpuRules.tested(GpuRules.family(arm, "Mali-G52 MC1", null)))
         assertFalse(GpuRules.tested(GpuRules.family(0x10DE, "Tegra", null)))
         // audit 0.2.13 S3: the A32 (AYANEO Pocket S) is a 740 for the rules, but not one we test, so the trial runs there
         for (n in listOf("Adreno (TM) A32", "Turnip Adreno (TM) A32")) {
