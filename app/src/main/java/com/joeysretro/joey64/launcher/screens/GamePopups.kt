@@ -128,7 +128,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
     fun at(row: String) = Modifier.initialFocus(back == row)
     // The copies its tile stands for, when more than one (approved mockup 3); null for a game on its own.
     val versions = model.arranged.collectAsState().value?.versions?.get(game.id)
-    // New collection and Change box art take this card's place, and B comes back to it (F2 audit 4-5, Joey
+    // New collection and Change box art take this card's place, and B comes back to it (F2 audit 4-5,
     // 2026-11-12): one card at a time. Back on Add to collection focus lands on New collection…; on Details, the cover.
     if (paksOpen) {
         val n = saveName

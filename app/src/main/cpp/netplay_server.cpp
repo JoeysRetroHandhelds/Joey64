@@ -110,7 +110,7 @@ struct Client {
 struct Peer { sockaddr_storage addr; socklen_t len; uint32_t asked[4] = {}; bool hasAsked[4] = {}; };
 
 std::atomic<bool> g_running{false};
-// The host is closing the room (2026-11-12: say "the host closed the room"): the room marks the host's own player as
+// The host is closing the room (2026-11-12: the others are told the host closed the room): the room marks the host's own player as
 // left, so the others' cores log "player N has disconnected" before the room goes and their connection is lost.
 std::atomic<bool> g_closing{false};
 std::mutex g_life; // start() and stop(), from the main thread and the emulation thread (code audit 3, p5 L3)

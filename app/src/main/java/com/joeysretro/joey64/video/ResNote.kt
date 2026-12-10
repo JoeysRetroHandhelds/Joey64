@@ -5,8 +5,8 @@ import com.joeysretro.joey64.R
 import java.io.File
 
 /**
- * The note in Settings › Video › Resolution (approved mockup resnote layout A, 2026-11-16; Joey
- * 2026-11-15: "based on specs", never by model name): one box under the panel's text when this device's memory or GPU
+ * The note in Settings › Video › Resolution (resnote layout A, 2026-11-16; picked by specs, never by model name): one
+ * box under the panel's text when this device's memory or GPU
  * makes the higher sizes slow. It never changes the setting; Native stays the default everywhere.
  *
  * - 2 GB of memory or less (total RAM up to 2.2 GB as Android reports it): [RAM]. Pocket Block (1934 MB): every test
@@ -14,8 +14,8 @@ import java.io.File
  * - A GPU in the lower tier: an Adreno below 730 but the 722, or a Mali-G31/G51/G52/G57 (the Flip's G52: every bench
  *   game below 60 at 2x): [GPU].
  * - Both: the 2 GB text, the stronger one.
- * - A GPU in the middle tier: an Adreno 730-749 (8 Gen 1, 8 Gen 2; 2026-11-17 "If 8 Gen 2 can't run 4x we
- *   should have the same warning ... 2x+sharp as it looks just as good as 4x"; Thor reports 53-57 4x: Mario Tennis
+ * - A GPU in the middle tier: an Adreno 730-749 (8 Gen 1, 8 Gen 2, 2026-11-17: 2x with Sharp looks
+ *   as good as 4x where 4x runs slow; Thor reports 53-57 4x: Mario Tennis
  *   51.3 fps with 320 slow frames in 72 s, Smash 50.8): [GPU4X], with "Use 2x and the Sharp look" in the box
  *   (approved resnote2 mockup A). The 750 isn't measured, so it has none. The Duo's Adreno 722 too since 2026-12-09
  *   (it was in the lower tier: GoldenEye's mission folder 53.8 fps at 2x; now 2x holds full speed in 22 of the 23

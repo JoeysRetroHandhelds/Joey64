@@ -74,7 +74,7 @@ class VideoSettingsTest {
     @Test fun pacingGoesToTheEnvironment() {
         assertEquals("1", VideoApply.of(VideoSettings(mapOf(VideoKey.Pacing to "steady")), true).env["N64_SWAP_INTERVAL"])
         assertEquals("2", VideoApply.of(VideoSettings(mapOf(VideoKey.Pacing to "timed")), true).env["N64_SWAP_INTERVAL"])
-        // 120 Hz screens default to Steady, less lag (timed, 2; 2026-11-25); Steady is auto pacing there (3, Joey
+        // 120 Hz screens default to Steady, less lag (timed, 2; 2026-11-25); Steady is auto pacing there (3,
         // 2026-11-17); a value someone set still wins
         VideoKey.highRefresh = true
         try {

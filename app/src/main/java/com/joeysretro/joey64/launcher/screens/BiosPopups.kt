@@ -52,8 +52,8 @@ internal fun LandAgain() {
 internal fun foundBiosTitle(words: Words, found: List<BiosImport.Ipl>) = words.get(R.string.bios_found, found.joinToString(words.get(R.string.bios_list_separator)) { it.label })
 
 /**
- * Play on a 64DD disk with no 64DD BIOS (approved 2026-11-07; a folder pick since Joey's "let user pick a folder and
- * we search that folder"): "This game needs the 64DD BIOS" with Choose folder and Cancel; after a good pick the game
+ * Play on a 64DD disk with no 64DD BIOS (2026-11-07; the player picks a folder and
+ * the app searches it): "This game needs the 64DD BIOS" with Choose folder and Cancel; after a good pick the game
  * starts ([LibraryModel.biosPicked]), after a pick without one "No 64DD BIOS in that folder" with Choose again and
  * Cancel. Shown by the library and Search, where Play is.
  */

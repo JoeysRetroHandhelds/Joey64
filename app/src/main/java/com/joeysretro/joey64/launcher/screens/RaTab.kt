@@ -240,7 +240,7 @@ private fun SignInPopup(onDismiss: () -> Unit) {
 }
 
 /**
- * First run's last page (approved D3 2026-11-11, scratchpad rasetup1_mock.png, "approved as drawn"): Username,
+ * First run's last page (D3 2026-11-11, rasetup1_mock.png): Username,
  * Password, Sign in and Skip on one page. Focus starts on Username; A types, Down goes on. Skip or B goes on to
  * the library; a right sign-in goes straight there too (the library's scan then looks every game's achievements
  * up with the box art and cheats, no progress page of its own); a wrong one says so under the fields with focus

@@ -91,7 +91,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Achievements (plan, Phase 7; approved mockups ach_dp.html, ach2.html filters, ach3.html rows, Joey
+ * Achievements (plan, Phase 7; approved mockups ach_dp.html, ach2.html filters, ach3.html rows,
  * 2026-11-04): the rail's page lists the games with achievements, a game's page lists its
  * achievements. Both share one header (picture, title, the line under it, the Show chip) and one
  * row ([IconRow]). Outside a game they read the progress cache ([com.joeysretro.joey64.achievements.RaCache]):

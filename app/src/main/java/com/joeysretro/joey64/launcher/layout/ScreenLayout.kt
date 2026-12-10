@@ -24,8 +24,8 @@ import androidx.compose.ui.Modifier
  * Layout by screen shape (plan, Phase 0). The launcher has one layout that adapts to the window,
  * not per-device branches (Chameleon: responsive first). These rules come from the plan:
  *  - box art columns from the grid's width: as many as fit with each cover at least [MIN_TILE_DP]
- * wide, 2 to 5 (16:9: 5, 4:3: 4, the Thor's bottom screen: 3, portrait phones: 2; Joey
- *    2026-11-08: two across on the bottom screen was too big; 2026-11-11 under the top bar: "5 across",
+ * wide, 2 to 5 (16:9: 5, 4:3: 4, the Thor's bottom screen: 3, portrait phones: 2;
+ *    2026-11-08: two across on the bottom screen was too big; 2026-11-11 under the top bar: 5 across,
  *    covers_mock.png, Cover size Small one more, Large one fewer)
  * - the places are a bar along the top (2026-11-11, topbar2_mock.png), along the bottom in portrait
  *  - Settings goes to one column when the window is narrow

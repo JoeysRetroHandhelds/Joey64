@@ -1271,7 +1271,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * Only black pictures for [TRIAL_BLACK_MS] of play and as many seconds of the game itself (frames run at its rate),
      * or for [TRIAL_BLACK_MAX_MS] whatever the speed: a device running the game at a third of full speed (reports 250-261,
      * Adreno 610/619 on the system driver) had played only about 7 s of it, often still a dark boot or logo, when the
-     * trial called it black (queue 2026-12-01, "count it in emulated frames, not seconds").
+     * trial called it black (2026-12-01: so the time counts emulated frames, not seconds).
      */
     private fun blackLongEnough(): Boolean {
         if (trialRunMs < TRIAL_BLACK_MS) return false
@@ -3373,7 +3373,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     // ---- hotkeys (approved Hotkeys design, 2026-11-05; Controls > Hotkeys, Phase 4) -----------------
-    // Hold the hotkey button (Select by default, the N64 has none; Joey, 2026-11-06: not Back) + R1 save
+    // Hold the hotkey button (Select by default, the N64 has none; not Back, 2026-11-06) + R1 save
     // state, L1 load state (both the current slot), Right / Left change the slot, R2 fast-forward, Y screenshot,
     // Start quit to library; Reset not set. On its own: Back the pause menu. All of them are the user's
     // (`files/controls/hotkeys.json`). The game never sees the hotkey button or a hotkey.

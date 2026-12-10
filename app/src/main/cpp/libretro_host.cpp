@@ -255,8 +255,8 @@ static uint64_t (*g_rdpPrepare)() = nullptr;
 static void (*g_rdpPrepareSkip)() = nullptr;
 // Dev: the core's joey64_rdp_settle (waits until RDRAM holds everything the RDP drew), for N64_HASH_RAM.
 static void (*g_rdpSettle)() = nullptr;
-// One border for the whole play (2026-12-08: the border "that is consistent throughout the game, not doing it
-// scene by scene"): a game we measured gets its border from assets/gametrim.tsv (NativeBridge.setTrimFixed); any
+// One border for the whole play, the same in every scene (2026-12-08): a game we measured gets its border from
+// assets/gametrim.tsv (NativeBridge.setTrimFixed); any
 // other gets no crop: every crop is a measured and checked row, never worked out at run time. The core's area follows
 // the game's VI: Pokemon Stadium 2 blanks the screen (VI area H 0..0) at every screen change and the core waits 20
 // pictures before it reports the area again, so the picture showed uncut and then zoomed in each time (player video,

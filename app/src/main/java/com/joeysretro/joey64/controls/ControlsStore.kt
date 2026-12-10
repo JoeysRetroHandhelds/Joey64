@@ -278,8 +278,8 @@ object PakDb {
     @Volatile private var cpOnly: Set<String>? = null
 
     /**
-     * Games with no Rumble Pak support that use the Controller Pak (assets/pakonly.tsv, devtools/make-pakdb.py; Joey
-     * 2026-11-16: "if cruisn doesnt support the rumble pak, then controller pak should be the only option for it").
+     * Games with no Rumble Pak support that use the Controller Pak (assets/pakonly.tsv, devtools/make-pakdb.py;
+     * 2026-11-16: a game without Rumble Pak support gets the Controller Pak as its only pak).
      * They read any pak as a Controller Pak: Cruis'n USA with a Rumble Pak stops at "ERROR ACCESSING PAK!".
      */
     fun loadControllerOnly(context: Context): Set<String> = cpOnly ?: try {
