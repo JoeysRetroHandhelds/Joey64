@@ -27,6 +27,8 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         /** Player 1's buttons and stick from touch changed (bits: RetroPad; stick: null when no finger is on it). */
         fun onTouchInput(bits: Int, stick: Pair<Float, Float>?)
         fun onTouchAction(c: TouchControl, down: Boolean)
+        /** [c]'s press was taken away (TouchInput.Listener.onCancelled). */
+        fun onTouchCancelled(c: TouchControl) = onTouchAction(c, false)
         /** A closing lid's touch was taken back (LidTouch): [bits], the buttons it pressed, must not reach the game. */
         fun onTouchTakenBack(bits: Int)
         /** One finger came down and went up on no control, at these screen points. */
@@ -52,6 +54,7 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
 
     private val input = TouchInput(object : TouchInput.Listener {
         override fun onAction(c: TouchControl, down: Boolean) = host.onTouchAction(c, down)
+        override fun onCancelled(c: TouchControl) = host.onTouchCancelled(c)
         override fun onPress() {
             if (!settings.haptics) return
             try { vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)) } catch (e: Exception) {}
@@ -101,6 +104,8 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
 
     private fun setupInput() {
         input.setup(settings.layout(portrait()), view.width.toFloat(), view.height.toFloat(), portrait(), settings)
+        // A turn or resize lets every finger go (TouchInput.setup): the game hears it now (settings audit 2026-12-10, T4).
+        send()
     }
 
     /** The settings for this play (All games, or the game's own); shown at once unless they're for when no controller is in use. */

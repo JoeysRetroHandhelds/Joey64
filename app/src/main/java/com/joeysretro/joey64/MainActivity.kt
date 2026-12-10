@@ -2271,7 +2271,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!RomFiles.isDiskName(name) || saveName.isEmpty()) return romCache.absolutePath
         val dir = File(cacheDir, "dd").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        val disk = File(dir, "$saveName.${name!!.substringAfterLast('.')}")
+        // The extension in lower case (settings audit 2026-12-10, DF6): "X.NDD" gave saves/X.NDD.disk_save, which the data
+        // folder sync, backups and the Saves page (lower-case names only) never saw. A save made under the old name moves once.
+        val ext = name!!.substringAfterLast('.')
+        if (ext != ext.lowercase()) {
+            val saves = File(filesDir, "saves")
+            val old = File(saves, "$saveName.$ext.disk_save"); val now = File(saves, "$saveName.${ext.lowercase()}.disk_save")
+            if (old.isFile && !now.exists() && old.renameTo(now)) JLog.i(TAG, "64DD: disk save ${old.name} renamed ${now.name}")
+        }
+        val disk = File(dir, "$saveName.${ext.lowercase()}")
         if (!romCache.renameTo(disk)) { romCache.copyTo(disk, true); romCache.delete() }
         return disk.absolutePath
     }
@@ -4239,6 +4247,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 else -> {}
             }
         }
+        // A press taken away (settings audit 2026-12-10, T3): the menu doesn't open, a fast-forward press goes back to
+        // what it was, a macro stops; save, load and screenshot acted on the press already.
+        override fun onTouchCancelled(c: com.joeysretro.joey64.touch.TouchControl) {
+            if (quitting) return
+            when (c.kind) {
+                com.joeysretro.joey64.touch.TouchKind.Menu -> {}
+                com.joeysretro.joey64.touch.TouchKind.FastForward -> if (!net.inRoom && fastForward != touchFfWasOn) setFastForward(touchFfWasOn)
+                com.joeysretro.joey64.touch.TouchKind.Macro -> touchMacro(c, false)
+                else -> {}
+            }
+        }
         override fun onEmptyTap(downX: Float, downY: Float, upX: Float, upY: Float) {
             // A tap on an achievement pop-up under the controls opens it, as on the game's own window.
             val o = overlay ?: return
@@ -4472,6 +4491,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             JLog.i(TAG, "controls: $name went (player ${p + 1}), no game to pause (loaded $gameLoaded, overlay ${overlay != null})"); return
         }
         JLog.i(TAG, "controls: $name (player ${p + 1}) disconnected, the game waits for it")
+        requeueNewPad()
         players[p].release(); push(p)
         waitingPlayer = p
         if (!menuOpen) openMenu(force = true)
@@ -4513,6 +4533,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val notNowThisPlay = HashSet<String>()
     /** Players whose controller wasn't connected at the start, still to ask about. */
     private val missingAtStart = ArrayList<Int>()
+
+    /**
+     * Another card takes the new controller card's place (Controller disconnected, Not enough space): the card goes back to
+     * the front of the queue and comes up again after (settings audit 2026-12-10, P1: it was lost, and [newPadShown] left
+     * set kept every later card away for the rest of the play).
+     */
+    private fun requeueNewPad() {
+        val (id, _) = newPadShown ?: return
+        newPadShown = null
+        newPadQueue.removeAll { it.first == id }
+        newPadQueue.add(0, id to true)
+        JLog.i(TAG, "controls: the new controller card waits behind another card")
+    }
 
     private fun newPadPending(id: Int) = newPadShown?.first == id || newPadQueue.any { it.first == id }
 
@@ -4659,6 +4692,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val free = devFree ?: place.free
         if (free == null || !com.joeysretro.joey64.saves.NoSpace.isFull(free, need)) return false
         JLog.e(TAG, "not enough space: ${what.name} needs $need bytes, ${place.kind} storage has $free free")
+        requeueNewPad()
         if (!menuOpen) openMenu(force = true)
         overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.NoSpace(com.joeysretro.joey64.saves.NoSpace.text(com.joeysretro.joey64.launcher.text.ContextWords(this), what, slot, place.name, place.kind, free, need))
         return true

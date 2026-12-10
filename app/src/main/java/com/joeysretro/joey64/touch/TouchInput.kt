@@ -16,6 +16,11 @@ class TouchInput(private val listener: Listener) {
     interface Listener {
         /** A control that isn't an N64 button ([TouchKind.Menu], [TouchKind.FastForward], ...) pressed or let go. */
         fun onAction(c: TouchControl, down: Boolean)
+        /**
+         * A control's press taken away, not let go (a closing lid, a system cancel, the layer hidden or turned; settings
+         * audit 2026-12-10, T3): only what a hold started ends; nothing a release would do (the menu) happens.
+         */
+        fun onCancelled(c: TouchControl) = onAction(c, false)
         /** Something new is held (haptics). */
         fun onPress()
     }
@@ -50,7 +55,7 @@ class TouchInput(private val listener: Listener) {
         // which comes back here (report 1678: ConcurrentModificationException in the loop).
         val actions = holds.values.filterIsInstance<Action>().map { list[it.index] }
         holds.clear()
-        for (c in actions) listener.onAction(c, false)
+        for (c in actions) listener.onCancelled(c)
     }
 
     val holding: Boolean get() = holds.isNotEmpty()

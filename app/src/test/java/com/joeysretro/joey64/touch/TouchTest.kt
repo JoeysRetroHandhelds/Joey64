@@ -177,6 +177,19 @@ class TouchTest {
         assertEquals(0, t.buttonBits())
     }
 
+    /** Settings audit 2026-12-10, T3: a press taken away is a cancel, never a release (the menu would open on it). */
+    @Test fun cancelIsNotARelease() {
+        val log = ArrayList<String>()
+        val t = TouchInput(object : TouchInput.Listener {
+            override fun onAction(c: TouchControl, down: Boolean) { log += "${c.kind}${if (down) " down" else " up"}" }
+            override fun onCancelled(c: TouchControl) { log += "${c.kind} cancelled" }
+            override fun onPress() {}
+        })
+        t.setup(TouchLayouts.LANDSCAPE, 832f, 374f, false, TouchSettings())
+        t.down(0, 112f, 72f); t.cancel()
+        assertEquals(listOf("Menu down", "Menu cancelled"), log)
+    }
+
     /** Report 1678: a release that cancels again (the layer hidden, the pause menu) must not break the loop. */
     @Test fun cancelFromAReleaseCallback() {
         val list = TouchLayouts.LANDSCAPE + TouchLayouts.newControl(TouchKind.FastForward, 832f, 374f, false)
