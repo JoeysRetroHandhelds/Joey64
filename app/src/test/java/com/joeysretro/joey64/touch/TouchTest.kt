@@ -177,6 +177,28 @@ class TouchTest {
         assertEquals(0, t.buttonBits())
     }
 
+    /** Report 1678: a release that cancels again (the layer hidden, the pause menu) must not break the loop. */
+    @Test fun cancelFromAReleaseCallback() {
+        val list = TouchLayouts.LANDSCAPE + TouchLayouts.newControl(TouchKind.FastForward, 832f, 374f, false)
+        lateinit var t: TouchInput
+        val log = ArrayList<String>()
+        var again = false
+        t = TouchInput(object : TouchInput.Listener {
+            override fun onAction(c: TouchControl, down: Boolean) {
+                log += "${c.kind}${if (down) " down" else " up"}"
+                if (!down && !again) { again = true; t.down(9, 112f, 72f); t.cancel() }
+            }
+            override fun onPress() {}
+        })
+        t.setup(list, 832f, 374f, false, TouchSettings())
+        t.down(0, 112f, 72f)
+        t.down(1, 416f, 187f)
+        log.clear()
+        t.cancel()
+        assertEquals(listOf("Menu up", "Menu down", "Menu up", "FastForward up"), log)
+        assertFalse(t.holding)
+    }
+
     @Test fun hiddenControlsTakeNothing() {
         val list = TouchLayouts.LANDSCAPE.map { if (it.kind == TouchKind.A) it.copy(hidden = true) else it }
         val (t, _) = input(list = list)

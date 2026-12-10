@@ -46,8 +46,11 @@ class TouchInput(private val listener: Listener) {
 
     /** Lets every finger go (the pause menu, the layer hidden); actions held get their release. */
     fun cancel() {
-        for (hd in holds.values) if (hd is Action) listener.onAction(list[hd.index], false)
+        // Let go first, then tell the listener: a release can hide the layer or open the pause menu,
+        // which comes back here (report 1678: ConcurrentModificationException in the loop).
+        val actions = holds.values.filterIsInstance<Action>().map { list[it.index] }
         holds.clear()
+        for (c in actions) listener.onAction(c, false)
     }
 
     val holding: Boolean get() = holds.isNotEmpty()
