@@ -36,6 +36,7 @@ Buttons are Android key codes (`BUTTON_A` is `KEYCODE_BUTTON_A`, `B5` is `KEYCOD
 | **Switch Online N64**, Bluetooth, kernels whose hid-nintendo knows it | 057e:2019 | BUTTON_A | BUTTON_B | L2 | L1 | R1 | START | SELECT, X, Y, C | **Checked** (RetroArch udev + dish) |
 | **Switch Online N64**, USB | 057e:2019 | no input: the pad needs the Switch handshake first | | | | | | | **Checked** (dish) |
 | **8BitDo 64** (Bluetooth / wired) | 2dc8:3019 | BUTTON_A | BUTTON_B | L2 | L1 | R1 | START | right stick | Converted (RetroArch udev, SDL Linux agree) |
+| **Nintendo Switch Pro Controller**, passed on by an AYN handheld (not an N64 pad; by printed letter) | name only | BUTTON_A | BUTTON_B | L2 (ZL) | L1 | R1 | START | right stick | **Checked** (Thor, getevent) |
 | **Retro-Bit x 8BitDo RB8-64** Bluetooth | 2dc8:3830 | BUTTON_A | BUTTON_B | SELECT | L1 | R1 | START | L2, X, Y, R2 | Android profile |
 | **RB8-64** USB | 2dc8:9002 | BUTTON_A | BUTTON_B | SELECT | L1 | R1 | START | L2, X, Y, R2 | Android profile |
 | **8BitDo N64 Mod Kit** (in an original controller) | 2dc8:2869 | BUTTON_A | BUTTON_B | L2 | L1 | R1 | START | right stick | Android profile (SDL) |
@@ -78,6 +79,7 @@ On a Retroid Pocket, a Bluetooth pad reaches apps through Retroid's controller s
 | Row | Names |
 |---|---|
 | Switch Online N64 | N64 Controller, Nintendo N64 Controller |
+| Switch Pro Controller | Nintendo Switch Pro Controller (seen on the Thor) |
 | 8BitDo 64 | 8BitDo 64 BT (seen on the Duo), 8BitDo 64 Bluetooth Controller, 8BitDo 8BitDo 64 Bluetooth Controller (USB) |
 | RB8-64 | 8Bitdo N64 GamePad (Bluetooth), 8Bitdo N64 8Bitdo N64 (USB) |
 | 8BitDo N64 Mod Kit | 8BitDo N64 Modkit |
@@ -88,7 +90,7 @@ On a Retroid Pocket, a Bluetooth pad reaches apps through Retroid's controller s
 | Bliss-Box 4-Play | Bliss-Box 4-Play N64 |
 | retroUSB N64 RetroPort | Brain Actuated Technologies N64 RetroPort |
 
-Left out, because other pads report the same name: HuiJia USB GamePad (Mayflash N64 to USB), PC Game Controller (Tomee), Generic USB Joystick (Retrolink and DragonRise pads), MAGIC-S PRO (Mayflash's multi-console adapter). The Hyperkin Admiral has no published name; its row keeps our label. Only the 8BitDo 64's name is checked on a device.
+Left out, because other pads report the same name: HuiJia USB GamePad (Mayflash N64 to USB), PC Game Controller (Tomee), Generic USB Joystick (Retrolink and DragonRise pads), MAGIC-S PRO (Mayflash's multi-console adapter). The Hyperkin Admiral has no published name; its row keeps our label. Only the 8BitDo 64's and the Switch Pro Controller's names are checked on a device.
 
 ## To check on real pads
 

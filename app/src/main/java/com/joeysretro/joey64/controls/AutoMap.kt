@@ -216,6 +216,12 @@ object PadTable {
         Row("8BitDo 64", listOf(id(0x2dc8, 0x3019)),
             names = listOf("8BitDo 64 BT", "8BitDo 64 Bluetooth Controller", "8BitDo 8BitDo 64 Bluetooth Controller"),
             map = m(A to "A", B to "B", Z to "L2", L to "L1", R to "R1", S to "START", CU to "RS")),
+        // Not an N64 pad: a Nintendo Switch Pro Controller passed on by AYN's service (Thor 2026-12-10, getevent, each button
+        // pressed by its printed letter: A BTN_SOUTH = BUTTON_A, B BTN_EAST = BUTTON_B, X BTN_NORTH, Y BTN_WEST, ZL BTN_TL2).
+        // Mapped by letter, A = N64 A and B = N64 B. Known by name only: its own ID (057e:2009) isn't measured.
+        Row("Switch Pro Controller", emptyList(),
+            names = listOf("Nintendo Switch Pro Controller"),
+            map = m(A to "A", B to "B", Z to "L2", L to "L1", R to "R1", S to "START", CU to "RS")),
         Row("Retro-Bit x 8BitDo RB8-64", listOf(id(0x2dc8, 0x3830), id(0x2dc8, 0x9002)),
             names = listOf("8Bitdo N64 GamePad", "8Bitdo N64 8Bitdo N64"),
             map = m(A to "A", B to "B", Z to "SELECT", L to "L1", R to "R1", S to "START", CU to "L2", CD to "X", CL to "Y", CR to "R2")),

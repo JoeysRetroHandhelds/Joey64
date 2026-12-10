@@ -255,6 +255,19 @@ class ControlsTest {
         assertEquals("D-pad", InputNames.group(TestWords, s, N64Button.DPAD))
     }
 
+    @Test fun aSwitchProAynPassesOnGoesByLetter() {
+        // Thor 2026-12-10: printed A sends BUTTON_A, printed B BUTTON_B; A = N64 A, B = N64 B.
+        val l = AutoMap.layoutsFor(0x2020, 0x0111, "Nintendo Switch Pro Controller", allKeys, hasRx = true).single()
+        val s = AutoMap.fromLayout(DeviceChoice.Pad("x", "Nintendo Switch Pro Controller"), l)
+        assertEquals(PadInput.Key(KeyEvent.KEYCODE_BUTTON_A), s.buttons[N64Button.A])
+        assertEquals(PadInput.Key(KeyEvent.KEYCODE_BUTTON_B), s.buttons[N64Button.B])
+        assertEquals(PadInput.Key(KeyEvent.KEYCODE_BUTTON_L2), s.buttons[N64Button.Z])
+        assertEquals("Right stick", InputNames.group(TestWords, s, N64Button.C))
+        // Only when passed on: the AYN pad itself, and the name under another ID, aren't this row.
+        assertTrue(AutoMap.layoutsFor(0x2020, 0x0111, "Odin Controller", allKeys, hasRx = true).isEmpty())
+        assertTrue(AutoMap.layoutsFor(0x1234, 0x5678, "Nintendo Switch Pro Controller", allKeys, hasRx = true).isEmpty())
+    }
+
     @Test fun aPadRetroidPassesOnIsKnownByItsName() {
         // Duo 2026-11-17: the 8BitDo 64 over Bluetooth reaches apps as 2022:3001, the Retroid pad's own ID.
         val l = AutoMap.layoutsFor(0x2022, 0x3001, "8BitDo 64 BT", allKeys, hasRx = false).single()
