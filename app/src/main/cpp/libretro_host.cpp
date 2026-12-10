@@ -3944,10 +3944,16 @@ JNIEXPORT jboolean JNICALL JNI(stop)(JNIEnv*, jobject) {
     if (g_netplay && NetplayServer::running()) NetplayServer::stop();
     if (g_thread.joinable()) {
         // The loop checks g_running between frames; a frame takes ms, so seconds means the core never came back.
-        constexpr int STOP_WAIT_MS = 3000;
-        bool ended;
-        { std::unique_lock<std::mutex> lk(g_threadEndMutex);
-          ended = g_threadEndCv.wait_for(lk, std::chrono::milliseconds(STOP_WAIT_MS), [] { return g_threadEnded; }); }
+        // A core in its Preparing graphics wait (the first frame after a shader-changing update, up to minutes on a
+        // little-core-only CPU) is told to skip it, so a quit during the wait ends that frame instead of reading as
+        // stuck. Told again every slice: a wait that begins after the first call clears the skip when it starts.
+        constexpr int STOP_WAIT_MS = 3000, STOP_SLICE_MS = 100;
+        bool ended = false;
+        for (int waited = 0; !ended && waited < STOP_WAIT_MS; waited += STOP_SLICE_MS) {
+            if (g_rdpPrepareSkip) g_rdpPrepareSkip();
+            std::unique_lock<std::mutex> lk(g_threadEndMutex);
+            ended = g_threadEndCv.wait_for(lk, std::chrono::milliseconds(STOP_SLICE_MS), [] { return g_threadEnded; });
+        }
         if (ended) g_thread.join();
         else {
             const int64_t since = g_runSince;

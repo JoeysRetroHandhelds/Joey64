@@ -1326,6 +1326,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (state != 0 && prepSeenAt == 0L) prepSeenAt = now
             val over = NativeBridge.framesDrawn() > 0 || (state == 0 && prepSeenAt != 0L)
             if (over || now - prepStartedAt > PREP_WATCH_MAX_MS) {
+                // Timed out with the core still waiting: skip what is left (it builds while the game runs), so taking
+                // the window down doesn't leave a black screen with no Skip.
+                if (!over && state != 0) {
+                    prepSkipped = true
+                    NativeBridge.corePrepareSkip()
+                    JLog.i(TAG, "Preparing graphics: still waiting after ${PREP_WATCH_MAX_MS / 1000} s, skipped")
+                }
                 if (o?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing) o.screen = null
                 if (prepShownAt != 0L) JLog.i(TAG, "Preparing graphics: window closed after ${now - prepShownAt} ms, $done of $total${if (prepSkipped) ", skipped" else ""}")
                 return
@@ -5264,7 +5271,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val TRIAL_POLL_MS = 500L
         private const val PREP_POLL_MS = 200L
         private const val PREP_SHOW_AFTER_MS = 500L
-        /** The watch gives up after this long without a picture (a stuck start is the trial's and the hang monitor's). */
+        /** The watch gives up after this long without a picture, skipping the core's wait if it still runs (a stuck
+         *  start is the trial's and the hang monitor's). */
         private const val PREP_WATCH_MAX_MS = 300_000L
         private const val PREP_RATE_MS = 8_000L
         /** [swapWatch]: failed swapchain creates in a row (one every 250 ms, so 5 s) that make a picked driver a failed load. */
