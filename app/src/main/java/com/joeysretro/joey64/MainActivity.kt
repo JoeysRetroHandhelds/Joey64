@@ -1191,7 +1191,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun applyGpuSettings(list: List<GpuRules.Setting>) {
         for (st in list) {
             if (st.coreOption) NativeBridge.setOption(st.key, st.value)
-            else if (android.system.Os.getenv(st.key) == null) android.system.Os.setenv(st.key, st.value, true)
+            else if (android.system.Os.getenv(st.key) == null) {
+                android.system.Os.setenv(st.key, st.value, true)
+                // The chip table's present lead (GpuRules.PACE_LEAD_US): marked, so the dev switch N64_PACE_DEADLINE=1 can
+                // set it aside (vk_context.cpp paceFrame) while a --es env N64_PACE_BASE_US still wins.
+                if (st.key == "N64_PACE_BASE_US") { android.system.Os.setenv("N64_PACE_LEAD_TABLE", "1", true); settingsEnvKeys.add("N64_PACE_LEAD_TABLE") }
+            }
             else continue
             JLog.i(TAG, "GPU setting ${st.key}=${st.value} (${st.rule})")
         }
@@ -2763,6 +2768,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             } else { if (speedTry != null) speed?.cancel(); speed = null } // netplay: not measured, and the try's start doesn't count
             startStates(saveName)
             startSession(rom, saveName)
+            // Android's compositor deadline: logged every game, used by the dev switch N64_PACE_DEADLINE=1 (video/PaceDeadline).
+            paceDeadline.start()
             fpsHandler.postDelayed(shutdownWatch, SHUTDOWN_POLL_MS)
             fpsHandler.postDelayed(saveRamWatch, SAVE_RAM_POLL_MS)
             if (android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null)
@@ -2965,6 +2972,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The most cheat codes on at once this session (reports: a game that misbehaves with cheats on). */
     private var cheatsMost = 0
     private val sessionStats = DoubleArray(16)
+
+    private val paceDeadline by lazy { com.joeysretro.joey64.video.PaceDeadline(this) }
 
     private fun startSession(rom: String, saveName: String) {
         // The device's own speed and fan modes (performance mode and the like), for the log and the report.
@@ -5055,6 +5064,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     override fun onDestroy() {
+        paceDeadline.stop()
         micSilencedCb?.let { (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).unregisterAudioRecordingCallback(it) }
         micSilencedCb = null
         // The Hardcore pause-hold thread, if one was made (audit 0.2.10 Low 2: one idle thread per game screen otherwise).

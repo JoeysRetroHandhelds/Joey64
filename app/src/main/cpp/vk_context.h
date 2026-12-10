@@ -98,6 +98,10 @@ public:
     // Fast-forward below the chosen resolution draws with Sharp pixels' blit (2026-11-14), so the 1x or 2x
     // picture stays crisp instead of a soft stretch.
     void setFfSharp(bool on) { ffSharp_ = on; }
+    // Android's compositor deadline in microseconds (MainActivity's PaceDeadline: the Choreographer frame timeline's
+    // expected presentation minus its deadline on API 33+, else Display.getPresentationDeadlineNanos minus 1 ms); 0 not
+    // known. Only N64_PACE_DEADLINE=1 uses it (paceFrame). Any thread.
+    void setPaceDeadlineUs(int us) { paceDeadlineUs_ = us; }
     // The last picture the core handed over, at its own size, as top-down RGBA8 (screenshots, state
     // pictures). Between frames on the emulation thread only; waits for the GPU. False if there's none.
     bool capture(std::vector<uint8_t>& rgba, unsigned& w, unsigned& h);
@@ -230,6 +234,8 @@ private:
     // 60 Hz timed pacing (the default since 2026-11-30, N64_PACE60=0 off): timed pacing at swap interval 1 (a screen within
     // 1% of the game's rate, repeats skipped); see updateSwapInterval. Stepped aside while the game runs behind (paceFrame).
     bool timed1_ = false;
+    std::atomic<int> paceDeadlineUs_{0}; // setPaceDeadlineUs
+    int paceDeadlineLogged_ = -1;        // paceFrame: the floor last logged with N64_PACE_DEADLINE=1
     bool pace60Want_ = false, pace60Aside_ = false;
     int p60Frames_ = 0, p60Asides_ = 0, p60Begun_ = 0; int64_t p60From_ = 0;
     uint64_t refreshNs_ = 0;

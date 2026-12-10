@@ -869,13 +869,36 @@ void VkContext::paceFrame() {
     static DevEnv eCatchUp("N64_PACE_CATCHUP"), eBaseUs("N64_PACE_BASE_US"), eFast("N64_PACE_FAST"); // dev_env.h: change mid-game
     const bool catchUp = !eCatchUp.is('0');
     // N64_PACE_BASE_US (dev, 2026-11-22): the fixed part of the lead in microseconds, for the lag hunt.
-    const int64_t baseUs = eBaseUs.get() ? atoll(eBaseUs.get()) : -1;
+    int64_t baseUs = eBaseUs.get() ? atoll(eBaseUs.get()) : -1;
+    // N64_PACE_DEADLINE=1 (dev, pacing review idea 2, 2026-12-09; off by default): the lead's floor from Android's own
+    // compositor deadline (setPaceDeadlineUs) instead of GpuRules.PACE_LEAD_US: base = max(today's base, deadline +
+    // 1.5 ms). The table's N64_PACE_BASE_US (marked N64_PACE_LEAD_TABLE=1 by MainActivity) is ignored; a --es env
+    // N64_PACE_BASE_US still wins. Fast pacing stays on while the floor is at most its 13.5 ms. No deadline known yet:
+    // today's lead. Off: nothing here changes.
+    static DevEnv eDeadline("N64_PACE_DEADLINE"), eLeadTable("N64_PACE_LEAD_TABLE");
+    uint64_t deadlineFloorNs = 0;
+    if (eDeadline.is('1')) {
+        const int dUs = paceDeadlineUs_.load();
+        if (dUs > 0) {
+            if (eLeadTable.is('1')) baseUs = -1;
+            if (baseUs < 0) deadlineFloorNs = (uint64_t)dUs * 1000ull + 1500000ull;
+        }
+        const int logKey = dUs > 0 ? (int)(deadlineFloorNs / 1000) : 0;
+        if (logKey != paceDeadlineLogged_) {
+            paceDeadlineLogged_ = logKey;
+            if (dUs <= 0) LOGI("pacing: N64_PACE_DEADLINE on, no Android deadline yet: today's lead");
+            else if (!deadlineFloorNs) LOGI("pacing: N64_PACE_DEADLINE on, Android deadline %d us, but N64_PACE_BASE_US=%lld from --es env wins", dUs, (long long)baseUs);
+            else LOGI("pacing: N64_PACE_DEADLINE on, Android deadline %d us: lead floor %llu us%s, fast pacing %s", dUs,
+                      (unsigned long long)(deadlineFloorNs / 1000), eLeadTable.is('1') ? " (the chip table's lead ignored)" : "",
+                      deadlineFloorNs <= 13500000ull ? "kept" : "off");
+        }
+    }
     // Fast pacing (2026-11-22, N64_PACE_FAST=0 off): a 13.5 ms lead (at most; auto pacing's is 12) and a work peak that falls
     // back 2% a frame, until the game misses its slots, then the old lead and 0.5% for the rest of the play. Measured,
     // poll to display: Odin 2 / Odin 3 Portal ~21 -> ~14.5 ms (Conker 46-50 -> 38-40) with 0-6 slots missed; but on the RG
     // 476H at 2x Ocarina of Time missed 625-675 slots of ~4200 against 117-161 for no less lag, while Conker there gained
     // 7 ms: a 300-frame window with more than 2 slots missed (not after a long frame) turns it off.
-    const bool fastOk = !eFast.is('0') && baseUs < 0; // once off, fast pacing stays off for the play
+    const bool fastOk = !eFast.is('0') && baseUs < 0 && deadlineFloorNs <= 13500000ull; // once off, fast pacing stays off for the play
     if (!fastOk) fastPace_ = false;
     if (fastPace_ && !fastT0_) fastT0_ = monoNs();
     if (fastPace_ && ++fastN_ >= 300) {
@@ -916,8 +939,8 @@ void VkContext::paceFrame() {
     // At one refresh a frame (60 Hz timed pacing) the longer lead is 14 ms, not two refreshes (34 ms at 60 Hz: Flip Conker
     // poll->display 40 -> 58 ms once fast pacing gave up; a fixed 14 ms gave 49, Pocket Block Banjo 55 -> 45, 2026-11-25).
     const uint64_t oldBase = autoTimed_ ? 12000000ull : timed1_ && swapInterval_ < 2 ? 14000000ull : 2 * refreshNs_ + 1000000;
-    uint64_t budget = (uint64_t)(std::min(workMaxNs_, (double)period) + extra)
-        + (baseUs >= 0 ? (uint64_t)baseUs * 1000ull : fastPace_ ? std::min<uint64_t>(13500000ull, oldBase) : oldBase);
+    const uint64_t baseNs = baseUs >= 0 ? (uint64_t)baseUs * 1000ull : fastPace_ ? std::min<uint64_t>(13500000ull, oldBase) : oldBase;
+    uint64_t budget = (uint64_t)(std::min(workMaxNs_, (double)period) + extra) + std::max(baseNs, deadlineFloorNs);
     // N64_PACE_MARGIN=1 (dev, Run 2, PACE60 lag idea (3), 2026-11-30): take off the lead the compositor didn't need, from
     // display timing's presentMargin (how long before its slot it had the frame): collectTiming learns marginTrimNs_.
     {
