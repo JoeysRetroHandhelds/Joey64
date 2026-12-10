@@ -22,7 +22,14 @@ object PadDevices {
         0x2022 shl 16 or 0x3001,
         // The RP5 / G2 / Nova pad in its Xbox position ("Xbox Wireless Controller", 2022:3002, 2026-12-01): taken for
         // an outside pad, it became player 1 on its own, and the switch back to Retro paused the game as disconnected.
-        0x2022 shl 16 or 0x3002)
+        0x2022 shl 16 or 0x3002,
+        // Anbernic's retrogame_joypad (RG477M, RG DDS): the RG477M's system says internal, the RG DDS's says external
+        // with the same id and bus, so it was taken for an outside pad there (no new controller card while a player is on
+        // the built-in controls, touch controls up as if no controller; settings audit 2026-12-10).
+        0x484b shl 16 or 0x1101)
+
+    /** Pads whose maker's system may call them external though they're the handheld's own ([isBuiltIn]). */
+    internal fun builtInId(vendorId: Int, productId: Int): Boolean = (vendorId shl 16 or productId) in BUILT_IN_IDS
 
     fun isPad(d: InputDevice): Boolean = !d.isVirtual &&
         (d.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
@@ -31,7 +38,7 @@ object PadDevices {
     fun pads(): List<InputDevice> = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }.filter { isPad(it) }
 
     fun isBuiltIn(d: InputDevice): Boolean = !d.isExternal ||
-        (d.vendorId shl 16 or d.productId) in BUILT_IN_IDS && !AutoMap.passedOn(d.vendorId, d.productId, d.name ?: "")
+        builtInId(d.vendorId, d.productId) && !AutoMap.passedOn(d.vendorId, d.productId, d.name ?: "")
 
     fun builtIn(): InputDevice? = pads().firstOrNull { isBuiltIn(it) }
 
