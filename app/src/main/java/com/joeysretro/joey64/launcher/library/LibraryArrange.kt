@@ -130,9 +130,10 @@ object LibraryArrange {
      * The tile plays the copy played or picked (Versions) last; with none, the copy with the most saves and states
      * ([saves]: game id to its in-game saves plus states, [saveFileOf]; 2026-11-26/27, queue 5s: "only when no copy
      * was last played or picked"), a tie or none going to the first in [order]; never played and no saves, the first in [order].
+     * [withSets]: the RetroAchievements hashes (lower case) of games with achievements, while signed in ([order]).
      */
     fun arrange(games: List<LibraryGame>, regions: Set<RegionGroup>, oneVersion: Boolean, listed: Set<String>,
-                betas: BetaMode = BetaMode.WithGame, saves: Map<Long, Int> = emptyMap()): Arranged {
+                betas: BetaMode = BetaMode.WithGame, saves: Map<Long, Int> = emptyMap(), withSets: Set<String> = emptySet()): Arranged {
         val inRegion = games.filter { g -> regionsOf(g.region).any { it in regions } }
         if (!oneVersion) return Arranged(inRegion, emptyMap())
         val pool = if (betas == BetaMode.Hidden) inRegion.filterNot { early(it) } else inRegion
@@ -174,7 +175,7 @@ object LibraryArrange {
         val groups = pool.filter { it.id in key }.groupBy { key.getValue(it.id) }.values
         val versions = HashMap<Long, Versions>()
         val drop = HashSet<Long>()
-        val order = order(regions)
+        val order = order(regions, withSets)
         for (copies in groups) {
             if (copies.size < 2) continue
             val sorted = copies.sortedWith(order)
@@ -188,13 +189,15 @@ object LibraryArrange {
     }
 
     /**
-     * The Versions popup's order, and which copy a tile plays before any is played: releases before early copies,
+     * The Versions popup's order, and which copy a tile plays before any is played: signed in to RetroAchievements, a
+     * copy whose MD5 is in [withSets] (it has achievements; Joey 2026-12-10, top of the order), then releases before early copies,
      * then the first ticked region, then the cartridge before a port or special copy (GameCube, Virtual Console, iQue,
      * debug, LodgeNet, aftermarket), then the newest version (the name's "v1.1" or "Rev 2", then the header's
      * revision: GameCube ports say 15), then the older entry.
      */
-    fun order(regions: Set<RegionGroup>): Comparator<LibraryGame> =
-        compareBy<LibraryGame> { early(it) }
+    fun order(regions: Set<RegionGroup>, withSets: Set<String> = emptySet()): Comparator<LibraryGame> =
+        compareBy<LibraryGame> { withSets.isNotEmpty() && it.md5.lowercase() !in withSets }
+            .thenBy { early(it) }
             .thenBy { g -> RegionGroup.entries.indexOfFirst { it in regions && it in regionsOf(g.region) }.let { if (it < 0) 99 else it } }
             .thenBy { port(it) }
             .thenComparator { a, b -> compareVersions(b, a) }

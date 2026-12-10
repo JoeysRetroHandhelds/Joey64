@@ -170,6 +170,37 @@ class LibraryArrangeTest {
         assertTrue(a.versions.isEmpty())
     }
 
+    // Signed in to RetroAchievements, a copy with achievements plays first (Joey 2026-12-10), above region and early copies.
+    private fun playsWithSets(sets: Set<String>, vararg gs: LibraryGame, last: Map<Long, Int> = emptyMap()) =
+        LibraryArrange.arrange(gs.toList(), every, true, gs.filter { it.md5.lowercase().startsWith("l") }.map { it.md5 }.toSet(),
+            saves = last, withSets = sets).versions.getValue(gs.first().id).plays.id
+
+    @Test fun aCopyWithAchievementsPlaysFirst() {
+        // Only Japan's Ocarina has a set: it beats USA's region order and Rev 2.
+        assertEquals(5L, playsWithSets(setOf(ootJ.md5), ootU0, ootU2, ootJ))
+        // Hashes come lower case from the set list; a copy's MD5 matches whatever its case.
+        val upper = g(5, "Zelda no Densetsu - Toki no Ocarina (Japan)", 'J', "CZLJ").let { it.copy(md5 = it.md5.uppercase()) }
+        assertEquals(5L, playsWithSets(setOf(ootJ.md5), ootU0, ootU2, upper))
+        // Several copies with sets: the usual order among them (USA Rev 2).
+        assertEquals(4L, playsWithSets(setOf(ootU0.md5, ootU2.md5, ootJ.md5), ootU0, ootU2, ootJ))
+        // A beta with a set beats a release without one.
+        assertEquals(6L, playsWithSets(setOf(ootBeta.md5), ootU2, ootBeta))
+        // No set list (signed out): today's order.
+        assertEquals(4L, playsWithSets(emptySet(), ootU0, ootU2, ootJ))
+        // A set list without any of these copies: today's order.
+        assertEquals(4L, playsWithSets(setOf("f".repeat(32)), ootU0, ootU2, ootJ))
+    }
+
+    @Test fun savesStillWinOverAchievements() {
+        // The copy with saves (step 2) stays ahead of the one with a set.
+        assertEquals(3L, playsWithSets(setOf(ootJ.md5), ootU0, ootU2, ootJ, last = mapOf(3L to 2)))
+    }
+
+    @Test fun aPlayedCopyStillWinsOverAchievements() {
+        val played = g(3, "Legend of Zelda, The - Ocarina of Time (USA)", 'E', "CZLE", rev = 0, last = 1000L)
+        assertEquals(3L, playsWithSets(setOf(ootJ.md5), played, ootU2, ootJ))
+    }
+
     @Test fun sortOrders() {
         val a = g(1, "banjo", last = 10, secs = 50, added = 3)
         val b = g(2, "Aero Gauge", last = null, secs = 500, added = 1, fav = true)
