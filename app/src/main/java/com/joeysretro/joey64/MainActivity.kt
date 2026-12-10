@@ -3378,6 +3378,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // Start quit to library; Reset not set. On its own: Back the pause menu. All of them are the user's
     // (`files/controls/hotkeys.json`). The game never sees the hotkey button or a hotkey.
     private var hotkeyHeld = false
+    /** Key codes whose press went to a hotkey while the hotkey button was held: only their release is the hotkey's. */
+    private val hotkeyPresses = HashSet<Int>()
+    private val oldHotkeyRelease by lazy { devString("env")?.contains("N64_HOTKEY_RELEASE=0") == true }
     /** Read when the game starts (Controls are changed in the launcher, or in the pause menu with the game paused). */
     private var hotkeys = Hotkeys()
     private var hotkeyHatX = 0
@@ -4738,7 +4741,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (inGame && code == hotkeys.button) {
             when (event.action) {
                 KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) { hotkeyHeld = true; hotkeyHatX = 0; hotkeyHatY = 0 }
-                KeyEvent.ACTION_UP -> { hotkeyHeld = false; gameSharkRelease(); fastForwardRelease(); slowMotionRelease(); rewindRelease(); volumeKey(0, false) }
+                KeyEvent.ACTION_UP -> { hotkeyHeld = false; hotkeyPresses.clear(); gameSharkRelease(); fastForwardRelease(); slowMotionRelease(); rewindRelease(); volumeKey(0, false) }
             }
             return true
         }
@@ -4750,8 +4753,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (volumeHeld != 0 && event.action == KeyEvent.ACTION_UP &&
             (code == hotkeys.keys[HotkeyAction.VolumeUp] || code == hotkeys.keys[HotkeyAction.VolumeDown])) volumeKey(0, false)
         if (hotkeyHeld && inGame) {
-            // Both edges are the hotkey's: the game never sees them.
-            hotkeys.actionFor(code, alone = false)?.let { action -> hotkeyEdge(action, event, down); return true }
+            // Both edges are the hotkey's: the game never sees them. A release whose press went to the game (the button was
+            // already down when the hotkey button came: L2 held as Z, then Select) is the game's (settings audit 2026-12-10:
+            // it was taken here and Z stayed held). Dev N64_HOTKEY_RELEASE=0 gives the old way.
+            hotkeys.actionFor(code, alone = false)?.let { action ->
+                val gamesRelease = event.action == KeyEvent.ACTION_UP && !hotkeyPresses.remove(code) && !oldHotkeyRelease
+                if (!gamesRelease) {
+                    if (event.action == KeyEvent.ACTION_DOWN) hotkeyPresses.add(code)
+                    hotkeyEdge(action, event, down); return true
+                }
+            }
             // Then a macro on hotkey button + this button.
             val hp = playerFor(event.device, event.deviceId)
             if (hp >= 0 && macroKey(hp, code, event, withHotkey = true)) return true
