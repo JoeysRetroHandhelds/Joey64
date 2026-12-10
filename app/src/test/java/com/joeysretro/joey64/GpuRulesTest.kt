@@ -483,6 +483,18 @@ class GpuRulesTest {
         assertEquals(2_000L, w.buildingMs)
     }
     // Preparing graphics only where every CPU core is a little one (2026-12-07).
+    // GPU spin 60 on the MT6768 only (Pocket Block, 2026-12-10).
+    @Test fun gpuSpinOnlyOnMt6768() {
+        fun spin(f: GpuRules.Family, p: String?) = GpuRules.settings(f, platform = p).associate { it.key to it.value }["N64_RDP_GPU_SPIN"]
+        val mali = GpuRules.family(arm, "Mali-G52 MC2", null)
+        assertEquals("60", spin(mali, "mt6768"))
+        assertEquals("60", spin(mali, "MT6768"))
+        assertEquals(null, spin(mali, "ums512"))
+        assertEquals(null, spin(mali, "rk356x"))
+        assertEquals(null, spin(mali, null))
+        assertEquals(null, spin(GpuRules.family(adreno, "Adreno (TM) 650", null), "mt6768"))
+    }
+
     @Test fun prepareOnlyOnLittleCores() {
         val mali = GpuRules.family(arm, "Mali-G52 MC2", null)
         assertEquals("1", GpuRules.settings(mali, littleCoresOnly = true).associate { it.key to it.value }["N64_RDP_PREPARE"])

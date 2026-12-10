@@ -466,6 +466,12 @@ object GpuRules {
         // (Odin 2 Portal, Odin 3 Portal; the RG477M the same), so a faster screen keeps fast pacing as by default.
         val lead = if (platform != null && refreshHz < PACE_LEAD_MAX_HZ) PACE_LEAD_US[platform.lowercase()] else null
         if (lead != null) add(Setting("N64_PACE_BASE_US", lead.toString(), false, "$platform: ${lead / 1000} ms present lead"))
+        // GPU spin 60 on the MediaTek MT6768 (KONKR Pocket Block, Mali-G52 MC2), 2026-12-10: a small compute dispatch after
+        // each scanout keeps the GPU's governor from dropping the clock between frames (Snap ~512 -> 662 MHz). Capped 1x,
+        // unplugged, brightness 1, 3 rotated rounds: Snap 52.4 -> 58.9 fps, frames over 33 ms 695 -> 92, 1.77 -> 1.92 W
+        // (7.6 -> 7.0 h from 100%); Cruis'n 59.0 -> 60.2, 163 -> 24, 1.83 -> 1.88 W; the big cores' limit didn't fall;
+        // poll->display +1.5-2.3 ms. Measured on that chip only.
+        if (mali && platform?.lowercase() == "mt6768") add(Setting("N64_RDP_GPU_SPIN", "60", false, "mt6768: GPU spin 60"))
         // Single-threaded RDP command processing on Mali (README item 36): Flip +3.7% uncapped, compat 82/82
         // (flip-st). Adreno keeps the ring (Duo mixed: Banjo -6.4%, Paper Mario -5.7%).
         if (mali) add(Setting("PARALLEL_RDP_SINGLE_THREADED_COMMAND", "1", false, "Mali: single-threaded RDP commands"))
