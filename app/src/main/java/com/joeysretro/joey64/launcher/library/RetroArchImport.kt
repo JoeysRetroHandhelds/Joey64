@@ -233,6 +233,8 @@ object RetroArchImport {
 
     private fun put(ra: FileSpace, joey: FileSpace, f: RaFile, replace: Boolean): Boolean {
         val t = target(f)
+        // Joey64's save replaced: kept in backups/ first (settings audit 2026-12-10, import I1), where Restore a backup lists it.
+        if (replace && t.size == 2 && t[0] == DataKind.Saves.dir && joey.exists(t) && !com.joeysretro.joey64.saves.SaveBackups.keepAside(joey, t[1])) return false
         return if (replace) FileCopy.replaceChecked(ra, f.path, joey, t)
         else !joey.exists(t) && FileCopy.copyChecked(ra, f.path, joey, t)
     }

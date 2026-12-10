@@ -188,6 +188,9 @@ class FzImportTest {
         // FZ's EEPROM in, our other parts kept.
         assertArrayEquals(ByteArray(0x800) { 5 }, now.copyOfRange(0, 0x800))
         assertTrue((FzSaves.MEMPAK_AT until FzSaves.SRM_SIZE).all { now[it] == 3.toByte() })
+        // Settings audit 2026-12-10 (import I1): Joey64's save as it was is kept in backups/ first.
+        val kept = File(joeyDir, "backups").listFiles().orEmpty().single { it.name.startsWith("Diddy Kong Racing (USA) (En,Fr)") }
+        assertArrayEquals(ours, kept.readBytes())
     }
 
     /** Approved fzclash mockup 2026-11-30: a test play's newer file doesn't win the popup's focus. */

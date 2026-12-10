@@ -247,6 +247,8 @@ object FzImport {
                 bytesFor(space, item, ours)
             } else stateFor(space, item)?.let { StateFormat.wrap(it) }
             if (bytes == null) "state not readable"
+            // Joey64's save replaced: kept in backups/ first (settings audit 2026-12-10, import I1), where Restore a backup lists it.
+            else if (exists && item.kind == DataKind.Saves && !com.joeysretro.joey64.saves.SaveBackups.keepAside(joey, item.target.last())) "backup failed"
             else if (!FileCopy.writeChecked(ByteArrayInputStream(bytes), joey, item.target)) "write failed"
             else {
                 joey.setModified(item.target, item.modified)
