@@ -78,8 +78,8 @@ inline Opts& opts() { static Opts o; return o; }
 
 // The game's own border (2026-11-12): the black a
 // game leaves around its picture by drawing in only part of the N64's screen (its VI H_START/V_START; Banjo-Kazooie),
-// from the core's joey64_vi_trim after each picture: left, top, right, bottom in ten thousandths of the picture.
-// All 0 on GLideN64, on a core without it, or with the dev switch N64_VI_TRIM=0.
+// the game's measured row in assets/gametrim.tsv for the whole play (libretro_host.cpp readViTrim): left, top, right,
+// bottom in ten thousandths of the picture. All 0 for a game not in the table, or with the dev switch N64_VI_TRIM=0.
 inline std::atomic<int>* viTrim() { static std::atomic<int> t[4] = {}; return t; }
 
 // What goes off a w x h picture: the game's border, then Crop edges (lines of the N64's 240 off every edge, the same

@@ -13,7 +13,7 @@ import java.io.IOException
  * own), left / top / right / bottom in ten thousandths of the picture, the smallest the game showed on each edge over
  * every VI area held 2 s or more in our compat logs (blanked screens left out), so no scene loses picture. Made by
  * scratchpad trimtable.py from ~9800 result folders (2026-12-08): 791 codes, 786 with a border. A game not listed
- * keeps the first border the core reports for the play (libretro_host.cpp readViTrim).
+ * gets no crop: every crop is a measured, checked row (libretro_host.cpp readViTrim).
  */
 object GameTrim {
     @Volatile private var table: Map<String, IntArray>? = null
