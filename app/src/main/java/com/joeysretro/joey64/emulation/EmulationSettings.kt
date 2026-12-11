@@ -39,12 +39,18 @@ enum class EmuKey(val key: String, val default: String) {
      * scanline. Auto is the core's own; 1500 fixes audio drifting from video in some PAL cutscenes (Perfect Dark,
      * Smash, Rayman 2, DK64 PAL). Changes the game's timing, so Hardcore plays use Auto.
      */
-    ViRefresh("vi_refresh", "auto");
+    ViRefresh("vi_refresh", "auto"),
+    /**
+     * Save type (approved savetype mockup 2026-12-11): the save chip the core gives the game, for one game only.
+     * Automatic is the core's own pick ([SaveTypes]); a pick is the core's N64_SAVE_TYPE. Allowed in Hardcore. The save
+     * file holds every chip's part, so switching never loses a save.
+     */
+    SaveType("save_type", "auto");
 
     companion object {
         fun of(key: String) = entries.firstOrNull { it.key == key }
         /** Set for one game only: All games shows it greyed. */
-        val GAME_ONLY = setOf(ExpansionPak)
+        val GAME_ONLY = setOf(ExpansionPak, SaveType)
         /** Every row is read when the game starts. */
         val AT_START = entries.toSet()
     }
@@ -85,6 +91,13 @@ object EmuChoices {
         EmuChoice("auto", R.string.emu_choice_auto, R.string.emu_choice_vi_auto_detail),
         EmuChoice("1500", R.string.emu_choice_vi_1500, R.string.emu_choice_vi_1500_detail),
         EmuChoice("2200", R.string.emu_choice_vi_2200, R.string.emu_choice_vi_2200_detail))
+    /** Automatic's line is the game's own ([SaveTypes]); the tab puts it in place of the detail. */
+    val saveType = listOf(
+        EmuChoice("auto", R.string.emu_choice_save_auto),
+        EmuChoice(SaveTypes.EEPROM_4K, R.string.emu_choice_save_eeprom4k, R.string.emu_choice_save_eeprom4k_detail),
+        EmuChoice(SaveTypes.EEPROM_16K, R.string.emu_choice_save_eeprom16k, R.string.emu_choice_save_eeprom16k_detail),
+        EmuChoice(SaveTypes.SRAM, R.string.emu_choice_save_sram, R.string.emu_choice_save_sram_detail),
+        EmuChoice(SaveTypes.FLASH, R.string.emu_choice_save_flash, R.string.emu_choice_save_flash_detail))
 
     fun of(k: EmuKey): List<EmuChoice> = when (k) {
         EmuKey.Overclock -> overclock
@@ -94,9 +107,14 @@ object EmuChoices {
         EmuKey.RunAhead -> runAhead
         EmuKey.FrameSkip -> frameSkip
         EmuKey.ViRefresh -> viRefresh
+        EmuKey.SaveType -> saveType
     }
 
     fun label(words: Words, k: EmuKey, value: String): String = of(k).firstOrNull { it.value == value }?.label(words) ?: value
+
+    /** A save type's name, "none" (a game with no save chip) included. */
+    fun saveTypeLabel(words: Words, value: String): String =
+        if (value == SaveTypes.NONE) words.get(R.string.emu_choice_save_none) else label(words, EmuKey.SaveType, value)
 }
 
 /** Emulation settings with every key filled in: All games over the defaults, then a game's own keys. */
@@ -179,6 +197,8 @@ data class EmuApply(val coreOptions: Map<String, String>, val env: Map<String, S
             e[EmuKey.ViRefresh].toIntOrNull()?.takeIf { !hardcore }?.let { opts["mupen64plus-virefresh"] = "$it" }
             if (e[EmuKey.ExpansionPak] == "off" && !needsPak) opts["mupen64plus-ForceDisableExtraMem"] = "True"
             val env = LinkedHashMap<String, String>()
+            // Save type: allowed in Hardcore (it changes no game rules, approved savetype mockup).
+            SaveTypes.coreType(e[EmuKey.SaveType])?.let { env["N64_SAVE_TYPE"] = "$it" }
             if (e[EmuKey.Thermal] == "on") env["N64_THERMAL_GOV"] = "1"
             // Run-ahead: allowed in Hardcore (2026-11-17); the host turns it off in a netplay room.
             e[EmuKey.RunAhead].toIntOrNull()?.takeIf { it in 1..4 }?.let { env["N64_RUNAHEAD"] = "$it" }

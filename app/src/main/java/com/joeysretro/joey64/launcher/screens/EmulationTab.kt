@@ -28,6 +28,7 @@ import com.joeysretro.joey64.emulation.EmuKey
 import com.joeysretro.joey64.emulation.EmuSettings
 import com.joeysretro.joey64.emulation.EmuStore
 import com.joeysretro.joey64.emulation.ExpansionPak
+import com.joeysretro.joey64.emulation.SaveTypes
 import com.joeysretro.joey64.launcher.components.DescriptionLine
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
@@ -71,12 +72,27 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         val h = f(controls.hotkeys()); controls.saveHotkeys(h); hk = h
     }
     val game = target != null
-    // The game's header code, for Auto's pick and the Expansion Pak's needs list.
-    val code by produceState<String?>(null, target) {
+    // The game's header code, for Auto's pick and the Expansion Pak's needs list, and what Save type's Automatic gives it.
+    val looked by produceState<Pair<String?, SaveTypes.Pick?>>(null to null, target) {
         val t = target ?: return@produceState
         value = withContext(Dispatchers.IO) {
-            try { LibraryDb.get(context).gameWithFile(t, GameStates::saveNameOf)?.headerId }
-            catch (x: Exception) { JLog.e("Joey64Emu", "can't look up $t: $x"); null }
+            try {
+                val g = LibraryDb.get(context).gameWithFile(t, GameStates::saveNameOf)
+                g?.headerId to g?.let { SaveTypes.load(context).pick(it.md5, it.headerKey, it.headerId, it.revision) }
+            }
+            catch (x: Exception) { JLog.e("Joey64Emu", "can't look up $t: $x"); null to null }
+        }
+    }
+    val code = looked.first
+    val savePick = looked.second
+    // Automatic's line (approved savetype mockup): the type and where it comes from.
+    val saveAutoLine = savePick?.let { p ->
+        val type = EmuChoices.saveTypeLabel(words, p.type)
+        when (p.how) {
+            SaveTypes.How.List -> words.get(R.string.emu_save_auto_list, type)
+            SaveTypes.How.GameId -> if (p.idName.isNullOrEmpty()) words.get(R.string.emu_save_auto_id_plain, type) else words.get(R.string.emu_save_auto_id, type, p.idName)
+            SaveTypes.How.Header -> words.get(R.string.emu_save_auto_header, type)
+            SaveTypes.How.Default -> words.get(R.string.emu_save_auto_default, type)
         }
     }
     val needsPak = ExpansionPak.needed(code)
@@ -98,7 +114,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     // Overclock while Hardcore is on (this play's, or Settings › RetroAchievements' for the next): greyed, "Normal in
     // Hardcore", as Video's 60 fps row (approved mockup hardcore-overclock, Settings row A, 2026-11-17).
     val hardcore = remember { com.joeysretro.joey64.achievements.RaHardcore.on() || com.joeysretro.joey64.achievements.RaHardcore.wanted(context) }
-    fun fixed(k: EmuKey) = (k == EmuKey.ExpansionPak && (!game || needsPak)) || (k == EmuKey.Thermal && game) ||
+    fun fixed(k: EmuKey) = (k == EmuKey.ExpansionPak && (!game || needsPak)) || (k == EmuKey.Thermal && game) || (k == EmuKey.SaveType && !game) ||
         (k == EmuKey.Overclock && hardcore)
     // No dot on a greyed row: a game that needs the pak keeps it on whatever its file says.
     fun dot(k: EmuKey) = game && k in own && !fixed(k)
@@ -146,6 +162,8 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         val help = when {
             fk == EmuKey.ExpansionPak && !game -> words.get(R.string.emulation_pak_all_help)
             fk == EmuKey.ExpansionPak && needsPak -> words.get(R.string.emulation_pak_needed_help)
+            fk == EmuKey.SaveType && !game -> words.get(R.string.emulation_save_all_help)
+            fk == EmuKey.SaveType -> describe(words, fk)
             fk == EmuKey.Thermal && game -> sameForAll
             fk == EmuKey.Overclock && hardcore -> words.get(R.string.emulation_overclock_hardcore_help, describe(words, fk))
             dot(fk) -> words.get(R.string.emulation_changed_for_game, EmuChoices.label(words, fk, allE[fk]))
@@ -153,8 +171,9 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         }
         if (fixed(fk)) com.joeysretro.joey64.launcher.components.PanelInfo(title(words, fk), help)
         else EmuChoices.of(fk).let { chs -> com.joeysretro.joey64.launcher.components.PanelInfo(title(words, fk), help,
-            chs.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), it.detail(words), it.value == e[fk]) },
-            note = when (fk) { EmuKey.RunAhead -> runAheadNote; EmuKey.FrameSkip -> frameSkipNote(words, e); else -> null }) { i -> set(fk, chs[i].value) } }
+            chs.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), choiceDetail(words, fk, it, saveAutoLine), it.value == e[fk]) },
+            note = when (fk) { EmuKey.RunAhead -> runAheadNote; EmuKey.FrameSkip -> frameSkipNote(words, e)
+                EmuKey.SaveType -> words.get(R.string.emulation_save_note); else -> null }) { i -> set(fk, chs[i].value) } }
     } else speedInfo(words, focused, hk, game, sameForAll) { f -> setHk(f) }
 
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
@@ -179,6 +198,13 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
             needsPak -> stringResource(R.string.emulation_pak_needed)
             else -> EmuChoices.label(words, EmuKey.ExpansionPak, e[EmuKey.ExpansionPak])
         })
+        // Save type (approved savetype mockup 2026-12-11): one game only; Automatic says what it gives.
+        row(EmuKey.SaveType, stringResource(R.string.emulation_row_save_type), when {
+            !game -> stringResource(R.string.emulation_set_per_game)
+            e[EmuKey.SaveType] != "auto" -> EmuChoices.label(words, EmuKey.SaveType, e[EmuKey.SaveType])
+            savePick != null -> stringResource(R.string.emulation_save_auto_value, EmuChoices.saveTypeLabel(words, savePick.type))
+            else -> EmuChoices.label(words, EmuKey.SaveType, "auto")
+        })
         SectionLabel(stringResource(R.string.emulation_section_speed))
         val h = hk
         StepRow(stringResource(R.string.emulation_row_ff_speed), if (game) same else stringResource(R.string.emulation_percent, h.ffSpeed), com.joeysretro.joey64.controls.Hotkeys.FF_SPEEDS, h.ffSpeed, focused == SPEED_FF,
@@ -202,7 +228,8 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     }
 
     popup?.let { k ->
-        EmuChoicePopup(k, e[k], autoGives(k), frameSkipNote(words, e).takeIf { k == EmuKey.FrameSkip }, onDismiss = { popup = null }) { set(k, it); popup = null }
+        EmuChoicePopup(k, e[k], autoGives(k), frameSkipNote(words, e).takeIf { k == EmuKey.FrameSkip }
+            ?: words.get(R.string.emulation_save_note).takeIf { k == EmuKey.SaveType }, saveAutoLine, onDismiss = { popup = null }) { set(k, it); popup = null }
     }
     // The narrow screens' popups for the Speed group's choice rows (no panel there).
     speedPopup?.let { id ->
@@ -271,7 +298,12 @@ private fun title(words: Words, k: EmuKey) = words.get(when (k) {
     EmuKey.RunAhead -> R.string.emulation_row_run_ahead
     EmuKey.FrameSkip -> R.string.emulation_row_frame_skip
     EmuKey.ViRefresh -> R.string.emulation_row_vi_refresh
+    EmuKey.SaveType -> R.string.emulation_row_save_type
 })
+
+/** A choice's line; Save type's Automatic has the game's own ([SaveTypes]). */
+private fun choiceDetail(words: Words, k: EmuKey, ch: com.joeysretro.joey64.emulation.EmuChoice, saveAutoLine: String?): String? =
+    if (k == EmuKey.SaveType && ch.value == "auto") saveAutoLine else ch.detail(words)
 
 /** The frameskip mockup's box (screen 2): run-ahead's extra frames are what fall behind, so the two don't mix. */
 private fun frameSkipNote(words: Words, e: com.joeysretro.joey64.emulation.EmuSettings): String? =
@@ -287,13 +319,14 @@ private fun describeBody(words: Words, k: EmuKey): String = words.get(when (k) {
     EmuKey.RunAhead -> R.string.emulation_run_ahead_help
     EmuKey.FrameSkip -> R.string.emulation_frame_skip_help
     EmuKey.ViRefresh -> R.string.emulation_vi_refresh_help
+    EmuKey.SaveType -> R.string.emulation_save_type_help
 })
 
 private fun describe(words: Words, k: EmuKey): String = words.get(R.string.emulation_help_and_applies, describeBody(words, k), words.get(R.string.emulation_applies_next_start))
 
 /** The approved popup (mockup screens 3 to 5): the choices with their lines, the tick on the one in use, "Auto gives ..." under the title. */
 @Composable
-private fun EmuChoicePopup(k: EmuKey, current: String, autoGives: String?, note: String?, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+private fun EmuChoicePopup(k: EmuKey, current: String, autoGives: String?, note: String?, saveAutoLine: String?, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val words = rememberWords()
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 500.dp) {
         Column {
@@ -306,7 +339,7 @@ private fun EmuChoicePopup(k: EmuKey, current: String, autoGives: String?, note:
             note?.let { com.joeysretro.joey64.launcher.components.DeviceNote(it) }
             for (ch in EmuChoices.of(k)) {
                 val on = ch.value == current
-                JoeyRow(ch.label(words), Modifier.initialFocus(on), detail = ch.detail(words),
+                JoeyRow(ch.label(words), Modifier.initialFocus(on), detail = choiceDetail(words, k, ch, saveAutoLine),
                     trailing = if (on) { _ -> PickerTick() } else null) { onPick(ch.value) }
             }
             com.joeysretro.joey64.launcher.components.PopupNote(stringResource(R.string.emulation_applies_next_start))

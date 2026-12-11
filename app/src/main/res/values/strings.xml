@@ -1197,6 +1197,28 @@
     <string name="emu_choice_vi_2200" translatable="false">2200</string>
     <string name="emu_choice_vi_2200_detail">Slower refresh; for a game that runs too fast</string>
     <string name="ingame_restart_row_vi_refresh">VI refresh</string>
+    <string name="emulation_row_save_type">Save type</string>
+    <string name="emulation_save_type_help">The save chip on the cartridge. Automatic is right for every game in the game list; change it only when a hack or homebrew game won\'t save.</string>
+    <string name="emulation_save_all_help">Set for one game: pick that game in the chip above.</string>
+    <string name="emulation_set_per_game">Set per game</string>
+    <string name="emulation_save_note">This game\'s save is kept whichever you pick: going back to Automatic finds it again.</string>
+    <string name="emulation_save_auto_value">Automatic · %1$s</string>
+    <string name="emu_choice_save_auto">Automatic</string>
+    <string name="emu_choice_save_eeprom4k">EEPROM 4 Kbit</string>
+    <string name="emu_choice_save_eeprom4k_detail">Most games: Super Mario 64, Mario Kart 64</string>
+    <string name="emu_choice_save_eeprom16k">EEPROM 16 Kbit</string>
+    <string name="emu_choice_save_eeprom16k_detail">Banjo-Tooie, Yoshi\'s Story, DK64 hacks</string>
+    <string name="emu_choice_save_sram" translatable="false">SRAM</string>
+    <string name="emu_choice_save_sram_detail">Ocarina of Time, F-Zero X</string>
+    <string name="emu_choice_save_flash" translatable="false">FlashRAM</string>
+    <string name="emu_choice_save_flash_detail">Majora\'s Mask, Pokémon Stadium 2</string>
+    <string name="emu_choice_save_none">No save chip</string>
+    <string name="emu_save_auto_list">%1$s for this game, from the game list</string>
+    <string name="emu_save_auto_id">%1$s, from its game ID (%2$s)</string>
+    <string name="emu_save_auto_id_plain">%1$s, from its game ID</string>
+    <string name="emu_save_auto_header">%1$s, from the game\'s header</string>
+    <string name="emu_save_auto_default">%1$s, the usual type for a game not in the game list</string>
+    <string name="ingame_restart_row_save_type">Save type</string>
     <string name="emulation_applies_next_start">Applies when the game next starts.</string>
     <!-- %1$s a row's description, %2$s emulation_applies_next_start. -->
     <string name="emulation_help_and_applies">%1$s %2$s</string>

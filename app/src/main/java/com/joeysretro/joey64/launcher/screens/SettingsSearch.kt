@@ -99,6 +99,7 @@ object SettingsSearch {
                 perGame = true, video = { it.lookLabel(words) }),
 
             e(R.string.emulation_section_console, R.string.emulation_row_expansion_pak, EmuKey.ExpansionPak),
+            e(R.string.emulation_section_console, R.string.emulation_row_save_type, EmuKey.SaveType),
             r(SettingsTab.Emulation, R.string.emulation_section_speed, R.string.emulation_row_ff_speed),
             r(SettingsTab.Emulation, R.string.emulation_section_speed, R.string.emulation_row_slow_speed),
             e(R.string.emulation_section_speed, R.string.emulation_row_thermal, EmuKey.Thermal, perGame = false),
@@ -106,6 +107,7 @@ object SettingsSearch {
             e(R.string.emulation_section_advanced, R.string.emulation_row_frame_skip, EmuKey.FrameSkip),
             e(R.string.emulation_section_advanced, R.string.emulation_row_overclock, EmuKey.Overclock),
             e(R.string.emulation_section_advanced, R.string.emulation_row_cpu_core, EmuKey.CpuCore),
+            e(R.string.emulation_section_advanced, R.string.emulation_row_vi_refresh, EmuKey.ViRefresh),
 
             row(SettingsTab.Audio, R.string.audio_section_sound, R.string.audio_row_volume, perGame = true, audio = { "${it.volume}%" }),
             a(R.string.audio_section_sound, R.string.audio_row_mute, AudioKey.Mute),
