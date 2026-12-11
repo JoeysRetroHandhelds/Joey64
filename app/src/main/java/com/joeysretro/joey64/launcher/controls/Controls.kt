@@ -113,6 +113,22 @@ object ControlBus {
     fun addPager(p: (Control) -> Boolean) { pagers.add(p) }
     fun removePager(p: (Control) -> Boolean) { pagers.remove(p) }
 
+    /**
+     * L2 / R2 held (2026-12-11, the library's letter jump: "how come holding doesn't work"): [handler]'s repeat, offered
+     * only while [handler] is the one in charge, so a page or popup over it never gets a burst of tab or page moves.
+     */
+    private var repeatOwner: ((Control) -> Boolean)? = null
+    private var repeatFn: ((Control) -> Unit)? = null
+    fun setRepeat(owner: (Control) -> Boolean, fn: (Control) -> Unit) { repeatOwner = owner; repeatFn = fn }
+    fun clearRepeat(owner: (Control) -> Boolean) { if (repeatOwner === owner) { repeatOwner = null; repeatFn = null } }
+    /** True when a repeat was taken. */
+    fun repeat(control: Control): Boolean {
+        val owner = repeatOwner ?: return false
+        if (handlers.lastOrNull() !== owner) return false
+        repeatFn?.invoke(control) ?: return false
+        return true
+    }
+
     /** Offers an intent to the handler in charge. True when it was consumed. */
     fun dispatch(control: Control): Boolean {
         if ((control == Control.TabPrev || control == Control.TabNext) && bar?.invoke(control) == true) return true
@@ -148,6 +164,21 @@ class KeyNormaliser(private val tv: () -> Boolean = { false }, private val leave
                     private val superDispatch: (KeyEvent) -> Boolean) {
     private var centerDownTime = -1L
     private val loggedUnknownKeys = mutableSetOf<Int>()
+    // L2 / R2 held: after [HOLD_START_MS] the bus's repeat every [HOLD_EVERY_MS] until the release (our own timer: a pad
+    // whose triggers are only an axis gets no key repeats from Android, TriggerKeys gives one press).
+    private val holdHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var holdKey = 0
+    private var holdTick: Runnable? = null
+    private fun stopHold() { holdTick?.let { holdHandler.removeCallbacks(it) }; holdTick = null; holdKey = 0 }
+    private fun startHold(keyCode: Int, control: Control) {
+        stopHold()
+        holdKey = keyCode
+        val tick = object : Runnable {
+            override fun run() { if (ControlBus.repeat(control)) holdHandler.postDelayed(this, HOLD_EVERY_MS) else stopHold() }
+        }
+        holdTick = tick
+        holdHandler.postDelayed(tick, HOLD_START_MS)
+    }
     private val okHold = com.joeysretro.joey64.launcher.layout.RemoteKeys.OkHold()
 
     fun dispatch(event: KeyEvent): Boolean {
@@ -176,8 +207,13 @@ class KeyNormaliser(private val tv: () -> Boolean = { false }, private val leave
             }
             return true
         }
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && holdKey != 0 && event.keyCode != holdKey) stopHold()
+        if (event.action == KeyEvent.ACTION_UP && event.keyCode == holdKey) stopHold()
         Controls.intentFor(event.keyCode)?.let { control ->
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) ControlBus.dispatch(control)
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                ControlBus.dispatch(control)
+                if (control == Control.PagePrev || control == Control.PageNext) startHold(event.keyCode, control)
+            }
             return true
         }
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
@@ -186,6 +222,11 @@ class KeyNormaliser(private val tv: () -> Boolean = { false }, private val leave
                 "from ${event.device?.name ?: "unknown device"}")
         }
         return superDispatch(event)
+    }
+
+    private companion object {
+        const val HOLD_START_MS = 400L
+        const val HOLD_EVERY_MS = 160L
     }
 
     private fun KeyEvent.withKeyCode(keyCode: Int, action: Int) = KeyEvent(

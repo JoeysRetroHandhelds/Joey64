@@ -364,7 +364,9 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
             }
         }
         ControlBus.setHandler(handler)
-        onDispose { ControlBus.clearHandler(handler) }
+        // Held L2 / R2 keep jumping letters (2026-12-11).
+        ControlBus.setRepeat(handler) { control -> pageBy[0]?.invoke(if (control == Control.PageNext) 1 else -1) }
+        onDispose { ControlBus.clearRepeat(handler); ControlBus.clearHandler(handler) }
     }
     popup?.let { (id, which) ->
         val g = list.firstOrNull { it.id == id } ?: model.games.value?.firstOrNull { it.id == id }
