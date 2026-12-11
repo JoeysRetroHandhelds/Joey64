@@ -119,7 +119,7 @@ private fun cropText(words: com.joeysretro.joey64.launcher.text.Words, f: CropFo
         null -> words.get(R.string.crop_exact) to words.get(R.string.zoom_exact_help)
         100 -> words.get(R.string.common_off) to words.get(R.string.zoom_off_help)
         else -> (VideoChoices.zoom.firstOrNull { it.value == n.toString() }?.label(words) ?: words.get(R.string.crop_exact)) to
-            words.get(R.string.zoom_n_help, n)
+            words.get(if (n < 100) R.string.zoom_smaller_help else R.string.zoom_n_help, n)
     }
 }
 
@@ -176,7 +176,7 @@ private fun CropRows(current: String, short: Boolean, focusFirst: Boolean, onFoc
         focusFirst && exact, exact, VideoChoices.CROP_STEPS, pct, onFocus = { onFocus(null) }) { onPick("$it%") }
 }
 
-/** Zoom's sizes: Off (100%), A little (110%), More (120%), then Exact, 100-150% in 1% steps. */
+/** Zoom's sizes: Smaller (85%), Off (100%), A little (110%), More (120%), then Exact, 70-150% in 1% steps. */
 @Composable
 private fun ZoomRows(current: Int, short: Boolean, focusFirst: Boolean, onFocus: (Int?) -> Unit, onPick: (Int) -> Unit) {
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
@@ -214,7 +214,8 @@ private fun trimFractions(on: Boolean): FloatArray {
 /**
  * What a preview keeps of the picture (left, top, right, bottom as fractions of the whole) with the border [trim]
  * takes off, then Crop's [tenths] of a line on every edge, or [zoom] percent on a screen of shape [screen] (width over
- * height): as display_opts.h cutOf / zoomCut do it for a 4:3 picture.
+ * height): as display_opts.h cutOf / zoomCut do it for a 4:3 picture. Below 100 nothing more is cut (the picture is
+ * shown smaller instead, [CropPreviews]' shrink).
  */
 internal fun previewKept(trim: FloatArray, tenths: Int, zoom: Int, screen: Float): FloatArray {
     val kw = 1f - trim[0] - trim[2]; val kh = 1f - trim[1] - trim[3]
@@ -226,16 +227,16 @@ internal fun previewKept(trim: FloatArray, tenths: Int, zoom: Int, screen: Float
         val z = zoom / 100f; val zw = fw * z; val zh = fh * z
         sx = if (zw > screen) (zw - screen) / zw / 2 else 0f
         sy = if (zh > 1f) (zh - 1f) / zh / 2 else 0f
-    } else if (tenths > 0) { sx = tenths / 2400f; sy = sx }
+    } else if (zoom == 100 && tenths > 0) { sx = tenths / 2400f; sy = sx }
     return floatArrayOf(trim[0] + kw * sx, trim[1] + kh * sy, trim[2] + kw * sx, trim[3] + kh * sy)
 }
 
 /**
  * On top what the game draws, a dashed box round what stays ([kept], fractions); below what's on this screen (shape
- * [screen], width over height): the kept part at its own shape, fitted and centred.
+ * [screen], width over height): the kept part at its own shape, fitted and centred, [shrink] of that size (Zoom below 100).
  */
 @Composable
-private fun CropPreviews(img: ImageBitmap?, kept: FloatArray, screen: Float, width: Dp, modifier: Modifier = Modifier) {
+private fun CropPreviews(img: ImageBitmap?, kept: FloatArray, screen: Float, width: Dp, modifier: Modifier = Modifier, shrink: Float = 1f) {
     val c = JoeyTheme.colors
     val shape = RoundedCornerShape(6.dp)
     @Composable
@@ -261,6 +262,7 @@ private fun CropPreviews(img: ImageBitmap?, kept: FloatArray, screen: Float, wid
                     val ratio = 4f / 3f * (kw.toFloat() / img.width) / (kh.toFloat() / img.height)
                     var dh = size.height; var dw = dh * ratio
                     if (dw > size.width) { dw = size.width; dh = dw / ratio }
+                    dw *= shrink; dh *= shrink
                     drawImage(img, srcOffset = IntOffset(l, t), srcSize = IntSize(kw, kh),
                         dstOffset = IntOffset(((size.width - dw) / 2).toInt(), ((size.height - dh) / 2).toInt()),
                         dstSize = IntSize(dw.toInt(), dh.toInt()))
@@ -311,7 +313,8 @@ internal fun CropPopup(value: String, zoomOn: Boolean, zoom: Int, who: String, t
                 }
                 val cut = remember(trim, source) { trimFractions(trim) }
                 val kept = previewKept(cut, if (showZoom) 0 else showTenths, if (showZoom) showSize else 100, screen)
-                CropPreviews(img, kept, screen, 190.dp, Modifier.padding(start = 12.dp, end = 8.dp))
+                CropPreviews(img, kept, screen, 190.dp, Modifier.padding(start = 12.dp, end = 8.dp),
+                    shrink = if (showZoom && showSize < 100) showSize / 100f else 1f)
             }
             Spacer(Modifier.height(6.dp))
             val (t, text) = cropText(words, focus)

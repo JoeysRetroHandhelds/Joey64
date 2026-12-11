@@ -24,7 +24,8 @@ enum class VideoKey(val key: String, private val base: String) {
     Trim("trim_border", "on"),
     /** Crop edges › How (approved zoom mockup 2026-12-11, issue 25): "crop" ([Crop]'s amount off every edge) or "zoom" ([Zoom]). */
     CropHow("crop_how", "crop"),
-    /** Crop edges › Zoom's size, percent, 100 (off) to 150: the picture bigger, only what runs off the screen cut (display_opts.h zoomCut). */
+    /** Crop edges › Zoom's size, percent, 70 to 150, 100 off: over 100 the picture bigger, only what runs off the screen cut
+     *  (display_opts.h zoomCut); below it smaller with a border all round (fitWhole; approved zoomout mockup 2026-12-11). */
     Zoom("zoom", "100"),
     Integer("integer", "off"),
     Orientation("orientation", "landscape"),
@@ -238,10 +239,11 @@ object VideoChoices {
     val CROP_STEPS: List<Int> = (0..15).toList()
     /** Crop edges › Zoom's named sizes, percent; Exact is any of [ZOOM_STEPS]. */
     val zoom = listOf(
+        VideoChoice("85", R.string.zoom_choice_smaller, R.string.zoom_choice_smaller_detail),
         VideoChoice("100", R.string.common_off, R.string.zoom_choice_off_detail),
         VideoChoice("110", R.string.zoom_choice_little, R.string.zoom_choice_little_detail),
         VideoChoice("120", R.string.zoom_choice_more, R.string.zoom_choice_more_detail))
-    val ZOOM_STEPS: List<Int> = (100..150).toList()
+    val ZOOM_STEPS: List<Int> = (70..150).toList()
     /** Crop edges › How. */
     val cropHow = listOf(VideoChoice("crop", R.string.crop_how_crop, R.string.crop_how_crop_detail),
         VideoChoice("zoom", R.string.crop_how_zoom, R.string.crop_how_zoom_detail))

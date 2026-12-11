@@ -2576,17 +2576,20 @@
     <string name="crop_how_crop_detail">The same off every edge, keeps 4:3</string>
     <string name="crop_how_crop_help">The same amount off every edge. The picture keeps its 4:3 shape, so on a wide screen the sides go too.</string>
     <string name="crop_how_zoom">Zoom</string>
-    <string name="crop_how_zoom_detail">Bigger, only loses what runs off the screen</string>
-    <string name="crop_how_zoom_help">Makes the whole picture bigger. Only what runs off this screen is lost: on a wide screen the top and bottom, the sides stay.</string>
+    <string name="crop_how_zoom_detail">Bigger or smaller, only loses what runs off the screen</string>
+    <string name="crop_how_zoom_help">Makes the whole picture bigger or smaller. Bigger: only what runs off this screen is lost, on a wide screen the top and bottom, the sides stay. Smaller: a border all round, black or what Sides of the picture shows there. Nothing is cut.</string>
     <string name="zoom_choice_off_detail" formatted="false">100%</string>
     <string name="zoom_choice_little">A little</string>
     <string name="zoom_choice_little_detail" formatted="false">110%</string>
     <string name="zoom_choice_more">More</string>
     <string name="zoom_choice_more_detail" formatted="false">120%</string>
+    <string name="zoom_choice_smaller">Smaller</string>
+    <string name="zoom_choice_smaller_detail" formatted="false">85%</string>
+    <string name="zoom_smaller_help">The picture %1$d%% of its size, with a border all round: black, or what Sides of the picture shows there. Nothing is cut.</string>
     <string name="zoom_off_help">The picture at its own size.</string>
     <string name="zoom_n_help">The picture %1$d%% of its size. What runs off the screen is cut.</string>
-    <string name="zoom_exact_help" formatted="false">Any size from 100% to 150%, in steps of 1%, to set it by eye.</string>
-    <string name="zoom_exact_detail" formatted="false">Steps of 1%, up to 150%</string>
+    <string name="zoom_exact_help" formatted="false">Any size from 70% to 150%, in steps of 1%, to set it by eye.</string>
+    <string name="zoom_exact_detail" formatted="false">Steps of 1%, 70% to 150%</string>
     <string name="crop_choice_each_edge">Each edge</string>
     <!-- The Crop edges row while a game's own default applies: %1$s the amount ("Normal (this game's default)"). -->
     <string name="crop_choice_game_default">%1$s (this game\'s default)</string>

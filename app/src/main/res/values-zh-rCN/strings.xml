@@ -2093,17 +2093,19 @@
     <string name="crop_how_crop_detail">四边裁去相同的量，保持 4:3</string>
     <string name="crop_how_crop_help">四边裁去相同的量。画面保持 4:3 比例，所以在宽屏上两侧也会被裁掉。</string>
     <string name="crop_how_zoom">放大</string>
-    <string name="crop_how_zoom_detail">放大画面，只裁掉超出屏幕的部分</string>
-    <string name="crop_how_zoom_help">将整个画面放大。只有超出屏幕的部分会被裁掉：在宽屏上是上下两边，两侧保留。</string>
+    <string name="crop_how_zoom_detail">放大或缩小，只裁掉超出屏幕的部分</string>
+    <string name="crop_how_zoom_help">将整个画面放大或缩小。放大：只有超出屏幕的部分会被裁掉，在宽屏上是上下两边，两侧保留。缩小：四周留出边框，黑色或“画面两侧”设置的内容。不会裁掉任何部分。</string>
     <string name="zoom_choice_off_detail" formatted="false">100%</string>
     <string name="zoom_choice_little">稍微</string>
     <string name="zoom_choice_little_detail" formatted="false">110%</string>
     <string name="zoom_choice_more">更多</string>
     <string name="zoom_choice_more_detail" formatted="false">120%</string>
+    <string name="zoom_choice_smaller">缩小</string>
+    <string name="zoom_smaller_help">画面缩小到原来的 %1$d%%，四周留出边框：黑色或“画面两侧”设置的内容。不会裁掉任何部分。</string>
     <string name="zoom_off_help">画面保持原始大小。</string>
     <string name="zoom_n_help">画面放大到原来的 %1$d%%，超出屏幕的部分会被裁掉。</string>
-    <string name="zoom_exact_help" formatted="false">100% 到 150% 之间任意大小，以 1% 为步进，可边看边调。</string>
-    <string name="zoom_exact_detail" formatted="false">以 1% 为步进，最多 150%</string>
+    <string name="zoom_exact_help" formatted="false">70% 到 150% 之间任意大小，以 1% 为步进，可边看边调。</string>
+    <string name="zoom_exact_detail" formatted="false">以 1% 为步进，70% 到 150%</string>
     <string name="crop_choice_each_edge">每条边</string>
     <string name="crop_choice_game_default">%1$s（此游戏默认）</string>
     <string name="texpack_model_channel">材质包管理</string>

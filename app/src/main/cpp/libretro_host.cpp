@@ -3076,11 +3076,12 @@ JNIEXPORT void JNICALL JNI(setCrop)(JNIEnv*, jobject, jint tenths) {
 }
 
 // Crop edges › Zoom: the picture this many percent bigger, only what runs off the window cut (100 off, up to 150;
-// display_opts.h zoomCut). Over 100 it is used instead of the crop and the edges, which it keeps for when it goes back.
+// display_opts.h zoomCut), or below 100 (down to 70) smaller with a border all round (fitWhole). Away from 100 it is used
+// instead of the crop and the edges, which it keeps for when it goes back.
 JNIEXPORT void JNICALL JNI(setZoom)(JNIEnv*, jobject, jint percent) {
     auto& o = Display::opts();
     const Display::Opts::Crop c = o.cropNow();
-    o.cropWord.store(Display::Opts::cropPack(c.tenths, c.edges, std::max(100, std::min(150, (int)percent))), std::memory_order_release);
+    o.cropWord.store(Display::Opts::cropPack(c.tenths, c.edges, std::max(70, std::min(150, (int)percent))), std::memory_order_release);
 }
 
 // A game's own crop for each edge (display_opts.h edges): left, top, right, bottom in tenths of a line of 240; all 0

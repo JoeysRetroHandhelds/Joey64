@@ -183,5 +183,7 @@ class GameCropTest {
         // How left at Crop: the game's default still applies.
         assertEquals(8, GameCrop.of("CZLE", VideoSettings.resolve(mapOf(VideoKey.CropHow to "crop"), null)))
         assertEquals(150, GameCrop.zoomOf(VideoSettings.resolve(mapOf(VideoKey.Zoom to "400"), null)))
+        assertEquals(70, GameCrop.zoomOf(VideoSettings.resolve(mapOf(VideoKey.Zoom to "10"), null)))
+        assertEquals(85, GameCrop.zoomOf(VideoSettings.resolve(mapOf(VideoKey.Zoom to "85"), null)))
     }
 }

@@ -18,6 +18,10 @@ class CropPreviewTest {
         for (e in k) assertEquals(0.2f / 1.2f / 2, e, 1e-5f)
     }
 
+    @Test fun zoomSmallerCutsNothing() {
+        for (e in previewKept(FloatArray(4), 192, 85, 16f / 9f)) assertEquals(0f, e, 0f) // Crop set aside, nothing cut
+    }
+
     @Test fun zoomOffAndCrop() {
         for (e in previewKept(none, 0, 100, 16f / 9f)) assertEquals(0f, e, 0f)
         for (e in previewKept(none, 192, 100, 16f / 9f)) assertEquals(0.08f, e, 1e-5f) // 8% each edge

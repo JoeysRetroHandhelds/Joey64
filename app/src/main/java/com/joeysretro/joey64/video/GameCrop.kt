@@ -258,8 +258,8 @@ object GameCrop {
     /** Crop edges › How is Zoom. */
     fun zoomed(v: VideoSettings) = v[VideoKey.CropHow] == "zoom"
 
-    /** Zoom's size, percent (100-150). */
-    fun zoomOf(v: VideoSettings): Int = (v[VideoKey.Zoom].toIntOrNull() ?: 100).coerceIn(100, 150)
+    /** Zoom's size, percent (70-150, 100 off). */
+    fun zoomOf(v: VideoSettings): Int = (v[VideoKey.Zoom].toIntOrNull() ?: 100).coerceIn(70, 150)
 
     /** The lines [gameCode] ("CZLE" or "CZL", or a [keyOf] key) crops by default, or null when it has none or [v] sets Crop edges. */
     fun lines(gameCode: String?, v: VideoSettings): Int? =
@@ -306,7 +306,7 @@ object GameCrop {
     /** The Crop edges row's value for [gameCode] (2026-11-12): "Normal (this game's
      *  default)" while the game's default applies, Zoom's size, else the setting's own label. */
     fun label(words: Words, gameCode: String?, v: VideoSettings): String =
-        if (zoomed(v)) zoomOf(v).let { if (it <= 100) words.get(R.string.crop_choice_zoom_off) else words.get(R.string.crop_choice_zoom_pct, it) }
+        if (zoomed(v)) zoomOf(v).let { if (it == 100) words.get(R.string.crop_choice_zoom_off) else words.get(R.string.crop_choice_zoom_pct, it) }
         else edges(gameCode, v)?.let { words.get(R.string.crop_choice_game_default, words.get(EDGES_LABEL)) }
             ?: lines(gameCode, v)?.let { words.get(R.string.crop_choice_game_default, VideoChoices.label(words, VideoKey.Crop, it.toString())) }
             ?: VideoChoices.label(words, VideoKey.Crop, v[VideoKey.Crop])

@@ -50,27 +50,32 @@ struct Opts {
     // part is shown at its own shape.
     // Crop edges › Zoom (approved zoom mockup 2026-12-11, issue 25): the picture made [zoom] percent bigger (100 = off,
     // up to 150), and only what then runs off the window is cut, so on a screen wider than the picture the sides stay
-    // (cutOf with the window's size). Used instead of [crop] and [edges] while over 100.
+    // (cutOf with the window's size). Used instead of [crop] and [edges] while over 100. Below 100 (down to 70, approved
+    // zoomout mockup 2026-12-11) the whole picture is shown smaller (fitWhole), nothing cut but the game's border, the
+    // rest a border all round that Sides of the picture fills (else black); [crop] and [edges] are set aside then too.
     // All three (the lines, the edges, the zoom) live in one word (audit 0.2.9 low: read as five atomics, a frame could
     // mix the old and the new crop): bits 0-9 [crop] in tenths of a line (0-640; Exact goes in 1% steps, 2.4 lines),
-    // then left, top, right, bottom 10 bits each (0-640), then the zoom over 100 (0-50) in 6 bits. One load is a whole crop.
+    // then left, top, right, bottom 10 bits each (0-640), then the zoom less 100 (-30..50) in 7 bits, two's complement, so
+    // 0 is still 100. One load is a whole crop.
     std::atomic<uint64_t> cropWord{0};
     struct Crop {
         int tenths = 0; int edges[4] = {}; int zoom = 100;
-        bool edgesOn() const { return zoom <= 100 && (edges[0] > 0 || edges[1] > 0 || edges[2] > 0 || edges[3] > 0); }
+        bool edgesOn() const { return zoom == 100 && (edges[0] > 0 || edges[1] > 0 || edges[2] > 0 || edges[3] > 0); }
         bool zoomOn() const { return zoom > 100; }
+        bool shrinkOn() const { return zoom < 100; }
     };
     Crop cropNow() const {
         const uint64_t w = cropWord.load(std::memory_order_acquire);
         Crop c; c.tenths = (int)(w & 0x3ff);
         for (int i = 0; i < 4; ++i) c.edges[i] = (int)((w >> (10 + 10 * i)) & 0x3ff);
-        c.zoom = 100 + (int)((w >> 50) & 0x3f);
+        const int z = (int)((w >> 50) & 0x7f);
+        c.zoom = 100 + (z >= 64 ? z - 128 : z);
         return c;
     }
     static uint64_t cropPack(int tenths, const int e[4], int zoom) {
         uint64_t w = (uint64_t)(tenths & 0x3ff);
         for (int i = 0; i < 4; ++i) w |= (uint64_t)(e[i] & 0x3ff) << (10 + 10 * i);
-        w |= (uint64_t)(std::max(0, std::min(50, zoom - 100)) & 0x3f) << 50;
+        w |= (uint64_t)(std::max(-30, std::min(50, zoom - 100)) & 0x7f) << 50;
         return w;
     }
     bool shaderOn() const { for (auto& i : ids) if (i) return true; return false; }
@@ -113,6 +118,7 @@ inline bool cutOf(int w, int h, Cut& c, const int* given = nullptr, int winW = 0
     const int n = cr.tenths;
     if (cr.zoomOn()) {
         zoomCut(w, h, winW, winH, cr.zoom, c);
+    } else if (cr.shrinkOn()) { // Zoom below 100: nothing more cut, the picture is made smaller in fitWhole
     } else if (cr.edgesOn()) { // of the whole picture, so each edge loses the larger of the game's border and its amount
         const int* e = cr.edges;
         c.l = std::max(c.l, (int)std::lround(w * e[0] / 2400.0)); c.t = std::max(c.t, (int)std::lround(h * e[1] / 2400.0));
@@ -268,6 +274,11 @@ inline void fitWhole(int winW, int winH, int imgW, int imgH, int& x, int& y, int
             if (w < availW && availW - w <= availW * 3 / 100) w = availW;
             if (h < winH && winH - h <= winH * 3 / 100) h = winH;
         }
+    }
+    // Zoom below 100 (approved zoomout mockup 2026-12-11): the whole picture that much smaller, centred.
+    const Opts::Crop cr = o.cropNow();
+    if (cr.shrinkOn()) {
+        w = std::max(16, (int)std::lround(w * cr.zoom / 100.0)); h = std::max(16, (int)std::lround(h * cr.zoom / 100.0));
     }
     x = (availW - w) / 2; y = (winH - h) / 2;
     if (panel > 0) return;
