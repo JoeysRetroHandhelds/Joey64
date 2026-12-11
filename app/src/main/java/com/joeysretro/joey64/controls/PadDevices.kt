@@ -25,7 +25,8 @@ object PadDevices {
         0x2022 shl 16 or 0x3002,
         // Anbernic's retrogame_joypad (RG477M, RG DDS): the RG477M's system says internal, the RG DDS's says external
         // with the same id and bus, so it was taken for an outside pad there (no new controller card while a player is on
-        // the built-in controls, touch controls up as if no controller; settings audit 2026-12-10).
+        // the built-in controls; settings audit 2026-12-10). Both send by printed label (RG DDS bottom, labelled B: BTN_EAST),
+        // so Controllers' RG477M profile and its one-time face move fit the RG DDS too.
         0x484b shl 16 or 0x1101)
 
     /** Pads whose maker's system may call them external though they're the handheld's own ([isBuiltIn]). */
