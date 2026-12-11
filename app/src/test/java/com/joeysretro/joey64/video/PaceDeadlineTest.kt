@@ -26,4 +26,13 @@ class PaceDeadlineTest {
         val m = HashMap<Int, Int>()
         assertEquals(30333, PaceDeadline.kept(m, 0, 30333))
     }
+
+    @Test fun keyedByThePanelModeNotTheRenderRate() {
+        // RG 55G1: activeMode=30.50 Hz (61.00 Hz) once a 30 fps game's layer drops its render rate
+        assertEquals(61, PaceDeadline.keyHz(61.0f, 30.5f))
+        val m = HashMap<Int, Int>()
+        assertEquals(15393, PaceDeadline.kept(m, PaceDeadline.keyHz(61.0f, 61.0f), 15393))
+        assertEquals(15393, PaceDeadline.kept(m, PaceDeadline.keyHz(61.0f, 30.5f), 31786))
+        assertEquals(30, PaceDeadline.keyHz(0f, 30.0f))
+    }
 }

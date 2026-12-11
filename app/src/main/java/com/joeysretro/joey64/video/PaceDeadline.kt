@@ -88,7 +88,8 @@ class PaceDeadline(private val activity: Activity) {
 
     private fun publish(measured: Int, source: String) {
         if (stopped || measured <= 0) return
-        val hz = Math.round(display()?.refreshRate ?: 0f)
+        val d = display()
+        val hz = keyHz(d?.mode?.refreshRate ?: 0f, d?.refreshRate ?: 0f)
         val us = kept(lowest, hz, measured)
         NativeBridge.setPaceDeadline(us)
         if (us != lastUs || us != measured) JLog.i(TAG, "pacing: Android deadline $us us ($source" +
@@ -97,6 +98,9 @@ class PaceDeadline(private val activity: Activity) {
     }
 
     companion object {
+        /** The refresh rate the kept deadline is filed under: the panel's mode, not Display.refreshRate, which on
+         *  Android 14 is this app's render rate (a 30 fps game on a 61 Hz panel reads 30.5 Hz: a new key with no lowest). */
+        internal fun keyHz(modeHz: Float, renderHz: Float): Int = Math.round(if (modeHz > 0f) modeHz else renderHz)
         /** The deadline to use: the lowest measured so far at this refresh rate (0 = unknown, taken as measured). */
         internal fun kept(lowest: MutableMap<Int, Int>, hz: Int, measured: Int): Int {
             if (hz <= 0) return measured
