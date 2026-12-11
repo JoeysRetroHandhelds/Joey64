@@ -33,10 +33,14 @@ class GpuRulesTest {
         assertEquals("1", env(GpuRules.family(adreno, "Turnip Adreno (TM) 613", null))[ca])
         assertEquals("1", env(GpuRules.family(adreno, "Adreno (TM) 613", null))[ca])
         assertEquals("1", env(GpuRules.family(adreno, "Adreno (TM) 640", null))[ca])
-        // the Adreno 650 and up, and Mali (no gain there): off
+        // the Adreno 650 and up: off
         assertNull(env(GpuRules.family(adreno, "Adreno (TM) 650", null))[ca])
         assertNull(env(GpuRules.family(adreno, "Adreno (TM) 740", null))[ca])
-        assertNull(env(GpuRules.family(arm, "Mali-G52 MC2", null))[ca])
+        // every Mali: on (G52 RG353P / Pocket Block / Flip, G57 RG 476H, G615 RG477M, and any other Mali such as a G77)
+        assertEquals("1", env(GpuRules.family(arm, "Mali-G52 MC2", null))[ca])
+        assertEquals("1", env(GpuRules.family(arm, "Mali-G57 MC2", null))[ca])
+        assertEquals("1", env(GpuRules.family(arm, "Mali-G77 MC9", null))[ca])
+        assertEquals("1", env(GpuRules.family(arm, "Mali-G615 MC6", null))[ca])
     }
 
     @Test fun thorAndPortal740() {
@@ -179,7 +183,8 @@ class GpuRulesTest {
         assertEquals(GpuRules.Vendor.MALI, f.vendor)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f).value)
         assertEquals(mapOf("N64_EARLY_ACQUIRE" to "30", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RDP_RING_LAZY" to "0",
-            "N64_DRC_THREAD" to "1", "N64_DRC_JCACHE" to "0"), env(f))
+            "N64_DRC_THREAD" to "1", "N64_DRC_JCACHE" to "0",
+            "N64_RDP_SMART_COPY_ALIAS" to "1"), env(f))
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f).value)
         assertEquals(8, GpuRules.upscaleTop(f).value)
     }
