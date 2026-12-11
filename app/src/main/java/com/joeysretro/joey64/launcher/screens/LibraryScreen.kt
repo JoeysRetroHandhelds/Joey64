@@ -348,7 +348,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
     }
     val currentFocused by rememberUpdatedState(focusedGame)
     val search by rememberUpdatedState(onSearch)
-    // L2 / R2: a page up or down (2026-11-11); set by the grid.
+    // L2 / R2: the previous / next rail entry (letter, month, played part; 2026-12-11, was a page since 2026-11-11); set by the grid.
     val pageBy = remember { arrayOfNulls<(Int) -> Unit>(1) }
     LaunchedEffect(focusedGame != null) { onFocusGame(focusedGame != null) }
     DisposableEffect(Unit) {
@@ -507,7 +507,11 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         androidx.compose.runtime.SideEffect {
             pageBy[0] = { dir ->
                 val from = currentFocused?.let { f -> listNow.indexOfFirst { it.id == f.id } } ?: -1
-                if (from >= 0 && !move.pending) {
+                val k = if (from >= 0 && !move.pending) plan.jumpFrom(from, dir) else -1
+                if (k >= 0) {
+                    jump(k, true)
+                    if (keepPlace) flash = k to System.nanoTime()
+                } else if (from >= 0 && !move.pending && plan.entries.none { it.present }) {
                     val perPage = cols * maxOf(1, gridState.layoutInfo.visibleItemsInfo.size / cols)
                     val to = (from + dir * perPage).coerceIn(0, listNow.lastIndex)
                     if (to != from) {

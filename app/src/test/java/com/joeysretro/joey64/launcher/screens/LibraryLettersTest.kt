@@ -31,6 +31,12 @@ class LibraryLettersTest {
         assertEquals("#", p.entries[p.step(b, -1)].label)
         assertEquals(p.entries.indexOfFirst { it.label == "Z" }, p.step(p.entries.indexOfFirst { it.label == "Z" }, 1))   // the end: stays
         assertEquals(com.joeysretro.joey64.R.string.hint_letter, p.hint)
+        // L2 / R2: from Blast Corps (index 2) forward to F, back to B's first game, and from Banjo back to #.
+        assertEquals("F", p.entries[p.jumpFrom(2, 1)].label)
+        assertEquals("B", p.entries[p.jumpFrom(2, -1)].label)
+        assertEquals("#", p.entries[p.jumpFrom(1, -1)].label)
+        assertEquals(-1, p.jumpFrom(4, 1))
+        assertEquals(-1, p.jumpFrom(0, -1))
     }
 
     /** Recently played: a clock for the played part, then # to Z for the never-played rest (libletall). */
