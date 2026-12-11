@@ -2770,6 +2770,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             startSession(rom, saveName)
             // Android's compositor deadline: logged every game, used by the dev switch N64_PACE_DEADLINE=1 (video/PaceDeadline).
             paceDeadline.start()
+            voteFrameRate() // the game's own rate now that the core has said it
             fpsHandler.postDelayed(shutdownWatch, SHUTDOWN_POLL_MS)
             fpsHandler.postDelayed(saveRamWatch, SAVE_RAM_POLL_MS)
             if (android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null)
@@ -3978,6 +3979,26 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         updateSafeArea()
         NativeBridge.surfaceResized(w, h)
         if (started) NativeBridge.showAgain()
+        voteFrameRate(holder)
+    }
+
+    private var votedHolder: SurfaceHolder? = null
+    private var votedHz = 0f
+    /**
+     * Tells SurfaceFlinger the game surface's own rate (the game's refresh, else 60). Without a vote Android 14 lowers
+     * a layer that presents ~30 distinct frames a second to a 30 Hz render rate (GNL: activeMode 30.00 Hz (60.00 Hz),
+     * FrameRateOverrides none): GoldenEye 51 -> 42 fps and poll->display 65 -> 118 ms, 12-10. N64_FRAME_RATE_VOTE=0 off.
+     */
+    private fun voteFrameRate(holder: SurfaceHolder? = votedHolder) {
+        if (holder == null || Build.VERSION.SDK_INT < 30 || android.system.Os.getenv("N64_FRAME_RATE_VOTE") == "0") return
+        val game = if (started) NativeBridge.contentFps().takeIf { it in 20.0..120.0 } else null
+        val hz = (game ?: 60.0).toFloat()
+        if (holder === votedHolder && hz == votedHz) return
+        try {
+            holder.surface.setFrameRate(hz, android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+            votedHolder = holder; votedHz = hz
+            JLog.i(TAG, "frame rate vote: %.2f Hz (fixed source)".format(hz))
+        } catch (e: Exception) { JLog.e(TAG, "frame rate vote failed: $e") }
     }
     override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceUp = false; if (mine) NativeBridge.setSurface(null) }
 
