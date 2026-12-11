@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: main
-commit: cb9b573e21a52412d50405834935cb6846f7f91b 2026-12-11 15:55:15 -0600 Texture packs: read a pack linked to /proc/self/fd/<n> through that descriptor
+branch: defaults-1211
+commit: 31c9974727d7d65e1e700bd2738d717f184220ac 2026-12-11 16:59:44 -0600 Merge remote-tracking branch 'origin/main' into defaults-1211
 uncommitted: none
-built: 2026-12-11 15:52
-md5: db897dd726189f80d4444ee3cccf454a
+built: 2026-12-11 16:59
+md5: a787d35552ada46dec04bc80eb968c8d
