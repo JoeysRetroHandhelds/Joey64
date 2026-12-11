@@ -153,9 +153,9 @@ class VideoSettingsTest {
     @Test fun driverListFollowsTheGpuFamily() {
         val adreno = VideoChoices.driversFor("adreno").map { it.value }
         val mali = VideoChoices.driversFor("mali").map { it.value }
-        assertEquals(listOf("auto", "bundled", "turnip", "purple19", "turnipz", "armsx2", "system"), adreno)
+        assertEquals(listOf("auto", "bundled", "turnip", "armsx2", "system"), adreno)
         assertEquals(listOf("auto", "malisx2", "panvk", "system"), mali)
-        assertEquals(9, VideoChoices.driversFor(null).size)
+        assertEquals(7, VideoChoices.driversFor(null).size)
     }
 
     // Settings audit 2026-12-10: the Upscale hotkeys send Look Auto's filters for the new resolution, and nothing for a pick.
