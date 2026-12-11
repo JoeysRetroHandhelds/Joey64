@@ -1777,14 +1777,15 @@ void runLoop() {
     // governor keeps the GPU low (Portal: 401 MHz, 12.8 ms a frame; pinned 8.05 ms).
     const bool pinOnWaits = turboEnv && *turboEnv == '3';
     bool pinOn = false; int64_t pinCheckAt = 0; unsigned pinWaitsBefore = 0; int pinQuiet = 0;
-    // DEV N64_PIN_SHORT=1 (with mode 3; azahar-rf deep dive idea 9, power): the pin only while frames run short of
+    // N64_PIN_SHORT (with mode 3; azahar-rf deep dive idea 9, power; on by default since 2026-12-11, =0 for the pin on waits
+    // alone): the pin only while frames run short of
     // time, not on waits alone (10+ waits a second is most of play in OoT and Smash, so the clock was held nearly
     // always). On: 10+ waits AND 3+ frames a second whose run took over 85% of the frame. Held, it's let go every
     // pinHoldS seconds for a test: the first second is left out (the governor takes some hundreds of ms to bring the
     // clock down, so it would read short frames that the low clock hasn't caused yet), and 3+ long frames in the second
     // take it back and double the hold (10 s to 120 s). In fast-forward frames are always long, so there it pins on waits
     // alone, as mode 3 does, and is never let go for a test. A pin that ends after 5 quiet seconds starts over at 10 s.
-    const bool pinShort = pinOnWaits && getenv("N64_PIN_SHORT") && *getenv("N64_PIN_SHORT") == '1';
+    const bool pinShort = pinOnWaits && !(getenv("N64_PIN_SHORT") && *getenv("N64_PIN_SHORT") == '0');
     int pinLong = 0, pinHoldS = 10, pinTesting = 0; int64_t pinSince = 0;
     // DEV (N64_GPU_COUNTERS=1): Adreno GPU clock and busy % every 5 s, read through a KGSL context of our own
     GpuCounters gpuCounters;
