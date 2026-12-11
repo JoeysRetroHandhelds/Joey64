@@ -874,6 +874,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             com.joeysretro.joey64.staterequest.StateRequests.sweep(app)
             // The players' reports' fastest drivers per GPU, looked at again every 15 minutes (DataFeed) (approved drvspeed mockup 2026-11-15, screen 4)
             com.joeysretro.joey64.GpuOrder.refresh(app)
+            // Per-GPU switch changes from joey64-data (GpuSwitches), on the same 15-minute look
+            com.joeysretro.joey64.GpuSwitches.refresh(app)
         }
         if (!com.joeysretro.joey64.reports.ReportPrefs.asked(app)) _askReports.value = true
         val p = plays
