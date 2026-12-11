@@ -1,4 +1,4 @@
-Mesa 3D, the Vulkan drivers Joey64 bundles (Turnip builds: libvulkan_freedreno.so "Turnip Gen8 V38" by StevenMXZ; purple19/ "Mr Purple T19", github.com/MrPurple666/purple-turnip; turnipz/ "TurnipZ 0.4.0", github.com/AlexSanz0902/turnip-sd865-z; armsx2/ "ARMSX2 Turnip axfl3-002", github.com/bmdhacks/armsx2-turnip; PanVK: panvk/ "PanVK kbase v26.3.1", github.com/zenithblue-oss/panvk-kbase-android; malisx2's Mesa parts, malisx2.txt): https://mesa3d.org
+Mesa 3D, the Vulkan drivers Joey64 bundles (Turnip builds: libvulkan_freedreno.so "Turnip Gen8 V38" by StevenMXZ; purple19/ "Mr Purple T19", github.com/MrPurple666/purple-turnip; turnipz/ "TurnipZ 0.4.0", github.com/AlexSanz0902/turnip-sd865-z; armsx2/ "ARMSX2 Turnip 009", our build of github.com/bmdhacks/armsx2-turnip with VK_EXT_external_memory_host on KGSL added; PanVK: panvk/ "PanVK kbase v26.3.1", github.com/zenithblue-oss/panvk-kbase-android; malisx2's Mesa parts, malisx2.txt): https://mesa3d.org
 
 License and Copyright
 =====================
