@@ -77,6 +77,9 @@ object NativeBridge {
     /** A panel down the right over the paused game: per mille of the window's width it covers (0 none); showAgain shows it. */
     external fun setPanelRight(perMille: Int)
 
+    /** Android's compositor deadline in microseconds (video/PaceDeadline; 0 not known), for the dev switch N64_PACE_DEADLINE=1. */
+    external fun setPaceDeadline(us: Int)
+
     /** Settings › Video › Crop edges: lines of the N64's 240 off every edge (0 off); the next present shows it. */
     external fun setCrop(lines: Int)
     /** A game's own crop for each edge (video/GameCrop.kt EDGES): tenths of a line of 240; all 0 leaves [setCrop]'s. */

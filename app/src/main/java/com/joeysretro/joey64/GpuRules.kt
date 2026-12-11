@@ -472,6 +472,11 @@ object GpuRules {
         // (7.6 -> 7.0 h from 100%); Cruis'n 59.0 -> 60.2, 163 -> 24, 1.83 -> 1.88 W; the big cores' limit didn't fall;
         // poll->display +1.5-2.3 ms. Measured on that chip only.
         if (mali && platform?.lowercase() == "mt6768") add(Setting("N64_RDP_GPU_SPIN", "60", false, "mt6768: GPU spin 60"))
+        // Adaptive present lead on every GPU (N64_PACE_ADAPTIVE=1, 2026-12-10, reviews/adaptive-lead-results-2026-12-10.md):
+        // the compositor's deadline as the floor plus the extra lead from missed slots, held and decaying back toward it. At
+        // full speed it cut stutters 2-14x on the Flip, Pocket Block, RG353P and Adreno 610 for 0-8 ms more poll->display.
+        // The native side applies it only under 65 Hz (pacelead::adaptiveApplies) and ignores the table lead above there.
+        add(Setting("N64_PACE_ADAPTIVE", "1", false, "adaptive present lead"))
         // Single-threaded RDP command processing on Mali (README item 36): Flip +3.7% uncapped, compat 82/82
         // (flip-st). Adreno keeps the ring (Duo mixed: Banjo -6.4%, Paper Mario -5.7%).
         if (mali) add(Setting("PARALLEL_RDP_SINGLE_THREADED_COMMAND", "1", false, "Mali: single-threaded RDP commands"))

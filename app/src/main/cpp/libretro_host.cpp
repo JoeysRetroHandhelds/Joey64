@@ -3121,6 +3121,11 @@ JNIEXPORT jintArray JNICALL JNI(viTrim)(JNIEnv* env, jobject) {
     return a;
 }
 
+// Android's compositor deadline in microseconds (MainActivity's PaceDeadline; 0 not known), for N64_PACE_DEADLINE=1.
+JNIEXPORT void JNICALL JNI(setPaceDeadline)(JNIEnv*, jobject, jint us) {
+    g_vk.setPaceDeadlineUs(std::max(0, (int)us));
+}
+
 // A panel down the right over the paused game: per mille of the window's width it covers, 0 none (display_opts.h fit).
 JNIEXPORT void JNICALL JNI(setPanelRight)(JNIEnv*, jobject, jint perMille) {
     Display::opts().panelRight = std::max(0, std::min(800, (int)perMille));
