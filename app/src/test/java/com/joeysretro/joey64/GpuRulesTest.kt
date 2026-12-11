@@ -144,7 +144,7 @@ class GpuRulesTest {
 
     @Test fun gameDriverRules() {
         val f740 = GpuRules.family(adreno, "Adreno (TM) 740", null)
-        val rules = mapOf("abc123" to listOf(Triple("adreno722", GpuRules.Driver.TURNIPZ, "x"), Triple("adreno740", GpuRules.Driver.TURNIP, "draws it right")))
+        val rules = mapOf("abc123" to listOf(Triple("adreno722", GpuRules.Driver.SYSTEM, "x"), Triple("adreno740", GpuRules.Driver.TURNIP, "draws it right")))
         assertEquals(GpuRules.Driver.TURNIP, GpuRules.gameDriver("ABC123", f740, rules)?.value)
         assertEquals("draws it right", GpuRules.gameDriver("abc123", f740, rules)?.rule)
         assertEquals(null, GpuRules.gameDriver("abc123", GpuRules.family(adreno, "Adreno (TM) 830", null), rules))
@@ -166,7 +166,7 @@ class GpuRulesTest {
         // an install from before driver_first that ran the old first pick moves to the new best
         assertEquals(null, GpuRules.carryOver(GpuRules.Driver.TURNIP, null, f740))
         // one the trial or the speed check moved keeps it
-        assertEquals(GpuRules.Driver.TURNIPZ, GpuRules.carryOver(GpuRules.Driver.TURNIPZ, null, f740))
+        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.carryOver(GpuRules.Driver.SYSTEM, null, f740))
         assertEquals(GpuRules.Driver.TURNIP, GpuRules.carryOver(GpuRules.Driver.TURNIP, "armsx2", f740))
         assertEquals(null, GpuRules.carryOver(GpuRules.Driver.ARMSX2, "armsx2", f740))
         assertEquals(null, GpuRules.carryOver(GpuRules.Driver.ARMSX2, null, GpuRules.family(adreno, "Adreno (TM) 722", null)))
@@ -355,20 +355,15 @@ class GpuRulesTest {
         assertEquals(listOf(GpuRules.Driver.MALISX2, GpuRules.Driver.SYSTEM), g615.take(2))
         assertEquals(GpuRules.Driver.SYSTEM, names(GpuRules.family(adreno, "Adreno (TM) 830", null), 35).first())
         assertEquals(GpuRules.Driver.SYSTEM, names(GpuRules.family(0x13B5, "Mali-G52 MC2", null), 30).first())
-        // the 650: ARMSX2 then TurnipZ (TurnipZ draws specks at 1x, 2026-11-22), the phone's own last; no repeats
+        // the 650: our Turnip (ARMSX2's slot), Gen8, the phone's own last; no repeats (TurnipZ and Mr Purple T19 taken out 2026-12-10)
         val a650 = names(GpuRules.family(adreno, "Adreno (TM) 650", null), 33)
-        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.TURNIPZ), a650.take(2))
-        // below Android 11 TurnipZ (and Mr Purple) are left out: ARMSX2 still first
-        assertEquals(GpuRules.Driver.ARMSX2, names(GpuRules.family(adreno, "Adreno (TM) 650", null), 29).first())
-        assertEquals(GpuRules.Driver.SYSTEM, a650.last())
-        // 16 KB pages: TurnipZ and Mr Purple T19 (4 KB-aligned) are left out, the rest keep their order
+        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM), a650)
+        // below Android 11 the same: no driver in the chain needs Android 11 any more
+        assertEquals(a650, names(GpuRules.family(adreno, "Adreno (TM) 650", null), 29))
+        // 16 KB pages: the same order (no 4 KB-only driver left)
         val a650p16 = GpuRules.chain(GpuRules.family(adreno, "Adreno (TM) 650", null), 35, pageSize = 16384).value
         assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM), a650p16)
-        assertFalse(GpuRules.Driver.TURNIPZ in a650p16 || GpuRules.Driver.PURPLE19 in a650p16)
         assertEquals(a650.size, a650.distinct().size)
-        // a driver above the Android version is left out
-        assertFalse(GpuRules.Driver.PURPLE19 in names(GpuRules.family(adreno, "Adreno (TM) 650", null), 29))
-        assertTrue(GpuRules.Driver.PURPLE19 in names(GpuRules.family(adreno, "Adreno (TM) 650", null), 30))
         // a CPU without LSE atomics (ARMv8.0): no bundled driver needs them since Apex went (2026-12-05)
         val a740v80 = GpuRules.chain(GpuRules.family(adreno, "Adreno (TM) 740", null), 35, lse = false).value
         assertEquals(names(GpuRules.family(adreno, "Adreno (TM) 740", null), 35), a740v80)
@@ -395,9 +390,9 @@ class GpuRulesTest {
         assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.SYSTEM), a613.take(2))
         assertEquals(a613.size, a613.distinct().size)
         assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 613", null)).value)
-        // the rest of the 610-640 as the 613 since 2026-12-01: our Turnip, the system driver, then TurnipZ
+        // the rest of the 610-640 as the 613 since 2026-12-01: our Turnip, the system driver, then Gen8 (since 2026-12-10)
         val a618 = names(GpuRules.family(adreno, "Adreno (TM) 618", null), 33)
-        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.SYSTEM, GpuRules.Driver.TURNIPZ), a618.take(3))
+        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.SYSTEM, GpuRules.Driver.TURNIP), a618)
         assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 618", null)).value)
         // PowerVR: the phone's own driver is tried with parallel-RDP during a trial
         val other = GpuRules.family(0x1010, "PowerVR B-Series BXM-8-256", null)

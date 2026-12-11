@@ -164,8 +164,8 @@ object VideoChoices {
         VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_renderer_auto_detail),
         VideoChoice("parallel", R.string.video_choice_parallel, R.string.video_choice_parallel_detail),
         VideoChoice("gliden64", R.string.video_choice_gliden64, R.string.video_choice_gliden64_detail))
-    /** Bundled drivers taken out 2026-12-05 (GpuRules.Driver): a saved pick of one runs as Auto. */
-    val REMOVED_DRIVERS = setOf("faux123", "r2", "apex", "purple", "duo", "k11")
+    /** Bundled drivers taken out 2026-12-05 and 2026-12-10 (purple19, turnipz) (GpuRules.Driver): a saved pick of one runs as Auto. */
+    val REMOVED_DRIVERS = setOf("faux123", "r2", "apex", "purple", "duo", "k11", "purple19", "turnipz")
     /** The bundled drivers this GPU can run ([gpuFamily]), then the ones the user added (queue 5k, [UserDrivers.listed]) as "user:<key>". */
     val driver get() = driversFor(gpuFamily) + userDrivers()
     private fun userDrivers() = UserDrivers.listed.map { d -> VideoChoice(d.value, 0, labelText = { d.name }, detailText = { w -> d.line(w) }) }
@@ -173,7 +173,7 @@ object VideoChoices {
     /** This device's GPU family, "adreno" or "mali" (null: not known, every driver listed); the launcher sets it ([familyOf]). */
     @Volatile var gpuFamily: String? = null
     /** Bundled drivers for one GPU family only (2026-12-07). */
-    private val ADRENO_DRIVERS = setOf("bundled", "turnip", "purple19", "turnipz", "armsx2")
+    private val ADRENO_DRIVERS = setOf("bundled", "turnip", "armsx2")
     private val MALI_DRIVERS = setOf("malisx2", "panvk")
     /** The bundled choices shown on [family]: Auto and System everywhere, the Turnip family on Adreno, malisx2 and PanVK on Mali. */
     fun driversFor(family: String?): List<VideoChoice> = when (family) {
@@ -198,8 +198,6 @@ object VideoChoices {
         VideoChoice("bundled", R.string.video_choice_driver_bundled, R.string.video_choice_driver_adreno_only),
         // Every bundled driver by name (2026-11-15, the driver trial's list: GpuRules.Driver), for testers to pick one.
         named("turnip", "Turnip Gen8", R.string.video_choice_driver_turnip_detail),
-        named("purple19", "Mr Purple T19", R.string.video_choice_driver_purple19_detail),
-        named("turnipz", "TurnipZ", R.string.video_choice_driver_turnipz_detail),
         named("armsx2", "ARMSX2 Turnip", R.string.video_choice_driver_armsx2_detail),
         named("malisx2", "malisx2", R.string.video_choice_driver_malisx2_detail),
         named("panvk", "PanVK", R.string.video_choice_driver_panvk_detail),
