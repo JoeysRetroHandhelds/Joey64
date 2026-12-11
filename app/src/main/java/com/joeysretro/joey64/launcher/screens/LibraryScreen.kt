@@ -486,7 +486,10 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         val showSide = keepPlace && list.isNotEmpty() && overflows && plan.entries.any { it.present }
         // The lit entry: the focused game's while it's on screen (a jump to H lands on the first H game, whose row can
         // start with an F game), else the top row's.
+        // Right after a jump or a page past an entry (the flash), that entry: until focus lands, the top row's entry
+        // lit for a frame, so L2 / R2 lit the letter before or after the one jumped to (2026-12-11, Odin 3 Portal).
         val litEntry by remember(plan) { androidx.compose.runtime.derivedStateOf {
+            flash?.first?.let { return@derivedStateOf it }
             val f = focusedGame?.let { g -> listNow.indexOfFirst { it.id == g.id } }
                 ?.takeIf { i -> gridState.layoutInfo.visibleItemsInfo.any { it.index == i } }
             plan.litAt(f ?: gridState.firstVisibleItemIndex) } }
@@ -501,6 +504,10 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
             // target is near) ran beside showRow and the two fought, so H landed on another row's tile (2026-12-06:
             // "I select H, it just brings me to Earthworm Jim"; Odin 2 Portal, H lit F-Zero X). Once showRow is done the
             // letter's first game is placed, and only the landing is left.
+            // A first game already laid out (even partly on screen) is only focused, and the landing brings it in:
+            // scrolling its row to the top and the landing pulling it back made the grid bounce at every L2 near the end
+            // of the list (2026-12-11, Odin 3 Portal).
+            if (focus && gridState.layoutInfo.visibleItemsInfo.any { it.index == i }) { moveTo = listNow[i].id; move.arm(); return }
             scope.launch {
                 showRow(i)
                 if (focus) { moveTo = listNow[i].id; move.arm() }
