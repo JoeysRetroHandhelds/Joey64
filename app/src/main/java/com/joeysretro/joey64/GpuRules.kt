@@ -455,6 +455,11 @@ object GpuRules {
         // (Odin 2 Portal, Odin 3 Portal; the RG477M the same), so a faster screen keeps fast pacing as by default.
         val lead = if (platform != null && refreshHz < PACE_LEAD_MAX_HZ) PACE_LEAD_US[platform.lowercase()] else null
         if (lead != null) add(Setting("N64_PACE_BASE_US", lead.toString(), false, "$platform: ${lead / 1000} ms present lead"))
+        // Adaptive present lead on every GPU (N64_PACE_ADAPTIVE=1, 2026-12-10, reviews/adaptive-lead-results-2026-12-10.md):
+        // the compositor's deadline as the floor plus the extra lead from missed slots, held and decaying back toward it. At
+        // full speed it cut stutters 2-14x on the Flip, Pocket Block, RG353P and Adreno 610 for 0-8 ms more poll->display.
+        // The native side applies it only under 65 Hz (pacelead::adaptiveApplies) and ignores the table lead above there.
+        add(Setting("N64_PACE_ADAPTIVE", "1", false, "adaptive present lead"))
         // Single-threaded RDP command processing on Mali (README item 36): Flip +3.7% uncapped, compat 82/82
         // (flip-st). Adreno keeps the ring (Duo mixed: Banjo -6.4%, Paper Mario -5.7%).
         if (mali) add(Setting("PARALLEL_RDP_SINGLE_THREADED_COMMAND", "1", false, "Mali: single-threaded RDP commands"))
