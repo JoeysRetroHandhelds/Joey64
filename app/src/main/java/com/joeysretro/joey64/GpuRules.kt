@@ -544,9 +544,14 @@ object GpuRules {
         // and the recompiler's code check go through RDRAM's second mapping when their range misses every byte the RDP
         // drew, instead of waiting for the GPU. Copy alias off -> on, 1x, our Turnip, 3 rounds: RG 55G1 (613) uncapped OoT
         // 84.6 -> 92.0 fps, Cruis'n USA 71.1 -> 84.3, Pokemon Snap level; Duo Lite (610) capped OoT 35.3 -> 42.4, Cruis'n USA
-        // 32.5 -> 38.2, Snap level; short list 23/23 on both. No gain on Mali (Flip, RG353P, Pocket Block, RG 476H), so
-        // Adreno 610-640 only. It changes where the CPU reads and writes, not the GPU's work, so the system driver gets it too.
-        if (adreno && f.model in 600..649) add(Setting("N64_RDP_SMART_COPY_ALIAS", "1", false, "Adreno 610-640: smart sync copy alias"))
+        // 32.5 -> 38.2, Snap level; short list 23/23 on both. It changes where the CPU reads and writes, not the GPU's work,
+        // so the system driver gets it too. Mali too (2026-12-10): uncapped 1x, New Tetris +38% (RG353P) / +70% (Pocket
+        // Block), Cruis'n USA +24% on both, RG 476H Cruis'n +23% / New Tetris +7%, the rest level, pictures the same;
+        // capped 1x, 3 rotated rounds: Pocket Block New Tetris 34 -> 60.5 fps, Cruis'n 138-178 -> 79-110 stutters a minute;
+        // Flip (G52) New Tetris 47-49 -> 60 fps (564-608 -> 7-8 stutters a minute), Cruis'n 132-156 -> 12-16; PD, Snap,
+        // Banjo, OoT flat. Not the Adreno 650 and up yet: the Duo (722) at 4x paced worse capped (New Tetris poll->display
+        // 46 -> 96 ms).
+        if (mali || (adreno && f.model in 600..649)) add(Setting("N64_RDP_SMART_COPY_ALIAS", "1", false, if (mali) "Mali: smart sync copy alias" else "Adreno 610-640: smart sync copy alias"))
         // parallel-RDP synchronous on Adreno: async there gives black screens (Yoshi's Story, Resident Evil 2, Cruis'n
         // USA) or halts (New Tetris), and sync costs ~1-2 ms a frame. On Mali sync can cost a third of the frame
         // rate, so async plus kSyncRdpGames.
