@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: c4ced352b1b5b70f2bebea311c4a261a1c3e64bb 2026-12-10 12:56:57 -0600 parallel-RDP VI: weave blend reads the pre-downscale image
+commit: cb9b573e21a52412d50405834935cb6846f7f91b 2026-12-11 15:55:15 -0600 Texture packs: read a pack linked to /proc/self/fd/<n> through that descriptor
 uncommitted: none
-built: 2026-12-10 12:57
-md5: b488f3853c36fe79076843c5dea31e85
+built: 2026-12-11 15:52
+md5: db897dd726189f80d4444ee3cccf454a
