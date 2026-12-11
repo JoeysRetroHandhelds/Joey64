@@ -18,7 +18,7 @@ class GameCropTest {
 
     @Test fun beetleAdventureRacingGetsExact14() {
         for (code in listOf("NNSE", "NNSP")) assertEquals(code, 14, GameCrop.of(code, unset))
-        assertEquals("Exact, 14 lines (this game's default)", GameCrop.label(com.joeysretro.joey64.TestWords, "NNSE", unset))
+        assertEquals("Crop · 6% (this game's default)", GameCrop.label(com.joeysretro.joey64.TestWords, "NNSE", unset))
     }
 
     @Test fun theCropSheetsSizes() {
@@ -162,5 +162,26 @@ class GameCropTest {
         assertNull(GameCrop.edges("NWRE", off))
         assertEquals(0, GameCrop.of("NWRE", off))
         assertNull("a game with none", GameCrop.edges("NKTE", unset))
+    }
+
+    @Test fun exactIsAShareOfThePicture() {
+        assertEquals(80, GameCrop.tenthsOf("8")) // lines, the named amounts and the game defaults
+        assertEquals(192, GameCrop.tenthsOf("8%")) // 1% of 240 is 2.4 lines
+        assertEquals(360, GameCrop.tenthsOf("15%"))
+        assertEquals(0, GameCrop.tenthsOf("junk"))
+        assertEquals(3, GameCrop.percentOf("8")); assertEquals(2, GameCrop.percentOf("4")); assertEquals(7, GameCrop.percentOf("16"))
+        assertEquals(19, GameCrop.of(null, VideoSettings.resolve(mapOf(VideoKey.Crop to "8%"), null)))
+        assertEquals("Crop · 8%", GameCrop.label(com.joeysretro.joey64.TestWords, null, VideoSettings.resolve(mapOf(VideoKey.Crop to "8%"), null)))
+    }
+
+    @Test fun zoomWinsOverTheGameDefault() {
+        val zoom = VideoSettings.resolve(emptyMap(), mapOf(VideoKey.CropHow to "zoom", VideoKey.Zoom to "118"))
+        assertNull(GameCrop.lines("CZLE", zoom)); assertNull(GameCrop.edges("NWRE", zoom))
+        assertEquals(118, GameCrop.zoomOf(zoom))
+        assertEquals("Zoom · 118%", GameCrop.label(com.joeysretro.joey64.TestWords, "CZLE", zoom))
+        assertEquals("Zoom · Off", GameCrop.label(com.joeysretro.joey64.TestWords, "CZLE", VideoSettings.resolve(mapOf(VideoKey.CropHow to "zoom"), null)))
+        // How left at Crop: the game's default still applies.
+        assertEquals(8, GameCrop.of("CZLE", VideoSettings.resolve(mapOf(VideoKey.CropHow to "crop"), null)))
+        assertEquals(150, GameCrop.zoomOf(VideoSettings.resolve(mapOf(VideoKey.Zoom to "400"), null)))
     }
 }

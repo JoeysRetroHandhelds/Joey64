@@ -637,8 +637,8 @@
     <string name="crop_trim_help">Cuts off the black border some games leave around their own picture (Banjo-Kazooie), so the picture fills the screen. None of the game\'s picture is lost.</string>
     <string name="crop_trim_detail">The black some games leave round their picture</string>
     <string name="crop_exact">Exact</string>
-    <string name="crop_exact_help">Any amount from 0 to 32 lines of 240, in steps of 2, for a game that needs something in between.</string>
-    <string name="crop_exact_detail">Steps of 2 lines, up to 32</string>
+    <string name="crop_exact_help" formatted="false">Any amount from 0 to 15% of the picture, in steps of 1%, for a game that needs something in between.</string>
+    <string name="crop_exact_detail" formatted="false">Steps of 1%, up to 15%</string>
     <string name="crop_off_help">The whole picture, as the game draws it.</string>
     <string name="crop_4_help">4 lines of 240 off each edge, for a thin border.</string>
     <string name="crop_8_help">8 lines of 240 off each edge, the black border most games draw. A HUD at the very edge can lose a few pixels.</string>
@@ -2556,15 +2556,37 @@
     <!-- Crop edges' choices (VideoChoices.crop, GameCrop). -->
     <string name="crop_choice_off_detail">The whole picture, border and all</string>
     <string name="crop_choice_thin">Thin</string>
-    <string name="crop_choice_thin_detail">4 lines of 240 off each edge</string>
+    <string name="crop_choice_thin_detail" formatted="false">2%</string>
     <string name="crop_choice_normal">Normal</string>
-    <string name="crop_choice_normal_detail">8 lines: most games\' black border</string>
+    <string name="crop_choice_normal_detail" formatted="false">3%: most games\' black border</string>
     <string name="crop_choice_wide">Wide</string>
-    <string name="crop_choice_wide_detail">12 lines</string>
+    <string name="crop_choice_wide_detail" formatted="false">5%</string>
     <string name="crop_choice_widest">Widest</string>
-    <string name="crop_choice_widest_detail">16 lines</string>
+    <string name="crop_choice_widest_detail" formatted="false">7%</string>
     <!-- %1$s an even number of lines that has no name ("Exact, 10 lines"). -->
     <string name="crop_choice_exact_lines">Exact, %1$s lines</string>
+    <string name="crop_pct">%1$d%%</string>
+    <string name="crop_pct_help">%1$d%% of the picture off each edge. A HUD at the very edge can lose a few pixels.</string>
+    <string name="crop_choice_crop_pct">Crop · %1$d%%</string>
+    <string name="crop_choice_zoom_pct">Zoom · %1$d%%</string>
+    <string name="crop_choice_zoom_off">Zoom · Off</string>
+    <string name="crop_how">How</string>
+    <string name="crop_how_much">How much</string>
+    <string name="crop_how_crop">Crop</string>
+    <string name="crop_how_crop_detail">The same off every edge, keeps 4:3</string>
+    <string name="crop_how_crop_help">The same amount off every edge. The picture keeps its 4:3 shape, so on a wide screen the sides go too.</string>
+    <string name="crop_how_zoom">Zoom</string>
+    <string name="crop_how_zoom_detail">Bigger, only loses what runs off the screen</string>
+    <string name="crop_how_zoom_help">Makes the whole picture bigger. Only what runs off this screen is lost: on a wide screen the top and bottom, the sides stay.</string>
+    <string name="zoom_choice_off_detail" formatted="false">100%</string>
+    <string name="zoom_choice_little">A little</string>
+    <string name="zoom_choice_little_detail" formatted="false">110%</string>
+    <string name="zoom_choice_more">More</string>
+    <string name="zoom_choice_more_detail" formatted="false">120%</string>
+    <string name="zoom_off_help">The picture at its own size.</string>
+    <string name="zoom_n_help">The picture %1$d%% of its size. What runs off the screen is cut.</string>
+    <string name="zoom_exact_help" formatted="false">Any size from 100% to 150%, in steps of 1%, to set it by eye.</string>
+    <string name="zoom_exact_detail" formatted="false">Steps of 1%, up to 150%</string>
     <string name="crop_choice_each_edge">Each edge</string>
     <!-- The Crop edges row while a game's own default applies: %1$s the amount ("Normal (this game's default)"). -->
     <string name="crop_choice_game_default">%1$s (this game\'s default)</string>

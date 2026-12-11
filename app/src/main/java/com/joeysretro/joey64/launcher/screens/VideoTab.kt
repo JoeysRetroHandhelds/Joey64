@@ -258,7 +258,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         else texGamePanel(words, context, tex, v[VideoKey.TexPack], target) { set(VideoKey.TexPack, it) }
 
     val rowKeys: Map<String, List<VideoKey>> = mapOf(
-        "res" to listOf(VideoKey.Resolution), "asp" to listOf(VideoKey.Aspect), "crop" to listOf(VideoKey.Crop, VideoKey.Trim), "int" to listOf(VideoKey.Integer),
+        "res" to listOf(VideoKey.Resolution), "asp" to listOf(VideoKey.Aspect), "crop" to listOf(VideoKey.Crop, VideoKey.Trim, VideoKey.CropHow, VideoKey.Zoom), "int" to listOf(VideoKey.Integer),
         "ori" to listOf(VideoKey.Orientation, VideoKey.OrientationUse), "cut" to listOf(VideoKey.Cutout), "col" to COLOUR_ROW_KEYS,
         "sh" to SHADER_KEYS, "sd" to SIDES_KEYS, "ov" to OVERLAY_KEYS,
         "ws" to listOf(VideoKey.Widescreen), "fps" to listOf(VideoKey.Fps),
@@ -403,7 +403,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             row("res", stringResource(R.string.video_row_resolution), VideoKey.Resolution)
             row("asp", stringResource(R.string.video_row_aspect), VideoKey.Aspect)
             JoeyRow(stringResource(R.string.video_row_crop), Modifier.initialFocus(startRow == "crop"), value = com.joeysretro.joey64.video.GameCrop.label(words, gameCode, v), sideways = true,
-                dot = dot(VideoKey.Crop, VideoKey.Trim), onFocused = { if (it) focused = "crop" }) {
+                dot = dot(VideoKey.Crop, VideoKey.Trim, VideoKey.CropHow, VideoKey.Zoom), onFocused = { if (it) focused = "crop" }) {
                 if (onPicturePanel != null) onPicturePanel("crop") else popup = VPopup.Crop
             }
             for ((id, k) in listOf("ws" to ExtraKind.Widescreen, "fps" to ExtraKind.Fps)) {
@@ -529,8 +529,11 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             onUse = if (p.key == VideoKey.Orientation && target == null) { { u -> set(VideoKey.OrientationUse, u); popup = p.back } } else null,
             note = if (p.key == VideoKey.Orientation && target != null) orientGameNote(words, VideoSettings.resolve(all, null)) else null,
             onDismiss = { popup = p.back; drvLand = null }) { pick(p.key, it) { popup = p.back; drvLand = null } } }
-        VPopup.Crop -> CropPopup(com.joeysretro.joey64.video.GameCrop.of(gameCode, v), target ?: stringResource(R.string.video_global),
-            trim = v.on(VideoKey.Trim), onTrim = { set(VideoKey.Trim, if (it) "on" else "off") }, onDismiss = { popup = null }) { set(VideoKey.Crop, it.toString()) }
+        VPopup.Crop -> CropPopup(com.joeysretro.joey64.video.GameCrop.value(gameCode, v), com.joeysretro.joey64.video.GameCrop.zoomed(v),
+            com.joeysretro.joey64.video.GameCrop.zoomOf(v), target ?: stringResource(R.string.video_global),
+            trim = v.on(VideoKey.Trim), onTrim = { set(VideoKey.Trim, if (it) "on" else "off") },
+            onHow = { set(VideoKey.CropHow, if (it) "zoom" else "crop") }, onZoom = { set(VideoKey.Zoom, it.toString()) },
+            onDismiss = { popup = null }) { set(VideoKey.Crop, it) }
         VPopup.Colour -> ColourPopup(context, v, onDismiss = { popup = null }, onSet = { k, n -> set(k, n) },
             onReset = { set(COLOUR_ROW_KEYS.associateWith { it.default }) })
         is VPopup.Picture -> PicturePopups(p.page, picCtx) { next -> popup = next?.let { VPopup.Picture(it) } }

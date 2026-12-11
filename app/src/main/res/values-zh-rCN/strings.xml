@@ -532,8 +532,8 @@
     <string name="crop_trim_help">自动裁去部分游戏在画面周围留下的黑边（如《班卓熊大冒险》），让画面铺满屏幕，且不会损失任何游戏内容。</string>
     <string name="crop_trim_detail">去除部分游戏画面周围留下的黑边</string>
     <string name="crop_exact">精确数值</string>
-    <string name="crop_exact_help">在 240 行中按 2 行步进自定义 0 到 32 行裁切量，适合需要精细微调的游戏。</string>
-    <string name="crop_exact_detail">每次步进 2 行，最高 32 行</string>
+    <string name="crop_exact_help" formatted="false">画面的 0% 到 15% 之间任意数值，以 1% 为步进，适合需要中间值的游戏。</string>
+    <string name="crop_exact_detail" formatted="false">以 1% 为步进，最多 15%</string>
     <string name="crop_off_help">显示游戏输出的完整画面。</string>
     <string name="crop_4_help">从四边各裁去 4 行（共 240 行），适合细黑边。</string>
     <string name="crop_8_help">从四边各裁去 8 行，对应多数游戏的黑边宽度；紧贴边缘的 HUD 可能会裁掉几像素。</string>
@@ -2074,14 +2074,36 @@
     <string name="video_choice_extras_auto">游戏支持时自动开启</string>
     <string name="crop_choice_off_detail">保留完整画面与黑边</string>
     <string name="crop_choice_thin">轻度</string>
-    <string name="crop_choice_thin_detail">每边从 240 行中裁剪 4 行</string>
+    <string name="crop_choice_thin_detail" formatted="false">2%</string>
     <string name="crop_choice_normal">正常</string>
-    <string name="crop_choice_normal_detail">8 行：绝大多数游戏的黑边宽度</string>
+    <string name="crop_choice_normal_detail" formatted="false">3%：多数游戏的黑边</string>
     <string name="crop_choice_wide">较宽</string>
-    <string name="crop_choice_wide_detail">12 行</string>
+    <string name="crop_choice_wide_detail" formatted="false">5%</string>
     <string name="crop_choice_widest">最宽</string>
-    <string name="crop_choice_widest_detail">16 行</string>
+    <string name="crop_choice_widest_detail" formatted="false">7%</string>
     <string name="crop_choice_exact_lines">精确，%1$s 行</string>
+    <string name="crop_pct">%1$d%%</string>
+    <string name="crop_pct_help">从四边各裁去画面的 %1$d%%；紧贴边缘的 HUD 可能会裁掉几像素。</string>
+    <string name="crop_choice_crop_pct">裁剪 · %1$d%%</string>
+    <string name="crop_choice_zoom_pct">放大 · %1$d%%</string>
+    <string name="crop_choice_zoom_off">放大 · 关</string>
+    <string name="crop_how">方式</string>
+    <string name="crop_how_much">程度</string>
+    <string name="crop_how_crop">裁剪</string>
+    <string name="crop_how_crop_detail">四边裁去相同的量，保持 4:3</string>
+    <string name="crop_how_crop_help">四边裁去相同的量。画面保持 4:3 比例，所以在宽屏上两侧也会被裁掉。</string>
+    <string name="crop_how_zoom">放大</string>
+    <string name="crop_how_zoom_detail">放大画面，只裁掉超出屏幕的部分</string>
+    <string name="crop_how_zoom_help">将整个画面放大。只有超出屏幕的部分会被裁掉：在宽屏上是上下两边，两侧保留。</string>
+    <string name="zoom_choice_off_detail" formatted="false">100%</string>
+    <string name="zoom_choice_little">稍微</string>
+    <string name="zoom_choice_little_detail" formatted="false">110%</string>
+    <string name="zoom_choice_more">更多</string>
+    <string name="zoom_choice_more_detail" formatted="false">120%</string>
+    <string name="zoom_off_help">画面保持原始大小。</string>
+    <string name="zoom_n_help">画面放大到原来的 %1$d%%，超出屏幕的部分会被裁掉。</string>
+    <string name="zoom_exact_help" formatted="false">100% 到 150% 之间任意大小，以 1% 为步进，可边看边调。</string>
+    <string name="zoom_exact_detail" formatted="false">以 1% 为步进，最多 150%</string>
     <string name="crop_choice_each_edge">每条边</string>
     <string name="crop_choice_game_default">%1$s（此游戏默认）</string>
     <string name="texpack_model_channel">材质包管理</string>

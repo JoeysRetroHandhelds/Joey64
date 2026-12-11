@@ -1125,7 +1125,10 @@ void VkContext::present(bool newImage) {
         // see the cropped one. Paused, showAgain draws it again with a new amount at once.
         // The game's own border goes the same way (Display::cutOf).
         Display::Cut cut0;
-        bool crop = Display::cutOf((int)imageW_, (int)imageH_, cut0) && image_.image_view &&
+        // Zoom cuts what runs off the window: the whole window's shape (N64_SWAP_SCALE's smaller swapchain has the same).
+        const bool fullBigger = fullExtent_.width > dstExtent.width && fullExtent_.width && fullExtent_.height;
+        const int zoomW = fullBigger ? (int)fullExtent_.width : (int)dstExtent.width, zoomH = fullBigger ? (int)fullExtent_.height : (int)dstExtent.height;
+        bool crop = Display::cutOf((int)imageW_, (int)imageH_, cut0, nullptr, zoomW, zoomH) && image_.image_view &&
                     ensureCropImage(imageW_ - cut0.l - cut0.r, imageH_ - cut0.t - cut0.b, image_.create_info.format);
         uint32_t cropW = crop ? imageW_ - cut0.l - cut0.r : imageW_, cropH = crop ? imageH_ - cut0.t - cut0.b : imageH_;
         double shape = crop ? Display::cutShape((int)imageW_, (int)imageH_, cut0) : 1.0;

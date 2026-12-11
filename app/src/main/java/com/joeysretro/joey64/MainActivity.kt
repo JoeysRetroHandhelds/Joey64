@@ -2654,6 +2654,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         askMicForVoice(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom)
         com.joeysretro.joey64.video.GameCrop.edges(gameCode, video)?.let { JLog.i(TAG, "crop edges: this game's default, each edge ${it.joinToString(" ")} tenths of a line"); applyVideoDisplay() }
             ?: com.joeysretro.joey64.video.GameCrop.lines(gameCode, video)?.let { JLog.i(TAG, "crop edges: this game's default, $it lines"); applyVideoDisplay() }
+        if (com.joeysretro.joey64.video.GameCrop.zoomed(video)) JLog.i(TAG, "crop edges: zoom ${com.joeysretro.joey64.video.GameCrop.zoomOf(video)}%")
         // Hardcore plays run at Normal speed whatever Overclock says (approved mockup hardcore-overclock A and A,
         // 2026-11-17): its own pop-up, after the cheats one.
         val hc = com.joeysretro.joey64.achievements.RaHardcore.on()
