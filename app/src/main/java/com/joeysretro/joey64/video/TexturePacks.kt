@@ -222,16 +222,33 @@ object TexPacks {
      * "clears" a cache it can't load by writing a new empty one over it. Throws when [f] can't be opened at all.
      */
     fun htsLoadable(f: File): Boolean = RandomAccessFile(f, "r").use { r ->
-        val len = r.length()
-        if (len < 20) return@use false
-        val head = ByteArray(16); r.readFully(head)
+        htsLoadable(r.length()) { pos, dst -> r.seek(pos); r.readFully(dst) }
+    }
+
+    /**
+     * [htsLoadable] for an open descriptor, read with pread (its offset untouched): the core reads a pack opened through
+     * Android's storage access by its descriptor, since reopening it by path is refused on some devices (AYANEO Pocket
+     * S2, Android 14: EACCES through /proc/self/fd).
+     */
+    fun htsLoadable(fd: java.io.FileDescriptor): Boolean =
+        htsLoadable(android.system.Os.fstat(fd).st_size) { pos, dst ->
+            var done = 0
+            while (done < dst.size) {
+                val n = android.system.Os.pread(fd, dst, done, dst.size - done, pos + done)
+                if (n <= 0) throw java.io.EOFException()
+                done += n
+            }
+        }
+
+    private inline fun htsLoadable(len: Long, read: (Long, ByteArray) -> Unit): Boolean {
+        if (len < 20) return false
+        val head = ByteArray(16); read(0, head)
         val b = java.nio.ByteBuffer.wrap(head).order(java.nio.ByteOrder.LITTLE_ENDIAN)
         val version = b.getInt(0)
         val (config, pos, first) = if (version == FORMAT_VERSION) Triple(b.getInt(4), b.getLong(8), 16L) else Triple(version, b.getLong(4), 12L)
-        if (config == FAKE_CONFIG || pos <= first || pos > len - 4) return@use false
-        r.seek(pos)
-        val n = ByteArray(4); r.readFully(n)
-        java.nio.ByteBuffer.wrap(n).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(0) > 0
+        if (config == FAKE_CONFIG || pos <= first || pos > len - 4) return false
+        val n = ByteArray(4); read(pos, n)
+        return java.nio.ByteBuffer.wrap(n).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(0) > 0
     }
 
     /** [htsLoadable] for a file that may be missing or unreadable (false then). */
@@ -665,7 +682,7 @@ class TexPackStore(private val context: Context) {
      * Gets [p] ready for the core, named after [romName] (the game's header name exactly: the core looks for
      * `<romName>_HIRESTEXTURES.hts` or `<romName>/` where case counts, while packs are matched without it). A .hts is
      * opened through its folder's grant and linked as `run/<romName>_HIRESTEXTURES.hts` (the descriptor stays open for
-     * the process), then read back through the link as the core will read it, and checked to load whole (else GLideN64
+     * the process; the core reads the descriptor it points to), checked through the descriptor to load whole (else GLideN64
      * would write an empty cache over it); a PNG pack runs from its conversion folder.
      */
     fun prepare(p: TexPack, romName: String): Prep {
@@ -697,7 +714,7 @@ class TexPackStore(private val context: Context) {
         return linked(pfd, p, romName, p.file)
     }
 
-    /** [pfd] (held for the process) linked as `run/<romName>_HIRESTEXTURES.hts` and checked to load whole through the link. */
+    /** [pfd] (held for the process) linked as `run/<romName>_HIRESTEXTURES.hts` and checked to load whole through it. */
     private fun linked(pfd: android.os.ParcelFileDescriptor, p: TexPack, romName: String, shownFile: String): Prep {
         val run = File(dir, "run")
         run.deleteRecursively(); run.mkdirs()
@@ -705,8 +722,8 @@ class TexPackStore(private val context: Context) {
         val link = File(run, romName + TexPacks.SUFFIX)
         val why = try {
             android.system.Os.symlink("/proc/self/fd/${pfd.fd}", link.path)
-            if (TexPacks.htsLoadable(link)) null else { JLog.w(TAG, "texture packs: $shownFile isn't a pack the core loads whole"); Why.NotAPack }
-        } catch (e: Exception) { JLog.w(TAG, "texture packs: can't read $shownFile through its link: $e"); Why.Unreachable }
+            if (TexPacks.htsLoadable(pfd.fileDescriptor)) null else { JLog.w(TAG, "texture packs: $shownFile isn't a pack the core loads whole"); Why.NotAPack }
+        } catch (e: Exception) { JLog.w(TAG, "texture packs: can't read $shownFile: $e"); Why.Unreachable }
         if (why == null) return Ready(run, p)
         release()
         run.deleteRecursively()
