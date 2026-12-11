@@ -429,6 +429,9 @@ object GpuRules {
     val PACE_LEAD_US = mapOf("ums512" to 18000, "rk356x" to 18000, "kona" to 17000)
     /** Below this rate a screen counts as 60 Hz for [PACE_LEAD_US]: panels sold as 60 Hz report up to about 61 Hz
      *  (the RG 55G1 61), and the next class up is 90 Hz. */
+    /** Bifrost Malis (G31, G51, G52, G71, G72, G76), where the z skip gained or was flat; Valhall and later lost. */
+    val BIFROST_MALI = setOf(31, 51, 52, 71, 72, 76)
+
     const val PACE_LEAD_MAX_HZ = 65f
 
     /** [refreshHz]: the screen's fastest rate at its size, as reported (VideoKey.refreshRate from ScreenRefresh). */
@@ -498,6 +501,27 @@ object GpuRules {
         // RG477M Banjo +19%, Conker +18%, DK64 +11%, SM64 +11% (Smash -3%); Flip Conker +17%, Banjo +6%; RG353P Banjo
         // +25%, capped SM64 52.8 -> 54.9 fps with 72 -> 0 frames over 33 ms; RG 55G1 never slower.
         add(Setting("N64_RSP_BJIT", "1", false, "RSP JIT"))
+        // arMLEt, the native RSP graphics path with its RDP lists streamed as each task runs (core armoot-1210, 2026-12-11,
+        // reviews/armlet-oot-slowdown-2026-12-10.md), on every GPU; tasks it doesn't run natively still go to the JIT. Uncapped
+        // 1x against the JIT, 3 rounds: RG477M OoT +10%; RG353P OoT +3.9%, Snap +4.1%, Perfect Dark +31%; Pocket Block OoT
+        // +2.4%, Perfect Dark +80%; Duo Banjo +22%, Snap +10%, OoT +3.4%; RP5 and Odin 2 Portal -5..+9% (Conker -5% on the
+        // Portal is the CPU governor's clock). Pictures equal to the JIT; capped compat 23/23 on the RP5, Portal and RG477M.
+        add(Setting("N64_RSP_NATIVE", "1", false, "arMLEt native RSP graphics"))
+        // Depth-blend box (core N64_DBOX=1, 2026-12-11): the depth-blend dispatch covers the pass's primitive box only.
+        // Pictures 168/168 the same; Mario Tennis +6.5-7% at 2x on the RP5 and Odin 2 Portal, +1-3% on the 610/613, Malis flat.
+        add(Setting("N64_DBOX", "1", false, "depth-blend box"))
+        // Z skip (core PARALLEL_RDP_ZSKIP=1, 2026-12-11): the rasterizer leaves z out of states with neither Z compare nor Z
+        // update. Adreno and Bifrost Malis (G31-G76) only: Duo F-Zero X +18.5%, Yoshi +8.3%; RG 55G1 Yoshi +8.4%; Flip Perfect
+        // Dark +11.9%; the rest within 2%. Valhall and later lost (RG 476H G57 Yoshi -5.8%), and an untested Mali family
+        // stays off.
+        if (adreno || (mali && f.model in BIFROST_MALI)) add(Setting("PARALLEL_RDP_ZSKIP", "1", false, "z skip (Adreno, Bifrost Mali)"))
+        // Screens a little off 60 Hz (2026-12-11, as RetroArch does): timed pacing follows a panel up to 2% off the game's
+        // rate (N64_PACE60_NEAR=2, was 1%) and the sound follows it (N64_AUDIO_DRIFT=0.02), so the game runs that much fast
+        // with its pitch. RG 55G1 (61.00 Hz, its only mode) with the adaptive lead: Banjo 86.7 -> 2.5 stutters a minute,
+        // GoldenEye 58.8 -> 3.1, at 60.9 fps and ~26 cents high (reviews/rg55g1-near2-2026-12-10.md). By the screen's rate,
+        // not the device: a panel within 1% was already timed.
+        add(Setting("N64_PACE60_NEAR", "2", false, "pacing follows a screen up to 2% off 60 Hz"))
+        add(Setting("N64_AUDIO_DRIFT", "0.02", false, "sound follows the screen up to 2%"))
         // Lazy waking of parallel-RDP's command worker (core, on unless 0) stays on for Adreno only (2026-11-07):
         // Portal +4.4%, Duo +3.0%, compat 82/82 on both. Other GPUs were not measured with it.
         if (!adreno) add(Setting("N64_RDP_RING_LAZY", "0", false, "not Adreno: lazy RDP worker off"))
