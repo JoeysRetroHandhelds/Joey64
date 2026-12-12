@@ -852,7 +852,6 @@
     <string name="video_global_is_trim">Global is %1$s, trim %2$s.</string>
     <string name="video_y_puts_back">Y puts it back to global.</string>
     <!-- %1$s the row's help before it. -->
-    <string name="video_res_runs_2x">%1$s On this device it runs at 2x.</string>
     <!-- %1$s the row's help before it, %2$s the RetroArch preset's name. -->
     <string name="video_res_slang_native">%1$s With %2$s on, the game draws at Native (1x): the shader asks for the game\'s own size.</string>
     <string name="video_already_added">Already added</string>
@@ -2608,8 +2607,7 @@
 
     <!-- Resolution's note when this device is slow at higher resolutions, and Run-ahead's (video/ResNote.kt). -->
     <string name="resnote_gpu">On this device 2x and higher can run below full speed in heavier games.</string>
-    <string name="resnote_ram">This device has 2 GB of memory: 4x and 8x don\'t fit, and 2x runs below full speed in most games.</string>
-    <string name="resnote_needs_ram">Needs more than 2 GB of memory</string>
+    <string name="resnote_ram">This device has 2 GB of memory: 4x and 8x can run out of memory and close the game, and 2x runs below full speed in most games.</string>
     <string name="resnote_gpu4x">On this device 4x and higher can run below full speed in heavier games. 2x with the Sharp look is almost as crisp.</string>
     <string name="resnote_gpu8x">On this device 8x runs below full speed in most games. 4x holds full speed.</string>
     <string name="resnote_gpu8x_heavier">On this device 8x can run below full speed in heavier games.</string>

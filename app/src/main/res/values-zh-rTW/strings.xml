@@ -697,7 +697,6 @@
     <string name="video_global_is">全域設定為「%1$s」。</string>
     <string name="video_global_is_trim">全域設定為「%1$s」，邊緣裁切為「%2$s」。</string>
     <string name="video_y_puts_back">按 Y 還原全域設定。</string>
-    <string name="video_res_runs_2x">%1$s 在此裝置上將以 2x 解析度執行。</string>
     <string name="video_res_slang_native">%1$s 開啟 %2$s 時，遊戲將以原生（1x）解析度渲染：該著色器要求使用遊戲原始大小。</string>
     <string name="video_already_added">已新增</string>
     <string name="video_added_by_you">由你新增</string>
@@ -2109,8 +2108,7 @@
     <string name="slang_model_cant_build">其中某個著色器使用了 librashader 無法在此裝置上編譯的特性。</string>
     <string name="slang_model_couldnt_load">librashader 無法載入該預設集。</string>
     <string name="resnote_gpu">在此裝置上，較吃效能的遊戲採用 2 倍或更高解析度時，可能無法全速執行。</string>
-    <string name="resnote_ram">本裝置記憶體為 2 GB：無法使用 4x 與 8x，且 2x 在多數遊戲中無法全速執行。</string>
-    <string name="resnote_needs_ram">需要超過 2 GB 記憶體</string>
+    <string name="resnote_ram">本裝置記憶體為 2 GB：4x 與 8x 可能因記憶體不足而關閉遊戲，且 2x 在多數遊戲中無法全速執行。</string>
     <string name="resnote_gpu4x">在此裝置上，較吃效能的遊戲採用 4 倍及以上解析度時可能無法全速執行。2 倍解析度搭配清晰畫面預設集也能獲得接近的效果。</string>
     <string name="resnote_gpu8x">在此裝置上，8 倍解析度下多數遊戲達不到全速，4 倍解析度可保持全速。</string>
     <string name="resnote_gpu8x_heavier">在此裝置上，較吃效能的遊戲採用 8 倍解析度時可能無法全速執行。</string>

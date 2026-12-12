@@ -33,18 +33,11 @@ import java.io.File
 object ResNote {
     val GPU = R.string.resnote_gpu
     val RAM = R.string.resnote_ram
-    /**
-     * 4x and 8x greyed on a 2 GB device (2026-12-06): Pocket Block 4x killed by lmkd 8 s in,
-     * RG353P 4x at 8 fps with 164 MB in swap, both fine at 2x (2026-11-30). A saved 4x or 8x runs at [RAM_TOP]x there.
-     */
-    val NEEDS_RAM = R.string.resnote_needs_ram
-    const val RAM_TOP = 2
+    // 4x and 8x stay choosable on a 2 GB device (2026-12-11; greyed and capped at 2x from 2026-12-06): the [RAM] note
+    // says they can run out of memory. Pocket Block: Perfect Dark 4x killed at ~1.2 GB on every build, RG353P 4x 8 fps in swap.
 
     /** Whether [totalMem] bytes is a 2 GB device (the note's [RAM_LIMIT] rule). */
     fun lowRam(totalMem: Long) = totalMem in 1..RAM_LIMIT
-
-    /** Whether Resolution's choice [value] is greyed on a device with [lowRam]. */
-    fun greyed(value: String, lowRam: Boolean) = lowRam && (value.removeSuffix("x").toIntOrNull() ?: 0) > RAM_TOP
 
     /** This device's total memory, as ActivityManager counts it. */
     fun totalMem(context: Context): Long {

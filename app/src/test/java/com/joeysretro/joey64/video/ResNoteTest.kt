@@ -8,14 +8,11 @@ import org.junit.Test
 
 class ResNoteTest {
     @org.junit.Test
-    fun twoGbGreysFourAndEight() {
+    fun twoGbGetsTheMemoryNote() {
         val block = 1934L shl 20
         assertTrue("Pocket Block", ResNote.lowRam(block))
         assertFalse(ResNote.lowRam(4L shl 30))
         assertFalse("unknown memory", ResNote.lowRam(0))
-        for (v in listOf("4", "8", "4x")) assertTrue(v, ResNote.greyed(v, true))
-        for (v in listOf("1", "2")) assertFalse(v, ResNote.greyed(v, true))
-        assertFalse(ResNote.greyed("8", false))
         org.junit.Assert.assertEquals(ResNote.RAM, ResNote.text(block, "mali52"))
     }
 
