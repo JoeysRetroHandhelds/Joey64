@@ -243,6 +243,8 @@ object AppBackup {
                         isGbCopy(seg) -> {
                             if (BackupPart.Saves in parts) {
                                 if (!FileCopy.writeChecked(zip, data, seg.drop(1))) throw IOException("can't restore $name")
+                                // Its note goes: the next start keeps the restored copy as that start's pick's (GameBoyFiles.saveCopy).
+                                File(context.filesDir, "transferpak/gb/${seg[3].removeSuffix(".srm")}.source").delete()
                                 onFile(++n)
                             }
                         }

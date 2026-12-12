@@ -14,11 +14,12 @@ class GameBoyCopyTest {
 
     private val st1 = "Pokemon Stadium (USA)"
     private val st2 = "Pokemon Stadium 2 (USA)"
+    private val mods = mutableMapOf<String, Long>()
     private val picks = mutableMapOf("uri:red" to "RED-FILE", "uri:blue" to "BLUE-FILE", "uri:y" to "Y-FILE")
 
     private fun copy(dir: File, saves: File, saveName: String, game: String, save: String?, player: Int = 1, tagAs: Int = player) =
         GameBoyFiles.saveCopyIn(dir, saves, saveName, game, save, player, tagAs,
-            open = { picks[it]?.byteInputStream() }, modifiedOf = { 0L })!!
+            open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L })!!
 
     @Test fun aGameBoyNameThatIsAnN64NameGoesInItsOwnFolder() {
         val dir = tmp.newFolder("tp"); val saves = tmp.newFolder("saves")
@@ -144,5 +145,28 @@ class GameBoyCopyTest {
         assertEquals("A-NEWER", copy(dir, saves, st1, "Pokemon Red.gb", "uri:red").readText())
         assertFalse(File(saves, "$st1.gb.sav").exists())
         assertEquals("A-NEWER", copy(dir, saves, st1, "Pokemon Red.gb", "uri:red").readText())
+    }
+
+    @Test fun anOldCopyTurningUpLaterJoinsOnlyTheCopyItMovedTo() {
+        val dir = tmp.newFolder("tp"); val saves = tmp.newFolder("saves")
+        File(saves, "$st1.gb.sav").writeText("BLUE-PLAYED")
+        File(dir, "$st1.source").writeText("uri:blue")
+        copy(dir, saves, st1, "Pokemon Blue.gb", "uri:blue")
+        // Player 1 changes to Red; a device still on 0.2.15 pushes Blue's old-name copy again.
+        val red = copy(dir, saves, st1, "Pokemon Red.gb", "uri:red")
+        File(saves, "$st1.gb.sav").apply { writeText("BLUE-FROM-OLD-DEVICE"); setLastModified(System.currentTimeMillis() + 60_000) }
+        assertEquals("RED-FILE", copy(dir, saves, st1, "Pokemon Red.gb", "uri:red").readText())
+        assertEquals("RED-FILE", red.readText())
+        assertFalse(File(saves, "$st1.gb.sav").exists())
+        assertTrue(dir.listFiles()!!.any { it.name.startsWith("$st1.replaced-") && it.readText() == "BLUE-FROM-OLD-DEVICE" })
+    }
+
+    @Test fun ownNewerPickedFileWinsOverACopyWithNoNote() {
+        val dir = tmp.newFolder("tp"); val saves = tmp.newFolder("saves")
+        File(saves, "transferpak").mkdirs()
+        File(saves, "transferpak/Pokemon Red.srm").apply { writeText("FOLDER-COPY"); setLastModified(1_000_000_000_000L) }
+        mods["uri:red"] = 1_100_000_000_000L
+        assertEquals("RED-FILE", copy(dir, saves, st1, "Pokemon Red.gb", "uri:red").readText())
+        assertEquals("FOLDER-COPY", File(dir, "gb/Pokemon Red.prev.sav").readText())
     }
 }
