@@ -81,6 +81,10 @@ class GpuRulesTest {
         // Turnip (custom driver) on Adreno tops out at 4x; stock stays 8x
         assertEquals(4, GpuRules.upscaleTop(f, customDriver = true).value)
         assertEquals(8, GpuRules.upscaleTop(f).value)
+        // ARMSX2's Turnip draws 8x on the 830 (2026-12-12): selectable there; other Turnips and Auto unchanged
+        assertEquals(8, GpuRules.upscaleTop(f, customDriver = true, driver = GpuRules.Driver.ARMSX2).value)
+        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, 4).value)
+        assertEquals(4, GpuRules.upscaleTop(GpuRules.family(adreno, "Adreno (TM) 740", null), customDriver = true, driver = GpuRules.Driver.ARMSX2).value)
         // a7xx at 8x keeps its Turnip, ARMSX2 on the 740 (it caps to 4x anyway)
         val t = GpuRules.family(adreno, "Adreno (TM) 740", null)
         assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(t, 8).value)

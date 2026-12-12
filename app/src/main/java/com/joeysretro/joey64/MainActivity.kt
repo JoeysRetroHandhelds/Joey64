@@ -845,6 +845,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         gpuFamily = GpuRules.family(gpu?.vendor ?: 0, gpuName, kgsl)
         storageRangeMb = gpu?.storageRangeMb ?: 0
         customDriverInUse = custom != null
+        // which bundled driver it is (a dev or user driver: null), for the upscale cap
+        bundledDriverInUse = if (custom != null && dev == null && userDriver == null) stepDriver else null
         statsDriver = if (userDriver != null && custom != null) "Your driver ${userDriver.name} ${userDriver.version}".trim().take(96)
             else statsDriverName(lib?.takeIf { custom != null }, dev != null, gpu?.driver.orEmpty())
         statsDriverShown = com.joeysretro.joey64.launcher.text.ContextWords(this).let { w ->
@@ -917,6 +919,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var gpuFamily = GpuRules.Family(GpuRules.Vendor.OTHER, 0, "")
     private var storageRangeMb = 0
     private var customDriverInUse = false
+    private var bundledDriverInUse: GpuRules.Driver? = null
     /** Why this start ran its driver and renderer, for reports (setupGpu's "GPU rules:" line). */
     private data class GpuWhy(val driverRule: String, val rendererRule: String, val trialLevel: Int?, val pickedBy: String)
     private var gpuWhy: GpuWhy? = null
@@ -2159,7 +2162,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val f = value.removeSuffix("x").toIntOrNull() ?: return value
         // Dev: --ez nocap true lifts the caps, to try other drivers
         if (devFlag("nocap")) return value
-        var top = GpuRules.upscaleTop(gpuFamily, customDriverInUse).value
+        var top = GpuRules.upscaleTop(gpuFamily, customDriverInUse, bundledDriverInUse).value
         if (storageRangeMb > 0) while (top > 1 && 8 * top * top > storageRangeMb) top /= 2
         if (f <= top) return value
         JLog.w(TAG, "parallel-RDP upscaling $value capped at ${top}x on $gpuName (storage buffer range $storageRangeMb MB)")

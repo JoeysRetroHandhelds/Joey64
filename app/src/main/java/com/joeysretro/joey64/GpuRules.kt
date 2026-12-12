@@ -598,9 +598,13 @@ object GpuRules {
      * dropped geometry on the Turnip builds of 2026-11); the 12-09 check (duo4x2) drew 4x right on our Turnip and the
      * system driver alike, so it runs to 4x like every a6xx/a7xx (the 128 MB storage buffer range caps 8x to 4x).
      */
-    fun upscaleTop(f: Family, customDriver: Boolean = false): Pick<Int> = when {
-        // Turnip on Adreno draws nothing past a 128 MB upscaled RDRAM buffer, whatever it reports (Adreno 830: 2047 MB,
-        // black at 8x, odin3-t8-*), so 4x there; Auto takes the system driver for 4x and 8x on a8xx.
+    fun upscaleTop(f: Family, customDriver: Boolean = false, driver: Driver? = null): Pick<Int> = when {
+        // ARMSX2's Turnip on an Adreno 8xx draws 8x right (2026-12-12, o3p8x / o3p8xc on the Odin 3 Portal's 830: 23 short
+        // games from boot match the system driver at 4x and 8x; uncapped +3.2% at 8x, o3p8xs), so it may be picked at 8x
+        // there. Auto still takes the system driver for 4x and 8x on a8xx (capped 4x play no better on ours).
+        f.vendor == Vendor.ADRENO && f.model in 800..899 && customDriver && driver == Driver.ARMSX2 -> Pick(8, "ARMSX2 Turnip on Adreno 8xx: 8x")
+        // Other Turnip builds on Adreno drew nothing past a 128 MB upscaled RDRAM buffer, whatever they report (Adreno 830:
+        // 2047 MB, black at 8x, odin3-t8-*, 2026-11-09), so 4x there.
         f.vendor == Vendor.ADRENO && customDriver -> Pick(4, "Turnip on Adreno: 4x")
         else -> Pick(8, "8x")
     }
