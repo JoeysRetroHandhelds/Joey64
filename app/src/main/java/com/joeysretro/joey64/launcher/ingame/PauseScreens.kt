@@ -263,6 +263,8 @@ interface PauseActions {
     fun gpuQuit() {}
     /** [PauseScreen.Preparing]'s B: start the game now. */
     fun prepareSkip() {}
+    /** [PauseScreen.Preparing]'s Quit: stop and go back, nothing saved (the game hasn't run). */
+    fun prepareQuit() {}
     /** The end card's rows: Start with GLideN64, or ([send]) send what happened first (Send reports off). */
     fun gpuStart(send: Boolean) {}
     /** Cheats' "Press GameShark button": back to the game with the button held for a second. */
@@ -685,11 +687,17 @@ private fun GpuTrialPopup(screen: PauseScreen, actions: PauseActions) {
     }
 }
 
-/** Preparing graphics (approved prepgfx mockup 2026-12-07): the text, a thin bar, "23 of 48" and the time left; B Skip. */
+/**
+ * Preparing graphics (approved prepgfx mockup 2026-12-07): the text, a thin bar, "23 of 48" and the time left; B Skip.
+ * Skip and Quit buttons under the count (prepquit mockup B, 2026-12-11), Skip focused; A presses the focused one.
+ */
 @Composable
 private fun PreparingPopup(screen: PauseScreen.Preparing, actions: PauseActions) {
     val c = JoeyTheme.colors
-    JoeyDialog(onDismiss = { actions.prepareSkip() }, hints = listOf(Hint("B", stringResource(R.string.hint_skip))), width = 470.dp) {
+    // Start quits too: the card's window takes the keys, so the Quit hotkey (hotkey button + Start) never reaches the
+    // activity while it is up; Start is its key.
+    JoeyDialog(onDismiss = { actions.prepareSkip() }, hints = listOf(Hint("A", stringResource(R.string.hint_select)),
+        Hint("B", stringResource(R.string.hint_skip))), onOptions = { actions.prepareQuit() }, width = 470.dp) {
         Column {
             PopupTitle(stringResource(R.string.prepgfx_title), com.joeysretro.joey64.launcher.components.gameName(screen.game))
             com.joeysretro.joey64.launcher.components.PromptText(androidx.compose.ui.text.AnnotatedString(stringResource(R.string.prepgfx_text)))
@@ -708,8 +716,13 @@ private fun PreparingPopup(screen: PauseScreen.Preparing, actions: PauseActions)
                 }
                 if (right != null) Text(right, color = c.textDim, style = JoeyTheme.type.small)
             }
-            // Something has to hold focus so B reaches the dialog; nothing to press (as the trial card).
-            Box(Modifier.size(1.dp).initialFocus().clearAndSetSemantics { }.pressable(rememberFocusState().first, onClick = {}))
+            Row(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 4.dp).fillMaxWidth(),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                com.joeysretro.joey64.launcher.components.JoeyButton(stringResource(R.string.hint_skip), primary = true,
+                    modifier = Modifier.weight(1f).initialFocus()) { actions.prepareSkip() }
+                com.joeysretro.joey64.launcher.components.JoeyButton(stringResource(R.string.prepgfx_quit), primary = false,
+                    modifier = Modifier.weight(1f)) { actions.prepareQuit() }
+            }
         }
     }
 }

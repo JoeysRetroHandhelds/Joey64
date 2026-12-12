@@ -3371,6 +3371,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (overlay?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing) overlay?.screen = null
             JLog.i(TAG, "Preparing graphics: skipped")
         }
+        override fun prepareQuit() = quitWhilePreparing()
         override fun gpuStart(send: Boolean) {
             GpuTrial(trialStore(), packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString(), trialGpuName, trialChain.size).told()
             if (send) {
@@ -3466,7 +3467,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             HotkeyAction.Screenshot -> hotkeyScreenshot()
             HotkeyAction.Stats -> stepStats()
             HotkeyAction.Reset -> stateHandler.post { val ok = resetNow(); runOnUiThread { popReset(ok) } }
-            HotkeyAction.Quit -> quitToLibrary()
+            HotkeyAction.Quit -> if (overlay?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing) quitWhilePreparing() else quitToLibrary()
             HotkeyAction.PauseMenu -> if (!menuOpen) openMenu()
             HotkeyAction.FastForward -> toggleFastForward()
             HotkeyAction.SlowMotion -> setSlowMotion(!slowMotion)
@@ -4015,6 +4016,25 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         overlay?.show(InGamePopup("npblock", InGamePopup.Kind.NetBlocked, getString(R.string.ingame_netplay_label),
             com.joeysretro.joey64.netplay.NetplayWords.blocked(com.joeysretro.joey64.launcher.text.ContextWords(this)), getString(line), stayMs = NET_BLOCKED_MS))
         return true
+    }
+
+    /**
+     * Quit from Preparing graphics (prepquit mockup B, 2026-12-11): the game hasn't drawn a frame, so no quit save (it would
+     * replace the auto save state with a game that never ran) and the recovery state stays as it was. The core stops
+     * waiting first so the thread can end.
+     */
+    private fun quitWhilePreparing() {
+        if (quitting) return
+        quitting = true
+        keepRecovery = true
+        prepSkipped = true
+        NativeBridge.corePrepareSkip()
+        NativeBridge.pause(true)
+        releaseAll()
+        stateHandler.removeCallbacks(recoveryTick)
+        overlay?.screen = null
+        JLog.i(TAG, "Preparing graphics: quit, nothing saved")
+        if (hotkeys.quitTo == QuitTo.Exit) finishAffinity() else finish()
     }
 
     private fun quitToLibrary() {

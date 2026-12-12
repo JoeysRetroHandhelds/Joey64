@@ -3427,6 +3427,7 @@
     <string name="prepgfx_count">%1$d / %2$d</string>
     <string name="prepgfx_left">大約還剩 %1$d 秒</string>
     <string name="prepgfx_starting">正在啟動</string>
+    <string name="prepgfx_quit">退出</string>
     <string name="reports_id_line">如需刪除你的報告，請提供此 ID · 按 A 複製</string>
     <string name="reports_make_new_id">產生新 ID</string>
     <string name="reports_make_new_id_line">之後的報告將無法與先前的報告關聯</string>
