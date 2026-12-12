@@ -143,6 +143,21 @@ data class RailPlan(val entries: List<RailEntry>, val months: Boolean) {
         return if (lit >= 0) lit else entries.indexOfFirst { it.present }
     }
 
+    /**
+     * L2 / R2 in the library (2026-12-11, Joey: by letter, not by page): from the game at list index [i], the entry to
+     * jump to in [dir] (±1): forward the next entry with games that starts after [i]; back the one that starts before
+     * it (so from inside a letter, L2 goes to that letter's first game first). -1 when there is none.
+     */
+    fun jumpFrom(i: Int, dir: Int): Int {
+        var best = -1
+        entries.forEachIndexed { k, e ->
+            if (!e.present) return@forEachIndexed
+            val ok = if (dir > 0) e.start > i else e.start < i
+            if (ok && (best < 0 || (if (dir > 0) e.start < entries[best].start else e.start > entries[best].start))) best = k
+        }
+        return best
+    }
+
     /** The next entry with games from [from] in [dir] (±1), or [from] when there is none. */
     fun step(from: Int, dir: Int): Int {
         var i = from

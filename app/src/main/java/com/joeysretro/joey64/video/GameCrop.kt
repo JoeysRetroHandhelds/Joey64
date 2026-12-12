@@ -252,9 +252,18 @@ object GameCrop {
     fun keyOf(gameCode: String?, md5: String?): String? =
         md5?.lowercase()?.takeIf { it in BY_MD5 }?.let { MD5 + it } ?: gameCode
 
+    /** Whether [v] picks the crop itself: an amount, or Zoom (approved zoom mockup 2026-12-11), so no game default applies. */
+    private fun userSet(v: VideoSettings) = VideoKey.Crop in v.values || zoomed(v)
+
+    /** Crop edges › How is Zoom. */
+    fun zoomed(v: VideoSettings) = v[VideoKey.CropHow] == "zoom"
+
+    /** Zoom's size, percent (70-150, 100 off). */
+    fun zoomOf(v: VideoSettings): Int = (v[VideoKey.Zoom].toIntOrNull() ?: 100).coerceIn(70, 150)
+
     /** The lines [gameCode] ("CZLE" or "CZL", or a [keyOf] key) crops by default, or null when it has none or [v] sets Crop edges. */
     fun lines(gameCode: String?, v: VideoSettings): Int? =
-        if (VideoKey.Crop in v.values) null
+        if (userSet(v)) null
         else if (edgesOf(gameCode) != null) null // a copy with its own edges (Fighters Destiny Europe) has no lines default too
         else if (gameCode != null && gameCode.startsWith(MD5)) BY_MD5[gameCode.removePrefix(MD5)]?.takeIf { it > 0 }
         else gameCode?.takeIf { it.length >= 4 }?.let { GAMES4[it.take(4).uppercase()] }
@@ -262,27 +271,43 @@ object GameCrop {
 
     /** [gameCode]'s own crop for each edge ([EDGES]: left, top, right, bottom), or null when it has none or [v] sets Crop edges. */
     fun edges(gameCode: String?, v: VideoSettings): IntArray? =
-        if (VideoKey.Crop in v.values) null else edgesOf(gameCode)
+        if (userSet(v)) null else edgesOf(gameCode)
 
     private fun edgesOf(gameCode: String?): IntArray? =
         if (gameCode == null || gameCode.startsWith(MD5)) null
         else gameCode.takeIf { it.length >= 4 }?.let { EDGES[it.take(4).uppercase()] }
             ?: gameCode.takeIf { it.length >= 3 }?.let { EDGES[it.take(3).uppercase()] }
 
-    /** What the game plays with to the host: its own edges ([edges]), else the lines ([of]). */
-    fun send(gameCode: String?, v: VideoSettings) {
-        val e = edges(gameCode, v)
-        com.joeysretro.joey64.NativeBridge.setCrop(if (e != null) 0 else of(gameCode, v))
-        if (e != null) com.joeysretro.joey64.NativeBridge.setCropEdges(e[0], e[1], e[2], e[3])
+    /** A Crop edges value in tenths of a line of 240: lines ("8", the named amounts and the game defaults) or a share of
+     *  the picture ("8%", Exact since 2026-12-11: 1% is 2.4 lines). */
+    fun tenthsOf(value: String): Int {
+        val pct = value.endsWith("%")
+        val n = value.removeSuffix("%").toIntOrNull() ?: return 0
+        return (if (pct) n * 24 else n * 10).coerceIn(0, 640)
     }
 
-    /** The lines to crop: [v]'s Crop edges, or [gameCode]'s default when [v] doesn't set it. */
-    fun of(gameCode: String?, v: VideoSettings): Int = lines(gameCode, v) ?: v.int(VideoKey.Crop)
+    /** A Crop edges value as a whole percent of the picture, for Exact and labels ("8" lines is 3%). */
+    fun percentOf(value: String): Int = Math.round(tenthsOf(value) / 24f)
+
+    /** What the game plays with to the host: Zoom, else its own edges ([edges]), else the amount ([value]). */
+    fun send(gameCode: String?, v: VideoSettings) {
+        val e = edges(gameCode, v)
+        com.joeysretro.joey64.NativeBridge.setCrop(if (e != null) 0 else tenthsOf(value(gameCode, v)))
+        if (e != null) com.joeysretro.joey64.NativeBridge.setCropEdges(e[0], e[1], e[2], e[3])
+        com.joeysretro.joey64.NativeBridge.setZoom(if (zoomed(v)) zoomOf(v) else 100)
+    }
+
+    /** The Crop edges value in use: [v]'s, or [gameCode]'s default (lines) when [v] doesn't set it. */
+    fun value(gameCode: String?, v: VideoSettings): String = lines(gameCode, v)?.toString() ?: v[VideoKey.Crop]
+
+    /** The lines to crop (rounded for an Exact share): [v]'s Crop edges, or [gameCode]'s default when [v] doesn't set it. */
+    fun of(gameCode: String?, v: VideoSettings): Int = Math.round(tenthsOf(value(gameCode, v)) / 10f)
 
     /** The Crop edges row's value for [gameCode] (2026-11-12): "Normal (this game's
-     *  default)" while the game's default applies, else the setting's own label. */
+     *  default)" while the game's default applies, Zoom's size, else the setting's own label. */
     fun label(words: Words, gameCode: String?, v: VideoSettings): String =
-        edges(gameCode, v)?.let { words.get(R.string.crop_choice_game_default, words.get(EDGES_LABEL)) }
+        if (zoomed(v)) zoomOf(v).let { if (it == 100) words.get(R.string.crop_choice_zoom_off) else words.get(R.string.crop_choice_zoom_pct, it) }
+        else edges(gameCode, v)?.let { words.get(R.string.crop_choice_game_default, words.get(EDGES_LABEL)) }
             ?: lines(gameCode, v)?.let { words.get(R.string.crop_choice_game_default, VideoChoices.label(words, VideoKey.Crop, it.toString())) }
             ?: VideoChoices.label(words, VideoKey.Crop, v[VideoKey.Crop])
 

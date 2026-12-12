@@ -76,7 +76,7 @@ object SettingsSearch {
 
             v(R.string.video_section_picture, R.string.video_row_resolution, VideoKey.Resolution),
             v(R.string.video_section_picture, R.string.video_row_aspect, VideoKey.Aspect),
-            row(SettingsTab.Video, R.string.video_section_picture, R.string.video_row_crop, listOf(t(R.string.common_off), t(R.string.settings_search_choice_thin), t(R.string.settings_search_choice_normal), t(R.string.settings_search_choice_wide), t(R.string.settings_search_choice_widest), t(R.string.crop_exact)), perGame = true),
+            row(SettingsTab.Video, R.string.video_section_picture, R.string.video_row_crop, listOf(t(R.string.common_off), t(R.string.settings_search_choice_thin), t(R.string.settings_search_choice_normal), t(R.string.settings_search_choice_wide), t(R.string.settings_search_choice_widest), t(R.string.crop_exact), t(R.string.crop_how_zoom)), perGame = true),
             row(SettingsTab.Video, R.string.video_section_picture, R.string.video_row_widescreen, perGame = true),
             row(SettingsTab.Video, R.string.video_section_picture, R.string.video_row_60fps, perGame = true, also = listOf(t(R.string.video_row_50fps))),
             v(R.string.video_section_picture, R.string.video_row_integer, VideoKey.Integer),

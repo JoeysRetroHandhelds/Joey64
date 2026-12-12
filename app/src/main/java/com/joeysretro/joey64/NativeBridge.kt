@@ -81,7 +81,10 @@ object NativeBridge {
     external fun setPaceDeadline(us: Int)
 
     /** Settings › Video › Crop edges: lines of the N64's 240 off every edge (0 off); the next present shows it. */
-    external fun setCrop(lines: Int)
+    /** Crop edges: tenths of a line of 240 off every edge (GameCrop.tenthsOf); clears [setCropEdges]'s, keeps [setZoom]'s. */
+    external fun setCrop(tenths: Int)
+    /** Crop edges › Zoom: the picture this many percent bigger, only what runs off the screen cut; 100 off (display_opts.h zoomCut). */
+    external fun setZoom(percent: Int)
     /** A game's own crop for each edge (video/GameCrop.kt EDGES): tenths of a line of 240; all 0 leaves [setCrop]'s. */
     external fun setCropEdges(left: Int, top: Int, right: Int, bottom: Int)
 

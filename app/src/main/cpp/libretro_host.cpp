@@ -3081,10 +3081,21 @@ JNIEXPORT void JNICALL JNI(setDisplay)(JNIEnv*, jobject, jint aspW, jint aspH, j
     o.aspW = aspW; o.aspH = aspH; o.integer = integer; o.bfi = bfi;
 }
 
-// Settings › Video › Crop edges: lines of the N64's 240 off every edge, 0 off (display_opts.h cropOf).
-JNIEXPORT void JNICALL JNI(setCrop)(JNIEnv*, jobject, jint lines) {
+// Settings › Video › Crop edges: tenths of a line of the N64's 240 off every edge, 0 off (display_opts.h cutOf).
+// Clears a game's own edges; keeps the zoom.
+JNIEXPORT void JNICALL JNI(setCrop)(JNIEnv*, jobject, jint tenths) {
     const int none[4] = {};
-    Display::opts().cropWord.store(Display::Opts::cropPack(std::max(0, std::min(64, (int)lines)), none), std::memory_order_release);
+    auto& o = Display::opts();
+    o.cropWord.store(Display::Opts::cropPack(std::max(0, std::min(640, (int)tenths)), none, o.cropNow().zoom), std::memory_order_release);
+}
+
+// Crop edges › Zoom: the picture this many percent bigger, only what runs off the window cut (100 off, up to 150;
+// display_opts.h zoomCut), or below 100 (down to 70) smaller with a border all round (fitWhole). Away from 100 it is used
+// instead of the crop and the edges, which it keeps for when it goes back.
+JNIEXPORT void JNICALL JNI(setZoom)(JNIEnv*, jobject, jint percent) {
+    auto& o = Display::opts();
+    const Display::Opts::Crop c = o.cropNow();
+    o.cropWord.store(Display::Opts::cropPack(c.tenths, c.edges, std::max(70, std::min(150, (int)percent))), std::memory_order_release);
 }
 
 // A game's own crop for each edge (display_opts.h edges): left, top, right, bottom in tenths of a line of 240; all 0
@@ -3094,7 +3105,8 @@ JNIEXPORT void JNICALL JNI(setCropEdges)(JNIEnv*, jobject, jint l, jint t, jint 
     const jint v[4] = {l, t, r, b};
     int e[4];
     for (int i = 0; i < 4; ++i) e[i] = std::max(0, std::min(640, (int)v[i]));
-    o.cropWord.store(Display::Opts::cropPack(o.cropNow().lines, e), std::memory_order_release); // keeps setCrop's lines
+    const Display::Opts::Crop c = o.cropNow();
+    o.cropWord.store(Display::Opts::cropPack(c.tenths, e, c.zoom), std::memory_order_release); // keeps setCrop's amount and the zoom
 }
 
 // Crop edges › Trim the game's border: off shows the border the game leaves around its picture (display_opts.h cutOf).
@@ -3647,7 +3659,7 @@ JNIEXPORT jintArray JNICALL JNI(pictureRect)(JNIEnv* env, jobject, jint winW, ji
     if (trim && env->GetArrayLength(trim) >= 4) env->GetIntArrayRegion(trim, 0, 4, given);
     Display::Cut c;
     if (winW > 0 && winH > 0 && imgW > 0 && imgH > 0) {
-        bool crop = Display::cutOf(imgW, imgH, c, given);
+        bool crop = Display::cutOf(imgW, imgH, c, given, winW, winH);
         double shape = crop ? Display::cutShape(imgW, imgH, c, given) : 1.0;
         Display::fit(winW, winH, imgW - c.l - c.r, imgH - c.t - c.b, x, y, w, h, shape);
     }

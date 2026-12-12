@@ -113,7 +113,7 @@ void EglContext::present(int srcW, int srcH, bool bottomLeftOrigin) {
     // The game's own border goes the same way (Display::cutOf).
     Display::Cut c;
     int keptW = 0, keptH = 0;
-    bool crop = fbo_ && srcW <= fboW_ && srcH <= fboH_ && Display::cutOf(srcW, srcH, c) &&
+    bool crop = fbo_ && srcW <= fboW_ && srcH <= fboH_ && Display::cutOf(srcW, srcH, c, nullptr, winW, winH) &&
                 ensureCrop(keptW = srcW - c.l - c.r, keptH = srcH - c.t - c.b);
     double shape = crop ? Display::cutShape(srcW, srcH, c) : 1.0;
     if (crop) {

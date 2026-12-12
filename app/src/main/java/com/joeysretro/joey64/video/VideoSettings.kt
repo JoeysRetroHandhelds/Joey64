@@ -17,10 +17,16 @@ import java.io.File
 enum class VideoKey(val key: String, private val base: String) {
     Resolution("resolution", "1"),
     Aspect("aspect", "auto"),
-    /** Crop edges (approved mockup 2026-11-09): lines of the N64's 240 off every edge, "0" off (display_opts.h cropOf). */
+    /** Crop edges (approved mockup 2026-11-09): lines of the N64's 240 off every edge, "0" off (display_opts.h cutOf);
+     *  Exact since the zoom mockup (2026-12-11) a share of the picture, "8%" (GameCrop.tenthsOf). */
     Crop("crop", "0"),
     /** Crop edges › Trim the game's border (2026-11-12, on by default): the black a game leaves round its picture (display_opts.h cutOf). */
     Trim("trim_border", "on"),
+    /** Crop edges › How (approved zoom mockup 2026-12-11, issue 25): "crop" ([Crop]'s amount off every edge) or "zoom" ([Zoom]). */
+    CropHow("crop_how", "crop"),
+    /** Crop edges › Zoom's size, percent, 70 to 150, 100 off: over 100 the picture bigger, only what runs off the screen cut
+     *  (display_opts.h zoomCut); below it smaller with a border all round (fitWhole; approved zoomout mockup 2026-12-11). */
+    Zoom("zoom", "100"),
     Integer("integer", "off"),
     Orientation("orientation", "landscape"),
     /** Screen orientation › Use it for (approved orient mockup 2026-12-07; video/ScreenTurn.kt): games, both, library. All games only. */
@@ -220,14 +226,25 @@ object VideoChoices {
     /** All games' Widescreen and 60 fps (a game's own popup lists its versions instead). */
     val extrasAll = listOf(VideoChoice("off", R.string.common_off, R.string.video_choice_extras_off_detail),
         VideoChoice("auto", R.string.video_choice_extras_auto))
-    /** Crop edges' named amounts; any other even amount up to 32 is Exact. */
+    /** Crop edges' named amounts (lines of 240); Exact is a share of the picture, 0-15% ([CROP_STEPS]). */
     val crop = listOf(
         VideoChoice("0", R.string.common_off, R.string.crop_choice_off_detail),
         VideoChoice("4", R.string.crop_choice_thin, R.string.crop_choice_thin_detail),
         VideoChoice("8", R.string.crop_choice_normal, R.string.crop_choice_normal_detail),
         VideoChoice("12", R.string.crop_choice_wide, R.string.crop_choice_wide_detail),
         VideoChoice("16", R.string.crop_choice_widest, R.string.crop_choice_widest_detail))
-    val CROP_STEPS: List<Int> = (0..32 step 2).toList()
+    /** Crop edges › Exact: percent of the picture off each edge, 1% steps (approved zoom mockup 2026-12-11). */
+    val CROP_STEPS: List<Int> = (0..15).toList()
+    /** Crop edges › Zoom's named sizes, percent; Exact is any of [ZOOM_STEPS]. */
+    val zoom = listOf(
+        VideoChoice("85", R.string.zoom_choice_smaller, R.string.zoom_choice_smaller_detail),
+        VideoChoice("100", R.string.common_off, R.string.zoom_choice_off_detail),
+        VideoChoice("110", R.string.zoom_choice_little, R.string.zoom_choice_little_detail),
+        VideoChoice("120", R.string.zoom_choice_more, R.string.zoom_choice_more_detail))
+    val ZOOM_STEPS: List<Int> = (70..150).toList()
+    /** Crop edges › How. */
+    val cropHow = listOf(VideoChoice("crop", R.string.crop_how_crop, R.string.crop_how_crop_detail),
+        VideoChoice("zoom", R.string.crop_how_zoom, R.string.crop_how_zoom_detail))
     val supersample = listOf(
         VideoChoice("off", R.string.common_off), VideoChoice("1/2", R.string.video_choice_2x), VideoChoice("1/4", R.string.video_choice_4x),
         VideoChoice("1/8", R.string.video_choice_8x))
@@ -245,6 +262,8 @@ object VideoChoices {
         VideoKey.Supersample -> supersample
         VideoKey.Widescreen, VideoKey.Fps -> extrasAll
         VideoKey.Crop -> crop
+        VideoKey.CropHow -> cropHow
+        VideoKey.Zoom -> zoom
         else -> onOff
     }
 
@@ -254,7 +273,8 @@ object VideoChoices {
         ?: if (key == VideoKey.Driver && (value.startsWith(UserDriver.PREFIX) || value in REMOVED_DRIVERS)) words.get(R.string.video_choice_auto)
         // A game's own Widescreen / 60 fps: the version's cheat name, as its popup names it.
         else if (key == VideoKey.Widescreen || key == VideoKey.Fps) GameExtras.fpsLabel(value)
-        else if (key == VideoKey.Crop) words.get(R.string.crop_choice_exact_lines, value) else value
+        else if (key == VideoKey.Crop) words.get(R.string.crop_choice_crop_pct, GameCrop.percentOf(value))
+        else if (key == VideoKey.Zoom) words.get(R.string.crop_choice_zoom_pct, value.toIntOrNull() ?: 100) else value
 }
 
 /** Video settings with every key filled in: All games over the defaults, then a game's own keys. */
