@@ -182,8 +182,8 @@ object GameBoyFiles {
     private fun tag(saveName: String, player: Int) = if (player <= 1) saveName else "$saveName.p$player"
 
     /**
-     * The Game Boy save copy's name in `saves/` (2026-12-12, a tester: Pokemon Yellow played in Stadium's GB Tower never
-     * reached RetroArch, and no Yellow save could be found): the Game Boy game's own name, as RetroArch names its save
+     * The Game Boy save copy's name in `saves/` (2026-12-12: a Game Boy save played in Stadium's GB Tower never reached
+     * RetroArch's Gambatte save under the N64-named copy): the Game Boy game's own name, as RetroArch names its save
      * ("<game>.srm"; a zip's own name, as RetroArch does), so Stadium 1 and 2 share it as they would the cartridge and it
      * copies to and from RetroArch's Gambatte folder as it is. Players 2-4 "<game>.p<n>.srm" (one cartridge can't be in two
      * paks). A Game Boy name that is the N64 game's own save name keeps the old name.
