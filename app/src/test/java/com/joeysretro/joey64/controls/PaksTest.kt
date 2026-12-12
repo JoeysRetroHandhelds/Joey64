@@ -84,6 +84,18 @@ class PaksTest {
         assertEquals("Pokemon Stadium 2 (USA).p4.gb.sav", GameBoyFiles.saveFileName("Pokemon Stadium 2 (USA)", 4))
     }
 
+    @Test fun gameBoySaveCopyIsNamedAfterTheGameBoyGame() {
+        val st = "Pokemon Stadium (USA)"
+        // RetroArch's name: the game's (a zip's own name), so it copies to Gambatte's folder as it is, shared by Stadium 1 and 2
+        assertEquals("Pokemon - Yellow Version (USA, Europe) (SGB Enhanced).srm", GameBoyFiles.saveFileFor("Pokemon - Yellow Version (USA, Europe) (SGB Enhanced).gbc", st))
+        assertEquals("Pokemon - Yellow Version (USA, Europe) (SGB Enhanced).srm", GameBoyFiles.saveFileFor("Pokemon - Yellow Version (USA, Europe) (SGB Enhanced).zip", "Pokemon Stadium 2 (USA)"))
+        assertEquals("Pokemon Red.p2.srm", GameBoyFiles.saveFileFor("Pokemon Red.gb", st, 2))
+        assertEquals("Pokemon Red.p4.srm", GameBoyFiles.saveFileFor("roms/gb/Pokemon Red.gb", st, 4))
+        // a Game Boy name that is the N64 game's own save keeps the old name, never the N64 save RAM's
+        assertEquals("$st.gb.sav", GameBoyFiles.saveFileFor("$st.gb", st))
+        assertEquals("$st.p2.gb.sav", GameBoyFiles.saveFileFor("$st.zip", st, 2))
+    }
+
     @Test fun defaultSaveIsTheSameNameSavFirst() {
         val srm = GameBoyFiles.Found("u1", "Pokémon Gold (USA).srm")
         val sav = GameBoyFiles.Found("u2", "pokémon gold (usa).sav")

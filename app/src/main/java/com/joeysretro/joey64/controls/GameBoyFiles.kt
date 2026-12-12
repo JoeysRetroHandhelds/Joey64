@@ -174,24 +174,53 @@ object GameBoyFiles {
      */
     private fun leaf(name: String) = name.substringAfterLast('/').substringAfterLast('\\').takeIf { it.isNotEmpty() && it != "." && it != ".." } ?: "game.gb"
 
-    /** The Game Boy save copy's name in `saves/` for a play of [saveName]. */
+    /**
+     * The Transfer Pak copy's old name (before 2026-12-12): after the N64 game, `<saveName>.gb.sav`, `.p<n>.gb.sav` for
+     * players 2-4. [saveCopy] moves it to [saveFileFor]'s name at the next start.
+     */
     fun saveFileName(saveName: String, player: Int = 1) = "${tag(saveName, player)}.gb.sav"
     private fun tag(saveName: String, player: Int) = if (player <= 1) saveName else "$saveName.p$player"
 
     /**
-     * Joey64's own copy of the Game Boy save for a play of [saveName] (the N64 game): files/saves/<saveName>.gb.sav, with
-     * the save RAM, so it goes with the data folder (SrmSync), its moves and backups. The picked save ([save], a document
-     * URI) is copied in when it isn't the one copied last (files/transferpak/<saveName>.source says which); none picked
-     * keeps whatever copy there is, or the core starts a new one. Returns the copy's path, or null when the picked save
-     * couldn't be read or the copy written (code audit 3, M8: it was marked copied anyway, and the old copy played, another
-     * game's save maybe, with no word): then nothing changed, and the next start tries again.
+     * The Game Boy save copy's name in `saves/` (2026-12-12, a tester: Pokemon Yellow played in Stadium's GB Tower never
+     * reached RetroArch, and no Yellow save could be found): the Game Boy game's own name, as RetroArch names its save
+     * ("<game>.srm"; a zip's own name, as RetroArch does), so Stadium 1 and 2 share it as they would the cartridge and it
+     * copies to and from RetroArch's Gambatte folder as it is. Players 2-4 "<game>.p<n>.srm" (one cartridge can't be in two
+     * paks). A Game Boy name that is the N64 game's own save name keeps the old name.
      */
-    fun saveCopy(context: Context, saveName: String, save: String?, player: Int = 1): File? = try {
+    fun saveFileFor(gameName: String, saveName: String, player: Int = 1): String {
+        val file = leaf(gameName)
+        val base = if ('.' in file.drop(1)) file.substringBeforeLast('.') else file
+        if (base.equals(saveName, ignoreCase = true)) return saveFileName(saveName, player)
+        return "${tag(base, player)}.srm"
+    }
+
+    /** [saveFileFor]'s bookkeeping tag in files/transferpak (its pick, kept copies, the copy one back). */
+    private fun tagOf(file: String) = file.removeSuffix(".gb.sav").removeSuffix(".srm")
+
+    /** files/transferpak/<old tag>.moved: the old copy for this N64 game and player went to the Game Boy game's name. */
+    fun legacyMoved(context: Context, saveName: String, player: Int) = File(File(context.filesDir, "transferpak"), "${tag(saveName, player)}.moved").exists()
+
+    /**
+     * Joey64's own copy of the Game Boy save for a play of [saveName] (the N64 game) with the Game Boy game [gameName]:
+     * files/saves/<[saveFileFor]>, with the save RAM, so it goes with the data folder (SrmSync), its moves and backups.
+     * The picked save ([save], a document URI) is copied in when it isn't the one copied last (files/transferpak/<tag>.source
+     * says which); none picked keeps whatever copy there is, or the core starts a new one. Returns the copy's path, or null
+     * when the picked save couldn't be read or the copy written (code audit 3, M8: it was marked copied anyway, and the old
+     * copy played, another game's save maybe, with no word): then nothing changed, and the next start tries again.
+     * [moved] is told the old name when the N64-named copy moved to the Game Boy game's name (SrmSync drops the data
+     * folder's copy of it).
+     */
+    fun saveCopy(context: Context, saveName: String, gameName: String, save: String?, player: Int = 1, moved: (String) -> Unit = {}): File? = try {
         val dir = File(context.filesDir, "transferpak").apply { mkdirs() }
-        val copy = File(File(context.filesDir, "saves").apply { mkdirs() }, saveFileName(saveName, player))
-        // Built 2026-11-08 with the copy in files/transferpak/<saveName>.sav: moved once.
-        if (player <= 1) File(dir, "$saveName.sav").let { old -> if (old.exists() && !copy.exists() && !old.renameTo(copy)) { old.copyTo(copy); old.delete() } }
-        val t = tag(saveName, player)
+        val saves = File(context.filesDir, "saves").apply { mkdirs() }
+        val name = saveFileFor(gameName, saveName, player)
+        val copy = File(saves, name)
+        val t = tagOf(name)
+        // Built 2026-11-08 with the copy in files/transferpak/<saveName>.sav: moved once (to the old name, moved on below).
+        val old = File(saves, saveFileName(saveName, player))
+        if (player <= 1) File(dir, "$saveName.sav").let { o -> if (o.exists() && !old.exists() && !o.renameTo(old)) { o.copyTo(old); o.delete() } }
+        if (old.exists() && old != copy) moveOld(dir, old, tag(saveName, player), copy, t)?.let { moved(it) }
         val source = File(dir, "$t.source")
         val from = save ?: "new"
         val was = source.takeIf { it.exists() }?.readText()
@@ -209,7 +238,7 @@ object GameBoyFiles {
                 val input = context.contentResolver.openInputStream(Uri.parse(save)) ?: throw java.io.IOException("no stream")
                 input.use { s -> tmp.outputStream().use { s.copyTo(it) } }
             }
-            // The copy played until now isn't lost: it stays as <saveName>.prev.sav (one back), and as its pick's kept copy.
+            // The copy played until now isn't lost: it stays as <t>.prev.sav (one back), and as its pick's kept copy.
             if (copy.exists()) {
                 copy.copyTo(File(dir, "$t.prev.sav"), true)
                 if (was != null) copy.copyTo(File(kept, keyOf(was) + ".sav"), true).setLastModified(copy.lastModified())
@@ -222,8 +251,36 @@ object GameBoyFiles {
         copy
     } catch (e: Exception) {
         JLog.e(TAG, "can't copy the Game Boy save $save: $e")
-        File(File(context.filesDir, "transferpak"), "${tag(saveName, player)}.sav.tmp").delete()
+        File(File(context.filesDir, "transferpak"), "${tagOf(saveFileFor(gameName, saveName, player))}.sav.tmp").delete()
         null
+    }
+
+    /**
+     * The N64-named copy [old] (bookkeeping [oldTag]) goes to [copy] (bookkeeping [t]). When both exist (Stadium 1 and 2
+     * each had their own copy of one Game Boy game) the newer plays on and the other stays in files/transferpak as
+     * "<its tag>.replaced-<time>.sav"; the winner's pick and kept copies come with it. Returns [old]'s name once moved.
+     */
+    private fun moveOld(dir: File, old: File, oldTag: String, copy: File, t: String): String? {
+        val oldWins = !copy.exists() || old.lastModified() > copy.lastModified()
+        val stamp = System.currentTimeMillis()
+        if (oldWins) {
+            if (copy.exists()) copy.copyTo(File(dir, "$t.replaced-$stamp.sav"), true)
+            val at = old.lastModified()
+            if (!old.renameTo(copy)) { old.copyTo(copy, true); old.delete() }
+            copy.setLastModified(at)
+            File(dir, "$oldTag.source").takeIf { it.exists() }?.let { it.copyTo(File(dir, "$t.source"), true); it.delete() }
+            File(dir, "$oldTag.prev.sav").takeIf { it.exists() }?.let { it.copyTo(File(dir, "$t.prev.sav"), true); it.delete() }
+            File(dir, "$oldTag.kept").takeIf { it.isDirectory }?.let { k ->
+                val into = File(dir, "$t.kept").apply { mkdirs() }
+                k.listFiles()?.forEach { f -> val to = File(into, f.name); if (!to.exists() || f.lastModified() > to.lastModified()) { f.copyTo(to, true).setLastModified(f.lastModified()) }; f.delete() }
+                k.delete()
+            }
+        } else {
+            old.copyTo(File(dir, "$oldTag.replaced-$stamp.sav"), true); old.delete()
+        }
+        File(dir, "$oldTag.moved").writeText(copy.name)
+        JLog.i(TAG, "Game Boy save: ${old.name} moved to ${copy.name}" + if (oldWins) "" else " (the newer copy there kept; the old one in transferpak/$oldTag.replaced-$stamp.sav)")
+        return old.name
     }
 
     /** A file name for a pick ("new" or a document URI). */
