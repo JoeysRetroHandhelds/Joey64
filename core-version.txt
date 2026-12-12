@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: rc-1212
-commit: 3fa2f3e3168ac4aba75c43963b1e7849f12921ee 2026-12-12 03:14:43 -0600 Save types: Space Dynamites (J) is 4 Kbit EEPROM (it writes options to EEPROM and reads them 
+commit: 930a012e8d29d906e99ba087c8f36813d6eddf8a 2026-12-12 08:57:34 -0600 Merge branch 'threads-1211' into rc-1212
 uncommitted: none
-built: 2026-12-12 03:20
-md5: b1bed030ca12e86e18891be416c01c2d
+built: 2026-12-12 08:57
+md5: 5aa3774c4518239095c4bc2a52245f3e
