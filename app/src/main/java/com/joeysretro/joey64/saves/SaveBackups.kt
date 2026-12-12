@@ -65,7 +65,8 @@ object SaveBackups {
     /**
      * Keeps [space]'s `saves/[file]` in its `backups/` under a backup's name, before a data-folder move puts Joey64's own
      * copy in its place (code audit 3, H1). Save RAM and disk saves are named as the per-start backups, so the Saves
-     * page's Restore a backup lists them; a Transfer Pak copy ("<save name>.gb.sav") is kept the same way, unlisted.
+     * page's Restore a backup lists them; a Transfer Pak copy (the old "<save name>.gb.sav", or "transferpak/<Game Boy
+     * game>.srm" kept as "<game> (Transfer Pak) <stamp>.srm") is kept the same way, unlisted.
      * Nothing older is removed. True when it's kept (or its newest backup is the same), false when it couldn't be.
      */
     fun keepAside(space: FileSpace, file: String, now: Long = System.currentTimeMillis(), from: java.io.File? = null): Boolean = try {
@@ -91,8 +92,10 @@ object SaveBackups {
     /** [file]'s save (or [from], a working copy in files/saves) as a new backup; its name, or null when the newest is the same. */
     private fun aside(space: FileSpace, file: String, now: Long, from: java.io.File?): String? {
         val ending = SAVE_ENDINGS.first { file.endsWith(it) }
-        // A Transfer Pak copy ("transferpak/<game>.srm") is backed up by its file name.
-        val saveName = file.substringAfterLast('/').removeSuffix(ending)
+        // A Transfer Pak copy ("transferpak/<game>.srm") as "<game> (Transfer Pak) <stamp>.srm": a Game Boy name can be an N64
+        // game's (Perfect Dark (USA)), and that game's Restore a backup, keep-N and Daily read "<its name> <stamp>".
+        val saveName = if (file.startsWith(com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR + "/"))
+            file.substringAfterLast('/').removeSuffix(ending) + " (Transfer Pak)" else file.removeSuffix(ending)
         val read: () -> InputStream? = if (from != null) ({ from.takeIf { it.isFile }?.inputStream() }) else ({ space.openRead(com.joeysretro.joey64.launcher.storage.SrmSync.savePath(file)) })
         return when (ending) {
             ".srm", ".gb.sav" -> backUpPlain(space, saveName, file, ending, BackupWhen.OnStart, Int.MAX_VALUE, now, read)

@@ -2639,8 +2639,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /**
      * Transfer Pak (approved paks mockup 2026-11-08, scratchpad build_paks2.py): each player whose pak is the Transfer
      * Pak, with a Game Boy game picked, plays their own Game Boy game (copied, unzipped, to cache/tpak/p<n>/) and save
-     * (Joey64's own copy, named after the Game Boy game as RetroArch names its save: saves/<Game Boy game>.srm, or
-     * <Game Boy game>.p<n>.srm when an earlier port has the same game (GameBoyFiles.saveTags), synced with the data folder like the save RAM; GameBoyFiles.saveCopy). Four pairs by port, ("", "") for none (README work order (44),
+     * (Joey64's own copy, named after the Game Boy game as RetroArch names its save: saves/transferpak/<Game Boy game>.srm,
+     * or <Game Boy game>.p<n>.srm when an earlier port has the same game (GameBoyFiles.saveTags), synced with the data folder like the save RAM; GameBoyFiles.saveCopy). Four pairs by port, ("", "") for none (README work order (44),
      * core tpak-ports). Null: no player has one.
      */
     private fun transferPak(saveName: String): List<Pair<String, String>>? {

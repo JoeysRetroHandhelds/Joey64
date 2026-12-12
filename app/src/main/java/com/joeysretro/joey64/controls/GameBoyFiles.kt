@@ -224,13 +224,13 @@ object GameBoyFiles {
     private fun tagOf(file: String) = file.substringAfterLast('/').removeSuffix(".gb.sav").removeSuffix(".srm")
 
     /** files/transferpak/<old tag>.moved: the old copy for this N64 game and player went to the Game Boy game's name. */
-    fun legacyMoved(context: Context, saveName: String, player: Int) = File(File(context.filesDir, "transferpak"), "${tag(saveName, player)}.moved").exists()
 
     /**
      * Joey64's own copy of the Game Boy save for a play of [saveName] (the N64 game) with the Game Boy game [gameName]:
      * files/saves/<[saveFileFor]>, with the save RAM, so it goes with the data folder (SrmSync), its moves and backups.
-     * The picked save ([save], a document URI) is copied in when it isn't the one copied last (files/transferpak/<tag>.source
-     * says which); none picked keeps whatever copy there is, or the core starts a new one. Returns the copy's path, or null
+     * The picked save ([save], a document URI, or New save) is copied in when it isn't the one the copy came from
+     * (files/transferpak/gb/<game>.source says which; the copy played until then is kept for its pick); New save starts a
+     * blank one, unless that pick's kept copy comes back. A copy with no note is kept as this pick's. Returns the copy's path, or null
      * when the picked save couldn't be read or the copy written (code audit 3, M8: it was marked copied anyway, and the old
      * copy played, another game's save maybe, with no word): then nothing changed, and the next start tries again.
      * [moved] is told the old name when the N64-named copy moved to the Game Boy game's name (SrmSync drops the data
@@ -255,6 +255,9 @@ object GameBoyFiles {
         val from = save ?: "new"
         if (old.exists()) moveOld(dir, book, old, tag(saveName, player), copy, t, from)?.let { moved(it) }
         val source = File(book, "$t.source")
+        // A copy here with no note (pulled from the data folder, restored from a backup, a fresh install) is the progress
+        // to play: it's noted as this start's pick's, never seeded again over (it could be another device's).
+        if (copy.exists() && !source.exists()) { source.writeText(from); JLog.i(TAG, "Game Boy save: ${copy.name} came with no note, kept as this pick's") }
         val was = source.takeIf { it.exists() }?.readText()
         // Stadium 1 and 2 share the copy but each keeps its own pick: the copy is seeded again only when this N64 game's own
         // pick changed since it last played (or, first time, when it differs and isn't New save), not because the other
@@ -339,8 +342,11 @@ object GameBoyFiles {
                 File(dir, "$oldTag.prev.sav").takeIf { it.exists() }?.let { it.copyTo(File(book, "$t.prev.sav"), true); it.delete() }
                 note = " moved to ${copy.name}"
             } else {
+                // The newer copy plays on. With no note it's noted as this pick's, and the older one goes aside (kept
+                // under the same pick it would come back over the newer one).
+                if (was == null) copySource.writeText(with)
                 note = " not moved, the newer ${copy.name} plays on; the old one " +
-                    if (with != "new" && with != was) keepFor(with, File(book, "$t.kept"), old) else aside(old)
+                    if (was != null && with != "new" && with != was) keepFor(with, File(book, "$t.kept"), old) else aside(old)
                 old.delete(); oldSource.delete()
             }
         }

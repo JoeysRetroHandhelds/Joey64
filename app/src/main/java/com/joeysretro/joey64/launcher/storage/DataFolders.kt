@@ -71,11 +71,13 @@ object SrmSync {
     /**
      * What goes to and from the picked folder: [names] and each player's Transfer Pak Game Boy save copy (not on the Saves
      * page): named after the Game Boy game picked in the game's controls (GameBoyFiles.saveFileFor, 2026-12-12), and the
-     * old N64-named copies until they have moved (GameBoyFiles.legacyMoved), so one only in the folder still comes in to move.
+     * old N64-named copies (always: one that only the folder has, or that comes back from a device on 0.2.15, comes in and moves).
      */
     private fun syncNames(context: Context, saveName: String): List<String> {
         val gb = com.joeysretro.joey64.controls.GameBoyFiles
-        val legacy = (1..4).filter { !gb.legacyMoved(context, saveName, it) }.map { gb.saveFileName(saveName, it) }
+        // The old N64-named copies always: one that arrives after this device's move (another device on 0.2.15, a restored
+        // backup) comes in and moves at the start (GameBoyFiles.saveCopy); a missing one costs a lookup.
+        val legacy = (1..4).map { gb.saveFileName(saveName, it) }
         val now = try {
             gb.copyNames(com.joeysretro.joey64.controls.ControlsStore(context).forGame(saveName).players).filterNotNull()
         } catch (e: Exception) { emptyList() }
@@ -123,6 +125,9 @@ object SrmSync {
         val st = stamps(context)
         workDir(context).listFiles { x -> x.isFile && (x.name.endsWith(".srm") || x.name.endsWith(".disk_save") || x.name.endsWith(".gb.sav")) }
             ?.forEach { pushFile(folder.space, workDir(context), it.name, st) }
+        // The Transfer Pak's Game Boy copies, in their own folder.
+        val gb = com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR
+        File(workDir(context), gb).listFiles { x -> x.isFile && x.name.endsWith(".srm") }?.forEach { pushFile(folder.space, workDir(context), "$gb/${it.name}", st) }
     }
 
     /** [name]'s working copy went (the Saves page restored or deleted it): nothing about it is in step any more. */

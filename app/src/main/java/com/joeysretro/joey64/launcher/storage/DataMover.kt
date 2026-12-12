@@ -138,14 +138,17 @@ object DataMover {
         val left = ArrayList<String>()
         for (shown in res.conflicts) {
             val path = shown.split("/")
-            val save = path.size == 2 && path[0] == DataKind.Saves.dir && com.joeysretro.joey64.saves.SaveBackups.isSaveFile(path[1])
-            if (save && com.joeysretro.joey64.saves.SaveBackups.keepAside(to, path[1], now) && FileCopy.replaceChecked(from, path, to, path)) {
+            // Save RAM and disk saves in saves/, and the Transfer Pak's Game Boy copies in saves/transferpak/.
+            val save = path[0] == DataKind.Saves.dir && (path.size == 2 && com.joeysretro.joey64.saves.SaveBackups.isSaveFile(path[1]) ||
+                path.size == 3 && path[1] == com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR && path[2].endsWith(".srm"))
+            val name = path.drop(1).joinToString("/")
+            if (save && com.joeysretro.joey64.saves.SaveBackups.keepAside(to, name, now) && FileCopy.replaceChecked(from, path, to, path)) {
                 kept++
                 from.delete(path)
                 continue
             }
             left += shown
-            if (save && fromIsWorkingCopy && com.joeysretro.joey64.saves.SaveBackups.keepAside(from, path[1], now)) from.delete(path)
+            if (save && fromIsWorkingCopy && com.joeysretro.joey64.saves.SaveBackups.keepAside(from, name, now)) from.delete(path)
         }
         if (kept == 0) return res
         val saves = listOf(DataKind.Saves.dir)

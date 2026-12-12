@@ -124,4 +124,25 @@ class GameBoyCopyTest {
         assertFalse(com.joeysretro.joey64.saves.AppBackup.isGbCopy("data/saves/other/Pokemon Blue.srm".split('/')))
         assertFalse(com.joeysretro.joey64.saves.AppBackup.isGbCopy("data/saves/Pokemon Blue.srm".split('/')))
     }
+
+    @Test fun aPulledCopyWithNoNoteIsKept() {
+        val dir = tmp.newFolder("tp"); val saves = tmp.newFolder("saves")
+        // Another device's copy, pulled from the data folder: no notes here, the pick is New save.
+        File(saves, "transferpak").mkdirs(); File(saves, "transferpak/Pokemon Red.srm").writeText("A-PROGRESS")
+        assertEquals("A-PROGRESS", copy(dir, saves, st1, "Pokemon Red.gb", null).readText())
+        File(saves, "transferpak/Pokemon Blue.srm").writeText("A-BLUE")
+        assertEquals("A-BLUE", copy(dir, saves, st1, "Pokemon Blue.gb", "uri:blue").readText())
+        assertEquals("A-BLUE", copy(dir, saves, st1, "Pokemon Blue.gb", "uri:blue").readText())
+    }
+
+    @Test fun aNewerPulledCopyPlaysOnOverThisDevicesOldOne() {
+        val dir = tmp.newFolder("tp"); val saves = tmp.newFolder("saves")
+        File(saves, "$st1.gb.sav").apply { writeText("B-OLD"); setLastModified(1_000_000_000_000L) }
+        File(dir, "$st1.source").writeText("uri:red")
+        File(saves, "transferpak").mkdirs()
+        File(saves, "transferpak/Pokemon Red.srm").apply { writeText("A-NEWER"); setLastModified(1_100_000_000_000L) }
+        assertEquals("A-NEWER", copy(dir, saves, st1, "Pokemon Red.gb", "uri:red").readText())
+        assertFalse(File(saves, "$st1.gb.sav").exists())
+        assertEquals("A-NEWER", copy(dir, saves, st1, "Pokemon Red.gb", "uri:red").readText())
+    }
 }

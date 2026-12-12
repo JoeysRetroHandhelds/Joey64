@@ -26,6 +26,21 @@ class SettleSavesTest {
     private fun DirSpace.read(path: String) = File(root, path).takeIf { it.exists() }?.readText()
     private fun DirSpace.backups() = File(root, "backups").list().orEmpty().filter { it != ".nomedia" }.sorted()
 
+    @Test fun aTransferPakCopyIsSettledApartFromTheN64Game() {
+        val from = space("internal")
+        val to = space("picked")
+        from.put("saves/transferpak/Perfect Dark (USA).srm", "gb-mine")
+        to.put("saves/transferpak/Perfect Dark (USA).srm", "gb-theirs")
+        val moved = DataMover.move(from, to)
+        assertEquals(listOf("saves/transferpak/Perfect Dark (USA).srm"), moved.conflicts)
+        val r = DataMover.settleSaves(from, to, moved, fromIsWorkingCopy = true, now = now)
+        assertEquals(1, r.keptAside)
+        assertEquals("gb-mine", to.read("saves/transferpak/Perfect Dark (USA).srm"))
+        // Kept as the Game Boy game's backup, never one the N64 Perfect Dark (USA) would list or restore.
+        assertEquals(listOf("Perfect Dark (USA) (Transfer Pak) 2026-11-11 0905.srm"), to.backups())
+        assertTrue(com.joeysretro.joey64.saves.BackupRules.backupsOf("Perfect Dark (USA)", to.backups()).isEmpty())
+    }
+
     @Test fun joey64sSaveWinsAndTheOtherGoesToBackups() {
         val from = space("internal")
         val to = space("picked")
