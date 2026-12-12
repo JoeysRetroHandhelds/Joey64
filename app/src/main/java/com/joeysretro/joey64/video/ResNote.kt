@@ -34,7 +34,7 @@ object ResNote {
     val GPU = R.string.resnote_gpu
     val RAM = R.string.resnote_ram
     // 4x and 8x stay choosable on a 2 GB device (2026-12-11; greyed and capped at 2x from 2026-12-06): the [RAM] note
-    // says they can run out of memory. Pocket Block: Perfect Dark 4x killed at ~1.2 GB on every build, RG353P 4x 8 fps in swap.
+    // says they will run out of memory (2026-12-12: the Pocket Block closed all 5 games at 4x on both builds). Pocket Block: Perfect Dark 4x killed at ~1.2 GB on every build, RG353P 4x 8 fps in swap.
 
     /** Whether [totalMem] bytes is a 2 GB device (the note's [RAM_LIMIT] rule). */
     fun lowRam(totalMem: Long) = totalMem in 1..RAM_LIMIT

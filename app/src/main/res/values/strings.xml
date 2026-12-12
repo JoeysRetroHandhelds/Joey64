@@ -2654,7 +2654,7 @@
 
     <!-- Resolution's note when this device is slow at higher resolutions, and Run-ahead's (video/ResNote.kt). -->
     <string name="resnote_gpu">On this device 2x and higher can run below full speed in heavier games.</string>
-    <string name="resnote_ram">This device has 2 GB of memory: 4x and 8x can run out of memory and close the game, and 2x runs below full speed in most games.</string>
+    <string name="resnote_ram">This device has 2 GB of memory: 4x and 8x will run out of memory and close the game, and 2x runs below full speed in most games.</string>
     <string name="resnote_gpu4x">On this device 4x and higher can run below full speed in heavier games. 2x with the Sharp look is almost as crisp.</string>
     <string name="resnote_gpu8x">On this device 8x runs below full speed in most games. 4x holds full speed.</string>
     <string name="resnote_gpu8x_heavier">On this device 8x can run below full speed in heavier games.</string>

@@ -2152,7 +2152,7 @@
     <string name="slang_model_cant_build">其中某个着色器使用了 librashader 无法在此设备上编译的特性。</string>
     <string name="slang_model_couldnt_load">librashader 无法加载该预设。</string>
     <string name="resnote_gpu">在此设备上，较吃性能的游戏采用 2 倍或更高分辨率时，可能无法全速运行。</string>
-    <string name="resnote_ram">本设备内存为 2 GB：4x 和 8x 可能因内存不足而关闭游戏，且 2x 在多数游戏中无法全速运行。</string>
+    <string name="resnote_ram">本设备内存为 2 GB：4x 和 8x 会因内存不足而关闭游戏，且 2x 在多数游戏中无法全速运行。</string>
     <string name="resnote_gpu4x">在此设备上，较吃性能的游戏采用 4 倍及以上分辨率时可能无法全速运行。2 倍分辨率搭配清晰画面预设也能获得接近的效果。</string>
     <string name="resnote_gpu8x">在此设备上，8 倍分辨率下多数游戏达不到全速，4 倍分辨率可保持全速。</string>
     <string name="resnote_gpu8x_heavier">在此设备上，较吃性能的游戏采用 8 倍分辨率时可能无法全速运行。</string>
