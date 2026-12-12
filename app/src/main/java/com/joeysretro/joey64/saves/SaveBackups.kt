@@ -91,8 +91,9 @@ object SaveBackups {
     /** [file]'s save (or [from], a working copy in files/saves) as a new backup; its name, or null when the newest is the same. */
     private fun aside(space: FileSpace, file: String, now: Long, from: java.io.File?): String? {
         val ending = SAVE_ENDINGS.first { file.endsWith(it) }
-        val saveName = file.removeSuffix(ending)
-        val read: () -> InputStream? = if (from != null) ({ from.takeIf { it.isFile }?.inputStream() }) else ({ space.openRead(listOf(DataKind.Saves.dir, file)) })
+        // A Transfer Pak copy ("transferpak/<game>.srm") is backed up by its file name.
+        val saveName = file.substringAfterLast('/').removeSuffix(ending)
+        val read: () -> InputStream? = if (from != null) ({ from.takeIf { it.isFile }?.inputStream() }) else ({ space.openRead(com.joeysretro.joey64.launcher.storage.SrmSync.savePath(file)) })
         return when (ending) {
             ".srm", ".gb.sav" -> backUpPlain(space, saveName, file, ending, BackupWhen.OnStart, Int.MAX_VALUE, now, read)
             else -> backUpDisk(space, saveName, file, BackupWhen.OnStart, Int.MAX_VALUE, now, read)

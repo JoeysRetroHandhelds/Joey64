@@ -107,6 +107,16 @@ object AppBackup {
     fun fileName(now: Long = System.currentTimeMillis()) =
         "Joey64 backup " + java.text.SimpleDateFormat("yyyy-MM-dd HHmm", java.util.Locale.US).format(java.util.Date(now)) + ".zip"
 
+    /** The Transfer Pak's Game Boy copies in [data]'s saves/transferpak/ (GameBoyFiles.COPY_DIR), as paths. */
+    internal fun gbCopies(data: FileSpace): List<List<String>> {
+        val dir = listOf(DataKind.Saves.dir, com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR)
+        return data.list(dir).filter { !it.isDir && it.name.endsWith(".srm") }.map { dir + it.name }
+    }
+
+    /** A backup entry's path segments ("data", "saves", "transferpak", "<game>.srm") that is a Game Boy copy. */
+    internal fun isGbCopy(seg: List<String>) = seg.size == 4 && seg[0] == "data" && seg[1] == DataKind.Saves.dir &&
+        seg[2] == com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR && seg[3].endsWith(".srm")
+
     /**
      * Writes the backup to [out]; [onFile] counts files done. The number of files written. Every
      * entry carries [madeAt] as its time ([SettingsMirror] fixes it, so the same settings give the
@@ -135,6 +145,8 @@ object AppBackup {
             }
             put(MANIFEST, info.toJson().toString(1).toByteArray())
             for ((k, files) in saveFiles) for (f in files) putStream("data/${k.dir}/${f.name}", data.openRead(listOf(k.dir, f.name)))
+            // The Transfer Pak's Game Boy copies, in their own folder in saves/ (GameBoyFiles.COPY_DIR).
+            if (BackupPart.Saves in parts) for (path in gbCopies(data)) putStream("data/" + path.joinToString("/"), data.openRead(path))
             for (f in shots) putStream("data/${DataKind.Screenshots.dir}/${f.name}", data.openRead(listOf(DataKind.Screenshots.dir, f.name)))
             if (BackupPart.Settings in parts) {
                 for (dir in SETTINGS_DIRS) {
@@ -226,6 +238,13 @@ object AppBackup {
                             seg.drop(1).joinToString("/").let { it == CONTROLS_ALL || it == CONTROLS_SEEN || it == CONTROLS_TOGGLE ||
                                 (it.startsWith(CONTROLS_GAMES) && seg.size == 4) } -> {
                             heldControls[seg.drop(1).joinToString("/")] = zip.readBytes()
+                        }
+                        // The Transfer Pak's Game Boy copies (data/saves/transferpak/<game>.srm).
+                        isGbCopy(seg) -> {
+                            if (BackupPart.Saves in parts) {
+                                if (!FileCopy.writeChecked(zip, data, seg.drop(1))) throw IOException("can't restore $name")
+                                onFile(++n)
+                            }
                         }
                         seg.size == 3 && seg[0] == "data" -> {
                             val kind = DataKind.entries.firstOrNull { it.dir == seg[1] }

@@ -85,15 +85,13 @@ class PaksTest {
     }
 
     @Test fun gameBoySaveCopyIsNamedAfterTheGameBoyGame() {
-        val st = "Pokemon Stadium (USA)"
-        // RetroArch's name: the game's (a zip's own name), so it copies to Gambatte's folder as it is, shared by Stadium 1 and 2
-        assertEquals("Pokemon - Yellow Version (USA, Europe) (SGB Enhanced).srm", GameBoyFiles.saveFileFor("Pokemon - Yellow Version (USA, Europe) (SGB Enhanced).gbc", st))
-        assertEquals("Pokemon - Yellow Version (USA, Europe) (SGB Enhanced).srm", GameBoyFiles.saveFileFor("Pokemon - Yellow Version (USA, Europe) (SGB Enhanced).zip", "Pokemon Stadium 2 (USA)"))
-        assertEquals("Pokemon Red.p2.srm", GameBoyFiles.saveFileFor("Pokemon Red.gb", st, 2))
-        assertEquals("Pokemon Red.p4.srm", GameBoyFiles.saveFileFor("roms/gb/Pokemon Red.gb", st, 4))
-        // a Game Boy name that is the N64 game's own save keeps the old name, never the N64 save RAM's
-        assertEquals("$st.gb.sav", GameBoyFiles.saveFileFor("$st.gb", st))
-        assertEquals("$st.p2.gb.sav", GameBoyFiles.saveFileFor("$st.zip", st, 2))
+        // RetroArch's name: the game's (a zip's own name), so it copies to Gambatte's folder as it is, shared by Stadium 1
+        // and 2; in saves/transferpak/, so it is never an N64 game's save RAM, whatever it is called.
+        assertEquals("transferpak/Pokemon - Yellow Version (USA, Europe) (SGB Enhanced).srm", GameBoyFiles.saveFileFor("Pokemon - Yellow Version (USA, Europe) (SGB Enhanced).gbc"))
+        assertEquals("transferpak/Pokemon - Yellow Version (USA, Europe) (SGB Enhanced).srm", GameBoyFiles.saveFileFor("Pokemon - Yellow Version (USA, Europe) (SGB Enhanced).zip"))
+        assertEquals("transferpak/Pokemon Red.p2.srm", GameBoyFiles.saveFileFor("Pokemon Red.gb", 2))
+        assertEquals("transferpak/Pokemon Red.p4.srm", GameBoyFiles.saveFileFor("roms/gb/Pokemon Red.gb", 4))
+        assertEquals("transferpak/Perfect Dark (USA).srm", GameBoyFiles.saveFileFor("Perfect Dark (USA).gbc"))
     }
 
     @Test fun saveTagsOnlyForTheSameGameTwice() {
@@ -105,16 +103,15 @@ class PaksTest {
     }
 
     @Test fun copyNamesMatchTheGameStartsNames() {
-        val st = "Pokemon Stadium (USA)"
         val base = ControlsSet.defaults().players[0]
         val none = base.copy(pak = Pak.None)
         fun gb(n: String) = base.copy(pak = Pak.Transfer, gbGame = GameBoyFiles.Found("u-$n", n))
         // One player trading: both copies keep the Game Boy game's own name (what the data folder syncs).
-        assertEquals(listOf("Pokemon Yellow.srm", "Pokemon Blue.srm", null, null),
-            GameBoyFiles.copyNames(listOf(gb("Pokemon Yellow.zip"), gb("Pokemon Blue.zip"), none, none), st))
+        assertEquals(listOf("transferpak/Pokemon Yellow.srm", "transferpak/Pokemon Blue.srm", null, null),
+            GameBoyFiles.copyNames(listOf(gb("Pokemon Yellow.zip"), gb("Pokemon Blue.zip"), none, none)))
         // The same game twice: the later port gets its number; a Game Boy game without a Transfer Pak isn't one.
-        assertEquals(listOf("Pokemon Red.srm", null, "Pokemon Red.p3.srm", null),
-            GameBoyFiles.copyNames(listOf(gb("Pokemon Red.gb"), gb("Pokemon Red.gb").copy(pak = Pak.Rumble), gb("Pokemon Red.gb"), none), st))
+        assertEquals(listOf("transferpak/Pokemon Red.srm", null, "transferpak/Pokemon Red.p3.srm", null),
+            GameBoyFiles.copyNames(listOf(gb("Pokemon Red.gb"), gb("Pokemon Red.gb").copy(pak = Pak.Rumble), gb("Pokemon Red.gb"), none)))
         assertEquals(listOf(1, 1, 3, 1), GameBoyFiles.tagsFor(listOf(gb("Pokemon Red.gb"), gb("Pokemon Red.gb").copy(pak = Pak.Rumble), gb("Pokemon Red.gb"), none)))
     }
 
