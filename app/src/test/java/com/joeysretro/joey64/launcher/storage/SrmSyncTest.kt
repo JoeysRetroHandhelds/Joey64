@@ -33,6 +33,16 @@ class SrmSyncTest {
     // Big enough to need streaming in pieces; a real disk save is 64.9 MB.
     private val disk = Random(7).nextBytes(5 * 1024 * 1024 + 123)
 
+    @Test fun aPulledCopyKeepsTheFolderCopysTime() {
+        val picked = tmp.newFolder("picked"); val work = tmp.newFolder("work")
+        File(picked, "saves").mkdirs()
+        val f = File(picked, "saves/Pokemon Red.srm").apply { writeText("RED") }
+        val at = 1_700_000_000_000L
+        f.setLastModified(at)
+        SrmSync.pullFile(DirSpace(picked), work, "Pokemon Red.srm", MapStamps())
+        assertEquals(at, File(work, "Pokemon Red.srm").lastModified())
+    }
+
     @Test fun namesCoverSaveRamAndDiskSaves() {
         assertEquals(listOf("A.srm", "A.ndd.disk_save", "A.d64.disk_save"), SrmSync.names("A"))
     }

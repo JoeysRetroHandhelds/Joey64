@@ -74,7 +74,7 @@ object SrmSync {
         val gb = com.joeysretro.joey64.controls.GameBoyFiles
         val legacy = (1..4).filter { !gb.legacyMoved(context, saveName, it) }.map { gb.saveFileName(saveName, it) }
         val now = try {
-            gb.copyNames(com.joeysretro.joey64.controls.ControlsStore(context).forGame(saveName).players, saveName).filterNotNull()
+            gb.copyNames(com.joeysretro.joey64.controls.ControlsStore(context).forGame(saveName).players, saveName, gb.n64Names(context)).filterNotNull()
         } catch (e: Exception) { emptyList() }
         return (names(saveName) + legacy + now).distinct()
     }
@@ -159,9 +159,9 @@ object SrmSync {
         space.list(listOf(DataKind.Saves.dir)).firstOrNull { it.name == name && !it.isDir }?.takeIf { it.modified > 0 }?.let { it.size to it.modified }
 
     /** Remembers the folder's copy as it is now in step with the working copy, so an unchanged one isn't pulled again. */
-    private fun noteFolder(space: FileSpace, name: String, st: Stamps, inStep: File? = null) {
+    private fun noteFolder(space: FileSpace, name: String, st: Stamps, inStep: File? = null, known: Pair<Long, Long>? = null) {
         val k = key(name)
-        val fs = folderStamp(space, name)
+        val fs = known ?: folderStamp(space, name)
         st.put("$k|size", fs?.first ?: -1L); st.put("$k|mod", fs?.second ?: -1L)
         // The bytes in step, for saves up to 2 MB (a 64DD disk save goes by size and time alone): a folder copy whose
         // time changed but whose bytes didn't (a sync app writing it again) isn't taken for another device's save.
@@ -223,10 +223,13 @@ object SrmSync {
             // Streamed: a disk save is a whole 64DD disk (up to 64 MB).
             val size = input.use { i -> part.outputStream().use { i.copyTo(it, 1 shl 16) } }
             if (!part.renameTo(f)) { f.delete(); if (!part.renameTo(f)) throw IOException("can't put $name in place") }
+            // The folder copy's own time, not the pull's: "which copy is newer" (the Transfer Pak copy's move) reads it.
+            val fs = folderStamp(space, name)
+            fs?.let { f.setLastModified(it.second) }
             st.put(key(name), f.lastModified())
             st.put("${key(name)}|held", -1L)
             st.putText("${key(name)}|heldIn", null)
-            noteFolder(space, name, st, f)
+            noteFolder(space, name, st, f, fs)
             JLog.i(TAG, "$name: pulled $size bytes from the data folder")
         } catch (e: Exception) {
             JLog.e(TAG, "$name: can't pull: $e")
