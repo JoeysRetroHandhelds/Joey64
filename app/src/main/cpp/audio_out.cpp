@@ -153,7 +153,18 @@ bool AudioOut::openStream() {
     // underruns in 50 s, against 0-3 on Auto).
     const char* lowEnv = getenv("N64_AUDIO_LOW_MS");
     const int lowMs = lowEnv && atoi(lowEnv) > 0 ? std::min(atoi(lowEnv), (int)kMaxTargetMs) : 10;
-    const int startMs = mode == 1 ? lowMs : mode == 2 ? 60 : autoStart;
+    // Auto starts at three of the stream's bursts when that is more (2026-12-11, a Retroid Pocket Nova player's logs: no
+    // low-latency stream, perf mode NONE with 960-frame (20 ms) bursts; a 40 ms start underran 14-44 times per 5 s until
+    // the target had grown to 50-60 ms). The callback takes a whole burst at a time, so the ring needs room for one being
+    // taken while the next frame's sound arrives. Only bursts of 15 ms or more: our devices' low-latency bursts are 2-10 ms
+    // and keep today's start.
+    // N64_AUDIO_BURST_START=0 (dev): the old start.
+    const int burstFrames = AAudioStream_getFramesPerBurst(stream_);
+    const int burstMs = dstRate > 0 ? (burstFrames * 1000 + dstRate - 1) / dstRate : 0;
+    const char* bs = getenv("N64_AUDIO_BURST_START");
+    const bool burstStart = !(bs && *bs == '0') && !(sm && atoi(sm) > 0) && burstMs >= 15;
+    const int autoStartB = burstStart ? std::min(std::max(autoStart, 3 * burstMs), (int)kMaxTargetMs) : autoStart;
+    const int startMs = mode == 1 ? lowMs : mode == 2 ? std::max(60, autoStartB) : autoStartB;
     grow_ = mode != 1;
     target_ = (size_t)dstRate * startMs / 1000 * 2;
     startTarget_ = target_; quietWindows_ = 0;
