@@ -26,8 +26,20 @@ class PakSummaryTest {
         val p = ControlsSet.defaults().players[0]
         assertEquals("", PakSummary.transferKey(p.copy(pak = Pak.Rumble, gbGame = gb)))
         assertEquals("", PakSummary.transferKey(p.copy(pak = Pak.Transfer)))
-        assertEquals("", PakSummary.transferKey(p.copy(pak = Pak.Transfer, gbGame = gb, device = DeviceChoice.None)))
+        // No controller: the Transfer Pak still plugs the port in (one person, two Transfer Paks).
+        assertEquals("content://gb/blue|", PakSummary.transferKey(p.copy(pak = Pak.Transfer, gbGame = gb, device = DeviceChoice.None)))
         assertEquals("content://gb/blue|", PakSummary.transferKey(p.copy(pak = Pak.Transfer, gbGame = gb)))
         assertEquals("content://gb/blue|content://gb/blue.sav", PakSummary.transferKey(p.copy(pak = Pak.Transfer, gbGame = gb, gbSave = sav)))
+    }
+
+    @Test fun pluggedWithAControllerOrATransferPakGame() {
+        val gb = GameBoyFiles.Found("content://gb/blue", "Pokemon Blue.gb")
+        val p = ControlsSet.defaults().players[0]
+        val none = p.copy(device = DeviceChoice.None)
+        org.junit.Assert.assertTrue(p.plugged)
+        org.junit.Assert.assertFalse(none.plugged)
+        org.junit.Assert.assertFalse(none.copy(pak = Pak.Rumble, gbGame = gb).plugged)
+        org.junit.Assert.assertFalse(none.copy(pak = Pak.Transfer).plugged)
+        org.junit.Assert.assertTrue(none.copy(pak = Pak.Transfer, gbGame = gb).plugged)
     }
 }

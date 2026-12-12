@@ -29,7 +29,7 @@ object PakSummary {
      */
     fun transferKey(p: PlayerSetup): String {
         val game = p.gbGame
-        if (p.device == DeviceChoice.None || p.pak != Pak.Transfer || game == null) return ""
+        if (p.pak != Pak.Transfer || game == null) return ""
         return game.uri + "|" + (p.gbSave?.uri ?: "")
     }
 }

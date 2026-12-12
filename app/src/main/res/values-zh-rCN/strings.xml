@@ -1642,6 +1642,7 @@
     <string name="controls_stays_none">未按键时保持为无。</string>
     <string name="controls_any_button_used_b">按下的任何按键都会被绑定，包括 B 键</string>
     <string name="paks_choice_sub">选择插在手柄背面的配件。</string>
+    <string name="paks_needs_controller">需要手柄。没有手柄时，只有传输卡能让这位玩家接入游戏。</string>
     <string name="paks_one_game">若需为单个游戏设置，请在顶部标签中选择游戏。</string>
     <string name="paks_no_rumble">此游戏不支持震动卡，将使用记忆卡。</string>
     <string name="paks_auto_value">自动 · %1$s</string>

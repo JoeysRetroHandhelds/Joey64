@@ -2649,7 +2649,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         tpakAtStart = set.players.map { com.joeysretro.joey64.controls.PakSummary.transferKey(it) }
         val paks = set.players.mapIndexed { i, p ->
             val game = p.gbGame
-            if (p.device == DeviceChoice.None || p.pak != Pak.Transfer || game == null) return@mapIndexed "" to ""
+            if (p.pak != Pak.Transfer || game == null) return@mapIndexed "" to ""
             val rom = com.joeysretro.joey64.controls.GameBoyFiles.copyGame(this, game.uri, game.name, File(cacheDir, "tpak/p${i + 1}").apply { mkdirs() })
                 ?: return@mapIndexed "" to ""
             val ram = com.joeysretro.joey64.controls.GameBoyFiles.saveCopy(this, saveName, game.name, p.gbSave?.uri, i + 1) { com.joeysretro.joey64.launcher.storage.SrmSync.retire(this, it) } ?: run {
@@ -3337,7 +3337,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         // What each player's pak is now (reloadControls keeps [paks] resolved), null for a player with no controller.
         override val paksLabel: String get() = com.joeysretro.joey64.controls.PakSummary.label(com.joeysretro.joey64.launcher.text.ContextWords(this@MainActivity),
-            controls.players.mapIndexed { i, p -> if (p.device == DeviceChoice.None) null else paks[i] })
+            controls.players.mapIndexed { i, p -> if (p.plugged) paks[i] else null })
         override fun backToMenu(from: com.joeysretro.joey64.launcher.ingame.MenuRow) {
             overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu(from)
         }
@@ -4365,7 +4365,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyDPadSwap()
         playerOfDevice.clear()
         portsPresent = 1
-        for (i in 1..3) if (controls.players[i].device != DeviceChoice.None) portsPresent = portsPresent or (1 shl i)
+        for (i in 1..3) if (controls.players[i].plugged) portsPresent = portsPresent or (1 shl i)
         NativeBridge.setPortsPresent(portsPresent)
         NativeBridge.setOption("mupen64plus-alt-map", "True")
         NativeBridge.setOption("mupen64plus-astick-deadzone", "0") // PlayerInput applies the player's own
@@ -4392,7 +4392,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         lastRom = rom
         JLog.i(TAG, "controls: " + controls.players.mapIndexed { i, p ->
-            "P${i + 1} ${deviceLabel(p.device)}" + if (p.device == DeviceChoice.None) "" else " (${p.pak.name})"
+            "P${i + 1} ${deviceLabel(p.device)}" + if (p.plugged) " (${p.pak.name})" else ""
         }.joinToString(", ") + if (saveName.isNotEmpty() && controlsStore.game(saveName) != null) ", the game's own" else "")
     }
 
@@ -4480,7 +4480,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyTurbo()
         playerOfDevice.clear()
         var ports = 1
-        for (i in 1..3) if (controls.players[i].device != DeviceChoice.None) ports = ports or (1 shl i)
+        for (i in 1..3) if (controls.players[i].plugged) ports = ports or (1 shl i)
         if (ports != portsPresent) { portsPresent = ports; NativeBridge.setPortsPresent(ports) }
         val md5 = gameMd5
         val rumbleGames by lazy { PakDb.load(this) }

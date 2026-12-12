@@ -2031,6 +2031,7 @@
 
     <!-- Paks: the choices' help. %1$s the pak Auto picks, or the Game Boy game. -->
     <string name="paks_choice_sub">What\'s in the back of the controller.</string>
+    <string name="paks_needs_controller">Needs a controller. Without one only a Transfer Pak plugs this player in.</string>
     <string name="paks_one_game">For one game: pick it in the chip.</string>
     <string name="paks_no_rumble">This game has no Rumble Pak support: it gets the Controller Pak.</string>
     <string name="paks_auto_value">Auto · %1$s</string>

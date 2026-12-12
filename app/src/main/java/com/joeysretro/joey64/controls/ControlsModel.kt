@@ -137,6 +137,12 @@ data class PlayerSetup(
      */
     val extra: Map<N64Button, List<PadInput>> = emptyMap(),
 ) {
+    /**
+     * The game sees this player's controller: they have one, or a Transfer Pak with a Game Boy game in it (no controller
+     * needed: one person can plug two Transfer Paks in and trade between their own Game Boy games).
+     */
+    val plugged: Boolean get() = device != DeviceChoice.None || (pak == Pak.Transfer && gbGame != null)
+
     /** [b] pressed by [input] alone (Change: one button; null clears it). */
     fun with(b: N64Button, input: PadInput?) = copy(buttons = buttons + (b to input), extra = extra - b)
 
