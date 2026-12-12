@@ -76,6 +76,8 @@ val OSS_ENTRIES = listOf(
         listOf("parallel-rdp.txt", "apache-2.0.txt")),
     OssEntry("Emulator", "parallel-RSP", "MIT / LGPL 3.0", "MIT or LGPL 3.0", "github.com/Themaister/parallel-rsp",
         listOf("parallel-rsp.txt", "lgpl-3.0.txt")),
+    OssEntry("Emulator", "mupen64plus-rsp-hle", "GPL 2.0+", "GPL 2.0 or later", "github.com/mupen64plus/mupen64plus-rsp-hle",
+        listOf("rsp-hle.txt", "gpl-2.0.txt")),
     OssEntry("Emulator", "GNU lightning", "LGPL 3.0+", "LGPL 3.0 or later", "www.gnu.org/software/lightning",
         listOf("lightning.txt", "lgpl-3.0.txt", "gpl-3.0.txt"), R.string.licences_note_in_parallel_rsp),
     OssEntry("Emulator", "CXD4 RSP", "CC0 1.0", "CC0 1.0", "github.com/mupen64plus/mupen64plus-rsp-cxd4",
