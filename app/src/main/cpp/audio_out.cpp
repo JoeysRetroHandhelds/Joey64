@@ -163,7 +163,9 @@ bool AudioOut::openStream() {
     const int burstMs = dstRate > 0 ? (burstFrames * 1000 + dstRate - 1) / dstRate : 0;
     const char* bs = getenv("N64_AUDIO_BURST_START");
     const bool burstStart = !(bs && *bs == '0') && !(sm && atoi(sm) > 0) && burstMs >= 15;
-    const int autoStartB = burstStart ? std::min(std::max(autoStart, 3 * burstMs), (int)kMaxTargetMs) : autoStart;
+    // At most 60 ms (Odin 3 Portal, plain stream with 40 ms bursts, run-ahead 1: three bursts started at 123 ms; 60 ms
+    // underran 6-10 times in the first 5 s and never after, 40 ms 10-34, audab2-o3p).
+    const int autoStartB = burstStart ? std::max(autoStart, std::min(3 * burstMs, 60)) : autoStart;
     const int startMs = mode == 1 ? lowMs : mode == 2 ? std::max(60, autoStartB) : autoStartB;
     grow_ = mode != 1;
     target_ = (size_t)dstRate * startMs / 1000 * 2;
