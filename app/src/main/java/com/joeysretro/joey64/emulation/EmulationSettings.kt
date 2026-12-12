@@ -225,8 +225,9 @@ data class EmuApply(val coreOptions: Map<String, String>, val env: Map<String, S
             e[EmuKey.ViRefresh].toIntOrNull()?.takeIf { !hardcore && !room }?.let { opts["mupen64plus-virefresh"] = "$it" }
             if (e[EmuKey.ExpansionPak] == "off" && !needsPak) opts["mupen64plus-ForceDisableExtraMem"] = "True"
             val env = LinkedHashMap<String, String>()
-            // Save type: allowed in Hardcore (it changes no game rules, approved savetype mockup).
-            SaveTypes.coreType(e[EmuKey.SaveType])?.let { env["N64_SAVE_TYPE"] = "$it" }
+            // Save type: allowed in Hardcore (it changes no game rules, approved savetype mockup); not in a netplay room, where
+            // each player's own pick would give the cartridges different save chips (release audit 0.2.16: the room's players desync).
+            SaveTypes.coreType(e[EmuKey.SaveType])?.takeIf { !room }?.let { env["N64_SAVE_TYPE"] = "$it" }
             if (e[EmuKey.Thermal] == "on") env["N64_THERMAL_GOV"] = "1"
             // Run-ahead: allowed in Hardcore (2026-11-17); the host turns it off in a netplay room.
             e[EmuKey.RunAhead].toIntOrNull()?.takeIf { it in 1..4 }?.let { env["N64_RUNAHEAD"] = "$it" }

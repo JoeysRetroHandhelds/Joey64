@@ -206,7 +206,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Frame pacing (Settings › Video), Thermal fallback and Run-ahead (Settings › Emulation) are read by the host
         // from the environment; --es env wins.
         val audioLow = com.joeysretro.joey64.audio.AudioStore(this).forGame(earlySaveName()).latencyMode == 1
-        for ((k, v) in com.joeysretro.joey64.video.VideoApply.of(video, true, audioLow = audioLow).env +com.joeysretro.joey64.emulation.EmuApply.of(emuAtStart, true).env)
+        for ((k, v) in com.joeysretro.joey64.video.VideoApply.of(video, true, audioLow = audioLow).env +com.joeysretro.joey64.emulation.EmuApply.of(emuAtStart, true, room = roomPlay).env)
             if (android.system.Os.getenv(k) == null) {
                 android.system.Os.setenv(k, v, true)
                 settingsEnvKeys.add(k)

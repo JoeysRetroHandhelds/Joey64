@@ -161,6 +161,13 @@ class EmuSettingsTest {
         assertNull(EmuApply.of(EmuSettings(mapOf(EmuKey.ViRefresh to "1500")), false, room = true).coreOptions["mupen64plus-virefresh"])
     }
 
+    @Test fun saveTypeNotInARoom() {
+        val e = EmuSettings(mapOf(EmuKey.SaveType to SaveTypes.SRAM))
+        assertEquals("2", EmuApply.of(e, false).env["N64_SAVE_TYPE"])
+        assertEquals("2", EmuApply.of(e, false, hardcore = true).env["N64_SAVE_TYPE"])
+        assertNull(EmuApply.of(e, false, room = true).env["N64_SAVE_TYPE"])
+    }
+
     // The Expansion Pak and states (settings audit 2026-12-10, E1).
     @Test fun pakTurnedOnKeepsTheSpotOffAsks() {
         assertFalse(PakPlay.asksRestart("off", "on", needed = false)) // on: next fresh start, no card
