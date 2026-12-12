@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: defaults-1211
-commit: 7f085ef9c452ce49f498418d4dd83448fc8c2e7c 2026-12-11 21:34:32 -0600 parallel-RDP async guard: Perfect Dark's read-guard default only without native RSP graphics
+branch: rc-1212
+commit: 0dcb7e6837e441cdc78771df3f3a8e0afaa13683 2026-12-12 00:48:34 -0600 Merge branch 'threads-1211' into rc-1212
 uncommitted: none
-built: 2026-12-11 21:38
-md5: da5da69584f5cf65121df72eab164c42
+built: 2026-12-12 00:49
+md5: f0bb5f26ae8c97254a5bdb1135b7b546
