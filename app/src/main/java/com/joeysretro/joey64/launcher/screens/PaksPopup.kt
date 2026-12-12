@@ -158,16 +158,18 @@ fun PaksPopup(saveName: String, gameTitle: String, onDismiss: () -> Unit) {
             for (i in 0..3) {
                 val setup = shown.players[i]
                 // No controller: greyed with None, unless a Transfer Pak with a Game Boy game plugs the port in anyway
-                // (two Transfer Paks, one person trading). Either way A opens the choices, where only the Transfer Pak and
-                // None can be picked without a controller.
+                // (two Transfer Paks, one person trading). In a game that uses the Transfer Pak (tpakdb) A opens the
+                // choices, where only the Transfer Pak and None can be picked without a controller; elsewhere the row
+                // stays greyed with nothing to open, as a Transfer Pak alone does nothing there.
                 val none = setup.device == DeviceChoice.None
+                val opens = !none || setup.plugged || f?.tpakGroup != null
                 val value = if (none && !setup.plugged) words.get(R.string.controls_none) else {
                     val v = if (setup.pak == Pak.Rumble && cpOnly) words.get(R.string.paks_no_rumble_here) else pakValue(words, setup.pak, auto, setup)
                     "$v  ›"
                 }
                 JoeyRow(words.get(R.string.controls_player_n, i + 1), Modifier.initialFocus(i == back), value = value,
                     detail = if (none) words.get(R.string.controls_help_off_title) else deviceName(words, setup.device),
-                    enabled = true, dot = "Pak" in editor.changed(i),
+                    enabled = opens, dot = "Pak" in editor.changed(i),
                     onFocused = { if (it) focused = i }) { card = PaksCard.Choice(i) }
             }
         }

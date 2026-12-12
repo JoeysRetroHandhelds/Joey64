@@ -96,6 +96,14 @@ class PaksTest {
         assertEquals("$st.p2.gb.sav", GameBoyFiles.saveFileFor("$st.zip", st, 2))
     }
 
+    @Test fun saveTagsOnlyForTheSameGameTwice() {
+        // One player trading between two games: both copies keep the Game Boy game's own name.
+        assertEquals(listOf(1, 1, 1, 1), GameBoyFiles.saveTags(listOf("Pokemon Yellow.zip", "Pokemon Blue.zip", null, null)))
+        // Two players with their own copy of one game: the second gets its port number; a zip and a .gb of it count as one.
+        assertEquals(listOf(1, 2, 1, 4), GameBoyFiles.saveTags(listOf("Pokemon Red.gb", "pokemon red.zip", null, "roms/Pokemon Red.gb")))
+        assertEquals(listOf(1, 1, 3), GameBoyFiles.saveTags(listOf(null, "Pokemon Blue.gb", "Pokemon Blue.gb")))
+    }
+
     @Test fun defaultSaveIsTheSameNameSavFirst() {
         val srm = GameBoyFiles.Found("u1", "Pokémon Gold (USA).srm")
         val sav = GameBoyFiles.Found("u2", "pokémon gold (usa).sav")

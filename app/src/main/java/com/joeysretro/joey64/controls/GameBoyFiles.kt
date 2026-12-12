@@ -185,14 +185,28 @@ object GameBoyFiles {
      * The Game Boy save copy's name in `saves/` (2026-12-12: a Game Boy save played in Stadium's GB Tower never reached
      * RetroArch's Gambatte save under the N64-named copy): the Game Boy game's own name, as RetroArch names its save
      * ("<game>.srm"; a zip's own name, as RetroArch does), so Stadium 1 and 2 share it as they would the cartridge and it
-     * copies to and from RetroArch's Gambatte folder as it is. Players 2-4 "<game>.p<n>.srm" (one cartridge can't be in two
-     * paks). A Game Boy name that is the N64 game's own save name keeps the old name.
+     * copies to and from RetroArch's Gambatte folder as it is. [tagAs] is 1 for the game's own name; a port whose Game Boy
+     * game an earlier port also has gets its number, "<game>.p<n>.srm" (one cartridge can't be in two paks; [saveTags]).
+     * A Game Boy name that is the N64 game's own save name keeps the old name.
      */
-    fun saveFileFor(gameName: String, saveName: String, player: Int = 1): String {
+    fun saveFileFor(gameName: String, saveName: String, tagAs: Int = 1): String {
+        val base = baseOf(gameName)
+        if (base.equals(saveName, ignoreCase = true)) return saveFileName(saveName, tagAs)
+        return "${tag(base, tagAs)}.srm"
+    }
+
+    private fun baseOf(gameName: String): String {
         val file = leaf(gameName)
-        val base = if ('.' in file.drop(1)) file.substringBeforeLast('.') else file
-        if (base.equals(saveName, ignoreCase = true)) return saveFileName(saveName, player)
-        return "${tag(base, player)}.srm"
+        return if ('.' in file.drop(1)) file.substringBeforeLast('.') else file
+    }
+
+    /**
+     * Each port's [saveFileFor] tag from its Game Boy game's name (null: none): 1, so the copy has the game's own name and
+     * goes to Gambatte as it is (one player trading between Yellow and Blue), unless an earlier port has the same game,
+     * then the port's number (two players each with their own copy of Pokemon Red).
+     */
+    fun saveTags(games: List<String?>): List<Int> = games.mapIndexed { i, g ->
+        if (g != null && games.take(i).any { it != null && baseOf(it).equals(baseOf(g), ignoreCase = true) }) i + 1 else 1
     }
 
     /** [saveFileFor]'s bookkeeping tag in files/transferpak (its pick, kept copies, the copy one back). */
@@ -211,10 +225,10 @@ object GameBoyFiles {
      * [moved] is told the old name when the N64-named copy moved to the Game Boy game's name (SrmSync drops the data
      * folder's copy of it).
      */
-    fun saveCopy(context: Context, saveName: String, gameName: String, save: String?, player: Int = 1, moved: (String) -> Unit = {}): File? = try {
+    fun saveCopy(context: Context, saveName: String, gameName: String, save: String?, player: Int = 1, tagAs: Int = player, moved: (String) -> Unit = {}): File? = try {
         val dir = File(context.filesDir, "transferpak").apply { mkdirs() }
         val saves = File(context.filesDir, "saves").apply { mkdirs() }
-        val name = saveFileFor(gameName, saveName, player)
+        val name = saveFileFor(gameName, saveName, tagAs)
         val copy = File(saves, name)
         val t = tagOf(name)
         // Built 2026-11-08 with the copy in files/transferpak/<saveName>.sav: moved once (to the old name, moved on below).
@@ -251,7 +265,7 @@ object GameBoyFiles {
         copy
     } catch (e: Exception) {
         JLog.e(TAG, "can't copy the Game Boy save $save: $e")
-        File(File(context.filesDir, "transferpak"), "${tagOf(saveFileFor(gameName, saveName, player))}.sav.tmp").delete()
+        File(File(context.filesDir, "transferpak"), "${tagOf(saveFileFor(gameName, saveName, tagAs))}.sav.tmp").delete()
         null
     }
 
