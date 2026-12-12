@@ -2636,8 +2636,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /**
      * Transfer Pak (approved paks mockup 2026-11-08, scratchpad build_paks2.py): each player whose pak is the Transfer
      * Pak, with a Game Boy game picked, plays their own Game Boy game (copied, unzipped, to cache/tpak/p<n>/) and save
-     * (Joey64's own copy, saves/<save name>.gb.sav for player 1, <save name>.p<n>.gb.sav for 2-4, synced with the data
-     * folder like the save RAM; GameBoyFiles.saveCopy). Four pairs by port, ("", "") for none (README work order (44),
+     * (Joey64's own copy, named after the Game Boy game as RetroArch names its save: saves/<Game Boy game>.srm for
+     * player 1, <Game Boy game>.p<n>.srm for 2-4, synced with the data folder like the save RAM; GameBoyFiles.saveCopy). Four pairs by port, ("", "") for none (README work order (44),
      * core tpak-ports). Null: no player has one.
      */
     private fun transferPak(saveName: String): List<Pair<String, String>>? {
@@ -2649,7 +2649,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (p.device == DeviceChoice.None || p.pak != Pak.Transfer || game == null) return@mapIndexed "" to ""
             val rom = com.joeysretro.joey64.controls.GameBoyFiles.copyGame(this, game.uri, game.name, File(cacheDir, "tpak/p${i + 1}").apply { mkdirs() })
                 ?: return@mapIndexed "" to ""
-            val ram = com.joeysretro.joey64.controls.GameBoyFiles.saveCopy(this, saveName, p.gbSave?.uri, i + 1) ?: run {
+            val ram = com.joeysretro.joey64.controls.GameBoyFiles.saveCopy(this, saveName, game.name, p.gbSave?.uri, i + 1) { com.joeysretro.joey64.launcher.storage.SrmSync.retire(this, it) } ?: run {
                 // Not with another save in its place (code audit 3, M8): this player's Transfer Pak is empty this play, and says so.
                 val what = p.gbSave?.name ?: getString(R.string.ingame_tpak_gb_save)
                 runOnUiThread { pop("tpak", InGamePopup.Kind.Problem, getString(R.string.ingame_tpak_label), getString(R.string.ingame_didnt_load, what), getString(R.string.ingame_tpak_empty, i + 1)) }

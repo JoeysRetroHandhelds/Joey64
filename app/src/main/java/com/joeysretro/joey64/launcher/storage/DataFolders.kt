@@ -65,8 +65,34 @@ object SrmSync {
      * "<save name>.ndd.disk_save", 2026-11-07).
      */
     fun names(saveName: String) = listOf("$saveName.srm", "$saveName.ndd.disk_save", "$saveName.d64.disk_save")
-    /** What goes to and from the picked folder: [names] and each player's Transfer Pak Game Boy save copy (not on the Saves page). */
-    private fun syncNames(saveName: String) = names(saveName) + (1..4).map { com.joeysretro.joey64.controls.GameBoyFiles.saveFileName(saveName, it) }
+    /**
+     * What goes to and from the picked folder: [names] and each player's Transfer Pak Game Boy save copy (not on the Saves
+     * page): named after the Game Boy game picked in the game's controls (GameBoyFiles.saveFileFor, 2026-12-12), and the
+     * old N64-named copies until they have moved (GameBoyFiles.legacyMoved), so one only in the folder still comes in to move.
+     */
+    private fun syncNames(context: Context, saveName: String): List<String> {
+        val gb = com.joeysretro.joey64.controls.GameBoyFiles
+        val legacy = (1..4).filter { !gb.legacyMoved(context, saveName, it) }.map { gb.saveFileName(saveName, it) }
+        val now = try {
+            com.joeysretro.joey64.controls.ControlsStore(context).forGame(saveName).players.mapIndexedNotNull { i, p ->
+                p.gbGame?.takeIf { p.pak == com.joeysretro.joey64.controls.Pak.Transfer }?.let { gb.saveFileFor(it.name, saveName, i + 1) }
+            }
+        } catch (e: Exception) { emptyList() }
+        return (names(saveName) + legacy + now).distinct()
+    }
+
+    /**
+     * A Transfer Pak copy moved to its Game Boy name (GameBoyFiles.saveCopy): the picked folder's copy under the old name
+     * goes too, or a later pull would bring the old progress back under it.
+     */
+    @Synchronized
+    fun retire(context: Context, name: String) {
+        forgetFile(context, name)
+        val folder = DataFolders.current(context)
+        if (folder.isInternal) return
+        try { folder.space.delete(listOf(DataKind.Saves.dir, name)); JLog.i(TAG, "$name: moved, the data folder's copy removed") }
+        catch (e: Exception) { JLog.e(TAG, "$name: can't remove the data folder's old copy: $e") }
+    }
     /** The save RAM keeps its old key (the save name). */
     private fun key(name: String) = if (name.endsWith(".srm")) name.removeSuffix(".srm") else name
 
@@ -76,7 +102,7 @@ object SrmSync {
         val folder = DataFolders.current(context)
         if (folder.isInternal || saveName.isEmpty()) return
         val st = stamps(context)
-        for (n in syncNames(saveName)) pullFile(folder.space, workDir(context), n, st)
+        for (n in syncNames(context, saveName)) pullFile(folder.space, workDir(context), n, st)
     }
 
     /** Puts the game's working copies in the picked folder when they changed since the last time. */
@@ -85,7 +111,7 @@ object SrmSync {
         val folder = DataFolders.current(context)
         if (folder.isInternal || saveName.isEmpty()) return
         val st = stamps(context)
-        for (n in syncNames(saveName)) pushFile(folder.space, workDir(context), n, st)
+        for (n in syncNames(context, saveName)) pushFile(folder.space, workDir(context), n, st)
     }
 
     /** Every working copy that changed (before a backup or a move reads the picked folder). */
