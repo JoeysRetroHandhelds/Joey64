@@ -1742,6 +1742,8 @@
     <string name="hotkeys_line_shader_toggle">切换着色器开关，仅在本次游玩中生效。</string>
     <string name="paks_title">手柄配件</string>
     <string name="paks_sub">设置本游戏的手柄配件。带圆点的项目为本游戏单独设置，其余沿用全局设置。振动和强度请在控制设置中调整。</string>
+    <string name="paks_no_controller_tpak">未连接手柄 · 仍可使用传输卡</string>
+    <string name="paks_sub_tpak">没有手柄的玩家也可以插入传输卡，用一个手柄在两个 Game Boy 游戏之间交换。</string>
     <string name="tpak_setup_sub">选择在 %1$s 中使用的 Game Boy 游戏和存档。</string>
     <string name="tpak_row_game">Game Boy 游戏</string>
     <string name="tpak_row_save">Game Boy 存档</string>

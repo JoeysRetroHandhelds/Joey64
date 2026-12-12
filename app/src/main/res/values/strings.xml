@@ -2141,6 +2141,8 @@
     <!-- The game's Paks card (library options and pause menu). -->
     <string name="paks_title">Paks</string>
     <string name="paks_sub">This game\'s paks. A dot is this game\'s own; the rest follow Global. Rumble and strength stay in Controls.</string>
+    <string name="paks_no_controller_tpak">No controller · a Transfer Pak still works here</string>
+    <string name="paks_sub_tpak">A player with no controller can still get a Transfer Pak, to trade between two Game Boy games with one controller.</string>
 
     <!-- Transfer Pak setup. %1$s the N64 game's name. -->
     <string name="tpak_setup_sub">Pick the Game Boy game and its save for %1$s.</string>

@@ -154,7 +154,10 @@ fun PaksPopup(saveName: String, gameTitle: String, onDismiss: () -> Unit) {
         val landing = LocalFocusLanding.current
         LaunchedEffect(Unit) { landing?.arm() }
         Column {
-            PopupTitle(words.get(R.string.paks_title), words.get(R.string.paks_sub))
+            // In a Transfer Pak game the card also says a player with no controller can still get one (approved 2026-12-12).
+            val tpakGame = f?.tpakGroup != null
+            PopupTitle(words.get(R.string.paks_title),
+                if (tpakGame) words.get(R.string.paks_sub) + " " + words.get(R.string.paks_sub_tpak) else words.get(R.string.paks_sub))
             for (i in 0..3) {
                 val setup = shown.players[i]
                 // No controller: greyed with None, unless a Transfer Pak with a Game Boy game plugs the port in anyway
@@ -162,13 +165,17 @@ fun PaksPopup(saveName: String, gameTitle: String, onDismiss: () -> Unit) {
                 // choices, where only the Transfer Pak and None can be picked without a controller; elsewhere the row
                 // stays greyed with nothing to open, as a Transfer Pak alone does nothing there.
                 val none = setup.device == DeviceChoice.None
-                val opens = !none || setup.plugged || f?.tpakGroup != null
-                val value = if (none && !setup.plugged) words.get(R.string.controls_none) else {
+                val opens = !none || setup.plugged || tpakGame
+                val value = if (none && !setup.plugged) words.get(R.string.controls_none) + (if (opens) "  ›" else "") else {
                     val v = if (setup.pak == Pak.Rumble && cpOnly) words.get(R.string.paks_no_rumble_here) else pakValue(words, setup.pak, auto, setup)
                     "$v  ›"
                 }
                 JoeyRow(words.get(R.string.controls_player_n, i + 1), Modifier.initialFocus(i == back), value = value,
-                    detail = if (none) words.get(R.string.controls_help_off_title) else deviceName(words, setup.device),
+                    detail = when {
+                        !none -> deviceName(words, setup.device)
+                        tpakGame && !setup.plugged -> words.get(R.string.paks_no_controller_tpak)
+                        else -> words.get(R.string.controls_help_off_title)
+                    },
                     enabled = opens, dot = "Pak" in editor.changed(i),
                     onFocused = { if (it) focused = i }) { card = PaksCard.Choice(i) }
             }
