@@ -1701,7 +1701,6 @@ static cpu_set_t g_bigCpus;
 static int g_primeCpu = -1;
 static int g_cpuCount = 0; // cores with a cpu_capacity file (pinToBigCores)
 static int g_cap[CPU_SETSIZE] = {}; // each core's cpu_capacity (pinToBigCores)
-static bool g_allCores = false;     // thread item 4: frame threads on every core (pinToBigCores)
 
 // Keep the emulation thread on the big cores (capacity within 80% of the fastest): left to the
 // scheduler it starts on little cores and only migrates as load builds. M4 adds thermal fallback.
@@ -1723,14 +1722,6 @@ void pinToBigCores() {
     std::string cores;
     for (int i = 0; i < n; ++i)
         if (cap[i] * 10 >= maxCap * 8) { CPU_SET(i, &set); cores += std::to_string(i) + " "; }
-    // Thread item 4, DEV N64_FRAME_ALLCORES=1 (2026-12-11; ARMSX2 Placement.h PlanAllowedBy: frame threads that
-    // outnumber the fast cores get the whole allowed set): with 2 big cores or fewer (RG 55G1, Flip) the emulation
-    // thread and the core's helpers are not pinned or split at all.
-    if (getenv("N64_FRAME_ALLCORES") && *getenv("N64_FRAME_ALLCORES") == '1' && CPU_COUNT(&set) <= 2) {
-        g_allCores = true; g_bigCpus = set;
-        LOGI("emu thread on every core: %d big cores (%s) (N64_FRAME_ALLCORES=1)", CPU_COUNT(&set), cores.c_str());
-        return;
-    }
     int r = sched_setaffinity(0, sizeof set, &set);
     g_bigCpus = set;
     for (int i = 0; i < n; ++i) if (CPU_ISSET(i, &set) && (g_primeCpu < 0 || cap[i] >= cap[g_primeCpu])) g_primeCpu = i;
@@ -1754,7 +1745,6 @@ bool splitBigCores() {
     static cpu_set_t big, rest, one;
     bool& init = g_splitInit;
     static int tries = 0;
-    if (!init && g_allCores) { init = true; return true; } // thread item 4: nothing split
     if (!init) {
         // Thread item 3, DEV N64_PRIME_RULE=1 (2026-12-11; ARMSX2 Placement.h kPrimeCoreRatio): the emulation thread gets a
         // core of its own only where that core is a prime, 10% or more above the next big core; elsewhere (Dimensity 8300:

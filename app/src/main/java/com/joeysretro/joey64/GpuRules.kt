@@ -517,6 +517,17 @@ object GpuRules {
         // +4.9%, Flip 2x +2.6-4.9%, Pocket Block short list 91/92 same and no game below -1%. The G615 stays at 512 until its
         // own short check.
         add(Setting("N64_RDP_MAX_PRIMS", if (mali && f.model != 615) "992" else "512", false, "triangles a pass"))
+        // Thread items 1-3 (2026-12-12, reviews/thread-items-2026-12-11.md). 1: the core's GPU waits poll up to 3 ms (with
+        // sched_yield, core spin mode 2) before sleeping, only while frames run short of time (uncapped, fast-forward, 3+
+        // long frames a second), so the CPU and GPU governors don't read the waits as idle: uncapped Odin 2 Portal New
+        // Tetris +20%, Perfect Dark +9.5%, Yoshi level; RP5 Perfect Dark +64%; Odin 3 Portal New Tetris +27%, Perfect Dark
+        // +18%; capped 60 fps everywhere. 2: named threads and a per-thread stats line every 5 s, for the reports' logs; no
+        // measurable cost. 3: the emulation thread gets a core of its own only when it is 10% faster than the next (ARMSX2's
+        // prime rule): RG477M Perfect Dark capped 46.8 -> 51.5 fps, Odin 3 Portal level.
+        add(Setting("N64_SPIN_SHORT", "3000", false, "GPU-wait spin while short of time"))
+        add(Setting("N64_THREAD_NAMES", "1", false, "thread names"))
+        add(Setting("N64_THREAD_STATS", "1", false, "thread stats line"))
+        add(Setting("N64_PRIME_RULE", "1", false, "own core only for a prime"))
         // Z skip (core PARALLEL_RDP_ZSKIP=1, 2026-12-11): the rasterizer leaves z out of states with neither Z compare nor Z
         // update. Adreno and Bifrost Malis (G31-G76) only: Duo F-Zero X +18.5%, Yoshi +8.3%; RG 55G1 Yoshi +8.4%; Flip Perfect
         // Dark +11.9%; the rest within 2%. Valhall and later lost (RG 476H G57 Yoshi -5.8%), and an untested Mali family
