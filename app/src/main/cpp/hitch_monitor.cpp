@@ -6,6 +6,7 @@
 #include "hitch_monitor.h"
 #include "joeylog.h"
 #include <android/log.h>
+#include <dirent.h>
 #include <dlfcn.h>
 #include <pthread.h>
 #include <signal.h>
@@ -378,6 +379,51 @@ void sampleOnce(uint64_t id) {
     addSeen(id, key, true);
 }
 
+// What the process's other threads are doing when a hang starts (2026-12-11, the ~1 s single smart-sync waits in
+// players' reports, ARMSX2 Turnip only: the emulation thread sleeps on the core's timeline thread, which waits on the GPU
+// fence; whether that thread sits in the GPU driver's wait (kgsl), is runnable but gets no core, or is in D state wasn't
+// in the logs). Lists threads that are running/runnable (R), in D, or whose wait channel names the GPU driver or a fence,
+// with their last core and allowed cores. Off with N64_HANG_THREADS=0.
+static void logOtherThreads() {
+    static const bool off = getenv("N64_HANG_THREADS") && *getenv("N64_HANG_THREADS") == '0';
+    if (off) return;
+    std::string out;
+    int seen = 0;
+    if (DIR* d = opendir("/proc/self/task")) {
+        while (dirent* e = readdir(d)) {
+            const int tid = atoi(e->d_name);
+            if (tid <= 0 || tid == g_tid || tid == gettid()) continue;
+            ++seen;
+            char path[64], stat[512], wchan[64] = "", status[2048] = "";
+            snprintf(path, sizeof path, "/proc/self/task/%d/stat", tid);
+            if (!readFile(path, stat, sizeof stat)) continue;
+            const char* p = strrchr(stat, ')');
+            if (!p || !p[1] || !p[2]) continue;
+            const char state = p[2];
+            snprintf(path, sizeof path, "/proc/self/task/%d/wchan", tid);
+            readFile(path, wchan, sizeof wchan);
+            const bool gpu = strstr(wchan, "kgsl") || strstr(wchan, "fence") || strstr(wchan, "sync") || strstr(wchan, "timestamp");
+            if (state != 'R' && state != 'D' && !gpu) continue;
+            // Field 39 (processor): the 37th space after the comm's ')'.
+            int cpu = -1, f = 0;
+            for (const char* q = p + 2; *q; ++q) if (*q == ' ' && ++f == 37) { cpu = atoi(q + 1); break; }
+            char name[32] = "?";
+            if (const char* o = strchr(stat, '(')) { size_t n = std::min<size_t>(p - o - 1, sizeof name - 1); memcpy(name, o + 1, n); name[n] = 0; }
+            char allowed[48] = "?";
+            snprintf(path, sizeof path, "/proc/self/task/%d/status", tid);
+            if (readFile(path, status, sizeof status))
+                if (const char* a = strstr(status, "Cpus_allowed_list:")) sscanf(a + 18, " %47s", allowed);
+            char one[160];
+            snprintf(one, sizeof one, "%s%d %s %c cpu%d [%s]%s%s", out.empty() ? "" : "; ", tid, name, state, cpu, allowed,
+                     wchan[0] && strcmp(wchan, "0") ? " in " : "", wchan[0] && strcmp(wchan, "0") ? wchan : "");
+            if (out.size() + strlen(one) > 440) { out += " ..."; break; }
+            out += one;
+        }
+        closedir(d);
+    }
+    LOGI("HANG threads: %d others, busy or GPU-waiting: %s", seen, out.empty() ? "none" : out.c_str());
+}
+
 void watchdog() {
     pthread_setname_np(pthread_self(), "joey64.hitch");
     uint64_t hangId = ~0ull;
@@ -437,6 +483,7 @@ void watchdog() {
                 }
                 LOGI("HANG %s: frame open %.0f ms, in %s, CPU %.0f ms of it; %d samples, %d asleep:%s", first ? "started" : "ongoing", el,
                      kActName[std::min<uint32_t>(g_emu.act.load(), ACT_N - 1)], cpuMs, s.total, s.asleep, top);
+                if (first) logOtherThreads();
             }
         }
         // Dev N64_HITCH_SAMPLE_MS=<n> (ten ideas #5, 2026-12-05): sample a slow frame every n ms (1). On a weak device most
