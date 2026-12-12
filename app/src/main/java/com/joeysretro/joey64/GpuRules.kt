@@ -510,6 +510,13 @@ object GpuRules {
         // Depth-blend box (core N64_DBOX=1, 2026-12-11): the depth-blend dispatch covers the pass's primitive box only.
         // Pictures 168/168 the same; Mario Tennis +6.5-7% at 2x on the RP5 and Odin 2 Portal, +1-3% on the 610/613, Malis flat.
         add(Setting("N64_DBOX", "1", false, "depth-blend box"))
+        // Triangles a parallel-RDP pass (core N64_RDP_MAX_PRIMS, 256 when unset; 2026-12-11): 512 on every GPU, pictures the
+        // same on the short list everywhere (Odin 3 Portal, RP5, RG477M, RG DDS, Odin 2 Portal). Uncapped RG353P +9-10%,
+        // RG477M +27-33%, RG 476H +7%; at 60 fps the GPU time a frame drops 3-12% (Duo, RP5, Odin 2 Portal, Pocket Block).
+        // 992 on Mali (the core's 64K span setups): RG353P +3-6% over 512 (2x up to +19.5%), RG 476H Tennis +1.7%, Conker
+        // +4.9%, Flip 2x +2.6-4.9%, Pocket Block short list 91/92 same and no game below -1%. The G615 stays at 512 until its
+        // own short check.
+        add(Setting("N64_RDP_MAX_PRIMS", if (mali && f.model != 615) "992" else "512", false, "triangles a pass"))
         // Z skip (core PARALLEL_RDP_ZSKIP=1, 2026-12-11): the rasterizer leaves z out of states with neither Z compare nor Z
         // update. Adreno and Bifrost Malis (G31-G76) only: Duo F-Zero X +18.5%, Yoshi +8.3%; RG 55G1 Yoshi +8.4%; Flip Perfect
         // Dark +11.9%; the rest within 2%. Valhall and later lost (RG 476H G57 Yoshi -5.8%), and an untested Mali family
