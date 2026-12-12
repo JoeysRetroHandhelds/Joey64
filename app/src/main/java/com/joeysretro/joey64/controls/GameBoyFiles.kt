@@ -209,6 +209,18 @@ object GameBoyFiles {
         if (g != null && games.take(i).any { it != null && baseOf(it).equals(baseOf(g), ignoreCase = true) }) i + 1 else 1
     }
 
+    /** Each port's Transfer Pak tag for [players] ([saveTags] over the ports with a Transfer Pak and a Game Boy game). */
+    fun tagsFor(players: List<PlayerSetup>): List<Int> = saveTags(players.map { p -> p.gbGame?.name?.takeIf { p.pak == Pak.Transfer } })
+
+    /**
+     * Each port's Game Boy save copy name in `saves/` for [players] (null: no Transfer Pak game). The one place the
+     * game start ([saveCopy]'s name) and the data folder's sync (DataFolders) get the names from, so they can't differ.
+     */
+    fun copyNames(players: List<PlayerSetup>, saveName: String): List<String?> {
+        val tags = tagsFor(players)
+        return players.mapIndexed { i, p -> p.gbGame?.takeIf { p.pak == Pak.Transfer }?.let { saveFileFor(it.name, saveName, tags[i]) } }
+    }
+
     /** [saveFileFor]'s bookkeeping tag in files/transferpak (its pick, kept copies, the copy one back). */
     private fun tagOf(file: String) = file.removeSuffix(".gb.sav").removeSuffix(".srm")
 

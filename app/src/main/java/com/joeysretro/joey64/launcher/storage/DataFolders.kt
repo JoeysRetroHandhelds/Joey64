@@ -74,9 +74,7 @@ object SrmSync {
         val gb = com.joeysretro.joey64.controls.GameBoyFiles
         val legacy = (1..4).filter { !gb.legacyMoved(context, saveName, it) }.map { gb.saveFileName(saveName, it) }
         val now = try {
-            com.joeysretro.joey64.controls.ControlsStore(context).forGame(saveName).players.mapIndexedNotNull { i, p ->
-                p.gbGame?.takeIf { p.pak == com.joeysretro.joey64.controls.Pak.Transfer }?.let { gb.saveFileFor(it.name, saveName, i + 1) }
-            }
+            gb.copyNames(com.joeysretro.joey64.controls.ControlsStore(context).forGame(saveName).players, saveName).filterNotNull()
         } catch (e: Exception) { emptyList() }
         return (names(saveName) + legacy + now).distinct()
     }

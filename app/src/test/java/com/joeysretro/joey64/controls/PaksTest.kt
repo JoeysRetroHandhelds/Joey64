@@ -104,6 +104,20 @@ class PaksTest {
         assertEquals(listOf(1, 1, 3), GameBoyFiles.saveTags(listOf(null, "Pokemon Blue.gb", "Pokemon Blue.gb")))
     }
 
+    @Test fun copyNamesMatchTheGameStartsNames() {
+        val st = "Pokemon Stadium (USA)"
+        val base = ControlsSet.defaults().players[0]
+        val none = base.copy(pak = Pak.None)
+        fun gb(n: String) = base.copy(pak = Pak.Transfer, gbGame = GameBoyFiles.Found("u-$n", n))
+        // One player trading: both copies keep the Game Boy game's own name (what the data folder syncs).
+        assertEquals(listOf("Pokemon Yellow.srm", "Pokemon Blue.srm", null, null),
+            GameBoyFiles.copyNames(listOf(gb("Pokemon Yellow.zip"), gb("Pokemon Blue.zip"), none, none), st))
+        // The same game twice: the later port gets its number; a Game Boy game without a Transfer Pak isn't one.
+        assertEquals(listOf("Pokemon Red.srm", null, "Pokemon Red.p3.srm", null),
+            GameBoyFiles.copyNames(listOf(gb("Pokemon Red.gb"), gb("Pokemon Red.gb").copy(pak = Pak.Rumble), gb("Pokemon Red.gb"), none), st))
+        assertEquals(listOf(1, 1, 3, 1), GameBoyFiles.tagsFor(listOf(gb("Pokemon Red.gb"), gb("Pokemon Red.gb").copy(pak = Pak.Rumble), gb("Pokemon Red.gb"), none)))
+    }
+
     @Test fun defaultSaveIsTheSameNameSavFirst() {
         val srm = GameBoyFiles.Found("u1", "Pokémon Gold (USA).srm")
         val sav = GameBoyFiles.Found("u2", "pokémon gold (usa).sav")
