@@ -349,11 +349,13 @@ object GameBoyFiles {
      */
     fun saveCopy(context: Context, saveName: String, gameName: String, save: String?, player: Int = 1, tagAs: Int = player, moved: (String) -> Unit = {}): File? =
         saveCopyIn(File(context.filesDir, "transferpak"), File(context.filesDir, "saves"), saveName, gameName, save, player, tagAs,
-            open = { context.contentResolver.openInputStream(Uri.parse(it)) }, modifiedOf = { modified(context, it) }, moved = moved)
+            open = { context.contentResolver.openInputStream(Uri.parse(it)) }, modifiedOf = { modified(context, it) }, moved = moved,
+            aside = { f, copyName -> com.joeysretro.joey64.saves.SaveBackups.keepAside(com.joeysretro.joey64.launcher.storage.DataFolders.current(context).space, copyName, from = f) })
 
     /** [saveCopy] on [dir] (files/transferpak) and [saves] (files/saves), reading a picked save through [open] (unit tests). */
     internal fun saveCopyIn(dir: File, saves: File, saveName: String, gameName: String, save: String?, player: Int, tagAs: Int,
-                            open: (String) -> java.io.InputStream?, modifiedOf: (String) -> Long, moved: (String) -> Unit = {}): File? = try {
+                            open: (String) -> java.io.InputStream?, modifiedOf: (String) -> Long, moved: (String) -> Unit = {},
+                            aside: (File, String) -> Boolean = { _, _ -> false }): File? = try {
         dir.mkdirs(); saves.mkdirs()
         val name = saveFileFor(gameName, tagAs)
         val copy = File(saves, name).also { it.parentFile?.mkdirs() }
@@ -364,7 +366,14 @@ object GameBoyFiles {
         val old = File(saves, saveFileName(saveName, player))
         if (player <= 1) File(dir, "$saveName.sav").let { o -> if (o.exists() && !old.exists() && !o.renameTo(old)) { o.copyTo(old); o.delete() } }
         val from = save ?: "new"
-        if (old.exists()) moveOld(dir, book, old, tag(saveName, player), copy, t, from)?.let { moved(it) }
+        // A copy set aside goes to the data folder's save backups as "<game> (Transfer Pak) <stamp>.srm" (SaveBackups.keepAside,
+        // under the Game Boy copy's name [copyName]); only when that can't be written, as "<tag>.replaced-<time>.sav" in [into].
+        fun setAside(f: File, copyName: String, into: File, tagHere: String): String {
+            if (aside(f, copyName)) return "in the save backups"
+            val r = File(into, "$tagHere.replaced-${System.currentTimeMillis()}.sav"); f.copyTo(r, true)
+            return "in transferpak/${if (into == book) "gb/" else ""}${r.name}"
+        }
+        if (old.exists()) moveOld(dir, book, old, tag(saveName, player), copy, t, from, ::setAside)?.let { moved(it) }
         val source = File(book, "$t.source")
         // A copy here with no note (pulled from the data folder, restored from a backup, a fresh install) is the progress
         // to play: it's noted as this start's pick's, never seeded again over (it could be another device's).
@@ -372,8 +381,8 @@ object GameBoyFiles {
         if (copy.exists() && !source.exists()) {
             if (save != null && modifiedOf(save) > copy.lastModified()) {
                 // Kept aside too (prev.sav is one back only): it may be another device's progress.
-                copy.copyTo(File(book, "$t.replaced-${System.currentTimeMillis()}.sav"), true)
-                JLog.i(TAG, "Game Boy save: ${copy.name} came with no note; the picked file is newer, it comes in (the copy kept aside)")
+                val where = setAside(copy, name, book, t)
+                JLog.i(TAG, "Game Boy save: ${copy.name} came with no note; the picked file is newer, it comes in (the copy kept $where)")
             }
             else { source.writeText(from); JLog.i(TAG, "Game Boy save: ${copy.name} came with no note, kept as this pick's") }
         }
@@ -429,18 +438,20 @@ object GameBoyFiles {
      * kept folder under that pick and comes back when that pick does (saveCopy). When both exist (Stadium 1 and 2 each
      * had their own copy of one Game Boy game) the newer plays on; the other is kept under its own pick when that isn't
      * the winner's ([book]'s kept folder, so each N64 game's own pick brings its progress back), else it stays as
-     * "<tag>.replaced-<time>.sav". The N64-named kept folder stays where it is. Returns [old]'s name once moved.
+     * set aside through [setAside] (the save backups, else "<tag>.replaced-<time>.sav"). The N64-named kept folder stays
+     * where it is. Returns [old]'s name once moved.
      */
-    private fun moveOld(dir: File, book: File, old: File, oldTag: String, copy: File, t: String, pick: String): String? {
-        val stamp = System.currentTimeMillis()
+    private fun moveOld(dir: File, book: File, old: File, oldTag: String, copy: File, t: String, pick: String,
+                        setAside: (File, String, File, String) -> String): String? {
+        val copyName = COPY_DIR + "/" + copy.name
         val oldSource = File(dir, "$oldTag.source")
         val playedWith = oldSource.takeIf { it.exists() }?.readText()
         // An old copy turning up after this one moved (pulled from a device still on the old name, a restored backup) has
         // no note any more: it joins only the copy the first one went to, never another Game Boy game picked since.
         val movedTo = File(dir, "$oldTag.moved").takeIf { it.exists() }?.readText()
         if (playedWith == null && movedTo != null && movedTo != copy.name) {
-            old.copyTo(File(dir, "$oldTag.replaced-$stamp.sav"), true); old.delete()
-            JLog.i(TAG, "Game Boy save: ${old.name} came back after moving to $movedTo, not ${copy.name}: in transferpak/$oldTag.replaced-$stamp.sav")
+            val where = setAside(old, if (movedTo.endsWith(".srm")) "$COPY_DIR/$movedTo" else copyName, dir, oldTag); old.delete()
+            JLog.i(TAG, "Game Boy save: ${old.name} came back after moving to $movedTo, not ${copy.name}: $where")
             return old.name
         }
         // [f] kept for [with]'s pick in [keptDir], unless one kept there is newer (then aside as replaced).
@@ -448,10 +459,10 @@ object GameBoyFiles {
             val at = f.lastModified()
             val to = File(keptDir.apply { mkdirs() }, keyOf(with) + ".sav")
             return if (to.exists() && to.lastModified() >= at) {
-                f.copyTo(File(dir, "$oldTag.replaced-$stamp.sav"), true); "in transferpak/$oldTag.replaced-$stamp.sav"
+                setAside(f, copyName, dir, oldTag)
             } else { f.copyTo(to, true); to.setLastModified(at); "kept for its own pick" }
         }
-        fun aside(f: File): String { f.copyTo(File(dir, "$oldTag.replaced-$stamp.sav"), true); return "in transferpak/$oldTag.replaced-$stamp.sav" }
+        fun aside(f: File): String = setAside(f, copyName, dir, oldTag)
         val note: String
         val copySource = File(book, "$t.source")
         val was = copySource.takeIf { it.exists() }?.readText()

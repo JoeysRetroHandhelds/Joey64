@@ -181,4 +181,26 @@ class GameBoyCopyTest {
         assertEquals("RED-FILE", copy(dir, saves, st1, "Pokemon Red.gb", "uri:red").readText())
         assertTrue(dir.listFiles()!!.any { it.name.startsWith("$st1.replaced-") && it.readText() == "BLUE-FROM-OLD-DEVICE" })
     }
+
+    @Test fun aSetAsideCopyGoesToTheSaveBackupsWhenItCan() {
+        val dir = tmp.newFolder("tp"); val saves = tmp.newFolder("saves")
+        val kept = mutableListOf<Pair<String, String>>()
+        val aside: (File, String) -> Boolean = { f, n -> kept += n to f.readText(); true }
+        // A copy with no note older than the user's picked file.
+        File(saves, "transferpak").mkdirs()
+        File(saves, "transferpak/Pokemon Red.srm").apply { writeText("FOLDER-COPY"); setLastModified(1_000_000_000_000L) }
+        mods["uri:red"] = 1_100_000_000_000L
+        GameBoyFiles.saveCopyIn(dir, saves, st1, "Pokemon Red.gb", "uri:red", 1, 1, open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L }, aside = aside)
+        // An old-name copy coming back after it moved to Blue's copy.
+        val dir2 = tmp.newFolder("tp2"); val saves2 = tmp.newFolder("saves2")
+        File(saves2, "$st1.gb.sav").writeText("BLUE-PLAYED"); File(dir2, "$st1.source").writeText("uri:blue")
+        GameBoyFiles.saveCopyIn(dir2, saves2, st1, "Pokemon Blue.gb", "uri:blue", 1, 1, open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L }, aside = aside)
+        GameBoyFiles.saveCopyIn(dir2, saves2, st1, "Pokemon Red.gb", "uri:red", 1, 1, open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L }, aside = aside)
+        File(saves2, "$st1.gb.sav").apply { writeText("BLUE-FROM-OLD-DEVICE"); setLastModified(System.currentTimeMillis() + 60_000) }
+        GameBoyFiles.saveCopyIn(dir2, saves2, st1, "Pokemon Red.gb", "uri:red", 1, 1, open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L }, aside = aside)
+        assertEquals(listOf("transferpak/Pokemon Red.srm" to "FOLDER-COPY", "transferpak/Pokemon Blue.srm" to "BLUE-FROM-OLD-DEVICE"), kept)
+        assertFalse(File(dir, "gb").listFiles()!!.any { it.name.contains(".replaced-") })
+        assertFalse(dir2.walkTopDown().any { it.name.contains(".replaced-") })
+        assertFalse(File(saves2, "$st1.gb.sav").exists())
+    }
 }
