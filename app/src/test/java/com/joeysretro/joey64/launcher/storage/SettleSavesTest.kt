@@ -41,6 +41,26 @@ class SettleSavesTest {
         assertTrue(com.joeysretro.joey64.saves.BackupRules.backupsOf("Perfect Dark (USA)", to.backups()).isEmpty())
     }
 
+    @Test fun copyNamesThatCantBeReadOnOneSideStayAsTheyAre() {
+        val from = space("internal")
+        val to = space("picked")
+        from.put("saves/transferpak/ports.txt", "2\tpokemon blue\t5\t100\n")
+        to.put("saves/transferpak/ports.txt", "3\tpokemon red\t1\t200\n")
+        val moved = DataMover.move(from, to)
+        assertEquals(listOf("saves/transferpak/ports.txt"), moved.conflicts)
+        // The old place's listing says it's there, but it can't be read now.
+        val stale = object : FileSpace by from { override fun openRead(path: List<String>) = if (path.last() == "ports.txt") null else from.openRead(path) }
+        val r = DataMover.settleSaves(stale, to, moved, fromIsWorkingCopy = true, now = now)
+        assertEquals(listOf("saves/transferpak/ports.txt"), r.conflicts)
+        assertEquals("2\tpokemon blue\t5\t100\n", from.read("saves/transferpak/ports.txt"))
+        assertEquals("3\tpokemon red\t1\t200\n", to.read("saves/transferpak/ports.txt"))
+        // Both readable: merged into the new place, gone from the old.
+        val r2 = DataMover.settleSaves(from, to, moved, fromIsWorkingCopy = true, now = now)
+        assertTrue(r2.conflicts.isEmpty())
+        assertNull(from.read("saves/transferpak/ports.txt"))
+        assertEquals("2\tpokemon blue\t5\t100\n3\tpokemon red\t1\t200\n", to.read("saves/transferpak/ports.txt"))
+    }
+
     @Test fun joey64sSaveWinsAndTheOtherGoesToBackups() {
         val from = space("internal")
         val to = space("picked")

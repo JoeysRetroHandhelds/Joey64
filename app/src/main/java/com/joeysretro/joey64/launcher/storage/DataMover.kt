@@ -142,10 +142,13 @@ object DataMover {
             // The Transfer Pak's copy names: both folders' notes merged (GameBoyFiles.mergePorts), newest line winning.
             val gbf = com.joeysretro.joey64.controls.GameBoyFiles
             if (path == listOf(DataKind.Saves.dir, gbf.COPY_DIR, gbf.PORTS)) {
+                // Only when both were read: one that couldn't be (a stale listing, a read error) would lose its lines, so
+                // both stay as they are (a conflict) then.
                 val merged = try {
                     val a = from.openRead(path)?.use { it.readBytes().decodeToString() }
                     val b = to.openRead(path)?.use { it.readBytes().decodeToString() }
-                    FileCopy.writeChecked(gbf.portsText(gbf.mergePorts(gbf.parsePorts(a), gbf.parsePorts(b))).toByteArray().inputStream(), to, path)
+                    a != null && b != null &&
+                        FileCopy.writeChecked(gbf.portsText(gbf.mergePorts(gbf.parsePorts(a), gbf.parsePorts(b))).toByteArray().inputStream(), to, path)
                 } catch (e: Exception) { false }
                 if (merged) { joined++; from.delete(path); continue }
             }
