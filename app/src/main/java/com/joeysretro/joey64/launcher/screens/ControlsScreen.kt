@@ -440,7 +440,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 Hint("B", backLabel))
             focused == "Controller" -> listOf(Hint("A", hChange), Hint("B", backLabel))
             // Pak and Rumble on: nothing for X to clear (approved paks mockup screen 1's hints).
-            (focused == "Pak" || focused == "RumbleOn") && !off -> listOf(Hint("A", hChange),
+            (focused == "Pak" && pakOpen(setup, tpakGroup, target)) || (focused == "RumbleOn" && !off) -> listOf(Hint("A", hChange),
                 Hint("X", resetLabel), Hint("B", backLabel))
             focused == "StickFeel" && !off -> listOf(Hint("A", hOpen), Hint("X", resetLabel),
                 Hint("B", backLabel))
@@ -507,7 +507,10 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             // The panel's X words follow the hint bar's: clears at the default, else resets / uses global (RP5 check 2026-12-06).
             val xLine = words.get(if (focused !in CLEARABLE_ROWS || rowAtDefault(editor, player, focused)) R.string.controls_x_clears
                 else if (target == null) R.string.controls_x_default else R.string.controls_x_global)
-            val (ctlTitle, ctlHelp) = controlsRowHelp(words, focused, setup, face, cn, xbox, off, stickless, wide = panel.isWide, xLine = xLine)
+            // A player with no controller keeps the Pak row when a Transfer Pak can plug them in (as on the Paks card).
+            val pakRowOn = focused == "Pak" && off && pakOpen(setup, tpakGroup, target)
+            val (ctlTitle, ctlHelp0) = controlsRowHelp(words, focused, setup, face, cn, xbox, off && !pakRowOn, stickless, wide = panel.isWide, xLine = xLine)
+            val ctlHelp = if (pakRowOn) words.get(R.string.paks_no_controller_tpak) + "\n\n" + ctlHelp0 else ctlHelp0
             val focusedButton = N64Button.entries.firstOrNull { it.name == focused }
             val ctlInfo = when {
                 off -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp)
@@ -580,7 +583,8 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     onFocused = { if (it) focused = "StickFeel" }) { popup = Popup.StickFeel() }
                 SectionLabel(stringResource(R.string.controls_section_pak))
                 JoeyRow(stringResource(R.string.controls_row_pak), value = (if (setup.pak == Pak.Rumble && cpOnly) stringResource(R.string.paks_no_rumble_here)
-                        else pakValue(words, setup.pak, autoPak, setup)) + "  ›", enabled = !off, sideways = true,
+                        else if (off && !setup.plugged) stringResource(R.string.controls_none)
+                        else pakValue(words, setup.pak, autoPak, setup)) + "  ›", enabled = pakOpen(setup, tpakGroup, target), sideways = true,
                     dot = "Pak" in changed,
                     // A opens the pak popup at once, never the panel's column first (2026-11-17: the column, then a
                     // popup for the Transfer Pak, was two steps for one choice).
@@ -717,8 +721,11 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 // Transfer Pak is set for one game: each game needs its own Game Boy game (screen 2).
                 val oneGame = it == Pak.Transfer && target == null
                 val noRumble = it == Pak.Rumble && cpOnly
-                Choice(pakValue(words, it, autoPak), if (oneGame) words.get(R.string.paks_one_game) else if (noRumble) words.get(NO_RUMBLE) else pakDetail(words, it),
-                    it == setup.pak, enabled = !oneGame && !noRumble)
+                // Without a controller only a Transfer Pak plugs the port in (PlayerSetup.plugged), as on the Paks card.
+                val needsPad = setup.device == DeviceChoice.None && it != Pak.Transfer && it != Pak.None
+                Choice(pakValue(words, it, autoPak), when { oneGame -> words.get(R.string.paks_one_game); needsPad -> words.get(R.string.paks_needs_controller)
+                        noRumble -> words.get(NO_RUMBLE); else -> pakDetail(words, it) },
+                    it == setup.pak, enabled = !oneGame && !noRumble && !needsPad)
             }, close) { i ->
             val pak = Pak.entries[i]
             edit { editor.set(player, setup.copy(pak = pak)) }
@@ -838,6 +845,13 @@ private val EXTRA_ROWS = setOf("Tap", "Turbo", "Macros")
 private fun macrosValue(words: Words, n: Int) = if (n == 0) words.get(R.string.controls_none) else words.plural(R.plurals.controls_macros_count, n, n)
 
 /** The player page's panel title and help for the focused row (approved list + panel, 2026-11-11). */
+/**
+ * The Pak row can be opened: a player with a controller, or one without whose Transfer Pak plugs them in, or (on a game
+ * that uses the Transfer Pak) one who could set one up (the Paks card's rule, PaksPopup).
+ */
+private fun pakOpen(setup: PlayerSetup, tpakGroup: String?, target: String?) =
+    setup.device != DeviceChoice.None || setup.plugged || (tpakGroup != null && target != null)
+
 private fun controlsRowHelp(words: Words, row: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, off: Boolean, stickless: Boolean = false,
                             wide: Boolean = true, xLine: String = words.get(R.string.controls_x_clears)): Pair<String, String> {
     fun t(id: Int) = words.get(id)
