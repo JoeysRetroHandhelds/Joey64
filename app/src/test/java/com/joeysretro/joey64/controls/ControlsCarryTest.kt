@@ -58,8 +58,7 @@ class ControlsCarryTest {
         assertEquals("Stick", merged.getJSONArray("own").getJSONArray(0).getString(0))
     }
 
-    @Test fun seenCarriesOutsidePadsOnly() {
-        assertEquals(listOf("xbox"), ControlsCarry.outsideSeen(listOf("builtin-desc", "xbox", ""), setOf("builtin-desc")))
+    @Test fun seenFromAnotherModelIsJoined() {
         assertEquals(listOf("a", "b", "c"), ControlsCarry.mergeSeen(listOf("a", "b"), listOf("b", "c", "")))
     }
 

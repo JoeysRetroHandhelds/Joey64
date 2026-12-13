@@ -98,11 +98,6 @@ object AppBackup {
     private const val CONTROLS_TOGGLE = "controls/toggleface.done"
     private const val CONTROLS_GAMES = "controls/games/"
 
-    /** This device's built-in pads' descriptors (left out of seen.txt in a copy); none where input devices can't be read. */
-    private fun builtInDescriptors(): Set<String> = try {
-        com.joeysretro.joey64.controls.PadDevices.pads().filter { com.joeysretro.joey64.controls.PadDevices.isBuiltIn(it) }.map { it.descriptor }.toSet()
-    } catch (e: Throwable) { emptySet() }
-
     /** "Joey64 backup 2026-11-07 1530.zip". */
     fun fileName(now: Long = System.currentTimeMillis()) =
         "Joey64 backup " + java.text.SimpleDateFormat("yyyy-MM-dd HHmm", java.util.Locale.US).format(java.util.Date(now)) + ".zip"
@@ -158,10 +153,10 @@ object AppBackup {
                             settingsFile("$dir/" + it.relativeTo(root).invariantSeparatorsPath) }
                         .forEach { f ->
                             val rel = "$dir/" + f.relativeTo(root).invariantSeparatorsPath
-                            // seen.txt: outside controllers only (C4: the built-in pad stays with its device).
-                            if (rel == CONTROLS_SEEN) put("files/$rel", com.joeysretro.joey64.controls.ControlsCarry.outsideSeen(f.readLines(), builtInDescriptors())
-                                .joinToString("") { it + "\n" }.toByteArray())
-                            else putStream("files/$rel", f.inputStream())
+                            // seen.txt whole: restored to the same model, a built-in pad set to None stays seen (left out, its first
+                            // press after a restore could give it a free player); on another model it's joined with that device's
+                            // (carryControls), where this device's built-in pads never take a player anyway.
+                            putStream("files/$rel", f.inputStream())
                         }
                 }
                 if (withCheats) for (f in kindFiles(DataKind.Cheats)) putStream("data/${DataKind.Cheats.dir}/${f.name}", data.openRead(listOf(DataKind.Cheats.dir, f.name)))

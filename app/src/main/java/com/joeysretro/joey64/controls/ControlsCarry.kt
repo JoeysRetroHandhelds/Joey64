@@ -56,10 +56,6 @@ object ControlsCarry {
         return out
     }
 
-    /** seen.txt as carried: the outside controllers only (this device's built-in pads left out). */
-    fun outsideSeen(lines: List<String>, builtInDescriptors: Set<String>): List<String> =
-        lines.filter { it.isNotBlank() && it !in builtInDescriptors }
-
     /** seen.txt brought onto another model: this device's and the copy's, together. */
     fun mergeSeen(local: List<String>, incoming: List<String>): List<String> = (local + incoming).filter { it.isNotBlank() }.distinct()
 
