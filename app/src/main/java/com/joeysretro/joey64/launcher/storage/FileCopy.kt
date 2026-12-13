@@ -44,6 +44,24 @@ object FileCopy {
         return swapIn(to, part, toPath)
     }
 
+    /**
+     * Finishes [swapIn]s in [dir] that were cut off (the app killed between its renames): an old copy set aside whose file
+     * has no copy under its own name goes back under it; one whose file is there is junk (the swap was whole). The same
+     * rule as a data folder move (DataMover). The number put back.
+     */
+    fun settleSwaps(space: FileSpace, dir: List<String>): Int {
+        val entries = space.list(dir).filter { !it.isDir }
+        val names = entries.map { it.name }.toSet()
+        var back = 0
+        for (e in entries) {
+            if (!e.name.endsWith(OLD_SUFFIX)) continue
+            val real = e.name.removeSuffix(OLD_SUFFIX)
+            if (real.isEmpty()) continue
+            if (real in names) space.delete(dir + e.name) else if (space.rename(dir + e.name, real)) back++
+        }
+        return back
+    }
+
     /** The checked copy [part] in place of the file at [toPath]: the old one aside first, put back if that fails. */
     private fun swapIn(to: FileSpace, part: List<String>, toPath: List<String>): Boolean {
         val old = sibling(toPath, OLD_SUFFIX)

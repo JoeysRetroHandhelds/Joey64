@@ -105,6 +105,10 @@ object SrmSync {
         val folder = DataFolders.current(context)
         if (folder.isInternal || saveName.isEmpty()) return
         val st = stamps(context)
+        // A replace in the folder cut off by a kill (FileCopy.swapIn) left the old copy aside: back under its name first.
+        for (dir in listOf(listOf(DataKind.Saves.dir), listOf(DataKind.Saves.dir, com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR)))
+            try { FileCopy.settleSwaps(folder.space, dir).let { if (it > 0) JLog.i(TAG, "${dir.joinToString("/")}: $it copies a cut-off replace set aside put back") } }
+            catch (e: Exception) { JLog.w(TAG, "can't settle cut-off replaces in ${dir.joinToString("/")}: $e") }
         // The Transfer Pak's copy names first: the names below come from both devices' notes.
         com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(context), folder.space)
         for (n in syncNames(context, saveName)) pullFile(folder.space, workDir(context), n, st)
