@@ -94,6 +94,33 @@ class PaksTest {
         assertEquals("transferpak/Perfect Dark (USA).srm", GameBoyFiles.saveFileFor("Perfect Dark (USA).gbc"))
     }
 
+    @Test fun aPortKeepsItsCopyNameWhenAnotherPortChanges() {
+        val book = java.nio.file.Files.createTempDirectory("ports").toFile()
+        try {
+            val both = listOf("Pokemon Blue.gb", "Pokemon Blue.gb")
+            val first = GameBoyFiles.saveTags(both, GameBoyFiles.keptTagsIn(book, "Stadium"))
+            assertEquals(listOf(1, 2), first)
+            GameBoyFiles.keepTagsIn(book, "Stadium", both, first)
+            // Player 1 picks Red: player 2 stays on Blue.p2, not player 1's old Blue.
+            val after = listOf("Pokemon Red.gb", "Pokemon Blue.gb")
+            assertEquals(listOf(1, 2), GameBoyFiles.saveTags(after, GameBoyFiles.keptTagsIn(book, "Stadium")))
+            // Another N64 game has its own notes.
+            assertEquals(listOf(1, 1), GameBoyFiles.saveTags(after, GameBoyFiles.keptTagsIn(book, "Stadium 2")))
+        } finally { book.deleteRecursively() }
+    }
+
+    @Test fun aPortNewOnTheSameGameDoesntTakeAKeptName() {
+        // Player 2 alone on Blue had the plain name; player 1 picks Blue too: player 2 keeps it, player 1 gets Blue.p2.
+        val kept = mapOf(GameBoyFiles.portKey(2, "Pokemon Blue.gb") to 1)
+        assertEquals(listOf(2, 1), GameBoyFiles.saveTags(listOf("Pokemon Blue.gb", "Pokemon Blue.gb"), kept))
+        // Kept Blue.p2 for player 2 and a newcomer player 3 and 4: every name its own.
+        val k2 = mapOf(GameBoyFiles.portKey(2, "Pokemon Blue.gb") to 2)
+        assertEquals(listOf(1, 2, 3, 4), GameBoyFiles.saveTags(List(4) { "Pokemon Blue.gb" }, k2))
+        // Names kept the other way round stay that way.
+        val swapped = mapOf(GameBoyFiles.portKey(1, "Pokemon Blue.gb") to 2, GameBoyFiles.portKey(2, "Pokemon Blue.gb") to 1)
+        assertEquals(listOf(2, 1), GameBoyFiles.saveTags(listOf("Pokemon Blue.gb", "Pokemon Blue.gb"), swapped))
+    }
+
     @Test fun saveTagsOnlyForTheSameGameTwice() {
         // One player trading between two games: both copies keep the Game Boy game's own name.
         assertEquals(listOf(1, 1, 1, 1), GameBoyFiles.saveTags(listOf("Pokemon Yellow.zip", "Pokemon Blue.zip", null, null)))

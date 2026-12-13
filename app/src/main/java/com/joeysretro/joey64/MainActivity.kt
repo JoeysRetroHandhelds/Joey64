@@ -2647,8 +2647,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (saveName.isEmpty()) return null
         val set = try { controlsStore.forGame(saveName) } catch (e: Exception) { return null }
         tpakAtStart = set.players.map { com.joeysretro.joey64.controls.PakSummary.transferKey(it) }
-        // The save copy's name: the Game Boy game's own, with ".p<n>" only when an earlier port has the same game.
-        val tags = com.joeysretro.joey64.controls.GameBoyFiles.tagsFor(set.players)
+        // The save copy's name: the Game Boy game's own, with ".p<n>" only when another port has that name; each port keeps
+        // the name it was given in this game (the same notes the data folder's sync names come from).
+        val gbf = com.joeysretro.joey64.controls.GameBoyFiles
+        val tags = gbf.tagsFor(set.players, gbf.keptTags(this, saveName))
+        gbf.keepTags(this, saveName, set.players.map { p -> p.gbGame?.name?.takeIf { p.pak == Pak.Transfer } }, tags)
         val paks = set.players.mapIndexed { i, p ->
             val game = p.gbGame
             if (p.pak != Pak.Transfer || game == null) return@mapIndexed "" to ""

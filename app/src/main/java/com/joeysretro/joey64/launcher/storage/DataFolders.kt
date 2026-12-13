@@ -79,7 +79,7 @@ object SrmSync {
         // backup) comes in and moves at the start (GameBoyFiles.saveCopy); a missing one costs a lookup.
         val legacy = (1..4).map { gb.saveFileName(saveName, it) }
         val now = try {
-            gb.copyNames(com.joeysretro.joey64.controls.ControlsStore(context).forGame(saveName).players).filterNotNull()
+            gb.copyNames(com.joeysretro.joey64.controls.ControlsStore(context).forGame(saveName).players, gb.keptTags(context, saveName)).filterNotNull()
         } catch (e: Exception) { emptyList() }
         return (names(saveName) + legacy + now).distinct()
     }

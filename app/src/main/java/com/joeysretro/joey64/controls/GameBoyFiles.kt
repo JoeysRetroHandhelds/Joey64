@@ -201,22 +201,69 @@ object GameBoyFiles {
 
     /**
      * Each port's [saveFileFor] tag from its Game Boy game's name (null: none): 1, so the copy has the game's own name and
-     * goes to Gambatte as it is (one player trading between Yellow and Blue), unless an earlier port has the same game,
-     * then the port's number (two players each with their own copy of Pokemon Red).
+     * goes to Gambatte as it is (one player trading between Yellow and Blue), unless another port already has that name,
+     * then the port's number (two players each with their own copy of Pokemon Red). [kept] is the tag each port was given
+     * before in this N64 game ([keptTags], keyed by [portKey]): a port keeps it while no other port holds that name, so
+     * player 2's "Blue.p2" stays theirs when player 1 picks another game (it went to player 1's old "Blue" before).
      */
-    fun saveTags(games: List<String?>): List<Int> = games.mapIndexed { i, g ->
-        if (g != null && games.take(i).any { it != null && baseOf(it).equals(baseOf(g), ignoreCase = true) }) i + 1 else 1
+    fun saveTags(games: List<String?>, kept: Map<String, Int> = emptyMap()): List<Int> {
+        val used = HashSet<String>()
+        val tags = IntArray(games.size) { 1 }
+        val done = BooleanArray(games.size)
+        // Ports given a name before first, so a port newly on the same game never takes it from them.
+        games.forEachIndexed { i, g ->
+            val k = g?.let { kept[portKey(i + 1, it)] } ?: return@forEachIndexed
+            if (used.add("${baseOf(g).lowercase()}|$k")) { tags[i] = k; done[i] = true }
+        }
+        games.forEachIndexed { i, g ->
+            if (g == null || done[i]) return@forEachIndexed
+            val b = baseOf(g).lowercase()
+            // Else the port's number, or (port 1, whose number is the plain name, or a number a kept port holds) the first free one.
+            tags[i] = if (used.add("$b|1")) 1 else (listOf(i + 1) + (2..8)).first { it != 1 && used.add("$b|$it") }
+        }
+        return tags.toList()
     }
 
+    /** [saveTags]' key for a port and its Game Boy game. */
+    internal fun portKey(port: Int, gameName: String) = "$port\t${baseOf(gameName).lowercase()}"
+
     /** Each port's Transfer Pak tag for [players] ([saveTags] over the ports with a Transfer Pak and a Game Boy game). */
-    fun tagsFor(players: List<PlayerSetup>): List<Int> = saveTags(players.map { p -> p.gbGame?.name?.takeIf { p.pak == Pak.Transfer } })
+    fun tagsFor(players: List<PlayerSetup>, kept: Map<String, Int> = emptyMap()): List<Int> =
+        saveTags(players.map { p -> p.gbGame?.name?.takeIf { p.pak == Pak.Transfer } }, kept)
+
+    /** files/transferpak/gb/ports-<N64 game>.txt: "port, Game Boy game, tag" lines, the tag each port was given ([saveTags]). */
+    private fun portsFile(book: File, saveName: String) = File(book, "ports-${keyOf(saveName)}.txt")
+
+    /** The tags [saveName]'s ports were given before, for [saveTags]. */
+    fun keptTags(context: Context, saveName: String): Map<String, Int> = keptTagsIn(File(context.filesDir, "transferpak/gb"), saveName)
+
+    internal fun keptTagsIn(book: File, saveName: String): Map<String, Int> = try {
+        portsFile(book, saveName).takeIf { it.exists() }?.readLines()?.mapNotNull { l ->
+            val p = l.split('\t'); if (p.size == 3) p[2].toIntOrNull()?.let { "${p[0]}\t${p[1]}" to it } else null
+        }?.toMap() ?: emptyMap()
+    } catch (e: Exception) { emptyMap() }
+
+    /** Notes the tags this start gave ([games] by port, null: none), beside the ones kept for other games and ports. */
+    fun keepTags(context: Context, saveName: String, games: List<String?>, tags: List<Int>) =
+        keepTagsIn(File(context.filesDir, "transferpak/gb"), saveName, games, tags)
+
+    internal fun keepTagsIn(book: File, saveName: String, games: List<String?>, tags: List<Int>) {
+        val all = LinkedHashMap(keptTagsIn(book, saveName))
+        games.forEachIndexed { i, g -> if (g != null) all[portKey(i + 1, g)] = tags[i] }
+        try {
+            book.mkdirs()
+            val f = portsFile(book, saveName); val tmp = File(book, f.name + ".tmp")
+            tmp.writeText(all.entries.joinToString("") { "${it.key}\t${it.value}\n" })
+            if (!tmp.renameTo(f)) { tmp.copyTo(f, true); tmp.delete() }
+        } catch (e: Exception) { JLog.e(TAG, "can't note the Transfer Pak names: $e") }
+    }
 
     /**
      * Each port's Game Boy save copy path in `saves/` for [players] (null: no Transfer Pak game). The one place the
      * game start ([saveCopy]'s name) and the data folder's sync (DataFolders) get the names from, so they can't differ.
      */
-    fun copyNames(players: List<PlayerSetup>): List<String?> {
-        val tags = tagsFor(players)
+    fun copyNames(players: List<PlayerSetup>, kept: Map<String, Int> = emptyMap()): List<String?> {
+        val tags = tagsFor(players, kept)
         return players.mapIndexed { i, p -> p.gbGame?.takeIf { p.pak == Pak.Transfer }?.let { saveFileFor(it.name, tags[i]) } }
     }
 
