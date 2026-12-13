@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: rc-1212
-commit: f6af8717b201899682cb2fadb2544282dc00ce83 2026-12-12 22:12:18 -0600 arMLEt derive: remove a one-case debug print
+commit: 03ea005327aa8263de8fc5afcbaada5737e8c85f 2026-12-12 22:55:22 -0600 rdp: the guard-fault retry is capped at 32 in a row on one page; the upscale step-down waits 
 uncommitted: none
-built: 2026-12-12 22:13
-md5: 5bd32fd437ba99823047bd83b1cec063
+built: 2026-12-12 22:55
+md5: 73ce19668abc69a54d7226f90a750554
