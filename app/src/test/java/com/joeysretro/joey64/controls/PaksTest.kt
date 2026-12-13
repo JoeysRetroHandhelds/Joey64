@@ -109,6 +109,20 @@ class PaksTest {
         } finally { saves.deleteRecursively() }
     }
 
+    @Test fun aRestoredBackupsNamesWinOverNewerLines() {
+        val b = "pokemon blue"
+        // The backup: port 2 had Blue as .p5. Since then (newer lines here) port 2 got the plain name and port 3 .p5.
+        val restored = "2\t$b\t5\t100\n"
+        val folder = "2\t$b\t1\t900\n3\t$b\t5\t900\n1\tpokemon red\t1\t800\n"
+        val local = "2\t$b\t1\t950\n"
+        val m = GameBoyFiles.parsePorts(GameBoyFiles.restoredPorts(restored, folder, local, now = 500))
+        assertEquals(5, m["2\t$b"]?.tag)
+        assertEquals(951L, m["2\t$b"]?.at)
+        // Port 3's .p5 goes (the restored line holds that name); other games' lines stay.
+        assertNull(m["3\t$b"])
+        assertEquals(1, m["1\tpokemon red"]?.tag)
+    }
+
     @Test fun notesThatCantBeReadAreNeverWrittenOver() {
         val saves = java.nio.file.Files.createTempDirectory("ports").toFile()
         try {

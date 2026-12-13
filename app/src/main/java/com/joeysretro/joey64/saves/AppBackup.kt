@@ -241,7 +241,12 @@ object AppBackup {
                         }
                         // The Transfer Pak's Game Boy copies (data/saves/transferpak/<game>.srm).
                         isGbCopy(seg) -> {
-                            if (BackupPart.Saves in parts) {
+                            if (BackupPart.Saves in parts && seg[3] == com.joeysretro.joey64.controls.GameBoyFiles.PORTS) {
+                                // The copy names: merged so the backup's win over newer lines here (GameBoyFiles.restorePorts).
+                                if (!com.joeysretro.joey64.controls.GameBoyFiles.restorePorts(File(context.filesDir, "saves"), data, zip.readBytes().decodeToString()))
+                                    throw IOException("can't restore $name")
+                                onFile(++n)
+                            } else if (BackupPart.Saves in parts) {
                                 if (!FileCopy.writeChecked(zip, data, seg.drop(1))) throw IOException("can't restore $name")
                                 // Its note goes: the next start keeps the restored copy as that start's pick's (GameBoyFiles.saveCopy).
                                 if (seg[3].endsWith(".srm")) File(context.filesDir, "transferpak/gb/${seg[3].removeSuffix(".srm")}.source").delete()

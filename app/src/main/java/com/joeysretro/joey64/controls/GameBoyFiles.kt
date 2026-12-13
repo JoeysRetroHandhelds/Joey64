@@ -296,6 +296,29 @@ object GameBoyFiles {
         writePorts(f, mergePorts(had, mine))
     }
 
+    /** A backup's [restored] notes over [existing] (the data folder's) and [local] (the working copy's): its lines win, timed after every line there. */
+    internal fun restoredPorts(restored: String, existing: String?, local: String?, now: Long): String {
+        val base = mergePorts(parsePorts(existing), parsePorts(local))
+        val at = maxOf(now, (base.values.maxOfOrNull { it.at } ?: 0L) + 1)
+        return portsText(mergePorts(base, parsePorts(restored).mapValues { PortNote(it.value.tag, at) }))
+    }
+
+    /**
+     * Restores a backup's notes ([restored]) into [data]'s saves/transferpak/ports.txt and the working copy's in [saves]: its
+     * names win over newer lines here (else the next sync's newest-wins kept today's names for the restored copies). False
+     * when the data folder's can't be written.
+     */
+    fun restorePorts(saves: File, data: com.joeysretro.joey64.launcher.storage.FileSpace, restored: String, now: Long = System.currentTimeMillis()): Boolean {
+        val path = listOf(com.joeysretro.joey64.launcher.storage.DataKind.Saves.dir, COPY_DIR, PORTS)
+        val f = portsFile(saves)
+        val existing = try { data.openRead(path)?.use { it.readBytes().decodeToString() } } catch (e: Exception) { null }
+        val local = try { readPorts(f) } catch (e: PortsUnreadable) { null }
+        val text = restoredPorts(restored, existing, local, now)
+        if (!com.joeysretro.joey64.launcher.storage.FileCopy.writeChecked(text.toByteArray().inputStream(), data, path)) return false
+        writePorts(f, parsePorts(text))
+        return true
+    }
+
     private fun writePorts(f: File, m: Map<String, PortNote>) {
         try {
             f.parentFile?.mkdirs()
