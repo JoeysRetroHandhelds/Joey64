@@ -1912,9 +1912,15 @@ void runLoop() {
     // core's GPU waits spin up to <us> before sleeping only while frames run short of time (uncapped, fast-forward, or 3+
     // frames a second whose run took over 85% of the frame), so the CPU governor doesn't read the waits as idle and drop
     // the emulation core's clock (Odin 2 Portal Conker under arMLEt: cpu7 3187 -> 2480 MHz); at a comfortable 60 they sleep.
-    const unsigned spinShortUs = getenv("N64_SPIN_SHORT") ? (unsigned)atoi(getenv("N64_SPIN_SHORT")) : 0;
+    // A fixed spin set for a test (N64_RDP_WAIT_SPIN_US, read by the core) wins: switching it here would set it to 0 at
+    // every comfortable second.
+    const char* eFixedSpin = getenv("N64_RDP_WAIT_SPIN_US");
+    const bool fixedSpin = eFixedSpin && *eFixedSpin;
+    const int spinShortEnv = getenv("N64_SPIN_SHORT") ? atoi(getenv("N64_SPIN_SHORT")) : 0;
+    const unsigned spinShortUs = fixedSpin || spinShortEnv <= 0 ? 0 : (unsigned)spinShortEnv;
     bool spinOn = false; int spinLong = 0, spinChanges = 0; int64_t spinCheckAt = 0;
     if (spinShortUs) LOGI("GPU wait spin %u us while short of time %s (N64_SPIN_SHORT)", spinShortUs, g_rdpSetSpin ? "ready" : "not in this core");
+    else if (fixedSpin && spinShortEnv > 0) LOGI("GPU wait spin: N64_RDP_WAIT_SPIN_US=%s set, so N64_SPIN_SHORT is off", eFixedSpin);
     // DEV (N64_GPU_COUNTERS=1): Adreno GPU clock and busy % every 5 s, read through a KGSL context of our own
     GpuCounters gpuCounters;
     // Dev (item 31 heat runs): N64_FF_START=1 starts in fast-forward, as if R3 had been pressed
