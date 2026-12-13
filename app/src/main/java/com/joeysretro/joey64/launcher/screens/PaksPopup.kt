@@ -173,7 +173,7 @@ fun PaksPopup(saveName: String, gameTitle: String, onDismiss: () -> Unit) {
                 JoeyRow(words.get(R.string.controls_player_n, i + 1), Modifier.initialFocus(i == back), value = value,
                     detail = when {
                         !none -> deviceName(words, setup.device)
-                        tpakGame && !setup.plugged -> words.get(R.string.paks_no_controller_tpak)
+                        tpakGame || setup.plugged -> words.get(R.string.paks_no_controller_tpak)
                         else -> words.get(R.string.controls_help_off_title)
                     },
                     enabled = opens, dot = "Pak" in editor.changed(i),
