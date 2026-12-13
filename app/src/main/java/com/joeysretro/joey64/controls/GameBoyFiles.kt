@@ -268,6 +268,13 @@ object GameBoyFiles {
 
     private fun portsFile(saves: File) = File(File(saves, COPY_DIR), PORTS)
 
+    private class PortsUnreadable : Exception()
+
+    /** The local notes' text, null when there are none; throws [PortsUnreadable] when they're there but can't be read (never written over then). */
+    private fun readPorts(f: File): String? = if (!f.exists()) null else try { f.readText() } catch (e: Exception) {
+        JLog.w(TAG, "Transfer Pak names: can't read ${f.name}, left as it is: $e"); throw PortsUnreadable()
+    }
+
     /** The tags ports were given before, for [saveTags]. */
     fun keptTags(context: Context): Map<String, Int> = keptTagsIn(File(context.filesDir, "saves"))
 
@@ -280,7 +287,7 @@ object GameBoyFiles {
 
     internal fun keepTagsIn(saves: File, games: List<String?>, tags: List<Int>, now: Long = System.currentTimeMillis()) {
         val f = portsFile(saves)
-        val text = try { f.takeIf { it.exists() }?.readText() } catch (e: Exception) { null }
+        val text = try { readPorts(f) } catch (e: PortsUnreadable) { return }
         val had = parsePorts(text)
         // After every time in the file, so a device whose clock is behind still counts as the newest here.
         val at = maxOf(now, (had.values.maxOfOrNull { it.at } ?: 0L) + 1)
@@ -306,7 +313,7 @@ object GameBoyFiles {
         val path = listOf(com.joeysretro.joey64.launcher.storage.DataKind.Saves.dir, COPY_DIR, PORTS)
         val f = portsFile(saves)
         try {
-            val here = try { f.takeIf { it.exists() }?.readText() } catch (e: Exception) { null }
+            val here = try { readPorts(f) } catch (e: PortsUnreadable) { return }
             var readable = true
             val there = try { space.openRead(path)?.use { it.readBytes().decodeToString() } } catch (e: Exception) { readable = false; null }
             if (here == null && there == null) return

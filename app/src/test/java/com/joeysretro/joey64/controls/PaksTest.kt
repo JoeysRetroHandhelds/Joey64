@@ -109,6 +109,17 @@ class PaksTest {
         } finally { saves.deleteRecursively() }
     }
 
+    @Test fun notesThatCantBeReadAreNeverWrittenOver() {
+        val saves = java.nio.file.Files.createTempDirectory("ports").toFile()
+        try {
+            // There but unreadable (a folder in its place stands in for a read error).
+            val f = File(saves, "transferpak/ports.txt").apply { mkdirs(); File(this, "inside").writeText("x") }
+            GameBoyFiles.keepTagsIn(saves, listOf("Pokemon Blue.gb"), listOf(1), now = 1000)
+            assertTrue(f.isDirectory && File(f, "inside").readText() == "x")
+            assertFalse(File(saves, "transferpak/ports.txt.tmp").exists())
+        } finally { saves.deleteRecursively() }
+    }
+
     @Test fun theNewestHolderOfACopyNameKeepsIt() {
         val saves = java.nio.file.Files.createTempDirectory("ports").toFile()
         try {
