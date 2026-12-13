@@ -232,6 +232,7 @@ class GpuRulesTest {
         // the Flip (T618: 6x A55 + 2x A75) keeps parallel-RDP; unreadable cpuinfo changes nothing
         val flip = (0..5).joinToString("\n") { "CPU part\t: 0xd05" } + "\n" + (6..7).joinToString("\n") { "CPU part\t: 0xd0a" }
         assertEquals(false, GpuRules.littleCoresOnly(flip))
+        assertTrue(GpuRules.littleCoresOnly("CPU part\t: 0xd46\nCPU part\t: 0xd80\n"))
         assertEquals(false, GpuRules.littleCoresOnly(null))
         assertEquals(false, GpuRules.littleCoresOnly(""))
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f, GpuRules.littleCoresOnly(flip)).value)

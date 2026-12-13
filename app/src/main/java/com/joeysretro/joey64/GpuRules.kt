@@ -398,8 +398,8 @@ object GpuRules {
         return litCells >= 2
     }
 
-    /** Arm's little cores by /proc/cpuinfo "CPU part": Cortex-A32, A35, A53, A55. */
-    private val LITTLE_PARTS = setOf(0xd01, 0xd04, 0xd03, 0xd05)
+    /** Arm's little cores by /proc/cpuinfo "CPU part": Cortex-A32, A35, A53, A55, A510, A520 (the core's list, 2026-12-12). */
+    private val LITTLE_PARTS = setOf(0xd01, 0xd04, 0xd03, 0xd05, 0xd46, 0xd80)
 
     /** True when /proc/cpuinfo lists cores and every one is a little core (an RK3566's four A55s); false when unreadable. */
     fun littleCoresOnly(cpuinfo: String?): Boolean {
