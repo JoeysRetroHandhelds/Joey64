@@ -225,37 +225,85 @@ object GameBoyFiles {
     }
 
     /** [saveTags]' key for a port and its Game Boy game. */
-    internal fun portKey(port: Int, gameName: String) = "$port\t${baseOf(gameName).lowercase()}"
+    internal fun portKey(port: Int, gameName: String) = "$port\t${baseOf(gameName).lowercase().replace('\t', ' ').replace('\n', ' ')}"
 
     /** Each port's Transfer Pak tag for [players] ([saveTags] over the ports with a Transfer Pak and a Game Boy game). */
     fun tagsFor(players: List<PlayerSetup>, kept: Map<String, Int> = emptyMap()): List<Int> =
         saveTags(players.map { p -> p.gbGame?.name?.takeIf { p.pak == Pak.Transfer } }, kept)
 
-    /** files/transferpak/gb/ports-<N64 game>.txt: "port, Game Boy game, tag" lines, the tag each port was given ([saveTags]). */
-    private fun portsFile(book: File, saveName: String) = File(book, "ports-${keyOf(saveName)}.txt")
+    /**
+     * saves/transferpak/ports.txt: "port, Game Boy game, tag, time" lines, the copy name each port was last given
+     * ([saveTags]). Every N64 game's, as the copies are (Stadium 1 and 2 share them); beside the copies so backups and
+     * data-folder moves carry it, and merged with the data folder's (newest line wins) so another device names them alike.
+     */
+    const val PORTS = "ports.txt"
 
-    /** The tags [saveName]'s ports were given before, for [saveTags]. */
-    fun keptTags(context: Context, saveName: String): Map<String, Int> = keptTagsIn(File(context.filesDir, "transferpak/gb"), saveName)
+    internal data class PortNote(val tag: Int, val at: Long)
 
-    internal fun keptTagsIn(book: File, saveName: String): Map<String, Int> = try {
-        portsFile(book, saveName).takeIf { it.exists() }?.readLines()?.mapNotNull { l ->
-            val p = l.split('\t'); if (p.size == 3) p[2].toIntOrNull()?.let { "${p[0]}\t${p[1]}" to it } else null
-        }?.toMap() ?: emptyMap()
-    } catch (e: Exception) { emptyMap() }
+    internal fun parsePorts(text: String?): Map<String, PortNote> = text.orEmpty().lines().mapNotNull { l ->
+        val p = l.split('\t')
+        val tag = p.getOrNull(2)?.toIntOrNull()
+        if (p.size == 4 && tag != null && tag in 1..4) "${p[0]}\t${p[1]}" to PortNote(tag, p[3].toLongOrNull() ?: 0L) else null
+    }.toMap()
 
-    /** Notes the tags this start gave ([games] by port, null: none), beside the ones kept for other games and ports. */
-    fun keepTags(context: Context, saveName: String, games: List<String?>, tags: List<Int>) =
-        keepTagsIn(File(context.filesDir, "transferpak/gb"), saveName, games, tags)
+    /** [a] and [b] together: each port and game's newest line, and of the lines naming one copy only the newest. */
+    internal fun mergePorts(a: Map<String, PortNote>, b: Map<String, PortNote>): Map<String, PortNote> {
+        val all = HashMap(a)
+        for ((k, v) in b) if ((all[k]?.at ?: Long.MIN_VALUE) < v.at) all[k] = v
+        val holder = HashMap<String, Pair<String, PortNote>>()
+        for ((k, v) in all) {
+            val copy = k.substringAfter('\t') + "|" + v.tag
+            val h = holder[copy]
+            if (h == null || h.second.at < v.at || (h.second.at == v.at && h.first > k)) holder[copy] = k to v
+        }
+        return holder.values.associate { it }.toSortedMap()
+    }
 
-    internal fun keepTagsIn(book: File, saveName: String, games: List<String?>, tags: List<Int>) {
-        val all = LinkedHashMap(keptTagsIn(book, saveName))
-        games.forEachIndexed { i, g -> if (g != null) all[portKey(i + 1, g)] = tags[i] }
+    internal fun portsText(m: Map<String, PortNote>) = m.entries.joinToString("") { "${it.key}\t${it.value.tag}\t${it.value.at}\n" }
+
+    private fun portsFile(saves: File) = File(File(saves, COPY_DIR), PORTS)
+
+    /** The tags ports were given before, for [saveTags]. */
+    fun keptTags(context: Context): Map<String, Int> = keptTagsIn(File(context.filesDir, "saves"))
+
+    internal fun keptTagsIn(saves: File): Map<String, Int> =
+        parsePorts(try { portsFile(saves).takeIf { it.exists() }?.readText() } catch (e: Exception) { null }).mapValues { it.value.tag }
+
+    /** Notes the tags this start gave ([games] by port, null: none); another port's note for the same copy goes. */
+    fun keepTags(context: Context, games: List<String?>, tags: List<Int>, now: Long = System.currentTimeMillis()) =
+        keepTagsIn(File(context.filesDir, "saves"), games, tags, now)
+
+    internal fun keepTagsIn(saves: File, games: List<String?>, tags: List<Int>, now: Long = System.currentTimeMillis()) {
+        val f = portsFile(saves)
+        val had = parsePorts(try { f.takeIf { it.exists() }?.readText() } catch (e: Exception) { null })
+        val mine = games.withIndex().filter { it.value != null }.associate { portKey(it.index + 1, it.value!!) to PortNote(tags[it.index], now) }
+        writePorts(f, mergePorts(had, mine))
+    }
+
+    private fun writePorts(f: File, m: Map<String, PortNote>) {
         try {
-            book.mkdirs()
-            val f = portsFile(book, saveName); val tmp = File(book, f.name + ".tmp")
-            tmp.writeText(all.entries.joinToString("") { "${it.key}\t${it.value}\n" })
+            f.parentFile?.mkdirs()
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            tmp.writeText(portsText(m))
             if (!tmp.renameTo(f)) { tmp.copyTo(f, true); tmp.delete() }
         } catch (e: Exception) { JLog.e(TAG, "can't note the Transfer Pak names: $e") }
+    }
+
+    /**
+     * The working copy's notes and the data folder's [space] merged into both (before a start's pull, so its names come
+     * from both devices' notes, and with each push). Each side is written only when it changes.
+     */
+    fun syncPorts(saves: File, space: com.joeysretro.joey64.launcher.storage.FileSpace) {
+        val path = listOf(com.joeysretro.joey64.launcher.storage.DataKind.Saves.dir, COPY_DIR, PORTS)
+        val f = portsFile(saves)
+        try {
+            val here = try { f.takeIf { it.exists() }?.readText() } catch (e: Exception) { null }
+            val there = try { space.openRead(path)?.use { it.readBytes().decodeToString() } } catch (e: Exception) { null }
+            if (here == null && there == null) return
+            val m = portsText(mergePorts(parsePorts(here), parsePorts(there)))
+            if (m != here) writePorts(f, parsePorts(m))
+            if (m != there) space.openWrite(path).use { it.write(m.toByteArray()) }
+        } catch (e: Exception) { JLog.w(TAG, "Transfer Pak names: can't sync with the data folder: $e") }
     }
 
     /**

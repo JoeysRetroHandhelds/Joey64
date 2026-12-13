@@ -2650,8 +2650,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The save copy's name: the Game Boy game's own, with ".p<n>" only when another port has that name; each port keeps
         // the name it was given in this game (the same notes the data folder's sync names come from).
         val gbf = com.joeysretro.joey64.controls.GameBoyFiles
-        val tags = gbf.tagsFor(set.players, gbf.keptTags(this, saveName))
-        gbf.keepTags(this, saveName, set.players.map { p -> p.gbGame?.name?.takeIf { p.pak == Pak.Transfer } }, tags)
+        val tags = gbf.tagsFor(set.players, gbf.keptTags(this))
+        gbf.keepTags(this, set.players.map { p -> p.gbGame?.name?.takeIf { p.pak == Pak.Transfer } }, tags)
         val paks = set.players.mapIndexed { i, p ->
             val game = p.gbGame
             if (p.pak != Pak.Transfer || game == null) return@mapIndexed "" to ""

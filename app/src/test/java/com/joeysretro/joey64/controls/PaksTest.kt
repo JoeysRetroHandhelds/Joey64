@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /** Paks (approved paks mockup 2026-11-08, scratchpad build_paks2.py): Rumble on, Rumble strength, Transfer Pak. */
 class PaksTest {
@@ -95,18 +96,36 @@ class PaksTest {
     }
 
     @Test fun aPortKeepsItsCopyNameWhenAnotherPortChanges() {
-        val book = java.nio.file.Files.createTempDirectory("ports").toFile()
+        val saves = java.nio.file.Files.createTempDirectory("ports").toFile()
         try {
             val both = listOf("Pokemon Blue.gb", "Pokemon Blue.gb")
-            val first = GameBoyFiles.saveTags(both, GameBoyFiles.keptTagsIn(book, "Stadium"))
+            val first = GameBoyFiles.saveTags(both, GameBoyFiles.keptTagsIn(saves))
             assertEquals(listOf(1, 2), first)
-            GameBoyFiles.keepTagsIn(book, "Stadium", both, first)
-            // Player 1 picks Red: player 2 stays on Blue.p2, not player 1's old Blue.
+            GameBoyFiles.keepTagsIn(saves, both, first, now = 1000)
+            // Player 1 picks Red: player 2 stays on Blue.p2, not player 1's old Blue, in every N64 game (Stadium 2 too).
             val after = listOf("Pokemon Red.gb", "Pokemon Blue.gb")
-            assertEquals(listOf(1, 2), GameBoyFiles.saveTags(after, GameBoyFiles.keptTagsIn(book, "Stadium")))
-            // Another N64 game has its own notes.
-            assertEquals(listOf(1, 1), GameBoyFiles.saveTags(after, GameBoyFiles.keptTagsIn(book, "Stadium 2")))
-        } finally { book.deleteRecursively() }
+            assertEquals(listOf(1, 2), GameBoyFiles.saveTags(after, GameBoyFiles.keptTagsIn(saves)))
+            assertTrue(File(saves, "transferpak/ports.txt").exists())
+        } finally { saves.deleteRecursively() }
+    }
+
+    @Test fun theNewestHolderOfACopyNameKeepsIt() {
+        val saves = java.nio.file.Files.createTempDirectory("ports").toFile()
+        try {
+            GameBoyFiles.keepTagsIn(saves, listOf("Pokemon Blue.gb", null), listOf(1, 1), now = 1000)
+            // Later player 1 on Red, player 2 alone on Blue: player 2 plays Blue now, and player 1's old note goes.
+            GameBoyFiles.keepTagsIn(saves, listOf("Pokemon Red.gb", "Pokemon Blue.gb"), listOf(1, 1), now = 2000)
+            assertEquals(listOf(2, 1), GameBoyFiles.saveTags(listOf("Pokemon Blue.gb", "Pokemon Blue.gb"), GameBoyFiles.keptTagsIn(saves)))
+        } finally { saves.deleteRecursively() }
+    }
+
+    @Test fun twoDevicesNotesMergeNewestFirst() {
+        val a = GameBoyFiles.parsePorts("1\tpokemon blue\t1\t1000\n2\tpokemon blue\t2\t1000\n")
+        val b = GameBoyFiles.parsePorts("2\tpokemon blue\t1\t3000\n9\tbad\t0\t5\n")
+        val m = GameBoyFiles.mergePorts(a, b).mapValues { it.value.tag }
+        // Device B gave player 2 the plain name later: player 1's older claim on it goes, a bad line is dropped.
+        assertEquals(mapOf("2\tpokemon blue" to 1), m)
+        assertEquals(m, GameBoyFiles.parsePorts(GameBoyFiles.portsText(GameBoyFiles.mergePorts(a, b))).mapValues { it.value.tag })
     }
 
     @Test fun aPortNewOnTheSameGameDoesntTakeAKeptName() {

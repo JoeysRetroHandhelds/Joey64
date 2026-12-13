@@ -110,12 +110,12 @@ object AppBackup {
     /** The Transfer Pak's Game Boy copies in [data]'s saves/transferpak/ (GameBoyFiles.COPY_DIR), as paths. */
     internal fun gbCopies(data: FileSpace): List<List<String>> {
         val dir = listOf(DataKind.Saves.dir, com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR)
-        return data.list(dir).filter { !it.isDir && it.name.endsWith(".srm") }.map { dir + it.name }
+        return data.list(dir).filter { !it.isDir && (it.name.endsWith(".srm") || it.name == com.joeysretro.joey64.controls.GameBoyFiles.PORTS) }.map { dir + it.name }
     }
 
     /** A backup entry's path segments ("data", "saves", "transferpak", "<game>.srm") that is a Game Boy copy. */
     internal fun isGbCopy(seg: List<String>) = seg.size == 4 && seg[0] == "data" && seg[1] == DataKind.Saves.dir &&
-        seg[2] == com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR && seg[3].endsWith(".srm")
+        seg[2] == com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR && (seg[3].endsWith(".srm") || seg[3] == com.joeysretro.joey64.controls.GameBoyFiles.PORTS)
 
     /**
      * Writes the backup to [out]; [onFile] counts files done. The number of files written. Every
@@ -244,7 +244,7 @@ object AppBackup {
                             if (BackupPart.Saves in parts) {
                                 if (!FileCopy.writeChecked(zip, data, seg.drop(1))) throw IOException("can't restore $name")
                                 // Its note goes: the next start keeps the restored copy as that start's pick's (GameBoyFiles.saveCopy).
-                                File(context.filesDir, "transferpak/gb/${seg[3].removeSuffix(".srm")}.source").delete()
+                                if (seg[3].endsWith(".srm")) File(context.filesDir, "transferpak/gb/${seg[3].removeSuffix(".srm")}.source").delete()
                                 onFile(++n)
                             }
                         }

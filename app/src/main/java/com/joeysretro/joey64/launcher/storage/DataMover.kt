@@ -135,9 +135,21 @@ object DataMover {
      */
     fun settleSaves(from: FileSpace, to: FileSpace, res: MoveResult, fromIsWorkingCopy: Boolean, now: Long = System.currentTimeMillis()): MoveResult {
         var kept = 0
+        var joined = 0
         val left = ArrayList<String>()
         for (shown in res.conflicts) {
             val path = shown.split("/")
+            // The Transfer Pak's copy names: both folders' notes merged (GameBoyFiles.mergePorts), newest line winning.
+            val gbf = com.joeysretro.joey64.controls.GameBoyFiles
+            if (path == listOf(DataKind.Saves.dir, gbf.COPY_DIR, gbf.PORTS)) {
+                val merged = try {
+                    val a = from.openRead(path)?.use { it.readBytes().decodeToString() }
+                    val b = to.openRead(path)?.use { it.readBytes().decodeToString() }
+                    to.openWrite(path).use { it.write(gbf.portsText(gbf.mergePorts(gbf.parsePorts(a), gbf.parsePorts(b))).toByteArray()) }
+                    true
+                } catch (e: Exception) { false }
+                if (merged) { joined++; from.delete(path); continue }
+            }
             // Save RAM and disk saves in saves/, and the Transfer Pak's Game Boy copies in saves/transferpak/.
             val save = path[0] == DataKind.Saves.dir && (path.size == 2 && com.joeysretro.joey64.saves.SaveBackups.isSaveFile(path[1]) ||
                 path.size == 3 && path[1] == com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR && path[2].endsWith(".srm"))
@@ -150,9 +162,9 @@ object DataMover {
             left += shown
             if (save && fromIsWorkingCopy && com.joeysretro.joey64.saves.SaveBackups.keepAside(from, name, now)) from.delete(path)
         }
-        if (kept == 0) return res
+        if (kept == 0 && joined == 0) return res
         val saves = listOf(DataKind.Saves.dir)
         if (from.list(saves).isEmpty()) from.delete(saves)
-        return res.copy(moved = res.moved + kept, conflicts = left, keptAside = res.keptAside + kept)
+        return res.copy(moved = res.moved + kept + joined, conflicts = left, keptAside = res.keptAside + kept)
     }
 }

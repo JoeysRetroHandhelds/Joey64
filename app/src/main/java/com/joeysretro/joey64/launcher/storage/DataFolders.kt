@@ -79,7 +79,7 @@ object SrmSync {
         // backup) comes in and moves at the start (GameBoyFiles.saveCopy); a missing one costs a lookup.
         val legacy = (1..4).map { gb.saveFileName(saveName, it) }
         val now = try {
-            gb.copyNames(com.joeysretro.joey64.controls.ControlsStore(context).forGame(saveName).players, gb.keptTags(context, saveName)).filterNotNull()
+            gb.copyNames(com.joeysretro.joey64.controls.ControlsStore(context).forGame(saveName).players, gb.keptTags(context)).filterNotNull()
         } catch (e: Exception) { emptyList() }
         return (names(saveName) + legacy + now).distinct()
     }
@@ -105,6 +105,8 @@ object SrmSync {
         val folder = DataFolders.current(context)
         if (folder.isInternal || saveName.isEmpty()) return
         val st = stamps(context)
+        // The Transfer Pak's copy names first: the names below come from both devices' notes.
+        com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(context), folder.space)
         for (n in syncNames(context, saveName)) pullFile(folder.space, workDir(context), n, st)
     }
 
@@ -114,6 +116,7 @@ object SrmSync {
         val folder = DataFolders.current(context)
         if (folder.isInternal || saveName.isEmpty()) return
         val st = stamps(context)
+        com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(context), folder.space)
         for (n in syncNames(context, saveName)) pushFile(folder.space, workDir(context), n, st)
     }
 
@@ -127,6 +130,7 @@ object SrmSync {
             ?.forEach { pushFile(folder.space, workDir(context), it.name, st) }
         // The Transfer Pak's Game Boy copies, in their own folder.
         val gb = com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR
+        com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(context), folder.space)
         File(workDir(context), gb).listFiles { x -> x.isFile && x.name.endsWith(".srm") }?.forEach { pushFile(folder.space, workDir(context), "$gb/${it.name}", st) }
     }
 
