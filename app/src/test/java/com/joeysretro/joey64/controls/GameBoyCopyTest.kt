@@ -168,5 +168,17 @@ class GameBoyCopyTest {
         mods["uri:red"] = 1_100_000_000_000L
         assertEquals("RED-FILE", copy(dir, saves, st1, "Pokemon Red.gb", "uri:red").readText())
         assertEquals("FOLDER-COPY", File(dir, "gb/Pokemon Red.prev.sav").readText())
+        assertTrue(File(dir, "gb").listFiles()!!.any { it.name.startsWith("Pokemon Red.replaced-") && it.readText() == "FOLDER-COPY" })
+    }
+
+    @Test fun anOldCopyOfAnotherPickTurningUpLaterJoinsNothing() {
+        val dir = tmp.newFolder("tp"); val saves = tmp.newFolder("saves")
+        // Played Blue, switched to Red, then updated: Blue's old copy goes to its kept copy, not Red's.
+        File(saves, "$st1.gb.sav").writeText("BLUE-PLAYED")
+        File(dir, "$st1.source").writeText("uri:blue")
+        copy(dir, saves, st1, "Pokemon Red.gb", "uri:red")
+        File(saves, "$st1.gb.sav").apply { writeText("BLUE-FROM-OLD-DEVICE"); setLastModified(System.currentTimeMillis() + 60_000) }
+        assertEquals("RED-FILE", copy(dir, saves, st1, "Pokemon Red.gb", "uri:red").readText())
+        assertTrue(dir.listFiles()!!.any { it.name.startsWith("$st1.replaced-") && it.readText() == "BLUE-FROM-OLD-DEVICE" })
     }
 }

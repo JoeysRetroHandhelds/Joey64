@@ -257,7 +257,11 @@ object GameBoyFiles {
         // to play: it's noted as this start's pick's, never seeded again over (it could be another device's).
         // A picked file changed after that copy (the user's own newer save) still comes in, through the seeding below.
         if (copy.exists() && !source.exists()) {
-            if (save != null && modifiedOf(save) > copy.lastModified()) JLog.i(TAG, "Game Boy save: ${copy.name} came with no note; the picked file is newer, it comes in")
+            if (save != null && modifiedOf(save) > copy.lastModified()) {
+                // Kept aside too (prev.sav is one back only): it may be another device's progress.
+                copy.copyTo(File(book, "$t.replaced-${System.currentTimeMillis()}.sav"), true)
+                JLog.i(TAG, "Game Boy save: ${copy.name} came with no note; the picked file is newer, it comes in (the copy kept aside)")
+            }
             else { source.writeText(from); JLog.i(TAG, "Game Boy save: ${copy.name} came with no note, kept as this pick's") }
         }
         val was = source.takeIf { it.exists() }?.readText()
@@ -341,6 +345,10 @@ object GameBoyFiles {
         if (playedWith != null && playedWith != pick) {
             note = " (another pick's) " + if (playedWith == "new") aside(old) else keepFor(playedWith, File(dir, "$oldTag.kept"), old)
             old.delete(); oldSource.delete()
+            // Never reached a copy: an old copy turning up later joins none (see movedTo above).
+            File(dir, "$oldTag.moved").writeText("(kept for its own pick)")
+            JLog.i(TAG, "Game Boy save: ${old.name}$note")
+            return old.name
         } else {
             val with = playedWith ?: pick
             if (!copy.exists() || old.lastModified() > copy.lastModified()) {
