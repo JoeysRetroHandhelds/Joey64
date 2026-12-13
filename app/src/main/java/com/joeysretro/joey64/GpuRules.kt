@@ -427,11 +427,11 @@ object GpuRules {
      * name covers phones and tablets with faster screens too (kona: every Snapdragon 865/870).
      */
     val PACE_LEAD_US = mapOf("ums512" to 18000, "rk356x" to 18000, "kona" to 17000)
-    /** Below this rate a screen counts as 60 Hz for [PACE_LEAD_US]: panels sold as 60 Hz report up to about 61 Hz
-     *  (the RG 55G1 61), and the next class up is 90 Hz. */
     /** Bifrost Malis (G31, G51, G52, G71, G72, G76), where the z skip gained or was flat; Valhall and later lost. */
     val BIFROST_MALI = setOf(31, 51, 52, 71, 72, 76)
 
+    /** Below this rate a screen counts as 60 Hz for [PACE_LEAD_US]: panels sold as 60 Hz report up to about 61 Hz
+     *  (the RG 55G1 61), and the next class up is 90 Hz. */
     const val PACE_LEAD_MAX_HZ = 65f
 
     /** [refreshHz]: the screen's fastest rate at its size, as reported (VideoKey.refreshRate from ScreenRefresh). */

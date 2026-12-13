@@ -876,7 +876,7 @@ void VkContext::paceFrame() {
     // 1.5 ms). The table's N64_PACE_BASE_US (marked N64_PACE_LEAD_TABLE=1 by MainActivity) is ignored; a --es env
     // N64_PACE_BASE_US still wins. Fast pacing stays on while the floor is at most its 13.5 ms. No deadline known yet:
     // today's lead. Off: nothing here changes.
-    // N64_PACE_ADAPTIVE=1 (dev, 2026-12-10; off by default): the same floor plus the extra lead from missed slots on top of
+    // N64_PACE_ADAPTIVE=1 (2026-12-10; on by default for screens under 65 Hz since 0.2.16, GpuRules.settings): the same floor plus the extra lead from missed slots on top of
     // it, held N64_PACE_ADAPTIVE_HOLD timed presents (300) after each grow, then decaying N64_PACE_ADAPTIVE_DECAY a present
     // (0.999) back toward the floor, never below (pace_lead.h). Screens under 65 Hz only (GpuRules.PACE_LEAD_MAX_HZ): at
     // 120 Hz the floor (about 11.8 ms) is under fast pacing's 13.5 ms, so there pacing is as today. A floor and its current

@@ -2607,7 +2607,7 @@
     <string name="zoom_choice_more">More</string>
     <string name="zoom_choice_more_detail" formatted="false">120%</string>
     <string name="zoom_choice_smaller">Smaller</string>
-    <string name="zoom_choice_smaller_detail" formatted="false">85%</string>
+    <string name="zoom_choice_smaller_detail" formatted="false" translatable="false">85%</string>
     <string name="zoom_smaller_help">The picture %1$d%% of its size, with a border all round: black, or what Sides of the picture shows there. Nothing is cut.</string>
     <string name="zoom_off_help">The picture at its own size.</string>
     <string name="zoom_n_help">The picture %1$d%% of its size. What runs off the screen is cut.</string>
