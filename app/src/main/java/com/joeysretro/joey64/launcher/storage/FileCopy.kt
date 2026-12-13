@@ -64,6 +64,16 @@ object FileCopy {
     }
 
     /** Writes [i] to a temporary file next to [toPath] and reads it back; its path, or null (nothing left behind). Leaves [i] open. */
+    /**
+     * [input] written to [toPath] only when no file is there (checked after the write, on a fresh listing): never replaces
+     * one, so a stale listing can't put this copy over another device's. False when written nowhere.
+     */
+    fun createChecked(input: InputStream, to: FileSpace, toPath: List<String>): Boolean {
+        val part = writePartFrom(input, to, toPath) ?: return false
+        if (!to.exists(toPath) && to.rename(part, toPath.last())) return true
+        to.delete(part); return false
+    }
+
     private fun writePartFrom(i: InputStream, to: FileSpace, toPath: List<String>): List<String>? {
         val part = sibling(toPath, PART_SUFFIX)
         return try {

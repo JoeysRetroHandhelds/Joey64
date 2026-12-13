@@ -223,7 +223,8 @@ object GameBoyFiles {
             if (g == null || done[i]) return@forEachIndexed
             val b = baseOf(g).lowercase()
             // The plain name, else the port's number (port 1's number is the plain name), else the first free one.
-            tags[i] = (listOf(1, i + 1) + (2..8)).first { "$b|$it" !in held && "$b|$it" !in used }.also { used.add("$b|$it") }
+            tags[i] = ((listOf(1, i + 1) + (2..8)).firstOrNull { "$b|$it" !in held && "$b|$it" !in used }
+                ?: (i + 1 + 8).takeIf { "$b|$it" !in used } ?: (i + 1)).also { used.add("$b|$it") }
         }
         return tags.toList()
     }
@@ -313,9 +314,13 @@ object GameBoyFiles {
             if (m != here) writePorts(f, parsePorts(m))
             // The folder's is written only after it was read, or when it's surely not there (a read that failed, or a stale
             // listing, would write this device's lines over another device's).
-            val write = m != there && readable && (there != null || !space.exists(path))
-            if (write && !com.joeysretro.joey64.launcher.storage.FileCopy.writeChecked(m.toByteArray().inputStream(), space, path))
-                JLog.w(TAG, "Transfer Pak names: can't write the data folder's")
+            // Not read (none listed): only created, never replacing one a stale listing missed.
+            val fc = com.joeysretro.joey64.launcher.storage.FileCopy
+            if (m != there && readable) {
+                val ok = if (there != null) fc.writeChecked(m.toByteArray().inputStream(), space, path)
+                    else fc.createChecked(m.toByteArray().inputStream(), space, path)
+                if (!ok) JLog.w(TAG, "Transfer Pak names: the data folder's not written (${if (there == null) "one is there now" else "can't write"})")
+            }
         } catch (e: Exception) { JLog.w(TAG, "Transfer Pak names: can't sync with the data folder: $e") }
     }
 
