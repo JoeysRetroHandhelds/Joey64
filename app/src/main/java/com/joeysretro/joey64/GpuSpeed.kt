@@ -20,6 +20,10 @@ package com.joeysretro.joey64
 class GpuSpeed(private val store: GpuTrial.Store, install: String, systemGpu: String, private val levels: Int, res: Int = 1) {
     private val key = "speed|$install|$systemGpu"
     private val mPrefix = "spdm|$install|$systemGpu|"
+    /** When the try last [begin]s (ms, [clock]), and the level whose last low-memory end wasn't counted. */
+    private val beganKey = "spdat|$install|$systemGpu"
+    private val memKey = "spdmem|$install|$systemGpu"
+    var clock: () -> Long = { System.currentTimeMillis() }
     /** Measures are kept per resolution ([res], 1 = native): a game at 2x and at 4x isn't one game (review 2026-11-15). */
     private val mSuffix = if (res > 1) "@$res" else ""
 
@@ -82,15 +86,21 @@ class GpuSpeed(private val store: GpuTrial.Store, install: String, systemGpu: St
      * At a start of [md5] with the trial's good level [good]: a try for this game (or any game) runs; a try that began
      * and never drew died ([GpuTrial.STOPPED]); [listLevel] (the reports' list's pick, ahead of [good]) starts a try.
      */
-    fun start(md5: String?, good: Int, listLevel: Int?, killedForMemory: Boolean = false): Start {
+    fun start(md5: String?, good: Int, listLevel: Int?, memoryKillAt: Long? = null): Start {
         // Earlier installs' and system drivers' records never apply again (the key changed): drop them.
-        for (k in store.keys()) if ((k.startsWith("speed|") && k != key) || (k.startsWith("spdm|") && !k.startsWith(mPrefix))) store.put(k, null)
+        for (k in store.keys()) if ((k.startsWith("speed|") && k != key) || (k.startsWith("spdat|") && k != beganKey) || (k.startsWith("spdmem|") && k != memKey) || (k.startsWith("spdm|") && !k.startsWith(mPrefix))) store.put(k, null)
         var s = read()
         s.now?.let { t ->
             if (t.level == good || t.level >= levels) { s = s.copy(now = null); write(s) }
-            // Ended for low memory (GpuTrial.decide): not the driver's doing; the try starts over at the next start.
-            else if (t.begun && killedForMemory) { s = s.copy(now = t.copy(begun = false, drew = false)); write(s) }
+            // Ended for low memory after the try began (GpuTrial.decide): not counted once; it starts over. A second in a
+            // row at the same level counts.
+            else if (t.begun && memoryKillAt != null && (store.get(beganKey)?.toLongOrNull() ?: Long.MAX_VALUE) <= memoryKillAt &&
+                store.get(memKey) != t.level.toString()) {
+                store.put(memKey, t.level.toString())
+                s = s.copy(now = t.copy(begun = false, drew = false)); write(s)
+            }
             else if (t.begun) {
+                store.put(memKey, null)
                 write(State(null, s.tried + (t.level to FAILED), null))
                 return Start.Gone(t.level, GpuTrial.STOPPED)
             }
@@ -107,7 +117,7 @@ class GpuSpeed(private val store: GpuTrial.Store, install: String, systemGpu: St
     }
 
     /** Just before the game loads with the try's level: it counts as stopped until the session [ended]. */
-    fun begin() { val s = read(); s.now?.let { write(s.copy(now = it.copy(begun = true, drew = false))) } }
+    fun begin() { val s = read(); s.now?.let { store.put(beganKey, clock().toString()); write(s.copy(now = it.copy(begun = true, drew = false))) } }
 
     /** The session ended cleanly (the game screen stopped): the next start isn't a died one. */
     fun ended() { val s = read(); s.now?.let { if (it.begun) write(s.copy(now = it.copy(begun = false))) } }
@@ -119,7 +129,7 @@ class GpuSpeed(private val store: GpuTrial.Store, install: String, systemGpu: St
     fun cancel() { val s = read(); s.now?.let { write(s.copy(now = it.copy(begun = false))) } }
 
     /** The try's driver showed a picture. */
-    fun drew() { val s = read(); s.now?.let { if (!it.drew) write(s.copy(now = it.copy(drew = true))) } }
+    fun drew() { val s = read(); store.put(memKey, null); s.now?.let { if (!it.drew) write(s.copy(now = it.copy(drew = true))) } }
 
     /** The try's [level] can't work here; the next start is back on the good level. [note]: say so at that start (no card was shown). */
     fun failed(level: Int, note: Boolean) {

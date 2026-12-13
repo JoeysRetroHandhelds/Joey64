@@ -642,6 +642,12 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
     /** Which games failed at each level ("level:md5,md5;..."), for the second-game rule. */
     private val susKey = "gsus|$install|$systemGpu"
     private val gamePrefix = "gtrial|$install|$systemGpu|"
+    /** The level whose last start ended for low memory and wasn't counted: a second such end in a row counts. */
+    private val memKey = "gmem|$install|$systemGpu"
+    /** When [begin] ran (ms, [clock]): a low-memory end older than it was another process's. */
+    private val pendAtKey = "gpendat|$install|$systemGpu"
+    /** Wall clock for [begin]; a fixed one in the tests. */
+    var clock: () -> Long = { System.currentTimeMillis() }
     private fun gameKey(g: String) = gamePrefix + g
 
     /** [told]: the end card (no driver worked) was answered, so it isn't shown again. */
@@ -707,15 +713,17 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
 
     /**
      * The level this start runs at, after stepping down if the last start died before a picture; and what happened, for the log.
-     * [killedForMemory]: Android ended the last process for low memory (ApplicationExitInfo): not the driver's doing, so a
-     * start it cut off before a picture isn't counted (the RG353P at 4x, 2026-12-12: each kill stepped Auto down a driver,
-     * to GLideN64 for every game after two).
+     * [memoryKillAt]: when Android ended the last main process for low memory (ApplicationExitInfo), else null. A start it
+     * cut off before a picture after that start began isn't counted (the RG353P at 4x, 2026-12-12: each kill stepped Auto
+     * down a driver, to GLideN64 for every game after two), once: a second in a row at the same level counts, as the
+     * level itself may be what runs out of memory (rc4 audit).
      */
-    fun decide(killedForMemory: Boolean = false): Pick {
+    fun decide(memoryKillAt: Long? = null): Pick {
         // Records of earlier installs or system drivers never apply again (the key changed): drop them.
         for (k in store.keys()) {
             val old = (k.startsWith("trial|") && k != key) || (k.startsWith("hist|") && k != histKey) ||
-                (k.startsWith("gpend|") && k != pendKey) || (k.startsWith("gsus|") && k != susKey) ||
+                (k.startsWith("gpend|") && k != pendKey) || (k.startsWith("gpendat|") && k != pendAtKey) ||
+                (k.startsWith("gmem|") && k != memKey) || (k.startsWith("gsus|") && k != susKey) ||
                 (k.startsWith("gtrial|") && !k.startsWith(gamePrefix))
             if (old) store.put(k, null)
         }
@@ -725,7 +733,11 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
             store.put(pendKey, null)
             val i = p.indexOf(':')
             val lv = p.substring(0, i.coerceAtLeast(0)).toIntOrNull()
-            if (lv != null && killedForMemory) memoryKill = true
+            val at = store.get(pendAtKey)?.toLongOrNull()
+            store.put(pendAtKey, null)
+            val forgive = lv != null && memoryKillAt != null && at != null && memoryKillAt >= at && store.get(memKey) != lv.toString()
+            store.put(memKey, if (forgive) lv.toString() else null)
+            if (forgive) memoryKill = true
             else if (lv != null && failAt(lv, p.substring(i + 1).ifEmpty { null }, STOPPED)) stepped = true
         }
         val s = read()
@@ -750,7 +762,7 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
         val s = read()
         if (store.get(key) == null) write(s) // this install's record, from its first start ([carry] reads it)
         val a = at(s)
-        if (!a.good) store.put(pendKey, "${a.level}:${game.orEmpty()}")
+        if (!a.good) { store.put(pendAtKey, clock().toString()); store.put(pendKey, "${a.level}:${game.orEmpty()}") }
     }
 
     /** The game didn't load (no ROM, the core refused it): not the GPU's doing, so the start doesn't count. */
@@ -759,6 +771,7 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
     /** A picture showed: this level is good on this GPU from now on (or for this game, on its own level). */
     fun drew() {
         store.put(pendKey, null)
+        store.put(memKey, null)
         val s = read()
         val a = at(s)
         if (a.own) { if (!a.good && game != null) store.put(gameKey(game), "${a.level},good") }

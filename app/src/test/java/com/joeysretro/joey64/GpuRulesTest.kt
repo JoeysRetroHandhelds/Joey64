@@ -288,18 +288,33 @@ class GpuRulesTest {
         GpuTrial(st, "1", "Mali-G52 MC2").apply { decide(); begin(); drew() }
         GpuTrial(st, "1", "Mali-G52 MC2", 2, "aa").apply { decide(); begin(); fail(GpuTrial.NO_PICTURE) }
         GpuTrial(st, "2", "Mali-G52 MC2").apply { decide(); begin() } // a new install: a new record, the old one goes
-        assertEquals(setOf("trial|2|Mali-G52 MC2", "gpend|2|Mali-G52 MC2"), st.keys())
+        assertEquals(setOf("trial|2|Mali-G52 MC2", "gpend|2|Mali-G52 MC2", "gpendat|2|Mali-G52 MC2"), st.keys())
     }
 
     @Test fun aStartEndedForLowMemoryIsNotADriverFailure() {
         val st = MapStore()
         fun t() = GpuTrial(st, "1", "Mali-G52 MC2", 3)
         assertEquals(0, t().decide().level); t().begin()            // lmkd ends it before a picture
-        val p = t().decide(killedForMemory = true)
+        val p = t().decide(memoryKillAt = Long.MAX_VALUE)
         assertEquals(0, p.level)
         assertTrue(p.history.isEmpty())
         t().begin()                                                 // a real death still counts
         assertEquals(1, t().decide().level)
+    }
+
+    @Test fun aSecondLowMemoryEndInARowAtOneLevelCounts() {
+        val st = MapStore()
+        fun t() = GpuTrial(st, "1", "Mali-G52 MC2", 3)
+        t().decide(); t().begin()
+        assertEquals(0, t().decide(memoryKillAt = Long.MAX_VALUE).level); t().begin()
+        assertEquals(1, t().decide(memoryKillAt = Long.MAX_VALUE).level) // the level itself runs out of memory
+    }
+
+    @Test fun aLowMemoryEndFromBeforeTheStartCounts() {
+        val st = MapStore()
+        fun t() = GpuTrial(st, "1", "Mali-G52 MC2", 3)
+        t().decide(); t().begin()                                   // dies (no exit record), an old lmk record is newest
+        assertEquals(1, t().decide(memoryKillAt = 1L).level)
     }
 
     @Test fun trialStepsDownAfterAStartThatDied() {
