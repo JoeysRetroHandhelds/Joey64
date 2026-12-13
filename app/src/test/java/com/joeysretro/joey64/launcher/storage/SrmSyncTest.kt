@@ -43,6 +43,16 @@ class SrmSyncTest {
         assertFalse(File(work, "PokemonStadium.gb.sav").exists())
     }
 
+    @Test fun aCutOffReplacesOldCopyIsPutBackAndPulled() {
+        val picked = tmp.newFolder("picked"); val work = tmp.newFolder("work")
+        File(picked, "saves/transferpak").mkdirs()
+        File(picked, "saves/transferpak/Pokemon Blue.srm.joey64-old").writeText("BLUE")
+        SrmSync.pullFile(DirSpace(picked), work, "transferpak/Pokemon Blue.srm", MapStamps())
+        assertEquals("BLUE", File(work, "transferpak/Pokemon Blue.srm").readText())
+        assertEquals("BLUE", File(picked, "saves/transferpak/Pokemon Blue.srm").readText())
+        assertFalse(File(picked, "saves/transferpak/Pokemon Blue.srm.joey64-old").exists())
+    }
+
     @Test fun aPulledCopyKeepsTheFolderCopysTime() {
         val picked = tmp.newFolder("picked"); val work = tmp.newFolder("work")
         File(picked, "saves").mkdirs()

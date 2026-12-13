@@ -110,14 +110,17 @@ object SrmSync {
         if (folder.isInternal || saveName.isEmpty()) return
         val st = stamps(context)
         // A replace in the folder cut off by a kill (FileCopy.swapIn) left the old copy aside: back under its name first.
-        // Once a process per folder: a cut-off replace means a process ended, and the two listings cost about 95 ms a
-        // start through the Duo's provider (2026-12-12, compat/dtime2.sh).
+        // The whole sweep once a process per folder (the two listings cost about 95 ms a start through the Duo's
+        // provider, 2026-12-12, compat/dtime2.sh), and only marked done when the folder could be read and both listings
+        // ran; a cut-off replace that turns up later (this process's own failed rename, another device sharing the
+        // folder) is put back name by name in pullFile, where the game's copy isn't found.
         val tree = DataFolders.treeUri(context)
         if (swapsSettledIn != tree) {
+            var ok = folder.space !is TreeSpace || (folder.space as TreeSpace).readable()
             for (dir in listOf(listOf(DataKind.Saves.dir), listOf(DataKind.Saves.dir, com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR)))
                 try { FileCopy.settleSwaps(folder.space, dir).let { if (it > 0) JLog.i(TAG, "${dir.joinToString("/")}: $it copies a cut-off replace set aside put back") } }
-                catch (e: Exception) { JLog.w(TAG, "can't settle cut-off replaces in ${dir.joinToString("/")}: $e") }
-            swapsSettledIn = tree
+                catch (e: Exception) { ok = false; JLog.w(TAG, "can't settle cut-off replaces in ${dir.joinToString("/")}: $e") }
+            if (ok) swapsSettledIn = tree
         }
         // The Transfer Pak's copy names first: the names below come from both devices' notes.
         com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(context), folder.space)
@@ -223,6 +226,18 @@ object SrmSync {
      * step and the folder's copy as it was then (size and time): nothing to copy (a 64DD disk save is 64.9 MB, and this
      * runs at every start; code audit 2).
      */
+    /**
+     * The game's copy isn't in the folder: a replace cut off between its two renames (FileCopy.swapIn) may have left it as
+     * "<name>.joey64-old". That goes back under its name and is read. Null when there's none.
+     */
+    private fun oldPutBack(space: FileSpace, name: String): java.io.InputStream? {
+        val path = savePath(name)
+        val old = path.dropLast(1) + (path.last() + FileCopy.OLD_SUFFIX)
+        if (!space.exists(old) || !space.rename(old, path.last())) return null
+        JLog.i(TAG, "$name: a cut-off replace's old copy put back under its name")
+        return space.openRead(path)
+    }
+
     fun pullFile(space: FileSpace, work: File, name: String, st: Stamps) {
         val f = File(work, name)
         val rec = st.get(key(name))
@@ -240,7 +255,7 @@ object SrmSync {
                     JLog.i(TAG, "$name: in step with the data folder, not copied"); return
                 }
             }
-            val input = space.openRead(savePath(name))
+            val input = space.openRead(savePath(name)) ?: oldPutBack(space, name)
             if (input == null) {
                 // No copy, or the folder can't be read now: told apart in the log; pushFile never writes over a copy
                 // this device didn't pull (code audit 4, B-H1).

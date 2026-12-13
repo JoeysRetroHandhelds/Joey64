@@ -249,6 +249,13 @@ class TreeSpace(
 
     override fun delete(path: List<String>): Boolean {
         val child = childIdFresh(path) ?: return true
+        // deleteDocument takes a folder with everything in it: a folder goes only when a fresh listing shows it empty
+        // (every caller checked a listing first, but a stale or empty-by-mistake one, as on the Duo 2026-12-08, would
+        // have taken the files with it; release audit 0.2.16 rc3).
+        if (child.entry.isDir) {
+            val inside = query(child.docId)
+            if (inside == null || inside.isNotEmpty()) { JLog.w(TAG, "${child.entry.name}: not deleted, ${if (inside == null) "can't list it" else "${inside.size} entries in it"}"); return false }
+        }
         val parent = dirId(path.dropLast(1), create = false)
         return try {
             DocumentsContract.deleteDocument(resolver, documentUri(child.docId))
