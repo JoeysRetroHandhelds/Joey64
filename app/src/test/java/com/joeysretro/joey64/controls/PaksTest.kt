@@ -119,6 +119,41 @@ class PaksTest {
         } finally { saves.deleteRecursively() }
     }
 
+    @Test fun aNewPortDoesntTakeAnAbsentPortsName() {
+        val saves = java.nio.file.Files.createTempDirectory("ports").toFile()
+        try {
+            GameBoyFiles.keepTagsIn(saves, listOf("Pokemon Blue.gb", "Pokemon Blue.gb"), listOf(1, 2), now = 1000)
+            GameBoyFiles.keepTagsIn(saves, listOf("Pokemon Red.gb", "Pokemon Blue.gb"), listOf(1, 2), now = 2000)
+            // Player 3 joins on Blue while player 1 plays Red: player 1's Blue stays theirs.
+            val t = GameBoyFiles.saveTags(listOf("Pokemon Red.gb", "Pokemon Blue.gb", "Pokemon Blue.gb"), GameBoyFiles.keptTagsIn(saves))
+            assertEquals(listOf(1, 2, 3), t)
+            GameBoyFiles.keepTagsIn(saves, listOf("Pokemon Red.gb", "Pokemon Blue.gb", "Pokemon Blue.gb"), t, now = 3000)
+            // Player 1 back on Blue gets their own copy back.
+            assertEquals(listOf(1, 2, 3), GameBoyFiles.saveTags(List(3) { "Pokemon Blue.gb" }, GameBoyFiles.keptTagsIn(saves)))
+        } finally { saves.deleteRecursively() }
+    }
+
+    @Test fun aClockBehindStillWritesTheNewestLine() {
+        val saves = java.nio.file.Files.createTempDirectory("ports").toFile()
+        try {
+            GameBoyFiles.keepTagsIn(saves, listOf("Pokemon Blue.gb", null), listOf(1, 1), now = 5000)
+            GameBoyFiles.keepTagsIn(saves, listOf("Pokemon Red.gb", "Pokemon Blue.gb"), listOf(1, 1), now = 10)
+            assertEquals(mapOf("1\tpokemon red" to 1, "2\tpokemon blue" to 1), GameBoyFiles.keptTagsIn(saves).filterKeys { true })
+        } finally { saves.deleteRecursively() }
+    }
+
+    @Test fun aStartWithNothingNewWritesNoNotes() {
+        val saves = java.nio.file.Files.createTempDirectory("ports").toFile()
+        try {
+            GameBoyFiles.keepTagsIn(saves, listOf(null, null), listOf(1, 1), now = 1000)
+            assertFalse(File(saves, "transferpak/ports.txt").exists())
+            GameBoyFiles.keepTagsIn(saves, listOf("Pokemon Blue.gb"), listOf(1), now = 1000)
+            val f = File(saves, "transferpak/ports.txt"); val was = f.readText()
+            GameBoyFiles.keepTagsIn(saves, listOf("Pokemon Blue.gb"), listOf(1), now = 9000)
+            assertEquals(was, f.readText())
+        } finally { saves.deleteRecursively() }
+    }
+
     @Test fun twoDevicesNotesMergeNewestFirst() {
         val a = GameBoyFiles.parsePorts("1\tpokemon blue\t1\t1000\n2\tpokemon blue\t2\t1000\n")
         val b = GameBoyFiles.parsePorts("2\tpokemon blue\t1\t3000\n9\tbad\t0\t5\n")

@@ -145,8 +145,7 @@ object DataMover {
                 val merged = try {
                     val a = from.openRead(path)?.use { it.readBytes().decodeToString() }
                     val b = to.openRead(path)?.use { it.readBytes().decodeToString() }
-                    to.openWrite(path).use { it.write(gbf.portsText(gbf.mergePorts(gbf.parsePorts(a), gbf.parsePorts(b))).toByteArray()) }
-                    true
+                    FileCopy.writeChecked(gbf.portsText(gbf.mergePorts(gbf.parsePorts(a), gbf.parsePorts(b))).toByteArray().inputStream(), to, path)
                 } catch (e: Exception) { false }
                 if (merged) { joined++; from.delete(path); continue }
             }

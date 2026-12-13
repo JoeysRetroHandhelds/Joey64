@@ -215,11 +215,15 @@ object GameBoyFiles {
             val k = g?.let { kept[portKey(i + 1, it)] } ?: return@forEachIndexed
             if (used.add("${baseOf(g).lowercase()}|$k")) { tags[i] = k; done[i] = true }
         }
+        // A name a note still gives another port (one not playing that game now) stays theirs: P1's old Blue isn't handed to
+        // a player newly on Blue while P1 plays Red, or P1 would come back to Blue on another copy and they'd have P1's.
+        val held = HashSet<String>()
+        for ((k, t) in kept) held += "${k.substringAfter('\t')}|$t"
         games.forEachIndexed { i, g ->
             if (g == null || done[i]) return@forEachIndexed
             val b = baseOf(g).lowercase()
-            // Else the port's number, or (port 1, whose number is the plain name, or a number a kept port holds) the first free one.
-            tags[i] = if (used.add("$b|1")) 1 else (listOf(i + 1) + (2..8)).first { it != 1 && used.add("$b|$it") }
+            // The plain name, else the port's number (port 1's number is the plain name), else the first free one.
+            tags[i] = (listOf(1, i + 1) + (2..8)).first { "$b|$it" !in held && "$b|$it" !in used }.also { used.add("$b|$it") }
         }
         return tags.toList()
     }
@@ -243,7 +247,7 @@ object GameBoyFiles {
     internal fun parsePorts(text: String?): Map<String, PortNote> = text.orEmpty().lines().mapNotNull { l ->
         val p = l.split('\t')
         val tag = p.getOrNull(2)?.toIntOrNull()
-        if (p.size == 4 && tag != null && tag in 1..4) "${p[0]}\t${p[1]}" to PortNote(tag, p[3].toLongOrNull() ?: 0L) else null
+        if (p.size == 4 && tag != null && tag in 1..8) "${p[0]}\t${p[1]}" to PortNote(tag, p[3].toLongOrNull() ?: 0L) else null
     }.toMap()
 
     /** [a] and [b] together: each port and game's newest line, and of the lines naming one copy only the newest. */
@@ -275,8 +279,12 @@ object GameBoyFiles {
 
     internal fun keepTagsIn(saves: File, games: List<String?>, tags: List<Int>, now: Long = System.currentTimeMillis()) {
         val f = portsFile(saves)
-        val had = parsePorts(try { f.takeIf { it.exists() }?.readText() } catch (e: Exception) { null })
-        val mine = games.withIndex().filter { it.value != null }.associate { portKey(it.index + 1, it.value!!) to PortNote(tags[it.index], now) }
+        val text = try { f.takeIf { it.exists() }?.readText() } catch (e: Exception) { null }
+        val had = parsePorts(text)
+        // After every time in the file, so a device whose clock is behind still counts as the newest here.
+        val at = maxOf(now, (had.values.maxOfOrNull { it.at } ?: 0L) + 1)
+        val mine = games.withIndex().filter { it.value != null }.associate { portKey(it.index + 1, it.value!!) to PortNote(tags[it.index], at) }
+        if (mine.isEmpty() || mine.all { (k, v) -> had[k]?.tag == v.tag }) return
         writePorts(f, mergePorts(had, mine))
     }
 
@@ -298,11 +306,16 @@ object GameBoyFiles {
         val f = portsFile(saves)
         try {
             val here = try { f.takeIf { it.exists() }?.readText() } catch (e: Exception) { null }
-            val there = try { space.openRead(path)?.use { it.readBytes().decodeToString() } } catch (e: Exception) { null }
+            var readable = true
+            val there = try { space.openRead(path)?.use { it.readBytes().decodeToString() } } catch (e: Exception) { readable = false; null }
             if (here == null && there == null) return
             val m = portsText(mergePorts(parsePorts(here), parsePorts(there)))
             if (m != here) writePorts(f, parsePorts(m))
-            if (m != there) space.openWrite(path).use { it.write(m.toByteArray()) }
+            // The folder's is written only after it was read, or when it's surely not there (a read that failed, or a stale
+            // listing, would write this device's lines over another device's).
+            val write = m != there && readable && (there != null || !space.exists(path))
+            if (write && !com.joeysretro.joey64.launcher.storage.FileCopy.writeChecked(m.toByteArray().inputStream(), space, path))
+                JLog.w(TAG, "Transfer Pak names: can't write the data folder's")
         } catch (e: Exception) { JLog.w(TAG, "Transfer Pak names: can't sync with the data folder: $e") }
     }
 
