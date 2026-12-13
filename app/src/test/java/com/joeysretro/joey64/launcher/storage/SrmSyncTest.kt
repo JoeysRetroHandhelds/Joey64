@@ -33,6 +33,16 @@ class SrmSyncTest {
     // Big enough to need streaming in pieces; a real disk save is 64.9 MB.
     private val disk = Random(7).nextBytes(5 * 1024 * 1024 + 123)
 
+    @Test fun aRetiredOldNameIsGoneFromTheFolderAndNeverPulledBack() {
+        val picked = tmp.newFolder("picked"); val work = tmp.newFolder("work")
+        File(picked, "saves").mkdirs()
+        File(picked, "saves/PokemonStadium.gb.sav").writeText("OLD PROGRESS")
+        SrmSync.retireIn(DirSpace(picked), "PokemonStadium.gb.sav")
+        assertFalse(File(picked, "saves/PokemonStadium.gb.sav").exists())
+        SrmSync.pullFile(DirSpace(picked), work, "PokemonStadium.gb.sav", MapStamps())
+        assertFalse(File(work, "PokemonStadium.gb.sav").exists())
+    }
+
     @Test fun aPulledCopyKeepsTheFolderCopysTime() {
         val picked = tmp.newFolder("picked"); val work = tmp.newFolder("work")
         File(picked, "saves").mkdirs()

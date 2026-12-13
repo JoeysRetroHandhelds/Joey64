@@ -1193,9 +1193,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** GpuRules' switches, unless --es env (a variable) or --es opts (a core option, applied after these) sets them. */
     private fun applyGpuSettings(list: List<GpuRules.Setting>) {
+        val toSet = GpuRules.envToSet(list) { android.system.Os.getenv(it) != null }.toSet()
         for (st in list) {
             if (st.coreOption) NativeBridge.setOption(st.key, st.value)
-            else if (android.system.Os.getenv(st.key) == null) {
+            else if (st in toSet) {
                 android.system.Os.setenv(st.key, st.value, true)
                 // The chip table's present lead (GpuRules.PACE_LEAD_US): marked, so the dev switch N64_PACE_DEADLINE=1 can
                 // set it aside (vk_context.cpp paceFrame) while a --es env N64_PACE_BASE_US still wins.

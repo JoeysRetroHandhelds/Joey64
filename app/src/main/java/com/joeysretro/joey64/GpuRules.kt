@@ -410,6 +410,9 @@ object GpuRules {
     /** An environment variable (core or host switch) or a core option this GPU gets by default; --es env/opts still win. */
     data class Setting(val key: String, val value: String, val coreOption: Boolean, val rule: String)
 
+    /** The environment settings of [list] to set: a key already set ([isSet]: a dev --es env, or a test) wins over the table. */
+    fun envToSet(list: List<Setting>, isSet: (String) -> Boolean): List<Setting> = list.filter { !it.coreOption && !isSet(it.key) }
+
     /** Before the driver loads (the KGSL hook reads it then); by device. */
     fun beforeDriver(deviceModel: String): List<Setting> = buildList {
         // KGSL GPU priority 1 for the bundled Turnip's contexts on the Odin 3 only (2026-11-07): +3.6% uncapped

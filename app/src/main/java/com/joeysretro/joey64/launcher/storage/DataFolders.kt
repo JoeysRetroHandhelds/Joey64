@@ -93,7 +93,11 @@ object SrmSync {
         forgetFile(context, name)
         val folder = DataFolders.current(context)
         if (folder.isInternal) return
-        try { folder.space.delete(savePath(name)); JLog.i(TAG, "$name: moved, the data folder's copy removed") }
+        retireIn(folder.space, name)
+    }
+    /** [retire]'s data-folder side (unit tests). */
+    internal fun retireIn(space: FileSpace, name: String) {
+        try { space.delete(savePath(name)); JLog.i(TAG, "$name: moved, the data folder's copy removed") }
         catch (e: Exception) { JLog.e(TAG, "$name: can't remove the data folder's old copy: $e") }
     }
     /** The save RAM keeps its old key (the save name). */

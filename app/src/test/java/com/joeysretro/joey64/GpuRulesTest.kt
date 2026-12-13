@@ -13,6 +13,16 @@ class GpuRulesTest {
 
     private fun env(f: GpuRules.Family) = GpuRules.settings(f).associate { it.key to it.value }
 
+    @Test fun aSetEnvKeyWinsOverTheDefaults() {
+        val f = GpuRules.family(adreno, "Adreno (TM) 740", null)
+        val all = GpuRules.settings(f)
+        val spin = all.first { it.key == "N64_SPIN_SHORT" }
+        val set = GpuRules.envToSet(all) { it == "N64_SPIN_SHORT" || it == "N64_RDP_MAX_PRIMS" }
+        assertTrue(spin !in set && set.none { it.key == "N64_RDP_MAX_PRIMS" })
+        assertEquals(all.count { !it.coreOption } - all.count { !it.coreOption && (it.key == "N64_SPIN_SHORT" || it.key == "N64_RDP_MAX_PRIMS") }, set.size)
+        assertTrue(GpuRules.envToSet(all) { false }.any { it.key == "N64_SPIN_SHORT" })
+    }
+
     @Test fun adreno610And613SingleThreadedOnTurnip() {
         val st = "PARALLEL_RDP_SINGLE_THREADED_COMMAND"
         // our Turnip loaded: the name is Turnip's (Duo Lite 610, RG 55G1 613 on the 0.2.14 candidate)
