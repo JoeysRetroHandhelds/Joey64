@@ -37,6 +37,7 @@ object SettingsMirror {
     private const val PREFS = "settings_mirror"
     // The last copy brought in or put out, by contentSha ("sha", the whole file's hash, until 0.2.16).
     private const val KEY = "csha"
+    private const val OLD_KEY = "sha"
     /** Every entry's time and the manifest's made_at, so the same settings give the same bytes. */
     private const val FIXED_TIME = 1_577_836_800_000L
 
@@ -89,7 +90,7 @@ object SettingsMirror {
      * the old folder's copy is removed. Blocking: called from the move's own background work.
      */
     suspend fun moved(context: Context, oldTree: String?) = lock.withLock {
-        prefs(context).edit().remove(KEY).commit()
+        prefs(context).edit().remove(KEY).remove(OLD_KEY).commit()
         if (oldTree != null && oldTree != DataFolders.treeUri(context)) try {
             val old = com.joeysretro.joey64.launcher.storage.DataFolder.of(context, oldTree).space
             old.delete(PATH)
@@ -140,6 +141,9 @@ object SettingsMirror {
         return try {
             val bytes = folder.space.openRead(PATH)?.use { it.readBytes() } ?: return false
             val sha = contentSha(bytes)
+            // Updated from 0.2.15 (the whole file's hash under "sha"): the copy last seen is noted by its contents, not brought in again.
+            val p = prefs(context)
+            if (p.getString(KEY, null) == null && p.getString(OLD_KEY, null) == sha(bytes)) { p.edit().putString(KEY, sha).remove(OLD_KEY).commit(); return false }
             if (sha == prefs(context).getString(KEY, null)) return false
             if (!AppBackup.readsWhole(bytes)) { JLog.e(TAG, "the data folder's settings copy is damaged, not brought in"); return false }
             val n = AppBackup.restore(context, folder.space, setOf(BackupPart.Settings), bytes.inputStream())
