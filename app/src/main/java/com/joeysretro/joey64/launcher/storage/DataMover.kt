@@ -166,6 +166,10 @@ object DataMover {
         }
         if (kept == 0 && joined == 0) return res
         val saves = listOf(DataKind.Saves.dir)
+        // The Transfer Pak's folder first, when one of its files was settled here (as for saves/: only a folder whose
+        // listed files moved, never one a listing showed empty from the start).
+        val gbDir = saves + com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR
+        if (res.conflicts.any { it.split("/").let { p -> p.size == 3 && p.take(2) == gbDir } && it !in left } && from.list(gbDir).isEmpty()) from.delete(gbDir)
         if (from.list(saves).isEmpty()) from.delete(saves)
         return res.copy(moved = res.moved + kept + joined, conflicts = left, keptAside = res.keptAside + kept)
     }

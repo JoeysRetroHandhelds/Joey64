@@ -41,6 +41,20 @@ class SettleSavesTest {
         assertTrue(com.joeysretro.joey64.saves.BackupRules.backupsOf("Perfect Dark (USA)", to.backups()).isEmpty())
     }
 
+    @Test fun theOldPlacesTransferPakFolderGoesOnceSettled() {
+        val from = space("internal")
+        val to = space("picked")
+        from.put("saves/transferpak/Pokemon Blue.srm", "mine")
+        from.put("saves/transferpak/ports.txt", "2\tpokemon blue\t1\t100\n")
+        to.put("saves/transferpak/Pokemon Blue.srm", "theirs")
+        to.put("saves/transferpak/ports.txt", "3\tpokemon red\t1\t200\n")
+        to.put("saves/Other.srm", "x")
+        val moved = DataMover.move(from, to)
+        DataMover.settleSaves(from, to, moved, fromIsWorkingCopy = false, now = now)
+        assertTrue(!File(from.root, "saves/transferpak").exists())
+        assertTrue(!File(from.root, "saves").exists())
+    }
+
     @Test fun copyNamesThatCantBeReadOnOneSideStayAsTheyAre() {
         val from = space("internal")
         val to = space("picked")
