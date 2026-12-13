@@ -1158,8 +1158,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private val lastExitForMemory: Boolean by lazy {
         if (Build.VERSION.SDK_INT < 30) false else try {
-            val x = getSystemService(android.app.ActivityManager::class.java).getHistoricalProcessExitReasons(packageName, 0, 1).firstOrNull()
-            val lmk = x != null && x.pid != android.os.Process.myPid() && (x.reason == android.app.ApplicationExitInfo.REASON_LOW_MEMORY ||
+            // The main process's newest end: the :restart and :texconv processes end on their own (a trial restart's
+            // :restart exit is newer than the game's).
+            val x = getSystemService(android.app.ActivityManager::class.java).getHistoricalProcessExitReasons(packageName, 0, 8)
+                .firstOrNull { it.processName == packageName && it.pid != android.os.Process.myPid() }
+            val lmk = x != null && (x.reason == android.app.ApplicationExitInfo.REASON_LOW_MEMORY ||
                 (x.description ?: "").lowercase().let { "lmk" in it || "low memory" in it })
             if (lmk) JLog.i(TAG, "the last process was ended for low memory (${x?.reason}, ${x?.description})")
             lmk
