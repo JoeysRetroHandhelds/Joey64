@@ -4125,7 +4125,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             JLog.i(TAG, "frame rate vote: %.2f Hz (fixed source)".format(hz))
         } catch (e: Exception) { JLog.e(TAG, "frame rate vote failed: $e") }
     }
-    override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceUp = false; if (mine) NativeBridge.setSurface(null) }
+    // The vote belongs to the surface's layer, which is new when the surface comes back (Home and back): vote again then.
+    override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceUp = false; votedHolder = null; if (mine) NativeBridge.setSurface(null) }
 
     /**
      * A ROM arrived while a game is loaded in this process (a frontend sending a second game). The core cannot load

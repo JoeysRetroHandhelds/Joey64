@@ -35,7 +35,8 @@ object SettingsMirror {
     const val DIR = "settings"
     const val FILE = "Joey64 settings.zip"
     private const val PREFS = "settings_mirror"
-    private const val KEY = "sha"
+    // The last copy brought in or put out, by contentSha ("sha", the whole file's hash, until 0.2.16).
+    private const val KEY = "csha"
     /** Every entry's time and the manifest's made_at, so the same settings give the same bytes. */
     private const val FIXED_TIME = 1_577_836_800_000L
 
@@ -50,6 +51,24 @@ object SettingsMirror {
 
     internal fun sha(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    /**
+     * The copy's contents without its manifest: the manifest names the device that wrote it ([AppBackup.deviceModel]),
+     * so two models sharing a data folder would otherwise never write the same bytes, and each launcher start brought
+     * the other's copy in (over a change not yet pushed) and wrote its own back. Entries in order, name and bytes.
+     */
+    internal fun contentSha(bytes: ByteArray): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        java.util.zip.ZipInputStream(bytes.inputStream()).use { zip ->
+            while (true) {
+                val e = zip.nextEntry ?: break
+                if (e.name == AppBackup.MANIFEST) continue
+                md.update(e.name.toByteArray()); md.update(0)
+                md.update(zip.readBytes()); md.update(0)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
 
     /**
      * Brings a changed copy in, then puts Joey64's own out when it changed. [onPulled] runs (on this
@@ -101,7 +120,7 @@ object SettingsMirror {
             val bytes = folder.space.openRead(PATH)?.use { it.readBytes() } ?: return
             val out = ByteArrayOutputStream()
             AppBackup.write(context, folder.space, setOf(BackupPart.Settings), out, withCheats = false, madeAt = FIXED_TIME)
-            if (sha(bytes) == sha(out.toByteArray())) return
+            if (contentSha(bytes) == contentSha(out.toByteArray())) return
             if (!AppBackup.readsWhole(bytes)) { JLog.e(TAG, "the new folder's settings copy is damaged, replaced"); return }
             val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HHmm", java.util.Locale.US).format(java.util.Date())
             var name = "Joey64 settings (kept $stamp).zip"
@@ -120,7 +139,7 @@ object SettingsMirror {
         if (folder.isInternal) return false
         return try {
             val bytes = folder.space.openRead(PATH)?.use { it.readBytes() } ?: return false
-            val sha = sha(bytes)
+            val sha = contentSha(bytes)
             if (sha == prefs(context).getString(KEY, null)) return false
             if (!AppBackup.readsWhole(bytes)) { JLog.e(TAG, "the data folder's settings copy is damaged, not brought in"); return false }
             val n = AppBackup.restore(context, folder.space, setOf(BackupPart.Settings), bytes.inputStream())
@@ -140,7 +159,7 @@ object SettingsMirror {
             val out = ByteArrayOutputStream()
             AppBackup.write(context, folder.space, setOf(BackupPart.Settings), out, withCheats = false, madeAt = FIXED_TIME)
             val bytes = out.toByteArray()
-            val sha = sha(bytes)
+            val sha = contentSha(bytes)
             if (sha == prefs(context).getString(KEY, null) && folder.space.exists(PATH)) return
             // Checked and renamed into place: a copy cut off (app killed, card out) never replaces a whole one.
             if (!com.joeysretro.joey64.launcher.storage.FileCopy.writeChecked(bytes.inputStream(), folder.space, PATH))
