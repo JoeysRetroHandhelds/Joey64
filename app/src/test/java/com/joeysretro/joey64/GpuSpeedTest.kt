@@ -61,6 +61,16 @@ class GpuSpeedTest {
         assertEquals(GpuSpeed.Verdict.Next(2), sp.judge("g", 0, 0, fps, emptySet()))
     }
 
+    @Test fun tryEndedForLowMemoryRunsAgain() {
+        val sp = GpuSpeed(MapStore(), "1", "gpu", 3)
+        sp.measure("g", 0, play(17.0, 200))
+        sp.judge("g", 0, 0, fps, emptySet())
+        val first = sp.start("g", 0, null); sp.begin()
+        assertTrue(first is GpuSpeed.Start.Run)
+        assertTrue(sp.start("g", 0, null, killedForMemory = true) is GpuSpeed.Start.Run)
+        assertEquals(null, sp.tried()[1])
+    }
+
     @Test fun tryThatDiesIsGone() {
         val sp = GpuSpeed(MapStore(), "1", "gpu", 3)
         sp.measure("g", 0, play(17.0, 200))

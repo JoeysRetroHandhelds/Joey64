@@ -82,12 +82,14 @@ class GpuSpeed(private val store: GpuTrial.Store, install: String, systemGpu: St
      * At a start of [md5] with the trial's good level [good]: a try for this game (or any game) runs; a try that began
      * and never drew died ([GpuTrial.STOPPED]); [listLevel] (the reports' list's pick, ahead of [good]) starts a try.
      */
-    fun start(md5: String?, good: Int, listLevel: Int?): Start {
+    fun start(md5: String?, good: Int, listLevel: Int?, killedForMemory: Boolean = false): Start {
         // Earlier installs' and system drivers' records never apply again (the key changed): drop them.
         for (k in store.keys()) if ((k.startsWith("speed|") && k != key) || (k.startsWith("spdm|") && !k.startsWith(mPrefix))) store.put(k, null)
         var s = read()
         s.now?.let { t ->
             if (t.level == good || t.level >= levels) { s = s.copy(now = null); write(s) }
+            // Ended for low memory (GpuTrial.decide): not the driver's doing; the try starts over at the next start.
+            else if (t.begun && killedForMemory) { s = s.copy(now = t.copy(begun = false, drew = false)); write(s) }
             else if (t.begun) {
                 write(State(null, s.tried + (t.level to FAILED), null))
                 return Start.Gone(t.level, GpuTrial.STOPPED)

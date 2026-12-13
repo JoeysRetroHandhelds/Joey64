@@ -290,6 +290,17 @@ class GpuRulesTest {
         assertEquals(setOf("trial|2|Mali-G52 MC2", "gpend|2|Mali-G52 MC2"), st.keys())
     }
 
+    @Test fun aStartEndedForLowMemoryIsNotADriverFailure() {
+        val st = MapStore()
+        fun t() = GpuTrial(st, "1", "Mali-G52 MC2", 3)
+        assertEquals(0, t().decide().level); t().begin()            // lmkd ends it before a picture
+        val p = t().decide(killedForMemory = true)
+        assertEquals(0, p.level)
+        assertTrue(p.history.isEmpty())
+        t().begin()                                                 // a real death still counts
+        assertEquals(1, t().decide().level)
+    }
+
     @Test fun trialStepsDownAfterAStartThatDied() {
         val st = MapStore()
         fun t() = GpuTrial(st, "1", "Adreno (TM) 999", 3)

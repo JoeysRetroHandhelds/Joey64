@@ -705,8 +705,13 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
         return true
     }
 
-    /** The level this start runs at, after stepping down if the last start died before a picture; and what happened, for the log. */
-    fun decide(): Pick {
+    /**
+     * The level this start runs at, after stepping down if the last start died before a picture; and what happened, for the log.
+     * [killedForMemory]: Android ended the last process for low memory (ApplicationExitInfo): not the driver's doing, so a
+     * start it cut off before a picture isn't counted (the RG353P at 4x, 2026-12-12: each kill stepped Auto down a driver,
+     * to GLideN64 for every game after two).
+     */
+    fun decide(killedForMemory: Boolean = false): Pick {
         // Records of earlier installs or system drivers never apply again (the key changed): drop them.
         for (k in store.keys()) {
             val old = (k.startsWith("trial|") && k != key) || (k.startsWith("hist|") && k != histKey) ||
@@ -715,17 +720,20 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
             if (old) store.put(k, null)
         }
         var stepped = false
+        var memoryKill = false
         store.get(pendKey)?.let { p ->
             store.put(pendKey, null)
             val i = p.indexOf(':')
             val lv = p.substring(0, i.coerceAtLeast(0)).toIntOrNull()
-            if (lv != null && failAt(lv, p.substring(i + 1).ifEmpty { null }, STOPPED)) stepped = true
+            if (lv != null && killedForMemory) memoryKill = true
+            else if (lv != null && failAt(lv, p.substring(i + 1).ifEmpty { null }, STOPPED)) stepped = true
         }
         val s = read()
         val a = at(s)
         val what = when {
             a.good -> "known good at level ${a.level}${if (a.own) " (this game's own)" else ""}"
             stepped -> "stepped down to level ${a.level}${if (a.own) " for this game" else ""} after a start that died before a picture"
+            memoryKill -> "trial at level ${a.level}: the last start was ended for low memory before a picture, not counted"
             a.level >= top -> "level ${a.level} (the lowest)"
             a.own -> "trial at level ${a.level} for this game (the GPU's is ${s.level})"
             else -> "trial at level ${a.level}"

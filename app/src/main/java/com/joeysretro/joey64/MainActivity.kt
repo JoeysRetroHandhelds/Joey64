@@ -732,7 +732,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // a GPU we test, where our pick is the one to run)
             if (!GpuRules.tested(systemFamily)) GpuRules.carryOver(GpuRules.Driver.byId(devicePrefs.getString("driver", null)), devicePrefs.getString("driver_first", null), systemFamily)
                 ?.let { d -> carry(chain.value.indexOf(d)) }
-        }.decide() else null
+        }.decide(lastExitForMemory) else null
         val level = trialPick?.level ?: 0
         trialChain = chain.value
         trialInfo = trialPick
@@ -747,7 +747,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             devString("opts") == null && GpuRules.gameRenderer(md5Now) == null) {
             val sp = GpuSpeed(trialStore(), install, trialGpuName, chain.value.size, upscale)
             val listLevel = GpuOrder.pick(GpuOrder.cached(this, trialGpuName), chain.value, level)
-            when (val st = sp.start(md5Now, level, listLevel)) {
+            when (val st = sp.start(md5Now, level, listLevel, lastExitForMemory)) {
                 is GpuSpeed.Start.Run -> speedTry = st.t
                 is GpuSpeed.Start.Gone -> speedGone = st
                 GpuSpeed.Start.None -> {}
@@ -1150,6 +1150,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 getString(R.string.ingame_gpu_from_now_on), stayMs = 5_000)
             overlay?.show(p2) ?: earlyPops.add(p2)
         }
+    }
+
+    /**
+     * Whether Android ended this app's last process for low memory (lmkd): REASON_LOW_MEMORY, or a kill whose description
+     * names the low-memory killer. Read once a process (the newest exit is the process before this one).
+     */
+    private val lastExitForMemory: Boolean by lazy {
+        if (Build.VERSION.SDK_INT < 30) false else try {
+            val x = getSystemService(android.app.ActivityManager::class.java).getHistoricalProcessExitReasons(packageName, 0, 1).firstOrNull()
+            val lmk = x != null && x.pid != android.os.Process.myPid() && (x.reason == android.app.ApplicationExitInfo.REASON_LOW_MEMORY ||
+                (x.description ?: "").lowercase().let { "lmk" in it || "low memory" in it })
+            if (lmk) JLog.i(TAG, "the last process was ended for low memory (${x?.reason}, ${x?.description})")
+            lmk
+        } catch (e: Exception) { false }
     }
 
     /** No picture in time (the watch): the next driver, said on the card, then the game screen starts again with it. */
