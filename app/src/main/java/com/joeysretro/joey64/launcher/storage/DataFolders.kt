@@ -106,9 +106,15 @@ object SrmSync {
         if (folder.isInternal || saveName.isEmpty()) return
         val st = stamps(context)
         // A replace in the folder cut off by a kill (FileCopy.swapIn) left the old copy aside: back under its name first.
-        for (dir in listOf(listOf(DataKind.Saves.dir), listOf(DataKind.Saves.dir, com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR)))
-            try { FileCopy.settleSwaps(folder.space, dir).let { if (it > 0) JLog.i(TAG, "${dir.joinToString("/")}: $it copies a cut-off replace set aside put back") } }
-            catch (e: Exception) { JLog.w(TAG, "can't settle cut-off replaces in ${dir.joinToString("/")}: $e") }
+        // Once a process per folder: a cut-off replace means a process ended, and the two listings cost about 95 ms a
+        // start through the Duo's provider (2026-12-12, compat/dtime2.sh).
+        val tree = DataFolders.treeUri(context)
+        if (swapsSettledIn != tree) {
+            for (dir in listOf(listOf(DataKind.Saves.dir), listOf(DataKind.Saves.dir, com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR)))
+                try { FileCopy.settleSwaps(folder.space, dir).let { if (it > 0) JLog.i(TAG, "${dir.joinToString("/")}: $it copies a cut-off replace set aside put back") } }
+                catch (e: Exception) { JLog.w(TAG, "can't settle cut-off replaces in ${dir.joinToString("/")}: $e") }
+            swapsSettledIn = tree
+        }
         // The Transfer Pak's copy names first: the names below come from both devices' notes.
         com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(context), folder.space)
         for (n in syncNames(context, saveName)) pullFile(folder.space, workDir(context), n, st)
@@ -146,7 +152,10 @@ object SrmSync {
     }
 
     /** The folder changed: nothing is in step with the new one yet. */
-    fun forget(context: Context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit() }
+    fun forget(context: Context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit(); swapsSettledIn = null }
+
+    /** The folder whose cut-off replaces this process has put back ([pull]); null: none yet. */
+    @Volatile private var swapsSettledIn: String? = null
 
     /** Whether the folder's copy of [name] has exactly [f]'s bytes. */
     private fun sameBytes(space: FileSpace, name: String, f: File): Boolean {
