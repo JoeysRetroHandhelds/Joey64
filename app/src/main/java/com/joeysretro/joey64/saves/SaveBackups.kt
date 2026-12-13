@@ -57,7 +57,7 @@ object SaveBackups {
         return Run(made, failed)
     }
 
-    /** The save files a data-folder move settles ([keepAside]): save RAM, disk saves, the Transfer Pak's Game Boy save copy. */
+    /** The save files a data-folder move settles ([keepAside]): save RAM, disk saves, 0.2.15's Transfer Pak copies ("<save name>.gb.sav"; since 0.2.16 they are saves/transferpak/<Game Boy game>.srm, which DataMover.settleSaves picks by path). */
     private val SAVE_ENDINGS = listOf(".srm", ".ndd.disk_save", ".d64.disk_save", ".gb.sav")
 
     fun isSaveFile(name: String) = SAVE_ENDINGS.any { name.endsWith(it) && name.length > it.length }
