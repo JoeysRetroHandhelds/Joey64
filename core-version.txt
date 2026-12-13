@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: rc-1212
-commit: 655e4c0bafaf4f49cd496dcc6c625de286f3c713 2026-12-12 18:47:12 -0600 new_dynarec: the reserved-instruction stub counts cycles through cyc(), as every other path (
+commit: f6af8717b201899682cb2fadb2544282dc00ce83 2026-12-12 22:12:18 -0600 arMLEt derive: remove a one-case debug print
 uncommitted: none
-built: 2026-12-12 18:47
-md5: 8f6015dd898ca4bd5b73a416085a0818
+built: 2026-12-12 22:13
+md5: 5bd32fd437ba99823047bd83b1cec063
