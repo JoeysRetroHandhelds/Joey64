@@ -3743,7 +3743,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val slot = st.incrementSlot()
             val ok = st.save(slot, taken)
             if (ok) { savedThisPlay = true; st.trimSlots(savesOpts.incrementKeep, slot) }
-            runOnUiThread { if (ok) setCurrentSlot(slot); popSaved(slot, ok) }
+            runOnUiThread { if (ok) setCurrentSlot(slot); popSaved(slot, ok, twoLines = true) }
         }
     }
 
@@ -3911,9 +3911,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private val earlyPops = ArrayList<InGamePopup>()
 
-    private fun popSaved(slot: Int, ok: Boolean) {
+    private fun popSaved(slot: Int, ok: Boolean, twoLines: Boolean = false) {
         if (!ok && noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, states?.failedNeed ?: 0, slotName(slot))) return
-        if (ok) pop("state", InGamePopup.Kind.Saved, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_saved, slotName(slot)), overlay?.title ?: "")
+        // Increment save state automatically: two lines, without the game's name (approved slotinc mockup 2026-12-14).
+        if (ok) pop("state", InGamePopup.Kind.Saved, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_saved, slotName(slot)), if (twoLines) "" else overlay?.title ?: "")
         else pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_not_saved, slotName(slot)), getString(R.string.ingame_log_details))
     }
 
