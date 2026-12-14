@@ -1002,7 +1002,7 @@
     <plurals name="onscreen_kinds">
         <item quantity="other">%1$d 類</item>
     </plurals>
-    <string name="onscreen_stats_help">可選擇關閉、簡潔（單行）、完整（全部資訊）或自訂（指定項目）。遊戲內可用效能資訊快捷鍵切換。</string>
+    <string name="onscreen_stats_help">可選擇關閉、簡潔（幀率、VPS 與速度）、完整（效能、本遊戲設定與裝置）或自訂（指定項目）。遊戲內可用效能資訊快捷鍵切換。</string>
     <string name="onscreen_layout_help">將效能資訊排列在畫面一側或角落。</string>
     <string name="onscreen_graph_help">選擇用折線圖或長條圖顯示幀耗時。</string>
     <string name="onscreen_position_help">選擇效能資訊所在的角落。同一角落的彈出提示會移到另一側。</string>
@@ -2369,9 +2369,9 @@
     <string name="game_settings_replace_and_copy">取代並複製</string>
     <string name="onscreen_choice_stats_off_detail">遊戲畫面上不顯示資訊</string>
     <string name="onscreen_choice_stats_simple">簡潔</string>
-    <string name="onscreen_choice_stats_simple_detail">以單行顯示幀率與執行速度</string>
+    <string name="onscreen_choice_stats_simple_detail">幀率、VPS 與執行速度</string>
     <string name="onscreen_choice_stats_full">完整</string>
-    <string name="onscreen_choice_stats_full_detail">顯示速度、幀耗時、負載、電量、溫度、記憶體與裝置資訊</string>
+    <string name="onscreen_choice_stats_full_detail">顯示速度、幀耗時、負載、電量、溫度與裝置資訊</string>
     <string name="onscreen_choice_stats_custom">自訂</string>
     <string name="onscreen_choice_stats_custom_detail">僅顯示你選擇的項目</string>
     <string name="onscreen_choice_corner_top_right">右上</string>

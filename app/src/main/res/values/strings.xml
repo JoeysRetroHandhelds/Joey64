@@ -1263,7 +1263,7 @@
         <item quantity="one">%1$d kind</item>
         <item quantity="other">%1$d kinds</item>
     </plurals>
-    <string name="onscreen_stats_help">Off, Simple (one line), Full (everything) or Custom (the lines you pick). The Stats overlay hotkey steps through them in game.</string>
+    <string name="onscreen_stats_help">Off, Simple (FPS, VPS and speed), Full (the stats, this game\'s settings and the device) or Custom (the lines you pick). The Stats overlay hotkey steps through them in game.</string>
     <string name="onscreen_layout_help">How the stats are laid out: down the side of the picture, or in the corner.</string>
     <string name="onscreen_graph_help">The frame times graph: a line, or bars.</string>
     <string name="onscreen_position_help">The corner the stats sit in. Pop-ups in the same corner move to the other side.</string>
@@ -2948,9 +2948,9 @@
     <!-- Settings › On screen › Stats choices (StatsMode). -->
     <string name="onscreen_choice_stats_off_detail">Nothing over the game</string>
     <string name="onscreen_choice_stats_simple">Simple</string>
-    <string name="onscreen_choice_stats_simple_detail">FPS and speed, one line</string>
+    <string name="onscreen_choice_stats_simple_detail">FPS, VPS and speed</string>
     <string name="onscreen_choice_stats_full">Full</string>
-    <string name="onscreen_choice_stats_full_detail">Speed, frame times, load, battery, heat, RAM, device</string>
+    <string name="onscreen_choice_stats_full_detail">Speed, frame times, load, battery, heat, device</string>
     <string name="onscreen_choice_stats_custom">Custom</string>
     <string name="onscreen_choice_stats_custom_detail">The lines you pick</string>
 
