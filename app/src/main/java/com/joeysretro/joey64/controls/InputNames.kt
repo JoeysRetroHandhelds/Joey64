@@ -107,6 +107,7 @@ object InputNames {
         val v = dirs.map { setup.buttons[it] }
         if (dirs == N64Button.C && c != null && dirs.indices.all { i -> v[i]?.let { c[it] } == dirs[i] }) return "C ↑↓←→"
         if (dirs == N64Button.C && v == N64Button.C.map { PadInput.RIGHT_STICK[it] }) return words.get(R.string.controls_stick_right)
+        if (dirs == N64Button.C && v == N64Button.C.map { PadInput.LEFT_STICK[it] }) return words.get(R.string.controls_stick_left)
         if (dirs == N64Button.DPAD && v == N64Button.DPAD.map { PadInput.DPAD_KEYS[it] }) return words.get(R.string.controls_group_dpad)
         if (dirs == N64Button.C && v == N64Button.C.map { PadInput.DPAD_KEYS[N64Button.DPAD[N64Button.C.indexOf(it)]] }) return words.get(R.string.controls_group_dpad)
         if (v.all { it == null }) return notSet(words)

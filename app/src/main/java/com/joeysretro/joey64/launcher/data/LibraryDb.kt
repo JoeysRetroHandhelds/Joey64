@@ -893,13 +893,15 @@ class LibraryDb private constructor(context: Context) :
 
     /**
      * The library's games whose achievements aren't kept yet, or were looked up ([RaLibraryFetch], marked "fetched")
-     * before [olderThan]; rc_client's own progress from a play is never replaced by a look-up.
+     * before [olderThan] or by an older look-up ([RaLibraryFetch.FETCH_VERSION]); rc_client's own progress from a play is
+     * never replaced by a look-up.
      */
     fun md5sNeedingSets(olderThan: Long): List<String> =
         readableDatabase.rawQuery(
             "SELECT g.md5 FROM games g WHERE g.md5 IS NOT NULL AND EXISTS (SELECT 1 FROM files f WHERE f.game_id = g.id)" +
                 " AND NOT EXISTS (SELECT 1 FROM ra_sets s WHERE s.game_id = g.id AND s.game_json IS NOT NULL" +
-                " AND (s.game_json NOT LIKE '%\"fetched\":true%' OR s.fetched_at >= ?))",
+                " AND (s.game_json NOT LIKE '%\"fetched\":true%' OR (s.fetched_at >= ?" +
+                " AND s.game_json LIKE '%\"fetchedV\":${com.joeysretro.joey64.achievements.RaLibraryFetch.FETCH_VERSION}%')))",
             arrayOf("$olderThan"),
         ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0).lowercase()) } }
 

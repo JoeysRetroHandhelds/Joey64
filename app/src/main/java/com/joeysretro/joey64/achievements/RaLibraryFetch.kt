@@ -26,6 +26,8 @@ object RaLibraryFetch {
     private const val URL_DOREQUEST = "https://retroachievements.org/dorequest.php"
     private const val MEDIA = "https://media.retroachievements.org"
     private const val AGAIN_MS = 7 * 24 * 60 * 60 * 1000L
+    /** Kept look-ups from an older [build] are looked up again (2: the Unknown Emulator warning no longer counted). */
+    const val FETCH_VERSION = 2
     private const val CORE = 3
     private const val UNOFFICIAL = 5
 
@@ -89,7 +91,10 @@ object RaLibraryFetch {
                 val id = a.optInt("ID")
                 val pts = a.optInt("Points")
                 val isGot = id in unlocked
-                if (flags == CORE) {
+                // The server's "Warning: Unknown Emulator" (while it doesn't know the client) is shown, never counted,
+                // as rc_client does for a played game: counted, every looked-up game had one achievement too many,
+                // earned (2026-12-14).
+                if (flags == CORE && id != RaAchievement.WARNING_ID) {
                     sTotal++; sPoints += pts
                     if (isGot) { sGot++; sPointsGot += pts }
                 }
@@ -112,6 +117,7 @@ object RaLibraryFetch {
         val game = JSONObject().put("id", gameId).put("title", sets.optString("Title")).put("hash", md5.lowercase())
             .put("badge", sets.optString("ImageIconUrl")).put("achievements", total).put("unlocked", got)
             .put("points", points).put("pointsUnlocked", pointsGot).put("beaten", 0).put("completed", 0).put("fetched", true)
+            .put("fetchedV", FETCH_VERSION)
         if (setsOut.length() > 1) game.put("sets", setsOut)
         return game to list.toString()
     }

@@ -1880,6 +1880,16 @@
     <!-- %1$s the button held for the C buttons: "Hold R2". -->
     <string name="controls_hold_key">Hold %1$s</string>
     <string name="controls_split">Split</string>
+    <!-- The C buttons row's choices (approved csticks mockup 2026-12-14, screens 1-2). -->
+    <string name="controls_c_title">C buttons</string>
+    <string name="controls_c_sub">What presses C-up, C-down, C-left and C-right.</string>
+    <string name="controls_c_right_detail">The default: its four directions press them</string>
+    <string name="controls_c_left_detail">Its four directions press them</string>
+    <string name="controls_c_split_detail">Each C button has its own button</string>
+    <string name="controls_c_left_ask_title">The stick is on the left stick</string>
+    <string name="controls_c_left_ask_sub">The C buttons and the N64 stick can\'t share a stick.</string>
+    <string name="controls_c_left_ask_move">Move the stick to the right stick</string>
+    <string name="controls_c_left_ask_move_detail">The modern shooter layout: right stick aims</string>
     <string name="controls_no_stick">No stick</string>
     <string name="controls_full_only">Full only</string>
     <string name="paks_no_rumble_here">Controller Pak · no rumble here</string>
@@ -1911,7 +1921,7 @@
     <string name="controls_help_dpad_stick">The D-pad moves the N64 stick (Stick), so it doesn\'t press the N64 D-pad.</string>
     <string name="controls_help_dpad">The N64 D-pad\'s four directions. A shows them one by one.</string>
     <string name="controls_help_c_hold">Hold %1$s, then the four face buttons are the C buttons, each in its own place. A opens them.</string>
-    <string name="controls_help_c">The N64\'s four C buttons. A shows them one by one.</string>
+    <string name="controls_help_c">The N64\'s four C buttons. The right stick, the left stick, or Split, where each has its own button: Split shows them one by one.</string>
     <string name="controls_help_c_hold_row">While this button is held, the buttons below press the C buttons instead of their own; a button used only for C buttons presses them without it too. None: each C button has a button of its own.</string>
     <string name="controls_help_no_stick">This device has no stick.</string>
     <string name="controls_help_dead_zone">How far the stick moves before the game sees it. Raise it if the game moves on its own.</string>

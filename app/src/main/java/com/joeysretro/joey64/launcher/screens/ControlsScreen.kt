@@ -202,6 +202,10 @@ private sealed interface Popup {
     data object Diagram : Popup
     /** Hold for C buttons' choices (approved stickless mockup 2026-11-13, screen 4). */
     data object CHold : Popup
+    /** The C buttons row's choices on a narrow screen, and the question when the N64 stick is on the left stick
+     *  (approved csticks mockup 2026-12-14, screens 1-2). */
+    data object CGroup : Popup
+    data object CLeftAsk : Popup
     /** Start: Reset tab for the player on screen (approved mockup B, 2026-11-07). */
     data object ResetPlayer : Popup
     /** Controls extras (approved mockup 2026-11-08): Tap to hold, Macros, Profiles. */
@@ -318,6 +322,20 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     val setup = shown.players[player]
     val dev = remember(setup.device, pads) { PadDevices.deviceFor(setup.device) }
     val face = remember(dev) { faceFor(dev) }
+    // The C buttons row's choices (approved csticks mockup 2026-12-14): 0 Right stick, 1 Left stick, 2 Split (opens the
+    // four rows). Left stick while the N64 stick is on the left stick asks first (screen 2).
+    fun setCOn(stick: Map<N64Button, PadInput>, moveStick: Boolean) = edit {
+        val s0 = N64Button.C.fold(setup) { a, b -> a.with(b, stick.getValue(b)) }.copy(cHold = null)
+        editor.set(player, if (moveStick) s0.copy(stick = StickSource.RightStick) else s0)
+    }
+    fun pickC(i: Int) {
+        when (i) {
+            0 -> setCOn(PadInput.RIGHT_STICK, false)
+            1 -> if (setup.stick == StickSource.LeftStick || setup.stick == StickSource.LeftStickDPad) popup = Popup.CLeftAsk
+                else setCOn(PadInput.LEFT_STICK, false)
+            else -> { open = open + CGROUP; if (popup == Popup.CGroup) popup = null }
+        }
+    }
     // A built-in pad in its Xbox position: its face buttons named by its Xbox letters (issue #17). Read when the page draws,
     // not watched: a flip in the device's settings (Retroid Flip, RG477M) shows at the next redraw (the toggle is cached 500 ms).
     val xbox = com.joeysretro.joey64.Controllers.xboxLetters(dev)
@@ -517,6 +535,9 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 focused == "CHold" -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp,
                     holdChoices(words, setup, xbox).map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it.on) }) { i ->
                     if (i == HOLD_PRESS) popup = Popup.Remap(Target.CHold) else edit { editor.set(player, withHold(setup, HOLD_KEYS[i], face)) } }
+                focused == CGROUP && setup.cHold == null -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp,
+                    cChoices(words, setup).map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it.on) }) { i ->
+                    pickC(i) }
                 focused == "Stick" -> StickSource.entries.let { all -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp,
                     all.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), it.detail?.let { d -> words.get(d) }, it == setup.stick) }) { i ->
                     edit { editor.set(player, setup.copy(stick = all[i])) } } }
@@ -553,7 +574,13 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     }
                     JoeyRow(label, value = value + if (expanded) "  ∨" else "  ›", enabled = !off && !dpadIsStick, sideways = true,
                         dot = dirs.any { it.name in changed } || (key == CGROUP && "CHold" in changed),
-                        onFocused = { if (it) focused = key }) { if (!dpadIsStick) open = if (expanded) open - key else open + key }
+                        onFocused = { if (it) focused = key }) {
+                        // C buttons (approved csticks mockup 2026-12-14): A opens Right stick / Left stick / Split, Split
+                        // opens the four rows; open, A closes them. With Hold for C buttons it opens as before.
+                        if (dpadIsStick) Unit
+                        else if (key == CGROUP && !expanded && hold == null) { if (!panel.enter()) popup = Popup.CGroup }
+                        else open = if (expanded) open - key else open + key
+                    }
                     if (expanded && key == CGROUP) JoeyRow(stringResource(R.string.controls_row_c_hold), Modifier.padding(start = 16.dp),
                         value = (setup.cHold?.let { InputNames.key(words, it.code, null, xbox) } ?: stringResource(R.string.controls_none)) + "  ›", enabled = !off, sideways = true,
                         dot = "CHold" in changed, onFocused = { if (it) focused = "CHold" }) { if (!panel.enter()) popup = Popup.CHold }
@@ -701,6 +728,14 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         Popup.QuitTo -> ChoicePopup(words.get(R.string.hotkeys_quit_to), null,
             QuitTo.entries.map { Choice(words.get(it.label), words.get(it.detail), it == editor.hotkeys.quitTo) }, { popup = Popup.QuitGame("to") }) { i ->
             edit { editor.setHotkeys(editor.hotkeys.copy(quitTo = QuitTo.entries[i])) }; popup = Popup.QuitGame("to")
+        }
+        Popup.CGroup -> ChoicePopup(words.get(R.string.controls_c_title), words.get(R.string.controls_c_sub), cChoices(words, setup), close) { i ->
+            pickC(i); if (popup == Popup.CGroup) close()
+        }
+        Popup.CLeftAsk -> ChoicePopup(words.get(R.string.controls_c_left_ask_title), words.get(R.string.controls_c_left_ask_sub),
+            listOf(Choice(words.get(R.string.controls_c_left_ask_move), words.get(R.string.controls_c_left_ask_move_detail), false),
+                Choice(words.get(R.string.hint_cancel), null, false)), close) { i ->
+            if (i == 0) setCOn(PadInput.LEFT_STICK, true); close()
         }
         Popup.Stick -> ChoicePopup(words.get(R.string.controls_stick_title, player + 1), words.get(R.string.controls_stick_help),
             StickSource.entries.map { Choice(words.get(it.label), it.detail?.let { d -> words.get(d) }, it == setup.stick) }, close) { i ->
@@ -971,6 +1006,18 @@ private fun holdSummary(words: Words, setup: PlayerSetup, xbox: Boolean): String
 /** Hold for C buttons' choices, in order: R2, L2, Press a button…, None (approved stickless mockup 2026-11-13, screen 4). */
 private val HOLD_KEYS = listOf(KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_L2, null, null)
 private const val HOLD_PRESS = 2
+
+/** The C buttons row's choices (approved csticks mockup 2026-12-14, screen 1); Split is ticked when neither stick has them. */
+private fun cChoices(words: Words, setup: PlayerSetup): List<Choice> {
+    val v = N64Button.C.map { setup.buttons[it] }
+    val right = setup.cHold == null && N64Button.C.all { setup.extra[it].orEmpty().isEmpty() } && v == N64Button.C.map { PadInput.RIGHT_STICK[it] }
+    val left = setup.cHold == null && N64Button.C.all { setup.extra[it].orEmpty().isEmpty() } && v == N64Button.C.map { PadInput.LEFT_STICK[it] }
+    return listOf(
+        Choice(words.get(R.string.controls_stick_right), words.get(R.string.controls_c_right_detail), right),
+        Choice(words.get(R.string.controls_stick_left), words.get(R.string.controls_c_left_detail), left),
+        Choice(words.get(R.string.controls_split), words.get(R.string.controls_c_split_detail), !right && !left),
+    )
+}
 
 private fun holdChoices(words: Words, setup: PlayerSetup, xbox: Boolean): List<Choice> {
     val now = setup.cHold?.code

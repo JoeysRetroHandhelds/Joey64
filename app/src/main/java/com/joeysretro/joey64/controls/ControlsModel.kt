@@ -61,6 +61,11 @@ sealed interface PadInput {
             N64Button.CUp to Axis(MotionEvent.AXIS_RZ, false), N64Button.CDown to Axis(MotionEvent.AXIS_RZ, true),
             N64Button.CLeft to Axis(MotionEvent.AXIS_Z, false), N64Button.CRight to Axis(MotionEvent.AXIS_Z, true),
         )
+        /** The C buttons on the left stick (approved csticks mockup 2026-12-14), the N64 stick then on the right. */
+        val LEFT_STICK = mapOf(
+            N64Button.CUp to Axis(MotionEvent.AXIS_Y, false), N64Button.CDown to Axis(MotionEvent.AXIS_Y, true),
+            N64Button.CLeft to Axis(MotionEvent.AXIS_X, false), N64Button.CRight to Axis(MotionEvent.AXIS_X, true),
+        )
         val DPAD_KEYS = mapOf(
             N64Button.DUp to Key(KeyEvent.KEYCODE_DPAD_UP), N64Button.DDown to Key(KeyEvent.KEYCODE_DPAD_DOWN),
             N64Button.DLeft to Key(KeyEvent.KEYCODE_DPAD_LEFT), N64Button.DRight to Key(KeyEvent.KEYCODE_DPAD_RIGHT),
