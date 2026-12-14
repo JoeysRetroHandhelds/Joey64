@@ -260,6 +260,7 @@ private:
     MissNote missNotes_[8]; int missN_ = 0, fastWin_ = 0; int64_t fastT0_ = 0;
     double qSumNs_ = 0; int qN_ = 0, lateN_ = 0; // pace log: present call -> display, slots missed (timingMutex_)
     uint64_t lastTargetNs_ = 0, desiredNs_ = 0;
+    int64_t desiredShiftNs_ = 0; // N64_PACE_DESIRED_US: the desired time this much earlier than half a refresh
     int64_t pacedNs_ = 0; // timed pacing's sleeps, for takePacedMs
     bool pacedAhead_ = false; // paceAhead paced this frame already (run-ahead)
     bool bfiIdle_ = false;    // black frame insertion is on but the screen has no spare refresh (updateSwapInterval's log)

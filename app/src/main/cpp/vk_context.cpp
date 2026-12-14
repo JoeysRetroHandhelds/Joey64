@@ -1075,9 +1075,15 @@ void VkContext::paceFrame() {
     // past its slot): how far before the target the desired present time is set, in microseconds (default half a
     // refresh); "a" sends no desired time (auto timestamps) while the sleep still times the queue.
     static DevEnv eDesired("N64_PACE_DESIRED_US");
+    // desiredShiftNs_: how much earlier than half a refresh the desired time went, added back when the timings come in, so
+    // the missed-slot tests still measure against the slot (with 7 ms every present read as missed and fast pacing went off).
+    desiredShiftNs_ = 0;
     if (eDesired.is('a')) desiredNs_ = 0;
-    else if (eDesired.get() && *eDesired.get()) desiredNs_ = target - std::min<uint64_t>(target, (uint64_t)std::max(0, atoi(eDesired.get())) * 1000ull);
-    else desiredNs_ = target - refreshNs_ / 2; // half a refresh early: the compositor rounds up to the slot
+    else if (eDesired.get() && *eDesired.get()) {
+        const uint64_t m = std::min<uint64_t>(target, (uint64_t)std::max(0, atoi(eDesired.get())) * 1000ull);
+        desiredNs_ = target - m;
+        desiredShiftNs_ = (int64_t)m - (int64_t)(refreshNs_ / 2);
+    } else desiredNs_ = target - refreshNs_ / 2; // half a refresh early: the compositor rounds up to the slot
     struct timespec ts{(time_t)((target - budget) / 1000000000ull), (long)((target - budget) % 1000000000ull)};
     if ((int64_t)(target - budget) > now) {
         noSleepRun_ = 0; hitch::Span span(hitch::PACE); clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, nullptr);
@@ -1550,6 +1556,7 @@ void VkContext::collectTiming() {
     ++dbgCalls_; dbgEntries_ += (int)n;
     for (uint32_t i = 0; i < n; ++i)
         if (past[i].desiredPresentTime == (uint64_t)INT64_MIN) past[i].desiredPresentTime = 0; // our AUTO (present()): none
+        else if (past[i].desiredPresentTime && desiredShiftNs_) past[i].desiredPresentTime += desiredShiftNs_; // N64_PACE_DESIRED_US
     for (uint32_t i = 0; i < n; ++i) {
         hitch::shown(past[i].presentID, (int64_t)past[i].actualPresentTime, (int64_t)past[i].earliestPresentTime, refreshNs_);
         // Black frame insertion: a picture that missed its slot isn't shown late, it's dropped (the black one queued
