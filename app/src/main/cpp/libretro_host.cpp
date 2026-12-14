@@ -2350,7 +2350,16 @@ void runLoop() {
                 const double hz = std::min(rn ? 1e9 / (double)rn : 60.0, 62.5);
                 const int k = std::max(1, (int)std::lround(g_av.timing.fps * g_ffSpeedNow.load() / hz));
                 show = ffSinceShown >= k;
-            } else { static const long gapUs = getenv("N64_FF_GAP_US") ? atol(getenv("N64_FF_GAP_US")) : 16000; show = now - ffLastShown >= std::chrono::microseconds(gapUs); }
+            } else {
+                // The gap is a panel frame (60 Hz) less half a paced frame, so the frame that lands near 16.7 ms is shown even
+                // when the paced sleep wakes a little late. A flat 16.0 ms left 0.67 ms at 2x (frames 8.33 ms apart): on the
+                // Thor, as the clocks settled, a third or fourth frame went by and frames were held 25-33 ms. Dev:
+                // N64_FF_GAP_US=<us> sets a fixed gap as before.
+                static const long fixedUs = getenv("N64_FF_GAP_US") ? atol(getenv("N64_FF_GAP_US")) : -1;
+                const double frameUs = 1e6 / (g_av.timing.fps * std::max(1.0f, (float)g_ffSpeedNow.load()));
+                const long gapUs = fixedUs >= 0 ? fixedUs : std::max(8000L, (long)(1e6 / 60.0 - frameUs / 2));
+                show = now - ffLastShown >= std::chrono::microseconds(gapUs);
+            }
             if (ffDueOn && g_vulkan) { show = show || ffDue; ffDue = show; ffFrameAt = now; } // the slot is timed from frame starts
             if (show && !(ffDueOn && g_vulkan)) {
                 if (ffShown++ > 0) {
