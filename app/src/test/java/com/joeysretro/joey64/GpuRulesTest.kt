@@ -581,6 +581,16 @@ class GpuRulesTest {
         assertEquals(null, lead(mali, "rk356x", 90f))
         assertEquals(null, lead(mali, "rk356x", 120f))
     }
+    // Fast pacing off by chip on a 100 Hz+ screen (mt6897, RG477M, 2026-12-14)
+    @Test fun fastPaceOffByChip() {
+        val g615 = GpuRules.family(arm, "Mali-G615 MC6", null)
+        fun fast(p: String?, hz: Float) = GpuRules.settings(g615, platform = p, refreshHz = hz).associate { it.key to it.value }["N64_PACE_FAST"]
+        assertEquals("0", fast("mt6897", 120.5f))
+        assertEquals("0", fast("MT6897", 120f))
+        assertEquals(null, fast("mt6897", 60f))
+        assertEquals(null, fast("mt6768", 120f))
+        assertEquals(null, fast(null, 120f))
+    }
     // The adaptive present lead is on for every GPU; the native side applies it under 65 Hz only.
     @Test fun adaptiveLeadOnEverywhere() {
         fun ad(f: GpuRules.Family, p: String?, hz: Float = 60f) = GpuRules.settings(f, platform = p, refreshHz = hz).associate { it.key to it.value }["N64_PACE_ADAPTIVE"]

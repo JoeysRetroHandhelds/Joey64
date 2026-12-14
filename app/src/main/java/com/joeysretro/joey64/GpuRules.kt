@@ -430,6 +430,15 @@ object GpuRules {
      * name covers phones and tablets with faster screens too (kona: every Snapdragon 865/870).
      */
     val PACE_LEAD_US = mapOf("ums512" to 18000, "rk356x" to 18000, "kona" to 17000)
+    /**
+     * Chips (ro.board.platform) whose compositor shows fast pacing's frames a refresh late on a 100 Hz or faster screen:
+     * fast pacing is off there ([settings]). mt6897 (Dimensity 8300, RG477M at 120.5 Hz), 2026-12-14: 60 fps games went
+     * 1-then-3 refreshes about once every 4 s; SurfaceFlinger's own present times (79, 16, 30 s, 5 rounds) had 7-8 uneven
+     * gaps by default and 0-3 with N64_PACE_FAST=0, poll->display 17.2-20.6 -> 19.1-22.4 ms (max lower: 22-27 -> 21-25).
+     * The desired present time alone (N64_PACE_DESIRED_US, 5-7.5 ms early) changed nothing: the frame reaches the
+     * compositor too late for the slot (earliest +12.5 ms).
+     */
+    val FAST_PACE_OFF = setOf("mt6897")
     /** Bifrost Malis (G31, G51, G52, G71, G72, G76), where the z skip gained or was flat; Valhall and later lost. */
     val BIFROST_MALI = setOf(31, 51, 52, 71, 72, 76)
 
@@ -472,6 +481,8 @@ object GpuRules {
         // (Odin 2 Portal, Odin 3 Portal; the RG477M the same), so a faster screen keeps fast pacing as by default.
         val lead = if (platform != null && refreshHz < PACE_LEAD_MAX_HZ) PACE_LEAD_US[platform.lowercase()] else null
         if (lead != null) add(Setting("N64_PACE_BASE_US", lead.toString(), false, "$platform: ${lead / 1000} ms present lead"))
+        if (platform != null && refreshHz >= PACE_LEAD_MAX_HZ && platform.lowercase() in FAST_PACE_OFF)
+            add(Setting("N64_PACE_FAST", "0", false, "$platform: fast pacing off on this screen"))
         // GPU spin 60 on the MediaTek MT6768 (KONKR Pocket Block, Mali-G52 MC2), 2026-12-10: a small compute dispatch after
         // each scanout keeps the GPU's governor from dropping the clock between frames (Snap ~512 -> 662 MHz). Capped 1x,
         // unplugged, brightness 1, 3 rotated rounds: Snap 52.4 -> 58.9 fps, frames over 33 ms 695 -> 92, 1.77 -> 1.92 W
