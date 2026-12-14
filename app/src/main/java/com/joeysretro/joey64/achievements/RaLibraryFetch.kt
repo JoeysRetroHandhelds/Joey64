@@ -26,8 +26,9 @@ object RaLibraryFetch {
     private const val URL_DOREQUEST = "https://retroachievements.org/dorequest.php"
     private const val MEDIA = "https://media.retroachievements.org"
     private const val AGAIN_MS = 7 * 24 * 60 * 60 * 1000L
-    /** Kept look-ups from an older [build] are looked up again (2: the Unknown Emulator warning no longer counted). */
-    const val FETCH_VERSION = 2
+    /** Kept look-ups from an older [build] are looked up again (2: the Unknown Emulator warning no longer counted;
+     *  3: Hardcore unlocks marked Hardcore). */
+    const val FETCH_VERSION = 3
     private const val CORE = 3
     private const val UNOFFICIAL = 5
 
@@ -66,14 +67,17 @@ object RaLibraryFetch {
         if (!sets.optBoolean("Success", false)) return null
         val gameId = sets.optInt("GameId")
         if (gameId <= 0) return null
-        val unlocks = post("r=unlocks&$base&g=$gameId&h=0", agent)
+        fun ids(h: Int) = post("r=unlocks&$base&g=$gameId&h=$h", agent)
             ?.takeIf { it.optBoolean("Success", false) }?.optJSONArray("UserUnlocks")
-            ?.let { a -> (0 until a.length()).mapTo(HashSet()) { a.optInt(it) } } ?: return null
-        return build(md5, sets, unlocks)
+            ?.let { a -> (0 until a.length()).mapTo(HashSet()) { a.optInt(it) } }
+        val unlocks = ids(0) ?: return null
+        // Hardcore unlocks too, so they show as Hardcore (h=0 alone marked every unlock Casual); none on a failure.
+        val hard = if (unlocks.isEmpty()) emptySet() else ids(1) ?: emptySet()
+        return build(md5, sets, unlocks, hard)
     }
 
     /** `achievementsets` + the unlocked ids as rc_client's gameJson / achievementList would give them. Kept apart for tests. */
-    fun build(md5: String, sets: JSONObject, unlocked: Set<Int>): Pair<JSONObject, String>? {
+    fun build(md5: String, sets: JSONObject, unlocked: Set<Int>, hardcore: Set<Int> = emptySet()): Pair<JSONObject, String>? {
         val arr = sets.optJSONArray("Sets") ?: return null
         val gameId = sets.optInt("GameId")
         val list = JSONArray()
@@ -90,7 +94,8 @@ object RaLibraryFetch {
                 if (flags != CORE && flags != UNOFFICIAL) continue
                 val id = a.optInt("ID")
                 val pts = a.optInt("Points")
-                val isGot = id in unlocked
+                val isHard = id in hardcore
+                val isGot = id in unlocked || isHard
                 // The server's "Warning: Unknown Emulator" (while it doesn't know the client) is shown, never counted,
                 // as rc_client does for a played game: counted, every looked-up game had one achievement too many,
                 // earned (2026-12-14).
@@ -106,7 +111,7 @@ object RaLibraryFetch {
                     .put("badgeLocked", a.optString("BadgeLockedURL").ifEmpty { "$MEDIA/Badge/${badge}_lock.png" })
                     .put("progress", "").put("percent", 0).put("rarity", a.optDouble("Rarity", 0.0)).put("rarityHardcore", a.optDouble("RarityHardcore", 0.0))
                     .put("unlockTime", 0).put("state", if (isGot) 2 else 1).put("category", if (flags == UNOFFICIAL) 2 else 1)
-                    .put("bucket", bucket).put("unlocked", if (isGot) 1 else 0).put("type", typeOf(a.optString("Type")))
+                    .put("bucket", bucket).put("unlocked", if (isHard) 3 else if (isGot) 1 else 0).put("type", typeOf(a.optString("Type")))
                     .put("section", when (bucket) { RaAchievement.UNLOCKED -> "Unlocked"; RaAchievement.UNOFFICIAL -> "Unofficial"; else -> "Locked" })
                     .put("sectionType", bucket).put("set", setId))
             }

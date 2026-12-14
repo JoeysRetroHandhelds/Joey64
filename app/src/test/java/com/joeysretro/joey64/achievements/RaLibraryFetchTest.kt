@@ -64,4 +64,13 @@ class RaLibraryFetchTest {
         assertEquals(1, g.sets[0].unlocked)
         assertTrue(RaAchievement.parseList(listJson).any { it.isWarning })
     }
+
+    /** Hardcore unlocks are marked Hardcore (h=0 alone showed them Casual), and look-ups carry no unlock time. */
+    @Test fun hardcoreMarkedNoTime() {
+        val (_, listJson) = RaLibraryFetch.build("abc", answer, setOf(101, 200), setOf(200))!!
+        val list = RaAchievement.parseList(listJson)
+        assertEquals(1, list.first { it.id == 101 }.unlocked)
+        assertEquals(3, list.first { it.id == 200 }.unlocked)
+        assertEquals(0L, list.first { it.id == 200 }.unlockTime)
+    }
 }

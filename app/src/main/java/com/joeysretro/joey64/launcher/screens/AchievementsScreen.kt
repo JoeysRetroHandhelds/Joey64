@@ -408,8 +408,11 @@ private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier:
     val right: AnnotatedString? = when {
         a.isUnlocked -> {
             val hard = a.unlocked and 2 != 0
-            boldParts(words.get(R.string.ach_unlocked_when, RaLists.mode(words, a), RaLists.unlockDate(words, a, now)),
-                SpanStyle(color = if (hard) c.gold else c.textSecondary, fontWeight = FontWeight.Bold))
+            val mode = RaLists.mode(words, a)
+            val style = SpanStyle(color = if (hard) c.gold else c.textSecondary, fontWeight = FontWeight.Bold)
+            val date = RaLists.unlockDate(words, a, now)
+            if (date == null) AnnotatedString(mode, listOf(AnnotatedString.Range(style, 0, mode.length)))
+            else boldParts(words.get(R.string.ach_unlocked_when, mode, date), style)
         }
         tracked -> AnnotatedString(RaLists.progress(a))
         else -> null

@@ -257,8 +257,11 @@ object RaLists {
     /** "3 / 16" from rcheevos' "3/16". */
     fun progress(a: RaAchievement): String = a.progress.replace("/", " / ")
 
-    /** When an unlock was: "Just now" in the last minute, else the slot picker's words ("Today 9:12 pm", "Oct 12"). */
-    fun unlockDate(words: Words, a: RaAchievement, nowMs: Long): String {
+    /** When an unlock was: "Just now" in the last minute, else the slot picker's words ("Today 9:12 pm", "Oct 12");
+     *  null when the time isn't known (a library look-up before the game is played here: RetroAchievements' unlocks
+     *  request gives ids only, so those were shown as Jan 1 1970). */
+    fun unlockDate(words: Words, a: RaAchievement, nowMs: Long): String? {
+        if (a.unlockTime <= 0) return null
         val at = a.unlockTime * 1000
         return if (nowMs - at in 0 until 60_000) words.get(R.string.ach_just_now) else SlotDates.label(words, at, nowMs)
     }
