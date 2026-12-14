@@ -82,6 +82,8 @@ fun TabRow(
     // L1 / R1 while a tab has focus: the outline follows to the tab in use (it stayed on the old one, 2026-11-10).
     val rowFocused = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(on) { if (rowFocused.value) req.getOrNull(on)?.requestFocus() }
+    // A tab scrolled in keeps room for its outline (the row's scroll comes in [modifier]).
+    OutlineRoom {
     Row(
         modifier = modifier
             .onFocusChanged { rowFocused.value = it.hasFocus; onFocused?.invoke(it.hasFocus) }
@@ -99,6 +101,7 @@ fun TabRow(
                 .then(if (up != null) Modifier.focusProperties { this.up = up } else Modifier).coverSelection(focused, corner = 7.dp).pressable(source) { onPick(i) }
                 .semantics { role = Role.Tab; selected = i == on })
         }
+    }
     }
 }
 

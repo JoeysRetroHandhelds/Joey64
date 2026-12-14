@@ -513,8 +513,9 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
             }
         }
         // Slots past 10 (Increment save state automatically, 2026-12-14) can be many: the grid scrolls, focus brings its row in.
+        com.joeysretro.joey64.launcher.components.OutlineRoom {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())
-            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp)) {
+            .padding(horizontal = 8.dp, vertical = 10.dp)) { // 10 dp: room for a focused cell's outline inside the scroll's clip
             // Older quit saves (Settings › Saves) make it longer than three rows of four: five to a row then.
             // The cells share the row's width (fixed 100 dp cells overflowed the popup: the last column came out narrower,
             // and "Auto save state 2" wrapped into its edge, Odin 2 Portal 2026-11-13).
@@ -531,6 +532,7 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
                     repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+        }
         }
         // Approved undomenu2 mockup 2026-11-23: the window's undo, under the slots, only with something to undo (Down from
         // the bottom row reaches it). Its value: the save it puts back, or the slot it goes back to before.

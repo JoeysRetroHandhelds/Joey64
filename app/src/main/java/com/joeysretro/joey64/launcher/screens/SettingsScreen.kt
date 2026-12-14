@@ -373,9 +373,9 @@ internal fun SettingsTabs(
     // More tabs than the width holds (eight since Library): the row scrolls, keeping the one in use
     // in view, and a label never wraps or shrinks.
     val bring = remember(labels.size) { List(labels.size) { androidx.compose.foundation.relocation.BringIntoViewRequester() } }
-    // A tab comes into view with 8 dp to spare each side, so its focus outline shows at the row's ends.
+    // A tab comes into view with 12 dp to spare each side, so its focus outline shows at the row's ends.
     val sizes = remember(labels.size) { IntArray(labels.size) }
-    val spare = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.toPx() }
+    val spare = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() } // light mode's outline reaches ~10 dp past a tab
     suspend fun show(i: Int) {
         val w = sizes.getOrNull(i) ?: return
         bring[i].bringIntoView(androidx.compose.ui.geometry.Rect(-spare, 0f, w + spare, 1f))

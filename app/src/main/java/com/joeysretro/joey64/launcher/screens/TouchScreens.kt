@@ -387,7 +387,7 @@ private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, onSize: (Int) -> U
         }
         SheetSlider(stringResource(R.string.touch_sheet_size), ctl.size, TouchLayouts.SIZE_MIN, TouchLayouts.SIZE_MAX, 10, onSize)
         SheetSlider(stringResource(R.string.touch_sheet_opacity), ctl.opacity ?: pageOpacity, 10, 100, 10, onOpacity)
-        Row(Modifier.padding(start = 70.dp, top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(start = 70.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BarButton(stringResource(if (ctl.hidden) R.string.touch_sheet_show else R.string.touch_sheet_hide), onClick = onHide)
             BarButton(stringResource(R.string.touch_sheet_same_size), onClick = onSameSize)
         }

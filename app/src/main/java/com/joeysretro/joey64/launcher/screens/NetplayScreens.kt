@@ -189,6 +189,7 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
     val roomKeys = wifi.map { "room wifi ${it.ip}:${it.port}" } + publicRooms.map { "room public ${it.ip}:${it.port}" }
     val back = if (cardBack.startsWith("room ") && cardBack !in roomKeys) "host" else cardBack
 
+    com.joeysretro.joey64.launcher.components.OutlineRoom {
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 12.dp, bottom = 12.dp)) {
         // The actions row.
         // Scrolled before the margin, like the room rows: the cards run to the screen's edge, so a narrow screen shows
@@ -235,6 +236,7 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
                 }
             }
         }
+    }
     }
     if (picking) HostPickPopup(model, onDismiss = { picking = false }) { g -> picking = false; model.netplayHost(g) }
     if (joinCode) JoinByCodePopup(model, title = stringResource(R.string.netplay_join_code_title), subtitle = stringResource(R.string.netplay_join_code_subtitle)) { joinCode = false }
@@ -427,7 +429,7 @@ private fun HostPickPopup(model: LibraryModel, onDismiss: () -> Unit, onPick: (L
             androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                 columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(hostCols), state = gridState,
                 modifier = Modifier.heightIn(max = 380.dp).padding(horizontal = 8.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 8.dp, top = 11.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(sorted.size, key = { sorted[it].id }) { i ->

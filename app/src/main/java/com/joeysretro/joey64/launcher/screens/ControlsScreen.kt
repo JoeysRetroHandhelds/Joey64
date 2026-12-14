@@ -512,13 +512,16 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             // C3: 12 dp apart and 12 under the tabs, so a focused chip's or tab's outline stays off its neighbours.
             // Scrolls sideways like the tabs above: in portrait (PC emulator 2026-12-05) "Profiles" was cut to
             // "Profi..." and Touch controls had no room at all, so touch couldn't reach it.
-            Row(Modifier.padding(top = 12.dp, bottom = 2.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // tabScroll, not horizontalScroll: it leaves 10 dp at the ends, so the first and last chip's focus outline isn't clipped.
+            com.joeysretro.joey64.launcher.components.OutlineRoom {
+            Row(Modifier.padding(top = 12.dp, bottom = 2.dp).tabScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PageChip(stringResource(R.string.controls_chip_auto_map), R.drawable.ic_wand, onFocused = { if (it) focused = "chipAuto" }) { if (!off) popup = Popup.AutoConfirm }
                 PageChip(stringResource(R.string.controls_chip_view), R.drawable.ic_eye, onFocused = { if (it) focused = "chipView" }) { popup = Popup.Diagram }
                 PageChip(stringResource(R.string.controls_chip_profiles), R.drawable.ic_bookmark, onFocused = { if (it) focused = "chipProfiles" }) { if (!off) popup = Popup.Profiles }
                 // Touch controls are Player 1's (approved mockup 2026-11-09, screen 7).
                 if (player == 0 && remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(context) }) PageChip(stringResource(R.string.controls_chip_touch), R.drawable.ic_hand_click, modifier = Modifier.initialFocus(focused == "chipTouch"),
                     onFocused = { if (it) focused = "chipTouch" }) { touchOpen = true; focused = com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW }
+            }
             }
             // One list with the panel beside it (approved 2026-11-11): the focused row's help, and the choices of
             // Stick, Pak and Rumble on.

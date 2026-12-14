@@ -15,6 +15,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -292,4 +293,27 @@ fun Modifier.pagedItem(pager: ListPager, index: Int): Modifier = composed {
 @Composable
 internal fun TypingBackHandler(typing: Boolean, inDialog: Boolean, stop: () -> Unit) {
     BackHandler(enabled = typing && !inDialog) { stop() }
+}
+
+/** Scrolls an item into view with [margin] around it; an item already that far inside stays put. Gives a focused item's
+ *  outline room at a scroll's edge (Compose's own stops with the item flush, so the outline on that side was cut). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+class RowGapSpec(private val margin: Float) : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val start = offset - margin
+        val end = offset + size + margin
+        return when {
+            start < 0f -> start
+            end > containerSize -> minOf(end - containerSize, start)
+            else -> 0f
+        }
+    }
+}
+
+/** [content] with every scroll in it bringing a focused item in with [margin] (12 dp: past a focused outline's reach). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun OutlineRoom(margin: androidx.compose.ui.unit.Dp = 12.dp, content: @Composable () -> Unit) {
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { margin.toPx() }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides remember(px) { RowGapSpec(px) }, content = content)
 }

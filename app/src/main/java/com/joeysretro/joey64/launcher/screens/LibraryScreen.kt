@@ -223,7 +223,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
         // progress line as reading, or why they paused.
         // 6 dp under the chips is outside the grid, so covers scrolled up stop there instead of running into the chips
         // (2026-11-26, Odin 3 Portal); the grid keeps 8 dp (the focus ring), so the first row sits where it did.
-        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 12.dp, bottom = 6.dp),
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 12.dp, bottom = 3.dp),
             verticalAlignment = Alignment.CenterVertically) {
             com.joeysretro.joey64.launcher.components.PageChip(viewLabel(view), com.joeysretro.joey64.R.drawable.ic_filter,
                 on = view != com.joeysretro.joey64.launcher.library.LibraryView.All,
@@ -569,13 +569,13 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
             val index = listNow.indexOfFirst { it.id == landId }
             if (index >= 0 && laidOut.visibleItemsInfo.none { it.index == index }) gridState.scrollToItem(index)
         }
-        CompositionLocalProvider(LocalBringIntoViewSpec provides remember(gap) { RowGapSpec(gap) }) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides remember(gap) { com.joeysretro.joey64.launcher.components.RowGapSpec(gap) }) {
         androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
         androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxHeight()) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(cols),
             state = gridState,
-            contentPadding = PaddingValues(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 8.dp, bottom = 14.dp),
+            contentPadding = PaddingValues(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 11.dp, bottom = 14.dp), // 11 dp: a top-row tile's light-mode outline (~10.5 dp) inside the grid's clip
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize()
@@ -641,19 +641,6 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
     }
 }
 
-/** Scrolls an item into view with [margin] around it; an item already that far inside stays put. */
-@OptIn(ExperimentalFoundationApi::class)
-private class RowGapSpec(private val margin: Float) : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-        val start = offset - margin
-        val end = offset + size + margin
-        return when {
-            start < 0f -> start
-            end > containerSize -> minOf(end - containerSize, start)
-            else -> 0f
-        }
-    }
-}
 
 /**
  * A game's tile: its cover, filling the tile (libretro's are ~1.43:1, the tile 1.45:1, so a sliver
