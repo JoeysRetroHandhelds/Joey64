@@ -4521,6 +4521,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             offerNewPad(dev.id, event = false); fpsHandler.post { showNextCard() }
             return -1
         }
+        // Pressed while the game loads: the card comes up with the game (connectAtStart), as it would a moment later,
+        // instead of taking the first free player unasked (settings audit round 2, P6). Not for dev starts or a room.
+        if (!gameLoaded && !quitting && !inNetRoom() && !cardsOffAtStart() && controlsStore.connecting().ask != com.joeysretro.joey64.controls.AskWhen.Never) {
+            offerNewPad(dev.id, event = false)
+            return -1
+        }
         val free = controls.players.indexOfFirst { it.device == DeviceChoice.None }
         if (free < 0) return -1
         val choice = PadDevices.choiceFor(dev)
@@ -4695,12 +4701,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (p >= 0) getString(R.string.ingame_pad_player, p + 1) else getString(R.string.ingame_pad_not_playing))
     }
 
+    /** Dev starts and netplay starts: no controller cards at the start. */
+    private fun cardsOffAtStart(): Boolean = listOf("env", "opts", "renderer", "driver").any { intent?.hasExtra(it) == true } ||
+        android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null
+
     /** The game is up: players whose controller isn't connected, and new controllers already connected. Not for dev starts. */
     private fun connectAtStart() {
         if (!gameLoaded || quitting || destroyed || overlay == null) return
-        val dev = listOf("env", "opts", "renderer", "driver").any { intent?.hasExtra(it) == true }
-        val net = android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null
-        if (dev || net) return
+        if (cardsOffAtStart()) return
         val pads = PadDevices.pads()
         for (p in 0..3) {
             val d = controls.players[p].device
