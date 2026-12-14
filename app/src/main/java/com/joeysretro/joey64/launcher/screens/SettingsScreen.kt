@@ -392,7 +392,8 @@ internal fun SettingsTabs(
                 .onFocusChanged { if (it.isFocused) { onTabFocused?.invoke(i); scope.launch { show(i) } } }
                 .then(m)
                 .then(if (i in dots) Modifier.semantics { stateDescription = activeChallenge } else Modifier)
-                .then(if (i == on) Modifier.background(c.chip, RoundedCornerShape(6.dp)) else Modifier)
+                .then(if (com.joeysretro.joey64.launcher.components.LocalTabFocused.current) Modifier.background(c.buttonPrimary, RoundedCornerShape(6.dp))
+                    else if (i == on) Modifier.background(c.chip, RoundedCornerShape(6.dp)) else Modifier)
                 .padding(horizontal = 12.dp, vertical = 4.dp)) {
                 val count = counts.getOrNull(i)
                 val text = if (count == null) androidx.compose.ui.text.AnnotatedString(label) else androidx.compose.ui.text.buildAnnotatedString {

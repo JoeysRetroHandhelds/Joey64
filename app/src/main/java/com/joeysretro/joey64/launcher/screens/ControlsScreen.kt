@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.joeysretro.joey64.launcher.components.tabScroll
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
@@ -487,6 +488,10 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         } else {
             // Down from the chip lands on the player tab in use (A8 2026-11-12: it skipped the tabs to Auto map).
             val tabsEntry = remember { androidx.compose.ui.focus.FocusRequester() }
+            // Down from the tabs lands on the chips (it went past them to Controller), Up from the list on Auto map, or
+            // the chip last used (it went to View controller, the chip nearest the list's middle). Joey, 47G1 2026-12-14.
+            val chipsEntry = remember { androidx.compose.ui.focus.FocusRequester() }
+            val firstChip = remember { androidx.compose.ui.focus.FocusRequester() }
             @Composable
             fun headerChips() {
                 PageChip((targetTitle?.let { com.joeysretro.joey64.launcher.components.gameName(it) } ?: stringResource(R.string.settings_global)) + "  ›", R.drawable.ic_sliders,
@@ -500,7 +505,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             // A focus stop too (2026-11-09): Up from the chips, ◀ ▶, A picks the player.
             // Hotkeys is the fifth tab, after Player 4 (2026-11-11): the same for every game and player.
             com.joeysretro.joey64.launcher.components.TabRow(TAB_COUNT, tabNow(), Modifier.padding(top = 6.dp).tabScroll(rememberScrollState()),
-                onFocused = { if (it) focused = "tabs" }, entry = tabsEntry, onPick = { i -> if (i != tabNow()) openTab(i) }) { i, m ->
+                onFocused = { if (it) focused = "tabs" }, entry = tabsEntry, down = if (connectingOpen || hotkeysOpen) null else chipsEntry, onPick = { i -> if (i != tabNow()) openTab(i) }) { i, m ->
                 TabChip(when (i) { HOTKEYS_TAB -> stringResource(R.string.controls_tab_hotkeys); CONNECTING_TAB -> stringResource(R.string.controls_tab_connecting)
                     else -> stringResource(R.string.controls_player_n, i + 1) }, i == tabNow(), m)
             }
@@ -515,12 +520,14 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             // tabScroll, not horizontalScroll: it leaves 10 dp at the ends, so the first and last chip's focus outline isn't clipped.
             com.joeysretro.joey64.launcher.components.OutlineRoom {
             Row(Modifier.padding(top = 12.dp, bottom = 2.dp).tabScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PageChip(stringResource(R.string.controls_chip_auto_map), R.drawable.ic_wand, onFocused = { if (it) focused = "chipAuto" }) { if (!off) popup = Popup.AutoConfirm }
+              Row(Modifier.focusRequester(chipsEntry).focusRestorer(firstChip).focusGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PageChip(stringResource(R.string.controls_chip_auto_map), R.drawable.ic_wand, Modifier.focusRequester(firstChip), onFocused = { if (it) focused = "chipAuto" }) { if (!off) popup = Popup.AutoConfirm }
                 PageChip(stringResource(R.string.controls_chip_view), R.drawable.ic_eye, onFocused = { if (it) focused = "chipView" }) { popup = Popup.Diagram }
                 PageChip(stringResource(R.string.controls_chip_profiles), R.drawable.ic_bookmark, onFocused = { if (it) focused = "chipProfiles" }) { if (!off) popup = Popup.Profiles }
                 // Touch controls are Player 1's (approved mockup 2026-11-09, screen 7).
                 if (player == 0 && remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(context) }) PageChip(stringResource(R.string.controls_chip_touch), R.drawable.ic_hand_click, modifier = Modifier.initialFocus(focused == "chipTouch"),
                     onFocused = { if (it) focused = "chipTouch" }) { touchOpen = true; focused = com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW }
+              }
             }
             }
             // One list with the panel beside it (approved 2026-11-11): the focused row's help, and the choices of
