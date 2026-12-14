@@ -164,6 +164,8 @@ class RaPopups(
             }
             "unlocked" -> {
                 if (a == null) return
+                // Unknown emulator warning Off (approved rawarn mockup 2026-12-14): no pop-up, sound or screenshot.
+                if (a.optInt("id") == RaAchievement.WARNING_ID && !o.popWarning) { JLog.i(TAG, "unknown emulator warning: not shown (Settings)"); return }
                 unlocked += a.optInt("id")
                 if (o.screenshotOnUnlock) screenshot()
                 UnlockSound.play(app, o.unlockSound, o.soundVolume)

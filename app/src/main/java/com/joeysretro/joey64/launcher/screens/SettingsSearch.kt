@@ -178,6 +178,7 @@ object SettingsSearch {
             r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_challenge, onOff),
             r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_leaderboards, onOff),
             r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_start_summary, onOff),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_warning, onOff),
             r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_popup_place),
             r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_badge_place),
             r(SettingsTab.RetroAchievements, R.string.ra_section_popups, R.string.ra_row_stay),

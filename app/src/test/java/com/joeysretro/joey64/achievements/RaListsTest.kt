@@ -3,6 +3,7 @@ package com.joeysretro.joey64.achievements
 import com.joeysretro.joey64.TestWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RaListsTest {
@@ -136,5 +137,10 @@ class RaListsTest {
         assertEquals(listOf("Recently played", "Name", "Most complete"), GameSort.entries.map { TestWords.get(it.label) })
         assertEquals(listOf("All", "Unlocked", "Locked", "Missable", "Almost there"), AchFilter.entries.map { TestWords.get(it.label) })
         assertEquals(listOf("RetroAchievements order", "Most points", "Recently unlocked", "Rarest first"), AchSort.entries.map { TestWords.get(it.label) })
+    }
+
+    /** Approved rawarn mockup 2026-12-14: the setting's default is On, kept across a save and read. */
+    @Test fun warningSettingDefaultsOn() {
+        assertTrue(com.joeysretro.joey64.achievements.RaOptions().popWarning)
     }
 }

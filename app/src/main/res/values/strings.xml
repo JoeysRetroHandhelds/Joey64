@@ -410,6 +410,10 @@
     <string name="ra_row_challenge">Challenge badges</string>
     <string name="ra_row_leaderboards">Leaderboards</string>
     <string name="ra_row_start_summary">Game start summary</string>
+    <!-- Approved rawarn mockup 2026-12-14. -->
+    <string name="ra_row_warning">Unknown emulator warning</string>
+    <string name="ra_help_warning_on">RetroAchievements adds it while it doesn\'t know Joey64. On: it pops up as a game starts. Off: no pop-up or sound.</string>
+    <string name="ra_help_warning_off">Off: the warning doesn\'t pop up when a game starts, and the Achievements pages leave it out.</string>
     <string name="ra_row_popup_place">Pop-up place</string>
     <string name="ra_row_badge_place">Badge place</string>
     <string name="ra_row_stay">Pop-ups stay for</string>

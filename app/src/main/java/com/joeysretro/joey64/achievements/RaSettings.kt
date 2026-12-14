@@ -34,6 +34,8 @@ data class RaOptions(
     /** Leaderboard started / result pop-ups and the live timer at Badge place (only Hardcore plays have leaderboards). */
     val popLeaderboards: Boolean = true,
     val popSummary: Boolean = true,
+    /** RetroAchievements' "Warning: Unknown Emulator" as a game starts (approved rawarn mockup 2026-12-14); Off: no pop-up, sound or screenshot. */
+    val popWarning: Boolean = true,
     val popPlace: PopupSpot = PopupSpot.TopLeft,
     val badgePlace: PopupSpot = PopupSpot.BottomRight,
     val popSeconds: Int = 5,
@@ -97,6 +99,7 @@ object RaSettings {
             popChallenges = p.getBoolean("popChallenges", d.popChallenges),
             popLeaderboards = p.getBoolean("popLeaderboards", d.popLeaderboards),
             popSummary = p.getBoolean("popSummary", d.popSummary),
+            popWarning = p.getBoolean("popWarning", d.popWarning),
             popPlace = PopupSpot.of(p.getString("popPlace", null), d.popPlace),
             badgePlace = PopupSpot.of(p.getString("badgePlace", null), d.badgePlace),
             popSeconds = p.getInt("popSeconds", d.popSeconds).takeIf { it in RaOptions.STAY_SECONDS } ?: d.popSeconds,
@@ -141,6 +144,7 @@ object RaSettings {
             .putBoolean("popChallenges", o.popChallenges)
             .putBoolean("popLeaderboards", o.popLeaderboards)
             .putBoolean("popSummary", o.popSummary)
+            .putBoolean("popWarning", o.popWarning)
             .putString("popPlace", o.popPlace.name)
             .putString("badgePlace", o.badgePlace.name)
             .putInt("popSeconds", o.popSeconds)

@@ -398,7 +398,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
     // unlocks) have pictures or previews of their own, so A opens them; the panel shows what's set.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val (title, text) = if (focused == "off") stringResource(R.string.ra_row_offline) to OfflineRoute.describe(o.offlineBy, proxyRunning, waiting)
-        else describe(words, focused, account, hcAvailable, hcAvailable && o.hardcore)
+        else describe(words, focused, account, hcAvailable, hcAvailable && o.hardcore, o.popWarning)
     val seconds = pluralStringResource(R.plurals.ra_seconds, o.popSeconds, o.popSeconds)
     val now = when (focused) {
         "place" -> words.get(o.popPlace.label); "bplace" -> words.get(o.badgePlace.label); "dur" -> seconds
@@ -439,6 +439,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
                 if (hcAvailable) Toggle("lb", stringResource(R.string.ra_row_leaderboards), o.popLeaderboards) { x, v -> x.copy(popLeaderboards = v) }
                 else JoeyRow(stringResource(R.string.ra_row_leaderboards), sideways = true, value = stringResource(R.string.ra_needs_hardcore), enabled = false, lock = true, onFocused = { if (it) focused = "lb" })
                 Toggle("psum", stringResource(R.string.ra_row_start_summary), o.popSummary) { x, v -> x.copy(popSummary = v) }
+                Toggle("pwarn", stringResource(R.string.ra_row_warning), o.popWarning) { x, v -> x.copy(popWarning = v) }
                 JoeyRow(stringResource(R.string.ra_row_popup_place), sideways = true, value = words.get(o.popPlace.label), onFocused = { if (it) focused = "place" }) { picker = "place" }
                 JoeyRow(stringResource(R.string.ra_row_badge_place), sideways = true, value = words.get(o.badgePlace.label), onFocused = { if (it) focused = "bplace" }) { picker = "bplace" }
                 JoeyRow(stringResource(R.string.ra_row_stay), sideways = true, value = seconds, onFocused = { if (it) focused = "dur" }) { picker = "dur" }
@@ -523,7 +524,7 @@ private fun SignOutPrompt(count: Int, onDismiss: () -> Unit, onSignOut: () -> Un
     }
 }
 
-private fun describe(words: Words, key: String, account: RaBridge.Account, lbOpen: Boolean, hardcore: Boolean = false): Pair<String, String> {
+private fun describe(words: Words, key: String, account: RaBridge.Account, lbOpen: Boolean, hardcore: Boolean = false, warningOn: Boolean = true): Pair<String, String> {
     fun w(id: Int) = words.get(id)
     return when (key) {
         "ach" -> w(R.string.ra_row_achievements) to w(R.string.ra_help_achievements)
@@ -540,6 +541,7 @@ private fun describe(words: Words, key: String, account: RaBridge.Account, lbOpe
         "pch" -> w(R.string.ra_row_challenge) to w(R.string.ra_help_challenge)
         "lb" -> w(R.string.ra_row_leaderboards) to w(if (lbOpen) R.string.ra_help_leaderboards else R.string.ra_help_leaderboards_locked)
         "psum" -> w(R.string.ra_row_start_summary) to w(R.string.ra_help_start_summary)
+        "pwarn" -> w(R.string.ra_row_warning) to w(if (warningOn) R.string.ra_help_warning_on else R.string.ra_help_warning_off)
         "place" -> w(R.string.ra_row_popup_place) to w(R.string.ra_help_popup_place)
         "bplace" -> w(R.string.ra_row_badge_place) to w(R.string.ra_help_badge_place)
         "snd" -> w(R.string.ra_row_unlock_sound) to w(R.string.ra_help_unlock_sound)
