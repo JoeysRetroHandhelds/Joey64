@@ -131,7 +131,7 @@ sealed interface PauseScreen {
      * seconds left, null before there's a rate; [done] == [total] says Starting. B skips: the game starts, the rest builds
      * while it runs.
      */
-    data class Preparing(val game: String, val done: Int, val total: Int, val left: Long?) : PauseScreen
+    data class Preparing(val game: String, val done: Int, val total: Int, val left: Long?, val hotkeyButton: Int = android.view.KeyEvent.KEYCODE_BUTTON_SELECT) : PauseScreen
     /** The pause menu's Hardcore row, Off to On (approved part B mockup 2026-11-16, screen 2): "Turn on Hardcore?", Cancel focused. */
     data object HardcoreOn : PauseScreen
 }
@@ -699,10 +699,14 @@ private fun GpuTrialPopup(screen: PauseScreen, actions: PauseActions) {
 @Composable
 private fun PreparingPopup(screen: PauseScreen.Preparing, actions: PauseActions) {
     val c = JoeyTheme.colors
-    // Start quits too: the card's window takes the keys, so the Quit hotkey (hotkey button + Start) never reaches the
-    // activity while it is up; Start is its key.
+    // The Quit hotkey (hotkey button + Start) quits here too: the card's window takes the keys, so the chord never reaches
+    // the activity while it is up. Start alone does nothing: on a slow first start (RG353P, 15-17 s of builds) a Start meant
+    // for the game quit it with nothing saved (rel16d-353, 2026-12-13).
+    var hotkeyHeld by remember { androidx.compose.runtime.mutableStateOf(false) }
     JoeyDialog(onDismiss = { actions.prepareSkip() }, hints = listOf(Hint("A", stringResource(R.string.hint_select)),
-        Hint("B", stringResource(R.string.hint_skip))), onOptions = { actions.prepareQuit() }, width = 470.dp) {
+        Hint("B", stringResource(R.string.hint_skip))), onOptions = { if (hotkeyHeld) actions.prepareQuit() },
+        onPadButton = { if (it == screen.hotkeyButton) hotkeyHeld = true },
+        onPadButtonUp = { if (it == screen.hotkeyButton) hotkeyHeld = false }, width = 470.dp) {
         Column {
             PopupTitle(stringResource(R.string.prepgfx_title), com.joeysretro.joey64.launcher.components.gameName(screen.game))
             com.joeysretro.joey64.launcher.components.PromptText(androidx.compose.ui.text.AnnotatedString(stringResource(R.string.prepgfx_text)))

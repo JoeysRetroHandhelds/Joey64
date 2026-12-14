@@ -111,6 +111,8 @@ fun JoeyDialog(
     interceptBack: (() -> Boolean)? = null,
     /** Any other pad button (L1/R1, ...), offered on its down edge; both edges are swallowed. */
     onPadButton: ((keyCode: Int) -> Unit)? = null,
+    /** A pad button's up edge (other than those handled above), for a popup that tracks a button held, such as the hotkey button. */
+    onPadButtonUp: ((keyCode: Int) -> Unit)? = null,
     /** The card's width; most popups are a fixed width, a picker with a preview is wider. */
     width: Dp = 360.dp,
     /**
@@ -141,7 +143,7 @@ fun JoeyDialog(
     wrap: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val spec = PopupSpec(onDismiss, hints, dismissible, tapOutsideCloses, onOptions, interceptBack, onPadButton, width,
+    val spec = PopupSpec(onDismiss, hints, dismissible, tapOutsideCloses, onOptions, interceptBack, onPadButton, onPadButtonUp, width,
         fullScreen, atTop, riseWithKeyboard, sidePanel, hintEnd, bare, wrap,
         JoeyTheme.colors, JoeyTheme.type, JoeyTheme.spacing, content)
     val entry = remember { PopupEntry(spec) }
@@ -191,7 +193,7 @@ val LocalPopupHost = androidx.compose.runtime.staticCompositionLocalOf<PopupHost
 /** Everything a [JoeyDialog] call was given, and the theme where it was called (its content is drawn in the host). */
 internal class PopupSpec(
     val onDismiss: () -> Unit, val hints: List<Hint>, val dismissible: Boolean, val tapOutsideCloses: Boolean,
-    val onOptions: (() -> Unit)?, val interceptBack: (() -> Boolean)?, val onPadButton: ((Int) -> Unit)?,
+    val onOptions: (() -> Unit)?, val interceptBack: (() -> Boolean)?, val onPadButton: ((Int) -> Unit)?, val onPadButtonUp: ((Int) -> Unit)?,
     val width: Dp, val fullScreen: Boolean, val atTop: Boolean, val riseWithKeyboard: Boolean, val sidePanel: Boolean,
     val hintEnd: String?, val bare: Boolean, val wrap: Boolean,
     val colors: com.joeysretro.joey64.launcher.theme.JoeyColors, val type: com.joeysretro.joey64.launcher.theme.JoeyType,
@@ -513,6 +515,7 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                         else -> {
                             val pad = KeyEvent.isGamepadButton(native.keyCode)
                             if (pad && native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) p.onPadButton?.invoke(native.keyCode)
+                            if (pad && native.action == KeyEvent.ACTION_UP) p.onPadButtonUp?.invoke(native.keyCode)
                             pad
                         }
                     }

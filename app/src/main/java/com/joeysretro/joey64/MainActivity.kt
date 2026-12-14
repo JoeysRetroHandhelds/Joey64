@@ -1383,7 +1383,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 } else if (done < total) prepLeft else null
                 prepLeft = left
                 o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
-                    launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", done, total, left)
+                    launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", done, total, left, hotkeys.button)
             }
             fpsHandler.postDelayed(this, PREP_POLL_MS)
         }
