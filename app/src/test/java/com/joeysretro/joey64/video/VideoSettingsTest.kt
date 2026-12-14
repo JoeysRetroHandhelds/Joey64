@@ -11,6 +11,15 @@ import org.junit.rules.TemporaryFolder
 class VideoSettingsTest {
     @get:Rule val tmp = TemporaryFolder()
 
+    @Test fun pacingGoesByTheRateTheGameRunsAt() {
+        assertEquals(120f, ScreenRefresh.gameRate(listOf(60f, 120f), 120f))
+        assertEquals(60f, ScreenRefresh.gameRate(listOf(60f, 144f), 144f)) // 60/144 Hz phone: the game runs at 60
+        assertEquals(120f, ScreenRefresh.gameRate(listOf(60f, 90f, 120f, 165f), 165f))
+        assertEquals(59.94f, ScreenRefresh.gameRate(listOf(59.94f), 59.94f))
+        assertEquals(144f, ScreenRefresh.gameRate(listOf(144f), 144f)) // no 60 Hz multiple: the window stays as it is
+        assertEquals(0f, ScreenRefresh.gameRate(emptyList(), 0f))
+    }
+
     @Test fun defaultsAreTodaysPicture() {
         val v = VideoSettings.DEFAULTS
         assertEquals(1, v.int(VideoKey.Resolution))
