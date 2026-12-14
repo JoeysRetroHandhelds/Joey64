@@ -71,6 +71,41 @@ object SettingsMirror {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
+    /** Kept with [KEY]: the settings files ("files/<path>") in the copy last brought in or put out, one a line. */
+    private const val FILES_KEY = "files"
+
+    /** Files only this device's state: never removed because another device's copy lacks them. */
+    private val DEVICE_ONLY = setOf("seen.txt", "toggleface.done", "failed.json", "holes.json")
+
+    /** The settings files a copy holds, as its "files/<path>" entry names. */
+    internal fun settingsEntries(bytes: ByteArray): Set<String> {
+        val out = HashSet<String>()
+        java.util.zip.ZipInputStream(bytes.inputStream()).use { zip ->
+            while (true) {
+                val e = zip.nextEntry ?: break
+                if (!e.isDirectory && e.name.startsWith("files/") && AppBackup.settingsFile(e.name.removePrefix("files/"))) out += e.name
+            }
+        }
+        return out
+    }
+
+    /**
+     * Settings files to remove here when a copy comes in: those the last copy seen had and the new one hasn't (removed
+     * on the other device: a game's own settings reset, a profile or preset deleted). A file made here since then was
+     * in neither, so it stays; device-only files ([DEVICE_ONLY]) always stay. [before] null (nothing noted yet: the
+     * first copy after an update or a folder move) removes nothing.
+     */
+    internal fun removedSince(before: Set<String>?, now: Set<String>): List<String> =
+        if (before == null) emptyList()
+        else (before - now).filter { AppBackup.settingsFile(it.removePrefix("files/")) && it.substringAfterLast('/') !in DEVICE_ONLY }.sorted()
+
+    private fun noteFiles(context: Context, sha: String, bytes: ByteArray) {
+        prefs(context).edit().putString(KEY, sha).putString(FILES_KEY, settingsEntries(bytes).joinToString("\n")).commit()
+    }
+
+    private fun notedFiles(context: Context): Set<String>? =
+        prefs(context).getString(FILES_KEY, null)?.split('\n')?.filter { it.isNotEmpty() }?.toSet()
+
     /**
      * Brings a changed copy in, then puts Joey64's own out when it changed. [onPulled] runs (on this
      * worker) when a copy came in, so screens that read the settings once can read them again.
@@ -90,7 +125,7 @@ object SettingsMirror {
      * the old folder's copy is removed. Blocking: called from the move's own background work.
      */
     suspend fun moved(context: Context, oldTree: String?) = lock.withLock {
-        prefs(context).edit().remove(KEY).remove(OLD_KEY).commit()
+        prefs(context).edit().remove(KEY).remove(OLD_KEY).remove(FILES_KEY).commit()
         if (oldTree != null && oldTree != DataFolders.treeUri(context)) try {
             val old = com.joeysretro.joey64.launcher.storage.DataFolder.of(context, oldTree).space
             old.delete(PATH)
@@ -143,12 +178,18 @@ object SettingsMirror {
             val sha = contentSha(bytes)
             // Updated from 0.2.15 (the whole file's hash under "sha"): the copy last seen is noted by its contents, not brought in again.
             val p = prefs(context)
-            if (p.getString(KEY, null) == null && p.getString(OLD_KEY, null) == sha(bytes)) { p.edit().putString(KEY, sha).remove(OLD_KEY).commit(); return false }
+            if (p.getString(KEY, null) == null && p.getString(OLD_KEY, null) == sha(bytes)) { p.edit().remove(OLD_KEY).commit(); noteFiles(context, sha, bytes); return false }
             if (sha == prefs(context).getString(KEY, null)) return false
             if (!AppBackup.readsWhole(bytes)) { JLog.e(TAG, "the data folder's settings copy is damaged, not brought in"); return false }
+            val before = notedFiles(context)
             val n = AppBackup.restore(context, folder.space, setOf(BackupPart.Settings), bytes.inputStream())
-            prefs(context).edit().putString(KEY, sha).commit()
-            JLog.i(TAG, "settings brought in from the data folder: $n files")
+            // Restore only writes files: what the other device removed goes here too (settings audit M1, 2026-12-14).
+            // Only the mirror does this; Restore a backup never removes anything.
+            val gone = removedSince(before, settingsEntries(bytes))
+            var removed = 0
+            for (e in gone) if (java.io.File(context.filesDir, e.removePrefix("files/")).delete()) removed++
+            noteFiles(context, sha, bytes)
+            JLog.i(TAG, "settings brought in from the data folder: $n files" + if (removed > 0) ", $removed removed there gone here too" else "")
             true
         } catch (e: Exception) {
             JLog.e(TAG, "can't bring the data folder's settings in: $e")
@@ -164,11 +205,14 @@ object SettingsMirror {
             AppBackup.write(context, folder.space, setOf(BackupPart.Settings), out, withCheats = false, madeAt = FIXED_TIME)
             val bytes = out.toByteArray()
             val sha = contentSha(bytes)
-            if (sha == prefs(context).getString(KEY, null) && folder.space.exists(PATH)) return
+            if (sha == prefs(context).getString(KEY, null) && folder.space.exists(PATH)) {
+                if (notedFiles(context) == null) noteFiles(context, sha, bytes)
+                return
+            }
             // Checked and renamed into place: a copy cut off (app killed, card out) never replaces a whole one.
             if (!com.joeysretro.joey64.launcher.storage.FileCopy.writeChecked(bytes.inputStream(), folder.space, PATH))
                 throw java.io.IOException("can't write $FILE")
-            prefs(context).edit().putString(KEY, sha).commit()
+            noteFiles(context, sha, bytes)
             JLog.i(TAG, "settings copied to the data folder (${bytes.size} bytes)")
         } catch (e: Exception) {
             JLog.e(TAG, "can't copy the settings to the data folder: $e")

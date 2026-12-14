@@ -30,4 +30,20 @@ class SettingsMirrorTest {
         assertNotEquals(SettingsMirror.contentSha(a), SettingsMirror.contentSha(b))
         assertNotEquals(SettingsMirror.contentSha(a), SettingsMirror.contentSha(c))
     }
+
+    /** A copy without a file the last copy had removes it here; new local files and device-only ones stay (M1). */
+    @Test fun removedOnTheOtherDeviceGoesHere() {
+        val last = zip(AppBackup.MANIFEST to "{}".toByteArray(), "files/video/all.json" to "{}".toByteArray(),
+            "files/video/games/Mario Kart 64 (USA).json" to "{}".toByteArray(), "files/controls/profiles/8bitdo.json" to "{}".toByteArray(),
+            "files/controls/seen.txt" to "a".toByteArray(), "files/video/slang/failed.json" to "[]".toByteArray(), "library.json" to "{}".toByteArray())
+        val now = zip(AppBackup.MANIFEST to "{}".toByteArray(), "files/video/all.json" to "{}".toByteArray(), "library.json" to "{}".toByteArray())
+        val before = SettingsMirror.settingsEntries(last)
+        assertEquals(5, before.size)
+        assertEquals(listOf("files/controls/profiles/8bitdo.json", "files/video/games/Mario Kart 64 (USA).json"),
+            SettingsMirror.removedSince(before, SettingsMirror.settingsEntries(now)))
+        // Nothing noted yet (first copy after an update or a move): nothing removed.
+        assertEquals(emptyList<String>(), SettingsMirror.removedSince(null, SettingsMirror.settingsEntries(now)))
+        // A file made here since (in neither copy) isn't in the list.
+        assertEquals(false, SettingsMirror.removedSince(before, emptySet()).contains("files/audio/all.json"))
+    }
 }
