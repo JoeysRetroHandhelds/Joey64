@@ -63,6 +63,7 @@ import com.joeysretro.joey64.video.VideoKey
 import com.joeysretro.joey64.video.VideoSettings
 import com.joeysretro.joey64.video.VideoStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -143,7 +144,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             try {
                 val game = com.joeysretro.joey64.launcher.data.LibraryDb.get(context).gameWithFile(target, com.joeysretro.joey64.states.GameStates::saveNameOf)
                 val keys = com.joeysretro.joey64.cheats.CheatLogic.keys(game?.headerKey)
-                val lists = com.joeysretro.joey64.cheats.CheatLists(context).sourcesForGame(keys, download = true)
+                // Downloaded only with Library › Download cheats on (settings audit 2026-12-10, D1), as Cheats and the scan do.
+                val download = com.joeysretro.joey64.launcher.settings.SettingsStore(context).settings.first().downloadCheats
+                val lists = com.joeysretro.joey64.cheats.CheatLists(context).sourcesForGame(keys, download = download)
                 if (lists == null) GameExtras.NONE else GameExtras.from(lists, keys.firstOrNull())
             } catch (e: Exception) { com.joeysretro.joey64.JLog.e("Joey64Video", "can't look up $target's versions: $e"); GameExtras.NONE }
         }

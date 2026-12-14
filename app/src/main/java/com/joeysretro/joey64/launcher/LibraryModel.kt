@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import com.joeysretro.joey64.launcher.library.LibraryArrange
 import com.joeysretro.joey64.launcher.data.LibraryGame
@@ -170,6 +171,16 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             settings.settings.map { it.setupDone || it.dataAsked }.collect { now ->
                 if (before == false && now) fetchArt(newGames = false)
                 before = now
+            }
+        }
+        // Download box art turned Off stops a run already going (settings audit 2026-12-10, D1: it ran on for minutes).
+        viewModelScope.launch {
+            settings.settings.map { it.downloadBoxArt }.distinctUntilChanged().collect { on ->
+                if (!on && art?.isActive == true) {
+                    JLog.i(TAG, "box art: Download box art off, the run stops")
+                    art?.cancel(); artAgain = false
+                    _artPaused.value = false; _artOffline.value = false
+                }
             }
         }
         // A first-run bring-in replaced the library lists (favourites, collections, No box art): read them again.
