@@ -236,8 +236,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A RetroArch preset whose first pass takes the source size gets the game at native 1x (2026-12-06, "Native
         // when preset asks"); the Resolution row says so while one is on. Read at start, as Resolution is.
         val slangNative = renderer == "parallel" && !room1x && video.int(com.joeysretro.joey64.video.VideoKey.Resolution) > 1 &&
-            com.joeysretro.joey64.video.SlangStore(this).wantsNative(video[com.joeysretro.joey64.video.VideoKey.Shader])
-        if (slangNative) JLog.i(TAG, "shader: ${com.joeysretro.joey64.video.Slang.name(video[com.joeysretro.joey64.video.VideoKey.Shader])} takes the source size, so the game draws at native 1x for it")
+            com.joeysretro.joey64.video.SlangStore(this).wantsNative(video[com.joeysretro.joey64.video.VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(this))
+        slangNativeAtStart = slangNative
+        if (slangNative) JLog.i(TAG, "shader: ${video[com.joeysretro.joey64.video.VideoKey.Shader]} takes the source size, so the game draws at native 1x for it")
         val native1x = room1x || slangNative
         if (native1x) lookScale = 1
         val vApply = com.joeysretro.joey64.video.VideoApply.of(video, renderer == "parallel", lookScale ?: video.int(com.joeysretro.joey64.video.VideoKey.Resolution))
@@ -1630,6 +1631,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var video = com.joeysretro.joey64.video.VideoSettings.DEFAULTS
     /** Video as the game started: the rows read only at start (VideoKey.AT_START) keep these values until a restart. */
     private var videoAtStart = com.joeysretro.joey64.video.VideoSettings.DEFAULTS
+    /** The start gave the game native 1x for a RetroArch preset that takes the source size (Shader); [pendingAtStart]. */
+    private var slangNativeAtStart = false
     private var audioAtStart: com.joeysretro.joey64.audio.AudioSettings? = null
     /** Settings › Emulation as the game started (every row is read only at start). */
     private var emuAtStart = com.joeysretro.joey64.emulation.EmuSettings.DEFAULTS
@@ -1755,6 +1758,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (k !in com.joeysretro.joey64.video.VideoKey.AT_START || v[k] == videoAtStart[k]) continue
             out += Triple("v:" + k.name, startRowName(k.name), com.joeysretro.joey64.video.VideoChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), k, v[k]))
         }
+        // Shader applies live, but a change into or out of a RetroArch preset that takes the source size changes the
+        // resolution the game draws at, which is set only at start (settings audit 2026-12-10, P6): the card asks then.
+        // (A Resolution change is its own row.)
+        if (parallel && !roomPlay && v.int(com.joeysretro.joey64.video.VideoKey.Resolution) > 1 &&
+            v[com.joeysretro.joey64.video.VideoKey.Resolution] == videoAtStart[com.joeysretro.joey64.video.VideoKey.Resolution] &&
+            com.joeysretro.joey64.video.SlangStore(this).wantsNative(v[com.joeysretro.joey64.video.VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(this)) != slangNativeAtStart)
+            out += Triple("v:Shader", getString(R.string.video_row_shader),
+                com.joeysretro.joey64.video.Picture.valueLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), v[com.joeysretro.joey64.video.VideoKey.Shader]))
         val e = com.joeysretro.joey64.emulation.EmuStore(this).forGame(saveName)
         for (k in com.joeysretro.joey64.emulation.EmuKey.entries) {
             if (e[k] == emuAtStart[k]) continue

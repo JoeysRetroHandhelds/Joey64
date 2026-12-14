@@ -6,6 +6,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SlangTest {
+    @Test fun aYourPresetsRetroArchPresetCounts() {
+        val royal = "slang:shaders_slang/crt/royal.slangp"
+        val presets = mapOf("night" to ShaderPreset("Night", ShaderSetup(emptyList(), slang = royal)),
+            "lcd" to ShaderPreset("LCD", ShaderSetup(listOf("lcd"))))
+        fun of(v: String?) = Slang.of(v, { presets[it.lowercase()] })
+        assertEquals(royal, of(royal))
+        assertEquals(royal, of("preset:Night"))
+        assertNull(of("preset:LCD"))
+        assertNull(of("preset:Gone"))
+        assertNull(of("crt_heavy"))
+        assertNull(of("auto"))
+        assertNull(of(null))
+    }
+
     @org.junit.Test
     fun nativeWhenTheFirstPassTakesTheSource() {
         val files = mapOf(
