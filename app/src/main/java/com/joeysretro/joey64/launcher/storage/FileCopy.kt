@@ -49,7 +49,13 @@ object FileCopy {
      * has no copy under its own name goes back under it; one whose file is there is junk (the swap was whole). The same
      * rule as a data folder move (DataMover). The number put back.
      */
-    fun settleSwaps(space: FileSpace, dir: List<String>): Int {
+    /**
+     * Held by [swapIn]'s two renames and by [settleSwaps]: a new game's pull settling swaps could see the old screen's push
+     * between its renames, take its ".joey64-old" for a crash's leftover and put the older save back (0.2.16 audit, low).
+     */
+    private val swapLock = Any()
+
+    fun settleSwaps(space: FileSpace, dir: List<String>): Int = synchronized(swapLock) {
         val entries = space.list(dir).filter { !it.isDir }
         val names = entries.map { it.name }.toSet()
         var back = 0
@@ -59,21 +65,21 @@ object FileCopy {
             if (real.isEmpty()) continue
             if (real in names) space.delete(dir + e.name) else if (space.rename(dir + e.name, real)) back++
         }
-        return back
+        back
     }
 
     /** The checked copy [part] in place of the file at [toPath]: the old one aside first, put back if that fails. */
-    private fun swapIn(to: FileSpace, part: List<String>, toPath: List<String>): Boolean {
+    private fun swapIn(to: FileSpace, part: List<String>, toPath: List<String>): Boolean = synchronized(swapLock) {
         val old = sibling(toPath, OLD_SUFFIX)
         to.delete(old)
-        if (!to.rename(toPath, old.last())) { to.delete(part); return false }
+        if (!to.rename(toPath, old.last())) { to.delete(part); return@synchronized false }
         if (!to.rename(part, toPath.last())) {
             to.rename(old, toPath.last())
             to.delete(part)
-            return false
+            return@synchronized false
         }
         to.delete(old)
-        return true
+        true
     }
 
     private fun writePart(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>): List<String>? {
