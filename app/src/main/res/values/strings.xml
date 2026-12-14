@@ -211,6 +211,7 @@
     <string name="game_options_show_again">Show again</string>
     <string name="game_options_hide">Hide game</string>
     <string name="game_options_versions">Versions</string>
+    <string name="game_versions_has_achievements">Has achievements</string>
     <string name="game_options_versions_note">The tile plays the ticked one. Each keeps its own saves.</string>
     <!-- A copy's play time in Versions: "Played 6 h 20 min" (the time starts lower-case). -->
     <string name="game_options_played">Played %1$s</string>

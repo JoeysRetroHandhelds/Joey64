@@ -217,10 +217,12 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /**
      * [games] in the ticked Regions, one version per game when that's on (Settings › Library, approved 2026-11-08),
      * with the betas as Regions › Betas and demos says, and each folded game's copies (Versions, approved mockup 3,
-     * 2026-11-11).
+     * 2026-11-11). Signed in to RetroAchievements, a copy with achievements plays first (the set list in [facts]).
      */
-    val arranged: StateFlow<LibraryArrange.Arranged?> = combine(games, settings.settings, _facts, _saveCounts) { g, s, f, n ->
-        g?.let { LibraryArrange.arrange(it, s.regions, s.oneVersion, f?.listed.orEmpty(), s.betas, n) }
+    val arranged: StateFlow<LibraryArrange.Arranged?> = combine(games, settings.settings, _facts, _saveCounts,
+        com.joeysretro.joey64.achievements.RaBridge.account) { g, s, f, n, ra ->
+        g?.let { LibraryArrange.arrange(it, s.regions, s.oneVersion, f?.listed.orEmpty(), s.betas, n,
+            if (ra != null) f?.withSets.orEmpty() else emptySet()) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** What the library grid lays out before its view (All games, a collection, a filter). */
