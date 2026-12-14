@@ -2137,7 +2137,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** Next shader (hotkey): Auto, None, the built-ins, then the presets, for this play. */
     private fun nextShader() {
-        val list = com.joeysretro.joey64.video.Picture.cycle(com.joeysretro.joey64.video.PictureStore(this).presets().map { it.name })
+        val list = com.joeysretro.joey64.video.Picture.cycle(com.joeysretro.joey64.video.PictureStore(this).presets().map { it.name }, video[com.joeysretro.joey64.video.VideoKey.Shader])
         val cur = playShader ?: video[com.joeysretro.joey64.video.VideoKey.Shader]
         val i = (list.indexOf(cur) + 1).mod(list.size)
         playShader = list[i]

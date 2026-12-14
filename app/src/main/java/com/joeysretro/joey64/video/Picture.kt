@@ -249,8 +249,15 @@ object Picture {
     /** The Joey64 frame's sides image (made by [com.joeysretro.joey64.video.PictureImages]). */
     const val FRAME = "frame"
 
-    /** Next shader (hotkey): Auto, None, the built-ins, then the user's presets, as Shader values. */
-    fun cycle(presets: List<String>): List<String> = listOf("auto", "none") + Shaders.BUILT_IN.map { it.id } + presets.map { PRESET + it }
+    /**
+     * Next shader (hotkey): Auto, None, the built-ins, then the user's presets, as Shader values. [settings], the game's
+     * Shader value, goes first when it isn't one of them (a RetroArch preset, a stack), so the play can come back to it
+     * (settings audit 2026-12-10, P8).
+     */
+    fun cycle(presets: List<String>, settings: String? = null): List<String> {
+        val list = listOf("auto", "none") + Shaders.BUILT_IN.map { it.id } + presets.map { PRESET + it }
+        return if (settings.isNullOrEmpty() || settings in list) list else listOf(settings) + list
+    }
 
     fun valueLabel(words: Words, value: String): String = when {
         value == "auto" -> words.get(R.string.picture_auto)

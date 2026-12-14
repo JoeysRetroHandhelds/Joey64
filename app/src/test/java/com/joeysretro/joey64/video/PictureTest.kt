@@ -138,6 +138,13 @@ class PictureTest {
         assertEquals(9, list.size) // Auto, None, six built-ins, a preset: "6 of 9" is CRT heavy
         assertEquals("crt_heavy", list[5])
         assertEquals("CRT heavy", Picture.valueLabel(com.joeysretro.joey64.TestWords, list[5]))
+        // The game's own value comes first when it isn't in the list (a RetroArch preset, a stack), so Next can come back to it.
+        assertEquals(list, Picture.cycle(listOf("Zelda CRT"), "crt_heavy"))
+        assertEquals(list, Picture.cycle(listOf("Zelda CRT"), "preset:Zelda CRT"))
+        val ra = Picture.cycle(listOf("Zelda CRT"), "slang:shaders_slang/crt/crt-geom.slangp")
+        assertEquals(10, ra.size)
+        assertEquals("slang:shaders_slang/crt/crt-geom.slangp", ra[0])
+        assertEquals("auto", ra[1])
         assertEquals("Zelda CRT", Picture.valueLabel(com.joeysretro.joey64.TestWords, list[8]))
     }
 
