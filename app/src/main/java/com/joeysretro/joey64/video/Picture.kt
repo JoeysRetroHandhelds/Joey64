@@ -284,6 +284,18 @@ class PictureStore(private val dir: File) {
 
     fun remove(name: String) { val f = file(name); if (!f.delete() && f.exists()) JLog.e(TAG, "can't remove preset $name") }
 
+    /**
+     * Deletes a preset (the Delete card: "Games that use it go back to Auto"): every Shader row set to it is set to Auto, as
+     * [rename] rewrites them, so no row, stats line or restart list keeps the deleted name (settings audit 2026-12-10, P7).
+     */
+    fun delete(name: String, video: VideoStore) {
+        val p = preset(name)
+        remove(p?.name ?: name)
+        fun was(s: String?) = s != null && s.startsWith(Picture.PRESET) && s.removePrefix(Picture.PRESET).equals(p?.name ?: name, ignoreCase = true)
+        video.all().let { if (was(it[VideoKey.Shader])) video.saveAll(it + (VideoKey.Shader to "auto")) }
+        for (g in video.gamesWithOwn()) video.game(g)?.let { if (was(it[VideoKey.Shader])) video.saveGame(g, it + (VideoKey.Shader to "auto")) }
+    }
+
     /** Renames a preset and every Shader row set to it. False when it doesn't exist or [new] is another's name. */
     fun rename(old: String, new: String, video: VideoStore): Boolean {
         val p = preset(old) ?: return false

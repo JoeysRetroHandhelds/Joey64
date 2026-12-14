@@ -134,7 +134,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val screenH = remember { context.resources.displayMetrics.let { minOf(it.widthPixels, it.heightPixels) } }
     val autoSharp = com.joeysretro.joey64.video.Picture.autoSharp(v.int(VideoKey.Resolution), screenH)
     val widescreenOn = target != null && v[VideoKey.Widescreen] != "off"
-    val picCtx = PictureCtx(v, target, autoSharp, widescreenOn, pictures, presets, set = { set(it) }, presetsChanged = { presetsVersion++ })
+    val picCtx = PictureCtx(v, target, autoSharp, widescreenOn, pictures, presets, set = { set(it) }, presetsChanged = { presetsVersion++; version++ })
 
     // Widescreen and 60 fps: a game's versions from its cheat lists (downloaded now if they aren't kept); All games
     // shows how many games have them. Null while loading.

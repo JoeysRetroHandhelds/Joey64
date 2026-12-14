@@ -121,6 +121,16 @@ class PictureTest {
         assertEquals(listOf("Other"), store.presets().map { it.name })
         // A row set to a deleted preset is Auto.
         assertEquals(listOf("sharp"), Picture.setup(video.forGame("Zelda"), store::preset, true).stack)
+        // Delete sets the rows that used it to Auto, any case; other rows stay.
+        video.saveAll(mapOf(VideoKey.Shader to "preset:other"))
+        video.saveGame("Zelda", mapOf(VideoKey.Shader to "preset:Other", VideoKey.Aspect to "4:3"))
+        video.saveGame("Mario", mapOf(VideoKey.Shader to "crt_heavy"))
+        store.delete("Other", video)
+        assertTrue(store.presets().isEmpty())
+        assertEquals("auto", video.all()[VideoKey.Shader])
+        assertEquals("auto", video.game("Zelda")!![VideoKey.Shader])
+        assertEquals("4:3", video.game("Zelda")!![VideoKey.Aspect])
+        assertEquals("crt_heavy", video.game("Mario")!![VideoKey.Shader])
     }
 
     @Test fun nextShaderSteps() {
