@@ -1674,7 +1674,7 @@ void VkContext::collectTiming() {
                 if (missN_ < 8) missNotes_[missN_++] = {past[i].presentID, fastT0_ ? (float)(((int64_t)past[i].actualPresentTime - fastT0_) / 1e9) : 0.f,
                     (float)(((int64_t)past[i].actualPresentTime - (int64_t)past[i].desiredPresentTime) / 1e6),
                     (float)(((int64_t)past[i].earliestPresentTime - (int64_t)past[i].desiredPresentTime) / 1e6),
-                    (float)(past[i].presentMargin / 1e6), false};
+                    (float)((int64_t)past[i].presentMargin / 1e6), false}; // read signed: a driver sent a wrapped value (RG477M: 18446744027136 ms)
             }
             if (missed) ++lateN_;
             if (const int64_t c = presentCallNs_[past[i].presentID % kTimingRing]) {
