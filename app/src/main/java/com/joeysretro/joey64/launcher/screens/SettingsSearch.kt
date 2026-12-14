@@ -138,6 +138,8 @@ object SettingsSearch {
             r(SettingsTab.Saves, R.string.saves_section_quit, R.string.saves_row_auto_state, onOff),
             r(SettingsTab.Saves, R.string.saves_section_quit, R.string.saves_row_continue, com.joeysretro.joey64.saves.ContinueOnPlay.entries.map { t(it.label) }),
             r(SettingsTab.Saves, R.string.saves_section_quit, R.string.saves_row_keep),
+            r(SettingsTab.Saves, R.string.saves_section_states, R.string.saves_row_increment, onOff),
+            r(SettingsTab.Saves, R.string.saves_section_states, R.string.saves_row_increment_keep),
             r(SettingsTab.Saves, R.string.saves_section_backups, R.string.saves_row_back_up_saves, com.joeysretro.joey64.saves.BackupWhen.entries.map { t(it.label) }),
             r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_back_up_joey64),
             r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_restore),

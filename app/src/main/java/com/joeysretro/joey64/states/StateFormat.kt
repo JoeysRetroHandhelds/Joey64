@@ -254,7 +254,11 @@ object StateSlots {
      * Auto 2 is slot [AUTO_OLDER], up to Auto 10, as `.state.auto2` ... `.state.auto10` (RetroArch has
      * no such files). Each quit moves Auto to Auto 2, Auto 2 to Auto 3, and so on.
      */
-    const val AUTO_OLDER = 11
+    // Far above the slots (was 11): Increment save state automatically counts the slots up past 10 (2026-12-14). Not
+    // negative: GameStates' NONE / STAGED are.
+    const val AUTO_OLDER = 1_000_000
+    /** The highest slot Increment save state automatically makes. */
+    const val SLOT_MAX = AUTO_OLDER - 1
     const val AUTO_MAX = 10
 
     /** Auto n (1 = [AUTO]). */
@@ -269,9 +273,18 @@ object StateSlots {
     fun fileName(saveName: String, slot: Int): String = when (slot) {
         AUTO -> "$saveName.state.auto"
         1 -> "$saveName.state"
-        in 2..COUNT -> "$saveName.state${slot - 1}"
         in AUTO_OLDER until AUTO_OLDER + AUTO_MAX - 1 -> "$saveName.state.auto${autoNumber(slot)}"
+        in 2..SLOT_MAX -> "$saveName.state${slot - 1}"
         else -> throw IllegalArgumentException("no slot $slot")
+    }
+
+    /** The slot a file in the states folder is ([saveName]'s `.state` = 1, `.stateN` = N + 1), or null (another game's, an auto save state, a picture). */
+    fun slotOf(saveName: String, fileName: String): Int? {
+        if (!fileName.startsWith("$saveName.state")) return null
+        val rest = fileName.substring(saveName.length + 6)
+        if (rest.isEmpty()) return 1
+        if (rest.length > 6 || !rest.all { it in '0'..'9' } || (rest.length > 1 && rest[0] == '0')) return null
+        return (rest.toInt() + 1).takeIf { it <= SLOT_MAX }
     }
 
     /** The pause menu's name for [slot]. */

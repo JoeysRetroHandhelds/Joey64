@@ -55,7 +55,9 @@ class SaveManager(private val context: Context, val saveName: String) {
             State(RECOVERY, it.savedAt, it.size, null)
         }
         val autos = files.filter { StateSlots.isAuto(it.slot) }.sortedBy { StateSlots.autoNumber(it.slot) }
-        return autos + listOfNotNull(rec) + files.filter { !StateSlots.isAuto(it.slot) }.sortedBy { it.slot }
+        // With Increment save state automatically on, newest first (approved slotinc mockup 2026-12-14).
+        val numbered = files.filter { !StateSlots.isAuto(it.slot) }.sortedBy { it.slot }
+        return autos + listOfNotNull(rec) + if (com.joeysretro.joey64.saves.SavesStore(context).read().increment) numbered.reversed() else numbered
     }
 
     /** Every backup of this game's saves, newest first. */

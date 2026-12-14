@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -176,6 +178,12 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             if (o.continueOnPlay == ContinueOnPlay.Always)
                 row("cfrom", stringResource(R.string.saves_row_continue_from), more(words.get(o.continueFrom.label))) { if (!panel.enter()) popup = "cfrom" }
             row("keep", stringResource(R.string.saves_row_keep), more("${o.quitSaves}")) { if (!panel.enter()) popup = "keep" }
+            // Approved slotinc mockup 2026-12-14: A turns it on and off; Save states to keep greyed while it's off.
+            SectionLabel(stringResource(R.string.saves_section_states))
+            row("inc", stringResource(R.string.saves_row_increment), if (o.increment) stringResource(R.string.common_on) else stringResource(R.string.common_off)) { set(o.copy(increment = !o.increment)) }
+            JoeyRow(stringResource(R.string.saves_row_increment_keep), Modifier.initialFocus(focused == "inckeep").padding(start = 16.dp),
+                value = incKeepLabel(words, o.incrementKeep) + if (o.increment) "  ›" else "", enabled = o.increment, sideways = true,
+                onFocused = { if (it) focused = "inckeep" }) { if (!busy && o.increment) popup = "inckeep" }
             SectionLabel(stringResource(R.string.saves_section_backups))
             row("bk", stringResource(R.string.saves_row_back_up_saves), more(words.get(o.backups.label))) { popup = "bk" }
             SectionLabel(stringResource(R.string.saves_section_data))
@@ -195,6 +203,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             sub = stringResource(R.string.saves_continue_popup_note)) { set(o.copy(continueOnPlay = ContinueOnPlay.entries[it])); popup = null }
         "cfrom" -> ChoiceList(stringResource(R.string.saves_row_continue_from), ContinueFrom.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.continueFrom) }, close) {
             set(o.copy(continueFrom = ContinueFrom.entries[it])); popup = null }
+        "inckeep" -> IncrementKeepPopup(o.incrementKeep, close) { set(o.copy(incrementKeep = it)) }
         "keep" -> ChoiceList(stringResource(R.string.saves_row_keep), SavesOptions.QUIT_SAVES.map { Triple("$it", if (it == 1) words.get(R.string.saves_keep_one_detail) else null, it == o.quitSaves) }, close,
             sub = stringResource(R.string.saves_keep_popup_note)) { set(o.copy(quitSaves = SavesOptions.QUIT_SAVES[it])); popup = null }
         // Copies to keep's B or pick comes back to its row ("bkback", A8 2026-11-12; it landed on On start).
@@ -264,6 +273,12 @@ private fun describe(words: Words, row: String, o: SavesOptions): Pair<String, S
     "cont" -> words.get(R.string.saves_row_continue) to words.get(R.string.saves_continue_help)
     "cfrom" -> words.get(R.string.saves_row_continue_from) to words.get(R.string.saves_continue_from_help)
     "keep" -> words.get(R.string.saves_row_keep) to words.get(R.string.saves_keep_help)
+    "inc" -> words.get(R.string.saves_row_increment) to words.get(if (o.increment) R.string.saves_increment_on_help else R.string.saves_increment_off_help)
+    "inckeep" -> words.get(R.string.saves_row_increment_keep) to when {
+        !o.increment -> words.get(R.string.saves_increment_keep_help) + "\n\n" + words.get(R.string.saves_increment_keep_off)
+        o.incrementKeep == 0 -> words.get(R.string.saves_increment_keep_help)
+        else -> words.get(R.string.saves_increment_keep_n_help, o.incrementKeep)
+    }
     "bk" -> words.get(R.string.saves_row_back_up_saves) to words.get(R.string.saves_back_up_saves_help, o.backupsKeep)
     "backup" -> words.get(R.string.saves_row_back_up_joey64) to words.get(R.string.saves_back_up_joey64_help)
     "restore" -> words.get(R.string.saves_row_restore) to words.get(R.string.saves_restore_help)
@@ -334,6 +349,39 @@ private fun FolderPopup(own: Boolean, onDismiss: () -> Unit, onPick: (Boolean) -
                 trailing = if (own) { _ -> PickerTick() } else null) { onPick(false) }
             JoeyRow(stringResource(R.string.saves_pick_a_folder), Modifier.initialFocus(!own), value = stringResource(R.string.saves_value_opens), detail = stringResource(R.string.saves_pick_a_folder_detail),
                 trailing = if (!own) { _ -> PickerTick() } else null) { onPick(true) }
+        }
+    }
+}
+
+private fun incKeepLabel(words: Words, n: Int) = if (n == 0) words.get(R.string.saves_increment_unlimited) else "$n"
+
+/**
+ * Save states to keep's picker (approved slotinc mockup 2026-12-14, screen 3): 0-999, ◀ ▶ by 1, L1 / R1 by 10 (held keeps
+ * going: key repeats), A done. Each step is saved as it changes.
+ */
+@Composable
+private fun IncrementKeepPopup(start: Int, onDone: () -> Unit, onSet: (Int) -> Unit) {
+    val words = rememberWords()
+    var n by remember { mutableStateOf(start) }
+    fun step(by: Int) { n = (n + by).coerceIn(0, SavesOptions.INCREMENT_KEEP_MAX); onSet(n) }
+    JoeyDialog(onDismiss = onDone, hints = listOf(Hint("◀▶", stringResource(R.string.hint_change)), Hint("L1 R1", stringResource(R.string.hint_by_ten)),
+        Hint("A", stringResource(R.string.hint_done)), Hint("B", stringResource(R.string.hint_back))), width = 470.dp) {
+        Column {
+            PopupTitle(stringResource(R.string.saves_row_increment_keep), stringResource(R.string.saves_increment_keep_sub))
+            JoeyRow(stringResource(R.string.saves_row_increment_keep), Modifier.initialFocus().onPreviewKeyEvent { e ->
+                val k = e.nativeKeyEvent
+                val by = when (k.keyCode) {
+                    android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1; android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+                    android.view.KeyEvent.KEYCODE_BUTTON_L1 -> -10; android.view.KeyEvent.KEYCODE_BUTTON_R1 -> 10
+                    else -> 0
+                }
+                if (by == 0) return@onPreviewKeyEvent false
+                if (k.action == android.view.KeyEvent.ACTION_DOWN) step(by)
+                true
+            }, value = "◀ " + incKeepLabel(words, n) + " ▶", sideways = true) { onDone() }
+            androidx.compose.material3.Text(if (n == 0) words.get(R.string.saves_increment_keep_note_all) else words.get(R.string.saves_increment_keep_note_n, n),
+                Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
+                style = com.joeysretro.joey64.launcher.theme.JoeyTheme.type.label, color = com.joeysretro.joey64.launcher.theme.JoeyTheme.colors.textDim)
         }
     }
 }

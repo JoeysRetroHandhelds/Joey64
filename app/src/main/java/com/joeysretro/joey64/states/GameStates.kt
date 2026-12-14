@@ -240,7 +240,11 @@ class GameStates(
             fun from(slot: Int) = shownFrom(slot, st)
             fun there(slot: Int) = from(slot).let { f -> f <= STAGED || (f != NONE && StateSlots.fileName(saveName, f) in entries) }
             val older = (2..StateSlots.AUTO_MAX).map { StateSlots.auto(it) }.filter { there(it) }
-            (listOf(StateSlots.AUTO) + (1..StateSlots.COUNT) + older).map { slot ->
+            // Slots past 10 (Increment save state automatically, 2026-12-14). Only the newest [HIGH_PICTURES] of them get
+            // their pictures read: up to 999 slots' pictures don't fit in memory.
+            val high = entries.keys.mapNotNull { StateSlots.slotOf(saveName, it) }.filter { it > StateSlots.COUNT }.sorted()
+            val noPicture = high.dropLast(HIGH_PICTURES).toSet()
+            (listOf(StateSlots.AUTO) + (1..StateSlots.COUNT) + high + older).map { slot ->
                 val f = from(slot)
                 when {
                     f <= STAGED -> st[STAGED - f].second.let { SlotFile(slot, it.savedAt, it.picture()) }
@@ -248,7 +252,7 @@ class GameStates(
                     else -> {
                         val state = entries[StateSlots.fileName(saveName, f)]
                         val thumb = StateSlots.thumbnailName(saveName, f)
-                        val picture = if (state != null && thumb in entries) {
+                        val picture = if (state != null && thumb in entries && slot !in noPicture) {
                             try { space.openRead(path(thumb))?.use { it.readBytes() } } catch (e: IOException) { null }
                             catch (e: OutOfMemoryError) { JLog.w(TAG, "slot $slot picture: no memory for it, shown without"); null }
                         } else null
@@ -412,6 +416,31 @@ class GameStates(
                 }
             }
         }
+    }
+
+    /** The numbered slots there are in the folder (staged quit saves are auto slots, so none of them). */
+    fun usedSlots(): List<Int> {
+        settled()
+        return synchronized(viewLock(saveName)) {
+            space.list(listOf(DataKind.States.dir)).mapNotNull { StateSlots.slotOf(saveName, it.name) }.sorted()
+        }
+    }
+
+    /**
+     * Increment save state automatically (approved slotinc mockup 2026-12-14): the slot after the newest numbered one
+     * (Slot 1 when there's none), counting up past 10 as RetroArch's do.
+     */
+    fun incrementSlot(): Int = ((usedSlots().lastOrNull() ?: 0) + 1).coerceAtMost(StateSlots.SLOT_MAX)
+
+    /** Save states to keep: deletes the oldest numbered slots past [keep] (0 keeps every one), never [justSaved]. */
+    fun trimSlots(keep: Int, justSaved: Int): List<Int> {
+        if (keep <= 0) return emptyList()
+        val used = usedSlots()
+        if (used.size <= keep) return emptyList()
+        val gone = used.filter { it != justSaved }.take(used.size - keep)
+        synchronized(gameLock(saveName)) { synchronized(viewLock(saveName)) { for (s in gone) removeSlot(s) } }
+        JLog.i(TAG, "save states to keep $keep: deleted ${gone.joinToString { StateSlots.logName(it) }}")
+        return gone
     }
 
     private fun removeSlot(slot: Int) {
@@ -718,6 +747,8 @@ class GameStates(
         internal const val STAGED = -2
         /** [folderSlotWhileStaged]: nothing (an older one past what's kept, going when it goes in). */
         internal const val NONE = -1
+        /** Slots past 10 whose pictures [slotFiles] reads (the newest). */
+        private const val HIGH_PICTURES = 30
 
         /**
          * The folder's slot that [slot] shows while [count] quit saves wait staged, the newest with [keep] kept: Auto n

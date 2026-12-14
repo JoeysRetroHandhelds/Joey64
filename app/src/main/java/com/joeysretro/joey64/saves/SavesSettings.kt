@@ -49,6 +49,13 @@ data class SavesOptions(
     val recoveryMinutes: Int = 2,
     /** Which state Always goes on from ([ContinueFrom]); Auto by default (2026-12-08; last, so positional calls keep their meaning). */
     val continueFrom: ContinueFrom = ContinueFrom.Auto,
+    /**
+     * Increment save state automatically (approved slotinc mockup 2026-12-14): each save state goes to a new slot after the
+     * newest, counting up past 10 as RetroArch's do. Off by default.
+     */
+    val increment: Boolean = false,
+    /** Save states to keep with [increment]: 0-999, 0 keeps every one; past it the oldest slot is deleted. */
+    val incrementKeep: Int = 0,
 ) {
     /**
      * Play's "Always do this" (Pick where to start's Y): Start fresh sets Never, Auto save state sets Always from the auto save
@@ -62,12 +69,14 @@ data class SavesOptions(
         put("version", 1)
         put("saveOnQuit", saveOnQuit); put("continueOnPlay", continueOnPlay.name); put("continueFrom", continueFrom.name); put("quitSaves", quitSaves)
         put("backups", backups.name); put("backupsKeep", backupsKeep); put("recoveryMinutes", recoveryMinutes)
+        put("increment", increment); put("incrementKeep", incrementKeep)
     }
 
     companion object {
         val QUIT_SAVES = listOf(1, 3, 5, 10)
         val BACKUPS_KEEP = listOf(3, 5, 10, 20)
         val RECOVERY_MINUTES = listOf(0, 1, 2, 5)
+        const val INCREMENT_KEEP_MAX = 999
 
         fun fromJson(o: JSONObject): SavesOptions {
             val d = SavesOptions()
@@ -81,6 +90,8 @@ data class SavesOptions(
                 backups = pick(BackupWhen.entries, "backups", d.backups),
                 backupsKeep = num("backupsKeep", BACKUPS_KEEP, d.backupsKeep),
                 recoveryMinutes = num("recoveryMinutes", RECOVERY_MINUTES, d.recoveryMinutes),
+                increment = o.optBoolean("increment", d.increment),
+                incrementKeep = o.optInt("incrementKeep", d.incrementKeep).coerceIn(0, INCREMENT_KEEP_MAX),
             )
         }
     }

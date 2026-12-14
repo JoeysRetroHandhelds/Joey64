@@ -351,6 +351,22 @@
     <string name="saves_row_import_fz">Import from M64Plus FZ</string>
     <string name="saves_row_data_folder">Data folder</string>
     <string name="saves_row_recovery">Recovery state</string>
+    <!-- Approved slotinc mockup 2026-12-14. -->
+    <string name="saves_section_states">Save states</string>
+    <string name="saves_row_increment">Increment save state automatically</string>
+    <string name="saves_row_increment_keep">Save states to keep</string>
+    <string name="saves_increment_off_help">Off: the save state hotkey writes over the slot in use. On: each save goes to a new slot, so earlier ones are kept.</string>
+    <string name="saves_increment_on_help">On: each save state goes to a new slot after the newest one, counting up past 10. Off: the save state hotkey writes over the slot in use.</string>
+    <string name="saves_increment_keep_help">How many saved slots to keep. Past that, the oldest is deleted when a new one is made. 0 keeps every one.</string>
+    <string name="saves_increment_keep_off">Turn on Increment save state automatically to use it.</string>
+    <!-- %1$d the number kept. -->
+    <string name="saves_increment_keep_n_help">%1$d. The oldest save state is deleted when a new one is made past %1$d.</string>
+    <string name="saves_increment_unlimited">0 · unlimited</string>
+    <string name="saves_increment_keep_sub">With Increment save state automatically on.</string>
+    <string name="saves_increment_keep_note_all">0 keeps every one.</string>
+    <!-- %1$d the number kept. -->
+    <string name="saves_increment_keep_note_n">0 keeps every one. Past %1$d, the oldest save state is deleted when a new one is made.</string>
+    <string name="hint_by_ten">By 10</string>
 
     <!-- Settings › Library: section and row names (Settings search reads the same ones). -->
     <string name="library_tab_section_show">Show</string>

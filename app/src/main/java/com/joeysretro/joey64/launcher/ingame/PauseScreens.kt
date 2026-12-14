@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -511,7 +512,9 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
                 )
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp)) {
+        // Slots past 10 (Increment save state automatically, 2026-12-14) can be many: the grid scrolls, focus brings its row in.
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())
+            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp)) {
             // Older quit saves (Settings › Saves) make it longer than three rows of four: five to a row then.
             // The cells share the row's width (fixed 100 dp cells overflowed the popup: the last column came out narrower,
             // and "Auto save state 2" wrapped into its edge, Odin 2 Portal 2026-11-13).

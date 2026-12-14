@@ -3146,10 +3146,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val slotPrefs by lazy { getSharedPreferences("states", Context.MODE_PRIVATE) }
 
     /** The slot Save state saves to: the last one saved to or loaded, per game; Slot 1 at first. */
-    private fun currentSlot(): Int = states?.let { slotPrefs.getInt("slot/" + it.saveName, 1) }?.coerceIn(1, StateSlots.COUNT) ?: 1
+    private fun currentSlot(): Int = states?.let { slotPrefs.getInt("slot/" + it.saveName, 1) }?.coerceIn(1, StateSlots.SLOT_MAX) ?: 1
     private fun setCurrentSlot(slot: Int) {
         val st = states ?: return
-        if (slot !in 1..StateSlots.COUNT) return
+        if (slot !in 1..StateSlots.SLOT_MAX) return
         slotPrefs.edit().putInt("slot/" + st.saveName, slot).apply()
         overlay?.saveSlotName = slotName(slot)
     }
@@ -3290,7 +3290,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** The picker's cells: each slot's date and its picture, shrunk for a 100 x 75 dp cell. */
     private fun slotViews(st: GameStates): List<com.joeysretro.joey64.launcher.ingame.SlotView> =
-        st.slotFiles().map { f ->
+        st.slotFiles().let { all ->
+            // Increment save state automatically (approved slotinc mockup 2026-12-14): the numbered slots newest first.
+            if (!savesOpts.increment) all
+            else all.filter { it.slot == StateSlots.AUTO } + all.filter { !StateSlots.isAuto(it.slot) }.sortedByDescending { it.slot } +
+                all.filter { it.slot != StateSlots.AUTO && StateSlots.isAuto(it.slot) }
+        }.map { f ->
             val bmp = f.picture?.let {
                 com.joeysretro.joey64.states.GameStates.decodePicture(it, 2)
             }
@@ -3322,7 +3327,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun restartNow() = restartForSettings()
         override fun restartFresh() = restartForSettings(fresh = true)
         override fun restartLater() = closeMenu()
-        override fun openSave() = openPicker(save = true)
+        // With Increment save state automatically on, Save state makes a new slot, as the hotkey does (no picker).
+        override fun openSave() {
+            val st = states
+            if (savesOpts.increment && st != null) {
+                overlay?.screen = null
+                var closed = false
+                saveIncrement(st) { closed = true; runOnUiThread { closeMenu() } }
+                stateHandler.post { runOnUiThread { if (!closed) closeMenu() } }
+            } else openPicker(save = true)
+        }
         override fun openLoad() = openPicker(save = false)
         override fun openCheats() {
             val st = states ?: return
@@ -3714,8 +3728,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun hotkeySave() {
         val st = states ?: return
         letGoHeld()
+        if (savesOpts.increment) { saveIncrement(st) { }; return }
         val slot = currentSlot()
         stateHandler.post { val ok = st.save(slot); if (ok) savedThisPlay = true; runOnUiThread { popSaved(slot, ok) } }
+    }
+
+    /**
+     * Increment save state automatically (approved slotinc mockup 2026-12-14): the save goes to the slot after the newest,
+     * which becomes the slot in use; past Save states to keep the oldest slots are deleted. The pop-up is the usual two
+     * lines. [taken]: the moment is taken (the pause menu closes then).
+     */
+    private fun saveIncrement(st: GameStates, taken: () -> Unit) {
+        stateHandler.post {
+            val slot = st.incrementSlot()
+            val ok = st.save(slot, taken)
+            if (ok) { savedThisPlay = true; st.trimSlots(savesOpts.incrementKeep, slot) }
+            runOnUiThread { if (ok) setCurrentSlot(slot); popSaved(slot, ok) }
+        }
     }
 
     private fun hotkeyLoad() {
@@ -3813,11 +3842,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun stepSlot(by: Int) {
         val st = states ?: return
-        val slot = (currentSlot() - 1 + by).mod(StateSlots.COUNT) + 1
-        setCurrentSlot(slot)
+        val from = currentSlot()
         stateHandler.post {
+            // Slots 1-10, and on to the newest past 10 when Increment save state automatically made some (2026-12-14).
+            val top = maxOf(StateSlots.COUNT, st.usedSlots().lastOrNull() ?: 0, from)
+            val slot = (from - 1 + by).mod(top) + 1
             val savedAt = st.savedAt(slot)
             runOnUiThread {
+                setCurrentSlot(slot)
                 pop("state", InGamePopup.Kind.Slot, getString(R.string.ingame_save_state_label), slotName(slot),
                     savedAt?.let { getString(R.string.ingame_saved_at, slotDate(it)) } ?: getString(R.string.ingame_slot_empty))
             }
