@@ -245,7 +245,7 @@ void AudioOut::setPanelRefreshNs(uint64_t ns) {
     LOGI("audio: smoothed audio wait %s (panel refresh %.2f ms)", on ? "on" : "off", ns / 1e6);
 }
 
-void AudioOut::waitForRoom() {
+void AudioOut::keepAlive() {
     if (stallWatch_ && !watchGaveUp_ && stream_ && !paused_ && !lost_) {
         const int64_t now = nowNs(), cb = cbNs_.load(std::memory_order_relaxed);
         const bool started = cb >= startedNs_;   // a callback since the start or resume
@@ -264,6 +264,10 @@ void AudioOut::waitForRoom() {
         }
     }
     reopenIfLost();
+}
+
+void AudioOut::waitForRoom() {
+    keepAlive();
     if (!stream_) return;
     if (resumeDrop_.load(std::memory_order_acquire)) {
         // Resumed, and the callback hasn't run yet: no wait (see resumeDrop_). Half a second without a callback

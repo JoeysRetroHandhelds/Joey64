@@ -2390,6 +2390,7 @@ void runLoop() {
             g_audio.setPanelRefreshNs(g_vulkan ? g_vk.refreshNs() : 0);
             g_audio.setDisplayPaces(g_vulkan && g_vk.timedPacing());
             if (!slow) { hitch::Span span(hitch::PACE); g_audio.waitForRoom(); }
+            else g_audio.keepAlive(); // settings audit 2026-12-10 (A1): a lost stream reopens in slow motion too
             if (g_audioStatusCb) g_audioStatusCb(!slow, g_audio.occupancyPct(), !slow && g_audio.ranDrySinceLastAsked());
             double aw = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             g_statAudioWaitMs += aw;
@@ -2409,6 +2410,8 @@ void runLoop() {
                 LOGI("resume: first frame waited %.1f ms for audio, %.1f ms for the speed cap, %.1f ms of sound queued",
                      aw, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - now).count(), g_audio.fillMs());
             }
+        } else if (!g_bench && !g_paused) {
+            g_audio.keepAlive(); // fast-forward, rewind: no wait, but a lost stream still reopens (settings audit 2026-12-10, A1)
         }
         // Dev (2026-12-06, queue 60 Hz lag ideas (b) / (4), DuckStation's pre-frame sleep): N64_FRAME_DELAY=<ms> sleeps
         // that long after the frame's pacing and before it runs, so the game reads its input later and the picture still
