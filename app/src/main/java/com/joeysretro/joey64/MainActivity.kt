@@ -1639,8 +1639,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val roomCheatsOld by lazy { devString("env")?.contains("N64_ROOM_CHEATS=1") == true }
     /** `--es env N64_PAK_FRESH=0`: the Expansion Pak as before the 2026-12-10 audit (E1): no 8 MB marker, Restart now loads the state. */
     private val oldPakRestart by lazy { devString("env")?.contains("N64_PAK_FRESH=0") == true }
-    /** This play runs overclocked (2x or 4x, Casual): the core takes its speed only at start, so Hardcore turned on
-     *  mid-game restarts the game screen instead of resetting the core ([restartInHardcore]). */
+    /** This play runs overclocked (2x or 4x, Casual) or with a VI refresh of its own: the core takes both only at start, so
+     *  Hardcore turned on mid-game restarts the game screen instead of resetting the core ([restartInHardcore]). */
     @Volatile private var overclockedPlay = false
     /** A Hardcore start set Overclock's 2x or 4x aside: the play runs at Normal (the stats overlay leaves it out). */
     @Volatile private var overclockSetAside = false
@@ -1846,7 +1846,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         sessionMark(); menuOpen = false
         NativeBridge.pause(true)
         stateHandler.removeCallbacks(recoveryTick)
-        JLog.i(TAG, "Hardcore turned on mid-game in an overclocked play: the game starts again at Normal speed")
+        JLog.i(TAG, "Hardcore turned on mid-game in an overclocked or own-VI-refresh play: the game starts again at Normal speed, Auto VI refresh")
         val next = gameStart(this).apply {
             carriedExtras()?.let { putExtras(it) }
             removeExtra("rom")
@@ -2729,7 +2729,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // 2026-11-17): its own pop-up, after the cheats one.
         val hc = com.joeysretro.joey64.achievements.RaHardcore.on()
         val ocDrops = com.joeysretro.joey64.emulation.EmuApply.hardcoreDrops(emuAtStart)
-        overclockedPlay = ocDrops && !hc
+        // A VI refresh set for this play is start-only in the core too (read only at start, kept by a reset), and Hardcore
+        // plays use Auto: Hardcore turned on mid-game restarts fresh for it as for 2x / 4x (settings audit 2026-12-10, H1).
+        val viSet = emuAtStart[com.joeysretro.joey64.emulation.EmuKey.ViRefresh].toIntOrNull() != null && !roomPlay
+        overclockedPlay = (ocDrops || viSet) && !hc
         overclockSetAside = ocDrops && hc
         if (overclockSetAside) {
             JLog.i(TAG, "Hardcore: Overclock ${emuAtStart[com.joeysretro.joey64.emulation.EmuKey.Overclock]} not used, Normal speed for this play")
