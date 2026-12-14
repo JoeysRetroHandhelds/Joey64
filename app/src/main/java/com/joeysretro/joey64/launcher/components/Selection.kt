@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.components
 
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,7 +52,11 @@ fun Modifier.coverSelection(focused: Boolean, corner: androidx.compose.ui.unit.D
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
     val scale by animateFloatAsState(if (focused) 1.03f else 1f, label = "coverScale")
+    // Drawn above its neighbours: the outline reaches past the item (gap + outline + the 3% grow, ~15 px on a wide
+    // chip), further than the 8 dp a row leaves between items, so the next item painted over its edge (2026-12-14:
+    // the RetroAchievements order chip's right side, cut by the Show chip).
     return this
+        .zIndex(if (focused) 1f else 0f)
         .scale(scale)
         .drawBehind {
             if (!focused) return@drawBehind
