@@ -1071,7 +1071,13 @@ void VkContext::paceFrame() {
     lastTargetNs_ = target;
     picTargetNs_ = target;
     behind_ = catchUp && earliest > target; // starts with less than its budget: a miss here isn't a lead problem
-    desiredNs_ = target - refreshNs_ / 2; // half a refresh early: the compositor rounds up to the slot
+    // N64_PACE_DESIRED_US (dev, 2026-12-14, the RG477M's 1-then-3 refreshes: our image ready early, still shown a refresh
+    // past its slot): how far before the target the desired present time is set, in microseconds (default half a
+    // refresh); "a" sends no desired time (auto timestamps) while the sleep still times the queue.
+    static DevEnv eDesired("N64_PACE_DESIRED_US");
+    if (eDesired.is('a')) desiredNs_ = 0;
+    else if (eDesired.get() && *eDesired.get()) desiredNs_ = target - std::min<uint64_t>(target, (uint64_t)std::max(0, atoi(eDesired.get())) * 1000ull);
+    else desiredNs_ = target - refreshNs_ / 2; // half a refresh early: the compositor rounds up to the slot
     struct timespec ts{(time_t)((target - budget) / 1000000000ull), (long)((target - budget) % 1000000000ull)};
     if ((int64_t)(target - budget) > now) {
         noSleepRun_ = 0; hitch::Span span(hitch::PACE); clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, nullptr);
