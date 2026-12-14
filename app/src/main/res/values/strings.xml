@@ -1792,7 +1792,9 @@
     <!-- The new controller card. %1$s the controller's name. -->
     <string name="connecting_card_title_seen">%1$s connected</string>
     <string name="connecting_card_title_new">New controller: %1$s</string>
-    <string name="connecting_card_not_now_seen">Leave it unused this time.</string>
+    <!-- In a game: the controller plays no part until it connects again. In the library: nothing changes now. -->
+    <string name="connecting_card_not_now_seen">Leave it unused until it connects again.</string>
+    <string name="connecting_card_not_now_seen_library">Keep it as it is · asks again when it next connects</string>
     <string name="connecting_card_not_now_new">Leave it unused · set it in Controls</string>
     <!-- Who has a player now. -->
     <string name="connecting_card_built_in">Built-in controls</string>

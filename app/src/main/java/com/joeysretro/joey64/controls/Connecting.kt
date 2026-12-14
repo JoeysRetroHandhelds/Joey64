@@ -48,7 +48,11 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
     /** The card's title, in English for the log. */
     val logTitle = if (seen) "${pad.name} connected" else "New controller: ${pad.name}"
     fun title(words: Words) = if (seen) words.get(R.string.connecting_card_title_seen, pad.name) else words.get(R.string.connecting_card_title_new, pad.name)
-    fun notNowDetail(words: Words) = words.get(if (seen) R.string.connecting_card_not_now_seen else R.string.connecting_card_not_now_new)
+    /** [inGame]: a seen controller's Not now leaves it unused for the play there; in the library it changes nothing (W1, 2026-12-14). */
+    fun notNowDetail(words: Words, inGame: Boolean = true) = words.get(when {
+        !seen -> R.string.connecting_card_not_now_new
+        inGame -> R.string.connecting_card_not_now_seen
+        else -> R.string.connecting_card_not_now_seen_library })
 
     /** The player that has this controller now, or -1. */
     val current = set.players.indexOfFirst { same(it.device, pad) }

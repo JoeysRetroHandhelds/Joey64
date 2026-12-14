@@ -1433,7 +1433,8 @@
     <string name="connecting_reset_text">「手把連接時」與「內建按鍵」將還原為「每次詢問」和「移至下一個閒置玩家」。現有玩家的手把分配保持不變。</string>
     <string name="connecting_card_title_seen">%1$s 已連接</string>
     <string name="connecting_card_title_new">新手把：%1$s</string>
-    <string name="connecting_card_not_now_seen">本次暫不使用。</string>
+    <string name="connecting_card_not_now_seen">在重新連接前暫不使用。</string>
+    <string name="connecting_card_not_now_seen_library">保持現狀 · 下次連接時再詢問</string>
     <string name="connecting_card_not_now_new">暫不使用 · 可在「控制」中設定</string>
     <string name="connecting_card_built_in">內建按鍵</string>
     <string name="connecting_card_free">閒置</string>

@@ -61,7 +61,8 @@ class NewPadCardTest {
         assertEquals(2, c.current)
         assertEquals(2, c.focus)
         assertEquals("Last time", c.rows(TestWords)[0].detail)
-        assertEquals("Leave it unused this time.", c.notNowDetail(TestWords))
+        assertEquals("Leave it unused until it connects again.", c.notNowDetail(TestWords))
+        assertEquals("Keep it as it is · asks again when it next connects", c.notNowDetail(TestWords, inGame = false))
         assertEquals(set, c.pick(2, fresh()))
     }
 

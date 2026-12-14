@@ -1433,7 +1433,8 @@
     <string name="connecting_reset_text">“手柄连接时”和“内置按键”将恢复为“每次询问”和“移至下一空闲玩家”。现有玩家的手柄分配保持不变。</string>
     <string name="connecting_card_title_seen">%1$s 已连接</string>
     <string name="connecting_card_title_new">新手柄：%1$s</string>
-    <string name="connecting_card_not_now_seen">本次暂不使用。</string>
+    <string name="connecting_card_not_now_seen">在重新连接前暂不使用。</string>
+    <string name="connecting_card_not_now_seen_library">保持现状 · 下次连接时再询问</string>
     <string name="connecting_card_not_now_new">暂不使用 · 可在“控制”中设置</string>
     <string name="connecting_card_built_in">内置按键</string>
     <string name="connecting_card_free">空闲</string>
