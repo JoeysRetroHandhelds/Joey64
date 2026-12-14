@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: wbubo-1213
-commit: 5f5304b3ab212ba7fbd4dd25086479d3c6f19547 2026-12-13 12:01:59 -0600 parallel-rdp: held-back upscaled passes size the tile work list with their own state tile bou
+commit: 081ea0717cdc353da688b80751e686ffb7a9240c 2026-12-13 20:18:05 -0600 parallel-rdp: create the write-mask buffer for every upscaling factor
 uncommitted: none
-built: 2026-12-13 14:55
-md5: 60b5d5029e4e7d8d26d2cbf4b264bf89
+built: 2026-12-13 20:16
+md5: d5cc996a9d9cf8a8ec5d93e236b4571a
