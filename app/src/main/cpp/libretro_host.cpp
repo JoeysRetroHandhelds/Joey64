@@ -3559,7 +3559,11 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // parallel). GLideN64 keeps HLE.
     static const char* const kCxd4RspGames[] = {"NGX", "NWO", "NR3"};
     auto rsp = g_optionOverrides.find("mupen64plus-rsp-plugin");
-    if (idIn(kCxd4RspGames) && rsp != g_optionOverrides.end() && rsp->second == "parallel") {
+    // N64_RSP_KEEP_PARALLEL=1 (dev, 2026-12-14): leave parallel-RSP on for these games (it draws them right on Mali, 
+    // 2026-12-09), for A/B runs against cxd4.
+    const char* keepPar = getenv("N64_RSP_KEEP_PARALLEL");
+    if (idIn(kCxd4RspGames) && keepPar && keepPar[0] == '1') LOGI("RSP: parallel-RSP kept (N64_RSP_KEEP_PARALLEL=1)");
+    else if (idIn(kCxd4RspGames) && rsp != g_optionOverrides.end() && rsp->second == "parallel") {
         rsp->second = "cxd4";
         LOGI("RSP: cxd4 for this game (parallel-RSP draws nothing)");
     }
