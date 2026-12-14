@@ -44,7 +44,7 @@ import com.joeysretro.joey64.onscreen.OnScreen
 import com.joeysretro.joey64.onscreen.OnScreenStore
 import com.joeysretro.joey64.onscreen.StatsCorner
 import com.joeysretro.joey64.onscreen.StatsGraph
-import com.joeysretro.joey64.onscreen.StatsLayout
+import com.joeysretro.joey64.onscreen.StatsBackground
 import com.joeysretro.joey64.onscreen.StatsLine
 import com.joeysretro.joey64.onscreen.StatsMode
 import com.joeysretro.joey64.onscreen.StatsSize
@@ -75,7 +75,7 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
     fun setRa(change: (RaOptions) -> RaOptions) = RaSettings.update(context, change)
     fun reset(row: String) = when (row) {
         "stats" -> set(o.copy(stats = d.stats))
-        "layout" -> set(o.copy(layout = d.layout))
+        "bg" -> set(o.copy(background = d.background))
         "graph" -> set(o.copy(graph = d.graph))
         "pos" -> set(o.copy(corner = d.corner))
         "size" -> set(o.copy(size = d.size))
@@ -122,7 +122,6 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(label(it), detail(it), it == cur) }) { i -> set(all[i]) }
     val info = when (focused) {
         "stats" -> pick(StatsMode.entries, o.stats, { words.get(it.label) }, { words.get(it.detail) }) { set(o.copy(stats = it)) }
-        "layout" -> pick(StatsLayout.entries, o.layout, { words.get(it.label) }, { words.get(it.detail) }) { set(o.copy(layout = it)) }
         "pos" -> pick(StatsCorner.entries, o.corner, { words.get(it.label) }, { null }) { set(o.copy(corner = it)) }
         "what" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
             lines = if (custom) StatsLine.entries.map { words.get(it.label) to (if (it in o.custom) on else off) } else emptyList())
@@ -140,7 +139,6 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
             SectionLabel(stringResource(R.string.onscreen_section_stats))
             JoeyRow(stringResource(R.string.onscreen_row_stats), Modifier.initialFocus(), value = String.format(more, words.get(o.stats.label)), sideways = true,
                 onFocused = { if (it) focused = "stats" }) { if (!panel.enter()) popup = "stats" }
-            JoeyRow(stringResource(R.string.onscreen_row_layout), value = String.format(more, words.get(o.layout.label)), sideways = true, onFocused = { if (it) focused = "layout" }) { if (!panel.enter()) popup = "layout" }
             val graphs = StatsGraph.entries
             StepRow(stringResource(R.string.onscreen_row_graph), words.get(o.graph.label), graphs.indices.toList(), o.graph.ordinal, focused == "graph", first = false,
                 onFocused = { if (it) focused = "graph" }) { set(o.copy(graph = graphs[it])) }
@@ -148,6 +146,10 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
             val sizes = StatsSize.entries
             StepRow(stringResource(R.string.onscreen_row_size), words.get(o.size.label), sizes.indices.toList(), o.size.ordinal, focused == "size", first = false,
                 onFocused = { if (it) focused = "size" }) { set(o.copy(size = sizes[it])) }
+            // Approved statsbg mockup 2026-12-14.
+            val bgs = StatsBackground.entries
+            StepRow(stringResource(R.string.onscreen_row_background), words.get(o.background.label), bgs.indices.toList(), o.background.ordinal, focused == "bg", first = false,
+                onFocused = { if (it) focused = "bg" }) { set(o.copy(background = bgs[it])) }
             JoeyRow(stringResource(R.string.onscreen_row_lines), value = if (custom) stringResource(R.string.onscreen_lines_count, o.custom.size, StatsLine.entries.size) else stringResource(R.string.onscreen_custom_only),
                 enabled = custom, sideways = true, onFocused = { if (it) focused = "what" }) { popup = "what" }
             SectionLabel(stringResource(R.string.onscreen_section_popups))
@@ -172,9 +174,6 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
         "stats" -> ChoiceList(stringResource(R.string.onscreen_row_stats), StatsMode.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.stats) }, { popup = null }, sub = describe(words, "stats").second) {
             set(o.copy(stats = StatsMode.entries[it])); popup = null
         }
-        "layout" -> ChoiceList(stringResource(R.string.onscreen_row_layout), StatsLayout.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.layout) }, { popup = null }, sub = describe(words, "layout").second) {
-            set(o.copy(layout = StatsLayout.entries[it])); popup = null
-        }
         "pos" -> ChoiceList(stringResource(R.string.onscreen_row_position), StatsCorner.entries.map { Triple(words.get(it.label), null, it == o.corner) }, { popup = null }, sub = describe(words, "pos").second) {
             set(o.copy(corner = StatsCorner.entries[it])); popup = null
         }
@@ -186,7 +185,7 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
 
 private fun describe(words: Words, row: String): Pair<String, String> = when (row) {
     "stats" -> R.string.onscreen_row_stats to R.string.onscreen_stats_help
-    "layout" -> R.string.onscreen_row_layout to R.string.onscreen_layout_help
+    "bg" -> R.string.onscreen_row_background to R.string.onscreen_background_help
     "graph" -> R.string.onscreen_row_graph to R.string.onscreen_graph_help
     "pos" -> R.string.onscreen_row_position to R.string.onscreen_position_help
     "size" -> R.string.onscreen_row_size to R.string.onscreen_size_help

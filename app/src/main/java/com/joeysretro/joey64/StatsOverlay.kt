@@ -21,7 +21,7 @@ import android.view.WindowManager
 import com.joeysretro.joey64.onscreen.GameSetting
 import com.joeysretro.joey64.onscreen.OnScreen
 import com.joeysretro.joey64.onscreen.StatsGraph
-import com.joeysretro.joey64.onscreen.StatsLayout
+import com.joeysretro.joey64.onscreen.StatsBackground
 import com.joeysretro.joey64.onscreen.StatsLine
 import com.joeysretro.joey64.onscreen.StatsMode
 import com.joeysretro.joey64.onscreen.StatsRow
@@ -154,15 +154,13 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
             game = if (StatsLine.Game in lines) game() else emptyList())
         val words = com.joeysretro.joey64.launcher.text.ContextWords(activity)
         val sideRows = StatsText.sideRows(words, s, lines)
-        val side = when (settings.layout) {
-            StatsLayout.Side -> { view.sideScale = 1f; true }
-            StatsLayout.Corner -> false
-            // Auto: down the side whenever there is a black bar (2026-11-14: "down the side should just be
-            // default, how the hotkey worked"), the text made smaller to fit the bar and its gap to the edge (the
-            // window sits 4 dp in), down to Small's. The corner only when the picture fills the width.
-            StatsLayout.Auto -> sideBar().let { bar -> if (bar > 0) view.fitSide(sideRows, bar - 6 * dp); bar > 0 }
-        }
-        view.set(if (side) sideRows else StatsText.rows(words, s, lines), bars, count, target, side)
+        // Always one stat a line (approved statsbg mockup 2026-12-14: no Layout row). With a black bar the text is made
+        // smaller to fit it and its gap to the edge (the window sits 4 dp in), down to Small's; without one the rows sit
+        // over the picture at Position's corner. AMOLED black: no panel while they fit in the bar.
+        val bar = sideBar()
+        val inBar = bar > 0 && view.fitSide(sideRows, bar - 6 * dp)
+        view.black = settings.background == StatsBackground.Black && inBar
+        view.set(sideRows, bars, count, target, true)
     }
 
     // ---- readings ---------------------------------------------------------------------------
@@ -222,6 +220,9 @@ private class StatsView(context: Context) : View(context) {
     private var tight = false
     var alignRight = true
     var lineGraph = true
+    /** AMOLED black in the black bar: no panel behind the stats. */
+    var black = false
+        set(v) { if (v != field) { field = v; invalidate() } }
     var side = false
         private set
     private val density = resources.displayMetrics.density
@@ -337,7 +338,7 @@ private class StatsView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         if (rows.isEmpty()) return
         val r8 = 8 * density
-        canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r8, r8, panel)
+        if (!black) canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r8, r8, panel)
         if (side) drawSide(canvas) else drawCorner(canvas)
     }
 

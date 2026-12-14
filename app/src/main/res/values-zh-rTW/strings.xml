@@ -266,7 +266,6 @@
     <string name="onscreen_section_stats">效能資訊</string>
     <string name="onscreen_section_popups">彈出視窗</string>
     <string name="onscreen_row_stats">效能統計</string>
-    <string name="onscreen_row_layout">版面配置</string>
     <string name="onscreen_row_graph">圖表</string>
     <string name="onscreen_row_position">位置</string>
     <string name="onscreen_row_size">大小</string>
@@ -1003,7 +1002,6 @@
         <item quantity="other">%1$d 類</item>
     </plurals>
     <string name="onscreen_stats_help">可選擇關閉、簡潔（幀率、VPS 與速度）、完整（效能、本遊戲設定與裝置）或自訂（指定項目）。遊戲內可用效能資訊快捷鍵切換。</string>
-    <string name="onscreen_layout_help">將效能資訊排列在畫面一側或角落。</string>
     <string name="onscreen_graph_help">選擇用折線圖或長條圖顯示幀耗時。</string>
     <string name="onscreen_position_help">選擇效能資訊所在的角落。同一角落的彈出提示會移到另一側。</string>
     <string name="onscreen_size_help">設定效能資訊的文字大小。</string>
@@ -2381,12 +2379,6 @@
     <string name="onscreen_choice_size_small">小</string>
     <string name="onscreen_choice_size_medium">中</string>
     <string name="onscreen_choice_size_large">大</string>
-    <string name="onscreen_choice_layout_auto">自動</string>
-    <string name="onscreen_choice_layout_auto_detail">側邊有空間時顯示於側邊，否則顯示於角落</string>
-    <string name="onscreen_choice_layout_side">畫面側邊</string>
-    <string name="onscreen_choice_layout_side_detail">每行顯示一項</string>
-    <string name="onscreen_choice_layout_corner">畫面角落</string>
-    <string name="onscreen_choice_layout_corner_detail">每行顯示多項</string>
     <string name="onscreen_choice_graph_line">折線</string>
     <string name="onscreen_choice_graph_bars">柱狀</string>
     <string name="onscreen_choice_line_fps">FPS</string>

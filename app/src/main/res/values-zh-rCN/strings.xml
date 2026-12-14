@@ -266,7 +266,6 @@
     <string name="onscreen_section_stats">性能信息</string>
     <string name="onscreen_section_popups">弹窗</string>
     <string name="onscreen_row_stats">性能统计</string>
-    <string name="onscreen_row_layout">布局</string>
     <string name="onscreen_row_graph">图表</string>
     <string name="onscreen_row_position">位置</string>
     <string name="onscreen_row_size">大小</string>
@@ -1003,7 +1002,6 @@
         <item quantity="other">%1$d 类</item>
     </plurals>
     <string name="onscreen_stats_help">可选择关闭、简洁（帧率、VPS 和速度）、完整（性能、本游戏设置和设备）或自定义（指定项目）。游戏内可用性能信息快捷键切换。</string>
-    <string name="onscreen_layout_help">将性能信息排列在画面一侧或角落。</string>
     <string name="onscreen_graph_help">选择用折线图或柱状图显示帧耗时。</string>
     <string name="onscreen_position_help">选择性能信息所在的角落。同一角落的弹窗会移到另一侧。</string>
     <string name="onscreen_size_help">设置性能信息的文字大小。</string>
@@ -2381,12 +2379,6 @@
     <string name="onscreen_choice_size_small">小</string>
     <string name="onscreen_choice_size_medium">中</string>
     <string name="onscreen_choice_size_large">大</string>
-    <string name="onscreen_choice_layout_auto">自动</string>
-    <string name="onscreen_choice_layout_auto_detail">侧边有空间时显示在侧边，否则显示在角落</string>
-    <string name="onscreen_choice_layout_side">画面侧边</string>
-    <string name="onscreen_choice_layout_side_detail">每行显示一项</string>
-    <string name="onscreen_choice_layout_corner">画面角落</string>
-    <string name="onscreen_choice_layout_corner_detail">每行显示多项</string>
     <string name="onscreen_choice_graph_line">折线</string>
     <string name="onscreen_choice_graph_bars">柱状</string>
     <string name="onscreen_choice_line_fps">FPS</string>

@@ -117,7 +117,7 @@ object SettingsSearch {
             a(R.string.audio_section_advanced, R.string.audio_row_latency, AudioKey.Latency),
 
             r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_stats, com.joeysretro.joey64.onscreen.StatsMode.entries.map { t(it.label) }),
-            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_layout, com.joeysretro.joey64.onscreen.StatsLayout.entries.map { t(it.label) }),
+            r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_background, com.joeysretro.joey64.onscreen.StatsBackground.entries.map { t(it.label) }),
             r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_graph, com.joeysretro.joey64.onscreen.StatsGraph.entries.map { t(it.label) }),
             r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_position, com.joeysretro.joey64.onscreen.StatsCorner.entries.map { t(it.label) }),
             r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_size, com.joeysretro.joey64.onscreen.StatsSize.entries.map { t(it.label) }),

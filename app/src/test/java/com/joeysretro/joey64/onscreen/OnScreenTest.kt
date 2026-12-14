@@ -24,7 +24,7 @@ class OnScreenTest {
         assertEquals(StatsSize.Medium, o.size)
         assertEquals(9, o.custom.size)
         assertTrue(StatsLine.Game in o.custom)
-        assertEquals(StatsLayout.Auto, o.layout)
+        assertEquals(StatsBackground.Dimmed, o.background)
         assertEquals(StatsGraph.Line, o.graph)
         assertFalse(StatsLine.Ram in o.custom); assertFalse(StatsLine.Driver in o.custom)
         assertTrue(o.popStates && o.popScreenshots && o.popReset)
@@ -102,7 +102,7 @@ class OnScreenTest {
     @Test fun savedAndReadBack() {
         val store = OnScreenStore(tmp.root)
         assertEquals(OnScreen(), store.read())
-        val o = OnScreen(StatsMode.Custom, StatsCorner.BottomLeft, StatsSize.Large, StatsLayout.Side, StatsGraph.Bars,
+        val o = OnScreen(StatsMode.Custom, StatsCorner.BottomLeft, StatsSize.Large, StatsBackground.Black, StatsGraph.Bars,
             setOf(StatsLine.Fps, StatsLine.Ram), popStates = false, popScreenshots = false, popReset = false)
         store.save(o)
         assertEquals(o, OnScreenStore(tmp.root).read())
