@@ -3545,9 +3545,26 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     if (!disk) { const std::string fix = applyCartFix(buf, cartUndo); if (!fix.empty()) LOGI("%s", fix.c_str()); }
     auto idIn = [&](auto& list) { return std::any_of(std::begin(list), std::end(list), [&](const char* g) { return id.compare(0, 3, g) == 0; }); };
     g_ffKeepSync = idIn(kSyncRdpGames);
+    // Per-GPU additions (GpuRules' N64_SYNC_GAMES: 3-character game ids, comma-separated; Mali: NPD, faster on smart sync
+    // than async there). Not kept in fast-forward: these games play right async.
+    const bool gpuSync = [&]() {
+        const char* e = getenv("N64_SYNC_GAMES");
+        if (!e || id.size() < 3) return false;
+        const std::string list(e);
+        for (size_t p = 0; p < list.size();) {
+            size_t q = list.find(',', p);
+            if (q == std::string::npos) q = list.size();
+            if (q - p == 3 && list.compare(p, 3, id, 0, 3) == 0) return true;
+            p = q + 1;
+        }
+        return false;
+    }();
     auto syncOpt = g_optionOverrides.find("mupen64plus-parallel-rdp-synchronous");
     if (syncOpt != g_optionOverrides.end()) g_rdpSync = syncOpt->second == "True";
-    else g_rdpSync = idIn(kSyncRdpGames);
+    else {
+        g_rdpSync = idIn(kSyncRdpGames) || gpuSync;
+        if (gpuSync && !idIn(kSyncRdpGames)) LOGI("parallel-RDP synchronous for this game on this GPU (N64_SYNC_GAMES)");
+    }
     g_optionOverrides["mupen64plus-parallel-rdp-synchronous"] = g_rdpSync ? "True" : "False";
     g_optionsDirty = true;
     // Cruis'n USA's own page-level smart sync rule (kPageSmartGames, 2026-11-13) is gone: the core's precise mode no

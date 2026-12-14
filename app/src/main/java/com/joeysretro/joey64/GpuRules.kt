@@ -583,6 +583,14 @@ object GpuRules {
         // Flip (G52) New Tetris 47-49 -> 60 fps (564-608 -> 7-8 stutters a minute), Cruis'n 132-156 -> 12-16; PD, Snap,
         // Banjo, OoT flat. Not the Adreno 650 and up yet: the Duo (722) at 4x paced worse capped (New Tetris poll->display
         // 46 -> 96 ms).
+        // Perfect Dark on smart sync on every Mali (host N64_SYNC_GAMES, 2026-12-14): async there leaves the async DMA guard
+        // draining the GPU for the game's RSP DMA writes beside its 320x1 depth-row copies, ~2 waits a scanout over ~5 render
+        // passes; smart sync draws 3 passes and waits once, for the CPU's depth read. Uncapped, PD bench state, 3 rounds,
+        // async -> sync: RG353P (G52) 1x 45.0 -> 49.2 fps, 2x 12.3 -> 13.1; Pocket Block (G52) 1x 75.8 -> 86.0, 2x 30.3 -> 32.2;
+        // Flip (G52) 1x 110.7 -> 118.0, 2x 33.7 -> 34.9; RG 476H (G57) 1x 184.7 -> 207.3, 2x 73.1 -> 76.2. Frame-locked
+        // (frame 630 picture + RDRAM hash every 60 frames): async and sync identical on the 476H and the Pocket Block.
+        // Adreno already runs every game synchronous (below).
+        if (mali) add(Setting("N64_SYNC_GAMES", "NPD", false, "Mali: Perfect Dark on smart sync"))
         if (mali || (adreno && f.model in 600..649)) add(Setting("N64_RDP_SMART_COPY_ALIAS", "1", false, if (mali) "Mali: smart sync copy alias" else "Adreno 610-640: smart sync copy alias"))
         // parallel-RDP synchronous on Adreno: async there gives black screens (Yoshi's Story, Resident Evil 2, Cruis'n
         // USA) or halts (New Tetris), and sync costs ~1-2 ms a frame. On Mali sync can cost a third of the frame

@@ -36,6 +36,15 @@ class GpuRulesTest {
         assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 640", null))[st])
     }
 
+    @Test fun perfectDarkSyncOnMaliOnly() {
+        val k = "N64_SYNC_GAMES"
+        for (name in listOf("Mali-G52 MC2", "Mali-G57 MC2", "Mali-G615 MC2", "Mali-G31 MP2"))
+            assertEquals(name, "NPD", env(GpuRules.family(arm, name, null))[k])
+        // Adreno runs every game synchronous already
+        assertNull(env(GpuRules.family(adreno, "Adreno (TM) 740", null))[k])
+        assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 613", null))[k])
+    }
+
     @Test fun adreno610To640CopyAlias() {
         val ca = "N64_RDP_SMART_COPY_ALIAS"
         // our Turnip and the system driver alike (Duo Lite 610, RG 55G1 613; the rest of the 610-640 share the rule)
@@ -216,7 +225,7 @@ class GpuRulesTest {
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f).value)
         assertEquals(mapOf("N64_PACE_ADAPTIVE" to "1", "N64_EARLY_ACQUIRE" to "30", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "992", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_RDP_RING_LAZY" to "0",
             "N64_DRC_THREAD" to "1", "N64_DRC_JCACHE" to "0",
-            "N64_RDP_SMART_COPY_ALIAS" to "1"), env(f))
+            "N64_SYNC_GAMES" to "NPD", "N64_RDP_SMART_COPY_ALIAS" to "1"), env(f))
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f).value)
         assertEquals(8, GpuRules.upscaleTop(f).value)
     }
