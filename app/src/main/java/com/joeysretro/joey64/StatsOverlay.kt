@@ -299,7 +299,8 @@ private class StatsView(context: Context) : View(context) {
      */
     fun fitSide(rows: List<StatsRow>, room: Float): Boolean {
         if (sideWidth(rows) <= room) return true
-        val min = 11f * 12f / 13f / (textSp * 12f / 13f)
+        // No smaller than Small's side text, or the size picked when that is smaller (Extra small).
+        val min = minOf(11f, textSp) / textSp
         var s = sideScale
         while (s > min) {
             s = maxOf(min, s - 0.04f)

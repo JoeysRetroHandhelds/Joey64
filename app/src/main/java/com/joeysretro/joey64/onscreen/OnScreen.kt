@@ -30,7 +30,8 @@ enum class StatsCorner(@StringRes val label: Int, val spot: PopupSpot) {
 }
 
 /** Text size in sp: the mockup's 11, 13 and 15 px at its 870 px screen. */
-enum class StatsSize(@StringRes val label: Int, val sp: Float) { Small(R.string.onscreen_choice_size_small, 11f), Medium(R.string.onscreen_choice_size_medium, 13f), Large(R.string.onscreen_choice_size_large, 15f) }
+/** Extra small: approved statssize mockup 2026-12-14 (Full fits the RG DDS's black bar). */
+enum class StatsSize(@StringRes val label: Int, val sp: Float) { ExtraSmall(R.string.onscreen_choice_size_xsmall, 9f), Small(R.string.onscreen_choice_size_small, 11f), Medium(R.string.onscreen_choice_size_medium, 13f), Large(R.string.onscreen_choice_size_large, 15f) }
 
 /**
  * Background (approved statsbg mockup 2026-12-14, joey64-notes docs/img/statsbg.png): Dimmed, the see-through dark panel;

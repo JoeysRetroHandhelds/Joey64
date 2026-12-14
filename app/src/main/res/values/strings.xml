@@ -1273,7 +1273,7 @@
     <string name="onscreen_background_help">Dimmed: the stats sit on a see-through dark panel. AMOLED black: in the black bar they sit on pure black, so the screen there stays off; over the picture they keep the dimmed panel.</string>
     <string name="onscreen_choice_bg_dimmed">Dimmed</string>
     <string name="onscreen_choice_bg_black">AMOLED black</string>
-    <string name="onscreen_size_help">How big the stats\' text is.</string>
+    <string name="onscreen_size_help">How big the stats\' text is, and so how wide the panel is. Extra small fits the narrow black bar on screens a little wider than 4:3, such as the RG DDS.</string>
     <string name="onscreen_lines_help">The lines Custom shows.</string>
     <string name="onscreen_save_states_help">Saved, loaded and the slot when you change it. A state that didn\'t save or load always shows.</string>
     <string name="onscreen_screenshots_help">Screenshot saved. One that wasn\'t saved always shows.</string>
@@ -2967,6 +2967,7 @@
     <string name="onscreen_choice_corner_bottom_left">Bottom left</string>
 
     <!-- Settings › On screen › Size choices (StatsSize). -->
+    <string name="onscreen_choice_size_xsmall">Extra small</string>
     <string name="onscreen_choice_size_small">Small</string>
     <string name="onscreen_choice_size_medium">Medium</string>
     <string name="onscreen_choice_size_large">Large</string>

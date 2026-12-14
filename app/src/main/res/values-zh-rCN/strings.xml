@@ -2376,6 +2376,7 @@
     <string name="onscreen_choice_corner_top_left">左上</string>
     <string name="onscreen_choice_corner_bottom_right">右下</string>
     <string name="onscreen_choice_corner_bottom_left">左下</string>
+    <string name="onscreen_choice_size_xsmall">特小</string>
     <string name="onscreen_choice_size_small">小</string>
     <string name="onscreen_choice_size_medium">中</string>
     <string name="onscreen_choice_size_large">大</string>
