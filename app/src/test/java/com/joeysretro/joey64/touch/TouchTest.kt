@@ -58,6 +58,19 @@ class TouchTest {
         near(TouchLayouts.place(right, 2400f, 1080f, false).cx, 2000f, 0.5f)
     }
 
+    @Test fun grownControlsStayOnScreen() {
+        val w = 1920f; val h = 1080f; val u = TouchLayouts.unit(w, h, false)
+        for (size in listOf(100, 150, 200)) for (c in TouchLayouts.LANDSCAPE) {
+            val p = TouchLayouts.place(c.copy(size = size), w, h, false)
+            assertTrue("${c.kind} at $size% right", p.cx + p.w / 2 + u * size / 100f <= w + 0.01f)
+            assertTrue("${c.kind} at $size% left", p.cx - p.w / 2 - u * size / 100f >= -0.01f)
+            assertTrue("${c.kind} at $size% bottom", p.cy + p.h / 2 + u * size / 100f <= h + 0.01f)
+            assertTrue("${c.kind} at $size% top", p.cy - p.h / 2 - u * size / 100f >= -0.01f)
+        }
+        // At 100% nothing moves from the approved layout.
+        near(TouchLayouts.place(TouchLayouts.LANDSCAPE.first { it.kind == TouchKind.A }, w, h, false).cx, w - (832f - 774f) * u, 0.5f)
+    }
+
     @Test fun settingsKeepTheirRowsAndLayouts() {
         val lay = TouchLayouts.LANDSCAPE.map { if (it.kind == TouchKind.Z) it.copy(size = 120, opacity = 40) else it } +
             TouchLayouts.newControl(TouchKind.Macro, 2400f, 1080f, false, "Fast text")
