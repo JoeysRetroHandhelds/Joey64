@@ -2125,7 +2125,7 @@
     <string name="hotkeys_desc_quit">Makes an auto save state, then goes to the library or exits Joey64.</string>
     <string name="hotkeys_desc_slow_motion">Slows the game down. Pick its button, Toggle or Hold, and how slow.</string>
     <string name="hotkeys_desc_rewind">Hold to go back in time. Turn recording on, and pick how far back and how often a moment is kept.</string>
-    <string name="hotkeys_desc_stats">Steps through Off, Simple, Full and Custom. Settings › On screen sets the rest.</string>
+    <string name="hotkeys_desc_stats">Steps through Off, Simple, Full, and Custom once you\'ve changed its lines. Settings › On screen sets the rest.</string>
     <string name="hotkeys_desc_volume_up" formatted="false">The game\'s sound 5% louder. Saved as Settings › Audio\'s Volume: the game\'s own if it has one, else global\'s.</string>
     <string name="hotkeys_desc_volume_down" formatted="false">The game\'s sound 5% quieter. Saved as Settings › Audio\'s Volume: the game\'s own if it has one, else global\'s.</string>
     <string name="hotkeys_desc_mute">Turns the game\'s sound off, and on again. It\'s Settings › Audio\'s Mute, the same for every game.</string>
@@ -2153,7 +2153,7 @@
     <string name="hotkeys_line_pause">Stops the game with no menu, until you press it again.</string>
     <string name="hotkeys_line_frame_advance">Paused, one frame a press. Playing, it pauses.</string>
     <string name="hotkeys_line_screenshot">Saves a picture of the game.</string>
-    <string name="hotkeys_line_stats">Steps through Off, Simple, Full and Custom.</string>
+    <string name="hotkeys_line_stats">Steps through Off, Simple, Full, and Custom once you\'ve changed its lines.</string>
     <string name="hotkeys_line_achievements">Opens the Achievements page.</string>
     <string name="hotkeys_line_game_shark">The GameShark\'s button, held for as long as you hold it.</string>
     <string name="hotkeys_line_reset">Starts the game over, as the console\'s Reset.</string>

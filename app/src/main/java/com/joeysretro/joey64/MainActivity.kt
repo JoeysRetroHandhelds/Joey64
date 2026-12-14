@@ -399,7 +399,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** The stats hotkey: the next of Off, Simple, Full, Custom, saved, with a pop-up naming it. */
     private fun stepStats() {
-        onScreen = onScreenStore.update { it.copy(stats = it.stats.next) }
+        onScreen = onScreenStore.update { it.copy(stats = it.nextStats) }
         overlay?.onScreen = onScreen
         stats?.apply(onScreen)
         overlay?.show(InGamePopup("stats", InGamePopup.Kind.Stats, getString(R.string.ingame_stats_label), getString(onScreen.stats.label), getString(onScreen.stats.detail), stayMs = 2_000))

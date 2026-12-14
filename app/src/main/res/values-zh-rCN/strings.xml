@@ -1702,7 +1702,7 @@
     <string name="hotkeys_desc_quit">先创建自动即时存档，再返回游戏库或退出 Joey64。</string>
     <string name="hotkeys_desc_slow_motion">降低游玩速度。可设置按键、切换方式和速度。</string>
     <string name="hotkeys_desc_rewind">按住即可倒带。需要先开启记录，可设置回溯时长和记录间隔。</string>
-    <string name="hotkeys_desc_stats">在关闭、简洁、完整和自定义模式间切换。其他选项可在「设置 › 屏幕显示」调整。</string>
+    <string name="hotkeys_desc_stats">在关闭、简洁、完整模式间切换（修改过自定义项目后也包括自定义）。其他选项可在「设置 › 屏幕显示」调整。</string>
     <string name="hotkeys_desc_volume_up" formatted="false">将游戏音量提高 5%。有单独音量设置时保存到该游戏，否则保存到全局。</string>
     <string name="hotkeys_desc_volume_down" formatted="false">将游戏音量降低 5%。有单独音量设置时保存到该游戏，否则保存到全局。</string>
     <string name="hotkeys_desc_mute">切换游戏静音。对应「设置 › 声音」中的全局静音选项。</string>
@@ -1730,7 +1730,7 @@
     <string name="hotkeys_line_pause">暂停游戏，再按一次继续。</string>
     <string name="hotkeys_line_frame_advance">暂停时每按一次推进一帧。游玩时按下会暂停。</string>
     <string name="hotkeys_line_screenshot">保存当前游戏画面的截图。</string>
-    <string name="hotkeys_line_stats">在关闭、简洁、完整和自定义模式间切换。</string>
+    <string name="hotkeys_line_stats">在关闭、简洁、完整模式间切换（修改过自定义项目后也包括自定义）。</string>
     <string name="hotkeys_line_achievements">打开成就页面。</string>
     <string name="hotkeys_line_game_shark">按住时持续触发 GameShark 按键。</string>
     <string name="hotkeys_line_reset">像按下主机的重启键一样重新开始游戏。</string>

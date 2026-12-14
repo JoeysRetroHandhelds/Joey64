@@ -169,4 +169,14 @@ class OnScreenTest {
         assertEquals(setOf(StatsLine.Fps, StatsLine.Vps, StatsLine.Speed), OnScreen(stats = StatsMode.Simple).lines)
         assertFalse(StatsLine.Ram in OnScreen(stats = StatsMode.Full).lines || StatsLine.Driver in OnScreen(stats = StatsMode.Full).lines)
     }
+
+    /** 2026-12-14: the hotkey skips Custom while its lines are the default (the same as Full). */
+    @Test fun hotkeySkipsUnchangedCustom() {
+        val plain = OnScreen()
+        assertEquals(listOf(StatsMode.Simple, StatsMode.Full, StatsMode.Off, StatsMode.Off),
+            StatsMode.entries.map { plain.copy(stats = it).nextStats })
+        val own = OnScreen(custom = setOf(StatsLine.Fps, StatsLine.Ram))
+        assertEquals(listOf(StatsMode.Simple, StatsMode.Full, StatsMode.Custom, StatsMode.Off),
+            StatsMode.entries.map { own.copy(stats = it).nextStats })
+    }
 }

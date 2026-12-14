@@ -100,6 +100,12 @@ data class OnScreen(
         PopSwitch.RetroAchievements, PopSwitch.Always -> true
     }
 
+    /**
+     * The Stats overlay hotkey's step: Off, Simple, Full, then Custom only when its lines were changed from the default
+     * (2026-12-14: unchanged, Custom is the same as Full), then Off again.
+     */
+    val nextStats: StatsMode get() = stats.next.let { if (it == StatsMode.Custom && custom == StatsLine.CUSTOM_DEFAULT) it.next else it }
+
     /** The lines the overlay shows now (none when Off). */
     val lines: Set<StatsLine> get() = when (stats) {
         StatsMode.Off -> emptySet()
