@@ -117,8 +117,8 @@ class EmuSettingsTest {
         File(video, "games/Tooie.json").writeText("""{"version":1,"thermal":"on","aspect":"16:9"}""")
         val s = EmuStore(File(tmp.root, "emulation"), video)
         assertEquals("on", s.all()[EmuKey.Thermal])
-        assertEquals("off", s.game("Banjo")!![EmuKey.Thermal])
-        assertEquals("on", s.game("Tooie")!![EmuKey.Thermal])
+        // A game's own isn't kept: Thermal fallback is the same for every game.
+        assertNull(s.game("Banjo")); assertNull(s.game("Tooie"))
         // Gone from Video; a game's file that held only it goes too, the rest stay.
         val all = JSONObject(File(video, "all.json").readText())
         assertFalse(all.has("thermal")); assertEquals("2", all.getString("resolution"))
@@ -127,6 +127,22 @@ class EmuSettingsTest {
         // Opening it again changes nothing.
         EmuStore(File(tmp.root, "emulation"), video)
         assertEquals("on", s.all()[EmuKey.Thermal])
+    }
+
+    @Test fun aGamesOwnThermalIsDropped() {
+        val dir = File(tmp.root, "emulation").apply { File(this, "games").mkdirs() }
+        File(dir, "games/Banjo.json").writeText("""{"version":1,"thermal":"on"}""")
+        File(dir, "games/Tooie.json").writeText("""{"version":1,"thermal":"on","overclock":"2x"}""")
+        val s = EmuStore(dir, null)
+        s.saveAll(mapOf(EmuKey.Thermal to "off"))
+        assertEquals("off", s.forGame("Tooie")[EmuKey.Thermal])
+        assertEquals("2x", s.forGame("Tooie")[EmuKey.Overclock])
+        assertEquals(mapOf(EmuKey.Overclock to "2x"), s.game("Tooie"))
+        assertEquals(listOf("Tooie"), s.gamesWithOwn())
+        assertFalse(File(dir, "games/Banjo.json").exists())
+        assertEquals("off", EmuSettings.resolve(emptyMap(), mapOf(EmuKey.Thermal to "on"))[EmuKey.Thermal])
+        s.saveGame("Kirby", mapOf(EmuKey.Thermal to "on"))
+        assertNull(s.game("Kirby"))
     }
 
     @Test fun autoPicks() {
