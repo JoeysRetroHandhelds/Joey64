@@ -3299,7 +3299,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (resumed && !quitting && !hotkeyPaused) setRumbling(NativeBridge.rumble())
         touch?.setActive(touchActive())
         // The next controller card waiting (approved newpad3 mockup): never over another card, so after this one.
-        if (missingAtStart.isNotEmpty() || newPadQueue.isNotEmpty()) fpsHandler.post { showNextCard() }
+        if (goneQueue.isNotEmpty() || missingAtStart.isNotEmpty() || newPadQueue.isNotEmpty()) fpsHandler.post { showNextCard() }
     }
 
     /** The picker's cells: each slot's date and its picture, shrunk for a 100 x 75 dp cell. */
@@ -4488,6 +4488,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         playerOfDevice[id]?.let { return it }
         // Keyboards and adb's virtual keys play as player 1 (a key nobody binds still goes on to Android).
         if (dev == null || !PadDevices.isPad(dev)) return 0
+        // Use built-in controls is on: a built-in pad under a new device id (its Xbox / Nintendo switch flipped) is them too.
+        if (builtInFor in onBuiltIn && PadDevices.isBuiltIn(dev)) { playerOfDevice[id] = builtInFor; return builtInFor }
         // Not now on the new controller card for one seen before: unused until it connects again.
         if (dev.descriptor in notNowThisPlay) { playerOfDevice[id] = -1; return -1 }
         var p = controls.players.indexOfFirst { it.device is DeviceChoice.Pad && PadDevices.matches(it.device, dev) }
@@ -4593,6 +4595,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Players on the built-in controls for now (Use built-in controls) and players left out for now (Carry on without them). */
     private val onBuiltIn = HashSet<Int>()
     private val leftOut = HashSet<Int>()
+    /** The player Use built-in controls was last picked for: a built-in pad that comes under a new device id while on it
+     *  (the Retroid / AYN Xbox-Nintendo switch) plays as them too (settings audit round 2, W3). -1: none. */
+    private var builtInFor = -1
+    /** Players on the touch controls for now (Use touch controls): their controller coming back is them again (W2). */
+    private val onTouch = HashSet<Int>()
+    /** Players whose controller went while another's Controller disconnected card was up, each asked about in turn (P5). */
+    private val goneQueue = ArrayList<Pair<Int, String>>()
     /** Of [leftOut], the players whose port this unplugged (only those are plugged back in). */
     private val unplugged = HashSet<Int>()
 
@@ -4619,9 +4628,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!gameLoaded || quitting || destroyed || overlay == null || p in leftOut) {
             JLog.i(TAG, "controls: $name went (player ${p + 1}), no game to pause (loaded $gameLoaded, overlay ${overlay != null})"); return
         }
-        JLog.i(TAG, "controls: $name (player ${p + 1}) disconnected, the game waits for it")
         requeueNewPad()
         players[p].release(); push(p)
+        // Two at once (Bluetooth off, a two-pad dongle pulled): the second waits for the first card's answer (P5).
+        if (waitingPlayer >= 0 && waitingPlayer != p) {
+            if (goneQueue.none { it.first == p }) goneQueue += p to name
+            JLog.i(TAG, "controls: $name (player ${p + 1}) disconnected too, asked about after player ${waitingPlayer + 1}")
+            return
+        }
+        JLog.i(TAG, "controls: $name (player ${p + 1}) disconnected, the game waits for it")
         waitingPlayer = p
         if (!menuOpen) openMenu(force = true)
         val builtIn = PadDevices.builtIn() != null
@@ -4635,15 +4650,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (p >= 0) return p
         // A phone: a controller plays as the built-in player (claimFreePlayer).
         val b = controls.players.indexOfFirst { it.device == DeviceChoice.BuiltIn }
-        return if (b >= 0 && PadDevices.builtIn() == null && (b == waitingPlayer || b in onBuiltIn || b in leftOut)) b else -1
+        return if (b >= 0 && PadDevices.builtIn() == null && (b == waitingPlayer || forNow(b))) b else -1
     }
+
+    /** [p] plays on something else for now, or waits behind another disconnect card, until their controller is back. */
+    private fun forNow(p: Int) = p in onBuiltIn || p in leftOut || p in onTouch || goneQueue.any { it.first == p }
 
     /** True when [id] is a player's own controller coming back (Controller disconnected, or one they're without for now). */
     private fun padBack(id: Int): Boolean {
         val dev = InputDevice.getDevice(id) ?: return false
         if (!PadDevices.isPad(dev) || PadDevices.isBuiltIn(dev)) return false
         val p = ownerOf(dev)
-        if (p < 0 || (p != waitingPlayer && p !in onBuiltIn && p !in leftOut)) return false
+        if (p < 0 || (p != waitingPlayer && !forNow(p))) return false
+        goneQueue.removeAll { it.first == p }
         JLog.i(TAG, "controls: ${dev.name} is back, player ${p + 1} plays on it again")
         playerOfDevice[id] = p; padNames[id] = dev.name
         playerBack(p, id)
@@ -4722,6 +4741,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun showNextCard(): Boolean {
         val o = overlay ?: return false
         if (!gameLoaded || quitting || destroyed || newPadShown != null || waitingPlayer >= 0 || menuOpen || o.screen != null) return false
+        while (goneQueue.isNotEmpty()) {
+            val (p, name) = goneQueue.removeAt(0)
+            if (p in onBuiltIn || p in leftOut || p in onTouch || playerOfDevice.values.any { it == p }) continue
+            JLog.i(TAG, "controls: $name (player ${p + 1}) disconnected, the game waits for it")
+            waitingPlayer = p
+            openMenu(force = true)
+            val builtIn = PadDevices.builtIn() != null
+            o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Disconnected(p, name, builtIn,
+                touch = !builtIn && p == 0 && touch != null && touchSettings.show != com.joeysretro.joey64.touch.TouchShow.Never)
+            return true
+        }
         while (missingAtStart.isNotEmpty()) {
             val p = missingAtStart.removeAt(0)
             val d = controls.players[p].device as? DeviceChoice.Pad ?: continue
@@ -4772,7 +4802,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             playerOfDevice.entries.removeAll { (d, q) -> q == p && d != id }
             players[p].release(); players[p].setup = controls.players[p]; push(p)
         }
-        leftOut.remove(p)
+        if (p == builtInFor) builtInFor = -1
+        leftOut.remove(p); onTouch.remove(p)
         if (unplugged.remove(p) && portsPresent and (1 shl p) == 0) { portsPresent = portsPresent or (1 shl p); NativeBridge.setPortsPresent(portsPresent) }
         if (p == waitingPlayer) {
             waitingPlayer = -1
@@ -4790,11 +4821,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (own.isEmpty()) return
                 for (d in own) playerOfDevice[d.id] = p
                 players[p].release(); players[p].setup = PadDevices.autoSetup(own.first(), DeviceChoice.BuiltIn, keep = controls.players[p])
-                onBuiltIn += p
+                onBuiltIn += p; builtInFor = p
                 JLog.i(TAG, "controls: player ${p + 1} on the built-in controls until their controller is back")
             }
             com.joeysretro.joey64.launcher.ingame.DisconnectChoice.Touch -> {
                 touch?.showNow()
+                onTouch += p
                 JLog.i(TAG, "controls: player 1 on the touch controls until their controller is back")
             }
             com.joeysretro.joey64.launcher.ingame.DisconnectChoice.WithoutThem -> {
@@ -5415,7 +5447,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         playerOfDevice[-99] = p; padNames[-99] = i.getStringExtra("name") ?: "8BitDo Pro 2"
                         padGone(-99)
                     }
-                    "back" -> if (waitingPlayer >= 0) playerBack(waitingPlayer, null) else (onBuiltIn + leftOut).firstOrNull()?.let { playerBack(it, null) }
+                    "back" -> if (waitingPlayer >= 0) playerBack(waitingPlayer, null) else (onBuiltIn + leftOut + onTouch).firstOrNull()?.let { playerBack(it, null) }
                     // The screenshot hotkey without the chord (taking the stock preview pictures, 2026-11-12).
                     "screenshot" -> hotkeyScreenshot()
                     "nospace" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, 4 * mb, slotName(currentSlot()), devFree = mb)
