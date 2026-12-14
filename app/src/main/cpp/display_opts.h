@@ -236,6 +236,16 @@ inline void zoomCut(int w, int h, int winW, int winH, int zoom, Cut& c) {
     c.l += cx; c.r += cx; c.t += cy; c.b += cy;
 }
 
+// Integer scaling's unit: the picture's height, or, when an upscaled picture is taller than [room] (8x = 1920 lines on a
+// 1080 screen, 4x = 960 on 720), that height halved until it fits: a lower upscale's lines (8x drawn at 4x, 2:1), so the
+// picture is still a whole number of the N64's lines (settings audit 2026-12-10, V3; it filled the height at 4.5x before).
+// Never below ~180 lines: a 1x picture taller than the room scales down as usual.
+inline int wholeUnit(int imgH, int room) {
+    int u = imgH;
+    while (u > room && u >= 360) u /= 2;
+    return u;
+}
+
 // Where an imgW x imgH picture goes in a winW x winH window: centred at the chosen shape, or the
 // whole window for stretch. Integer scaling makes the height a whole multiple of the image's
 // (the width follows the shape), unless even 1x doesn't fit (then it scales down as usual).
@@ -259,13 +269,14 @@ inline void fitWhole(int winW, int winH, int imgW, int imgH, int& x, int& y, int
     }
     if (aw <= 0 || ah <= 0) {
         w = availW; h = winH;
-        if (o.integer && imgH > 0 && winH >= imgH) h = winH / imgH * imgH;
+        if (o.integer && imgH > 0) { const int u = wholeUnit(imgH, winH); if (winH >= u) h = winH / u * u; }
     } else {
         h = winH; w = (int)std::lround(winH * ratio);
         if (w > availW) { w = availW; h = (int)std::lround(availW / ratio); }
         if (o.integer && imgH > 0) {
-            int k = h / imgH;
-            if (k >= 1) { h = imgH * k; w = (int)std::lround(h * ratio); }
+            const int u = wholeUnit(imgH, h);
+            int k = h / u;
+            if (k >= 1) { h = u * k; w = (int)std::lround(h * ratio); }
         }
         // Fill a sliver (2026-11-16): bars under 3% of the screen
         // on one side get filled, a stretch too small to see. Trim the game's border alone leaves ~1% (Paper Mario's
