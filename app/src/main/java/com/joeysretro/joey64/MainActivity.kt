@@ -733,7 +733,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // a GPU we test, where our pick is the one to run)
             if (!GpuRules.tested(systemFamily)) GpuRules.carryOver(GpuRules.Driver.byId(devicePrefs.getString("driver", null)), devicePrefs.getString("driver_first", null), systemFamily)
                 ?.let { d -> carry(chain.value.indexOf(d)) }
-        }.decide(lastMemoryKillAt) else null
+        }.also { it.pid = { android.os.Process.myPid() } }.decide(lastMemoryKillAt, lastMemoryKillPid) else null
         val level = trialPick?.level ?: 0
         trialChain = chain.value
         trialInfo = trialPick
@@ -746,9 +746,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Not on the GPUs we test ourselves: Auto runs our pick there (GpuRules.tested, 2026-11-15 night)
         if (trialPick != null && trialPick.good && level < chain.value.size && md5Now != null && !GpuRules.tested(systemFamily) && (devString("env") == null || devString("env")!!.matches(Regex("N64_TRIAL_BLACK=[0-9:]+"))) &&
             devString("opts") == null && GpuRules.gameRenderer(md5Now) == null) {
-            val sp = GpuSpeed(trialStore(), install, trialGpuName, chain.value.size, upscale)
+            val sp = GpuSpeed(trialStore(), install, trialGpuName, chain.value.size, upscale).also { it.pid = { android.os.Process.myPid() } }
             val listLevel = GpuOrder.pick(GpuOrder.cached(this, trialGpuName), chain.value, level)
-            when (val st = sp.start(md5Now, level, listLevel, lastMemoryKillAt)) {
+            when (val st = sp.start(md5Now, level, listLevel, lastMemoryKillAt, lastMemoryKillPid)) {
                 is GpuSpeed.Start.Run -> speedTry = st.t
                 is GpuSpeed.Start.Gone -> speedGone = st
                 GpuSpeed.Start.None -> {}
@@ -1157,7 +1157,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * When Android ended this app's last main process for low memory (lmkd): REASON_LOW_MEMORY, or a kill whose
      * description names the low-memory killer; null otherwise. The trial compares it with its start's time.
      */
-    private val lastMemoryKillAt: Long? by lazy {
+    private val lastMemoryKill: android.app.ApplicationExitInfo? by lazy {
         if (Build.VERSION.SDK_INT < 30) null else try {
             // The main process's newest end: the :restart and :texconv processes end on their own (a trial restart's
             // :restart exit is newer than the game's).
@@ -1166,9 +1166,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val lmk = x != null && (x.reason == android.app.ApplicationExitInfo.REASON_LOW_MEMORY ||
                 (x.description ?: "").lowercase().let { "lmk" in it || "low memory" in it })
             if (lmk) JLog.i(TAG, "the last process was ended for low memory (${x?.reason}, ${x?.description})")
-            if (lmk) x?.timestamp else null
+            if (lmk) x else null
         } catch (e: Exception) { null }
     }
+    private val lastMemoryKillAt: Long? get() = if (Build.VERSION.SDK_INT >= 30) lastMemoryKill?.timestamp else null
+    private val lastMemoryKillPid: Int? get() = if (Build.VERSION.SDK_INT >= 30) lastMemoryKill?.pid else null
 
     /** No picture in time (the watch): the next driver, said on the card, then the game screen starts again with it. */
     private fun trialNoPicture() {

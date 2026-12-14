@@ -23,7 +23,10 @@ class GpuSpeed(private val store: GpuTrial.Store, install: String, systemGpu: St
     /** When the try last [begin]s (ms, [clock]), and the level whose last low-memory end wasn't counted. */
     private val beganKey = "spdat|$install|$systemGpu"
     private val memKey = "spdmem|$install|$systemGpu"
+    /** The process the try began in ([GpuTrial.decide]'s rule: only its own low-memory end lets it off). */
+    private val pidKey = "spdpid|$install|$systemGpu"
     var clock: () -> Long = { System.currentTimeMillis() }
+    var pid: () -> Int = { 0 }
     /** Measures are kept per resolution ([res], 1 = native): a game at 2x and at 4x isn't one game (review 2026-11-15). */
     private val mSuffix = if (res > 1) "@$res" else ""
 
@@ -86,15 +89,16 @@ class GpuSpeed(private val store: GpuTrial.Store, install: String, systemGpu: St
      * At a start of [md5] with the trial's good level [good]: a try for this game (or any game) runs; a try that began
      * and never drew died ([GpuTrial.STOPPED]); [listLevel] (the reports' list's pick, ahead of [good]) starts a try.
      */
-    fun start(md5: String?, good: Int, listLevel: Int?, memoryKillAt: Long? = null): Start {
+    fun start(md5: String?, good: Int, listLevel: Int?, memoryKillAt: Long? = null, killedPid: Int? = null): Start {
         // Earlier installs' and system drivers' records never apply again (the key changed): drop them.
-        for (k in store.keys()) if ((k.startsWith("speed|") && k != key) || (k.startsWith("spdat|") && k != beganKey) || (k.startsWith("spdmem|") && k != memKey) || (k.startsWith("spdm|") && !k.startsWith(mPrefix))) store.put(k, null)
+        for (k in store.keys()) if ((k.startsWith("speed|") && k != key) || (k.startsWith("spdat|") && k != beganKey) || (k.startsWith("spdmem|") && k != memKey) || (k.startsWith("spdpid|") && k != pidKey) || (k.startsWith("spdm|") && !k.startsWith(mPrefix))) store.put(k, null)
         var s = read()
         s.now?.let { t ->
             if (t.level == good || t.level >= levels) { s = s.copy(now = null); write(s) }
             // Ended for low memory after the try began (GpuTrial.decide): not counted once; it starts over. A second in a
             // row at the same level counts.
             else if (t.begun && memoryKillAt != null && (store.get(beganKey)?.toLongOrNull() ?: Long.MAX_VALUE) <= memoryKillAt &&
+                (killedPid == null || store.get(pidKey)?.toIntOrNull()?.let { it == killedPid } != false) &&
                 store.get(memKey) != t.level.toString()) {
                 store.put(memKey, t.level.toString())
                 s = s.copy(now = t.copy(begun = false, drew = false)); write(s)
@@ -117,7 +121,7 @@ class GpuSpeed(private val store: GpuTrial.Store, install: String, systemGpu: St
     }
 
     /** Just before the game loads with the try's level: it counts as stopped until the session [ended]. */
-    fun begin() { val s = read(); s.now?.let { store.put(beganKey, clock().toString()); write(s.copy(now = it.copy(begun = true, drew = false))) } }
+    fun begin() { val s = read(); s.now?.let { store.put(beganKey, clock().toString()); store.put(pidKey, pid().toString()); write(s.copy(now = it.copy(begun = true, drew = false))) } }
 
     /** The session ended cleanly (the game screen stopped): the next start isn't a died one. */
     fun ended() { val s = read(); s.now?.let { if (it.begun) write(s.copy(now = it.copy(begun = false))) } }

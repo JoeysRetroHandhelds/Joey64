@@ -665,8 +665,12 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
     private val memKey = "gmem|$install|$systemGpu"
     /** When [begin] ran (ms, [clock]): a low-memory end older than it was another process's. */
     private val pendAtKey = "gpendat|$install|$systemGpu"
+    /** The process [begin] ran in: only that process's own low-memory end lets the start off (0.2.16 audit). */
+    private val pendPidKey = "gpendpid|$install|$systemGpu"
     /** Wall clock for [begin]; a fixed one in the tests. */
     var clock: () -> Long = { System.currentTimeMillis() }
+    /** This process's id for [begin]; 0 in the tests unless set. */
+    var pid: () -> Int = { 0 }
     private fun gameKey(g: String) = gamePrefix + g
 
     /** [told]: the end card (no driver worked) was answered, so it isn't shown again. */
@@ -737,11 +741,11 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
      * down a driver, to GLideN64 for every game after two), once: a second in a row at the same level counts, as the
      * level itself may be what runs out of memory (rc4 audit).
      */
-    fun decide(memoryKillAt: Long? = null): Pick {
+    fun decide(memoryKillAt: Long? = null, killedPid: Int? = null): Pick {
         // Records of earlier installs or system drivers never apply again (the key changed): drop them.
         for (k in store.keys()) {
             val old = (k.startsWith("trial|") && k != key) || (k.startsWith("hist|") && k != histKey) ||
-                (k.startsWith("gpend|") && k != pendKey) || (k.startsWith("gpendat|") && k != pendAtKey) ||
+                (k.startsWith("gpend|") && k != pendKey) || (k.startsWith("gpendat|") && k != pendAtKey) || (k.startsWith("gpendpid|") && k != pendPidKey) ||
                 (k.startsWith("gmem|") && k != memKey) || (k.startsWith("gsus|") && k != susKey) ||
                 (k.startsWith("gtrial|") && !k.startsWith(gamePrefix))
             if (old) store.put(k, null)
@@ -754,7 +758,12 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
             val lv = p.substring(0, i.coerceAtLeast(0)).toIntOrNull()
             val at = store.get(pendAtKey)?.toLongOrNull()
             store.put(pendAtKey, null)
-            val forgive = lv != null && memoryKillAt != null && at != null && memoryKillAt >= at && store.get(memKey) != lv.toString()
+            // The low-memory end must be the start's own process: a driver crash, then Android ending the launcher in the
+            // background for memory, let the crash off before (0.2.16 audit, low).
+            val startPid = store.get(pendPidKey)?.toIntOrNull()
+            store.put(pendPidKey, null)
+            val samePid = killedPid == null || startPid == null || startPid == killedPid
+            val forgive = lv != null && memoryKillAt != null && at != null && memoryKillAt >= at && samePid && store.get(memKey) != lv.toString()
             store.put(memKey, if (forgive) lv.toString() else null)
             if (forgive) memoryKill = true
             else if (lv != null && failAt(lv, p.substring(i + 1).ifEmpty { null }, STOPPED)) stepped = true
@@ -781,7 +790,7 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
         val s = read()
         if (store.get(key) == null) write(s) // this install's record, from its first start ([carry] reads it)
         val a = at(s)
-        if (!a.good) { store.put(pendAtKey, clock().toString()); store.put(pendKey, "${a.level}:${game.orEmpty()}") }
+        if (!a.good) { store.put(pendAtKey, clock().toString()); store.put(pendPidKey, pid().toString()); store.put(pendKey, "${a.level}:${game.orEmpty()}") }
     }
 
     /** The game didn't load (no ROM, the core refused it): not the GPU's doing, so the start doesn't count. */

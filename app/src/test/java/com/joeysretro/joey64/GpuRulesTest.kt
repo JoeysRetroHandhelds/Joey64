@@ -297,7 +297,7 @@ class GpuRulesTest {
         GpuTrial(st, "1", "Mali-G52 MC2").apply { decide(); begin(); drew() }
         GpuTrial(st, "1", "Mali-G52 MC2", 2, "aa").apply { decide(); begin(); fail(GpuTrial.NO_PICTURE) }
         GpuTrial(st, "2", "Mali-G52 MC2").apply { decide(); begin() } // a new install: a new record, the old one goes
-        assertEquals(setOf("trial|2|Mali-G52 MC2", "gpend|2|Mali-G52 MC2", "gpendat|2|Mali-G52 MC2"), st.keys())
+        assertEquals(setOf("trial|2|Mali-G52 MC2", "gpend|2|Mali-G52 MC2", "gpendat|2|Mali-G52 MC2", "gpendpid|2|Mali-G52 MC2"), st.keys())
     }
 
     @Test fun aStartEndedForLowMemoryIsNotADriverFailure() {
@@ -317,6 +317,16 @@ class GpuRulesTest {
         t().decide(); t().begin()
         assertEquals(0, t().decide(memoryKillAt = Long.MAX_VALUE).level); t().begin()
         assertEquals(1, t().decide(memoryKillAt = Long.MAX_VALUE).level) // the level itself runs out of memory
+    }
+
+    /** A crash in the start's process, then Android ending a later process (the launcher) for memory: still counted. */
+    @Test fun anotherProcessesLowMemoryEndDoesNotLetACrashOff() {
+        val st = MapStore()
+        fun t() = GpuTrial(st, "1", "Mali-G52 MC2", 3).apply { pid = { 100 } }
+        t().decide(); t().begin()                                   // the start's process (pid 100) crashes
+        assertEquals(1, t().decide(memoryKillAt = Long.MAX_VALUE, killedPid = 200).level)
+        t().begin()                                                 // its own low-memory end is let off
+        assertEquals(1, t().decide(memoryKillAt = Long.MAX_VALUE, killedPid = 100).level)
     }
 
     @Test fun aLowMemoryEndFromBeforeTheStartCounts() {
