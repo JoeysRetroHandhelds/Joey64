@@ -51,6 +51,8 @@ enum class EmuKey(val key: String, val default: String) {
         fun of(key: String) = entries.firstOrNull { it.key == key }
         /** Set for one game only: All games shows it greyed. */
         val GAME_ONLY = setOf(ExpansionPak, SaveType)
+        /** The same for every game: a game's file never holds it (an older one's is dropped when read). */
+        val ALL_ONLY = setOf(Thermal)
         /** Every row is read when the game starts. */
         val AT_START = entries.toSet()
     }
@@ -125,7 +127,7 @@ data class EmuSettings(val values: Map<EmuKey, String>) {
         val DEFAULTS = EmuSettings(emptyMap())
 
         fun resolve(all: Map<EmuKey, String>, game: Map<EmuKey, String>?): EmuSettings =
-            EmuSettings(all.filterKeys { it !in EmuKey.GAME_ONLY } + (game ?: emptyMap()))
+            EmuSettings(all.filterKeys { it !in EmuKey.GAME_ONLY } + (game ?: emptyMap()).filterKeys { it !in EmuKey.ALL_ONLY })
 
         fun toJson(m: Map<EmuKey, String>) = JSONObject().apply { put("version", 1); for ((k, v) in m) put(k.key, v) }
         fun fromJson(o: JSONObject): Map<EmuKey, String> = o.keys().asSequence().mapNotNull { k ->
@@ -259,11 +261,24 @@ class EmuStore(private val dir: File, private val videoDir: File?) {
 
     fun all(): Map<EmuKey, String> = (read(allFile) ?: emptyMap()).filterKeys { it !in EmuKey.GAME_ONLY }
     fun saveAll(m: Map<EmuKey, String>) = write(allFile, m.filterKeys { it !in EmuKey.GAME_ONLY })
-    fun game(saveName: String): Map<EmuKey, String>? = read(gameFile(saveName))
-    fun saveGame(saveName: String, m: Map<EmuKey, String>) { if (m.isEmpty()) removeGame(saveName) else write(gameFile(saveName), m) }
+    /** A game's own keys. A key that is the same for every game (Thermal fallback, moved into game files from an older
+     *  Video file until 2026-12-14) is taken out of the file here: it applied but couldn't be seen or reset on the game. */
+    fun game(saveName: String): Map<EmuKey, String>? {
+        val f = gameFile(saveName)
+        val m = read(f) ?: return null
+        if (m.keys.none { it in EmuKey.ALL_ONLY }) return m
+        val kept = m.filterKeys { it !in EmuKey.ALL_ONLY }
+        JLog.i(TAG, "dropped a game's own Thermal fallback (same for every game): ${f.name}")
+        saveGame(saveName, kept)
+        return kept.takeIf { it.isNotEmpty() }
+    }
+    fun saveGame(saveName: String, m: Map<EmuKey, String>) {
+        val kept = m.filterKeys { it !in EmuKey.ALL_ONLY }
+        if (kept.isEmpty()) removeGame(saveName) else write(gameFile(saveName), kept)
+    }
     fun removeGame(saveName: String) { gameFile(saveName).delete() }
     fun gamesWithOwn(): List<String> = games.listFiles { f -> f.isFile && f.name.endsWith(".json") }
-        ?.map { it.name.removeSuffix(".json") }?.sorted() ?: emptyList()
+        ?.map { it.name.removeSuffix(".json") }?.filter { game(it) != null }?.sorted() ?: emptyList()
     fun forGame(saveName: String?): EmuSettings = EmuSettings.resolve(all(), saveName?.takeIf { it.isNotEmpty() }?.let { game(it) })
 
     private fun gameFile(saveName: String) = File(games, ControlsStore.safe(saveName) + ".json")
@@ -275,7 +290,8 @@ class EmuStore(private val dir: File, private val videoDir: File?) {
             try {
                 val o = JSONObject(from.readText())
                 val v = o.optString("thermal").takeIf { it.isNotEmpty() } ?: return
-                write(to, (read(to) ?: emptyMap()) + (EmuKey.Thermal to v))
+                // All games' moves over; a game's own is dropped (Thermal fallback is the same for every game).
+                if (to == allFile) write(to, (read(to) ?: emptyMap()) + (EmuKey.Thermal to v))
                 o.remove("thermal")
                 // A game's Video file that held only Thermal fallback goes, so Video's "for" list doesn't name it.
                 if (o.keys().asSequence().none { it != "version" } && from.parentFile?.name == "games") from.delete()

@@ -26,6 +26,17 @@ object Slang {
 
     fun isSlang(value: String) = value.startsWith(PREFIX)
 
+    /**
+     * The RetroArch preset a Shader value runs: the value itself, or the one held by the Your preset it names ("preset:");
+     * null for the rest. The native-1x rule goes by it (settings audit 2026-12-10, P6).
+     */
+    fun of(shader: String?, preset: (String) -> ShaderPreset?): String? = when {
+        shader == null -> null
+        isSlang(shader) -> shader
+        shader.startsWith(Picture.PRESET) -> preset(shader.removePrefix(Picture.PRESET))?.setup?.slang?.takeIf { isSlang(it) }
+        else -> null
+    }
+
     /** "crt-geom" for "slang:shaders_slang/crt/crt-geom.slangp". */
     fun name(value: String): String = value.removePrefix(PREFIX).substringAfterLast('/').removeSuffix(".slangp")
 
@@ -370,6 +381,9 @@ class SlangStore(private val context: Context) {
 
     /** The copy the host reads. */
     fun localFile(value: String): File = Slang.under(dir, value.removePrefix(Slang.PREFIX))
+
+    /** Whether the Shader value [shader] runs a RetroArch preset ([Slang.of], a Your preset's too) given the game at native 1x. */
+    fun wantsNative(shader: String?, pictures: PictureStore): Boolean = wantsNative(Slang.of(shader, pictures::preset))
 
     /** Whether the preset [value] (a Shader value) is given the game at native 1x ([Slang.wantsNative]); false for others. */
     fun wantsNative(value: String?): Boolean {

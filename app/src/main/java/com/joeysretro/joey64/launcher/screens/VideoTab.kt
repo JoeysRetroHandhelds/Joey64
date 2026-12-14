@@ -63,6 +63,7 @@ import com.joeysretro.joey64.video.VideoKey
 import com.joeysretro.joey64.video.VideoSettings
 import com.joeysretro.joey64.video.VideoStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -133,7 +134,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val screenH = remember { context.resources.displayMetrics.let { minOf(it.widthPixels, it.heightPixels) } }
     val autoSharp = com.joeysretro.joey64.video.Picture.autoSharp(v.int(VideoKey.Resolution), screenH)
     val widescreenOn = target != null && v[VideoKey.Widescreen] != "off"
-    val picCtx = PictureCtx(v, target, autoSharp, widescreenOn, pictures, presets, set = { set(it) }, presetsChanged = { presetsVersion++ })
+    val picCtx = PictureCtx(v, target, autoSharp, widescreenOn, pictures, presets, set = { set(it) }, presetsChanged = { presetsVersion++; version++ })
 
     // Widescreen and 60 fps: a game's versions from its cheat lists (downloaded now if they aren't kept); All games
     // shows how many games have them. Null while loading.
@@ -143,7 +144,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             try {
                 val game = com.joeysretro.joey64.launcher.data.LibraryDb.get(context).gameWithFile(target, com.joeysretro.joey64.states.GameStates::saveNameOf)
                 val keys = com.joeysretro.joey64.cheats.CheatLogic.keys(game?.headerKey)
-                val lists = com.joeysretro.joey64.cheats.CheatLists(context).sourcesForGame(keys, download = true)
+                // Downloaded only with Library › Download cheats on (settings audit 2026-12-10, D1), as Cheats and the scan do.
+                val download = com.joeysretro.joey64.launcher.settings.SettingsStore(context).settings.first().downloadCheats
+                val lists = com.joeysretro.joey64.cheats.CheatLists(context).sourcesForGame(keys, download = download)
                 if (lists == null) GameExtras.NONE else GameExtras.from(lists, keys.firstOrNull())
             } catch (e: Exception) { com.joeysretro.joey64.JLog.e("Joey64Video", "can't look up $target's versions: $e"); GameExtras.NONE }
         }
@@ -299,7 +302,11 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val resNoteId = remember { com.joeysretro.joey64.video.ResNote.of(context) }
     val resNote = resNoteId?.let { stringResource(it) }
     // A RetroArch preset that takes the source size plays the game at Native (2026-12-06): the Resolution row says so.
-    val slangNative = remember(v[VideoKey.Shader]) { com.joeysretro.joey64.video.SlangStore(context).wantsNative(v[VideoKey.Shader]) }
+    // Only on parallel-RDP (the rule is the start's, for parallel-RDP alone), and a Your preset that holds one counts.
+    val slangName = remember(v[VideoKey.Shader], presets) { com.joeysretro.joey64.video.Slang.of(v[VideoKey.Shader], pictures::preset) }
+    val playsParallel = when (v[VideoKey.Renderer]) { "parallel" -> true; "gliden64" -> false; else -> lastPick(context, "auto_renderer") != "gliden64" }
+    val slangWantsNative = remember(slangName) { com.joeysretro.joey64.video.SlangStore(context).wantsNative(slangName) }
+    val slangNative = playsParallel && slangWantsNative
     // 8 Gen 2's note: "Use 2x and the Sharp look" sets both (approved resnote2 A, 2026-11-17), hidden once they're set.
     val sharpLink = if (com.joeysretro.joey64.video.ResNote.sharpLink(resNoteId, v[VideoKey.Resolution], v.look))
         stringResource(com.joeysretro.joey64.video.ResNote.SHARP_LINK) to { set(mapOf(VideoKey.Resolution to "2") + VideoSettings.LOOKS.getValue("sharp")) } else null
@@ -313,7 +320,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val help = if (changed) words.get(R.string.video_changed_for_game, allGamesNote(words, focused, VideoSettings.resolve(all, null), gameCode)) else text
         .let { h -> if (focused != "drv") h else driverFailNote(words, v[VideoKey.Driver], failedDrivers)?.let { "$h $it" } ?: h }
         .let { h -> if (focused != "drv" || v[VideoKey.Driver] != "auto") h else speedLine(words, speedTried)?.let { "$h $it" } ?: h }
-        .let { h -> if (focused == "res" && slangNative) words.get(R.string.video_res_slang_native, h, com.joeysretro.joey64.video.Slang.name(v[VideoKey.Shader])) else h }
+        .let { h -> if (focused == "res" && slangNative) words.get(R.string.video_res_slang_native, h, com.joeysretro.joey64.video.Slang.name(slangName ?: "")) else h }
     val choiceKey = mapOf("res" to VideoKey.Resolution, "asp" to VideoKey.Aspect, "int" to VideoKey.Integer, "ori" to VideoKey.Orientation,
         "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "rend" to VideoKey.Renderer, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
         ?.takeIf { it != VideoKey.Bfi || VideoKey.bfiScreen } // greyed on a 60 Hz screen: its help only, no choices

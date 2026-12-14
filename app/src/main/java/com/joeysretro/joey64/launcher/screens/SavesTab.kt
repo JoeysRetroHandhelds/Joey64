@@ -223,7 +223,13 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                 show("restore", words.get(R.string.saves_restoring_busy), busy = true)
                 scope.launch {
                     val n = withContext(Dispatchers.IO) {
-                        try { context.contentResolver.openInputStream(uri)?.use { AppBackup.restore(context, DataFolders.current(context).space, parts, it) } }
+                        try {
+                            // As Back up does: the in-game saves pushed and staged quit saves in first, so a commit landing
+                            // later doesn't put a pre-restore quit save over a restored Auto (settings audit 2026-12-10, S2).
+                            SrmSync.pushAll(context)
+                            com.joeysretro.joey64.states.GameStates.commitAllNow(context)
+                            context.contentResolver.openInputStream(uri)?.use { AppBackup.restore(context, DataFolders.current(context).space, parts, it) }
+                        }
                         catch (e: Exception) { JLog.e(TAG, "restore failed: $e"); null }
                     }
                     o = store.read()

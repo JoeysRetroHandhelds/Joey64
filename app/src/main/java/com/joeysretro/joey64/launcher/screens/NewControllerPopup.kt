@@ -83,7 +83,8 @@ private fun CycleRow(label: String, detail: String?, value: String, onStep: (Int
 /**
  * The launcher's side (approved newpad3 mockup, screens 3, 5 and 6): a controller that connects while the launcher is up,
  * or one never seen that was already connected when it opened, gets the card, one at a time, once no other card is open.
- * Not while [enabled] is false (first run, the Controls page: its editor holds All games and would write over the answer).
+ * Not while [enabled] is false (first run, the Controls page or Game settings: their editor holds All games and would
+ * write over the answer).
  */
 @Composable
 internal fun NewControllerHost(enabled: Boolean) {
@@ -99,7 +100,9 @@ internal fun NewControllerHost(enabled: Boolean) {
     DisposableEffect(Unit) {
         val im = context.getSystemService(InputManager::class.java)
         val l = object : InputManager.InputDeviceListener {
-            override fun onInputDeviceAdded(id: Int) = offer(id, true)
+            // Not while a game is up (the launcher stays under it in this process): the game's own card asks, and this
+            // one asked again over the library on the way back (settings audit round 2, P4).
+            override fun onInputDeviceAdded(id: Int) { if (!com.joeysretro.joey64.MainActivity.gameRunning) offer(id, true) }
             override fun onInputDeviceRemoved(id: Int) {
                 queue = queue.filter { it.first != id }
                 if (shown?.first == id) shown = null

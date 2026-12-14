@@ -121,6 +121,16 @@ class PictureTest {
         assertEquals(listOf("Other"), store.presets().map { it.name })
         // A row set to a deleted preset is Auto.
         assertEquals(listOf("sharp"), Picture.setup(video.forGame("Zelda"), store::preset, true).stack)
+        // Delete sets the rows that used it to Auto, any case; other rows stay.
+        video.saveAll(mapOf(VideoKey.Shader to "preset:other"))
+        video.saveGame("Zelda", mapOf(VideoKey.Shader to "preset:Other", VideoKey.Aspect to "4:3"))
+        video.saveGame("Mario", mapOf(VideoKey.Shader to "crt_heavy"))
+        store.delete("Other", video)
+        assertTrue(store.presets().isEmpty())
+        assertEquals("auto", video.all()[VideoKey.Shader])
+        assertEquals("auto", video.game("Zelda")!![VideoKey.Shader])
+        assertEquals("4:3", video.game("Zelda")!![VideoKey.Aspect])
+        assertEquals("crt_heavy", video.game("Mario")!![VideoKey.Shader])
     }
 
     @Test fun nextShaderSteps() {
@@ -128,6 +138,13 @@ class PictureTest {
         assertEquals(9, list.size) // Auto, None, six built-ins, a preset: "6 of 9" is CRT heavy
         assertEquals("crt_heavy", list[5])
         assertEquals("CRT heavy", Picture.valueLabel(com.joeysretro.joey64.TestWords, list[5]))
+        // The game's own value comes first when it isn't in the list (a RetroArch preset, a stack), so Next can come back to it.
+        assertEquals(list, Picture.cycle(listOf("Zelda CRT"), "crt_heavy"))
+        assertEquals(list, Picture.cycle(listOf("Zelda CRT"), "preset:Zelda CRT"))
+        val ra = Picture.cycle(listOf("Zelda CRT"), "slang:shaders_slang/crt/crt-geom.slangp")
+        assertEquals(10, ra.size)
+        assertEquals("slang:shaders_slang/crt/crt-geom.slangp", ra[0])
+        assertEquals("auto", ra[1])
         assertEquals("Zelda CRT", Picture.valueLabel(com.joeysretro.joey64.TestWords, list[8]))
     }
 

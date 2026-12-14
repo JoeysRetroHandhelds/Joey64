@@ -956,7 +956,7 @@
     <string name="emulation_expansion_pak_help">提供额外的 4 MB 内存。关闭后可能提升少数游戏的速度。</string>
     <string name="emulation_thermal_help">设备发热时降低快进速度。</string>
     <string name="emulation_run_ahead_help">在后台预先运行游戏帧，让按键反馈更早出现在屏幕上。预运行的帧数越多，对设备性能的要求越高。超过游戏本身的延迟可能导致画面跳动。联机房间中关闭。</string>
-    <string name="emulation_frame_skip_help">游戏无法全速运行时跳过部分画面的绘制，以保持游戏和声音的速度。画面会变得不那么流畅。</string>
+    <string name="emulation_frame_skip_help">游戏无法全速运行时跳过部分画面的绘制，以保持游戏和声音的速度。画面会变得不那么流畅。仅在 parallel-RDP 中有效。</string>
     <string name="emulation_row_vi_refresh">VI 刷新率</string>
     <string name="emulation_auto_in_hardcore">硬核模式下为自动</string>
     <string name="emulation_vi_refresh_help">设置 N64 绘制每行画面的耗时。大多数游戏选择“自动”即可；设为 1500 可修复部分 PAL 游戏过场音画不同步的问题（《完美黑暗》《任天堂明星大乱斗》《雷曼 2》《大金刚 64》）。硬核模式下始终使用“自动”。</string>

@@ -34,6 +34,9 @@ public:
     // plus one frame, so the wait lands before the frame polls input rather than in the middle of it.
     // Also reopens the stream when the output device went away (see onError).
     void waitForRoom();
+    // The stall watchdog and the reopen of a lost stream (route change, error), at the start of waitForRoom. Each frame
+    // that skips waitForRoom (fast-forward, slow motion, rewind) calls it alone, so the sound comes back there too.
+    void keepAlive();
     // The panel's refresh period (0 = unknown), each frame before waitForRoom: smoothing is automatic on panels
     // faster than 60 Hz (see smooth_).
     void setPanelRefreshNs(uint64_t ns);

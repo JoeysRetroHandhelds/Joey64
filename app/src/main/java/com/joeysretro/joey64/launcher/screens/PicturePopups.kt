@@ -190,7 +190,7 @@ internal fun PicturePopups(page: PicPage, ctx: PictureCtx, onPage: (PicPage?) ->
         }
         is PicPage.Delete -> ResetTabPopup(stringResource(R.string.picture_delete_title, page.name), stringResource(R.string.picture_delete_note),
             stringResource(R.string.picture_keep_it), stringResource(R.string.picture_delete),
-            { onPage(PicPage.Shader) }) { ctx.store.remove(page.name); ctx.presetsChanged(); onPage(PicPage.Shader) }
+            { onPage(PicPage.Shader) }) { ctx.store.delete(page.name, VideoStore(context)); ctx.presetsChanged(); onPage(PicPage.Shader) }
         PicPage.Sides -> SidesPopup(ctx, rows, onPage)
         PicPage.RaOverlays -> RaOverlayPopup(ctx, onPage)
         is PicPage.Place -> PlacePopup(ctx, page.ra) { onPage(PicPage.Sides) }
