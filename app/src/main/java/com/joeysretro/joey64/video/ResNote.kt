@@ -11,8 +11,9 @@ import java.io.File
  *
  * - 2 GB of memory or less (total RAM up to 2.2 GB as Android reports it): [RAM]. Pocket Block (1934 MB): every test
  *   game below 60 fps at 2x, and 4x died at start twice.
- * - A GPU in the lower tier: an Adreno below 730 but the 722, or a Mali-G31/G51/G52/G57 (the Flip's G52: every bench
- *   game below 60 at 2x): [GPU].
+ * - A GPU in the lower tier: an Adreno below 730 but the 722, or a Mali below the G610: G31/G51/G52/G57 (the Flip's G52:
+ *   every bench game below 60 at 2x), and since 2026-12-14 the G71/G72/G76 and G68/G77/G78 too (players' 4x reports: a
+ *   Mali-G76 ran NNSE at 40 fps with 15779 underruns; Adreno 613 and 710 players, already in this tier, 12-13 fps): [GPU].
  * - Both: the 2 GB text, the stronger one.
  * - A GPU in the middle tier: an Adreno 730-749 (8 Gen 1, 8 Gen 2, 2026-11-17: 2x with Sharp looks
  *   as good as 4x where 4x runs slow; Thor reports 53-57 4x: Mario Tennis
@@ -89,7 +90,7 @@ object ResNote {
     /** 2.2 GB, in bytes, as ActivityManager's totalMem counts them. */
     const val RAM_LIMIT = 2_200L * 1024 * 1024
 
-    private val LOW_MALI = setOf(31, 51, 52, 57)
+    private val LOW_MALI = setOf(31, 51, 52, 57, 68, 71, 72, 76, 77, 78)
 
     /** Whether the GPU of [familyKey] (GpuRules.familyKey: "adreno722", "mali52") is in the lower tier. */
     fun lowGpu(familyKey: String?): Boolean {

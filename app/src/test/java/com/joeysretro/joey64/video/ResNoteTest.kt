@@ -24,6 +24,9 @@ class ResNoteTest {
         assertTrue(ResNote.lowGpu("adreno650"))
         assertTrue("Flip", ResNote.lowGpu("mali52"))
         assertTrue(ResNote.lowGpu("mali57"))
+        assertTrue("older Malis below the G610", ResNote.lowGpu("mali76"))
+        assertTrue(ResNote.lowGpu("mali78"))
+        assertFalse("Mali-G610", ResNote.lowGpu("mali610"))
         assertFalse("Thor / Odin 2 Portal", ResNote.lowGpu("adreno740"))
         assertFalse("Odin 3", ResNote.lowGpu("adreno830"))
         // The 8x note: the 830, 840 and 850 (2026-11-30), not an unmeasured 8xx.
