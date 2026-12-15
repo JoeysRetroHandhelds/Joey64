@@ -145,6 +145,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // would reload the core under the running game and end it with no quit save (code audit 4, A-H1, Thor). This
         // instance closes at once, so the game's own instance comes back to the front, untouched.
         if (owner != null) { JLog.w(TAG, "a start with no ROM while a game runs: ignored"); finish(); return }
+        // A game screen still at Pick where to start from an earlier start (a frontend's Ocarina, Home, then its Paper
+        // Mario): it never started its game, so this start replaces it. Left there, Back on this one's picker showed the
+        // older game's picker under it, and Back again closed Joey64 (2026-12-14). Closed as switchGame closes one:
+        // no core stop from its onDestroy (this start's core is loaded by then), its recovery state kept.
+        if (hasRom(intent)) pickWaiting?.takeIf { it !== this && !it.started }?.let { old ->
+            JLog.i(TAG, "Continue on Play: a new start replaces the game screen still at Pick where to start")
+            old.switching = true; old.keepRecovery = true; old.pickingStart = false; old.finish()
+        }
         // Quit saves a process ended before they were in the data folder (switchGame) go in now, behind the game.
         GameStates.commitAllLater(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -2581,6 +2589,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         JLog.i(TAG, "Continue on Play (Ask), start from another app: Pick where to start, ${states.size} states")
                         val o = overlay ?: com.joeysretro.joey64.GameOverlay(this, pauseActions).also { overlay = it }
                         o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.PickStart(launcherString(EXTRA_TITLE) ?: name!!, states)
+                        pickWaiting = this
                         return@runOnUiThread
                     }
                 }
@@ -2593,6 +2602,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The Ask popup's answer for an [outsideStart]: a slot, FRESH, or null (B: the game screen closes, back to that app). */
     private fun outsidePicked(slot: Int?, always: Boolean) {
         if (!pickingStart) return
+        if (pickWaiting === this) pickWaiting = null
         overlay?.screen = null
         if (slot == null) { JLog.i(TAG, "Continue on Play: Pick where to start closed, nothing starts"); pickingStart = false; finish(); return }
         if (always) {
@@ -5343,6 +5353,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         micSilencedCb = null
         // The Hardcore pause-hold thread, if one was made (audit 0.2.10 Low 2: one idle thread per game screen otherwise).
         if (pauseHoldLazy.isInitialized()) pauseHoldThread.shutdownNow()
+        if (pickWaiting === this) pickWaiting = null
         if (trialRestarting) { super.onDestroy(); return }
         held?.hide(); held = null
         if (isFinishing) {
@@ -5550,6 +5561,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val gameRunning get() = owner != null
         /** A game was loaded in this process; the core cannot load a second one, so a new ROM restarts the process. */
         private var gameLoaded = false
+        /** The game screen showing Pick where to start for a start from another app, until it's answered or closed. */
+        private var pickWaiting: MainActivity? = null
         private const val SHUTDOWN_POLL_MS = 500L
         /** The driver trial's watch (approved gputry mockup 2026-11-15): how often, and how long a start gets. */
         private const val TRIAL_POLL_MS = 500L
