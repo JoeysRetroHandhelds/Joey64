@@ -373,6 +373,10 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     var aDownTime by remember { mutableLongStateOf(-1L) }
     // Select is held (it confirms like A, and is also the usual hotkey button for a chord with Start)
     var selectHeld by remember { mutableStateOf(false) }
+    // Select let go during a Select + Start chord: its release reaches onPadButtonUp after Start's, so a card's Start
+    // still sees the hotkey button held when Select comes up first (RG353P 12-15: most hands let go of Select first)
+    var chordStart by remember { mutableStateOf(false) }
+    var selectUpLate by remember { mutableStateOf(false) }
     // B and Start act only on a release whose press this popup saw, as A does (queue: "After 0.2.9: menus act only on a
     // release whose press they saw", 2026-11-29): a release left over from the key that opened it, or from a pad
     // that dropped mid-press, does nothing.
@@ -479,7 +483,10 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                             // Select also reaches onPadButton, so a card can see the hotkey button held (Preparing graphics: hotkey + Start quits)
                             if (native.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT) {
                                 if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) { selectHeld = true; p.onPadButton?.invoke(native.keyCode) }
-                                if (native.action == KeyEvent.ACTION_UP) { selectHeld = false; p.onPadButtonUp?.invoke(native.keyCode) }
+                                if (native.action == KeyEvent.ACTION_UP) {
+                                    selectHeld = false
+                                    if (chordStart) selectUpLate = true else p.onPadButtonUp?.invoke(native.keyCode)
+                                }
                             }
                             if (native.action == KeyEvent.ACTION_UP && !native.isCanceled && native.downTime == aDownTime) {
                                 aDownTime = -1L
@@ -516,11 +523,15 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                             if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) {
                                 startDownTime = native.downTime
                                 // Select + Start is a chord: letting go of Select after it isn't a confirm
-                                if (selectHeld) aDownTime = -1L
+                                if (selectHeld) { aDownTime = -1L; chordStart = true }
                             }
                             if (native.action == KeyEvent.ACTION_UP && !native.isCanceled && native.downTime == startDownTime) {
                                 startDownTime = -1L
                                 p.onOptions?.invoke()
+                            }
+                            if (native.action == KeyEvent.ACTION_UP) {
+                                chordStart = false
+                                if (selectUpLate) { selectUpLate = false; p.onPadButtonUp?.invoke(KeyEvent.KEYCODE_BUTTON_SELECT) }
                             }
                             true
                         }
