@@ -503,7 +503,12 @@ object GpuRules {
         // the compositor's deadline as the floor plus the extra lead from missed slots, held and decaying back toward it. At
         // full speed it cut stutters 2-14x on the Flip, Pocket Block, RG353P and Adreno 610 for 0-8 ms more poll->display.
         // The native side applies it only under 65 Hz (pacelead::adaptiveApplies) and ignores the table lead above there.
-        add(Setting("N64_PACE_ADAPTIVE", "1", false, "adaptive present lead"))
+        // =2 since 2026-12-15 (=1 adds the cadence-slot test, pace_lead.h CadenceSlip: a game showing a picture every N
+        // refreshes that slips to N+1 then N-1 grows the lead too). Capped 1x, rotated rounds, stutters a minute =1 vs =2:
+        // RG 55G1 Mario Tennis 193 vs 4.8, Conker 84 vs 38 (poll->display +9.6 ms), Banjo / SM64 level (+1 ms); Pocket Block
+        // Mario Tennis 13.9 vs 10.6, Conker 14.0 vs 7.7 (+1.5 ms); Flip Mario Tennis 3.1 vs 2.0, Conker level; RP5 Mario
+        // Tennis 3.5 vs 2.8. Never more stutters than =1.
+        add(Setting("N64_PACE_ADAPTIVE", "2", false, "adaptive present lead with the cadence test"))
         // Single-threaded RDP command processing on Mali (README item 36): Flip +3.7% uncapped, compat 82/82
         // (flip-st). Adreno keeps the ring (Duo mixed: Banjo -6.4%, Paper Mario -5.7%).
         if (mali) add(Setting("PARALLEL_RDP_SINGLE_THREADED_COMMAND", "1", false, "Mali: single-threaded RDP commands"))
