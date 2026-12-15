@@ -36,6 +36,18 @@ class GpuRulesTest {
         assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 640", null))[st])
     }
 
+    @Test fun primeRuleNotOnEqualCores() {
+        val f = GpuRules.family(arm, "Mali-G52 MC2", null)
+        val rk3566 = (0..3).joinToString("\n") { "processor\t: $it\nCPU part\t: 0xd05" }
+        val g85 = (0..5).joinToString("\n") { "processor\t: $it\nCPU part\t: 0xd05" } + "\n" + (6..7).joinToString("\n") { "processor\t: $it\nCPU part\t: 0xd09" }
+        assertTrue(GpuRules.equalCores(rk3566))
+        assertFalse(GpuRules.equalCores(g85))
+        assertFalse(GpuRules.equalCores(null))
+        val k = "N64_PRIME_RULE"
+        assertNull(GpuRules.settings(f, equalCores = true).associate { it.key to it.value }[k])
+        assertEquals("1", GpuRules.settings(f, equalCores = false).associate { it.key to it.value }[k])
+    }
+
     @Test fun oneFrameInFlightOn613TurnipOnly() {
         val k = "N64_FRAMES_IN_FLIGHT"
         assertEquals("1", env(GpuRules.family(adreno, "Turnip Adreno (TM) 613", null))[k])

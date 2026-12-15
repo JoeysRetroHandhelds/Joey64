@@ -402,6 +402,12 @@ object GpuRules {
     private val LITTLE_PARTS = setOf(0xd01, 0xd04, 0xd03, 0xd05, 0xd46, 0xd80)
 
     /** True when /proc/cpuinfo lists cores and every one is a little core (an RK3566's four A55s); false when unreadable. */
+    /** Every core the same part (RK3566: 4x A55): no core faster than the rest, so no prime for N64_PRIME_RULE to find. */
+    fun equalCores(cpuinfo: String?): Boolean {
+        val parts = Regex("""CPU part\s*:\s*0x([0-9a-fA-F]+)""").findAll(cpuinfo.orEmpty()).map { it.groupValues[1].lowercase() }.toList()
+        return parts.size >= 2 && parts.toSet().size == 1
+    }
+
     fun littleCoresOnly(cpuinfo: String?): Boolean {
         val parts = Regex("""CPU part\s*:\s*0x([0-9a-fA-F]+)""").findAll(cpuinfo.orEmpty()).map { it.groupValues[1].toInt(16) }.toList()
         return parts.isNotEmpty() && parts.all { it in LITTLE_PARTS }
@@ -451,7 +457,7 @@ object GpuRules {
     val NO8_TURNIP = setOf(722, 740)
     val NO8_SYSTEM_4X = setOf(722, 830)
 
-    fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1): List<Setting> = buildList {
+    fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1, equalCores: Boolean = false): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
         val adreno = f.vendor == Vendor.ADRENO
         // Preparing graphics (approved prepgfx mockup 2026-12-07): the first frame waits for the
@@ -551,7 +557,10 @@ object GpuRules {
         add(Setting("N64_SPIN_SHORT", "3000", false, "GPU-wait spin while short of time"))
         add(Setting("N64_THREAD_NAMES", "1", false, "thread names"))
         add(Setting("N64_THREAD_STATS", "1", false, "thread stats line"))
-        add(Setting("N64_PRIME_RULE", "1", false, "own core only for a prime"))
+        // Not where every core is the same part (2026-12-15): there the rule finds no prime and leaves the emulation thread
+        // sharing its cores, and the old split (a core of its own) was faster: RG353P (RK3566, 4x A55) capped 1x Perfect
+        // Dark 35.05 fps without the rule vs 34.65 with it, in every pair; Pocket Block (2+6) flat.
+        if (!equalCores) add(Setting("N64_PRIME_RULE", "1", false, "own core only for a prime"))
         // Z skip (core PARALLEL_RDP_ZSKIP=1, 2026-12-11): the rasterizer leaves z out of states with neither Z compare nor Z
         // update. Adreno and Bifrost Malis (G31-G76) only: Duo F-Zero X +18.5%, Yoshi +8.3%; RG 55G1 Yoshi +8.4%; Flip Perfect
         // Dark +11.9%; the rest within 2%. Valhall and later lost (RG 476H G57 Yoshi -5.8%), and an untested Mali family

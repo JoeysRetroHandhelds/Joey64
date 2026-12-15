@@ -232,8 +232,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The switches that differ by GPU (early acquire, single-threaded commands, lazy RDP worker, compile thread,
         // smoother timing, parallel-RDP synchronous): one table, GpuRules.settings, with the reasons. --es env/opts win.
         // joey64-data's switches.json can change a switch here for this GPU without a release (GpuSwitches).
-        applyGpuSettings(GpuSwitches.apply(GpuRules.settings(gpuFamily, GpuRules.littleCoresOnly(try { File("/proc/cpuinfo").readText() } catch (e: Exception) { null }),
-            GammaOsNano.prop("ro.board.platform"), com.joeysretro.joey64.video.VideoKey.refreshRate, wantedUpscale()), GpuSwitches.cached(this), gpuFamily))
+        val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (e: Exception) { null }
+        applyGpuSettings(GpuSwitches.apply(GpuRules.settings(gpuFamily, GpuRules.littleCoresOnly(cpuinfo),
+            GammaOsNano.prop("ro.board.platform"), com.joeysretro.joey64.video.VideoKey.refreshRate, wantedUpscale(),
+            GpuRules.equalCores(cpuinfo)), GpuSwitches.cached(this), gpuFamily))
         // Settings › Emulation's Overclock popup says what Auto gives here: smoother timing on this device or not.
         getSharedPreferences("device", MODE_PRIVATE).edit().putBoolean("smoother", android.system.Os.getenv("N64_SMOOTHER") == "1").apply()
         // Settings › Video: resolution and the N64 video filters (core options), the picture's shape, integer
