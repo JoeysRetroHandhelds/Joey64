@@ -49,17 +49,20 @@ void AudioOut::onError(AAudioStream*, void* user, aaudio_result_t error) {
 // never got a timestamp, and Android aborted there (report 1268, Retroid Pocket Duo, 0.2.12: SIGABRT "ubsan:
 // mul-overflow" in IsochronousClockModel::convertPositionToTime <- prepareBuffersForStop <- requestStop, from the
 // stall watchdog's reopen after a resume). Close stops a stream that is still active, so it is left paused first.
-void AudioOut::endStream() {
+// A stream being reopened ([broken]: an error callback or the stall watchdog) is closed that way too, whatever it played
+// before: report 2418 (Duo, 0.2.14, Mario Golf) aborted the same way in requestStop on a stream that had played 22
+// minutes, then stopped asking for sound and timed out, so its clock model was as stale as a silent stream's.
+void AudioOut::endStream(bool broken) {
     if (!stream_) return;
     const aaudio_stream_state_t st = AAudioStream_getState(stream_);
-    const bool silent = cbNs_.load(std::memory_order_relaxed) < startedNs_;
+    const bool silent = broken || cbNs_.load(std::memory_order_relaxed) < startedNs_;
     if (silent && (st == AAUDIO_STREAM_STATE_STARTING || st == AAUDIO_STREAM_STATE_STARTED)) {
         if (AAudioStream_requestPause(stream_) == AAUDIO_OK) {
             aaudio_stream_state_t next = AAUDIO_STREAM_STATE_UNINITIALIZED;
             AAudioStream_waitForStateChange(stream_, AAUDIO_STREAM_STATE_PAUSING, &next, 200000000LL);
         }
-        LOGI("audio: a silent stream (state %d) paused before closing, not stopped", (int)st);
-    } else {
+        LOGI("audio: a %s stream (state %d) paused before closing, not stopped", broken ? "lost" : "silent", (int)st);
+    } else if (!broken) {
         AAudioStream_requestStop(stream_);
     }
     AAudioStream_close(stream_);
@@ -83,7 +86,7 @@ void AudioOut::reopenIfLost() {
                  (now - timeoutTimes_[0]) / 1e9);
         }
     }
-    endStream();
+    endStream(true);
     if (openStream()) {
         retryNs_ = 0;
         LOGI("audio: stream reopened");
