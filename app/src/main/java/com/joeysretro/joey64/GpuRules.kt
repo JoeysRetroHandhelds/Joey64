@@ -458,9 +458,9 @@ object GpuRules {
     const val PACE_LEAD_MAX_HZ = 65f
 
     /** [refreshHz]: the screen's fastest rate at its size, as reported (VideoKey.refreshRate from ScreenRefresh). */
-    /** Adrenos whose Turnip gets parallel-RDP's 32-bit storage path at every Resolution, and those whose Qualcomm driver gets it at 4x and up. */
+    /** Adrenos whose Turnip, and those whose Qualcomm driver, get parallel-RDP's 32-bit storage path at every Resolution. */
     val NO8_TURNIP = setOf(722, 740)
-    val NO8_SYSTEM_4X = setOf(722, 830)
+    val NO8_SYSTEM = setOf(722, 830)
     /** Adrenos whose passes stay at 256 triangles at 4x (the rest take 512). */
     val PRIMS_256_4X = setOf(722, 830)
 
@@ -587,13 +587,13 @@ object GpuRules {
         // parallel-RDP's no-8-bit-storage path (core PARALLEL_RDP_NO_STORAGE_8BIT=1: RDRAM and TMEM through 32-bit views,
         // 2026-12-15) where its 8-bit reads are the slow kind: Turnip on the Adreno 722 and 740 compiles them to typed image
         // loads (ldib) rather than cached texture loads, so forcing the 32-bit path is faster there (Odin 2 Portal 740,
-        // uncapped: 4x +12-36%, 2x +15-31%, 1x 0-10%); the Qualcomm driver on the 722 and 830 gains at 4x only (the 830
-        // flat at 1x). Pictures and RDRAM hashes the same as stock in all 23 short-list games on the Duo, Odin 2 Portal and
+        // uncapped: 4x +12-36%, 2x +15-31%, 1x 0-10%); the Qualcomm driver on the 722 and 830 gains too (2026-12-15, uncapped,
+        // no BENCH: Duo 1x -1 to +8%, 2x +9-18%, 4x +10-19%; Odin 3 Portal 1x flat, 2x 0-7%, 4x +11-22%). Pictures and RDRAM hashes the same as stock in all 23 short-list games on the Duo, Odin 2 Portal and
         // Odin 3 Portal. Never on Mali (G57 -5 to -7%), and other Adrenos stay as they are until measured.
         // [upscale] is the Resolution the game starts at.
         val turnip = f.name.contains("Turnip")
-        if (adreno && ((turnip && f.model in NO8_TURNIP) || (!turnip && f.model in NO8_SYSTEM_4X && upscale >= 4)))
-            add(Setting("PARALLEL_RDP_NO_STORAGE_8BIT", "1", false, if (turnip) "Adreno ${f.model} on Turnip: 32-bit storage path" else "Adreno ${f.model} at 4x: 32-bit storage path"))
+        if (adreno && ((turnip && f.model in NO8_TURNIP) || (!turnip && f.model in NO8_SYSTEM)))
+            add(Setting("PARALLEL_RDP_NO_STORAGE_8BIT", "1", false, if (turnip) "Adreno ${f.model} on Turnip: 32-bit storage path" else "Adreno ${f.model}: 32-bit storage path"))
         // Screens a little off 60 Hz (2026-12-11, as RetroArch does): timed pacing follows a panel up to 2% off the game's
         // rate (N64_PACE60_NEAR=2, was 1%) and the sound follows it (N64_AUDIO_DRIFT=0.02), so the game runs that much fast
         // with its pitch. RG 55G1 (61.00 Hz, its only mode) with the adaptive lead: Banjo 86.7 -> 2.5 stutters a minute,

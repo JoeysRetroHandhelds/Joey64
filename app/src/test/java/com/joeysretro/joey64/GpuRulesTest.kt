@@ -74,13 +74,11 @@ class GpuRulesTest {
             assertEquals("1", at("Turnip Adreno (TM) 722", up = up))
             assertEquals("1", at("Turnip Adreno (TM) 740", up = up))
         }
-        // the Qualcomm driver on the 722 and 830: 4x and up only
-        assertEquals("1", at("Adreno (TM) 722", up = 4))
-        assertEquals("1", at("Adreno (TM) 830", up = 4))
-        assertEquals("1", at("Adreno (TM) 830", up = 8))
-        assertNull(at("Adreno (TM) 722", up = 2))
-        assertNull(at("Adreno (TM) 830", up = 1))
-        assertNull(at("Adreno (TM) 830", up = 2))
+        // the Qualcomm driver on the 722 and 830: every Resolution
+        for (up in listOf(1, 2, 4)) assertEquals("1", at("Adreno (TM) 722", up = up))
+        for (up in listOf(1, 2, 4, 8)) assertEquals("1", at("Adreno (TM) 830", up = up))
+        // the G2 Gen 2 (Qualcomm names it "Adreno (TM) 22") is left out until measured on its Auto driver
+        assertNull(at("Adreno (TM) 22", up = 1))
         // not measured: Turnip on the 830, the stock 740, other Adrenos, any Mali
         assertNull(at("Turnip Adreno (TM) 830", up = 4))
         assertNull(at("Adreno (TM) 740", up = 4))
@@ -131,7 +129,7 @@ class GpuRulesTest {
     @Test fun odin3830() {
         val f = GpuRules.family(adreno, "Adreno (TM) 830", "Adreno830v2")
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f).value)
-        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_SMOOTHER" to "1", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_RDP_PREBUILD" to "0", "N64_GPU_TURBO" to "3"), env(f))
+        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_SMOOTHER" to "1", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_RDP_PREBUILD" to "0", "N64_GPU_TURBO" to "3"), env(f))
         assertEquals(listOf("N64_KGSL_PRIO"), GpuRules.beforeDriver("Odin3").map { it.key })
         assertTrue(GpuRules.beforeDriver("Retroid Pocket 5").isEmpty())
     }
