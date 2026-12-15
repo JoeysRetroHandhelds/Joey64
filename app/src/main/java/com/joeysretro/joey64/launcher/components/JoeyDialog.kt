@@ -32,6 +32,7 @@ import com.joeysretro.joey64.launcher.theme.LocalJoeySpacing
 import com.joeysretro.joey64.launcher.theme.LocalJoeyType
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -370,6 +371,8 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
         }
     }
     var aDownTime by remember { mutableLongStateOf(-1L) }
+    // Select is held (it confirms like A, and is also the usual hotkey button for a chord with Start)
+    var selectHeld by remember { mutableStateOf(false) }
     // B and Start act only on a release whose press this popup saw, as A does (queue: "After 0.2.9: menus act only on a
     // release whose press they saw", 2026-11-29): a release left over from the key that opened it, or from a pad
     // that dropped mid-press, does nothing.
@@ -473,6 +476,11 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                     when (native.keyCode) {
                         KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_SELECT -> {
                             if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) aDownTime = native.downTime
+                            // Select also reaches onPadButton, so a card can see the hotkey button held (Preparing graphics: hotkey + Start quits)
+                            if (native.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT) {
+                                if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) { selectHeld = true; p.onPadButton?.invoke(native.keyCode) }
+                                if (native.action == KeyEvent.ACTION_UP) { selectHeld = false; p.onPadButtonUp?.invoke(native.keyCode) }
+                            }
                             if (native.action == KeyEvent.ACTION_UP && !native.isCanceled && native.downTime == aDownTime) {
                                 aDownTime = -1L
                                 // Posted so it isn't dispatched from inside this dispatch.
@@ -505,7 +513,11 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                             true
                         }
                         KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_MENU -> {
-                            if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) startDownTime = native.downTime
+                            if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) {
+                                startDownTime = native.downTime
+                                // Select + Start is a chord: letting go of Select after it isn't a confirm
+                                if (selectHeld) aDownTime = -1L
+                            }
                             if (native.action == KeyEvent.ACTION_UP && !native.isCanceled && native.downTime == startDownTime) {
                                 startDownTime = -1L
                                 p.onOptions?.invoke()
