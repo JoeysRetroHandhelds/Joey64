@@ -111,6 +111,11 @@ private:
     double stallTestS_ = 0;
     long long stallTestFrames_ = 0;
     static std::atomic<bool> stallTestDone_;
+    // N64_AUDIO_LOSE_TEST=<s> (dev): after <s> s of output the stream is marked lost while still started, once per process,
+    // so the reopen closes a started stream that has played (report 2418's path: paused, not stopped, before closing).
+    double loseTestS_ = 0;
+    long long loseTestFrames_ = 0;
+    static std::atomic<bool> loseTestDone_;
     AAudioStream* stream_ = nullptr;
     std::vector<float> ring_;
     size_t cap_ = 0; // in samples

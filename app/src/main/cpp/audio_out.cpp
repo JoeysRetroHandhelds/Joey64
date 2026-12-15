@@ -13,6 +13,7 @@
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
 
 std::atomic<bool> AudioOut::stallTestDone_{false};
+std::atomic<bool> AudioOut::loseTestDone_{false};
 
 namespace {
 int64_t nowNs() {
@@ -216,6 +217,7 @@ bool AudioOut::openStream() {
     {
         const char* sw = getenv("N64_AUDIO_STALL_WATCH"); stallWatch_ = !(sw && *sw == '0');
         const char* st = getenv("N64_AUDIO_STALL_TEST"); stallTestS_ = st ? atof(st) : 0;
+        { const char* lt = getenv("N64_AUDIO_LOSE_TEST"); loseTestS_ = lt ? atof(lt) : 0; }
     }
     cbNs_.store(0, std::memory_order_relaxed);
     startedNs_ = nowNs();
@@ -539,6 +541,13 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
             stallTestDone_.store(true, std::memory_order_relaxed);
             memset(data, 0, samples * sizeof(float));
             return AAUDIO_CALLBACK_RESULT_STOP;
+        }
+    }
+    if (self->loseTestS_ > 0 && !loseTestDone_.load(std::memory_order_relaxed)) {
+        self->loseTestFrames_ += frames;
+        if (self->loseTestFrames_ > self->loseTestS_ * self->dstRate_) {
+            loseTestDone_.store(true, std::memory_order_relaxed);
+            self->lost_ = true;   // as an error callback does, the stream still started
         }
     }
     if (self->resumeDrop_.load(std::memory_order_acquire)) {
