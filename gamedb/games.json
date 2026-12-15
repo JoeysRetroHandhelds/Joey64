@@ -1441,6 +1441,12 @@
       ]
     },
     {
+      "id": "NWR", "crc": "57AF88CEEDE723DA", "md5": "efde606c824daacf715928b914ac26e0", "title": "Wave Race 64 - Shindou Edition (Japan) (Rev 2) (English translation 2025-04-28)",
+      "fixed": [
+        {"what": "never drew past the N64 logo on any GPU: the patched ROM was not in the core's game database, so it ran at CountPerOp 2 where the Shindou Edition needs 3 (61 emu fps, nothing presented)", "fix": "core 4a321ef2 (mupen64plus.ini: its MD5 with RefMD5 = the Shindou Edition v1.2, so it takes CountPerOp 3, 4 Kbit EEPROM, Controller Pak and Rumble Pak)", "evidence": "RG477M 2026-12-15, scratchpad compat/wrboot.sh: wren-477 (before) logo only, 0 presented; wren3-477 with mupen64plus-CountPerOp=3 forced and wren4-477 (app-wrini, core a812032e, nothing forced) title and attract race at 20 pictures a second"}
+      ]
+    },
+    {
       "id": "NWG", "crc": "F1301043FD80541A", "title": "Wayne Gretzky's 3D Hockey (Japan)",
       "settings": [
         {"what": "Crop edges Normal (8 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NWGJ: this region's every revision and hack)", "why": "a border on both crop-pass shots (7 s and 30 s into the attract scene), and Normal is the largest size that cuts no picture (joey64-notes docs/crop/crop8-sum.tsv, f1165); 2026-11-22 \"Yes, all of them\""}
