@@ -67,6 +67,13 @@ class TouchTest {
             assertTrue("${c.kind} at $size% bottom", p.cy + p.h / 2 + u * size / 100f <= h + 0.01f)
             assertTrue("${c.kind} at $size% top", p.cy - p.h / 2 - u * size / 100f >= -0.01f)
         }
+        // The editor's ring and handles stay whole too, at any size, a control dragged to a corner included.
+        for (size in listOf(50, 100, 200)) {
+            val c = TouchLayouts.moveTo(TouchLayouts.LANDSCAPE.first { it.kind == TouchKind.A }.copy(size = size), w, h, w, h, false)
+            val p = TouchLayouts.place(c, w, h, false)
+            assertTrue("marks right at $size%", p.cx + p.w / 2 + TouchLayouts.MARK * u <= w + 0.01f)
+            assertTrue("marks bottom at $size%", p.cy + p.h / 2 + TouchLayouts.MARK * u <= h + 0.01f)
+        }
         // At 100% nothing moves from the approved layout.
         near(TouchLayouts.place(TouchLayouts.LANDSCAPE.first { it.kind == TouchKind.A }, w, h, false).cx, w - (832f - 774f) * u, 0.5f)
     }

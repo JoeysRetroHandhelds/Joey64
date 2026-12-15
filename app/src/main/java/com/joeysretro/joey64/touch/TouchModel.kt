@@ -158,8 +158,10 @@ object TouchLayouts {
         val k = c.size / 100f
         val w = c.w * u * k; val h = c.h * u * k
         // The whole outline stays on screen, its 2-unit stroke too: a control grown by Size or saved near an edge drew
-        // past it, so the centre moves in until it fits (one wider than the screen sits in the middle).
-        val m = EDGE * u * k
+        // past it, so the centre moves in until it fits (one wider than the screen sits in the middle). The editor's
+        // ring and corner handles (TouchDraw.drawMark) reach MARK units past the outline at any size, so that much is
+        // kept too: the same spot in the editor and in play, with the marks whole around it.
+        val m = maxOf(EDGE * k, MARK) * u
         fun keep(v: Float, half: Float, side: Float) =
             if (2 * (half + m) >= side) side / 2 else v.coerceIn(half + m, side - half - m)
         return Placed(c, keep(if (c.fromRight) screenW - c.x * u else c.x * u, w / 2, screenW),
@@ -168,6 +170,9 @@ object TouchLayouts {
 
     /** Room kept between an outline and the screen's edge, in units: the drawn strokes are 2 units, centred on it. */
     private const val EDGE = 1.5f
+
+    /** How far the editor's marks reach past a control's outline, in units: the ring 5 out, a corner handle 4.5 past it. */
+    const val MARK = 9.5f
 
     /**
      * [c] moved so its centre is at ([cx], [cy]) pixels: kept from the nearer side (and in portrait from the bottom),
