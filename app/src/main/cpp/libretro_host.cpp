@@ -1919,6 +1919,16 @@ void runLoop() {
     const int spinShortEnv = getenv("N64_SPIN_SHORT") ? atoi(getenv("N64_SPIN_SHORT")) : 0;
     const unsigned spinShortUs = fixedSpin || spinShortEnv <= 0 ? 0 : (unsigned)spinShortEnv;
     bool spinOn = false; int spinLong = 0, spinChanges = 0; int64_t spinCheckAt = 0;
+    // A1 (2026-12-14): long frames the GPU's own drawing fills (GPU drew >= N64_SPIN_GPU_PCT % of the frame, 80 by
+    // default) don't turn the spin on: there the wait is the GPU's, spinning can't shorten it and only burns power (RG 476H
+    // / Flip PD 1x +6.3% W, spinpw7). Needs the core's GPU time (N64_GPU_TIME); without it, or with =0, as before.
+    const int spinGpuPct = getenv("N64_SPIN_GPU_PCT") ? atoi(getenv("N64_SPIN_GPU_PCT")) : 80;
+    int spinFrames = 0; uint64_t spinGpuNsBefore = 0; bool spinGpuBound = false;
+    // And only while the game falls behind (2026-12-14): long frames that still keep full speed don't need the clock
+    // held up (Flip PD capped 1x: 30.3 shown a second with and without the spin, +0.10 W with it). A second under 97% of
+    // the game's rate with 3+ long frames turns it on for 10 s, then it is tried off again. N64_SPIN_BEHIND=0: as before.
+    const bool spinBehindRule = !(getenv("N64_SPIN_BEHIND") && *getenv("N64_SPIN_BEHIND") == '0');
+    int64_t spinHoldUntil = 0;
     if (spinShortUs) LOGI("GPU wait spin %u us while short of time %s (N64_SPIN_SHORT)", spinShortUs, g_rdpSetSpin ? "ready" : "not in this core");
     else if (fixedSpin && spinShortEnv > 0) LOGI("GPU wait spin: N64_RDP_WAIT_SPIN_US=%s set, so N64_SPIN_SHORT is off", eFixedSpin);
     // DEV (N64_GPU_COUNTERS=1): Adreno GPU clock and busy % every 5 s, read through a KGSL context of our own
@@ -2465,18 +2475,35 @@ void runLoop() {
                                             0.85e3 / g_av.timing.fps) ++pinLong;
                 if (spinShortUs && g_rdpSetSpin) {
                     if (!ff && std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs > 0.85e3 / g_av.timing.fps) ++spinLong;
+                    ++spinFrames;
                     const int64_t nowMs = steadyMs();
                     if (nowMs - spinCheckAt >= 1000) {
+                        const int64_t windowMs = nowMs - spinCheckAt;
                         spinCheckAt = nowMs;
-                        const bool want = g_bench || ff || spinLong >= 3;
+                        double gpuPct = -1;
+                        if (spinGpuPct > 0 && g_rdpGpuNs) {
+                            const uint64_t n = g_rdpGpuNs(), d = n >= spinGpuNsBefore ? n - spinGpuNsBefore : 0;
+                            if (spinGpuNsBefore && spinFrames > 0 && d > 0) gpuPct = 100.0 * (d / 1e6 / spinFrames) / (1e3 / g_av.timing.fps);
+                            spinGpuNsBefore = n;
+                        }
+                        spinGpuBound = gpuPct >= spinGpuPct;
+                        // a window much over a second had a pause or a load in it: its rate says nothing
+                        const bool behind = windowMs <= 1500 && spinFrames < 0.97 * g_av.timing.fps * windowMs / 1000.0;
+                        if (spinLong >= 3 && !spinGpuBound && (behind || !spinBehindRule)) spinHoldUntil = nowMs + (spinBehindRule ? 10000 : 0);
+                        const bool want = g_bench || ff || (spinBehindRule ? nowMs < spinHoldUntil : spinLong >= 3 && !spinGpuBound);
                         if (want != spinOn || spinChanges == 0) {
                             g_rdpSetSpin(want ? spinShortUs : 0);
                             if (++spinChanges <= 20 || spinChanges % 100 == 0)
-                                LOGI("GPU wait spin %s: %d long frames in the last second%s (%d changes)", want ? "on" : "off", spinLong,
-                                     g_bench ? ", uncapped" : ff ? ", fast-forward" : "", spinChanges);
+                                LOGI("GPU wait spin %s: %d long frames, %d run in the last second%s%s (%d changes)", want ? "on" : "off", spinLong,
+                                     spinFrames, g_bench ? ", uncapped" : ff ? ", fast-forward" : "",
+                                     spinLong >= 3 && spinGpuBound ? ", the GPU's drawing fills them" : "", spinChanges);
                             spinOn = want;
                         }
-                        spinLong = 0;
+                        if (spinGpuBound && spinLong >= 3) {
+                            static int64_t boundLogAt = 0;
+                            if (nowMs - boundLogAt >= 10000) { boundLogAt = nowMs; LOGI("GPU wait spin held off: GPU drew %.0f%% of the frame", gpuPct); }
+                        }
+                        spinLong = 0; spinFrames = 0;
                     }
                 }
                 if (pinShort && g_rdpWaits) {
