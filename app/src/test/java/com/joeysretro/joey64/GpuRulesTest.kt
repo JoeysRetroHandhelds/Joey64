@@ -36,6 +36,15 @@ class GpuRulesTest {
         assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 640", null))[st])
     }
 
+    @Test fun oneFrameInFlightOn613TurnipOnly() {
+        val k = "N64_FRAMES_IN_FLIGHT"
+        assertEquals("1", env(GpuRules.family(adreno, "Turnip Adreno (TM) 613", null))[k])
+        assertNull(env(GpuRules.family(adreno, "Adreno (TM) 613", null))[k])
+        assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 610", null))[k])
+        assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 650", null))[k])
+        assertNull(env(GpuRules.family(arm, "Mali-G52 MC2", null))[k])
+    }
+
     @Test fun noStorage8BitWhereMeasuredFaster() {
         val k = "PARALLEL_RDP_NO_STORAGE_8BIT"
         fun at(name: String, vendor: Int = adreno, up: Int = 1) =

@@ -26,7 +26,7 @@ int64_t monoNs() {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
 }
-#define VK_FUNCS(X) X(vkAcquireNextImageKHR) X(vkAllocateCommandBuffers) X(vkBeginCommandBuffer) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkCmdPipelineBarrier) X(vkCreateAndroidSurfaceKHR) X(vkCreateCommandPool) X(vkCreateDevice) X(vkCreateFence) X(vkCreateSemaphore) X(vkCreateSwapchainKHR) X(vkDestroyCommandPool) X(vkDestroyDevice) X(vkDestroyFence) X(vkDestroyInstance) X(vkDestroySemaphore) X(vkDestroySurfaceKHR) X(vkDestroySwapchainKHR) X(vkDeviceWaitIdle) X(vkEndCommandBuffer) X(vkEnumerateDeviceExtensionProperties) X(vkEnumeratePhysicalDevices) X(vkFreeCommandBuffers) X(vkGetDeviceQueue) X(vkGetPhysicalDeviceFeatures2) X(vkGetPhysicalDeviceProperties) X(vkGetPhysicalDeviceQueueFamilyProperties) X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) X(vkGetPhysicalDeviceSurfaceFormatsKHR) X(vkGetPhysicalDeviceSurfacePresentModesKHR) X(vkGetPhysicalDeviceSurfaceSupportKHR) X(vkGetSwapchainImagesKHR) X(vkQueuePresentKHR) X(vkQueueSubmit) X(vkResetCommandBuffer) X(vkResetFences) X(vkWaitForFences) X(vkGetDeviceProcAddr) X(vkCreateImage) X(vkDestroyImage) X(vkGetImageMemoryRequirements) X(vkAllocateMemory) X(vkFreeMemory) X(vkBindImageMemory) X(vkGetPhysicalDeviceMemoryProperties) X(vkQueueWaitIdle) X(vkCreateImageView) X(vkDestroyImageView) X(vkCreateBuffer) X(vkDestroyBuffer) X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkMapMemory) X(vkUnmapMemory) X(vkCmdCopyImageToBuffer) X(vkInvalidateMappedMemoryRanges)
+#define VK_FUNCS(X) X(vkAcquireNextImageKHR) X(vkAllocateCommandBuffers) X(vkBeginCommandBuffer) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkCmdPipelineBarrier) X(vkCreateAndroidSurfaceKHR) X(vkCreateCommandPool) X(vkCreateDevice) X(vkCreateFence) X(vkCreateSemaphore) X(vkCreateSwapchainKHR) X(vkDestroyCommandPool) X(vkDestroyDevice) X(vkDestroyFence) X(vkDestroyInstance) X(vkDestroySemaphore) X(vkDestroySurfaceKHR) X(vkDestroySwapchainKHR) X(vkDeviceWaitIdle) X(vkEndCommandBuffer) X(vkEnumerateDeviceExtensionProperties) X(vkEnumeratePhysicalDevices) X(vkFreeCommandBuffers) X(vkGetDeviceQueue) X(vkGetPhysicalDeviceFeatures2) X(vkGetPhysicalDeviceProperties) X(vkGetPhysicalDeviceQueueFamilyProperties) X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) X(vkGetPhysicalDeviceSurfaceFormatsKHR) X(vkGetPhysicalDeviceSurfacePresentModesKHR) X(vkGetPhysicalDeviceSurfaceSupportKHR) X(vkGetSwapchainImagesKHR) X(vkQueuePresentKHR) X(vkQueueSubmit) X(vkResetCommandBuffer) X(vkResetFences) X(vkWaitForFences) X(vkGetFenceStatus) X(vkGetDeviceProcAddr) X(vkCreateImage) X(vkDestroyImage) X(vkGetImageMemoryRequirements) X(vkAllocateMemory) X(vkFreeMemory) X(vkBindImageMemory) X(vkGetPhysicalDeviceMemoryProperties) X(vkQueueWaitIdle) X(vkCreateImageView) X(vkDestroyImageView) X(vkCreateBuffer) X(vkDestroyBuffer) X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkMapMemory) X(vkUnmapMemory) X(vkCmdCopyImageToBuffer) X(vkInvalidateMappedMemoryRanges)
 #define VK_DECLARE(f) PFN_##f f = nullptr;
 VK_FUNCS(VK_DECLARE)
 PFN_vkCreateInstance vkCreateInstance = nullptr;
@@ -748,6 +748,33 @@ bool VkContext::beginFrame(bool show) {
         if (k == 1 || k == 2) {
             const uint32_t i = (sync_ + kSyncFrames + 1 - (uint32_t)k) % kSyncFrames; // the next sync_ is sync_+1
             if (!waitFrameFence(i)) return false;
+        }
+    }
+    // N64_FRAMES_IN_FLIGHT=1|2|3 (dev, 2026-12-10): at most N frames unfinished on the GPU once this one is submitted.
+    // Before pacing and the input poll, wait for the frame N back (from the one about to run) to finish: 1 = the last
+    // frame done, 2 = the one before it, 3 = the oldest of our kSyncFrames, which the fence ring waits on anyway (the
+    // control). Where the GPU is the limit and the core no longer waits for it inside the frame (the smart-sync copy
+    // alias), the CPU otherwise runs up to the ring and the swapchain ahead and the wait moves to present, so the
+    // poll is ~2 GPU frames older at display (Adreno 610 New Tetris 1x 59.7 -> 88.3 ms, Duo 4x 46 -> 96 ms). The
+    // fences signal after all the frame's queue work, the core's own submits included. Same wait point as
+    // N64_FENCE_AHEAD (k = N), with its blocks counted for the stats line. 0 or unset: off. Not while unthrottled.
+    {
+        static DevEnv eFif("N64_FRAMES_IN_FLIGHT");
+        const int n = eFif.get() ? atoi(eFif.get()) : 0;
+        const int cap = n >= 1 && n <= (int)kSyncFrames ? n : 0;
+        if (cap != capN_) {
+            capN_ = cap;
+            if (cap) LOGI("vulkan: frames in flight capped at %d (N64_FRAMES_IN_FLIGHT)", cap);
+            else LOGI("vulkan: frames in flight cap off");
+        }
+        if (cap && !unthrottled_) {
+            const uint32_t i = (sync_ + kSyncFrames + 1 - (uint32_t)cap) % kSyncFrames; // the next sync_ is sync_+1
+            if (vkGetFenceStatus(device_, frameFences_[i]) == VK_NOT_READY) {
+                const int64_t w0 = monoNs();
+                if (!waitFrameFence(i)) return false;
+                ++capBlocks_;
+                capNs_ += (uint64_t)(monoNs() - w0);
+            }
         }
     }
     if (pacedAhead_) pacedAhead_ = false; // run-ahead paced before its real frame (paceAhead)

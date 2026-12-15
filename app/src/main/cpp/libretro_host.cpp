@@ -1265,11 +1265,19 @@ void logStats() {
                           g_statFenceMs / g_statRuns, g_statPresentMs / g_statRuns);
         }
     }
-    LOGI("stats: %.1f emu fps, %.1f presented, %.1f dupes (%ux%u), run %.2f ms%s%s, wait %.2f ms, "
+    // Dev N64_FRAMES_IN_FLIGHT: the frame starts its cap held this window and how long, part of "wait" (beginFrame).
+    char cap[96] = "";
+    if (g_vulkan) {
+        uint32_t capBlocks; double capMs;
+        if (const int c = g_vk.takeFlightCap(capBlocks, capMs); c > 0 && g_statRuns > 0)
+            snprintf(cap, sizeof cap, " (in-flight cap %d: %u blocks, %.0f ms, %.2f ms a frame)", c, capBlocks, capMs,
+                     capMs / g_statRuns);
+    }
+    LOGI("stats: %.1f emu fps, %.1f presented, %.1f dupes (%ux%u), run %.2f ms%s%s, wait %.2f ms%s, "
          "audio wait %.2f ms, fill %.0f/%.0f ms, %d underruns, device %.0f ms%s, slowest frame %.1f ms, %d over 33 ms%s%s, "
          "audio in %.0f Hz, out %.0f Hz",
          g_statRuns / secs, g_statPresents / secs, g_statDupes / secs, g_lastW, g_lastH,
-         g_statRunMs / g_statRuns, split, drew, g_statWaitMs / g_statRuns, g_statAudioWaitMs / g_statRuns, fillMs,
+         g_statRunMs / g_statRuns, split, drew, g_statWaitMs / g_statRuns, cap, g_statAudioWaitMs / g_statRuns, fillMs,
          targetMs, underruns, g_audio.outputLatencyMs(), lat, g_statSlowestMs, g_statSlowFrames,
          gpuClockText().c_str(), Thermal::text().c_str(), audioIn, audioOut);
     hitch::logStatus();

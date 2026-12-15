@@ -515,6 +515,12 @@ object GpuRules {
         // result on the 613 (above) was before our Turnip, so the Qualcomm driver keeps the ring.
         if (adreno && (f.model == 610 || f.model == 613) && f.name.contains("Turnip"))
             add(Setting("PARALLEL_RDP_SINGLE_THREADED_COMMAND", "1", false, "Adreno 610/613 on Turnip: single-threaded RDP commands"))
+        // One frame in flight on the Adreno 613 on Turnip (host N64_FRAMES_IN_FLIGHT=1, 2026-12-15): the frame waits before
+        // pacing and the input poll until the last one is done on the GPU, so the CPU no longer runs ahead of a GPU-bound
+        // 613 and queues pictures. RG 55G1, capped New Tetris 1x, rotated rounds without the USB dialog: 44.9 -> 40.3 fps
+        // (-10%), stutters 882 -> 0.7 a minute, poll->display 53 -> 33 ms. Measured on the 613 only.
+        if (adreno && f.model == 613 && f.name.contains("Turnip"))
+            add(Setting("N64_FRAMES_IN_FLIGHT", "1", false, "Adreno 613 on Turnip: one frame in flight"))
         // The RSP JIT (core, beebono's aarch64 parallel-RSP JIT, N64_RSP_BJIT=1; 2026-11-22) on every GPU: uncapped 1x
         // RG477M Banjo +19%, Conker +18%, DK64 +11%, SM64 +11% (Smash -3%); Flip Conker +17%, Banjo +6%; RG353P Banjo
         // +25%, capped SM64 52.8 -> 54.9 fps with 72 -> 0 frames over 33 ms; RG 55G1 never slower.
