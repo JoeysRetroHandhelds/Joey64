@@ -1052,7 +1052,7 @@
     <string name="onscreen_cover_driver_found">已找到驅動程式</string>
     <string name="onscreen_cover_driver_found_eg">「parallel-RDP 執行中 · 使用 Turnip Gen8」</string>
     <string name="onscreen_cover_trying">嘗試更快驅動程式</string>
-    <string name="onscreen_cover_trying_eg">「正嘗試更快的驅動程式 · ARMSX2 Turnip」</string>
+    <string name="onscreen_cover_trying_eg">「正嘗試更快的驅動程式 · Joey64 Turnip」</string>
     <string name="onscreen_cover_faster">已找到更快驅動程式</string>
     <string name="onscreen_cover_faster_eg">「已找到更快的驅動程式 · …」</string>
     <string name="onscreen_cover_back">退回原驅動程式</string>
@@ -2065,7 +2065,7 @@
     <string name="video_choice_driver_bundled">Joey64 內建 Turnip</string>
     <string name="video_choice_driver_adreno_only">僅限 Adreno GPU</string>
     <string name="video_choice_driver_turnip_detail">Adreno 6xx-8xx</string>
-    <string name="video_choice_driver_armsx2_detail">Adreno 6xx-7xx</string>
+    <string name="video_choice_driver_joey64_detail">Adreno 6xx-7xx</string>
     <string name="video_choice_driver_malisx2_detail">Mali GPU</string>
     <string name="video_choice_driver_panvk_detail">Mali GPU，Android 15 及以上</string>
     <string name="video_choice_driver_system">系統驅動程式</string>

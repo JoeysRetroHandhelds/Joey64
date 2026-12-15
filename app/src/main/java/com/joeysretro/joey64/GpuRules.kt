@@ -88,13 +88,18 @@ object GpuRules {
         // and Flip 2 testers 2026-11-08); T30 shows none on the 650 (RP Mini V2 log 2026-11-16). 2026-11-16.
         // Mr Purple T19 and TurnipZ taken out 2026-12-10: since 0.2.14 Auto ran neither (our Turnip first on the
         // 610-690, 0 fallbacks); TurnipZ was only ever the fallback when the system driver drew black on a 619/630.
-        ARMSX2("armsx2", "armsx2/libvulkan_freedreno.so", "ARMSX2 Turnip"),
+        // Our own Turnip build (ours009: bmdhacks' armsx2-turnip plus our host memory import, 2026-12-11). Its id was "armsx2"
+        // to 2026-12-15; saved picks, order.json and switches.json may still say so ([LEGACY]).
+        JOEY64("joey64", "joey64/libvulkan_freedreno.so", "Joey64 Turnip"),
         MALISX2("malisx2", "malisx2/libvulkan_malisx2.so", "malisx2", mali = true),
         PANVK("panvk", "panvk/libvulkan_panfrost.so", "PanVK", minSdk = 35, mali = true),
         SYSTEM("system", null, "The phone's own driver");
 
         companion object {
-            fun byId(id: String?): Driver? = entries.firstOrNull { it.id == id }
+            /** Old ids still found in saved settings and remote lists, by the id they became. */
+            val LEGACY = mapOf("armsx2" to "joey64")
+            fun canonical(id: String?): String? = LEGACY[id] ?: id
+            fun byId(id: String?): Driver? = canonical(id).let { c -> entries.firstOrNull { it.id == c } }
         }
     }
 
@@ -168,7 +173,7 @@ object GpuRules {
             // 2026-11-15 smoke bench (o3p-dz, Odin 3 Portal, 8 games uncapped): Gen8, faux123 and ARMSX2 even; R2 left out (it
             // draws faint noise there, drvwhich o3p-which); Apex and
             // Mr Purple about half speed, so last
-            f.vendor == Vendor.ADRENO && f.model in 800..899 -> listOf(Driver.TURNIP, Driver.ARMSX2)
+            f.vendor == Vendor.ADRENO && f.model in 800..899 -> listOf(Driver.TURNIP, Driver.JOEY64)
             // The Duo's 722: faux123 (Mario Party 2's text boxes), then by the smoke bench (duo-dz): the Duo build, ARMSX2,
             // Gen8 and K11 even with faux123, R2 ~10% slower, Apex and Mr Purple about half
             f.vendor == Vendor.ADRENO && f.model == 722 -> listOf(Driver.TURNIP, Driver.SYSTEM)
@@ -186,17 +191,17 @@ object GpuRules {
             // The rest of the 610-640 the same since 2026-12-01: players' reports 250/251 (moto
             // g34, Adreno 619: system driver Conker 11-33 emu fps, then failed as black; TurnipZ 53.6) and 259-261 (AIR X,
             // Adreno 610: system GoldenEye 26-31 fps with present 15-22 ms; R2 and Gen8 slower); our Turnip never tried there
-            f.vendor == Vendor.ADRENO && f.model in 600..649 -> listOf(Driver.ARMSX2, Driver.SYSTEM, Driver.TURNIP)
+            f.vendor == Vendor.ADRENO && f.model in 600..649 -> listOf(Driver.JOEY64, Driver.SYSTEM, Driver.TURNIP)
             // The 650-690: ARMSX2 first since 2026-11-22: TurnipZ draws coloured specks at the top of the picture at 1x
             // (Elise's file select, DK64, GoldenEye, Conker on the Retroid Pocket 5)
             // ARMSX2 none, within 3% of its speed (drv650-rp5: 582/361/293/348/255 fps against
             // TurnipZ 598/361/299/350/251, games 01/12/23/59/81), short compat 21/21 at 1x (armsx2c-rp5)
-            f.vendor == Vendor.ADRENO && f.model in 650..699 -> listOf(Driver.ARMSX2, Driver.TURNIP, Driver.SYSTEM)
+            f.vendor == Vendor.ADRENO && f.model in 650..699 -> listOf(Driver.JOEY64, Driver.TURNIP, Driver.SYSTEM)
             // Other Adreno 7xx, the A32/A33 (G3 Gen 3, G3x Gen 2) and any Adreno with no model known
             // (smoke bench o2p-dz, Odin 2 Portal's 740: R2, faux123 and ARMSX2 even with Gen8, ARMSX2 up to 10% faster;
             // K11 R8 doesn't load there; Apex and Mr Purple about half speed)
             f.vendor == Vendor.ADRENO && (f.model in 700..799 || f.model == 0) ->
-                listOf(Driver.TURNIP, Driver.ARMSX2, Driver.SYSTEM)
+                listOf(Driver.TURNIP, Driver.JOEY64, Driver.SYSTEM)
             f.vendor == Vendor.ADRENO -> listOf(Driver.SYSTEM)
             f.vendor == Vendor.MALI -> listOf(Driver.SYSTEM, Driver.MALISX2, Driver.PANVK)
             else -> emptyList()
@@ -234,8 +239,8 @@ object GpuRules {
         // gameplay as at 2x), and Qualcomm's is the faster there (Duo 4x short list 13/23 at full speed against 7/23 on
         // our Turnip, duoall4x-auto); 1x and 2x keep ARMSX2.
         f.vendor == Vendor.ADRENO && f.model == 722 && upscale >= 4 -> Pick(Driver.SYSTEM, "Adreno 722 at 4x: system driver (faster at 4x)")
-        f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(Driver.ARMSX2, "Adreno 722: ARMSX2 Turnip (fastest measured)")
-        f.vendor == Vendor.ADRENO && f.model == 740 -> Pick(Driver.ARMSX2, "Adreno 740: ARMSX2 Turnip (fastest measured)")
+        f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(Driver.JOEY64, "Adreno 722: Joey64 Turnip (fastest measured)")
+        f.vendor == Vendor.ADRENO && f.model == 740 -> Pick(Driver.JOEY64, "Adreno 740: Joey64 Turnip (fastest measured)")
         f.vendor == Vendor.MALI && f.model == 615 -> Pick(Driver.MALISX2, "Mali-G615: malisx2 (fastest measured)")
         // The stock Adreno 740 driver (676.53) fails to compile a parallel-RDP shader; Turnip runs it. Turnip Gen8's
         // device table knows every Adreno 6xx-8xx part (README item 38, offline coverage).
@@ -250,10 +255,10 @@ object GpuRules {
         f.vendor == Vendor.ADRENO && f.model in 800..899 -> Pick(Driver.SYSTEM, "Adreno 8xx: system driver")
         // Adreno 6xx: TurnipZ, the fastest on the 650 and 613 (see chain); T19 was first only while it was the one
         // driver with the 8-bit storage parallel-RDP needed there, before the core's fallback (2026-11-21)
-        f.vendor == Vendor.ADRENO && f.model == 613 -> Pick(Driver.ARMSX2, "Adreno 613: our Turnip (no GPU lost in 10-minute plays, 1.25x the system driver)")
-        f.vendor == Vendor.ADRENO && f.model in 600..649 -> Pick(Driver.ARMSX2, "Adreno 610-640: our Turnip (as on the 613; the system driver ran slow in reports)")
+        f.vendor == Vendor.ADRENO && f.model == 613 -> Pick(Driver.JOEY64, "Adreno 613: our Turnip (no GPU lost in 10-minute plays, 1.25x the system driver)")
+        f.vendor == Vendor.ADRENO && f.model in 600..649 -> Pick(Driver.JOEY64, "Adreno 610-640: our Turnip (as on the 613; the system driver ran slow in reports)")
         // The 650-690: ARMSX2 (TurnipZ's specks at 1x, see chain)
-        f.vendor == Vendor.ADRENO && f.model in 650..699 -> Pick(Driver.ARMSX2, "Adreno 650+: ARMSX2 Turnip (TurnipZ draws specks at 1x)")
+        f.vendor == Vendor.ADRENO && f.model in 650..699 -> Pick(Driver.JOEY64, "Adreno 650+: Joey64 Turnip (TurnipZ draws specks at 1x)")
         f.vendor == Vendor.ADRENO && f.model in 700..899 -> Pick(Driver.TURNIP, "Adreno 6xx-8xx: bundled Turnip")
         // An Adreno with no model known (a marketing name not in the table: A32, A33...): Turnip Gen8 first
         f.vendor == Vendor.ADRENO && f.model == 0 -> Pick(Driver.TURNIP, "Adreno, model not known: bundled Turnip")
@@ -666,7 +671,7 @@ object GpuRules {
         // ARMSX2's Turnip on an Adreno 8xx draws 8x right (2026-12-12, o3p8x / o3p8xc on the Odin 3 Portal's 830: 23 short
         // games from boot match the system driver at 4x and 8x; uncapped +3.2% at 8x, o3p8xs), so it may be picked at 8x
         // there. Auto still takes the system driver for 4x and 8x on a8xx (capped 4x play no better on ours).
-        f.vendor == Vendor.ADRENO && f.model in 800..899 && customDriver && driver == Driver.ARMSX2 -> Pick(8, "ARMSX2 Turnip on Adreno 8xx: 8x")
+        f.vendor == Vendor.ADRENO && f.model in 800..899 && customDriver && driver == Driver.JOEY64 -> Pick(8, "Joey64 Turnip on Adreno 8xx: 8x")
         // Other Turnip builds on Adreno drew nothing past a 128 MB upscaled RDRAM buffer, whatever they report (Adreno 830:
         // 2047 MB, black at 8x, odin3-t8-*, 2026-11-09), so 4x there.
         f.vendor == Vendor.ADRENO && customDriver -> Pick(4, "Turnip on Adreno: 4x")

@@ -16,6 +16,7 @@ from collections import defaultdict
 
 MIN_GAMES = 2
 MIN_SECONDS = 60
+LEGACY = {"armsx2": "joey64"}
 QUERY = ("SELECT r.gpu AS gpu, s.md5 AS md5, COALESCE(s.scale, 1) AS scale, s.driver_id AS driver, SUM(s.work_ms * s.seconds) AS w, SUM(s.seconds) AS secs "
          "FROM sessions s JOIN reports r ON s.report = r.id "
          f"WHERE s.renderer = 'parallel' AND s.work_ms IS NOT NULL AND s.driver_id IS NOT NULL AND s.driver_id != 'custom' "
@@ -45,7 +46,9 @@ def rank(rows):
     for r in rows:
         if not r.get("gpu") or not r.get("driver") or not r.get("secs"):
             continue
-        a = games[key(r["gpu"])][(r["md5"], r.get("scale") or 1)][r["driver"]]
+        # Old driver ids count as the id they became (app GpuRules.Driver.LEGACY; armsx2 -> joey64 2026-12-15).
+        drv = LEGACY.get(r["driver"], r["driver"])
+        a = games[key(r["gpu"])][(r["md5"], r.get("scale") or 1)][drv]
         a[0] += float(r["w"]); a[1] += float(r["secs"])
     out = {}
     for gpu, by_game in sorted(games.items()):

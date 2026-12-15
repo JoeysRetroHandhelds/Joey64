@@ -8,7 +8,7 @@ import java.io.IOException
 /**
  * The players' reports' fastest drivers per GPU (approved drvspeed mockup 2026-11-15, screen 4): joey64-data's
  * `drivers/order.json` on release, made by devtools/driver-order.py from the reports server's sessions (each driver's
- * work a frame on the games played on more than one driver). {"version":1,"gpus":{"adreno 750":["armsx2","turnip"]}},
+ * work a frame on the games played on more than one driver). {"version":1,"gpus":{"adreno 750":["joey64","turnip"]}},
  * GPU names as [key] makes them, driver ids as [GpuRules.Driver]. The launcher looks at it again when the kept one is
  * 15 minutes old ([refresh], off the main thread; [DataFeed]); the game screen only reads the kept copy ([cached]).
  */
@@ -32,7 +32,7 @@ object GpuOrder {
         val out = HashMap<String, List<String>>()
         for (k in g.keys()) {
             val a = g.optJSONArray(k) ?: continue
-            out[key(k)] = (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> GpuRules.Driver.byId(s) != null } }.distinct()
+            out[key(k)] = (0 until a.length()).mapNotNull { GpuRules.Driver.byId(a.optString(it))?.id }.distinct()
         }
         return out
     }
@@ -41,8 +41,9 @@ object GpuOrder {
      * The chain level the list puts first for this GPU, when it ranks that driver ahead of the one at [good]: the
      * list's first driver that's in [chain]; null when the list has nothing for it, or [good]'s driver is as high.
      */
-    fun pick(order: List<String>?, chain: List<GpuRules.Driver>, good: Int): Int? {
-        if (order.isNullOrEmpty()) return null
+    fun pick(order0: List<String>?, chain: List<GpuRules.Driver>, good: Int): Int? {
+        if (order0.isNullOrEmpty()) return null
+        val order = order0.map { GpuRules.Driver.canonical(it) ?: it }
         val ids = chain.map { it.id }
         val first = order.firstOrNull { it in ids } ?: return null
         val goodId = ids.getOrNull(good)

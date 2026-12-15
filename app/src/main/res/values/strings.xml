@@ -1322,7 +1322,7 @@
     <string name="onscreen_cover_driver_found">Driver found</string>
     <string name="onscreen_cover_driver_found_eg">“parallel-RDP is running · With Turnip Gen8”</string>
     <string name="onscreen_cover_trying">Trying faster</string>
-    <string name="onscreen_cover_trying_eg">“Trying a faster driver · ARMSX2 Turnip”</string>
+    <string name="onscreen_cover_trying_eg">“Trying a faster driver · Joey64 Turnip”</string>
     <string name="onscreen_cover_faster">Faster found</string>
     <string name="onscreen_cover_faster_eg">“Faster driver found · …”</string>
     <string name="onscreen_cover_back">Back to the old</string>
@@ -2576,7 +2576,7 @@
     <string name="video_choice_driver_bundled">Joey64\'s Turnip</string>
     <string name="video_choice_driver_adreno_only">Adreno GPUs only</string>
     <string name="video_choice_driver_turnip_detail">Adreno 6xx-8xx</string>
-    <string name="video_choice_driver_armsx2_detail">Adreno 6xx-7xx</string>
+    <string name="video_choice_driver_joey64_detail">Adreno 6xx-7xx</string>
     <string name="video_choice_driver_malisx2_detail">Mali GPUs</string>
     <string name="video_choice_driver_panvk_detail">Mali GPUs, Android 15 and up</string>
     <string name="video_choice_driver_system">The system driver</string>

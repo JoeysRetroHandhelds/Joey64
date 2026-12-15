@@ -179,7 +179,7 @@ object VideoChoices {
     /** This device's GPU family, "adreno" or "mali" (null: not known, every driver listed); the launcher sets it ([familyOf]). */
     @Volatile var gpuFamily: String? = null
     /** Bundled drivers for one GPU family only (2026-12-07). */
-    private val ADRENO_DRIVERS = setOf("bundled", "turnip", "armsx2")
+    private val ADRENO_DRIVERS = setOf("bundled", "turnip", "joey64")
     private val MALI_DRIVERS = setOf("malisx2", "panvk")
     /** The bundled choices shown on [family]: Auto and System everywhere, the Turnip family on Adreno, malisx2 and PanVK on Mali. */
     fun driversFor(family: String?): List<VideoChoice> = when (family) {
@@ -204,7 +204,7 @@ object VideoChoices {
         VideoChoice("bundled", R.string.video_choice_driver_bundled, R.string.video_choice_driver_adreno_only),
         // Every bundled driver by name (2026-11-15, the driver trial's list: GpuRules.Driver), for testers to pick one.
         named("turnip", "Turnip Gen8", R.string.video_choice_driver_turnip_detail),
-        named("armsx2", "ARMSX2 Turnip", R.string.video_choice_driver_armsx2_detail),
+        named("joey64", "Joey64 Turnip", R.string.video_choice_driver_joey64_detail),
         named("malisx2", "malisx2", R.string.video_choice_driver_malisx2_detail),
         named("panvk", "PanVK", R.string.video_choice_driver_panvk_detail),
         VideoChoice("system", R.string.video_choice_driver_system, R.string.video_choice_driver_system_detail))
@@ -318,6 +318,8 @@ data class VideoSettings(val values: Map<VideoKey, String>) {
         fun toJson(m: Map<VideoKey, String>) = JSONObject().apply { put("version", 1); for ((k, v) in m) put(k.key, v) }
         fun fromJson(o: JSONObject): Map<VideoKey, String> = o.keys().asSequence().mapNotNull { k ->
             VideoKey.of(k)?.let { it to o.optString(k) }?.takeIf { it.second.isNotEmpty() }
+                // A driver saved by its old id (armsx2 until 2026-12-15) reads as the id it became.
+                ?.let { if (it.first == VideoKey.Driver) it.first to (com.joeysretro.joey64.GpuRules.Driver.canonical(it.second) ?: it.second) else it }
         }.toMap()
 
         /** Brightness, contrast and saturation in percent (-50..50); gamma in tenths (5..20). */

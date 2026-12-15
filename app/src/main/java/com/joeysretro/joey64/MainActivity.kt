@@ -711,7 +711,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             "bundled" -> auto.value.id.takeIf { auto.value != GpuRules.Driver.SYSTEM } ?: "turnip"
             // A bundled driver taken out (2026-12-05): Auto, with its trial.
             in com.joeysretro.joey64.video.VideoChoices.REMOVED_DRIVERS -> null
-            else -> if (v.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) && userPick == null) null else v
+            else -> if (v.startsWith(com.joeysretro.joey64.video.UserDriver.PREFIX) && userPick == null) null else GpuRules.Driver.canonical(v)
         }
         val dev = devDriver()
         // A driver picked in Settings that didn't work here before (approved drvnote mockup 2026-11-15): this start runs

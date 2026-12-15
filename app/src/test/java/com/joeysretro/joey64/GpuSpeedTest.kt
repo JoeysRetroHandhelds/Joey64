@@ -155,12 +155,13 @@ class GpuSpeedTest {
         assertEquals("adreno 750", GpuOrder.key("Turnip Adreno (TM) 750"))
         assertEquals("adreno 750", GpuOrder.key("Adreno (TM) 750"))
         val o = GpuOrder.parse("""{"version":1,"gpus":{"Adreno (TM) 750":["armsx2","nope","turnip"]}}""")
-        assertEquals(listOf("armsx2", "turnip"), o["adreno 750"])
+        // the old id armsx2 reads as joey64 (2026-12-15)
+        assertEquals(listOf("joey64", "turnip"), o["adreno 750"])
         assertTrue(GpuOrder.parse("""{"version":2,"gpus":{}}""").isEmpty())
-        val chain = listOf(GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM, GpuRules.Driver.ARMSX2)
-        assertEquals(2, GpuOrder.pick(listOf("armsx2", "turnip"), chain, 0))
-        assertNull(GpuOrder.pick(listOf("turnip", "armsx2"), chain, 0))
-        assertNull(GpuOrder.pick(listOf("armsx2"), chain, 2))
+        val chain = listOf(GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM, GpuRules.Driver.JOEY64)
+        assertEquals(2, GpuOrder.pick(listOf("joey64", "turnip"), chain, 0))
+        assertNull(GpuOrder.pick(listOf("turnip", "joey64"), chain, 0))
+        assertNull(GpuOrder.pick(listOf("joey64"), chain, 2))
         assertEquals(2, GpuOrder.pick(listOf("armsx2"), chain, 0))   // the good one not on the list: the list's pick
         assertNull(GpuOrder.pick(null, chain, 0))
     }

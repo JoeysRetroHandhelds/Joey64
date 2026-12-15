@@ -57,6 +57,14 @@ class GpuRulesTest {
         assertNull(env(GpuRules.family(arm, "Mali-G52 MC2", null))[k])
     }
 
+    @Test fun oldDriverIdReadsAsJoey64() {
+        assertEquals(GpuRules.Driver.JOEY64, GpuRules.Driver.byId("armsx2"))
+        assertEquals(GpuRules.Driver.JOEY64, GpuRules.Driver.byId("joey64"))
+        assertEquals("joey64", GpuRules.Driver.canonical("armsx2"))
+        assertEquals("turnip", GpuRules.Driver.canonical("turnip"))
+        assertEquals("joey64", com.joeysretro.joey64.video.VideoSettings.fromJson(org.json.JSONObject("""{"driver":"armsx2"}"""))[com.joeysretro.joey64.video.VideoKey.Driver])
+    }
+
     @Test fun noStorage8BitWhereMeasuredFaster() {
         val k = "PARALLEL_RDP_NO_STORAGE_8BIT"
         fun at(name: String, vendor: Int = adreno, up: Int = 1) =
@@ -109,7 +117,7 @@ class GpuRulesTest {
     @Test fun thorAndPortal740() {
         val f = GpuRules.family(adreno, "Adreno (TM) 740", null)
         assertEquals(740, f.model)
-        assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(f).value)
+        assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(f).value)
         // other 7xx keep Turnip Gen8 until a finding covers them
         assertEquals(GpuRules.Driver.TURNIP, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 750", null)).value)
         // with Turnip loaded the name is Turnip's
@@ -145,12 +153,12 @@ class GpuRulesTest {
         assertEquals(4, GpuRules.upscaleTop(f, customDriver = true).value)
         assertEquals(8, GpuRules.upscaleTop(f).value)
         // ARMSX2's Turnip draws 8x on the 830 (2026-12-12): selectable there; other Turnips and Auto unchanged
-        assertEquals(8, GpuRules.upscaleTop(f, customDriver = true, driver = GpuRules.Driver.ARMSX2).value)
+        assertEquals(8, GpuRules.upscaleTop(f, customDriver = true, driver = GpuRules.Driver.JOEY64).value)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, 4).value)
-        assertEquals(4, GpuRules.upscaleTop(GpuRules.family(adreno, "Adreno (TM) 740", null), customDriver = true, driver = GpuRules.Driver.ARMSX2).value)
+        assertEquals(4, GpuRules.upscaleTop(GpuRules.family(adreno, "Adreno (TM) 740", null), customDriver = true, driver = GpuRules.Driver.JOEY64).value)
         // a7xx at 8x keeps its Turnip, ARMSX2 on the 740 (it caps to 4x anyway)
         val t = GpuRules.family(adreno, "Adreno (TM) 740", null)
-        assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(t, 8).value)
+        assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(t, 8).value)
         assertEquals("gliden64", GpuRules.autoRenderer(true, true, false, t, upscale = 8).value)
         // Turnip on the Duo runs to 4x like every Adreno (the 2x cap was lifted 2026-12-09)
         assertEquals(4, GpuRules.upscaleTop(GpuRules.family(adreno, "Turnip Adreno (TM) 722", null), customDriver = true).value)
@@ -158,10 +166,10 @@ class GpuRulesTest {
 
     @Test fun duo722() {
         val f = GpuRules.family(adreno, "Turnip Adreno (TM) 722", null)
-        assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 722", null)).value)
+        assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 722", null)).value)
         assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_RDP_PREBUILD" to "0", "N64_GPU_TURBO" to "3"), env(f))
         // Turnip at 1x/2x; 4x (and 8x, capped to 4x by the 128 MB storage range) on the system driver with parallel-RDP
-        assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(f, 2).value)
+        assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(f, 2).value)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, 4).value)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, 8).value)
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f, upscale = 4).value)
@@ -256,8 +264,8 @@ class GpuRulesTest {
         // one the trial or the speed check moved keeps it
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.carryOver(GpuRules.Driver.SYSTEM, null, f740))
         assertEquals(GpuRules.Driver.TURNIP, GpuRules.carryOver(GpuRules.Driver.TURNIP, "armsx2", f740))
-        assertEquals(null, GpuRules.carryOver(GpuRules.Driver.ARMSX2, "armsx2", f740))
-        assertEquals(null, GpuRules.carryOver(GpuRules.Driver.ARMSX2, null, GpuRules.family(adreno, "Adreno (TM) 722", null)))
+        assertEquals(null, GpuRules.carryOver(GpuRules.Driver.JOEY64, "armsx2", f740))
+        assertEquals(null, GpuRules.carryOver(GpuRules.Driver.JOEY64, null, GpuRules.family(adreno, "Adreno (TM) 722", null)))
         assertEquals(null, GpuRules.carryOver(GpuRules.Driver.SYSTEM, null, GpuRules.family(arm, "Mali-G615 MC6", null)))
         assertEquals(null, GpuRules.carryOver(null, null, f740))
     }
@@ -327,7 +335,7 @@ class GpuRulesTest {
         for (n in listOf("Adreno 7c+ Gen 3", "Turnip Adreno 7c+ Gen 3 Lite", "Adreno 8c Gen 3"))
             assertEquals(635, GpuRules.family(adreno, n, null).model)
         assertEquals(642, GpuRules.family(adreno, "Adreno 7c+ Gen 3", "Adreno642Lv1").model)
-        assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno 7c+ Gen 3", null)).value)
+        assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno 7c+ Gen 3", null)).value)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 530", null)).value)
         val other = GpuRules.family(0x1010, "PowerVR B-Series BXM-8-256", null)
         assertEquals(GpuRules.Vendor.OTHER, other.vendor)
@@ -480,10 +488,10 @@ class GpuRulesTest {
         val names = { f: GpuRules.Family, sdk: Int -> GpuRules.chain(f, sdk).value }
         // best measured first, the old first pick right after it
         val a740 = names(GpuRules.family(adreno, "Adreno (TM) 740", null), 35)
-        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.TURNIP), a740.take(2))
+        assertEquals(listOf(GpuRules.Driver.JOEY64, GpuRules.Driver.TURNIP), a740.take(2))
         assertEquals(a740.size, a740.distinct().size)
         val a722 = names(GpuRules.family(adreno, "Adreno (TM) 722", null), 34)
-        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM), a722)
+        assertEquals(listOf(GpuRules.Driver.JOEY64, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM), a722)
         assertEquals(a722.size, a722.distinct().size)
         val g615 = names(GpuRules.family(0x13B5, "Mali-G615 MC6", null), 34)
         assertEquals(listOf(GpuRules.Driver.MALISX2, GpuRules.Driver.SYSTEM), g615.take(2))
@@ -491,12 +499,12 @@ class GpuRulesTest {
         assertEquals(GpuRules.Driver.SYSTEM, names(GpuRules.family(0x13B5, "Mali-G52 MC2", null), 30).first())
         // the 650: our Turnip (ARMSX2's slot), Gen8, the phone's own last; no repeats (TurnipZ and Mr Purple T19 taken out 2026-12-10)
         val a650 = names(GpuRules.family(adreno, "Adreno (TM) 650", null), 33)
-        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM), a650)
+        assertEquals(listOf(GpuRules.Driver.JOEY64, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM), a650)
         // below Android 11 the same: no driver in the chain needs Android 11 any more
         assertEquals(a650, names(GpuRules.family(adreno, "Adreno (TM) 650", null), 29))
         // 16 KB pages: the same order (no 4 KB-only driver left)
         val a650p16 = GpuRules.chain(GpuRules.family(adreno, "Adreno (TM) 650", null), 35, pageSize = 16384).value
-        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM), a650p16)
+        assertEquals(listOf(GpuRules.Driver.JOEY64, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM), a650p16)
         assertEquals(a650.size, a650.distinct().size)
         // a CPU without LSE atomics (ARMv8.0): no bundled driver needs them since Apex went (2026-12-05)
         val a740v80 = GpuRules.chain(GpuRules.family(adreno, "Adreno (TM) 740", null), 35, lse = false).value
@@ -518,16 +526,16 @@ class GpuRulesTest {
         assertTrue(CpuFeatures.lse("processor : 0" + "\n" + "Features : fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp" + "\n"))
         assertTrue(CpuFeatures.lse(""))
         assertFalse(GpuRules.Driver.PANVK in names(GpuRules.family(0x13B5, "Mali-G615", null), 34))
-        assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 650", null)).value)
+        assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 650", null)).value)
         // the 613: our Turnip first (no GPU lost in 10-minute plays), the system driver next
         val a613 = names(GpuRules.family(adreno, "Adreno (TM) 613", null), 33)
-        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.SYSTEM), a613.take(2))
+        assertEquals(listOf(GpuRules.Driver.JOEY64, GpuRules.Driver.SYSTEM), a613.take(2))
         assertEquals(a613.size, a613.distinct().size)
-        assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 613", null)).value)
+        assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 613", null)).value)
         // the rest of the 610-640 as the 613 since 2026-12-01: our Turnip, the system driver, then Gen8 (since 2026-12-10)
         val a618 = names(GpuRules.family(adreno, "Adreno (TM) 618", null), 33)
-        assertEquals(listOf(GpuRules.Driver.ARMSX2, GpuRules.Driver.SYSTEM, GpuRules.Driver.TURNIP), a618)
-        assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 618", null)).value)
+        assertEquals(listOf(GpuRules.Driver.JOEY64, GpuRules.Driver.SYSTEM, GpuRules.Driver.TURNIP), a618)
+        assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 618", null)).value)
         // PowerVR: the phone's own driver is tried with parallel-RDP during a trial
         val other = GpuRules.family(0x1010, "PowerVR B-Series BXM-8-256", null)
         assertEquals(listOf(GpuRules.Driver.SYSTEM), names(other, 35))

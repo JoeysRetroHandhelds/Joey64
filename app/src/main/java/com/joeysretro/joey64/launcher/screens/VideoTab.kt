@@ -904,7 +904,7 @@ private fun speedTried(context: Context): List<Pair<String, Double?>> = lastPick
 /** Auto's line when the speed check compared drivers here: "fastest of 3 tried". */
 private fun speedDetail(words: Words, tried: List<Pair<String, Double?>>): String? = if (tried.size >= 2) words.get(R.string.video_fastest_of, tried.size) else null
 
-/** "Tried here: ARMSX2 Turnip 9.8 ms a frame, Turnip Gen8 11.6 ms, Turnip R2 didn't start." */
+/** "Tried here: Joey64 Turnip 9.8 ms a frame, Turnip Gen8 11.6 ms, Turnip R2 didn't start." */
 private fun speedLine(words: Words, tried: List<Pair<String, Double?>>): String? {
     if (tried.size < 2) return null
     var unit = true
