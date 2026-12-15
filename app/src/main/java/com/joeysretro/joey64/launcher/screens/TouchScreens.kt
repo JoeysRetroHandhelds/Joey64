@@ -318,9 +318,10 @@ internal fun TouchEditor(
                 }
             }
 
-            // The bar along the top: Add, Grid, Reset, Done.
+            // The bar along the top: Add, Grid, Reset, Done. 9 / 10 dp round the buttons keep the focus outline (light mode's
+            // ring reaches 8 dp out) inside the bar; at 5 / 6 it ran over the bar's edge onto the game (2026-12-14).
             Row(Modifier.align(Alignment.TopCenter).padding(top = 10.dp).background(c.surface, RoundedCornerShape(14.dp))
-                .border(1.5.dp, c.border, RoundedCornerShape(14.dp)).padding(start = 16.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+                .border(1.5.dp, c.border, RoundedCornerShape(14.dp)).padding(start = 16.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(R.string.touch_editor_title), style = JoeyTheme.type.popupTitle, color = c.text, modifier = Modifier.padding(end = 14.dp))
                 BarButton(stringResource(R.string.touch_editor_add)) { adding = true }

@@ -49,6 +49,9 @@ data class JoeySpacing(
     val coverOutline: Dp = 3.dp,
     val coverOutlineGap: Dp = 2.dp,
     val coverRing: Dp = 3.dp,
+    /** Text under a cover: clear of the focus outline, which reaches gap + outline + ring (8 dp in light mode) plus
+     *  the 3% grow past the art (2026-12-14: at 6 dp light mode's navy ring touched the library tile's name). */
+    val coverNameGap: Dp = 11.dp,
     /** Background blur behind popups, in both themes. */
     val popupBlur: Dp = 4.dp,
 )

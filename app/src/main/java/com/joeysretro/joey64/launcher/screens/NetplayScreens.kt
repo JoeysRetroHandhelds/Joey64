@@ -301,7 +301,7 @@ private fun RoomCard(model: LibraryModel, game: LibraryGame?, md5: String, gameT
             else Icon(painterResource(R.drawable.ic_rail_controls), null, tint = c.textDim, modifier = Modifier.size(24.dp))
         }
         Text(title, style = JoeyTheme.type.small, color = if (focused) c.gold else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp))
+            modifier = Modifier.padding(top = JoeyTheme.spacing.coverNameGap))
         Text(shortGame(gameTitle), style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(androidx.compose.ui.text.buildAnnotatedString {
             append((if (lock) "🔒 " else "") + line)
@@ -477,8 +477,8 @@ private fun PickTile(model: LibraryModel, game: LibraryGame, modifier: Modifier,
         // Like the library's tiles (2026-11-10): the focused game's name is gold and scrolls when it doesn't fit.
         Text(shortGame(com.joeysretro.joey64.launcher.components.gameName(game.title)), style = JoeyTheme.type.small, color = if (focused) c.gold else c.textSecondary, maxLines = 1,
             overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
-            // 8 dp: clear of the focus ring, which ran through the name's top at 3 (Thor 2026-11-12); the library has 6.
-            modifier = Modifier.padding(top = 8.dp)
+            // Clear of the focus ring, which ran through the name's top at 3 (Thor 2026-11-12), and of light mode's ring.
+            modifier = Modifier.padding(top = JoeyTheme.spacing.coverNameGap)
                 .then(if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE,
                     animationMode = androidx.compose.foundation.MarqueeAnimationMode.Immediately,
                     initialDelayMillis = 900, repeatDelayMillis = 1_500) else Modifier))

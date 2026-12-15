@@ -171,7 +171,7 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
                         picture?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                     }
                     Text(SlotDates.withTime(words, shot.takenAt, now), style = JoeyTheme.type.thumbLabel, color = c.textSecondary,
-                        modifier = Modifier.padding(top = 11.dp).clearAndSetSemantics { })
+                        modifier = Modifier.padding(top = JoeyTheme.spacing.coverNameGap).clearAndSetSemantics { })
                 }
             }
         }

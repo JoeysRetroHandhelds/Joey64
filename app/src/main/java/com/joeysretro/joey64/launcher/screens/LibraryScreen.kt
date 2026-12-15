@@ -691,7 +691,7 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
         // the others end in "...".
         Text(name, style = JoeyTheme.type.note, color = if (focused) c.gold else if (greyed) c.textFaint else c.textSecondary, maxLines = 1,
             overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp).clearAndSetSemantics { }
+            modifier = Modifier.padding(top = JoeyTheme.spacing.coverNameGap, start = 2.dp, end = 2.dp).clearAndSetSemantics { }
                 .then(if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately,
                     initialDelayMillis = 900, repeatDelayMillis = 1_500) else Modifier))
         // Which copy it is, grey in the label style; it stays grey when focused and scrolls like the name.
