@@ -84,6 +84,11 @@ class TouchDraw(context: Context) {
     private fun drawMark(canvas: Canvas, p: Placed, u: Float, selected: Boolean) {
         val o = 5 * u
         rect.set(p.cx - p.w / 2 - o, p.cy - p.h / 2 - o, p.cx + p.w / 2 + o, p.cy + p.h / 2 + o)
+        // The ring and the corner handles stay on screen too: place() keeps the control's own outline in, but the
+        // marks reach 5 units past it and the handles 4.5 more, so at the edge they were cut (RP5, A at 200%).
+        val keep = (if (selected) 4.5f + 1.25f else 0.75f) * u
+        rect.set(maxOf(rect.left, keep), maxOf(rect.top, keep),
+            minOf(rect.right, canvas.width - keep), minOf(rect.bottom, canvas.height - keep))
         val round = p.c.shape != TouchShape.Pill
         // The C buttons: each of the four outlined (mockup screen 3), the handles round the four.
         if (p.c.shape == TouchShape.Diamond && !selected) {
