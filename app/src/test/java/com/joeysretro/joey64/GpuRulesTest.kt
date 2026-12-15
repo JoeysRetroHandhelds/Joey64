@@ -69,15 +69,16 @@ class GpuRulesTest {
         val k = "PARALLEL_RDP_NO_STORAGE_8BIT"
         fun at(name: String, vendor: Int = adreno, up: Int = 1) =
             GpuRules.settings(GpuRules.family(vendor, name, null), upscale = up).associate { it.key to it.value }[k]
-        // Turnip on the 722 and 740: every Resolution
+        // Turnip on the 722, 735 and 740: every Resolution
         for (up in listOf(1, 2, 4)) {
             assertEquals("1", at("Turnip Adreno (TM) 722", up = up))
+            assertEquals("1", at("Turnip Adreno (TM) 735", up = up))
             assertEquals("1", at("Turnip Adreno (TM) 740", up = up))
         }
         // the Qualcomm driver on the 722 and 830: every Resolution
         for (up in listOf(1, 2, 4)) assertEquals("1", at("Adreno (TM) 722", up = up))
         for (up in listOf(1, 2, 4, 8)) assertEquals("1", at("Adreno (TM) 830", up = up))
-        // the G2 Gen 2 (Qualcomm names it "Adreno (TM) 22") is left out until measured on its Auto driver
+        // the G2 Gen 2's Qualcomm driver ("Adreno (TM) 22") loses at 4x: left out
         assertNull(at("Adreno (TM) 22", up = 1))
         // not measured: Turnip on the 830, the stock 740, other Adrenos, any Mali
         assertNull(at("Turnip Adreno (TM) 830", up = 4))

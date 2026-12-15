@@ -459,7 +459,7 @@ object GpuRules {
 
     /** [refreshHz]: the screen's fastest rate at its size, as reported (VideoKey.refreshRate from ScreenRefresh). */
     /** Adrenos whose Turnip, and those whose Qualcomm driver, get parallel-RDP's 32-bit storage path at every Resolution. */
-    val NO8_TURNIP = setOf(722, 740)
+    val NO8_TURNIP = setOf(722, 735, 740)
     val NO8_SYSTEM = setOf(722, 830)
     /** Adrenos whose passes stay at 256 triangles at 4x (the rest take 512). */
     val PRIMS_256_4X = setOf(722, 830)
@@ -588,7 +588,7 @@ object GpuRules {
         // 2026-12-15) where its 8-bit reads are the slow kind: Turnip on the Adreno 722 and 740 compiles them to typed image
         // loads (ldib) rather than cached texture loads, so forcing the 32-bit path is faster there (Odin 2 Portal 740,
         // uncapped: 4x +12-36%, 2x +15-31%, 1x 0-10%); the Qualcomm driver on the 722 and 830 gains too (2026-12-15, uncapped,
-        // no BENCH: Duo 1x -1 to +8%, 2x +9-18%, 4x +10-19%; Odin 3 Portal 1x flat, 2x 0-7%, 4x +11-22%). Pictures and RDRAM hashes the same as stock in all 23 short-list games on the Duo, Odin 2 Portal and
+        // no BENCH: Duo 1x -1 to +8%, 2x +9-18%, 4x +10-19%; Odin 3 Portal 1x flat, 2x 0-7%, 4x +11-22%). Turnip on the 735 (RG DDS, G2 Gen 2) too: Turnip Gen8, Auto's pick there, 1x -0 to +28%, 2x +20-38%, 4x +2-32%; our Turnip 1x flat, 2x 0-11%, 4x 0-41% (its Qualcomm driver, "Adreno (TM) 22", loses at 4x and stays out). Pictures and RDRAM hashes the same as stock in all 23 short-list games on the Duo, Odin 2 Portal and
         // Odin 3 Portal. Never on Mali (G57 -5 to -7%), and other Adrenos stay as they are until measured.
         // [upscale] is the Resolution the game starts at.
         val turnip = f.name.contains("Turnip")
