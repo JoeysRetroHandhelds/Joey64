@@ -43,7 +43,7 @@ difference between the two.
 ## What's special
 
 - **It sets itself up for your device.** Joey64 looks at the GPU and its driver and picks the renderer
-  (parallel-RDP on Vulkan, or GLideN64), the driver (Joey64 bundles a dozen Vulkan drivers, mostly Turnip
+  (parallel-RDP on Vulkan, or GLideN64), the driver (Joey64 bundles four Vulkan drivers, two of them Turnip
   builds, and uses the one that measured fastest on that GPU, or the system driver where that is best) and the
   tuning that measured best on that kind of chip. On a GPU we haven't tested, a driver that won't start a game
   is set aside and the next one is tried by itself, and Auto keeps looking for a faster one while you play.
@@ -54,30 +54,33 @@ difference between the two.
 - **Lower lag.** Each frame is shown about one frame (~16 ms) sooner than mupen64plus normally does. Audio
   uses an exclusive low-latency stream where the device allows it, and the audio buffer grows only when a device
   needs it. Frame pacing's Auto picks by the screen: on 100 Hz and faster screens "Steady, less lag", where each frame is
-  timed to the screen, so motion is even without building up lag; on slower screens "Lowest lag", with each frame timed to the screen's refresh while the game keeps up. Run-ahead (1-4 frames, off
+  timed to the screen, so motion is even without building up lag; on slower screens "Lowest lag", with each frame timed to the screen's refresh while the game keeps up. On screens up to 2% off 60 Hz (a 61 Hz panel), the game and its sound follow the screen's rate, as RetroArch does. Run-ahead (1-4 frames, off
   unless you turn it on) takes off more.
 - **Faster parallel-RDP.** Joey64 skips refreshes that would show the same picture again, and uses a "smart
   sync" that waits for the GPU only when the game reads back what it drew. Games that need exact framebuffer
   reads (Pokémon Snap's photos, Resident Evil 2) keep them without paying for full synchronous mode everywhere.
-  On Adreno, the GPU clock is kept up while a game runs, so frames that wait for the GPU don't run long.
-  With parallel-RDP, the RSP's recompiler does the chip's vector maths in ARM64 code of its own, and upscaled
+  On Adreno, the GPU clock is kept up while frames run long, and left to the phone in light games, which saves power.
+  With parallel-RDP, most of the RSP's graphics work runs as native ARM code (arMLEt, by beebono), the RSP's
+  recompiler does the rest of the chip's vector maths in ARM64 code of its own, and upscaled
   pictures are read back without drawing each frame a second time at the N64's own resolution. Full-width screen
   and depth clears are written in one go instead of drawn. On devices with only small CPU cores, a Preparing
   graphics window builds each game's graphics before play (with progress, time left and Skip), so the game
-  doesn't stutter while they build. On Adreno 610-640 GPUs, game memory copies that don't touch what the GPU
+  doesn't stutter while they build. On Mali and Adreno 610-640 GPUs, game memory copies that don't touch what the GPU
   drew no longer wait for it.
 - **Netplay built for handhelds.** Host a room on your own device and share an 8-character room code. Rooms on
   the same Wi-Fi show up by themselves, and public rooms are listed worldwide. The router's port is opened for
   you (NAT-PMP or UPnP). When every device in the room is fast enough, the room uses rollback: your inputs show
   after one frame and the game corrects itself when a late input arrives; otherwise input delay adjusts to the
   connection while you play. No relay server sits in the middle. It supports up to 4 players, and checks that
-  everyone has the same ROM.
+  everyone has the same ROM. Cheats and widescreen and 60 fps codes are off in a room, for everyone.
 - **Works with RetroArch.** Joey64 reads and writes RetroArch's Mupen64Plus-Next saves and save states as they
   are, imports a RetroArch setup on first run, and uses your RetroArch shader presets (.slangp, through
   librashader) and overlay packs straight from their folders. Saves and states from M64Plus FZ can be imported
   too, from either of its game data folder layouts.
 - **Transfer Pak for every player.** Each player can have their own Game Boy game and save (Pokémon Stadium 1
-  and 2), read from your Game Boy folders, including RetroArch's Gambatte or mGBA saves.
+  and 2), read from your Game Boy folders, including RetroArch's Gambatte or mGBA saves. A player with no
+  controller can still get a Transfer Pak, so one player can trade between two Game Boy games. Joey64 keeps its
+  copy of each Game Boy save in `saves/transferpak/` under the Game Boy game's own name, as RetroArch names it.
 - **64DD.** Disk games run with your own IPL BIOS, alone or with their cartridge (F-Zero X Expansion Kit,
   Dezaemon DD), with disk saves.
 - **Talk to Pikachu.** Hey You, Pikachu! hears you through your device's microphone: hold Z and speak. The
@@ -132,7 +135,7 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
 - Picture shape: Auto, 4:3, 16:9, stretch, integer scaling. Widescreen and 60 fps: switch them on and each game
   that has a code for it gets one (or pick a game's version yourself); games with their own 16:9 mode get the
   16:9 picture for it.
-- Crop edges and trim the game's own black border (one border for the whole play, for the games we have measured).
+- Crop edges, or zoom the whole picture bigger or smaller, and trim the game's own black border (one border for the whole play, for the games we have measured).
 - Look: Auto (the N64's filters at native, sharp when upscaled), the N64's filters (VI anti-aliasing, dither
   filter, bilinear) or sharp presets, deinterlacing,
   supersampling.
@@ -174,7 +177,7 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
 - Cheats: GameShark lists downloaded for each game, with notes, and a GameShark button for codes that need one.
 - RetroAchievements: sign in, unlock pop-ups and sounds, progress, subsets as tabs. Unlocks made offline are
   sent later, or through RAOfflineProxy. Softcore only for now.
-- Emulation settings per game: overclock, CPU core, Expansion Pak, thermal fallback, run-ahead, frame skip
+- Emulation settings per game: overclock, CPU core, Expansion Pak, save type, thermal fallback, run-ahead, frame skip
   (when behind or every other frame, for devices that can't quite keep up).
 - Audio settings: volume, latency, mono, fast-forward sound, playing alongside music from other apps.
 - On-screen stats: frame rate, speed, a frame-time graph, CPU, GPU, battery, temperature, RAM, driver and
