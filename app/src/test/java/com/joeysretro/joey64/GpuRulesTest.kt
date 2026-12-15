@@ -36,6 +36,29 @@ class GpuRulesTest {
         assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 640", null))[st])
     }
 
+    @Test fun noStorage8BitWhereMeasuredFaster() {
+        val k = "PARALLEL_RDP_NO_STORAGE_8BIT"
+        fun at(name: String, vendor: Int = adreno, up: Int = 1) =
+            GpuRules.settings(GpuRules.family(vendor, name, null), upscale = up).associate { it.key to it.value }[k]
+        // Turnip on the 722 and 740: every Resolution
+        for (up in listOf(1, 2, 4)) {
+            assertEquals("1", at("Turnip Adreno (TM) 722", up = up))
+            assertEquals("1", at("Turnip Adreno (TM) 740", up = up))
+        }
+        // the Qualcomm driver on the 722 and 830: 4x and up only
+        assertEquals("1", at("Adreno (TM) 722", up = 4))
+        assertEquals("1", at("Adreno (TM) 830", up = 4))
+        assertEquals("1", at("Adreno (TM) 830", up = 8))
+        assertNull(at("Adreno (TM) 722", up = 2))
+        assertNull(at("Adreno (TM) 830", up = 1))
+        assertNull(at("Adreno (TM) 830", up = 2))
+        // not measured: Turnip on the 830, the stock 740, other Adrenos, any Mali
+        assertNull(at("Turnip Adreno (TM) 830", up = 4))
+        assertNull(at("Adreno (TM) 740", up = 4))
+        assertNull(at("Turnip Adreno (TM) 650", up = 4))
+        assertNull(at("Mali-G57", vendor = arm, up = 4))
+    }
+
     @Test fun perfectDarkSyncOnMaliOnly() {
         val k = "N64_SYNC_GAMES"
         for (name in listOf("Mali-G52 MC2", "Mali-G57 MC2", "Mali-G615 MC2", "Mali-G31 MP2"))
@@ -70,7 +93,7 @@ class GpuRulesTest {
         assertEquals(GpuRules.Driver.TURNIP, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 750", null)).value)
         // with Turnip loaded the name is Turnip's
         val t = GpuRules.family(adreno, "Turnip Adreno (TM) 740", null)
-        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "1", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_SMOOTHER" to "1", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_RDP_PREBUILD" to "0", "N64_GPU_TURBO" to "3"), env(t))
+        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "1", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_SMOOTHER" to "1", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_RDP_PREBUILD" to "0", "N64_GPU_TURBO" to "3"), env(t))
         assertEquals(8, GpuRules.upscaleTop(t).value)
         assertEquals("parallel", GpuRules.autoRenderer(true, true, true, t).value)
         assertEquals("gliden64", GpuRules.autoRenderer(true, true, false, f).value)
@@ -115,7 +138,7 @@ class GpuRulesTest {
     @Test fun duo722() {
         val f = GpuRules.family(adreno, "Turnip Adreno (TM) 722", null)
         assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 722", null)).value)
-        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "1", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_RDP_PREBUILD" to "0", "N64_GPU_TURBO" to "3"), env(f))
+        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "1", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_RDP_PREBUILD" to "0", "N64_GPU_TURBO" to "3"), env(f))
         // Turnip at 1x/2x; 4x (and 8x, capped to 4x by the 128 MB storage range) on the system driver with parallel-RDP
         assertEquals(GpuRules.Driver.ARMSX2, GpuRules.autoDriver(f, 2).value)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, 4).value)
