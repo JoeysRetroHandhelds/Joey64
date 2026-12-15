@@ -456,6 +456,8 @@ object GpuRules {
     /** Adrenos whose Turnip gets parallel-RDP's 32-bit storage path at every Resolution, and those whose Qualcomm driver gets it at 4x and up. */
     val NO8_TURNIP = setOf(722, 740)
     val NO8_SYSTEM_4X = setOf(722, 830)
+    /** Adrenos whose passes stay at 256 triangles at 4x (the rest take 512). */
+    val PRIMS_256_4X = setOf(722, 830)
 
     fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1, equalCores: Boolean = false): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
@@ -550,8 +552,14 @@ object GpuRules {
         // RG477M +27-33%, RG 476H +7%; at 60 fps the GPU time a frame drops 3-12% (Duo, RP5, Odin 2 Portal, Pocket Block).
         // 992 on Mali (the core's 64K span setups): RG353P +3-6% over 512 (2x up to +19.5%), RG 476H Tennis +1.7%, Conker
         // +4.9%, Flip 2x +2.6-4.9%, Pocket Block short list 91/92 same and no game below -1%. The G615 stays at 512 until its
-        // own short check.
-        add(Setting("N64_RDP_MAX_PRIMS", if (mali && f.model != 615) "992" else "512", false, "triangles a pass"))
+        // own short check. The Adreno 722 and 830 at 4x take 256 again (2026-12-15): there the GPU's shading is the limit and a
+        // 512 pass gives each tile a longer list; 14 short-list games uncapped, Auto driver: Odin 3 Portal +1.2%, Duo +0.7%.
+        val prims = when {
+            mali && f.model != 615 -> "992"
+            adreno && f.model in PRIMS_256_4X && upscale >= 4 -> "256"
+            else -> "512"
+        }
+        add(Setting("N64_RDP_MAX_PRIMS", prims, false, if (prims == "256") "triangles a pass (Adreno ${f.model} at 4x)" else "triangles a pass"))
         // Thread items 1-3 (2026-12-12, reviews/thread-items-2026-12-11.md). 1: the core's GPU waits poll up to 3 ms (with
         // sched_yield, core spin mode 2) before sleeping, only while frames run short of time (uncapped, fast-forward, 3+
         // long frames a second), so the CPU and GPU governors don't read the waits as idle: uncapped Odin 2 Portal New

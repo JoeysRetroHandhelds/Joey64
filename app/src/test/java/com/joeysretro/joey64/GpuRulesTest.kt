@@ -180,6 +180,13 @@ class GpuRulesTest {
             assertEquals(n, "992", env(GpuRules.family(arm, n, null))[k])
         // the G615 waits for its own short check
         assertEquals("512", env(GpuRules.family(arm, "Mali-G615 MC6", null))[k])
+        // the 722 and 830 at 4x: 256; their 1x and 2x, and other Adrenos at 4x, stay 512
+        for (n in listOf("Adreno (TM) 722", "Turnip Adreno (TM) 722", "Adreno (TM) 830")) {
+            val f = GpuRules.family(adreno, n, null)
+            assertEquals(n, "256", GpuRules.settings(f, upscale = 4).first { it.key == k }.value)
+            assertEquals(n, "512", GpuRules.settings(f, upscale = 2).first { it.key == k }.value)
+        }
+        assertEquals("512", GpuRules.settings(GpuRules.family(adreno, "Adreno (TM) 740", null), upscale = 4).first { it.key == k }.value)
     }
 
     @Test fun maliG615() {
