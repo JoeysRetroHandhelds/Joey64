@@ -326,7 +326,15 @@ object ReportJson {
             put("ended", stored.optString("ended").takeIf { it in ENDED } ?: "quit")
             // Added 2026-11-14 (server migrations/0006-netplay-log.sql): the room's figures and the log excerpt.
             stored.optJSONObject("netplay")?.let { n -> netplay(n)?.let { put("netplay", it) } }
-            stored.optString("log").takeIf { it.isNotEmpty() }?.let { put("log", packLog(logText(it))) }
+            stored.optString("log").takeIf { it.isNotEmpty() }?.let { log ->
+                // Only annotate existing excerpts. Keep the final process line intact and the local flags off the wire.
+                val note = if (stored.has("exitMatched") && stored.optString("ended") == "gone") {
+                    val exit = if (stored.optBoolean("exitMatched")) "unclassified exit" else "no matching exit"
+                    val background = if (stored.optBoolean("lastBackground")) "yes" else "no"
+                    "[Android exit history: $exit, last recorded in background: $background]\n"
+                } else ""
+                put("log", packLog(note + logText(log).takeLast(MAX_RAW_LOG - note.length)))
+            }
             // Added 2026-11-24 (server migrations/0008-session-logs.sql): the id its whole log is posted under (SessionLogs).
             stored.optString("logId").takeIf { Regex("[0-9a-f]{32}").matches(it) }?.let { put("logId", it) }
             // Added 2026-12-05 (server migrations/0013-session-app.sql): the version the play ran on, not the sender's.
