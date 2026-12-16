@@ -16,12 +16,13 @@ A Nintendo 64 emulator for Android handhelds. It runs its own N64 core,
 inside its own controller-first app: a box-art library, settings for every game, and an in-game menu, all made to
 be used with a gamepad (touch and TV remotes work too).
 
-**AI disclosure:** AI was used for the entire app. The code (the app and our core changes) is written with
-Anthropic's Claude through Claude Code, which also runs most of the device testing. I decide what goes in,
-design the screens and play it on real handhelds.
+**AI disclosure:** I used AI throughout development of the app. I use Anthropic's Claude Code and OpenAI Codex to write code for the app and core and to run device tests. I decide what goes in, design the screens and play on real handhelds.
 
-**Status:** early. Releases are on this repo's Releases page as an APK to install by hand; the app tells you
-when a new one is out.
+**[Download the latest APK](https://github.com/JoeysRetroHandhelds/Joey64/releases/latest)** · Android 10 or newer on 64-bit ARM. Joey64 checks for updates in Settings › About.
+
+**[What's new in 0.2.17](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.2.17)** · Incremental save states, C buttons on either stick, more options for on-screen stats, and graphics fixes for Mario Kart 64 and Mario Party 2 on Adreno.
+
+I'm still working on performance, especially on lower-end handhelds and at higher resolutions. The next update may take a little longer than usual while I test those changes across devices.
 
 ## Video guide
 
@@ -37,9 +38,7 @@ Store build and actually play with it (Google checks that it's used).
 1. Join the testers group: [groups.google.com/g/joey64-testers](https://groups.google.com/g/joey64-testers)
 2. Then get the app here: [play.google.com/apps/testing/com.joeysretro.joey64](https://play.google.com/apps/testing/com.joeysretro.joey64)
 
-At least 12 people need to stay opted in for 14 days in a row, so please stay in for the whole time. The Play
-Store build should install right over the GitHub build and gets the same updates; for now there's no real
-difference between the two.
+At least 12 people need to stay opted in for 14 days in a row, so please stay in for the whole time. The Play Store build updates through Google Play. Both builds include the bundled GPU drivers. To add your own Vulkan driver, use the GitHub build.
 
 ## What's special
 
@@ -104,6 +103,7 @@ difference between the two.
   set. You can pick your own picture or hide a cover.
 - One tile per game: regional copies, revisions and betas fold together (USA, Europe, Japan and others), and
   the game's options pick which version plays. A short grey line tells apart copies that share a name.
+  When you're signed in to RetroAchievements, Joey64 prefers a copy with achievements and marks it in gold under Versions.
 - Search, Favourites, your own collections, and filters (4 players, hacks and translations, never played, has
   achievements, has a widescreen or 60 fps code). Sort by name, recently played, most played or recently added. Hide games you don't want to
   see.
@@ -127,6 +127,7 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
   hand.
 - GPU driver: Auto, any of the bundled drivers, or a Vulkan driver you add yourself, on Adreno or Mali (a driver
   .zip with its meta.json, as other emulators use; not in the Google Play build).
+  The driver previously listed as ARMSX2 is now **Joey64 Turnip**. I started with [bmdhacks' ARMSX2 Turnip](https://github.com/bmdhacks/armsx2-turnip) and adapted it so parallel-RDP can read the emulated N64's memory directly on supported Adreno devices. Your driver selection carries over.
 - Resolution: native by default, upscaling up to 4x or 8x where the GPU allows it. On devices where the higher
   sizes run slow, the setting says so.
 - Texture packs (on parallel-RDP): GLideN64 .hts and .htc packs and PNG packs, from a folder or a pack file, also
@@ -155,6 +156,7 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
   sticks get the stick on the D-pad and a hold button for the C buttons.
 - Remap every button, per player and per game; one N64 button can take up to four controls. Profiles to save
   and load a mapping.
+- Put the C buttons on either stick or map them individually. If you choose the left stick, you can move the N64 stick to the right.
 - A controller that connects for the first time asks which player it is (once, every time, or never).
 - Stick feel: range, response curve, octagon gate like a real N64 stick, invert, swap, dead zone and
   anti-dead zone, trigger threshold, with a live preview. Analog-only triggers also work as L2 / R2 for hotkeys and menus.
@@ -171,19 +173,20 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
 - A controller that disconnects pauses the game until it comes back (or another player takes over).
 
 ### Playing
-- Save states: 10 slots with pictures, plus an auto save state when you quit and up to 10 older ones, all in
-  RetroArch's format. Undo the last load or save.
+- Save states use RetroArch's format. You get 10 slots with pictures by default, an auto save state when you quit and up to 10 older auto saves. You can undo the last load or save.
+- **Incremental save states.** Turn on **Settings › Saves › Increment save state automatically** to make the save state hotkey create a new numbered slot each time, even past slot 10. Set **Save states to keep** to 0 to keep them all. With a limit, Joey64 deletes the oldest numbered state when a new save takes you past that limit.
 - Rewind (up to 5 minutes back), fast-forward (125-400%, toggle, hold or by trigger pressure), slow motion, frame
   advance.
 - Cheats: GameShark lists downloaded for each game, with notes, and a GameShark button for codes that need one.
 - RetroAchievements: sign in, unlock pop-ups and sounds, progress, subsets as tabs. Unlocks made offline are
   sent later, or through RAOfflineProxy. Softcore only for now.
+  To hide the startup warning, turn off **Settings › RetroAchievements › Pop-ups › Unknown emulator warning**.
 - Emulation settings per game: overclock, CPU core, Expansion Pak, save type, thermal fallback, run-ahead, frame skip
   (when behind or every other frame, for devices that can't quite keep up).
 - Audio settings: volume, latency, mono, fast-forward sound, playing alongside music from other apps.
 - On-screen stats: frame rate, speed, a frame-time graph, CPU, GPU, battery, temperature, RAM, driver and
-  renderer, in a corner or down the side of the picture. Also pop-ups for states, screenshots, hotkeys and
-  more, each kind on or off.
+  renderer, in a corner or down the side of the picture. Simple shows FPS, VPS and speed. You can choose an extra small font and a dimmed or AMOLED black background.
+- Turn pop-ups for states, screenshots and hotkeys on or off individually.
 
 ### Settings and data
 - Global or one game: Video, Emulation, Audio and Controls settings are set for every game (Global), then
