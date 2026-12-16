@@ -203,6 +203,33 @@ class ZipCompatTest {
         return result
     }
 
+    @Test fun prefixedZipReadsThroughScanHeaderCheckAndLaunch() {
+        val game = rom()
+        val bytes = ByteArrayOutputStream().also { dest ->
+            // Count the prefix in the local header offset stored in the directory.
+            java.util.zip.ZipOutputStream(dest).use { zip ->
+                zip.putNextEntry(ZipEntry("folder/game.z64"))
+                zip.write(game)
+            }
+        }.toByteArray()
+        assertNull(ArchiveReader.readZip((ByteArray(4097) + bytes).inputStream()))
+        for (offset in listOf(1, 128, 4096)) {
+            val archive = ByteArray(offset) + bytes
+            val fields = java.nio.ByteBuffer.wrap(archive).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            val dirField = archive.size - 22 + 16
+            val dir = fields.getInt(dirField) + offset
+            fields.putInt(dirField, dir)
+            fields.putInt(dir + 42, offset)
+            assertTrue(ArchiveReader.javaZipMayHaveMissed(fileOf(archive).inputStream().channel))
+            assertTrue(RomCheck.isN64("game.zip", archive.inputStream(), null) { archive.inputStream() })
+            assertEquals(md5, ArchiveReader.readZip(archive.inputStream())!!.info.md5)
+            assertTrue(ArchiveReader.headerInZip(archive.inputStream())?.header != null)
+            val out = tmp.newFile()
+            assertEquals("game.z64", RomFiles.extract({ archive.inputStream() }, out, "game.zip"))
+            org.junit.Assert.assertArrayEquals(game, out.readBytes())
+        }
+    }
+
     @Test fun malformedUtf8NameRetriesScanAndLaunch() {
         val game = rom()
         for (first in listOf(false, true)) {
