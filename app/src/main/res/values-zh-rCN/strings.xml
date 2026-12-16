@@ -297,6 +297,19 @@
     <string name="saves_row_import_fz">从 M64Plus FZ 导入</string>
     <string name="saves_row_data_folder">数据文件夹</string>
     <string name="saves_row_recovery">恢复用即时存档</string>
+    <string name="saves_section_states">即时存档</string>
+    <string name="saves_row_increment">自动递增即时存档槽位</string>
+    <string name="saves_row_increment_keep">保留的即时存档数</string>
+    <string name="saves_increment_off_help">关：即时存档快捷键会覆盖当前使用的槽位。开：每次存档写入新槽位，保留更早的存档。</string>
+    <string name="saves_increment_on_help">开：每次即时存档写入最新槽位之后的新槽位，超过 10 继续递增。关：即时存档快捷键会覆盖当前使用的槽位。</string>
+    <string name="saves_increment_keep_help">保留多少个已保存的槽位。超出后，新建存档时会删除最旧的。设为 0 则全部保留。</string>
+    <string name="saves_increment_keep_off">请先开启“自动递增即时存档槽位”后再使用。</string>
+    <string name="saves_increment_keep_n_help">%1$d。超过 %1$d 个时，新建存档会删除最旧的即时存档。</string>
+    <string name="saves_increment_unlimited">0 · 不限制</string>
+    <string name="saves_increment_keep_sub">需开启“自动递增即时存档槽位”。</string>
+    <string name="saves_increment_keep_note_all">设为 0 则全部保留。</string>
+    <string name="saves_increment_keep_note_n">设为 0 则全部保留。超过 %1$d 个时，新建存档会删除最旧的即时存档。</string>
+    <string name="hint_by_ten">每次 ±10</string>
     <string name="library_tab_section_show">显示</string>
     <string name="library_tab_section_covers">封面</string>
     <string name="library_tab_section_games">游戏</string>
@@ -336,6 +349,9 @@
     <string name="ra_row_challenge">挑战徽章</string>
     <string name="ra_row_leaderboards">排行榜</string>
     <string name="ra_row_start_summary">游戏启动摘要</string>
+    <string name="ra_row_warning">未知模拟器警告</string>
+    <string name="ra_help_warning_on">RetroAchievements 在尚未识别 Joey64 时会加上此警告。开：游戏启动时弹出。关：不弹窗、不播放提示音。</string>
+    <string name="ra_help_warning_off">关：游戏启动时不弹出警告，成就相关页面也不再显示。</string>
     <string name="ra_row_popup_place">弹窗位置</string>
     <string name="ra_row_badge_place">徽章位置</string>
     <string name="ra_row_stay">弹窗停留时间</string>
@@ -961,7 +977,9 @@
     <string name="emulation_auto_in_hardcore">硬核模式下为自动</string>
     <string name="emulation_vi_refresh_help">设置 N64 绘制每行画面的耗时。大多数游戏选择“自动”即可；设为 1500 可修复部分 PAL 游戏过场音画不同步的问题（《完美黑暗》《任天堂明星大乱斗》《雷曼 2》《大金刚 64》）。硬核模式下始终使用“自动”。</string>
     <string name="emu_choice_vi_auto_detail">使用核心默认时序</string>
+    <string name="emu_choice_vi_1500">1500</string>
     <string name="emu_choice_vi_1500_detail">修复部分 PAL 游戏过场音画不同步</string>
+    <string name="emu_choice_vi_2200">2200</string>
     <string name="emu_choice_vi_2200_detail">降低刷新速度；适用于运行过快的游戏</string>
     <string name="ingame_restart_row_vi_refresh">VI 刷新率</string>
     <string name="emulation_row_save_type">存档类型</string>
@@ -975,7 +993,9 @@
     <string name="emu_choice_save_eeprom4k_detail">大多数游戏：《超级马力欧64》《马力欧卡丁车64》</string>
     <string name="emu_choice_save_eeprom16k">EEPROM 16 Kbit</string>
     <string name="emu_choice_save_eeprom16k_detail">《班卓熊大冒险2》《耀西的故事》、DK64 改版</string>
+    <string name="emu_choice_save_sram">SRAM</string>
     <string name="emu_choice_save_sram_detail">《塞尔达传说 时之笛》《F-Zero X》</string>
+    <string name="emu_choice_save_flash">FlashRAM</string>
     <string name="emu_choice_save_flash_detail">《塞尔达传说 姆吉拉的假面》《宝可梦竞技场2》</string>
     <string name="emu_choice_save_none">无存档芯片</string>
     <string name="emu_save_auto_list">%1$s，来自游戏列表</string>
@@ -1005,6 +1025,10 @@
     <string name="onscreen_stats_help">可选择关闭、简洁（帧率、VPS 和速度）、完整（性能、本游戏设置和设备）或自定义（指定项目）。游戏内可用性能信息快捷键切换。</string>
     <string name="onscreen_graph_help">选择用折线图或柱状图显示帧耗时。</string>
     <string name="onscreen_position_help">选择性能信息所在的角落。同一角落的弹窗会移到另一侧。</string>
+    <string name="onscreen_row_background">背景</string>
+    <string name="onscreen_background_help">半透明暗色：性能信息显示在半透明深色底上。AMOLED 纯黑：在黑边上为纯黑（该区域屏幕可保持熄灭）；叠在画面上时仍用半透明暗色底。</string>
+    <string name="onscreen_choice_bg_dimmed">半透明暗色</string>
+    <string name="onscreen_choice_bg_black">AMOLED 纯黑</string>
     <string name="onscreen_size_help">设置性能信息的文字大小。</string>
     <string name="onscreen_lines_help">选择自定义模式显示的项目。</string>
     <string name="onscreen_save_states_help">已保存、已读取以及切换槽位时的提示。保存或读取即时存档失败时始终显示。</string>
@@ -1526,6 +1550,15 @@
     <string name="controls_dpad_moves_stick">控制摇杆</string>
     <string name="controls_hold_key">按住 %1$s</string>
     <string name="controls_split">分别映射</string>
+    <string name="controls_c_title">C 键</string>
+    <string name="controls_c_sub">由什么触发 C-上、C-下、C-左、C-右。</string>
+    <string name="controls_c_right_detail">默认：其四个方向触发 C 键</string>
+    <string name="controls_c_left_detail">其四个方向触发 C 键</string>
+    <string name="controls_c_split_detail">每个 C 键单独映射一个按键</string>
+    <string name="controls_c_left_ask_title">摇杆已映射到左摇杆</string>
+    <string name="controls_c_left_ask_sub">C 键与 N64 摇杆不能共用同一个摇杆。</string>
+    <string name="controls_c_left_ask_move">将摇杆改到右摇杆</string>
+    <string name="controls_c_left_ask_move_detail">现代射击布局：右摇杆瞄准</string>
     <string name="controls_no_stick">无摇杆</string>
     <string name="controls_full_only">仅支持全强度</string>
     <string name="paks_no_rumble_here">记忆卡 · 此处无震动</string>
@@ -2122,6 +2155,7 @@
     <string name="zoom_choice_more">更多</string>
     <string name="zoom_choice_more_detail" formatted="false">120%</string>
     <string name="zoom_choice_smaller">缩小</string>
+    <string name="zoom_choice_smaller_detail">85%</string>
     <string name="zoom_smaller_help">画面缩小到原来的 %1$d%%，四周留出边框：黑色或“画面两侧”设置的内容。不会裁掉任何部分。</string>
     <string name="zoom_off_help">画面保持原始大小。</string>
     <string name="zoom_n_help">画面放大到原来的 %1$d%%，超出屏幕的部分会被裁掉。</string>
