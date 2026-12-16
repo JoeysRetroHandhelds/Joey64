@@ -1,0 +1,7 @@
+allprojects {
+    plugins.withId("com.android.application") {
+        android.buildTypes.debug.applicationIdSuffix = ".probe544"
+        android.sourceSets.debug.manifest.srcFile(rootProject.file("docs/crash-reporting/probe/AndroidManifest.xml"))
+        android.sourceSets.debug.java.srcDir(rootProject.file("docs/crash-reporting/probe/java"))
+    }
+}

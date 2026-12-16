@@ -1,0 +1,107 @@
+package com.joeysretro.joey64
+import android.app.Activity
+import android.os.Bundle
+import com.joeysretro.joey64.reports.*
+import java.io.File
+import org.json.JSONObject
+import kotlinx.coroutines.runBlocking
+// Included only by probe.gradle. The shell launches each step in a fresh test process.
+class CrashProbeActivity: Activity() {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val step = intent.getIntExtra("step",0)
+        if (packageName != "com.joeysretro.joey64.probe544" || step !in 1..6) { finish(); return }
+        LogFiles.start(this,intent)
+        Thread {
+            val c = applicationContext
+            val result = try {
+                check(checkSelfPermission("android.permission.INTERNET") != 0)
+                val root = ReportFiles.dir(c)
+                val pending = File(root,"pending")
+                val crashes = File(root,"crashes")
+                val receipt = File(filesDir,"expected")
+                when(step) {
+                    1, 5 -> {
+                        ReportPrefs.setOn(c,false)
+                        ReportPrefs.setOn(c,true)
+                        ReportPrefs.setLastSentDay(c, ReportSender.today())
+                        File(filesDir,"dev_reports_base").writeText("http://127.0.0.1:1")
+                        Thread.sleep(100)
+                        val pid = android.os.Process.myPid()
+                        val id = SessionLogs.newId()
+                        val fields = JSONObject().put("md5","a".repeat(32)).put("eventId",id)
+                            .put("pid",pid).put("process",packageName).put("logName",LogFiles.session)
+                            .put("gpu","Adreno 722").put("driver","system")
+                        val t = SessionTracker(File(ReportFiles.open(c),"$pid-$id.json"),pending,fields)
+                        t.foreground()
+                        t.action("shader")
+                        check(CrashEvidence.pending(ReportFiles.open(c)).size == 1)
+                        receipt.writeText(id)
+                        if (step == 5) "ready to throw" else "seeded"
+                    }
+                    2 -> {
+                        File(root,"java-crash-999999.txt").writeText("java.lang.IllegalArgumentException: /storage/test/private.z64\n  at test.Game.fail(Game.kt:12)")
+                        check(runBlocking { ReportSender.maybeSend(c) } == null)
+                        val session = CrashEvidence.pending(pending).single().second
+                        check(session.getString("eventId") == receipt.readText())
+                        val d = session.getJSONObject("diagnostics")
+                        check(d.getString("action") == "shader")
+                        val event = CrashEvidence.pending(crashes).single().second
+                        check(!event.has("sessionId") && event.toString().contains("Game.kt") && !event.toString().contains("private"))
+                        receipt.writeText(event.getString("eventId"))
+                        "throttle exit="+d.getString("exit")+" matched="+d.getBoolean("exitMatched")+" sanitized"
+                    }
+                    6 -> {
+                        val raw = CrashEvidence.pending(File(root,"java")).single().second
+                        val stack = raw.getString("stack")
+                        check("IllegalStateException" in stack && "CrashProbeActivity.kt" in stack)
+                        check("probeSensitive" !in stack && "/storage/" !in stack)
+                        check(runBlocking { ReportSender.maybeSend(c) } == null)
+                        val session = CrashEvidence.pending(pending).single().second
+                        val event = CrashEvidence.pending(crashes).single().second
+                        val id = receipt.readText()
+                        check(session.getString("eventId") == id && event.getString("sessionId") == id)
+                        check(event.getString("md5") == "a".repeat(32))
+                        val d = session.getJSONObject("diagnostics")
+                        check(d.getString("exit") == "crash" && d.getString("action") == "shader")
+                        check(event.getJSONObject("diagnostics").getString("kind") == "java")
+                        check("CrashProbeActivity.kt" in event.getString("summary"))
+                        check("probeSensitive" !in event.toString() && "probeSensitive" !in session.toString())
+                        val log = File(root, "logs/" + session.getString("logId") + ".wait.gz")
+                        java.util.zip.GZIPInputStream(log.inputStream()).bufferedReader().useLines { lines ->
+                            check(lines.none { "probeSensitive" in it })
+                        }
+                        check(CrashEvidence.pending(File(root,"java")).isEmpty())
+                        receipt.writeText(event.getString("eventId"))
+                        "java linked sanitized matched=" + d.getBoolean("exitMatched")
+                    }
+                    3 -> {
+                        val outcome = runBlocking { ReportSender.maybeSend(c,true) }
+                        check(outcome == ReportSender.Outcome.Failed)
+                        check(CrashEvidence.pending(crashes).single().second.getString("eventId")==receipt.readText())
+                        check(CrashEvidence.pending(pending).size==1)
+                        "failed offline retained"
+                    }
+                    else -> {
+                        ReportPrefs.setOn(c,false)
+                        check(!root.exists())
+                        check(runBlocking { ReportSender.maybeSend(c,true) } == null)
+                        receipt.delete()
+                        "optout cleared"
+                    }
+                }
+            } catch(e:Throwable) { "FAIL "+e.javaClass.simpleName+" line "+e.stackTrace.firstOrNull { it.fileName=="CrashProbeActivity.kt" }?.lineNumber }
+            File(filesDir,"step$step").writeText(result)
+            android.util.Log.i("D544Probe",result)
+            // Deliberately outside the test assertion handler. Use the normal app and OS handlers.
+            if (step == 5 && result == "ready to throw") {
+                Thread.sleep(800)
+                syntheticCrash()
+            }
+            runOnUiThread { finish() }
+        }.start()
+    }
+
+    private fun syntheticCrash(): Nothing =
+        throw IllegalStateException("/storage/emulated/0/probeSensitive.z64")
+}
