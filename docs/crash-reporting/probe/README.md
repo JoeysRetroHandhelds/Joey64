@@ -1,12 +1,15 @@
 # Offline Android crash probe
 
-This debug-only overlay lives outside the application source sets. Use it only on an authorized idle test device. The synthetic fatal step deliberately terminates the probe process and Android may show its crash dialog. Never use this variant for a release or for regular gameplay.
+This debug-only overlay lives outside the application source sets. Use it only on an authorized idle test device. Each synthetic fatal step deliberately terminates the probe process and Android may show its crash dialog. Never use this variant for a release or for regular gameplay.
 
 ## Build
+
+The native step requires ANDROID_HOME and NDK 27.3.13750724. The script places the library and expected ELF ID under build/offline-probe. Retain the unstripped copy until verification finishes.
 
 From the repository root on Windows with the normal Android SDK, JBR and Gradle dependencies available, run
 
 ```powershell
+.\docs\crash-reporting\probe\build-native.ps1
 .\gradlew.bat --offline -I docs/crash-reporting/probe/probe.gradle :app:assembleDebug
 ```
 
@@ -29,13 +32,23 @@ probe_result() {
 }
 ```
 
-Run `probe_step N` then poll `probe_result N` for up to 15 seconds. Except for step 5, force-stop only the probe package after each successful result so the next step has a fresh process. For step 5 record the PID immediately, wait for it to die naturally, and check that PID's AndroidRuntime fatal line. Never substitute a force-stop for this exception. Wait for Android to record the exit before continuing.
+Run `probe_step N` then poll `probe_result N` for up to 15 seconds. Except for steps 5 and 7, force-stop only the probe package after each successful result so the next step has a fresh process. For both fatal steps record the PID immediately, wait for it to die naturally, and check that PID's AndroidRuntime fatal line (5) or libc Fatal signal 6 line (7). Never substitute a force-stop for this exception. Wait for Android to record the exit before continuing. Give the native tombstone at least four seconds after process death.
 
 | Sequence | Expected result |
 | --- | --- |
 | 1, 2, 3, 3, 4 | Seed an open session, classify the manual stop as closed, scrub the unrelated legacy stack, retain one event on two failed sends and clear it on opt-out. |
 | 5, 6, 3, 3, 4 | Seed a session and throw, recover the matching Java crash and scrub the synthetic path, replay twice offline and revoke consent. |
+| 7, 8, 3, 3, 4 | Seed a session and abort only the private JNI library, check SIGABRT and the full module ID in the native record, replay twice offline and revoke consent. |
 
-The first step of either sequence resets only the isolated report preferences and outbox. Step 6 checks the exception type and method, original session ID and game hash, last action, redaction of the stack and report including the compressed log, and removal of the staged Java input. The matched flag distinguishes actual Android history from stack-only attribution. Step 3 checks the original event ID on every retry. The network permission is absent and the configured address is loopback port 1. This tests failure persistence. The worker tests cover successful replay.
+The first step of each sequence resets only the isolated report preferences and outbox. Step 6 checks the exception type and method, original session ID and game hash, last action, redaction of the stack and report including the compressed log, and removal of the staged Java input. The matched flag distinguishes actual Android history from stack-only attribution. Step 3 checks the original event ID on every retry. The network permission is absent and the configured address is loopback port 1. This tests failure persistence. The worker tests cover successful replay.
+
+Step 8 requires Android 12 or newer with an available native tombstone. It checks the signal in the summary, Android history match, captured abort marker, ID of the library on the faulting thread, game and session identity, sanitized report and whole log. The reported first frame is normally libc. Use the caller's probePc and the matching build ID to locate the native trigger. From the repository root substitute the returned hexadecimal offset for HEX.
+
+~~~powershell
+$bin = Join-Path $env:ANDROID_HOME 'ndk/27.3.13750724/toolchains/llvm/prebuilt/windows-x86_64/bin'
+$lib = 'build/offline-probe/jni/arm64-v8a/libofflineprobe.so'
+& "$bin/llvm-readelf.exe" --notes $lib
+& "$bin/llvm-addr2line.exe" -f -e $lib 0xHEX
+~~~
 
 Stop only the isolated process, restore the prior sleep state, release the shared slot and notify the device owner.

@@ -10,7 +10,7 @@ class CrashProbeActivity: Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val step = intent.getIntExtra("step",0)
-        if (packageName != "com.joeysretro.joey64.probe544" || step !in 1..6) { finish(); return }
+        if (packageName != "com.joeysretro.joey64.probe544" || step !in 1..8) { finish(); return }
         LogFiles.start(this,intent)
         Thread {
             val c = applicationContext
@@ -21,7 +21,7 @@ class CrashProbeActivity: Activity() {
                 val crashes = File(root,"crashes")
                 val receipt = File(filesDir,"expected")
                 when(step) {
-                    1, 5 -> {
+                    1, 5, 7 -> {
                         ReportPrefs.setOn(c,false)
                         ReportPrefs.setOn(c,true)
                         ReportPrefs.setLastSentDay(c, ReportSender.today())
@@ -37,7 +37,14 @@ class CrashProbeActivity: Activity() {
                         t.action("shader")
                         check(CrashEvidence.pending(ReportFiles.open(c)).size == 1)
                         receipt.writeText(id)
-                        if (step == 5) "ready to throw" else "seeded"
+                        when (step) {
+                            5 -> "ready to throw"
+                            7 -> {
+                                System.loadLibrary("offlineprobe")
+                                "ready to abort"
+                            }
+                            else -> "seeded"
+                        }
                     }
                     2 -> {
                         File(root,"java-crash-999999.txt").writeText("java.lang.IllegalArgumentException: /storage/test/private.z64\n  at test.Game.fail(Game.kt:12)")
@@ -51,11 +58,13 @@ class CrashProbeActivity: Activity() {
                         receipt.writeText(event.getString("eventId"))
                         "throttle exit="+d.getString("exit")+" matched="+d.getBoolean("exitMatched")+" sanitized"
                     }
-                    6 -> {
-                        val raw = CrashEvidence.pending(File(root,"java")).single().second
-                        val stack = raw.getString("stack")
-                        check("IllegalStateException" in stack && "CrashProbeActivity.kt" in stack)
-                        check("probeSensitive" !in stack && "/storage/" !in stack)
+                    6, 8 -> {
+                        if (step == 6) {
+                            val raw = CrashEvidence.pending(File(root,"java")).single().second
+                            val stack = raw.getString("stack")
+                            check("IllegalStateException" in stack && "CrashProbeActivity.kt" in stack)
+                            check("probeSensitive" !in stack && "/storage/" !in stack)
+                        }
                         check(runBlocking { ReportSender.maybeSend(c) } == null)
                         val session = CrashEvidence.pending(pending).single().second
                         val event = CrashEvidence.pending(crashes).single().second
@@ -64,8 +73,24 @@ class CrashProbeActivity: Activity() {
                         check(event.getString("md5") == "a".repeat(32))
                         val d = session.getJSONObject("diagnostics")
                         check(d.getString("exit") == "crash" && d.getString("action") == "shader")
-                        check(event.getJSONObject("diagnostics").getString("kind") == "java")
-                        check("CrashProbeActivity.kt" in event.getString("summary"))
+                        val diag = event.getJSONObject("diagnostics")
+                        val label = if (step == 6) {
+                            check(diag.getString("kind") == "java")
+                            check("CrashProbeActivity.kt" in event.getString("summary"))
+                            "java"
+                        } else {
+                            check(d.getBoolean("exitMatched") && diag.getString("kind") == "native")
+                            check("SIGABRT" in event.getString("summary") || "signal 6" in event.getString("summary"))
+                            val frames = diag.getJSONArray("frames")
+                            val rows = (0 until frames.length()).map { frames.getJSONObject(it) }
+                            val probe = rows.first { it.getString("module") == "libofflineprobe.so" }
+                            val expected = assets.open("offlineprobe.id").bufferedReader().use { it.readText().trim() }
+                            check(expected.length == 40 && probe.getString("buildId") == expected)
+                            val first = rows.first()
+                            check("probe abort" in event.getString("summary"))
+                            "native SIGABRT status=" + diag.optInt("status", -1) + " first=" + first.getString("module") + "+" + first.getString("pc") +
+                                " probePc=" + probe.getString("pc") + " buildId=" + expected
+                        }
                         check("probeSensitive" !in event.toString() && "probeSensitive" !in session.toString())
                         val log = File(root, "logs/" + session.getString("logId") + ".wait.gz")
                         java.util.zip.GZIPInputStream(log.inputStream()).bufferedReader().useLines { lines ->
@@ -73,7 +98,7 @@ class CrashProbeActivity: Activity() {
                         }
                         check(CrashEvidence.pending(File(root,"java")).isEmpty())
                         receipt.writeText(event.getString("eventId"))
-                        "java linked sanitized matched=" + d.getBoolean("exitMatched")
+                        label + " linked sanitized matched=" + d.getBoolean("exitMatched")
                     }
                     3 -> {
                         val outcome = runBlocking { ReportSender.maybeSend(c,true) }
@@ -98,9 +123,15 @@ class CrashProbeActivity: Activity() {
                 Thread.sleep(800)
                 syntheticCrash()
             }
+            if (step == 7 && result == "ready to abort") {
+                Thread.sleep(800)
+                syntheticAbort()
+            }
             runOnUiThread { finish() }
         }.start()
     }
+
+    private external fun syntheticAbort()
 
     private fun syntheticCrash(): Nothing =
         throw IllegalStateException("/storage/emulated/0/probeSensitive.z64")
