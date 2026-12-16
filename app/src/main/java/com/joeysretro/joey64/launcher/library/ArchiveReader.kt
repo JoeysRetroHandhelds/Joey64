@@ -94,7 +94,7 @@ object ArchiveReader {
         val zip = ZipInputStream(input, ZipNames)
         var found: T? = null
         while (found == null) {
-            val e = zip.nextEntry ?: break
+            val e = ZipNames.nextEntry(zip) ?: break
             if (e.isDirectory || skip(e.name)) continue
             checkStored(e)
             found = take(e.name, zip)
@@ -102,8 +102,6 @@ object ArchiveReader {
         found
     } catch (e: java.util.zip.ZipException) {
         throw ZipUnreadable(e.message ?: "ZipException", e)
-    } catch (e: IllegalArgumentException) {   // an entry flagged UTF-8 whose name isn't (code audit 3, p3 L2)
-        null
     }
 
     /**
@@ -202,16 +200,16 @@ object ArchiveReader {
 
     /**
      * Whether an older scan's "not a ROM" for the zip in [channel] may be wrong, read from its central directory alone
-     * (no entry is unpacked, local headers aren't read): true when an entry has a method java.util.zip lacks (Deflate64
-     * and the like) or is stored with a data descriptor (Android read those as empty), which before 2026-12-05 made a
-     * zip "not a ROM" unread, or when the directory can't be read. Every other zip java.util.zip read through, so its
-     * answer stands (0.2.13 audit M7: the one-time re-read read every not-ROM zip whole). Closes [channel].
+     * (no entry is unpacked). Retry unsupported methods, stored entries with a data descriptor,
+     * falsely flagged UTF-8 names and unreadable directories. Closes [channel].
      */
     fun javaZipMayHaveMissed(channel: SeekableByteChannel): Boolean = try {
         org.apache.commons.compress.archivers.zip.ZipFile.builder().setSeekableByteChannel(channel).setIgnoreLocalFileHeader(true).get().use { zip ->
             zip.entries.asSequence().any { e ->
-                !e.isDirectory && !skip(e.name) && (e.method !in JAVA_ZIP_METHODS ||
-                    (e.method == java.util.zip.ZipEntry.STORED && e.generalPurposeBit.usesDataDescriptor()))
+                // A bad name can stop nextEntry before we can skip a directory or a sidecar.
+                (e.generalPurposeBit.usesUTF8ForNames() && ZipNames.malformedUtf8(e.rawName)) ||
+                    (!e.isDirectory && !skip(e.name) && (e.method !in JAVA_ZIP_METHODS ||
+                        (e.method == java.util.zip.ZipEntry.STORED && e.generalPurposeBit.usesDataDescriptor())))
             }
         }
     } catch (e: IOException) {

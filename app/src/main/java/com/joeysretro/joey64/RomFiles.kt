@@ -72,7 +72,7 @@ object RomFiles {
         return try {
             val zip = ZipInputStream(pb, ZipNames)
             while (true) {
-                val e = zip.nextEntry ?: return null
+                val e = ZipNames.nextEntry(zip) ?: return null
                 val name = e.name.substringAfterLast('/')
                 if (e.isDirectory || skip(e.name)) continue
                 com.joeysretro.joey64.launcher.library.ArchiveReader.checkStored(e)
@@ -84,8 +84,6 @@ object RomFiles {
             @Suppress("UNREACHABLE_CODE") null
         } catch (e: java.util.zip.ZipException) {
             throw ZipNeedsCompat(e)
-        } catch (e: IllegalArgumentException) {   // an entry flagged UTF-8 whose name isn't (code audit 3, p3 L2)
-            null
         }
     }
 

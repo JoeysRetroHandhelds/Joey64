@@ -181,4 +181,50 @@ class ZipCompatTest {
         org.junit.Assert.assertFalse(RomCheck.isN64("Cut.zip", cut.inputStream(), channelOf(cut)) { cut.inputStream() })
         org.junit.Assert.assertFalse("nothing to look again with", RomCheck.isN64("Pitfall.zip", other.inputStream()))
     }
+
+    // Corrupt a flagged UTF-8 name in both headers without touching any entry data.
+    private fun malformedName(data: ByteArray, beforeGame: Boolean = false): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { zip ->
+            zip.putNextEntry(ZipEntry(if (beforeGame) "bad~.txt" else "bad~.z64"))
+            zip.write(if (beforeGame) byteArrayOf(1, 2) else data)
+            zip.closeEntry()
+            if (beforeGame) {
+                zip.putNextEntry(ZipEntry("folder/game.z64"))
+                zip.write(data)
+                zip.closeEntry()
+            }
+        }
+        val result = bytes.toByteArray()
+        val name = "bad~.".toByteArray()
+        val matches = (0..result.size - name.size).filter { i -> name.indices.all { result[i + it] == name[it] } }
+        assertEquals(2, matches.size)
+        matches.forEach { result[it + 3] = 0xff.toByte() }
+        return result
+    }
+
+    @Test fun malformedUtf8NameRetriesScanAndLaunch() {
+        val game = rom()
+        for (first in listOf(false, true)) {
+            val bytes = malformedName(game, first)
+            val f = fileOf(bytes)
+            assertTrue(ArchiveReader.javaZipMayHaveMissed(f.inputStream().channel))
+            org.junit.Assert.assertThrows(ArchiveReader.ZipUnreadable::class.java) { ArchiveReader.readZip(bytes.inputStream()) }
+            org.junit.Assert.assertThrows(ArchiveReader.ZipUnreadable::class.java) { ArchiveReader.headerInZip(bytes.inputStream()) }
+            for (channel in listOf(channelOf(f), null)) {
+                assertTrue(RomCheck.isN64("game.zip", bytes.inputStream(), channel) { bytes.inputStream() })
+                assertEquals(md5, ArchiveReader.readZipCompat(channel) { bytes.inputStream() }!!.info.md5)
+                assertTrue(ArchiveReader.headerInZipCompat(channel) { bytes.inputStream() }?.header != null)
+                val out = tmp.newFile()
+                assertTrue(RomFiles.extract({ bytes.inputStream() }, out, channel = channel)!!.endsWith(".z64"))
+                org.junit.Assert.assertArrayEquals(game, out.readBytes())
+            }
+        }
+    }
+
+    @Test fun malformedNameDoesNotTurnUnrelatedDataIntoARom() {
+        val bytes = malformedName(ByteArray(1024))
+        assertNull(ArchiveReader.readZipCompat(null) { bytes.inputStream() })
+        assertNull(RomFiles.extract({ bytes.inputStream() }, tmp.newFile()))
+    }
 }
