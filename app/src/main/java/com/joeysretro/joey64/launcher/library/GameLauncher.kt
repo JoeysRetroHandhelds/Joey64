@@ -126,14 +126,12 @@ class GameLauncher(private val context: Context, private val db: LibraryDb) {
             try {
                 ZipInputStream(input.buffered(256 * 1024), ZipNames).use { zip ->
                     while (out == null) {
-                        val e = zip.nextEntry ?: break
+                        val e = ZipNames.nextEntry(zip) ?: break
                         if (e.isDirectory || ArchiveReader.skip(e.name)) continue
                         ArchiveReader.checkStored(e)
                         out = unpackEntry(e.name, zip, dir, f)
                     }
                 }
-            } catch (e: IllegalArgumentException) {   // an entry flagged UTF-8 whose name isn't (code audit 3, p3 L2)
-                JLog.w(TAG, "can't read ${f.name}: $e")
             } catch (e: java.util.zip.ZipException) {
                 // Deflate64 and the like (the scan reads them the same way, LibraryScanner.zipOrCompat): open it again
                 JLog.w(TAG, "${f.name}: java.util.zip can't read it ($e), unpacking with Commons Compress")

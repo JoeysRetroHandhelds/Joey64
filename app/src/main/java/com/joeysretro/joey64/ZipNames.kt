@@ -19,6 +19,21 @@ import java.nio.charset.CoderResult
  * ZipInputStream decodes each name in one call, so the decoder looks at the whole name at once. Reading only.
  */
 object ZipNames : Charset("x-joey64-zip-names", null) {
+    // The UTF-8 flag bypasses our decoder. If the platform rejects the name, route
+    // just this entry-read failure through the same fallback as unsupported compression.
+    fun nextEntry(zip: java.util.zip.ZipInputStream): java.util.zip.ZipEntry? = try {
+        zip.nextEntry
+    } catch (e: IllegalArgumentException) {
+        throw java.util.zip.ZipException("invalid ZIP entry name").apply { initCause(e) }
+    }
+
+    internal fun malformedUtf8(bytes: ByteArray): Boolean = try {
+        Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes))
+        false
+    } catch (_: CharacterCodingException) {
+        true
+    }
+
     override fun contains(cs: Charset) = cs == this
     override fun newDecoder(): CharsetDecoder = Decoder()
     override fun canEncode() = false

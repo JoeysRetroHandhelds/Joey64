@@ -51,7 +51,7 @@ object RomCheck {
         val zip = ZipInputStream(input, ZipNames)
         var found = false
         while (!found) {
-            val e = zip.nextEntry ?: break
+            val e = ZipNames.nextEntry(zip) ?: break
             val leaf = e.name.substringAfterLast('/')
             if (e.isDirectory || e.name.startsWith("__MACOSX/") || leaf.startsWith("._")) continue
             ArchiveReader.checkStored(e)
@@ -68,7 +68,5 @@ object RomCheck {
         } catch (e2: java.io.IOException) {
             false
         }
-    } catch (e: IllegalArgumentException) {   // an entry flagged UTF-8 whose name isn't (code audit 3, p3 L2)
-        false
     }
 }
