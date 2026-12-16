@@ -120,10 +120,6 @@ object ReportSender {
     }
 
     private fun send(ctx: Context, once: Boolean, sessions: List<Pair<File, JSONObject>>): Outcome {
-        var anyEvents = false
-        var failed = false
-        var dayLimit = false
-        var slowDown = false
         val raNames = ReportPrefs.maskNames(ctx)
         val db = LibraryDb.get(ctx)
         val headers = db.headersOf(sessions.mapNotNull { ReportJson.md5(it.second.optString("md5")) }.toSet())
@@ -131,8 +127,6 @@ object ReportSender {
         val sentCovers = ReportFiles.coversSent(ctx).takeIf { it.exists() }?.readLines()?.toHashSet() ?: hashSetOf()
         val covers = db.coverReports().map { it to "${it.md5} ${it.kind} ${it.cover ?: ""}" }.filter { it.second !in sentCovers }.take(MAX_COVERS)
         val coverEvents = covers.mapNotNull { (c, key) -> ReportJson.cover(c.md5, c.kind, c.header, c.title, c.cover)?.let { it to key } }
-
-        var crashes = if (once) emptyList() else CrashEvidence.pending(File(ReportFiles.dir(ctx), "crashes"))
 
         // Imports (ImportRecords), oldest first, ride with the first report after the crashes.
         val imports = if (once) emptyList() else ImportRecords.waiting(ctx).mapNotNull { (f, o) ->
@@ -151,29 +145,75 @@ object ReportSender {
         // The library scan (LibraryRecords), with the first report too.
         val library = if (once) null else LibraryRecords.waiting(ctx)?.let { o -> ReportJson.libraryEvent(o.record)?.let { o to it } }
 
-        // Sessions by GPU and driver. Crash records can span batches and link by event ID.
-        val groups = sessions.groupBy { it.second.optString("gpu") to it.second.optString("driver") }
-            .entries.sortedByDescending { e -> e.value.maxOf { it.first.name } }
         val devicePrefs = ctx.getSharedPreferences("device", Context.MODE_PRIVATE)
-        val plan = mutableListOf<Pair<Pair<String, String>, List<Pair<File, JSONObject>>>>()
-        if (groups.isEmpty()) plan += (devicePrefs.getString("report_gpu", "").orEmpty().ifEmpty { systemGpu() } to devicePrefs.getString("report_driver", "").orEmpty()) to emptyList()
-        else for (g in groups) plan += g.key to g.value
-
         val app = AppUpdates.installedVersion(ctx)
-        val core = core(ctx)
-        val install = ReportPrefs.install(ctx)
+        val outcome = deliver(
+            root = ReportFiles.dir(ctx), once = once, sessions = sessions, headers = headers,
+            install = ReportPrefs.install(ctx), app = app, core = core(ctx),
+            extras = Extras(imports + startFails, library, coverEvents),
+            fallback = {
+                devicePrefs.getString("report_gpu", "").orEmpty().ifEmpty { systemGpu() } to
+                    devicePrefs.getString("report_driver", "").orEmpty()
+            },
+            deviceFor = { gpuDriver ->
+                val screen = mainScreen(ctx)
+                // No Vulkan GPU: the GL renderer the game screen last read names the chip instead.
+                val noVulkan = gpuDriver.first.isEmpty()
+                ReportJson.Device(Build.MANUFACTURER, Build.MODEL, if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null,
+                    gpuDriver.first.ifEmpty { null }, gpuDriver.second.ifEmpty { null }, Build.VERSION.SDK_INT,
+                    screen?.first, screen?.second, screen?.third, Build.BOARD, Build.HARDWARE,
+                    if (noVulkan) devicePrefs.getString("report_gl", null) else null,
+                    if (noVulkan) devicePrefs.getString("report_glver", null) else null)
+            },
+            allowed = { if (once) ReportPrefs.once(ctx) else ReportPrefs.on(ctx) },
+            sendBody = { post(base(ctx), app, it) },
+            librarySent = { snapshot, code -> LibraryRecords.finish(ctx, snapshot, code) },
+            log = { JLog.i(TAG, it) }
+        )
+        if (outcome == Outcome.Sent) ReportPrefs.setLastSentDay(ctx, today())
+        if (outcome != Outcome.DayLimit) try { SessionLogs.uploadReady(ctx, base(ctx)) }
+        catch (e: Exception) { JLog.w(TAG, "reports: whole logs: $e") }
+        return outcome
+    }
+
+    internal data class Extras(
+        val imports: List<Pair<File, JSONObject>> = emptyList(),
+        val library: Pair<LibraryRecords.Pending, JSONObject>? = null,
+        val covers: List<Pair<JSONObject, String>> = emptyList()
+    )
+
+    internal data class Response(val code: Int, val error: String? = null)
+
+    /** Shared by the Android sender and the host smoke test. Consent is rechecked before each POST. */
+    internal fun deliver(
+        root: File, once: Boolean, sessions: List<Pair<File, JSONObject>>, headers: Map<String, String>,
+        install: String, app: String, core: String?, extras: Extras,
+        fallback: () -> Pair<String, String>, deviceFor: (Pair<String, String>) -> ReportJson.Device,
+        allowed: () -> Boolean, sendBody: (String) -> Response, librarySent: (LibraryRecords.Pending, Int) -> Unit,
+        log: (String) -> Unit
+    ): Outcome {
+        var anyEvents = false
+        var failed = false
+        var dayLimit = false
+        var slowDown = false
+        var crashes = if (once) emptyList() else CrashEvidence.pending(File(root, "crashes"))
+        val candidates = if (once) sessions.filter { it.second.optBoolean("onceOnly") } else sessions
+        val (imports, library, coverEvents) = if (once) Extras() else extras
+        val groups = candidates.groupBy { it.second.optString("gpu") to it.second.optString("driver") }
+            .entries.sortedByDescending { e -> e.value.maxOf { it.first.name } }
+        val plan = groups.map { it.key to it.value }.ifEmpty { listOf(fallback() to emptyList()) }
         var anySent = false
         // Each report: one GPU and driver's sessions. What doesn't fit goes in the next report straight after (same GPU and
         // driver), up to the server's [MAX_REPORTS] a day; the rest wait for the next day.
         val queue = ArrayDeque(plan)
         var posted = 0
         // Covers go after the sessions; those that don't fit ride in the next report with room, or one of their own.
-        var coversLeft = if (once) emptyList() else coverEvents
+        var coversLeft = coverEvents
         while ((queue.isNotEmpty() || coversLeft.isNotEmpty() || crashes.isNotEmpty()) && posted < MAX_REPORTS) {
             val i = posted
             val (gpuDriver, group) = queue.removeFirstOrNull() ?: (plan.first().first to emptyList())
             val crashesHere = crashes.take(ReportJson.MAX_EVENTS / 4)
-            val importsHere = if (i == 0) (imports + startFails).take(ReportJson.MAX_EVENTS / 4) else emptyList()
+            val importsHere = if (i == 0) imports.take(ReportJson.MAX_EVENTS / 4) else emptyList()
             val libraryHere = if (i == 0) listOfNotNull(library) else emptyList()
             val first = crashesHere.size + importsHere.size + libraryHere.size
             val coversHere = coversLeft.take((ReportJson.MAX_EVENTS - first).coerceAtLeast(0))
@@ -183,14 +223,7 @@ object ReportSender {
             val events = crashesHere.map { it.second } + importsHere.map { it.second } + libraryHere.map { it.second } + sessionEvents.map { it.second } + coversHere.map { it.first }
             if (events.isEmpty()) continue
             anyEvents = true
-            val screen = mainScreen(ctx)
-            // No Vulkan GPU: the GL renderer the game screen last read names the chip instead.
-            val noVulkan = gpuDriver.first.isEmpty()
-            val device = ReportJson.Device(Build.MANUFACTURER, Build.MODEL, if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null,
-                gpuDriver.first.ifEmpty { null }, gpuDriver.second.ifEmpty { null }, Build.VERSION.SDK_INT,
-                screen?.first, screen?.second, screen?.third, Build.BOARD, Build.HARDWARE,
-                if (noVulkan) devicePrefs.getString("report_gl", null) else null,
-                if (noVulkan) devicePrefs.getString("report_glver", null) else null)
+            val device = deviceFor(gpuDriver)
             val keep = fitting(ReportJson.report(install, app, core, device, emptyList()).toString(), events)
             val sentCrashes = crashesHere.take(keep)
             val sentImports = importsHere.take((keep - crashesHere.size).coerceAtLeast(0))
@@ -204,19 +237,19 @@ object ReportSender {
                 body = ReportJson.report(install, app, core, device, listOf(small)).toString()
                 if (body.toByteArray().size > MAX_BODY) return Outcome.Failed
             }
-            if (if (once) !ReportPrefs.once(ctx) else !ReportPrefs.on(ctx)) return Outcome.Failed
-            val code = post(ctx, body)
+            if (!allowed()) return Outcome.Failed
+            val (code, lastError) = sendBody(body)
             posted++
-            JLog.i(TAG, "reports: sent ${sentSessions.size} sessions, ${sentCovers.size} covers" + (if (i == 0) ", ${sentCrashes.size} crashes, ${sentImports.size} imports" else "") +
+            log("reports: sent ${sentSessions.size} sessions, ${sentCovers.size} covers" + (if (i == 0) ", ${sentCrashes.size} crashes, ${sentImports.size} imports" else "") +
                 (if (keep < events.size) " (${events.size - keep} more wait: over ${MAX_BODY / 1024} KB)" else "") + ": $code")
             if (code == 204) {
                 CrashEvidence.acknowledge(crashesHere, keep, code)
                 crashes = crashes.drop(sentCrashes.size)
-                for ((_, ev) in sentSessions) ev.optString("logId").takeIf { it.isNotEmpty() }?.let { SessionLogs.reportDone(ctx, it, once) }
+                for ((_, ev) in sentSessions) ev.optString("logId").takeIf { it.isNotEmpty() }?.let { SessionLogs.reportDone(File(root, "logs"), it, once) }
                 sentSessions.forEach { it.first.delete() }
                 sentImports.forEach { it.first.delete() }
-                sentLibrary.forEach { LibraryRecords.finish(ctx, it.first, code) }
-                ReportFiles.coversSent(ctx).appendText(sentCovers.joinToString("") { it.second + "\n" })
+                sentLibrary.forEach { librarySent(it.first, code) }
+                if (sentCovers.isNotEmpty()) File(root, "covers-sent.txt").appendText(sentCovers.joinToString("") { it.second + "\n" })
                 coversLeft = coversLeft.drop(sentCovers.size)
                 // A report that took no covers though some are left (one too big alone): they wait, or this loops.
                 if (sentCovers.isEmpty() && sentSessions.isEmpty() && sentImports.isEmpty() && sentLibrary.isEmpty() && sentCrashes.isEmpty()) coversLeft = emptyList()
@@ -227,15 +260,11 @@ object ReportSender {
                 if (left.isNotEmpty() && (sentSessions.isNotEmpty() || first > 0 || sentCovers.isNotEmpty())) queue.addFirst(gpuDriver to left)
             } else {
                 failed = true
-                if (isDayLimit(code, lastError)) { dayLimit = true; JLog.i(TAG, "reports: the server's limit for today (${lastError?.trim()}): the rest go tomorrow") }
-                else if (isSlowDown(code, lastError)) { slowDown = true; JLog.i(TAG, "reports: sending too often from this address: try again in a minute") }
+                if (isDayLimit(code, lastError)) { dayLimit = true; log("reports: the server's limit for today (${lastError?.trim()}): the rest go tomorrow") }
+                else if (isSlowDown(code, lastError)) { slowDown = true; log("reports: sending too often from this address: try again in a minute") }
                 break
             }
         }
-        // Only a report the server took uses up the day. A check with nothing to send marked it too, so a game finished
-        // later that day waited for the next one: a tester's first report never came the day they played (2026-11-11).
-        if (anySent && !failed) ReportPrefs.setLastSentDay(ctx, today())
-        if (!dayLimit) try { SessionLogs.uploadReady(ctx, base(ctx)) } catch (e: Exception) { JLog.w(TAG, "reports: whole logs: $e") }
         return when { dayLimit -> Outcome.DayLimit; slowDown -> Outcome.SlowDown; failed -> Outcome.Failed; anySent -> Outcome.Sent; !anyEvents -> Outcome.NothingToSend; else -> Outcome.Sent }
     }
 
@@ -254,30 +283,29 @@ object ReportSender {
         return events.size
     }
 
-    private var lastError: String? = null
-
     /** The base address: the server, or in debug builds files/dev_reports_base (a local wrangler dev through adb reverse). */
     internal fun base(ctx: Context): String {
         if (com.joeysretro.joey64.BuildConfig.DEBUG) File(ctx.filesDir, "dev_reports_base").takeIf { it.exists() }?.readText()?.trim()?.takeIf { it.isNotEmpty() }?.let { return it.trimEnd('/') }
         return SERVER
     }
 
-    private fun post(ctx: Context, body: String): Int {
-        lastError = null
-        val c = URL(base(ctx) + "/v1/report").openConnection() as HttpURLConnection
+    internal fun post(base: String, app: String, body: String): Response {
+        val url = URL(base + "/v1/report")
+        val c = (if (url.host == "127.0.0.1") url.openConnection(java.net.Proxy.NO_PROXY)
+            else url.openConnection()) as HttpURLConnection
         return try {
+            c.instanceFollowRedirects = false
             c.requestMethod = "POST"
             c.connectTimeout = 15_000; c.readTimeout = 15_000
             c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json")
-            c.setRequestProperty("User-Agent", "Joey64/${AppUpdates.installedVersion(ctx)}")
+            c.setRequestProperty("User-Agent", "Joey64/$app")
             c.outputStream.use { it.write(body.toByteArray()) }
             val code = c.responseCode
-            if (code >= 400) lastError = c.errorStream?.bufferedReader()?.use { it.readText().take(200) }
-            code
-        } catch (e: java.io.IOException) {
-            JLog.i(TAG, "reports: not sent ($e), trying again when the library next opens")
-            -1
+            val error = if (code >= 400) c.errorStream?.use { it.readNBytesCompat(200).toString(Charsets.UTF_8) } else null
+            Response(code, error)
+        } catch (_: java.io.IOException) {
+            Response(-1)
         } finally { c.disconnect() }
     }
 
