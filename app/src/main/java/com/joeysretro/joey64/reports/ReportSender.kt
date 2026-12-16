@@ -445,14 +445,21 @@ object ReportSender {
                 // A Java crash or ANR while playing: the game screen's side, not the library's.
                 if (exit.where == "launcher") exit.where = "host"
             }
-            // Why the game screen never closed, as Android recorded it (it was "crash" or "quit" before 2026-11-14).
-            o.put("ended", exit?.ended ?: "gone")
-            // How long it had been in the background when Android ended it (SessionTracker.background).
-            val bgSince = o.optLong("bgSince", 0)
-            o.remove("bgSince")
-            if (bgSince > 0 && exit != null && exit.timestamp >= bgSince) o.put("bgSeconds", (exit.timestamp - bgSince) / 1000)
+            recordEnd(o, exit?.ended, exit?.timestamp)
             if (SessionTracker.keep(o.optLong("seconds"), o.optLong("frames", Long.MAX_VALUE))) ReportFiles.write(File(ReportFiles.pending(ctx), "${f.lastModified()}-$pid.json"), o.toString())
             f.delete()
+        }
+    }
+
+    /** Without an exit time the last lifecycle event is still known. Never count time until the next launch as play in the background. */
+    internal fun recordEnd(o: JSONObject, ended: String?, timestamp: Long?) {
+        val bgSince = o.optLong("bgSince", 0)
+        o.remove("bgSince")
+        o.put("ended", ended ?: "gone")
+        if (bgSince > 0 && timestamp != null && timestamp >= bgSince) o.put("bgSeconds", (timestamp - bgSince) / 1000)
+        if (ended == null || ended == "gone") {
+            o.put("exitMatched", ended != null)
+            o.put("lastBackground", bgSince > 0)
         }
     }
 

@@ -26,6 +26,36 @@ class ReportsTest {
 
     private val md5 = "9feee5da895fb2e115bb15d1c4a9f906"
 
+    @Test fun absentExitKeepsTheLastBackgroundObservationWithoutGuessingDuration() {
+        val stored = JSONObject().put("md5", md5).put("bgSince", 1000L)
+        ReportSender.recordEnd(stored, null, null)
+        assertFalse(stored.has("bgSince"))
+        assertFalse(ReportJson.session(stored, null)!!.has("log"))
+        stored.put("log", "x".repeat(ReportJson.MAX_RAW_LOG) + "state: capture done")
+        val sent = ReportJson.session(stored, null)!!
+        assertEquals("gone", sent.getString("ended"))
+        assertFalse(sent.has("bgSeconds"))
+        assertFalse(sent.has("exitMatched"))
+        assertFalse(sent.has("lastBackground"))
+        val log = ReportJson.unpackLog(sent.getString("log"))
+        assertTrue(log.contains("no matching exit, last recorded in background: yes"))
+        assertTrue(log.endsWith("state: capture done"))
+        assertEquals(ReportJson.MAX_RAW_LOG, log.length)
+    }
+
+    @Test fun unclassifiedExitIsDifferentFromMissingHistoryAndKnownExitsAreUnchanged() {
+        val stored = JSONObject().put("md5", md5).put("log", "last line")
+        ReportSender.recordEnd(stored, "gone", 5000L)
+        val log = ReportJson.unpackLog(ReportJson.session(stored, null)!!.getString("log"))
+        assertTrue(log.contains("unclassified exit, last recorded in background: no"))
+        val known = JSONObject().put("md5", md5).put("log", "last line").put("bgSince", 1000L)
+        ReportSender.recordEnd(known, "killed", 65000L)
+        val sent = ReportJson.session(known, null)!!
+        assertEquals(64L, sent.getLong("bgSeconds"))
+        assertEquals("last line", ReportJson.unpackLog(sent.getString("log")))
+        assertTrue(ReportJson.endedInBackground(sent))
+    }
+
     @Test fun onByDefaultOnlyInTestingBuilds() {
         assertTrue(ReportPrefs.onByDefault("0.1.0.1"))
         assertTrue(ReportPrefs.onByDefault("0.2.0.3"))
