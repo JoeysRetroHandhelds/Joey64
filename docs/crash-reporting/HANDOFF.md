@@ -66,6 +66,14 @@ Commit ddfa0142 adds a small JNI library and steps 7 and 8 exclusively to the sh
 * NDK llvm-addr2line resolved the caller to Java_com_joeysretro_joey64_CrashProbeActivity_syntheticAbort in native_probe.c at line 11, the intentional abort call. Addresses and IDs are specific to this build.
 * The abort marker survived while the synthetic path was absent from the report, session and compressed log. Two offline retries in separate processes each preserved the original crash ID, one crash and one session. Opt-out removed the outbox and suppressed a forced send.
 
+### Synthetic ANR verification
+
+The Duo owner confirmed pending graphics runs and no exclusive window. A deliberate ANR can leave an Android system dialog covering another task. No device slot was taken and no ANR was induced. Keep live verification pending until an exclusive idle device can be reserved. Do not change system settings to force a result.
+
+Commit 0d633705 replaces the first 40 raw trace lines with bounded main-thread method locations. It reads up to 128 KiB and checks PID and process headers when available. It omits unrelated processes, named worker threads, paths and trace headers. Missing or nonstandard traces can yield an ANR classification without frames. Synthetic tests cover missing traces, helper processes, redaction, bounded stacks, background recovery, offline staging, successful acknowledgement and duplicate SQLite submissions with the crash arriving before the session.
+
+The offline debug build and testDebugUnitTest passed with 1,053 tests passed, four skipped, zero failures or errors. The debug APK built without the probe overlay excluded the private native library. All 80 Node tests passed.
+
 ## Remaining verification
 
 These checks did not induce an ANR, exercise a live server, or reproduce the Lenovo issue. The success and partial acknowledgement paths were covered locally. For a future release smoke test, use a local endpoint to acknowledge the first batch, reject the second and accept a retry. Check exposure deduplication, one-off consent and exact release build IDs before rollout. For #2505, a Joey64 log from the immediately following launch and a save state just before a repeatable failure with the trigger sequence would help.
