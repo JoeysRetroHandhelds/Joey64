@@ -58,6 +58,14 @@ Commit e2e21251 preserves the shell-restricted test activity, Gradle overlay, no
 * On the next launch, step 6 reported java linked sanitized matched=true. The real Android history record matched the session. Checks covered the original game hash and session ID, shader checkpoint, exception type, retained stack location, removal of the synthetic path from staged exception, session, summary and compressed log, and removal of the consumed Java input.
 * Two further launches each hit offline failure and preserved one crash with the original event ID and one session. Opt-out cleared the queue and blocked another send. The test process was stopped, sleep restored and slot returned to the owner.
 
+### Native abort follow-up
+
+Commit ddfa0142 adds a small JNI library and steps 7 and 8 exclusively to the shell-restricted, no-INTERNET debug overlay. The isolated APK SHA-256 was 6a9fecb5e7a2ca8ff1bdd792c755398577af0a549028f265bded630481da9ead. The APK pulled back from the Duo matched byte for byte. Slot 10:27:49 to 10:28:14, thermal 0, display 0, idle launcher. Sleep restored, slot returned and device owner notified.
+
+* The probe process's libc log confirmed SIGABRT. On relaunch the matched Android record had status 6 and a native crash linked to the original test session and game. Its first structured frame was libc.so at 0x7128c. The private caller libofflineprobe.so at 0x1710 had full build ID af84a2da7f41c729124678415d4c2276c5b2eaac, identical to the local unstripped ELF as read by NDK llvm-readelf.
+* NDK llvm-addr2line resolved the caller to Java_com_joeysretro_joey64_CrashProbeActivity_syntheticAbort in native_probe.c at line 11, the intentional abort call. Addresses and IDs are specific to this build.
+* The abort marker survived while the synthetic path was absent from the report, session and compressed log. Two offline retries in separate processes each preserved the original crash ID, one crash and one session. Opt-out removed the outbox and suppressed a forced send.
+
 ## Remaining verification
 
-These checks did not induce a native fault or ANR, exercise a live server, or reproduce the Lenovo issue. The success and partial acknowledgement paths were covered locally. For a future release smoke test, use a local endpoint to acknowledge the first batch, reject the second and accept a retry. Check exposure deduplication, one-off consent and exact release build IDs before rollout. For #2505, a Joey64 log from the immediately following launch and a save state just before a repeatable failure with the trigger sequence would help.
+These checks did not induce an ANR, exercise a live server, or reproduce the Lenovo issue. The success and partial acknowledgement paths were covered locally. For a future release smoke test, use a local endpoint to acknowledge the first batch, reject the second and accept a retry. Check exposure deduplication, one-off consent and exact release build IDs before rollout. For #2505, a Joey64 log from the immediately following launch and a save state just before a repeatable failure with the trigger sequence would help.
