@@ -255,8 +255,7 @@ class LauncherActivity : ComponentActivity() {
                 }
             }
             val filter = android.content.IntentFilter("com.joeysretro.joey64.RA_FAKE")
-            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, android.content.Context.RECEIVER_EXPORTED)
-            else registerReceiver(receiver, filter)
+            androidx.core.content.ContextCompat.registerReceiver(this, receiver, filter, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
             raFake = receiver
             // adb shell am broadcast -a com.joeysretro.joey64.SHOW --es what <screen>: a screen that can't
             // otherwise be reached without changing the device's setup, with made-up data, for checks (light
@@ -301,8 +300,7 @@ class LauncherActivity : ComponentActivity() {
                 }
             }
             val showFilter = android.content.IntentFilter("com.joeysretro.joey64.SHOW")
-            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(show, showFilter, android.content.Context.RECEIVER_EXPORTED)
-            else registerReceiver(show, showFilter)
+            androidx.core.content.ContextCompat.registerReceiver(this, show, showFilter, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
             debugShow = show
         }
         WindowCompat.setDecorFitsSystemWindows(window, false)

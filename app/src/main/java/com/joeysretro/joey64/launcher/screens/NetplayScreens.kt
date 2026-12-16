@@ -324,7 +324,7 @@ private fun YourNamePopup(model: LibraryModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var text by remember { mutableStateOf(model.netplayMe().name) }
     val fallback = remember { model.netplayDefaultName() }
-    val signedIn = com.joeysretro.joey64.achievements.RaBridge.account.value != null
+    val signedIn = com.joeysretro.joey64.achievements.RaBridge.account.collectAsStateWithLifecycle().value != null
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_cancel))), width = 470.dp) {
         Column {
             PopupTitle(stringResource(R.string.netplay_name_title), stringResource(R.string.netplay_name_subtitle))

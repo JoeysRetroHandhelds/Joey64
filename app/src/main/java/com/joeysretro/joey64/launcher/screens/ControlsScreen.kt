@@ -265,12 +265,13 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     val words = rememberWords()
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
-    val store = remember { ControlsStore(context) }
-    remember(store) {
+    val store = remember(context) {
+        val store = ControlsStore(context)
         if (store.hasAll()) PadDevices.fixStickless(store.all())?.let { store.saveAll(it); JLog.i(TAG, "controls: this device has no sticks, moved to the stickless setup") }
         PadDevices.fixToggleFaceOnce(store) { JLog.i(TAG, it) }
+        store
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(store) {
         val first = PadDevices.firstSet(com.joeysretro.joey64.launcher.layout.Tv.isTv(context))
         if (!store.hasAll()) store.saveAll(first) else store.fillButtonsFrom(first)
     }

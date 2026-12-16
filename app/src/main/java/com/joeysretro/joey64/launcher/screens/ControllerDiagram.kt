@@ -80,42 +80,42 @@ private val DRAW_H = 340.dp
 @Composable
 private fun Drawing(setup: PlayerSetup, v: (N64Button) -> String) {
     val c = JoeyTheme.colors
-        Box(Modifier.fillMaxSize()) {
-            // Shoulders
-            Pill("L", 90.dp, 10.dp, dashed = false); Value(v(N64Button.L), 90.dp, 46.dp)
-            Pill(stringResource(R.string.diagram_z_back), 360.dp, 10.dp, dashed = true); Value(v(N64Button.Z), 360.dp, 46.dp)
-            Pill("R", 620.dp, 10.dp, dashed = false); Value(v(N64Button.R), 620.dp, 46.dp)
-            // D-pad
-            Cross(150.dp, 150.dp)
-            if (setup.stick.usesDPad) {
-                // The D-pad moves the stick, so it presses no N64 D-pad button (as the Controls page's D-pad group says).
-                Caption(stringResource(R.string.diagram_dpad), 150.dp, 226.dp); Note(stringResource(R.string.diagram_moves_stick), 150.dp, 248.dp)
-            } else {
-                Value(v(N64Button.DUp), 150.dp, 96.dp)
-                Value(v(N64Button.DDown), 150.dp, 196.dp)
-                Value(v(N64Button.DLeft), 62.dp, 140.dp, width = 90.dp)
-                Value(v(N64Button.DRight), 238.dp, 140.dp, width = 90.dp)
-                Caption(stringResource(R.string.diagram_dpad), 150.dp, 226.dp)
-            }
-            // Start and the stick
-            Dot(c.error, 360.dp, 116.dp, 22.dp, null)
-            Caption(stringResource(R.string.diagram_start), 360.dp, 144.dp); Value(v(N64Button.Start), 360.dp, 164.dp)
-            Box(Modifier.offset(360.dp - 34.dp, 196.dp).size(68.dp).background(c.chip, CircleShape).border(2.dp, c.border, CircleShape),
-                contentAlignment = Alignment.Center) { Box(Modifier.size(30.dp).background(c.textDim, CircleShape)) }
-            Caption(stringResource(R.string.diagram_stick), 360.dp, 270.dp); Value(stringResource(setup.stick.label), 360.dp, 290.dp, width = 200.dp)
-            if (setup.stick.usesDPad) Note(stringResource(R.string.diagram_dpad_full_tilt), 360.dp, 312.dp)
-            // B, A and the C buttons
-            Dot(c.good, 470.dp, 118.dp, 36.dp, "B"); Value(v(N64Button.B), 470.dp, 158.dp)
-            Dot(c.buttonPrimary, 535.dp, 186.dp, 40.dp, "A"); Value(v(N64Button.A), 535.dp, 230.dp)
-            val cx = 625.dp; val cy = 134.dp
-            // C4 (2026-11-11 sat behind the yellow circle): C up's value ends 4 dp above its button, growing
-            // upward with the font size; C left's and right's keep 4 dp from theirs.
-            Dot(c.gold, cx, cy - 26.dp, 26.dp, null); ValueAbove(v(N64Button.CUp), cx, cy - 26.dp - 13.dp - 4.dp)
-            Dot(c.gold, cx, cy + 26.dp, 26.dp, null); Value(v(N64Button.CDown), cx, cy + 54.dp)
-            Dot(c.gold, cx - 26.dp, cy, 26.dp, null); Value(v(N64Button.CLeft), cx - 85.dp, cy - 10.dp, width = 88.dp)
-            Dot(c.gold, cx + 26.dp, cy, 26.dp, null); Value(v(N64Button.CRight), cx + 85.dp, cy - 10.dp, width = 88.dp)
-            Caption(stringResource(R.string.diagram_c_buttons), cx, cy + 80.dp)
+    Box(Modifier.fillMaxSize()) {
+        // Shoulders
+        Pill("L", 90.dp, 10.dp, dashed = false); Value(v(N64Button.L), 90.dp, 46.dp)
+        Pill(stringResource(R.string.diagram_z_back), 360.dp, 10.dp, dashed = true); Value(v(N64Button.Z), 360.dp, 46.dp)
+        Pill("R", 620.dp, 10.dp, dashed = false); Value(v(N64Button.R), 620.dp, 46.dp)
+        // D-pad
+        Cross(150.dp, 150.dp)
+        if (setup.stick.usesDPad) {
+            // The D-pad moves the stick, so it presses no N64 D-pad button (as the Controls page's D-pad group says).
+            Caption(stringResource(R.string.diagram_dpad), 150.dp, 226.dp); Note(stringResource(R.string.diagram_moves_stick), 150.dp, 248.dp)
+        } else {
+            Value(v(N64Button.DUp), 150.dp, 96.dp)
+            Value(v(N64Button.DDown), 150.dp, 196.dp)
+            Value(v(N64Button.DLeft), 62.dp, 140.dp, width = 90.dp)
+            Value(v(N64Button.DRight), 238.dp, 140.dp, width = 90.dp)
+            Caption(stringResource(R.string.diagram_dpad), 150.dp, 226.dp)
         }
+        // Start and the stick
+        Dot(c.error, 360.dp, 116.dp, 22.dp, null)
+        Caption(stringResource(R.string.diagram_start), 360.dp, 144.dp); Value(v(N64Button.Start), 360.dp, 164.dp)
+        Box(Modifier.offset(360.dp - 34.dp, 196.dp).size(68.dp).background(c.chip, CircleShape).border(2.dp, c.border, CircleShape),
+            contentAlignment = Alignment.Center) { Box(Modifier.size(30.dp).background(c.textDim, CircleShape)) }
+        Caption(stringResource(R.string.diagram_stick), 360.dp, 270.dp); Value(stringResource(setup.stick.label), 360.dp, 290.dp, width = 200.dp)
+        if (setup.stick.usesDPad) Note(stringResource(R.string.diagram_dpad_full_tilt), 360.dp, 312.dp)
+        // B, A and the C buttons
+        Dot(c.good, 470.dp, 118.dp, 36.dp, "B"); Value(v(N64Button.B), 470.dp, 158.dp)
+        Dot(c.buttonPrimary, 535.dp, 186.dp, 40.dp, "A"); Value(v(N64Button.A), 535.dp, 230.dp)
+        val cx = 625.dp; val cy = 134.dp
+        // C4 (2026-11-11 sat behind the yellow circle): C up's value ends 4 dp above its button, growing
+        // upward with the font size; C left's and right's keep 4 dp from theirs.
+        Dot(c.gold, cx, cy - 26.dp, 26.dp, null); ValueAbove(v(N64Button.CUp), cx, cy - 26.dp - 13.dp - 4.dp)
+        Dot(c.gold, cx, cy + 26.dp, 26.dp, null); Value(v(N64Button.CDown), cx, cy + 54.dp)
+        Dot(c.gold, cx - 26.dp, cy, 26.dp, null); Value(v(N64Button.CLeft), cx - 85.dp, cy - 10.dp, width = 88.dp)
+        Dot(c.gold, cx + 26.dp, cy, 26.dp, null); Value(v(N64Button.CRight), cx + 85.dp, cy - 10.dp, width = 88.dp)
+        Caption(stringResource(R.string.diagram_c_buttons), cx, cy + 80.dp)
+    }
 }
 
 private val W = 130.dp
