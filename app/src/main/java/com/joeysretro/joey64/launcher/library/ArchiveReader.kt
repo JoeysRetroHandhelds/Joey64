@@ -5,7 +5,6 @@ import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import java.io.IOException
 import java.io.InputStream
 import java.nio.channels.SeekableByteChannel
-import java.util.zip.ZipInputStream
 
 /** A ROM found inside an archive: the entry's name in it, and what [RomReader] read. */
 data class ArchivedRom(val entry: String, val info: RomInfo)
@@ -91,7 +90,7 @@ object ArchiveReader {
      * Throws [ZipUnreadable] when java.util.zip can't read the zip: the caller tries [firstInZipCompat] on it.
      */
     private fun <T : Any> firstInZip(input: InputStream, take: (String, InputStream) -> T?): T? = try {
-        val zip = ZipInputStream(input, ZipNames)
+        val zip = ZipNames.romZip(input)
         var found: T? = null
         while (found == null) {
             val e = ZipNames.nextEntry(zip) ?: break
@@ -205,6 +204,8 @@ object ArchiveReader {
      */
     fun javaZipMayHaveMissed(channel: SeekableByteChannel): Boolean = try {
         org.apache.commons.compress.archivers.zip.ZipFile.builder().setSeekableByteChannel(channel).setIgnoreLocalFileHeader(true).get().use { zip ->
+            // A preamble used to look like an empty archive to ZipInputStream.
+            (zip.entries.asSequence().firstOrNull()?.localHeaderOffset ?: 0L) > 0L ||
             zip.entries.asSequence().any { e ->
                 // A bad name can stop nextEntry before we can skip a directory or a sidecar.
                 (e.generalPurposeBit.usesUTF8ForNames() && ZipNames.malformedUtf8(e.rawName)) ||

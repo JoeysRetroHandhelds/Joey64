@@ -3,7 +3,6 @@ package com.joeysretro.joey64
 import java.io.File
 import java.io.InputStream
 import java.io.PushbackInputStream
-import java.util.zip.ZipInputStream
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 
 /**
@@ -68,9 +67,9 @@ object RomFiles {
                 archive.delete()
             }
         }
-        if (!isZip(head)) return null
+        if (!isZip(head) && name?.endsWith(".zip", ignoreCase = true) != true) return null
         return try {
-            val zip = ZipInputStream(pb, ZipNames)
+            val zip = ZipNames.romZip(pb)
             while (true) {
                 val e = ZipNames.nextEntry(zip) ?: return null
                 val name = e.name.substringAfterLast('/')

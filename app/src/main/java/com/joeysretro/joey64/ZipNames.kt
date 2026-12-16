@@ -19,6 +19,29 @@ import java.nio.charset.CoderResult
  * ZipInputStream decodes each name in one call, so the decoder looks at the whole name at once. Reading only.
  */
 object ZipNames : Charset("x-joey64-zip-names", null) {
+    // ZipInputStream silently reports end of archive if the first local header has
+    // a preamble. Probe only a bounded prefix, then keep the ordinary entry checks.
+    internal fun romZip(input: java.io.InputStream): java.util.zip.ZipInputStream {
+        val stream = input.buffered()
+        val limit = 4096
+        stream.mark(limit + 4)
+        var signature = 0
+        var offset = 0
+        for (i in 0 until limit + 4) {
+            val byte = stream.read()
+            if (byte < 0) break
+            signature = (signature shl 8) or byte
+            if (i == 3 && signature == 0x504b0506) break // empty ZIP
+            if (signature == 0x504b0304) {
+                offset = i - 3
+                break
+            }
+        }
+        stream.reset()
+        repeat(offset) { stream.read() }
+        return java.util.zip.ZipInputStream(stream, ZipNames)
+    }
+
     // The UTF-8 flag bypasses our decoder. If the platform rejects the name, route
     // just this entry-read failure through the same fallback as unsupported compression.
     fun nextEntry(zip: java.util.zip.ZipInputStream): java.util.zip.ZipEntry? = try {
