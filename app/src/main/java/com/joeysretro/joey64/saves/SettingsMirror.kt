@@ -77,13 +77,22 @@ object SettingsMirror {
     /** Files only this device's state: never removed because another device's copy lacks them. */
     private val DEVICE_ONLY = setOf("seen.txt", "toggleface.done", "failed.json", "holes.json")
 
+    // Mirror history is persisted one path per line. Validate both incoming archive
+    // entries and previously saved names before they can authorize a removal.
+    private fun mirrorEntry(name: String): Boolean {
+        if (!name.startsWith("files/") || name.any { it.isISOControl() || it == '\\' }) return false
+        val path = name.removePrefix("files/")
+        if (path.split('/').any { it.isEmpty() || it == "." || it == ".." }) return false
+        return AppBackup.settingsFile(path)
+    }
+
     /** The settings files a copy holds, as its "files/<path>" entry names. */
     internal fun settingsEntries(bytes: ByteArray): Set<String> {
         val out = HashSet<String>()
         java.util.zip.ZipInputStream(bytes.inputStream()).use { zip ->
             while (true) {
                 val e = zip.nextEntry ?: break
-                if (!e.isDirectory && e.name.startsWith("files/") && AppBackup.settingsFile(e.name.removePrefix("files/"))) out += e.name
+                if (!e.isDirectory && mirrorEntry(e.name)) out += e.name
             }
         }
         return out
@@ -97,7 +106,7 @@ object SettingsMirror {
      */
     internal fun removedSince(before: Set<String>?, now: Set<String>): List<String> =
         if (before == null) emptyList()
-        else (before - now).filter { AppBackup.settingsFile(it.removePrefix("files/")) && it.substringAfterLast('/') !in DEVICE_ONLY }.sorted()
+        else (before - now).filter { mirrorEntry(it) && it.substringAfterLast('/') !in DEVICE_ONLY }.sorted()
 
     private fun noteFiles(context: Context, sha: String, bytes: ByteArray) {
         prefs(context).edit().putString(KEY, sha).putString(FILES_KEY, settingsEntries(bytes).joinToString("\n")).commit()

@@ -46,4 +46,15 @@ class SettingsMirrorTest {
         // A file made here since (in neither copy) isn't in the list.
         assertEquals(false, SettingsMirror.removedSince(before, emptySet()).contains("files/audio/all.json"))
     }
+
+    @org.junit.Test fun onlyWellFormedSettingsNamesCanBeRemoved() {
+        val invalid = setOf("video/all.json", "files/video/../unrelated", "files/video/./all.json",
+            "files/video//all.json", "files/video/a\\b", "files/video/line\nfiles/audio/all.json",
+            "files/video/bad\rname", "files/video/all.json.part")
+        val ok = "files/video/games/Mario Kart 64 (USA).json"
+        val names = invalid + ok
+        val bytes = zip(*names.map { it to byteArrayOf(1) }.toTypedArray())
+        assertEquals(setOf(ok), SettingsMirror.settingsEntries(bytes))
+        assertEquals(listOf(ok), SettingsMirror.removedSince(names, emptySet()))
+    }
 }
