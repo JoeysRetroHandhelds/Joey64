@@ -93,6 +93,7 @@ function event(e) {
     case "session":
       return {
         type: "session",
+        ...evidence(e),
         md5: md5(e.md5, "md5"),
         header: header(e.header),
         renderer: str(e.renderer, "renderer", 16),
@@ -189,6 +190,7 @@ function event(e) {
     case "crash":
       return {
         type: "crash",
+        ...evidence(e),
         md5: e.md5 === undefined || e.md5 === null ? null : md5(e.md5, "md5"),
         where_: oneOf(e.where, "where", ["core", "launcher", "host"]),
         summary: crashText(e.summary),
@@ -323,4 +325,51 @@ export function validate(body) {
     gl_version: str(d.glVersion, "glVersion", 96),
     events: body.events.map(event),
   };
+}
+
+// Never pass through arbitrary context, stack arguments, file paths or local process identifiers.
+const fields = {
+  exit: /^(planned|crash|anr|memory|closed|self|signal|killed|unknown|stuck|quit|next)$/,
+  restart: /^(swapWatch|trial|settings)$/,
+  reason: /^(swapchain|load|unsupported|missing|noPicture|speed|settings|hardcore|display|refused|unknown)$/,
+  action: /^(driver|core|startup|shader|stateLoad|stateSave|recovery|render|pause|resume|background|restart)$/,
+  lifecycle: /^(foreground|paused|background)$/,
+  driverId: /^[a-z0-9]{1,16}$/, driverHash: /^[a-f0-9]{32}$/, core: /^[a-f0-9]{7,64}$/,
+  appVersion: /^[0-9][0-9.]{0,31}$/, appBuild: /^[a-f0-9]{7,40}$/,
+  kind: /^(java|native|anr)$/,
+};
+const sampleKeys = ["seconds", "frameMs", "gpuMs", "rssMb", "trim", "underruns", "p95Ms", "frames"];
+function check(ok) { if (!ok) throw new Invalid("invalid crash evidence"); }
+function shape(obj) { check(obj && typeof obj === "object" && !Array.isArray(obj)); }
+function evidence(e) {
+  const out = {};
+  if (e.eventId != null) out.event_id = logId(e.eventId);
+  if (e.type === "crash" && e.sessionId != null) out.session_id = logId(e.sessionId);
+  const d = e.diagnostics;
+  if (d == null) return out;
+  shape(d);
+  for (const [k, v] of Object.entries(d)) {
+    if (Object.hasOwn(fields, k)) check(typeof v === "string" && fields[k].test(v));
+    else if (k === "background" || k === "exitMatched") check(typeof v === "boolean");
+    else if (k === "status") check(Number.isInteger(v) && v >= 0 && v <= 255);
+    else if (k === "frames") {
+      check(Array.isArray(v) && v.length <= 16);
+      for (const f of v) {
+        shape(f);
+        check(Object.keys(f).every(x => ["module", "buildId", "pc"].includes(x)));
+        check(typeof f.module === "string" && /^[a-zA-Z0-9_+.-]{1,92}\.so$/.test(f.module));
+        check(typeof f.pc === "string" && /^[a-f0-9]{1,16}$/.test(f.pc));
+        if (f.buildId !== undefined) check(typeof f.buildId === "string" && /^(?:[0-9a-f]{2}){1,64}$/.test(f.buildId));
+      }
+    } else if (k === "history") {
+      check(Array.isArray(v) && v.length <= 6);
+      for (const row of v) {
+        shape(row);
+        for (const [name, n] of Object.entries(row)) check(sampleKeys.includes(name) && Number.isFinite(n) && n >= 0 && n <= 1e9);
+      }
+    } else throw new Invalid("unknown diagnostic field");
+  }
+  out.diagnostics = JSON.stringify(d);
+  check(out.diagnostics.length <= 8192);
+  return out;
 }

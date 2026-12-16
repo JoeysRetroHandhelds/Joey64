@@ -66,6 +66,8 @@ CREATE TABLE IF NOT EXISTS sessions (
   log_bytes       INTEGER,   -- that log's gzipped size, once POST /v1/log took it (src/logs.js); NULL: not here (yet)
   log_key         TEXT,      -- its R2 key in the bucket joey64-logs
   app_version     TEXT,      -- the app version the play ran on (reports.app is the sender's; migrations/0013-session-app.sql)
+  event_id TEXT,
+  diagnostics TEXT,
   bg_seconds      INTEGER    -- seconds in the background when Android ended the process (migrations/0014-session-background.sql)
 );
 CREATE INDEX IF NOT EXISTS sessions_md5 ON sessions (md5);
@@ -87,6 +89,9 @@ CREATE TABLE IF NOT EXISTS crashes (
   report   INTEGER NOT NULL REFERENCES reports (id),
   md5      TEXT,
   where_   TEXT NOT NULL,  -- "core", "launcher", "host"
+  event_id TEXT,
+  session_id TEXT,
+  diagnostics TEXT,
   summary  TEXT NOT NULL   -- the first lines of the error, at most 2,000 characters
 );
 
@@ -187,3 +192,7 @@ CREATE TABLE IF NOT EXISTS start_failures (
   log     TEXT            -- the try's log excerpt, packed as a session's (validate.js logText)
 );
 CREATE INDEX IF NOT EXISTS start_failures_md5 ON start_failures (md5);
+
+CREATE UNIQUE INDEX IF NOT EXISTS sessions_event ON sessions(event_id);
+CREATE UNIQUE INDEX IF NOT EXISTS crashes_event ON crashes(event_id);
+CREATE INDEX IF NOT EXISTS crashes_session ON crashes(session_id);
