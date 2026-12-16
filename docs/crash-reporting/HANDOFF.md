@@ -44,12 +44,20 @@ Format 1 adds eventId on sessions and crashes, sessionId on attributed crashes, 
 
 ## Device verification
 
-The Duo loan completed on 2026-12-16, shared slot 10:01:31 to 10:01:56. Thermal status stayed 0 at each check. Display 0 was idle. The device reported Adreno 722, Vulkan driver 2150760521, build 061cb3b5d1. A local Gradle overlay added a synthetic test activity to a separate debug package, removed INTERNET permission and pointed the sender at loopback port 1. The installed APK matched the local APK byte for byte. The activity and manifest override live only in ignored build output.
+The Duo loan completed on 2026-12-16, shared slot 10:01:31 to 10:01:56. Thermal status stayed 0 at each check. Display 0 was idle. The device reported Adreno 722, Vulkan driver 2150760521, build 061cb3b5d1. A local Gradle overlay added a synthetic test activity to a separate debug package, removed INTERNET permission and pointed the sender at loopback port 1. The installed APK matched the local APK byte for byte. The initial harness was local. The reproducible version is now in [probe](probe/README.md).
 
 * Five separate process launches exercised the compiled reporting code. The first wrote an open shader checkpoint with today's send throttle already set. The next matched the force-stop as closed with exitMatched true, retained the action and session ID, and resolved the session before the daily send check.
 * An injected legacy Java stack with a synthetic path and unrelated PID retained Game.kt, dropped the private message and had no session link. Two forced offline sends in fresh processes returned Failed. Each left one pending session and one crash with the same ID.
 * Turning reporting off deleted the outbox and a further send returned no work. The test package was stopped, the display returned to sleep and the shared slot released. The isolated debug package remains installed as required by the loan. The standard installation was untouched.
 
+### Uncaught Java exception follow-up
+
+Commit e2e21251 preserves the shell-restricted test activity, Gradle overlay, no-INTERNET manifest and reproduction steps. The isolated APK SHA-256 was D0050FD845BC50A203FF9CC35B110068726DF949DF934CC5ADC99BE53F766062. The installed APK matched byte for byte.
+
+* On the same Duo, a fresh slot ran from 10:12:02 to 10:12:23. Thermal status stayed 0. The normal uncaught exception handler ran for a synthetic IllegalStateException. PID-filtered AndroidRuntime output confirmed FATAL EXCEPTION at CrashProbeActivity.syntheticCrash, line 106. The test waited for natural process death.
+* On the next launch, step 6 reported java linked sanitized matched=true. The real Android history record matched the session. Checks covered the original game hash and session ID, shader checkpoint, exception type, retained stack location, removal of the synthetic path from staged exception, session, summary and compressed log, and removal of the consumed Java input.
+* Two further launches each hit offline failure and preserved one crash with the original event ID and one session. Opt-out cleared the queue and blocked another send. The test process was stopped, sleep restored and slot returned to the owner.
+
 ## Remaining verification
 
-The device check used a synthetic legacy file and a real Android force-stop. It did not induce an actual fatal exception or ANR, exercise a live server, or reproduce the Lenovo issue. The success and partial acknowledgement paths were covered locally. For a future release smoke test, use a local endpoint to acknowledge the first batch, reject the second and accept a retry. Check exposure deduplication, one-off consent and exact release build IDs before rollout. For #2505, a Joey64 log from the immediately following launch and a save state just before a repeatable failure with the trigger sequence would help.
+These checks did not induce a native fault or ANR, exercise a live server, or reproduce the Lenovo issue. The success and partial acknowledgement paths were covered locally. For a future release smoke test, use a local endpoint to acknowledge the first batch, reject the second and accept a retry. Check exposure deduplication, one-off consent and exact release build IDs before rollout. For #2505, a Joey64 log from the immediately following launch and a save state just before a repeatable failure with the trigger sequence would help.
