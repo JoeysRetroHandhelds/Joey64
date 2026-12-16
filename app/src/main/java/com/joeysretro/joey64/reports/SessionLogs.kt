@@ -36,10 +36,10 @@ object SessionLogs {
     /**
      * Process [pid]'s logs, cleaned of [names] and gzipped, waiting for their report; null when the app log is gone.
      */
-    fun prepare(ctx: Context, pid: Int, names: List<String>): String? {
+    fun prepare(ctx: Context, pid: Int, names: List<String>, logName: String): String? {
         val logs = com.joeysretro.joey64.LogFiles.dir(ctx)
-        val app = logs.listFiles { f -> f.name.endsWith("-$pid-app.log") }?.maxByOrNull { it.lastModified() } ?: return null
-        val sys = logs.listFiles { f -> f.name.endsWith("-$pid-system.log") }?.maxByOrNull { it.lastModified() }
+        val app = CrashEvidence.logFile(logs, pid, logName) ?: return null
+        val sys = CrashEvidence.logFile(logs, pid, logName, "system")
         val id = newId()
         val part = File(dir(ctx), "$id.part")
         return try {
@@ -83,21 +83,25 @@ object SessionLogs {
     internal fun cleanBlock(s: String, names: List<String>): String =
         ReportSender.cleanText(s.replace("\r", "").replace(Regex("[\\u0000-\\u0008\\u000b-\\u001f\\u007f]"), " "), names)
 
-    /** The report holding [id]'s session was taken (true) or dropped (false). */
-    fun reportDone(ctx: Context, id: String, taken: Boolean) {
+    /** Mark accepted one-off logs separately for consent checks on retry. */
+    fun reportDone(ctx: Context, id: String, once: Boolean) {
         val f = File(dir(ctx), id + WAIT)
         if (!f.exists()) return
-        if (!taken || !f.renameTo(File(dir(ctx), "$id.gz"))) f.delete()
+        val ready = File(dir(ctx), if (once) "$id.once.gz" else "$id.gz")
+        if (!f.renameTo(ready)) throw java.io.IOException("Could not stage session log")
     }
 
     /** Posts the logs whose reports were taken, oldest first; stops at the first that can't go now. Old files go. */
+    fun hasReady(ctx: Context) = dir(ctx).listFiles().orEmpty().any { it.name.endsWith(".once.gz") }
+
     fun uploadReady(ctx: Context, base: String) {
         val all = dir(ctx).listFiles().orEmpty()
         val old = System.currentTimeMillis() - KEEP_DAYS * 86_400_000L
         all.filter { it.lastModified() < old }.forEach { it.delete() }
         val ready = all.filter { it.exists() && it.name.endsWith(".gz") && !it.name.endsWith(WAIT) }.sortedBy { it.lastModified() }
         for (f in ready.take(MAX_UPLOADS)) {
-            val id = f.name.removeSuffix(".gz")
+            val id = f.name.removeSuffix(".gz").removeSuffix(".once")
+            if (!ReportPrefs.on(ctx) && !(ReportPrefs.once(ctx) && f.name.endsWith(".once.gz"))) continue
             val code = post(ctx, base, id, f)
             JLog.i(TAG, "reports: whole log ${f.length() / 1024} KB: $code")
             when (code) {

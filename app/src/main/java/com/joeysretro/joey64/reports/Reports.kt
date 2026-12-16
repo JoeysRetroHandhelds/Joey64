@@ -16,7 +16,7 @@ import java.util.UUID
  * Files, all under files/reports/:
  *  - pending/<time>-<pid>.json: a finished play session waiting to be sent (an event, plus the gpu and
  *    driver it ran on, which go in the report's device part).
- *  - open/<pid>.json: the session being played, rewritten every few seconds. One left behind by a process
+ *  - open/<pid>-<eventId>.json: the session being played, rewritten every few seconds. One left behind by a process
  *    that is gone is a session that didn't end with a quit (ReportSender turns it into an event).
  *  - covers-sent.txt: the cover events already sent ("md5 kind cover"), so each is sent once.
  */
@@ -53,9 +53,10 @@ object ReportPrefs {
      * One report with Send reports off (the driver trial's end card, "Send what happened, then start"; approved gputry
      * mockup 2026-11-15, screen 3c): the game screen records that play and the library sends it once, sessions only.
      */
+    private val processToken = UUID.randomUUID().toString()
     fun once(ctx: Context) = p(ctx).getBoolean("once", false)
     fun setOnce(ctx: Context, once: Boolean) {
-        p(ctx).edit().putBoolean("once", once).putInt("once_pid", if (once) android.os.Process.myPid() else 0).apply()
+        p(ctx).edit().putBoolean("once", once).remove("once_pid").putString("once_token", if (once) processToken else null).apply()
         if (once) install(ctx)
     }
 
@@ -63,7 +64,7 @@ object ReportPrefs {
      * The game screen records its session: Send reports on, or a one-off asked for in this process (this play only:
      * review 2026-11-15, the one-off stayed on until a send went and every play meanwhile was recorded).
      */
-    fun recording(ctx: Context) = on(ctx) || (once(ctx) && p(ctx).getInt("once_pid", 0) == android.os.Process.myPid())
+    fun recording(ctx: Context) = on(ctx) || (once(ctx) && p(ctx).getString("once_token", null) == processToken)
 
     /** The library's question was answered (or Send reports set in Settings): it is never asked again. */
     fun asked(ctx: Context) = p(ctx).getBoolean("asked", testing)
@@ -75,9 +76,9 @@ object ReportPrefs {
      */
     fun setOn(ctx: Context, on: Boolean) {
         val e = p(ctx).edit().putBoolean("on", on).putBoolean("asked", true)
-        if (on && !ReportPrefs.on(ctx)) e.putLong("exits_after", System.currentTimeMillis())
+        if (on && !ReportPrefs.on(ctx)) e.remove("once_token").remove("once").putLong("exits_after", System.currentTimeMillis())
         e.apply()
-        if (on) install(ctx) else ReportFiles.clear(ctx)
+        if (on) install(ctx) else { setOnce(ctx, false); ReportFiles.clear(ctx) }
     }
 
     /** The random report ID (a UUID v4), made the first time it's needed. */
@@ -117,7 +118,7 @@ object ReportPrefs {
     fun exitsAfter(ctx: Context): Long = p(ctx).getLong("exits_after", if (testing) installedAt(ctx) else Long.MAX_VALUE)
     private fun installedAt(ctx: Context): Long =
         try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).firstInstallTime } catch (e: Exception) { System.currentTimeMillis() }
-    fun setExitsAfter(ctx: Context, t: Long) = p(ctx).edit().putLong("exits_after", t).apply()
+    fun setExitsAfter(ctx: Context, t: Long) = p(ctx).edit().putLong("exits_after", t).commit()
 }
 
 object ReportFiles {
@@ -134,7 +135,7 @@ object ReportFiles {
         f.parentFile?.mkdirs()
         val part = File(f.parentFile, f.name + ".part")
         part.writeText(text)
-        if (!part.renameTo(f)) { f.delete(); if (!part.renameTo(f)) part.delete() }
+        if (!part.renameTo(f)) { part.delete(); throw java.io.IOException("Report commit failed") }
     }
 }
 
@@ -144,7 +145,54 @@ object ReportFiles {
  * the host's numbers for the whole run ([native], NativeBridge.sessionStats). [base] has the session's
  * fixed fields (md5, renderer, scale, settings, refreshHz, fromState, cheats) and gpu / driver.
  */
-class SessionTracker(private val openFile: File, private val pendingDir: File, private val base: JSONObject) {
+class SessionTracker(private val openFile: File, private val pendingDir: File, private val base: JSONObject,
+                     private val allowed: () -> Boolean = { true }) {
+    private val evidence = JSONObject()
+    private val history = ArrayDeque<JSONObject>()
+    private var trim = -1
+    init {
+        if (!base.has("eventId")) base.put("eventId", UUID.randomUUID().toString().replace("-", ""))
+        if (!base.has("startedAt")) base.put("startedAt", System.currentTimeMillis())
+    }
+
+    @Synchronized fun merge(fields: JSONObject) {
+        for (key in fields.keys()) base.put(key, fields.get(key))
+    }
+
+    @Synchronized fun note(key: String, value: Any?) { evidence.put(key, value) }
+    @Synchronized fun pressure(level: Int) { trim = level }
+    @Synchronized fun action(name: String) {
+        if (done || evidence.optString("action") == name) return
+        note("action", name)
+        writeOpen()
+    }
+
+    @Synchronized fun planned(kind: String, reason: String) {
+        note("restart", kind)
+        note("reason", reason)
+        note("action", "restart")
+    }
+
+    /** One sample per existing five-second tick. No frame callback or additional file write. */
+    @Synchronized fun sample(frameMs: Double, rssMb: Long) {
+        if (allDrawn > 0 && bgSince == 0L && evidence.optString("lifecycle") == "foreground" &&
+            evidence.optString("action") in listOf("startup", "resume", "core")) note("action", "render")
+        val row = JSONObject()
+        fun add(key: String, n: Double?) {
+            if (n != null && n in 0.0..1e9) row.put(key, Math.round(n * 100) / 100.0)
+        }
+        add("seconds", seconds.toDouble())
+        add("frameMs", frameMs)
+        add("frames", allDrawn.toDouble())
+        add("rssMb", rssMb.toDouble())
+        add("gpuMs", stats?.getOrNull(13))
+        add("underruns", stats?.getOrNull(0))
+        add("p95Ms", stats?.getOrNull(10))
+        add("trim", trim.toDouble())
+        if (history.size == 6) history.removeFirst()
+        history.addLast(row)
+    }
+
     private var ms = 0L
     private var run = 0L
     private var drawn = 0L
@@ -182,8 +230,8 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
      * play (reports 909 and 1102, 2026-12-05: a Thor in the background two hours before the kill).
      */
     private var bgSince = 0L
-    @Synchronized fun background(now: Long) { bgSince = now }
-    @Synchronized fun foreground() { bgSince = 0L }
+    @Synchronized fun background(now: Long) { bgSince = now; note("lifecycle", "background") }
+    @Synchronized fun foreground() { bgSince = 0L; note("lifecycle", "foreground") }
 
     /** The session as sent, ended by "quit" or "crash"; the gpu and driver stay in it for the sender. */
     @Synchronized fun event(ended: String): JSONObject = JSONObject(base.toString()).apply {
@@ -197,13 +245,20 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
         put("frames", allDrawn)
         stats?.let { putNative(this, it) }
         put("ended", ended)
+        put("diagnostics", JSONObject(evidence.toString()).apply {
+            put("background", bgSince > 0)
+            if (history.isNotEmpty()) put("history", org.json.JSONArray(history.toList()))
+            if (ended != "crash") put("exit", if (ended == "next" && has("restart")) "planned" else ended)
+        })
         if (bgSince > 0) put("bgSince", bgSince)
     }
 
     private var done = false
 
     /** The session so far, for when the process ends without [finish]. Any thread; nothing once finished. */
-    @Synchronized fun writeOpen() { if (!done && ms > 0) ReportFiles.write(openFile, event("crash").toString()) }
+    @Synchronized fun writeOpen() { if (!done && allowed()) try {
+        ReportFiles.write(openFile, event("crash").put("observedAt", System.currentTimeMillis()).toString())
+    } catch (_: java.io.IOException) { /* Retry at the next mark, leaving the previous snapshot intact. */ } }
 
     /**
      * The game screen closed: the session waits in pending/ for the next send, if [keep] says it's worth sending. [ended]:
@@ -212,7 +267,15 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
     @Synchronized fun finish(ended: String = "quit") {
         if (done) return
         done = true
-        if (keep(seconds, allDrawn)) ReportFiles.write(File(pendingDir, "${System.currentTimeMillis()}-${openFile.nameWithoutExtension}.json"), event(ended).toString())
+        if (allowed() && (keep(seconds, allDrawn) || evidence.has("restart") || evidence.has("reason") || ended == "stuck")) {
+            val snapshot = event(ended)
+            try {
+                ReportFiles.write(File(pendingDir, "${System.currentTimeMillis()}-${openFile.nameWithoutExtension}.json"), snapshot.toString())
+            } catch (_: java.io.IOException) {
+                try { ReportFiles.write(openFile, snapshot.put("finished", true).toString()) } catch (_: java.io.IOException) {}
+                return
+            }
+        }
         openFile.delete()
     }
 
@@ -300,6 +363,8 @@ object ReportJson {
         val md5 = md5(stored.optString("md5")) ?: return null
         return JSONObject().apply {
             put("type", "session")
+            md5(stored.optString("eventId"))?.let { put("eventId", it) }
+            stored.optJSONObject("diagnostics")?.let { put("diagnostics", it) }
             put("md5", md5)
             header(header)?.let { put("header", it) }
             clean(stored.optString("renderer"), 16)?.let { put("renderer", it) }
@@ -366,9 +431,12 @@ object ReportJson {
      * [SessionTracker.keep] for its few frames: player report 185, 2026-11-30, Paper Mario drew 12 frames in 10 s and
      * came with nothing to read), or any session in a testing build.
      */
-    fun wantsLog(o: JSONObject, testing: Boolean): Boolean =
-        testing || (o.optString("ended") in PROBLEM_ENDED && !endedInBackground(o)) || o.has("netplay") || o.optLong("slowFrames", 0) >= DIP_FRAMES ||
-            (o.has("frames") && o.optLong("frames") < SessionTracker.BOOT_FRAMES)
+    fun wantsLog(o: JSONObject, testing: Boolean): Boolean {
+        if (testing || o.has("netplay")) return true
+        if (o.optJSONObject("diagnostics")?.optString("exit") == "planned") return false
+        return (o.optString("ended") in PROBLEM_ENDED && !endedInBackground(o)) ||
+            o.optLong("slowFrames", 0) >= DIP_FRAMES || (o.has("frames") && o.optLong("frames") < SessionTracker.BOOT_FRAMES)
+    }
 
     /** The log field's most characters as the server takes it (validate.js: 16,000). */
     const val MAX_LOG = 16_000

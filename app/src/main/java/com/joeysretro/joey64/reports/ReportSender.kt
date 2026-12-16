@@ -10,6 +10,7 @@ import com.joeysretro.joey64.launcher.update.AppUpdates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import com.joeysretro.joey64.reports.CrashEvidence.Exit
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -57,15 +58,29 @@ object ReportSender {
         // and what's kept is cleared after, as Off does.
         val once = !ReportPrefs.on(ctx) && ReportPrefs.once(ctx)
         if (!ReportPrefs.on(ctx) && !once) return@withContext null
-        if (!force && !once && ReportPrefs.lastSentDay(ctx) == today()) {
-            // The day's report went: whole logs that couldn't go then still go now.
-            if (sending.compareAndSet(false, true)) try { SessionLogs.uploadReady(ctx, base(ctx)) } catch (e: Exception) { JLog.w(TAG, "reports: $e") } finally { sending.set(false) }
-            return@withContext null
-        }
         if (!sending.compareAndSet(false, true)) return@withContext null
         try {
-            send(ctx, once).also { if (once && it == Outcome.Sent) { ReportPrefs.setOnce(ctx, false); ReportFiles.clear(ctx) } }
-        } catch (e: Exception) { JLog.w(TAG, "reports: $e"); Outcome.Failed } finally { sending.set(false) }
+            // Capture before Android's bounded history or log rotation can evict the evidence.
+            val seen = CrashEvidence.Seen(File(ReportFiles.dir(ctx), "seen.json"), ReportPrefs.exitsAfter(ctx))
+            sweepOpen(ctx, exits(ctx, once, seen), once, seen)
+            val sessions = prepareSessions(ctx, once)
+            if (!force && !once && ReportPrefs.lastSentDay(ctx) == today()) {
+                SessionLogs.uploadReady(ctx, base(ctx))
+                return@withContext null
+            }
+            send(ctx, once, sessions).also {
+                if (once && (it == Outcome.Sent || it == Outcome.NothingToSend) && !ReportPrefs.on(ctx) &&
+                    ReportFiles.pending(ctx).listFiles().isNullOrEmpty() && ReportFiles.open(ctx).listFiles().isNullOrEmpty() &&
+                    !SessionLogs.hasReady(ctx)) {
+                    ReportPrefs.setOnce(ctx, false)
+                    ReportFiles.clear(ctx)
+                }
+            }
+        } catch (e: Exception) { JLog.w(TAG, "reports: $e"); Outcome.Failed } finally {
+            try {
+                if (!ReportPrefs.on(ctx) && !ReportPrefs.once(ctx)) ReportFiles.clear(ctx)
+            } finally { sending.set(false) }
+        }
     }
 
     /** The GPU as the system's Vulkan driver names it, for a report sent before any game has run here: the game screen
@@ -76,35 +91,40 @@ object ReportSender {
             com.joeysretro.joey64.NativeBridge.probeVulkan(false).split('|', limit = 6).getOrNull(4).orEmpty().replace("(TM) ", "")
     } catch (e: Throwable) { JLog.w(TAG, "reports: no GPU name ($e)"); "" }
 
-    private fun send(ctx: Context, once: Boolean = false): Outcome {
+    private fun prepareSessions(ctx: Context, once: Boolean): List<Pair<File, JSONObject>> {
+        val sessions = CrashEvidence.pending(ReportFiles.pending(ctx)).filter { (_, o) -> !once || o.optBoolean("onceOnly") }
+        // A session that ended badly, played in a netplay room or had dips takes its process's log excerpt with it
+        // (2026-11-14, dips 2026-11-15), and in a testing build every session does (2026-11-12 night: "can it be any
+        // session, at least for the beginning?"); read now while LogFiles still has it ("<time>-<pid>.json" names the process).
+        for ((f, o) in sessions) CrashEvidence.identify(f, o)
+        val testing = com.joeysretro.joey64.launcher.update.Releases.isTesting(com.joeysretro.joey64.BuildConfig.VERSION_NAME)
+        val raNames = ReportPrefs.maskNames(ctx)
+        for ((f, o) in sessions) if (!o.has("log") && ReportJson.wantsLog(o, testing)) {
+            val pid = o.optInt("pid")
+            val logName = o.optString("logName")
+            val names = o.optJSONArray("maskNames")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty() + raNames
+            logExcerpt(ctx, pid, names, logName)?.let { o.put("log", it); ReportFiles.write(f, o.toString()) }
+        }
+        // And the whole log (2026-11-24): the same sessions get an id and their process's logs, cleaned and gzipped,
+        // posted after the report is taken. One id a process: its sessions share the log.
+        val logIds = HashMap<String, String?>()
+        for ((f, o) in sessions) if (!o.has("logId") && ReportJson.wantsLog(o, testing)) {
+            val pid = o.optInt("pid")
+            val logName = o.optString("logName")
+            val names = o.optJSONArray("maskNames")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty() + raNames
+            val id = logIds.getOrPut(logName) { SessionLogs.prepare(ctx, pid, names, logName) } ?: continue
+            o.put("logId", id)
+            ReportFiles.write(f, o.toString())
+        }
+        return sessions
+    }
+
+    private fun send(ctx: Context, once: Boolean, sessions: List<Pair<File, JSONObject>>): Outcome {
         var anyEvents = false
         var failed = false
         var dayLimit = false
         var slowDown = false
-        val exits = exits(ctx)
-        sweepOpen(ctx, exits)
-        val pending = ReportFiles.pending(ctx).listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedBy { it.name }
-        val sessions = pending.mapNotNull { f -> try { f to JSONObject(f.readText()) } catch (e: Exception) { f.delete(); null } }
-        // A session that ended badly, played in a netplay room or had dips takes its process's log excerpt with it
-        // (2026-11-14, dips 2026-11-15), and in a testing build every session does (2026-11-12 night: "can it be any
-        // session, at least for the beginning?"); read now while LogFiles still has it ("<time>-<pid>.json" names the process).
-        val testing = com.joeysretro.joey64.launcher.update.Releases.isTesting(com.joeysretro.joey64.BuildConfig.VERSION_NAME)
         val raNames = ReportPrefs.maskNames(ctx)
-        for ((f, o) in sessions) if (!o.has("log") && ReportJson.wantsLog(o, testing)) {
-            val pid = f.nameWithoutExtension.substringAfter('-').toIntOrNull() ?: continue
-            val names = o.optJSONArray("maskNames")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty() + raNames
-            logExcerpt(ctx, pid, names)?.let { o.put("log", it); try { ReportFiles.write(f, o.toString()) } catch (e: Exception) { } }
-        }
-        // And the whole log (2026-11-24): the same sessions get an id and their process's logs, cleaned and gzipped,
-        // posted after the report is taken. One id a process: its sessions share the log.
-        val logIds = HashMap<Int, String?>()
-        for ((f, o) in sessions) if (!o.has("logId") && ReportJson.wantsLog(o, testing)) {
-            val pid = f.nameWithoutExtension.substringAfter('-').toIntOrNull() ?: continue
-            val names = o.optJSONArray("maskNames")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty() + raNames
-            val id = logIds.getOrPut(pid) { SessionLogs.prepare(ctx, pid, names) } ?: continue
-            o.put("logId", id)
-            try { ReportFiles.write(f, o.toString()) } catch (e: Exception) { }
-        }
         val db = LibraryDb.get(ctx)
         val headers = db.headersOf(sessions.mapNotNull { ReportJson.md5(it.second.optString("md5")) }.toSet())
 
@@ -112,9 +132,7 @@ object ReportSender {
         val covers = db.coverReports().map { it to "${it.md5} ${it.kind} ${it.cover ?: ""}" }.filter { it.second !in sentCovers }.take(MAX_COVERS)
         val coverEvents = covers.mapNotNull { (c, key) -> ReportJson.cover(c.md5, c.kind, c.header, c.title, c.cover)?.let { it to key } }
 
-        // Oldest first: when the report is too big for all of them, the newest wait (and stay after exitsAfter).
-        val crashes = exits.filter { it.crash && it.timestamp > ReportPrefs.exitsAfter(ctx) }.sortedBy { it.timestamp }
-            .map { it to ReportJson.crash(it.md5, it.where, it.summary) }
+        var crashes = if (once) emptyList() else CrashEvidence.pending(File(ReportFiles.dir(ctx), "crashes"))
 
         // Imports (ImportRecords), oldest first, ride with the first report after the crashes.
         val imports = if (once) emptyList() else ImportRecords.waiting(ctx).mapNotNull { (f, o) ->
@@ -125,7 +143,7 @@ object ReportSender {
         val startFails = if (once) emptyList() else StartFailRecords.waiting(ctx).let { l ->
             val heads = LibraryDb.get(ctx).headersOf(l.mapNotNull { ReportJson.md5(it.second.optString("md5")) }.toSet())
             l.mapNotNull { (f, o) ->
-                val log = StartFailRecords.pidOf(f)?.let { logExcerpt(ctx, it, raNames, o.optString("until").ifEmpty { null }) }
+                val log = StartFailRecords.pidOf(f)?.let { logExcerpt(ctx, it, raNames, o.optString("logName"), o.optString("until").ifEmpty { null }) }
                 ReportJson.startFailEvent(o, heads[o.optString("md5")], log)?.let { f to it } ?: run { f.delete(); null }
             }
         }
@@ -133,7 +151,7 @@ object ReportSender {
         // The library scan (LibraryRecords), with the first report too.
         val library = if (once) null else LibraryRecords.waiting(ctx)?.let { o -> ReportJson.libraryEvent(o)?.let { o to it } }
 
-        // Sessions by (gpu, driver), newest group first; covers, crashes and imports ride with the first report.
+        // Sessions by GPU and driver. Crash records can span batches and link by event ID.
         val groups = sessions.groupBy { it.second.optString("gpu") to it.second.optString("driver") }
             .entries.sortedByDescending { e -> e.value.maxOf { it.first.name } }
         val devicePrefs = ctx.getSharedPreferences("device", Context.MODE_PRIVATE)
@@ -145,21 +163,20 @@ object ReportSender {
         val core = core(ctx)
         val install = ReportPrefs.install(ctx)
         var anySent = false
-        var maxExit = 0L
         // Each report: one GPU and driver's sessions. What doesn't fit goes in the next report straight after (same GPU and
         // driver), up to the server's [MAX_REPORTS] a day; the rest wait for the next day.
         val queue = ArrayDeque(plan)
         var posted = 0
         // Covers go after the sessions; those that don't fit ride in the next report with room, or one of their own.
         var coversLeft = if (once) emptyList() else coverEvents
-        while ((queue.isNotEmpty() || coversLeft.isNotEmpty()) && posted < MAX_REPORTS) {
+        while ((queue.isNotEmpty() || coversLeft.isNotEmpty() || crashes.isNotEmpty()) && posted < MAX_REPORTS) {
             val i = posted
             val (gpuDriver, group) = queue.removeFirstOrNull() ?: (plan.first().first to emptyList())
-            val crashesHere = if (i == 0 && !once) crashes else emptyList()
+            val crashesHere = crashes.take(ReportJson.MAX_EVENTS / 4)
             val importsHere = if (i == 0) (imports + startFails).take(ReportJson.MAX_EVENTS / 4) else emptyList()
             val libraryHere = if (i == 0) listOfNotNull(library) else emptyList()
             val first = crashesHere.size + importsHere.size + libraryHere.size
-            val coversHere = coversLeft
+            val coversHere = coversLeft.take((ReportJson.MAX_EVENTS - first).coerceAtLeast(0))
             val sessionEvents = group.mapNotNull { (f, o) -> ReportJson.session(o, headers[o.optString("md5")])?.let { f to it } }
                 .take((ReportJson.MAX_EVENTS - first - coversHere.size).coerceAtLeast(0))
             // Crashes, imports, then sessions oldest first, then covers: what doesn't fit waits for the next report, from the end.
@@ -180,33 +197,34 @@ object ReportSender {
             val sentLibrary = libraryHere.take((keep - crashesHere.size - importsHere.size).coerceAtLeast(0))
             val sentSessions = sessionEvents.take((keep - first).coerceAtLeast(0))
             val sentCovers = coversHere.take((keep - first - sessionEvents.size).coerceAtLeast(0))
-            val body = ReportJson.report(install, app, core, device, events.take(keep)).toString()
+            var body = ReportJson.report(install, app, core, device, events.take(keep)).toString()
+            if (body.toByteArray().size > MAX_BODY && keep == 1) {
+                // A very long escaped log may exceed the budget. Keep it locally and use the whole-log reference.
+                val small = JSONObject(events.first().toString()).apply { remove("log") }
+                body = ReportJson.report(install, app, core, device, listOf(small)).toString()
+                if (body.toByteArray().size > MAX_BODY) return Outcome.Failed
+            }
+            if (if (once) !ReportPrefs.once(ctx) else !ReportPrefs.on(ctx)) return Outcome.Failed
             val code = post(ctx, body)
             posted++
             JLog.i(TAG, "reports: sent ${sentSessions.size} sessions, ${sentCovers.size} covers" + (if (i == 0) ", ${sentCrashes.size} crashes, ${sentImports.size} imports" else "") +
                 (if (keep < events.size) " (${events.size - keep} more wait: over ${MAX_BODY / 1024} KB)" else "") + ": $code")
-            if (code == 204 || code == 400 || code == 413) {
-                // 400: the server can't read it, and it won't later either: dropped, not sent every day. 413 (too big even
-                // after the cut above) the same, so one report can't hold up the ones after it for good (code audit 3, M22).
-                if (code != 204) JLog.e(TAG, "reports: the server refused the report ($code): ${lastError ?: ""}")
+            if (code == 204) {
+                CrashEvidence.acknowledge(crashesHere, keep, code)
+                crashes = crashes.drop(sentCrashes.size)
+                for ((_, ev) in sentSessions) ev.optString("logId").takeIf { it.isNotEmpty() }?.let { SessionLogs.reportDone(ctx, it, once) }
                 sentSessions.forEach { it.first.delete() }
                 sentImports.forEach { it.first.delete() }
-                sentLibrary.forEach { if (code == 204) LibraryRecords.sent(ctx, it.first) else LibraryRecords.file(ctx).delete() }
-                for ((_, ev) in sentSessions) ev.optString("logId").takeIf { it.isNotEmpty() }?.let { SessionLogs.reportDone(ctx, it, code == 204) }
+                sentLibrary.forEach { LibraryRecords.sent(ctx, it.first) }
                 ReportFiles.coversSent(ctx).appendText(sentCovers.joinToString("") { it.second + "\n" })
                 coversLeft = coversLeft.drop(sentCovers.size)
                 // A report that took no covers though some are left (one too big alone): they wait, or this loops.
-                if (sentCovers.isEmpty() && sentSessions.isEmpty() && sentImports.isEmpty() && sentLibrary.isEmpty()) coversLeft = emptyList()
-                if (i == 0) {
-                    // Every crash went: past every exit so far. Some wait: past the newest that went, so the rest go next.
-                    maxExit = if (sentCrashes.size == crashesHere.size) exits.maxOfOrNull { it.timestamp } ?: 0L
-                    else sentCrashes.lastOrNull()?.first?.timestamp ?: 0L
-                }
-                anySent = anySent || code == 204
+                if (sentCovers.isEmpty() && sentSessions.isEmpty() && sentImports.isEmpty() && sentLibrary.isEmpty() && sentCrashes.isEmpty()) coversLeft = emptyList()
+                anySent = true
                 // This GPU and driver's sessions that didn't fit: the next report, now.
                 val sentFiles = sentSessions.map { it.first }.toSet()
                 val left = group.filter { it.first !in sentFiles && it.first.exists() }
-                if (code == 204 && sentSessions.isNotEmpty() && left.isNotEmpty()) queue.addFirst(gpuDriver to left)
+                if (left.isNotEmpty() && (sentSessions.isNotEmpty() || first > 0 || sentCovers.isNotEmpty())) queue.addFirst(gpuDriver to left)
             } else {
                 failed = true
                 if (isDayLimit(code, lastError)) { dayLimit = true; JLog.i(TAG, "reports: the server's limit for today (${lastError?.trim()}): the rest go tomorrow") }
@@ -214,10 +232,9 @@ object ReportSender {
                 break
             }
         }
-        if (maxExit > 0) ReportPrefs.setExitsAfter(ctx, maxOf(maxExit, ReportPrefs.exitsAfter(ctx).takeIf { it != Long.MAX_VALUE } ?: 0L))
         // Only a report the server took uses up the day. A check with nothing to send marked it too, so a game finished
         // later that day waited for the next one: a tester's first report never came the day they played (2026-11-11).
-        if (anySent) ReportPrefs.setLastSentDay(ctx, today())
+        if (anySent && !failed) ReportPrefs.setLastSentDay(ctx, today())
         if (!dayLimit) try { SessionLogs.uploadReady(ctx, base(ctx)) } catch (e: Exception) { JLog.w(TAG, "reports: whole logs: $e") }
         return when { dayLimit -> Outcome.DayLimit; slowDown -> Outcome.SlowDown; failed -> Outcome.Failed; anySent -> Outcome.Sent; !anyEvents -> Outcome.NothingToSend; else -> Outcome.Sent }
     }
@@ -226,9 +243,7 @@ object ReportSender {
     const val MAX_BODY = 60 * 1024
 
     /**
-     * How many of [events], from the start, fit in one report whose body without events is [empty]. At least one, so a
-     * single event too big even alone goes once and is dropped (413) instead of holding the queue (code audit 3, M22:
-     * a report over 64 KB got 413 every day, and nothing from that install was sent again).
+     * Number of events in the longest prefix fitting the body budget. A single oversize event is handled separately.
      */
     internal fun fitting(empty: String, events: List<JSONObject>, max: Int = MAX_BODY): Int {
         var total = empty.toByteArray().size
@@ -273,18 +288,49 @@ object ReportSender {
         return listOf(field("branch"), field("commit").substringBefore(' ').take(7)).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { null }
     }
 
-    /** One of our processes' ends as Android recorded it, and the session it was playing (by pid). */
-    private data class Exit(val pid: Int, val timestamp: Long, val crash: Boolean, var where: String, val summary: String, var md5: String? = null,
-                            val ended: String = "gone")
-
-    private fun exits(ctx: Context): List<Exit> {
-        if (Build.VERSION.SDK_INT < 30) return emptyList()
-        val list = try { ctx.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 16) } catch (e: Exception) { return emptyList() }
-        return list.map { x ->
-            val crash = x.reason == ApplicationExitInfo.REASON_CRASH || x.reason == ApplicationExitInfo.REASON_CRASH_NATIVE || x.reason == ApplicationExitInfo.REASON_ANR
-            Exit(x.pid, x.timestamp, crash, if (x.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) "core" else "launcher", if (crash) summary(ctx, x) else "",
-                ended = endedOf(x.reason))
+    private fun exits(ctx: Context, once: Boolean, seen: CrashEvidence.Seen): List<Exit> {
+        val since = ReportPrefs.exitsAfter(ctx)
+        val history = if (Build.VERSION.SDK_INT < 30) emptyList() else try {
+            ctx.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 64)
+        } catch (_: Exception) { emptyList() }
+        val root = ReportFiles.dir(ctx)
+        val stacks = if (once) emptyList() else CrashEvidence.stacks(root, since)
+        val receipts = CrashEvidence.pending(File(root, "java-seen"))
+        val now = System.currentTimeMillis()
+        receipts.filter { now - it.second.optLong("at") > 30L * 86400000 }.forEach { it.first.delete() }
+        val used = mutableSetOf<File>()
+        val records = history.filter { it.processName == ctx.packageName }.map { x ->
+            val kind = when (x.reason) {
+                ApplicationExitInfo.REASON_CRASH -> "java"
+                ApplicationExitInfo.REASON_CRASH_NATIVE -> "native"
+                ApplicationExitInfo.REASON_ANR -> "anr"
+                else -> null
+            }
+            val frames = org.json.JSONArray()
+            val stack = if (kind != "java") null else stacks.singleOrNull { (_, o) ->
+                o.optString("process", ctx.packageName) == x.processName && CrashEvidence.near(o, x.pid, x.timestamp) &&
+                    history.count { it.reason == x.reason && it.processName == x.processName &&
+                        CrashEvidence.near(o, it.pid, it.timestamp) } == 1
+            }
+            stack?.let { used += it.first }
+            val detail = if (!once && seen.fresh(x.pid, x.timestamp, kind) && x.timestamp <= now)
+                summary(ctx, x, stack?.second?.optString("stack"), frames) else ""
+            val alreadyCaptured = kind == "java" && stack == null && receipts.any { CrashEvidence.near(it.second, x.pid, x.timestamp) }
+            Exit(x.pid, x.processName, x.timestamp, endedOf(x.reason), category(x.reason),
+                if (alreadyCaptured) null else kind, x.status, detail, frames, stack?.first, stack?.second?.optString("logName"))
         }
+        // An uncaught exception is evidence even on Android 10 or an OEM with no exit history.
+        return records + stacks.filter { it.first !in used }.map { (f, o) ->
+            Exit(o.getInt("pid"), o.optString("process"), o.getLong("at"), "crash", "crash", "java",
+                summary = "crash (Java)\n" + cleanText(CrashEvidence.javaStack(o.getString("stack")), ReportPrefs.maskNames(ctx)), stack = f,
+                logName = o.optString("logName"), fromHistory = false)
+        }
+    }
+
+    internal fun category(reason: Int): String = when (reason) {
+        ApplicationExitInfo.REASON_LOW_MEMORY -> "memory"
+        ApplicationExitInfo.REASON_EXIT_SELF -> "self"
+        else -> endedOf(reason).let { if (it == "gone") "unknown" else it }
     }
 
     /** A session's ending (ReportJson.ENDED) from Android's reason its process ended. */
@@ -311,10 +357,25 @@ object ReportSender {
      * [LOG_TAIL] lines, after up to [LOG_NET] earlier netplay lines and [LOG_DIPS] earlier dip lines. Paths, public addresses and the room's player names
      * ([names]) are taken out; null when the log is gone.
      */
-    private fun logExcerpt(ctx: Context, pid: Int, names: List<String>, until: String? = null): String? {
-        val f = com.joeysretro.joey64.LogFiles.dir(ctx).listFiles { x -> x.name.endsWith("-$pid-app.log") }?.maxByOrNull { it.lastModified() } ?: return null
-        val lines = try { f.readLines() } catch (e: Exception) { return null }
-        return excerpt(until(lines, until), names)
+    private fun logExcerpt(ctx: Context, pid: Int, names: List<String>, logName: String, until: String? = null): String? {
+        val f = CrashEvidence.logFile(com.joeysretro.joey64.LogFiles.dir(ctx), pid, logName) ?: return null
+        return try { f.useLines { excerpt(recentLines(it, until), names) } } catch (_: java.io.IOException) { null }
+    }
+
+    /** Bound memory while preparing excerpts, including when delivery is throttled. Never keep a
+     * partial path from a truncated line. The full log is streamed independently by SessionLogs. */
+    internal fun recentLines(lines: Sequence<String>, until: String?): List<String> {
+        val recent = ArrayDeque<String>()
+        var size = 0
+        for (line in lines) {
+            if (until != null && line.length >= 14 && TIME.matches(line.substring(0, 14)) &&
+                line.substring(0, 14) > until) break
+            val safe = if (line.length <= 65536) line else "[oversize line]"
+            recent.addLast(safe)
+            size += safe.length + 1
+            while (size > 2 * 1024 * 1024 || recent.size > 16000) size -= recent.removeFirst().length + 1
+        }
+        return recent
     }
 
     /**
@@ -367,27 +428,27 @@ object ReportSender {
     }
 
     @androidx.annotation.RequiresApi(30)
-    private fun summary(ctx: Context, x: ApplicationExitInfo): String {
+    private fun summary(ctx: Context, x: ApplicationExitInfo, stack: String?, frames: org.json.JSONArray): String {
         val head = when (x.reason) {
             ApplicationExitInfo.REASON_CRASH_NATIVE -> "native crash, signal ${x.status}"
             ApplicationExitInfo.REASON_ANR -> "not responding (ANR)"
             else -> "crash (Java)"
-        } + (x.description?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "")
+        }
         val detail = when (x.reason) {
             // The ANR trace is text: the main thread's stack is near the top.
             ApplicationExitInfo.REASON_ANR -> try { x.traceInputStream?.bufferedReader()?.useLines { it.take(40).joinToString("\n") } } catch (e: Exception) { null }
             // A Java crash has no trace in the exit record: LogFiles kept the stack when it happened.
-            ApplicationExitInfo.REASON_CRASH -> File(ReportFiles.dir(ctx), "java-crash-${x.pid}.txt").takeIf { it.exists() }?.let { f -> f.readText().also { f.delete() } }
+            ApplicationExitInfo.REASON_CRASH -> stack?.let { CrashEvidence.javaStack(it) }
             // A native crash's tombstone (Android 12+): the signal and the crashing thread's backtrace.
             ApplicationExitInfo.REASON_CRASH_NATIVE -> try {
-                x.traceInputStream?.use { s -> s.readNBytesCompat(8 shl 20) }?.let { Tombstone.summary(it) }
+                x.traceInputStream?.use { s -> s.readNBytesCompat(8 shl 20) }?.let { Tombstone.summary(it, frames) }
             } catch (e: Exception) { null }
             else -> null
         }
         // A native crash's tombstone starts with the signal itself: "native crash" is enough above it.
         val top = if (x.reason == ApplicationExitInfo.REASON_CRASH_NATIVE && detail != null)
-            "native crash" + (x.description?.takeIf { it.isNotBlank() && it != "crash" }?.let { ": $it" } ?: "") else head
-        return scrub(top + ", " + crashTime(x.timestamp) + (detail?.let { "\n" + it } ?: ""))
+            "native crash" else head
+        return cleanText(top + (detail?.let { "\n" + it } ?: ""), ReportPrefs.maskNames(ctx))
     }
 
     /**
@@ -420,7 +481,7 @@ object ReportSender {
     fun scrub(s: String): String = s
         .replace(Regex("""content://\S+"""), "<path>")
         .replace(Regex("""file://$PATH_REST"""), "<path>")
-        .replace(Regex("""/(storage|sdcard|mnt|data/user|data/data)/$PATH_REST"""), "<path>")
+        .replace(Regex("""/(storage|sdcard|mnt|data|home|Users)/$PATH_REST"""), "<path>")
         .replace(Regex("""\b(primary|[0-9A-F]{4}-[0-9A-F]{4}):[^\s"']$PATH_REST"""), "<path>")
 
     /** The rest of a path: up to the end of its line, a quote or ": ". */
@@ -431,22 +492,53 @@ object ReportSender {
      * recorded its process's end ([endedOf]: crash, anr, killed, closed, signal; gone with no record), and a crash's
      * event gets the game's MD5.
      */
-    private fun sweepOpen(ctx: Context, exits: List<Exit>) {
+    private fun sweepOpen(ctx: Context, exits: List<Exit>, once: Boolean, seen: CrashEvidence.Seen) {
         val alive = try {
             ctx.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty().map { it.pid }.toSet()
-        } catch (e: Exception) { setOf(android.os.Process.myPid()) }
-        for (f in ReportFiles.open(ctx).listFiles { f -> f.name.endsWith(".json") }.orEmpty()) {
-            val pid = f.nameWithoutExtension.toIntOrNull() ?: run { f.delete(); continue }
-            if (pid in alive) continue
-            val o = try { JSONObject(f.readText()) } catch (e: Exception) { f.delete(); continue }
-            val exit = exits.firstOrNull { it.pid == pid }
-            if (exit?.crash == true) {
-                exit.md5 = o.optString("md5")
-                // A Java crash or ANR while playing: the game screen's side, not the library's.
-                if (exit.where == "launcher") exit.where = "host"
+        } catch (_: Exception) { emptySet() }
+        val now = System.currentTimeMillis()
+        val self = android.os.Process.myPid()
+        val current = com.joeysretro.joey64.LogFiles.session
+        val pending = ReportFiles.pending(ctx)
+        val open = CrashEvidence.pending(ReportFiles.open(ctx))
+        val since = ReportPrefs.exitsAfter(ctx)
+        val claims = mutableMapOf<Exit, JSONObject>()
+        val resolved = mutableListOf<Pair<File, JSONObject>>()
+        for ((f, o) in open) {
+            if (once && !o.optBoolean("onceOnly")) continue
+            val pid = o.optInt("pid", f.nameWithoutExtension.substringBefore('-').toIntOrNull() ?: -1)
+            if (pid == self && (o.optString("logName").isEmpty() || o.optString("logName") == current)) continue
+            if (pid != self && pid in alive) continue
+            if (!o.optBoolean("finished")) {
+                // A later session in a reused PID bounds the earlier one's lifetime.
+                val next = open.map { it.second }.filter { it.optInt("pid") == pid && it.optLong("startedAt") > o.optLong("startedAt") }
+                    .minOfOrNull { it.optLong("startedAt") } ?: (now + 1)
+                val duplicate = open.count { it.second.optInt("pid") == pid &&
+                    it.second.optLong("startedAt") == o.optLong("startedAt") } > 1
+                val x = if (duplicate) null else CrashEvidence.match(o, exits, minOf(now, next - 1))
+                CrashEvidence.resolve(o, x)
+                if (x?.kind != null) claims[x] = o
             }
-            recordEnd(o, exit?.ended, exit?.timestamp)
-            if (SessionTracker.keep(o.optLong("seconds"), o.optLong("frames", Long.MAX_VALUE))) ReportFiles.write(File(ReportFiles.pending(ctx), "${f.lastModified()}-$pid.json"), o.toString())
+            resolved += f to o
+        }
+        if (!once && ReportPrefs.on(ctx)) {
+            val install = ReportPrefs.install(ctx)
+            val found = exits.filter { seen.fresh(it.pid, it.at, it.kind) && it.at <= now }
+            for (x in found) {
+                val id = CrashEvidence.eventId(install, x)
+                CrashEvidence.stage(File(ReportFiles.dir(ctx), "crashes"), CrashEvidence.crash(id, x, claims[x]))
+                if (!x.fromHistory) ReportFiles.write(File(ReportFiles.dir(ctx), "java-seen/$id.json"),
+                    JSONObject().put("pid", x.pid).put("at", x.at).toString())
+            }
+            // Advance only after every crash has its own durable copy. Delivery no longer depends on this cursor.
+            val floor = seen.mark(found)
+            if (floor > since) ReportPrefs.setExitsAfter(ctx, floor)
+            for (x in exits) if (x.at <= now && !seen.fresh(x.pid, x.at, x.kind)) x.stack?.delete()
+        }
+        for ((f, o) in resolved) {
+            if (!ReportPrefs.on(ctx) && !ReportPrefs.once(ctx)) return
+            if (!o.has("eventId")) o.put("eventId", java.util.UUID.randomUUID().toString().replace("-", ""))
+            ReportFiles.write(File(pending, o.getString("eventId") + ".json"), o.toString())
             f.delete()
         }
     }
@@ -466,7 +558,13 @@ object ReportSender {
     /** LogFiles' uncaught-exception handler: the stack, kept for the next report when Send reports is on. */
     fun keepJavaCrash(ctx: Context, stack: String) {
         if (!ReportPrefs.on(ctx)) return
-        try { ReportFiles.write(File(ReportFiles.dir(ctx), "java-crash-${android.os.Process.myPid()}.txt"), stack.take(2000)) } catch (e: Exception) { }
+        try {
+            val log = com.joeysretro.joey64.LogFiles.session
+            val record = JSONObject().put("at", System.currentTimeMillis()).put("pid", android.os.Process.myPid())
+                .put("process", ctx.packageName).put("logName", log)
+                .put("stack", cleanText(CrashEvidence.javaStack(stack.take(16384)), ReportPrefs.maskNames(ctx)))
+            ReportFiles.write(File(ReportFiles.dir(ctx), "java/$log.json"), record.toString())
+        } catch (_: Exception) { }
     }
 
     /**
