@@ -42,11 +42,14 @@ Format 1 adds eventId on sessions and crashes, sessionId on attributed crashes, 
 * Test coverage includes duplicate and out-of-order exits, helper processes, reused PIDs, planned restarts versus a real hang, short failures, exact log identity, stack redaction on upgrade, bounded context, consent withdrawal, partial acknowledgement, offline retry and missing fault-thread data.
 * The original Diddy runs on the Duo used paraLLEl-RDP, 2x and the Alt Sixty Frames code. Native logs on both builds confirm cheat slot 0 received 80079E7A 0003. The device was Adreno 722, different from the reported Adreno 750.
 
+## Device verification
+
+The Duo loan completed on 2026-12-16, shared slot 10:01:31 to 10:01:56. Thermal status stayed 0 at each check. Display 0 was idle. The device reported Adreno 722, Vulkan driver 2150760521, build 061cb3b5d1. A local Gradle overlay added a synthetic test activity to a separate debug package, removed INTERNET permission and pointed the sender at loopback port 1. The installed APK matched the local APK byte for byte. The activity and manifest override live only in ignored build output.
+
+* Five separate process launches exercised the compiled reporting code. The first wrote an open shader checkpoint with today's send throttle already set. The next matched the force-stop as closed with exitMatched true, retained the action and session ID, and resolved the session before the daily send check.
+* An injected legacy Java stack with a synthetic path and unrelated PID retained Game.kt, dropped the private message and had no session link. Two forced offline sends in fresh processes returned Failed. Each left one pending session and one crash with the same ID.
+* Turning reporting off deleted the outbox and a further send returned no work. The test package was stopped, the display returned to sleep and the shared slot released. The isolated debug package remains installed as required by the loan. The standard installation was untouched.
+
 ## Remaining verification
 
-No device was borrowed for the reporting changes while hardware jobs held the queue. Keep release jobs first. Coordinate a loan, use the shared slot script with an explicit serial and release on every exit. Use a separate debug package and a local-only endpoint. Verify the main display and idle foreground before starting. Do not touch the regular package.
-
-1. Seed a synthetic play with consent enabled and the current UTC day marked sent. End the isolated process and relaunch. Verify the session resolves before the throttle. A manual force-stop must not appear as a confirmed crash.
-2. Simulate an unhandled Java exception with a fake path in the test build. Check both with and without OS history. Confirm the staged stack has no path or message and survives offline relaunch. Check native symbols only against a matching archived build.
-3. Return an error on a later batch and acknowledge the retry locally. Verify exactly one joined incident, no repeated exposure, and no trace reread. Revoke consent and verify the outbox clears. Check a subsequent one-off play separately.
-4. For #2505, the next useful artifacts would be the Joey64 log from the immediately following launch and a save state just before a repeatable failure, with the trigger sequence. No additional private player data is required for the reporting tests.
+The device check used a synthetic legacy file and a real Android force-stop. It did not induce an actual fatal exception or ANR, exercise a live server, or reproduce the Lenovo issue. The success and partial acknowledgement paths were covered locally. For a future release smoke test, use a local endpoint to acknowledge the first batch, reject the second and accept a retry. Check exposure deduplication, one-off consent and exact release build IDs before rollout. For #2505, a Joey64 log from the immediately following launch and a save state just before a repeatable failure with the trigger sequence would help.
