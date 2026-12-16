@@ -84,22 +84,25 @@ object SessionLogs {
         ReportSender.cleanText(s.replace("\r", "").replace(Regex("[\\u0000-\\u0008\\u000b-\\u001f\\u007f]"), " "), names)
 
     /** Mark accepted one-off logs separately for consent checks on retry. */
-    fun reportDone(ctx: Context, id: String, once: Boolean) {
-        val f = File(dir(ctx), id + WAIT)
+    internal fun reportDone(dir: File, id: String, once: Boolean) {
+        val f = File(dir, id + WAIT)
         if (!f.exists()) return
-        val ready = File(dir(ctx), if (once) "$id.once.gz" else "$id.gz")
+        val ready = File(dir, if (once) "$id.once.gz" else "$id.gz")
         if (!f.renameTo(ready)) throw java.io.IOException("Could not stage session log")
     }
 
     /** Posts the logs whose reports were taken, oldest first; stops at the first that can't go now. Old files go. */
     fun hasReady(ctx: Context) = dir(ctx).listFiles().orEmpty().any { it.name.endsWith(".once.gz") }
 
+    internal fun ready(all: Array<out File>, once: Boolean) = all.filter {
+        it.isFile && it.name.endsWith(if (once) ".once.gz" else ".gz") && !it.name.endsWith(WAIT)
+    }.sortedBy { it.lastModified() }.take(MAX_UPLOADS)
+
     fun uploadReady(ctx: Context, base: String) {
         val all = dir(ctx).listFiles().orEmpty()
         val old = System.currentTimeMillis() - KEEP_DAYS * 86_400_000L
         all.filter { it.lastModified() < old }.forEach { it.delete() }
-        val ready = all.filter { it.exists() && it.name.endsWith(".gz") && !it.name.endsWith(WAIT) }.sortedBy { it.lastModified() }
-        for (f in ready.take(MAX_UPLOADS)) {
+        for (f in ready(all, once = !ReportPrefs.on(ctx))) {
             val id = f.name.removeSuffix(".gz").removeSuffix(".once")
             if (!ReportPrefs.on(ctx) && !(ReportPrefs.once(ctx) && f.name.endsWith(".once.gz"))) continue
             val code = post(ctx, base, id, f)

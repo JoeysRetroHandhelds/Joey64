@@ -1,3 +1,4 @@
+import { database } from "./sqlite-fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -15,20 +16,6 @@ function sample() {
     ...s.diagnostics, kind: "native", frames: [{ module: "libjoey64host.so", buildId: "cd".repeat(20), pc: "ab12" }]
   } });
   return good([s, c]);
-}
-
-function database() {
-  const sql = new DatabaseSync(":memory:");
-  const schema = readFileSync(new URL("../schema.sql", import.meta.url), "utf8");
-  sql.exec(schema);
-  const db = {
-    prepare: query => ({ bind: (...args) => ({
-      first: () => sql.prepare(query).get(...args),
-      run: () => sql.prepare(query).run(...args)
-    }) }),
-    batch: statements => statements.map(s => s.run())
-  };
-  return { sql, db };
 }
 
 test("SQLite receives matching sessions and crashes once across retries, preserving legacy rows", async () => {
