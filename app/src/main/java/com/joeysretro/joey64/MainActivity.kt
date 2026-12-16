@@ -1910,7 +1910,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // Always saved, Save on quit or not: the restart loads it straight back. As the recovery state, so the quit
             // saves stay as they were (code audit 3, M1: each restart pushed the oldest kept one out); the restarted
             // game replaces or clears it as any play does.
-            val saved = !fresh && !startLoadFailed && !roomPlay && st.saveRecovery()
+            val saved = !fresh && !startLoadFailed && !roomPlay && st.saveRecovery("restart")
             if (saved) keepRecovery = true
             JLog.i(TAG, "game settings: restarting for the new settings, ${if (fresh) "fresh (no state)" else "its state ${if (saved) "kept as the recovery state" else "not written"}"}")
             runOnUiThread {
@@ -3159,7 +3159,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val recoveryTick = object : Runnable {
         override fun run() {
             val st = states ?: return
-            if (resumed && !quitting && !menuOpen && !hotkeyPaused) st.saveRecovery()
+            if (resumed && !quitting && !menuOpen && !hotkeyPaused) st.saveRecovery("periodic")
             stateHandler.postDelayed(this, recoveryEveryMs)
         }
     }
@@ -5286,7 +5286,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         session?.let { s -> s.background(System.currentTimeMillis()); s.writeOpen() }
         val st = states ?: return
         if (recoveryEveryMs > 0 && !startLoadFailed && !roomPlay) stateHandler.post {
-            if (st.saveRecovery()) JLog.i(TAG, "recovery state: written on going to the background")
+            if (st.saveRecovery("background")) JLog.i(TAG, "recovery state: written on going to the background")
         }
         stateHandler.post { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, st.saveName) }
     }

@@ -14,6 +14,42 @@ import java.io.File
 class RecoveryTest {
     @get:Rule val tmp = TemporaryFolder()
 
+    @Test fun newStateIsUsableBeforePictureAndNeverShowsAnOlderFrame() {
+        val root = tmp.newFolder("recovery")
+        val dir = GameStates.Recovery.dirIn(root, "DKR")
+        val picture = File(dir, "picture.png")
+        GameStates.Recovery.write(dir, "DKR", byteArrayOf(1)) { byteArrayOf(42) }
+        assertArrayEquals(byteArrayOf(42), picture.readBytes())
+        GameStates.Recovery.write(dir, "DKR", byteArrayOf(2, 3)) {
+            assertEquals(2L, GameStates.Recovery.findIn(root, "DKR")!!.size)
+            assertFalse(picture.exists())
+            null
+        }
+        assertFalse(picture.exists())
+    }
+
+    @Test fun failedPreviewDoesNotFailTheRecoverySave() {
+        val dir = tmp.newFolder("game")
+        for (error in listOf(java.io.IOException(), IllegalArgumentException(), OutOfMemoryError())) {
+            GameStates.Recovery.write(dir, "DKR", byteArrayOf(7)) { throw error }
+            assertArrayEquals(byteArrayOf(7), File(dir, "state").readBytes())
+            assertFalse(File(dir, "picture.png").exists())
+        }
+    }
+
+    @Test fun failedStateWriteKeepsPriorSaveAndPropagatesTheFailure() {
+        val dir = tmp.newFolder("game")
+        GameStates.Recovery.write(dir, "DKR", byteArrayOf(1)) { byteArrayOf(42) }
+        assertTrue(File(dir, "state.part").mkdir())
+        try {
+            GameStates.Recovery.write(dir, "DKR", byteArrayOf(2)) { error("unexpected capture") }
+            org.junit.Assert.fail("A failed state write must reach the caller")
+        } catch (_: java.io.IOException) {
+            assertArrayEquals(byteArrayOf(1), File(dir, "state").readBytes())
+            assertArrayEquals(byteArrayOf(42), File(dir, "picture.png").readBytes())
+        }
+    }
+
     private fun write(dir: File, name: String, at: Long, bytes: ByteArray) {
         dir.mkdirs()
         File(dir, "state").writeBytes(bytes)
