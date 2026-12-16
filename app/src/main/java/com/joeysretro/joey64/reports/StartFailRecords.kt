@@ -42,7 +42,7 @@ object StartFailRecords {
         if (!ReportPrefs.on(ctx)) return
         try {
             val d = dir(ctx)
-            ReportFiles.write(File(d, "${System.currentTimeMillis()}-${android.os.Process.myPid()}.json"), record(m, why, format(fileName), logTime()).toString())
+            ReportFiles.write(File(d, "${System.currentTimeMillis()}-${android.os.Process.myPid()}.json"), record(m, why, format(fileName), logTime()).put("logName", com.joeysretro.joey64.LogFiles.session).toString())
             d.listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedByDescending { it.name }.drop(MAX_KEPT).forEach { it.delete() }
         } catch (e: Exception) { JLog.w(TAG, "reports: can't keep the failed start: $e") }
     }
