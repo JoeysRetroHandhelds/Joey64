@@ -169,4 +169,60 @@ class CrashEvidenceTest {
         assertTrue(kept.last().endsWith("before"))
         assertFalse(ReportSender.scrub("/data/local/tmp/private").contains("private"))
     }
+
+    @Test fun anrKeepsOnlyMatchingMainThreadAndNoPrivateTraceHeaders() {
+        val trace = """
+            ----- pid 91 at 2026-12-16 -----
+            Cmd line: app:restart
+            "main" prio=5 tid=1
+              at app.Other.privateMethod(Other.kt:1)
+            ----- end 91 -----
+            ----- pid 72 at 2026-12-16 -----
+            Cmd line: app
+            Subject: /storage/emulated/0/private.z64
+            "main" prio=5 tid=1 Waiting
+              | sysTid=72
+              at app.Game.render(Native Method)
+              at app.Game.load(Game.kt:123)
+              at app.Bad.leak(/data/user/private.kt:32)
+            "Player Name" prio=5 tid=2
+              at app.Other.privateMethod(Other.kt:1)
+        """.trimIndent()
+        assertEquals("at app.Game.render(Native Method)\nat app.Game.load(Game.kt:123)",
+            CrashEvidence.anrStack(trace, 72, "app"))
+        assertNull(CrashEvidence.anrStack(trace, 72, "app:restart"))
+        assertNull(CrashEvidence.anrStack(trace, 42, "app"))
+        assertNull(CrashEvidence.anrStack(trace.substringBefore("\"main\""), 72, "app"))
+        assertNull(CrashEvidence.anrStack("", 72, "app"))
+    }
+
+    @Test fun anrEvidenceStaysDistinctOnBackgroundReplayAndMissingTrace() {
+        val trace = "\"main\" tid=1\n" + " at app.Game.waitForFrame(Game.kt:9)\n".repeat(200)
+        val stack = CrashEvidence.anrStack(trace, 72, "app")!!
+        assertEquals(48, stack.lines().size)
+        for (detail in listOf("", "\n" + stack)) {
+            val x = exit.copy(ended = ReportSender.endedOf(ApplicationExitInfo.REASON_ANR),
+                category = ReportSender.category(ApplicationExitInfo.REASON_ANR), kind = "anr",
+                summary = "not responding (ANR)" + detail)
+            val o = session().put("diagnostics", JSONObject().put("background", true).put("action", "recovery"))
+            CrashEvidence.resolve(o, CrashEvidence.match(o, listOf(x), 1500))
+            val id = CrashEvidence.eventId("install", x)
+            assertNotEquals(id, CrashEvidence.eventId("install", exit))
+            val event = CrashEvidence.crash(id, x, o)
+            assertEquals("anr", ReportJson.session(o, null)!!.getString("ended"))
+            assertEquals(o.getString("eventId"), event.getString("sessionId"))
+            val d = event.getJSONObject("diagnostics")
+            assertEquals("anr", d.getString("kind"))
+            assertEquals("anr", d.getString("exit"))
+            assertTrue(d.getBoolean("background") && d.getBoolean("exitMatched"))
+            assertEquals("recovery", d.getString("action"))
+            val dir = tmp.newFolder()
+            CrashEvidence.stage(dir, event)
+            CrashEvidence.acknowledge(CrashEvidence.pending(dir), 1, 503)
+            CrashEvidence.stage(dir, event)
+            assertEquals(id, CrashEvidence.pending(dir).single().second.getString("eventId"))
+            CrashEvidence.acknowledge(CrashEvidence.pending(dir), 1, 204)
+            assertTrue(CrashEvidence.pending(dir).isEmpty())
+        }
+    }
 }

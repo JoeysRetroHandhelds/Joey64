@@ -50,6 +50,32 @@ internal object CrashEvidence {
         }.take(48).joinToString("\n").take(1850)
     }
 
+    // ANR reports can include command lines, custom thread names, and unrelated process
+    // dumps. Keep only method locations from the matching main thread, never dump headers.
+    fun anrStack(text: String, pid: Int, process: String): String? {
+        val header = Regex("""----- pid (\d+)(?: .*)?""")
+        val sections = text.lineSequence().map { it.trim() }.toList()
+        var target = sections.none { it.startsWith("----- pid ") }
+        var main = false
+        val frames = mutableListOf<String>()
+        for (line in sections) {
+            if (line.startsWith("-----")) {
+                if (main) break
+                target = header.matchEntire(line)?.groupValues?.get(1)?.toIntOrNull() == pid
+            } else if (line.startsWith("Cmd line:")) {
+                if (main) break
+                target = target && line.substringAfter(':').trim() == process
+            } else if (line.startsWith('"')) {
+                if (main) break
+                main = target && line.startsWith("\"main\" ")
+            } else if (main && line.startsWith("at ") && line.length <= 512) {
+                frames.add(line)
+                if (frames.size == 48) break
+            }
+        }
+        return javaStack(frames.joinToString("\n")).ifBlank { null }
+    }
+
     fun stacks(root: File, since: Long): List<Pair<File, JSONObject>> {
         val old = Regex("""java-crash-(\d+)\.txt""")
         val legacy = root.listFiles().orEmpty().mapNotNull { f ->

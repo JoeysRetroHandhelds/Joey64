@@ -17,7 +17,7 @@ function sample() {
   return good([s, c]);
 }
 
-test("SQLite receives matching sessions and crashes once across retries, preserving legacy rows", async () => {
+function database() {
   const sql = new DatabaseSync(":memory:");
   const schema = readFileSync(new URL("../schema.sql", import.meta.url), "utf8");
   sql.exec(schema);
@@ -28,6 +28,11 @@ test("SQLite receives matching sessions and crashes once across retries, preserv
     }) }),
     batch: statements => statements.map(s => s.run())
   };
+  return { sql, db };
+}
+
+test("SQLite receives matching sessions and crashes once across retries, preserving legacy rows", async () => {
+  const { sql, db } = database();
   const data = sample();
   for (const report of [data, data, good(), good()]) await store(db, validate(report), "2026-12-16");
   for (const table of ["sessions", "crashes"]) assert.equal(sql.prepare("SELECT count(*) n FROM " + table).get().n, 3);
@@ -55,4 +60,24 @@ test("reject malformed identifiers, extra text, paths and unbounded diagnostics"
     Object.assign(body.events[1], patch);
     assert.throws(() => validate(body), Invalid);
   }
+});
+
+test("background ANR preserves its own kind and session link across independent retries", async () => {
+  const { sql, db } = database();
+  const [session, crash] = sample().events;
+  session.ended = "anr";
+  session.diagnostics = { exit: "anr", kind: "anr", exitMatched: true, background: true, action: "recovery" };
+  crash.diagnostics = { ...session.diagnostics };
+  crash.where = "host";
+  crash.summary = "not responding (ANR)\nat app.Game.waitForFrame(Game.kt:9)";
+  for (const event of [crash, crash, session, session]) {
+    await store(db, validate(good([event])), "2026-12-16");
+  }
+  const joined = sql.prepare("SELECT s.ended, c.summary, c.diagnostics FROM crashes c " +
+      "JOIN sessions s ON s.event_id=c.session_id").all();
+  assert.equal(joined.length, 1);
+  assert.equal(joined[0].ended, "anr");
+  assert.equal(joined[0].summary, crash.summary);
+  assert.deepEqual(JSON.parse(joined[0].diagnostics), session.diagnostics);
+  sql.close();
 });

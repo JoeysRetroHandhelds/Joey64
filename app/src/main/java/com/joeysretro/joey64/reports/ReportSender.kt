@@ -435,8 +435,11 @@ object ReportSender {
             else -> "crash (Java)"
         }
         val detail = when (x.reason) {
-            // The ANR trace is text: the main thread's stack is near the top.
-            ApplicationExitInfo.REASON_ANR -> try { x.traceInputStream?.bufferedReader()?.useLines { it.take(40).joinToString("\n") } } catch (e: Exception) { null }
+            ApplicationExitInfo.REASON_ANR -> try {
+                x.traceInputStream?.use { input ->
+                    CrashEvidence.anrStack(input.readNBytesCompat(128 * 1024).toString(Charsets.UTF_8), x.pid, x.processName)
+                }
+            } catch (_: Exception) { null }
             // A Java crash has no trace in the exit record: LogFiles kept the stack when it happened.
             ApplicationExitInfo.REASON_CRASH -> stack?.let { CrashEvidence.javaStack(it) }
             // A native crash's tombstone (Android 12+): the signal and the crashing thread's backtrace.
