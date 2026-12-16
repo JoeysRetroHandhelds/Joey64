@@ -74,6 +74,33 @@ Commit 0d633705 replaces the first 40 raw trace lines with bounded main-thread m
 
 The offline debug build and testDebugUnitTest passed with 1,053 tests passed, four skipped, zero failures or errors. The debug APK built without the probe overlay excluded the private native library. All 80 Node tests passed.
 
+### Local batch and consent smoke test
+
+From the repository root with JBR, the Android SDK, cached Gradle dependencies and Node 24 on PATH, run the opt-in test in PowerShell. The rerun flag avoids a cached test result from a run without the environment flag.
+
+~~~powershell
+$env:JOEY64_RETRY_SMOKE = '1'
+try {
+    .\gradlew.bat --offline :app:testDebugUnitTest --tests '*ReportDeliveryTest' --rerun
+} finally {
+    Remove-Item Env:JOEY64_RETRY_SMOKE
+}
+~~~
+
+ReportDeliveryTest drives the same file queue, batch selection, JSON serialization, HttpURLConnection POST and acknowledgement handling as the app. It substitutes synthetic device information and a consent callback for Android services. The Node child listens only on 127.0.0.1 at an ephemeral port, invokes the worker validator and store with an in-memory SQLite adapter and exits when the test closes stdin. No device, credentials or deployed service are needed. Test log files are placeholders for verifying the acknowledgement transition. Whole-log upload, Android preferences, gateway quotas and object storage are outside this host fixture.
+
+Commit 2d72edf9 passed the opt-in loopback run with all three delivery tests executed. The complete Android suite had 1,056 passes, four skips and no errors or failures. The worker suite had 80 passes.
+
+| POST | Fixture behavior | Stored sessions | Stored crashes | Linked crashes |
+| --- | --- | ---: | ---: | ---: |
+| 1 | Accepted first batch, HTTP 204 | 1 | 50 | 0 |
+| 2 | Rejected before storage, HTTP 503 | 1 | 50 | 0 |
+| 3 | Stored retry but returned HTTP 503 | 2 | 51 | 1 |
+| 4 | Accepted identical replay, HTTP 204 | 2 | 51 | 1 |
+| 5 | Accepted only the one-off session | 3 | 51 | 1 |
+
+POSTs 2 through 4 had identical bodies. The rejected session, its waiting log and the remaining crash persisted through both 503 responses. Only the final 204 removed those events and promoted the log. The one-off test left the unrelated session and crash queued and sent nothing on another one-off attempt. A separate test withdrew consent after batch one and blocked the next POST. The log picker now filters for one-off consent before applying its six-log limit so unrelated older logs cannot block the approved one.
+
 ## Remaining verification
 
-These checks did not induce an ANR, exercise a live server, or reproduce the Lenovo issue. The success and partial acknowledgement paths were covered locally. For a future release smoke test, use a local endpoint to acknowledge the first batch, reject the second and accept a retry. Check exposure deduplication, one-off consent and exact release build IDs before rollout. For #2505, a Joey64 log from the immediately following launch and a save state just before a repeatable failure with the trigger sequence would help.
+These checks did not induce an ANR, exercise a live server, or reproduce the Lenovo issue. Check exact release build IDs and archive availability before rollout. For #2505, a Joey64 log from the immediately following launch and a save state just before a repeatable failure with the trigger sequence would help.
