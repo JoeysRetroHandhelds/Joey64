@@ -60,6 +60,9 @@ object NativeBridge {
      */
     external fun probeVulkan(custom: Boolean): String
 
+    /** Pipeline warm-up (video/PipelineWarmup, in the :warm process): "<rc>|<what>", rc 0 built, 1 already there, < 0 failed. */
+    external fun warmPipelines(corePath: String, folder: String, list: String?, scale: Int, helpers: Int, force: Boolean): String
+
     /** After a loadGame on GL (no Vulkan): "GL_RENDERER|GL_VERSION" as the GL context read them; "" if none was made. */
     external fun glInfo(): String
 

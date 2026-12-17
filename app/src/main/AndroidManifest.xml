@@ -134,5 +134,10 @@
             android:process=":texconv"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- Pipeline warm-up at library import (video/PipelineWarmup): its own process, so a driver or the core never loads next to the launcher. -->
+        <service
+            android:name=".video.PipelineWarmupService"
+            android:process=":warm"
+            android:exported="false" />
     </application>
 </manifest>

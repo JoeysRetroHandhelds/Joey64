@@ -505,6 +505,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         // A run lists its games when it starts: games a scan adds meanwhile wait for the next run, which could be a day off
         // (Look for new games: Once a day / Only when I ask). Players 2026-11-22: "added games while it was scraping and it
         // broke ... didn't rescrape new ones". So the run goes again for them when it ends.
+        // With the box art and achievements: parallel-RDP's pipelines for this GPU, once per driver (no UI; video/PipelineWarmup).
+        viewModelScope.launch(Dispatchers.IO) { com.joeysretro.joey64.video.PipelineWarmup.kick(getApplication()) }
         // Settings can suspend. A different scan or network callback can start a job meanwhile.
         val s = settings.settings.first()
         val running = art?.isActive == true

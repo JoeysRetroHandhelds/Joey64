@@ -179,6 +179,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         requestUnbufferedJoystick(late = false)
         registerDebugStick()
 
+        // A pipeline warm-up still running (video/PipelineWarmup, :warm) ends: the game builds what it needs itself.
+        com.joeysretro.joey64.video.PipelineWarmup.stop(this)
         // The bundled core (devtools/bundle-core.sh); older test builds still carry it under upstream's file names.
         val coreFile = listOf("libjoey64_libretro_android.so", "libmupen64plus_next_libretro_android.so", "mupen64plus_next_libretro_android.so")
             .map { File(applicationInfo.nativeLibraryDir, it) }
@@ -2249,24 +2251,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** A driver bundled in assets/drivers/, copied out once per app install/update; null if not bundled. */
-    private fun bundledDriver(name: String): File? {
-        val dst = File(gpuDriverDir, name)
-        val stamp = File(gpuDriverDir, "$name.stamp")
-        val version = packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString()
-        if (dst.exists() && stamp.exists() && stamp.readText() == version) return dst
-        return try {
-            dst.parentFile?.mkdirs()
-            val tmp = File(gpuDriverDir, "$name.part")
-            assets.open("drivers/$name").use { i -> tmp.outputStream().use { i.copyTo(it) } }
-            // Stamped only once the new copy is in place: a failed rename left the old (or no) driver stamped as this
-            // version's (code audit 3, p1 L8). Not stamped, the next start copies it again.
-            if (!tmp.renameTo(dst)) { tmp.delete(); JLog.e(TAG, "Driver $name: can't put the new copy in place"); return dst.takeIf { it.exists() } }
-            stamp.writeText(version)
-            dst
-        } catch (e: java.io.IOException) {
-            JLog.w(TAG, "Driver $name is not bundled"); null
-        }
-    }
+    private fun bundledDriver(name: String): File? = BundledDriverFile.get(this, name)
 
     /**
      * [path] when it is a file in Joey64's own external folder (Android/data/<package>, read by path with no grant; the

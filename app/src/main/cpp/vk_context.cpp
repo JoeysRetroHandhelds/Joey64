@@ -248,6 +248,14 @@ std::string VkContext::probe(bool custom) {
     return out;
 }
 
+PFN_vkGetInstanceProcAddr VkContext::instanceProcAddr() {
+    void* lib = customLibrary();
+    if (!lib) lib = systemLibrary();
+    if (!lib) return nullptr;
+    return lib == g_customLib && g_customGipa ? g_customGipa
+                                              : reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib, "vkGetInstanceProcAddr"));
+}
+
 bool VkContext::loadLibrary() {
     lib_ = customLibrary();
     if (!lib_ && !g_driverName.empty()) LOGE("vulkan: custom driver %s unusable, using system driver", g_driverName.c_str());

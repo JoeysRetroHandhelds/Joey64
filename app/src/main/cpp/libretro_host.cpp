@@ -3352,6 +3352,27 @@ JNIEXPORT jstring JNICALL JNI(probeVulkan)(JNIEnv* env, jobject, jboolean custom
     return toJava(env, VkContext::probe(custom));
 }
 
+// Pipeline warm-up at library import (2026-12-17; PipelineWarmup.kt, run in its own process): the core builds
+// parallel-RDP's known pipelines and the records in [list] into the driver's pipeline cache file in [folder], with
+// no game (core joey64_rdp_warmup). The driver is the one setVulkanDriver set, as for a game. Returns "<rc>|<what>":
+// rc 0 built, 1 the cache was there, negative failed; -100 the core has no warm-up, -101 no driver.
+JNIEXPORT jstring JNICALL JNI(warmPipelines)(JNIEnv* env, jobject, jstring corePath, jstring folder, jstring list,
+                                             jint scale, jint helpers, jboolean force) {
+    auto str = [env](jstring s) { if (!s) return std::string(); const char* c = env->GetStringUTFChars(s, nullptr); std::string r = c; env->ReleaseStringUTFChars(s, c); return r; };
+    const std::string core = str(corePath), dir = str(folder), lst = str(list);
+    void* h = dlopen(core.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!h) { LOGE("warm-up: dlopen %s: %s", core.c_str(), dlerror()); return toJava(env, "-100|no core"); }
+    using Warm = int (*)(PFN_vkGetInstanceProcAddr, const char*, const char*, unsigned, unsigned, int, char*, unsigned);
+    auto warm = reinterpret_cast<Warm>(dlsym(h, "joey64_rdp_warmup"));
+    if (!warm) { LOGE("warm-up: the core has no joey64_rdp_warmup"); return toJava(env, "-100|no warm-up in the core"); }
+    PFN_vkGetInstanceProcAddr gipa = VkContext::instanceProcAddr();
+    if (!gipa) return toJava(env, "-101|no driver");
+    char out[256] = {};
+    int rc = warm(gipa, dir.c_str(), lst.empty() ? nullptr : lst.c_str(), (unsigned)scale, (unsigned)helpers, force ? 1 : 0, out, sizeof out);
+    LOGI("warm-up: %d %s", rc, out);
+    return toJava(env, std::to_string(rc) + "|" + out);
+}
+
 JNIEXPORT jstring JNICALL JNI(glInfo)(JNIEnv* env, jobject) {
     return toJava(env, EglContext::glInfo());
 }
