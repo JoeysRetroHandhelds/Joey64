@@ -287,10 +287,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
         }
         // Dev: --es cheats "D11E3184 2881,811E3184 2001;<next cheat>"
-        devString("cheats")?.split(';')?.filter { it.isNotBlank() }?.forEach { NativeBridge.addCheat(it) }
+        devCheats = devString("cheats")?.split(';')?.filter { it.isNotBlank() }.orEmpty()
+        devCheats.forEach { NativeBridge.addCheat(it) }
         // Dev (enhancement framework step 3): --es cheatguards "80081FD3=02,80082003=02;<next cheat's guard>", one per
         // --es cheats entry in the same order ("" = unguarded); a guarded cheat stays off until RDRAM holds those words.
-        devString("cheatguards")?.let { g -> NativeBridge.setCheatGuards(g.split(';').map { it.trim() }.toTypedArray()) }
+        devGuards = devString("cheatguards")?.split(';')?.map { it.trim() }.orEmpty()
+        if (devGuards.isNotEmpty()) NativeBridge.setCheatGuards(devGuards.toTypedArray())
         if (!NativeBridge.loadCore(coreFile.absolutePath, sys.absolutePath, saves.absolutePath)) {
             JLog.e(TAG, "Core failed to load: $coreFile"); finish()
         }
@@ -2348,6 +2350,30 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.i(TAG, "64DD cartridge ${inner.ifEmpty { given ?: "" }}")
         return out.absolutePath
     }
+    /** Dev: the --es cheats entries (given to the core first, in onCreate) and their --es cheatguards. */
+    private var devCheats: List<String> = emptyList()
+    private var devGuards: List<String> = emptyList()
+
+    /**
+     * Dev (enhancement framework step 4): with --ez mods true, the manifests (.json files) in files/mods made for this ROM's MD5
+     * go on after the cheats, each as one guarded cheat; overlaps and unverified ones are refused (cheats.Mods). Returns
+     * how many cheats it added.
+     */
+    private fun applyDevMods(linesOn: List<String>): Int {
+        if (!devBuild || intent?.getBooleanExtra("mods", false) != true) return 0
+        val why = ArrayList<String>()
+        val all = File(filesDir, "mods").listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedBy { it.name }
+            .mapNotNull { f -> runCatching { f.readText() }.getOrNull()?.let { com.joeysretro.joey64.cheats.Mods.parse(it, why) } }
+        why.forEach { JLog.i(TAG, "mods: $it") }
+        val plan = com.joeysretro.joey64.cheats.Mods.plan(all, gameMd5, devCheats + linesOn)
+        JLog.i(TAG, "mods: ${all.size} read, ${plan.mods.size} for md5 $gameMd5")
+        plan.log.forEach { JLog.i(TAG, it) }
+        plan.mods.forEach { NativeBridge.addCheat(it.line) }
+        val guards = List(devCheats.size) { devGuards.getOrElse(it) { "" } } + List(linesOn.size) { "" } + plan.mods.map { it.guard }
+        if (guards.any { it.isNotEmpty() }) NativeBridge.setCheatGuards(guards.toTypedArray())
+        return plan.mods.size
+    }
+
     /** The running game's cheat-list keys (CheatLogic.keys), read from its header at start. */
     private var cheatKeys: List<String> = emptyList()
 
@@ -2380,7 +2406,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         val lines = com.joeysretro.joey64.netplay.RoomCodes.lines(false, userLines, extrasOn.codeLines)
         for (l in lines) NativeBridge.addCheat(l)
-        cheatsMost = lines.size
+        val modsOn = applyDevMods(lines)
+        cheatsMost = lines.size + modsOn
         JLog.i(TAG, "cheats: ${lines.size} on, keys ${cheatKeys.joinToString()}")
     }
 
