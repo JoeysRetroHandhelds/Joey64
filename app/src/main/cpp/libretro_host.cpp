@@ -3748,15 +3748,24 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // both Adreno and Turnip; 2026-11-14, a Snapdragon 8 Gen 3 tester's reports and Odin 2 Portal p2-gl/boss: Gauntlet
     // Legends, World Driver Championship and Stunt Racer 64 all play on cxd4 at 60 fps, Mario no Photopie is fine on
     // parallel). GLideN64 keeps HLE. Gauntlet Legends (Japan) has its own code, NGD (2026-12-09 header-code scan).
-    static const char* const kCxd4RspGames[] = {"NGX", "NGD", "NWO", "NR3"};
+    // Per-game RSP rules (2026-12-17, in place of the forced-cxd4 list of 2026-11-14): these games stay on parallel-RSP
+    // with the setting that makes it compute what cxd4 computed. Gauntlet Legends (NGX, Japan NGD): LLE audio
+    // (N64_HLE_AUDIO=0; with HLE audio its mixing differs by a few units from cxd4's). World Driver Championship (NWO)
+    // and Stunt Racer 64 (NR3): keep-running off (N64_RSP_KEEPRUN=0), so their yielded task is resumed by the CPU's
+    // SP_STATUS write after the SP interrupt, as cxd4 does (RAM and pictures identical to cxd4 on Mali and Adreno,
+    // 1.4-1.8x faster uncapped). Read by the core when the RSP starts (after this) and once per process. A value
+    // already in the environment (--es env) wins, and --es opts mupen64plus-rsp-plugin=cxd4 still picks cxd4.
+    static const char* const kLleAudioGames[] = {"NGX", "NGD"};
+    static const char* const kNoKeepRunGames[] = {"NWO", "NR3"};
     auto rsp = g_optionOverrides.find("mupen64plus-rsp-plugin");
-    // N64_RSP_KEEP_PARALLEL=1 (dev, 2026-12-14): leave parallel-RSP on for these games (it draws them right on Mali, 
-    // 2026-12-09), for A/B runs against cxd4.
-    const char* keepPar = getenv("N64_RSP_KEEP_PARALLEL");
-    if (idIn(kCxd4RspGames) && keepPar && keepPar[0] == '1') LOGI("RSP: parallel-RSP kept (N64_RSP_KEEP_PARALLEL=1)");
-    else if (idIn(kCxd4RspGames) && rsp != g_optionOverrides.end() && rsp->second == "parallel") {
-        rsp->second = "cxd4";
-        LOGI("RSP: cxd4 for this game (parallel-RSP draws nothing)");
+    const bool parallelRsp = rsp == g_optionOverrides.end() || rsp->second == "parallel";
+    if (parallelRsp && idIn(kLleAudioGames) && !getenv("N64_HLE_AUDIO")) {
+        setenv("N64_HLE_AUDIO", "0", 1);
+        LOGI("RSP: parallel-RSP with LLE audio for this game (N64_HLE_AUDIO=0)");
+    }
+    if (parallelRsp && idIn(kNoKeepRunGames) && !getenv("N64_RSP_KEEPRUN")) {
+        setenv("N64_RSP_KEEPRUN", "0", 1);
+        LOGI("RSP: parallel-RSP with keep-running off for this game (N64_RSP_KEEPRUN=0)");
     }
     // CPU core: the dynamic recompiler for every game (Sin and Punishment's English patch, the last game on the cached
     // interpreter, runs on it since core 19eff8c compiles code in cartridge ROM). --es opts wins.
