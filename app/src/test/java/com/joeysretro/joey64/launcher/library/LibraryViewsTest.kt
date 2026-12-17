@@ -53,6 +53,25 @@ class LibraryViewsTest {
         assertEquals(emptyList<Long>(), LibraryViews.search(games, "   "))
     }
 
+    @Test fun searchIgnoresPunctuationAndSpacesInsideAWord() {
+        val titles = listOf("Conker's Bad Fur Day (USA)", "Legend of Zelda, The - Majora's Mask (USA)", "F-Zero X (USA)",
+            "Star Fox 64 (USA)", "Dr. Mario 64 (USA)", "Banjo-Kazooie (USA)", "Mario Kart 64 (USA)")
+        val list = titles.mapIndexed { i, t -> LibraryGame(i + 10L, t, i.toString().repeat(32)) }
+        fun find(q: String) = LibraryViews.search(list, q).map { it.title }
+        assertEquals(listOf(titles[0]), find("conkers"))
+        assertEquals(listOf(titles[0]), find("Conker’s bad"))
+        assertEquals(listOf(titles[1]), find("majoras mask"))
+        assertEquals(listOf(titles[1]), find("zelda: majora's"))
+        assertEquals(listOf(titles[2]), find("fzero"))
+        assertEquals(listOf(titles[2]), find("f-zero"))
+        assertEquals(listOf(titles[3]), find("starfox"))
+        assertEquals(listOf(titles[4]), find("dr mario"))
+        assertEquals(listOf(titles[5]), find("banjo kazooie"))
+        assertEquals(listOf(titles[5]), find("banjokazooie"))
+        assertEquals(listOf(titles[4], titles[6]), find("mario 64"))
+        assertEquals(emptyList<String>(), find("- . '"))
+    }
+
     @Test fun playerTableParsesTheShippedAsset() {
         val table = LibraryViews.parsePlayers(File("src/main/assets/n64-players.tsv").readText())
         // Mario Kart 64 (USA) and GoldenEye 007 (USA) take four, Super Mario 64 (USA) one (CRCs as the Thor's library has them).
