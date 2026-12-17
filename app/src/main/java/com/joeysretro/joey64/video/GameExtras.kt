@@ -5,6 +5,7 @@ import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.cheats.Cheat
 import com.joeysretro.joey64.cheats.CheatLogic
+import com.joeysretro.joey64.cheats.Mods
 
 /**
  * Widescreen and 60 fps (approved mockup version A, 2026-11-08: two rows in Settings › Video › Picture). Their
@@ -114,23 +115,72 @@ data class GameExtras(val widescreen: List<ExtraVersion>, val fps: List<ExtraVer
 }
 
 /**
+ * How one picked version stands for this copy (approved mods mockup 2026-12-16): made and checked for it, made for
+ * another copy (not used), held off by a cheat that writes where it does, or with no manifest (used as before).
+ */
+sealed class ExtraStatus {
+    object Unverified : ExtraStatus()
+    data class ThisCopy(val mod: Mods.Mod) : ExtraStatus()
+    data class OtherCopy(val mod: Mods.Mod) : ExtraStatus()
+    data class Clash(val cheat: String, val mod: Mods.Mod?) : ExtraStatus()
+
+    /** Whether the version goes on at start. */
+    val used get() = this is Unverified || this is ThisCopy
+
+    companion object {
+        /** [cheats]: the game's cheats on, by name (CheatChoices.named). */
+        fun of(v: ExtraVersion, md5: String?, mods: List<Mods.Mod>, cheats: List<Pair<String, List<String>>>): ExtraStatus {
+            val m = Mods.match(mods, md5, v.codes)
+            if (m is Mods.Match.OtherCopy) return OtherCopy(m.mod)
+            val mod = (m as? Mods.Match.ThisCopy)?.mod
+            Mods.clash(v.codes, mod?.scratch.orEmpty(), cheats)?.let { return Clash(it, mod) }
+            return if (mod != null) ThisCopy(mod) else Unverified
+        }
+    }
+}
+
+/**
  * What a game starts with: the codes to give the core, the widescreen shape for Aspect ratio's Auto, and whether the CPU
- * runs faster for a 60 fps code. [log] says what was picked.
+ * runs faster for a 60 fps code. [log] says what was picked. [guards] go with [codeLines] one for one (cheat_guard.h's
+ * text, "" for none), [kinds] say which each is.
  */
 data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val fps: Boolean, val log: String,
                     val widescreenName: String? = null, val fpsName: String? = null,
                     /** The widescreen code's line alone: the one code Hardcore keeps (2026-11-16, option A). */
-                    val widescreenLine: String? = null) {
+                    val widescreenLine: String? = null,
+                    val guards: List<String> = List(codeLines.size) { "" },
+                    val kinds: List<ExtraKind> = emptyList(),
+                    val widescreenGuard: String = "",
+                    /** A PAL game: its fps code is "50 fps". */
+                    val pal: Boolean = false) {
     companion object {
         val NONE = ExtrasOn(emptyList(), null, false, "none")
 
-        /** [hardcore]: the widescreen code stays (RetroAchievements counts widescreen as quality of life), 60 fps is off. */
-        fun of(x: GameExtras, v: VideoSettings, hardcore: Boolean): ExtrasOn {
-            val ws = x.pick(ExtraKind.Widescreen, v[VideoKey.Widescreen])
-            val fps = if (hardcore) null else x.pick(ExtraKind.Fps, v[VideoKey.Fps])
-            val lines = listOfNotNull(ws, fps).map { it.codes.joinToString(",") }
-            val log = "widescreen ${ws?.name ?: "off"} (${x.widescreen.size} here), fps ${fps?.name ?: if (hardcore) "off in Hardcore" else "off"} (${x.fps.size} here)"
-            return ExtrasOn(lines, ws?.shape, fps != null, log, ws?.name, fps?.name, ws?.codes?.joinToString(","))
+        /**
+         * [hardcore]: the widescreen code stays (RetroAchievements counts widescreen as quality of life), 60 fps is off.
+         * [md5], [mods] and [cheats] (the cheats on, by name) decide each version's [ExtraStatus]: one for another copy
+         * or under a clash stays off, one made for this copy goes on guarded.
+         */
+        fun of(x: GameExtras, v: VideoSettings, hardcore: Boolean, md5: String? = null, mods: List<Mods.Mod> = emptyList(),
+               cheats: List<Pair<String, List<String>>> = emptyList()): ExtrasOn {
+            val notes = ArrayList<String>()
+            fun take(k: ExtraKind, ver: ExtraVersion?): Pair<ExtraVersion, String>? {
+                ver ?: return null
+                return when (val st = ExtraStatus.of(ver, md5, mods, if (hardcore) emptyList() else cheats)) {
+                    is ExtraStatus.OtherCopy -> { notes += "${k.flag} ${ver.name} not for this copy (made for ${st.mod.game ?: st.mod.id})"; null }
+                    is ExtraStatus.Clash -> { notes += "${k.flag} ${ver.name} off, clashes with the cheat ${st.cheat}"; null }
+                    is ExtraStatus.ThisCopy -> { notes += "${k.flag} ${ver.name} made for this copy (${st.mod.id}, ${st.mod.verify.size} verify words)"; ver to st.mod.guard }
+                    ExtraStatus.Unverified -> ver to ""
+                }
+            }
+            val ws = take(ExtraKind.Widescreen, x.pick(ExtraKind.Widescreen, v[VideoKey.Widescreen]))
+            val fps = if (hardcore) null else take(ExtraKind.Fps, x.pick(ExtraKind.Fps, v[VideoKey.Fps]))
+            val on = listOfNotNull(ws?.let { ExtraKind.Widescreen to it }, fps?.let { ExtraKind.Fps to it })
+            val lines = on.map { it.second.first.codes.joinToString(",") }
+            val log = "widescreen ${ws?.first?.name ?: "off"} (${x.widescreen.size} here), fps ${fps?.first?.name ?: if (hardcore) "off in Hardcore" else "off"} (${x.fps.size} here)" +
+                notes.joinToString("") { "; $it" }
+            return ExtrasOn(lines, ws?.first?.shape, fps != null, log, ws?.first?.name, fps?.first?.name, ws?.first?.codes?.joinToString(","),
+                guards = on.map { it.second.second }, kinds = on.map { it.first }, widescreenGuard = ws?.second.orEmpty(), pal = x.pal)
         }
 
         /**

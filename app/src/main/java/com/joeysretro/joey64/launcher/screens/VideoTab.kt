@@ -151,6 +151,27 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             } catch (e: Exception) { com.joeysretro.joey64.JLog.e("Joey64Video", "can't look up $target's versions: $e"); GameExtras.NONE }
         }
     }
+    val hardcore = com.joeysretro.joey64.achievements.RaHardcore.on()
+    // Mods (approved mods mockup 2026-12-16): the game's MD5, its cheats on and the manifests, to judge each version
+    // (made for this copy, another copy, or held off by a cheat). Read again after Turn the cheat off.
+    var modVersion by remember { mutableIntStateOf(0) }
+    val modCtx by androidx.compose.runtime.produceState<ModCtx?>(null, target, modVersion) {
+        value = if (target == null) null else withContext(Dispatchers.IO) {
+            try {
+                val game = com.joeysretro.joey64.launcher.data.LibraryDb.get(context).gameWithFile(target, com.joeysretro.joey64.states.GameStates::saveNameOf)
+                com.joeysretro.joey64.cheats.GameCheats.awaitWrites() // Turn the cheat off's write first
+                val cheats = com.joeysretro.joey64.cheats.GameCheats(context, target).read()
+                ModCtx(game?.md5?.ifEmpty { null }, cheats, com.joeysretro.joey64.cheats.Mods.readDir(java.io.File(context.filesDir, "mods")))
+            } catch (e: Exception) { com.joeysretro.joey64.JLog.e("Joey64Video", "can't read $target's mods: $e"); null }
+        }
+    }
+    /** The picked version's standing, or null (All games, Off, loading). Hardcore keeps cheats off, so no clash then. */
+    fun extraStatus(k: ExtraKind): com.joeysretro.joey64.video.ExtraStatus? {
+        val x = extras ?: return null
+        val m = modCtx ?: return null
+        val ver = x.pick(k, v[if (k == ExtraKind.Widescreen) VideoKey.Widescreen else VideoKey.Fps]) ?: return null
+        return com.joeysretro.joey64.video.ExtraStatus.of(ver, m.md5, m.mods, if (hardcore) emptyList() else m.cheats.named())
+    }
     // The game's header code: Crop edges shows a game's own default (GameCrop: Ocarina of Time).
     val gameCode by androidx.compose.runtime.produceState<String?>(null, target) {
         value = target?.let { t -> withContext(Dispatchers.IO) { com.joeysretro.joey64.video.GameCrop.codeFor(context, t) } }
@@ -159,7 +180,6 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val counts by androidx.compose.runtime.produceState<Pair<Int, Int>?>(null, target) {
         value = if (target == null) withContext(Dispatchers.IO) { com.joeysretro.joey64.cheats.CheatLists(context).extrasCounts() } else null
     }
-    val hardcore = com.joeysretro.joey64.achievements.RaHardcore.on()
     val fpsTitle = stringResource(if (extras?.pal == true) R.string.video_row_50fps else R.string.video_row_60fps)
     /** The row's value, and whether it can be changed (greyed: Hardcore, or no code for this game). */
     fun extraValue(k: ExtraKind): Pair<String, Boolean> {
@@ -170,6 +190,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             target == null -> VideoChoices.label(words, key, v[key]) to true
             x == null -> "" to false
             x.of(k).isEmpty() -> words.get(R.string.video_none_for_game) to false
+            extraStatus(k) is com.joeysretro.joey64.video.ExtraStatus.OtherCopy -> words.get(R.string.video_mod_not_for_copy) to false
+            extraStatus(k) is com.joeysretro.joey64.video.ExtraStatus.Clash -> words.get(R.string.common_off) to true
             else -> (x.pick(k, v[key])?.label(words) ?: words.get(R.string.common_off)) to true
         }
     }
@@ -382,8 +404,21 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 else -> emptyList()
             }
             val cur = if (target == null) v[key] else x?.pick(kind, v[key])?.name ?: "off"
+            val st = extraStatus(kind)
+            val other = if (kind == ExtraKind.Widescreen) ExtraKind.Fps else ExtraKind.Widescreen
+            val clash = st as? com.joeysretro.joey64.video.ExtraStatus.Clash
             com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
-                opts.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it.value == cur, it.wip) }) { i -> set(key, opts[i].value) }
+                opts.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it.value == cur, it.wip) },
+                lines = (st as? com.joeysretro.joey64.video.ExtraStatus.ThisCopy)?.let { modLines(words, it.mod, goesWith(x, kind, other, it.mod)?.let { o ->
+                    if (o == ExtraKind.Widescreen) words.get(R.string.video_row_widescreen) else fpsTitle }) }.orEmpty(),
+                // In the note so it shows on a row the game has its own value for too (its help is "Changed for this game").
+                note = clash?.let { words.get(R.string.video_mod_clash, it.cheat) } ?: otherCopyText(words, st, title),
+                noteAction = clash?.let { c -> words.get(R.string.video_mod_turn_off, c.cheat) to {
+                    // The cheat off for this game (its file, as the Cheats page writes it); the code goes on at the next start.
+                    val m = modCtx
+                    if (m != null && target != null) com.joeysretro.joey64.cheats.GameCheats(context, target).writeLater(m.cheats.without(c.cheat))
+                    modVersion++
+                } }) { i -> set(key, opts[i].value) }
         }
         // Rows that open a page of their own: the panel shows what's set inside (mockup screen 5), A opens it.
         focused == "col" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = COLOUR_KEYS.map { k ->
@@ -409,12 +444,6 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 dot = dot(VideoKey.Crop, VideoKey.Trim, VideoKey.CropHow, VideoKey.Zoom), onFocused = { if (it) focused = "crop" }) {
                 if (onPicturePanel != null) onPicturePanel("crop") else popup = VPopup.Crop
             }
-            for ((id, k) in listOf("ws" to ExtraKind.Widescreen, "fps" to ExtraKind.Fps)) {
-                val key = if (k == ExtraKind.Widescreen) VideoKey.Widescreen else VideoKey.Fps
-                val (value, enabled) = extraValue(k)
-                JoeyRow(if (k == ExtraKind.Widescreen) stringResource(R.string.video_row_widescreen) else fpsTitle, Modifier.initialFocus(startRow == id), value = value,
-                    enabled = enabled, sideways = true, dot = dot(key), experimental = true, onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Extra(k) }
-            }
             row("int", stringResource(R.string.video_row_integer), VideoKey.Integer)
             // A TV is always landscape and has no camera hole (Android TV mockup 2026-11-09, screen 7).
             if (!remember { com.joeysretro.joey64.launcher.layout.Tv.isTv(context) }) {
@@ -422,6 +451,16 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                     value = orientValue(words, v, target == null), sideways = true, dot = dot(VideoKey.Orientation),
                     onFocused = { if (it) focused = "ori" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Orientation, row = "ori") }
                 row("cut", stringResource(R.string.video_row_cutout), VideoKey.Cutout)
+            }
+            // Approved mods mockup 2026-12-16: Widescreen and 60 fps as their own group; a clash says so in gold under the row.
+            SectionLabel(stringResource(R.string.video_section_enhancements))
+            for ((id, k) in listOf("ws" to ExtraKind.Widescreen, "fps" to ExtraKind.Fps)) {
+                val key = if (k == ExtraKind.Widescreen) VideoKey.Widescreen else VideoKey.Fps
+                val (value, enabled) = extraValue(k)
+                val clash = extraStatus(k) is com.joeysretro.joey64.video.ExtraStatus.Clash
+                JoeyRow(if (k == ExtraKind.Widescreen) stringResource(R.string.video_row_widescreen) else fpsTitle, Modifier.initialFocus(startRow == id), value = value,
+                    enabled = enabled, sideways = true, dot = dot(key), experimental = true, detail = if (clash) stringResource(R.string.video_mod_clash_detail) else null,
+                    detailWarn = clash, onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Extra(k) }
             }
             SectionLabel(stringResource(R.string.video_section_look))
             val colourDefault = COLOUR_ROW_KEYS.all { v[it] == it.default }
@@ -653,6 +692,35 @@ private fun extraText(words: Words, k: ExtraKind, hardcore: Boolean, none: Boole
     none -> words.get(if (k == ExtraKind.Widescreen) R.string.video_no_widescreen_code else R.string.video_no_fps_code)
     k == ExtraKind.Widescreen -> words.get(R.string.video_help_widescreen)
     else -> words.get(R.string.video_help_fps, words.get(FPS_NOTE))
+}
+
+/** A game's MD5, its cheats and the mod manifests, for [com.joeysretro.joey64.video.ExtraStatus]. */
+private data class ModCtx(val md5: String?, val cheats: com.joeysretro.joey64.cheats.CheatChoices, val mods: List<com.joeysretro.joey64.cheats.Mods.Mod>)
+
+/** The help for a version made for another copy (mockup screen 3), else null. */
+private fun otherCopyText(words: Words, st: com.joeysretro.joey64.video.ExtraStatus?, row: String): String? =
+    (st as? com.joeysretro.joey64.video.ExtraStatus.OtherCopy)?.mod?.let { m ->
+        m.game?.let { words.get(R.string.video_mod_other_copy, it, row) } ?: words.get(R.string.video_mod_other_copy_unnamed, row)
+    }
+
+/** Made for / Checked / Goes with (mockup screen 1) for a version made for this copy. */
+private fun modLines(words: Words, m: com.joeysretro.joey64.cheats.Mods.Mod, goesWith: String?): List<Pair<String, String>> = listOfNotNull(
+    words.get(R.string.video_mod_made_for) to words.get(R.string.video_mod_this_copy),
+    words.get(R.string.video_mod_checked) to (m.checked?.let { words.plural(R.plurals.video_mod_checked_on, it.devices, it.devices, checkedDate(it.date)) }
+        ?: words.get(R.string.video_mod_not_checked)),
+    goesWith?.let { words.get(R.string.video_mod_goes_with) to it })
+
+/** A manifest's yyyy-MM-dd as "Dec 20" (this year) or "Dec 20, 2025"; anything else as it is. */
+internal fun checkedDate(iso: String, today: java.time.LocalDate = java.time.LocalDate.now(), locale: java.util.Locale = java.util.Locale.getDefault()): String {
+    val d = runCatching { java.time.LocalDate.parse(iso) }.getOrNull() ?: return iso
+    val f = if (d.year == today.year) "MMM d" else "MMM d, yyyy"
+    return java.time.format.DateTimeFormatter.ofPattern(f, locale).format(d)
+}
+
+/** The other kind, when this game has one whose code doesn't touch what [mod] uses. */
+private fun goesWith(x: GameExtras?, kind: ExtraKind, other: ExtraKind, mod: com.joeysretro.joey64.cheats.Mods.Mod): ExtraKind? {
+    val o = x?.of(other)?.firstOrNull() ?: return null
+    return other.takeIf { com.joeysretro.joey64.cheats.Mods.clash(mod.code, mod.scratch, listOf(o.name to o.codes)) == null && kind != other }
 }
 
 /** All games' "When a game has one": how many games the downloaded lists have codes for. */

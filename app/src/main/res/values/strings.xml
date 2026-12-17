@@ -269,6 +269,8 @@
 
     <!-- Settings › Video: section and row names (Settings search reads the same ones). -->
     <string name="video_section_picture">Picture</string>
+    <!-- Widescreen and 60 fps as a group (approved mods mockup 2026-12-16). -->
+    <string name="video_section_enhancements">Enhancements</string>
     <string name="video_section_look">Look</string>
     <string name="video_section_advanced">Advanced</string>
     <string name="video_row_resolution">Resolution</string>
@@ -865,6 +867,26 @@
     <string name="video_global">Global</string>
     <string name="video_off_in_hardcore">Off in Hardcore</string>
     <string name="video_none_for_game">None for this game</string>
+    <!-- Mods (approved mods mockup 2026-12-16): a version's match to its manifest. -->
+    <string name="video_mod_not_for_copy">Not for this copy</string>
+    <string name="video_mod_made_for">Made for</string>
+    <string name="video_mod_this_copy">This copy ✓</string>
+    <string name="video_mod_checked">Checked</string>
+    <!-- %1$d devices, %2$s the date it was checked. -->
+    <plurals name="video_mod_checked_on">
+        <item quantity="one">On %1$d device, %2$s</item>
+        <item quantity="other">On %1$d devices, %2$s</item>
+    </plurals>
+    <string name="video_mod_not_checked">Not played on a device yet</string>
+    <string name="video_mod_goes_with">Goes with</string>
+    <!-- %1$s the copy the code is made for ("GoldenEye 007 (USA)"), %2$s the row's name ("Widescreen"). -->
+    <string name="video_mod_other_copy">Our %2$s code is made for %1$s. This copy has the same name inside but different code, so the code could break it. It stays off here.</string>
+    <string name="video_mod_other_copy_unnamed">Our %1$s code is made for another copy of this game. This copy has the same name inside but different code, so the code could break it. It stays off here.</string>
+    <!-- %1$s the cheat's name. -->
+    <string name="video_mod_clash">Can\'t go on with your cheat %1$s: both change the same part of the game. Turn the cheat off to use this.</string>
+    <string name="video_mod_clash_detail">Clashes with a cheat</string>
+    <!-- %1$s the cheat's name. -->
+    <string name="video_mod_turn_off">Turn %1$s off</string>
     <!-- %1$s what Global has ("Global is 2x."). -->
     <string name="video_changed_for_game">Changed for this game. %1$s</string>
     <string name="video_global_is">Global is %1$s.</string>
@@ -1318,6 +1340,8 @@
     <string name="onscreen_cover_continue_eg">the note after Play\'s popup set it</string>
     <string name="onscreen_cover_no_sticks">No sticks</string>
     <string name="onscreen_cover_no_sticks_eg">“No sticks on this device” (first game only)</string>
+    <string name="onscreen_cover_mod_held">Enhancement kept off</string>
+    <string name="onscreen_cover_mod_held_eg">“Widescreen · Kept off for now”</string>
     <string name="onscreen_startup_always">a texture pack that can\'t be reached (“Playing with the game\'s own textures”).</string>
     <string name="onscreen_cover_driver_found">Driver found</string>
     <string name="onscreen_cover_driver_found_eg">“parallel-RDP is running · With Turnip Gen8”</string>
@@ -3228,6 +3252,9 @@
     <string name="ingame_restart_applies_many">%1$s apply when the game next starts.</string>
 
     <!-- In game: Picture (sides, shaders). -->
+    <!-- A widescreen / 60 fps code made for this copy that never matched the game's memory (mods mockup 2026-12-16); the label is the row's name. -->
+    <string name="ingame_mod_held_name">Kept off for now</string>
+    <string name="ingame_mod_held_line">The game doesn\'t match what it was made for</string>
     <string name="ingame_sides_label">Sides of the picture</string>
     <string name="ingame_sides_no_overlay">No overlay for this game</string>
     <string name="ingame_sides_using">Using %1$s</string>

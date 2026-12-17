@@ -183,8 +183,13 @@ object NativeBridge {
     /** Before loadGame: GameShark code ("ADDRESS VALUE" pairs, any separator), applied at load. */
     external fun addCheat(code: String)
 
-    /** Dev: guard text per cheat, by index in the start's list (cheat_guard.h): a guarded cheat stays off until RDRAM holds its words. */
+    /**
+     * Guard text per cheat, by index in the list (cheat_guard.h): a guarded cheat stays off until RDRAM holds its words.
+     * Before loadGame for the start's list, and just before [setCheats] for a new one.
+     */
     external fun setCheatGuards(guards: Array<String>)
+    /** Each of the first 64 cheats' guard: -1 none, 0 never on yet, 1 on, 2 was on and is off now (the held-off pop-up). */
+    external fun cheatGuardStates(): IntArray
 
     /** Before loadGame: the codes Hardcore keeps (the widescreen code, 2026-11-16); they go in [addCheat] too, for Casual. */
     external fun setHardcoreCodes(codes: Array<String>)

@@ -127,4 +127,35 @@ class GameExtrasTest {
         val code = ExtrasOn(listOf("81000000 0002"), 21 to 9, false, "code")
         assertEquals(21 to 9, ExtrasOn.withOwnMode(code, "NGEE", auto, hardcore = false).shape)
     }
+
+    @Test fun modsDecideWhatGoesOn() {
+        val x = GameExtras.from(mk64, null)
+        val v = VideoSettings(mapOf(VideoKey.Widescreen to "21:9 Widescreen", VideoKey.Fps to "off"))
+        val md5 = "A".repeat(32)
+        val ws = com.joeysretro.joey64.cheats.Mods.parse("""{"id":"ws","game":"Mario Kart 64 (USA)","md5":["$md5"],"code":["81000000 0002"],"verify":[{"addr":"000000","size":2,"value":"0001"}]}""")!!
+        // Made for this copy: on, with its guard.
+        val mine = ExtrasOn.of(x, v, hardcore = false, md5 = md5, mods = listOf(ws))
+        assertEquals(listOf("81000000 0002"), mine.codeLines)
+        assertEquals(listOf("000000=0001"), mine.guards)
+        assertEquals(listOf(ExtraKind.Widescreen), mine.kinds)
+        assertEquals("000000=0001", mine.widescreenGuard)
+        // Another copy (the same header, other bytes): off, and no widescreen shape for Aspect ratio's Auto.
+        val other = ExtrasOn.of(x, v, hardcore = false, md5 = "B".repeat(32), mods = listOf(ws))
+        assertTrue(other.codeLines.isEmpty()); assertNull(other.shape); assertNull(other.widescreenLine)
+        // A cheat on that writes there: off. In Hardcore cheats don't run, so no clash.
+        val cheat = listOf("Always 50cc" to listOf("80000001 0000"))
+        assertTrue(ExtrasOn.of(x, v, hardcore = false, md5 = md5, mods = listOf(ws), cheats = cheat).codeLines.isEmpty())
+        assertEquals(1, ExtrasOn.of(x, v, hardcore = true, md5 = md5, mods = listOf(ws), cheats = cheat).codeLines.size)
+        // No manifest: as before, unguarded.
+        assertEquals(listOf(""), ExtrasOn.of(x, v, hardcore = false, md5 = md5).guards)
+        val st = ExtraStatus.of(x.pick(ExtraKind.Widescreen, "21:9 Widescreen")!!, md5, listOf(ws), cheat)
+        assertEquals(ExtraStatus.Clash("Always 50cc", ws), st)
+    }
+
+    @Test fun checkedDateReads() {
+        val today = java.time.LocalDate.of(2026, 12, 16)
+        assertEquals("Dec 20", com.joeysretro.joey64.launcher.screens.checkedDate("2026-12-20", today, java.util.Locale.US))
+        assertEquals("Mar 3, 2025", com.joeysretro.joey64.launcher.screens.checkedDate("2025-03-03", today, java.util.Locale.US))
+        assertEquals("soon", com.joeysretro.joey64.launcher.screens.checkedDate("soon", today, java.util.Locale.US))
+    }
 }

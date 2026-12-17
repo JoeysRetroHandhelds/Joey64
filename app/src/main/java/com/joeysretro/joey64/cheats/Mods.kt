@@ -16,11 +16,19 @@ import org.json.JSONObject
  *                                       size 1 or 2, value hex); at an address the code writes, the code's own value
  *                                       passes too. At least one, or the mod is refused (unverified).
  *   scratch: [{from, to}]               RDRAM the mod uses besides its writes (hex, to exclusive); optional
+ *   game                                the copy it was made for, as shown ("GoldenEye 007 (USA)"); optional
+ *   checked: {devices, date}            how many devices it was played on, and when (yyyy-MM-dd); optional
+ *
+ * Settings › Video's Enhancements group (approved mods mockup 2026-12-16) matches a widescreen or 60 fps version to a
+ * manifest by its code ([match]): made for this copy (its guard goes on with it), made for another copy (not used), or
+ * no manifest (as before).
  */
 object Mods {
     data class Range(val from: Int, val to: Int) { fun overlaps(o: Range) = from < o.to && o.from < to }
     data class Word(val addr: Int, val size: Int, val value: Int)
-    data class Mod(val id: String, val title: String, val md5: Set<String>, val code: List<String>, val verify: List<Word>, val scratch: List<Range>) {
+    data class Checked(val devices: Int, val date: String)
+    data class Mod(val id: String, val title: String, val md5: Set<String>, val code: List<String>, val verify: List<Word>, val scratch: List<Range>,
+                   val game: String? = null, val checked: Checked? = null) {
         /** The code joined the way the core takes one cheat. */
         val line: String get() = code.joinToString(",")
         /** cheat_guard.h's text: ADDR=VAL per verify word. */
@@ -49,7 +57,8 @@ object Mods {
             id.isEmpty() -> { why?.add("no id"); null }
             md5.isEmpty() -> { why?.add("$id: no md5"); null }
             code.isEmpty() || code.any { !LINE.matches(it) } -> { why?.add("$id: code missing or not GameShark lines"); null }
-            else -> Mod(id, o.optString("title", id), md5, code, verify, scratch)
+            else -> Mod(id, o.optString("title", id), md5, code, verify, scratch, o.optString("game").ifEmpty { null },
+                o.optJSONObject("checked")?.let { c -> Checked(c.optInt("devices"), c.optString("date")).takeIf { it.devices > 0 } })
         }
     } catch (e: Exception) { why?.add("manifest not read: ${e.message}"); null }
 
@@ -97,6 +106,43 @@ object Mods {
         }
         return Plan(out, log)
     }
+
+    /** How a widescreen or 60 fps version stands against the manifests. */
+    sealed class Match {
+        /** No manifest has this code: used as before, unverified. */
+        object None : Match()
+        /** Made and checked for this copy: goes on with its guard. */
+        data class ThisCopy(val mod: Mod) : Match()
+        /** A manifest has this code for other copies only (the same header, other bytes): not used. */
+        data class OtherCopy(val mod: Mod) : Match()
+    }
+
+    /** "80081fd3  0001" -> "80081FD3 0001", each line of [lines] (entries may hold several, comma-joined). */
+    fun norm(lines: List<String>): List<String> = lines.flatMap { it.split(',') }.mapNotNull { LINE.find(it) }
+        .map { "${it.groupValues[1].uppercase()} ${it.groupValues[2].uppercase()}" }
+
+    /** The manifest [codes] belong to for [md5], by the same lines in any order; [md5] null (a 64DD disk's cartridge) is never judged. */
+    fun match(all: List<Mod>, md5: String?, codes: List<String>): Match {
+        val want = norm(codes).sorted()
+        if (want.isEmpty() || md5 == null) return Match.None
+        val same = all.filter { norm(it.code).sorted() == want }
+        if (same.isEmpty()) return Match.None
+        val key = md5.uppercase()
+        return same.firstOrNull { key in it.md5 && it.verify.isNotEmpty() }?.let { Match.ThisCopy(it) }
+            ?: Match.OtherCopy(same.first())
+    }
+
+    /** The first of [cheats] (name to codes) whose writes overlap [codes]' writes or [scratch]; null when none does. */
+    fun clash(codes: List<String>, scratch: List<Range>, cheats: List<Pair<String, List<String>>>): String? {
+        val mine = (writes(codes) ?: return null) + scratch
+        if (mine.isEmpty()) return null
+        return cheats.firstOrNull { (_, c) -> writes(c)?.any { r -> mine.any { it.overlaps(r) } } == true }?.first
+    }
+
+    /** The manifests in [dir] (files/mods; none ship yet), by file name; unreadable ones go to [why]. */
+    fun readDir(dir: java.io.File, why: MutableList<String>? = null): List<Mod> =
+        dir.listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedBy { it.name }
+            .mapNotNull { f -> runCatching { f.readText() }.getOrNull()?.let { parse(it, why) } }
 
     private fun hex(s: String) = s.trim().removePrefix("0x").toLong(16).toInt()
     private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else (0 until length()).map { getString(it) }

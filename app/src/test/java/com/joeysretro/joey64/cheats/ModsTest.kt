@@ -75,4 +75,32 @@ class ModsTest {
         assertEquals(5, why.size)
         assertNotNull(Mods.parse(manifest("x", "80081FD3 0001")))
     }
+
+    @Test fun readsGameAndChecked() {
+        val m = Mods.parse("""{"id":"x","game":"Asteroids Hyper 64 (USA)","checked":{"devices":3,"date":"2026-12-20"},"md5":["$ast"],"code":["80081FD3 0001"],"verify":[]}""")!!
+        assertEquals("Asteroids Hyper 64 (USA)", m.game)
+        assertEquals(Mods.Checked(3, "2026-12-20"), m.checked)
+        assertNull(mod("y", "80081FD3 0001").checked)
+    }
+
+    @Test fun matchesByCodeAndCopy() {
+        val m = mod("ws", "80081FD3 0001,80082003 0001")
+        // Same lines, any order, any case and spacing: this copy.
+        assertEquals(Mods.Match.ThisCopy(m), Mods.match(listOf(m), ast.lowercase(), listOf("80082003  0001", "80081fd3 0001")))
+        // The same code for another copy only: not this one's.
+        assertEquals(Mods.Match.OtherCopy(m), Mods.match(listOf(m), "0".repeat(32), listOf("80081FD3 0001,80082003 0001")))
+        // No manifest has it, or no MD5 to judge by (a 64DD disk): as before.
+        assertEquals(Mods.Match.None, Mods.match(listOf(m), ast, listOf("80081FD3 0001")))
+        assertEquals(Mods.Match.None, Mods.match(listOf(m), null, listOf("80081FD3 0001,80082003 0001")))
+        // One without verify words is never "this copy".
+        val bare = mod("bare", "80081FD3 0005", "[]")
+        assertEquals(Mods.Match.OtherCopy(bare), Mods.match(listOf(bare), ast, listOf("80081FD3 0005")))
+    }
+
+    @Test fun clashNamesTheCheat() {
+        val cheats = listOf("Infinite lives" to listOf("80100000 0009"), "Always 50cc" to listOf("81081FD2 0000"))
+        assertEquals("Always 50cc", Mods.clash(listOf("80081FD3 0001"), emptyList(), cheats))
+        assertNull(Mods.clash(listOf("80081FD5 0001"), emptyList(), cheats))
+        assertEquals("Infinite lives", Mods.clash(listOf("80081FD5 0001"), listOf(Mods.Range(0x100000, 0x100004)), cheats))
+    }
 }
