@@ -1,0 +1,217 @@
+"""Runs the host's save decisions (libretro_host.cpp's save RAM and crash flush sections, as they are) against
+schedules that race the writer thread, with synthetic 4-byte saves in a temporary folder. Linux or WSL with g++:
+
+    python3 devtools/save_host_test.py            (from the repository)
+
+Ported from Codex's devtools/rg353-review-saves.py (2026-12-17 review, "App and save writer first"). The host code is
+taken whole from "// ---- save RAM" to the end of crashArm(), so nothing here copies it. The writer thread is held at
+SAVE_TEST_HOOK(n) points: 0 before it writes, 1 after its rename and before it publishes what is on disk, 2 after.
+A host without the hooks gets them put in by text (the code as it was at cand-1217 ff890f85). Write failures come from
+open(): a ".tmp" open fails once or every time. Each case runs in its own process (the crash flush runs once a process).
+"""
+from pathlib import Path
+import subprocess, sys, tempfile
+
+root = Path(__file__).resolve().parent.parent
+src = root / 'app/src/main/cpp'
+host = (src / 'libretro_host.cpp').read_text()
+a = host.index('// ---- save RAM')
+b = host.index('\n}\n', host.index('static void crashArm()')) + 3
+block = host[a:b]
+if 'SAVE_TEST_HOOK(' not in block:  # the host from before the hooks
+    def put(old, new):
+        global block
+        assert block.count(old) == 1, old
+        block = block.replace(old, new)
+    put('static bool writeSaveFile(const std::string& path, const uint8_t* mem, size_t size) {\n',
+        'static bool writeSaveFile(const std::string& path, const uint8_t* mem, size_t size) {\n    SAVE_TEST_HOOK(0);\n')
+    put('    g_saveFailedBytes = 0;\n', '    SAVE_TEST_HOOK(1);\n    g_saveFailedBytes = 0;\n')
+    put('    else g_lastSave.assign(mem, mem + size);\n    return true;\n',
+        '    else g_lastSave.assign(mem, mem + size);\n    SAVE_TEST_HOOK(2);\n    return true;\n')
+
+head = r'''
+#include <atomic>
+#include <cerrno>
+#include <chrono>
+#include <condition_variable>
+#include <csignal>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+#include <fcntl.h>
+#include <pthread.h>
+#include <signal.h>
+#include <unistd.h>
+
+// open() with failures: g_failTmp > 0 fails that many ".tmp" opens, -1 every one. Counts ".tmp" and ".crash" opens.
+static std::atomic<int> g_failTmp{0}, g_tmpOpens{0}, g_crashOpens{0};
+static int test_open(const char* p, int flags, ...) {
+    va_list ap; va_start(ap, flags); int mode = va_arg(ap, int); va_end(ap);
+    size_t n = strlen(p);
+    if (n > 4 && !strcmp(p + n - 4, ".tmp")) {
+        g_tmpOpens++;
+        int k = g_failTmp.load();
+        if (k == -1 || (k > 0 && g_failTmp.compare_exchange_strong(k, k - 1))) { errno = ENOSPC; return -1; }
+    }
+    if (n > 6 && !strcmp(p + n - 6, ".crash")) g_crashOpens++;
+    return ::open(p, flags, mode);
+}
+#define open test_open
+#include "save_writer.h"
+
+#define LOGI(...) ((void)0)
+#define LOGE(...) ((void)0)
+#define RETRO_MEMORY_SAVE_RAM 0
+namespace hitch { enum { SAVE }; struct Span { explicit Span(int) {} }; }
+static uint8_t live[4];
+static void setLive(int v) { memset(live, v, sizeof live); }
+struct Core { void* get_memory_data(int) { return live; } size_t get_memory_size(int) { return sizeof live; } } core;
+static void joeyLogRaw(const char* s) { ssize_t r = write(2, s, strlen(s)); (void)r; }
+
+// Holds the writer thread (never another) at one hook point until released; runs a case's action there.
+static pid_t g_mainTid;
+static int g_holdAt = -1;
+static void (*g_atHook)(int) = nullptr;
+static std::mutex hm; static std::condition_variable hcv; static bool entered = false, released = false;
+static void testHook(int n) {
+    if (gettid() == g_mainTid) return;
+    if (g_atHook) g_atHook(n);
+    if (n != g_holdAt) return;
+    std::unique_lock<std::mutex> lk(hm);
+    if (entered) return;
+    entered = true; hcv.notify_all();
+    hcv.wait(lk, [] { return released; });
+}
+static void waitHeld() { std::unique_lock<std::mutex> lk(hm); hcv.wait(lk, [] { return entered; }); }
+static void release() { std::lock_guard<std::mutex> lk(hm); released = true; hcv.notify_all(); }
+#define SAVE_TEST_HOOK(n) testHook(n)
+'''
+
+main = r'''
+static int disk() {  // the file's value, -1 when it isn't one whole save
+    uint8_t b[8]; FILE* f = fopen("save", "rb"); if (!f) return -1;
+    size_t n = fread(b, 1, sizeof b, f); fclose(f);
+    if (n != sizeof live) return -1;
+    for (size_t i = 1; i < n; ++i) if (b[i] != b[0]) return -1;
+    return b[0];
+}
+static int fails = 0;
+static void check(bool ok, const char* what) { if (!ok) { printf("    FAIL %s\n", what); ++fails; } }
+static void onSignal(int sig) { crashWriteSave(sig); }
+
+// A synchronous flush (pause, exit, GPU lost) while the writer is mid-write of the same bytes, and that write fails.
+static void syncFlushRace(const std::string& stop, bool persistent) {
+    setLive(2);
+    flushSave(true);
+    waitHeld();
+    g_failTmp = persistent ? -1 : 1;
+    std::thread t([&] {
+        flushSave();                        // pause, exit and GPU lost all call flushSave()
+        if (stop == "pause") flushSave();   // the pause loop flushes again while paused
+        if (stop == "exit") g_crashArmed = false;
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    release();
+    t.join();
+    if (!persistent) {
+        check(disk() == 2, "the sync flush returned with the old save on disk");
+        check(g_saveFailedBytes.load() == 0, "a failure is still reported after the save was written");
+    } else {
+        check(disk() == 1, "the old save stays whole");
+        check(g_saveFailedBytes.load() == (int64_t)sizeof live, "the failure is reported (Not enough space to save)");
+        check(g_tmpOpens.load() >= 2, "the sync flush tried the latest bytes itself");
+        g_failTmp = 0;
+        flushSave();
+        check(disk() == 2, "the next flush after the failure clears writes the save");
+        check(g_saveFailedBytes.load() == 0, "the failure is cleared once written");
+    }
+}
+
+int main(int argc, char** argv) {
+    const std::string c = argv[1];
+    g_mainTid = gettid();
+    unsetenv("N64_SAVE_ASYNC");
+    { FILE* f = fopen("save", "wb"); uint8_t one[4] = {1, 1, 1, 1}; fwrite(one, 1, 4, f); fclose(f); }
+    g_savePath = "save";
+    loadSave();
+    crashArm();
+    signal(SIGUSR1, onSignal);
+    const auto t0 = std::chrono::steady_clock::now();
+    auto ms = [&] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); };
+
+    if (c == "exit-once" || c == "pause-once" || c == "gpulost-once") {
+        g_holdAt = 0; syncFlushRace(c.substr(0, c.find('-')), false);
+    } else if (c == "exit-always" || c == "pause-always" || c == "gpulost-always") {
+        g_holdAt = 0; syncFlushRace(c.substr(0, c.find('-')), true);
+    } else if (c == "crash-before") {          // signal before the writer renames: the newest bytes win
+        g_holdAt = 0; setLive(2); flushSave(true); waitHeld();
+        setLive(3); raise(SIGUSR1); release(); saveWriter().drain();
+        check(disk() == 3, "the crash's copy is the last one on disk");
+    } else if (c == "crash-before-same") {     // live back to what is on disk: nothing to write
+        g_holdAt = 0; setLive(2); flushSave(true); waitHeld();
+        setLive(1); raise(SIGUSR1); release(); saveWriter().drain();
+        check(disk() == 1, "the save on disk is the live one");
+    } else if (c == "crash-renamed") {         // Codex 2: signal after rename B, before the writer publishes it
+        g_holdAt = 1; setLive(2); flushSave(true); waitHeld();
+        setLive(1); raise(SIGUSR1); release(); saveWriter().drain();
+        check(disk() == 1, "the live save replaced the stale one");
+    } else if (c == "crash-renamed-self") {    // the signal lands on the writer thread itself mid-publication
+        g_atHook = [](int n) { if (n == 1) { setLive(1); pthread_kill(pthread_self(), SIGUSR1); } };
+        setLive(2); flushSave(true); saveWriter().drain();
+        check(disk() == 1, "the live save replaced the stale one");
+        check(ms() < 500, "the writer's own crash didn't wait for itself");
+    } else if (c == "crash-published") {       // signal after the writer published B; live moved on
+        g_holdAt = 2; setLive(2); flushSave(true); waitHeld();
+        setLive(3); raise(SIGUSR1); release(); saveWriter().drain();
+        check(disk() == 3, "the live save is on disk");
+    } else if (c == "crash-published-same") {  // signal after publication, live equals disk: no write
+        g_holdAt = 2; setLive(2); flushSave(true); waitHeld();
+        raise(SIGUSR1); release(); saveWriter().drain();
+        check(disk() == 2, "the save on disk is the live one");
+        check(g_crashOpens.load() == 0, "an unchanged save isn't written again");
+    } else if (c == "java-renamed") {          // an uncaught Java exception: crashFlush from another thread
+        g_holdAt = 1; setLive(2); flushSave(true); waitHeld();
+        setLive(1);
+        std::thread j([] { crashWriteSave(0); }); j.join();
+        release(); saveWriter().drain();
+        check(disk() == 1, "the live save replaced the stale one");
+    } else if (c == "netplay") {               // a joiner plays on the room's save: this device's stays
+        setLive(2); g_npRoomSave = true; raise(SIGUSR1);
+        check(disk() == 1, "the device's own save is left as it was");
+        check(g_crashOpens.load() == 0, "nothing written");
+    } else if (c == "unarmed") {               // before arm (or after exit): nothing is written
+        g_crashArmed = false; setLive(2); raise(SIGUSR1);
+        check(disk() == 1, "nothing written");
+        check(g_crashOpens.load() == 0, "nothing opened");
+    } else { printf("no case %s\n", c.c_str()); return 2; }
+    return fails ? 1 : 0;
+}
+'''
+
+CASES = ['exit-once', 'pause-once', 'gpulost-once', 'exit-always', 'pause-always', 'gpulost-always',
+         'crash-before', 'crash-before-same', 'crash-renamed', 'crash-renamed-self', 'crash-published',
+         'crash-published-same', 'java-renamed', 'netplay', 'unarmed']
+
+with tempfile.TemporaryDirectory() as d:
+    (Path(d) / 't.cpp').write_text(head + block + main)
+    subprocess.run(['g++', '-std=c++17', '-O1', '-pthread', '-Wno-unused-function', '-I', str(src), 't.cpp', '-o', 'trial'],
+                   cwd=d, check=True)
+    bad = 0
+    for case in CASES:
+        run = Path(d) / case
+        run.mkdir()
+        try:
+            r = subprocess.run([str(Path(d) / 'trial'), case], cwd=run, timeout=10, capture_output=True, text=True)
+            ok, out = r.returncode == 0, r.stdout
+        except subprocess.TimeoutExpired:
+            ok, out = False, '    FAIL timed out\n'
+        print(('ok   ' if ok else 'FAIL ') + case)
+        if not ok: print(out, end='')
+        bad += not ok
+    print(f'{len(CASES) - bad}/{len(CASES)} passed')
+    sys.exit(1 if bad else 0)
