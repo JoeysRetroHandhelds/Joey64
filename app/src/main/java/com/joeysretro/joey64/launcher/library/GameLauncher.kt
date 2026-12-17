@@ -18,7 +18,6 @@ import com.joeysretro.joey64.launcher.storage.FileCopy.readNBytesCompat
 import com.joeysretro.joey64.launcher.storage.RomFolders
 import java.io.File
 import java.io.IOException
-import java.util.zip.ZipInputStream
 
 /**
  * Starts a game from the library (plan, Phase 1: Launch). The game screen ([MainActivity]) takes a
@@ -124,16 +123,16 @@ class GameLauncher(private val context: Context, private val db: LibraryDb) {
             val input = context.contentResolver.openInputStream(f.uri.toUri()) ?: return null
             var out: File? = null
             try {
-                ZipInputStream(input.buffered(256 * 1024), ZipNames).use { zip ->
-                    while (out == null) {
-                        val e = zip.nextEntry ?: break
-                        if (e.isDirectory || ArchiveReader.skip(e.name)) continue
-                        ArchiveReader.checkStored(e)
-                        out = unpackEntry(e.name, zip, dir, f)
+                input.buffered(256 * 1024).use { source ->
+                    ZipNames.romZip(source).use { zip ->
+                        while (out == null) {
+                            val e = ZipNames.nextEntry(zip) ?: break
+                            if (e.isDirectory || ArchiveReader.skip(e.name)) continue
+                            ArchiveReader.checkStored(e)
+                            out = unpackEntry(e.name, zip, dir, f)
+                        }
                     }
                 }
-            } catch (e: IllegalArgumentException) {   // an entry flagged UTF-8 whose name isn't (code audit 3, p3 L2)
-                JLog.w(TAG, "can't read ${f.name}: $e")
             } catch (e: java.util.zip.ZipException) {
                 // Deflate64 and the like (the scan reads them the same way, LibraryScanner.zipOrCompat): open it again
                 JLog.w(TAG, "${f.name}: java.util.zip can't read it ($e), unpacking with Commons Compress")

@@ -4,7 +4,6 @@ import java.nio.channels.SeekableByteChannel
 import com.joeysretro.joey64.launcher.storage.FileCopy.readNBytesCompat
 import java.io.InputStream
 import com.joeysretro.joey64.ZipNames
-import java.util.zip.ZipInputStream
 
 /**
  * A quick look at whether a file is an N64 game, for the first run's "Found N N64 games": its
@@ -48,10 +47,10 @@ object RomCheck {
     private val ROM_EXTENSIONS = setOf("z64", "n64", "v64")
 
     private fun zipHoldsRom(input: InputStream, channel: (() -> SeekableByteChannel?)?, open: (() -> InputStream?)?): Boolean = try {
-        val zip = ZipInputStream(input, ZipNames)
+        val zip = ZipNames.romZip(input)
         var found = false
         while (!found) {
-            val e = zip.nextEntry ?: break
+            val e = ZipNames.nextEntry(zip) ?: break
             val leaf = e.name.substringAfterLast('/')
             if (e.isDirectory || e.name.startsWith("__MACOSX/") || leaf.startsWith("._")) continue
             ArchiveReader.checkStored(e)
@@ -68,7 +67,5 @@ object RomCheck {
         } catch (e2: java.io.IOException) {
             false
         }
-    } catch (e: IllegalArgumentException) {   // an entry flagged UTF-8 whose name isn't (code audit 3, p3 L2)
-        false
     }
 }

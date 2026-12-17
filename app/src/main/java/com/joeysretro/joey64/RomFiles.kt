@@ -3,7 +3,6 @@ package com.joeysretro.joey64
 import java.io.File
 import java.io.InputStream
 import java.io.PushbackInputStream
-import java.util.zip.ZipInputStream
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 
 /**
@@ -68,11 +67,11 @@ object RomFiles {
                 archive.delete()
             }
         }
-        if (!isZip(head)) return null
+        if (!isZip(head) && name?.endsWith(".zip", ignoreCase = true) != true) return null
         return try {
-            val zip = ZipInputStream(pb, ZipNames)
+            val zip = ZipNames.romZip(pb)
             while (true) {
-                val e = zip.nextEntry ?: return null
+                val e = ZipNames.nextEntry(zip) ?: return null
                 val name = e.name.substringAfterLast('/')
                 if (e.isDirectory || skip(e.name)) continue
                 com.joeysretro.joey64.launcher.library.ArchiveReader.checkStored(e)
@@ -84,8 +83,6 @@ object RomFiles {
             @Suppress("UNREACHABLE_CODE") null
         } catch (e: java.util.zip.ZipException) {
             throw ZipNeedsCompat(e)
-        } catch (e: IllegalArgumentException) {   // an entry flagged UTF-8 whose name isn't (code audit 3, p3 L2)
-            null
         }
     }
 

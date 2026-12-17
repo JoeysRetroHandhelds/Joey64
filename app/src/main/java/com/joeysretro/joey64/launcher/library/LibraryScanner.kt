@@ -89,7 +89,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             scanned += tree.toString()
             files.mapTo(found) { FoundRom(it.uri.toString(), tree.toString(), it.name, it.size, it.modified) }
         }
-        // Once after the 2026-12-05 zip fix: zips an older scan kept as not ROMs get another read (ZIP_REREAD_KEY).
+        // Once after the 2026-12-16 ZIP name fix: zips an older scan kept as not ROMs get another read (ZIP_REREAD_KEY).
         val scanPrefs = context.getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
         val rereadZips = !scanPrefs.getBoolean(ZIP_REREAD_KEY, false)
         val plan = ScanPlanner.plan(found, known, scanned, keepUnder, rereadZips)
@@ -380,8 +380,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         const val RETRY_WAIT_MS = 2_000L
         const val SCAN_PREFS = "library_scan"
         /** Set once a whole scan has read again the zips older scans kept as not ROMs (ScanPlanner.plan rereadNotRomZips). */
-        const val ZIP_REREAD_KEY = "zips_reread_20261205"
-        private const val ZIP_REREAD_TRIES_KEY = "zips_reread_20261205_tries"
+        const val ZIP_REREAD_KEY = "zips_reread_20261216"
+        private const val ZIP_REREAD_TRIES_KEY = "zips_reread_20261216_tries"
         /** The 64DD IPL dumps in the ROM folders already given to the BIOS import ("uri|size|modified"). */
         private const val BIOS_OFFERED_KEY = "bios_offered"
         /** A folder that had games and lists none is read again after these waits (see scan). */
