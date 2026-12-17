@@ -134,7 +134,7 @@ class PipelineWarmupService : Service() {
         // Auto: the GPUs we test run our pick; elsewhere the driver Auto last ran here (the trial or speed check's), else its first.
         val driver = picked ?: (if (GpuRules.tested(systemFamily)) null else GpuRules.Driver.byId(devicePrefs.getString("driver", null))?.takeIf { it in chain })
             ?: chain.firstOrNull() ?: GpuRules.Driver.SYSTEM
-        var custom: Pair<Int, String>? = null
+        var custom: Triple<Int, String, Pair<Boolean, Boolean>>? = null
         if (driver.asset != null) {
             val lib = BundledDriverFile.get(ctx, driver.asset) ?: return none("driver not bundled")
             val tmp = File(ctx.cacheDir, "gpu_tmp_warm").apply { mkdirs() }

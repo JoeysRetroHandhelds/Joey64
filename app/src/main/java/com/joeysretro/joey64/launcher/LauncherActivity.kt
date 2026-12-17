@@ -287,6 +287,7 @@ class LauncherActivity : ComponentActivity() {
                     }
                     else if (what == "size") com.joeysretro.joey64.launcher.layout.DevScreen.size = com.joeysretro.joey64.launcher.layout.DevScreen.parse(i.getStringExtra("size"))
                     else if (what == "boxart-reset") model.debugResetArt()
+                    else if (what == "warmup") com.joeysretro.joey64.video.PipelineWarmup.kick(applicationContext)
                     else if (what.startsWith("art-")) model.debugArtLine(what)
                     else if (what == "reports-ask") model.debugAskReports()
                     else if (what == "state-ask" || what == "state-ask-problem") model.debugAskState(what.endsWith("problem"))
