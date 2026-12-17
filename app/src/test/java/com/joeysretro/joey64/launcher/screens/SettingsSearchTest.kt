@@ -41,6 +41,24 @@ class SettingsSearchTest {
     }
 
     /**
+     * The reverse check (options gap audit 2026-12-11, settings audit 2026-12-10): every row a Settings tab draws
+     * (its R.string.<tab>_row_ names) is in the search list, so a new row without its line fails here. Left out on
+     * purpose: rows drawn only under another row's choice, where a jump would land nowhere.
+     */
+    @Test fun everyTabRowIsSearchable() {
+        val notListed = setOf(
+            "saves_row_continue_from", // only with Continue on Play = Always
+            "video_row_50fps", // the 60 fps row's name on a PAL game, found as its SearchRow.also
+        )
+        val listed = rows.map { name(it.labelRes) }.toSet()
+        val missing = SettingsTab.entries.flatMap { tab ->
+            Regex("""R\.string\.([a-z0-9]+_row_[a-z0-9_]+)""").findAll(src(tab)).map { it.groupValues[1] }
+                .filter { it !in listed && it !in notListed }.distinct().map { "$tab › $it" }.toList()
+        }
+        assertEquals(emptyList<String>(), missing)
+    }
+
+    /**
      * Release audit 0.2.13, S6: a game's Video tab names two rows differently ("Texture pack"; "50 fps" on a PAL game), and
      * the jump only found a row named exactly as the result, so it landed nowhere.
      */
