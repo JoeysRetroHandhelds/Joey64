@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: compat-1216 (detached build checkout)
-commit: a896a93c230b1b9bee7e131de3588a2104f73eba 2026-12-16 22:05:30 -0600 Game list: Iggy's Reckin' Balls (USA) (Beta) keeps the Expansion Pak
+branch: cand-1217-core
+commit: 69a794ebbf98a3aa7a8080d6f615174bfe4b6376 2026-12-17 12:13:47 -0600 parallel-rdp: tmem_update reads RDRAM through the 32-bit view
 uncommitted: none
-built: 2026-12-16 23:01
-md5: 5c0bb36430caad4a3fcf3fe507c57ea1
+built: 2026-12-17 12:14
+md5: 9f4589bc079752ed6e64b763b5761096
