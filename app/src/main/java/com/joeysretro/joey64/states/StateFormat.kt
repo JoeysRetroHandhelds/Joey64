@@ -283,7 +283,9 @@ object StateSlots {
         if (!fileName.startsWith("$saveName.state")) return null
         val rest = fileName.substring(saveName.length + 6)
         if (rest.isEmpty()) return 1
-        if (rest.length > 6 || !rest.all { it in '0'..'9' } || (rest.length > 1 && rest[0] == '0')) return null
+        // `.state0` isn't a slot: RetroArch's slot 0 is `.state` (Slot 1), and taking `.state0` as Slot 1 too counted a
+        // slot that loads, lists and deletes as `.state` (Increment, Save states to keep).
+        if (rest.length > 6 || !rest.all { it in '0'..'9' } || rest[0] == '0') return null
         return (rest.toInt() + 1).takeIf { it <= SLOT_MAX }
     }
 
