@@ -15,6 +15,18 @@ class EmuSettingsTest {
 
     private fun apply(vararg kv: Pair<EmuKey, String>, needsPak: Boolean = false) = EmuApply.of(EmuSettings(mapOf(*kv)), needsPak)
 
+    // BattleTanx - Global Assault (USA) and BattleTanx (USA) hang at boot with count per op 1: 2x and 4x play at Normal there, other games keep them.
+    @Test fun countPerOpOneHangsPlayAtNormal() {
+        for (oc in listOf("2x", "4x")) {
+            val e = EmuSettings(mapOf(EmuKey.Overclock to oc))
+            assertEquals(mapOf("mupen64plus-CountPerOp" to "0"), EmuApply.of(e, false, gameCode = "NBQE").coreOptions)
+            assertEquals("1", EmuApply.of(e, false, gameCode = "NBQP").coreOptions["mupen64plus-CountPerOp"])
+        }
+        assertTrue(CountPerOpOne.hangs("NBQE") && CountPerOpOne.hangs("NBXE"))
+        assertFalse(CountPerOpOne.hangs(null))
+        assertTrue(EmuApply.of(EmuSettings(emptyMap()), false, gameCode = "NBQE").coreOptions.isEmpty())
+    }
+
     // Hardcore plays run at Normal (approved hardcore-overclock A and A, 2026-11-17): 2x and 4x are set aside, Auto stays Auto.
     @Test fun hardcoreRunsAtNormal() {
         for (oc in listOf("2x", "4x")) {
