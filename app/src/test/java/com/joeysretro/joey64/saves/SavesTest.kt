@@ -135,6 +135,11 @@ class SavesTest {
         assertEquals(null, StateSlots.slotOf("Mario", "Mario.state.auto2"))
         assertEquals(null, StateSlots.slotOf("Mario", "Mario.state3.png"))
         assertEquals(null, StateSlots.slotOf("Mario", "Mario.state03"))
+        // RetroArch never writes `.state0` (its slot 0 is `.state`): not a second Slot 1.
+        assertEquals(null, StateSlots.slotOf("Mario", "Mario.state0"))
+        for (slot in (1..120) + listOf(999, StateSlots.SLOT_MAX))
+            assertEquals("slot $slot", slot, StateSlots.slotOf("Mario", StateSlots.fileName("Mario", slot)))
+        for (n in 1..StateSlots.AUTO_MAX) assertEquals(null, StateSlots.slotOf("Mario", StateSlots.fileName("Mario", StateSlots.auto(n))))
         assertEquals(null, StateSlots.slotOf("Mario", "Mario Kart.state"))
         assertFalse(StateSlots.isAuto(11))
         assertFalse(StateSlots.isAuto(999))
