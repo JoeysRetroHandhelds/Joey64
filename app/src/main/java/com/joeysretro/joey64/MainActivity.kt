@@ -288,6 +288,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         // Dev: --es cheats "D11E3184 2881,811E3184 2001;<next cheat>"
         devString("cheats")?.split(';')?.filter { it.isNotBlank() }?.forEach { NativeBridge.addCheat(it) }
+        // Dev (enhancement framework step 3): --es cheatguards "80081FD3=02,80082003=02;<next cheat's guard>", one per
+        // --es cheats entry in the same order ("" = unguarded); a guarded cheat stays off until RDRAM holds those words.
+        devString("cheatguards")?.let { g -> NativeBridge.setCheatGuards(g.split(';').map { it.trim() }.toTypedArray()) }
         if (!NativeBridge.loadCore(coreFile.absolutePath, sys.absolutePath, saves.absolutePath)) {
             JLog.e(TAG, "Core failed to load: $coreFile"); finish()
         }
