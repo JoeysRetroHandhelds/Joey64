@@ -39,6 +39,7 @@ Run `probe_step N` then poll `probe_result N` for up to 15 seconds. Except for s
 | 1, 2, 3, 3, 4 | Seed an open session, classify the manual stop as closed, scrub the unrelated legacy stack, retain one event on two failed sends and clear it on opt-out. |
 | 5, 6, 3, 3, 4 | Seed a session and throw, recover the matching Java crash and scrub the synthetic path, replay twice offline and revoke consent. |
 | 7, 8, 3, 3, 4 | Seed a session and abort only the private JNI library, check SIGABRT and the full module ID in the native record, replay twice offline and revoke consent. |
+| 9, 10, 3, 3, 4 | Seed a session and block the main thread, send key events until Android raises the ANR, press the dialog's Close app (uiautomator dump to /data/local/tmp, not /sdcard), check Android recorded reason ANR, then the linked, sanitized ANR record, replay twice offline and revoke consent. Never force-stop instead: that records USER REQUESTED. |
 
 The first step of each sequence resets only the isolated report preferences and outbox. Step 6 checks the exception type and method, original session ID and game hash, last action, redaction of the stack and report including the compressed log, and removal of the staged Java input. The matched flag distinguishes actual Android history from stack-only attribution. Step 3 checks the original event ID on every retry. The network permission is absent and the configured address is loopback port 1. This tests failure persistence. The worker tests cover successful replay.
 
