@@ -1,6 +1,6 @@
 {
   "about": "Joey64 per-game database: what each game needs, what is wrong with it and where, and what was fixed. Seed for the M3 profile DB. Rules: gamedb/README.md. Update this file in the same commit as any change to a game's status (new problem found, fixed, regressed, setting added or dropped).",
-  "updated": "2026-12-08",
+  "updated": "2026-12-16",
   "games": [
     {
       "id": "NPF", "title": "Pokemon Snap",
@@ -1686,6 +1686,24 @@
         "Needed the core fix in timing-1207: CountPerOpDenomPot used to be applied only to the block count in do_cc, not to the other recompiler cycle amounts, so 3/1 (1.5) ran slower than 2/0",
         "VI refresh 2200 (Project64's value for this game) barely helped from a fresh boot (16-22 drawn a second); a loaded state also overrides the VI refresh setting (queued)",
         "Checked 2026-12-07 on the Odin 2 Portal (o2p-gl2): no options = the same pictures a second as 5/2 set by hand, 2/0 = 10-15"
+      ]
+    },
+    {
+      "id": "NBQ", "title": "BattleTanx - Global Assault",
+      "settings": [
+        {"what": "USA (NBQE): Overclock 2x / 4x play at Normal (the ROM database CountPerOp 3), and a 60 fps code gets no CountPerOp=1 speed-up", "where": "EmulationSettings.kt CountPerOpOne, MainActivity", "why": "CountPerOp=1 hangs it on its first frame (HANG while starting, any driver); Europe (NBQP) runs at 1, its own database value, and keeps 2x / 4x"}
+      ],
+      "fixed": [
+        {"devices": "Odin 3 Portal", "what": "hung at boot with Overclock 2x / 4x or a 60 fps code (CountPerOp=1)", "fix": "CountPerOpOne, app compat-1216 (run cfx-btv-o3p 2026-12-16: 2x and 4x at 59.9 fps, 0 hangs)"}
+      ]
+    },
+    {
+      "id": "NBX", "title": "BattleTanx",
+      "settings": [
+        {"what": "USA (NBXE): Overclock 2x / 4x play at Normal (the ROM database CountPerOp 3), no 60 fps CountPerOp=1 speed-up", "where": "EmulationSettings.kt CountPerOpOne, MainActivity", "why": "CountPerOp=1 hangs it on its first frame, as Global Assault (USA) (run cfx-bt-o3p 2026-12-16)"}
+      ],
+      "fixed": [
+        {"devices": "Odin 3 Portal", "what": "hung at boot with Overclock 2x / 4x (CountPerOp=1)", "fix": "CountPerOpOne, app compat-1216 (run cfx-btv-o3p: 2x at 59.9 fps, 0 hangs)"}
       ]
     }
   ]
