@@ -171,7 +171,7 @@ private fun SignInPopup(onDismiss: () -> Unit) {
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     val keyboardUp = androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible
     LaunchedEffect(state) {
-        if (state == RaBridge.SignInState.Wrong) { password = ""; passwordFocus.requestFocus() }
+        if (state == RaBridge.SignInState.Wrong) { password = ""; runCatching { passwordFocus.requestFocus() } }
     }
     // "Signing in…" is drawn only once the keyboard is down: the keyboard's Done signs in with it still up (TV audit
     // 2026-11-29: the request ran then, failed in the runCatching, and nothing was focused).

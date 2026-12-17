@@ -54,6 +54,11 @@ data class FolderLook(val tree: Uri, val roms: Int, val place: String, val folde
  * The launcher's state that outlives a screen rotation: the library list, the background read
  * that keeps it current ([LibraryScanner]), and starting games ([GameLauncher]).
  */
+/** Whether a library read is under way in this process, for screens outside the library (the FZ import waits for it). */
+object LibraryReads {
+    val running = MutableStateFlow(false)
+}
+
 class LibraryModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     private val db = LibraryDb.get(app)
     private val scanner = LibraryScanner(app, db)
@@ -184,11 +189,13 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 }
             }
         }
-        // A first-run bring-in replaced the library lists (favourites, collections, No box art): read them again.
+        // A bring-in (first run, a settings copy pulled from the data folder, Restore a backup's Settings part) replaced the
+        // library lists (favourites, hidden, collections, play time, No box art): read them again, collections too
+        // (settings audit 2026-12-10, L2: only the games were read, and only after a first-run bring-in).
         viewModelScope.launch {
             com.joeysretro.joey64.saves.SettingsMirror.broughtIn.collect { n ->
                 if (n == 0) return@collect
-                _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
+                reloadCollections(games = true)
                 com.joeysretro.joey64.launcher.boxart.CoverImages.changed()
             }
         }
@@ -375,8 +382,18 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
-    /** Reads the collections again after a change, and the games (Favourites is a column on them). */
+    /**
+     * Reads the collections again after a change, and the games (Favourites is a column on them). A failed read (the
+     * database or a list file unreadable) is logged and leaves the lists as they were (audit 0.2.9: unguarded, it
+     * ended the launcher from a viewModelScope job).
+     */
     private suspend fun reloadCollections(games: Boolean = false) = withContext(Dispatchers.IO) {
+        try { readCollections(games) }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { JLog.w(TAG, "library lists not read again: $e") }
+    }
+
+    private fun readCollections(games: Boolean) {
         val app = getApplication<Application>()
         _collections.value = db.collections()
         _facts.value = com.joeysretro.joey64.launcher.library.LibraryFacts(
@@ -946,16 +963,33 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
-    /** The folders the last read covered: a folder added (or removed) is read whatever Look for new games says. */
-    private var readFolders: Set<Uri>? = null
+    /**
+     * The folders the last read covered: a folder added (or removed) is read whatever Look for new games says. Kept in
+     * prefs "library_read" once a read ends (settings audit 2026-12-10, L1: in memory only, every new process read
+     * every folder, so Only when I ask and Once a day read at each cold start); a read cut off by the process ending
+     * isn't kept, so the next start reads again.
+     */
+    private var readFolders: Set<Uri>? = readPrefs().getStringSet(READ_FOLDERS, null)?.mapTo(HashSet()) { Uri.parse(it) }
+
+    private fun readPrefs() = getApplication<Application>().getSharedPreferences("library_read", android.content.Context.MODE_PRIVATE)
 
     /**
      * The launcher is in front: reads the folders as Settings › Library › Look for new games says (When
      * Joey64 starts: every time, as before; Once a day: the first time each day; Only when I ask: never),
      * and always when the folders changed since the last read.
      */
-    fun autoRefresh(folders: List<Uri>) {
+    fun autoRefresh(asked: List<Uri>) {
         viewModelScope.launch {
+            var folders = asked
+            // Folders added or removed while a read runs (first run's Back to ROMs, a folder added mid-read) wait for it
+            // and are read after: refresh refuses while one is under way, and the new folder waited for the next resume.
+            // After the wait the folders are the settings' as they are then, so an older call can't read a removed one.
+            val running = scan?.takeIf { it.isActive }
+            if (running != null && readFolders != folders.toSet()) {
+                running.join()
+                folders = settings.settings.first().romFolders.map { Uri.parse(it) }
+                if (folders.isEmpty()) return@launch
+            }
             val s = settings.settings.first()
             val today = java.time.LocalDate.now().toEpochDay()
             val changed = readFolders != folders.toSet()
@@ -1007,6 +1041,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         scan = viewModelScope.launch {
             var newGames = false
             try {
+                LibraryReads.running.value = true
                 // Files of folders that are no ROM folder any more go first (code audit 3, M2): one a removed folder's
                 // read left behind, or one from before that fix, would keep its game in the grid with nothing to play.
                 val keep = settings.settings.first().romFolders.toSet() + folders.map { it.toString() }
@@ -1017,6 +1052,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                     // New games appear as they're read, a few at a time.
                     if (done % 6 == 0 || done == total) _all.value = db.libraryGames()
                 }.read > 0
+                readPrefs().edit().putStringSet(READ_FOLDERS, folders.mapTo(HashSet()) { it.toString() }).apply()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 // A read stopped for a newer one (Try again, a folder picked again) isn't a failure (queue 2026-12-01: Share
                 // logs read "library read failed" with a JobCancellationException).
@@ -1027,6 +1063,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             } finally {
                 _reading.value = null
                 _looking.value = false
+                LibraryReads.running.value = false
                 _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
             }
             fetchArt(newGames, automatic)
@@ -1844,6 +1881,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     private companion object {
         const val TAG = "Joey64Library"
+        const val READ_FOLDERS = "folders"
         const val KEY_VIEW = "library_view"
         const val KEY_FOCUS = "library_focus"
         const val KEY_SCROLL = "library_scroll"

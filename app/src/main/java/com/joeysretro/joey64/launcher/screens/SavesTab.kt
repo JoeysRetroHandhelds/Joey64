@@ -232,6 +232,8 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                         catch (e: Exception) { JLog.e(TAG, "restore failed: $e"); null }
                     }
                     o = store.read()
+                    // A restored Settings part brings the library lists in: the library reads them again (settings audit L2).
+                    if (n != null && com.joeysretro.joey64.saves.BackupPart.Settings in parts) com.joeysretro.joey64.saves.SettingsMirror.broughtIn.value++
                     show("restore", if (n == null) words.get(R.string.saves_restore_failed) else words.get(R.string.saves_restored, n))
                 }
             }
