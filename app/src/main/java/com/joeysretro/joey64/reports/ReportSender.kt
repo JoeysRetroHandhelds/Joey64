@@ -316,36 +316,19 @@ object ReportSender {
         return listOf(field("branch"), field("commit").substringBefore(' ').take(7)).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { null }
     }
 
+    /** Exit history exists from Android 11 (API 30): below it nothing is read or sent from it, and [read] isn't called. */
+    internal fun <T> fromApi30(sdk: Int, read: () -> List<T>): List<T> = if (sdk >= 30) read() else emptyList()
+
     private fun exits(ctx: Context, once: Boolean, seen: CrashEvidence.Seen): List<Exit> {
         val since = ReportPrefs.exitsAfter(ctx)
-        val history = if (Build.VERSION.SDK_INT < 30) emptyList() else try {
-            ctx.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 64)
-        } catch (_: Exception) { emptyList() }
         val root = ReportFiles.dir(ctx)
         val stacks = if (once) emptyList() else CrashEvidence.stacks(root, since)
         val receipts = CrashEvidence.pending(File(root, "java-seen"))
         val now = System.currentTimeMillis()
         receipts.filter { now - it.second.optLong("at") > 30L * 86400000 }.forEach { it.first.delete() }
         val used = mutableSetOf<File>()
-        val records = history.filter { it.processName == ctx.packageName }.map { x ->
-            val kind = when (x.reason) {
-                ApplicationExitInfo.REASON_CRASH -> "java"
-                ApplicationExitInfo.REASON_CRASH_NATIVE -> "native"
-                ApplicationExitInfo.REASON_ANR -> "anr"
-                else -> null
-            }
-            val frames = org.json.JSONArray()
-            val stack = if (kind != "java") null else stacks.singleOrNull { (_, o) ->
-                o.optString("process", ctx.packageName) == x.processName && CrashEvidence.near(o, x.pid, x.timestamp) &&
-                    history.count { it.reason == x.reason && it.processName == x.processName &&
-                        CrashEvidence.near(o, it.pid, it.timestamp) } == 1
-            }
-            stack?.let { used += it.first }
-            val detail = if (!once && seen.fresh(x.pid, x.timestamp, kind) && x.timestamp <= now)
-                summary(ctx, x, stack?.second?.optString("stack"), frames) else ""
-            val alreadyCaptured = kind == "java" && stack == null && receipts.any { CrashEvidence.near(it.second, x.pid, x.timestamp) }
-            Exit(x.pid, x.processName, x.timestamp, endedOf(x.reason), category(x.reason),
-                if (alreadyCaptured) null else kind, x.status, detail, frames, stack?.first, stack?.second?.optString("logName"))
+        val records = fromApi30(Build.VERSION.SDK_INT) {
+            if (Build.VERSION.SDK_INT >= 30) historyExits(ctx, once, seen, stacks, receipts, used, now) else emptyList()
         }
         // An uncaught exception is evidence even on Android 10 or an OEM with no exit history.
         return records + stacks.filter { it.first !in used }.map { (f, o) ->
@@ -453,6 +436,34 @@ object ReportSender {
         for (n in names.map { it.trim() }.filter { it.length >= 2 }.distinct().sortedByDescending { it.length })
             text = text.replace(Regex("(?<![\\p{L}\\p{N}_])" + Regex.escape(n) + "(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE), "<player>")
         return com.joeysretro.joey64.LogMask.addresses(scrub(text))
+    }
+
+    @androidx.annotation.RequiresApi(30)
+    private fun historyExits(ctx: Context, once: Boolean, seen: CrashEvidence.Seen, stacks: List<Pair<File, org.json.JSONObject>>,
+                             receipts: List<Pair<File, org.json.JSONObject>>, used: MutableSet<File>, now: Long): List<Exit> {
+        val history = try {
+            ctx.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 64)
+        } catch (_: Exception) { emptyList() }
+        return history.filter { it.processName == ctx.packageName }.map { x ->
+            val kind = when (x.reason) {
+                ApplicationExitInfo.REASON_CRASH -> "java"
+                ApplicationExitInfo.REASON_CRASH_NATIVE -> "native"
+                ApplicationExitInfo.REASON_ANR -> "anr"
+                else -> null
+            }
+            val frames = org.json.JSONArray()
+            val stack = if (kind != "java") null else stacks.singleOrNull { (_, o) ->
+                o.optString("process", ctx.packageName) == x.processName && CrashEvidence.near(o, x.pid, x.timestamp) &&
+                    history.count { it.reason == x.reason && it.processName == x.processName &&
+                        CrashEvidence.near(o, it.pid, it.timestamp) } == 1
+            }
+            stack?.let { used += it.first }
+            val detail = if (!once && seen.fresh(x.pid, x.timestamp, kind) && x.timestamp <= now)
+                summary(ctx, x, stack?.second?.optString("stack"), frames) else ""
+            val alreadyCaptured = kind == "java" && stack == null && receipts.any { CrashEvidence.near(it.second, x.pid, x.timestamp) }
+            Exit(x.pid, x.processName, x.timestamp, endedOf(x.reason), category(x.reason),
+                if (alreadyCaptured) null else kind, x.status, detail, frames, stack?.first, stack?.second?.optString("logName"))
+        }
     }
 
     @androidx.annotation.RequiresApi(30)
