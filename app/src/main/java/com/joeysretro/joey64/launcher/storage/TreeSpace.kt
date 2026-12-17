@@ -67,13 +67,15 @@ class TreeSpace(
         generations[docId] = (generations[docId] ?: 0L) + 1
     }
 
-    private fun query(docId: String): List<Child>? {
+    private fun query(docId: String, recovering: Boolean = false): List<Child>? {
         val uri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
         val out = ArrayList<Child>()
         try {
             val cursor = resolver.query(uri, PROJECTION, null, null, null) ?: run { JLog.w(TAG, "listing $docId: no answer"); return null }
             cursor.use { c ->
+                if (recovering && c.incomplete()) return null
                 while (c.moveToNext()) {
+                    if (recovering && (c.isNull(0) || c.isNull(1) || c.isNull(2))) return null
                     val isDir = c.getString(2) == Document.MIME_TYPE_DIR
                     out += Child(
                         docId = c.getString(0),
@@ -85,6 +87,7 @@ class TreeSpace(
                         ),
                     )
                 }
+                if (recovering && (c.incomplete() || out.size != c.count)) return null
             }
         } catch (e: Exception) {
             // A folder deleted under us, or the permission was revoked in system settings.
@@ -232,6 +235,32 @@ class TreeSpace(
         return resolver.openOutputStream(documentUri(id), "wt") ?: throw java.io.IOException("can't open ${path.joinToString("/")}")
     }
 
+    private fun android.database.Cursor.incomplete() =
+        extras.getBoolean(DocumentsContract.EXTRA_LOADING) ||
+            extras.getCharSequence(DocumentsContract.EXTRA_ERROR) != null
+
+    // Listing slots must not issue a rename based only on a cached or partial directory.
+    // Android external storage supports a second, independent lookup by path. Leave other
+    // providers' backups in place for the existing read fallback.
+    internal fun recoverOld(dir: List<String>, name: String): Boolean {
+        if (treeUri.authority != "com.android.externalstorage.documents") return false
+        val parent = dirId(dir, create = false) ?: return false
+        val rows = query(parent, recovering = true) ?: return false
+        val source = rows.singleOrNull { it.entry.name == "$name.old" } ?: return false
+        if (source.entry.isDir || rows.any { it.entry.name == name }) return false
+        val target = recoveryTarget(parent, name, source.docId) { id ->
+            resolver.query(documentUri(id), PROJECTION, null, null, null)?.use { c ->
+                !c.incomplete() && c.count == 0 && !c.moveToFirst() && !c.incomplete()
+            }
+        } ?: return false
+        return try {
+            val result = DocumentsContract.renameDocument(resolver, documentUri(source.docId), name)
+            result != null && DocumentsContract.getDocumentId(result) == target
+        } finally {
+            changed(parent)
+        }
+    }
+
     override fun rename(path: List<String>, newName: String): Boolean {
         val child = childIdFresh(path) ?: return false
         val parent = dirId(path.dropLast(1), create = false)
@@ -308,9 +337,15 @@ class TreeSpace(
     fun listOrNull(dir: List<String>): List<SpaceEntry>? =
         dirId(dir, create = false)?.let { id -> childrenOrNull(id)?.map { it.entry } }
 
-    private companion object {
-        const val TAG = "joey64storage"
-        val PROJECTION = arrayOf(
+    internal companion object {
+        internal fun recoveryTarget(parent: String, name: String, source: String,
+                                    absent: (String) -> Boolean?): String? {
+            if (':' !in parent || name.isEmpty() || '/' in name || name == "." || name == "..") return null
+            val target = if (parent.endsWith(":")) parent + name else "$parent/$name"
+            return target.takeIf { source == "$it.old" && absent(it) == true }
+        }
+        private const val TAG = "joey64storage"
+        private val PROJECTION = arrayOf(
             Document.COLUMN_DOCUMENT_ID,
             Document.COLUMN_DISPLAY_NAME,
             Document.COLUMN_MIME_TYPE,

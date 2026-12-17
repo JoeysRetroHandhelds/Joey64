@@ -8,6 +8,7 @@ import com.joeysretro.joey64.NativeBridge
 import com.joeysretro.joey64.launcher.storage.DataFolder
 import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.FileSpace
+import com.joeysretro.joey64.launcher.storage.TreeSpace
 import java.io.File
 import java.io.IOException
 import java.util.Properties
@@ -223,7 +224,7 @@ class GameStates(
                 from <= STAGED -> st[STAGED - from].second.savedAt
                 else -> {
                     val name = StateSlots.fileName(saveName, from)
-                    space.list(listOf(DataKind.States.dir)).firstOrNull { it.name == name }?.modified
+                    listed()[name]?.modified
                 }
             }
         }
@@ -235,7 +236,7 @@ class GameStates(
     fun slotFiles(): List<SlotFile> {
         settled()
         return synchronized(viewLock(saveName)) {
-            val entries = space.list(listOf(DataKind.States.dir)).associateBy { it.name }
+            val entries = listed()
             val st = staged()
             fun from(slot: Int) = shownFrom(slot, st)
             fun there(slot: Int) = from(slot).let { f -> f <= STAGED || (f != NONE && StateSlots.fileName(saveName, f) in entries) }
@@ -422,8 +423,18 @@ class GameStates(
     fun usedSlots(): List<Int> {
         settled()
         return synchronized(viewLock(saveName)) {
-            space.list(listOf(DataKind.States.dir)).mapNotNull { StateSlots.slotOf(saveName, it.name) }.sorted()
+            listed().keys.mapNotNull { StateSlots.slotOf(saveName, it) }.sorted()
         }
+    }
+
+    /**
+     * The states folder by name, with any slot whose write was cut off put back first ([healCutWrites]). Call under
+     * [viewLock].
+     */
+    private fun listed(): Map<String, com.joeysretro.joey64.launcher.storage.SpaceEntry> {
+        val entries = space.list(listOf(DataKind.States.dir)).associateBy { it.name }
+        if (healCutWrites(space, saveName, entries.keys).isEmpty()) return entries
+        return space.list(listOf(DataKind.States.dir)).associateBy { it.name }
     }
 
     /**
@@ -794,6 +805,37 @@ class GameStates(
         private const val GAMES_DIR = "games"
         /** A new quit save's files wait under their names plus this until the kept ones have moved down ([saveQuit]). */
         private const val ASIDE = ".new"
+
+        /**
+         * A slot write cut off after the old file went aside ([writeWhole]: `<state>.old`) and before the new one went in
+         * leaves no `<state>`: a load read the `.old` ([readWhole]), but the slot lists, Saves page, Increment and Save
+         * states to keep looked for the plain name and took the slot as empty, so the next save there threw the `.old`
+         * away. Puts each such `.old` of [saveName]'s slots, auto save states and their pictures back under its own name
+         * when that name is free; [names] is the states folder's listing. The names put back.
+         */
+        internal fun healCutWrites(space: FileSpace, saveName: String, names: Collection<String>): List<String> {
+            val autos = (1..StateSlots.AUTO_MAX).map { StateSlots.fileName(saveName, StateSlots.auto(it)) }.toSet()
+            val back = ArrayList<String>()
+            for (n in names) {
+                if (!n.endsWith(".old")) continue
+                val base = n.removeSuffix(".old")
+                if (base in names) continue
+                val state = base.removeSuffix(".png")
+                if (StateSlots.slotOf(saveName, state) == null && state !in autos) continue
+                val dir = listOf(DataKind.States.dir)
+                try {
+                    if (space.exists(dir + base)) continue
+                    val restored = if (space is TreeSpace) space.recoverOld(dir, base)
+                                   else space.rename(dir + n, base)
+                    if (restored) back += base
+                } catch (_: Exception) {
+                    // Access can disappear while the slot list is open. Never delete the fallback.
+                    JLog.w(TAG, "interrupted slot recovery unavailable")
+                }
+            }
+            if (back.isNotEmpty()) JLog.i(TAG, "put back after a cut-off write: ${back.joinToString()}")
+            return back
+        }
 
         /** The name a ROM's save and states go by: its file name without extension, as RetroArch names them. */
         fun saveNameOf(fileName: String) = fileName.substringBeforeLast('.').replace('/', '_')
