@@ -3150,7 +3150,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         tracker.writeOpen()
     }
 
+    /**
+     * Ends the play's session as "next" with the restart's [kind] and [why] before the process is restarted (onDestroy
+     * skips endSession while trialRestarting). The session tick goes too, so no sample is queued after the end.
+     */
     private fun plannedRestart(kind: String, why: String) {
+        fpsHandler.removeCallbacks(sessionTick)
         sessionEnd = "next"
         session?.planned(kind, why)
         endSession()
