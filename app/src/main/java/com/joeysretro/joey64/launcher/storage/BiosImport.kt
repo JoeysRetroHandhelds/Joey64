@@ -74,6 +74,7 @@ object BiosImport {
     fun installed(space: FileSpace): Map<String, Ipl?> = buildMap {
         for (name in KNOWN.map { it.file }.distinct()) {
             val bytes = try { space.openRead(listOf(BiosSync.DIR, name))?.use { it.readBytes() } } catch (e: Exception) { null } ?: continue
+            if (!usable(bytes)) continue // an empty or cut copy is as good as none: the row says Not set
             put(name, BY_MD5[md5(bytes)])
         }
     }
@@ -89,22 +90,50 @@ object BiosImport {
     /** True when bios/ has what every retail (Japanese) disk starts from: IPL_JPN.n64, or IPL.n64, which the core falls back on. */
     fun readyForRetail(context: Context): Boolean {
         val space = DataFolders.current(context).space
-        return listOf("IPL_JPN.n64", "IPL.n64").any { try { space.exists(listOf(BiosSync.DIR, it)) } catch (e: Exception) { false } }
+        return listOf("IPL_JPN.n64", "IPL.n64").any { usable(space, it) }
     }
 
     /** A development disk starts from IPL_DEV.n64, else IPL.n64 (the core never tries IPL_JPN.n64 for one: a41be3e). */
     fun readyForDevelopment(context: Context): Boolean {
         val space = DataFolders.current(context).space
-        return listOf("IPL_DEV.n64", "IPL.n64").any { try { space.exists(listOf(BiosSync.DIR, it)) } catch (e: Exception) { false } }
+        return listOf("IPL_DEV.n64", "IPL.n64").any { usable(space, it) }
     }
 
     fun ready(context: Context): Boolean {
         val space = DataFolders.current(context).space
-        return BiosSync.IPL_NAMES.any { try { space.exists(listOf(BiosSync.DIR, it)) } catch (e: Exception) { false } }
+        return BiosSync.IPL_NAMES.any { usable(space, it) }
     }
 
     /** Every 64DD IPL is 4 MiB, in each byte order. */
     const val IPL_SIZE = 4L * 1024 * 1024
+
+    /**
+     * True when bios/[name] in [space] is an IPL the core can start: exactly [IPL_SIZE] bytes, starting like an IPL in
+     * any byte order. An empty or cut copy counts as missing (the core turns it down, "Invalid DD IPL ROM: Disabling
+     * 64DD", and the disk never boots), so the disk's Play asks for the BIOS instead (RA review 2026-12-16, item 4).
+     */
+    fun usable(space: FileSpace, name: String): Boolean =
+        try { space.openRead(listOf(BiosSync.DIR, name))?.use { usable(it) } ?: false } catch (e: Exception) { false }
+
+    /** [usable] for a file's bytes. */
+    fun usable(bytes: ByteArray): Boolean = bytes.size.toLong() == IPL_SIZE && isIplStart(bytes)
+
+    /** [usable] for a stream: its first 4 bytes, then its length, read no further than [IPL_SIZE] + 1. */
+    fun usable(input: InputStream): Boolean {
+        val head = ByteArray(4)
+        var n = 0
+        while (n < 4) { val k = input.read(head, n, 4 - n); if (k < 0) break; n += k }
+        if (n < 4 || !isIplStart(head)) return false
+        var total = 4L
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val k = input.read(buf)
+            if (k < 0) break
+            total += k
+            if (total > IPL_SIZE) return false
+        }
+        return total == IPL_SIZE
+    }
 
     /** True when [head] (at least its first 4 bytes) starts like an IPL in any byte order. */
     fun isIplStart(head: ByteArray): Boolean = head.size >= 4 && (starts(head, Z64) || starts(head, V64) || starts(head, N64))
