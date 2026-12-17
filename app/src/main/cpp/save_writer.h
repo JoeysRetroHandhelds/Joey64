@@ -8,6 +8,10 @@
 // - The file is always a whole copy: temp file, fsync, rename (writeDurable).
 // - A crash flush (signal handler) and the writer never both rename: crashEnter() stops the writer's renames and
 //   waits for one already under way, so the crash's copy (the newest) is the last one renamed.
+// - A write's rename and what the caller publishes about it (the host's fingerprint of what is on disk) happen in one
+//   window (writeDurable's `published`). crashEnter() says whether that window is closed: only then may the crash
+//   read what was published. Still open means the crash landed inside it (on the writing thread itself, or another
+//   thread held it past the wait), and the crash flush writes without comparing.
 // Plain C++ and POSIX, no Android: devtools/save_writer_test.cpp runs the rules on a device or any Linux.
 #pragma once
 #include <atomic>
@@ -21,37 +25,53 @@
 #include <vector>
 #include <fcntl.h>
 #include <stdio.h>
+#include <sys/types.h>
 #include <unistd.h>
 
 namespace savewriter {
 
 inline std::atomic<bool> g_crashing{false};
-inline std::atomic<bool> g_renaming{false};
+inline std::atomic<pid_t> g_publisher{0};   // the thread inside a rename + publish window, 0 for none
 
-// Writer side: rename unless a crash flush has begun. Returns false when it didn't rename.
-inline bool gatedRename(const char* from, const char* to) {
-    g_renaming.store(true);
-    if (g_crashing.load()) { g_renaming.store(false); return false; }
-    const bool ok = rename(from, to) == 0;
-    g_renaming.store(false);
-    return ok;
+// Writer side: opens the window unless a crash flush has begun; false when it didn't (then nothing is renamed). The
+// window's store and the crash's store are both seq_cst, so one of the two always sees the other.
+inline bool publishBegin() {
+    g_publisher.store(gettid());
+    if (g_crashing.load()) { g_publisher.store(0); return false; }
+    return true;
 }
+inline void publishEnd() { g_publisher.store(0); }
 
-// Crash side, async-signal-safe: after this no writer rename starts, and one under way has finished (up to ~1 s).
-inline void crashEnter() {
+// Crash side, async-signal-safe: after this no writer window opens, and one open on another thread has closed (up to
+// ~1 s). True when no window is open, so what the writer published is whole and final; false when the crash is inside
+// one (its own thread's, or one still open after the wait).
+inline bool crashEnter() {
     g_crashing.store(true);
-    for (int i = 0; i < 1000 && g_renaming.load(); ++i) { timespec ts{0, 1000000}; nanosleep(&ts, nullptr); }
+    const pid_t me = gettid();
+    for (int i = 0; i < 1000; ++i) {
+        const pid_t p = g_publisher.load();
+        if (p == 0) return true;
+        if (p == me) return false;
+        timespec ts{0, 1000000}; nanosleep(&ts, nullptr);
+    }
+    return g_publisher.load() == 0;
 }
 
 // Writes data to path through tmp (open, write, fsync, rename): path ends up holding the old file or all of the new one.
-inline bool writeDurable(const std::string& path, const std::string& tmp, const uint8_t* data, size_t size) {
+// published (optional) runs after a good rename, inside the same window as the rename.
+inline bool writeDurable(const std::string& path, const std::string& tmp, const uint8_t* data, size_t size,
+                         const std::function<void()>& published = {}) {
     int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
     if (fd < 0) return false;
     const uint8_t* p = data; size_t left = size; bool ok = true;
     while (left > 0) { ssize_t w = write(fd, p, left); if (w <= 0) { ok = false; break; } p += w; left -= (size_t)w; }
     ok = fsync(fd) == 0 && ok;
     ok = close(fd) == 0 && ok;
-    if (!ok || !gatedRename(tmp.c_str(), path.c_str())) { unlink(tmp.c_str()); return false; }
+    if (!ok || !publishBegin()) { unlink(tmp.c_str()); return false; }
+    ok = rename(tmp.c_str(), path.c_str()) == 0;
+    if (ok && published) published();
+    publishEnd();
+    if (!ok) { unlink(tmp.c_str()); return false; }
     return true;
 }
 

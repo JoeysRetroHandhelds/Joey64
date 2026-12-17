@@ -1460,7 +1460,21 @@ std::string clocksText() {
 // checked every ~2 s, on pause (Android may kill us after onPause) and on exit. ROMs without a
 // name (the dev path) and saves from before names use the ROM's content hash instead.
 std::string g_savePath, g_saveFallbackPath;
-std::vector<uint8_t> g_lastSave;
+// What the .srm on disk holds, as a fingerprint (FNV-1a 64 over the bytes, then the size): loadSave sets it, and the
+// writer publishes it inside its rename window (save_writer.h writeDurable). The crash flush compares the live save RAM
+// against it and reads nothing else the writer keeps (it compared a copy the writer updated by memcpy after the rename:
+// a crash between the two, or during the copy, read a stale or torn copy and could skip the newest save). A false
+// match is 1 in 2^64. Async-signal-safe.
+static std::atomic<uint64_t> g_diskPrint{0};
+static uint64_t savePrint(const uint8_t* p, size_t n) {
+    uint64_t h = 1469598103934665603ull;
+    for (size_t i = 0; i < n; ++i) h = (h ^ p[i]) * 1099511628211ull;
+    return (h ^ (uint64_t)n) * 1099511628211ull;
+}
+#ifndef SAVE_TEST_HOOK
+#define SAVE_TEST_HOOK(n) ((void)0) // devtools/save_host_test.py holds the writer here: 0 before a write, 1 after its
+                                    // rename before it publishes, 2 after
+#endif
 // The size of the save RAM the last write couldn't put on disk, 0 once one is written (MainActivity polls it: Not enough
 // space to save, approved problem screens 2026-11-08). A failed write is tried again at the next check, as before.
 std::atomic<int64_t> g_saveFailedBytes{0};
@@ -1471,18 +1485,19 @@ std::atomic<int64_t> g_saveFailedBytes{0};
 static std::atomic<bool> g_npRoomSave{false};
 
 // The 2 s check hands changed save RAM to a writer thread (save_writer.h); pause, exit and the GPU-lost stop write
-// before returning. g_lastSave is what is on disk (the crash flush compares against it): the write updates it after
-// the rename, in place (the size doesn't change during a game). g_queuedSave (emulation thread) is the last copy handed
-// over or written, what the check compares against. N64_SAVE_ASYNC=0: every write on the emulation thread, as before.
+// before returning. g_diskPrint says what is on disk (the crash flush compares against it). g_queuedSave (emulation
+// thread) is the last copy handed over or written, what the check compares against. N64_SAVE_ASYNC=0: every write on
+// the emulation thread, as before.
 static std::vector<uint8_t> g_queuedSave;
 static std::atomic<pid_t> g_saveEmuTid{0};   // the thread flushSave runs on (for the log line only)
 static bool writeSaveFile(const std::string& path, const uint8_t* mem, size_t size) {
-    if (!savewriter::writeDurable(path, path + ".tmp", mem, size)) {
+    SAVE_TEST_HOOK(0);
+    const uint64_t print = savePrint(mem, size);
+    if (!savewriter::writeDurable(path, path + ".tmp", mem, size, [&] { SAVE_TEST_HOOK(1); g_diskPrint.store(print); })) {
         LOGE("save: write failed (%s)", path.c_str()); g_saveFailedBytes = (int64_t)size; return false;
     }
     g_saveFailedBytes = 0;
-    if (g_lastSave.size() == size) memcpy(g_lastSave.data(), mem, size);
-    else g_lastSave.assign(mem, mem + size);
+    SAVE_TEST_HOOK(2);
     return true;
 }
 static savewriter::Writer& saveWriter() {
@@ -1512,7 +1527,7 @@ void loadSave() {
     } else {
         LOGI("save: none yet (%s, %zu bytes)", g_savePath.c_str(), size);
     }
-    g_lastSave.assign(mem, mem + size);
+    g_diskPrint.store(savePrint(mem, size));
     g_queuedSave.assign(mem, mem + size);
     saveWriter().takeFailed();
 }
@@ -1524,11 +1539,11 @@ void flushSave(bool async = false) {
     size_t size = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (!mem || !size || g_savePath.empty()) return;
     g_saveEmuTid = gettid();
-    if (saveWriter().takeFailed()) g_queuedSave.clear(); // the writer's last write failed: hand it over again
-    if (g_queuedSave.size() == size && !memcmp(g_queuedSave.data(), mem, size)) {
-        if (!async) saveWriter().drain(); // what was handed over is on disk before a pause or exit returns
-        return;
-    }
+    // Pause, exit, GPU lost: a write under way ends (written or failed) before deciding what is on disk. Taking the
+    // failure first let a write that failed during the drain leave the old file while this returned as if current.
+    if (!async) saveWriter().drain();
+    if (saveWriter().takeFailed()) g_queuedSave.clear(); // the writer's last write failed: hand it over (or write) again
+    if (g_queuedSave.size() == size && !memcmp(g_queuedSave.data(), mem, size)) return;
     if (g_npRoomSave) {
         static bool said = false;
         if (!said) { said = true; LOGI("save: the room's save (player 1's) is in use: this device's own save is left as it was"); }
@@ -1581,9 +1596,12 @@ static void crashWriteSave(int sig) {
     crashLine("crash flush: signal ", sig, sig ? "" : " (an uncaught Java exception)");
     uint8_t* mem = g_crashMem; size_t size = g_crashSize;
     if (!mem || !size || !g_crashSrm[0]) return;
-    savewriter::crashEnter(); // the writer thread renames nothing after this, so this copy is the last one renamed
+    // The writer renames nothing after this, so this copy is the last one renamed. Settled: no write was between its
+    // rename and publishing it, so g_diskPrint is what is on disk; else write without comparing.
+    const bool settled = savewriter::crashEnter();
     if (g_npRoomSave.load()) { crashLine("crash flush: the room's save is in use, this device's own is left as it was", -1, ""); return; }
-    if (g_lastSave.size() == size && !memcmp(g_lastSave.data(), mem, size)) { crashLine("crash flush: save RAM unchanged since the last write", -1, ""); return; }
+    if (!settled) crashLine("crash flush: a save write was under way, writing without comparing", -1, "");
+    else if (g_diskPrint.load() == savePrint(mem, size)) { crashLine("crash flush: save RAM unchanged since the last write", -1, ""); return; }
     int fd = open(g_crashTmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
     if (fd < 0) { crashLine("crash flush: cannot open the save", -1, ""); return; }
     const uint8_t* p = mem; size_t left = size; bool ok = true;
@@ -3006,7 +3024,7 @@ void runLoop() {
         if (++framesSinceSaveCheck >= 120) { framesSinceSaveCheck = 0; flushSave(true); }
         if (crashTestAt > 0 && (long)g_framesRun == crashTestAt) {
             LOGE("N64_CRASH_TEST: crashing at frame %ld", crashTestAt);
-            if (!g_lastSave.empty()) g_lastSave.back() ^= 0xff;
+            g_diskPrint.fetch_xor(1); // the flush then writes, as it does after a change
             volatile int* bad = nullptr;
             *bad = 1;
         }

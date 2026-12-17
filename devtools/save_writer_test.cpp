@@ -1,4 +1,5 @@
-// Checks app/src/main/cpp/save_writer.h: order, newest copy wins, exit flush, failure, whole files, crash gate.
+// Checks app/src/main/cpp/save_writer.h: order, newest copy wins, exit flush, failure, whole files, crash gate, publish
+// window. The host's decisions around it (flushSave, the crash flush) are devtools/save_host_test.py's.
 // Build for arm64 and run on a device:
 //   <ndk>/toolchains/llvm/prebuilt/windows-x86_64/bin/aarch64-linux-android29-clang++ -std=c++17 -static-libstdc++ -O1
 //     -I app/src/main/cpp devtools/save_writer_test.cpp -o save_writer_test
@@ -128,6 +129,23 @@ int main(int argc, char** argv) {
         w.submit(path, older.data(), older.size()); w.drain();
         check(w.takeFailed(), "a writer rename after crashEnter is refused");
         check(readFile(path) == crash, "the crash flush's copy is the file");
+        g_crashing = false;
+    }
+    { // publish window: crashEnter says whether a rename + publish is under way
+        check(crashEnter(), "crashEnter with no window open: settled");
+        g_crashing = false;
+        check(publishBegin(), "a window opens before a crash");
+        auto t0 = std::chrono::steady_clock::now();
+        check(!crashEnter(), "a crash inside its own thread's window: not settled");
+        check(std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(100), "and it doesn't wait for itself");
+        publishEnd();
+        check(!publishBegin(), "no window opens after a crash");
+        g_crashing = false;
+        std::atomic<bool> in{false}, out{false};
+        std::thread wr([&] { publishBegin(); in = true; sleepMs(50); publishEnd(); out = true; });
+        while (!in) sleepMs(1);
+        check(crashEnter() && out, "a crash waits for another thread's window to close");
+        wr.join();
         g_crashing = false;
     }
     unlink(path.c_str());

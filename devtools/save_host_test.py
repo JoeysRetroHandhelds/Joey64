@@ -2,6 +2,7 @@
 schedules that race the writer thread, with synthetic 4-byte saves in a temporary folder. Linux or WSL with g++:
 
     python3 devtools/save_host_test.py            (from the repository)
+    python3 devtools/save_host_test.py --emit t.cpp   (the C++ alone, to build with the NDK and run each case on a device)
 
 Ported from Codex's devtools/rg353-review-saves.py (2026-12-17 review, "App and save writer first"). The host code is
 taken whole from "// ---- save RAM" to the end of crashArm(), so nothing here copies it. The writer thread is held at
@@ -196,6 +197,11 @@ int main(int argc, char** argv) {
 CASES = ['exit-once', 'pause-once', 'gpulost-once', 'exit-always', 'pause-always', 'gpulost-always',
          'crash-before', 'crash-before-same', 'crash-renamed', 'crash-renamed-self', 'crash-published',
          'crash-published-same', 'java-renamed', 'netplay', 'unarmed']
+
+if len(sys.argv) > 2 and sys.argv[1] == '--emit':  # the C++ alone, for a device build (cases as CASES, one a process)
+    Path(sys.argv[2]).write_text(head + block + main)
+    print(' '.join(CASES))
+    sys.exit(0)
 
 with tempfile.TemporaryDirectory() as d:
     (Path(d) / 't.cpp').write_text(head + block + main)
