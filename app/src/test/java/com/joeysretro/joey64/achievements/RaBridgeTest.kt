@@ -31,6 +31,13 @@ class RaBridgeTest {
         assertFalse(RaBridge.isLocalHost(""))
     }
 
+    @Test fun aBadEventIsLoggedByItsKindOnly() {
+        assertEquals("login", RaBridge.eventKind("""{"event":"login","result":0,"user":{"token":"SECRET""""))
+        assertEquals("unlocked", RaBridge.eventKind("""{"event":"unlocked","achievement":{"rarity":nan}}"""))
+        assertEquals("unknown", RaBridge.eventKind("""{"user":{"token":"SECRET"}}"""))
+        assertEquals("unknown", RaBridge.eventKind("""{"event":"SECRET token here"}"""))
+    }
+
     @Test fun richPresenceOffDropsOnlyThePingsMessage() {
         assertEquals("r=ping&u=joey&t=abc&g=1234&h=0",
             RaBridge.withoutRichPresence("r=ping&u=joey&t=abc&g=1234&m=Mario+is+in+Bob-omb+Battlefield&h=0"))
