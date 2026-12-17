@@ -181,7 +181,7 @@ enum class PopSwitch {
                 K.Volume, K.Mute, K.Resolution, K.Shader, K.Turbo, K.TurboOff, K.Stats, K.DPadSwap -> Hotkeys
                 K.SlowMotion, K.FastForward, K.Rewind -> Speed
                 K.PadConnected -> Pads
-                K.TexPack, K.Sides, K.PlayNote, K.NoSticks -> StartUp
+                K.TexPack, K.Sides, K.PlayNote, K.NoSticks, K.ModHeld -> StartUp
                 K.GpuOk, K.GpuFaster, K.GpuBack -> Gpu
                 K.Achievement, K.Game, K.Progress, K.ChallengeFailed, K.Leaderboard, K.LeaderboardResult -> RetroAchievements
                 K.Problem, K.Paused, K.Held, K.NetWait, K.NetBlocked, K.Hardcore, K.HardcoreOff, K.Account, K.AchievementsOff,

@@ -49,6 +49,7 @@
 #include "vk_context.h"
 #include "audio_out.h"
 #include "achievements.h"
+#include "cheat_guard.h"
 #include "netplay_server.h"
 #include "upnp.h"
 #include <sys/system_properties.h>
@@ -433,6 +434,22 @@ std::vector<std::string> g_cheats;
 std::vector<std::string> g_hcCheats;
 std::mutex g_cheatsMutex;
 std::atomic<bool> g_cheatsChanged{false};
+// Dev (enhancement framework step 3, 2026-12-16): guard text per cheat, by index in g_cheats (cheat_guard.h). A guarded
+// cheat starts off and is turned on only while RDRAM holds its guard words. Under g_cheatsMutex; the parsed form and
+// each cheat's on/off are the emulation thread's.
+std::vector<std::string> g_cheatGuardText;
+std::vector<std::vector<cheatguard::Word>> g_guardWords;
+std::vector<int> g_guardOn; // -1 no guard, 0 held off, 1 on
+std::vector<std::string> g_guardLine;
+std::vector<char> g_guardEver; // went on at least once since its line was set
+// What cheatGuardStates() reads from other threads: -1 no guard, 0 never on, 1 on, 2 was on and is off. First 64 cheats.
+constexpr size_t kGuardStates = 64;
+std::atomic<int8_t> g_guardState[kGuardStates]; // stored + 1, so the zero they start at reads "no guard"
+void publishGuard(size_t i) {
+    if (i >= kGuardStates) return;
+    int8_t st = g_guardOn[i] < 0 ? -1 : g_guardOn[i] > 0 ? 1 : g_guardEver[i] ? 2 : 0;
+    g_guardState[i].store((int8_t)(st + 1));
+}
 // Core options changed while the game runs (Game settings from the pause menu): the UI thread queues
 // them here and the emulation thread moves them into g_optionOverrides between frames, since it reads
 // and writes that map itself (fast-forward) without a lock.
@@ -600,6 +617,23 @@ std::string gameSharkHeld(const std::string& line) {
 void applyCheats() {
     std::lock_guard<std::mutex> lk(g_cheatsMutex);
     core.cheat_reset();
+    // A guard that already went on stays "ever on" while its line is the same (a cheat change or the GameShark button).
+    std::vector<std::string> oldLines;
+    oldLines.swap(g_guardLine);
+    std::vector<char> oldEver;
+    oldEver.swap(g_guardEver);
+    g_guardOn.clear();
+    for (auto& st : g_guardState) st.store(0);
+    auto guardFrom = [&](size_t i, const std::string& text, const std::string& plain, const std::string& line) {
+        g_guardWords[i] = cheatguard::parse(text, plain);
+        if (g_guardWords[i].empty()) LOGI("cheat %zu: guard \"%s\" not understood, cheat held off", i, text.c_str());
+        g_guardOn[i] = 0;
+        g_guardLine[i] = line;
+        g_guardEver[i] = (i < oldLines.size() && oldLines[i] == line && i < oldEver.size()) ? oldEver[i] : 0;
+        core.cheat_set((unsigned)i, false, line.c_str());
+        publishGuard(i);
+        LOGI("cheat %zu: %s (guarded by %zu words, off until they match)", i, line.c_str(), g_guardWords[i].size());
+    };
     // A netplay room (settings audit 2026-12-10, N1/P1): no cheats, codes or GameShark button for any player, so every
     // player runs the same game. N64_ROOM_CHEATS=1 gives the old way (each player's own).
     if (g_netplay && !(getenv("N64_ROOM_CHEATS") && atoi(getenv("N64_ROOM_CHEATS")) == 1)) {
@@ -608,13 +642,28 @@ void applyCheats() {
     }
     // RetroAchievements Hardcore: no cheats (and no GameShark button), whatever the list holds; only the widescreen code.
     if (Cheevos::hardcore()) {
-        for (size_t i = 0; i < g_hcCheats.size(); ++i) { core.cheat_set((unsigned)i, true, g_hcCheats[i].c_str()); LOGI("Hardcore keeps widescreen code: %s", g_hcCheats[i].c_str()); }
+        g_guardWords.assign(g_hcCheats.size(), {});
+        g_guardOn.assign(g_hcCheats.size(), -1);
+        g_guardLine.assign(g_hcCheats.size(), {});
+        g_guardEver.assign(g_hcCheats.size(), 0);
+        for (size_t i = 0; i < g_hcCheats.size(); ++i) {
+            // A widescreen code made for this copy keeps its guard: found by its line in the start's list.
+            size_t j = 0;
+            while (j < g_cheats.size() && g_cheats[j] != g_hcCheats[i]) ++j;
+            if (j < g_cheats.size() && j < g_cheatGuardText.size() && !g_cheatGuardText[j].empty()) { guardFrom(i, g_cheatGuardText[j], g_hcCheats[i], g_hcCheats[i]); continue; }
+            core.cheat_set((unsigned)i, true, g_hcCheats[i].c_str()); LOGI("Hardcore keeps widescreen code: %s", g_hcCheats[i].c_str());
+        }
         LOGI("cheats: %zu not used in Hardcore", g_cheats.size() > g_hcCheats.size() ? g_cheats.size() - g_hcCheats.size() : 0);
         return;
     }
     const bool held = g_gsButton.load();
+    g_guardWords.assign(g_cheats.size(), {});
+    g_guardOn.assign(g_cheats.size(), -1);
+    g_guardLine.assign(g_cheats.size(), {});
+    g_guardEver.assign(g_cheats.size(), 0);
     for (size_t i = 0; i < g_cheats.size(); ++i) {
         const std::string line = held ? gameSharkHeld(g_cheats[i]) : g_cheats[i];
+        if (i < g_cheatGuardText.size() && !g_cheatGuardText[i].empty()) { guardFrom(i, g_cheatGuardText[i], g_cheats[i], line); continue; }
         core.cheat_set((unsigned)i, true, line.c_str());
         LOGI("cheat %zu: %s", i, line.c_str());
     }
@@ -706,6 +755,26 @@ void noteFrameTime(double ms) {
 // For the counter ("60 FPS | 20 DL/s | 100%"): emulated frames (retro_run calls, the game's speed) and new
 // frames presented (what the game drew: OoT 20 a second once repeats are skipped).
 std::atomic<uint32_t> g_framesRun{0}, g_framesDrawn{0};
+
+// Turns each guarded cheat on while RDRAM holds its guard words and off when they stop matching. Between frames, on
+// the emulation thread; nothing to do without guards.
+void checkCheatGuards() {
+    if (g_guardOn.empty()) return;
+    auto* ram = static_cast<const uint8_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM));
+    size_t size = core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
+    for (size_t i = 0; i < g_guardOn.size(); ++i) {
+        if (g_guardOn[i] < 0) continue;
+        const cheatguard::Word* bad = nullptr; uint32_t seen = 0;
+        int ok = cheatguard::check(g_guardWords[i], ram, size, &bad, &seen) ? 1 : 0;
+        if (ok == g_guardOn[i]) continue;
+        g_guardOn[i] = ok;
+        if (ok) g_guardEver[i] = 1;
+        publishGuard(i);
+        core.cheat_set((unsigned)i, ok != 0, g_guardLine[i].c_str());
+        if (ok) LOGI("cheat guard %zu: on at frame %u (all %zu words match)", i, g_framesRun.load(), g_guardWords[i].size());
+        else if (bad) LOGI("cheat guard %zu: off at frame %u (%06X holds %0*X, wants %0*X)", i, g_framesRun.load(), bad->addr, bad->size * 2, seen, bad->size * 2, bad->want);
+    }
+}
 // A new frame drawn; the first one notes the time since loadGame started (reports: how long a boot takes).
 void noteDrawn() {
     if (g_framesDrawn.fetch_add(1) == 0)
@@ -2163,6 +2232,7 @@ void runLoop() {
         serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false);
         if (g_portsChanged.exchange(false)) applyPorts(); // a controller given to a player mid-game
         if (g_cheatsChanged.exchange(false)) applyCheats(); // the Cheats page, from the pause menu
+        checkCheatGuards();
         if (g_liveOptionsChanged.exchange(false)) applyLiveOptions(); // Game settings, from the pause menu
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
         applySurfaceIfChanged();
@@ -3932,6 +4002,30 @@ JNIEXPORT void JNICALL JNI(addCheat)(JNIEnv* env, jobject, jstring code) {
     env->ReleaseStringUTFChars(code, c);
 }
 
+// Dev: guard text per cheat, by index (cheat_guard.h); "" for an unguarded cheat. Taken with the next cheat change.
+JNIEXPORT void JNICALL JNI(setCheatGuards)(JNIEnv* env, jobject, jobjectArray guards) {
+    std::vector<std::string> next;
+    jsize n = env->GetArrayLength(guards);
+    for (jsize i = 0; i < n; ++i) {
+        auto s = (jstring)env->GetObjectArrayElement(guards, i);
+        const char* c = env->GetStringUTFChars(s, nullptr);
+        next.emplace_back(c);
+        env->ReleaseStringUTFChars(s, c);
+        env->DeleteLocalRef(s);
+    }
+    std::lock_guard<std::mutex> lk(g_cheatsMutex);
+    g_cheatGuardText = std::move(next);
+}
+
+// Each guarded cheat's state for the held-off pop-up, by index: -1 no guard, 0 never on, 1 on, 2 was on and is off.
+JNIEXPORT jintArray JNICALL JNI(cheatGuardStates)(JNIEnv* env, jobject) {
+    jint out[kGuardStates];
+    for (size_t i = 0; i < kGuardStates; ++i) out[i] = g_guardState[i].load() - 1;
+    jintArray a = env->NewIntArray((jsize)kGuardStates);
+    env->SetIntArrayRegion(a, 0, (jsize)kGuardStates, out);
+    return a;
+}
+
 // The codes Hardcore keeps (the widescreen code), set before loadGame; they are also in the plain list for Casual.
 JNIEXPORT void JNICALL JNI(setHardcoreCodes)(JNIEnv* env, jobject, jobjectArray codes) {
     std::vector<std::string> next;
@@ -3985,6 +4079,7 @@ JNIEXPORT void JNICALL JNI(setCheats)(JNIEnv* env, jobject, jobjectArray codes) 
     {
         std::lock_guard<std::mutex> lk(g_cheatsMutex);
         g_cheats.swap(next);
+        // The guards for this list came just before it (setCheatGuards); none came: whatever is there by index stays.
     }
     g_cheatsChanged = true;
 }

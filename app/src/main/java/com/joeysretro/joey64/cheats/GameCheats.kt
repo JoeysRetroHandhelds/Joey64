@@ -22,6 +22,12 @@ data class CheatChoices(val on: Map<String, CheatOn> = emptyMap(), val own: List
     /** What the core runs: one line per cheat, its codes joined (retro_cheat_set takes any separator). */
     fun codeLines(): List<String> = on.values.map { it.codes.joinToString(",") } + own.filter { it.on }.map { it.codes.joinToString(",") }
 
+    /** The cheats on, by name, in [codeLines]' order (a mod's clash names one). */
+    fun named(): List<Pair<String, List<String>>> = on.map { (n, c) -> n to c.codes } + own.filter { it.on }.map { it.name to it.codes }
+
+    /** These choices with the cheat [name] off (a list cheat dropped, an own code kept but off). */
+    fun without(name: String): CheatChoices = CheatChoices(on - name, own.map { if (it.name == name) it.copy(on = false) else it })
+
     fun toJson(): String = JSONObject().apply {
         put("format", 1)
         put("on", JSONArray().apply {

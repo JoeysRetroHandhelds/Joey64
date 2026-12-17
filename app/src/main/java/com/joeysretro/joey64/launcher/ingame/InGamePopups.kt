@@ -83,6 +83,8 @@ data class InGamePopup(
         PlayNote,
         /** The first game on a device with no sticks (approved stickless mockup 2026-11-13, screen 7). */
         NoSticks,
+        /** A widescreen / 60 fps code made for this copy that Joey64 kept off: its guard never matched (mods mockup 2026-12-16). */
+        ModHeld,
         /** The Swap D-pad hotkey (2026-11-13). */
         DPadSwap,
         /** Auto's driver trial found one that draws (approved gputry mockup 2026-11-15, screen 3a). */
@@ -194,13 +196,14 @@ fun InGamePopupCard(p: InGamePopup) {
         InGamePopup.Kind.Leaderboard -> R.drawable.ic_flag
         InGamePopup.Kind.LeaderboardResult -> R.drawable.ic_trophy
         InGamePopup.Kind.MicOff -> R.drawable.ic_mic_off
+        InGamePopup.Kind.ModHeld -> R.drawable.ic_device_tv_old
     }
     JoeyToast(icon, p.label, p.name, p.line, iconTint = when (p.kind) {
         InGamePopup.Kind.Problem, InGamePopup.Kind.ChallengeFailed -> JoeyTheme.colors.error
         InGamePopup.Kind.Account, InGamePopup.Kind.Achievement, InGamePopup.Kind.Progress, InGamePopup.Kind.Game,
         InGamePopup.Kind.NoAchievements, InGamePopup.Kind.AchievementsOff, InGamePopup.Kind.GpuFaster,
         InGamePopup.Kind.Turbo, InGamePopup.Kind.TurboOff, InGamePopup.Kind.NetBlocked, InGamePopup.Kind.Hardcore,
-        InGamePopup.Kind.Leaderboard, InGamePopup.Kind.LeaderboardResult, InGamePopup.Kind.MicOff -> JoeyTheme.colors.gold
+        InGamePopup.Kind.Leaderboard, InGamePopup.Kind.LeaderboardResult, InGamePopup.Kind.MicOff, InGamePopup.Kind.ModHeld -> JoeyTheme.colors.gold
         InGamePopup.Kind.NetWait, InGamePopup.Kind.GpuNote, InGamePopup.Kind.TexPackNote -> JoeyTheme.colors.tagMissable
         InGamePopup.Kind.TexPack -> JoeyTheme.colors.accent
         InGamePopup.Kind.GpuOk -> JoeyTheme.colors.good

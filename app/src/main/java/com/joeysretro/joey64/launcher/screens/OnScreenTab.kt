@@ -218,7 +218,8 @@ private fun covers(words: Words, row: String): Pair<List<Pair<String, String>>, 
         w(R.string.onscreen_cover_rewinding, R.string.onscreen_cover_rewinding_eg)) to words.get(R.string.onscreen_speed_always)
     "pc" -> listOf(w(R.string.onscreen_row_controller, R.string.onscreen_cover_controller_eg)) to null
     "su" -> listOf(w(R.string.onscreen_cover_texture, R.string.onscreen_cover_texture_eg), w(R.string.onscreen_cover_sides, R.string.onscreen_cover_sides_eg),
-        w(R.string.onscreen_cover_continue, R.string.onscreen_cover_continue_eg), w(R.string.onscreen_cover_no_sticks, R.string.onscreen_cover_no_sticks_eg)) to
+        w(R.string.onscreen_cover_continue, R.string.onscreen_cover_continue_eg), w(R.string.onscreen_cover_no_sticks, R.string.onscreen_cover_no_sticks_eg),
+        w(R.string.onscreen_cover_mod_held, R.string.onscreen_cover_mod_held_eg)) to
         words.get(R.string.onscreen_startup_always)
     "gd" -> listOf(w(R.string.onscreen_cover_driver_found, R.string.onscreen_cover_driver_found_eg), w(R.string.onscreen_cover_trying, R.string.onscreen_cover_trying_eg),
         w(R.string.onscreen_cover_faster, R.string.onscreen_cover_faster_eg), w(R.string.onscreen_cover_back, R.string.onscreen_cover_back_eg)) to

@@ -287,7 +287,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
         }
         // Dev: --es cheats "D11E3184 2881,811E3184 2001;<next cheat>"
-        devString("cheats")?.split(';')?.filter { it.isNotBlank() }?.forEach { NativeBridge.addCheat(it) }
+        devCheats = devString("cheats")?.split(';')?.filter { it.isNotBlank() }.orEmpty()
+        devCheats.forEach { NativeBridge.addCheat(it) }
+        // Dev (enhancement framework step 3): --es cheatguards "80081FD3=02,80082003=02;<next cheat's guard>", one per
+        // --es cheats entry in the same order ("" = unguarded); a guarded cheat stays off until RDRAM holds those words.
+        devGuards = devString("cheatguards")?.split(';')?.map { it.trim() }.orEmpty()
+        if (devGuards.isNotEmpty()) NativeBridge.setCheatGuards(devGuards.toTypedArray())
         if (!NativeBridge.loadCore(coreFile.absolutePath, sys.absolutePath, saves.absolutePath)) {
             JLog.e(TAG, "Core failed to load: $coreFile"); finish()
         }
@@ -1459,11 +1464,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * On [gameIo]: [rom]'s widescreen and 60 fps versions from its kept cheat lists (the scan downloads them; nothing is
      * fetched here), and the ones Video's rows pick. None while Hardcore is on.
      */
-    private fun gameExtras(rom: String): com.joeysretro.joey64.video.ExtrasOn =
-        com.joeysretro.joey64.video.ExtrasOn.withOwnMode(gameExtrasFromLists(rom), romGameCode(rom), videoAtStart,
+    private fun gameExtras(rom: String, md5: String?, cheats: List<Pair<String, List<String>>>): com.joeysretro.joey64.video.ExtrasOn =
+        com.joeysretro.joey64.video.ExtrasOn.withOwnMode(gameExtrasFromLists(rom, md5, cheats), romGameCode(rom), videoAtStart,
             com.joeysretro.joey64.achievements.RaHardcore.on())
 
-    private fun gameExtrasFromLists(rom: String): com.joeysretro.joey64.video.ExtrasOn {
+    /** The mod manifests (files/mods; none ship yet, so every version is judged as before until some do). */
+    private fun modManifests(): List<com.joeysretro.joey64.cheats.Mods.Mod> {
+        val why = ArrayList<String>()
+        val all = com.joeysretro.joey64.cheats.Mods.readDir(File(filesDir, "mods"), why)
+        why.forEach { JLog.i(TAG, "mods: $it") }
+        return all
+    }
+
+    private fun gameExtrasFromLists(rom: String, md5: String?, cheats: List<Pair<String, List<String>>>): com.joeysretro.joey64.video.ExtrasOn {
         val keys = headerKeys(rom)
         if (keys.isEmpty()) return com.joeysretro.joey64.video.ExtrasOn.NONE
         // A netplay room (settings audit 2026-12-10, N1/P1): no widescreen or 60 fps codes for any player.
@@ -1474,7 +1487,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val lists = kotlinx.coroutines.runBlocking { com.joeysretro.joey64.cheats.CheatLists(this@MainActivity).sourcesForGame(keys, download = false) }
             ?: return com.joeysretro.joey64.video.ExtrasOn.NONE.copy(log = "lists not downloaded")
         val x = com.joeysretro.joey64.video.GameExtras.from(lists, keys.first())
-        return com.joeysretro.joey64.video.ExtrasOn.of(x, v, com.joeysretro.joey64.achievements.RaHardcore.on())
+        return com.joeysretro.joey64.video.ExtrasOn.of(x, v, com.joeysretro.joey64.achievements.RaHardcore.on(), md5, modManifests(), cheats)
     }
 
     /** [rom]'s header (game code, cheat keys, pack name), or null ("" a 64DD disk with no cartridge, or unreadable: logged under [what]). */
@@ -2345,6 +2358,81 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.i(TAG, "64DD cartridge ${inner.ifEmpty { given ?: "" }}")
         return out.absolutePath
     }
+    /** Dev: the --es cheats entries (given to the core first, in onCreate) and their --es cheatguards. */
+    private var devCheats: List<String> = emptyList()
+    private var devGuards: List<String> = emptyList()
+
+    /**
+     * Dev (enhancement framework step 4): with --ez mods true, the manifests (.json files) in files/mods made for this ROM's MD5
+     * go on after the cheats, each as one guarded cheat; overlaps and unverified ones are refused (cheats.Mods). Returns
+     * how many cheats it added.
+     */
+    private fun applyDevMods(linesOn: List<String>): List<com.joeysretro.joey64.cheats.Mods.Mod> {
+        if (!devBuild || intent?.getBooleanExtra("mods", false) != true) return emptyList()
+        val all = modManifests()
+        val plan = com.joeysretro.joey64.cheats.Mods.plan(all, gameMd5, devCheats + linesOn)
+        JLog.i(TAG, "mods: ${all.size} read, ${plan.mods.size} for md5 $gameMd5")
+        plan.log.forEach { JLog.i(TAG, it) }
+        plan.mods.forEach { NativeBridge.addCheat(it.line) }
+        return plan.mods
+    }
+
+    /** The dev cheats' guards, padded to their count (they come first in the start's list). */
+    private fun devGuardList() = List(devCheats.size) { devGuards.getOrElse(it) { "" } }
+
+    /**
+     * The widescreen / 60 fps lines made for this copy, by kind and their index in the core's list, for the held-off
+     * pop-up ([watchHeldMods]); set by [applyCheats] and [sendCheats].
+     */
+    @Volatile private var guardedExtras: List<Pair<com.joeysretro.joey64.video.ExtraKind, Int>> = emptyList()
+
+    /** The kinds whose held-off pop-up already showed this play. */
+    private val heldTold = HashSet<com.joeysretro.joey64.video.ExtraKind>()
+
+    /**
+     * A guarded widescreen code's shape (Aspect ratio's Auto), held back while its guard keeps the code off: the picture
+     * is 16:9 only while the code runs (`extrasOn.shape` follows it, [heldModWatch]).
+     */
+    private var guardedShape: Pair<Int, Int>? = null
+
+    /**
+     * Follows the guarded widescreen / 60 fps codes (approved mods mockup 2026-12-16): the widescreen shape goes on and off
+     * with its code, polled every [GUARD_POLL_MS]; a code whose guard never matched in the play's first [HELD_FRAMES]
+     * frames gets a pop-up, once ("Show a pop-up"): Joey64 kept it off.
+     */
+    private val heldModWatch = object : Runnable {
+        override fun run() {
+            if (destroyed || guardedExtras.isEmpty()) return
+            val states = NativeBridge.cheatGuardStates()
+            val wsAt = guardedExtras.firstOrNull { it.first == com.joeysretro.joey64.video.ExtraKind.Widescreen }?.second
+            val shape = guardedShape
+            if (wsAt != null && shape != null) {
+                val want = if (states.getOrNull(wsAt) == 1) shape else null
+                if (want != extrasOn.shape) {
+                    extrasOn = extrasOn.copy(shape = want)
+                    JLog.i(TAG, "mods: widescreen code ${if (want != null) "on, ${want.first}:${want.second} picture" else "off, 4:3 picture"}")
+                    applyVideoDisplay()
+                }
+            }
+            if (heldTold.size < guardedExtras.size && NativeBridge.framesRun() >= HELD_FRAMES) for ((kind, i) in guardedExtras) {
+                if (kind in heldTold) continue
+                heldTold += kind
+                if (states.getOrNull(i) != 0) continue
+                JLog.i(TAG, "mods: ${kind.flag} code kept off, its guard never matched in $HELD_FRAMES frames")
+                val label = getString(when {
+                    kind == com.joeysretro.joey64.video.ExtraKind.Widescreen -> R.string.video_row_widescreen
+                    extrasOn.pal -> R.string.video_row_50fps
+                    else -> R.string.video_row_60fps
+                })
+                pop("modheld${kind.flag}", InGamePopup.Kind.ModHeld, label, getString(R.string.ingame_mod_held_name), getString(R.string.ingame_mod_held_line))
+            }
+            if (wsAt != null && shape != null || heldTold.size < guardedExtras.size) fpsHandler.postDelayed(this, GUARD_POLL_MS)
+        }
+    }
+
+    private fun guardedAt(first: Int, on: com.joeysretro.joey64.video.ExtrasOn) =
+        on.kinds.indices.filter { on.guards.getOrNull(it).orEmpty().isNotEmpty() }.map { on.kinds[it] to first + it }
+
     /** The running game's cheat-list keys (CheatLogic.keys), read from its header at start. */
     private var cheatKeys: List<String> = emptyList()
 
@@ -2367,6 +2455,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // (approved part B mockup 2026-11-16, screen 7).
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) {
             extrasOn.widescreenLine?.let { NativeBridge.addCheat(it) }
+            // Its guard by its index in the start's list; the host finds it for the code Hardcore keeps.
+            if (extrasOn.widescreenLine != null && extrasOn.widescreenGuard.isNotEmpty()) {
+                NativeBridge.setCheatGuards((devGuardList() + extrasOn.widescreenGuard).toTypedArray())
+                guardedExtras = listOf(com.joeysretro.joey64.video.ExtraKind.Widescreen to 0) // Hardcore's own list: the code alone
+            }
             if (userLines.isNotEmpty()) {
                 JLog.i(TAG, "cheats: ${userLines.size} left on, not used in Hardcore")
                 val n = userLines.size
@@ -2377,7 +2470,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         val lines = com.joeysretro.joey64.netplay.RoomCodes.lines(false, userLines, extrasOn.codeLines)
         for (l in lines) NativeBridge.addCheat(l)
-        cheatsMost = lines.size
+        val mods = applyDevMods(lines)
+        // Guards by index: dev cheats, the user's cheats (none), the widescreen / 60 fps lines, then dev mods.
+        val guards = devGuardList() + List(userLines.size) { "" } + extrasOn.guards + mods.map { it.guard }
+        if (guards.any { it.isNotEmpty() }) NativeBridge.setCheatGuards(guards.toTypedArray())
+        guardedExtras = guardedAt(devCheats.size + userLines.size, extrasOn)
+        cheatsMost = lines.size + mods.size
         JLog.i(TAG, "cheats: ${lines.size} on, keys ${cheatKeys.joinToString()}")
     }
 
@@ -2677,9 +2775,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The ROM's MD5 once, here off the main thread, for Auto pak, Controls, reports and the next restart (code audit 3, M18).
         val md5 = knownMd5() ?: diskMd5 ?: romMd5(rom, disk)
         // The cheats left on, here too: a picked data folder's file is a provider query and read (code audit 3, M19).
-        val cheats = if (saveName.isEmpty()) emptyList() else try { com.joeysretro.joey64.cheats.GameCheats(this, saveName).read().codeLines() }
-            catch (e: Exception) { JLog.e(TAG, "cheats: can't read this game's: $e"); emptyList() }
-        return Prepared(rom, saveName, ddCart, opts, gameExtras(if (disk) ddCart ?: "" else rom), if (disk) null else transferPak(saveName), md5, cheats)
+        val choices = if (saveName.isEmpty()) com.joeysretro.joey64.cheats.CheatChoices() else try { com.joeysretro.joey64.cheats.GameCheats(this, saveName).read() }
+            catch (e: Exception) { JLog.e(TAG, "cheats: can't read this game's: $e"); com.joeysretro.joey64.cheats.CheatChoices() }
+        // A widescreen / 60 fps version is judged against the mod manifests by the cartridge's MD5 (a disk's isn't one).
+        val extras = gameExtras(if (disk) ddCart ?: "" else rom, if (disk) null else md5, choices.named())
+        return Prepared(rom, saveName, ddCart, opts, extras, if (disk) null else transferPak(saveName), md5, choices.codeLines())
     }
 
     /**
@@ -2737,7 +2837,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         NativeBridge.setTransferPak(Array(4) { p.tpak?.get(it)?.first ?: "" }, Array(4) { p.tpak?.get(it)?.second ?: "" })
         applyControls(rom, saveName)
         extrasOn = p.extras // before applyCheats, which hands the core their codes
+        // A guarded widescreen code's 16:9 waits for its guard to match (heldModWatch), so a copy it holds off stays 4:3.
+        guardedShape = p.extras.shape?.takeIf { p.extras.widescreenGuard.isNotEmpty() && p.extras.widescreenLine != null }
+        if (guardedShape != null) extrasOn = p.extras.copy(shape = null)
         applyCheats(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom, saveName, p.cheats)
+        if (guardedExtras.isNotEmpty()) fpsHandler.postDelayed(heldModWatch, GUARD_POLL_MS)
         applyAudio(saveName)
         savesOpts = p.savesOpts
         // Settings › Emulation: Overclock, CPU core, Expansion Pak (never Off for a game that needs it). --es opts wins.
@@ -3290,8 +3394,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.cheats.GameCheats.awaitWrites()
             // The widescreen / 60 fps codes the game started with stay with the cheats.
             if (com.joeysretro.joey64.achievements.RaHardcore.on()) { JLog.i(TAG, "cheats: not changed in Hardcore"); return@post }
-            val lines = com.joeysretro.joey64.cheats.GameCheats(this@MainActivity, st.saveName).read().codeLines() + extrasOn.codeLines
+            val user = com.joeysretro.joey64.cheats.GameCheats(this@MainActivity, st.saveName).read().codeLines()
+            val lines = user + extrasOn.codeLines
+            // The guards first: the host takes both with the cheat change.
+            NativeBridge.setCheatGuards((List(user.size) { "" } + extrasOn.guards).toTypedArray())
             NativeBridge.setCheats(lines.toTypedArray())
+            guardedExtras = guardedAt(user.size, extrasOn)
+            fpsHandler.post { fpsHandler.removeCallbacks(heldModWatch); if (guardedExtras.isNotEmpty()) fpsHandler.postDelayed(heldModWatch, GUARD_POLL_MS) }
             JLog.i(TAG, "cheats: ${lines.size} on")
             if (lines.size > cheatsMost) { cheatsMost = lines.size; session?.put("cheats", cheatsMost) }
         }
@@ -5374,6 +5483,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (isFinishing) {
             com.joeysretro.joey64.video.TexConvert.playing(this, null)
             fpsHandler.removeCallbacks(sessionTick)
+            fpsHandler.removeCallbacks(heldModWatch)
             endSession()
         }
         fpsHandler.removeCallbacks(saveRamWatch)
@@ -5597,6 +5707,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val TRIAL_NO_FRAME_MS = 10_000L
         private const val TRIAL_BLACK_MS = 20_000L
         private const val TRIAL_BLACK_MAX_MS = 60_000L
+        /** The held-off pop-up after 90 s of play (title screens and menus pass before a code's guard can match); guards polled every second. */
+        private const val HELD_FRAMES = 5400
+        private const val GUARD_POLL_MS = 1000L
         /** How long the card says which driver comes next before the game screen restarts. */
         private const val TRIAL_CARD_MS = 1_500L
         private const val NET_POLL_MS = 250L
