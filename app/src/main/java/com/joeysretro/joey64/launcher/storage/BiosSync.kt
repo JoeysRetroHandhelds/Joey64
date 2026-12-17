@@ -10,7 +10,8 @@ import java.io.IOException
  * so a picked folder, a move and a
  * backup carry them. The core reads the 64DD IPL from `files/system/Mupen64plus/` (libretro's system directory), so
  * before a disk starts [refresh] makes that a copy of `bios/`: changed files come in, and a name gone from `bios/` is
- * removed. `bios/` is the one place Joey64 checks; files put straight into files/system/Mupen64plus are not kept.
+ * removed. `bios/` is the one place Joey64 checks; files put straight into files/system/Mupen64plus are not kept. A file
+ * in `bios/` that isn't a whole IPL ([BiosImport.usable]: empty, cut short, not one) counts as gone.
  */
 object BiosSync {
     private const val TAG = "Joey64Bios"
@@ -33,6 +34,13 @@ object BiosSync {
                 val bytes = space.openRead(listOf(DIR, name))?.use { it.readBytes() }
                 if (bytes == null) {
                     if (dst.exists() && dst.delete()) JLog.i(TAG, "$name: no longer in $DIR/, removed")
+                    continue
+                }
+                if (!BiosImport.usable(bytes)) {
+                    // Empty or cut short: the core would turn it down and the disk never boots. Left out (and the core's
+                    // old copy removed), so the start's BIOS check asks for it.
+                    if (dst.exists()) dst.delete()
+                    JLog.w(TAG, "$name in $DIR/ isn't a 64DD IPL (${bytes.size} bytes; one is ${BiosImport.IPL_SIZE}, starting 80 27 07 40): left out")
                     continue
                 }
                 have++
