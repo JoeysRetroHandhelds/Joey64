@@ -129,5 +129,13 @@ class FzSavesTest {
         assertNull("not gzip", FzSaves.stateForCore(ByteArrayInputStream(state(v, need))))
         assertNull("not a state", FzSaves.stateForCore(ByteArrayInputStream(gz(ByteArray(need)))))
         assertNull("over the limit", FzSaves.stateForCore(ByteArrayInputStream(gz(state(v, need))), limit = need - 1))
+        assertNull("before 1.0", FzSaves.stateForCore(ByteArrayInputStream(gz(state(0x00000900, need)))))
+    }
+
+    /** The core checks only the major version: a 1.10 state (core PR 1210, 8 more bytes in the 4 KB extra block) imports. */
+    @Test fun aNewerMinorVersionStillImports() {
+        val v = 0x00010A00
+        val raw = state(v, FzSaves.stateSizeNeeded(v))
+        assertArrayEquals(raw, FzSaves.stateForCore(ByteArrayInputStream(gz(raw))))
     }
 }
