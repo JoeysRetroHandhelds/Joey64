@@ -1665,8 +1665,8 @@ void serveStateRequest(bool ready, bool failEarly) {
         r->ok = false;
         LOGE("state: not mupen64plus-next state data (%zu bytes), not loaded", r->data.size());
     } else {
-        // Note: retro_unserialize returns true even when the core turns the state down (another ROM,
-        // an incompatible version); the core logs why.
+        // retro_unserialize gives the load's own result: false for another ROM's state, another major version or
+        // data cut short (core libretro.c); the core logs why.
         r->ok = core.unserialize(r->data.data(), r->data.size());
         // Achievements carry on from the progress saved with the state, or start over without one.
         if (r->ok) Cheevos::stateLoaded(r->achv.data(), r->achv.size());

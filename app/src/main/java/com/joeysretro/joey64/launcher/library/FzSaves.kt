@@ -128,7 +128,7 @@ object FzSaves {
 
     /**
      * An FZ state unzipped into one our core loads, or null when it isn't one (not gzip, not a Mupen64Plus state, a
-     * version newer than ours reads, cut short). Read at most [limit] bytes so a bad file can't fill memory.
+     * major version other than ours, cut short). Read at most [limit] bytes so a bad file can't fill memory.
      */
     fun stateForCore(input: InputStream, limit: Int = 32 shl 20): ByteArray? {
         val raw = try {
@@ -145,7 +145,9 @@ object FzSaves {
             }
         } catch (e: java.io.IOException) { return null }
         val info = stateInfo(raw) ?: return null
-        if (info.version < 0x00010000 || info.version > OUR_STATE_VERSION) return null
+        // The core takes any 1.x state (savestates.c checks the major version only; a newer minor only adds to the
+        // fixed 4 KB extra block, which an older core skips): 1.10 states (core PR 1210) load in a 1.9 core and back.
+        if ((info.version ushr 16) != (OUR_STATE_VERSION ushr 16)) return null
         if (raw.size < stateSizeNeeded(info.version)) return null
         return raw
     }
