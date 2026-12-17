@@ -109,11 +109,18 @@ object LibraryViews {
         return views.associateWith { v -> games.count { matches(it, v, facts) } }
     }
 
-    /** Search (approved 2026-11-04): every word typed appears in the title, any case, accents ignored ("pokemon" finds Pokémon Snap). */
+    /**
+     * Search (approved 2026-11-04): every word typed appears in the title, any case, accents ignored ("pokemon" finds Pokémon Snap).
+     * Punctuation is ignored and a word may run over the title's spaces: "conkers" finds Conker's Bad Fur Day,
+     * "majoras" Majora's Mask, "fzero" and "f-zero" F-Zero X, "starfox" Star Fox 64, "dr mario" Dr. Mario 64.
+     */
     fun search(games: List<LibraryGame>, query: String): List<LibraryGame> {
         val words = fold(query).split(' ').filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()
-        return games.filter { g -> val t = folded.getOrPut(g.title) { fold(g.title) }; words.all { it in t } }
+        return games.filter { g ->
+            val t = folded.getOrPut(g.title) { fold(g.title).let { it + "\n" + it.replace(" ", "") } }
+            words.all { it in t }
+        }
     }
 
     // Each key typed searches every title: with 1,231 games (2026-11-11) folding them all again, with a new Regex for
@@ -122,8 +129,13 @@ object LibraryViews {
     private val MARKS = Regex("\\p{M}+")
     private val folded = java.util.concurrent.ConcurrentHashMap<String, String>()
 
+    private val DROPPED = Regex("['‘’`.]")
+    private val GAPS = Regex("[^\\p{L}\\p{N}]+")
+
+    /** Lower case, no accents, apostrophes and full stops dropped, any other run of punctuation or spaces one space. */
     private fun fold(s: String): String =
         java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(MARKS, "").lowercase()
+            .replace(DROPPED, "").replace(GAPS, " ").trim()
 
     /** assets/n64-players.tsv (devtools/make-players.py): CRC32 (or "@" + a game code's first 3 characters), a tab, the most players. */
     fun parsePlayers(text: String): Map<String, Int> {
