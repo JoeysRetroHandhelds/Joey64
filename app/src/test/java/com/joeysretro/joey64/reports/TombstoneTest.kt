@@ -38,6 +38,19 @@ class TombstoneTest {
             .out.toByteArray()
     }
 
+    @Test fun structuredFramesUseFullBuildIdAndOnlyTheCrashingThread() {
+        val id = "abcdef12".repeat(5)
+        val fr = frame(0xabc, "/data/private/libjoey64host.so").str(8, id)
+        val ts = Pb().int(6, 7).msg(10, Pb().int(1, 11).str(2, "SIGSEGV"))
+            .msg(16, Pb().int(1, 7).msg(2, thread(7, "emu", fr))).out.toByteArray()
+        val rows = org.json.JSONArray()
+        Tombstone.summary(ts, rows)
+        val row = rows.getJSONObject(0)
+        assertEquals(id, row.getString("buildId"))
+        assertEquals("abc", row.getString("pc"))
+        assertEquals("libjoey64host.so", row.getString("module"))
+    }
+
     @Test fun readsSignalAndTheCrashedThreadsBacktrace() {
         val s = Tombstone.summary(tombstone())!!
         val lines = s.lines()
@@ -94,6 +107,14 @@ class TombstoneTest {
         val s = Tombstone.summary(b)!!
         assertTrue(s.endsWith("... 16 more"))
         assertEquals(1 + 1 + 1 + Tombstone.MAX_FRAMES + 1, s.lines().size) // signal, build ids, thread, frames, "more"
+    }
+
+    @Test fun missingFaultThreadDoesNotBlameAnotherThread() {
+        val b = Pb().int(6, 8).msg(10, Pb().int(1, 6))
+            .msg(16, Pb().int(1, 1).msg(2, thread(1, "other", frame(4, "/x/libother.so")))).out.toByteArray()
+        val frames = org.json.JSONArray()
+        assertTrue(!Tombstone.summary(b, frames)!!.contains("other"))
+        assertEquals(0, frames.length())
     }
 
     /** JOEY64_TOMBSTONE=<a .tombstone.pb from files/logs>: prints what a report would carry. */

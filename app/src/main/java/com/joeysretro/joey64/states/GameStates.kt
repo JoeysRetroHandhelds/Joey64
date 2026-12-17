@@ -536,28 +536,18 @@ class GameStates(
     // Each game has its own (2026-11-12, F3): `files/recovery/games/<save name>/`, so quitting one
     // game cleanly, or playing another, never takes away a game's state still waiting to be offered.
 
-    fun saveRecovery(): Boolean {
+    fun saveRecovery(trigger: String): Boolean {
+        JLog.i(TAG, "recovery state: starting ($trigger)")
         val data = NativeBridge.saveState(TIMEOUT_MS) ?: return false
         val achv = NativeBridge.stateProgress()
         val vru = NativeBridge.stateVru()
         return try {
-            recoveryDir.mkdirs()
-            val file = File(recoveryDir, RECOVERY_STATE)
-            val part = File(recoveryDir, "$RECOVERY_STATE.part")
-            part.writeBytes(StateFormat.wrap(data, achv, vru = vru))
-            if (!part.renameTo(file)) throw IOException("can't rename ${part.name}")
-            val info = Properties().apply {
-                setProperty("save_name", saveName)
-                setProperty("saved_at", System.currentTimeMillis().toString())
+            Recovery.write(recoveryDir, saveName, StateFormat.wrap(data, achv, vru = vru)) {
+                NativeBridge.captureFrame(2000)?.let {
+                    JLog.i(TAG, "recovery state: encoding picture (${it.size} bytes)")
+                    FramePicture.encodePng(it, PICTURE_MAX_WIDTH)
+                }
             }
-            val infoPart = File(recoveryDir, "$RECOVERY_INFO.part")
-            infoPart.outputStream().use { info.store(it, null) }
-            if (!infoPart.renameTo(File(recoveryDir, RECOVERY_INFO))) throw IOException("can't rename ${infoPart.name}")
-            // Its picture, shown while the game starts again from it (MainActivity's held picture): none is no loss.
-            val png = FramePicture.capturePng(maxWidth = PICTURE_MAX_WIDTH)
-            val picPart = File(recoveryDir, "$RECOVERY_PICTURE.part")
-            if (png != null) { picPart.writeBytes(png); if (!picPart.renameTo(File(recoveryDir, RECOVERY_PICTURE))) picPart.delete() }
-            JLog.i(TAG, "recovery state written (${file.length()} bytes, picture ${png?.size ?: 0})")
             true
         } catch (e: IOException) {
             JLog.e(TAG, "can't write the recovery state" + "\n" + Log.getStackTraceString(e)); false
@@ -638,6 +628,45 @@ class GameStates(
             internal fun findIn(root: File, saveName: String): Recovery? {
                 moveOldOne(root)
                 return read(dirIn(root, saveName))?.takeIf { it.saveName == saveName }
+            }
+
+            internal fun write(dir: File, saveName: String, packed: ByteArray, picture: () -> ByteArray?) {
+                dir.mkdirs()
+                val file = File(dir, RECOVERY_STATE)
+                val part = File(dir, "$RECOVERY_STATE.part")
+                part.writeBytes(packed)
+                // An interruption after publishing the state must never leave the last save's preview beside it.
+                File(dir, RECOVERY_PICTURE).delete()
+                if (!part.renameTo(file)) throw IOException("can't rename ${part.name}")
+                val info = Properties().apply {
+                    setProperty("save_name", saveName)
+                    setProperty("saved_at", System.currentTimeMillis().toString())
+                }
+                val infoPart = File(dir, "$RECOVERY_INFO.part")
+                infoPart.outputStream().use { info.store(it, null) }
+                if (!infoPart.renameTo(File(dir, RECOVERY_INFO))) throw IOException("can't rename ${infoPart.name}")
+                JLog.i(TAG, "recovery state: committed (${file.length()} bytes), requesting picture")
+                // Only the preview is optional. Failure here must not cancel a restart from the saved state.
+                val tmp = File(dir, "$RECOVERY_PICTURE.part")
+                val size = try {
+                    picture()?.let { png ->
+                        tmp.writeBytes(png)
+                        if (!tmp.renameTo(File(dir, RECOVERY_PICTURE))) throw IOException("can't rename ${tmp.name}")
+                        png.size
+                    } ?: 0
+                } catch (e: IOException) {
+                    JLog.w(TAG, "recovery picture: $e")
+                    0
+                } catch (e: RuntimeException) {
+                    JLog.w(TAG, "recovery picture: $e")
+                    0
+                } catch (e: OutOfMemoryError) {
+                    JLog.w(TAG, "recovery picture: out of memory")
+                    0
+                } finally {
+                    tmp.delete()
+                }
+                JLog.i(TAG, "recovery state written (${file.length()} bytes, picture $size)")
             }
 
             internal fun clear(dir: File) {

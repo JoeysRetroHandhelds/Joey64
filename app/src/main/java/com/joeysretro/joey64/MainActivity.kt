@@ -220,6 +220,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 settingsEnvKeys.add(k)
             }
         // Driver and renderer by GPU (setupGpu), or Settings › Video's choice. Override with: am start ... --es renderer parallel|gliden64
+        beginEvidence(knownMd5())
+        session?.action("driver")
         val renderer = setupGpu()
         // The trial's driver can't work here: the game screen is starting again with the next one.
         if (trialRestarting) return
@@ -293,7 +295,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // --es cheats entry in the same order ("" = unguarded); a guarded cheat stays off until RDRAM holds those words.
         devGuards = devString("cheatguards")?.split(';')?.map { it.trim() }.orEmpty()
         if (devGuards.isNotEmpty()) NativeBridge.setCheatGuards(devGuards.toTypedArray())
+        session?.action("core")
         if (!NativeBridge.loadCore(coreFile.absolutePath, sys.absolutePath, saves.absolutePath)) {
+            session?.note("reason", "load")
             JLog.e(TAG, "Core failed to load: $coreFile"); finish()
         }
     }
@@ -789,6 +793,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val userDriver = userPick?.takeIf { dev == null && devString("driver") == null && autoInstead == null }
         userDriver?.let { JLog.i(TAG, "GPU: user driver ${it.name} ${it.version} (${it.library}, md5 ${it.md5}, from ${it.from})") }
         val lib = dev ?: userDriver?.lib ?: stepDriver.asset?.let { bundledDriver(it) }
+        session?.put("gpu", system?.name.orEmpty())
+        driverEvidence(if (userDriver != null) "user" else stepDriver.id, lib)
         if (speedTry != null && stepDriver.asset != null && lib == null) { speedFailNow("not in this build"); return "gliden64" }
         // A bundled driver this build doesn't have: the trial moves on (no game start spent on it)
         if (dev == null && trialOn && !trialPick!!.good && level < chain.value.size && stepDriver.asset != null && lib == null) {
@@ -814,6 +820,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, userDriver?.value ?: stepDriver.id, why)).commit()
                 JLog.w(TAG, "GPU driver ${userDriver?.name ?: stepDriver.shown} picked in Settings: ${GpuRules.failedLabel(why)}; starting again with Auto's pick")
                 trialRestarting = true
+                plannedRestart("settings", if (why == GpuRules.LOAD) "load" else "unsupported")
                 finish()
                 RestartActivity.restart(this, trialNextStart())
                 return "gliden64"
@@ -874,6 +881,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
         }
         driverIdNow = when { custom == null -> "system"; dev != null -> "custom"; userDriver != null -> "user"; else -> stepDriver.id }
+        session?.put("driver", if (userDriver == null) statsDriver else "User driver")
+        if (custom == null) driverEvidence("system", null)
         userDriverNow = userDriver?.takeIf { custom != null }
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (e: Exception) { null }
         val rendererPick = GpuRules.autoRenderer(gpu != null && gpu.vulkan11, gpu != null && gpu.canParallel, custom != null, gpuFamily,
@@ -965,6 +974,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!t.fail(reason, anyGame = true)) return
         JLog.w(TAG, "GPU trial: $name $reason, starting again with the next driver")
         trialRestarting = true
+        plannedRestart("trial", when (reason) {
+            "not in this build" -> "missing"
+            "doesn't load on this GPU", GpuRules.LOAD -> "load"
+            else -> "unsupported"
+        })
         finish()
         RestartActivity.restart(this, trialNextStart())
     }
@@ -989,6 +1003,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         speed?.failed(t.level, true)
         JLog.w(TAG, "GPU speed: ${chainName(t.level)} $reason, starting again with ${chainName(speedGood)}")
         trialRestarting = true
+        plannedRestart("trial", when (reason) {
+            "not in this build" -> "missing"
+            "doesn't load on this GPU", GpuRules.LOAD -> "load"
+            else -> "unsupported"
+        })
         finish()
         RestartActivity.restart(this, trialNextStart())
     }
@@ -1209,7 +1228,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         sessionEnd = "next"
         keepRecovery = true
         stateHandler.removeCallbacks(recoveryTick)
-        endSession()
+        plannedRestart("trial", "noPicture")
         if (owner === this) { NativeBridge.stop(); owner = null }
         finish()
         RestartActivity.restart(this, trialNextStart())
@@ -1341,6 +1360,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 swapPickFailed = null
                 fail()
                 trialRestarting = true
+                plannedRestart("swapWatch", "swapchain")
                 finish()
                 RestartActivity.restart(this@MainActivity, trialNextStart())
                 return
@@ -1368,9 +1388,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val total = ((raw ushr 16) and 0xffff).toInt()
             val state = ((raw ushr 32) and 0xff).toInt()
             val o = overlay
-            if (state != 0 && prepSeenAt == 0L) prepSeenAt = now
+            if (state != 0 && prepSeenAt == 0L) { prepSeenAt = now; session?.action("shader") }
             val over = NativeBridge.framesDrawn() > 0 || (state == 0 && prepSeenAt != 0L)
             if (over || now - prepStartedAt > PREP_WATCH_MAX_MS) {
+                if (over) session?.action("render")
                 // Timed out with the core still waiting: skip what is left (it builds while the game runs), so taking
                 // the window down doesn't leave a black screen with no Skip.
                 if (!over && state != 0) {
@@ -1899,7 +1920,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             putExtra(EXTRA_HARDCORE_PLAY, true)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        endSession()
+        plannedRestart("settings", "hardcore")
         if (owner === this) { NativeBridge.stop(); owner = null }
         finish()
         RestartActivity.restart(this, next)
@@ -1923,7 +1944,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // Always saved, Save on quit or not: the restart loads it straight back. As the recovery state, so the quit
             // saves stay as they were (code audit 3, M1: each restart pushed the oldest kept one out); the restarted
             // game replaces or clears it as any play does.
-            val saved = !fresh && !startLoadFailed && !roomPlay && st.saveRecovery()
+            val saved = !fresh && !startLoadFailed && !roomPlay && stateAction("recovery") { st.saveRecovery("restart") }
             if (saved) keepRecovery = true
             JLog.i(TAG, "game settings: restarting for the new settings, ${if (fresh) "fresh (no state)" else "its state ${if (saved) "kept as the recovery state" else "not written"}"}")
             runOnUiThread {
@@ -1946,7 +1967,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     putExtra(EXTRA_WAS_HARDCORE, saved && com.joeysretro.joey64.achievements.RaHardcore.on())
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                endSession()
+                plannedRestart("settings", "settings")
                 if (owner === this) { NativeBridge.stop(); owner = null }
                 finish()
                 RestartActivity.restart(this, next)
@@ -2825,6 +2846,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         held?.let { h -> if (!h.ready) { h.whenDrawn { if (destroyed) return@whenDrawn; if (surfaceUp) launchGame(p) else prepared = p }; return } }
         val rom = p.rom; val saveName = p.saveName; val ddCart = p.ddCart
         gameMd5 = p.md5
+        beginEvidence(p.md5)
         // A start the library didn't make (a frontend such as ES-DE or Daijisho, a file manager): the library never saw
         // it start, so this play is recorded here when the game screen ends (2026-12-02: "Frontend launched games
         // don't show recently played"). Library starts carry EXTRA_MD5 and are recorded by the library (LibraryModel.started).
@@ -2980,6 +3002,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         trial?.begin()
         if (speedTry != null) speed?.begin()
         NativeBridge.workTotals(workBase)
+        session?.action("startup")
         if (NativeBridge.loadGame(rom, saveName)) {
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
             // No Vulkan GPU: the reports name the chip by the GL context's renderer (Android 10-11 has no SoC name).
@@ -3014,6 +3037,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** The game couldn't start (no ROM, a cartridge that didn't unpack, the core refused it): back to what started it, not a black screen. */
     private fun notStarted(cart: Boolean, why: com.joeysretro.joey64.launcher.GameStartFailed.Why) {
+        session?.note("reason", "refused")
         JLog.e(TAG, "the game didn't start (${why.name}), closing the game screen")
         held?.hide()
         if (cart) intent?.let { com.joeysretro.joey64.launcher.GameStartFailed.diskNeedsCart(it) }
@@ -3142,11 +3166,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         when (val which = startLoad()) {
             null -> {}
-            STATE_AUTO -> stateHandler.post { startLoadFailed = !st.load(StateSlots.AUTO) }
-            STATE_RECOVERY -> stateHandler.post { startLoadFailed = !st.loadRecovery() }
+            STATE_AUTO -> stateHandler.post { startLoadFailed = !stateAction("stateLoad") { st.load(StateSlots.AUTO) } }
+            STATE_RECOVERY -> stateHandler.post { startLoadFailed = !stateAction("stateLoad") { st.loadRecovery() } }
             // The Saves page's Play from here: "slot:<n>", StateSlots' number.
             else -> which.removePrefix(STATE_SLOT).toIntOrNull()?.takeIf { which.startsWith(STATE_SLOT) }
-                ?.let { n -> stateHandler.post { startLoadFailed = !st.load(n) } }
+                ?.let { n -> stateHandler.post { startLoadFailed = !stateAction("stateLoad") { st.load(n) } } }
                 ?: JLog.e(TAG, "states: unknown state to load: $which")
         }
         // The held picture goes once the loaded state's own frames are drawn (after the load on the same thread), or
@@ -3194,7 +3218,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // Send reports on: this play session (time at normal speed, frames run and drawn) goes to files/reports,
     // and the library sends it with the next report. Off: nothing is recorded. Dev starts (--es env/opts,
     // renderer or driver overrides) are tests, not play: not recorded either.
-    private var session: com.joeysretro.joey64.reports.SessionTracker? = null
+    @Volatile private var session: com.joeysretro.joey64.reports.SessionTracker? = null
     /** How this play ends for its report: "quit", or "next" when Joey64 restarts the process for another game or settings. */
     private var sessionEnd = "quit"
     /** The most cheat codes on at once this session (reports: a game that misbehaves with cheats on). */
@@ -3202,6 +3226,71 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val sessionStats = DoubleArray(16)
 
     private val paceDeadline by lazy { com.joeysretro.joey64.video.PaceDeadline(this) }
+
+    // The first snapshot precedes the risky loads. A handed-over game may only get its MD5 in prepareGame.
+    private fun beginEvidence(md5: String?) {
+        if (session != null || !com.joeysretro.joey64.reports.ReportPrefs.recording(this)) return
+        if (listOf("env", "opts", "renderer", "driver").any { intent?.hasExtra(it) == true }) return
+        val key = com.joeysretro.joey64.reports.ReportJson.md5(md5) ?: return
+        val pid = android.os.Process.myPid()
+        val id = java.util.UUID.randomUUID().toString().replace("-", "")
+        val app = applicationContext
+        val version = com.joeysretro.joey64.launcher.update.AppUpdates.installedVersion(this)
+        val fields = org.json.JSONObject().put("md5", key).put("eventId", id).put("appVersion", version)
+            .put("pid", pid).put("process", packageName).put("logName", LogFiles.session)
+            .put("onceOnly", !com.joeysretro.joey64.reports.ReportPrefs.on(app))
+        val tracker = com.joeysretro.joey64.reports.SessionTracker(
+            File(com.joeysretro.joey64.reports.ReportFiles.open(app), "$pid-$id.json"),
+            com.joeysretro.joey64.reports.ReportFiles.pending(app), fields
+        ) { com.joeysretro.joey64.reports.ReportPrefs.recording(app) }
+        session = tracker
+        tracker.note("appVersion", version.takeIf { it.matches(Regex("[0-9][0-9.]{0,31}")) })
+        tracker.note("appBuild", BuildConfig.GIT_COMMIT.takeIf { it.matches(Regex("[a-f0-9]{7,40}")) })
+        tracker.note("core", try {
+            assets.open("core-version.txt").bufferedReader().useLines { lines ->
+                lines.firstOrNull { it.startsWith("commit: ") }?.split(" ")?.getOrNull(1)?.takeIf { it.matches(Regex("[a-f0-9]{7,64}")) }
+            }
+        } catch (_: java.io.IOException) { null })
+        tracker.foreground()
+        tracker.action("startup")
+        selectedDriver?.let { driverEvidence(driverIdNow, it) }
+    }
+
+    private var selectedDriver: File? = null
+    private fun driverEvidence(id: String, lib: File?) {
+        selectedDriver = lib
+        val tracker = session ?: return
+        tracker.put("driverId", id)
+        tracker.note("driverId", id)
+        // Identify the file actually selected, including a stale copy after a failed asset replacement.
+        tracker.note("driverHash", lib?.let { com.joeysretro.joey64.reports.CrashEvidence.driverHash(it) })
+        tracker.writeOpen()
+    }
+
+    /**
+     * Ends the play's session as "next" with the restart's [kind] and [why] before the process is restarted (onDestroy
+     * skips endSession while trialRestarting). The session tick goes too, so no sample is queued after the end.
+     */
+    private fun plannedRestart(kind: String, why: String) {
+        fpsHandler.removeCallbacks(sessionTick)
+        sessionEnd = "next"
+        session?.planned(kind, why)
+        endSession()
+    }
+
+    private val evidenceFrames = FloatArray(60)
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        session?.pressure(level)
+    }
+
+    private inline fun <T> stateAction(name: String, block: () -> T): T {
+        val tracker = session
+        tracker?.action(name)
+        val result = block()
+        tracker?.action(if (resumed) "render" else "background")
+        return result
+    }
 
     private fun startSession(rom: String, saveName: String) {
         // The device's own speed and fan modes (performance mode and the like), for the log and the report.
@@ -3232,7 +3321,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             put("scale", scale)
             put("settings", settings)
             put("gpu", gpuName.replace("(TM) ", ""))
-            put("driver", statsDriver)
+            put("driver", if (driverIdNow == "user") "User driver" else statsDriver)
             put("driverId", driverIdNow)
             @Suppress("DEPRECATION") val shown = if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay
             shown?.refreshRate?.takeIf { it > 0 }?.let { put("refreshHz", Math.round(it)) }
@@ -3246,9 +3335,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
         }
         // The library's report with no session yet names the GPU and driver from here.
-        getSharedPreferences("device", MODE_PRIVATE).edit().putString("report_gpu", gpuName.replace("(TM) ", "")).putString("report_driver", statsDriver).apply()
-        session = com.joeysretro.joey64.reports.SessionTracker(File(com.joeysretro.joey64.reports.ReportFiles.open(this), "${android.os.Process.myPid()}.json"),
-            com.joeysretro.joey64.reports.ReportFiles.pending(this), base)
+        getSharedPreferences("device", MODE_PRIVATE).edit().putString("report_gpu", gpuName.replace("(TM) ", "")).putString("report_driver", if (driverIdNow == "user") "User driver" else statsDriver).apply()
+        beginEvidence(md5)
+        session?.merge(base)
+        session?.note("driverId", driverIdNow)
+        session?.writeOpen()
         sessionMark()
         fpsHandler.postDelayed(sessionTick, SESSION_TICK_MS)
     }
@@ -3267,7 +3358,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun run() {
             val s = session ?: return
             sessionMark()
-            stateHandler.post { s.writeOpen() }
+            val count = NativeBridge.frameTimes(evidenceFrames)
+            val mean = if (count > 0) evidenceFrames.take(count).average() else -1.0
+            stateHandler.post {
+                val rss = try { File("/proc/self/status").useLines { lines ->
+                    lines.firstOrNull { it.startsWith("VmRSS:") }?.filter { it.isDigit() }?.toLongOrNull()?.div(1024)
+                } } catch (_: java.io.IOException) { null }
+                s.sample(mean, rss ?: -1)
+                s.writeOpen()
+            }
             fpsHandler.postDelayed(this, SESSION_TICK_MS)
         }
     }
@@ -3276,7 +3375,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val recoveryTick = object : Runnable {
         override fun run() {
             val st = states ?: return
-            if (resumed && !quitting && !menuOpen && !hotkeyPaused) st.saveRecovery()
+            if (resumed && !quitting && !menuOpen && !hotkeyPaused) stateAction("recovery") { st.saveRecovery("periodic") }
             stateHandler.postDelayed(this, recoveryEveryMs)
         }
     }
@@ -3598,7 +3697,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 // A save closes the menu as soon as the moment is taken; writing it goes on behind the game
                 // (2026-11-14, : the menu stayed 1-4 s on the Thor).
                 var closed = false
-                val ok = if (save) st.save(slot) { closed = true; runOnUiThread { closeMenu() } } else st.load(slot, undoable = true)
+                val ok = if (save) stateAction("stateSave") { st.save(slot) { closed = true; runOnUiThread { closeMenu() } } } else stateAction("stateLoad") { st.load(slot, undoable = true) }
                 // A state loaded by hand: the game is somewhere real again, so quitting writes the auto slot.
                 if (ok && !save) { startLoadFailed = false; loadedThisPlay = true }
                 if (ok && save) savedThisPlay = true
@@ -3880,7 +3979,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         letGoHeld()
         if (savesOpts.increment) { saveIncrement(st) { }; return }
         val slot = currentSlot()
-        stateHandler.post { val ok = st.save(slot); if (ok) savedThisPlay = true; runOnUiThread { popSaved(slot, ok) } }
+        stateHandler.post { val ok = stateAction("stateSave") { st.save(slot) }; if (ok) savedThisPlay = true; runOnUiThread { popSaved(slot, ok) } }
     }
 
     /**
@@ -3891,7 +3990,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun saveIncrement(st: GameStates, taken: () -> Unit) {
         stateHandler.post {
             val slot = st.incrementSlot()
-            val ok = st.save(slot, taken)
+            val ok = stateAction("stateSave") { st.save(slot, taken) }
             if (ok) { savedThisPlay = true; st.trimSlots(savesOpts.incrementKeep, slot) }
             runOnUiThread { if (ok) setCurrentSlot(slot); popSaved(slot, ok, twoLines = true) }
         }
@@ -3905,7 +4004,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         stateHandler.post {
             val savedAt = st.savedAt(slot)
             if (savedAt == null) { runOnUiThread { popEmpty(slot) }; return@post }
-            val ok = st.load(slot, undoable = true)
+            val ok = stateAction("stateLoad") { st.load(slot, undoable = true) }
             if (ok) { startLoadFailed = false; loadedThisPlay = true }
             runOnUiThread { popLoaded(slot, ok, savedAt) }
         }
@@ -5356,6 +5455,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onPause()
         if (!mine) return
         netWifiLockSet(false)
+        session?.note("lifecycle", "paused")
         sessionMark(); session?.writeOpen()
         NativeBridge.pause(true)
         abandonAudioFocus()
@@ -5386,10 +5486,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         held?.hide()
         if (mine && started && speed != null) { speedLast = null; speedFlush(false); speed?.ended() }
         if (!mine || isFinishing || quitting || !started) return
-        session?.let { s -> s.background(System.currentTimeMillis()); s.writeOpen() }
+        session?.let { s -> s.background(System.currentTimeMillis()); s.action("background"); s.writeOpen() }
         val st = states ?: return
         if (recoveryEveryMs > 0 && !startLoadFailed && !roomPlay) stateHandler.post {
-            if (st.saveRecovery()) JLog.i(TAG, "recovery state: written on going to the background")
+            if (stateAction("recovery") { st.saveRecovery("background") }) JLog.i(TAG, "recovery state: written on going to the background")
         }
         stateHandler.post { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, st.saveName) }
     }
@@ -5401,7 +5501,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (started && speedTry != null && speedDrew) speed?.again()
         // Written now, not at the next tick: an end within 5 s of coming back read the old bgSince and was filed as a
         // background kill with no log excerpt (code review 2026-12-05 of a68a0762).
-        session?.let { s -> s.foreground(); if (started) s.writeOpen() }
+        session?.let { s -> s.foreground(); if (started) s.action("resume"); s.writeOpen() }
         session?.tick(false, NativeBridge.framesRun(), NativeBridge.framesDrawn(), android.os.SystemClock.elapsedRealtime())
         resumed = true
         touch?.setActive(touchActive())
@@ -5461,9 +5561,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             netStats.json()?.let { s.put("netplay", it) }
             if (netNames.isNotEmpty()) s.put("maskNames", org.json.JSONArray(netNames.values.toList()))
             // The mean work a frame (not fast-forward) for the reports' driver ranking (approved drvspeed, screen 4)
-            NativeBridge.workTotals(speedBuf)
+            if (gameLoaded) NativeBridge.workTotals(speedBuf)
             val wf = speedBuf[1] - workBase[1]
-            if (wf > 0) s.put("workMs", Math.round((speedBuf[0] - workBase[0]) / wf * 100) / 100.0)
+            if (gameLoaded && wf > 0) s.put("workMs", Math.round((speedBuf[0] - workBase[0]) / wf * 100) / 100.0)
             // A core stuck in a frame (endStuckProcess follows): its own ending, not a quit.
             if (gameLoaded && NativeBridge.coreStuckMs() > STUCK_MS) sessionEnd = "stuck"
             s.finish(sessionEnd)

@@ -701,6 +701,7 @@ std::atomic<uint32_t> g_frameRingCount{0};
 constexpr int kSessBuckets = 100;
 std::atomic<uint32_t> g_sessFrameHist[kSessBuckets];
 std::atomic<uint32_t> g_sessSlowFrames{0};
+static std::atomic<int> g_sessionGpuUs{-1};
 std::atomic<int> g_sessUnderruns{0}, g_sessLatWindows{0}, g_sessThermalMax{-1}, g_sessGovernorDrops{0};
 std::atomic<double> g_sessLatSum{0}, g_sessLatMax{0};
 std::atomic<float> g_sessHeadroomMax{-1};
@@ -716,6 +717,7 @@ int g_sessStatWindows = 0;                          // stats windows since the l
 void resetSessionStats() {
     for (auto& b : g_sessFrameHist) b.store(0, std::memory_order_relaxed);
     g_sessSlowFrames = 0;
+    g_sessionGpuUs = -1;
     g_sessUnderruns = 0; g_sessLatWindows = 0; g_sessThermalMax = -1; g_sessGovernorDrops = 0;
     g_sessLatSum = 0; g_sessLatMax = 0; g_sessHeadroomMax = -1;
     g_firstFrameMs = -1;
@@ -1317,6 +1319,7 @@ void logStats() {
             const uint64_t n = g_rdpGpuNs();
             const uint64_t d = n >= drawNsBefore ? n - drawNsBefore : n;
             drawNsBefore = n;
+            g_sessionGpuUs = d && g_statRuns ? (int)std::min<uint64_t>(d / g_statRuns / 1000, 10000000) : -1;
             if (d > 0) snprintf(drew, sizeof drew, ", GPU drew %.2f ms a frame", d / 1e6 / g_statRuns);
         }
     }
@@ -4232,7 +4235,7 @@ JNIEXPORT jint JNICALL JNI(sessionStats)(JNIEnv* env, jobject, jdoubleArray out)
         (double)g_sessUnderruns.load(), lw ? g_sessLatSum.load() / lw : -1, lw ? g_sessLatMax.load() : -1,
         (double)g_sessThermalMax.load(), (double)g_sessHeadroomMax.load(), (double)g_sessGovernorDrops.load(),
         g_rdpSync ? 1.0 : 0.0, (double)g_sessInterpreter.load(),
-        g_firstFrameMs.load(), (double)total, pct(0.95), pct(0.99), (double)g_sessSlowFrames.load(),
+        g_firstFrameMs.load(), (double)total, pct(0.95), pct(0.99), (double)g_sessSlowFrames.load(), g_sessionGpuUs.load() / 1000.0,
     };
     jsize n = std::min((jsize)(sizeof v / sizeof v[0]), env->GetArrayLength(out));
     env->SetDoubleArrayRegion(out, 0, n, v);

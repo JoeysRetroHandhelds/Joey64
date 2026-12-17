@@ -59,9 +59,9 @@ object Tombstone {
                           var x: Boolean = false, var name: String = "")
 
     /** The summary, or null if [bytes] isn't a tombstone this can read. */
-    fun summary(bytes: ByteArray): String? = try { read(bytes) } catch (e: IllegalArgumentException) { null } catch (e: IndexOutOfBoundsException) { null }
+    fun summary(bytes: ByteArray, frames: org.json.JSONArray? = null): String? = try { read(bytes, frames) } catch (e: IllegalArgumentException) { null } catch (e: IndexOutOfBoundsException) { null }
 
-    private fun read(bytes: ByteArray): String? {
+    private fun read(bytes: ByteArray, frames: org.json.JSONArray?): String? {
         val r = Reader(bytes, 0, bytes.size)
         var tid = -1L; var abort = ""
         var sigNo = -1L; var sigName = ""; var code = -1L; var codeName = ""; var hasFault = false; var fault = 0L
@@ -123,7 +123,16 @@ object Tombstone {
         if (hasFault) sb.append(", fault addr 0x").append(java.lang.Long.toHexString(fault))
         if (abort.isNotBlank()) sb.append("\nabort: ").append(abort.trim().take(300))
         if (cause.isNotBlank()) sb.append("\ncause: ").append(cause.trim().take(200))
-        val crashed = threads.firstOrNull { it.id == tid } ?: threads.firstOrNull()
+        val exact = threads.singleOrNull { tid > 0 && it.id == tid }
+        if (frames != null) exact?.frames?.take(16)?.forEach { f ->
+            val module = f.file.substringAfterLast('/')
+            if (module.matches(Regex("""[a-zA-Z0-9_+.-]{1,92}\.so"""))) {
+                val row = org.json.JSONObject().put("module", module).put("pc", java.lang.Long.toHexString(f.relPc))
+                f.buildId.lowercase().takeIf { it.matches(Regex("(?:[a-f0-9]{2}){1,64}")) }?.let { row.put("buildId", it) }
+                frames.put(row)
+            }
+        }
+        val crashed = exact
         // Before the backtrace: a report keeps a summary's first 2000 characters (Reports.crash).
         if (crashed != null && crashed.sp >= 0) sb.append("\nsp 0x").append(java.lang.Long.toHexString(crashed.sp))
         if (hasFault && maps.isNotEmpty()) mapsNear(sb, maps.sortedWith { a, b -> java.lang.Long.compareUnsigned(a.begin, b.begin) }, fault)
