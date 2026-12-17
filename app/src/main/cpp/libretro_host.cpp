@@ -13,6 +13,7 @@
 #include "rewind.h"
 #include "state_ring.h"
 #include "utf16.h"
+#include "save_writer.h"
 #include <jni.h>
 #include <dlfcn.h>
 #include <android/log.h>
@@ -1539,7 +1540,35 @@ std::atomic<int64_t> g_saveFailedBytes{0};
 // stays as it was before the room. Player 1 (the device whose save the room plays on) saves as usual.
 static std::atomic<bool> g_npRoomSave{false};
 
+// The 2 s check hands changed save RAM to a writer thread (save_writer.h); pause, exit and the GPU-lost stop write
+// before returning. g_lastSave is what is on disk (the crash flush compares against it): the write updates it after
+// the rename, in place (the size doesn't change during a game). g_queuedSave (emulation thread) is the last copy handed
+// over or written, what the check compares against. N64_SAVE_ASYNC=0: every write on the emulation thread, as before.
+static std::vector<uint8_t> g_queuedSave;
+static std::atomic<pid_t> g_saveEmuTid{0};   // the thread flushSave runs on (for the log line only)
+static bool writeSaveFile(const std::string& path, const uint8_t* mem, size_t size) {
+    if (!savewriter::writeDurable(path, path + ".tmp", mem, size)) {
+        LOGE("save: write failed (%s)", path.c_str()); g_saveFailedBytes = (int64_t)size; return false;
+    }
+    g_saveFailedBytes = 0;
+    if (g_lastSave.size() == size) memcpy(g_lastSave.data(), mem, size);
+    else g_lastSave.assign(mem, mem + size);
+    return true;
+}
+static savewriter::Writer& saveWriter() {
+    static auto* w = new savewriter::Writer([](const std::string& path, const uint8_t* mem, size_t size) {
+        const auto t0 = std::chrono::steady_clock::now();
+        const bool ok = writeSaveFile(path, mem, size);
+        if (ok) LOGI("save: file written, %zu bytes in %.1f ms (%s)", size,
+                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(),
+                     gettid() == g_saveEmuTid ? "emulation thread" : "writer thread");
+        return ok;
+    }); // never deleted: the thread may still be writing when the process ends
+    return *w;
+}
+
 void loadSave() {
+    saveWriter().drain();
     auto* mem = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     size_t size = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (!mem || !size) { LOGI("save: core exposes no save RAM"); return; }
@@ -1554,30 +1583,40 @@ void loadSave() {
         LOGI("save: none yet (%s, %zu bytes)", g_savePath.c_str(), size);
     }
     g_lastSave.assign(mem, mem + size);
+    g_queuedSave.assign(mem, mem + size);
+    saveWriter().takeFailed();
 }
 
-void flushSave() {
+// async: the 2 s check (a copy to the writer thread); otherwise written before returning (pause, exit, GPU lost).
+void flushSave(bool async = false) {
     hitch::Span span(hitch::SAVE);
     auto* mem = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     size_t size = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (!mem || !size || g_savePath.empty()) return;
-    if (g_lastSave.size() == size && !memcmp(g_lastSave.data(), mem, size)) return;
+    g_saveEmuTid = gettid();
+    if (saveWriter().takeFailed()) g_queuedSave.clear(); // the writer's last write failed: hand it over again
+    if (g_queuedSave.size() == size && !memcmp(g_queuedSave.data(), mem, size)) {
+        if (!async) saveWriter().drain(); // what was handed over is on disk before a pause or exit returns
+        return;
+    }
     if (g_npRoomSave) {
         static bool said = false;
         if (!said) { said = true; LOGI("save: the room's save (player 1's) is in use: this device's own save is left as it was"); }
         return;
     }
-    std::string tmp = g_savePath + ".tmp";
-    FILE* f = fopen(tmp.c_str(), "wb");
-    if (!f) { LOGE("save: cannot write %s", tmp.c_str()); g_saveFailedBytes = (int64_t)size; return; }
-    bool ok = fwrite(mem, 1, size, f) == size;
-    ok = (fflush(f) == 0) && ok;
-    ok = (fsync(fileno(f)) == 0) && ok;
-    fclose(f);
-    if (!ok || rename(tmp.c_str(), g_savePath.c_str()) != 0) { LOGE("save: write failed"); remove(tmp.c_str()); g_saveFailedBytes = (int64_t)size; return; }
-    g_saveFailedBytes = 0;
-    g_lastSave.assign(mem, mem + size);
-    LOGI("save: wrote %zu bytes", size);
+    static const bool asyncOn = !(getenv("N64_SAVE_ASYNC") && *getenv("N64_SAVE_ASYNC") == '0');
+    const auto t0 = std::chrono::steady_clock::now();
+    auto heldMs = [&] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); };
+    if (async && asyncOn) {
+        saveWriter().submit(g_savePath, mem, size);
+        g_queuedSave.assign(mem, mem + size);
+        LOGI("save: %zu bytes handed to the writer, emulation thread held %.2f ms", size, heldMs());
+        return;
+    }
+    if (saveWriter().writeNow(g_savePath, mem, size)) {
+        g_queuedSave.assign(mem, mem + size);
+        LOGI("save: wrote %zu bytes, emulation thread held %.2f ms", size, heldMs());
+    }
 }
 
 // ---- crash flush --------------------------------------------------------------
@@ -1612,6 +1651,7 @@ static void crashWriteSave(int sig) {
     crashLine("crash flush: signal ", sig, sig ? "" : " (an uncaught Java exception)");
     uint8_t* mem = g_crashMem; size_t size = g_crashSize;
     if (!mem || !size || !g_crashSrm[0]) return;
+    savewriter::crashEnter(); // the writer thread renames nothing after this, so this copy is the last one renamed
     if (g_npRoomSave.load()) { crashLine("crash flush: the room's save is in use, this device's own is left as it was", -1, ""); return; }
     if (g_lastSave.size() == size && !memcmp(g_lastSave.data(), mem, size)) { crashLine("crash flush: save RAM unchanged since the last write", -1, ""); return; }
     int fd = open(g_crashTmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
@@ -3034,7 +3074,7 @@ void runLoop() {
                 g_dumpPath.clear();
             }
         }
-        if (++framesSinceSaveCheck >= 120) { framesSinceSaveCheck = 0; flushSave(); }
+        if (++framesSinceSaveCheck >= 120) { framesSinceSaveCheck = 0; flushSave(true); }
         if (crashTestAt > 0 && (long)g_framesRun == crashTestAt) {
             LOGE("N64_CRASH_TEST: crashing at frame %ld", crashTestAt);
             if (!g_lastSave.empty()) g_lastSave.back() ^= 0xff;
