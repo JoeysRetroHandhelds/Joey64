@@ -1472,6 +1472,7 @@ static std::atomic<bool> g_npRoomSave{false};
 // the rename, in place (the size doesn't change during a game). g_queuedSave (emulation thread) is the last copy handed
 // over or written, what the check compares against. N64_SAVE_ASYNC=0: every write on the emulation thread, as before.
 static std::vector<uint8_t> g_queuedSave;
+static std::atomic<pid_t> g_saveEmuTid{0};   // the thread flushSave runs on (for the log line only)
 static bool writeSaveFile(const std::string& path, const uint8_t* mem, size_t size) {
     if (!savewriter::writeDurable(path, path + ".tmp", mem, size)) {
         LOGE("save: write failed (%s)", path.c_str()); g_saveFailedBytes = (int64_t)size; return false;
@@ -1485,8 +1486,9 @@ static savewriter::Writer& saveWriter() {
     static auto* w = new savewriter::Writer([](const std::string& path, const uint8_t* mem, size_t size) {
         const auto t0 = std::chrono::steady_clock::now();
         const bool ok = writeSaveFile(path, mem, size);
-        if (ok) LOGI("save: wrote %zu bytes (writer thread, %.1f ms)", size,
-                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+        if (ok) LOGI("save: file written, %zu bytes in %.1f ms (%s)", size,
+                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(),
+                     gettid() == g_saveEmuTid ? "emulation thread" : "writer thread");
         return ok;
     }); // never deleted: the thread may still be writing when the process ends
     return *w;
@@ -1518,6 +1520,7 @@ void flushSave(bool async = false) {
     auto* mem = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     size_t size = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (!mem || !size || g_savePath.empty()) return;
+    g_saveEmuTid = gettid();
     if (saveWriter().takeFailed()) g_queuedSave.clear(); // the writer's last write failed: hand it over again
     if (g_queuedSave.size() == size && !memcmp(g_queuedSave.data(), mem, size)) {
         if (!async) saveWriter().drain(); // what was handed over is on disk before a pause or exit returns
