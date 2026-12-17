@@ -146,7 +146,6 @@ object SettingsMirror {
         val fresh = try { !com.joeysretro.joey64.launcher.settings.SettingsStore(context).settings.first().setupDone } catch (e: Exception) { false }
         if (fresh && pull(context)) {
             JLog.i(TAG, "first run: the folder's settings and library lists brought in")
-            broughtIn.value++
             return@withLock
         }
         keepAside(context)
@@ -199,6 +198,9 @@ object SettingsMirror {
             for (e in gone) if (java.io.File(context.filesDir, e.removePrefix("files/")).delete()) removed++
             noteFiles(context, sha, bytes)
             JLog.i(TAG, "settings brought in from the data folder: $n files" + if (removed > 0) ", $removed removed there gone here too" else "")
+            // The library reads its lists (favourites, hidden, collections, play time) again: the launcher's recreate()
+            // keeps its LibraryModel (settings audit 2026-12-10, L2).
+            broughtIn.value++
             true
         } catch (e: Exception) {
             JLog.e(TAG, "can't bring the data folder's settings in: $e")

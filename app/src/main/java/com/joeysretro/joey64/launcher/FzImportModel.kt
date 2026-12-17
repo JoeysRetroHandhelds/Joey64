@@ -24,6 +24,7 @@ import com.joeysretro.joey64.reports.ImportRecords
 import com.joeysretro.joey64.states.GameStates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,6 +64,13 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
         _step.value = FzStep.Looking
         lookJob = viewModelScope.launch {
             val app = getApplication<Application>()
+            // FZ's games are matched to the library: in first run the library is still being read, and a plan made now left
+            // the unread games out ("no game in your library is the same copy") and marked the import as having read the
+            // flat layout, so the import-again card never offered another try (settings audit 2026-12-10, I2).
+            if (com.joeysretro.joey64.launcher.LibraryReads.running.value) {
+                JLog.i(TAG, "FZ import: waiting for the library read to end")
+                com.joeysretro.joey64.launcher.LibraryReads.running.first { !it }
+            }
             _step.value = withContext(Dispatchers.IO) {
                 val name = FolderNames.of(app, tree)
                 val t0 = android.os.SystemClock.elapsedRealtime()
