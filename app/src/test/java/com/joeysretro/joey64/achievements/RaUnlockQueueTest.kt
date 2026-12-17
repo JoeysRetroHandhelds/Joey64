@@ -29,6 +29,22 @@ class RaUnlockQueueTest {
         assertFalse(RaUnlockQueue.settled(200, "<html>captive portal</html>".toByteArray()))
     }
 
+    @Test fun aRefusedSignInKeyKeepsTheUnlock() {
+        // The server's answer to an award with a key it no longer takes (rcheevos' rc_json_convert_error_code codes).
+        val invalid = """{"Success":false,"Error":"Credentials invalid (0)","Code":"invalid_credentials","Status":401}""".toByteArray()
+        val expired = """{"Success":false,"Error":"Token expired","Code":"expired_token"}""".toByteArray()
+        assertFalse(RaUnlockQueue.settled(401, invalid))
+        assertFalse(RaUnlockQueue.settled(200, expired))
+        assertTrue(RaUnlockQueue.authRefused(401, invalid))
+        assertTrue(RaUnlockQueue.authRefused(200, expired))
+        // Anything else the server decides settles it, as before.
+        assertTrue(RaUnlockQueue.settled(404, """{"Success":false,"Error":"Unknown achievement","Code":"not_found"}""".toByteArray()))
+        assertFalse(RaUnlockQueue.authRefused(404, """{"Success":false,"Code":"not_found"}""".toByteArray()))
+        assertFalse(RaUnlockQueue.authRefused(200, """{"Success":true,"Code":"invalid_credentials"}""".toByteArray()))
+        assertFalse(RaUnlockQueue.authRefused(-2, null))
+        assertFalse(RaUnlockQueue.authRefused(200, "<html>".toByteArray()))
+    }
+
     @Test fun keepsOnePerAccountAndAchievement() {
         val q = queue()
         q.add(RaUnlockQueue.Award("Joey", 7, "h", 10), nowMs = 100_000)

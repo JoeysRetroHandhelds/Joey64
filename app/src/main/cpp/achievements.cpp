@@ -11,6 +11,7 @@
 #include <jni.h>
 #include <atomic>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -99,8 +100,10 @@ struct Json {
         return *this;
     }
     // Whole numbers go out exactly: %.6g sent unlock times (Unix seconds) as 1.7317e+09, up to half a day off.
+    // NaN or infinity isn't JSON ("nan"): the whole event would fail to parse in Kotlin and its pop-up never show.
     Json& num(const char* k, double v) {
         sep(); char b[64];
+        if (!std::isfinite(v)) v = 0;
         if (v == (double)(long long)v && v > -9e15 && v < 9e15) snprintf(b, sizeof b, "\"%s\":%lld", k, (long long)v);
         else snprintf(b, sizeof b, "\"%s\":%.6g", k, v);
         s += b; return *this;

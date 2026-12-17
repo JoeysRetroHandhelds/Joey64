@@ -266,8 +266,12 @@ object RaBridge {
         io.launch {
             try {
                 val live = checkProxy("its broadcast")
-                if (host != null && (live == null || !RaProxyStatus.sameServer(host, live)))
-                    JLog.w(TAG, "host override not used: RAOfflineProxy " + (if (live == null) "isn't running" else "runs elsewhere"))
+                // RAOfflineProxy sends SET as it starts, before its provider says it runs (it says so ~10 s later, and the
+                // ContentObserver picks that up): not a failure, so not logged as one.
+                if (host != null && live == null)
+                    JLog.i(TAG, "host override: RAOfflineProxy not running yet, waiting for its status")
+                else if (host != null && !RaProxyStatus.sameServer(host, live!!))
+                    JLog.w(TAG, "host override not used: RAOfflineProxy runs elsewhere")
             } finally { done() }
         }
     }
@@ -470,6 +474,11 @@ object RaBridge {
                     // proxy never answered is kept here too (code audit 3, M9: Android closed the proxy mid-game, and every
                     // unlock after that was lost); it goes once the proxy, or RetroAchievements itself, answers.
                     if (RaUnlockQueue.settled(status, body)) q.remove(award.user, award.id)
+                    else if (RaUnlockQueue.authRefused(status, body)) {
+                        // rc_client gives up on it: kept for the next sign-in, which sends the queue (loginDone).
+                        JLog.w(TAG, "unlock ${award.id}: sign-in key refused, kept until you sign in again")
+                        q.add(award, System.currentTimeMillis())
+                    }
                     else if (route.queue || (status == -2 && body == null)) { q.add(award, System.currentTimeMillis()); sendLater() }
                 }
             } catch (e: Throwable) {
@@ -528,6 +537,12 @@ object RaBridge {
                 return
             }
             val (status, body) = httpPost(req.optString("url"), req.optString("post"))
+            if (RaUnlockQueue.authRefused(status, body)) {
+                // The live sign-in's key is refused: trying each minute would only be refused again. They wait for the
+                // next sign-in (loginDone sends the queue) or the next time the network comes back.
+                JLog.w(TAG, "offline queue: ${waiting.size} waiting, the sign-in key was refused; they go after the next sign-in")
+                return
+            }
             if (RaUnlockQueue.settled(status, body)) {
                 val answer = try { JSONObject(String(body!!)) } catch (e: Exception) { JSONObject() }
                 if (!answer.optBoolean("Success", false)) JLog.e(TAG, "waiting unlock ${u.id} refused: ${answer.optString("Error")}")
@@ -567,7 +582,8 @@ object RaBridge {
 
     @JvmStatic
     fun onEvent(json: String) {
-        val ev = try { JSONObject(json) } catch (e: Exception) { JLog.e(TAG, "bad event from native: $e"); return }
+        // Not logged with the text: JSONException's message quotes the whole input, and a sign-in event carries the token.
+        val ev = try { JSONObject(json) } catch (e: Exception) { JLog.e(TAG, "bad event from native (${json.length} characters, ${eventKind(json)})"); return }
         when (ev.optString("event")) {
             "login" -> loginDone(ev)
             "gameLoaded" -> {
@@ -582,6 +598,10 @@ object RaBridge {
         }
         for (l in listeners) try { l.onEvent(ev) } catch (e: Exception) { JLog.e(TAG, "listener failed: $e") }
     }
+
+    /** The "event" name from an event's text, for a log line about one that didn't parse (nothing else of it). */
+    internal fun eventKind(json: String): String =
+        Regex("^\\{\"event\":\"([A-Za-z]{1,32})\"").find(json)?.groupValues?.get(1) ?: "unknown"
 
     // --- native ----------------------------------------------------------------------------------
     @JvmStatic private external fun nativeInit()

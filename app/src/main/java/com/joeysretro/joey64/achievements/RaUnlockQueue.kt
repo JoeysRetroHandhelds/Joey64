@@ -109,7 +109,22 @@ class RaUnlockQueue(private val file: File, private val log: (String) -> Unit = 
         fun settled(status: Int, body: ByteArray?): Boolean {
             if (status !in 200..499 || status == 408 || status == 429) return false
             if (body == null || body.isEmpty()) return false
-            return try { JSONObject(String(body)); true } catch (e: Exception) { false }
+            val answer = try { JSONObject(String(body)) } catch (e: Exception) { return false }
+            // The sign-in key was refused (the password changed on the website, or the key expired): the unlock itself
+            // was never judged, so it waits for the next sign-in instead of being dropped (rcheevos gives up on it).
+            return !authRefused(answer)
         }
+
+        /** The server refused the request's sign-in key (rcheevos' "invalid_credentials" / "expired_token" codes). */
+        fun authRefused(status: Int, body: ByteArray?): Boolean {
+            if (body == null || body.isEmpty()) return false
+            val answer = try { JSONObject(String(body)) } catch (e: Exception) { return false }
+            return authRefused(answer)
+        }
+
+        private fun authRefused(answer: JSONObject): Boolean =
+            !answer.optBoolean("Success", true) && answer.optString("Code") in AUTH_CODES
+
+        private val AUTH_CODES = setOf("invalid_credentials", "expired_token")
     }
 }
