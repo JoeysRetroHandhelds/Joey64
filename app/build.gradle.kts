@@ -106,7 +106,7 @@ android {
         // Google Play: new apps and updates target Android 16 (API 36) since 2026-08-31.
         targetSdk = 36
         versionCode = 27
-        versionName = "0.2.18"
+        versionName = "0.3.0"
         ndk { abiFilters += "arm64-v8a" }
         // 16 KB page alignment for the host and the driver hooks (Google Play rejects 4 KB-aligned libraries; NDK 27
         // still links at 4 KB by default). The core and librashader get theirs in their own builds.
