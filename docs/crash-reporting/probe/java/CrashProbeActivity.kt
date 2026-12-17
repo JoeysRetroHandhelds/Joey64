@@ -10,7 +10,7 @@ class CrashProbeActivity: Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val step = intent.getIntExtra("step",0)
-        if (packageName != "com.joeysretro.joey64.probe544" || step !in 1..8) { finish(); return }
+        if (packageName != "com.joeysretro.joey64.probe544" || step !in 1..10) { finish(); return }
         LogFiles.start(this,intent)
         Thread {
             val c = applicationContext
@@ -21,7 +21,7 @@ class CrashProbeActivity: Activity() {
                 val crashes = File(root,"crashes")
                 val receipt = File(filesDir,"expected")
                 when(step) {
-                    1, 5, 7 -> {
+                    1, 5, 7, 9 -> {
                         ReportPrefs.setOn(c,false)
                         ReportPrefs.setOn(c,true)
                         ReportPrefs.setLastSentDay(c, ReportSender.today())
@@ -43,6 +43,7 @@ class CrashProbeActivity: Activity() {
                                 System.loadLibrary("offlineprobe")
                                 "ready to abort"
                             }
+                            9 -> "ready to hang"
                             else -> "seeded"
                         }
                     }
@@ -58,7 +59,7 @@ class CrashProbeActivity: Activity() {
                         receipt.writeText(event.getString("eventId"))
                         "throttle exit="+d.getString("exit")+" matched="+d.getBoolean("exitMatched")+" sanitized"
                     }
-                    6, 8 -> {
+                    6, 8, 10 -> {
                         if (step == 6) {
                             val raw = CrashEvidence.pending(File(root,"java")).single().second
                             val stack = raw.getString("stack")
@@ -72,12 +73,21 @@ class CrashProbeActivity: Activity() {
                         check(session.getString("eventId") == id && event.getString("sessionId") == id)
                         check(event.getString("md5") == "a".repeat(32))
                         val d = session.getJSONObject("diagnostics")
-                        check(d.getString("exit") == "crash" && d.getString("action") == "shader")
+                        check((d.getString("exit") == "crash" || (step == 10 && d.getString("exit") == "anr")) && d.getString("action") == "shader")
                         val diag = event.getJSONObject("diagnostics")
                         val label = if (step == 6) {
                             check(diag.getString("kind") == "java")
                             check("CrashProbeActivity.kt" in event.getString("summary"))
                             "java"
+                        } else if (step == 10) {
+                            // ANR: Android's own history and trace, the main thread's method locations only.
+                            check(d.getString("exit") == "anr" || d.getString("exit") == "crash")
+                            check(d.getBoolean("exitMatched") && diag.getString("kind") == "anr")
+                            val summary = event.getString("summary")
+                            check("not responding" in summary)
+                            check("Cmd line" !in summary && "----- pid" !in summary && "probeHangDecoy" !in summary)
+                            "anr exit=" + d.getString("exit") + " mainFrames=" + ("syntheticHang" in summary) +
+                                " lines=" + summary.lines().size
                         } else {
                             check(d.getBoolean("exitMatched") && diag.getString("kind") == "native")
                             check("SIGABRT" in event.getString("summary") || "signal 6" in event.getString("summary"))
@@ -123,6 +133,12 @@ class CrashProbeActivity: Activity() {
                 Thread.sleep(800)
                 syntheticCrash()
             }
+            if (step == 9 && result == "ready to hang") {
+                // A thread named like a private path: its name must not reach the report (only "main" is read).
+                Thread({ Thread.sleep(120_000) }, "probeHangDecoy /storage/emulated/0/probeSensitive.z64").apply { isDaemon = true; start() }
+                runOnUiThread { syntheticHang() }
+                return@Thread
+            }
             if (step == 7 && result == "ready to abort") {
                 Thread.sleep(800)
                 syntheticAbort()
@@ -132,6 +148,9 @@ class CrashProbeActivity: Activity() {
     }
 
     private external fun syntheticAbort()
+
+    /** Blocks the main thread so input dispatch times out and Android records an ANR for this process. */
+    private fun syntheticHang() { Thread.sleep(120_000) }
 
     private fun syntheticCrash(): Nothing =
         throw IllegalStateException("/storage/emulated/0/probeSensitive.z64")
