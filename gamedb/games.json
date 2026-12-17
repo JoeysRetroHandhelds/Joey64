@@ -1,6 +1,6 @@
 {
   "about": "Joey64 per-game database: what each game needs, what is wrong with it and where, and what was fixed. Seed for the M3 profile DB. Rules: gamedb/README.md. Update this file in the same commit as any change to a game's status (new problem found, fixed, regressed, setting added or dropped).",
-  "updated": "2026-12-08",
+  "updated": "2026-12-16",
   "games": [
     {
       "id": "NPF", "title": "Pokemon Snap",
@@ -558,7 +558,8 @@
     {
       "id": "NGX", "title": "Gauntlet Legends",
       "settings": [
-        {"what": "cxd4 RSP with parallel-RDP (GLideN64 keeps HLE)", "where": "libretro_host.cpp kCxd4RspGames", "why": "parallel-RSP draws nothing: black screen, 0 frames presented"}
+        {"what": "cxd4 RSP with parallel-RDP (GLideN64 keeps HLE)", "where": "libretro_host.cpp kCxd4RspGames", "why": "parallel-RSP draws nothing: black screen, 0 frames presented"},
+        {"what": "Gauntlet Legends (Japan) has its own code NGD: on the cxd4 list too", "where": "libretro_host.cpp kCxd4RspGames", "why": "it missed the NGX rule: black screen on parallel-RSP; with it 60 fps and a picture (Odin 2 Portal, run cfx-rc-o2p 2026-12-16)"}
       ],
       "fixed": [
         {"what": "black screen on parallel-RDP (parallel-RSP)", "fix": "cxd4 RSP for this game (2026-11-14)", "evidence": "Snapdragon 8 Gen 3 tester reports 2026-11-14 (Gauntlet Legends: 10 frames in 22-34 s, plays on GLideN64); Odin 2 Portal p2-gl / p2-boss: black on parallel-RSP, 60 fps on cxd4"}
@@ -1686,6 +1687,47 @@
         "Needed the core fix in timing-1207: CountPerOpDenomPot used to be applied only to the block count in do_cc, not to the other recompiler cycle amounts, so 3/1 (1.5) ran slower than 2/0",
         "VI refresh 2200 (Project64's value for this game) barely helped from a fresh boot (16-22 drawn a second); a loaded state also overrides the VI refresh setting (queued)",
         "Checked 2026-12-07 on the Odin 2 Portal (o2p-gl2): no options = the same pictures a second as 5/2 set by hand, 2/0 = 10-15"
+      ]
+    },
+    {
+      "id": "NBQ", "title": "BattleTanx - Global Assault",
+      "settings": [
+        {"what": "USA (NBQE): Overclock 2x / 4x play at Normal (the ROM database CountPerOp 3), and a 60 fps code gets no CountPerOp=1 speed-up", "where": "EmulationSettings.kt CountPerOpOne, MainActivity", "why": "CountPerOp=1 hangs it on its first frame (HANG while starting, any driver); Europe (NBQP) runs at 1, its own database value, and keeps 2x / 4x"}
+      ],
+      "fixed": [
+        {"devices": "Odin 3 Portal", "what": "hung at boot with Overclock 2x / 4x or a 60 fps code (CountPerOp=1)", "fix": "CountPerOpOne, app compat-1216 (run cfx-btv-o3p 2026-12-16: 2x and 4x at 59.9 fps, 0 hangs)"}
+      ]
+    },
+    {
+      "id": "NBX", "title": "BattleTanx",
+      "settings": [
+        {"what": "USA (NBXE): Overclock 2x / 4x play at Normal (the ROM database CountPerOp 3), no 60 fps CountPerOp=1 speed-up", "where": "EmulationSettings.kt CountPerOpOne, MainActivity", "why": "CountPerOp=1 hangs it on its first frame, as Global Assault (USA) (run cfx-bt-o3p 2026-12-16)"}
+      ],
+      "fixed": [
+        {"devices": "Odin 3 Portal", "what": "hung at boot with Overclock 2x / 4x (CountPerOp=1)", "fix": "CountPerOpOne, app compat-1216 (run cfx-btv-o3p: 2x at 59.9 fps, 0 hangs)"}
+      ]
+    },
+    {
+      "id": "", "crc": "AB02E82BBA412FC7", "title": "Blank-header betas (RomCodes: 38 dumps with no game code)",
+      "settings": [
+        {"what": "the release's game code by header CRCs (RomCodes.kt), written into the core's copy (N64_GAME_CODE); the core's game list has entries for 98 betas, kiosk and LodgeNet copies with their release's save type, timing and paks (core compat-1216)", "where": "launcher/library/RomCodes.kt, libretro_host.cpp applyGameCode, core mupen64plus.ini", "why": "everything keyed on the code or the release MD5 missed them: Pikachuu Genki de Chuu (Japan) (Beta) had no VRU and the wrong audio timing, WWF No Mercy betas 4K EEPROM instead of Flash, THPS2 betas no sync RDP"}
+      ],
+      "fixed": [
+        {"devices": "Odin 2 Portal", "what": "Pikachuu Genki de Chuu (Beta): VRU in port 4, its game-list entry; WWF No Mercy (USA) (Beta) (2000-09-11) Flash save; THPS2 (USA) (Beta) (2001-04-20) NTQE + sync RDP; all draw", "fix": "app compat-1216 + core compat-1216 (runs cfx-rc-o2p, cfx-rc2-o2p 2026-12-16)"},
+        {"devices": "Odin 2 Portal", "what": "Iggy's Reckin' Balls (USA) (Beta) hung on frame 1 with the release's DisableExtraMem=1 copied in; the beta entry keeps 8 MB and runs at 60 fps", "fix": "core a896a93c"}
+      ],
+      "notes": ["Spot-checked with the release's CountPerOp: Mario Party 3, Duke Nukem Zero Hour, Hercules Beta 1, Road Rash 64 Beta 1, Top Gear Overdrive, Nuclear Strike 64 betas all draw at 60 emu fps (cfx-rc2-o2p)"]
+    },
+    {
+      "id": "", "md5": "da557a2f10fb66bf966140fbb066772f", "title": "Turok 3 - Shadow of Oblivion (USA) (Beta) (2000-05-03)",
+      "issues": [
+        {"status": "parked", "devices": "all", "what": "closes at once: the dump has no boot code (bytes 0x40-0xFFF all zero, unknown CIC), so the CPU jumps to a4001000 and the core stops; no console or mupen64plus-based emulator can boot it as dumped", "evidence": "run cfx-rc-o2p 2026-12-16"}
+      ]
+    },
+    {
+      "id": "", "md5": "5389958dfd395531ce2381f4ab39e798", "title": "Riqa (Europe) (Proto) (2000-02-14)",
+      "issues": [
+        {"status": "parked", "devices": "all", "what": "hangs on frame 1 (CPU loops, no VI frame). 16,258,640 bytes (a 16 MB build short by 507 KB: likely an incomplete dump), blank header; the same boot code as the three later Riqa protos, which run; a correct header checksum and padding to 16 MB change nothing", "evidence": "runs cfx-rc-o2p, cfx-rq-o2p, cfx-rp-o2p 2026-12-16"}
       ]
     }
   ]

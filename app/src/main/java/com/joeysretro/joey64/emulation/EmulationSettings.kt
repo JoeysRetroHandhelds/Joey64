@@ -142,6 +142,18 @@ data class EmuSettings(val values: Map<EmuKey, String>) {
  * of the game. Their Expansion Pak row is greyed ("Needed by this game") and Off is never applied.
  * Also in gamedb/games.json.
  */
+/**
+ * Games that hang at boot with the core's count per op at 1 (Overclock 2x / 4x, a 60 fps code's speed-up): they keep
+ * their ROM database timing (Normal) whatever Overclock says. BattleTanx - Global Assault (USA) and BattleTanx (USA):
+ * "HANG while starting (frame 1)" with CountPerOp=1 on the Odin 3 Portal (system driver and Turnip alike), fine at their
+ * database 3 (2026-12-09 fps60 chat; 2026-12-16 run cfx-bt-o3p). Global Assault (Europe) runs at 1, its database value,
+ * so the list matches the full 4-character game code.
+ */
+object CountPerOpOne {
+    val HANGS = setOf("NBQE", "NBXE")
+    fun hangs(gameCode: String?): Boolean = gameCode != null && gameCode.take(4) in HANGS
+}
+
 object ExpansionPak {
     val NEEDED_BY = setOf("NDO", "NZS", "NPD")
     fun needed(gameCode: String?): Boolean = gameCode != null && gameCode.length >= 3 && gameCode.take(3) in NEEDED_BY
@@ -211,9 +223,9 @@ data class EmuApply(val coreOptions: Map<String, String>, val env: Map<String, S
          * keeps the host's per-game smoother timing off. Auto sets nothing. CPU core: Auto sets nothing (the
          * host picks: kInterpreterGames). Expansion Pak Off: never for a game that needs it ([needsPak]).
          */
-        fun of(e: EmuSettings, needsPak: Boolean, hardcore: Boolean = false, room: Boolean = false): EmuApply {
+        fun of(e: EmuSettings, needsPak: Boolean, hardcore: Boolean = false, room: Boolean = false, gameCode: String? = null): EmuApply {
             val opts = LinkedHashMap<String, String>()
-            when (if (hardcore && hardcoreDrops(e)) "normal" else e[EmuKey.Overclock]) {
+            when (if ((hardcore || CountPerOpOne.hangs(gameCode)) && hardcoreDrops(e)) "normal" else e[EmuKey.Overclock]) {
                 "normal" -> opts["mupen64plus-CountPerOp"] = "0"
                 "2x" -> opts["mupen64plus-CountPerOp"] = "1"
                 "4x" -> { opts["mupen64plus-CountPerOp"] = "1"; opts["mupen64plus-CountPerOpDenomPot"] = "1" }

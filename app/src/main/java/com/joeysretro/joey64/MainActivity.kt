@@ -2741,7 +2741,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyAudio(saveName)
         savesOpts = p.savesOpts
         // Settings › Emulation: Overclock, CPU core, Expansion Pak (never Off for a game that needs it). --es opts wins.
-        val code = romGameCode(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom)
+        val header = romHeader(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom, "emulation")
+        val code = header?.gameCode
+        // A beta dumped with a blank header code gets its release's (RomCodes): the host writes it into the copy the core
+        // is given, so the core and host treat it as that game (its VRU, save type, game-list entry, renderer and RSP
+        // lists). Unset for other games, since a process can start more than one. --es env N64_GAME_CODE wins.
+        if (devString("env")?.contains("N64_GAME_CODE=") != true) {
+            if (header?.codeFromTable == true && code != null) {
+                android.system.Os.setenv("N64_GAME_CODE", code, true)
+                JLog.i(TAG, "game code: the header has none, $code from the table")
+            } else android.system.Os.unsetenv("N64_GAME_CODE")
+        }
         gameCode = com.joeysretro.joey64.video.GameCrop.keyOf(code, gameMd5) // header code, or the MD5 key of a game with none
         // Trim the game's border: one border for the whole play, the measured one when we have it (GameTrim).
         val trim = com.joeysretro.joey64.video.GameTrim.of(this, code)
@@ -2757,9 +2767,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A VI refresh set for this play is start-only in the core too (read only at start, kept by a reset), and Hardcore
         // plays use Auto: Hardcore turned on mid-game restarts fresh for it as for 2x / 4x (settings audit 2026-12-10, H1).
         val viSet = emuAtStart[com.joeysretro.joey64.emulation.EmuKey.ViRefresh].toIntOrNull() != null && !roomPlay
-        overclockedPlay = (ocDrops || viSet) && !hc
-        overclockSetAside = ocDrops && hc
-        if (overclockSetAside) {
+        // A game that hangs at boot with count per op 1 (CountPerOpOne) plays its 2x / 4x at Normal too, and gets no 60 fps speed-up.
+        val ocHangs = com.joeysretro.joey64.emulation.CountPerOpOne.hangs(code)
+        if (ocHangs && ocDrops && !hc) JLog.i(TAG, "Overclock ${emuAtStart[com.joeysretro.joey64.emulation.EmuKey.Overclock]} not used: this game hangs at boot with count per op 1, Normal speed for this play")
+        overclockedPlay = ((ocDrops && !ocHangs) || viSet) && !hc
+        overclockSetAside = ocDrops && (hc || ocHangs)
+        if (overclockSetAside && hc) {
             JLog.i(TAG, "Hardcore: Overclock ${emuAtStart[com.joeysretro.joey64.emulation.EmuKey.Overclock]} not used, Normal speed for this play")
             hardcoreStartPops += InGamePopup("hcoverclock", InGamePopup.Kind.Hardcore, getString(R.string.ingame_hardcore_label), getString(R.string.ingame_hardcore_overclock_off),
                 getString(R.string.ingame_hardcore_overclock_line))
@@ -2780,13 +2793,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 null -> {}
             }
         } catch (x: Exception) { JLog.e(TAG, "Expansion Pak marker: $x") }
-        val eApply = com.joeysretro.joey64.emulation.EmuApply.of(emuAtStart, pakNeededNow || keepEight, hc, room = roomPlay)
+        val eApply = com.joeysretro.joey64.emulation.EmuApply.of(emuAtStart, pakNeededNow || keepEight, hc, room = roomPlay, gameCode = code)
         val devOpts = devString("opts").orEmpty()
         for ((k, v) in eApply.coreOptions) if (!devOpts.contains("$k=")) NativeBridge.setOption(k, v)
         if (eApply.coreOptions.isNotEmpty()) JLog.i(TAG, "emulation ($code): ${eApply.coreOptions}")
         // A 60 fps code makes the game's CPU work harder: the CPU runs at counter factor 1 (the smoother timing's
         // CountPerOp=1), unless Overclock is set or --es opts sets it.
-        if (p.extras.fps && !eApply.overclockSet && !devOpts.contains("mupen64plus-CountPerOp=")) NativeBridge.setOption("mupen64plus-CountPerOp", "1")
+        if (p.extras.fps && !eApply.overclockSet && !ocHangs && !devOpts.contains("mupen64plus-CountPerOp=")) NativeBridge.setOption("mupen64plus-CountPerOp", "1")
         if (p.extras.shape != null) applyVideoDisplay()
         JLog.i(TAG, "widescreen / 60 fps: ${p.extras.log}")
         // RetroAchievements: signs in with the kept account first, so the game is identified as it loads.

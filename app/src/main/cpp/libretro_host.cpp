@@ -25,6 +25,7 @@
 #include <cstdio>
 #include <cstdarg>
 #include <cstring>
+#include <cctype>
 #include <unistd.h>
 #include <netdb.h>
 #include <sys/socket.h>
@@ -3089,6 +3090,27 @@ std::string applyCartFix(std::vector<uint8_t>& rom, std::vector<std::pair<size_t
     return "";
 }
 
+// A beta dumped with a blank game code (the four bytes at 0x3B zero or spaces) gets its release's code in the copy the
+// core is given, from N64_GAME_CODE (the app's RomCodes table, by the header CRCs), so the core and the lists here treat
+// it as that game: its VRU port, its save type by code, its game-list entry (found by CRC, since the copy's MD5 changes)
+// and the renderer and RSP lists below. A header with a code of its own is never changed. The bytes go in [undo] like a
+// cartridge fix's.
+std::string applyGameCode(std::vector<uint8_t>& rom, std::vector<std::pair<size_t, uint8_t>>& undo) {
+    const char* code = getenv("N64_GAME_CODE");
+    if (!code || strlen(code) != 4 || rom.size() < 0x40) return "";
+    for (size_t k = 0; k < 4; ++k) if (!isalnum((unsigned char)code[k])) return "";
+    for (size_t k = 0; k < 4; ++k) {
+        const uint8_t b = rom[z64Index(rom, 0x3B + k)];
+        if (b != 0x00 && b != 0x20) return "";
+    }
+    for (size_t k = 0; k < 4; ++k) {
+        const size_t i = z64Index(rom, 0x3B + k);
+        undo.emplace_back(i, rom[i]);
+        rom[i] = (uint8_t)code[k];
+    }
+    return std::string("game code: the header has none, ") + code + " (its release's)";
+}
+
 // For the session log: what was loaded, so a tester's log names the exact dump (header name, CRCs, size, byte order).
 std::string romSummary(const std::vector<uint8_t>& rom) {
     if (rom.size() < 0x40) return "too small for an N64 ROM";
@@ -3578,8 +3600,9 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // crashes, picture and sound stopped; one player's RG 406H twice, our RG477M 3 of 3 async, sync 0 of 2 at 59.5-60
     // fps, 2026-12-07 rw1/rw2i/sync1-2; Pikachuu Genki de Chuu shares the code). An explicit option override (--es opts) wins.
     static const char* const kSyncRdpGames[] = {"NPF", "NRI", "NRE", "NCU", "NYS", "NSL", "NBC", "NTQ", "NOM", "NKE", "NPG"};
-    std::string id = romGameId(buf);
     std::vector<std::pair<size_t, uint8_t>> cartUndo;
+    if (!disk) { const std::string gc = applyGameCode(buf, cartUndo); if (!gc.empty()) LOGI("%s", gc.c_str()); }
+    std::string id = romGameId(buf);
     if (!disk) { const std::string fix = applyCartFix(buf, cartUndo); if (!fix.empty()) LOGI("%s", fix.c_str()); }
     auto idIn = [&](auto& list) { return std::any_of(std::begin(list), std::end(list), [&](const char* g) { return id.compare(0, 3, g) == 0; }); };
     g_ffKeepSync = idIn(kSyncRdpGames);
@@ -3611,8 +3634,8 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // RSP: cxd4 for Boss Game Studios' games, which draw nothing with parallel-RSP (black screen, 0 frames presented,
     // both Adreno and Turnip; 2026-11-14, a Snapdragon 8 Gen 3 tester's reports and Odin 2 Portal p2-gl/boss: Gauntlet
     // Legends, World Driver Championship and Stunt Racer 64 all play on cxd4 at 60 fps, Mario no Photopie is fine on
-    // parallel). GLideN64 keeps HLE.
-    static const char* const kCxd4RspGames[] = {"NGX", "NWO", "NR3"};
+    // parallel). GLideN64 keeps HLE. Gauntlet Legends (Japan) has its own code, NGD (2026-12-09 header-code scan).
+    static const char* const kCxd4RspGames[] = {"NGX", "NGD", "NWO", "NR3"};
     auto rsp = g_optionOverrides.find("mupen64plus-rsp-plugin");
     // N64_RSP_KEEP_PARALLEL=1 (dev, 2026-12-14): leave parallel-RSP on for these games (it draws them right on Mali, 
     // 2026-12-09), for A/B runs against cxd4.

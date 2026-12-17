@@ -55,6 +55,27 @@ class RomReaderTest {
         assertEquals(ArchiveReader.HeaderRead(null), ArchiveReader.headerOf("disk.ndd", ByteArrayInputStream(ByteArray(10))))
     }
 
+    @Test fun aBlankCodeBetaGetsItsReleasesCodeByItsCrcs() {
+        // Pikachuu Genki de Chuu (Japan) (Beta): no name, no code, CRCs AB02E82B BA412FC7
+        val z = z64(name = "", code = "\u0000\u0000\u0000\u0000")
+        byteArrayOf(0xAB.toByte(), 0x02, 0xE8.toByte(), 0x2B, 0xBA.toByte(), 0x41, 0x2F, 0xC7.toByte()).copyInto(z, 0x10)
+        for (b in listOf(z, v64(z), n64(z))) {
+            val h = RomReader.readHeader(ByteArrayInputStream(b))!!
+            assertEquals("NPGJ", h.gameCode)
+            assertEquals(true, h.codeFromTable)
+        }
+        // A code of its own is kept, whatever the CRCs; a blank code with unknown CRCs stays null.
+        val own = z.copyOf().also { "NPGJ".toByteArray().copyInto(it, 0x3B); "XXXX".toByteArray().copyInto(it, 0x3B) }
+        assertEquals("XXXX", RomReader.parseHeader(own).gameCode)
+        assertEquals(false, RomReader.parseHeader(own).codeFromTable)
+        assertNull(RomReader.parseHeader(z64(code = "\u0000\u0000\u0000\u0000")).gameCode)
+    }
+
+    @Test fun everyTableCodeIsAGameCode() {
+        assertEquals(true, RomCodes.size >= 30)
+        for (c in RomCodes.codes) assertEquals(c, true, Regex("[A-Z0-9]{4}").matches(c))
+    }
+
     @Test fun allThreeByteOrdersAreTheSameGame() {
         val z = z64()
         val expected = md5(z)
