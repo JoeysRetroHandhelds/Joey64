@@ -88,7 +88,7 @@ object StateRequests {
             val e = a.optJSONObject(i) ?: return@mapNotNull null
             val path = e.optString("path")
             if (path.isEmpty() || path.contains("..")) null
-            else RingEntry(path, e.optLong("takenAt"), e.optBoolean("drew3d"), e.optLong("playAt", MIN_PLAY_SECONDS))
+            else RingEntry(path, e.optLong("takenAt"), e.optBoolean("drew3d"), e.optLong("playAt", 0L))
         }
         Ring(o.optLong("playSeconds"), o.optLong("quitAt"), entries)
     } catch (e: org.json.JSONException) { null }
@@ -102,7 +102,10 @@ object StateRequests {
         if (ring.quitAt <= 0) return null  // no quitAt: the session didn't end cleanly (meta.json is written at the end)
         val early = ring.entries.filter { it.takenAt <= ring.quitAt - BEFORE_QUIT_MS }.sortedByDescending { it.takenAt }
         return when (kind) {
-            Kind.Gameplay -> early.firstOrNull { it.drew3d && it.playAt >= MIN_STATE_PLAY_SECONDS }
+            Kind.Gameplay -> early.firstOrNull {
+                // Missing legacy timing is not evidence of sustained play.
+                it.drew3d && it.takenAt > 0 && it.playAt in MIN_STATE_PLAY_SECONDS..ring.playSeconds
+            }
             Kind.Problem -> early.firstOrNull() ?: ring.entries.maxByOrNull { it.takenAt }
         }
     }

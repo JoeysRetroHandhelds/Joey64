@@ -8,6 +8,10 @@ import org.junit.Test
 
 /** The state request popup's panel lines by the wanted list's why (approved mockup 2026-11-12; compat: 2026-11-12). */
 class StateRequestLinesTest {
+    @Test fun unknownTimeDoesNotInventAMinuteForProblemStates() {
+        org.junit.Assert.assertNull(fromLine(TestWords, ask(StateRequests.Kind.Problem, "compat", playAt = 0)))
+    }
+
     private fun ask(kind: StateRequests.Kind, why: String, need: String = "A save state while playing", playAt: Long = 720) =
         StateRequests.Ask(StateRequests.Wanted("0123456789abcdef0123456789abcdef", kind, need, "Game", why),
             StateRequests.RingEntry("/f/0.raw", 0, true, playAt))

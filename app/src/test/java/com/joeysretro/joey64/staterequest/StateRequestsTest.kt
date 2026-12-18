@@ -44,7 +44,7 @@ class StateRequestsTest {
         assertEquals(1000000L, r.quitAt)
         assertEquals(2, r.entries.size)
         assertEquals(400L, r.entries[0].playAt)
-        assertEquals(StateRequests.MIN_PLAY_SECONDS, r.entries[1].playAt)
+        assertEquals(0L, r.entries[1].playAt)
         assertNull(StateRequests.parseRing("nope"))
     }
 
@@ -55,6 +55,21 @@ class StateRequestsTest {
         val ring = Ring(900, quit, listOf(
             e(0, quit - 600_000, true), e(1, quit - 300_000, true), e(2, quit - 200_000, false), e(3, quit - 30_000, true)))
         assertEquals("/f/1.raw", StateRequests.pick(ring, Kind.Gameplay)!!.path)
+    }
+
+    @Test fun unknownTimingCannotQualifyA3dTitleForGameplay() {
+        val ring = StateRequests.parseRing("""{"playSeconds":300,"quitAt":500000,"entries":[
+            {"path":"/f/0.raw","takenAt":300000,"drew3d":true},
+            {"path":"/f/1.raw","takenAt":200000,"drew3d":true,"playAt":"bad"}]}""")!!
+        assertNull(StateRequests.pick(ring, Kind.Gameplay))
+        assertEquals("/f/0.raw", StateRequests.pick(ring, Kind.Problem)!!.path)
+    }
+
+    @Test fun skipImpossibleTimingButKeepEarlierValidGameplay() {
+        val valid = e(0, quit - 120_000, true, 120)
+        val bad = listOf(e(1, quit - 60_000, true, 301), e(2, 0, true, 120))
+        assertNull(StateRequests.pick(Ring(300, quit, bad), Kind.Gameplay))
+        assertEquals(valid, StateRequests.pick(Ring(300, quit, bad + valid), Kind.Gameplay))
     }
 
     @Test fun gameplayNeedsTwoMinutesOfPlayAtTheState() {
@@ -83,7 +98,7 @@ class StateRequestsTest {
 
     @Test fun decideFollowsTheAnswersAndPlayTime() {
         val wanted = StateRequests.parseWanted(wantedJson)
-        val ring = Ring(900, quit, listOf(e(0, quit - 600_000, true)))
+        val ring = Ring(900, quit, listOf(e(0, quit - 60_000, true, playAt = 120)))
         val none = Prefs(false, emptySet(), emptySet())
         assertNotNull(StateRequests.decide(md5a.uppercase(), wanted, none, ring))
         assertNull(StateRequests.decide("00000000000000000000000000000000", wanted, none, ring))

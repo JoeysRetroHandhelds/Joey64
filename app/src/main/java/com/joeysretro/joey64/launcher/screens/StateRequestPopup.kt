@@ -114,7 +114,8 @@ internal fun whyLine(words: Words, ask: StateRequests.Ask): String = when {
 }
 
 /** "A save state from 12 minutes into this play". */
-internal fun fromLine(words: Words, ask: StateRequests.Ask): String {
+internal fun fromLine(words: Words, ask: StateRequests.Ask): String? {
+    if (ask.state.playAt <= 0) return null
     val m = (ask.state.playAt / 60).coerceAtLeast(1).toInt()
     return words.plural(R.plurals.staterq_from, m, m)
 }
@@ -131,7 +132,7 @@ private fun panelText(words: Words, a: Answer, ask: StateRequests.Ask, title: St
 private fun SentLines(words: Words, ask: StateRequests.Ask) {
     val c = JoeyTheme.colors
     com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.staterq_whats_sent), Modifier.padding(top = 6.dp))
-    for (line in listOf(fromLine(words, ask), stringResource(R.string.staterq_sent_save), stringResource(R.string.staterq_sent_version)))
+    for (line in listOfNotNull(fromLine(words, ask), stringResource(R.string.staterq_sent_save), stringResource(R.string.staterq_sent_version)))
         Text(stringResource(R.string.staterq_bullet, line), style = JoeyTheme.type.small, color = c.textSecondary, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
 }
 
