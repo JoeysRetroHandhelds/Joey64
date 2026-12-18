@@ -811,8 +811,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val app = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
             val saveName = _all.value?.firstOrNull { it.md5.equals(ask.wanted.md5, ignoreCase = true) }?.let { launcher.saveNameFor(it) }
-            com.joeysretro.joey64.staterequest.StateRequests.answer(app, ask, answer, saveName)
-            if (answer == com.joeysretro.joey64.staterequest.StateRequests.Answer.Yes) {
+            if (com.joeysretro.joey64.staterequest.StateRequests.answer(app, ask, answer, saveName)) {
                 // "Thanks! The save state is on its way." at the bottom for 3 s (approved mockup 2026-11-12, screen 6).
                 _libraryNote.value = words().let { w -> LibraryNote(w.get(com.joeysretro.joey64.R.string.library_note_save_state), w.get(com.joeysretro.joey64.R.string.library_note_state_thanks)) }
                 com.joeysretro.joey64.staterequest.StateUpload.maybeSend(app)

@@ -55,7 +55,7 @@ object StateRequests {
     data class Ring(val playSeconds: Long, val quitAt: Long, val entries: List<RingEntry>)
 
     /** What to ask about: the game, the state to send and why it's wanted. */
-    data class Ask(val wanted: Wanted, val state: RingEntry)
+    data class Ask(val wanted: Wanted, val state: RingEntry, val source: Ring? = null)
 
     /** The popup's answers (queue.md). No asks again after another session that passes. */
     enum class Answer { Yes, No, NotThisGame, Never }
@@ -125,7 +125,7 @@ object StateRequests {
         if (prefs.never || w.md5 in prefs.skipped || w.md5 in prefs.sent) return null
         if (ring == null || ring.playSeconds < MIN_PLAY_SECONDS) return null
         val state = pick(ring, w.kind) ?: return null
-        return Ask(w, state)
+        return Ask(w, state, ring)
     }
 
     // ---- On the device ----
@@ -153,7 +153,12 @@ object StateRequests {
      * Whether [md5]'s ring folder holds an ended play (its meta.json has a quitAt), read now. A crashed play's ring has
      * none and stays: [sweep] or that game's next start (the host clears it) removes it.
      */
-    private fun endedRing(ctx: Context, md5: String): Boolean = (ringOf(ctx, md5)?.quitAt ?: 0L) > 0
+    internal fun sameEndedPlay(source: Ring?, current: Ring?): Boolean =
+        source != null && source.quitAt > 0 && source == current
+
+    // A later play reuses the numbered .raw files. A matching path alone is insufficient.
+    internal fun currentRequest(ask: Ask, current: Ring?): Boolean =
+        sameEndedPlay(ask.source, current) && current != null && ask.state in current.entries
 
     /** [md5]'s ring from the session just ended, if the host wrote one. */
     fun ringOf(ctx: Context, md5: String): Ring? {
@@ -248,7 +253,7 @@ object StateRequests {
         // check, 5 s late, deleted that new play's folder and every state it took failed (report 783, RP5, 2026-12-02:
         // Ocarina of Time quit and started again 4 s later, "state ring: meta.json not written" through the new play).
         if (ask == null) {
-            if (endedRing(ctx, md5)) ringDir(ctx, md5).deleteRecursively()
+            if (sameEndedPlay(ring, ringOf(ctx, md5))) ringDir(ctx, md5).deleteRecursively()
             else JLog.i(TAG, "state ring for $md5 kept: no ended play in it (a new play may be using it)")
         }
         return ask
@@ -258,19 +263,25 @@ object StateRequests {
      * The popup's [answer] to [ask]. Yes queues the state and save ([StateUpload]) and marks the game sent, so it isn't
      * asked about again from this install; NotThisGame and Never are kept; No only closes.
      */
-    fun answer(ctx: Context, ask: Ask, answer: Answer, saveName: String?) {
+    fun answer(ctx: Context, ask: Ask, answer: Answer, saveName: String?): Boolean {
+        var queued = false
         val p = prefs(ctx)
         fun add(key: String) = p.edit().putStringSet(key, p.getStringSet(key, emptySet()).orEmpty() + ask.wanted.md5).apply()
         when (answer) {
             // Not "sent" until the server takes it (StateUpload marks it), so a drop can ask again (code audit 4, C-M2).
-            Answer.Yes -> { if (StateUpload.queue(ctx, ask, saveName)) add("queued") }
+            Answer.Yes -> {
+                queued = StateUpload.queue(ctx, ask, saveName)
+                if (queued) add("queued")
+            }
             Answer.No -> Unit
             Answer.NotThisGame -> add("skipped")
             Answer.Never -> p.edit().putBoolean("never", true).apply()
         }
         JLog.i(TAG, "state request for ${ask.wanted.md5}: $answer")
         // Answered: the ring is no use any more; a Yes has its state in the outbox (code audit 4, C-M1).
-        if (ringDir(ctx, ask.wanted.md5).deleteRecursively()) JLog.i(TAG, "state ring for ${ask.wanted.md5} deleted")
+        if ((answer != Answer.Yes || queued) && currentRequest(ask, ringOf(ctx, ask.wanted.md5)) &&
+            ringDir(ctx, ask.wanted.md5).deleteRecursively()) JLog.i(TAG, "state ring for ${ask.wanted.md5} deleted")
+        return queued
     }
 
     /** Settings › About › Ask for save states (approved mockup 2026-11-12, screen 4): Off is Don't ask again's answer. */
