@@ -1316,6 +1316,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * once each play, the first time player 1 holds Z to talk (the game turns the unit's mic on: `vruMicAsks`), for 6 s.
      */
     private var micOffWatch = false
+    private val micPrompt = com.joeysretro.joey64.voice.MicPrompt()
     /**
      * 2S Pikachu report (2026-12-08): Android can hand an app's microphone recording silence when another app holds the
      * mic (CDD 5.4, an always-on assistant say), and vru.cpp can't tell that from a quiet room. From Android 10 the
@@ -1346,10 +1347,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val micOffCheck = object : Runnable {
         override fun run() {
             if (!micOffWatch || micOffShown || isFinishing || quitting) return
-            if (NativeBridge.vruMicAsks() > 0) {
+            if (micPrompt.ready() && NativeBridge.vruMicAsks() > 0) {
                 micOffShown = true
-                // Allowed in Android's question after the game started (it comes up over the running game).
-                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+                if (micAllowed()) {
+                    watchMicSilenced()
+                    return
+                }
                 JLog.i(TAG, "voice: the game listened with the microphone off")
                 val p = InGamePopup("micoff", InGamePopup.Kind.MicOff, getString(R.string.ingame_mic_off_label),
                     getString(if (micOffPikachu) R.string.ingame_mic_pikachu else R.string.ingame_mic_game),
@@ -1569,7 +1572,22 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             return
         }
         JLog.i(TAG, "voice: Voice Recognition Unit game, asking for the microphone")
+        micPrompt.requested()
         requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+    }
+
+    private fun micAllowed() =
+        checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_MIC) return
+        // The game can already be listening while Android's permission dialog is up.
+        // On cancellation the result arrays may be empty. Read the current permission.
+        if (micPrompt.answered(micAllowed(), micOffWatch && !isFinishing && !isDestroyed && !quitting)) {
+            micOffWatch = false
+            watchMicSilenced()
+        }
     }
 
     /** [rom]'s header name as texture packs are filed (RomHeader.packName), or null. */
