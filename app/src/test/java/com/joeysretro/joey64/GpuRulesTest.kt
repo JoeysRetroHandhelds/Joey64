@@ -78,11 +78,17 @@ class GpuRulesTest {
         // the Qualcomm driver on the 722 and 830: every Resolution
         for (up in listOf(1, 2, 4)) assertEquals("1", at("Adreno (TM) 722", up = up))
         for (up in listOf(1, 2, 4, 8)) assertEquals("1", at("Adreno (TM) 830", up = up))
-        // the G2 Gen 2's Qualcomm driver ("Adreno (TM) 22") loses at 4x: left out
-        assertNull(at("Adreno (TM) 22", up = 1))
-        // not measured: Turnip on the 830, the stock 740, other Adrenos, any Mali
+        // the Qualcomm driver on the 735 (it names no model: "Adreno (TM) 22") and the 740: its default path fails to
+        // build a pipeline and draws wrong (2026-12-18), so the 32-bit path at every Resolution
+        for (up in listOf(1, 2, 4)) {
+            assertEquals("1", at("Adreno (TM) 22", up = up))
+            assertEquals("1", at("Adreno (TM) 740", up = up))
+        }
+        // the A32 is a 740 by its marketing name
+        assertEquals("1", at("Adreno (TM) A32", up = 2))
+        // not measured: Turnip on the 830, other Adrenos, any Mali
         assertNull(at("Turnip Adreno (TM) 830", up = 4))
-        assertNull(at("Adreno (TM) 740", up = 4))
+        assertNull(at("Adreno (TM) 750", up = 4))
         assertNull(at("Turnip Adreno (TM) 650", up = 4))
         assertNull(at("Mali-G57", vendor = arm, up = 4))
     }

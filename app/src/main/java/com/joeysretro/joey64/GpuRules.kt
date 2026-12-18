@@ -460,7 +460,9 @@ object GpuRules {
     /** [refreshHz]: the screen's fastest rate at its size, as reported (VideoKey.refreshRate from ScreenRefresh). */
     /** Adrenos whose Turnip, and those whose Qualcomm driver, get parallel-RDP's 32-bit storage path at every Resolution. */
     val NO8_TURNIP = setOf(722, 735, 740)
-    val NO8_SYSTEM = setOf(722, 830)
+    val NO8_SYSTEM = setOf(722, 735, 740, 830)
+    /** The same for a Qualcomm driver that names no model: the G2 Gen 2's 735 calls itself "Adreno (TM) 22" (RG DDS). */
+    val NO8_SYSTEM_NAMES = setOf("Adreno (TM) 22")
     /** Adrenos whose passes stay at 256 triangles at 4x (the rest take 512). */
     val PRIMS_256_4X = setOf(722, 830)
 
@@ -590,9 +592,14 @@ object GpuRules {
         // uncapped: 4x +12-36%, 2x +15-31%, 1x 0-10%); the Qualcomm driver on the 722 and 830 gains too (2026-12-15, uncapped,
         // no BENCH: Duo 1x -1 to +8%, 2x +9-18%, 4x +10-19%; Odin 3 Portal 1x flat, 2x 0-7%, 4x +11-22%). Turnip on the 735 (RG DDS, G2 Gen 2) too: Turnip Gen8, Auto's pick there, 1x -0 to +28%, 2x +20-38%, 4x +2-32%; our Turnip 1x flat, 2x 0-11%, 4x 0-41% (its Qualcomm driver, "Adreno (TM) 22", loses at 4x and stays out). Pictures and RDRAM hashes the same as stock in all 23 short-list games on the Duo, Odin 2 Portal and
         // Odin 3 Portal. Never on Mali (G57 -5 to -7%), and other Adrenos stay as they are until measured.
+        // The Qualcomm driver on the 735 (RG DDS, "Adreno (TM) 22") and 740 (Odin 2 Portal) for correctness (2026-12-18):
+        // its default path fails to build pipeline bd52512111ff4bc7 ("Failed to create compute pipeline", 120-271 per
+        // scene) and draws and writes RDRAM wrong; with the 32-bit path, Mario Kart 64 and Mario Party 2 (Europe) states
+        // have 0 failures and RDRAM and pictures identical to 0.2.16-rc4 on both. Uncapped it is faster than the broken
+        // default at 1x (735 +25-122%, 740 +18-78%) and below it at 4x, where the failed pipelines draw less.
         // [upscale] is the Resolution the game starts at.
         val turnip = f.name.contains("Turnip")
-        if (adreno && ((turnip && f.model in NO8_TURNIP) || (!turnip && f.model in NO8_SYSTEM)))
+        if (adreno && ((turnip && f.model in NO8_TURNIP) || (!turnip && (f.model in NO8_SYSTEM || f.name in NO8_SYSTEM_NAMES))))
             add(Setting("PARALLEL_RDP_NO_STORAGE_8BIT", "1", false, if (turnip) "Adreno ${f.model} on Turnip: 32-bit storage path" else "Adreno ${f.model}: 32-bit storage path"))
         // Screens a little off 60 Hz (2026-12-11, as RetroArch does): timed pacing follows a panel up to 2% off the game's
         // rate (N64_PACE60_NEAR=2, was 1%) and the sound follows it (N64_AUDIO_DRIFT=0.02), so the game runs that much fast
