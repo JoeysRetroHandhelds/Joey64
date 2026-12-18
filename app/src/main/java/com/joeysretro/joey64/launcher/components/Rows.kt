@@ -117,7 +117,11 @@ fun JoeyRow(
         // A result picked with a tap leaves the window in touch mode, where the row couldn't take focus (RG477M
         // 2026-12-06: the tab opened with nothing focused); leave touch mode first, as a key press would.
         if (hostView.isInTouchMode) hostView.requestFocusFromTouch()
-        if (runCatching { self.requestFocus() }.isSuccess) { seek.label = null; seek.lit = label }
+        // Bound retries to the opening transition so later controller movement wins.
+        repeat(4) { attempt ->
+            if (!seek.wants(label) || seek.tryFocus(label) { self.requestFocus() }) return@LaunchedEffect
+            if (attempt < 3) androidx.compose.runtime.withFrameNanos { }
+        }
     }
     val ownSetting = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_game_own_setting)
     val lit = panel != null && seek != null && seek.lit == label
