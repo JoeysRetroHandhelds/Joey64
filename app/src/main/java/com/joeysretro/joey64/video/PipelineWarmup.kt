@@ -45,7 +45,7 @@ object PipelineWarmup {
         val install = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
         val autoRan = ctx.getSharedPreferences("device", Context.MODE_PRIVATE).getString("driver", null) ?: "-"
         val system = Integer.toHexString(Build.FINGERPRINT.hashCode())
-        return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}|$autoRan|$system"
+        return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}|$autoRan|$system|${PipelineRecords.count(ctx)}"
     }
 
     /** The last run's uuid, when it was for [key] and its cache file is still there. */
@@ -159,9 +159,13 @@ class PipelineWarmupService : Service() {
         val core = listOf("libjoey64_libretro_android.so", "libmupen64plus_next_libretro_android.so")
             .map { File(ctx.applicationInfo.nativeLibraryDir, it) }.firstOrNull { it.exists() } ?: return none("no core")
         val list = File(PipelineWarmup.dir(ctx), "common.bin")
-        val listPath = try { ctx.assets.open(PipelineWarmup.LIST_ASSET).use { i -> list.outputStream().use { i.copyTo(it) } }; list.absolutePath } catch (_: Exception) { null }
+        val common = try { ctx.assets.open(PipelineWarmup.LIST_ASSET).use { i -> list.outputStream().use { i.copyTo(it) } }; list.absolutePath } catch (_: Exception) { null }
+        // Then the library's per-game records for this GPU class (PipelineRecords; none unless fetched).
+        val cls = PipelineRecords.gpuClass(driver.id, family, upscale)
+        val games = PipelineRecords.listsFor(ctx, cls)
+        val listPath = (listOfNotNull(common) + games.map { it.absolutePath }).joinToString(":").ifEmpty { null }
         val helpers = (Runtime.getRuntime().availableProcessors() / 2 - 1).coerceIn(0, 3)
-        JLog.i(TAG, "pipeline warm-up: ${driver.id} on ${gpu.second}, ${upscale}x, list ${if (listPath != null) list.length() / 88 else 0}, $helpers helpers")
+        JLog.i(TAG, "pipeline warm-up: ${driver.id} on ${gpu.second}, ${upscale}x, list ${if (common != null) list.length() / 88 else 0}, ${games.size} game lists ($cls, ${games.sumOf { it.length() }} bytes), $helpers helpers")
         // force: a cache file already there (games played, or a warm-up at another resolution) is read and added to, not
         // left as it is: a resolution change after a warm-up found the file there and built nothing (Codex review 12-17).
         val out = NativeBridge.warmPipelines(core.absolutePath, PipelineWarmup.cacheFolder(ctx).absolutePath, listPath, upscale, helpers, true)

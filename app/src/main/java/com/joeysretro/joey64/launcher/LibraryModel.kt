@@ -506,7 +506,12 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         // (Look for new games: Once a day / Only when I ask). Players 2026-11-22: "added games while it was scraping and it
         // broke ... didn't rescrape new ones". So the run goes again for them when it ends.
         // With the box art and achievements: parallel-RDP's pipelines for this GPU, once per driver (no UI; video/PipelineWarmup).
-        viewModelScope.launch(Dispatchers.IO) { com.joeysretro.joey64.video.PipelineWarmup.kick(getApplication()) }
+        // The library's per-game pipeline records first (debug feed only for now), so the warm-up compiles them too.
+        val headerKeys = _all.value.orEmpty().map { it.headerKey }
+        viewModelScope.launch(Dispatchers.IO) {
+            try { com.joeysretro.joey64.video.PipelineRecords.prefetch(getApplication(), headerKeys) } catch (e: Exception) { JLog.w("Joey64Warm", "pipeline records: $e") }
+            com.joeysretro.joey64.video.PipelineWarmup.kick(getApplication())
+        }
         // Settings can suspend. A different scan or network callback can start a job meanwhile.
         val s = settings.settings.first()
         val running = art?.isActive == true
