@@ -2226,8 +2226,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val f = value.removeSuffix("x").toIntOrNull() ?: return value
         // Dev: --ez nocap true lifts the caps, to try other drivers
         if (devFlag("nocap")) return value
-        var top = GpuRules.upscaleTop(gpuFamily, customDriverInUse, bundledDriverInUse).value
-        if (storageRangeMb > 0) while (top > 1 && 8 * top * top > storageRangeMb) top /= 2
+        val top = GpuRules.effectiveUpscale(f, gpuFamily, customDriverInUse, bundledDriverInUse, storageRangeMb)
         if (f <= top) return value
         JLog.w(TAG, "parallel-RDP upscaling $value capped at ${top}x on $gpuName (storage buffer range $storageRangeMb MB)")
         return "${top}x"

@@ -45,7 +45,11 @@ object PipelineWarmup {
         val install = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
         val autoRan = ctx.getSharedPreferences("device", Context.MODE_PRIVATE).getString("driver", null) ?: "-"
         val system = Integer.toHexString(Build.FINGERPRINT.hashCode())
-        return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}|$autoRan|$system|${PipelineRecords.count(ctx)}"
+        // The picks noted as failed on this install (MainActivity's driver_failed): a pick failing after a warm-up moves
+        // the game to Auto's driver, so the warm-up runs again for that one (Mobile 10).
+        val failed = GpuRules.failedPicks(ctx.getSharedPreferences("device", Context.MODE_PRIVATE).getString("driver_failed", null), install.toString())
+            .toSortedMap().entries.joinToString(",") { "${it.key}:${it.value}" }.ifEmpty { "-" }
+        return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}|$autoRan|$system|${PipelineRecords.count(ctx)}|$failed"
     }
 
     /** The last run's uuid, when it was for [key] and its cache file is still there. */
@@ -137,25 +141,31 @@ class PipelineWarmupService : Service() {
         for (st in GpuRules.beforeDriver(Build.MODEL)) if (!st.coreOption) android.system.Os.setenv(st.key, st.value, true)
         val kgsl = try { File("/sys/class/kgsl/kgsl-3d0/gpu_model").readText().trim().takeIf { it.isNotEmpty() } } catch (_: Exception) { null }
         val system = parse(NativeBridge.probeVulkan(false)) ?: return none("no Vulkan")
-        val systemFamily = GpuRules.family(system.first, system.second, kgsl)
+        val systemFamily = GpuRules.family(system.vendor, system.name, kgsl)
         val cpuLse = CpuFeatures.lse()
         val pageSize = try { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) } catch (_: Exception) { 4096L }
         val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, upscale, pageSize, cpuLse).value
         val auto = GpuRules.autoDriver(systemFamily, upscale).value
         val devicePrefs = ctx.getSharedPreferences("device", MODE_PRIVATE)
         val install = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime.toString()
-        val picked: GpuRules.Driver? = when (val v = video[VideoKey.Driver]) {
+        // Settings' pick as MainActivity reads it: "bundled" is Auto's Turnip (else Gen8), then the failure map and the
+        // CPU and Android checks for that id. A pick that failed or can't run here warms what the game will run instead:
+        // the driver Auto last ran here unless it is the pick, else Auto's (Mobile 10).
+        val pickId: String? = when (val v = video[VideoKey.Driver]) {
             "auto", "" -> null
-            "bundled" -> auto.takeIf { it != GpuRules.Driver.SYSTEM } ?: GpuRules.Driver.byId("turnip")
-            else -> {
-                if (v.startsWith(UserDriver.PREFIX)) return none("a driver added by the user")
-                GpuRules.Driver.byId(v)?.takeIf { GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[it.id] == null }
-            }
+            "bundled" -> auto.id.takeIf { auto != GpuRules.Driver.SYSTEM } ?: "turnip"
+            else -> { if (v.startsWith(UserDriver.PREFIX)) return none("a driver added by the user"); v }
         }
+        val pickDriver = pickId?.let { GpuRules.Driver.byId(it) }
+        val pickFailed = pickId != null && (GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[pickId] != null ||
+            pickDriver?.let { !GpuRules.runsOnCpu(it, cpuLse) || !GpuRules.runsOnOs(it, Build.VERSION.SDK_INT) } == true)
+        val picked = pickDriver?.takeIf { !pickFailed }
+        val autoInstead = if (!pickFailed) null else
+            GpuRules.Driver.byId(devicePrefs.getString("driver", null))?.takeIf { it.id != pickId } ?: auto
         // Auto: the GPUs we test run our pick; elsewhere the driver Auto last ran here (the trial or speed check's), else its first.
-        val driver = picked ?: (if (GpuRules.tested(systemFamily)) null else GpuRules.Driver.byId(devicePrefs.getString("driver", null))?.takeIf { it in chain })
+        val driver = picked ?: autoInstead ?: (if (GpuRules.tested(systemFamily)) null else GpuRules.Driver.byId(devicePrefs.getString("driver", null))?.takeIf { it in chain })
             ?: chain.firstOrNull() ?: GpuRules.Driver.SYSTEM
-        var custom: Triple<Int, String, Pair<Boolean, Boolean>>? = null
+        var custom: Probe? = null
         if (driver.asset != null) {
             val lib = BundledDriverFile.get(ctx, driver.asset) ?: return none("driver not bundled")
             val tmp = File(ctx.cacheDir, "gpu_tmp_warm").apply { mkdirs() }
@@ -163,9 +173,9 @@ class PipelineWarmupService : Service() {
             custom = parse(NativeBridge.probeVulkan(true)) ?: return none("driver does not load")
         }
         val gpu = custom ?: system
-        val family = GpuRules.family(gpu.first, gpu.second, kgsl)
+        val family = GpuRules.family(gpu.vendor, gpu.name, kgsl)
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (_: Exception) { null }
-        val renderer = GpuRules.autoRenderer(system.third.first, system.third.second, custom != null, family, GpuRules.littleCoresOnly(cpuinfo), upscale)
+        val renderer = GpuRules.autoRenderer(system.vk11, system.parallel, custom != null, family, GpuRules.littleCoresOnly(cpuinfo), upscale)
         if (renderer.value != "parallel" && video[VideoKey.Renderer] != "parallel") return none("GLideN64 on this GPU")
         val settings = GpuSwitches.apply(GpuRules.settings(family, GpuRules.littleCoresOnly(cpuinfo), GammaOsNano.prop("ro.board.platform"),
             VideoKey.refreshRate, upscale, GpuRules.equalCores(cpuinfo)), GpuSwitches.cached(ctx), family)
@@ -181,14 +191,15 @@ class PipelineWarmupService : Service() {
         val list = File(PipelineWarmup.dir(ctx), "common.bin")
         val common = try { ctx.assets.open(PipelineWarmup.LIST_ASSET).use { i -> list.outputStream().use { i.copyTo(it) } }; list.absolutePath } catch (_: Exception) { null }
         // Then the library's per-game records for this GPU class (PipelineRecords; none unless fetched).
-        val cls = PipelineRecords.gpuClass(PipelineRecords.coreId(ctx) ?: "nocore", driver.id, family, upscale)
+        val active = GpuRules.effectiveUpscale(upscale, family, custom != null, driver, gpu.rangeMb)
+        val cls = PipelineRecords.gpuClass(PipelineRecords.coreId(ctx) ?: "nocore", driver.id, family, active)
         val games = PipelineRecords.listsFor(ctx, cls)
         val listPath = (listOfNotNull(common) + games.map { it.absolutePath }).joinToString(":").ifEmpty { null }
         val helpers = (Runtime.getRuntime().availableProcessors() / 2 - 1).coerceIn(0, 3)
-        JLog.i(TAG, "pipeline warm-up: ${driver.id} on ${gpu.second}, ${upscale}x, list ${if (common != null) list.length() / 88 else 0}, ${games.size} game lists ($cls, ${games.sumOf { it.length() }} bytes), $helpers helpers")
+        JLog.i(TAG, "pipeline warm-up: ${driver.id} on ${gpu.name}, ${active}x, requested=${upscale}x rangeMB=${gpu.rangeMb}, list ${if (common != null) list.length() / 88 else 0}, ${games.size} game lists ($cls, ${games.sumOf { it.length() }} bytes), $helpers helpers")
         // force: a cache file already there (games played, or a warm-up at another resolution) is read and added to, not
         // left as it is: a resolution change after a warm-up found the file there and built nothing (Codex review 12-17).
-        val out = NativeBridge.warmPipelines(core.absolutePath, PipelineWarmup.cacheFolder(ctx).absolutePath, listPath, upscale, helpers, true)
+        val out = NativeBridge.warmPipelines(core.absolutePath, PipelineWarmup.cacheFolder(ctx).absolutePath, listPath, active, helpers, true)
         val rc = out.substringBefore('|').toIntOrNull() ?: -99
         val what = out.substringAfter('|')
         val uuid = Regex("uuid=([0-9a-f]{32})").find(what)?.groupValues?.get(1)
@@ -198,12 +209,14 @@ class PipelineWarmupService : Service() {
     }
 
     /** probeVulkan's "vendor|major.minor|storage|range|name|driver": vendor, name, (Vulkan 1.1, can run parallel-RDP). */
-    private fun parse(s: String): Triple<Int, String, Pair<Boolean, Boolean>>? {
+    private data class Probe(val vendor: Int, val name: String, val vk11: Boolean, val parallel: Boolean, val rangeMb: Int)
+
+    private fun parse(s: String): Probe? {
         val p = s.split('|', limit = 6).takeIf { it.size >= 5 } ?: return null
         val v = p[1].split('.').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: return null
         val vk11 = v[0] > 1 || (v[0] == 1 && v[1] >= 1)
         val storage = p[2].toIntOrNull() ?: -1
-        return Triple(p[0].toIntOrNull() ?: return null, p[4], vk11 to (vk11 && storage >= 0))
+        return Probe(p[0].toIntOrNull() ?: return null, p[4], vk11, vk11 && storage >= 0, p[3].toIntOrNull() ?: 0)
     }
 
     private companion object { const val TAG = "Joey64Warm" }

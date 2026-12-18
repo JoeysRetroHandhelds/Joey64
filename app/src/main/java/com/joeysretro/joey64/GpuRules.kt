@@ -684,6 +684,13 @@ object GpuRules {
         f.vendor == Vendor.ADRENO && customDriver -> Pick(4, "Turnip on Adreno: 4x")
         else -> Pick(8, "8x")
     }
+
+    /** Resolve after probing the selected driver. Driver selection still uses the requested scale. */
+    fun effectiveUpscale(requested: Int, f: Family, custom: Boolean, driver: Driver?, storageRangeMb: Int): Int {
+        var top = upscaleTop(f, custom, driver).value
+        if (storageRangeMb > 0) while (top > 1 && 8 * top * top > storageRangeMb) top /= 2
+        return minOf(requested, top)
+    }
 }
 
 /**
