@@ -3780,13 +3780,15 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // parallel). GLideN64 keeps HLE. Gauntlet Legends (Japan) has its own code, NGD (2026-12-09 header-code scan).
     // Per-game RSP rules (2026-12-17, in place of the forced-cxd4 list of 2026-11-14): these games stay on parallel-RSP
     // with the setting that makes it compute what cxd4 computed. Gauntlet Legends (NGX, Japan NGD): LLE audio
-    // (N64_HLE_AUDIO=0; with HLE audio its mixing differs by a few units from cxd4's). World Driver Championship (NWO)
-    // and Stunt Racer 64 (NR3): keep-running off (N64_RSP_KEEPRUN=0), so their yielded task is resumed by the CPU's
+    // (N64_HLE_AUDIO=0; with HLE audio its mixing differs by a few units from cxd4's) and keep-running off (with
+    // keep-running on its RAM still differs from cxd4's at VI 150 and 300 on Mali and Adreno; with both it matches
+    // cxd4's exactly, Mali-G52, and runs 2.3x faster uncapped). World Driver Championship (NWO) and Stunt Racer 64
+    // (NR3): keep-running off (N64_RSP_KEEPRUN=0), so their yielded task is resumed by the CPU's
     // SP_STATUS write after the SP interrupt, as cxd4 does (RAM and pictures identical to cxd4 on Mali and Adreno,
     // 1.4-1.8x faster uncapped). Read by the core when the RSP starts (after this) and once per process. A value
     // already in the environment (--es env) wins, and --es opts mupen64plus-rsp-plugin=cxd4 still picks cxd4.
     static const char* const kLleAudioGames[] = {"NGX", "NGD"};
-    static const char* const kNoKeepRunGames[] = {"NWO", "NR3"};
+    static const char* const kNoKeepRunGames[] = {"NWO", "NR3", "NGX", "NGD"};
     auto rsp = g_optionOverrides.find("mupen64plus-rsp-plugin");
     const bool parallelRsp = rsp == g_optionOverrides.end() || rsp->second == "parallel";
     if (parallelRsp && idIn(kLleAudioGames) && !getenv("N64_HLE_AUDIO")) {
