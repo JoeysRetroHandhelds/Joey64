@@ -4368,7 +4368,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A start from another app stays one through the relaunch, so Continue on Play is looked at there.
         val fromOutside = outsideStart
         // The game before is closed on purpose: nothing to recover for it (only its own; another game's stays, F3).
-        val closing = owner?.states?.saveName
+        val closing = owner?.states?.saveName ?: owner?.startSave
         // The process is ended for the new game before the old screen's onDestroy runs: a start that hadn't shown a
         // picture yet is let off here (it was counted as one that died, and the trial stepped down).
         owner?.let { it.sessionEnd = "next"; it.cancelTrial(); it.endSession(); NativeBridge.stop(); it.finish() }
@@ -4378,6 +4378,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         gameIo.execute {
             // The process restarts for the new game: a quit save still being written ([quitToLibrary]) is finished first.
             GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS)
+            // RestartActivity can kill this process before onDestroy's asynchronous push runs.
+            closing?.let { save ->
+                try { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, save) }
+                catch (e: Exception) { JLog.e(TAG, "switch: cannot push the closing game's saves: $e") }
+            }
             val got = try { resolveRom() } catch (e: Exception) { JLog.e(TAG, "can't get the new game ready: $e"); null }
             // Only once the new game is there (code audit 4, A-M1): a file that won't open keeps the closed game's
             // recovery state, so its play isn't lost with it.
