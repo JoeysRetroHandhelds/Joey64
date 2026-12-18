@@ -6,6 +6,30 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class LogMaskTest {
+    @Test fun wholeLogsAndExcerptsMaskAddressesAndTolerateNonAddressText() {
+        val line = "12:34:56.789 host=[2001:db8::2]:1234 from /2001:DB8:0:1:2:3:4:5"
+        val expected = "12:34:56.789 host=[<public address>]:1234 from /<public address>"
+        assertEquals(expected, reportsText(line))
+        assertEquals(expected, com.joeysretro.joey64.reports.SessionLogs.cleanBlock(line, emptyList()))
+        assertEquals(expected, LogMask.addresses(expected))
+        assertEquals("1:2.2::10.0.0.1", LogMask.addresses("1:2.2::10.0.0.1"))
+        assertEquals("1.2::10.0.0.1", LogMask.addresses("1.2::10.0.0.1"))
+        assertEquals("0:0:0:0:0:0:0:1", LogMask.addresses("0:0:0:0:0:0:0:1"))
+    }
+
+    private fun reportsText(line: String) =
+        com.joeysretro.joey64.reports.ReportSender.cleanText(line, emptyList())
+
+    @Test fun publicV6LiteralsAreMaskedWithoutResolvingHostNames() {
+        assertEquals("[<public address>]:45000", LogMask.addresses("[2001:DB8::a]:45000"))
+        assertEquals("/<public address>.", LogMask.addresses("/2001:db8:1:2:3:4:5:6."))
+        assertEquals("<public address>", LogMask.addresses("::ffff:203.0.113.4"))
+        assertEquals("peer=<public address>", LogMask.addresses("peer=2001:db8::5%wlan0"))
+        assertEquals("<public address>:45000", LogMask.addresses("2001:db8::42:45000"))
+        val local = "::1 :: fe80::123%wlan0 FD00:1::2 12:30:59 11:22:33:44:55:66 10.0.0.1"
+        assertEquals(local, LogMask.addresses(local))
+    }
+
     @Test fun publicAddressesGoAndWiFiOnesStay() {
         assertEquals("joining Bob's room at <public address>:45000", LogMask.addresses("joining Bob's room at 81.2.69.160:45000"))
         assertEquals("at 192.168.1.20:45001", LogMask.addresses("at 192.168.1.20:45001"))
