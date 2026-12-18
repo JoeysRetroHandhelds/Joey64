@@ -4181,13 +4181,32 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun voteFrameRate(holder: SurfaceHolder? = votedHolder) {
         if (holder == null || Build.VERSION.SDK_INT < 30 || android.system.Os.getenv("N64_FRAME_RATE_VOTE") == "0") return
         val game = if (started) NativeBridge.contentFps().takeIf { it in 20.0..120.0 } else null
-        val hz = (game ?: 60.0).toFloat()
+        val hz = voteRate((game ?: 60.0).toFloat())
         if (holder === votedHolder && hz == votedHz) return
         try {
             holder.surface.setFrameRate(hz, android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
             votedHolder = holder; votedHz = hz
             JLog.i(TAG, "frame rate vote: %.2f Hz (fixed source)".format(hz))
         } catch (e: Exception) { JLog.e(TAG, "frame rate vote failed: $e") }
+    }
+    /**
+     * The rate to vote: the fastest mode at the current size that is a whole multiple of the game's rate (a 120 Hz mode
+     * for a 60 fps game), else the game's own rate. A vote of the game's 60 on a 120 Hz screen let SurfaceFlinger drop the
+     * whole panel to 60 Hz on the RG477M (120.5 -> 60.5 Hz) and the RG 47G1 (119.7 -> 59.9), so Auto's 120 Hz pacing never
+     * ran there and the 60 Hz adaptive lead did (2026-12-17); the Odin 3 and RG 476H stayed at 120. A 60 Hz screen still
+     * votes 60, which is what kept the GammaOS Next Lite off a 30 Hz render rate. `N64_FRAME_RATE_VOTE=game` (dev) votes
+     * the game's rate as before.
+     */
+    private fun voteRate(game: Float): Float {
+        if (devString("env")?.contains("N64_FRAME_RATE_VOTE=game") == true) return game
+        @Suppress("DEPRECATION") val d = windowManager.defaultDisplay ?: return game
+        val now = d.mode
+        val multiple = d.supportedModes
+            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+            .map { it.refreshRate }
+            .filter { r -> val k = Math.round(r / game); k >= 1 && kotlin.math.abs(r - game * k) < 1f }
+            .maxOrNull()
+        return multiple ?: game
     }
     // The vote belongs to the surface's layer, which is new when the surface comes back (Home and back): vote again then.
     override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceUp = false; votedHolder = null; if (mine) NativeBridge.setSurface(null) }
