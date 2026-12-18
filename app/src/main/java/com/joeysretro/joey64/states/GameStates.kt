@@ -191,9 +191,14 @@ class GameStates(
         // What the slot held before, for Undo save state (a slot's own quit save rotation isn't kept); read before
         // anything of the slot is written.
         val before = if (StateSlots.isAuto(slot)) null else try {
-            UndoSave(slot, readWhole(StateSlots.fileName(saveName, slot)),
-                space.openRead(path(StateSlots.thumbnailName(saveName, slot)))?.use { it.readBytes() }, savedAt(slot))
-        } catch (e: IOException) { null }
+            val previous = readWhole(StateSlots.fileName(saveName, slot))
+            val picture = try { space.openRead(path(thumb))?.use { it.readBytes() } } catch (_: Exception) { null }
+            UndoSave(slot, previous, picture, savedAt(slot))
+        } catch (e: Exception) {
+            failedNeed = 0
+            JLog.e(TAG, "slot $slot left unchanged: could not read the previous state")
+            return false
+        }
         val readMs = SystemClock.elapsedRealtime() - t1
         // The picture is made and written on its own thread while the state is packed and written (on an SD card
         // data folder each took 0.3-2 s, one after the other). It goes to a file of its own and takes the old one's
@@ -544,7 +549,10 @@ class GameStates(
                 byHand != null -> { staged = try { byHand.parts() } catch (e: IOException) { null }; null }
                 from <= STAGED -> { staged = try { st[STAGED - from].second.let { StateFormat.Parts(it.mem(), it.achv(), it.vru()) } } catch (e: IOException) { null }; null }
                 from == NONE -> null
-                else -> readWhole(StateSlots.fileName(saveName, from))
+                else -> try { readWhole(StateSlots.fileName(saveName, from)) } catch (e: IOException) {
+                    JLog.e(TAG, "could not read slot $slot: $e")
+                    return false
+                }
             }
         }
         if (bytes == null && staged == null) return false.also { JLog.e(TAG, "no $name") }
@@ -661,8 +669,7 @@ class GameStates(
     }
 
     /** The file, or the copy set aside by a write that was cut off before it finished. */
-    private fun readWhole(name: String): ByteArray? =
-        (space.openRead(path(name)) ?: space.openRead(path("$name.old")))?.use { it.readBytes() }
+    private fun readWhole(name: String): ByteArray? = StateReader.read(space, name)
 
     /** A recovery state waiting to be offered, for the launcher (crash popup) and the Saves page. */
     data class Recovery(val saveName: String, val savedAt: Long, val size: Long = 0L) {
