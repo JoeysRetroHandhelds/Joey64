@@ -20,17 +20,23 @@ object CoverImages {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
     }
 
-    fun cached(file: File): ImageBitmap? = cache.get(key(file))
+    private val keys = CoverKeys()
 
-    suspend fun load(file: File): ImageBitmap? {
-        cached(file)?.let { return it }
-        return withContext(Dispatchers.IO) {
-            BitmapFactory.decodeFile(file.path)?.asImageBitmap()?.also { cache.put(key(file), it) }
-        }
+    fun cached(file: File): ImageBitmap? = cache.get(keys.key(file))
+
+    fun replaced(file: File) {
+        keys.replaced(file)
+        changed()
     }
 
-    /** A replaced cover (Change box art) is a new file date, so a new key. */
-    private fun key(file: File) = file.path + "@" + file.lastModified()
+    suspend fun load(file: File): ImageBitmap? {
+        // A decode started before a replacement must never populate the replacement's cache key.
+        val key = keys.key(file)
+        cache.get(key)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            BitmapFactory.decodeFile(file.path)?.asImageBitmap()?.also { cache.put(key, it) }
+        }
+    }
 
     /**
      * Goes up when a box art run has written covers. A tile's file is the same path when its cover is replaced

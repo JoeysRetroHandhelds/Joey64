@@ -618,7 +618,11 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             try { boxArt.saveCustom(game.md5, image); db.chooseArt(game.id, com.joeysretro.joey64.launcher.data.ArtKind.Custom); true }
             catch (e: Exception) { JLog.w(TAG, "can't use that image for ${game.title}" + "\n" + Log.getStackTraceString(e)); false }
         }
-        if (ok) _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
+        if (ok) {
+            // Picking another custom picture can leave the entire library row unchanged.
+            com.joeysretro.joey64.launcher.boxart.CoverImages.replaced(boxArt.customFile(game.md5))
+            _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
+        }
         return ok
     }
 
