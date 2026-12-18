@@ -472,6 +472,16 @@ class TexPackStore(private val context: Context,
         catch (e: Exception) { JLog.w(TAG, "texture packs: can't give a grant back: $e") }
     }
 
+    /** Launcher worker, under the texture destination lease. No new permission
+     * is taken. Keep the original index if any entry cannot be decoded. */
+    internal fun queueLegacy() {
+        if (!indexFile.isFile || !foldersFile.isFile) return
+        LegacyHts.queue(indexFile, foldersFile, {
+            context.contentResolver.persistedUriPermissions.filter { it.isReadPermission }
+                .map { it.uri.toString() }.toSet()
+        }, { freeSpace() to dataPlace()?.second }) { file, data -> writeJson(file, data) }
+    }
+
     /** Folders picked before queue 5ad whose .hts packs are still read where they are: card 2 asks once a look ("Add 1 pack from test?"). */
     fun oldFolders(): List<Look> {
         val index = index().orEmpty()

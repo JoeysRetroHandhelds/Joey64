@@ -1,0 +1,83 @@
+package com.joeysretro.joey64.video
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class LegacyHtsTest {
+    @get:org.junit.Rule val temp = org.junit.rules.TemporaryFolder()
+
+    @Test fun onlyRetireFullyScheduledPicksAfterVerifiedPublication() {
+        val index = temp.newFile()
+        val folders = temp.newFile()
+        val original = """{"extra":7,"folders":[{"uri":"old"},{"uri":"other","future":3}]}"""
+        val source = JSONObject(json(pack("doc",12))).apply { remove("v") }.toString()
+        for (mode in listOf("denied","no-write","changed","ok","stale")) {
+            folders.writeText(original)
+            index.writeText(source)
+            val writes = mutableListOf<java.io.File>()
+            LegacyHts.queue(index, folders, { if (mode == "denied") emptySet() else setOf("old") }, {
+                if (mode == "stale") index.writeText("{}")
+                reserve + 12 to null
+            }) { file, data ->
+                writes.add(file)
+                if (mode != "no-write") file.writeText(data.toString(2))
+                if (mode == "changed") folders.writeText("{}")
+            }
+            assertEquals(when (mode) {
+                "ok" -> listOf(index,folders)
+                "denied","stale" -> emptyList()
+                else -> listOf(index)
+            }, writes)
+            if (mode == "ok") {
+                val root = JSONObject(folders.readText())
+                assertEquals(7,root.getInt("extra"))
+                val kept = root.getJSONArray("folders")
+                assertEquals(1,kept.length())
+                assertEquals(3,kept.getJSONObject(0).getInt("future"))
+            } else assertEquals(if (mode == "changed") "{}" else original, folders.readText())
+        }
+    }
+
+    private val reserve = 64L shl 20
+    private fun pack(id: String, size: Long, folder: String = "old") =
+        TexPack(id,folder,"Game",id,"$id.HTS",size,false)
+    private fun json(vararg packs: TexPack) = JSONObject().put("v",2)
+        .put("packs",JSONArray(packs.map { it.toJson().put("unknown",7) })).toString()
+
+    @Test fun exactFitKeepsTheSourceAndOnlyQueuesOnce() {
+        val source = pack("doc",1024)
+        val data = json(source)
+        val folders = setOf("old")
+        assertNull(LegacyHts.plan(data,folders,reserve + 1023,null,1))
+        val plan = LegacyHts.plan(data,folders,reserve + 1024,null,1)!!
+        val row = plan.index.getJSONArray("packs").getJSONObject(0)
+        assertEquals(source.copy(copy=true,addedAt=1,addedFrom=source.file),TexPack.of(row))
+        assertEquals(7,row.getInt("unknown"))
+        assertEquals(folders,plan.transferred)
+        assertNull(LegacyHts.plan(plan.index.toString(),folders,Long.MAX_VALUE,null,2))
+    }
+
+    @Test fun shareRoomAcrossFoldersAndRetainAnUnfinishedPick() {
+        val data = json(pack("large",40),pack("small",12),pack("other",20,"second"))
+        val folders = setOf("old","second")
+        for ((local,remote) in listOf(reserve + 32 to 100L, reserve + 200 to 32L)) {
+            val plan = LegacyHts.plan(data,folders,local,remote,1)!!
+            assertEquals(setOf("second"),plan.transferred)
+            val rows = plan.index.getJSONArray("packs")
+            assertFalse(rows.getJSONObject(0).optBoolean("copy"))
+            assertTrue(rows.getJSONObject(1).optBoolean("copy"))
+            assertTrue(rows.getJSONObject(2).optBoolean("copy"))
+        }
+    }
+
+    @Test fun ignoreUnavailableUnknownInvalidAndAlreadyManagedPacks() {
+        val data = json(pack("zero",0),pack("overflow",Long.MAX_VALUE),pack("denied",1,"missing"),
+            pack("archive",1).copy(archiveUri="zip"),pack("kept",1).copy(kept="store"),
+            pack("png",1).copy(png=true),pack("other",1).copy(file="no.txt"))
+        assertNull(LegacyHts.plan(data,setOf("old"),Long.MAX_VALUE,null,1))
+        assertNull(LegacyHts.plan(json(pack("a",1),pack("a",1)),setOf("old"),Long.MAX_VALUE,null,1))
+        assertNull(LegacyHts.plan(json(pack("a",1)),setOf("old"),Long.MAX_VALUE,0,1))
+    }
+}

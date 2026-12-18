@@ -365,6 +365,9 @@ class TexConvertService : Service() {
     private fun repack(job: TexJob, after: Int, hts: File) {
         val p = job.pack
         val total = hts.length()
+        // Copy-in may have consumed the remaining headroom. Leave a
+        // playable copy without a failed-attempt marker and retry later.
+        if (!LegacyHts.room(total, hts.parentFile?.usableSpace ?: 0L)) return
         fun cur(done: Long) = TexConvStatus.Cur(p.id, p.shown, 3, done, total, playingTitle)
         val tmp = File(hts.parentFile, hts.name.removeSuffix(TexPacks.SUFFIX) + ".lz4tmp")
         publish(status.copy(cur = cur(0)), force = true)

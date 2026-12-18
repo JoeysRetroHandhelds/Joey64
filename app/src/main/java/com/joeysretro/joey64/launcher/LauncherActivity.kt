@@ -176,6 +176,15 @@ class LauncherActivity : ComponentActivity() {
         val app = applicationContext
         Thread {
             com.joeysretro.joey64.video.TexConvert.playing(app, null)
+            // A picked pack can remain playable by URI while the converter
+            // copies it. Do not change the index during a data-folder move.
+            try {
+                com.joeysretro.joey64.launcher.storage.TextureDestination.acquire(app.noBackupFilesDir)?.use {
+                    com.joeysretro.joey64.video.TexPackStore(app).queueLegacy()
+                }
+            } catch (e: Exception) {
+                com.joeysretro.joey64.JLog.w("Joey64TexPacks", "Older pack copy deferred: ${e.javaClass.simpleName}")
+            }
             com.joeysretro.joey64.video.TexConvert.kick(app)
         }.start()
     }
