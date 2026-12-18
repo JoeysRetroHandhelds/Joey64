@@ -134,6 +134,7 @@ class ControlsBack {
 /** Controls on the launcher's rail. */
 @Composable
 fun ControlsScreen(onHints: (List<Hint>) -> Unit, onSearchPick: ((SearchRow) -> Unit)? = null, back: ControlsBack? = null,
+                   startSeek: String? = null, game: String? = null, gameTitle: String? = null,
                    onClose: () -> Unit) {
     val sink = remember { ControlsSink() }
     BackHandler { if (!sink.onBack()) onClose() }
@@ -149,14 +150,17 @@ fun ControlsScreen(onHints: (List<Hint>) -> Unit, onSearchPick: ((SearchRow) -> 
     // Back from a Settings search pick: the tab, page and row Y was pressed on ([ControlsBack]), taken once; the row
     // takes focus after the tab's own landing, as a search result does on Settings (not lit: it's a return).
     val returning = remember { back?.takeIf { it.armed }?.also { it.armed = false } }
-    val seek = remember { com.joeysretro.joey64.launcher.components.RowSeek().also { it.label = returning?.row } }
-    LaunchedEffect(seek.lit) { if (seek.lit != null) seek.lit = null }
+    val seek = remember { com.joeysretro.joey64.launcher.components.RowSeek().also { it.label = startSeek ?: returning?.row } }
+    LaunchedEffect(seek.lit) { if (seek.lit != null) { if (seek.lit != returning?.row) kotlinx.coroutines.delay(1200); seek.lit = null } }
     LaunchedEffect(seek.label) { if (seek.label != null) { kotlinx.coroutines.delay(1500); seek.label = null } }
     androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
-        ControlsContent(game = null, gameTitle = null, inGame = false, sink = sink, onHints = onHints,
+        ControlsContent(game = game, gameTitle = gameTitle, inGame = false, sink = sink, onHints = onHints,
             onSearch = onSearchPick?.let { { searching = true } }, back = back, returning = returning)
     }
-    if (searching) SettingsSearchPopup(onDismiss = { searching = false }) { row -> searching = false; onSearchPick?.invoke(row) }
+    if (searching) SettingsSearchPopup(onDismiss = { searching = false }, gameSave = game, otherTabs = true) { row ->
+        searching = false
+        if (row.tab == null) seek.seek(row.label) else onSearchPick?.invoke(row)
+    }
 }
 
 /** Controls set to one game, opened from Game settings at [player] (a changed "Player 2 · ..." row). B there goes back to Game settings.
@@ -325,6 +329,14 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     val face = remember(dev) { faceFor(dev) }
     // The C buttons row's choices (approved csticks mockup 2026-12-14): 0 Right stick, 1 Left stick, 2 Split (opens the
     // four rows). Left stick while the N64 stick is on the left stick asks first (screen 2).
+    // Search from Touch, Hotkeys or Connecting returns to the current player's list.
+    val pending = com.joeysretro.joey64.launcher.components.LocalRowSeek.current?.label
+    LaunchedEffect(pending) {
+        if (pending != null && pending != returning?.row) {
+            touchOpen = false
+            openTab(player)
+        }
+    }
     fun setCOn(stick: Map<N64Button, PadInput>, moveStick: Boolean) = edit {
         val s0 = N64Button.C.fold(setup) { a, b -> a.with(b, stick.getValue(b)) }.copy(cHold = null)
         editor.set(player, if (moveStick) s0.copy(stick = StickSource.RightStick) else s0)

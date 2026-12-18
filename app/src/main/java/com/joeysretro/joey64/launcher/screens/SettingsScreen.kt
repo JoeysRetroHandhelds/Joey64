@@ -125,6 +125,25 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     // That return isn't lit: only a search result is.
     var returning by remember { mutableStateOf(false) }
     val rowActions = com.joeysretro.joey64.launcher.components.LocalRowActions.current
+    var target by remember { mutableStateOf<String?>(startTarget?.first) }
+    var targetTitle by remember { mutableStateOf<String?>(startTarget?.second) }
+    var controls by remember { mutableStateOf<String?>(null) }
+    fun pick(row: SearchRow) {
+        searching = false
+        controls = if (row.tab == null) row.label else null
+        val destination = row.tab ?: return
+        JLog.i("Joey64Settings", "search: to ${destination.name} › ${row.label}")
+        seek.seek(row.label, row.also)
+        if (destination != tab) { cameFrom = tab; tab = destination }
+    }
+    if (controls != null) {
+        ControlsScreen(onHints, onSearchPick = ::pick, startSeek = controls, game = target, gameTitle = targetTitle) {
+            controls = null
+            searchedFrom?.let { returning = true; seek.seek(it) }
+            searchedFrom = null
+        }
+        return
+    }
     BackHandler {
         val back = cameFrom
         if (back != null) {
@@ -137,9 +156,6 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     val landing = LocalFocusLanding.current
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
-    // Video's or Audio's game ([GamesForPopup]): null = All games.
-    var target by remember { mutableStateOf<String?>(startTarget?.first) }
-    var targetTitle by remember { mutableStateOf<String?>(startTarget?.second) }
     var gamesPopup by remember { mutableStateOf(0) } // 1 = Video for / Audio for, 2 = Pick a game
     // The open tab's own buttons (Video: Y), offered what Settings doesn't use itself.
     var tabControl by remember { mutableStateOf<((Control) -> Boolean)?>(null) }
@@ -235,12 +251,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     }
     // The game on the chip (release audit 0.2.13, M2): values as Video, Emulation and Audio show them for it, and their
     // rows a game can't have its own of left out; the other tabs' rows are listed as ever.
-    if (searching) SettingsSearchPopup(onDismiss = { searching = false }, gameSave = target, otherTabs = true) { row ->
-        searching = false
-        JLog.i("Joey64Settings", "search: to ${row.tab.name} › ${row.label}")
-        seek.seek(row.label, row.also)
-        if (row.tab != tab) { cameFrom = tab; tab = row.tab }
-    }
+    if (searching) SettingsSearchPopup(onDismiss = { searching = false }, gameSave = target, otherTabs = true, onPick = ::pick)
     when (gamesPopup) {
         1 -> if (tab == SettingsTab.Emulation) GamesForPopup(stringResource(R.string.settings_games_for_emulation), stringResource(R.string.settings_games_for_note), target,
             gamesWithOwn = { emuStore.gamesWithOwn() }, changeCount = { emuStore.game(it)?.size ?: 0 },

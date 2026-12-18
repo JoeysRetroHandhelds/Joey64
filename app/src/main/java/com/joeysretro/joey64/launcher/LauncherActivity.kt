@@ -597,8 +597,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                     if (place != RailPlace.Settings) settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.entries.first()
                                 } } }
                                 place == RailPlace.Controls -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) { ControlsScreen(onHints = { settingsHints = it }, onSearchPick = { row ->
-                                    com.joeysretro.joey64.JLog.i("Joey64Settings", "search from Controls: to ${row.tab.name} › ${row.label}")
-                                    settingsTab = row.tab; settingsSeek = row.label; place = RailPlace.Settings; settingsFromControls = true
+                                    com.joeysretro.joey64.JLog.i("Joey64Settings", "search from Controls: to ${row.tab?.name} › ${row.label}")
+                                    settingsTab = requireNotNull(row.tab); settingsSeek = row.label; place = RailPlace.Settings; settingsFromControls = true
                                 }, back = controlsBack) { backFromPage() } }
                                 // Search is part of the Library (2026-11-12, not on the bar): B goes back to what opened
                                 // it, the Search chip or the tile Y was pressed on (A8).

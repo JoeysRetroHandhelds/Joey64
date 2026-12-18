@@ -12,8 +12,9 @@ class SettingsSearchTest {
     private val rows = SettingsSearch.rows(TestWords)
     private fun w(id: Int) = TestWords.get(id)
     private fun name(id: Int) = R.string::class.java.fields.first { it.type == Int::class.javaPrimitiveType && it.getInt(null) == id }.name
-    private fun src(tab: SettingsTab): String {
+    private fun src(tab: SettingsTab?): String {
         val name = when (tab) {
+            null -> "ControlsScreen"
             SettingsTab.Appearance -> "AppearanceTab"
             SettingsTab.Video -> "VideoTab"
             SettingsTab.Emulation -> "EmulationTab"
@@ -28,6 +29,16 @@ class SettingsSearchTest {
         val f = listOf(File("src/main/java/com/joeysretro/joey64/launcher/screens/$name.kt"),
             File("app/src/main/java/com/joeysretro/joey64/launcher/screens/$name.kt")).first { it.isFile }
         return f.readText()
+    }
+
+    @Test fun controlsAreAvailableInAllSearchContexts() {
+        for ((game, chip) in listOf(false to false, false to true, true to false, true to true)) {
+            val hits = SettingsSearch.search("rumble", rows, game, chip).map { it.row }.filter { it.tab == null }
+            assertEquals(listOf(R.string.controls_row_rumble_on, R.string.controls_row_rumble_strength), hits.map { it.labelRes })
+            assertEquals("Controls › Pak", SettingsSearch.place(TestWords, hits.first()))
+            for (q in listOf("dead zone", "stick feel", "pak"))
+                assertTrue(SettingsSearch.search(q, rows, game, chip).any { it.row.tab == null })
+        }
     }
 
     @Test fun everyRowIsStillOnItsTab() {
