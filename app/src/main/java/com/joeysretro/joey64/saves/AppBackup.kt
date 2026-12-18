@@ -63,6 +63,21 @@ data class BackupInfo(val madeAt: Long, val parts: Set<BackupPart>, val saves: I
  * replaces files with the same name and leaves the rest. Blocking: call it off the main thread.
  */
 object AppBackup {
+    // Only app-private files. Never unlink the destination to retry a failed replacement.
+    // The caller owns the input, which may be positioned inside a multi-entry archive.
+    internal fun restoreSetting(target: File, input: InputStream) {
+        val parent = requireNotNull(target.parentFile)
+        parent.mkdirs()
+        val part = File.createTempFile("restore-", ".part", parent)
+        try {
+            part.outputStream().use { input.copyTo(it) }
+            java.nio.file.Files.move(part.toPath(), target.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            part.delete()
+        }
+    }
+
     private const val TAG = "Joey64Backup"
     const val MANIFEST = "joey64-backup.json"
     /** The 64DD BIOS goes with the saves: a restored disk save needs it to start. */
@@ -265,10 +280,7 @@ object AppBackup {
                         BackupPart.Settings !in parts -> {}
                         seg.size >= 3 && seg[0] == "files" && settingsFile(seg.drop(1).joinToString("/")) -> {
                             val f = seg.drop(1).fold(context.filesDir) { d, s -> File(d, s) }
-                            f.parentFile?.mkdirs()
-                            val part = File(f.parentFile, f.name + ".part")
-                            part.outputStream().use { zip.copyTo(it) }
-                            if (!part.renameTo(f)) { f.delete(); if (!part.renameTo(f)) throw IOException("can't put $name in place") }
+                            restoreSetting(f, zip)
                             onFile(++n)
                         }
                         seg.size == 2 && seg[0] == "prefs" && seg[1].removeSuffix(".json") in PREFS -> {
@@ -326,10 +338,7 @@ object AppBackup {
         fun local(rel: String) = File(files, rel).takeIf { it.isFile }
         fun json(b: ByteArray?) = b?.let { runCatching { JSONObject(it.decodeToString()) }.getOrNull() }
         fun put(rel: String, bytes: ByteArray) {
-            val f = File(files, rel); f.parentFile?.mkdirs()
-            val part = File(f.parentFile, f.name + ".part")
-            part.writeBytes(bytes)
-            if (!part.renameTo(f)) { f.delete(); if (!part.renameTo(f)) throw IOException("can't put $rel in place") }
+            restoreSetting(File(files, rel), bytes.inputStream())
         }
         var n = 0
         val localAll = json(local(CONTROLS_ALL)?.readBytes())
