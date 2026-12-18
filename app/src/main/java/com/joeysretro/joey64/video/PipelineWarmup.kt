@@ -52,10 +52,24 @@ object PipelineWarmup {
     fun done(ctx: Context, key: String = key(ctx)): Boolean {
         val line = try { doneFile(ctx).readText().trim() } catch (_: Exception) { return false }
         val p = line.split(' ')
-        if (p.size < 2 || p[0] != key) return false
+        if (p.size < 2 || !sameKey(p[0], key)) return false
         // "none": nothing to warm on this setup (GLideN64, a user driver, no driver loads)
         return p[1] == "none" || File(cacheFolder(ctx), "parallel-rdp-pipeline-cache-${p[1]}.bin").isFile
     }
+
+    /** [AUTO_RAN] is left out when the run's GPU is one we test: there the warm-up never reads the driver Auto last ran. */
+    private fun sameKey(kept: String, now: String): Boolean {
+        val a = kept.split('|'); val b = now.split('|')
+        return a.size == b.size && a.indices.all { i -> a[i] == b[i] || (i == AUTO_RAN && a[i] == TESTED) }
+    }
+
+    /** [key]'s field of the driver Auto last ran, and what a run on a tested GPU writes there. */
+    const val AUTO_RAN = 4
+    const val TESTED = "tested"
+
+    /** The key a finished run keeps. */
+    fun keptKey(key: String, tested: Boolean): String =
+        if (!tested) key else key.split('|').toMutableList().also { if (it.size > AUTO_RAN) it[AUTO_RAN] = TESTED }.joinToString("|")
 
     /** From the library's box-art and achievements step: starts the warm-up unless it ran for this setup. */
     fun kick(ctx: Context) {
@@ -105,13 +119,13 @@ class PipelineWarmupService : Service() {
         val result = try { warm(ctx) } catch (e: Throwable) { JLog.w(TAG, "pipeline warm-up failed: $e"); null }
         // A result line for the tests and the next kick: "<key> <uuid|none> <rc> <ms> <what>"
         if (result != null) try {
-            PipelineWarmup.doneFile(ctx).writeText("$key ${result.uuid ?: "none"} ${result.rc} ${result.ms} ${result.what}\n")
+            PipelineWarmup.doneFile(ctx).writeText("${PipelineWarmup.keptKey(key, result.tested)} ${result.uuid ?: "none"} ${result.rc} ${result.ms} ${result.what}\n")
         } catch (_: Exception) {}
         stopSelf()
         android.os.Process.killProcess(android.os.Process.myPid())
     }
 
-    private class Result(val uuid: String?, val rc: Int, val ms: Long, val what: String)
+    private class Result(val uuid: String?, val rc: Int, val ms: Long, val what: String, val tested: Boolean = false)
 
     private fun warm(ctx: Context): Result {
         val t0 = android.os.SystemClock.elapsedRealtime()
@@ -174,7 +188,7 @@ class PipelineWarmupService : Service() {
         val uuid = Regex("uuid=([0-9a-f]{32})").find(what)?.groupValues?.get(1)
         val ms = android.os.SystemClock.elapsedRealtime() - t0
         JLog.i(TAG, "pipeline warm-up: rc $rc in $ms ms: $what")
-        return Result(uuid, rc, ms, "${driver.id},${what.replace(' ', ',')}")
+        return Result(uuid, rc, ms, "${driver.id},${what.replace(' ', ',')}", GpuRules.tested(systemFamily))
     }
 
     /** probeVulkan's "vendor|major.minor|storage|range|name|driver": vendor, name, (Vulkan 1.1, can run parallel-RDP). */
