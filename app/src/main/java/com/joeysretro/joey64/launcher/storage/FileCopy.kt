@@ -149,9 +149,11 @@ object FileCopy {
     private fun sibling(path: List<String>, suffix: String) = path.dropLast(1) + (path.last() + suffix)
 
     fun sameContent(a: FileSpace, pathA: List<String>, b: FileSpace, pathB: List<String>): Boolean {
-        val ia = a.openRead(pathA) ?: return false
-        val ib = b.openRead(pathB) ?: run { ia.close(); return false }
-        ia.use { x -> ib.use { y -> return streamsEqual(x, y) } }
+        val source = a.openRead(pathA) ?: return false
+        return source.use { x ->
+            val target = b.openRead(pathB) ?: return false
+            target.use { y -> streamsEqual(x, y) }
+        }
     }
 
     private fun streamsEqual(a: InputStream, b: InputStream): Boolean {

@@ -18,6 +18,23 @@ import java.util.zip.ZipOutputStream
 
 /** Checked writes from a stream (backup restore, settings copy, save push) and the settings copy's zip check (code audit 2026-11-07). */
 class FileCopyTest {
+    @Test fun comparisonClosesSourceWhenDestinationOpenThrows() {
+        val dir = DirSpace(tmp.root)
+        var closed = false
+        val source = object : FileSpace by dir {
+            override fun openRead(path: List<String>) = object : java.io.ByteArrayInputStream(byteArrayOf(1)) {
+                override fun close() { closed = true }
+            }
+        }
+        val denied = object : FileSpace by dir {
+            override fun openRead(path: List<String>): InputStream = throw IOException("denied")
+        }
+        org.junit.Assert.assertThrows(IOException::class.java) {
+            FileCopy.sameContent(source, listOf("original"), denied, listOf("copy"))
+        }
+        assertTrue(closed)
+    }
+
     @get:Rule val tmp = TemporaryFolder()
 
     private fun space() = DirSpace(tmp.newFolder())
