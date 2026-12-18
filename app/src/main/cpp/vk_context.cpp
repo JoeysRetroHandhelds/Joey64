@@ -5,6 +5,7 @@
 #include "display_opts.h"
 #include "hitch_monitor.h"
 #include "pace_lead.h"
+#include "present_margin_stats.h"
 #include <android/log.h>
 #include <algorithm>
 #include <cmath>
@@ -1691,12 +1692,11 @@ void VkContext::collectTiming() {
         // compositor had the frame) as mean/min/max over every 300 frames, to see whether the driver reports usable values.
         static const bool marginLog = getenv("N64_PRESENT_MARGIN") && *getenv("N64_PRESENT_MARGIN") == '1';
         if (marginLog) {
-            static double mSum = 0, mMin = 1e18, mMax = -1e18; static int mN = 0;
-            double m = (double)past[i].presentMargin / 1e6;
-            mSum += m; mMin = std::min(mMin, m); mMax = std::max(mMax, m);
-            if (++mN == 300) {
-                LOGI("vulkan: presentMargin over 300 frames: mean %.2f ms, min %.2f, max %.2f", mSum / mN, mMin, mMax);
-                mSum = 0; mMin = 1e18; mMax = -1e18; mN = 0;
+            static thread_local PresentMarginStats stats;
+            if (stats.add(past[i].presentMargin)) {
+                LOGI("vulkan: presentMargin over 300 frames: mean %.2f ms, min %.2f, max %.2f, negative (late) %d",
+                     stats.sum / stats.count, stats.low, stats.high, stats.negative);
+                stats = {};
             }
         }
         if (swapMode_ == 2 && past[i].desiredPresentTime) {
