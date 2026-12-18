@@ -1850,7 +1850,11 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     suspend fun look(tree: Uri): FolderLook = withContext(Dispatchers.IO) {
         val app = getApplication<Application>()
         val t0 = android.os.SystemClock.elapsedRealtime()
-        val files = RomFolders.scan(app.contentResolver, tree)
+        // Match the actual scanner when a provider exposes only some children.
+        // A partial walk with no games cannot establish that the folder is empty.
+        val kept = HashSet<String>()
+        val skips = RomFolders.Skips()
+        val files = RomFolders.scan(app.contentResolver, tree, kept, skips)
         // Names alone count any zip; a few bytes of each say which are N64 games, 6 at a time.
         val pool = java.util.concurrent.Executors.newFixedThreadPool(6)
         val roms = try {
@@ -1872,6 +1876,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         } finally {
             pool.shutdown()
         }
+        if (roms.isEmpty() && (skips.incompleteTree || kept.isNotEmpty()))
+            throw java.io.IOException("could not check every ROM folder")
         JLog.i(TAG, "look: ${roms.size} of ${files.size} files are N64 games, ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         val name = FolderNames.of(app, tree)
         // The N64 folder the scan went into, when there is one ("ROMs" picked, "n64" inside).

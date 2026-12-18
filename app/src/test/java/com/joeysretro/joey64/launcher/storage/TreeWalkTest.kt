@@ -8,6 +8,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TreeWalkTest {
+    @Test fun opaqueIdsKeepUnseenRowsAndVisitLaterSiblings() {
+        val skipped = RomFolders.Skips()
+        val found = TreeWalk.walk("42", emptyList(), 4, true,
+            failed = { _, _ -> skipped.incompleteTree = true }) { id ->
+            when (id) {
+                "42" -> listOf("91" to SpaceEntry("locked", true, 0, 0),
+                    "19" to SpaceEntry("open", true, 0, 0))
+                "19" -> listOf("83" to SpaceEntry("seen.z64", false, 10, 1))
+                else -> null
+            }
+        }
+        assertEquals(listOf("open/seen.z64"), names(found))
+        val scanned = mutableSetOf<String>()
+        skipped.includeCompleteTree(scanned, "42")
+        assertEquals(emptySet<String>(), scanned)
+    }
+
     private fun file(name: String) = SpaceEntry(name, false, 10, 1)
     private fun dir(name: String) = SpaceEntry(name, true, 0, 1)
 

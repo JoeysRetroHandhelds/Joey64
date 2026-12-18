@@ -90,7 +90,9 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             if (files == null) { skipped++; continue }
             skips.files += listSkips.files
             skips.dirs += listSkips.dirs
-            scanned += tree.toString()
+            // With opaque document IDs we cannot tell which missing rows belong to the
+            // unreadable subtree. Only prune after a complete walk. Still process found rows.
+            listSkips.includeCompleteTree(scanned, tree.toString())
             files.mapTo(found) { FoundRom(it.uri.toString(), tree.toString(), it.name, it.size, it.modified) }
         }
         // Once after the 2026-12-16 ZIP name fix: zips an older scan kept as not ROMs get another read (ZIP_REREAD_KEY).

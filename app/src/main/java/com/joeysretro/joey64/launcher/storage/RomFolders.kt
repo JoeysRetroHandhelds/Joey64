@@ -172,12 +172,19 @@ object RomFolders {
      * couldn't be listed, so the scan skips the folder and keeps its games rather than taking them for gone. With
      * [keepUnder] (the library scan), a folder below the scanned ones that can't be listed is left out instead and its
      * document URI's prefix added there, so only its own games are kept and the rest of the folder is still scanned
-     * (review 2026-11-15: one such folder stopped every rescan of the whole picked folder, silently). That needs path
-     * document ids (a child's id is its parent's + "/"); with any other kind it throws as before.
+     * (review 2026-11-15). Opaque document ids cannot identify descendants. Keep missing rows for
+     * the whole picked tree until a complete listing, but still read its accessible files.
      */
     /** What a scan left out, for the reports' library record (2026-11-30): file names that aren't ROM names, and
      *  the picked folder's subfolders not scanned (only its N64-named ones are, when it has any). */
-    class Skips { val files = ArrayList<String>(); val dirs = ArrayList<String>() }
+    class Skips {
+        val files = ArrayList<String>()
+        val dirs = ArrayList<String>()
+        var incompleteTree = false
+        fun includeCompleteTree(scanned: MutableSet<String>, uri: String) {
+            if (!incompleteTree) scanned += uri
+        }
+    }
 
     fun scan(resolver: ContentResolver, treeUri: Uri, keepUnder: MutableSet<String>? = null, skips: Skips? = null): List<RomFile> {
         val tree = TreeSpace(resolver, treeUri)
@@ -190,10 +197,18 @@ object RomFolders {
             val start = if (sub.isEmpty()) emptyList() else listOf(sub)
             val where = start.ifEmpty { listOf(pickedName) }.last()
             val walked = if (keepUnder == null) tree.walkOrNull(start) else tree.walkLenient(start, { parent, id ->
-                if (parent.isEmpty() || !id.startsWith("$parent/")) throw java.io.IOException("a folder in $where couldn't be listed")
-                com.joeysretro.joey64.JLog.w("Joey64Folders", "a folder in $where couldn't be listed: its games are kept, the rest scanned")
-                keepUnder += com.joeysretro.joey64.launcher.library.ScanPlanner.childPrefix(tree.documentUri(id).toString())
+                if (treeUri.authority == EXTERNAL_STORAGE && parent.isNotEmpty() && id.startsWith("$parent/")) {
+                    keepUnder += com.joeysretro.joey64.launcher.library.ScanPlanner.childPrefix(tree.documentUri(id).toString())
+                } else if (skips != null) {
+                    skips.incompleteTree = true
+                } else throw java.io.IOException("a folder in $where couldn't be listed")
+                com.joeysretro.joey64.JLog.w("Joey64Folders", "subfolder unavailable, keeping existing games and scanning siblings")
             })
+            if (walked == null && start.isNotEmpty() && keepUnder != null && skips != null) {
+                // One of several N64 folders failed at its own root, before walkLenient's callback.
+                skips.incompleteTree = true
+                return@flatMap emptyList()
+            }
             (walked ?: throw java.io.IOException("a folder in $where couldn't be listed")).mapNotNull { (path, doc) ->
                 val (docId, entry) = doc
                 if (!RomFolderRules.isRomName(entry.name)) { if (skips != null && !entry.name.startsWith(".")) skips.files += entry.name; null }

@@ -4,6 +4,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ScanPlanTest {
+    @Test fun partialOpaqueTreeReadsAccessibleGamesAndDefersOnlyItsRemovals() {
+        val games = listOf(known("doc1"), known("doc2"), known("gone", usb))
+        val listing = listOf(found("doc1", modified = 2), found("doc3"))
+        val scanned = mutableSetOf(usb)
+        val skips = com.joeysretro.joey64.launcher.storage.RomFolders.Skips()
+        skips.incompleteTree = true
+        skips.includeCompleteTree(scanned, sd)
+        val partial = ScanPlanner.plan(listing, games, scanned)
+        assertEquals(listing, partial.toRead)
+        assertEquals(listOf("$usb/gone"), partial.gone)
+        com.joeysretro.joey64.launcher.storage.RomFolders.Skips().includeCompleteTree(scanned, sd)
+        val complete = ScanPlanner.plan(listing, games, scanned)
+        assertEquals(listOf("$sd/doc2", "$usb/gone"), complete.gone)
+    }
+
     private val sd = "content://tree/sd"
     private val usb = "content://tree/usb"
 
