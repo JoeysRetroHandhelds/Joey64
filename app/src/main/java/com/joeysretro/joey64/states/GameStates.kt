@@ -655,18 +655,7 @@ class GameStates(
     // ---- files -------------------------------------------------------------------------------------
 
     /** Written whole or not at all: to `.part`, then put in place; the old file goes only once the new one is in. */
-    private fun writeWhole(name: String, bytes: ByteArray) {
-        val part = "$name.part"
-        val old = "$name.old"
-        space.openWrite(path(part)).use { it.write(bytes) }
-        space.delete(path(old))
-        if (space.exists(path(name)) && !space.rename(path(name), old)) throw IOException("can't move the old $name aside")
-        if (!space.rename(path(part), name)) {
-            space.rename(path(old), name)
-            throw IOException("can't put $name in place")
-        }
-        space.delete(path(old))
-    }
+    private fun writeWhole(name: String, bytes: ByteArray) = StateWriter.write(space, name, bytes)
 
     /** The file, or the copy set aside by a write that was cut off before it finished. */
     private fun readWhole(name: String): ByteArray? = StateReader.read(space, name)
