@@ -106,6 +106,20 @@ class TransferBackupsTest {
         assertEquals("earlier", save.readText())
     }
 
+    @Test fun ambiguousProviderListingBlocksTheRestore() {
+        seed()
+        save.writeText("current")
+        val copy = rows().single()
+        val repeated = object : FileSpace by space {
+            override fun list(dir: List<String>) = space.list(dir).let {
+                if (dir.first() == "saves") it + it else it
+            }
+        }
+        assertFalse(restore(copy, repeated))
+        assertEquals("current", save.readText())
+        assertEquals(1, rows().size)
+    }
+
     @Test fun shortReadOfCurrentSaveIsNeverKeptAsComplete() {
         seed()
         save.writeText("current")

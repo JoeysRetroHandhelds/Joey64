@@ -56,9 +56,11 @@ internal object TransferBackups {
         val work = File(File(files, DataKind.Saves.dir), pick.path)
         fun read() = bytes(space, path)
         val old = read()
-        val size = space.entry(path)?.size ?: 0L
-        if (old != null && size > 0 && size != old.size.toLong()) return false
-        if (old == null && (space.exists(path) || space.entry(path) != null)) return false
+        val entries = space.list(path.dropLast(1)).filter { it.name == path.last() }
+        if (entries.size > 1 || entries.any { it.isDir }) return false
+        val entry = entries.singleOrNull()
+        if (old != null && (entry == null || (entry.size > 0 && entry.size != old.size.toLong()))) return false
+        if (old == null && (space.exists(path) || entry != null)) return false
         fun synced() = !external || !work.exists() || (old != null && work.length() == old.size.toLong() && work.readBytes().contentEquals(old))
         if (!synced()) return false
         if (old != null) {
