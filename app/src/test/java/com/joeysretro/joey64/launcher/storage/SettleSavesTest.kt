@@ -75,6 +75,32 @@ class SettleSavesTest {
         assertEquals("2\tpokemon blue\t5\t100\n3\tpokemon red\t1\t200\n", to.read("saves/transferpak/ports.txt"))
     }
 
+    @Test fun refusedSourceCleanupKeepsTheOldGrantEligibleAfterSettlement() {
+        val from = space("old")
+        val to = space("new")
+        val save = "saves/Zelda.srm"
+        val notes = "saves/transferpak/ports.txt"
+        from.put(save, "mine")
+        to.put(save, "theirs")
+        from.put(notes, "2\tblue\t1\t100\n")
+        to.put(notes, "3\tred\t1\t200\n")
+        val readOnly = object : FileSpace by from {
+            override fun delete(path: List<String>) = false
+        }
+        val moved = DataMover.move(readOnly, to)
+        val result = DataMover.settleSaves(readOnly, to, moved, fromIsWorkingCopy = false, now = now)
+        assertFalse(result.complete)
+        assertEquals(setOf(save, notes), result.failed.toSet())
+        assertTrue(result.conflicts.isEmpty())
+        assertEquals(0, result.moved)
+        assertEquals(1, result.keptAside)
+        assertEquals("mine", from.read(save))
+        assertEquals("mine", to.read(save))
+        assertEquals("theirs", to.read("backups/" + to.backups().single()))
+        assertEquals("2\tblue\t1\t100\n", from.read(notes))
+        assertEquals("2\tblue\t1\t100\n3\tred\t1\t200\n", to.read(notes))
+    }
+
     @Test fun joey64sSaveWinsAndTheOtherGoesToBackups() {
         val from = space("internal")
         val to = space("picked")

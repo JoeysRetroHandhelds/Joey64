@@ -33,11 +33,11 @@ data class MoveResult(
     val alreadyThere: Int,
     /** A different file with the same name is in the new place: both kept, the old one left where it was. */
     val conflicts: List<String>,
-    /** Couldn't be copied (no space, permission gone, ...): left where it was. */
+    /** Couldn't be copied or removed from the old place (no space, permission gone, ...). */
     val failed: List<String>,
     /**
      * Saves of the same name already in the new place, kept in its `backups/` before Joey64's own took their place
-     * ([DataMover.settleSaves]); counted in [moved] too.
+     * ([DataMover.settleSaves]); also counted in [moved] when the old copy was removed.
      */
     val keptAside: Int = 0,
 ) {
@@ -141,6 +141,12 @@ object DataMover {
         var kept = 0
         var joined = 0
         val left = ArrayList<String>()
+        // A successful write doesn't guarantee the provider let us remove the source.
+        // DataFolderMove needs these failures to keep the old tree grant and warn the user.
+        val retained = ArrayList<String>()
+        fun removeSource(path: List<String>, shown: String) {
+            if (!from.delete(path)) retained += shown
+        }
         for (shown in res.conflicts) {
             val path = shown.split("/")
             // The Transfer Pak's copy names: both folders' notes merged (GameBoyFiles.mergePorts), newest line winning.
@@ -154,7 +160,7 @@ object DataMover {
                     a != null && b != null &&
                         FileCopy.writeChecked(gbf.portsText(gbf.mergePorts(gbf.parsePorts(a), gbf.parsePorts(b))).toByteArray().inputStream(), to, path)
                 } catch (e: Exception) { false }
-                if (merged) { joined++; from.delete(path); continue }
+                if (merged) { joined++; removeSource(path, shown); continue }
             }
             // Save RAM and disk saves in saves/, and the Transfer Pak's Game Boy copies in saves/transferpak/.
             val save = path[0] == DataKind.Saves.dir && (path.size == 2 && com.joeysretro.joey64.saves.SaveBackups.isSaveFile(path[1]) ||
@@ -162,7 +168,7 @@ object DataMover {
             val name = path.drop(1).joinToString("/")
             if (save && com.joeysretro.joey64.saves.SaveBackups.keepAside(to, name, now) && FileCopy.replaceChecked(from, path, to, path)) {
                 kept++
-                from.delete(path)
+                removeSource(path, shown)
                 continue
             }
             left += shown
@@ -175,6 +181,7 @@ object DataMover {
         val gbDir = saves + com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR
         if (res.conflicts.any { it.split("/").let { p -> p.size == 3 && p.take(2) == gbDir } && it !in left }) from.pruneEmpty(gbDir)
         from.pruneEmpty(saves)
-        return res.copy(moved = res.moved + kept + joined, conflicts = left, keptAside = res.keptAside + kept)
+        return res.copy(moved = res.moved + kept + joined - retained.size, conflicts = left,
+            failed = res.failed + retained, keptAside = res.keptAside + kept)
     }
 }
