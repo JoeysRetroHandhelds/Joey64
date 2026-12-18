@@ -11,7 +11,9 @@
 // - A write's rename and what the caller publishes about it (the host's fingerprint of what is on disk) happen in one
 //   window (writeDurable's `published`). crashEnter() says whether that window is closed: only then may the crash
 //   read what was published. Still open means the crash landed inside it (on the writing thread itself, or another
-//   thread held it past the wait), and the crash flush writes without comparing.
+//   thread held it past the wait), and the crash flush writes without comparing. It also unlinks the writer's temp
+//   file after its own fsync and before its rename: the window's rename may still come (a thread descheduled
+//   between the gate and rename()), and with its source gone it fails, so the crash's copy stays the last one.
 // Plain C++ and POSIX, no Android: devtools/save_writer_test.cpp runs the rules on a device or any Linux.
 #pragma once
 #include <atomic>
@@ -27,6 +29,11 @@
 #include <stdio.h>
 #include <sys/types.h>
 #include <unistd.h>
+
+#ifndef SAVE_TEST_HOOK
+#define SAVE_TEST_HOOK(n) ((void)0) // devtools/save_host_test.py holds the writer here: 0 before a write (host), 3 after
+                                    // the crash gate before rename(), 1 after it before publishing (host), 2 after
+#endif
 
 namespace savewriter {
 
@@ -68,6 +75,9 @@ inline bool writeDurable(const std::string& path, const std::string& tmp, const 
     ok = fsync(fd) == 0 && ok;
     ok = close(fd) == 0 && ok;
     if (!ok || !publishBegin()) { unlink(tmp.c_str()); return false; }
+    SAVE_TEST_HOOK(3);
+    // A crash that gave up waiting for this window unlinks tmp before its own rename, so this rename, if it comes after
+    // that, fails (ENOENT) instead of putting an older copy over the crash's.
     ok = rename(tmp.c_str(), path.c_str()) == 0;
     if (ok && published) published();
     publishEnd();

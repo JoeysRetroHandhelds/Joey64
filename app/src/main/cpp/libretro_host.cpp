@@ -1471,10 +1471,6 @@ static uint64_t savePrint(const uint8_t* p, size_t n) {
     for (size_t i = 0; i < n; ++i) h = (h ^ p[i]) * 1099511628211ull;
     return (h ^ (uint64_t)n) * 1099511628211ull;
 }
-#ifndef SAVE_TEST_HOOK
-#define SAVE_TEST_HOOK(n) ((void)0) // devtools/save_host_test.py holds the writer here: 0 before a write, 1 after its
-                                    // rename before it publishes, 2 after
-#endif
 // The size of the save RAM the last write couldn't put on disk, 0 once one is written (MainActivity polls it: Not enough
 // space to save, approved problem screens 2026-11-08). A failed write is tried again at the next check, as before.
 std::atomic<int64_t> g_saveFailedBytes{0};
@@ -1573,7 +1569,7 @@ void flushSave(bool async = false) {
 // rename. Written over the .srm like any save (the per-start save backups hold the one before). The handlers go in
 // at loadCore, before the core's: parallel-RDP's smart sync installs its own SIGSEGV handler at its first game and
 // hands faults that aren't its own to the one before it (ours), so its page faults never reach this.
-static char g_crashSrm[1024], g_crashTmp[1032];
+static char g_crashSrm[1024], g_crashTmp[1032], g_crashWriterTmp[1032]; // g_crashWriterTmp: writeSaveFile's temp file
 static uint8_t* g_crashMem = nullptr;
 static size_t g_crashSize = 0;
 static std::atomic<bool> g_crashArmed{false};
@@ -1591,8 +1587,20 @@ static void crashLine(const char* a, long n, const char* b) {
 }
 
 // Writes the save RAM if it changed since the last write. Safe in a signal handler; once per process.
+// The first flush's thread and whether it is done: a second crash on another thread (a SIGABRT while the Java crash's
+// flush writes) waits for it, up to 1.5 s, so the process doesn't end mid-write; one nested on the same thread (a
+// signal inside the flush) returns at once.
+static std::atomic<pid_t> g_crashTid{0};
+static std::atomic<bool> g_crashDone{false};
 static void crashWriteSave(int sig) {
-    if (!g_crashArmed.load(std::memory_order_acquire) || g_crashOnce.test_and_set()) return;
+    if (!g_crashArmed.load(std::memory_order_acquire)) return;
+    if (g_crashOnce.test_and_set()) {
+        if (g_crashTid.load() == gettid()) return;
+        for (int i = 0; i < 1500 && !g_crashDone.load(); ++i) { timespec ts{0, 1000000}; nanosleep(&ts, nullptr); }
+        return;
+    }
+    g_crashTid.store(gettid());
+    struct Done { ~Done() { g_crashDone.store(true); } } done;
     crashLine("crash flush: signal ", sig, sig ? "" : " (an uncaught Java exception)");
     uint8_t* mem = g_crashMem; size_t size = g_crashSize;
     if (!mem || !size || !g_crashSrm[0]) return;
@@ -1608,6 +1616,9 @@ static void crashWriteSave(int sig) {
     while (left > 0) { ssize_t w = write(fd, p, left); if (w <= 0) { ok = false; break; } p += w; left -= (size_t)w; }
     ok = fsync(fd) == 0 && ok;
     close(fd);
+    // A window still open may yet rename the writer's older copy (a thread descheduled between the gate and rename(),
+    // past the wait): its source goes first, so that rename fails. Never conclude from the wait that it won't come.
+    if (ok && !settled) unlink(g_crashWriterTmp);
     if (!ok || rename(g_crashTmp, g_crashSrm) != 0) { unlink(g_crashTmp); crashLine("crash flush: save write failed", -1, ""); return; }
     crashLine("crash flush: save RAM written, ", (long)size, " bytes");
 }
@@ -1644,6 +1655,7 @@ static void crashArm() {
     if (!g_crashMem || !g_crashSize || g_savePath.empty() || g_savePath.size() + 5 >= sizeof g_crashSrm) return;
     snprintf(g_crashSrm, sizeof g_crashSrm, "%s", g_savePath.c_str());
     snprintf(g_crashTmp, sizeof g_crashTmp, "%s.crash", g_savePath.c_str());
+    snprintf(g_crashWriterTmp, sizeof g_crashWriterTmp, "%s.tmp", g_savePath.c_str()); // as writeSaveFile names it
     g_crashArmed.store(true, std::memory_order_release);
 }
 
