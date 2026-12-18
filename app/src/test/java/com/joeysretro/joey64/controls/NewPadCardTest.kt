@@ -15,6 +15,12 @@ class NewPadCardTest {
         NewPadCard(set, p, seen, "8BitDo 64", s)
     private fun fresh(set: ControlsSet = defaults) = set.players[0].copy(device = DeviceChoice.None)
 
+    @Test fun settingsReloadDoesNotPlugAnAbsentPlayerBackIn() {
+        val set = card().pick(2, fresh())
+        assertEquals(1, NewPads.reloadedPorts(set, setOf(2)))
+        assertEquals(5, NewPads.reloadedPorts(set, emptySet()))
+    }
+
     @Test fun unplugBeforeFirstPressHasBothOwnerAndNameEvenAfterAnotherCard() {
         val first = card().pick(0, fresh())
         val both = card(first, p = xbox).pick(2, fresh())

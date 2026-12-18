@@ -16,6 +16,13 @@ object NewPads {
     /** How long a controller that just connected is left to settle before it's asked about (AYN adds a short-lived copy). */
     const val SETTLE_MS = 400L
 
+    /** Keep Carry on without them until reconnect, even when a settings edit reloads all players. */
+    internal fun reloadedPorts(set: ControlsSet, leftOut: Set<Int>): Int {
+        var ports = 1
+        for (i in 1..3) if (i !in leftOut && set.players[i].plugged) ports = ports or (1 shl i)
+        return ports
+    }
+
     /** Use the effective game settings. A per-game override can differ from the card's global pick. */
     internal fun trackAssigned(set: ControlsSet, id: Int, descriptor: String, name: String,
                               owners: MutableMap<Int, Int>, names: MutableMap<Int, String>) {

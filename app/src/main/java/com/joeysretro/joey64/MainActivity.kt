@@ -4967,18 +4967,29 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         hotkeys = controlsStore.hotkeys()
         applyRewind()
         if (slowMotion) NativeBridge.setSlowMotion(hotkeys.slowSpeed)
-        for (i in 0..3) { players[i].setup = controls.players[i]; players[i].release(); push(i) }
+        val connected = PadDevices.pads()
+        val builtIn = connected.firstOrNull { PadDevices.isBuiltIn(it) }
+        for (i in 0..3) {
+            val saved = controls.players[i]
+            players[i].setup = if (i == builtInFor && i in onBuiltIn && builtIn != null)
+                PadDevices.autoSetup(builtIn, DeviceChoice.BuiltIn, keep = saved) else saved
+            players[i].release()
+            push(i)
+        }
         applyTurbo()
         playerOfDevice.clear()
         // Rebuild explicit assignments, including a just-answered card before its first press.
         // A second card also reloads controls, so restore every connected player's mapping.
-        for (dev in PadDevices.pads()) {
-            if (PadDevices.isBuiltIn(dev) || dev.descriptor in notNowThisPlay) continue
+        for (dev in connected) {
+            if (PadDevices.isBuiltIn(dev)) {
+                if (builtInFor in onBuiltIn) playerOfDevice[dev.id] = builtInFor
+                continue
+            }
+            if (dev.descriptor in notNowThisPlay) continue
             com.joeysretro.joey64.controls.NewPads.trackAssigned(
                 controls, dev.id, dev.descriptor, dev.name, playerOfDevice, padNames)
         }
-        var ports = 1
-        for (i in 1..3) if (controls.players[i].plugged) ports = ports or (1 shl i)
+        val ports = com.joeysretro.joey64.controls.NewPads.reloadedPorts(controls, leftOut)
         if (ports != portsPresent) { portsPresent = ports; NativeBridge.setPortsPresent(ports) }
         val md5 = gameMd5
         val rumbleGames by lazy { PakDb.load(this) }
