@@ -406,11 +406,23 @@ void gameUnloaded() {
 
 void doFrame() { if (g_client) rc_client_do_frame(g_client); }
 void idle() { if (g_client) rc_client_idle(g_client); }
-void reset() { if (g_client) rc_client_reset(g_client); }
+void reset() {
+    { std::lock_guard<std::mutex> lk(g_progressMutex); g_pendingProgress.clear(); }
+    if (g_client) rc_client_reset(g_client);
+}
 bool hardcore() { return g_hardcore; }
 bool takeReset() { return g_resetAsked.exchange(false); }
 void captureProgress(std::vector<uint8_t>& out) {
     out.clear();
+    {
+        // A re-save before sign-in must not erase RetroArch's ACHV block.
+        // Copy, don't take: the set-load callback still needs these bytes.
+        std::lock_guard<std::mutex> lk(g_progressMutex);
+        if (!g_pendingProgress.empty()) {
+            out = g_pendingProgress;
+            return;
+        }
+    }
     if (!g_client || !rc_client_is_game_loaded(g_client)) return;
     size_t n = rc_client_progress_size(g_client);
     if (n == 0) return;

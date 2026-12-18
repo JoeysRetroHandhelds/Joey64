@@ -29,7 +29,7 @@ bool hardcore();
 // Hardcore was turned on mid-game: true once, and the host then restarts the game (core reset, then reset()).
 bool takeReset();
 // With a save state (on the emulation thread, after the core's serialize): the achievements'
-// progress, RetroArch's ACHV block. Empty when no set is loaded.
+// progress, RetroArch's ACHV block. Keeps pending state bytes until a set loads.
 void captureProgress(std::vector<uint8_t>& out);
 // After a save state loads: achievements carry on from the progress saved with it ([size] 0: a
 // state without one, so they start over).
