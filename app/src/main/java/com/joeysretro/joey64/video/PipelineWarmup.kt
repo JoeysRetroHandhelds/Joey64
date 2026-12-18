@@ -47,8 +47,7 @@ object PipelineWarmup {
         val system = Integer.toHexString(Build.FINGERPRINT.hashCode())
         // The picks noted as failed on this install (MainActivity's driver_failed): a pick failing after a warm-up moves
         // the game to Auto's driver, so the warm-up runs again for that one (Mobile 10).
-        val failed = GpuRules.failedPicks(ctx.getSharedPreferences("device", Context.MODE_PRIVATE).getString("driver_failed", null), install.toString())
-            .toSortedMap().entries.joinToString(",") { "${it.key}:${it.value}" }.ifEmpty { "-" }
+        val failed = failedKey(ctx.getSharedPreferences("device", Context.MODE_PRIVATE).getString("driver_failed", null), install.toString())
         return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}|$autoRan|$system|${PipelineRecords.count(ctx)}|$failed"
     }
 
@@ -87,6 +86,26 @@ object PipelineWarmup {
             JLog.w(TAG, "pipeline warm-up not started: $e")
         }
     }
+
+    /**
+     * The driver the warm-up builds for, as the game screen will pick it. [pickId]: Settings' pick ("bundled" already
+     * made Auto's Turnip, else Gen8), null on Auto. A pick noted failed on this install ([failed]) or that this CPU or
+     * Android can't run is replaced as MainActivity does: the driver Auto last ran here ([autoRan]) unless it is the
+     * pick, else Auto's. Auto: our pick on the GPUs we test, elsewhere the one Auto last ran (in the chain), else the
+     * chain's first.
+     */
+    fun warmDriver(pickId: String?, failed: Map<String, String>, autoRan: String?, auto: GpuRules.Driver, chain: List<GpuRules.Driver>,
+                   tested: Boolean, cpuLse: Boolean, sdk: Int): GpuRules.Driver {
+        val pick = pickId?.let { GpuRules.Driver.byId(it) }
+        val pickFailed = pickId != null && (failed[pickId] != null || pick?.let { !GpuRules.runsOnCpu(it, cpuLse) || !GpuRules.runsOnOs(it, sdk) } == true)
+        if (pick != null && !pickFailed) return pick
+        if (pickFailed) return GpuRules.Driver.byId(autoRan)?.takeIf { it.id != pickId } ?: auto
+        return (if (tested) null else GpuRules.Driver.byId(autoRan)?.takeIf { it in chain }) ?: chain.firstOrNull() ?: GpuRules.Driver.SYSTEM
+    }
+
+    /** [key]'s last field: this install's failed picks, sorted, or "-". */
+    fun failedKey(driverFailed: String?, install: String): String =
+        GpuRules.failedPicks(driverFailed, install).toSortedMap().entries.joinToString(",") { "${it.key}:${it.value}" }.ifEmpty { "-" }
 
     /** A game is starting: a warm-up still running ends (its process goes with it). */
     fun stop(ctx: Context) {
@@ -156,15 +175,8 @@ class PipelineWarmupService : Service() {
             "bundled" -> auto.id.takeIf { auto != GpuRules.Driver.SYSTEM } ?: "turnip"
             else -> { if (v.startsWith(UserDriver.PREFIX)) return none("a driver added by the user"); v }
         }
-        val pickDriver = pickId?.let { GpuRules.Driver.byId(it) }
-        val pickFailed = pickId != null && (GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[pickId] != null ||
-            pickDriver?.let { !GpuRules.runsOnCpu(it, cpuLse) || !GpuRules.runsOnOs(it, Build.VERSION.SDK_INT) } == true)
-        val picked = pickDriver?.takeIf { !pickFailed }
-        val autoInstead = if (!pickFailed) null else
-            GpuRules.Driver.byId(devicePrefs.getString("driver", null))?.takeIf { it.id != pickId } ?: auto
-        // Auto: the GPUs we test run our pick; elsewhere the driver Auto last ran here (the trial or speed check's), else its first.
-        val driver = picked ?: autoInstead ?: (if (GpuRules.tested(systemFamily)) null else GpuRules.Driver.byId(devicePrefs.getString("driver", null))?.takeIf { it in chain })
-            ?: chain.firstOrNull() ?: GpuRules.Driver.SYSTEM
+        val driver = PipelineWarmup.warmDriver(pickId, GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install),
+            devicePrefs.getString("driver", null), auto, chain, GpuRules.tested(systemFamily), cpuLse, Build.VERSION.SDK_INT)
         var custom: Probe? = null
         if (driver.asset != null) {
             val lib = BundledDriverFile.get(ctx, driver.asset) ?: return none("driver not bundled")
