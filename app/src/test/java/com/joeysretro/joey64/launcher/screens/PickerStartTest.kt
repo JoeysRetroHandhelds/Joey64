@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PickerStartTest {
+    @Test fun lostGrantHintDoesNotNeedAProviderLookupOrPermissionChange() {
+        var builds = 0
+        val hint = pickerDocument("content", "offline.provider", listOf("tree", "card:ROMs/100%")) { provider, doc ->
+            builds++
+            provider to doc
+        }
+        assertEquals("offline.provider" to "card:ROMs/100%", hint)
+        assertEquals(1, builds)
+        assertNull(pickerDocument<Unit>("content", "provider", emptyList()) { _, _ -> error("empty path") })
+    }
+
     @Test fun preservesProviderAndDecodedDocumentId() {
         for (id in listOf("primary:Joey 64/Saves", "0123-ABCD:", "opaque+%2F?#")) {
             val result = pickerDocument("content", "test.provider", listOf("tree", id)) { a, doc -> a to doc }

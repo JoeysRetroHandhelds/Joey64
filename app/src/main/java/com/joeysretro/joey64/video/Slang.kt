@@ -339,13 +339,13 @@ class SlangStore(private val context: Context) {
     }
 
     /** The picked folder (its read permission kept across restarts). */
-    fun setFolder(uri: Uri) {
-        try {
-            context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        } catch (e: Exception) { JLog.e(TAG, "can't keep the folder's permission: $e") }
-        val name = displayName(uri) ?: "Shaders"
-        writeJson(folderFile, JSONObject().put("uri", uri.toString()).put("name", com.joeysretro.joey64.controls.ControlsStore.safe(name)))
-        indexFile.delete()
+    fun setFolder(uri: Uri): Boolean {
+        val saved = StoreFiles.selectFolder(context, uri, save = {
+            val name = displayName(uri) ?: "Shaders"
+            writeJson(folderFile, JSONObject().put("uri", uri.toString()).put("name", com.joeysretro.joey64.controls.ControlsStore.safe(name)))
+        }, selected = { folder()?.uri })
+        if (saved) indexFile.delete()
+        return saved
     }
 
     /** The presets found last time (paths in the folder), or null before a scan. */

@@ -9,6 +9,20 @@ import java.io.File
 
 /** What the Video stores (shader presets, RetroArch overlays, texture packs) share: their JSON files and picked folders' names. */
 internal object StoreFiles {
+    /** A failed pick must not displace a usable folder or trigger cleanup of its grant. */
+    fun selectFolder(context: Context, uri: Uri, save: () -> Unit, selected: () -> String?): Boolean {
+        val folders = com.joeysretro.joey64.launcher.storage.RomFolders
+        return selectFolder(uri.toString(),
+            { folders.stillReadable(context, uri) }, { folders.keep(context, uri, write = false) }, save, selected)
+    }
+
+    internal fun selectFolder(target: String, held: () -> Boolean, take: () -> Unit,
+                             save: () -> Unit, selected: () -> String?): Boolean {
+        if (!com.joeysretro.joey64.launcher.storage.FileLaunch.retainRead(true, held, take)) return false
+        save()
+        return selected() == target
+    }
+
     /** A picked folder's (document tree's) name as Android shows it, or null. */
     fun treeName(context: Context, uri: Uri): String? = try {
         val doc = DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))

@@ -138,7 +138,11 @@ internal fun RaOverlayPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
             val old = store.folder()?.uri
-            store.setFolder(uri); folder = store.folder(); version++
+            if (!store.setFolder(uri)) {
+                android.widget.Toast.makeText(context, R.string.datafolder_failed_title, android.widget.Toast.LENGTH_SHORT).show()
+                return@rememberLauncherForActivityResult
+            }
+            folder = store.folder(); version++
             // The folder before gives its read grant back unless another setting still uses it (Android caps them).
             if (old != null && old != uri.toString()) scope.launch(Dispatchers.IO) {
                 com.joeysretro.joey64.launcher.storage.RomFolders.releaseIfUnused(context.applicationContext, old)
