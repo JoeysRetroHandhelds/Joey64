@@ -32,7 +32,7 @@ object ControlsCarry {
 
     /**
      * A game's own controls: the copy's, with [kept] slots this device's own rows ([localGame], or none: the slot follows
-     * Global, [mergedAll]'s player). The `own` list is merged the same way when the copy has one.
+     * Global, [mergedAll]'s player). Each slot keeps its source format for the `own` list.
      */
     fun mergeGame(localGame: JSONObject?, incoming: JSONObject, mergedAll: JSONObject, kept: Set<Int>): JSONObject {
         if (kept.isEmpty()) return incoming
@@ -44,12 +44,16 @@ object ControlsCarry {
                 else -> lg?.optJSONObject(s) ?: a?.optJSONObject(s) ?: JSONObject()
             })
         })
-        incoming.optJSONArray("own")?.let { inOwn ->
-            val lOwn = localGame?.optJSONArray("own")
+        val inOwn = incoming.optJSONArray("own")
+        val lOwn = localGame?.optJSONArray("own")
+        if (inOwn != null || lOwn != null) {
+            // ControlsStore.resolve infers a legacy slot's overrides when its list is absent.
+            // An empty array means the slot explicitly follows Global for every row.
             out.put("own", JSONArray().apply {
                 for (s in 0 until 4) put(when {
-                    s !in kept -> inOwn.optJSONArray(s) ?: JSONArray()
-                    else -> lOwn?.optJSONArray(s) ?: JSONArray()
+                    s !in kept -> inOwn?.optJSONArray(s) ?: JSONObject.NULL
+                    lg?.optJSONObject(s) == null -> JSONArray()
+                    else -> lOwn?.optJSONArray(s) ?: JSONObject.NULL
                 })
             })
         }

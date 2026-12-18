@@ -58,6 +58,33 @@ class ControlsCarryTest {
         assertEquals("Stick", merged.getJSONArray("own").getJSONArray(0).getString(0))
     }
 
+    private fun carryGame(localOwn: Boolean): List<Int> {
+        val all = set(player("builtin", 25), player("pad", 22, "pad"), player("none", 13), player("none", 14))
+        val local = set(player("builtin", if (localOwn) 10 else 31), player("none", 19))
+        val incoming = set(player("builtin", 42), player("pad", if (localOwn) 35 else 10, "pad"))
+        val explicit = if (localOwn) local else incoming
+        explicit.put("own", JSONArray().put(JSONArray().put("DeadZone")).put(JSONArray().put("DeadZone")))
+        val files = tmp.newFolder()
+        val dir = File(files, "controls")
+        File(dir, "games").mkdirs()
+        File(dir, "all.json").writeText(all.toString())
+        File(dir, "games/Test.json").writeText(local.toString())
+        val held = mapOf(
+            "controls/all.json" to all.toString().toByteArray(),
+            "controls/games/Test.json" to incoming.toString().toByteArray(),
+        )
+        assertEquals(2, AppBackup.carryControls(files, held))
+        return ControlsStore(dir).forGame("Test").players.map { it.deadZone }
+    }
+
+    @Test fun legacyLocalGameKeepsItsBuiltInOverridesAgainstModernBackup() {
+        assertEquals(listOf(31, 10), carryGame(false).take(2))
+    }
+
+    @Test fun modernLocalGameCanExplicitlyResetToDefaultAgainstLegacyBackup() {
+        assertEquals(listOf(10, 35), carryGame(true).take(2))
+    }
+
     @Test fun seenFromAnotherModelIsJoined() {
         assertEquals(listOf("a", "b", "c"), ControlsCarry.mergeSeen(listOf("a", "b"), listOf("b", "c", "")))
     }
