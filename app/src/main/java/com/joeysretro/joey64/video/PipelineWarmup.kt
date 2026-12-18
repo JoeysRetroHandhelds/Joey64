@@ -22,8 +22,8 @@ import java.io.File
  * start would use (Auto's pick, or Settings' bundled pick), sets the same GPU switches, and has the core build the known
  * pipelines and a short list of common ones (assets/pipelines/common.bin) into that driver's cache file
  * (files/system/Mupen64plus/parallel-rdp-pipeline-cache-<uuid>.bin), the file a game start loads. Once per install,
- * GPU driver and resolution: a cache file already there is left as it is (the core checks), and [done] remembers the
- * run. A pipeline cache only skips compiles, so no game's output changes. No UI. A game start stops a warm-up
+ * GPU driver and resolution ([key]): a cache file already there is read and added to, and [done] remembers the run.
+ * A pipeline cache only skips compiles, so no game's output changes. No UI. A game start stops a warm-up
  * still running ([stop]): the game builds what it needs itself, as before.
  */
 object PipelineWarmup {
@@ -34,11 +34,18 @@ object PipelineWarmup {
     fun doneFile(ctx: Context) = File(dir(ctx), "done.txt")
     fun cacheFolder(ctx: Context) = File(ctx.filesDir, "system/Mupen64plus").apply { mkdirs() }
 
-    /** What a run depends on that the launcher can read without Vulkan: the install, Settings' renderer, driver and resolution. */
+    /**
+     * What a run depends on that the launcher can read without Vulkan: the install, Settings' renderer, driver and
+     * resolution, the driver Auto last ran here (the trial or the speed check can move it) and the system build (an OTA
+     * can bring a new system driver, whose cache is another file). A changed key warms again; a cache file is named by
+     * its driver's pipelineCacheUUID, so a wrong driver's never loads whatever the key says.
+     */
     fun key(ctx: Context): String {
         val v = VideoStore(ctx).forGame(null)
         val install = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
-        return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}"
+        val autoRan = ctx.getSharedPreferences("device", Context.MODE_PRIVATE).getString("driver", null) ?: "-"
+        val system = Integer.toHexString(Build.FINGERPRINT.hashCode())
+        return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}|$autoRan|$system"
     }
 
     /** The last run's uuid, when it was for [key] and its cache file is still there. */
@@ -155,7 +162,9 @@ class PipelineWarmupService : Service() {
         val listPath = try { ctx.assets.open(PipelineWarmup.LIST_ASSET).use { i -> list.outputStream().use { i.copyTo(it) } }; list.absolutePath } catch (_: Exception) { null }
         val helpers = (Runtime.getRuntime().availableProcessors() / 2 - 1).coerceIn(0, 3)
         JLog.i(TAG, "pipeline warm-up: ${driver.id} on ${gpu.second}, ${upscale}x, list ${if (listPath != null) list.length() / 88 else 0}, $helpers helpers")
-        val out = NativeBridge.warmPipelines(core.absolutePath, PipelineWarmup.cacheFolder(ctx).absolutePath, listPath, upscale, helpers, false)
+        // force: a cache file already there (games played, or a warm-up at another resolution) is read and added to, not
+        // left as it is: a resolution change after a warm-up found the file there and built nothing (Codex review 12-17).
+        val out = NativeBridge.warmPipelines(core.absolutePath, PipelineWarmup.cacheFolder(ctx).absolutePath, listPath, upscale, helpers, true)
         val rc = out.substringBefore('|').toIntOrNull() ?: -99
         val what = out.substringAfter('|')
         val uuid = Regex("uuid=([0-9a-f]{32})").find(what)?.groupValues?.get(1)
