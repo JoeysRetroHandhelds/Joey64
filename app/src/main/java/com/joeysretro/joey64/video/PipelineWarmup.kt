@@ -170,6 +170,12 @@ class PipelineWarmupService : Service() {
         val settings = GpuSwitches.apply(GpuRules.settings(family, GpuRules.littleCoresOnly(cpuinfo), GammaOsNano.prop("ro.board.platform"),
             VideoKey.refreshRate, upscale, GpuRules.equalCores(cpuinfo)), GpuSwitches.cached(ctx), family)
         for (st in settings) if (!st.coreOption) android.system.Os.setenv(st.key, st.value, true)
+        // Debug: files/dev_warm_env (KEY=VALUE lines) for the warm-up's core, e.g. N64_RDP_COMPILE_LOG=1 to log each build
+        // with its thread (scaling 04, 08, 11: duplicate builds, the depth record on Mali, when the helpers start).
+        if (com.joeysretro.joey64.BuildConfig.DEBUG) try {
+            File(ctx.filesDir, "dev_warm_env").readLines().map { it.trim() }.filter { '=' in it && !it.startsWith("#") }
+                .forEach { android.system.Os.setenv(it.substringBefore('='), it.substringAfter('='), true) }
+        } catch (_: Exception) {}
         val core = listOf("libjoey64_libretro_android.so", "libmupen64plus_next_libretro_android.so")
             .map { File(ctx.applicationInfo.nativeLibraryDir, it) }.firstOrNull { it.exists() } ?: return none("no core")
         val list = File(PipelineWarmup.dir(ctx), "common.bin")

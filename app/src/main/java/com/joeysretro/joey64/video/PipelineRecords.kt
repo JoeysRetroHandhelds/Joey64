@@ -31,14 +31,15 @@ object PipelineRecords {
         headerKey?.split('-')?.takeIf { it.size >= 2 && it[0].length == 8 && it[1].length == 8 }?.let { (it[0] + it[1]).lowercase() }
 
     /**
-     * The records' class: the core that recorded them, the driver, the GPU family and whether the picture is upscaled,
-     * e.g. "dca7ea41-joey64-adreno650-1x". The same game's records differ by GPU and driver (Odin 3 830 on the system
+     * The records' class: the core that recorded them, the driver, the GPU family and the scale (each its own: the rasterizer
+     * variants carry the scale, scaling 07),
+     * e.g. "dca7ea41-joey64-adreno650-1x" or "...-4x". The same game's records differ by GPU and driver (Odin 3 830 on the system
      * driver against the Mangmi 650 on Turnip, 23 games: other subgroup size, 68 of 490 records the same), so records
      * are only ever used on the core, driver and GPU family that made them.
      */
     fun gpuClass(core: String, driverId: String, family: com.joeysretro.joey64.GpuRules.Family, upscale: Int): String {
         fun tidy(s: String) = s.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }.ifEmpty { "x" }
-        return "${tidy(core)}-${tidy(driverId)}-${tidy(family.vendor.name)}${family.model}-${if (upscale > 1) "up" else "1x"}"
+        return "${tidy(core)}-${tidy(driverId)}-${tidy(family.vendor.name)}${family.model}-${upscale.coerceAtLeast(1)}x"
     }
 
     /** The first 8 hex digits of the md5 of the core this app holds (not its core-version.txt), kept by size and date. */
