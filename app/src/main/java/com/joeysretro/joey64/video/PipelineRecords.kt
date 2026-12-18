@@ -31,16 +31,28 @@ object PipelineRecords {
         headerKey?.split('-')?.takeIf { it.size >= 2 && it[0].length == 8 && it[1].length == 8 }?.let { (it[0] + it[1]).lowercase() }
 
     /**
-     * The records' GPU class: which driver family built them and whether the picture is upscaled (the upscaled passes
-     * have other pipelines). "turnip" = our Turnip or another Mesa Adreno driver, "adreno" = Qualcomm's, "mali" = any Mali.
+     * The records' class: the core that recorded them, the driver, the GPU family and whether the picture is upscaled,
+     * e.g. "dca7ea41-joey64-adreno650-1x". The same game's records differ by GPU and driver (Odin 3 830 on the system
+     * driver against the Mangmi 650 on Turnip, 23 games: other subgroup size, 68 of 490 records the same), so records
+     * are only ever used on the core, driver and GPU family that made them.
      */
-    fun gpuClass(driverId: String, family: com.joeysretro.joey64.GpuRules.Family, upscale: Int): String {
-        val drv = when {
-            family.vendor == com.joeysretro.joey64.GpuRules.Vendor.MALI -> "mali"
-            driverId == "system" -> "adreno"
-            else -> "turnip"
-        }
-        return "$drv-${if (upscale > 1) "up" else "1x"}"
+    fun gpuClass(core: String, driverId: String, family: com.joeysretro.joey64.GpuRules.Family, upscale: Int): String {
+        fun tidy(s: String) = s.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }.ifEmpty { "x" }
+        return "${tidy(core)}-${tidy(driverId)}-${tidy(family.vendor.name)}${family.model}-${if (upscale > 1) "up" else "1x"}"
+    }
+
+    /** The first 8 hex digits of the md5 of the core this app holds (not its core-version.txt), kept by size and date. */
+    fun coreId(ctx: Context): String? {
+        val so = listOf("libjoey64_libretro_android.so", "libmupen64plus_next_libretro_android.so")
+            .map { File(ctx.applicationInfo.nativeLibraryDir, it) }.firstOrNull { it.exists() } ?: return null
+        val stamp = "${so.length()} ${so.lastModified()}"
+        val kept = File(PipelineWarmup.dir(ctx), "core.id")
+        try { kept.readText().split('|').takeIf { it.size == 2 && it[0] == stamp }?.let { return it[1] } } catch (_: IOException) {}
+        val md = java.security.MessageDigest.getInstance("MD5")
+        so.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n < 0) break; md.update(b, 0, n) } }
+        val id = md.digest().joinToString("") { "%02x".format(it) }.take(8)
+        try { kept.parentFile?.mkdirs(); kept.writeText("$stamp|$id") } catch (_: IOException) {}
+        return id
     }
 
     private fun base(ctx: Context): String? {
@@ -49,18 +61,19 @@ object PipelineRecords {
         return dev.takeIf { it.isNotEmpty() }?.trimEnd('/')?.plus("/")
     }
 
-    /** The import step: every library game's records not kept yet (all classes the feed has for it). Returns how many came. */
+    /** The import step: every library game's records not kept yet (the feed's classes for this core). Returns how many came. */
     fun prefetch(ctx: Context, headerKeys: Collection<String?>): Int {
         val base = base(ctx) ?: return 0
         val index = try { org.json.JSONObject(String(get(base + INDEX, 4 * Capped.MB))).getJSONObject("games") } catch (e: Exception) {
             JLog.w(TAG, "pipeline records: no index: $e"); return 0
         }
+        val core = coreId(ctx) ?: return 0
         var got = 0
         val keys = headerKeys.mapNotNull { gameKey(it) }.toSet()
         for (k in keys) {
             val classes = index.optJSONArray(k) ?: continue
             for (i in 0 until classes.length()) {
-                val c = classes.getString(i).takeIf { it.matches(Regex("[a-z0-9-]+")) } ?: continue
+                val c = classes.getString(i).takeIf { it.matches(Regex("[a-z0-9-]+")) && it.startsWith("$core-") } ?: continue
                 val f = File(dir(ctx), "$c/$k.bin")
                 if (f.exists()) continue
                 try {

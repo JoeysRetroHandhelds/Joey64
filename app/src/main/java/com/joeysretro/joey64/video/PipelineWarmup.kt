@@ -175,7 +175,7 @@ class PipelineWarmupService : Service() {
         val list = File(PipelineWarmup.dir(ctx), "common.bin")
         val common = try { ctx.assets.open(PipelineWarmup.LIST_ASSET).use { i -> list.outputStream().use { i.copyTo(it) } }; list.absolutePath } catch (_: Exception) { null }
         // Then the library's per-game records for this GPU class (PipelineRecords; none unless fetched).
-        val cls = PipelineRecords.gpuClass(driver.id, family, upscale)
+        val cls = PipelineRecords.gpuClass(PipelineRecords.coreId(ctx) ?: "nocore", driver.id, family, upscale)
         val games = PipelineRecords.listsFor(ctx, cls)
         val listPath = (listOfNotNull(common) + games.map { it.absolutePath }).joinToString(":").ifEmpty { null }
         val helpers = (Runtime.getRuntime().availableProcessors() / 2 - 1).coerceIn(0, 3)
