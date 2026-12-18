@@ -23,7 +23,7 @@ class GpuRulesTest {
         assertTrue(GpuRules.envToSet(all) { false }.any { it.key == "N64_SPIN_SHORT" })
     }
 
-    @Test fun adreno610And613SingleThreadedOnTurnip() {
+    @Test fun adrenoBelow650SingleThreadedOnSelectedTurnipModels() {
         val st = "PARALLEL_RDP_SINGLE_THREADED_COMMAND"
         // our Turnip loaded: the name is Turnip's (Duo Lite 610, RG 55G1 613 on the 0.2.14 candidate)
         assertEquals("1", env(GpuRules.family(adreno, "Turnip Adreno (TM) 610", null))[st])
@@ -31,9 +31,14 @@ class GpuRulesTest {
         // the Qualcomm driver keeps the ring (the 613 was mixed there on 11-22)
         assertNull(env(GpuRules.family(adreno, "Adreno (TM) 610", null))[st])
         assertNull(env(GpuRules.family(adreno, "Adreno (TM) 613", null))[st])
-        // other 6xx below 650 not measured: the ring
-        assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 618", null))[st])
-        assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 640", null))[st])
+        for (model in 618..644) {
+            assertEquals("1", env(GpuRules.family(adreno, "Turnip Adreno (TM) $model", null))[st])
+            assertNull(env(GpuRules.family(adreno, "Adreno (TM) $model", null))[st])
+        }
+        for (model in listOf(617, 645, 649))
+            assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) $model", null))[st])
+        for (model in listOf(650, 722))
+            assertEquals("1", env(GpuRules.family(adreno, "Adreno (TM) $model", null))[st])
     }
 
     @Test fun primeRuleNotOnEqualCores() {
