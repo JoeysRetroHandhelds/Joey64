@@ -197,20 +197,23 @@ object AppBackup {
     }
 
     /**
-     * True when the zip in [bytes] has the manifest and every entry reads to its end with the right CRC, so a copy
-     * cut short isn't brought in half (SettingsMirror).
+     * Check both the directory and every local entry before mirrored deletions are allowed.
+     * ZipInputStream alone reports normal EOF when a transfer stops between complete entries.
      */
-    fun readsWhole(bytes: ByteArray): Boolean = try {
-        ZipInputStream(bytes.inputStream()).use { zip ->
-            var manifest = false
-            val buf = ByteArray(16 * 1024)
-            var e = zip.nextEntry
-            while (e != null) {
-                if (e.name == MANIFEST) manifest = true
-                while (zip.read(buf) >= 0) {}
-                e = zip.nextEntry
+    internal fun readsWhole(file: File): Boolean = try {
+        java.util.zip.ZipFile(file).use { directory ->
+            ZipInputStream(file.inputStream().buffered()).use { zip ->
+                val seen = HashSet<String>()
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (!seen.add(entry.name)) return false
+                    val expected = directory.getEntry(entry.name) ?: return false
+                    while (zip.read(buf) >= 0) {}
+                    if (entry.crc != expected.crc || entry.size != expected.size) return false
+                }
+                MANIFEST in seen && seen.size == directory.size()
             }
-            manifest
         }
     } catch (e: Exception) { false }
 

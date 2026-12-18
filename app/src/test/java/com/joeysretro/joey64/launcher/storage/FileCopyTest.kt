@@ -61,15 +61,28 @@ class FileCopyTest {
         assertEquals("second", s.file("saves/b.srm").readText())
     }
 
+    private fun readsWhole(bytes: ByteArray) =
+        AppBackup.readsWhole(tmp.newFile().apply { writeBytes(bytes) })
+
     @Test fun aWholeSettingsCopyReadsWhole() {
-        assertTrue(AppBackup.readsWhole(zip(AppBackup.MANIFEST to "{}".toByteArray(), "library.json" to ByteArray(5000) { (it % 7).toByte() })))
+        assertTrue(readsWhole(zip(AppBackup.MANIFEST to "{}".toByteArray(), "library.json" to ByteArray(5000) { (it % 7).toByte() })))
+    }
+
+    @Test fun interruptedSettingsCopyAfterACompleteEntryCannotAuthorizeRemovals() {
+        val whole = zip(AppBackup.MANIFEST to "{}".toByteArray(), "library.json" to "[1]".toByteArray())
+        val secondHeader = (1..whole.size - 4).first { offset ->
+            whole[offset] == 0x50.toByte() && whole[offset + 1] == 0x4b.toByte() &&
+                whole[offset + 2] == 3.toByte() && whole[offset + 3] == 4.toByte()
+        }
+        assertFalse(readsWhole(whole.copyOf(secondHeader)))
+        assertFalse(readsWhole(whole.copyOf(whole.size - 1)))
     }
 
     @Test fun aCutShortOrForeignCopyDoesNot() {
         val whole = zip(AppBackup.MANIFEST to "{}".toByteArray(), "library.json" to ByteArray(50_000) { (it * 31).toByte() })
-        assertFalse(AppBackup.readsWhole(whole.copyOf(whole.size / 2)))
-        assertFalse(AppBackup.readsWhole(zip("library.json" to "{}".toByteArray())))  // no manifest
-        assertFalse(AppBackup.readsWhole("not a zip".toByteArray()))
+        assertFalse(readsWhole(whole.copyOf(whole.size / 2)))
+        assertFalse(readsWhole(zip("library.json" to "{}".toByteArray())))  // no manifest
+        assertFalse(readsWhole("not a zip".toByteArray()))
         assertArrayEquals(whole, whole.copyOf())
     }
 

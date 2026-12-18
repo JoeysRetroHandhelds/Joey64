@@ -8,6 +8,31 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 class SettingsMirrorTest {
+    @get:org.junit.Rule val tmp = org.junit.rules.TemporaryFolder()
+
+    @Test fun unreadableSettingsAreNotTreatedAsMissing() {
+        val dir = com.joeysretro.joey64.launcher.storage.DirSpace(tmp.root)
+        val space = object : com.joeysretro.joey64.launcher.storage.FileSpace by dir {
+            override fun openRead(path: List<String>): java.io.InputStream? = null
+        }
+        assertEquals(null, SettingsMirror.openCopy(space))
+        tmp.newFolder(SettingsMirror.DIR)
+        tmp.newFile(SettingsMirror.DIR + "/" + SettingsMirror.FILE)
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) { SettingsMirror.openCopy(space) }
+    }
+
+    @Test fun truncatedCopyNeverReachesRestoreAndTempIsRemoved() {
+        val bytes = zip(AppBackup.MANIFEST to byteArrayOf(1))
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) {
+            SettingsMirror.incoming(tmp.root, bytes.copyOf(bytes.size - 1).inputStream()) { _, _ -> error("restore") }
+        }
+        assertEquals(0, tmp.root.listFiles()!!.size)
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            SettingsMirror.incoming(tmp.root, bytes.inputStream()) { _, _ -> error("restore failed") }
+        }
+        assertEquals(0, tmp.root.listFiles()!!.size)
+    }
+
     private fun zip(vararg entries: Pair<String, ByteArray>): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { z ->
@@ -23,6 +48,12 @@ class SettingsMirrorTest {
         val expected = java.security.MessageDigest.getInstance("SHA-256").apply {
             update(path.toByteArray()); update(0); update(data); update(0)
         }.digest().joinToString("") { "%02x".format(it) }
+        SettingsMirror.incoming(tmp.root, archive.inputStream()) { file, digest ->
+            assertEquals(SettingsMirror.sha(archive), digest)
+            assertEquals(expected, SettingsMirror.contentSha(file.inputStream()))
+            assertEquals(setOf(path), SettingsMirror.settingsEntries(file.inputStream()))
+        }
+        assertEquals(0, tmp.root.listFiles()!!.size)
         assertEquals(expected, SettingsMirror.contentSha(archive.inputStream()))
         assertEquals(setOf(path), SettingsMirror.settingsEntries(archive.inputStream()))
     }
