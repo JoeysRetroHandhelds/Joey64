@@ -1685,7 +1685,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     private val _roomCovers = MutableStateFlow<Map<String, java.io.File>>(emptyMap())
     /** Covers for rooms of games not in this library, by MD5 ([lookUpRoomCover]). */
     val roomCovers: StateFlow<Map<String, java.io.File>> = _roomCovers
-    private val roomCoversAsked = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val roomRequests = RoomCoverRequests(screenScraperOne)
 
     /**
      * The cover of a room's game this library doesn't have (2026-11-10: greyed covers as drawn), looked up by its
@@ -1694,20 +1694,21 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun lookUpRoomCover(md5: String, title: String) {
         val key = md5.lowercase()
         // It names the cover's file: only an MD5 (code audit 3, p3 L6).
-        if (!com.joeysretro.joey64.netplay.LobbyLines.isMd5(key) || !roomCoversAsked.add(key)) return
+        if (!com.joeysretro.joey64.netplay.LobbyLines.isMd5(key) || key in _roomCovers.value) return
         viewModelScope.launch(Dispatchers.IO) {
             val kept = boxArt.roomCoverFile(key)
             val f = if (kept.exists()) kept else try {
-                val s = settings.settings.first()
-                if (!s.downloadBoxArt) return@launch
-                screenScraperOne.withLock { boxArt.roomCover(key, title, if (s.boxArtLow) BoxArt.LOW_WIDTH else BoxArt.HIGH_WIDTH) } ?: return@launch
+                roomRequests.once(key, width = {
+                    val s = settings.settings.first()
+                    if (!s.downloadBoxArt) null else if (s.boxArtLow) BoxArt.LOW_WIDTH else BoxArt.HIGH_WIDTH
+                }) { width -> boxArt.roomCover(key, title, width) } ?: return@launch
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // As the box-art run: the room goes without a cover, the launcher stays up (code audit 3, p3 L9).
                 JLog.w(TAG, "room cover for $key" + "\n" + Log.getStackTraceString(e)); return@launch
             }
-            _roomCovers.value = _roomCovers.value + (key to f)
+            _roomCovers.update { it + (key to f) }
         }
     }
 
