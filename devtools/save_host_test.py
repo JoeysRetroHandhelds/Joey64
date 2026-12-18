@@ -6,8 +6,10 @@ schedules that race the writer thread, with synthetic 4-byte saves in a temporar
 
 Ported from Codex's devtools/rg353-review-saves.py (2026-12-17 review, "App and save writer first"). The host code is
 taken whole from "// ---- save RAM" to the end of crashArm(), so nothing here copies it. The writer thread is held at
-SAVE_TEST_HOOK(n) points: 0 before it writes, 1 after its rename and before it publishes what is on disk, 2 after.
-A host without the hooks gets them put in by text (the code as it was at cand-1217 ff890f85). Write failures come from
+SAVE_TEST_HOOK(n) points: 0 before it writes, 1 after its rename and before it publishes what is on disk, 2 after,
+3 (save_writer.h) after the crash gate and before rename(); 9 is the crash flush's own temp file open (test_open).
+A host or header without the hooks gets them put in by text (as at cand-1217 ff890f85 and 9eff54e1); the header is
+built from a copy beside the test file. Cases in RESTART then run a fresh process that loads the save. Failures come from
 open(): a ".tmp" open fails once or every time. Each case runs in its own process (the crash flush runs once a process).
 """
 from pathlib import Path
@@ -30,6 +32,12 @@ if 'SAVE_TEST_HOOK(' not in block:  # the host from before the hooks
     put('    else g_lastSave.assign(mem, mem + size);\n    return true;\n',
         '    else g_lastSave.assign(mem, mem + size);\n    SAVE_TEST_HOOK(2);\n    return true;\n')
 
+header = (src / 'save_writer.h').read_text()
+if 'SAVE_TEST_HOOK(' not in header:  # the header from before its hook (cand-1217 9eff54e1)
+    old = '    ok = rename(tmp.c_str(), path.c_str()) == 0;\n'
+    assert header.count(old) == 1
+    header = header.replace(old, '    SAVE_TEST_HOOK(3);\n' + old)
+
 head = r'''
 #include <atomic>
 #include <cerrno>
@@ -51,6 +59,8 @@ head = r'''
 
 // open() with failures: g_failTmp > 0 fails that many ".tmp" opens, -1 every one. Counts ".tmp" and ".crash" opens.
 static std::atomic<int> g_failTmp{0}, g_tmpOpens{0}, g_crashOpens{0};
+static std::atomic<bool> g_holdCrashOpen{false};   // hold (hook 9) the first crash flush's open of its temp file
+static void testHook(int n);
 static int test_open(const char* p, int flags, ...) {
     va_list ap; va_start(ap, flags); int mode = va_arg(ap, int); va_end(ap);
     size_t n = strlen(p);
@@ -59,11 +69,12 @@ static int test_open(const char* p, int flags, ...) {
         int k = g_failTmp.load();
         if (k == -1 || (k > 0 && g_failTmp.compare_exchange_strong(k, k - 1))) { errno = ENOSPC; return -1; }
     }
-    if (n > 6 && !strcmp(p + n - 6, ".crash")) g_crashOpens++;
+    if (n > 6 && !strcmp(p + n - 6, ".crash")) { g_crashOpens++; if (g_holdCrashOpen) testHook(9); }
     return ::open(p, flags, mode);
 }
 #define open test_open
-#include "save_writer.h"
+#define SAVE_TEST_HOOK(n) testHook(n)
+#include "save_writer.h"   // the copy beside this file (with its hook)
 
 #define LOGI(...) ((void)0)
 #define LOGE(...) ((void)0)
@@ -82,6 +93,7 @@ static std::mutex hm; static std::condition_variable hcv; static bool entered = 
 static void testHook(int n) {
     if (gettid() == g_mainTid) return;
     if (g_atHook) g_atHook(n);
+    if (n == 9) n = g_holdAt;   // the crash flush's open: hold there when asked
     if (n != g_holdAt) return;
     std::unique_lock<std::mutex> lk(hm);
     if (entered) return;
@@ -90,7 +102,6 @@ static void testHook(int n) {
 }
 static void waitHeld() { std::unique_lock<std::mutex> lk(hm); hcv.wait(lk, [] { return entered; }); }
 static void release() { std::lock_guard<std::mutex> lk(hm); released = true; hcv.notify_all(); }
-#define SAVE_TEST_HOOK(n) testHook(n)
 '''
 
 main = r'''
@@ -137,6 +148,14 @@ int main(int argc, char** argv) {
     const std::string c = argv[1];
     g_mainTid = gettid();
     unsetenv("N64_SAVE_ASYNC");
+    if (c == "restart") {  // a fresh process after a case: the save it finds, and no temp file left
+        g_savePath = "save"; loadSave();
+        const int want = atoi(argv[2]);
+        bool same = true; for (uint8_t v : live) same &= v == want;
+        check(same, "the restarted game loads the newest save");
+        check(access("save.tmp", F_OK) != 0 && access("save.crash", F_OK) != 0, "no temp file left");
+        return fails ? 1 : 0;
+    }
     { FILE* f = fopen("save", "wb"); uint8_t one[4] = {1, 1, 1, 1}; fwrite(one, 1, 4, f); fclose(f); }
     g_savePath = "save";
     loadSave();
@@ -181,6 +200,31 @@ int main(int argc, char** argv) {
         std::thread j([] { crashWriteSave(0); }); j.join();
         release(); saveWriter().drain();
         check(disk() == 1, "the live save replaced the stale one");
+    } else if (c == "crash-stalled-rename") {  // Codex 17:57: the writer passed the gate and stalls before rename();
+        g_holdAt = 3; setLive(2); flushSave(true); waitHeld();      // the crash's wait gives up and writes its copy
+        setLive(3);
+        std::thread j([] { crashWriteSave(0); }); j.join();
+        check(disk() == 3, "the crash's copy is on disk");
+        release(); saveWriter().drain();
+        check(disk() == 3, "the stalled writer's rename didn't land over the crash's copy");
+        check(access("save.tmp", F_OK) != 0, "no writer temp file left");
+    } else if (c == "crash-second") {          // a second crash on another thread while the first is still writing
+        g_holdAt = 9; g_holdCrashOpen = true; setLive(2);
+        std::thread first([] { crashWriteSave(0); });
+        waitHeld();
+        std::thread rel([] { std::this_thread::sleep_for(std::chrono::milliseconds(300)); release(); });
+        crashWriteSave(SIGABRT);
+        check(disk() == 2, "the second crash returned only once the first had written");
+        first.join(); rel.join();
+    } else if (c == "crash-second-stuck") {    // the first never finishes: the second still returns (bounded)
+        g_holdAt = 9; g_holdCrashOpen = true; setLive(2);
+        std::thread first([] { crashWriteSave(0); });
+        waitHeld();
+        const auto s0 = std::chrono::steady_clock::now();
+        crashWriteSave(SIGABRT);
+        check(std::chrono::steady_clock::now() - s0 < std::chrono::milliseconds(2500), "the second crash didn't wait for good");
+        release(); first.join();
+        check(disk() == 2, "the first crash then wrote");
     } else if (c == "netplay") {               // a joiner plays on the room's save: this device's stays
         setLive(2); g_npRoomSave = true; raise(SIGUSR1);
         check(disk() == 1, "the device's own save is left as it was");
@@ -196,15 +240,20 @@ int main(int argc, char** argv) {
 
 CASES = ['exit-once', 'pause-once', 'gpulost-once', 'exit-always', 'pause-always', 'gpulost-always',
          'crash-before', 'crash-before-same', 'crash-renamed', 'crash-renamed-self', 'crash-published',
-         'crash-published-same', 'java-renamed', 'netplay', 'unarmed']
+         'crash-published-same', 'java-renamed', 'crash-stalled-rename', 'crash-second', 'crash-second-stuck',
+         'netplay', 'unarmed']
+RESTART = {'crash-renamed': 1, 'crash-renamed-self': 1, 'java-renamed': 1, 'crash-stalled-rename': 3, 'crash-before': 3}
 
 if len(sys.argv) > 2 and sys.argv[1] == '--emit':  # the C++ alone, for a device build (cases as CASES, one a process)
     Path(sys.argv[2]).write_text(head + block + main)
+    (Path(sys.argv[2]).parent / 'save_writer.h').write_text(header)
     print(' '.join(CASES))
+    print(' '.join(f'{c}:{v}' for c, v in RESTART.items()))
     sys.exit(0)
 
 with tempfile.TemporaryDirectory() as d:
     (Path(d) / 't.cpp').write_text(head + block + main)
+    (Path(d) / 'save_writer.h').write_text(header)
     subprocess.run(['g++', '-std=c++17', '-O1', '-pthread', '-Wno-unused-function', '-I', str(src), 't.cpp', '-o', 'trial'],
                    cwd=d, check=True)
     bad = 0
@@ -214,6 +263,10 @@ with tempfile.TemporaryDirectory() as d:
         try:
             r = subprocess.run([str(Path(d) / 'trial'), case], cwd=run, timeout=10, capture_output=True, text=True)
             ok, out = r.returncode == 0, r.stdout
+            if case in RESTART:
+                r = subprocess.run([str(Path(d) / 'trial'), 'restart', str(RESTART[case])], cwd=run, timeout=10,
+                                   capture_output=True, text=True)
+                if r.returncode: ok, out = False, out + '    (restart)\n' + r.stdout
         except subprocess.TimeoutExpired:
             ok, out = False, '    FAIL timed out\n'
         print(('ok   ' if ok else 'FAIL ') + case)
