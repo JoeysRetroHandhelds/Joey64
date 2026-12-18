@@ -72,7 +72,7 @@ for line in open(names, encoding="utf-8"):
 print(f"{added} No-Intro copies added by title")
 
 # The Pokemon Stadium games: Auto is the Transfer Pak, their only pak (tpakauto.tsv; the ini marks only Transferpak=Yes).
-# Rumble lists (rumble-titles.txt) name both, but neither uses one: on a Rumble Pak (Odin 2 Portal 2026-11-17, a core
+# The original Nintendo64EVER list names both, but neither uses one: on a Rumble Pak (Odin 2 Portal 2026-11-17, a core
 # logging every pak write) Pokemon Stadium (USA) and Stadium 2 (USA) wrote only the Transfer Pak's 0xFE / 0x84 at 0x8000
 # through boot, the Game Pak Check and a whole mini-game, never the Rumble Pak's 0x80 or a motor write at 0xC000.
 # Japan's titles are shifted: "Pocket Monsters Stadium 2" / No-Intro "Pokemon Stadium 2 (Japan)" is the West's Pokemon

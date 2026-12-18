@@ -178,11 +178,12 @@ Paper Mario
 Paperboy
 Penny Racers
 Perfect Dark
+# Pocket Monsters Stadium (Japan 1998) is unverified. Preserve the existing option.
 Pocket Monsters Stadium
 Pokemon Puzzle League
 Pokemon Snap
-Pokemon Stadium
-Pokemon Stadium 2
+# Exclude Pokemon Stadium and Pokemon Stadium 2. See make-pakdb.py for the USA pak-write
+# traces and Transfer Pak overrides. The original Japanese game remains unverified.
 Puyo Puyo Sun 64
 Puyo Puyo~n Party
 Quake
