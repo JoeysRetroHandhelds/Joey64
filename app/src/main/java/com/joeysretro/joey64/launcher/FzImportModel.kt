@@ -148,10 +148,12 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
                 var saves = 0
                 var states = 0
                 var failed = 0
+                var replaced = 0
                 val why = ArrayList<String>()
                 for (item in all) {
                     val no = FzImport.writeWhy(fz, joey.space, item, replace = item in replace)
                     if (no == null) {
+                        if (item in replace) replaced++
                         if (item.kind == DataKind.Saves) saves++ else states++
                     } else {
                         failed++
@@ -169,10 +171,10 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
                 val keptItems = f.plan.clashes.map { it.item }.filterNot { it in replace }
                 val kept = keptItems.size
                 ImportRecords.keep(app, record(f.found, f.plan, ImportRecords.Counts(0, 0, 0, 0, savesCopied = savesCopied, statesCopied = statesCopied,
-                    already = f.plan.alreadyThere.size, replaced = replace.size, kept = kept, failed = failed,
+                    already = f.plan.alreadyThere.size, replaced = replaced, kept = kept, failed = failed,
                     failedWhy = ImportRecords.reasons(why))))
                 JLog.i(TAG, "copied in ${android.os.SystemClock.elapsedRealtime() - t0} ms: $saves saves, $states states in Joey64, $failed failed, " +
-                    "${replace.size} replaced, $kept kept")
+                    "$replaced replaced, $kept kept")
                 app.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit()
                     .putLong("at", System.currentTimeMillis()).putInt("saves", saves).putInt("states", states)
                     .putBoolean(FLAT, true).apply()

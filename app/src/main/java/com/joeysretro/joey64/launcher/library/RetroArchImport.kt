@@ -76,7 +76,8 @@ object RetroArchImport {
                     ext == "srm" && e.size == N64_SRM_SIZE -> saves += RaFile(DataKind.Saves, path, e.size, e.modified)
                     ext in OTHER_FORMAT_SAVES -> other += RaFile(DataKind.Saves, path, e.size, e.modified)
                     // A state; whether it's N64 is read from its first bytes below.
-                    STATE.matches(e.name) -> {
+                    STATE.matches(e.name) && (e.name.endsWith(".state.auto") ||
+                        com.joeysretro.joey64.states.StateSlots.slotOf(e.name.substringBeforeLast(".state"), e.name) != null) -> {
                         val png = names[e.name + ".png"]?.takeIf { !it.isDir }?.let { RaFile(DataKind.States, dir + it.name, it.size, it.modified) }
                         states += RaFile(DataKind.States, path, e.size, e.modified, png)
                     }
