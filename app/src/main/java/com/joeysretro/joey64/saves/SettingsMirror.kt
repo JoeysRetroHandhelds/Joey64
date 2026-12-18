@@ -11,6 +11,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.InputStream
 import java.security.MessageDigest
 
 /**
@@ -58,14 +60,22 @@ object SettingsMirror {
      * so two models sharing a data folder would otherwise never write the same bytes, and each launcher start brought
      * the other's copy in (over a change not yet pushed) and wrote its own back. Entries in order, name and bytes.
      */
-    internal fun contentSha(bytes: ByteArray): String {
+    internal fun contentSha(bytes: ByteArray): String = contentSha(bytes.inputStream())
+
+    internal fun contentSha(input: InputStream): String {
         val md = MessageDigest.getInstance("SHA-256")
-        java.util.zip.ZipInputStream(bytes.inputStream()).use { zip ->
+        val buffer = ByteArray(32 * 1024)
+        java.util.zip.ZipInputStream(input.buffered()).use { zip ->
             while (true) {
                 val e = zip.nextEntry ?: break
                 if (e.name == AppBackup.MANIFEST) continue
                 md.update(e.name.toByteArray()); md.update(0)
-                md.update(zip.readBytes()); md.update(0)
+                while (true) {
+                    val n = zip.read(buffer)
+                    if (n < 0) break
+                    md.update(buffer, 0, n)
+                }
+                md.update(0)
             }
         }
         return md.digest().joinToString("") { "%02x".format(it) }
@@ -87,9 +97,11 @@ object SettingsMirror {
     }
 
     /** The settings files a copy holds, as its "files/<path>" entry names. */
-    internal fun settingsEntries(bytes: ByteArray): Set<String> {
+    internal fun settingsEntries(bytes: ByteArray): Set<String> = settingsEntries(bytes.inputStream())
+
+    internal fun settingsEntries(input: InputStream): Set<String> {
         val out = HashSet<String>()
-        java.util.zip.ZipInputStream(bytes.inputStream()).use { zip ->
+        java.util.zip.ZipInputStream(input.buffered()).use { zip ->
             while (true) {
                 val e = zip.nextEntry ?: break
                 if (!e.isDirectory && mirrorEntry(e.name)) out += e.name
@@ -108,8 +120,10 @@ object SettingsMirror {
         if (before == null) emptyList()
         else (before - now).filter { mirrorEntry(it) && it.substringAfterLast('/') !in DEVICE_ONLY }.sorted()
 
-    private fun noteFiles(context: Context, sha: String, bytes: ByteArray) {
-        prefs(context).edit().putString(KEY, sha).putString(FILES_KEY, settingsEntries(bytes).joinToString("\n")).commit()
+    private fun noteFiles(context: Context, sha: String, bytes: ByteArray) = noteFiles(context, sha, settingsEntries(bytes))
+
+    private fun noteFiles(context: Context, sha: String, entries: Set<String>) {
+        prefs(context).edit().putString(KEY, sha).putString(FILES_KEY, entries.joinToString("\n")).commit()
     }
 
     private fun notedFiles(context: Context): Set<String>? =
@@ -210,19 +224,28 @@ object SettingsMirror {
         val folder = DataFolders.current(context)
         if (folder.isInternal) return
         try {
-            val out = ByteArrayOutputStream()
-            AppBackup.write(context, folder.space, setOf(BackupPart.Settings), out, withCheats = false, madeAt = FIXED_TIME)
-            val bytes = out.toByteArray()
-            val sha = contentSha(bytes)
-            if (sha == prefs(context).getString(KEY, null) && folder.space.exists(PATH)) {
-                if (notedFiles(context) == null) noteFiles(context, sha, bytes)
-                return
+            // Presets and their images can dwarf the rest of the settings. Keep a stable
+            // snapshot for readback and rename without holding two full zip buffers in RAM.
+            val snapshot = File.createTempFile("settings-", ".zip", context.cacheDir)
+            try {
+                snapshot.outputStream().buffered().use { out ->
+                    AppBackup.write(context, folder.space, setOf(BackupPart.Settings), out, withCheats = false, madeAt = FIXED_TIME)
+                }
+                val sha = contentSha(snapshot.inputStream())
+                if (sha == prefs(context).getString(KEY, null) && folder.space.exists(PATH)) {
+                    if (notedFiles(context) == null) noteFiles(context, sha, settingsEntries(snapshot.inputStream()))
+                    return
+                }
+                val entries = settingsEntries(snapshot.inputStream())
+                val copied = snapshot.inputStream().use {
+                    com.joeysretro.joey64.launcher.storage.FileCopy.writeChecked(it, folder.space, PATH)
+                }
+                if (!copied) throw java.io.IOException("can't write $FILE")
+                noteFiles(context, sha, entries)
+                JLog.i(TAG, "settings copied to the data folder (${snapshot.length()} bytes)")
+            } finally {
+                snapshot.delete()
             }
-            // Checked and renamed into place: a copy cut off (app killed, card out) never replaces a whole one.
-            if (!com.joeysretro.joey64.launcher.storage.FileCopy.writeChecked(bytes.inputStream(), folder.space, PATH))
-                throw java.io.IOException("can't write $FILE")
-            noteFiles(context, sha, bytes)
-            JLog.i(TAG, "settings copied to the data folder (${bytes.size} bytes)")
         } catch (e: Exception) {
             JLog.e(TAG, "can't copy the settings to the data folder: $e")
         }

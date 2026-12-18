@@ -16,6 +16,17 @@ class SettingsMirrorTest {
         return out.toByteArray()
     }
 
+    @Test fun largePresetStreamsWithTheOriginalDigestAndHistory() {
+        val path = "files/video/slang/test/image.png"
+        val data = kotlin.random.Random(16).nextBytes(2 * 1024 * 1024 + 7)
+        val archive = zip(AppBackup.MANIFEST to "{}".toByteArray(), path to data)
+        val expected = java.security.MessageDigest.getInstance("SHA-256").apply {
+            update(path.toByteArray()); update(0); update(data); update(0)
+        }.digest().joinToString("") { "%02x".format(it) }
+        assertEquals(expected, SettingsMirror.contentSha(archive.inputStream()))
+        assertEquals(setOf(path), SettingsMirror.settingsEntries(archive.inputStream()))
+    }
+
     @Test fun sameSettingsFromTwoModelsHashAlike() {
         val a = zip(AppBackup.MANIFEST to """{"model":"AYN Odin3"}""".toByteArray(), "library.json" to "[1,2]".toByteArray())
         val b = zip(AppBackup.MANIFEST to """{"model":"Retroid Pocket 5"}""".toByteArray(), "library.json" to "[1,2]".toByteArray())
