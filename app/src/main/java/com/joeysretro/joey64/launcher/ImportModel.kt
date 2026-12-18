@@ -111,7 +111,14 @@ class ImportModel(app: Application) : AndroidViewModel(app) {
 
     /** Back from the Found screen to the offer. */
     /** From the start again (Settings › Saves › Import from RetroArch). */
-    fun restart() { lookJob?.cancel(); _step.value = ImportStep.Offer }
+    private var pickerRequested = false
+    fun restart(openPicker: Boolean = false) {
+        lookJob?.cancel()
+        pickerRequested = openPicker
+        _step.value = ImportStep.Offer
+    }
+
+    internal fun takePickerRequest(): Boolean = pickerRequested.also { pickerRequested = false }
 
     fun back() {
         lookJob?.cancel()
