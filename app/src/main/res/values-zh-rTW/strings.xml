@@ -979,6 +979,7 @@
     <string name="emulation_run_ahead_help">在背景預先執行遊戲幀，讓按鍵回饋更早顯示在螢幕上。預先執行的幀數越多，對裝置效能的要求越高。超過遊戲本身的延遲可能導致畫面跳動。連線遊玩房間中關閉。</string>
     <string name="emulation_frame_skip_help">遊戲無法全速執行時略過部分畫面的繪製，以維持遊戲和聲音的速度。畫面會變得較不流暢。僅在 parallel-RDP 中有效。</string>
     <string name="emulation_row_vi_refresh">VI 刷新率</string>
+    <string name="emulation_vi_hardcore_help">硬核模式下，VI 刷新率使用自動設定。若要變更此設定，請前往「設定 › RetroAchievements」關閉硬核模式。休閒模式仍會使用先前的設定。</string>
     <string name="emulation_auto_in_hardcore">硬核模式下為自動</string>
     <string name="emulation_vi_refresh_help">設定 N64 繪製每行畫面的耗時。大多數遊戲選擇「自動」即可；設為 1500 可修復部分 PAL 遊戲過場音畫不同步的問題（《完美黑暗》、《任天堂明星大亂鬥》、《雷曼 2》、《大金剛 64》）。硬核模式下始終使用「自動」。</string>
     <string name="emu_choice_vi_auto_detail">使用核心預設時序</string>

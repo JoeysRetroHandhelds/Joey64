@@ -28,6 +28,18 @@ class EmuSettingsTest {
     }
 
     // Hardcore plays run at Normal (approved hardcore-overclock A and A, 2026-11-17): 2x and 4x are set aside, Auto stays Auto.
+    @Test fun hardcoreLocksOnlyTheTwoForcedTimingRowsWithoutLosingCasualValues() {
+        assertEquals(setOf(EmuKey.Overclock, EmuKey.ViRefresh), EmuKey.entries.filter { it.fixedByHardcore(true) }.toSet())
+        assertTrue(EmuKey.entries.none { it.fixedByHardcore(false) })
+        val picks = EmuSettings(mapOf(EmuKey.Overclock to "2x", EmuKey.ViRefresh to "1500"))
+        val play = EmuApply.of(picks, false, hardcore = true).coreOptions
+        assertNull(play["mupen64plus-virefresh"])
+        assertEquals("0", play["mupen64plus-CountPerOp"])
+        val casual = EmuApply.of(picks, false, hardcore = false).coreOptions
+        assertEquals("1500", casual["mupen64plus-virefresh"])
+        assertEquals("1", casual["mupen64plus-CountPerOp"])
+    }
+
     @Test fun hardcoreRunsAtNormal() {
         for (oc in listOf("2x", "4x")) {
             val e = EmuSettings(mapOf(EmuKey.Overclock to oc))

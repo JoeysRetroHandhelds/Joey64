@@ -1214,6 +1214,7 @@
     <string name="emulation_run_ahead_help">Runs the game ahead in the background, so a press shows on screen sooner. Each frame is run once more for every frame ahead, so it needs a fast device. More frames than the game\'s own delay can make it skip. Off in netplay rooms.</string>
     <string name="emulation_frame_skip_help">When the game can\'t keep full speed, leaves some pictures undrawn so the game and its sound stay at the right speed. The picture moves less smoothly. Works on parallel-RDP only.</string>
     <string name="emulation_row_vi_refresh">VI refresh</string>
+    <string name="emulation_vi_hardcore_help">Hardcore uses Auto for VI refresh. Turn off Hardcore in Settings › RetroAchievements to change it. Your previous choice is kept for Casual play.</string>
     <string name="emulation_auto_in_hardcore">Auto in Hardcore</string>
     <string name="emulation_vi_refresh_help">How long the N64 takes to draw each line of the picture. Auto is right for most games; 1500 fixes sound drifting out of step in some PAL games\' cutscenes (Perfect Dark, Smash Bros., Rayman 2, DK64). Hardcore plays use Auto.</string>
     <string name="emu_choice_vi_auto_detail">The core\'s own timing</string>

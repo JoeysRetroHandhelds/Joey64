@@ -47,6 +47,8 @@ enum class EmuKey(val key: String, val default: String) {
      */
     SaveType("save_type", "auto");
 
+    fun fixedByHardcore(hardcore: Boolean) = hardcore && (this == Overclock || this == ViRefresh)
+
     companion object {
         fun of(key: String) = entries.firstOrNull { it.key == key }
         /** Set for one game only: All games shows it greyed. */
