@@ -15,6 +15,20 @@ class NewPadCardTest {
         NewPadCard(set, p, seen, "8BitDo 64", s)
     private fun fresh(set: ControlsSet = defaults) = set.players[0].copy(device = DeviceChoice.None)
 
+    @Test fun unplugBeforeFirstPressHasBothOwnerAndNameEvenAfterAnotherCard() {
+        val first = card().pick(0, fresh())
+        val both = card(first, p = xbox).pick(2, fresh())
+        val owners = mutableMapOf<Int, Int>()
+        val names = mutableMapOf<Int, String>()
+        NewPads.trackAssigned(both, 12, pad.descriptor, pad.name, owners, names)
+        NewPads.trackAssigned(both, 19, xbox.descriptor, xbox.name, owners, names)
+        NewPads.trackAssigned(both, 20, "unknown", "Other", owners, names)
+        assertEquals(mapOf(12 to 0, 19 to 2), owners)
+        assertEquals(mapOf(12 to pad.name, 19 to xbox.name), names)
+        assertEquals(0, owners.remove(12))
+        assertEquals(pad.name, names.remove(12))
+    }
+
     @Test fun aNewControllerFocusesPlayer1AndTheBuiltInControlsMove() {
         val c = card()
         assertEquals("New controller: 8BitDo 64 BT", c.title(TestWords))

@@ -16,6 +16,15 @@ object NewPads {
     /** How long a controller that just connected is left to settle before it's asked about (AYN adds a short-lived copy). */
     const val SETTLE_MS = 400L
 
+    /** Use the effective game settings. A per-game override can differ from the card's global pick. */
+    internal fun trackAssigned(set: ControlsSet, id: Int, descriptor: String, name: String,
+                              owners: MutableMap<Int, Int>, names: MutableMap<Int, String>) {
+        val player = set.players.indexOfFirst { (it.device as? DeviceChoice.Pad)?.descriptor == descriptor }
+        if (player < 0) return
+        owners[id] = player
+        names[id] = name
+    }
+
     fun cardFor(store: ControlsStore, d: InputDevice, event: Boolean): NewPadCard? {
         if (!PadDevices.isPad(d) || PadDevices.isBuiltIn(d)) return null
         val s = store.connecting()
