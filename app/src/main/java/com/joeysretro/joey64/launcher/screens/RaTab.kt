@@ -79,6 +79,8 @@ import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.PopupNote
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.SectionLabel
+import com.joeysretro.joey64.launcher.components.FocusLanding
+import com.joeysretro.joey64.launcher.components.landFocus
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.components.rowTextColor
 import com.joeysretro.joey64.launcher.components.rowValueColor
@@ -163,7 +165,6 @@ private fun SignInPopup(onDismiss: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     var focus by remember { mutableStateOf("user") }
     val passwordFocus = remember { FocusRequester() }
-    val busyFocus = remember { FocusRequester() }
     val busy = state == RaBridge.SignInState.Busy
     LaunchedEffect(Unit) { RaBridge.clearSignInError() }
     fun submit() { if (!busy && user.isNotBlank() && password.isNotEmpty()) RaBridge.signIn(user, password) }
@@ -172,11 +173,6 @@ private fun SignInPopup(onDismiss: () -> Unit) {
     val keyboardUp = androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible
     LaunchedEffect(state) {
         if (state == RaBridge.SignInState.Wrong) { password = ""; runCatching { passwordFocus.requestFocus() } }
-    }
-    // "Signing in…" is drawn only once the keyboard is down: the keyboard's Done signs in with it still up (TV audit
-    // 2026-11-29: the request ran then, failed in the runCatching, and nothing was focused).
-    LaunchedEffect(state, keyboardUp) {
-        if (state == RaBridge.SignInState.Busy && !keyboardUp) { androidx.compose.runtime.withFrameNanos { }; runCatching { busyFocus.requestFocus() } }
     }
 
     JoeyDialog(
@@ -217,12 +213,12 @@ private fun SignInPopup(onDismiss: () -> Unit) {
                 Text(problem, style = JoeyTheme.type.note, color = c.error, modifier = Modifier.padding(start = 7.dp))
             }
             // Drawn with the keyboard up too (Fold 8, 2026-12-07: on a touch phone the button vanished with nothing
-            // else to tap); only the busy row's focus request waits for the keyboard to go (the LaunchedEffect above).
+            // else to tap); the busy row owns a fresh focus landing each time it enters composition.
             run {
                 Row(Modifier.padding(top = 12.dp)) {
                     // The focus stop while signing in, so B still reaches the popup.
                     if (busy) Row(
-                        Modifier.focusRequester(busyFocus).focusable()
+                        Modifier.landFocus(remember { FocusLanding() }).focusable()
                             .background(c.buttonPrimary, RoundedCornerShape(8.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -259,21 +255,14 @@ fun RaSetupStep(debugOnly: Boolean = false, onDone: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     var onPassword by remember { mutableStateOf(false) }
     val passwordFocus = remember { FocusRequester() }
-    val busyFocus = remember { FocusRequester() }
     val busy = state == RaBridge.SignInState.Busy
     // The page lands on Username: the step before it (Import) had already landed, so nothing was pending and the real
     // first run showed no highlight until a D-pad press (Odin 3 Portal 2026-11-12).
     val landing = com.joeysretro.joey64.launcher.components.LocalFocusLanding.current
     LaunchedEffect(Unit) { RaBridge.clearSignInError(); landing?.arm() }
     LaunchedEffect(account) { if (account != null && !debugOnly) onDone() }
-    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    val keyboardUp = androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible
     LaunchedEffect(state, fakeWrong) {
         if (state == RaBridge.SignInState.Wrong || fakeWrong) { password = ""; runCatching { passwordFocus.requestFocus() } }
-    }
-    // As the Settings popup: the busy stop is there only once the keyboard is down.
-    LaunchedEffect(state, keyboardUp) {
-        if (state == RaBridge.SignInState.Busy && !keyboardUp) { androidx.compose.runtime.withFrameNanos { }; runCatching { busyFocus.requestFocus() } }
     }
     fun submit() {
         if (busy || user.isBlank() || password.isEmpty()) return
@@ -316,7 +305,7 @@ fun RaSetupStep(debugOnly: Boolean = false, onDone: () -> Unit) {
             com.joeysretro.joey64.launcher.components.ButtonRow(Modifier.padding(top = com.joeysretro.joey64.launcher.components.SetupButtonsTop)) {
                 // The focus stop while signing in, so B still reaches the page.
                 if (busy) Row(
-                    Modifier.focusRequester(busyFocus).focusable()
+                    Modifier.landFocus(remember { FocusLanding() }).focusable()
                         .background(c.buttonPrimary, RoundedCornerShape(8.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
