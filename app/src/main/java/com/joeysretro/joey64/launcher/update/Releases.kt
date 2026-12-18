@@ -31,12 +31,17 @@ object Releases {
     fun isTesting(version: String) = version.split('.').size >= 4
 
     /** The APK in one release object, or null when it has none. */
-    fun parse(release: JSONObject): Release? {
+    fun parse(release: JSONObject): Release? = parse(release, allowTesting = true)
+
+    private fun parse(release: JSONObject, allowTesting: Boolean): Release? {
+        if (!allowTesting && release.optBoolean("prerelease")) return null
         if (release.optBoolean("draft")) return null
         val assets = release.optJSONArray("assets") ?: return null
         for (i in 0 until assets.length()) {
             val a = assets.optJSONObject(i) ?: continue
             val v = ASSET.matchEntire(a.optString("name"))?.groupValues?.get(1) ?: continue
+            // A public release can also carry a testing APK. Keep looking for the public asset.
+            if (!allowTesting && isTesting(v)) continue
             val url = a.optString("browser_download_url").ifEmpty { continue }
             return Release(v, ReleaseNotes.plain(release.optString("body")), url, a.optLong("size"),
                 DIGEST.matchEntire(a.optString("digest"))?.groupValues?.get(1)?.lowercase())
@@ -50,7 +55,7 @@ object Releases {
      * with testing builds on, where the newest of them counts, pre-release or not.
      */
     fun newer(json: String, installed: String, testing: Boolean): Release? {
-        val newest = if (!testing) parse(JSONObject(json)) else {
+        val newest = if (!testing) parse(JSONObject(json), allowTesting = false) else {
             val all = JSONArray(json)
             (0 until all.length()).mapNotNull { all.optJSONObject(it)?.let(::parse) }
                 .maxWithOrNull { a, b -> compare(a.version, b.version) }

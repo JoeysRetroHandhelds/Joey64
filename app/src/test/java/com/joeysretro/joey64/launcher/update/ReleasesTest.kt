@@ -54,6 +54,21 @@ class ReleasesTest {
         assertEquals("0.3.0", Releases.newer(release("0.3.0", "joey64-v0.3.0.APK"), "0.2.0", testing = false)?.version)
     }
 
+    @Test fun publicCheckSkipsPrereleasesEvenWithThreeVersionParts() {
+        val pre = release("0.3.0", "Joey64-0.3.0.apk", pre = true)
+        assertNull(Releases.newer(pre, "0.2.0", testing = false))
+        assertEquals("0.3.0", Releases.newer("[$pre]", "0.2.0", testing = true)?.version)
+    }
+
+    @Test fun publicCheckSkipsTestingAssetsAndContinuesToThePublicApk() {
+        val mixed = org.json.JSONObject(release("0.3.0", "Joey64-0.3.0.1.apk"))
+        assertNull(Releases.newer(mixed.toString(), "0.2.0", testing = false))
+        mixed.getJSONArray("assets").put(org.json.JSONObject(release("0.3.0", "Joey64-0.3.0.apk"))
+            .getJSONArray("assets").getJSONObject(0))
+        assertEquals("0.3.0", Releases.newer(mixed.toString(), "0.2.0", testing = false)?.version)
+        assertEquals("0.3.0.1", Releases.newer("[$mixed]", "0.2.0", testing = true)?.version)
+    }
+
     @Test fun testingBuildsTakeTheNewestOfTheList() {
         val list = "[" + listOf(
             release("0.3.0", "Joey64-0.3.0.apk"),
