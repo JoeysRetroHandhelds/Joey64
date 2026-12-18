@@ -54,11 +54,31 @@ object PipelineWarmup {
     /** The last run's uuid, when it was for [key] and its cache file is still there. */
     fun done(ctx: Context, key: String = key(ctx)): Boolean {
         val line = try { doneFile(ctx).readText().trim() } catch (_: Exception) { return false }
+        return doneLine(line, key) { File(cacheFolder(ctx), "parallel-rdp-pipeline-cache-$it.bin").isFile }
+    }
+
+    /**
+     * [done] on the kept line "<key> <uuid|none> <rc> <ms> <what>[ retried]". A failed run (rc below 0: the cache
+     * couldn't be made, -8, or written, -7, or the driver didn't come up) counts as not done once, so the next library
+     * kick runs it again; its second failure in a row for the same key is marked [RETRIED] and then counts as done, so a
+     * setup that always fails doesn't start the service at every kick. Before this a failed run wrote "none" (no uuid in
+     * the native result) or the uuid of an older file still there, and both read as done for good (scaling 02 follow-up).
+     */
+    fun doneLine(line: String, key: String, cacheThere: (String) -> Boolean): Boolean {
         val p = line.split(' ')
         if (p.size < 2 || !sameKey(p[0], key)) return false
+        if ((p.getOrNull(2)?.toIntOrNull() ?: 0) < 0) return p.contains(RETRIED)
         // "none": nothing to warm on this setup (GLideN64, a user driver, no driver loads)
-        return p[1] == "none" || File(cacheFolder(ctx), "parallel-rdp-pipeline-cache-${p[1]}.bin").isFile
+        return p[1] == "none" || cacheThere(p[1])
     }
+
+    /** True when [line] is a failed run for [key]: the next failure for it is the retry ([doneLine]). */
+    fun failedBefore(line: String?, key: String): Boolean {
+        val p = line?.trim()?.split(' ') ?: return false
+        return p.size >= 3 && sameKey(p[0], key) && (p[2].toIntOrNull() ?: 0) < 0
+    }
+
+    const val RETRIED = "retried"
 
     /** [AUTO_RAN] is left out when the run's GPU is one we test: there the warm-up never reads the driver Auto last ran. */
     private fun sameKey(kept: String, now: String): Boolean {
@@ -139,10 +159,15 @@ class PipelineWarmupService : Service() {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
         val ctx = applicationContext
         val key = PipelineWarmup.key(ctx)
-        val result = try { warm(ctx) } catch (e: Throwable) { JLog.w(TAG, "pipeline warm-up failed: $e"); null }
-        // A result line for the tests and the next kick: "<key> <uuid|none> <rc> <ms> <what>"
-        if (result != null) try {
-            PipelineWarmup.doneFile(ctx).writeText("${PipelineWarmup.keptKey(key, result.tested)} ${result.uuid ?: "none"} ${result.rc} ${result.ms} ${result.what}\n")
+        val result = try { warm(ctx) } catch (e: Throwable) { JLog.w(TAG, "pipeline warm-up failed: $e"); Result(null, -99, 0, "exception") }
+        // A result line for the tests and the next kick: "<key> <uuid|none> <rc> <ms> <what>", and " retried" on a
+        // failure that follows a failure for the same key (PipelineWarmup.doneLine: one retry, then done)
+        try {
+            val file = PipelineWarmup.doneFile(ctx)
+            val kept = PipelineWarmup.keptKey(key, result.tested)
+            val again = result.rc < 0 && PipelineWarmup.failedBefore(file.takeIf { it.isFile }?.readText(), kept)
+            file.writeText("$kept ${result.uuid ?: "none"} ${result.rc} ${result.ms} ${result.what}${if (again) " " + PipelineWarmup.RETRIED else ""}\n")
+            if (result.rc < 0) JLog.w(TAG, "pipeline warm-up: rc ${result.rc}, ${if (again) "failed again: not retried until the setup changes" else "retried at the next library kick"}")
         } catch (_: Exception) {}
         stopSelf()
         android.os.Process.killProcess(android.os.Process.myPid())
