@@ -72,7 +72,7 @@ object SaveBackups {
      * Keeps [space]'s `saves/[file]` in its `backups/` under a backup's name, before a data-folder move puts Joey64's own
      * copy in its place (code audit 3, H1). Save RAM and disk saves are named as the per-start backups, so the Saves
      * page's Restore a backup lists them; a Transfer Pak copy (the old "<save name>.gb.sav", or "transferpak/<Game Boy
-     * game>.srm" kept as "<game> (Transfer Pak) <stamp>.srm") is kept the same way, unlisted.
+     * game>.srm" kept as "<game> (Transfer Pak) <stamp>.srm") is kept the same way. The current picks are listed by TransferBackups.
      * Nothing older is removed. True when it's kept (or its newest backup is the same), false when it couldn't be.
      */
     fun keepAside(space: FileSpace, file: String, now: Long = System.currentTimeMillis(), from: java.io.File? = null): Boolean = try {

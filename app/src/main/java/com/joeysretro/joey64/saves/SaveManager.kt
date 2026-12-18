@@ -58,6 +58,29 @@ class SaveManager(private val context: Context, val saveName: String) {
         return autos + listOfNotNull(rec) + if (com.joeysretro.joey64.saves.SavesStore(context).read().increment) numbered.reversed() else numbered
     }
 
+    private fun picks(): List<TransferBackups.Pick> {
+        val gb = com.joeysretro.joey64.controls.GameBoyFiles
+        val players = com.joeysretro.joey64.controls.ControlsStore(context).forGame(saveName).players
+        return gb.copyNames(players, gb.keptTags(context)).mapIndexedNotNull { index, path ->
+            path?.let { TransferBackups.Pick(it, players[index].gbSave?.uri ?: "new") }
+        }
+    }
+
+    internal fun keptCopies(): List<TransferBackups.Copy> = try {
+        val chosen = picks()
+        if (chosen.isEmpty()) emptyList()
+        else TransferBackups.list(chosen, space.list(listOf(DataKind.Backups.dir)))
+    } catch (e: Exception) {
+        JLog.w(TAG, "Could not list Transfer Pak copies: ${e.javaClass.simpleName}")
+        emptyList()
+    }
+
+    internal fun restoreCopy(copy: TransferBackups.Copy): Boolean = synchronized(SrmSync) {
+        val ok = TransferBackups.restore(space, context.filesDir, !folder.isInternal, picks(), copy)
+        if (ok && !folder.isInternal) SrmSync.forgetFile(context, copy.pick.path)
+        ok
+    }
+
     /** Every backup of this game's saves, newest first. */
     fun backups(): List<Backup> {
         val list = space.list(listOf(DataKind.Backups.dir)).filter { !it.isDir }

@@ -3890,6 +3890,14 @@
     <string name="saves_page_save_as_it_was">%1$s · its save is as it was</string>
     <string name="saves_page_still_there">%1$s · it\'s still there</string>
     <!-- Restore a backup's popup. -->
+    <string name="saves_pak_group">Transfer Pak copies</string>
+    <string name="saves_pak_count">Transfer Pak copies kept: %1$d</string>
+    <string name="saves_pak_help">%1$s backups: %2$d · Transfer Pak copies: %3$d</string>
+    <string name="saves_pak_before">%1$s\'s current copy is kept first.</string>
+    <string name="saves_pak_detail">%1$s · Set aside when another copy was used</string>
+    <string name="saves_pak_restored">Restored</string>
+    <string name="saves_pak_result">%1$s\'s Transfer Pak copy · %2$s</string>
+    <string name="saves_pak_failed">Check the data folder and try again.</string>
     <string name="saves_page_restore_sub">Today\'s save is backed up first.</string>
     <!-- %1$s the game. -->
     <string name="saves_page_delete_save_title">Delete %1$s\'s save?</string>

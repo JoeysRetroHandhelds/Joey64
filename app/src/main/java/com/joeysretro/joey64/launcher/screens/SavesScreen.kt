@@ -72,6 +72,7 @@ private class SavesData(
     val states: List<SaveManager.State>,
     val pictures: Map<Int, ImageBitmap>,
     val backups: List<SaveManager.Backup>,
+    val kept: List<com.joeysretro.joey64.saves.TransferBackups.Copy>,
 )
 
 private sealed interface SvPopup {
@@ -115,6 +116,8 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
     var popup by remember { mutableStateOf<SvPopup?>(null) }
     var focused by remember { mutableStateOf("bu") }
     // Back up now's pop-up (approved mockup 2026-11-08, build_backupmsg.py): (made a new one, the time it names); 3 s like Profiles loaded.
+    var restored by remember { mutableStateOf<Pair<String, Long>?>(null) }
+    LaunchedEffect(restored) { if (restored != null) { kotlinx.coroutines.delay(3_000L); restored = null } }
     var backedUp by remember { mutableStateOf<Pair<Boolean, Long>?>(null) }
     LaunchedEffect(backedUp) { if (backedUp != null) { kotlinx.coroutines.delay(3_000L); backedUp = null } }
     // An action that didn't work (code audit 3, M6 and p2 L7): the same pop-up in the error colour, with what stayed as it was.
@@ -130,7 +133,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             val states = manager.states()
             SavesData(manager.gameSaves(), states,
                 states.mapNotNull { st -> st.picture?.let { p -> com.joeysretro.joey64.states.GameStates.decodePicture(p)?.asImageBitmap()?.let { st.slot to it } } }.toMap(),
-                manager.backups())
+                manager.backups(), manager.keptCopies())
         }
     }
     BackHandler { onClose() }
@@ -145,14 +148,18 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
      * [job] off the main thread; false or an exception (a picked folder's permission half gone) shows [failed] with [stays]
      * (string ids; [what] names it in the log).
      */
-    fun work(what: String, failed: Int, stays: Int, job: () -> Boolean) {
+    fun work(what: String, failed: Int, stays: Int, restoredGame: String? = null, job: () -> Boolean) {
         if (working) return
         working = true
         popup = null
         scope.launch {
             val ok = withContext(Dispatchers.IO) { try { job() } catch (e: Exception) { JLog.e("Joey64SavesPage", "$what: $e"); false } }
             working = false
+            restored = null
+            backedUp = null
+            problem = null
             if (!ok) problem = failed to stays
+            else if (restoredGame != null) restored = restoredGame to System.currentTimeMillis()
             changed()
         }
     }
@@ -166,7 +173,8 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         Spacer(Modifier.height(12.dp))
         if (d == null) return@Column
         val hasSave = d.saves.isNotEmpty()
-        val hasBackups = d.backups.isNotEmpty()
+        val count = d.backups.size + d.kept.size
+        val hasBackups = count > 0
         // A deleted state's row went: focus goes back to the first row.
         val keys = listOf("bu", "rs", "del") + d.states.map { "s:${it.slot}" }
         val at = if (focused in keys) focused else keys.first()
@@ -203,7 +211,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                     }
                 }
             }
-            JoeyRow(w(R.string.saves_page_restore), Modifier.initialFocus(at == "rs"), value = if (hasBackups) w(R.string.saves_page_restore_count, d.backups.size) else null, enabled = hasBackups,
+            JoeyRow(w(R.string.saves_page_restore), Modifier.initialFocus(at == "rs"), value = if (hasBackups) w(R.string.saves_page_restore_count, count) else null, enabled = hasBackups,
                 onFocused = { if (it) focused = "rs" }) { if (hasBackups) popup = SvPopup.Restore }
             JoeyRow(w(R.string.saves_page_delete_save), Modifier.initialFocus(at == "del"), enabled = hasSave,
                 onFocused = { if (it) focused = "del" }) { if (hasSave) popup = SvPopup.DeleteSave }
@@ -240,6 +248,8 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                         Text(if (d.saves.size > 1) w(R.string.saves_page_labelled_size_when, sv.label(words), size, whenAt) else w(R.string.saves_page_size_when, size, whenAt),
                             style = JoeyTheme.type.note, color = c.textSecondary)
                     }
+                    if (d.kept.isNotEmpty()) Text(w(R.string.saves_pak_count, d.kept.size),
+                        style = JoeyTheme.type.note, color = c.textSecondary)
                     d.backups.firstOrNull()?.let {
                         Text(w(R.string.saves_page_last_backup, SlotDates.withTime(words, it.at, now)), style = JoeyTheme.type.note, color = c.textSecondary)
                     }
@@ -253,6 +263,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         val (title, text) = when (at) {
             "bu" -> w(R.string.saves_page_back_up_now) to w(if (hasSave) R.string.saves_page_back_up_help else R.string.saves_page_back_up_help_none, name)
             "rs" -> w(R.string.saves_page_restore) to when {
+                d.kept.isNotEmpty() -> w(R.string.saves_pak_help, name, n, d.kept.size)
                 !hasBackups -> w(R.string.saves_page_restore_help_none, name)
                 !hasSave -> words.plural(R.plurals.saves_page_restore_help_no_save, n, name, n)
                 else -> words.plural(R.plurals.saves_page_restore_help, n, n)
@@ -275,8 +286,13 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             if (made) w(R.string.saves_page_backed_up_line, name, SlotDates.withTime(words, at, now)) else w(R.string.saves_page_same_as_backup, SlotDates.withTime(words, at, now)),
             Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp), iconTint = if (made) null else c.textDim)
     }
+    restored?.let { (game, at) ->
+        com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_circle_check, w(R.string.saves_page_toast),
+            w(R.string.saves_pak_restored), w(R.string.saves_pak_result, game, SlotDates.withTime(words, at, now)),
+            Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp))
+    }
     problem?.let { (what, line) ->
-        com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_alert, w(R.string.saves_page_toast), w(what), w(line, name),
+        com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_alert, w(R.string.saves_page_toast), w(what), if (line == R.string.saves_pak_failed) w(line) else w(line, name),
             Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp), iconTint = c.error)
     }
     }
@@ -286,14 +302,28 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         null -> {}
         SvPopup.Restore -> {
             val list = d?.backups.orEmpty()
+            val kept = d?.kept.orEmpty()
+            var focusedCopy by remember { mutableStateOf(kept.firstOrNull()?.takeIf { list.isEmpty() }) }
             val both = list.map { it.of }.distinct().size > 1
             JoeyDialog(onDismiss = { popup = null }, hints = listOf(Hint("A", w(R.string.hint_restore)), Hint("B", w(R.string.hint_close))), width = 470.dp) {
                 Column {
-                    PopupTitle(w(R.string.saves_page_restore), w(R.string.saves_page_restore_sub))
+                    PopupTitle(w(R.string.saves_page_restore), focusedCopy?.let { w(R.string.saves_pak_before, it.pick.tag) }
+                        ?: w(R.string.saves_page_restore_sub))
                     list.forEachIndexed { i, b ->
                         JoeyRow(SlotDates.withTime(words, b.at, now), if (i == 0) Modifier.initialFocus() else Modifier, value = SaveManager.sizeLabel(words, b.size),
+                            onFocused = { if (it) focusedCopy = null },
                             detail = if (both) SaveManager.GameSave(b.of, 0, 0).label(words) else null) {
                             work("Couldn't restore", R.string.saves_page_cant_restore, R.string.saves_page_save_as_it_was) { manager.restore(b) }
+                        }
+                    }
+                    if (kept.isNotEmpty()) SectionLabel(w(R.string.saves_pak_group))
+                    kept.forEachIndexed { i, copy ->
+                        JoeyRow(copy.pick.tag, if (i == 0 && list.isEmpty()) Modifier.initialFocus() else Modifier,
+                            value = SaveManager.sizeLabel(words, copy.size),
+                            detail = w(R.string.saves_pak_detail, SlotDates.withTime(words, copy.at, now)),
+                            onFocused = { if (it) focusedCopy = copy }) {
+                            work("Could not restore Transfer Pak copy", R.string.saves_page_cant_restore,
+                                R.string.saves_pak_failed, copy.pick.tag) { manager.restoreCopy(copy) }
                         }
                     }
                 }
