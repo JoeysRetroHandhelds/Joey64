@@ -38,6 +38,31 @@ class ControlsEditorTest {
         assertEquals(listOf("abc", "def"), java.io.File(tmp.root, "seen.txt").readLines())
     }
 
+    private fun legacyController() {
+        val set = ControlsSet.defaults()
+        val old = set.with(1, set.players[1].copy(device = DeviceChoice.Pad("old", "Pad")))
+        java.io.File(tmp.root, "all.json").writeText(old.toJson().toString())
+    }
+
+    @Test fun firstSaveAfterUpdateClearsPlayerBeforeAnyPadEvent() {
+        legacyController()
+        ControlsStore(tmp.root).saveAll(ControlsSet.defaults())
+        val reopened = ControlsStore(tmp.root)
+        assertEquals(DeviceChoice.None, reopened.all().players[1].device)
+        assertTrue(reopened.padSeen("old"))
+        org.junit.Assert.assertFalse(reopened.padSeen("new"))
+    }
+
+    @Test fun firstSaveAfterUpdateReplacesPadWithAnotherOfSameName() {
+        legacyController()
+        val set = ControlsSet.defaults()
+        ControlsStore(tmp.root).saveAll(set.with(1, set.players[1].copy(device = DeviceChoice.Pad("new", "Pad"))))
+        val reopened = ControlsStore(tmp.root)
+        assertTrue(reopened.padSeen("old"))
+        assertTrue(reopened.padSeen("new"))
+        assertEquals(listOf("old", "new"), java.io.File(tmp.root, "seen.txt").readLines())
+    }
+
     @Test fun anUpdateFromBeforeSeenTxtCountsGlobalsControllersAsSeen() {
         // 0.2.5 had no seen.txt: Global with an 8BitDo on Player 1, then the update (release audit 2026-11-22).
         ControlsStore(tmp.root).saveAll(ControlsSet.defaults().with(0, AutoMap.byPosition(DeviceChoice.Pad("pad1", "8BitDo"), AutoMap.FaceCodes.POSITION)))

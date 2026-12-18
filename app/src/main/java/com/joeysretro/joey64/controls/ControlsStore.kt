@@ -28,6 +28,9 @@ class ControlsStore(private val dir: File) {
 
     fun all(): ControlsSet = read(all)?.let { ControlsSet.fromJson(it) } ?: ControlsSet.defaults()
     fun saveAll(set: ControlsSet) {
+        // A settings edit can precede the first connection event after upgrading.
+        // Capture legacy assignments before None or a replacement overwrites them.
+        if (!seenFile.isFile && all.isFile) seenSet()
         write(all, set.toJson())
         for (p in set.players) (p.device as? DeviceChoice.Pad)?.let { markPadSeen(it.descriptor) }
     }
