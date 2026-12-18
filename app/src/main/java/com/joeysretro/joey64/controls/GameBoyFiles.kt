@@ -540,11 +540,16 @@ object GameBoyFiles {
         java.security.MessageDigest.getInstance("SHA-1").digest(from.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
 
     /** The picked document's last change (ms), 0 when the provider doesn't say. */
-    private fun modified(context: Context, uri: String): Long = try {
+    internal fun pickedModified(uri: String, documentTime: () -> Long): Long = try {
+        if (uri.startsWith("file:")) File(java.net.URI(uri)).takeIf { it.isFile }?.lastModified() ?: 0L
+        else documentTime()
+    } catch (e: Exception) { 0L }
+
+    private fun modified(context: Context, uri: String): Long = pickedModified(uri) {
         context.contentResolver.query(Uri.parse(uri), arrayOf(Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { c ->
             if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else 0L
         } ?: 0L
-    } catch (e: Exception) { 0L }
+    }
 
     /** "Takes effect when the game next starts": a note for the log. */
     fun describe(game: String?, save: String?) = "Game Boy game ${game ?: "none"}, save ${save ?: "new"}"

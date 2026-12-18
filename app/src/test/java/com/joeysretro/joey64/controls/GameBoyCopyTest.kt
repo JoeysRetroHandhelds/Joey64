@@ -12,6 +12,17 @@ import java.io.File
 class GameBoyCopyTest {
     @get:Rule val tmp = TemporaryFolder()
 
+    @Test fun filePickUsesItsTimestampWithoutQueryingADocumentProvider() {
+        val save = tmp.newFile("Blue + Red #1.sav")
+        val uri = save.toURI().toASCIIString()
+        assertTrue(save.setLastModified(1_300_000_000_000L))
+        assertEquals(save.lastModified(), GameBoyFiles.pickedModified(uri) { error("provider") })
+        assertEquals(0L, GameBoyFiles.pickedModified(uri + ".missing") { 42L })
+        assertEquals(0L, GameBoyFiles.pickedModified("file:///%") { 42L })
+        assertEquals(42L, GameBoyFiles.pickedModified("content://test/save") { 42L })
+        assertEquals(0L, GameBoyFiles.pickedModified("content://test/save") { throw SecurityException() })
+    }
+
     private val st1 = "Pokemon Stadium (USA)"
     private val st2 = "Pokemon Stadium 2 (USA)"
     private val mods = mutableMapOf<String, Long>()
