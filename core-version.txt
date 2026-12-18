@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: cand-1217-core
-commit: 69a794ebbf98a3aa7a8080d6f615174bfe4b6376 2026-12-17 12:13:47 -0600 parallel-rdp: tmem_update reads RDRAM through the 32-bit view
+commit: 256cf90a911ff4c5ed01adc1786923aaadc63b1b 2026-12-17 19:27:28 -0600 RSP: log the HLE audio and keep-running settings when they are read (N64_HLE_AUDIO, N64_RSP_K
 uncommitted: none
-built: 2026-12-17 12:14
-md5: 9f4589bc079752ed6e64b763b5761096
+built: 2026-12-17 19:27
+md5: 6bedec00b65ea1c17aa90a24fe3fb7a8
