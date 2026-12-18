@@ -60,6 +60,12 @@ data class MoveResult(
 object DataMover {
     const val PART_SUFFIX = FileCopy.PART_SUFFIX
 
+    // Only DirSpace has a non-recursive directory delete. A document provider can return
+    // partial or empty listings repeatedly, and deleting a document tree takes unseen saves too.
+    private fun FileSpace.pruneEmpty(path: List<String>) {
+        if (this is DirSpace && list(path).isEmpty()) delete(path)
+    }
+
     fun move(from: FileSpace, to: FileSpace, kinds: Collection<DataKind> = DataKind.entries): MoveResult {
         var moved = 0
         var already = 0
@@ -79,9 +85,7 @@ object DataMover {
             }
         }
 
-        // A folder is deleted only when its listing showed entries that then all moved (settings audit 2026-12-10, DF1):
-        // a provider whose listings came back empty (the Duo, 2026-12-08) made every folder look empty, and each was
-        // deleted whole with everything still in it. An empty folder that was empty from the start stays.
+        // Preserve directories that were empty from the start.
         fun walk(dir: List<String>): Boolean {
             val entries = from.list(dir)
             val names = entries.mapTo(HashSet()) { it.name }
@@ -93,7 +97,7 @@ object DataMover {
                     // it stays in files/ and doesn't move (code audit 4, C-M4).
                     e.isDir && path == DataKind.RING -> Unit
                     e.isDir -> {
-                        if (walk(path) && from.list(path).isEmpty()) from.delete(path)
+                        if (walk(path)) from.pruneEmpty(path)
                     }
                     // A copy this move left half done in the old place is junk.
                     e.name.endsWith(PART_SUFFIX) -> from.delete(path)
@@ -116,7 +120,7 @@ object DataMover {
 
         for (kind in kinds) {
             val root = listOf(kind.dir)
-            if (walk(root) && from.list(root).isEmpty()) from.delete(root)
+            if (walk(root)) from.pruneEmpty(root)
         }
         return MoveResult(moved, already, conflicts, failed)
     }
@@ -169,8 +173,8 @@ object DataMover {
         // The Transfer Pak's folder first, when one of its files was settled here (as for saves/: only a folder whose
         // listed files moved, never one a listing showed empty from the start).
         val gbDir = saves + com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR
-        if (res.conflicts.any { it.split("/").let { p -> p.size == 3 && p.take(2) == gbDir } && it !in left } && from.list(gbDir).isEmpty()) from.delete(gbDir)
-        if (from.list(saves).isEmpty()) from.delete(saves)
+        if (res.conflicts.any { it.split("/").let { p -> p.size == 3 && p.take(2) == gbDir } && it !in left }) from.pruneEmpty(gbDir)
+        from.pruneEmpty(saves)
         return res.copy(moved = res.moved + kept + joined, conflicts = left, keptAside = res.keptAside + kept)
     }
 }

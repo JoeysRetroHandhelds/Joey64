@@ -192,4 +192,53 @@ class DataMoverTest {
         assertEquals(emptyList<String>(), deleted)
         assertEquals("state", real.read("states/Zelda.state1"))
     }
+
+    // A SAF provider can return a partial cursor and then consistently empty cursors,
+    // even when queried again. Record dangerous recursive requests without performing one.
+    private fun partial(source: DirSpace, attempted: MutableList<String>) = object : FileSpace by source {
+        override fun list(dir: List<String>) = source.list(dir).filterNot { it.name == "hidden.srm" }
+        override fun delete(path: List<String>): Boolean {
+            if (File(source.root, path.joinToString("/")).isDirectory) {
+                attempted += path.joinToString("/")
+                return false
+            }
+            return source.delete(path)
+        }
+    }
+
+    @Test fun partialListingNeverPrunesProviderRootOrNestedDirectory() {
+        val source = space("source")
+        val target = space("target")
+        val attempted = mutableListOf<String>()
+        source.put("saves/visible.srm", "save")
+        source.put("saves/hidden.srm", "unlisted")
+        source.put("states/Game/visible.state", "state")
+        source.put("states/Game/hidden.srm", "unlisted")
+        val result = DataMover.move(partial(source, attempted), target)
+        assertEquals(2, result.moved)
+        assertEquals("save", target.read("saves/visible.srm"))
+        assertEquals("state", target.read("states/Game/visible.state"))
+        assertEquals("unlisted", source.read("saves/hidden.srm"))
+        assertEquals("unlisted", source.read("states/Game/hidden.srm"))
+        assertEquals(emptyList<String>(), attempted)
+    }
+
+    @Test fun settlingAConflictNeverPrunesPartlyListedProviderDirectories() {
+        for (folder in listOf("saves", "saves/transferpak")) {
+            val source = space("source-" + folder.substringAfterLast('/'))
+            val target = space("target-" + folder.substringAfterLast('/'))
+            val attempted = mutableListOf<String>()
+            source.put("$folder/visible.srm", "progress")
+            target.put("$folder/visible.srm", "previous")
+            source.put("$folder/hidden.srm", "unlisted")
+            val provider = partial(source, attempted)
+            val moved = DataMover.move(provider, target)
+            assertEquals(listOf("$folder/visible.srm"), moved.conflicts)
+            val result = DataMover.settleSaves(provider, target, moved, fromIsWorkingCopy = false)
+            assertEquals(emptyList<String>(), result.conflicts)
+            assertEquals("progress", target.read("$folder/visible.srm"))
+            assertEquals("unlisted", source.read("$folder/hidden.srm"))
+            assertEquals(emptyList<String>(), attempted)
+        }
+    }
 }
