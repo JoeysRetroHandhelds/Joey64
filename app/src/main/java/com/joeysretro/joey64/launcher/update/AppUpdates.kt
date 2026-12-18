@@ -119,17 +119,27 @@ object AppUpdates {
         data object Failed : Check
     }
 
+    /** An unreadable feed must not reset the retry counter or advance the last successful check. */
+    internal fun checkedRelease(json: String, installed: String, testing: Boolean, recordSuccess: () -> Unit): Releases.Release? {
+        val release = Releases.newer(json, installed, testing)
+        recordSuccess()
+        return release
+    }
+
     suspend fun check(context: Context): Check = withContext(Dispatchers.IO) {
         val testing = testing(context)
         val url = feed(context) + if (testing) "/releases?per_page=20" else "/releases/latest"
         val json = try { get(url) } catch (e: IOException) {
             JLog.w(TAG, "check failed: ${e.message}"); return@withContext failed()
         }
-        checkedThisRun = true
-        failedInARow = 0
-        prefs(context).edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
         val installed = installedVersion(context)
-        val release = try { Releases.newer(json, installed, testing) } catch (e: org.json.JSONException) {
+        val release = try {
+            checkedRelease(json, installed, testing) {
+                checkedThisRun = true
+                failedInARow = 0
+                prefs(context).edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+            }
+        } catch (e: org.json.JSONException) {
             JLog.w(TAG, "check: unreadable answer: ${e.message}"); return@withContext failed()
         }
         if (release == null) {
