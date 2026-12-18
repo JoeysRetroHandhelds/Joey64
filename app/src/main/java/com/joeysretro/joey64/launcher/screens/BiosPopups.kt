@@ -28,8 +28,15 @@ import com.joeysretro.joey64.launcher.storage.BiosImport
 
 /** The 64DD BIOS picker (and the missing cartridge's): Android's folder picker (2026-11-07: pick a folder, Joey64 searches it, BiosImport.importFolder). */
 @Composable
-internal fun rememberBiosPicker(onPicked: (Uri?) -> Unit) =
-    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> onPicked(uri) }
+internal fun rememberBiosPicker(initialTree: String? = null, onPicked: (Uri?) -> Unit): () -> Unit {
+    // A BIOS import copies files. Keep the retry hint in this screen only, without retaining a grant.
+    val last = androidx.compose.runtime.remember(initialTree) { androidx.compose.runtime.mutableStateOf(initialTree) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) last.value = uri.toString()
+        onPicked(uri)
+    }
+    return { launcher.launch(pickerStart(last.value)) }
+}
 
 /**
  * Lands focus again each time the popup's contents are built, so the rebuilt "No ... in that folder" text has Choose
@@ -69,10 +76,10 @@ internal fun NeedsBiosPopup(model: LibraryModel, start: (Intent) -> Unit) {
             LandAgain()
             if (ask.missed) {
                 PopupTitle(stringResource(R.string.bios_none_in_folder))
-                JoeyOption(stringResource(R.string.bios_choose_again), modifier = Modifier.initialFocus()) { picker.launch(null) }
+                JoeyOption(stringResource(R.string.bios_choose_again), modifier = Modifier.initialFocus()) { picker() }
             } else {
                 PopupTitle(stringResource(R.string.bios_needed_title), stringResource(if (ask.development) R.string.bios_needed_note_dev else R.string.bios_needed_note))
-                JoeyOption(stringResource(R.string.bios_choose_folder), modifier = Modifier.initialFocus()) { picker.launch(null) }
+                JoeyOption(stringResource(R.string.bios_choose_folder), modifier = Modifier.initialFocus()) { picker() }
             }
             JoeyOption(stringResource(R.string.bios_cancel)) { model.biosCancelled() }
         } }
@@ -99,10 +106,10 @@ internal fun NeedsCartPopup(model: LibraryModel, start: (Intent) -> Unit) {
             LandAgain()
             if (ask.missed) {
                 PopupTitle(stringResource(R.string.bios_cart_none_in_folder, cart))
-                JoeyOption(stringResource(R.string.bios_choose_again), modifier = Modifier.initialFocus()) { picker.launch(null) }
+                JoeyOption(stringResource(R.string.bios_choose_again), modifier = Modifier.initialFocus()) { picker() }
             } else {
                 PopupTitle(stringResource(R.string.bios_cart_needed_title, cart), stringResource(R.string.bios_cart_needed_note, disk, cart))
-                JoeyOption(stringResource(R.string.bios_choose_folder), modifier = Modifier.initialFocus()) { picker.launch(null) }
+                JoeyOption(stringResource(R.string.bios_choose_folder), modifier = Modifier.initialFocus()) { picker() }
             }
             JoeyOption(stringResource(R.string.bios_cancel)) { model.cartCancelled() }
         } }

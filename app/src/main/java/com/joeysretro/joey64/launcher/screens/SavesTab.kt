@@ -240,7 +240,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
         }
         "folder" -> FolderPopup(folderTree == null, close) { pick ->
             popup = null
-            if (pick) pickFolder.launch(null)
+            if (pick) pickFolder.launch(pickerStart(folderTree))
             else if (folderTree != null) DataFolderMove.start(context, null)
         }
     }

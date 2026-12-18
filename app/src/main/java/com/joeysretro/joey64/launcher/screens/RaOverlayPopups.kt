@@ -239,7 +239,7 @@ internal fun RaOverlayPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
                                 is OvRow.Section -> SectionLabel(r.title)
                                 OvRow.Divider -> PopupDivider()
                                 OvRow.Pick -> JoeyRow(stringResource(R.string.picture_pick_a_folder), m, detail = stringResource(R.string.picture_folder_picker), value = "›", sideways = true,
-                                    onFocused = { if (it) focused = r }) { picker.launch(null) }
+                                    onFocused = { if (it) focused = r }) { picker.launch(pickerStart(folder?.uri)) }
                                 OvRow.Match -> JoeyRow(stringResource(R.string.raoverlay_match), m,
                                     detail = pluralStringResource(R.plurals.raoverlay_match_count, matches, matches, games?.size ?: 0),
                                     value = if (matchOn) stringResource(R.string.common_on) else stringResource(R.string.common_off), onFocused = { if (it) focused = r }) {

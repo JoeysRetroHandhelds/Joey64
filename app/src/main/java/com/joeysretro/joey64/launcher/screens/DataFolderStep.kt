@@ -86,7 +86,10 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
         }
         DataFolderMove.start(context, uri.toString())
     }
-    val choose = { picker.launch(null) }
+    val choose = {
+        val tree = if (debugOnly) current else com.joeysretro.joey64.launcher.storage.DataFolders.treeUri(context) ?: current
+        picker.launch(pickerStart(tree))
+    }
     // Back (2026-11-29): to the ROMs step; from "Couldn't use that folder" to the question; not while moving.
     BackHandler(enabled = onBack != null) {
         when {

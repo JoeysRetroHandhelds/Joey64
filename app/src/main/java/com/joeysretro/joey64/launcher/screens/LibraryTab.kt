@@ -240,7 +240,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
             SectionLabel(stringResource(R.string.library_tab_section_bios))
             val biosLabel = biosHave?.let { BiosImport.label(words, it) }
             row("bios", stringResource(R.string.library_tab_row_bios_64dd), when { biosLooking -> biosProgress?.takeIf { it.second > 0 }?.let { (done, of) -> stringResource(R.string.library_tab_reading, done, of) } ?: stringResource(R.string.library_tab_looking); biosLabel != null -> stringResource(R.string.library_tab_bios_have, biosLabel); biosHave == null -> null; else -> stringResource(R.string.library_tab_bios_not_set) }) {
-                if (!biosLooking) biosPicker.launch(null)
+                if (!biosLooking) biosPicker()
             }
             SectionLabel(stringResource(R.string.library_tab_section_downloads))
             row("art", stringResource(R.string.library_tab_row_dl_box_art), if (s.downloadBoxArt) on else off) { set { setDownloadBoxArt(!s.downloadBoxArt) } }
@@ -318,7 +318,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                     JoeyRow(stringResource(R.string.common_ok), Modifier.initialFocus(true)) { biosFound = null }
                 } else {
                     PopupTitle(stringResource(R.string.bios_none_in_folder))
-                    JoeyRow(stringResource(R.string.bios_choose_again), Modifier.initialFocus(true)) { biosFound = null; biosPicker.launch(null) }
+                    JoeyRow(stringResource(R.string.bios_choose_again), Modifier.initialFocus(true)) { biosFound = null; biosPicker() }
                     JoeyRow(stringResource(R.string.bios_cancel)) { biosFound = null }
                 }
             }

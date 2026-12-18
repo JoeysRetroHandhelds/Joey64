@@ -173,7 +173,7 @@ internal fun LostFolderPopup(model: LibraryModel) {
     val context = LocalContext.current
     val store = remember { com.joeysretro.joey64.launcher.settings.SettingsStore(context) }
     val folders = store.settings.collectAsStateWithLifecycle(initialValue = null).value?.romFolders.orEmpty().map { it.toUri() }
-    val picker = rememberBiosPicker { uri -> uri?.let { model.lostChosen(it, folders) } }
+    val picker = rememberBiosPicker(ask.tree) { uri -> uri?.let { model.lostChosen(it, folders) } }
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     fun w(id: Int, vararg args: Any) = words.get(id, *args)
     JoeyDialog(onDismiss = { model.lostNotNow() }, hints = listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_not_now))), width = 470.dp) {
@@ -183,7 +183,7 @@ internal fun LostFolderPopup(model: LibraryModel) {
             PromptText(com.joeysretro.joey64.launcher.ingame.boldParts(w(R.string.problem_lost_text, ask.path),
                 SpanStyle(fontWeight = FontWeight.Bold, color = JoeyTheme.colors.text)))
             JoeyOption(w(R.string.problem_lost_try_again), Modifier.initialFocus()) { model.lostTryAgain(folders) }
-            JoeyOption(w(R.string.problem_lost_choose_again)) { picker.launch(null) }
+            JoeyOption(w(R.string.problem_lost_choose_again)) { picker() }
             JoeyOption(w(R.string.problem_lost_not_now)) { model.lostNotNow() }
         } }
     }
