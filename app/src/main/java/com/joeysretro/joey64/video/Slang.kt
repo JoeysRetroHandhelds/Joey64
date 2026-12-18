@@ -410,14 +410,17 @@ class SlangStore(private val context: Context) {
         val root = File(dir, f.name)
         for (p in deps.files) {
             val out = File(root, p)
-            if (!tree.copy(p, out)) { val msg = "can't copy $p"; fail(value, msg); return msg }
-            if (p.lowercase(Locale.ROOT).endsWith(".slangp")) {
-                val t = try { out.readText() } catch (e: java.io.IOException) { null }
-                if (t != null) { val f2 = Slang.relink(Slang.forwardSlashes(t), deps.moved[p].orEmpty().mapKeys { it.key.replace('\\', '/') }); if (f2 != t) out.writeText(f2) }
-            } else deps.moved[p]?.let { m ->
-                val t = try { out.readText() } catch (e: java.io.IOException) { null }
-                if (t != null) { val f2 = Slang.relink(t, m); if (f2 != t) out.writeText(f2) }
+            val copied = tree.copy(p, out) { staged ->
+                val preset = p.lowercase(Locale.ROOT).endsWith(".slangp")
+                if (preset || p in deps.moved) {
+                    val text = staged.readText()
+                    val moved = deps.moved[p].orEmpty()
+                    val linked = if (preset) Slang.relink(Slang.forwardSlashes(text), moved.mapKeys { it.key.replace('\\', '/') })
+                                 else Slang.relink(text, moved)
+                    if (linked != text) staged.writeText(linked)
+                }
             }
+            if (!copied) { val msg = "can't copy $p"; fail(value, msg); return msg }
         }
         JLog.i(TAG, "slang: copied ${deps.files.size} files for $rel")
         return null
@@ -450,6 +453,28 @@ class SlangStore(private val context: Context) {
     private fun writeJson(f: File, o: JSONObject) = StoreFiles.writeJson(f, o, TAG)
 
     private companion object { const val TAG = "Joey64Video" }
+}
+
+// A failed refresh must leave the last offline copy playable. Finish relinking
+// before publishing and close the provider stream before committing the new file.
+internal fun copyPickedAsset(out: File, rel: String, prepare: (File) -> Unit = {},
+                             open: () -> java.io.InputStream?): Boolean {
+    return try {
+        val parent = requireNotNull(out.parentFile)
+        parent.mkdirs()
+        val part = File.createTempFile("picked-", ".part", parent)
+        try {
+            (open() ?: return false).use { input ->
+                part.outputStream().use { Capped.copy(input, it, Capped.PICKED_FILE, rel) }
+            }
+            prepare(part)
+            java.nio.file.Files.move(part.toPath(), out.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            true
+        } finally {
+            part.delete()
+        }
+    } catch (ex: Exception) { false }
 }
 
 /** Reads a picked folder (a document tree) by paths inside it; folder listings are kept while it's used. */
@@ -489,18 +514,13 @@ internal class TreeReader(private val context: Context, private val tree: Uri) {
         } catch (ex: Exception) { null }
     }
 
-    fun copy(rel: String, out: File): Boolean {
+    fun copy(rel: String, out: File, prepare: (File) -> Unit = {}): Boolean {
         val e = find(rel)?.takeIf { !it.dir } ?: return false
-        return try {
-            out.parentFile?.mkdirs()
-            context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, e.id))?.use { i ->
-                // A huge file named like a texture or an overlay image isn't copied in whole (code audit 3, p4 L7).
-                out.outputStream().use { o -> Capped.copy(i, o, Capped.PICKED_FILE, rel) }
-            } != null
-        } catch (ex: Exception) { out.delete(); false }
+        return copyPickedAsset(out, rel, prepare) {
+            context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, e.id))
+        }
     }
 
-    /** Every file under [rel], depth first. */
     fun walk(rel: String, onFile: (String) -> Unit) {
         val e = (if (rel.isEmpty()) Entry(rootId, true) else find(rel)) ?: return
         for ((name, child) in list(e.id).entries.sortedBy { it.key.lowercase(Locale.ROOT) }) {
