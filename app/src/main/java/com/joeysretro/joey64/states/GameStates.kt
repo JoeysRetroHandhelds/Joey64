@@ -310,25 +310,9 @@ class GameStates(
     }
 
     private fun writeQuitDirect(shot: Shot, k: Int): Boolean {
-        if (k == 1 || !exists(StateSlots.AUTO)) {
-            if (!write(StateSlots.AUTO, shot)) return false
-            for (n in StateSlots.AUTO_MAX downTo k + 1) removeSlot(StateSlots.auto(n))
-            return true
-        }
         if (!write(StateSlots.AUTO, shot, aside = true)) return false
-        for (n in StateSlots.AUTO_MAX downTo k) removeSlot(StateSlots.auto(n))
-        for (n in k - 1 downTo 1) moveSlot(StateSlots.auto(n), StateSlots.auto(n + 1))
-        if (putInPlace(StateSlots.AUTO)) return true
-        unshift(k)
-        return false
-    }
-
-    /**
-     * A new auto save state that couldn't be put in place: the kept ones move back up, so each is where it was (review
-     * 2026-11-15: only the newest moved back, the rest stayed one down, and each retry dropped one more).
-     */
-    private fun unshift(k: Int) {
-        for (n in 1 until k) moveSlot(StateSlots.auto(n + 1), StateSlots.auto(n))
+        val bytes = StateFormat.wrap(shot.data, shot.achv, vru = shot.vru)
+        return synchronized(viewLock(saveName)) { AutoInstall(space,saveName).install(k,bytes) }
     }
 
     /**
@@ -349,8 +333,9 @@ class GameStates(
         val t0 = SystemClock.elapsedRealtime()
         val name = StateSlots.fileName(saveName, StateSlots.AUTO)
         val thumb = StateSlots.thumbnailName(saveName, StateSlots.AUTO)
+        val bytes: ByteArray
         try {
-            val bytes = StateFormat.wrap(st.mem(), st.achv(), vru = st.vru())
+            bytes = StateFormat.wrap(st.mem(), st.achv(), vru = st.vru())
             failedNeed = bytes.size.toLong()
             writeWhole(name + ASIDE, bytes)
             val png = st.picture()
@@ -366,13 +351,7 @@ class GameStates(
         synchronized(viewLock(saveName)) {
             // The process is about to end (switchGame): the renames wait for the next start rather than be cut off.
             if (stopping) { JLog.i(TAG, "quit save of $saveName: written beside, put in place at the next start"); return false }
-            val k = st.keep
-            for (n in StateSlots.AUTO_MAX downTo k) removeSlot(StateSlots.auto(n))
-            for (n in k - 1 downTo 1) moveSlot(StateSlots.auto(n), StateSlots.auto(n + 1))
-            if (!putInPlace(StateSlots.AUTO)) {
-                unshift(k)
-                return false
-            }
+            if (!AutoInstall(space,saveName).install(st.keep,bytes)) return false
             space.setModified(path(name), st.savedAt)
             if (space.exists(path(thumb))) space.setModified(path(thumb), st.savedAt)
             QuitStage.clear(dir)
@@ -386,21 +365,6 @@ class GameStates(
     fun commitNow(): Boolean = synchronized(gameLock(saveName)) { commitStaged() }
 
     /** Puts [write]'s aside files in [slot]'s place, which must be free; false (and the aside files gone) when it can't. */
-    private fun putInPlace(slot: Int): Boolean {
-        val name = StateSlots.fileName(saveName, slot)
-        val thumb = StateSlots.thumbnailName(saveName, slot)
-        if (!space.rename(path(name + ASIDE), name)) {
-            JLog.e(TAG, "can't put the new $name in place")
-            space.delete(path(name + ASIDE)); space.delete(path(thumb + ASIDE))
-            return false
-        }
-        if (space.exists(path(thumb + ASIDE))) {
-            space.delete(path(thumb))
-            if (!space.rename(path(thumb + ASIDE), thumb)) JLog.e(TAG, "can't put the new $thumb in place")
-        }
-        return true
-    }
-
     /** Deletes [slot]'s state and picture (the Saves page); true when it's gone. */
     fun deleteSlot(slot: Int): Boolean {
         settled()
@@ -464,16 +428,6 @@ class GameStates(
     private fun removeSlot(slot: Int) {
         space.delete(path(StateSlots.fileName(saveName, slot)))
         space.delete(path(StateSlots.thumbnailName(saveName, slot)))
-    }
-
-    /** Renames [from]'s state and picture to [to]'s names ([to] must be free). */
-    private fun moveSlot(from: Int, to: Int) {
-        val a = StateSlots.fileName(saveName, from)
-        if (!space.exists(path(a))) return
-        removeSlot(to)
-        if (!space.rename(path(a), StateSlots.fileName(saveName, to))) JLog.e(TAG, "can't move $a to ${StateSlots.logName(to)}")
-        val t = StateSlots.thumbnailName(saveName, from)
-        if (space.exists(path(t))) space.rename(path(t), StateSlots.thumbnailName(saveName, to))
     }
 
     /**
