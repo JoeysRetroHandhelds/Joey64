@@ -57,7 +57,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
 
     /** This instance only hands its game over (switchGame): it must not touch the native side. */
-    private var switching = false
+    @Volatile private var switching = false
     private val mine get() = folderReserved && !switching && (owner == null || owner === this)
 
     private fun hasRom(i: Intent?) = i?.data != null || (devBuild && i?.getStringExtra("rom") != null) || i?.getStringExtra(EXTRA_ROM_PATH) != null
@@ -561,7 +561,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // back while Hotkeys.rewindOn records; the pop-up says how far, and the game goes on from there when let go.
     private var slowMotion = false
     private var slowHeld = false
-    private var rewindHeld = false
+    @Volatile private var rewindHeld = false
     /** This press of rewind has shown the full "Can't go further back" pop-up. */
     private var rewindEndShown = false
     /** The rewind settings last given to the host (a change starts the recording over). */
@@ -3239,7 +3239,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var states: GameStates? = null
     private val stateThread by lazy { android.os.HandlerThread("joey64-states").apply { start() } }
     private val stateHandler by lazy { Handler(stateThread.looper) }
-    private var quitting = false
+    @Volatile private var quitting = false
     /** Restart now's state is the recovery state the next start loads: closing mustn't remove it. */
     @Volatile private var keepRecovery = false
     /**
@@ -3318,6 +3318,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         held?.let { h -> stateHandler.post { val ok = !startLoadFailed; runOnUiThread { if (ok) h.hideAfterFrames() else h.hide() } } }
         // A picked data folder gets the save RAM the core wrote, every 30 s when it changed (and on exit).
         stateHandler.postDelayed(srmTick, SRM_PUSH_MS)
+        if (!roomPlay && savesOpts.timedMinutes > 0) {
+            val timer = com.joeysretro.joey64.states.TimedAuto(st, savesOpts)
+            stateHandler.post(object : Runnable {
+                fun allowed() = mine && !quitting && !startLoadFailed && !inNetRoom() &&
+                    !com.joeysretro.joey64.achievements.RaHardcore.on()
+                fun playing() = resumed && !menuOpen && !hotkeyPaused && !rewindHeld
+                override fun run() {
+                    if (!mine || quitting || states !== st) return
+                    timer.tick(android.os.SystemClock.elapsedRealtime(), playing(), allowed()) {
+                        allowed() && playing() && NativeBridge.coreStuckMs() <= STUCK_MS
+                    }
+                    if (mine && !quitting) stateHandler.postDelayed(this, 1000L)
+                }
+            })
+        }
         // Settings › Saves › Recovery state Off: none is written, so none is offered after a crash.
         if (roomPlay) {}
         else if (recoveryEveryMs > 0) stateHandler.postDelayed(recoveryTick, recoveryEveryMs)
@@ -3534,7 +3549,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var overlay: GameOverlay? = null
     private var raPopups: com.joeysretro.joey64.achievements.RaPopups? = null
     private var raCache: com.joeysretro.joey64.achievements.RaCache? = null
-    private var menuOpen = false
+    @Volatile private var menuOpen = false
     private val slotPrefs by lazy { getSharedPreferences("states", Context.MODE_PRIVATE) }
 
     /** The slot Save state saves to: the last one saved to or loaded, per game; Slot 1 at first. */
@@ -4057,7 +4072,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** Stopped by the Pause hotkey: no menu, the pop-up stays until it's pressed again (or the menu's Resume). */
-    private var hotkeyPaused = false
+    @Volatile private var hotkeyPaused = false
     private fun togglePause() {
         if (menuOpen) return
         if (!hotkeyPaused && pauseHeldBack { if (!menuOpen && !hotkeyPaused) togglePause() }) return
@@ -4381,7 +4396,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // Play together screens). Screens: (1) another player paused, (2) the pauser's menu line (PauseScreens), (3) waiting for a
     // slow player, (5) out of step, (6) a hotkey that waits until you leave; the player-left popup (approved 2026-11-05).
     // Room lost (4) is the library's (GameStartFailed.netEnded).
-    private var net = com.joeysretro.joey64.netplay.NetInfo.OFF
+    @Volatile private var net = com.joeysretro.joey64.netplay.NetInfo.OFF
     /** This device's player (1-4), 0 until known. */
     private var netMe = 0
     /** The room's figures for this play's report (Send reports): see reports/NetStats. */

@@ -32,7 +32,7 @@ class GameStates(
     private val appContext = context.applicationContext
     /** A quit save waiting to go into the data folder ([writeQuit], [commitStaged]). */
     private val stagedDir = QuitStage.dirOf(context, saveName)
-    /** Earlier quit saves of this game still staged behind it ([QuitStage.pushOlder]). */
+    /** Earlier quit saves of this game still staged behind it ([QuitStage.replace]). */
     private val olderDir = QuitStage.olderOf(context, saveName)
 
     /** This game's staged quit saves, newest first. */
@@ -740,6 +740,8 @@ class GameStates(
         private val lock = Object()
 
         /** Runs [job] (writing [saveName]'s quit save) on the quit-save thread; [awaitWrites] waits for it. */
+        internal fun writing(saveName: String) = synchronized(lock) { saveName in pending }
+
         fun writeLater(saveName: String, job: () -> Unit) {
             synchronized(lock) { pending[saveName] = (pending[saveName] ?: 0) + 1 }
             writer.execute {
