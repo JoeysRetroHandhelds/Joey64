@@ -30,7 +30,7 @@ class ResNoteTest {
         assertFalse("Thor / Odin 2 Portal", ResNote.lowGpu("adreno740"))
         assertFalse("Odin 3", ResNote.lowGpu("adreno830"))
         // The 8x note: the 830, 840 and 850 (2026-11-30), not an unmeasured 8xx.
-        org.junit.Assert.assertEquals(ResNote.GPU8X, ResNote.text(12L shl 30, "adreno830"))
+        org.junit.Assert.assertEquals(ResNote.GPU8X_HEAVIER, ResNote.text(12L shl 30, "adreno830"))
         for (k in listOf("adreno840", "adreno850")) org.junit.Assert.assertEquals(k, ResNote.GPU8X_HEAVIER, ResNote.text(12L shl 30, k))
         org.junit.Assert.assertEquals(null, ResNote.text(12L shl 30, "adreno825"))
         assertFalse(ResNote.lowGpu("adreno730"))
@@ -49,10 +49,10 @@ class ResNoteTest {
         assertEquals("Odin 2 Portal / Thor", ResNote.GPU4X, ResNote.text(11_000 * mb, "adreno740"))
         assertEquals("8 Gen 1", ResNote.GPU4X, ResNote.text(8_000 * mb, "adreno730"))
         assertNull("8 Gen 3 not measured", ResNote.text(12_000 * mb, "adreno750"))
-        assertEquals("Odin 3", ResNote.GPU8X, ResNote.text(12_000 * mb, "adreno830"))
+        assertEquals("Odin 3", ResNote.GPU8X_HEAVIER, ResNote.text(12_000 * mb, "adreno830"))
         assertEquals("840 (2026-11-30)", ResNote.GPU8X_HEAVIER, ResNote.text(12_000 * mb, "adreno840"))
-        assertFalse("no Sharp link with the 8x note", ResNote.sharpLink(ResNote.GPU8X, "8", "original"))
-        assertNull("no run-ahead note on the 830", ResNote.runAhead(ResNote.GPU8X))
+        assertFalse("no Sharp link with the 8x note", ResNote.sharpLink(ResNote.GPU8X_HEAVIER, "8", "original"))
+        assertNull("no run-ahead note on the 830", ResNote.runAhead(ResNote.GPU8X_HEAVIER))
         assertEquals("2 GB wins over the 740", ResNote.RAM, ResNote.text(1934 * mb, "adreno740"))
         assertNull(ResNote.text(2201 * mb, null))
         assertNull("memory not known", ResNote.text(0, null))
@@ -80,7 +80,7 @@ class ResNoteTest {
         // The Duo left the lower tier but keeps run-ahead's note; the rest of the middle tier doesn't get it
         assertEquals(ResNote.RUN_AHEAD, ResNote.runAhead(ResNote.text(7600 * mb, "adreno722"), "adreno722"))
         assertNull(ResNote.runAhead(ResNote.GPU4X, "adreno740"))
-        assertNull(ResNote.runAhead(ResNote.GPU8X, "adreno830"))
+        assertNull(ResNote.runAhead(ResNote.GPU8X_HEAVIER, "adreno830"))
         assertEquals(ResNote.RUN_AHEAD, ResNote.runAhead(ResNote.GPU, "mali52"))
     }
 }

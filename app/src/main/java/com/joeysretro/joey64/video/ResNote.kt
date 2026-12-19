@@ -22,7 +22,7 @@ import java.io.File
  *   (it was in the lower tier: GoldenEye's mission folder 53.8 fps at 2x; now 2x holds full speed in 22 of the 23
  *   short-list games, only The New Tetris misses, and 4x on the system driver in 13 of 23). Run-ahead's note stays on
  *   it ([runAhead]: 4 frames 54-65 fps).
- * - An Adreno 830 (the Odin 3s): 4x holds full speed, 8x doesn't: [GPU8X] (2026-11-29, the same box).
+ * - Adreno 830 (Odin 3 and Portal): [GPU8X_HEAVIER]. Both reached 59.5 fps in 21/23 short uncapped 8x tests (2026-12-19).
  * - An Adreno 840 or 850: [GPU8X_HEAVIER] (2026-11-30, then "Yes, that wording": only one game
  *   measured, player report 200, Red Magic NX819J, Adreno 850: GoldenEye at 8x 35-40 fps; 4x not measured on either).
  * - None of these: no note.
@@ -48,10 +48,7 @@ object ResNote {
 
     fun lowRam(context: Context) = lowRam(totalMem(context))
     val GPU4X = R.string.resnote_gpu4x
-    /** Adreno 830 (Odin 3, Odin 3 Portal; 2026-11-29, wording "Yes, that wording"): at 8x 9 of 10
-     *  test games ran under full speed (Majora's Mask 38.8 fps, Perfect Dark 22.2), 4x holds full speed. */
-    val GPU8X = R.string.resnote_gpu8x
-    /** Adreno 840 / 850: less measured than the 830, so the softer text (2026-11-30). */
+    /** Warn about demanding games without guaranteeing a speed at a lower resolution. */
     val GPU8X_HEAVIER = R.string.resnote_gpu8x_heavier
     val SHARP_LINK = R.string.resnote_sharp_link
     /**
@@ -71,11 +68,8 @@ object ResNote {
     /** Whether the GPU of [familyKey] is the Duo's Adreno 722 (middle tier for Resolution, run-ahead note kept). */
     fun duo(familyKey: String?): Boolean = familyKey == "adreno722"
 
-    /** Whether the GPU of [familyKey] is an Adreno 830 (8x measured below full speed in 9 of 10 games). */
-    fun gpu830(familyKey: String?): Boolean = familyKey == "adreno830"
-
-    /** Whether the GPU of [familyKey] is an Adreno 840 or 850 (8x slow in one measured game; other 8xx get no note). */
-    fun gpu8xHeavier(familyKey: String?): Boolean = familyKey == "adreno840" || familyKey == "adreno850"
+    fun gpu8xHeavier(familyKey: String?): Boolean =
+        familyKey == "adreno830" || familyKey == "adreno840" || familyKey == "adreno850"
 
     /** Whether the GPU of [familyKey] is in the middle tier (8 Gen 1 / 8 Gen 2, and the Duo's 722: 4x slows in heavier games). */
     fun midGpu(familyKey: String?): Boolean {
@@ -108,7 +102,6 @@ object ResNote {
         lowRam(totalMem) -> RAM
         lowGpu(familyKey) -> GPU
         midGpu(familyKey) -> GPU4X
-        gpu830(familyKey) -> GPU8X
         gpu8xHeavier(familyKey) -> GPU8X_HEAVIER
         else -> null
     }
