@@ -65,6 +65,42 @@ class RaLibraryFetchTest {
         assertTrue(RaAchievement.parseList(listJson).any { it.isWarning })
     }
 
+    private fun unlocks(ids: String) = JSONObject("""{"Success":true,"UserUnlocks":$ids}""")
+
+    @Test fun failedHardcoreLookupCannotBeCachedAsCasual() {
+        for (failure in listOf(null, JSONObject(), JSONObject("""{"Success":false}"""), unlocks("[null]"))) {
+            val calls = mutableListOf<Int>()
+            val result = RaLibraryFetch.fetched("abc",answer) { mode ->
+                calls += mode
+                if (mode == 0) unlocks("[101]") else failure
+            }
+            assertEquals(listOf(0,1),calls)
+            org.junit.Assert.assertNull(result)
+        }
+    }
+
+    @Test fun malformedUnlocksDoNotProduceAFreshProgressRecord() {
+        for (bad in listOf("[null]","[0]","[-2]","[101,{}]","[1.5]")) {
+            org.junit.Assert.assertNull(RaLibraryFetch.fetched("abc",answer) { unlocks(bad) })
+        }
+    }
+
+    @Test fun validEmptyAndHardcoreAnswersRemainDistinct() {
+        val empty = RaLibraryFetch.fetched("abc",answer) { mode ->
+            assertEquals(0,mode)
+            unlocks("[]")
+        }!!
+        assertEquals(0,empty.first.getInt("unlocked"))
+        for (hard in listOf(false,true)) {
+            val result = RaLibraryFetch.fetched("abc",answer) { mode ->
+                unlocks(if (mode == 0 || hard) "[101]" else "[]")
+            }!!
+            val row = RaAchievement.parseList(result.second).first { it.id == 101 }
+            assertEquals(if (hard) 3 else 1,row.unlocked)
+            assertEquals(0L,row.unlockTime)
+        }
+    }
+
     /** Hardcore unlocks are marked Hardcore (h=0 alone showed them Casual), and look-ups carry no unlock time. */
     @Test fun hardcoreMarkedNoTime() {
         val (_, listJson) = RaLibraryFetch.build("abc", answer, setOf(101, 200), setOf(200))!!
