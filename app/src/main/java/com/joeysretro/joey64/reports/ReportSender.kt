@@ -99,7 +99,8 @@ object ReportSender {
         for ((f, o) in sessions) CrashEvidence.identify(f, o)
         val testing = com.joeysretro.joey64.launcher.update.Releases.isTesting(com.joeysretro.joey64.BuildConfig.VERSION_NAME)
         val raNames = ReportPrefs.maskNames(ctx)
-        for ((f, o) in sessions) if (!o.has("log") && ReportJson.wantsLog(o, testing)) {
+        val excerpts = ReportJson.excerptTargets(sessions.map { it.second }, testing)
+        for ((f, o) in sessions) if (o in excerpts) {
             val pid = o.optInt("pid")
             val logName = o.optString("logName")
             val names = o.optJSONArray("maskNames")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty() + raNames
@@ -108,7 +109,7 @@ object ReportSender {
         // And the whole log (2026-11-24): the same sessions get an id and their process's logs, cleaned and gzipped,
         // posted after the report is taken. One id a process: its sessions share the log.
         val logIds = HashMap<String, String?>()
-        for ((f, o) in sessions) if (!o.has("logId") && ReportJson.wantsLog(o, testing)) {
+        for ((f, o) in sessions) if (!o.has("logId") && ReportJson.wantsFullLog(o, testing)) {
             val pid = o.optInt("pid")
             val logName = o.optString("logName")
             val names = o.optJSONArray("maskNames")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty() + raNames

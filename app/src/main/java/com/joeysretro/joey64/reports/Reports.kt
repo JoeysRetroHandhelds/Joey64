@@ -204,6 +204,9 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
     private var lastDrawn = 0
     private var allDrawn = 0L
     private var stats: DoubleArray? = null
+    private val play = SteadyPlay()
+    @Synchronized fun samplePlay(now: Long, frames: Int, underruns: Double, target: Double) =
+        play.sample(now, frames, underruns, target)
 
     /**
      * Every few seconds, and when play stops or starts: the time since the last call counts when
@@ -240,6 +243,7 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
     @Synchronized fun event(ended: String): JSONObject = JSONObject(base.toString()).apply {
         put("type", "session")
         put("seconds", seconds)
+        if (play.sustained) put("steadyPlayIssue", true) // local selector only
         if (ms >= 1000) {
             put("emuFps", round1(run * 1000.0 / ms))
             put("drawnFps", round1(drawn * 1000.0 / ms))
@@ -434,7 +438,24 @@ object ReportJson {
      * [SessionTracker.keep] for its few frames: player report 185, 2026-11-30, Paper Mario drew 12 frames in 10 s and
      * came with nothing to read), or any session in a testing build.
      */
-    fun wantsLog(o: JSONObject, testing: Boolean): Boolean {
+    fun wantsLog(o: JSONObject, testing: Boolean): Boolean =
+        wantsFullLog(o, testing) || (o.optBoolean("steadyPlayIssue") && o.optString("ended") == "quit" &&
+            o.optJSONObject("diagnostics")?.optString("exit") != "planned" && o.optLong("seconds") >= 60)
+
+    /** Additional steady-play cases get at most one existing masked excerpt per pending batch. */
+    internal fun excerptTargets(sessions: List<JSONObject>, testing: Boolean): List<JSONObject> {
+        var extra = sessions.any { it.has("log") && !wantsFullLog(it, testing) }
+        return sessions.filter {
+            when {
+                it.has("log") -> false
+                wantsFullLog(it, testing) -> true
+                extra || !wantsLog(it, testing) -> false
+                else -> { extra = true; true }
+            }
+        }
+    }
+
+    internal fun wantsFullLog(o: JSONObject, testing: Boolean): Boolean {
         if (testing || o.has("netplay")) return true
         if (o.optJSONObject("diagnostics")?.optString("exit") == "planned") return false
         return (o.optString("ended") in PROBLEM_ENDED && !endedInBackground(o)) ||

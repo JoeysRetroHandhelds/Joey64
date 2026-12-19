@@ -3230,8 +3230,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Closes the stretch since the last mark, counted if play was counting through it. */
     private fun sessionMark() {
         val s = session ?: return
-        s.tick(sessionCounting, NativeBridge.framesRun(), NativeBridge.framesDrawn(), android.os.SystemClock.elapsedRealtime())
-        s.native(sessionStats, NativeBridge.sessionStats(sessionStats))
+        val now = android.os.SystemClock.elapsedRealtime()
+        val ran = NativeBridge.framesRun()
+        s.tick(sessionCounting, ran, NativeBridge.framesDrawn(), now)
+        val n = NativeBridge.sessionStats(sessionStats)
+        s.native(sessionStats, n)
+        val normal = started && sessionCounting && !slowMotion && !rewindHeld && n > 0
+        s.samplePlay(now, ran, sessionStats[0], if (normal) NativeBridge.contentFps() else 0.0)
     }
 
     private val sessionTick = object : Runnable {
