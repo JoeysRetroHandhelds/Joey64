@@ -349,6 +349,121 @@ class ReportsTest {
         assertEquals(sent.getString("names"), ReportJson.libraryEvent(JSONObject(r.toString()))!!.getString("names"))
     }
     /** How the scan went (2026-12-07, a Retroid Pocket 2S's scan that ran out of memory and never finished). */
+    @Test fun libraryRecordDiscardsBracketedNamesAndFreeFormArchiveErrors() {
+        val other = listOf("[Private Group] Personal.txt", "[zip, 2 KB] Another.txt")
+        val invalid = listOf("[Private Label] Game.n64", "[bytes 00 01 ff 02, 3 KB] Other.n64")
+        val failed = listOf("[zip: Private Archive Entry] Game.zip", "[read: Private Label] Other.z64")
+        val safe = LibraryRecords.nameless(other, invalid, failed)
+        val old = JSONObject().put("type", "library").put("names", JSONObject()
+            .put("other", org.json.JSONArray(other)).put("notRom", org.json.JSONArray(invalid))
+            .put("failed", org.json.JSONArray(failed)))
+        val sent = ReportJson.libraryEvent(old)!!.getString("names")
+        assertEquals(safe.toString(), sent)
+        assertEquals(sent, LibraryRecords.nameless(safe).toString())
+        assertFalse(sent.contains("Private"))
+        assertEquals(".txt x2", safe.getJSONArray("other").getString(0))
+        assertTrue(sent.contains("[zip: unreadable]"))
+        assertTrue(sent.contains("[bytes 00 01 ff 02, 3 KB]"))
+    }
+
+    @Test fun scanReadErrorKeepsOnlyKnownCodes() {
+        val tag = LibraryRecords.readFailTag(java.io.IOException("open failed: EXAMPLE.z64"))
+        assertEquals("[read: IOException] ", tag)
+        assertEquals("[read: IOException EACCES] ",
+            LibraryRecords.readFailTag(java.io.IOException("open failed: EACCES (denied)")))
+    }
+
+    @Test fun queuedProviderTokensCannotReachTheLibraryEvent() {
+        val names = JSONObject().put("failed", org.json.JSONArray(listOf(
+            "[read: IOException EXAMPLE] .z64 x2",
+            "[read: IOException ENOENT] .z64",
+            "[read: IOException] Example.z64")))
+        val old = JSONObject().put("type", "library").put("names", names)
+        val event = ReportJson.libraryEvent(JSONObject(old.toString()))!!
+        val sent = JSONObject(event.getString("names"))
+        assertFalse(sent.toString().contains("EXAMPLE"))
+        assertTrue(sent.toString().contains("[read: IOException ENOENT] .z64"))
+        assertTrue(sent.toString().contains("[read: IOException] .z64 x3"))
+        assertEquals(sent.toString(), LibraryRecords.nameless(sent).toString())
+    }
+
+    @Test fun suffixNamesCannotReachCurrentOrQueuedLibraryReports() {
+        val files = listOf("backup.Alice", "draft.山田太郎", "log.12345678", "game.ZIP", "game.7z", "README")
+        val fresh = LibraryRecords.nameless(files, listOf("[zip, 1 KB] backup.Alice"),
+            listOf("[read: IOException] draft.山田太郎"))
+        val legacy = JSONObject().put("other", org.json.JSONArray(files))
+            .put("notRom", org.json.JSONArray(listOf("[zip, 1 KB] backup.Alice")))
+            .put("failed", org.json.JSONArray(listOf("[read: IOException] draft.山田太郎")))
+        for (names in listOf(fresh, legacy)) {
+            val event = ReportJson.libraryEvent(JSONObject().put("type", "library").put("names", names))!!
+            val wire = event.getString("names")
+            assertFalse(wire.contains("alice", ignoreCase = true))
+            assertFalse(wire.contains("山田太郎") || wire.contains("12345678"))
+            val safe = JSONObject(wire)
+            assertEquals(setOf("(other) x3", "(none)", ".zip", ".7z"),
+                safe.getJSONArray("other").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() })
+            assertEquals("[zip, 1 KB] (other)", safe.getJSONArray("notRom").getString(0))
+            assertEquals("[read: IOException] (other)", safe.getJSONArray("failed").getString(0))
+            assertEquals(wire, LibraryRecords.nameless(safe).toString())
+        }
+    }
+
+    @Test fun rawNameSuffixesNeverBecomeReportCounts() {
+        val raw = listOf("private x1234567", "sample.zip x7654321")
+        val fresh = LibraryRecords.nameless(raw + listOf(".txt x9999999"), raw, raw)
+        val old = JSONObject().put("other", org.json.JSONArray(raw + listOf(".txt x9999999")))
+            .put("failed", org.json.JSONArray(listOf("[read: IOException] game.z64 x6543210")))
+        for (names in listOf(fresh, old)) {
+            val stored = JSONObject().put("type", "library").put("names", names)
+                .put("otherFiles", 3).put("failed", 2).put("notRoms", 2)
+            val sent = ReportJson.libraryEvent(stored)!!.getString("names")
+            for (digits in listOf("1234567", "7654321", "9999999", "6543210"))
+                assertFalse(sent.contains(digits))
+        }
+        assertFalse(fresh.toString().contains("1234567"))
+        val ambiguous = JSONObject().put("other", org.json.JSONArray(listOf(
+            "private.zip x7", ".txt x9", "(none) x2", ".pdf x3")))
+        val oldReport = JSONObject().put("type", "library").put("names", ambiguous).put("otherFiles", 7)
+        val kinds = JSONObject(ReportJson.libraryEvent(oldReport)!!.getString("names")).getJSONArray("other")
+        assertEquals(setOf(".zip", ".txt", "(none) x2", ".pdf x3"),
+            (0 until kinds.length()).map { kinds.getString(it) }.toSet())
+        val counted = LibraryRecords.nameless(List(57) { "same.zip" }, emptyList(), emptyList())
+        val report = JSONObject().put("type", "library").put("names", counted).put("otherFiles", 57)
+        assertEquals(".zip x57", JSONObject(ReportJson.libraryEvent(report)!!.getString("names"))
+            .getJSONArray("other").getString(0))
+    }
+
+    @Test fun libraryKindBudgetKeepsAllThreeFullBucketsWithinWireLimit() {
+        // Populate all three buckets with distinct recognized extensions.
+        val ext = ("xdelta3 xdelta vcdiff patch state json html jpeg webp zip rar bz2 zst tar rom bin " +
+            "z64 n64 v64 ndd d64 iso chd cue m3u ips bps ups sav eep").split(" ")
+        assertEquals(LibraryRecords.MAX_NAMES, ext.size)
+        val names = JSONObject()
+            .put("other", org.json.JSONArray(ext.map { "sample.$it x9999999" }))
+            .put("notRom", org.json.JSONArray(ext.map { "[bytes 00 01 02 03, 1234567890123456.0 MB] .$it x9999999" }))
+            .put("failed", org.json.JSONArray(ext.map { "[read: IllegalArgumentException E12345678901234] .$it x9999999" }))
+        val event = ReportJson.libraryEvent(JSONObject().put("type", "library").put("names", names))!!
+        val encoded = event.getString("names")
+        assertTrue(encoded.length <= 8000)
+        val sent = JSONObject(encoded)
+        for (key in listOf("other", "notRom", "failed")) assertEquals(LibraryRecords.MAX_NAMES, sent.getJSONArray(key).length())
+        assertTrue(encoded.contains("IllegalArgumentException"))
+        assertFalse(encoded.contains("sample"))
+    }
+
+    @Test fun scanFailureNeverIncludesProviderTextEvenFromOlderRecords() {
+        val message = "Private Folder/Personal Copy.z64 open failed: EACCES (denied)"
+        val why = LibraryRecords.errorText(java.io.IOException(message))
+        assertEquals("IOException: EACCES", why)
+        val old = JSONObject().put("type", "library").put("error", "IOException: $message")
+        assertEquals(why, ReportJson.libraryEvent(old)!!.getString("error"))
+        assertEquals(why, LibraryRecords.safeScanError(why))
+        assertEquals("ScanError", LibraryRecords.safeScanError(message))
+        assertEquals("OutOfMemoryError: Failed to allocate a 12 byte allocation",
+            LibraryRecords.safeScanError("OutOfMemoryError: Failed to allocate a 12 byte allocation in $message"))
+        assertEquals("IOException", LibraryRecords.safeScanError("IOException: /storage/Some Card/private/file"))
+    }
+
     @Test fun libraryScanTimeAsSent() {
         val oom = java.util.concurrent.ExecutionException(OutOfMemoryError("Failed to allocate a 33554448 byte allocation with 725440 free bytes"))
         val why = LibraryRecords.errorText(oom)
@@ -361,7 +476,7 @@ class ReportsTest {
         // no names or paths in an error
         val io = java.io.IOException("can't open \"Zelda (USA).7z\" at content://com.android.externalstorage.documents/tree/x and /storage/emulated/0/ROMs")
         val clean = LibraryRecords.errorText(RuntimeException(io))
-        assertEquals("IOException: can't open <name> at <path> and <path>", clean)
+        assertEquals("IOException", clean)
         // an outcome the server doesn't know isn't sent
         assertFalse(ReportJson.libraryEvent(JSONObject(r.toString()).put("outcome", "stuck"))!!.has("outcome"))
         // a finished scan that read nothing sends no time, so a quiet scan's record stays the same and isn't sent again

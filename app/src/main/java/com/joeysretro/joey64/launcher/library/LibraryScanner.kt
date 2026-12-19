@@ -113,7 +113,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         // For reports (2026-12-07): a scan still reading after 2 minutes keeps a "running" record every minute, and
         // one that fails a "failed" record, so a scan that never ends shows in the reports (Retroid Pocket 2S).
         val reporting = com.joeysretro.joey64.reports.ReportPrefs.on(context)
-        var lastKept = 0L
+        val window = ScanWindow(t1)
         fun scanRecord(outcome: String, error: String? = null) = com.joeysretro.joey64.reports.LibraryRecords.partial(
             treeUris.size, skipped, found.size, db.gameCount(), notRoms.get(), failed.get(),
             com.joeysretro.joey64.reports.LibraryRecords.ScanTime(outcome, read.get(), done.get(), toRead.size,
@@ -121,13 +121,9 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         fun step(n: Int) {
             onProgress(n, toRead.size)
             if (!reporting) return
-            val at = SystemClock.elapsedRealtime()
-            if (at - t1 < RUNNING_AFTER_MS || at - lastKept < RUNNING_EVERY_MS) return
-            synchronized(this@LibraryScanner) {
-                if (at - lastKept < RUNNING_EVERY_MS) return
-                lastKept = at
+            window.progress(SystemClock.elapsedRealtime()) {
+                com.joeysretro.joey64.reports.LibraryRecords.keep(context, scanRecord("running"))
             }
-            com.joeysretro.joey64.reports.LibraryRecords.keep(context, scanRecord("running"))
         }
         JLog.i(TAG, "reading $threads files at a time, 7z ${NativeSevenZ.permits} at a time natively, ${SevenZGate.permits} through Java (heap ${Runtime.getRuntime().maxMemory() shr 20} MB)")
         val job = coroutineContext[Job]
@@ -188,6 +184,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 JLog.i(TAG, "read again: $ok of ${again.size}")
             }
         } catch (e: Throwable) {
+            window.close()
             if (e !is kotlinx.coroutines.CancellationException && reporting) {
                 val why = com.joeysretro.joey64.reports.LibraryRecords.errorText(e)
                 try { com.joeysretro.joey64.reports.LibraryRecords.keep(context, scanRecord("failed", why)) } catch (k: Exception) { JLog.w(TAG, "reports: $k") }
@@ -367,6 +364,23 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             }
         }
         return if (seven) sevenZ(f, { n, s -> RomReader.read(n, s) }) { ArchiveReader.read7z(it)?.info } else null
+    }
+
+    // A failed Future.get leaves sibling reads running even after pool.shutdown().
+    // Finish any report already being saved and prevent later steps from replacing a failure.
+    internal class ScanWindow(private val start: Long) {
+        private var lastKept = 0L
+        private var closed = false
+
+        @Synchronized
+        fun progress(at: Long, write: () -> Unit) {
+            if (closed || at - start < RUNNING_AFTER_MS || at - lastKept < RUNNING_EVERY_MS) return
+            lastKept = at
+            write()
+        }
+
+        @Synchronized
+        fun close() { closed = true }
     }
 
     private companion object {

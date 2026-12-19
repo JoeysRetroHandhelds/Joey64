@@ -131,7 +131,7 @@ object ReportSender {
         }
 
         // The library scan (LibraryRecords), with the first report too.
-        val library = if (once) null else LibraryRecords.waiting(ctx)?.let { o -> ReportJson.libraryEvent(o)?.let { o to it } }
+        val library = if (once) null else LibraryRecords.waiting(ctx)?.let { o -> ReportJson.libraryEvent(o.record)?.let { o to it } }
 
         // Sessions by (gpu, driver), newest group first; covers, crashes and imports ride with the first report.
         val groups = sessions.groupBy { it.second.optString("gpu") to it.second.optString("driver") }
@@ -191,7 +191,7 @@ object ReportSender {
                 if (code != 204) JLog.e(TAG, "reports: the server refused the report ($code): ${lastError ?: ""}")
                 sentSessions.forEach { it.first.delete() }
                 sentImports.forEach { it.first.delete() }
-                sentLibrary.forEach { if (code == 204) LibraryRecords.sent(ctx, it.first) else LibraryRecords.file(ctx).delete() }
+                sentLibrary.forEach { LibraryRecords.finish(ctx, it.first, code) }
                 for ((_, ev) in sentSessions) ev.optString("logId").takeIf { it.isNotEmpty() }?.let { SessionLogs.reportDone(ctx, it, code == 204) }
                 ReportFiles.coversSent(ctx).appendText(sentCovers.joinToString("") { it.second + "\n" })
                 coversLeft = coversLeft.drop(sentCovers.size)

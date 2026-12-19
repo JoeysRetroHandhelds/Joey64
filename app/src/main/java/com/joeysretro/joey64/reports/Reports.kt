@@ -127,7 +127,10 @@ object ReportFiles {
     fun coversSent(ctx: Context) = File(dir(ctx), "covers-sent.txt")
 
     /** Send reports Off: nothing waiting is kept. covers-sent.txt goes too, so turning it on again starts fresh. */
-    fun clear(ctx: Context) { dir(ctx).deleteRecursively() }
+    fun clear(ctx: Context) {
+        // Serialize clearing with library scan writes and acknowledgements.
+        synchronized(LibraryRecords) { dir(ctx).deleteRecursively() }
+    }
 
     /** Writes [text] to [f] whole or not at all. */
     fun write(f: File, text: String) {
@@ -478,11 +481,11 @@ object ReportJson {
             put("type", "library")
             for (k in LIBRARY_COUNTS) stored.optLong(k, -1).takeIf { it >= 0 }?.let { put(k, it.coerceAtMost(1_000_000)) }
             // Never names (2026-12-01): a record kept before then is made nameless here.
-            stored.optJSONObject("names")?.let { LibraryRecords.nameless(it).toString() }?.takeIf { it.length <= 8000 }?.let { put("names", it) }
+            stored.optJSONObject("names")?.let { LibraryRecords.nameless(it, stored).toString() }?.takeIf { it.length <= 8000 }?.let { put("names", it) }
             // How the scan went (2026-12-07, migrations/0015); older Workers ignore these
             stored.optString("outcome").takeIf { it in LIBRARY_OUTCOMES }?.let { put("outcome", it) }
             for ((k, max) in LIBRARY_SCAN) stored.optLong(k, -1).takeIf { it >= 0 }?.let { put(k, it.coerceAtMost(max)) }
-            clean(stored.optString("error").takeIf { stored.has("error") }, 200)?.let { put("error", it) }
+            if (!stored.isNull("error")) put("error", LibraryRecords.safeScanError(stored.optString("error")))
         }
     }
 
