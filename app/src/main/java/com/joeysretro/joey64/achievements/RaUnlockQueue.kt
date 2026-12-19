@@ -76,9 +76,45 @@ class RaUnlockQueue(private val file: File, private val log: (String) -> Unit = 
         if (left.size != list.size) write(left)
     }
 
+    // The native evaluator fires only once. Keep unconfirmed Casual triggers separately
+    // after all normal writes fail. Never replace an unreadable primary or recovery file.
+    private val recovery = File(file.path + ".casual")
+
+    internal fun stageCasual(a: Award, atMs: Long): Boolean = synchronized(storage) {
+        if (!recoveryHash.matches(a.hash) || a.hardcore || a.secondsAgo != 0L || a.user.isBlank() || a.id <= 0 || atMs <= 0) return false
+        val waiting = staged() ?: return false
+        if (waiting.any { it.user.equals(a.user, true) && it.id == a.id }) return true
+        write(waiting + Unlock(a.user, a.id, a.hash, atMs), recovery)
+    }
+
+    private fun staged() = readFrom(recovery)?.takeIf { rows ->
+        rows.all { !it.hardcore && it.atMs > 0 && recoveryHash.matches(it.hash) }
+    }
+
+    // Publish before removing the fallback. A restart between those steps must not
+    // duplicate an award or replace an existing Hardcore record. Block acknowledgements
+    // until the fallback is gone so a later read cannot resurrect a settled award.
+    private fun read(): List<Unlock>? {
+        val saved = readFrom(file) ?: return null
+        if (Files.notExists(recovery.toPath())) return saved
+        val waiting = staged() ?: return null
+        val merged = saved.toMutableList()
+        for (u in waiting) {
+            if (merged.none { it.id == u.id && it.user.equals(u.user, true) }) merged.add(u)
+        }
+        if (merged.size != saved.size && !write(merged)) return null
+        return try {
+            Files.deleteIfExists(recovery.toPath())
+            merged
+        } catch (e: Exception) {
+            log("offline recovery still pending: ${e.javaClass.simpleName}")
+            null
+        }
+    }
+
     /** A damaged or inaccessible file must never be treated as permission to replace its contents. */
-    private fun read(): List<Unlock>? = try {
-        val text = Files.newBufferedReader(file.toPath()).use { it.readText() }
+    private fun readFrom(source: File): List<Unlock>? = try {
+        val text = Files.newBufferedReader(source.toPath()).use { it.readText() }
         // nextClean also returns NUL at end of input. A literal NUL can hide later awards.
         require('\u0000' !in text)
         val parser = org.json.JSONTokener(text)
@@ -101,15 +137,15 @@ class RaUnlockQueue(private val file: File, private val log: (String) -> Unit = 
         null
     }
 
-    private fun write(list: List<Unlock>): Boolean = try {
-        val parent = file.absoluteFile.parentFile
+    private fun write(list: List<Unlock>, target: File = file): Boolean = try {
+        val parent = target.absoluteFile.parentFile
         parent?.mkdirs()
         val a = JSONArray()
         for (u in list) a.put(JSONObject().put("user", u.user).put("id", u.id).put("hash", u.hash).put("at", u.atMs).apply { if (u.hardcore) put("hc", true) })
         val tmp = File.createTempFile("unsent-", ".part", parent)
         try {
             tmp.outputStream().use { it.write(a.toString().toByteArray()); it.fd.sync() }
-            Files.move(tmp.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            Files.move(tmp.toPath(), target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
             true
         } finally { tmp.delete() }
     } catch (e: Exception) {
@@ -120,6 +156,7 @@ class RaUnlockQueue(private val file: File, private val log: (String) -> Unit = 
     companion object {
         // Different handles in the app process share the same read-modify-write transaction.
         private val storage = Any()
+        private val recoveryHash = Regex("[A-Fa-f0-9]{32}")
         private const val TAG = "joey64ra"
 
         fun of(context: Context) = RaUnlockQueue(File(File(context.filesDir, "ra"), "unsent.json"))

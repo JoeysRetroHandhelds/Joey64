@@ -189,6 +189,70 @@ class OfflineCasualSessionTest {
         assertEquals("unreadable fixture",file.readText())
     }
 
+    @Test fun pendingUnlockSurvivesRestartAfterAllThreeAttemptsFail() {
+        seed()
+        val session = start()!!
+        file.writeText("unreadable fixture")
+        assertFalse(session.record(42,12345L))
+        assertEquals("unreadable fixture", file.readText())
+        assertTrue(session.earnedIds().isEmpty())
+        // After the primary queue becomes readable, a fresh handle must recover the one-shot trigger.
+        file.writeText("[]")
+        val restored = RaUnlockQueue.Unlock("Test",42,hash,12345L)
+        assertEquals(listOf(restored), queue().snapshot())
+        assertEquals(setOf(43), start()!!.remaining())
+        assertTrue(queue().acknowledgeCasual(restored))
+        assertEquals(emptyList<RaUnlockQueue.Unlock>(),queue().snapshot())
+    }
+
+    @Test fun interruptedRecoveryMergeKeepsHardcoreAndOtherAccountsSeparate() {
+        val award = RaUnlockQueue.Award("Test",42,hash,0)
+        assertTrue(queue().add(award.copy(hardcore=true),100L))
+        // Simulate the primary already containing a row at restart, but cleanup interrupted.
+        assertTrue(queue().stageCasual(award.copy(user="TEST"),200L))
+        assertTrue(queue().stageCasual(award.copy(user="Other"),300L))
+        assertTrue(queue().stageCasual(award.copy(user="other"),400L))
+        val restored = queue().snapshot()!!
+        assertEquals(listOf(
+            RaUnlockQueue.Unlock("Test",42,hash,100L,true),
+            RaUnlockQueue.Unlock("Other",42,hash,300L,false)
+        ),restored)
+        assertFalse(queue().acknowledgeCasual(restored.first()))
+        assertTrue(queue().acknowledgeCasual(restored.last()))
+        assertEquals(listOf(restored.first()),queue().snapshot())
+    }
+
+    @Test fun malformedRecoveryCannotReplaceExistingProgressOrBeAcknowledged() {
+        val award = RaUnlockQueue.Award("Test",42,hash,0)
+        assertTrue(queue().add(award,100L))
+        val before = file.readText()
+        val pending = queue().snapshot()!!.single()
+        val backup = File(file.path+".casual")
+        for (broken in listOf("[",before+"broken",before.replace(hash,"invalid"))) {
+            backup.writeText(broken)
+            assertNull(queue().snapshot())
+            assertFalse(queue().acknowledgeCasual(pending))
+            assertFalse(queue().stageCasual(award.copy(id=43),200L))
+            assertEquals(before,file.readText())
+            assertEquals(broken,backup.readText())
+        }
+    }
+
+    @Test fun refuseInvalidOrHardcoreFallbackAndRetryFailedPromotion() {
+        val award = RaUnlockQueue.Award("Test",42,hash,0)
+        assertFalse(queue().stageCasual(award.copy(hardcore=true),100L))
+        assertFalse(queue().stageCasual(award.copy(hash="bad"),100L))
+        assertFalse(queue().stageCasual(award.copy(secondsAgo=1),100L))
+        assertTrue(queue().stageCasual(award,100L))
+        val blocked = folder.newFile("blocked")
+        val target = object : File(file.path) {
+            override fun getAbsoluteFile(): File = File(blocked,"unsent.json")
+        }
+        assertNull(RaUnlockQueue(target) {}.snapshot())
+        assertTrue(File(file.path+".casual").isFile)
+        assertEquals(listOf(RaUnlockQueue.Unlock("Test",42,hash,100L)),queue().snapshot())
+        assertFalse(File(file.path+".casual").exists())
+    }
     @Test fun repeatedQueueRefusalDoesNotPublishOrReplaceDamagedRecords() {
         seed()
         var failures = 0

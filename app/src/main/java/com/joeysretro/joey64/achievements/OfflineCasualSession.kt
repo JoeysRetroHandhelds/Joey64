@@ -31,8 +31,13 @@ internal class OfflineCasualSession private constructor(
                     active.remove(id)
                     return true
                 }
+                if (attempt == 2) {
+                    // A staged trigger is not a confirmed award. Keep the UI unchanged
+                    // until it can be merged with the profile's saved progress.
+                    queue.stageCasual(award, nowMs)
+                    return false
+                }
             }
-            if (attempt == 2) break
             try {
                 Thread.sleep(if (attempt == 0) 25L else 100L)
             } catch (_: InterruptedException) {
