@@ -1,0 +1,4 @@
+<resources>
+    <string name="train_layout">電車控制 · 在遊戲中選擇電車控制器。左搖桿 ↑↓ 動力 · 右搖桿 ←→ 煞車 · 每檔回中一次。A/B/X → A/B/C · Start / Select</string>
+    <string name="train_conflict">電車控制需要玩家 1 使用內建控制器，玩家 3 空閒且擴充包設為自動或無。</string>
+</resources>

@@ -4613,6 +4613,13 @@ JNIEXPORT void JNICALL JNI(setButtons)(JNIEnv*, jobject, jint port, jint mask) {
     if (down) freeze::presses.fetch_add(1, std::memory_order_relaxed);
 }
 
+// The train levers encode levels. Stretching a changed bit would combine two detents.
+// Keep ordinary short-tap handling only for A/B/X/Start/Select.
+JNIEXPORT void JNICALL JNI(setTrainButtons)(JNIEnv*, jobject, jint mask) {
+    constexpr int momentary = 0x200f;
+    g_tapped[2] |= momentary & mask & ~g_buttons[2].exchange(mask);
+}
+
 // Plays a macro on [port] from its next poll: each step's RetroPad bits and stick for its frames.
 // [repeat]: again and again until stopMacro.
 JNIEXPORT void JNICALL JNI(playMacro)(JNIEnv* env, jobject, jint port, jintArray masks, jintArray sx, jintArray sy,

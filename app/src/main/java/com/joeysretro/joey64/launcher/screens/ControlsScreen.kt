@@ -366,6 +366,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     val triggersTaken = takenByStick(words, setup)
 
     // Auto pak on a game says which pak it picks.
+    var trainGame by remember(target) { mutableStateOf(false) }
     var autoPak by remember(target) { mutableStateOf<Pak?>(null) }
     // A game with no Rumble Pak support that uses the Controller Pak: Rumble Pak is greyed (PakDb.resolve).
     var cpOnly by remember(target) { mutableStateOf(false) }
@@ -377,6 +378,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             try {
                 val game = LibraryDb.get(context).gameWithFile(t, GameStates::saveNameOf)
                 val md5 = game?.md5
+                trainGame = com.joeysretro.joey64.controls.TrainController.matches(md5)
                 autoPak = PakDb.auto(PakDb.load(context), PakDb.loadTransferAuto(context), md5)
                 cpOnly = PakDb.controllerOnly(PakDb.loadControllerOnly(context), md5)
                 tpakGroup = com.joeysretro.joey64.controls.TransferPakDb.groupOf(com.joeysretro.joey64.controls.TransferPakDb.load(context), md5)
@@ -525,6 +527,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             // No title under the top bar; the chips are the first thing on the page (approved top bar, 2026-11-11).
             // Connecting is for the device, every game alike: no All games chip (approved newpad3 mockup, screen 1).
             if (!connectingOpen) com.joeysretro.joey64.launcher.components.PageHeader(null) { headerChips() }
+            if (trainGame && !connectingOpen) TrainNote(com.joeysretro.joey64.controls.TrainController.available(shown))
             // Scrolls sideways on a narrow screen rather than wrapping "Player 4".
             // A focus stop too (2026-11-09): Up from the chips, ◀ ▶, A picks the player.
             // Hotkeys is the fifth tab, after Player 4 (2026-11-11): the same for every game and player.
@@ -1793,4 +1796,11 @@ private fun RemapPopup(target: Target, setup: PlayerSetup, editor: ControlsEdito
             PopupNote(stickHas?.let { t(R.string.controls_trigger_refused, InputNames.key(words, it, null)) } ?: if (refused) t(R.string.hotkeys_refused, hotkeyKey(words, h.button)) else note)
         }
     }
+}
+
+@Composable
+internal fun TrainNote(available: Boolean) {
+    Text(stringResource(if (available) R.string.train_layout else R.string.train_conflict),
+        style = JoeyTheme.type.body, color = JoeyTheme.colors.text,
+        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
 }

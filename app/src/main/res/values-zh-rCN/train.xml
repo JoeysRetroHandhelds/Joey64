@@ -1,0 +1,4 @@
+<resources>
+    <string name="train_layout">电车控制 · 在游戏中选择电车控制器。左摇杆 ↑↓ 动力 · 右摇杆 ←→ 制动 · 每挡回中一次。A/B/X → A/B/C · Start / Select</string>
+    <string name="train_conflict">电车控制需要玩家 1 使用内置控制器，玩家 3 空闲且扩展包设为自动或无。</string>
+</resources>
