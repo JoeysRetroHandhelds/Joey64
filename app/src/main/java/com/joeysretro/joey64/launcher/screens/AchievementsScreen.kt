@@ -490,26 +490,7 @@ private fun Header(title: String?, ready: Boolean = false, line: String, picture
     val group = (if (chipsEntry != null) Modifier.focusRequester(chipsEntry) else Modifier).focusRestorer(firstChip).focusGroup()
     // Sort, its own chip by the filter (approved as drawn 2026-11-12, sortchip_mock.png).
     @Composable fun sortChipView(m: Modifier = Modifier) { if (sortChip != null && chipShown) PageChip(sortChip, R.drawable.ic_sort, m, onFocused = onSortFocused, onClick = onSort) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        // [title] null (the Achievements place, under the top bar): the chips first, at the start of the page.
-        if (title == null && chipShown) Row(group, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PageChip(chip, R.drawable.ic_filter, modifier = Modifier.focusRequester(firstChip).then(if (chipFirst) Modifier.initialFocus() else Modifier),
-                on = chipOn, onFocused = onChipFocused, onClick = onChip)
-            sortChipView()
-        }
-        // The Achievements place: the name and points at the right, the picture just before them (2026-11-12:
-        // "right align the retroachievements username and points").
-        if (title == null) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-        picture()
-        Column(if (title == null) Modifier else Modifier.weight(1f), horizontalAlignment = if (title == null) Alignment.End else Alignment.Start) {
-            if (title != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, Modifier.weight(1f, fill=false), style = JoeyTheme.type.pageTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (ready) Text(stringResource(R.string.ra_ready_chip),
-                    Modifier.background(c.good, RoundedCornerShape(5.dp)).padding(horizontal=7.dp,vertical=2.dp),
-                    color=c.page, style=JoeyTheme.type.small)
-            }
-            if (line.isNotEmpty()) Text(line, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+    @Composable fun gameChips() {
         // [chipFirst]: the list is empty, so focus lands on the chip (else it falls to the rail).
         if (title != null && chipShown) Row(group, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             sortChipView(Modifier.focusRequester(firstChip))
@@ -517,6 +498,41 @@ private fun Header(title: String?, ready: Boolean = false, line: String, picture
                 on = chipOn, onFocused = onChipFocused, onClick = onChip)
         }
     }
+    @Composable fun heading(stacked: Boolean) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // [title] null (the Achievements place, under the top bar): the chips first, at the start of the page.
+            if (title == null && chipShown) Row(group, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PageChip(chip, R.drawable.ic_filter, modifier = Modifier.focusRequester(firstChip).then(if (chipFirst) Modifier.initialFocus() else Modifier),
+                    on = chipOn, onFocused = onChipFocused, onClick = onChip)
+                sortChipView()
+            }
+            // The Achievements place: the name and points at the right, the picture just before them (2026-11-12:
+            // "right align the retroachievements username and points").
+            if (title == null) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            picture()
+            Column(if (title == null) Modifier else Modifier.weight(1f), horizontalAlignment = if (title == null) Alignment.End else Alignment.Start) {
+                if (title != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(title, Modifier.weight(1f, fill=false), style = JoeyTheme.type.pageTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (ready) Text(stringResource(R.string.ra_ready_chip),
+                        Modifier.background(c.good, RoundedCornerShape(5.dp)).padding(horizontal=7.dp,vertical=2.dp),
+                        color=c.page, style=JoeyTheme.type.small)
+                }
+                if (line.isNotEmpty()) Text(line, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (!stacked) gameChips()
+        }
+    }
+    // Keep the offline badge from squeezing the title and points beside the sort controls.
+    if (ready && title != null && chipShown) {
+        androidx.compose.foundation.layout.BoxWithConstraints {
+            if (maxWidth < 640.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    heading(true)
+                    gameChips()
+                }
+            } else heading(false)
+        }
+    } else heading(false)
 }
 
 /**
