@@ -2,6 +2,7 @@ package com.joeysretro.joey64.launcher.library
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import com.joeysretro.joey64.JLog
 import java.io.File
 import java.io.InputStream
@@ -48,12 +49,19 @@ object NativeSevenZ {
      * Offers each file in the 7z at [uri] to [take], as [ArchiveReader.firstIn7z] does, until it returns non-null.
      * Throws what opening the file throws (a grant gone, a card out), like the Java path.
      */
-    fun <T : Any> read(resolver: ContentResolver, uri: Uri, take: (String, InputStream) -> T?): Outcome<T> {
+    fun <T : Any> read(resolver: ContentResolver, uri: Uri, take: (String, InputStream) -> T?): Outcome<T> =
+        decode({ resolver.openFileDescriptor(uri, "r") ?: throw java.io.IOException("no descriptor") }, take)
+
+    /** Launch already holds a bounded, seekable copy in the private game cache. */
+    internal fun <T : Any> read(file: File, take: (String, InputStream) -> T?): Outcome<T> =
+        decode({ ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY) }, take)
+
+    private fun <T : Any> decode(descriptor: () -> ParcelFileDescriptor,
+                                 take: (String, InputStream) -> T?): Outcome<T> {
         if (!loaded) return Outcome.Unavailable("no library")
-        val pfd = resolver.openFileDescriptor(uri, "r") ?: throw java.io.IOException("no descriptor")
         gate.acquire()
         try {
-            pfd.use {
+            descriptor().use {
                 val h = open(it.fd)
                 if (h == 0L) return Outcome.Unavailable("can't open it as a 7z")
                 try {

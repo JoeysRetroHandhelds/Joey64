@@ -4,6 +4,7 @@ import java.io.File
 import java.io.InputStream
 import java.io.PushbackInputStream
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
+import com.joeysretro.joey64.launcher.library.NativeSevenZ
 
 /**
  * ROM files as the app is handed them: a plain ROM in any byte order (.z64/.v64/.n64/.bin/.u1 and so on; the core
@@ -121,17 +122,27 @@ object RomFiles {
     }
 
     private fun extract7z(archive: File, out: File): String? = try {
-        SevenZFile.builder().setFile(archive).setMaxMemoryLimitKb(MAX_7Z_MEMORY_KB).get().use { sz ->
-            var found: String? = null
-            while (found == null) {
-                val e = sz.nextEntry ?: break
-                if (e.isDirectory || !e.hasStream() || skip(e.name)) continue
-                val entry = PushbackInputStream(sz.getInputStream(e), 4)
-                if (!isDiskName(e.name) && !isRom(peek(entry))) continue
-                write(entry, out)
-                found = e.name.substringAfterLast('/')
+        fun take(name: String, stream: InputStream): String? {
+            val entry = PushbackInputStream(stream, 4)
+            val head = peek(entry)
+            if (head.isEmpty() || (!isDiskName(name) && !isRom(head))) return null
+            write(entry, out)
+            return name.substringAfterLast('/')
+        }
+        when (val native = NativeSevenZ.read(archive, ::take)) {
+            is NativeSevenZ.Outcome.Read -> native.value
+            is NativeSevenZ.Outcome.Unavailable -> {
+                // Reopen from the beginning for unsupported methods, just as the scanner does.
+                SevenZFile.builder().setFile(archive).setMaxMemoryLimitKb(MAX_7Z_MEMORY_KB).get().use { sz ->
+                    var found: String? = null
+                    while (found == null) {
+                        val e = sz.nextEntry ?: break
+                        if (e.isDirectory || !e.hasStream() || skip(e.name)) continue
+                        found = take(e.name, sz.getInputStream(e))
+                    }
+                    found
+                }
             }
-            found
         }
     } catch (e: java.io.IOException) {
         null
