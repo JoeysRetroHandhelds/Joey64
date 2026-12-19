@@ -334,8 +334,22 @@ class GameStates(
         val name = StateSlots.fileName(saveName, StateSlots.AUTO)
         val thumb = StateSlots.thumbnailName(saveName, StateSlots.AUTO)
         val bytes: ByteArray
+        val install = AutoInstall(space,saveName,dir)
         try {
             bytes = StateFormat.wrap(st.mem(), st.achv(), vru = st.vru())
+            synchronized(viewLock(saveName)) {
+                if (stopping) return false
+                when (install.recover(st.keep,bytes)) {
+                    null -> return false
+                    true -> {
+                        space.setModified(path(name),st.savedAt)
+                        if (space.exists(path(thumb))) space.setModified(path(thumb),st.savedAt)
+                        QuitStage.clear(dir)
+                        return true
+                    }
+                    false -> Unit
+                }
+            }
             failedNeed = bytes.size.toLong()
             writeWhole(name + ASIDE, bytes)
             val png = st.picture()
@@ -351,7 +365,7 @@ class GameStates(
         synchronized(viewLock(saveName)) {
             // The process is about to end (switchGame): the renames wait for the next start rather than be cut off.
             if (stopping) { JLog.i(TAG, "quit save of $saveName: written beside, put in place at the next start"); return false }
-            if (!AutoInstall(space,saveName).install(st.keep,bytes)) return false
+            if (!install.install(st.keep,bytes)) return false
             space.setModified(path(name), st.savedAt)
             if (space.exists(path(thumb))) space.setModified(path(thumb), st.savedAt)
             QuitStage.clear(dir)

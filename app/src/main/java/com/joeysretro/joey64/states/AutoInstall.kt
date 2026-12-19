@@ -1,11 +1,13 @@
 package com.joeysretro.joey64.states
 
+import java.io.File
+import java.io.FileOutputStream
 import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.FileSpace
 
 /** Under the game's view lock. Keep the outgoing tail until the new Auto reads back intact.
  * A refused rollback leaves the old bytes in place for recovery, never overwritten on retry. */
-internal class AutoInstall(private val space: FileSpace, private val game: String) {
+internal class AutoInstall(private val space: FileSpace, private val game: String, private val stage: File? = null) {
     private fun path(name: String) = listOf(DataKind.States.dir, name)
     private fun name(n: Int) = StateSlots.fileName(game, StateSlots.auto(n))
     private fun picture(n: Int) = StateSlots.thumbnailName(game, StateSlots.auto(n))
@@ -25,49 +27,106 @@ internal class AutoInstall(private val space: FileSpace, private val game: Strin
         }
     }
 
+    // A private, per-stage record of rename intents. Never take provider paths from disk.
+    // Each byte identifies one legal move. A killed process can leave the last move unperformed.
+    private val journal = stage?.let { File(it,"auto.moves") }
+    private val moves by lazy {
+        buildList {
+            for (n in 1..StateSlots.AUTO_MAX) {
+                for ((a,b) in listOf(name(n) to name(minOf(n+1,StateSlots.AUTO_MAX)),picture(n) to picture(minOf(n+1,StateSlots.AUTO_MAX)))) {
+                    if (n < StateSlots.AUTO_MAX) add(a to b)
+                    add(a to "$a.old")
+                    add("$a.old" to "$a.old2")
+                }
+            }
+            add(name(1)+".new" to name(1))
+        }
+    }
+
+    private fun record(move: Pair<String,String>) {
+        val file = journal ?: return
+        val index = moves.indexOf(move)
+        check(index >= 0)
+        FileOutputStream(file,true).use { it.write(index); it.fd.sync() }
+    }
+
+    private fun rollback(undo: List<Pair<String,String>>): Boolean {
+        for ((a,b) in undo.asReversed()) {
+            if (!space.exists(path(a))) {
+                if (!space.exists(path(b)) || !space.rename(path(b),a)) return false
+            }
+        }
+        return journal == null || !journal.exists() || journal.delete()
+    }
+
+    /** Called before rewriting .new. Null means pending provider recovery. True means
+     * this exact staged item already reached Auto and must not be rotated a second time. */
+    fun recover(keep: Int, expected: ByteArray): Boolean? {
+        val file = journal ?: return false
+        if (!file.exists()) return false
+        return try {
+            if (file.length() > StateSlots.AUTO_MAX * 2 + 3) return null
+            val undo = file.readBytes().map { moves.getOrNull(it.toInt()) ?: return null }
+            if (undo.lastOrNull() == moves.last() && !space.exists(path(name(1)+".new")) &&
+                matches(name(1),expected)) {
+                finish(keep,undo)
+                true
+            } else if (rollback(undo)) false else null
+        } catch (_: Exception) { null }
+    }
+
+    // Only retire the outgoing files after a verified publication. One refused delete
+    // can leave a shadow alongside a good tail. Use a different name on the next rotation.
+    private fun finish(keep: Int, undo: List<Pair<String,String>>) {
+        runCatching {
+            val thumb = picture(1)
+            if (space.exists(path("$thumb.new"))) {
+                // A cold listing may have restored the old picture before publication resumed.
+                if (space.exists(path(thumb))) space.delete(path(thumb))
+                space.rename(path("$thumb.new"),thumb)
+            }
+        }
+        for ((a,b) in undo) if (b=="$a.old") {
+            for (old in listOf("$a.old","$a.old2")) runCatching { space.delete(path(old)) }
+        }
+        for (n in keep+1..StateSlots.AUTO_MAX) {
+            runCatching { space.delete(path(name(n))) }
+            runCatching { space.delete(path(picture(n))) }
+        }
+        // QuitStage.clear removes the journal along with the successfully committed stage.
+    }
+
     fun install(keep: Int, expected: ByteArray): Boolean {
         require(keep in 1..StateSlots.AUTO_MAX)
         val undo = mutableListOf<Pair<String,String>>()
-        val retired = mutableListOf<String>()
-        var published = false
         fun move(a: String, b: String) {
             check(!space.exists(path(b)))
-            check(space.rename(path(a), b))
-            undo.add(a to b)
+            val item=a to b
+            record(item)
+            undo.add(item)
+            check(space.rename(path(a),b))
         }
         try {
+            if (journal?.exists()==true) return false
             val incoming = name(1) + ".new"
             if (expected.isEmpty() || !matches(incoming, expected)) return false
             for (n in keep downTo 1) {
-                for ((a,b) in listOf(name(n) to name(n+1), picture(n) to picture(n+1))) {
+                for ((a,b) in listOf(name(n) to name(minOf(n+1,StateSlots.AUTO_MAX)), picture(n) to picture(minOf(n+1,StateSlots.AUTO_MAX)))) {
                     if (!space.exists(path(a))) continue
                     if (n == keep) {
-                        val parked = "$a.old"
-                        move(a, parked)
-                        retired.add(parked)
-                    } else move(a, b)
+                        // The normal recovery reader knows .old. Keep the newest backup there.
+                        if (space.exists(path("$a.old"))) move("$a.old","$a.old2")
+                        move(a,"$a.old")
+                    } else move(a,b)
                 }
             }
-            move(incoming, name(1))
-            if (!matches(name(1), expected)) return false
-            published = true
-            // A picture is optional. A provider refusing cleanup cannot invalidate the state.
-            runCatching {
-                val thumb = picture(1)
-                if (space.exists(path("$thumb.new"))) space.rename(path("$thumb.new"), thumb)
-            }
-            for (a in retired) runCatching { space.delete(path(a)) }
-            for (n in keep+1..StateSlots.AUTO_MAX) {
-                runCatching { space.delete(path(name(n))) }
-                runCatching { space.delete(path(picture(n))) }
-            }
-            return true
+            move(incoming,name(1))
+            check(matches(name(1), expected))
         } catch (_: Exception) {
+            runCatching { rollback(undo) }
             return false
-        } finally {
-            if (!published) for ((a,b) in undo.asReversed()) runCatching {
-                if (!space.exists(path(a))) space.rename(path(b), a)
-            }
         }
+        finish(keep,undo)
+        return true
     }
 }
