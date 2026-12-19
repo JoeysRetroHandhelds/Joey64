@@ -134,6 +134,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     override fun onCreate(savedInstanceState: Bundle?) {
         com.joeysretro.joey64.video.ScreenRefresh.update(this)
         super.onCreate(savedInstanceState)
+        val firstLaunch = rg353pRenderer.fresh(savedInstanceState != null)
         LogFiles.start(this, intent)
         Controllers.init(this)
         // The pause menu's Game settings lists only this GPU family's drivers too (VideoChoices.driversFor).
@@ -290,6 +291,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 statsRenderer = "parallel-RDP $up"; playUpscale = up
             }
         }
+        rg353pEligible.set(rg353pRenderer.eligible(firstLaunch,
+            video[com.joeysretro.joey64.video.VideoKey.Resolution], vApply.coreOptions[UPSCALE_KEY], playUpscale,
+            parallel && !native1x && !roomPlay))
         // Dev: --es cheats "D11E3184 2881,811E3184 2001;<next cheat>"
         devString("cheats")?.split(';')?.filter { it.isNotBlank() }?.forEach { NativeBridge.addCheat(it) }
         session?.action("core")
@@ -2883,7 +2887,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (speedTry != null) speed?.begin()
         NativeBridge.workTotals(workBase)
         session?.action("startup")
-        if (NativeBridge.loadGame(rom, saveName)) {
+        if (NativeBridge.loadGame(rom, saveName, rg353pEligible.getAndSet(false) && playUpscale == "1x")) {
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
             // No Vulkan GPU: the reports name the chip by the GL context's renderer (Android 10-11 has no SoC name).
             val gl = if (!parallel && gpuName.isEmpty()) NativeBridge.glInfo().split('|', limit = 2) else emptyList()
@@ -5466,6 +5470,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     override fun onDestroy() {
+        rg353pEligible.set(false)
         paceDeadline.stop()
         micSilencedCb?.let { (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).unregisterAudioRecordingCallback(it) }
         micSilencedCb = null
@@ -5659,7 +5664,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
     }
 
+    private val rg353pEligible = java.util.concurrent.atomic.AtomicBoolean()
     companion object {
+        private val rg353pRenderer = Rg353pRenderer()
         private const val MIC_POLL_MS = 250L
         private const val REQUEST_MIC = 6401 // the Voice Recognition Unit's microphone (askMicForVoice)
         /** The environment keys Settings set at the last game start (not --es env's), cleared at the next one. */

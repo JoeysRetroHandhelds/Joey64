@@ -335,13 +335,20 @@ bool g_threadEnded = true;              // under g_threadEndMutex
 static int64_t steadyMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
+static void (*rg353pLaunch)(unsigned) = nullptr;
+static std::atomic<bool> rg353pPending{false};
+static bool rg353pExact();
 static void runCoreFrame() {
     g_runSince = steadyMs();
     // Dev: N64_HANG_TEST=<frames> spins in the frame after that many, as a stuck core does (the stop time limit's check).
     static const long hangAt = getenv("N64_HANG_TEST") ? atol(getenv("N64_HANG_TEST")) : 0;
     static long frames = 0;
     if (hangAt > 0 && ++frames == hangAt) { LOGE("hang test: the core stops in this frame for good"); for (volatile unsigned x = 0;; x++) {} }
+    // ad57eebf opens parallelRomOpen on the first retro_run coroutine switch.
+    const bool rg353p = rg353pPending.load() && rg353pPending.exchange(false) && rg353pLaunch && rg353pExact();
+    if (rg353p) rg353pLaunch(1);
     core.run();
+    if (rg353p) rg353pLaunch(0);
     g_runSince = 0;
     // Dev (2026-12-06, texture pack check layer 2): N64_PAUSE_AT=<frame> pauses after that many frames from boot, the
     // picture left on screen, so GLideN64 and parallel-RDP can be screenshotted at the same emulated frame (with
@@ -446,6 +453,11 @@ std::atomic<bool> g_liveOptionsChanged{false};
 // the pacing below); a game that holds it never changes. N64_FF_UPSCALE=drop gives the old 1x at once,
 // N64_FF_KEEP_UPSCALE=1 never steps down. The setting in use before is restored after ("" = none was overridden).
 constexpr const char* kUpscaleKey = "mupen64plus-parallel-rdp-upscaling";
+static bool rg353pRead, rg353pInvalid;
+static bool rg353pExact() {
+    const auto it = g_optionOverrides.find(kUpscaleKey);
+    return g_vulkan && !g_netplay && it != g_optionOverrides.end() && it->second == "1x";
+}
 std::string g_upscaleBeforeFf;
 bool g_upscaleFfApplied = false;
 // Below the chosen resolution fast-forward looks like Settings › Video › Look's Sharp (2026-11-14): VI
@@ -891,6 +903,10 @@ bool environment(unsigned cmd, void* data) {
         return true;
     case RETRO_ENVIRONMENT_GET_VARIABLE: {
         auto* v = static_cast<retro_variable*>(data);
+        if (v->key && !strcmp(v->key, kUpscaleKey)) {
+            rg353pRead = true;
+            if (!rg353pExact()) rg353pInvalid = true;
+        }
         // Netplay rooms run at 1x on both renderers (2026-11-10, like run-ahead): in lockstep one device that
         // can't hold 60 fps at its upscale slows every player, and the room would read it as late inputs.
         if (g_netplay && v->key && (!strcmp(v->key, kUpscaleKey) || !strcmp(v->key, "mupen64plus-EnableNativeResFactor"))) {
@@ -3292,6 +3308,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     core.load_game_special = reinterpret_cast<decltype(core.load_game_special)>(dlsym(core.handle, "retro_load_game_special"));
     g_rdpWaits = reinterpret_cast<unsigned (*)()>(dlsym(core.handle, "joey64_rdp_waits"));
     g_rdpWaitNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_wait_ns"));
+    rg353pLaunch = reinterpret_cast<void (*)(unsigned)>(dlsym(core.handle, "joey64_rg353p_launch"));
     g_rdpGpuNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_gpu_ns"));
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
@@ -3646,7 +3663,9 @@ JNIEXPORT void JNICALL JNI(setTransferPak)(JNIEnv* env, jobject, jobjectArray ro
     }
 }
 
-JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstring saveName) {
+JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstring saveName, jboolean rg353p) {
+    rg353pPending = false;
+    rg353pRead = rg353pInvalid = false;
     resetSessionStats();
     g_loadStart = std::chrono::steady_clock::now();
     vruGameLoading();   // Hey You, Pikachu!'s speech model, off this thread
@@ -3904,6 +3923,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
 
     if (!g_vulkan) // release for run thread
         eglMakeCurrent(eglGetCurrentDisplay(), EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    rg353pPending = rg353p && rg353pRead && !rg353pInvalid && rg353pExact();
     return JNI_TRUE;
 }
 
@@ -4007,6 +4027,7 @@ JNIEXPORT void JNICALL JNI(pause)(JNIEnv*, jobject, jboolean p) {
 }
 
 JNIEXPORT void JNICALL JNI(setOption)(JNIEnv* env, jobject, jstring key, jstring value) {
+    rg353pPending = false;
     const char* k = env->GetStringUTFChars(key, nullptr);
     const char* v = env->GetStringUTFChars(value, nullptr);
     g_optionOverrides[k] = v;
@@ -4042,6 +4063,7 @@ JNIEXPORT void JNICALL JNI(setHardcoreCodes)(JNIEnv* env, jobject, jobjectArray 
 
 // Core options for a running game (keys[i] = values[i]): taken between frames, a paused game's on resume.
 JNIEXPORT void JNICALL JNI(setOptionsLive)(JNIEnv* env, jobject, jobjectArray keys, jobjectArray values) {
+    rg353pPending = false;
     std::vector<std::pair<std::string, std::string>> next;
     jsize n = std::min(env->GetArrayLength(keys), env->GetArrayLength(values));
     for (jsize i = 0; i < n; ++i) {

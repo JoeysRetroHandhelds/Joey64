@@ -25,7 +25,7 @@ object NativeBridge {
      * Load a ROM. Must be called after setSurface so the HW context exists. saveName: the ROM's file
      * name without extension, as RetroArch names saves; empty = name the save by the ROM's hash.
      */
-    external fun loadGame(romPath: String, saveName: String): Boolean
+    external fun loadGame(romPath: String, saveName: String, rg353p: Boolean): Boolean
 
     /**
      * Before loadGame: the cartridge to start with a 64DD disk (a romPath ending .ndd/.d64), "" for the disk alone.
