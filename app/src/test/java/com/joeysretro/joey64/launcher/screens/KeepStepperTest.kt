@@ -17,4 +17,21 @@ class KeepStepperTest {
         }
         assertFalse(popupConsumesPad(KeyEvent.KEYCODE_DPAD_LEFT, false, true))
     }
+
+    @Test fun ordinaryDialogKeepsLabel() {
+        assertFalse(centerKeepStepper(450f, 1f))
+        assertFalse(centerKeepStepper(320f, 1f))
+    }
+
+    @Test fun narrowDialogReservesRoomForArrows() {
+        assertTrue(centerKeepStepper(268f, 1f))
+        assertTrue(centerKeepStepper(308f, 1f))
+        assertTrue(centerKeepStepper(320f, 1.1f))
+    }
+
+    @Test fun enlargedGlyphsNeedFixedChipsEvenOnWideScreens() {
+        for (width in listOf(268f, 308f, 348f, 450f))
+            for (scale in listOf(1.3f, 1.5f, 2f))
+                assertTrue(centerKeepStepper(width, scale))
+    }
 }

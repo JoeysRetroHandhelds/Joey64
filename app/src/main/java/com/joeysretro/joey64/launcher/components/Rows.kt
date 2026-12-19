@@ -92,6 +92,8 @@ fun JoeyRow(
     labelMatch: IntRange? = null,
     detailMatch: IntRange? = null,
     detailMaxLines: Int = 2,
+    /** The popup already shows this label as its title. Reserve both chips before measuring the value. */
+    centeredStepper: Boolean = false,
     onClick: () -> Unit = {},
 ) {
     val c = JoeyTheme.colors
@@ -153,7 +155,14 @@ fun JoeyRow(
             if (at != null && at.first >= 0 && at.last < text.length)
                 addStyle(androidx.compose.ui.text.SpanStyle(color = lit, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), at.first, at.last + 1)
         }
-        if (!lock && !dot && !experimental && detail == null && detailLead == null) Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, modifier = Modifier.weight(1f),
+        val centered = if (centeredStepper && enabled && value != null) SteppedValue.parse(value) else null
+        if (centered != null) {
+            StepButton(-1, focused, self, fixedGlyph = true)
+            Text(centered, style = JoeyTheme.type.rowValue, color = lit,
+                modifier = Modifier.weight(1f).semantics { contentDescription = label; stateDescription = centered },
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            StepButton(1, focused, self, fixedGlyph = true)
+        } else if (!lock && !dot && !experimental && detail == null && detailLead == null) Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, modifier = Modifier.weight(1f),
             maxLines = 2, overflow = TextOverflow.Ellipsis)
         else androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             // The label, then its marks: padlock, Experimental, the yellow dot.
@@ -179,7 +188,7 @@ fun JoeyRow(
                 color = if (!enabled) rowTextColor(c, focused, c.textDim) else if (detailWarn) rowValueColor(c, focused) else rowTextColor(c, focused, c.textDim),
                 maxLines = detailMaxLines, overflow = TextOverflow.Ellipsis)
         }
-        if (value != null) {
+        if (centered == null && value != null) {
             val valueColor = if (!enabled) rowTextColor(c, focused, c.textDim) else rowValueColor(c, focused)
             val stepped = SteppedValue.parse(value)
             if (stepped == null) Text(value, style = JoeyTheme.type.rowValue, color = valueColor,
@@ -214,7 +223,7 @@ internal object SteppedValue {
  * the key, so every row keeps its one Left / Right handler. Touch only: the D-pad changes the value as before.
  */
 @Composable
-private fun StepButton(step: Int, rowFocused: Boolean, row: FocusRequester) {
+private fun StepButton(step: Int, rowFocused: Boolean, row: FocusRequester, fixedGlyph: Boolean = false) {
     val c = JoeyTheme.colors
     val view = androidx.compose.ui.platform.LocalView.current
     val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
@@ -267,7 +276,20 @@ private fun StepButton(step: Int, rowFocused: Boolean, row: FocusRequester) {
                 RoundedCornerShape(5.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(glyph, style = JoeyTheme.type.small, color = rowValueColor(c, rowFocused), maxLines = 1)
+        val tint = rowValueColor(c, rowFocused)
+        if (fixedGlyph) {
+            // The chip is fixed in dp. Draw the direction as an icon so enlarged text cannot crop it.
+            androidx.compose.foundation.Canvas(Modifier.size(10.dp)) {
+                val tip = if (step < 0) 0f else size.width
+                val base = size.width - tip
+                drawPath(androidx.compose.ui.graphics.Path().apply {
+                    moveTo(tip, size.height / 2)
+                    lineTo(base, 0f)
+                    lineTo(base, size.height)
+                    close()
+                }, tint)
+            }
+        } else Text(glyph, style = JoeyTheme.type.small, color = tint, maxLines = 1)
     }
 }
 

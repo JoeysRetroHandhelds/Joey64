@@ -382,20 +382,29 @@ private fun IncrementKeepPopup(start: Int, onDone: () -> Unit, onSet: (Int) -> U
         Hint("A", stringResource(R.string.hint_done)), Hint("B", stringResource(R.string.hint_back))), width = 470.dp, rowHandlesShoulders = true) {
         Column {
             PopupTitle(stringResource(R.string.saves_row_increment_keep), stringResource(R.string.saves_increment_keep_sub))
-            JoeyRow(stringResource(R.string.saves_row_increment_keep), Modifier.initialFocus().onPreviewKeyEvent { e ->
-                val k = e.nativeKeyEvent
-                val by = when (k.keyCode) {
-                    android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1; android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
-                    android.view.KeyEvent.KEYCODE_BUTTON_L1 -> -10; android.view.KeyEvent.KEYCODE_BUTTON_R1 -> 10
-                    else -> 0
-                }
-                if (by == 0) return@onPreviewKeyEvent false
-                if (k.action == android.view.KeyEvent.ACTION_DOWN) step(by)
-                true
-            }, value = "◀ " + incKeepLabel(words, n) + " ▶", sideways = true) { onDone() }
+            androidx.compose.foundation.layout.BoxWithConstraints {
+                val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                JoeyRow(stringResource(R.string.saves_row_increment_keep), Modifier.initialFocus().onPreviewKeyEvent { e ->
+                    val k = e.nativeKeyEvent
+                    val by = when (k.keyCode) {
+                        android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1; android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+                        android.view.KeyEvent.KEYCODE_BUTTON_L1 -> -10; android.view.KeyEvent.KEYCODE_BUTTON_R1 -> 10
+                        else -> 0
+                    }
+                    if (by == 0) return@onPreviewKeyEvent false
+                    if (k.action == android.view.KeyEvent.ACTION_DOWN) step(by)
+                    true
+                }, value = "◀ " + incKeepLabel(words, n) + " ▶", sideways = true,
+                    centeredStepper = centerKeepStepper(maxWidth.value, scale)) { onDone() }
+            }
             androidx.compose.material3.Text(if (n == 0) words.get(R.string.saves_increment_keep_note_all) else words.get(R.string.saves_increment_keep_note_n, n),
                 Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
                 style = com.joeysretro.joey64.launcher.theme.JoeyTheme.type.label, color = com.joeysretro.joey64.launcher.theme.JoeyTheme.colors.textDim)
         }
     }
 }
+
+// Use the widest choice for every step, so moving off zero never shifts the arrows or the focus target.
+// At 1x allow 32dp for row padding and gap, 64 for chips and gaps, 80 for unlimited and 144 for the label.
+internal fun centerKeepStepper(rowWidthDp: Float, fontScale: Float): Boolean =
+    fontScale > 1.1f || rowWidthDp < 96f + 224f * fontScale
