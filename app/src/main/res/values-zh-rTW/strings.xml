@@ -3633,4 +3633,9 @@
     <string name="map_right_trigger">右扳機</string>
     <string name="map_left_click">按下左搖桿</string>
     <string name="map_right_click">按下右搖桿</string>
+    <string name="ra_ready_count">%1$d / %2$d · 可離線使用 ›</string>
+    <string name="ra_ready_chip">可離線使用</string>
+    <string name="ra_ready_help">休閒模式下可離線獲得成就，連線後會自動提交。</string>
+    <string name="ra_ready_one">1 個成就待提交 · 連線後自動提交</string>
+    <string name="ra_ready_waiting">%1$d 個成就待提交 · 連線後自動提交</string>
 </resources>

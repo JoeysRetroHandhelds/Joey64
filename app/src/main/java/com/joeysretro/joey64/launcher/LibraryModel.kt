@@ -393,10 +393,10 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
      * Signed in: every library game's achievements before it's played (approved D3 2026-11-11), after the set list
      * and after each scan, with the box art. The Achievements pages read them from the progress cache.
      */
-    fun fetchAchievements() {
+    fun fetchAchievements(afterScan: Boolean = false) {
         if (com.joeysretro.joey64.achievements.RaBridge.account.value == null) return
         viewModelScope.launch(Dispatchers.IO) {
-            com.joeysretro.joey64.achievements.RaLibraryFetch.fetchMissing(getApplication(), com.joeysretro.joey64.achievements.RaBridge.agent)
+            com.joeysretro.joey64.achievements.RaLibraryFetch.fetchMissing(getApplication(), com.joeysretro.joey64.achievements.RaBridge.agent, afterScan)
         }
     }
 
@@ -1120,7 +1120,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             }
             fetchArt(newGames, automatic)
             fetchCheats()
-            fetchAchievements()
+            fetchAchievements(afterScan = true)
         }
         return true
     }

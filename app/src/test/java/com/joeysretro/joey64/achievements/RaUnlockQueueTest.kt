@@ -74,6 +74,45 @@ class RaUnlockQueueTest {
         assertFalse(q.all().first { it.id == 6 }.hardcore)
     }
 
+    @Test fun staleReplyMustLeaveAReplacementOrModeUpgradeOnDisk() {
+        for (upgrade in listOf(false, true)) {
+            val path = File(Files.createTempDirectory("late-ack").toFile(), "unsent.json")
+            fun open() = RaUnlockQueue(path) {}
+            val original = RaUnlockQueue.Award("Fixture", 42, "first", 0)
+            assertTrue(open().add(original, 100_000))
+            val request = requireNotNull(open().pendingFor(original))
+            if (upgrade) {
+                assertTrue(open().add(original.copy(hardcore = true), 120_000))
+            } else {
+                open().remove("Fixture", 42)
+                assertTrue(open().add(original.copy(hash = "replacement"), 120_000))
+            }
+            val replacement = open().all().single()
+            assertFalse(open().acknowledge(request))
+            assertEquals(listOf(replacement), open().all())
+            assertNull(open().pendingFor(original))
+            if (upgrade) assertFalse(open().acknowledgeCasual(replacement))
+            assertTrue(open().acknowledge(replacement))
+            assertTrue(open().all().isEmpty())
+        }
+    }
+
+    @Test fun sameAwardRequeuedAtAnotherTimeRejectsEarlierResponse() {
+        val q = queue()
+        val a = RaUnlockQueue.Award("Fixture", 42, "abc", 0)
+        assertNull(q.pendingFor(a))
+        assertTrue(q.add(a, 100_000))
+        val first = requireNotNull(q.pendingFor(a.copy(user = "fixture", hash = "ABC", secondsAgo = 90)))
+        assertNull(q.pendingFor(a.copy(user = "Other")))
+        assertNull(q.pendingFor(a.copy(hardcore = true)))
+        assertNull(q.pendingFor(a.copy(id = 43)))
+        assertNull(q.pendingFor(a.copy(hash = "def")))
+        assertTrue(q.acknowledge(first))
+        assertTrue(q.add(a, 200_000))
+        assertFalse(q.acknowledge(first))
+        assertEquals(200_000L, q.all().single().atMs)
+    }
+
     @Test fun userAgentNamesAppOsAndCore() {
         assertEquals("Joey64/0.2.2 (Android 14) mupen64plus_next_libretro/5418b28 rcheevos/12.1.0",
             agentFor("0.2.2", "14", "5418b28", "rcheevos/12.1.0"))

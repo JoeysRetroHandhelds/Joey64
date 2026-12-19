@@ -382,6 +382,17 @@ class LibraryDb private constructor(context: Context) :
     }
 
     /** The library's game id for ROM MD5 [md5] (.z64 order), or null when it isn't a library game. */
+    /** Stable per-copy identity for local Casual starts. Accept exactly one lookup key. */
+    fun offlineIdentity(libraryId: Long?, md5: String?): Triple<Long,String,Int>? {
+        if ((libraryId == null) == (md5 == null)) return null
+        val match = if (libraryId != null) "g.id = ?" else "g.md5 = ?"
+        return readableDatabase.rawQuery(
+            "SELECT g.id,g.md5,s.ra_game_id FROM games g JOIN ra_sets s ON g.id=s.game_id WHERE $match " +
+                "AND s.ra_game_id > 0 AND EXISTS (SELECT 1 FROM files f WHERE f.game_id=g.id)",
+            arrayOf(libraryId?.toString() ?: md5!!.lowercase()),
+        ).use { c -> if (c.moveToFirst()) Triple(c.getLong(0),c.getString(1),c.getInt(2)) else null }
+    }
+
     fun gameIdByMd5(md5: String): Long? =
         readableDatabase.rawQuery("SELECT id FROM games WHERE md5 = ?", arrayOf(md5.lowercase())).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
 
@@ -966,6 +977,13 @@ class LibraryDb private constructor(context: Context) :
                 " AND s.game_json LIKE '%\"fetchedV\":${com.joeysretro.joey64.achievements.RaLibraryFetch.FETCH_VERSION}%')))",
             arrayOf("$olderThan"),
         ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0).lowercase()) } }
+
+    /** Includes played games. Refreshing definitions must not replace a player's saved progress. */
+    fun librarySetGames(): Map<String, Int> =
+        readableDatabase.rawQuery(
+            "SELECT g.md5, COALESCE(s.ra_game_id, 0) FROM games g LEFT JOIN ra_sets s ON s.game_id=g.id WHERE g.md5 IS NOT NULL AND EXISTS (SELECT 1 FROM files f WHERE f.game_id = g.id)",
+            null,
+        ).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0).lowercase(), c.getInt(1)) } }
 
     /** A look-up's sets, unless a play kept rc_client's own in the meantime. */
     fun saveFetchedAchievements(md5: String, game: org.json.JSONObject, list: String): Boolean {

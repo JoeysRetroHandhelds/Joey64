@@ -4549,4 +4549,9 @@
     <string name="map_right_trigger">Right trigger</string>
     <string name="map_left_click">Left stick click</string>
     <string name="map_right_click">Right stick click</string>
+    <string name="ra_ready_count">%1$d of %2$d · offline ready ›</string>
+    <string name="ra_ready_chip">Offline ready</string>
+    <string name="ra_ready_help">Casual achievements work offline. Unlocks will be sent when you are back online.</string>
+    <string name="ra_ready_one">1 unlock waiting · sends when online</string>
+    <string name="ra_ready_waiting">%1$d unlocks waiting · send when online</string>
 </resources>

@@ -167,6 +167,15 @@ object RaBridge {
     fun signOut() {
         RaComments.clear()
         val user = _account.value?.user
+        val isolated=localBinding.source
+        if (isolated!=null) {
+            // Synthetic transport has no destructive confirmation route. Preserve unsent work.
+            if (user!=null && !isolated.canSignOut(user)) return
+            localBinding.signedOut()
+            _account.value=null
+            _expired.value=false
+            return
+        }
         logout()
         _account.value = null
         _expired.value = false
@@ -185,6 +194,7 @@ object RaBridge {
         richPresence = o.richPresence
         val was = opts
         opts = o
+        if (was != null && !OfflineGame.sameEvaluation(was, o)) localBinding.optionsChanged()
         if (!ready) return
         if (!gameLoaded()) applyRoute(o)
         setOptions(o.achievements && !route.blocked, o.encore, o.spectator, o.unofficial)
@@ -224,9 +234,89 @@ object RaBridge {
         }
     }
 
-    /** MainActivity, just before the game loads: the route for this game, and whether it has achievements. */
+    @JvmStatic fun localEarned(generation: Int, id: Int) {
+        OfflineGame.earned(generation,id,account.value?.user)
+    }
+
+    @JvmStatic private external fun stageCasual(hash: String?, bytes: ByteArray?, ids: IntArray?, generation: Int): Boolean
+    private val localBinding = OfflineBinding<OfflineGame.Catalog> {
+        OfflineGame.clear()
+        if (localNativeReady) cancelLocalPlay()
+    }
+    @Volatile private var localNativeReady = false
+    @JvmStatic private external fun cancelLocalPlay()
+    @JvmStatic private external fun localStartOnly(on: Boolean)
+
+    /** The isolated host supplies the disconnected library. Keep the normal service unbound here. */
+    internal fun useOfflineLibrary(source: OfflineGame.Catalog?, disconnected:Boolean=true) {
+        localBinding.bind(source,account.value?.user,disconnected)
+    }
+
+    /** Synthetic transport signals the current route, including a profile switch. No service calls. */
+    internal fun localConnectionChanged(disconnected:Boolean) {
+        localBinding.transition(account.value?.user,disconnected)
+    }
+
+    internal val localRevision get() = localBinding.revision
+
+    private fun localOptions(): RaOptions? {
+        val saved = opts ?: return null
+        val available = if (saved.hardcore) appContext?.let { RaHardcore.available(it) } else null
+        return OfflineGame.localOptions(saved, available, RaHardcore.on())
+    }
+
+    /** Refresh open screens on source changes. Connected checks publish counts only. */
+    internal fun refreshReadiness(id: Long): Boolean {
+        val user=account.value?.user ?: return false
+        val lease=localBinding.connected(user) ?: return localLookup(id,null)
+        val o=localOptions() ?: return false
+        return try {
+            lease.source.preview(user,o,id) {
+                localBinding.connected(account.value?.user) === lease && OfflineGame.sameEvaluation(o, localOptions())
+            }
+        } catch (_: Exception) { false }
+    }
+
+    internal fun localLookup(id: Long?, hash: String?): Boolean {
+        val user=account.value?.user ?: return false
+        val lease=localBinding.acquire(user) ?: return false
+        val o=localOptions() ?: return false
+        if (!o.achievements || o.offlineBy!=OfflineBy.Joey64 || o.spectator || o.encore) return false
+        return try {
+            lease.source.select(user,o,id,hash) {
+                localBinding.current(lease,account.value?.user) && OfflineGame.sameEvaluation(o, localOptions())
+            }
+        } catch (_: Exception) { false }
+    }
+
+    /** Called once at native game load, after the actual cartridge hash and memory are known. */
+    @JvmStatic fun prepareLocalGame(hash: String): Boolean {
+        if (!localLookup(null,hash)) return false
+        val play=OfflineGame.forLaunch(account.value?.user,localOptions(),RaHardcore.on()) ?: return false
+        if (play.badge.hash!=hash) return false
+        if (!stageCasual(hash,play.session.definitions,play.session.remaining().toIntArray(),play.generation)) return false
+        if (!OfflineGame.activated(play)) {
+            cancelLocalPlay()
+            return false
+        }
+        return true
+    }
+
+    /** MainActivity, just before the game loads. */
     fun gameStarting() {
         val o = opts ?: return
+        if (localBinding.source != null) {
+            // A failed or unsupported launch must never inherit the previous pause panel.
+            OfflineGame.clear()
+            NativeBridge
+            nativeInit()
+            setOptions(o.achievements,false,false,false)
+            localNativeReady=true
+            localStartOnly(true)
+            offThisGame=false
+            return
+        }
+        if (ready) localStartOnly(false)
         if (!ready) return
         // The proxy's own answer, now: a proxy killed since the last look sent nothing. Asked on the io threads and
         // waited for at most PROXY_START_WAIT_MS (this runs on the main thread, and the query can cold-start the proxy's
@@ -441,6 +531,8 @@ object RaBridge {
             var status = -2 // RC_API_SERVER_RESPONSE_RETRYABLE_CLIENT_ERROR: rc_client retries (offline queue)
             var body: ByteArray? = null
             try {
+                val requestAward = RaUnlockQueue.parseAward(post)
+                val pending = requestAward?.let { queue?.pendingFor(it) }
                 val refused = try { refuse(url, post) } catch (e: Throwable) { "RAOfflineProxy's status not read" }
                 if (refused != null) JLog.w(TAG, "server call not sent ($refused): ${endpoint(url, post)}")
                 else try {
@@ -469,13 +561,14 @@ object RaBridge {
                     JLog.w(TAG, "server call failed (${e.javaClass.simpleName}): ${endpoint(url, post)}")
                     status = -2; body = null
                 }
-                RaUnlockQueue.parseAward(post)?.let { award ->
+                requestAward?.let { award ->
                     val q = queue ?: return@let
                     // With RAOfflineProxy picked, it keeps them: Joey64's queue only takes its own (Offline unlocks). One the
                     // proxy never answered is kept here too (code audit 3, M9: Android closed the proxy mid-game, and every
                     // unlock after that was lost); it goes once the proxy, or RetroAchievements itself, answers.
-                    if (RaUnlockQueue.settled(status, body)) q.remove(award.user, award.id)
-                    else if (RaUnlockQueue.authRefused(status, body)) {
+                    if (RaUnlockQueue.settled(status, body)) {
+                        if (pending != null && !q.acknowledge(pending)) sendLater()
+                    } else if (RaUnlockQueue.authRefused(status, body)) {
                         // rc_client gives up on it: kept for the next sign-in, which sends the queue (loginDone).
                         JLog.w(TAG, "unlock ${award.id}: sign-in key refused, kept until you sign in again")
                         q.add(award, System.currentTimeMillis())
@@ -500,7 +593,7 @@ object RaBridge {
     /** The signed-in account's unlocks still waiting to reach RetroAchievements (Sign out asks first while there are any). */
     fun unsentCount(): Int {
         val user = _account.value?.user ?: return 0
-        return queue?.count(user) ?: 0
+        return localBinding.source?.count(user) ?: queue?.count(user) ?: 0
     }
 
     /** Tries the waiting unlocks in a minute (and again each minute while some wait and no answer comes). */
@@ -547,7 +640,7 @@ object RaBridge {
             if (RaUnlockQueue.settled(status, body)) {
                 val answer = try { JSONObject(String(body!!)) } catch (e: Exception) { JSONObject() }
                 if (!answer.optBoolean("Success", false)) JLog.e(TAG, "waiting unlock ${u.id} refused: ${answer.optString("Error")}")
-                q.remove(u.user, u.id)
+                if (!q.acknowledge(u)) left++
             } else left++
         }
         if (left > 0) sendLater() else JLog.i(TAG, "offline queue: all sent")
@@ -605,6 +698,7 @@ object RaBridge {
         Regex("^\\{\"event\":\"([A-Za-z]{1,32})\"").find(json)?.groupValues?.get(1) ?: "unknown"
 
     // --- native ----------------------------------------------------------------------------------
+    @JvmStatic external fun validOfflineSet(body: ByteArray, gameId: Int): Boolean
     @JvmStatic private external fun nativeInit()
     @JvmStatic private external fun userAgentClause(): String
     @JvmStatic private external fun serverResponse(handle: Long, status: Int, body: ByteArray?)

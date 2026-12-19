@@ -6097,7 +6097,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // 2026-11-15 night, Odin 2 Portal, a start ended 1 s in (frames drawn, not yet lit) moved ARMSX2 to Gen8.
         if (isFinishing && gameLoaded && trial != null) cancelTrial()
         val stopped = if (owner === this) NativeBridge.stop().also { owner = null } else if (owner == null && !switching) NativeBridge.stop() else true
-        if (owner == null && !switching) com.joeysretro.joey64.achievements.RaHardcore.gameEnded()
+        if (owner == null && !switching) {
+            com.joeysretro.joey64.achievements.RaHardcore.gameEnded()
+            if (stopped) com.joeysretro.joey64.achievements.OfflineGame.gameEnded()
+        }
         if (!stopped) endStuckProcess()
         // The save RAM and a 64DD disk save written as the core stopped, into a picked data folder: on [gameIo], after
         // any start still copying and before the next one (a disk save is 64.9 MB; code audit 2, finding 1).

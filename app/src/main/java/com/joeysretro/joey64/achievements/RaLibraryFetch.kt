@@ -4,6 +4,7 @@ import android.content.Context
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.data.LibraryDb
 import com.joeysretro.joey64.launcher.settings.SignInStore
+import kotlinx.coroutines.isActive
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -32,46 +33,147 @@ object RaLibraryFetch {
     private const val CORE = 3
     private const val UNOFFICIAL = 5
 
-    @Volatile private var running = false
+    private val running = kotlinx.coroutines.sync.Mutex()
 
     /** Blocking (call off the main thread). The number of games whose sets were kept. */
-    suspend fun fetchMissing(context: Context, userAgent: String): Int {
-        if (running) return 0
-        running = true
+    suspend fun fetchMissing(context: Context, userAgent: String, afterScan: Boolean = false): Int {
+        // A scan finishing during a regular lookup still needs its profile backfill.
+        if (afterScan) running.lock() else if (!running.tryLock()) return 0
         try {
             val app = context.applicationContext
             val sets = RaGameList.hashes(app) ?: return 0
             val kept = try { SignInStore(app).load() } catch (e: Exception) { null } ?: return 0
-            if (RaBridge.account.value == null) return 0
+            val contextJob = kotlinx.coroutines.currentCoroutineContext()
+            fun active() = contextJob.isActive && RaBridge.account.value?.user.equals(kept.user, true)
+            if (!active()) return 0
             val db = LibraryDb.get(app)
-            val todo = db.md5sNeedingSets(System.currentTimeMillis() - AGAIN_MS).filter { it in sets }
-            if (todo.isEmpty()) return 0
+            val cutoff = System.currentTimeMillis() - AGAIN_MS
+            val todo = db.md5sNeedingSets(cutoff).filter { it in sets }
+            if (todo.isEmpty() && !afterScan) return 0
             JLog.i(TAG, "library achievements: looking up ${todo.size} games")
+            val offline = OfflineSets(java.io.File(app.noBackupFilesDir, "ra/sets"), RaBridge::validOfflineSet)
+            val history = OfflineProgressStore(java.io.File(app.noBackupFilesDir, "ra/progress"))
             var done = 0
             for (md5 in todo) {
-                if (RaBridge.account.value == null) break
-                fetchOne(md5, kept.user, kept.token, userAgent)?.let { (game, list) ->
+                if (!active()) return done
+                fetchOne(md5, kept.user, kept.token, userAgent, offline, history, ::active)?.let { (game, list) ->
                     if (db.saveFetchedAchievements(md5, game, list)) done++
                 }
                 kotlinx.coroutines.delay(200)
             }
+            // Backfill only at scan completion, never just for opening the launcher.
+            // Played games have a richer display record. Keep it intact and seed only private progress.
+            if (afterScan) {
+                val games = db.librarySetGames()
+                val base = "u=" + enc(kept.user) + "&t=" + enc(kept.token)
+                backfill(games, sets, todo.toSet(), cutoff, kept.user, offline, history, ::active,
+                    { hash -> post("r=achievementsets&$base&m=$hash", userAgent) },
+                    { game, mode -> post("r=unlocks&$base&g=$game&h=$mode", userAgent) },
+                    { kotlinx.coroutines.delay(200) })
+            }
             JLog.i(TAG, "library achievements: $done of ${todo.size} kept")
             return done
         } finally {
-            running = false
+            running.unlock()
         }
     }
 
-    private fun fetchOne(md5: String, user: String, token: String, agent: String): Pair<JSONObject, String>? {
-        val base = "u=" + enc(user) + "&t=" + enc(token)
-        val sets = post("r=achievementsets&$base&m=$md5", agent) ?: return null
-        if (!sets.optBoolean("Success", false)) return null
-        val gameId = sets.optInt("GameId")
-        if (gameId <= 0) return null
-        return fetched(md5, sets) { h -> post("r=unlocks&$base&g=$gameId&h=$h", agent) }
+    /** No shared display writes. Share progress by game, but validate definitions per hash.
+     * Cancellation cannot recall an in-flight request. Stop before using its result or starting another. */
+    internal suspend fun backfill(games: Map<String, Int>, supported: Set<String>, ordinary: Set<String>,
+                                  cutoff: Long, user: String, offline: OfflineSets, history: OfflineProgressStore,
+                                  active: () -> Boolean, definitions: (String) -> JSONObject?,
+                                  unlocks: (Int, Int) -> JSONObject?, pace: suspend () -> Unit) {
+        val job = kotlinx.coroutines.currentCoroutineContext()
+        fun current() = job.isActive && active()
+        if (!current() || user.isBlank()) return
+        val saved = history.savedGames(user, cutoff).toMutableSet()
+        val due = offline.due(games.keys, supported, ordinary, cutoff) { hash ->
+            val id = games.getValue(hash)
+            id > 0 && id !in saved
+        }
+        for (hash in due) {
+            if (!current()) break
+            val known = games.getValue(hash)
+            val stale = offline.stale(hash, cutoff)
+            if (!stale && known in saved) continue
+            val cached = if (stale) null else offline.read(hash, known)
+            if (!current()) break
+            val sets = if (cached == null) definitions(hash) ?: break else JSONObject(String(cached, Charsets.UTF_8))
+            val id = sets.optInt("GameId")
+            if (!current() || id <= 0 || !sets.optBoolean("Success")) break
+            // Backfill leaves the played library row untouched. A different game ID
+            // would make its last good definitions unreadable at the next cold start.
+            // Let an ordinary library update reconcile the mapping first.
+            if (known > 0 && known != id) {
+                pace()
+                continue
+            }
+            val publish = if (cached != null) null else try {
+                offline.prepare(hash, id, sets)
+            } catch (_: UnsatisfiedLinkError) {
+                break // The native parser is unavailable for every game.
+            }
+            if (!current()) break
+            if (cached == null && publish == null) {
+                pace()
+                continue
+            }
+            if (id !in saved) {
+                var earned = emptySet<Int>()
+                var hard = emptySet<Int>()
+                fetched(hash, sets, { ids, modes -> earned = ids; hard = modes }) { mode ->
+                    if (current()) unlocks(id, mode) else null
+                } ?: break
+                if (!current()) break
+                if (publish != null && !publish()) break
+                if (!current() || !history.merge(user, id, earned, refreshed = true, hardcore = hard)) break
+                saved.add(id)
+            } else if (publish != null && !publish()) break
+            pace()
+        }
     }
 
-    internal fun fetched(md5: String, sets: JSONObject, request: (Int) -> JSONObject?): Pair<JSONObject, String>? {
+    private fun fetchOne(md5: String, user: String, token: String, agent: String, offline: OfflineSets,
+                         history: OfflineProgressStore, active: () -> Boolean): Pair<JSONObject, String>? {
+        val base = "u=" + enc(user) + "&t=" + enc(token)
+        val sets = post("r=achievementsets&$base&m=$md5", agent) ?: return null
+        return forProfile(md5, user, sets, offline, history, { user.takeIf { active() } }) { h ->
+            post("r=unlocks&$base&g=${sets.optInt("GameId")}&h=$h", agent)
+        }
+    }
+
+    /** Only a full authenticated lookup establishes progress. A definitions-only scan
+     * must never be interpreted as evidence that the player has earned nothing. */
+    internal fun forProfile(md5: String, user: String, sets: JSONObject, offline: OfflineSets,
+                            history: OfflineProgressStore, activeUser: () -> String?,
+                            request: (Int) -> JSONObject?): Pair<JSONObject, String>? {
+        val gameId = sets.optInt("GameId")
+        fun current() = user.isNotBlank() && user.equals(activeUser(), ignoreCase = true)
+        if (gameId <= 0 || !sets.optBoolean("Success", false) || !current()) return null
+        var earned = emptySet<Int>()
+        var hard = emptySet<Int>()
+        val display = fetched(md5, sets, { ids, modes -> earned = ids; hard = modes }) { mode ->
+            if (current()) request(mode) else null
+        } ?: return null
+        if (!current()) return null
+        if (keepDefinitions(offline, md5, sets) && current()) history.merge(user, gameId, earned, refreshed = true, hardcore = hard)
+        return display.takeIf { current() }
+    }
+
+    private fun keepDefinitions(offline: OfflineSets, md5: String, sets: JSONObject): Boolean {
+        val gameId = sets.optInt("GameId")
+        // Preserve the display path if native validation is unavailable.
+        return try {
+            offline.keep(md5, gameId, sets)
+        } catch (_: UnsatisfiedLinkError) {
+            JLog.w(TAG, "offline set parser unavailable")
+            false
+        }
+    }
+
+    internal fun fetched(md5: String, sets: JSONObject, onSuccess: (Set<Int>, Set<Int>) -> Unit = { _, _ -> },
+                         request: (Int) -> JSONObject?): Pair<JSONObject, String>? {
         fun ids(h: Int): Set<Int>? {
             val response = request(h)?.takeIf { it.optBoolean("Success", false) } ?: return null
             val rows = response.optJSONArray("UserUnlocks") ?: return null
@@ -87,7 +189,7 @@ object RaLibraryFetch {
         // A failed request does not establish that all unlocks are Casual.
         // Leave cached results intact and retry on the next scan.
         val hard = if (unlocks.isEmpty()) emptySet() else ids(1) ?: return null
-        return build(md5, sets, unlocks, hard)
+        return build(md5, sets, unlocks, hard)?.also { onSuccess(unlocks + hard, hard) }
     }
 
     /** `achievementsets` + the unlocked ids as rc_client's gameJson / achievementList would give them. Kept apart for tests. */

@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import com.joeysretro.joey64.achievements.OfflineGame
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -123,10 +124,20 @@ fun AchievementsScreen(onHints: (List<Hint>) -> Unit, onClose: () -> Unit) {
 @Composable
 fun GameAchievementsScreen(game: AchievementsGame, onHints: (List<Hint>) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
-    var data by remember { mutableStateOf<GameData?>(null) }
-    LaunchedEffect(game) {
+    val profile = RaBridge.account.collectAsState().value?.user
+    val localRevision = RaBridge.localRevision.collectAsState().value
+    LaunchedEffect(profile,game.gameId,localRevision) {
+        if (profile!=null) withContext(Dispatchers.IO) { RaBridge.refreshReadiness(game.gameId) }
+    }
+    val offline = com.joeysretro.joey64.achievements.OfflineGame.badge.collectAsState().value?.takeIf {
+        it.libraryId == game.gameId && it.user.equals(profile,true)
+    }
+    var data by remember(game,profile,offline,localRevision) { mutableStateOf<GameData?>(null) }
+    LaunchedEffect(game,profile,offline,localRevision) {
         data = withContext(Dispatchers.IO) {
-            val row = RaBridge.debugCache?.get(game.gameId)?.let { Triple(it.first, it.second, System.currentTimeMillis() - 3_600_000) }
+            val local = offline?.let { com.joeysretro.joey64.achievements.OfflineGame.display(it) }
+            val row = local?.let { Triple(it.first,it.second,System.currentTimeMillis()) }
+                ?: RaBridge.debugCache?.get(game.gameId)?.let { Triple(it.first, it.second, System.currentTimeMillis() - 3_600_000) }
                 ?: LibraryDb.get(context).achievementsOf(game.gameId)
             if (row == null) GameData(null, emptyList(), 0L)
             else GameData(RaGame.parse(game.gameId, JSONObject(row.first), 0L),
@@ -136,7 +147,13 @@ fun GameAchievementsScreen(game: AchievementsGame, onHints: (List<Hint>) -> Unit
     var showing by remember { mutableStateOf(false) }
     val tabs = remember { SetTabStep() }
     PageShell(onClose = { if (showing) showing = false else onClose() }, onTab = { tabs.step(it) }, onPage = { tabs.page(it) })
-    GameAchievementsContent(com.joeysretro.joey64.launcher.components.gameName(game.title), data, live = false, onHints = onHints, showing = showing, onShow = { showing = it }, tabs = tabs, tabHint = stringResource(R.string.hint_set))
+    GameAchievementsContent(com.joeysretro.joey64.launcher.components.gameName(game.title), data, live = false, offline = offline, onHints = onHints, showing = showing, onShow = { showing = it }, tabs = tabs, tabHint = stringResource(R.string.hint_set))
+}
+
+@Composable
+internal fun activeCasualGame(): OfflineGame.Active? {
+    val user = RaBridge.account.collectAsState().value?.user
+    return OfflineGame.active.collectAsState().value?.forProfile(user)
 }
 
 /** The pause menu's Achievements: the same page as a panel over the paused game, rc_client's live list. */
@@ -154,7 +171,21 @@ fun InGameAchievements(title: String, focusId: Int? = null, focusBoard: Int? = n
     // The panel's focus landing, armed as the list and Top scores swap, so focus lands on the new content (it was left
     // on nothing, and then L1/R1 went nowhere: Odin 2 Portal 2026-11-16).
     val landing = remember { arrayOfNulls<com.joeysretro.joey64.launcher.components.FocusLanding>(1) }
-    val data = remember {
+    val casual = activeCasualGame()
+    val data = if (casual != null) {
+        var local by remember(casual.play) { mutableStateOf<GameData?>(null) }
+        LaunchedEffect(casual) {
+            val loaded = withContext(Dispatchers.Default) {
+                val row = OfflineGame.pauseDisplay(casual, RaBridge.account.value?.user)
+                if (row == null) GameData(null, emptyList(), 0L)
+                else GameData(RaGame.parse(casual.badge.libraryId, JSONObject(row.first), 0L),
+                    RaAchievement.forSetting(RaAchievement.parseList(row.second), false), System.currentTimeMillis())
+            }
+            if (local == null) landing[0]?.arm()
+            local = loaded
+        }
+        local
+    } else remember {
         val info = RaBridge.gameInfo().takeIf { it != "null" }
         val fake = if (info == null) RaBridge.debugCache?.values?.firstOrNull() else null
         val g = (info ?: fake?.first)?.let { RaGame.parse(0, JSONObject(it), 0L) }
@@ -172,8 +203,9 @@ fun InGameAchievements(title: String, focusId: Int? = null, focusBoard: Int? = n
         Box(Modifier.heightIn(max = 520.dp)) {
             landing[0] = LocalFocusLanding.current
             val d = detail
-            if (d != null) LeaderboardDetail(d, data.game?.title?.ifEmpty { null } ?: title) { hints = it }
-            else GameAchievementsContent(title, data, live = true, onHints = { hints = it.map { h -> if (h.key == "B") Hint("B", back) else h } },
+            if (data == null) Empty(stringResource(R.string.pause_achievements), holdFocus = true)
+            else if (d != null) LeaderboardDetail(d, data.game?.title?.ifEmpty { null } ?: title) { hints = it }
+            else GameAchievementsContent(title, data, live = true, offline = casual?.badge, onHints = { hints = it.map { h -> if (h.key == "B") Hint("B", back) else h } },
                 showing = showing, onShow = { showing = it }, focusId = focusId, inPanel = true, tabs = tabs, tabHint = stringResource(R.string.hint_tab),
                 boards = boards, focusBoard = backTo) { b -> backTo = b.id; landing[0]?.arm(); detail = b }
         }
@@ -281,7 +313,7 @@ private fun GamesList(onHints: (List<Hint>) -> Unit, onClose: () -> Unit, focusG
 
 @Composable
 private fun GameAchievementsContent(
-    title: String, data: GameData?, live: Boolean, onHints: (List<Hint>) -> Unit,
+    title: String, data: GameData?, live: Boolean, offline: com.joeysretro.joey64.achievements.OfflineGame.Badge? = null, onHints: (List<Hint>) -> Unit,
     showing: Boolean, onShow: (Boolean) -> Unit, focusId: Int? = null, inPanel: Boolean = false,
     tabs: SetTabStep? = null, tabHint: String? = null,
     boards: List<com.joeysretro.joey64.achievements.RaBoard> = emptyList(), focusBoard: Int? = null,
@@ -357,7 +389,7 @@ private fun GameAchievementsContent(
     val setTab = remember { FocusRequester() }
     Column((if (inPanel) Modifier.fillMaxWidth() else Modifier.fillMaxSize().padding(horizontal = JoeyTheme.spacing.margin).padding(top = 14.dp, bottom = 6.dp))) {
         Header(
-            title = g?.title?.ifEmpty { null } ?: title,
+            title = g?.title?.ifEmpty { null } ?: title, ready = offline != null,
             line = if (onLb) lbSummary(words, boards) else g?.let { if (set != null) RaLists.setSummary(words, RaLists.setLabel(words, setIdx, set), set, filter, RaLists.counted(shown)) else RaLists.gameSummary(words, it, filter, RaLists.counted(shown)) } ?: "",
             picture = { Picture(g?.let { badgeFile(it.badge) }, 34.dp) },
             chip = stringResource(filter.label), chipOn = filter != AchFilter.All, onChip = { onShow(true) }, chipShown = g != null && !onLb, onChipFocused = { onChip = it },
@@ -365,6 +397,14 @@ private fun GameAchievementsContent(
             sortChip = stringResource(sort.label), onSort = { sorting = true }, onSortFocused = { onSortChip = it }, chipsEntry = chips,
         )
         if (g != null && !onLb) ThinBar(set?.fraction ?: g.fraction, Modifier.fillMaxWidth().padding(top = 10.dp))
+        if (offline != null) {
+            val help = when (offline.pending) {
+                0 -> stringResource(R.string.ra_ready_help)
+                1 -> stringResource(R.string.ra_ready_one)
+                else -> stringResource(R.string.ra_ready_waiting,offline.pending)
+            }
+            Text(help, Modifier.padding(vertical=6.dp),color=c.good,style=JoeyTheme.type.small)
+        }
         if (showTabs) SettingsTabs(
             (if (tabbed) sets.mapIndexed { i, s -> RaLists.setLabel(words, i, s) } else listOf(stringResource(R.string.ach_tab_achievements))) + (if (lbTab) listOf(stringResource(R.string.ach_tab_leaderboards)) else emptyList()),
             tabIdx, counts = (if (tabbed) sets.map { it.achievements } else listOf(g?.achievements)) + (if (lbTab) listOf(boards.size) else emptyList()),
@@ -437,7 +477,7 @@ private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier:
 
 /** The shared header (approved template): picture, the title in the page type, the line under it, the Show chip at the right. */
 @Composable
-private fun Header(title: String?, line: String, picture: @Composable () -> Unit, chip: String, chipOn: Boolean, onChip: () -> Unit, chipShown: Boolean = true,
+private fun Header(title: String?, ready: Boolean = false, line: String, picture: @Composable () -> Unit, chip: String, chipOn: Boolean, onChip: () -> Unit, chipShown: Boolean = true,
                    onChipFocused: (Boolean) -> Unit = {}, chipFirst: Boolean = false,
                    sortChip: String? = null, onSort: () -> Unit = {}, onSortFocused: (Boolean) -> Unit = {},
                    chipsEntry: FocusRequester? = null) {
@@ -462,7 +502,12 @@ private fun Header(title: String?, line: String, picture: @Composable () -> Unit
         if (title == null) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
         picture()
         Column(if (title == null) Modifier else Modifier.weight(1f), horizontalAlignment = if (title == null) Alignment.End else Alignment.Start) {
-            if (title != null) Text(title, style = JoeyTheme.type.pageTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (title != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title, Modifier.weight(1f, fill=false), style = JoeyTheme.type.pageTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (ready) Text(stringResource(R.string.ra_ready_chip),
+                    Modifier.background(c.good, RoundedCornerShape(5.dp)).padding(horizontal=7.dp,vertical=2.dp),
+                    color=c.page, style=JoeyTheme.type.small)
+            }
             if (line.isNotEmpty()) Text(line, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // [chipFirst]: the list is empty, so focus lands on the chip (else it falls to the rail).
