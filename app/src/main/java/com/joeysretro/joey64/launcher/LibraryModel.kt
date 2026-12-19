@@ -15,6 +15,7 @@ import androidx.lifecycle.viewModelScope
 import android.net.ConnectivityManager
 import android.net.Network
 import com.joeysretro.joey64.launcher.boxart.BoxArt
+import com.joeysretro.joey64.launcher.boxart.coverStartAllowed
 import com.joeysretro.joey64.states.GameStates
 import com.joeysretro.joey64.states.StateSlots
 import com.joeysretro.joey64.launcher.data.LibraryDb
@@ -500,13 +501,18 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     } catch (e: Exception) { true }
 
     /** Covers for games not looked up yet, when Download box art is on. [newGames]: this scan added games, so an offline popup is due. */
-    private suspend fun fetchArt(newGames: Boolean) {
+    private suspend fun fetchArt(newGames: Boolean, automatic: Boolean = true) {
         // A run lists its games when it starts: games a scan adds meanwhile wait for the next run, which could be a day off
         // (Look for new games: Once a day / Only when I ask). Players 2026-11-22: "added games while it was scraping and it
         // broke ... didn't rescrape new ones". So the run goes again for them when it ends.
-        if (art?.isActive == true) { if (newGames) artAgain = true; return }
-        artAgain = false
+        // Settings can suspend. A different scan or network callback can start a job meanwhile.
         val s = settings.settings.first()
+        val running = art?.isActive == true
+        if (!coverStartAllowed(automatic, android.os.SystemClock.elapsedRealtime(), artRetryAt, running)) {
+            if (newGames && running) artAgain = true
+            return
+        }
+        artAgain = false
         if (!s.downloadBoxArt) return
         // First run: not before the data folder is answered, so a reinstall onto a folder with covers, chosen pictures
         // and No box art takes them from there instead of looking every game up again (RG477M 2026-12-07: the run
@@ -585,7 +591,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun debugResetArt() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { db.debugForgetArt() }
-            fetchArt(newGames = false)
+            fetchArt(newGames = false, automatic = false)
         }
     }
 
@@ -953,7 +959,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 if (android.os.SystemClock.elapsedRealtime() >= artRetryAt) fetchArt(newGames = false)
                 return@launch
             }
-            if (refresh(folders) && s.lookFor == com.joeysretro.joey64.launcher.library.LookFor.Daily) settings.setLastLookDay(today)
+            if (refresh(folders, automatic = true) && s.lookFor == com.joeysretro.joey64.launcher.library.LookFor.Daily) settings.setLastLookDay(today)
         }
     }
 
@@ -985,7 +991,9 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /** Brings the library up to date with [folders]: quick when nothing changed (sizes and dates only). False: one is already under way. */
-    fun refresh(folders: List<Uri>): Boolean {
+    fun refresh(folders: List<Uri>): Boolean = refresh(folders, automatic = false)
+
+    private fun refresh(folders: List<Uri>, automatic: Boolean): Boolean {
         if (scan?.isActive == true || folders.isEmpty()) return false
         readFolders = folders.toSet()
         _looking.value = true
@@ -1014,7 +1022,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 _looking.value = false
                 _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
             }
-            fetchArt(newGames)
+            fetchArt(newGames, automatic)
             fetchCheats()
             fetchAchievements()
         }

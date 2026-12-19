@@ -156,16 +156,16 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         db.retryNone(listed, installed).takeIf { it > 0 }?.let { JLog.i(TAG, "box art: $it games without a cover are listed in fixes.tsv now, looking them up again") }
         val ours = joeyCovers(now, onCover)
         val todo = db.artToLookUp(now - RETRY_NONE_MS)
-        if (todo.isEmpty()) return Outcome.Done(ours, 0, 0)
+        val run = CoverRun(ours, todo.size)
+        if (todo.isEmpty()) return run.done()
         if (!ScreenScraper.usable) {
             JLog.w(TAG, "box art: this build has no ScreenScraper login (local.properties), ${todo.size} games not looked up")
-            return Outcome.Done(0, 0, 0)
+            return run.done()
         }
         File(dir, "listing.txt").delete() // libretro's cover listing, no longer used
         val table = BoxArtTable.get(context)
         val fixes = BoxArtFixes.get(context)
         dir.mkdirs()
-        var found = ours; var none = 0; var failed = 0; var busy = 0
         for ((i, g) in todo.withIndex()) {
             coroutineContext.ensureActive()
             onProgress(i, todo.size)
@@ -181,19 +181,33 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
             }
             if (r != Result.Offline) onNoAnswer(false)
             when (r) {
-                Result.Found -> { found++; onCover() }
-                Result.None -> none++
-                Result.Failed -> failed++
-                Result.Busy -> { busy = todo.size - found - none - failed; break }
+                Result.Found -> { run.downloaded++; onCover() }
+                Result.None -> run.none++
+                Result.Failed -> run.failed++
+                Result.Busy -> { run.busyAt(i); break }
                 Result.Offline -> {
-                    JLog.w(TAG, "box art: offline after $found covers")
-                    return if (found == 0) Outcome.Offline else Outcome.Done(found, none, failed)
+                    val done = run.done()
+                    JLog.w(TAG, "box art: offline after ${done.found} covers")
+                    return if (done.found == 0) Outcome.Offline else done
                 }
             }
         }
-        JLog.i(TAG, "box art: ${todo.size} to look up, ${found - ours} downloaded ($ours of Joey64's own before), $none without a cover, $failed failed, $busy left for later (busy), " +
+        JLog.i(TAG, "box art: ${todo.size} to look up, ${run.downloaded} downloaded ($ours of Joey64's own before), ${run.none} without a cover, ${run.failed} failed, ${run.remaining} left for later (busy), " +
             "${SystemClock.elapsedRealtime() - t0} ms")
-        return Outcome.Done(found, none, failed, busy = busy > 0)
+        return run.done()
+    }
+
+    internal class CoverRun(private val ours: Int, private val total: Int) {
+        var downloaded = 0
+        var none = 0
+        var failed = 0
+        var remaining = 0
+            private set
+
+        // The current lookup still needs a retry. Our own covers were never in this list.
+        fun busyAt(index: Int) { remaining = total - index }
+
+        fun done() = Outcome.Done(ours + downloaded, none, failed, busy = remaining > 0)
     }
 
     /**
