@@ -27,6 +27,39 @@ class OfflineCasualSessionTest {
                       progress: OfflineCasualSession.Progress? = OfflineCasualSession.Progress(name,14,emptySet())) =
         OfflineCasualSession.start(sets(),queue(),name,hash,14,progress,enabled,hard,by,disconnected)
 
+    @Test fun reconnectRequiresMatchingGameAndExistingAccountBeforeAcknowledgement() {
+        seed()
+        fun history() = OfflineProgressStore(File(folder.root, "history"))
+        assertTrue(history().merge("Other", 14, setOf(43), refreshed = true))
+        assertTrue(history().merge("Test", 15, emptySet(), refreshed = true))
+        assertTrue(start()!!.record(42, 1000L))
+        val binding = OfflineBinding<String> {}
+        binding.bind("synthetic", "Test", false)
+        fun reconnect(game: Int?) = OfflineCasualReplay(queue()).onReconnect(binding,
+            binding.connected("Test")!!, 2000L, { true }, { item ->
+                OfflineCasualSession.rememberReceipt(sets(), history(), queue(), item) { md5 ->
+                    assertEquals(hash, md5)
+                    game
+                }
+            }) { _, _ -> OfflineCasualReplay.Result.AlreadyEarned }
+        assertEquals(0, reconnect(null))
+        assertEquals(0, reconnect(15))
+        assertEquals(0, reconnect(14))
+        assertNull(history().read("Test", 14))
+        assertEquals(1, queue().count("Test"))
+        assertTrue(history().merge("Test", 14, emptySet(), refreshed = true))
+        val item = queue().all().single()
+        for (wrong in listOf(item.copy(id = 45), item.copy(hardcore = true), item.copy(hash = "b".repeat(32)))) {
+            assertFalse(OfflineCasualSession.rememberReceipt(sets(), history(), queue(), wrong) { 14 })
+        }
+        assertEquals(emptySet<Int>(), history().read("Test", 14)!!.earned)
+        assertEquals(1, reconnect(14))
+        assertEquals(0, queue().count("Test"))
+        assertEquals(setOf(42), start(progress = history().read("Test", 14))!!.earnedIds())
+        assertEquals(emptySet<Int>(), history().read("Test", 15)!!.earned)
+        assertEquals(setOf(43), history().read("Other", 14)!!.earned)
+    }
+
     @Test fun offlineReadyCountsSurviveRepeatedColdStartsAfterCacheAges() {
         seed()
         fun history() = OfflineProgressStore(File(folder.root, "history"))

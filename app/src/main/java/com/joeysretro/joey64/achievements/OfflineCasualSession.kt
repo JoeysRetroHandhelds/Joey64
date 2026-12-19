@@ -63,6 +63,17 @@ internal class OfflineCasualSession private constructor(
             return saved.badge(user, libraryId, gameId)
         }
 
+        /** A receipt may extend a verified profile snapshot, never seed one from a single award. */
+        fun rememberReceipt(sets: OfflineSets, history: OfflineProgressStore, queue: RaUnlockQueue,
+                            item: RaUnlockQueue.Unlock, gameForHash: (String) -> Int?): Boolean {
+            if (item.hardcore) return false
+            val game = gameForHash(item.hash) ?: return false
+            val saved = history.read(item.user, game) ?: return false
+            val session = load(sets, queue, item.user, item.hash, game, saved) ?: return false
+            if (item.id !in session.eligible) return false
+            return history.merge(item.user, game, setOf(item.id))
+        }
+
         private fun load(sets: OfflineSets, queue: RaUnlockQueue, user: String, hash: String,
                          gameId: Int, progress: Progress?): OfflineCasualSession? {
             if (user.isBlank()) return null
