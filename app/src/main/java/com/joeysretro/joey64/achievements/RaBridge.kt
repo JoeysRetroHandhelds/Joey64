@@ -165,6 +165,7 @@ object RaBridge {
     fun clearSignInError() { if (_signIn.value != SignInState.Busy) _signIn.value = SignInState.Idle }
 
     fun signOut() {
+        RaComments.clear()
         val user = _account.value?.user
         logout()
         _account.value = null

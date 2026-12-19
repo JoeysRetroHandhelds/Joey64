@@ -335,11 +335,12 @@ private fun GameAchievementsContent(
     LaunchedEffect(hChange, hShow, hOpen, hTop, setWord, hBack) {
         androidx.compose.runtime.snapshotFlow {
             listOfNotNull(if (onSortChip) Hint("A", hChange) else if (onChip) Hint("A", hShow) else if (onTabs) Hint("A", hOpen)
-                else if (onLbNow.value) Hint("A", hTop) else null,
+                else if (onLbNow.value) Hint("A", hTop) else Hint("A", hOpen),
                 if (showTabsNow.value && live) Hint("L/R", setWord) else null, Hint("B", hBack))
         }.collect { hintsTo.value(it) }
     }
     val d = data ?: return
+    var selected by remember(title, live) { mutableStateOf<RaAchievement?>(null) }
     val g = d.game
     val set = sets.getOrNull(setIdx)?.takeIf { tabbed && !onLb }
     // Unknown emulator warning Off takes it off these pages too (Joey 2026-12-14, the approved rawarn mockup's row).
@@ -391,10 +392,11 @@ private fun GameAchievementsContent(
             itemsIndexed(shown, key = { _, a -> a.id }) { i, a ->
                 val first = if (focusId != null && shown.any { it.id == focusId }) a.id == focusId else a === shown.first()
                 AchievementRow(a, now, live, Modifier.upTo(i == 0 && (showTabs || g != null), if (showTabs) setTab else chips)
-                    .initialFocus(first).pagedItem(pager, i))
+                    .initialFocus(first).pagedItem(pager, i)) { selected = a }
             }
         }
     }
+    selected?.let { AchievementDetail(it, title, now) { selected = null } }
     if (showing) AchPickPopup(stringResource(R.string.ach_show), AchFilter.entries.map { stringResource(it.label) }, RaLists.achCounts(inSet).let { m -> AchFilter.entries.map { m[it] } },
         filter.ordinal, { filter = AchFilter.entries[it] }) { onShow(false) }
     if (sorting) AchPickPopup(stringResource(R.string.ach_sort), AchSort.entries.map { stringResource(it.label) }, null, sort.ordinal, { sort = AchSort.entries[it] }) { sorting = false }
@@ -402,7 +404,7 @@ private fun GameAchievementsContent(
 
 /** One achievement (approved ach3.html): badge or padlock, name and Missable tag, description, progress bar; the right side says when, or how far, and how rare. */
 @Composable
-private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier: Modifier) {
+private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier: Modifier, open: () -> Unit) {
     val c = JoeyTheme.colors
     val words = rememberWords()
     val tracked = !a.isUnlocked && a.progress.isNotEmpty()
@@ -420,7 +422,7 @@ private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier:
     }
     val challenge = live && a.section == RaAchievement.ACTIVE_CHALLENGE
     IconRow(a.title, a.description, modifier, bar = if (tracked) a.percent / 100f else null, rightText = right, rightNote = RaLists.rarity(words, a),
-        dim = !a.isUnlocked,
+        dim = !a.isUnlocked, onClick = open,
         // Locked: RetroAchievements' grey badge (2026-11-10); the padlock tile only when it has none.
         picture = { when {
             a.isUnlocked -> Picture(badgeFile(a.badge), 40.dp)
@@ -492,7 +494,7 @@ private fun Modifier.upTo(on: Boolean, to: FocusRequester): Modifier = if (on) f
 
 /** A badge or game icon, kept in files/ra/badges (fetched now if it isn't); a plain tile until it's here. */
 @Composable
-private fun Picture(file: File?, size: Dp) {
+internal fun Picture(file: File?, size: Dp) {
     val c = JoeyTheme.colors
     val bmp = rememberBadge(file)
     val shape = RoundedCornerShape(6.dp)
@@ -502,7 +504,7 @@ private fun Picture(file: File?, size: Dp) {
 }
 
 @Composable
-private fun LockTile() {
+internal fun LockTile() {
     val c = JoeyTheme.colors
     Box(Modifier.size(40.dp).joeyFill(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.ach_locked), tint = c.textDim, modifier = Modifier.size(16.dp))
@@ -511,7 +513,7 @@ private fun LockTile() {
 
 /** The kept badge for [url], fetching it when it isn't kept yet (the row shows it once it lands). */
 @Composable
-private fun badgeFile(url: String): File? {
+internal fun badgeFile(url: String): File? {
     val context = LocalContext.current
     var f by remember(url) { mutableStateOf(if (url.isEmpty()) null else RaBadges.kept(context, url)) }
     if (f == null && url.isNotEmpty()) LaunchedEffect(url) {
