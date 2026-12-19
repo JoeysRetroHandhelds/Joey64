@@ -179,6 +179,7 @@ bool AudioOut::openStream() {
         const char* fd = getenv("N64_AUDIO_FADE"); fadeOn_ = fd && *fd == '1';
         // On by default since 2026-12-08; N64_AUDIO_SHRINK=0 turns it off.
         const char* sh = getenv("N64_AUDIO_SHRINK"); shrinkOn_ = !(sh && *sh == '0');
+        const char* sg = getenv("N64_AUDIO_SOURCE_GUARD"); sourceGuard_ = !(sg && *sg == '0');
         // N64_AUDIO_GROW_ONCE=<ms> (test only): the target grows by this once, as if underruns had grown it, so the shrink
         // can be measured where a game doesn't underrun by itself.
         const char* go = getenv("N64_AUDIO_GROW_ONCE"); growOnceMs_ = go ? atoi(go) : 0; growOnceDone_ = false;
@@ -357,7 +358,7 @@ double AudioOut::outputLatencyMs() {
     return (AAudioStream_getFramesWritten(stream_) - playedNow) * 1000.0 / dstRate_;
 }
 
-void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& underruns) {
+void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& underruns, double emulatedSecs) {
     if (stream_) {
         int x = AAudioStream_getXRunCount(stream_);
         if (x > xruns_) {
@@ -381,8 +382,27 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
     fillMs = fillCount_ ? ms(fillSum_ / fillCount_) : 0;
     fillSum_ = 0; fillCount_ = 0;
     underruns = underruns_.exchange(0);
+    // Source gaps (2026-12-17, Bust-A-Move 2 reports 2343/2559): a game that hands over less sound than the stream plays
+    // (Bust-A-Move 2 starts one AI DMA per frame it draws and none while it stalls 1-3 s between scenes, so the N64's
+    // own AI runs dry) empties the ring however much is queued. Those underruns are still counted and reported, but a
+    // window whose source deficit (frames played minus the game's frames at the device rate) covers at least half of
+    // the frames the ring couldn't fill doesn't grow the target (it grew 40 -> 145 ms in two minutes of the attract
+    // loop, more lag for the rest of the play) and counts as quiet for the shrink. The deficit is against the window's
+    // emulated time (VIs run / the game's rate, from the host), not what was played: a slow or late frame gives less
+    // sound per real second but the full amount per emulated second, so it is no deficit and still grows the target
+    // (Odin 3 F-Zero X 8x at 44 fps read as a source gap when measured against what was played; so would a window at
+    // 97.5-100% speed, whose speed shortfall alone can exceed half of a late frame's starvation). Without a time from
+    // the host, what was played. N64_AUDIO_SOURCE_GUARD=0: the old way.
+    const long long srcW = srcWin_.exchange(0), outW = outWin_.exchange(0), shortW = shortWin_.exchange(0);
+    const double wanted = emulatedSecs >= 0 ? emulatedSecs * dstRate_ : (double)outW;
+    const double deficit = srcRate_ > 0 ? wanted - (double)srcW * dstRate_ / srcRate_ : 0.0;
+    const bool sourceGap = sourceGuard_ && underruns && shortW > 0 && deficit >= 0.5 * (double)shortW;
+    if (sourceGap)
+        LOGI("audio: %d underruns, %lld frames short, the game %.0f frames short of its %s: %s", underruns, shortW,
+             deficit, emulatedSecs >= 0 ? "emulated time" : "played time", sourceGap ? "source gaps, target kept" : "not a source gap");
+    const int hostUnderruns = sourceGap ? 0 : underruns;
     size_t step = (size_t)dstRate_ / 100 * 2; // 10 ms
-    if (grow_ && underruns && keepingUp && frames_ > 600 && ms((double)(target_ + step)) <= kMaxTargetMs)
+    if (grow_ && hostUnderruns && keepingUp && frames_ > 600 && ms((double)(target_ + step)) <= kMaxTargetMs)
         target_ += step;
     if (growOnceMs_ > 0 && !growOnceDone_ && keepingUp && frames_ > 600) {
         size_t add = (size_t)dstRate_ * growOnceMs_ / 1000 * 2;
@@ -392,7 +412,7 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
     }
     if (shrinkOn_) {
         // N64_AUDIO_SHRINK: two quiet windows (10 s), then 5 ms back a window, never below where it started.
-        quietWindows_ = underruns ? 0 : quietWindows_ + 1;
+        quietWindows_ = hostUnderruns ? 0 : quietWindows_ + 1;
         if (quietWindows_ >= 2 && target_ > startTarget_) {
             size_t down = std::min(step / 4 * 2, target_ - startTarget_); // 5 ms, whole stereo frames
             target_ -= down;
@@ -431,6 +451,7 @@ void AudioOut::takeRates(double secs, double& inHz, double& outHz) {
 void AudioOut::write(const int16_t* frames, size_t frameCount) {
     if (!stream_) return;
     srcFrames_.fetch_add((long long)frameCount, std::memory_order_relaxed);
+    srcWin_.fetch_add((long long)frameCount, std::memory_order_relaxed);
     // Linear interpolation between prev_ and each new source frame.
     for (size_t i = 0; i < frameCount; ++i) {
         const int16_t* cur = frames + i * 2;
@@ -534,6 +555,7 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
     auto* out = static_cast<float*>(data);
     size_t samples = (size_t)frames * 2;
     self->outFrames_.fetch_add(frames, std::memory_order_relaxed);
+    self->outWin_.fetch_add(frames, std::memory_order_relaxed);
     self->cbNs_.store(nowNs(), std::memory_order_relaxed);
     if (self->stallTestS_ > 0 && !stallTestDone_.load(std::memory_order_relaxed)) {
         self->stallTestFrames_ += frames;
@@ -573,6 +595,8 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
                 self->underruns_.fetch_add(1, std::memory_order_relaxed);
                 self->underrunsTotal_.fetch_add(1, std::memory_order_relaxed);
             }
+            if (self->fed_.load(std::memory_order_relaxed))
+                self->shortWin_.fetch_add((long long)((samples - i + 1) / 2), std::memory_order_relaxed);
             memset(out + i, 0, (samples - i) * sizeof(float));
             if (self->fadeOn_) {
                 // N64_AUDIO_FADE: from the last frame played down to zero over kFadeFrames, then the next sound fades in.
