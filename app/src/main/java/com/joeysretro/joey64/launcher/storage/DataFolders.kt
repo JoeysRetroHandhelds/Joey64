@@ -244,12 +244,14 @@ object SrmSync {
         // A new start keeps aside its own backup: only this start's pushes replace it, never what an earlier start kept.
         st.putText("${key(name)}|heldIn", null)
         try {
-            if (f.isFile && rec >= 0 && f.lastModified() != rec) {
+            // An interrupted save can leave an empty working file under the old stamp.
+            val empty = f.isFile && f.length() == 0L
+            if (!empty && f.isFile && rec >= 0 && f.lastModified() != rec) {
                 JLog.i(TAG, "$name: the working copy is newer, pushing it first"); pushFile(space, work, name, st)
                 // Kept aside because the folder moved on: the folder's copy comes in below.
                 if (st.get(key(name)) >= 0) return
             }
-            if (f.isFile && st.get(key(name)) >= 0) {
+            if (!empty && f.isFile && st.get(key(name)) >= 0) {
                 val fs = folderStamp(space, name)
                 if (fs != null && fs.first == st.get("${key(name)}|size") && fs.second == st.get("${key(name)}|mod")) {
                     JLog.i(TAG, "$name: in step with the data folder, not copied"); return
@@ -263,12 +265,25 @@ object SrmSync {
                 if (f.isFile) pushFile(space, work, name, st); return
             }
             f.parentFile?.mkdirs()
-            val part = File(work, "$name.part")
-            // Streamed: a disk save is a whole 64DD disk (up to 64 MB).
-            val size = input.use { i -> part.outputStream().use { i.copyTo(it, 1 shl 16) } }
-            if (!part.renameTo(f)) { f.delete(); if (!part.renameTo(f)) throw IOException("can't put $name in place") }
-            // The folder copy's own time, not the pull's: "which copy is newer" (the Transfer Pak copy's move) reads it.
-            val fs = folderStamp(space, name)
+            var stage: File? = null
+            val size: Long
+            val fs: Pair<Long, Long>?
+            try {
+                size = input.use { source ->
+                    val part = File.createTempFile(".srm-", ".part", f.parentFile)
+                    stage = part
+                    part.outputStream().use { source.copyTo(it, 1 shl 16) }
+                }
+                val part = checkNotNull(stage)
+                fs = folderStamp(space, name)
+                if (size <= 0 || part.length() != size || (fs != null && fs.first > 0 && fs.first != size))
+                    throw IOException("incomplete save: $name")
+                if (empty && f.exists() && (!f.isFile || f.length() != 0L))
+                    throw IOException("working save changed during recovery")
+                if (!part.renameTo(f)) throw IOException("cannot install save: $name")
+            } finally {
+                stage?.delete()
+            }
             fs?.let { f.setLastModified(it.second) }
             st.put(key(name), f.lastModified())
             st.put("${key(name)}|held", -1L)

@@ -274,6 +274,52 @@ class SrmSyncTest {
         assertTrue(st.m.isEmpty())
     }
 
+    @Test fun startupRepairsEmptyWorkingFileEvenWithAnUnchangedFolderStamp() {
+        val space = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        val local = File(work, "Sample.srm").apply { writeText("progress") }
+        SrmSync.pushFile(space, work, local.name, st)
+        val synced = st.get("Sample")
+        local.writeBytes(byteArrayOf())
+        assertTrue(local.setLastModified(st.get("Sample") + 4000))
+        assertTrue(local.setLastModified(synced + 4000))
+        SrmSync.pullFile(space, work, local.name, st)
+        assertEquals("progress", local.readText())
+        assertEquals("progress", File(space.root, "saves/Sample.srm").readText())
+        assertEquals(local.lastModified(), st.get("Sample"))
+    }
+
+    @Test fun emptyFileWithoutAStampDoesNotNeedAConflictBackup() {
+        val picked = tmp.newFolder("picked")
+        val work = tmp.newFolder("work")
+        val local = File(work, "Sample.srm").apply { createNewFile() }
+        File(picked, "saves/Sample.srm").apply { parentFile!!.mkdirs(); writeText("progress") }
+        SrmSync.pullFile(DirSpace(picked), work, local.name, MapStamps())
+        assertEquals("progress", local.readText())
+        assertTrue(File(picked, "backups").listFiles().isNullOrEmpty())
+    }
+
+    @Test fun localWriteDuringRecoveryIsPreserved() {
+        val picked = tmp.newFolder("picked")
+        val dir = DirSpace(picked)
+        val work = tmp.newFolder("work")
+        val local = File(work, "Sample.srm").apply { createNewFile() }
+        val remote = File(picked, "saves/Sample.srm").apply { parentFile!!.mkdirs(); writeText("progress") }
+        val space = object : FileSpace by dir {
+            override fun openRead(path: List<String>): java.io.InputStream? {
+                if (path.last() == local.name) local.writeText("new game")
+                return dir.openRead(path)
+            }
+        }
+        val st = MapStamps()
+        SrmSync.pullFile(space, work, local.name, st)
+        assertEquals("new game", local.readText())
+        assertEquals("progress", remote.readText())
+        assertEquals(-1L, st.get("Sample"))
+        assertEquals(1, work.listFiles()!!.size)
+    }
+
     @Test fun saveRamKeepsItsOldKey() {
         val space = DirSpace(tmp.newFolder("picked"))
         val work = tmp.newFolder("work")
