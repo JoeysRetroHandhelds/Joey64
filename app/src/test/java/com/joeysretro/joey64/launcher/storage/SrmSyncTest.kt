@@ -245,6 +245,35 @@ class SrmSyncTest {
         assertArrayEquals(byteArrayOf(1, 1, 7), File(space.root, "backups").listFiles { x -> x.name.endsWith(".srm") }!!.single().readBytes())
     }
 
+    @Test fun truncatedWorkingFileCannotEraseSyncedFolderProgress() {
+        val space = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        val local = File(work, "Sample.srm").apply { writeText("progress") }
+        SrmSync.pushFile(space, work, "Sample.srm", st)
+        val before = st.m.toMap()
+        local.writeBytes(byteArrayOf())
+        assertTrue(local.setLastModified(st.get("Sample") + 4000))
+        SrmSync.pushFile(space, work, "Sample.srm", st)
+        assertEquals("progress", File(space.root, "saves/Sample.srm").readText())
+        assertEquals(before, st.m)
+        local.writeText("recovered")
+        assertTrue(local.setLastModified(st.get("Sample") + 8000))
+        SrmSync.pushFile(space, work, "Sample.srm", st)
+        assertEquals("recovered", File(space.root, "saves/Sample.srm").readText())
+    }
+
+    @Test fun emptyWorkingFilesAreNotPublishedAsNewSaves() {
+        val space = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        val paths = listOf("A.srm", "B.ndd.disk_save", "C.gb.sav", "transferpak/D.srm")
+        for (path in paths) File(work, path).apply { parentFile!!.mkdirs(); createNewFile() }
+        for (path in paths) SrmSync.pushFile(space, work, path, st)
+        for (path in paths) assertFalse(File(space.root, "saves/$path").exists())
+        assertTrue(st.m.isEmpty())
+    }
+
     @Test fun saveRamKeepsItsOldKey() {
         val space = DirSpace(tmp.newFolder("picked"))
         val work = tmp.newFolder("work")

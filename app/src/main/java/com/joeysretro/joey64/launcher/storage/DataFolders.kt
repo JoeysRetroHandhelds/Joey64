@@ -287,6 +287,8 @@ object SrmSync {
         val at = f.lastModified()
         if (st.get(key(name)) == at) return
         val size = f.length()
+        // The core may truncate a save before rewriting it. Retry on the next push.
+        if (size <= 0L) return
         // In step once, but another device saved to the folder since (this one started while the folder couldn't be
         // read, so it played its old working copy): treated as never pulled, so the branch below keeps this copy
         // aside and the next start pulls the folder's (code audit 4, the stale push).
