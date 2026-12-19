@@ -302,12 +302,12 @@
     <string name="saves_row_increment_keep">保留的即时存档数</string>
     <string name="saves_increment_off_help">关：即时存档快捷键会覆盖当前使用的槽位。开：每次存档写入新槽位，保留更早的存档。</string>
     <string name="saves_increment_on_help">开：每次即时存档写入最新槽位之后的新槽位，超过 10 继续递增。关：即时存档快捷键会覆盖当前使用的槽位。</string>
-    <string name="saves_increment_keep_help">保留多少个已保存的槽位。超出后，新建存档时会删除最旧的。设为 0 则全部保留。</string>
+    <string name="saves_increment_keep_help">保留多少个已保存的槽位。超出后，新建存档时会删除最旧的。设为 0 会保留所有即时存档，可能会用尽存储空间。</string>
     <string name="saves_increment_keep_off">请先开启“自动递增即时存档槽位”后再使用。</string>
     <string name="saves_increment_keep_n_help">%1$d。超过 %1$d 个时，新建存档会删除最旧的即时存档。</string>
     <string name="saves_increment_unlimited">0 · 不限制</string>
     <string name="saves_increment_keep_sub">需开启“自动递增即时存档槽位”。</string>
-    <string name="saves_increment_keep_note_all">设为 0 则全部保留。</string>
+    <string name="saves_increment_keep_note_all">设为 0 会保留所有即时存档，可能会用尽存储空间。</string>
     <string name="saves_increment_keep_note_n">设为 0 则全部保留。超过 %1$d 个时，新建存档会删除最旧的即时存档。</string>
     <string name="hint_by_ten">每次 ±10</string>
     <string name="library_tab_section_show">显示</string>
