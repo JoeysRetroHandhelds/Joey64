@@ -50,8 +50,9 @@ import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.DataMover
 import com.joeysretro.joey64.launcher.storage.FolderNames
 import com.joeysretro.joey64.launcher.storage.RomFolders
-import com.joeysretro.joey64.launcher.storage.SrmSync
+import com.joeysretro.joey64.launcher.storage.SaveTransfer
 import com.joeysretro.joey64.saves.AppBackup
+import com.joeysretro.joey64.saves.ManualArchive
 import com.joeysretro.joey64.saves.BackupChoice
 import com.joeysretro.joey64.saves.BackupInfo
 import com.joeysretro.joey64.saves.BackupPart
@@ -118,9 +119,8 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
         scope.launch {
             val n = withContext(Dispatchers.IO) {
                 try {
-                    SrmSync.pushAll(context)
-                    com.joeysretro.joey64.states.GameStates.commitAllNow(context)
-                    context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                    ManualArchive.prepare(backupParts) { SaveTransfer.prepare(context) }
+                    ManualArchive.export(context.cacheDir, { context.contentResolver.openOutputStream(uri, "wt") }) { out ->
                         AppBackup.write(context, DataFolders.current(context).space, backupParts, out) { k -> if (k % 20 == 0) show("backup", words.get(R.string.saves_backing_up_files_busy, k), busy = true) }
                     }
                 } catch (e: Exception) { JLog.e(TAG, "backup failed: $e"); null }
@@ -224,11 +224,10 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                 scope.launch {
                     val n = withContext(Dispatchers.IO) {
                         try {
-                            // As Back up does: the in-game saves pushed and staged quit saves in first, so a commit landing
-                            // later doesn't put a pre-restore quit save over a restored Auto (settings audit 2026-12-10, S2).
-                            SrmSync.pushAll(context)
-                            com.joeysretro.joey64.states.GameStates.commitAllNow(context)
-                            context.contentResolver.openInputStream(uri)?.use { AppBackup.restore(context, DataFolders.current(context).space, parts, it) }
+                            ManualArchive.prepare(parts) { SaveTransfer.prepare(context) }
+                            ManualArchive.restore(context.cacheDir, info, { context.contentResolver.openInputStream(uri) }, parts) {
+                                AppBackup.restore(context, DataFolders.current(context).space, parts, it)
+                            }
                         }
                         catch (e: Exception) { JLog.e(TAG, "restore failed: $e"); null }
                     }
