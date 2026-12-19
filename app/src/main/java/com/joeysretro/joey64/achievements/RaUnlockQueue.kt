@@ -30,7 +30,13 @@ class RaUnlockQueue(private val file: File, private val log: (String) -> Unit = 
     internal fun snapshot(): List<Unlock>? = synchronized(storage) { read() }
     fun all(): List<Unlock> = snapshot().orEmpty()
 
-    fun count(user: String) = all().count { it.user.equals(user, ignoreCase = true) }
+    // Sign-out must still warn for known pending awards if one store is unreadable.
+    // Count only this account's distinct IDs. Never use a partial view for delivery.
+    fun count(user: String): Int = synchronized(storage) {
+        val known = read() ?: (readFrom(file).orEmpty() + staged().orEmpty())
+        known.asSequence().filter { it.user.equals(user, ignoreCase = true) }
+            .map { it.id }.distinct().count()
+    }
 
     /** True only if this account's unlock is durable. Preserve the first time across retries. */
     fun add(a: Award, nowMs: Long): Boolean = synchronized(storage) {

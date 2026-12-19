@@ -189,6 +189,22 @@ class OfflineCasualSessionTest {
         assertEquals("unreadable fixture",file.readText())
     }
 
+    @Test fun signOutWarningCountsOnlyThisAccountsKnownAwardsWhilePrimaryIsUnreadable() {
+        file.writeText("unreadable fixture")
+        val award = RaUnlockQueue.Award("Test",42,hash,0)
+        assertTrue(queue().stageCasual(award,100L))
+        assertTrue(queue().stageCasual(award.copy(user="Other"),200L))
+        assertTrue(queue().stageCasual(award.copy(user="other",id=43),300L))
+        assertEquals(1, queue().count("TEST"))
+        assertEquals(2, queue().count("Other"))
+        assertEquals(0, queue().count("Third"))
+        assertNull(queue().snapshot())
+        assertEquals("unreadable fixture", file.readText())
+        file.writeText("[]")
+        assertEquals(3,queue().snapshot()!!.size)
+        assertEquals(1, queue().count("test"))
+    }
+
     @Test fun pendingUnlockSurvivesRestartAfterAllThreeAttemptsFail() {
         seed()
         val session = start()!!
@@ -230,6 +246,7 @@ class OfflineCasualSessionTest {
         val backup = File(file.path+".casual")
         for (broken in listOf("[",before+"broken",before.replace(hash,"invalid"))) {
             backup.writeText(broken)
+            assertEquals(1,queue().count("test"))
             assertNull(queue().snapshot())
             assertFalse(queue().acknowledgeCasual(pending))
             assertFalse(queue().stageCasual(award.copy(id=43),200L))
