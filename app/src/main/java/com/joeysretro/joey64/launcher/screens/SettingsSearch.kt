@@ -153,6 +153,7 @@ object SettingsSearch {
             r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_import_fz),
             r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_data_folder),
             r(SettingsTab.Saves, R.string.saves_section_advanced, R.string.saves_row_recovery),
+            r(SettingsTab.Saves, R.string.saves_section_advanced, R.string.saves_row_timed),
 
             r(SettingsTab.Library, R.string.library_tab_section_show, R.string.library_tab_row_sort, listOf(t(R.string.library_sort_name), t(R.string.library_sort_recently_played), t(R.string.library_sort_most_played), t(R.string.library_sort_recently_added), t(R.string.library_tab_favourites_first))),
             r(SettingsTab.Library, R.string.library_tab_section_show, R.string.library_tab_row_regions, listOf(t(R.string.settings_search_choice_usa), t(R.string.settings_search_choice_europe), t(R.string.settings_search_choice_japan), t(R.string.library_tab_one_version), t(R.string.library_tab_betas))),
