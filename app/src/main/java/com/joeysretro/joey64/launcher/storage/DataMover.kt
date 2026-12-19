@@ -72,7 +72,10 @@ object DataMover {
         val conflicts = ArrayList<String>()
         val failed = ArrayList<String>()
 
+        val transferredPacks = mutableSetOf<String>()
+
         fun moveFile(path: List<String>, shown: String) {
+            val before = moved + already
             when {
                 to.exists(path) -> {
                     if (FileCopy.sameContent(from, path, to, path)) {
@@ -83,6 +86,8 @@ object DataMover {
                     if (from.delete(path)) moved++ else failed += shown
                 } else failed += shown
             }
+            if (moved + already > before && path.size == 2 && path.first() == DataKind.Textures.dir &&
+                path.last().endsWith(".hts", ignoreCase = true)) transferredPacks += path.last()
         }
 
         // Preserve directories that were empty from the start.
@@ -120,7 +125,14 @@ object DataMover {
 
         for (kind in kinds) {
             val root = listOf(kind.dir)
-            if (walk(root)) from.pruneEmpty(root)
+            val hadEntries = walk(root)
+            if (kind == DataKind.Textures && PackMetadata.path.joinToString("/") in conflicts &&
+                PackMetadata.combine(from, to, transferredPacks)) {
+                val file = PackMetadata.path.joinToString("/")
+                conflicts.remove(file)
+                if (from.delete(PackMetadata.path)) moved++ else failed += file
+            }
+            if (hadEntries) from.pruneEmpty(root)
         }
         return MoveResult(moved, already, conflicts, failed)
     }
