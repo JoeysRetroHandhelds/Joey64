@@ -6,6 +6,30 @@ import java.io.File
 
 /** joey64-data's boxart/index.tsv as the app reads it. */
 class JoeyCoversTest {
+    @get:org.junit.Rule val tmp = org.junit.rules.TemporaryFolder()
+
+    @Test fun databaseMarkerCannotStandInForMissingOrEmptyCover() {
+        val file = File(tmp.root,"cover.jpg")
+        val marker = "joey64:fixture"
+        assertEquals(false, JoeyCovers.current(marker,marker,file))
+        file.writeBytes(byteArrayOf())
+        assertEquals(false, JoeyCovers.current(marker,marker,file))
+        file.writeText("present")
+        assertEquals(true, JoeyCovers.current(marker,marker,file))
+        assertEquals(false, JoeyCovers.current("older",marker,file))
+        assertEquals(false, JoeyCovers.current(marker,marker,tmp.root))
+    }
+
+    @Test fun stalePictureCannotReceiveTheNewIndexMarker() {
+        val picture = "fixture".toByteArray()
+        val expected = "4cf9d4f0069fc18fb3fcc0a50dceb852"
+        org.junit.Assert.assertArrayEquals(picture,JoeyCovers.checked(picture,expected))
+        try {
+            JoeyCovers.checked("another".toByteArray(),expected)
+            org.junit.Assert.fail("accepted stale picture")
+        } catch (_: java.io.IOException) { }
+    }
+
     @Test fun readsRomAndPictureMd5s() {
         val m = JoeyCovers.parse(
             "# Joey64's own covers\n" +

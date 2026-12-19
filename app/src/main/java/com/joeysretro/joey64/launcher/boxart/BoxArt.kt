@@ -219,11 +219,12 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         var n = 0
         for (row in db.artOfGames(index.keys)) {
             if (row.kind == ArtKind.Custom.db || row.kind == ArtKind.Hidden.db) continue
-            val want = JoeyCovers.PREFIX + index[row.md5]
-            if (row.kind == ArtKind.Downloaded.db && row.cover == want) continue
+            val hash = index[row.md5] ?: continue
+            val want = JoeyCovers.PREFIX + hash
+            if (row.kind == ArtKind.Downloaded.db && JoeyCovers.current(row.cover, want, file(row.md5))) continue
             try {
                 dir.mkdirs()
-                keep(covers.picture(row.md5), file(row.md5))
+                keep(JoeyCovers.checked(covers.picture(row.md5), hash), file(row.md5))
                 db.setLookedUpArt(row.gameId, ArtKind.Downloaded.db, want, now)
                 JLog.i(TAG, "cover for ${row.md5}: Joey64's own")
                 n++
@@ -246,14 +247,18 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
      */
     fun roomCover(md5: String, title: String, maxWidth: Int): File? {
         val to = roomCoverFile(md5)
-        if (to.exists()) return to
+        if (to.isFile && to.length() > 0) return to
         val none = File(to.parentFile, "$md5.none")
         val now = System.currentTimeMillis()
         if (none.exists() && now - none.lastModified() < RETRY_NONE_MS) return null
         return try {
             to.parentFile?.mkdirs()
             val covers = JoeyCovers(context)
-            if (covers.index().containsKey(md5)) { keep(covers.picture(md5), to); JLog.i(TAG, "room cover for $md5: Joey64's own"); return to }
+            covers.index()[md5]?.let { hash ->
+                keep(JoeyCovers.checked(covers.picture(md5), hash), to)
+                JLog.i(TAG, "room cover for $md5: Joey64's own")
+                return to
+            }
             if (!ScreenScraper.usable) return null
             val base = ScreenScraper.base(devBase())
             val noIntro = BoxArtTable.get(context)[md5]

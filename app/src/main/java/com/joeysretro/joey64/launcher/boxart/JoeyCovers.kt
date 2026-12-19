@@ -79,6 +79,18 @@ class JoeyCovers(private val context: Context) {
         const val PREFIX = "joey64:"
         private val MD5 = Regex("[0-9a-f]{32}")
 
+        internal fun current(mark: String?, expected: String, file: File): Boolean =
+            mark == expected && file.isFile && file.length() > 0
+
+        // The index and the PNG can reach different cache nodes at different
+        // times. Leave the previous cover alone and retry on the next fetch.
+        internal fun checked(bytes: ByteArray, expected: String): ByteArray {
+            val actual = java.security.MessageDigest.getInstance("MD5").digest(bytes)
+                .joinToString("") { "%02x".format(it) }
+            if (actual != expected) throw IOException("cover does not match the index")
+            return bytes
+        }
+
         fun parse(text: String): Map<String, String> {
             val m = HashMap<String, String>()
             for (line in text.lineSequence()) {
