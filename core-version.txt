@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: corepush-1215
-commit: ad57eebf390f01fa7dc7fa1d10d68ed51cd4d180 2026-12-15 15:48:29 -0600 arMLEt: deterministic latching: a graphics task waits until every earlier capture is judged, 
+branch: codex/release-batch-1219
+commit: 034400efcede556fc4b2d902cd446951b9bac8fc 2026-12-19 10:41:59 -0600 Use adaptive indexed rectangle shading at supported scales and interleave sample storage
 uncommitted: none
-built: 2026-12-15 15:52
-md5: 4c8764008d55ef3ee11c02e9cdab9fbd
+built: 2026-12-19 10:41
+md5: 31c08bcee71b3ccd46f16bb65c107477
