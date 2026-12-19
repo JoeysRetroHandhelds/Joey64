@@ -20,7 +20,7 @@ be used with a gamepad (touch and TV remotes work too).
 
 **[Download the latest APK](https://github.com/JoeysRetroHandhelds/Joey64/releases/latest)** · Android 10 or newer on 64-bit ARM. Joey64 checks for updates in Settings › About.
 
-**[What's new in 0.2.17](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.2.17)** · Incremental save states, C buttons on either stick, more options for on-screen stats, and graphics fixes for Mario Kart 64 and Mario Party 2 on Adreno.
+**[What's new in 0.2.18](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.2.18)** · Faster native rendering and upscaling, shader preparation during library import, safer saves and backups, and a fix for Snatcher64 v1.1.
 
 I'm still working on performance, especially on lower-end handhelds and at higher resolutions. The next update may take a little longer than usual while I test those changes across devices.
 
@@ -63,9 +63,9 @@ At least 12 people need to stay opted in for 14 days in a row, so please stay in
   With parallel-RDP, most of the RSP's graphics work runs as native ARM code (arMLEt, by beebono), the RSP's
   recompiler does the rest of the chip's vector maths in ARM64 code of its own, and upscaled
   pictures are read back without drawing each frame a second time at the N64's own resolution. Full-width screen
-  and depth clears are written in one go instead of drawn. On devices with only small CPU cores, a Preparing
-  graphics window builds each game's graphics before play (with progress, time left and Skip), so the game
-  doesn't stutter while they build. On Mali and Adreno 610-640 GPUs, game memory copies that don't touch what the GPU
+  and depth clears are written in one go instead of drawn. Joey64 prepares common shaders when you import your library. On devices
+  with only small CPU cores, the Preparing graphics window also lets you wait or skip ahead before play.
+  You may still see a hitch the first time a game uses a new effect. On Mali and Adreno 610-640 GPUs, game memory copies that don't touch what the GPU
   drew no longer wait for it.
 - **Netplay built for handhelds.** Host a room on your own device and share an 8-character room code. Rooms on
   the same Wi-Fi show up by themselves, and public rooms are listed worldwide. The router's port is opened for
@@ -129,7 +129,8 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
   .zip with its meta.json, as other emulators use; not in the Google Play build).
   The driver previously listed as ARMSX2 is now **Joey64 Turnip**. I started with [bmdhacks' ARMSX2 Turnip](https://github.com/bmdhacks/armsx2-turnip) and adapted it so parallel-RDP can read the emulated N64's memory directly on supported Adreno devices. Your driver selection carries over.
 - Resolution: native by default, upscaling up to 4x or 8x where the GPU allows it. On devices where the higher
-  sizes run slow, the setting says so.
+  sizes run slow, the setting says so. Snapdragon 865 devices keep the previous upscaling method.
+  On the Odin 3 and Odin 3 Portal, heavier games can still slow down at 8x.
 - Texture packs (on parallel-RDP): GLideN64 .hts and .htc packs and PNG packs, from a folder or a pack file, also
   inside a .zip or .7z. Joey64 copies each one into its own storage once (converting PNG and .htc packs in the
   background) and matches it to its game, including packs made with GLideN64's strong checksum and packs dumped with Rice Video. They work on GPUs
