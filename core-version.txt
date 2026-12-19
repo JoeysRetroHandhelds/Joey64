@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: codex/release-batch-1219
-commit: 034400efcede556fc4b2d902cd446951b9bac8fc 2026-12-19 10:41:59 -0600 Use adaptive indexed rectangle shading at supported scales and interleave sample storage
+commit: 8df8f2f76a4c978310135c84295a08ee0b3612e3 2026-12-19 15:56:48 -0600 Keep sample-major upscaling on Snapdragon 865 while preserving native optimizations
 uncommitted: none
-built: 2026-12-19 10:41
-md5: 31c08bcee71b3ccd46f16bb65c107477
+built: 2026-12-19 15:03
+md5: 113439c32456e1bbff6685a44305d5b0
