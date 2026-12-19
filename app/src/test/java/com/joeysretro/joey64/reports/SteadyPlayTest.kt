@@ -46,6 +46,23 @@ class SteadyPlayTest {
         assertFalse(gap.sustained)
     }
 
+    @Test fun briefRewindOrBackgroundingCannotCompleteAnOtherwiseShortStreak() {
+        val s = SessionTracker(File(tmp.root,"open"),File(tmp.root,"pending"),JSONObject()) { false }
+        fun mark(i: Int, frames: Int) {
+            s.tick(true,frames,frames,i*5000L)
+            s.samplePlay(i*5000L,frames,0.0,60.0)
+        }
+        // Warm up, then 25 seconds at 48 Hz. A rewind fits entirely between the last two ticks.
+        for (i in 0..11) mark(i,i*240)
+        // Start rewind or background the app immediately after closing the normal interval.
+        s.interruptPlay()
+        mark(12,11*240+250)
+        assertFalse(s.event("quit").optBoolean("steadyPlayIssue"))
+        // A full new 30 seconds at low speed must still be eligible.
+        for (i in 13..18) mark(i,i*240+10)
+        assertTrue(s.event("quit").optBoolean("steadyPlayIssue"))
+    }
+
     @Test fun disabledConsentNoPersistenceAndNoNewUploadFields() {
         val open = File(tmp.root,"open.json")
         val pending = File(tmp.root,"pending")

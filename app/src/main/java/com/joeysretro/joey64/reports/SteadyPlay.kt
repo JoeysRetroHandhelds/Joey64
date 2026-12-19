@@ -13,6 +13,14 @@ internal class SteadyPlay {
     var sustained = false
         private set
 
+    // Invalidate the interval even when both periodic samples fall outside a brief pause.
+    // Completed warmup and any already established issue still belong to this session.
+    fun interrupt() {
+        previous = -1L
+        slow = 0
+        noisy = 0
+    }
+
     fun sample(now: Long, frames: Int, underruns: Double, target: Double) {
         if (sustained) return
         val elapsed = now - previous

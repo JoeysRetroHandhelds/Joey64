@@ -635,7 +635,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 pop("rewind", InGamePopup.Kind.Problem, getString(R.string.ingame_rewind_title), getString(R.string.ingame_rewind_off), getString(R.string.ingame_rewind_off_line))
                 return
             }
-            sessionMark(); rewindHeld = true; rewindEndShown = false
+            sessionMark()
+            session?.interruptPlay()
+            rewindHeld = true; rewindEndShown = false
             if (fastForward) { ffHeld = false; setFastForward(false) }
             NativeBridge.setRewinding(true)
             fpsHandler.removeCallbacks(rewindPoll)
@@ -5341,7 +5343,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!mine) return
         netWifiLockSet(false)
         session?.note("lifecycle", "paused")
-        sessionMark(); session?.writeOpen()
+        sessionMark()
+        session?.interruptPlay()
+        session?.writeOpen()
         NativeBridge.pause(true)
         abandonAudioFocus()
         // Leaving the game (quit, home, another app): its progress is kept while rc_client still has it.

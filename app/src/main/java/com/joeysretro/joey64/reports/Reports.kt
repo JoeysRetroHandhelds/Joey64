@@ -205,6 +205,7 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
     private var allDrawn = 0L
     private var stats: DoubleArray? = null
     private val play = SteadyPlay()
+    @Synchronized fun interruptPlay() = play.interrupt()
     @Synchronized fun samplePlay(now: Long, frames: Int, underruns: Double, target: Double) =
         play.sample(now, frames, underruns, target)
 
