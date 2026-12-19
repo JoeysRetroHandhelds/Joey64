@@ -3726,11 +3726,9 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // Cruis'n USA's own page-level smart sync rule (kPageSmartGames, 2026-11-13) is gone: the core's precise mode no
     // longer opens a page beside drawn bytes for 0.5 ms before the GPU is done (core main, 2026-11-16 "close
     // it"), which was the race its RSP looped forever in.
-    // RSP: cxd4 for Boss Game Studios' games, which draw nothing with parallel-RSP (black screen, 0 frames presented,
-    // both Adreno and Turnip; 2026-11-14, a Snapdragon 8 Gen 3 tester's reports and Odin 2 Portal p2-gl/boss: Gauntlet
-    // Legends, World Driver Championship and Stunt Racer 64 all play on cxd4 at 60 fps, Mario no Photopie is fine on
-    // parallel). GLideN64 keeps HLE. Gauntlet Legends (Japan) has its own code, NGD (2026-12-09 header-code scan).
-    static const char* const kCxd4RspGames[] = {"NGX", "NGD", "NWO", "NR3"};
+    // Gauntlet Legends still needs cxd4. The core now handles the two
+    // racing titles in rsp_interrupt_event without a process-wide override.
+    static const char* const kCxd4RspGames[] = {"NGX", "NGD"};
     auto rsp = g_optionOverrides.find("mupen64plus-rsp-plugin");
     // N64_RSP_KEEP_PARALLEL=1 (dev, 2026-12-14): leave parallel-RSP on for these games (it draws them right on Mali, 
     // 2026-12-09), for A/B runs against cxd4.
