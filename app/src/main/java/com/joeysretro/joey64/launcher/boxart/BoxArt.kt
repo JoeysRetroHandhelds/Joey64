@@ -79,12 +79,10 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         // A bounds-only decode always returns null; the size is in [bounds].
         (r.openInputStream(uri) ?: throw IOException("can't open $uri")).use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (bounds.outWidth <= 0) throw IOException("not an image")
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= CUSTOM_WIDTH) sample *= 2
+        val sample = customSample(bounds.outWidth, bounds.outHeight)
         val decoded = r.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
             ?: throw IOException("not an image")
-        val bmp = if (decoded.width > CUSTOM_WIDTH) Bitmap.createScaledBitmap(decoded, CUSTOM_WIDTH, decoded.height * CUSTOM_WIDTH / decoded.width, true)
+        val bmp = if (decoded.width > CUSTOM_WIDTH) Bitmap.createScaledBitmap(decoded, CUSTOM_WIDTH, customHeight(decoded.width, decoded.height), true)
             .also { decoded.recycle() } else decoded
         val to = customFile(md5)
         to.parentFile?.mkdirs()
@@ -408,5 +406,16 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         private const val TAG = "Joey64BoxArt"
         private const val RETRY_NONE_MS = 7 * 24 * 3600_000L
         private const val CUSTOM_WIDTH = 1024
+
+        /** Keep the usual width for photos, but also bound tall screenshots before allocating a bitmap. */
+        internal fun customSample(width: Int, height: Int): Int {
+            if (width <= 0 || height <= 0) throw IOException("not an image")
+            var sample = 1
+            while (width / sample >= 2 * CUSTOM_WIDTH || height.toLong() > KEEP_MAX_SIDE.toLong() * sample) sample *= 2
+            return sample
+        }
+
+        internal fun customHeight(width: Int, height: Int): Int =
+            (height.toLong() * CUSTOM_WIDTH / width).coerceAtLeast(1L).toInt()
     }
 }
