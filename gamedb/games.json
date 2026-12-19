@@ -1705,6 +1705,29 @@
       "fixed": [
         {"devices": "Odin 3 Portal", "what": "hung at boot with Overclock 2x / 4x (CountPerOp=1)", "fix": "CountPerOpOne, app compat-1216 (run cfx-btv-o3p: 2x at 59.9 fps, 0 hangs)"}
       ]
+    },
+    {
+      "id": "", "crc": "AB02E82BBA412FC7", "title": "Blank-header betas (RomCodes: 38 dumps with no game code)",
+      "settings": [
+        {"what": "the release's game code by header CRCs (RomCodes.kt), written into the core's copy (N64_GAME_CODE); the core's game list has entries for 98 betas, kiosk and LodgeNet copies with their release's save type, timing and paks (core compat-1216)", "where": "launcher/library/RomCodes.kt, libretro_host.cpp applyGameCode, core mupen64plus.ini", "why": "everything keyed on the code or the release MD5 missed them: Pikachuu Genki de Chuu (Japan) (Beta) had no VRU and the wrong audio timing, WWF No Mercy betas 4K EEPROM instead of Flash, THPS2 betas no sync RDP"}
+      ],
+      "fixed": [
+        {"devices": "Odin 2 Portal", "what": "Pikachuu Genki de Chuu (Beta): VRU in port 4, its game-list entry; WWF No Mercy (USA) (Beta) (2000-09-11) Flash save; THPS2 (USA) (Beta) (2001-04-20) NTQE + sync RDP; all draw", "fix": "app compat-1216 + core compat-1216 (runs cfx-rc-o2p, cfx-rc2-o2p 2026-12-16)"},
+        {"devices": "Odin 2 Portal", "what": "Iggy's Reckin' Balls (USA) (Beta) hung on frame 1 with the release's DisableExtraMem=1 copied in; the beta entry keeps 8 MB and runs at 60 fps", "fix": "core a896a93c"}
+      ],
+      "notes": ["Spot-checked with the release's CountPerOp: Mario Party 3, Duke Nukem Zero Hour, Hercules Beta 1, Road Rash 64 Beta 1, Top Gear Overdrive, Nuclear Strike 64 betas all draw at 60 emu fps (cfx-rc2-o2p)"]
+    },
+    {
+      "id": "", "md5": "da557a2f10fb66bf966140fbb066772f", "title": "Turok 3 - Shadow of Oblivion (USA) (Beta) (2000-05-03)",
+      "issues": [
+        {"status": "parked", "devices": "all", "what": "closes at once: the dump has no boot code (bytes 0x40-0xFFF all zero, unknown CIC), so the CPU jumps to a4001000 and the core stops; no console or mupen64plus-based emulator can boot it as dumped", "evidence": "run cfx-rc-o2p 2026-12-16"}
+      ]
+    },
+    {
+      "id": "", "md5": "5389958dfd395531ce2381f4ab39e798", "title": "Riqa (Europe) (Proto) (2000-02-14)",
+      "issues": [
+        {"status": "parked", "devices": "all", "what": "hangs on frame 1 (CPU loops, no VI frame). 16,258,640 bytes (a 16 MB build short by 507 KB: likely an incomplete dump), blank header; the same boot code as the three later Riqa protos, which run; a correct header checksum and padding to 16 MB change nothing", "evidence": "runs cfx-rc-o2p, cfx-rq-o2p, cfx-rp-o2p 2026-12-16"}
+      ]
     }
   ]
 }
