@@ -69,6 +69,34 @@ internal object QuitStage {
         return dir.renameTo(File(older, "1"))
     }
 
+    /** Build the replacement away from the visible slots. A full disk or failed rename must
+     * leave every previously readable Auto available, including when the user keeps just one.
+     * The caller holds the game and view locks. Only numeric children are visible to readers. */
+    fun replace(dir: File, older: File, keep: Int, build: (File) -> Boolean): Boolean {
+        require(keep >= 1)
+        val next = File(older, "next")
+        clear(next)
+        if (next.exists() || !build(next) || read(next)?.keep != keep) return false
+        if (read(dir) != null) {
+            val children = older.listFiles() ?: return false
+            val entries = children.mapNotNull { f -> f.name.toIntOrNull()?.let { it to f } }
+            for ((n, f) in entries.sortedByDescending { it.first }) {
+                if (n < 1 || n == Int.MAX_VALUE) return false
+                val to = File(older, (n + 1).toString())
+                if (to.exists() || !f.renameTo(to)) return false
+            }
+            if (!dir.renameTo(File(older, "1"))) return false
+        } else if (dir.exists()) {
+            // Only an incomplete stage can be here. Do not overwrite an unreadable manifest.
+            if (File(dir, INFO).exists()) return false
+            clear(dir)
+        }
+        dir.parentFile?.mkdirs()
+        if (!next.renameTo(dir)) return false
+        olderIn(older).drop(keep - 1).forEach { clear(it.first) }
+        return true
+    }
+
     /** The staged quit save in [dir], or null when there's none (or only part of one). */
     fun read(dir: File): Staged? {
         val info = File(dir, INFO)

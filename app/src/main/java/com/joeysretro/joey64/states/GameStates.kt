@@ -297,8 +297,9 @@ class GameStates(
             // Staged as the core gave it: packing (deflate, 0.6-0.9 s on the Portal) waits for the commit.
             val png = shot.capture?.let { FramePicture.encodePng(it, PICTURE_MAX_WIDTH) }
             synchronized(viewLock(saveName)) {
-                (!earlierLeft || QuitStage.pushOlder(stagedDir, olderDir, k - 1)) &&
-                    QuitStage.write(stagedDir, shot.data, shot.achv, png, System.currentTimeMillis(), k, shot.vru)
+                QuitStage.replace(stagedDir, olderDir, k) { next ->
+                    QuitStage.write(next, shot.data, shot.achv, png, System.currentTimeMillis(), k, shot.vru)
+                }
             }.also { if (it) JLog.i(TAG, "quit save of $saveName staged: ${shot.data.size} bytes, picture ${png?.size ?: 0}; " +
                     "taking it ${shot.tookMs} ms, then ${SystemClock.elapsedRealtime() - t0} ms" + if (earlierLeft) "; an earlier one waits behind it" else "") }
         }
