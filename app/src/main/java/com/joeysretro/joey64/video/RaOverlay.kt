@@ -177,12 +177,15 @@ class RaOverlayStore(private val context: Context) {
             val name = displayName(uri) ?: "Overlays"
             writeJson(folderFile, JSONObject().put("uri", uri.toString()).put("name", com.joeysretro.joey64.controls.ControlsStore.safe(name)))
         }, selected = { folder()?.uri })
-        if (saved) indexFile.delete()
+        if (saved) scans.selected()
         return saved
     }
 
     /** The overlays found last time, or null before a scan. */
-    fun index(): List<Entry>? {
+    fun index(): List<Entry>? = if (scans.refresh) null else cachedIndex()
+
+    // A picker refresh should not disable game matching for a previously indexed folder.
+    private fun cachedIndex(): List<Entry>? {
         val f = folder() ?: return null
         val o = readJson(indexFile) ?: return null
         if (o.optString("uri") != f.uri) return null
@@ -197,17 +200,22 @@ class RaOverlayStore(private val context: Context) {
 
     /** Reads every .cfg in the folder (slow on a big folder: off the main thread). */
     fun scan(): List<Entry> {
+        val request = scans.begin()
         val f = folder() ?: return emptyList()
         val tree = TreeReader(context, Uri.parse(f.uri))
         val out = ArrayList<Entry>()
-        tree.walk("") { rel ->
+        var readable = true
+        val complete = tree.walk { rel ->
             if (!rel.lowercase(Locale.ROOT).endsWith(".cfg")) return@walk
-            val cfg = tree.readText(rel)?.let { RaOverlay.parse(it, rel) } ?: return@walk
+            val cfg = tree.readText(rel)?.let { RaOverlay.parse(it, rel) } ?: run { readable = false; return@walk }
             if (cfg.images.isNotEmpty() || cfg.touch) out.add(Entry(rel, cfg.touch))
         }
         out.sortWith(compareBy({ Slang.folder(it.rel).lowercase(Locale.ROOT) }, { it.rel.lowercase(Locale.ROOT) }))
-        writeJson(indexFile, JSONObject().put("uri", f.uri).put("overlays",
-            JSONArray(out.map { JSONObject().put("rel", it.rel).put("touch", it.touch) })))
+        val current = scans.finish(request, complete && readable && folder()?.uri == f.uri) {
+            writeJson(indexFile, JSONObject().put("uri", f.uri).put("overlays",
+                JSONArray(out.map { JSONObject().put("rel", it.rel).put("touch", it.touch) })))
+        }
+        if (!current) return index() ?: emptyList()
         JLog.i(TAG, "overlays: ${out.size} in ${f.name}")
         return out
     }
@@ -226,13 +234,13 @@ class RaOverlayStore(private val context: Context) {
 
     /** The overlays in the folder named like games (Match each game): for [names] of one game, its overlay's value. */
     fun matchFor(names: List<String>): String? {
-        val list = index()?.filter { !it.touch }?.map { it.rel } ?: return null
+        val list = cachedIndex()?.filter { !it.touch }?.map { it.rel } ?: return null
         return RaOverlay.match(names, list)?.let { value(it) }
     }
 
     /** True when some of the folder's overlays are named like games in [games] (each a game's names). */
     fun matchCount(games: List<List<String>>): Int {
-        val list = index()?.filter { !it.touch }?.map { it.rel } ?: return 0
+        val list = cachedIndex()?.filter { !it.touch }?.map { it.rel } ?: return 0
         return games.count { RaOverlay.match(it, list) != null }
     }
 
@@ -326,5 +334,9 @@ class RaOverlayStore(private val context: Context) {
     private fun readJson(f: File): JSONObject? = StoreFiles.readJson(f)
     private fun writeJson(f: File, o: JSONObject) = StoreFiles.writeJson(f, o, TAG)
 
-    private companion object { const val TAG = "Joey64Video" }
+    private companion object {
+        const val TAG = "Joey64Video"
+        // Picker instances share one disk index, including a scan finishing after the popup reopens.
+        val scans = PickedIndex()
+    }
 }

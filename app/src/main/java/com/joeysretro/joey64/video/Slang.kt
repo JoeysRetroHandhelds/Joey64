@@ -344,13 +344,14 @@ class SlangStore(private val context: Context) {
             val name = displayName(uri) ?: "Shaders"
             writeJson(folderFile, JSONObject().put("uri", uri.toString()).put("name", com.joeysretro.joey64.controls.ControlsStore.safe(name)))
         }, selected = { folder()?.uri })
-        if (saved) indexFile.delete()
+        if (saved) scans.selected()
         return saved
     }
 
     /** The presets found last time (paths in the folder), or null before a scan. */
     fun index(): List<String>? {
         val f = folder() ?: return null
+        if (scans.refresh) return null
         val o = readJson(indexFile) ?: return null
         if (o.optString("uri") != f.uri) return null
         val a = o.optJSONArray("presets") ?: return null
@@ -359,12 +360,16 @@ class SlangStore(private val context: Context) {
 
     /** Looks through the whole folder for .slangp files (slow on a big folder: off the main thread). */
     fun scan(): List<String> {
+        val request = scans.begin()
         val f = folder() ?: return emptyList()
         val tree = TreeReader(context, Uri.parse(f.uri))
         val out = ArrayList<String>()
-        tree.walk("") { rel -> if (rel.lowercase(Locale.ROOT).endsWith(".slangp")) out.add(rel) }
+        val complete = tree.walk { rel -> if (rel.lowercase(Locale.ROOT).endsWith(".slangp")) out.add(rel) }
         out.sortWith(compareBy({ Slang.folder(it).lowercase(Locale.ROOT) }, { it.lowercase(Locale.ROOT) }))
-        writeJson(indexFile, JSONObject().put("uri", f.uri).put("presets", JSONArray(out)))
+        val current = scans.finish(request, complete && folder()?.uri == f.uri) {
+            writeJson(indexFile, JSONObject().put("uri", f.uri).put("presets", JSONArray(out)))
+        }
+        if (!current) return index() ?: emptyList()
         JLog.i(TAG, "slang: ${out.size} presets in ${f.name}")
         return out
     }
@@ -452,21 +457,34 @@ class SlangStore(private val context: Context) {
     private fun readJson(f: File): JSONObject? = StoreFiles.readJson(f)
     private fun writeJson(f: File, o: JSONObject) = StoreFiles.writeJson(f, o, TAG)
 
-    private companion object { const val TAG = "Joey64Video" }
+    private companion object {
+        const val TAG = "Joey64Video"
+        // Picker instances share one disk index, including a scan finishing after the popup reopens.
+        val scans = PickedIndex()
+    }
 }
+
+// A null or zero provider length is common. No preset, shader or overlay image can be empty.
+private fun completeAsset(actual: Long, expected: Long) =
+    actual > 0 && (expected <= 0 || actual == expected)
+
+internal fun pickedText(input: java.io.InputStream, rel: String, expected: Long): String? =
+    Capped.bytes(input, 4 * Capped.MB, rel)
+        .takeIf { completeAsset(it.size.toLong(), expected) }?.decodeToString()
 
 // A failed refresh must leave the last offline copy playable. Finish relinking
 // before publishing and close the provider stream before committing the new file.
 internal fun copyPickedAsset(out: File, rel: String, prepare: (File) -> Unit = {},
-                             open: () -> java.io.InputStream?): Boolean {
+                             expected: Long = 0, open: () -> java.io.InputStream?): Boolean {
     return try {
         val parent = requireNotNull(out.parentFile)
         parent.mkdirs()
         val part = File.createTempFile("picked-", ".part", parent)
         try {
-            (open() ?: return false).use { input ->
+            val size = (open() ?: return false).use { input ->
                 part.outputStream().use { Capped.copy(input, it, Capped.PICKED_FILE, rel) }
             }
+            if (!completeAsset(size, expected)) return false
             prepare(part)
             java.nio.file.Files.move(part.toPath(), out.toPath(),
                 java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
@@ -479,27 +497,31 @@ internal fun copyPickedAsset(out: File, rel: String, prepare: (File) -> Unit = {
 
 /** Reads a picked folder (a document tree) by paths inside it; folder listings are kept while it's used. */
 internal class TreeReader(private val context: Context, private val tree: Uri) {
-    private data class Entry(val id: String, val dir: Boolean)
-    private val listings = HashMap<String, Map<String, Entry>>()
+    private val listings = HashMap<String, Map<String, PickedEntry>>()
     private val rootId = DocumentsContract.getTreeDocumentId(tree)
 
-    private fun list(id: String): Map<String, Entry> = listings.getOrPut(id) {
-        val out = HashMap<String, Entry>()
-        try {
+    private fun list(id: String): Map<String, PickedEntry>? {
+        listings[id]?.let { return it }
+        return try {
             val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
             context.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE), null, null, null)?.use { c ->
-                while (c.moveToNext()) out[c.getString(1)] = Entry(c.getString(0), c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR)
-            }
-        } catch (e: Exception) { JLog.e("Joey64Video", "can't list a shader folder: $e") }
-        out
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE), null, null, null)?.use { c ->
+                pickedEntries(c) {
+                    val extras = c.extras
+                    extras.getBoolean(DocumentsContract.EXTRA_LOADING) ||
+                        extras.getCharSequence(DocumentsContract.EXTRA_ERROR) != null
+                }
+            }?.also { listings[id] = it }
+        } catch (e: Exception) { JLog.e("Joey64Video", "can't list a shader folder: $e"); null }
     }
 
-    private fun find(rel: String): Entry? {
-        var cur = Entry(rootId, true)
+    private fun find(rel: String): PickedEntry? {
+        var cur = PickedEntry(rootId, true)
         for (part in rel.split('/').filter { it.isNotEmpty() }) {
             if (!cur.dir) return null
-            cur = list(cur.id)[part] ?: list(cur.id).entries.firstOrNull { it.key.equals(part, ignoreCase = true) }?.value ?: return null
+            val children = list(cur.id) ?: return null
+            cur = children[part] ?: children.entries.singleOrNull { it.key.equals(part, ignoreCase = true) }?.value ?: return null
         }
         return cur
     }
@@ -510,22 +532,16 @@ internal class TreeReader(private val context: Context, private val tree: Uri) {
         val e = find(rel)?.takeIf { !it.dir } ?: return null
         return try {
             // Presets, .cfg files and shaders are text of a few hundred KB at most (code audit 3, p4 L7).
-            context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, e.id))?.use { Capped.text(it, 4 * Capped.MB, rel) }
+            context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, e.id))?.use { pickedText(it, rel, e.size) }
         } catch (ex: Exception) { null }
     }
 
     fun copy(rel: String, out: File, prepare: (File) -> Unit = {}): Boolean {
         val e = find(rel)?.takeIf { !it.dir } ?: return false
-        return copyPickedAsset(out, rel, prepare) {
+        return copyPickedAsset(out, rel, prepare, e.size) {
             context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, e.id))
         }
     }
 
-    fun walk(rel: String, onFile: (String) -> Unit) {
-        val e = (if (rel.isEmpty()) Entry(rootId, true) else find(rel)) ?: return
-        for ((name, child) in list(e.id).entries.sortedBy { it.key.lowercase(Locale.ROOT) }) {
-            val p = if (rel.isEmpty()) name else "$rel/$name"
-            if (child.dir) walk(p, onFile) else onFile(p)
-        }
-    }
+    fun walk(onFile: (String) -> Unit) = walkPicked(rootId, ::list, onFile)
 }
