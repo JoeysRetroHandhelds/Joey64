@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.library
 
+import com.joeysretro.joey64.launcher.storage.RomFolderRules
 import com.joeysretro.joey64.ZipNames
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import java.io.IOException
@@ -31,6 +32,7 @@ object ArchiveReader {
      * Time never showed, report 278, 2026-11-30: a zip renamed .z64). The game screen's RomFiles already goes by bytes.
      */
     fun kindOf(name: String, head: ByteArray): Kind = when {
+        RomFolderRules.sharedExtension(name) -> Kind.PLAIN
         isZip(name) -> Kind.ZIP
         is7z(name) -> Kind.SEVEN_Z
         com.joeysretro.joey64.RomFiles.isZip(head) -> Kind.ZIP

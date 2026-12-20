@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.data
 
+import com.joeysretro.joey64.launcher.storage.RomFolderRules
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
@@ -859,14 +860,17 @@ class LibraryDb private constructor(context: Context) :
     /** Files in the ROM folders read and found not to be N64 ROMs (kept so they aren't read again), by name. */
     data class FileRow(val name: String, val uri: String, val size: Long, val modified: Long = 0)
 
+    // Keep negative cache entries, but exclude other systems before the report limit and IPL lookup.
+    private val reportableFile = RomFolderRules.sharedExtensions.joinToString(" AND ") { "name NOT LIKE '%.$it'" }
+
     fun notRomFiles(limit: Int): List<FileRow> =
-        readableDatabase.rawQuery("SELECT name, uri, size FROM files WHERE game_id IS NULL ORDER BY name LIMIT ?", arrayOf(limit.toString())).use { c ->
+        readableDatabase.rawQuery("SELECT name, uri, size FROM files WHERE game_id IS NULL AND $reportableFile ORDER BY name LIMIT ?", arrayOf(limit.toString())).use { c ->
             buildList { while (c.moveToNext()) add(FileRow(c.getString(0), c.getString(1), c.getLong(2))) }
         }
 
     /** The not-ROM files of exactly [size] bytes (a 64DD IPL dump is 4 MiB), every one, by name. */
     fun notRomFilesOfSize(size: Long): List<FileRow> =
-        readableDatabase.rawQuery("SELECT name, uri, size, modified FROM files WHERE game_id IS NULL AND size = ? ORDER BY name", arrayOf(size.toString())).use { c ->
+        readableDatabase.rawQuery("SELECT name, uri, size, modified FROM files WHERE game_id IS NULL AND size = ? AND $reportableFile ORDER BY name", arrayOf(size.toString())).use { c ->
             buildList { while (c.moveToNext()) add(FileRow(c.getString(0), c.getString(1), c.getLong(2), c.getLong(3))) }
         }
 

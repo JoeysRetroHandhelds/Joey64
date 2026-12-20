@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.library
 
+import com.joeysretro.joey64.launcher.storage.RomFolderRules
 import com.joeysretro.joey64.BuildConfig
 import java.io.File
 import kotlinx.coroutines.Job
@@ -59,6 +60,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val scanned = HashSet<String>()
         var skipped = 0
         val known = db.knownFiles()
+        val knownGames by lazy { known.asSequence().filter { it.gameId != null }.map { it.uri }.toHashSet() }
         val keepUnder = HashSet<String>()
         val skips = RomFolders.Skips()
         val failedNames = java.util.Collections.synchronizedList(ArrayList<String>())
@@ -78,7 +80,9 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             // readable folder once came back empty while the picker showed its 6 games (Odin 3 Portal 2026-11-14).
             val hadGames = known.count { it.treeUri == tree.toString() && it.gameId != null }
             for (wait in RELIST_WAITS_MS) {
-                if (files == null || !ScanPlanner.relist(files.size, hadGames)) break
+                if (files == null || hadGames == 0) break
+                val listed = if (files.any { RomFolderRules.countsForListing(it.name) { it.uri.toString() in knownGames } }) 1 else 0
+                if (!ScanPlanner.relist(listed, hadGames)) break
                 JLog.w(TAG, "$tree listed no ROMs but had $hadGames games: reading it again in $wait ms")
                 kotlinx.coroutines.delay(wait)
                 files = list()
@@ -153,7 +157,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                         return@submit
                     }
                     synchronized(db) { db.saveRead(f, info, ScanPlanner.titleOf(f.name), now) }
-                    if (info == null) notRoms.incrementAndGet() else read.incrementAndGet()
+                    if (info != null) read.incrementAndGet()
+                    else if (!RomFolderRules.sharedExtension(f.name)) notRoms.incrementAndGet()
                     step(done.incrementAndGet())
                 }
             }.forEach { it.get() }
@@ -178,7 +183,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                     }
                     ok++
                     synchronized(db) { db.saveRead(f, info, ScanPlanner.titleOf(f.name), now) }
-                    if (info == null) notRoms.incrementAndGet() else read.incrementAndGet()
+                    if (info != null) read.incrementAndGet()
+                    else if (!RomFolderRules.sharedExtension(f.name)) notRoms.incrementAndGet()
                     step(done.incrementAndGet())
                 }
                 JLog.i(TAG, "read again: $ok of ${again.size}")

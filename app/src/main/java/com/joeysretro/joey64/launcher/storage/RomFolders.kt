@@ -28,12 +28,20 @@ object RomFolderRules {
     /** ROMs, 64DD disks (.ndd, .d64) and the archives the app unpacks to the cache (plan: Speed). */
     private val ROM_EXTENSIONS = setOf("z64", "n64", "v64", "ndd", "d64", "zip", "7z")
 
+    // Shared with other systems. Only accept raw cartridges with an N64 header.
+    internal val sharedExtensions = setOf("bin", "rom", "u64", "jap", "usa", "pal")
+    fun sharedExtension(name: String) = name.substringAfterLast('.', "").lowercase() in sharedExtensions
+
+    // A shared file alone cannot establish that a previously populated folder listed its games.
+    inline fun countsForListing(name: String, knownGame: () -> Boolean) =
+        !sharedExtension(name) || knownGame()
+
     fun isN64FolderName(name: String) = name.trim().lowercase() in N64_NAMES
 
     fun isRomName(name: String): Boolean {
         if (name.startsWith(".")) return false   // macOS "._" resource forks, hidden files
         val ext = name.substringAfterLast('.', "").lowercase()
-        return ext in ROM_EXTENSIONS
+        return ext in ROM_EXTENSIONS || ext in sharedExtensions
     }
 
     /**

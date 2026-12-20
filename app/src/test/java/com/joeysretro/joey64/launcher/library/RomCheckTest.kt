@@ -9,6 +9,36 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 class RomCheckTest {
+    @Test fun sharedExtensionsRequireCartridgeHeaders() {
+        val rules = com.joeysretro.joey64.launcher.storage.RomFolderRules
+        for (ext in listOf("BIN", "rom", "u64", "JAP", "usa", "pal")) {
+            val name = "game.$ext"
+            assertTrue(name, rules.isRomName(name))
+            assertFalse(rules.isRomName("._$name"))
+            for (order in RomByteOrder.entries) {
+                assertTrue(check(name, rom(order)))
+                assertTrue(RomReader.read(name, rom(order).inputStream()) != null)
+            }
+            assertFalse(check(name, ByteArray(4096)))
+            assertFalse(check(name, ByteArray(3)))
+            assertTrue(RomReader.read(name, ByteArray(4096).inputStream()) == null)
+        }
+    }
+
+    @Test fun sharedNamesCannotBypassHeaderWithDisguisedArchive() {
+        val bytes = zip("game.z64" to rom(RomByteOrder.entries.first()))
+        assertTrue(RomCheck.isN64("game.z64", bytes.inputStream().buffered()))
+        assertFalse(RomCheck.isN64("game.bin", bytes.inputStream().buffered()))
+        assertTrue(ArchiveReader.kindOf("game.ROM", byteArrayOf(0x37, 0x7a, 0xbc.toByte(), 0xaf.toByte())) == ArchiveReader.Kind.PLAIN)
+    }
+
+    @Test fun otherSystemFilesCannotMaskAnEmptyRomListing() {
+        val rules = com.joeysretro.joey64.launcher.storage.RomFolderRules
+        assertFalse(rules.countsForListing("track.BIN") { false })
+        assertTrue(rules.countsForListing("game.bin") { true })
+        assertTrue(rules.countsForListing("game.z64") { false })
+    }
+
     private fun rom(order: RomByteOrder) = ByteArray(4096).also { order.magic.copyInto(it, 0) }
 
     private fun zip(vararg entries: Pair<String, ByteArray>): ByteArray {
