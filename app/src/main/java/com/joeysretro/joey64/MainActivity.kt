@@ -2782,9 +2782,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (warmAskAt == 0L) {
             // Judged at once from the warm-up's own pace and run time (CX-1219-029): clearly far from done stops it now,
             // with no measuring wait; else wait, at most WARM_BUDGET_MS.
-            // Debug builds: --es warmbudget <ms> (tests of Skip, process death and the stop fallback on a long wait).
-            val budget = devString("warmbudget")?.toLongOrNull() ?: WARM_BUDGET_MS
-            val far = com.joeysretro.joey64.video.PipelineWarmup.farFromDone(r, System.currentTimeMillis(), budget - waited)
+            // Debug builds: --es warmbudget <ms> waits that long with the pace rule off (tests of Skip, process death and
+            // the stop fallback on a long wait).
+            val testBudget = devString("warmbudget")?.toLongOrNull()
+            val budget = testBudget ?: WARM_BUDGET_MS
+            val far = if (testBudget != null) null
+                else com.joeysretro.joey64.video.PipelineWarmup.farFromDone(r, System.currentTimeMillis(), budget - waited)
             when {
                 far != null -> warmAsk(far)
                 waited >= budget -> warmAsk("still running after $waited ms at ${r.built} of ${r.queued}")
