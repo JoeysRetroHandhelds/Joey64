@@ -2193,6 +2193,7 @@
     <string name="slang_model_no_librashader">此版本的 Joey64 未包含用於繪製 RetroArch 預設集的 librashader。</string>
     <string name="slang_model_cant_build">其中某個著色器使用了 librashader 無法在此裝置上編譯的特性。</string>
     <string name="slang_model_couldnt_load">librashader 無法載入該預設集。</string>
+    <string name="resnote_gpu1x">在此裝置上，大多數遊戲以 2 倍或更高解析度執行時無法全速運作。建議使用 1 倍。</string>
     <string name="resnote_gpu">在此裝置上，較吃效能的遊戲採用 2 倍或更高解析度時，可能無法全速執行。</string>
     <string name="resnote_ram">本裝置記憶體為 2 GB：4x 與 8x 會因記憶體不足而關閉遊戲，且 2x 在多數遊戲中無法全速執行。</string>
     <string name="resnote_gpu4x">在此裝置上，較吃效能的遊戲採用 4 倍及以上解析度時可能無法全速執行。2 倍解析度搭配清晰畫面預設集也能獲得接近的效果。</string>

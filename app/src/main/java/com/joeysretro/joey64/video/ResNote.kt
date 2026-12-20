@@ -33,6 +33,7 @@ import java.io.File
  */
 object ResNote {
     val GPU = R.string.resnote_gpu
+    val GPU1X = R.string.resnote_gpu1x
     val RAM = R.string.resnote_ram
     // 4x and 8x stay choosable on a 2 GB device (2026-12-11; greyed and capped at 2x from 2026-12-06): the [RAM] note
     // says they will run out of memory (2026-12-12: the Pocket Block closed all 5 games at 4x on both builds). Pocket Block: Perfect Dark 4x killed at ~1.2 GB on every build, RG353P 4x 8 fps in swap.
@@ -60,7 +61,7 @@ object ResNote {
 
     /** Run-ahead's note for this device's Resolution [note] and GPU [familyKey], or null. */
     fun runAhead(note: Int?, familyKey: String? = null): Int? =
-        if (note == GPU || note == RAM || duo(familyKey)) RUN_AHEAD else null
+        if (note == GPU || note == GPU1X || note == RAM || duo(familyKey)) RUN_AHEAD else null
 
     /** Run-ahead's note for this device ([of]'s memory and GPU). */
     fun runAhead(context: Context): Int? = runAhead(of(context), family(context))
@@ -100,6 +101,7 @@ object ResNote {
     /** The note (a string resource) for a device with [totalMem] bytes and the GPU [familyKey], or null for none. */
     fun text(totalMem: Long, familyKey: String?): Int? = when {
         lowRam(totalMem) -> RAM
+        familyKey == "adreno610" || familyKey == "adreno613" -> GPU1X
         lowGpu(familyKey) -> GPU
         midGpu(familyKey) -> GPU4X
         gpu8xHeavier(familyKey) -> GPU8X_HEAVIER

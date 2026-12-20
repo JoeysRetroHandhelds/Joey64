@@ -40,6 +40,19 @@ class ResNoteTest {
         assertFalse(ResNote.lowGpu(null))
     }
 
+    @Test fun recommendNativeOnlyFor610And613() {
+        for (key in listOf("adreno610", "adreno613")) {
+            val note = ResNote.text(4000 * mb, key)
+            assertEquals(key, ResNote.GPU1X, note)
+            assertEquals(key, ResNote.RAM, ResNote.text(1934 * mb, key))
+            assertEquals(key, ResNote.RUN_AHEAD, ResNote.runAhead(note, key))
+            assertFalse(ResNote.sharpLink(note, "1", "original"))
+        }
+        for (key in listOf("adreno609", "adreno612", "adreno619", "adreno710", "mali52"))
+            assertEquals(key, ResNote.GPU, ResNote.text(4000 * mb, key))
+        assertNull(ResNote.text(4000 * mb, "mali610"))
+    }
+
     @Test fun whichText() {
         assertEquals("Pocket Block", ResNote.RAM, ResNote.text(1934 * mb, "adreno740"))
         assertEquals("2 GB wins over the GPU", ResNote.RAM, ResNote.text(1934 * mb, "mali52"))
