@@ -296,7 +296,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                     SettingsTab.Appearance -> {
                         val d = com.joeysretro.joey64.launcher.settings.LauncherSettings()
                         val store = com.joeysretro.joey64.launcher.settings.SettingsStore(context)
-                        scope.launch { store.setTheme(d.theme); store.setPopupTheme(d.popupTheme) }
+                        scope.launch { store.setTheme(d.theme); store.setConsoleColour(d.consoleColour); store.setPopupTheme(d.popupTheme) }
                         // Language back to Match system too (every row of the tab); it restarts the launcher's screen
                         if (com.joeysretro.joey64.launcher.text.AppLanguage.chosen(context).isNotEmpty()) {
                             var c: android.content.Context = context

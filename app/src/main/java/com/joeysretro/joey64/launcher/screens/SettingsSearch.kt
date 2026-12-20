@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.theme.ConsoleColour
 import com.joeysretro.joey64.audio.AudioChoices
 import com.joeysretro.joey64.audio.AudioKey
 import com.joeysretro.joey64.audio.AudioSettings
@@ -72,6 +73,7 @@ object SettingsSearch {
                 listOf(t(R.string.appearance_choice_language_system)) +
                     com.joeysretro.joey64.launcher.text.AppLanguage.choices().drop(1).map { com.joeysretro.joey64.launcher.text.AppLanguage.name(it) }),
             r(SettingsTab.Appearance, R.string.appearance_section_theme, R.string.appearance_row_theme, com.joeysretro.joey64.launcher.theme.ThemeChoice.entries.map { t(it.label) }),
+            r(SettingsTab.Appearance, R.string.appearance_section_theme, R.string.appearance_row_colours, ConsoleColour.entries.map { it.title }),
             r(SettingsTab.Appearance, R.string.appearance_section_during_play, R.string.appearance_row_popups),
 
             v(R.string.video_section_picture, R.string.video_row_resolution, VideoKey.Resolution),

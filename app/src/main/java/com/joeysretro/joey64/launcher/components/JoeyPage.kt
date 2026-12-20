@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.components
 
+import com.joeysretro.joey64.launcher.theme.shellPage
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -80,7 +81,7 @@ fun JoeyPage(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(JoeyTheme.colors.page)
+            .shellPage()
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
         Box(

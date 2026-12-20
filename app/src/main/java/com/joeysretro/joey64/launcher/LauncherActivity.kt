@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher
 
+import com.joeysretro.joey64.launcher.theme.ConsoleColour
+import com.joeysretro.joey64.launcher.theme.shellPage
 import com.joeysretro.joey64.launcher.settings.lastSettings
 import com.joeysretro.joey64.LogFiles
 import android.annotation.SuppressLint
@@ -331,7 +333,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
     val settings by store.settings.collectAsState(initial = lastSettings)
     val scope = rememberCoroutineScope()
     val s = settings
-    JoeyTheme(s?.theme ?: com.joeysretro.joey64.launcher.theme.ThemeChoice.Dark) {
+    JoeyTheme(s?.theme ?: com.joeysretro.joey64.launcher.theme.ThemeChoice.Dark, s?.consoleColour ?: ConsoleColour.Joey64) {
     // The launcher's one popup window (2026-11-12, F2): every card popup draws in it.
     val popupHost = remember { com.joeysretro.joey64.launcher.components.PopupHost() }
     CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalPopupHost provides popupHost,
@@ -351,7 +353,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout)
             // Under a popup, focus stays on the row the popup came from (Global chip flash, Fold 8 2026-12-07).
             .keepPressedFocus()) {
-        Column(Modifier.fillMaxSize().background(JoeyTheme.colors.page)) {
+        Column(Modifier.fillMaxSize().shellPage()) {
             if (s == null) return@Column
             val folders = s.romFolders.map { it.toUri() }
             if (folders.isNotEmpty()) {

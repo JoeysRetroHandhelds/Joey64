@@ -1,5 +1,11 @@
 package com.joeysretro.joey64.launcher.screens
 
+import androidx.compose.runtime.DisposableEffect
+import com.joeysretro.joey64.launcher.theme.ConsoleColour
+import com.joeysretro.joey64.launcher.theme.LocalColourPreview
+import com.joeysretro.joey64.launcher.theme.ShellSwatch
+import com.joeysretro.joey64.launcher.components.PanelChoice
+import com.joeysretro.joey64.launcher.components.PanelInfo
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,6 +61,20 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
     // One list with the panel beside it (approved 2026-11-11).
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
+    val colourTitle = stringResource(R.string.appearance_row_colours)
+    val colourText = stringResource(R.string.appearance_colours_text)
+    val preview = LocalColourPreview.current
+    val shells = ConsoleColour.entries
+    var narrowPreview by remember { mutableStateOf<ConsoleColour?>(null) }
+    val candidate = when {
+        picker == "colour" -> narrowPreview
+        focused == "colour" && panel.isInside -> shells.getOrNull(panel.focusedChoice)
+        else -> null
+    }
+    DisposableEffect(preview, candidate) {
+        preview?.value = candidate
+        onDispose { preview?.value = null }
+    }
     val themeTitle = stringResource(R.string.appearance_row_theme)
     val popupsTitle = stringResource(R.string.appearance_row_popups)
     val themeText = stringResource(R.string.appearance_theme_text)
@@ -79,6 +99,9 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
     else if (focused == "theme") ThemeChoice.entries.let { all ->
         com.joeysretro.joey64.launcher.components.PanelInfo(themeTitle, themeText,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), on = it == s.theme) }) { i -> scope.launch { store.setTheme(all[i]) } }
+    } else if (focused == "colour") PanelInfo(colourTitle, colourText,
+        shells.map { PanelChoice(it.title, on = it == s.consoleColour, swatch = it) }) { i ->
+        scope.launch { store.setConsoleColour(shells[i]) }
     } else PopupTheme.entries.let { all ->
         com.joeysretro.joey64.launcher.components.PanelInfo(popupsTitle, popupsText,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), on = it == s.popupTheme) }) { i -> scope.launch { store.setPopupTheme(all[i]) } }
@@ -91,6 +114,14 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
         SectionLabel(stringResource(R.string.appearance_section_theme))
         JoeyRow(stringResource(R.string.appearance_row_theme), value = stringResource(s.theme.label), sideways = true,
             onFocused = { if (it) focused = "theme" }) { if (!panel.enter()) picker = "theme" }
+        JoeyRow(colourTitle, value = s.consoleColour.title, sideways = true,
+            leading = { ShellSwatch(s.consoleColour) },
+            onFocused = { if (it) focused = "colour" }) {
+            if (!panel.enter()) {
+                narrowPreview = null
+                picker = "colour"
+            }
+        }
         SectionLabel(stringResource(R.string.appearance_section_during_play))
         JoeyRow(stringResource(R.string.appearance_row_popups), value = stringResource(s.popupTheme.label), sideways = true,
             onFocused = { if (it) focused = "pop" }) { if (!panel.enter()) picker = "pop" }
@@ -102,6 +133,21 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
         }
         "theme" -> ChoicePicker(themeTitle, ThemeChoice.entries, s.theme, { words.get(it.label) }, sub = themeText, onDismiss = { picker = null }) { t ->
             scope.launch { store.setTheme(t) }; picker = null
+        }
+        "colour" -> JoeyDialog(onDismiss = { picker = null }, hints = listOf(
+            Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close)))) {
+            Column {
+                PopupTitle(colourTitle, colourText)
+                for (shell in shells) {
+                    val chosen = shell == s.consoleColour
+                    JoeyRow(shell.title, if (chosen) Modifier.initialFocus() else Modifier,
+                        leading = { ShellSwatch(shell) }, onFocused = { if (it) narrowPreview = shell },
+                        trailing = { if (chosen) PickerTick() }) {
+                        scope.launch { store.setConsoleColour(shell) }
+                        picker = null
+                    }
+                }
+            }
         }
         "pop" -> ChoicePicker(popupsTitle, PopupTheme.entries, s.popupTheme, { words.get(it.label) }, sub = popupsText, onDismiss = { picker = null }) { t ->
             scope.launch { store.setPopupTheme(t) }; picker = null

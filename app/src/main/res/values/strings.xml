@@ -263,6 +263,8 @@
     <string name="appearance_section_theme">Theme</string>
     <string name="appearance_section_language">Language</string>
     <string name="appearance_section_during_play">During play</string>
+    <string name="appearance_row_colours">Colours</string>
+    <string name="appearance_colours_text">Browse to preview a console colour. Select to keep it or go back to cancel.</string>
     <string name="appearance_row_theme">Theme</string>
     <string name="appearance_row_popups">Pop-ups</string>
     <string name="appearance_row_language">Language</string>

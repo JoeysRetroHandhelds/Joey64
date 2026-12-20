@@ -52,7 +52,8 @@ class PanelChoice(val label: String, val detail: String? = null, val on: Boolean
                   /** Shown at the row's end when it isn't the one in use ("›" for a choice that opens a popup). */
                   val value: String? = null,
                   /** A padlock after the label (Add a driver… on a GPU that can't take one, approved drivers5k screen 6). */
-                  val lock: Boolean = false)
+                  val lock: Boolean = false,
+                  val swatch: com.joeysretro.joey64.launcher.theme.ConsoleColour? = null)
 
 /**
  * What the panel shows for the focused row (approved list + panel, 2026-11-11, scratchpad setlist_mock.png): its
@@ -119,7 +120,12 @@ class ListPanelState {
 
     /** Into the panel's choices; false on a narrow screen (no panel there: the row opens its popup) or with no choices. */
     fun enter(): Boolean {
-        if (wide && info?.pickable == true) { inside = true; landing.arm(); return true }
+        if (wide && info?.pickable == true) {
+            if (info?.choices?.firstOrNull()?.swatch != null) focusedChoice = -1
+            inside = true
+            landing.arm()
+            return true
+        }
         // Short screens (TV audit 2026-11-29): a panel with lines or a list
         // under its help and no choices is read by going in and scrolling it with Up / Down.
         if (canRead) { inside = true; return true }  // the panel takes focus once it's focusable (Panel's effect)
@@ -289,7 +295,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
         }
     }
     Column(modifier
-        .background(c.surface, RoundedCornerShape(10.dp))
+        .background(c.choicePanel, RoundedCornerShape(10.dp))
         .onPreviewKeyEvent { e ->
             val n = e.nativeKeyEvent
             if (!state.inside) return@onPreviewKeyEvent false
@@ -336,6 +342,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
                         if (i == shown.lastIndex) down = FocusRequester.Cancel
                     },
                 detail = ch.detail, detailWarn = ch.detailWarn, enabled = ch.enabled, experimental = ch.experimental, lock = ch.lock,
+                leading = ch.swatch?.let { shell -> { _ -> com.joeysretro.joey64.launcher.theme.ShellSwatch(shell) } },
                 onFocused = { if (it) state.focusedChoice = i },
                 trailing = if (ch.on) { _ -> com.joeysretro.joey64.launcher.screens.PickerTick() }
                     else ch.value?.let { v -> { _ -> Text(v, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1) } }) {

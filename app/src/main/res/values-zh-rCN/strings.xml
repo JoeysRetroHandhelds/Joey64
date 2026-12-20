@@ -219,6 +219,8 @@
     <string name="appearance_section_theme">主题</string>
     <string name="appearance_section_language">语言</string>
     <string name="appearance_section_during_play">游戏中</string>
+    <string name="appearance_row_colours">配色</string>
+    <string name="appearance_colours_text">浏览以预览主机配色。选择以保存，返回以取消。</string>
     <string name="appearance_row_theme">主题</string>
     <string name="appearance_row_popups">弹窗</string>
     <string name="appearance_row_language">语言</string>

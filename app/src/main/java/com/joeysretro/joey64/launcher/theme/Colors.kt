@@ -54,6 +54,7 @@ data class JoeyColors(
     /** A popup's warning box (approved hotkeys mockup 2026-11-07: "L2 is Z for Player 1 ..."). */
     val warn: Color,
     val warnBg: Color,
+    val choicePanel: Color = surface,
 )
 
 private val Yellow = Color(0xFFF9D036)

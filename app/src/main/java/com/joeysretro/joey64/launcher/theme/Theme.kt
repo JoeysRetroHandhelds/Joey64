@@ -81,8 +81,11 @@ fun isDark(choice: ThemeChoice): Boolean = when (choice) {
  * look is the mockups', not Material's defaults.
  */
 @Composable
-fun JoeyTheme(choice: ThemeChoice = ThemeChoice.Dark, content: @Composable () -> Unit) {
-    val colors = if (isDark(choice)) DarkColors else LightColors
+fun JoeyTheme(choice: ThemeChoice = ThemeChoice.Dark, console: ConsoleColour = ConsoleColour.Joey64, content: @Composable () -> Unit) {
+    val preview = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<ConsoleColour?>(null) }
+    val shell = preview.value ?: console
+    val dark = isDark(choice)
+    val colors = androidx.compose.runtime.remember(shell, dark) { shell.palette(dark) }
     val scheme = if (colors.isDark) darkColorScheme(
         primary = colors.accent, onPrimary = colors.navy,
         background = colors.page, onBackground = colors.text,
@@ -96,7 +99,7 @@ fun JoeyTheme(choice: ThemeChoice = ThemeChoice.Dark, content: @Composable () ->
         surfaceVariant = colors.chip, onSurfaceVariant = colors.textDim,
         outline = colors.border, error = colors.error,
     )
-    CompositionLocalProvider(LocalJoeyColors provides colors) {
+    CompositionLocalProvider(LocalJoeyColors provides colors, LocalColourPreview provides preview, LocalShell provides shell) {
         // Rubik for any text that sets no style of its own.
         MaterialTheme(colorScheme = scheme) {
             ProvideTextStyle(LocalTextStyle.current.copy(fontFamily = Rubik), content)

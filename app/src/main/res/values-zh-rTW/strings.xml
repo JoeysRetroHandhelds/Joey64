@@ -219,6 +219,8 @@
     <string name="appearance_section_theme">主題</string>
     <string name="appearance_section_language">語言</string>
     <string name="appearance_section_during_play">遊戲中</string>
+    <string name="appearance_row_colours">配色</string>
+    <string name="appearance_colours_text">瀏覽以預覽主機配色。選擇以儲存，返回以取消。</string>
     <string name="appearance_row_theme">主題</string>
     <string name="appearance_row_popups">彈出視窗</string>
     <string name="appearance_row_language">語言</string>
