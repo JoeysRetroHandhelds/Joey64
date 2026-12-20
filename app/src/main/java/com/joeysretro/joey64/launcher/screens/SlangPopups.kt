@@ -224,7 +224,7 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
                 }
                 Spacer(Modifier.width(12.dp))
                 val spec = if (fv != null && err == null) PreviewSpec(ShaderSetup(emptyList(), slang = fv,
-                    slangParams = if (fv == current) Slang.paramsOf(ctx.v[VideoKey.SlangParams]) else emptyMap()))
+                    slangParams = if (fv == current) Slang.paramsOf(ctx.v[VideoKey.SlangParams]) else emptyMap()), browsing = fv != current)
                     else PreviewSpec(ShaderSetup(emptyList()))
                 PicturePreview(spec, ctx.store, if (fv != null && err != null) stringResource(R.string.slang_shown_with_none) else fv?.let { Slang.name(it) }, 300.dp,
                     // Shader audit 2026-12-06 (7): the preview is librashader's GLES runtime, the game mostly its Vulkan one, so

@@ -267,6 +267,19 @@ class RaOverlayStore(private val context: Context) {
 
     fun ensure(value: String): String? = if (localCfg(value).isFile) null else import(value)
 
+    /** Only the displayed image is needed when browsing. Never record temporary paths in holes.json. */
+    internal fun <T> preview(value: String, draw: (File, Boolean) -> T): T? {
+        if (localCfg(value).isFile) return imageFile(value, false)?.let { draw(it, true) }
+        val f = folder() ?: return null
+        val prefix = RaOverlay.PREFIX + f.name + "/"
+        if (!value.startsWith(prefix)) return null
+        val rel = value.removePrefix(prefix)
+        if (Slang.resolve("", rel) != rel) return null
+        val tree = TreeReader(context, Uri.parse(f.uri))
+        val text = tree.readText(rel) ?: return null
+        return temporaryOverlay(context.cacheDir, rel, text, { path, file -> tree.copy(path, file) }) { draw(it, false) }
+    }
+
     /** The copied image for the screen's orientation, or null. */
     fun imageFile(value: String, portrait: Boolean): File? {
         val cfgFile = localCfg(value)
@@ -277,9 +290,9 @@ class RaOverlayStore(private val context: Context) {
     }
 
     /** The hole in [image] (found once, kept by the image's size and date), and the image's size. */
-    fun holeOf(image: File): Triple<RaOverlay.Hole?, Int, Int>? {
+    fun holeOf(image: File, remember: Boolean = true): Triple<RaOverlay.Hole?, Int, Int>? {
         val key = "${image.path}:${image.length()}:${image.lastModified()}"
-        val o = readJson(holesFile) ?: JSONObject()
+        val o = if (remember) readJson(holesFile) ?: JSONObject() else JSONObject()
         o.optJSONObject(key)?.let { h -> return Triple(RaOverlay.Hole.of(h.optString("hole")), h.optInt("w"), h.optInt("h")) }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(image.path, bounds)
@@ -293,7 +306,7 @@ class RaOverlayStore(private val context: Context) {
         val alpha = IntArray(px.size) { (px[it] ushr 24) and 255 }
         val hole = RaOverlay.hole(alpha, bmp.width, bmp.height)
         o.put(key, JSONObject().put("hole", hole?.toString() ?: "").put("w", bounds.outWidth).put("h", bounds.outHeight))
-        writeJson(holesFile, o)
+        if (remember) writeJson(holesFile, o)
         JLog.i(TAG, "overlays: hole in ${image.name}: ${hole ?: "none"}")
         return Triple(hole, bounds.outWidth, bounds.outHeight)
     }
@@ -338,5 +351,18 @@ class RaOverlayStore(private val context: Context) {
         const val TAG = "Joey64Video"
         // Picker instances share one disk index, including a scan finishing after the popup reopens.
         val scans = PickedIndex()
+    }
+}
+
+internal fun <T> temporaryOverlay(cache: File, rel: String, text: String,
+                                 copy: (String, File) -> Boolean, draw: (File) -> T): T? {
+    val path = RaOverlay.pick(RaOverlay.parse(text, rel), false)?.path ?: return null
+    val dir = File(cache, "overlay-" + java.util.UUID.randomUUID())
+    if (!dir.mkdir()) return null
+    return try {
+        val image = File(dir, "image")
+        if (copy(path, image) && image.isFile) draw(image) else null
+    } finally {
+        dir.deleteRecursively()
     }
 }

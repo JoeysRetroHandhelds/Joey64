@@ -405,14 +405,32 @@ class SlangStore(private val context: Context) {
     fun import(value: String): String? {
         val rel = relOf(value) ?: return if (localFile(value).isFile) null else "the folder it was in isn't picked any more".also { fail(value, it) }
         val f = folder() ?: return "no folder"
+        return copyPreset(f, rel, File(dir, f.name))?.also { fail(value, it) }
+    }
+
+    /** Browsing an unselected preset must not populate the settings backup or change game failure marks. */
+    internal fun <T> preview(value: String, draw: (File) -> T, error: (String) -> T): T =
+        previewPreset(context.cacheDir, localFile(value), { root ->
+            val f = folder()
+            val prefix = f?.let { Slang.PREFIX + it.name + "/" }
+            if (f == null || prefix == null || !value.startsWith(prefix)) null
+            else {
+                val rel = value.removePrefix(prefix)
+                if (Slang.resolve("", rel) != rel) null
+                else {
+                    val problem = copyPreset(f, rel, root)
+                    if (problem == null) File(root, rel) to null else null to problem
+                }
+            }
+        }, draw, error)
+
+    private fun copyPreset(f: Folder, rel: String, root: File): String? {
         val tree = TreeReader(context, Uri.parse(f.uri))
         val deps = Slang.deps(rel, { tree.readText(it) }, { tree.exists(it) })
         if (deps.missing.isNotEmpty()) {
             val msg = "not in the picked folder: " + deps.missing.first()
-            fail(value, msg)
             return msg
         }
-        val root = File(dir, f.name)
         for (p in deps.files) {
             val out = File(root, p)
             val copied = tree.copy(p, out) { staged ->
@@ -425,7 +443,7 @@ class SlangStore(private val context: Context) {
                     if (linked != text) staged.writeText(linked)
                 }
             }
-            if (!copied) { val msg = "can't copy $p"; fail(value, msg); return msg }
+            if (!copied) return "can't copy $p"
         }
         JLog.i(TAG, "slang: copied ${deps.files.size} files for $rel")
         return null
@@ -544,4 +562,19 @@ internal class TreeReader(private val context: Context, private val tree: Uri) {
     }
 
     fun walk(onFile: (String) -> Unit) = walkPicked(rootId, ::list, onFile)
+}
+
+
+// Each call owns its directory until the synchronous renderer has returned, including on cancellation.
+internal fun <T> previewPreset(cache: File, saved: File, stage: (File) -> Pair<File?, String?>?,
+                              draw: (File) -> T, error: (String) -> T): T {
+    if (saved.isFile) return draw(saved)
+    val dir = File(cache, "preset-" + java.util.UUID.randomUUID())
+    if (!dir.mkdir()) return error("can't create preview folder")
+    return try {
+        val (file, problem) = stage(dir) ?: return error("the folder it was in isn't picked any more")
+        if (file == null || !file.isFile) error(problem ?: "can't read preview") else draw(file)
+    } finally {
+        dir.deleteRecursively()
+    }
 }

@@ -249,18 +249,25 @@ private fun previewImage(store: PictureStore, name: String, w: Int): LookPreview
 
 /** What a preview draws: the setup, colour-blind help, sides and overlay; [ra] a RetroArch overlay's value (sides 4). */
 internal data class PreviewSpec(val setup: ShaderSetup, val colourBlind: Int = 0, val sides: Int = 0, val sidesImage: String? = null,
-                                val overlay: String? = null, val opacity: Int = 0, val wide: Boolean = false, val ra: String? = null)
+                                val overlay: String? = null, val opacity: Int = 0, val wide: Boolean = false, val ra: String? = null,
+                                val browsing: Boolean = false, val browseOverlay: Boolean = false)
 
 /**
  * A RetroArch overlay for a [w] x [h] preview: its copied image (copied in first when it isn't yet) and where the game goes
  * (its Place the game, else the hole found in the image, else the middle).
  */
-private fun raPreview(context: Context, value: String, w: Int, h: Int): Pair<File, Triple<Int, Int, Int>?>? {
+private fun raPreview(context: Context, pictures: PictureStore, value: String, w: Int, h: Int,
+                      browsing: Boolean): Pair<LookPreview.Img?, Triple<Int, Int, Int>?>? {
     val store = com.joeysretro.joey64.video.RaOverlayStore(context)
+    fun draw(img: File, durable: Boolean): Pair<LookPreview.Img?, Triple<Int, Int, Int>?> {
+        val place = store.place(value) ?: store.holeOf(img, durable)?.let { (hole, iw, ih) ->
+            hole?.let { com.joeysretro.joey64.video.RaOverlay.placeIn(it, iw, ih, w, h) }
+        }
+        return previewImage(pictures, img.path, w) to place
+    }
+    if (browsing) return store.preview(value, ::draw)
     if (store.ensure(value) != null) return null
-    val img = store.imageFile(value, false) ?: return null
-    val place = store.place(value) ?: store.holeOf(img)?.let { (hole, iw, ih) -> hole?.let { com.joeysretro.joey64.video.RaOverlay.placeIn(it, iw, ih, w, h) } }
-    return img to place
+    return draw(store.imageFile(value, false) ?: return null, true)
 }
 
 /** Sides › RetroArch overlay's overlay for Place the game: the one picked, or with Match each game the game in the chip's. */
@@ -350,7 +357,7 @@ internal fun PicturePreview(spec: PreviewSpec, store: PictureStore, label: Strin
         if (slang != null) {
             // librashader draws it at 640 x 480 first (moving through the list doesn't build every preset passed).
             kotlinx.coroutines.delay(350)
-            val (img, err) = withContext(Dispatchers.IO) { slangPreview(context, words, slang, setup.slangParams, src) }
+            val (img, err) = withContext(Dispatchers.IO) { slangPreview(context, words, slang, setup.slangParams, src, spec.browsing) }
             if (img != null) { src = img; onSlangLoaded?.invoke(slang) } else if (err != null) onSlangError?.invoke(slang, err)
             setup = ShaderSetup(emptyList())
         }
@@ -360,12 +367,12 @@ internal fun PicturePreview(spec: PreviewSpec, store: PictureStore, label: Strin
             val w = if (spec.wide) 854 else 640
             var rw = 640; var rh = h
             var rx = (w - rw) / 2; var ry = 0
-            val ra = if (spec.sides == 4) spec.ra?.let { withContext(Dispatchers.IO) { raPreview(context, it, w, h) } } else null
+            val ra = if (spec.sides == 4) spec.ra?.let { withContext(Dispatchers.IO) { raPreview(context, store, it, w, h, spec.browseOverlay) } } else null
             ra?.second?.let { (x, y, pw) -> rw = (w * pw / 1000).coerceAtLeast(8); rh = rw * 3 / 4; rx = w * x / 1000; ry = h * y / 1000 }
             val sidesImg = when (spec.sides) {
                 2 -> PictureImages.frame(context, w, h).img()
                 3 -> spec.sidesImage?.let { previewImage(store, it, w) }
-                4 -> ra?.first?.let { previewImage(store, it.path, w) }
+                4 -> ra?.first
                 else -> null
             }
             val ov = spec.overlay?.let { previewImage(store, it, w) }
@@ -385,15 +392,22 @@ internal fun PicturePreview(spec: PreviewSpec, store: PictureStore, label: Strin
 }
 
 /** [value] drawn by librashader on [src] at 640 x 480 (copied in first); the picture, or null and why. */
-private fun slangPreview(context: Context, words: com.joeysretro.joey64.launcher.text.Words, value: String, params: Map<String, Float>, src: LookPreview.Img): Pair<LookPreview.Img?, String?> {
+private fun slangPreview(context: Context, words: com.joeysretro.joey64.launcher.text.Words, value: String, params: Map<String, Float>, src: LookPreview.Img, browsing: Boolean): Pair<LookPreview.Img?, String?> {
     val store = SlangStore(context)
-    store.ensure(value)?.let { return null to it }
     if (!slangAvailable()) return null to words.get(R.string.picture_no_librashader)
+    fun draw(file: File) = renderSlang(file, words, params, src)
+    if (browsing) return store.preview(value, ::draw) { null to it }
+    store.ensure(value)?.let { return null to it }
+    return draw(store.localFile(value))
+}
+
+private fun renderSlang(file: File, words: com.joeysretro.joey64.launcher.text.Words, params: Map<String, Float>,
+                        src: LookPreview.Img): Pair<LookPreview.Img?, String?> {
     val names = params.keys.toTypedArray()
     val values = FloatArray(names.size) { params.getValue(names[it]) }
     val err = arrayOfNulls<String>(1)
     val out = try {
-        com.joeysretro.joey64.NativeBridge.slangPreview(store.localFile(value).path, names, values, src.px, src.w, src.h, 640, 480, err)
+        com.joeysretro.joey64.NativeBridge.slangPreview(file.path, names, values, src.px, src.w, src.h, 640, 480, err)
     } catch (e: LinkageError) { null }
     return if (out != null) LookPreview.Img(out, 640, 480) to null else null to (err[0] ?: words.get(R.string.picture_librashader_failed))
 }
