@@ -242,10 +242,38 @@ object PipelineWarmup {
         for (second in listOf(false, true)) {
             val r = running(ctx, second = second) ?: continue
             if (waitFor(same, ruleDriver, r.second, r.driver)) { wait = r; continue }
-            JLog.i(TAG, "pipeline ${if (second) "second-driver " else ""}warm-up: stopped, this start isn't the setup it builds for (${r.driver} ${r.scale}x${if (ruleDriver != null) ", the game's rule runs $ruleDriver" else ""})")
-            stop(ctx, second)
+            JLog.i(TAG, "pipeline ${if (second) "second-driver " else ""}warm-up: asked to stop at its checkpoint, this start isn't the setup it builds for (${r.driver} ${r.scale}x${if (ruleDriver != null) ", the game's rule runs $ruleDriver" else ""})")
+            stopAtCheckpoint(ctx, r)
         }
         return wait
+    }
+
+    /** How long a warm-up asked to stop for another setup's start has to save its checkpoint before it is stopped. */
+    const val CHECKPOINT_GRACE_MS = 3_000L
+    /** Then how long the service's stop has before the process is killed outright. */
+    const val CHECKPOINT_KILL_MS = 2_000L
+
+    /**
+     * A warm-up that isn't for this start (CX-1220-007): asked to stop, it saves what it built (the core's checkpoint)
+     * and ends itself, so the next library kick carries on from there instead of starting over. The game doesn't wait
+     * for it: a watcher stops the service after [CHECKPOINT_GRACE_MS] if the same process is still there (no core loaded
+     * yet, a core without the stop, a stuck build), and kills it [CHECKPOINT_KILL_MS] later, as before. If this process
+     * goes first (Quit), the ask stays in the stop file and the warm-up still ends at its first checkpoint.
+     */
+    fun stopAtCheckpoint(ctx: Context, r: Running) {
+        val app = ctx.applicationContext
+        askStop(app, r.second)
+        Thread({
+            val what = if (r.second) "second-driver warm-up" else "warm-up"
+            fun alive() = File("/proc/${r.pid}").exists()
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            while (alive() && android.os.SystemClock.elapsedRealtime() - t0 < CHECKPOINT_GRACE_MS) try { Thread.sleep(50) } catch (_: InterruptedException) { return@Thread }
+            if (!alive()) { JLog.i(TAG, "pipeline $what: ended at its checkpoint ${android.os.SystemClock.elapsedRealtime() - t0} ms after the ask"); return@Thread }
+            JLog.w(TAG, "pipeline $what: no checkpoint in $CHECKPOINT_GRACE_MS ms, stopped")
+            stop(app, r.second)
+            try { Thread.sleep(CHECKPOINT_KILL_MS) } catch (_: InterruptedException) { return@Thread }
+            if (alive()) { JLog.w(TAG, "pipeline $what: still there after the stop, killed"); android.os.Process.killProcess(r.pid) }
+        }, "j64-warm-ckpt").apply { isDaemon = true; start() }
     }
 
     /**
