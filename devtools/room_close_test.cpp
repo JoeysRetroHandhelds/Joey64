@@ -7,15 +7,12 @@ int main() {
     const steady_clock::time_point start{};
     RoomClose c;
     assert(c.pollMs(100, start) == 100);
-    c.sent(-1);
     c.begin(0b1110, start);
-    c.sent(1);
-    c.sent(2);
-    c.sent(2);
-    c.sent(2);
+    c.left(1);
+    c.left(1);
     c.left(3);
     assert(c.pollMs(100, start + milliseconds(15)) == 100);
-    c.sent(1);
+    c.left(2);
     assert(c.pollMs(100, start + milliseconds(16)) == 0);
     RoomClose silent;
     silent.begin(2, start);

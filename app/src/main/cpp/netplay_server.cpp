@@ -390,23 +390,20 @@ struct Room {
     // Both ways are covered for a joiner, as its inputs come back to it through the room too.
     int simDelay = 0, simJitter = 0, simLoss = 0;
     std::mt19937 simRng{12345};
-    struct Late { std::chrono::steady_clock::time_point at; sockaddr_storage to; socklen_t len; std::vector<uint8_t> d; int notify; };
+    struct Late { std::chrono::steady_clock::time_point at; sockaddr_storage to; socklen_t len; std::vector<uint8_t> d; };
     std::deque<Late> late;
     uint32_t simDropped = 0, simSent = 0;
     long simOverMax = 0; // the most a late packet went out past its time (the room thread not running)
     int offMin[1] = {0}, offMax[1] = {0}; // rollback diagnosis: hi[1] - hi[0] range in the log window
-    void udpSend(const uint8_t* d, size_t n, const sockaddr_storage& to, socklen_t len, int notify = -1) {
+    void udpSend(const uint8_t* d, size_t n, const sockaddr_storage& to, socklen_t len) {
         // the host's own game (loopback) isn't on the internet: the sim leaves it alone (2026-11-12, it waited on its own inputs)
         const bool loop = (to.ss_family == AF_INET && ntohl(((const sockaddr_in&)to).sin_addr.s_addr) == INADDR_LOOPBACK) ||
                           (to.ss_family == AF_INET6 && IN6_IS_ADDR_LOOPBACK(&((const sockaddr_in6&)to).sin6_addr));
-        if ((!simDelay && !simJitter && !simLoss) || loop) {
-            if (sendto(udp, d, n, 0, (const sockaddr*)&to, len) == (ssize_t)n) goodbye.sent(notify);
-            return;
-        }
+        if ((!simDelay && !simJitter && !simLoss) || loop) { sendto(udp, d, n, 0, (const sockaddr*)&to, len); return; }
         ++simSent;
         if (simLoss && (int)(simRng() % 100) < simLoss) { ++simDropped; return; }
         int ms = simDelay + (simJitter ? (int)(simRng() % (uint32_t)(simJitter + 1)) : 0);
-        Late l{std::chrono::steady_clock::now() + std::chrono::milliseconds(ms), to, len, std::vector<uint8_t>(d, d + n), notify};
+        Late l{std::chrono::steady_clock::now() + std::chrono::milliseconds(ms), to, len, std::vector<uint8_t>(d, d + n)};
         // kept in send-time order; jitter may reorder packets, as the internet can
         auto it = late.end();
         while (it != late.begin() && (it - 1)->at > l.at) --it;
@@ -417,8 +414,7 @@ struct Room {
         while (!late.empty() && late.front().at <= now) {
             auto& l = late.front();
             simOverMax = std::max<long>(simOverMax, (long)std::chrono::duration_cast<std::chrono::milliseconds>(now - l.at).count());
-            if (sendto(udp, l.d.data(), l.d.size(), 0, (const sockaddr*)&l.to, l.len) == (ssize_t)l.d.size())
-                goodbye.sent(l.notify);
+            sendto(udp, l.d.data(), l.d.size(), 0, (const sockaddr*)&l.to, l.len);
             late.pop_front();
         }
     }
@@ -742,13 +738,13 @@ struct Room {
     }
 
     // --- UDP ---
-    void sendInputs(const sockaddr_storage& to, socklen_t len, uint8_t kind, int p, uint32_t from, uint8_t lag, int requester = -1) {
+    void sendInputs(const sockaddr_storage& to, socklen_t len, uint8_t kind, int p, uint32_t from, uint8_t lag) {
         uint8_t out[512]; size_t k = 5; uint8_t n = 0;
         for (auto it = inputs[p].find(from); it != inputs[p].end() && it->first == from + n && n < kMaxPerPacket; ++it, ++n) {
             w32(out + k, it->first); w32(out + k + 4, it->second.keys); out[k + 8] = it->second.plugin; k += 9;
         }
         out[0] = kind; out[1] = (uint8_t)p; out[2] = statusByte(); out[3] = lag; out[4] = n;
-        udpSend(out, k, to, len, goodbye.closing ? requester : -1);
+        udpSend(out, k, to, len);
     }
     // A player's input sent at its event count cc (UDP_SEND_KEY_INFO or a batch)
     void gotInput(int p, uint32_t cc, uint32_t keys, uint8_t plugin) {
@@ -848,7 +844,7 @@ struct Room {
                     put(p, count, copy);
                 }
             }
-            sendInputs(from, len, UDP_RECEIVE_KEY_INFO, p, count, (uint8_t)std::min<uint32_t>(lead - count, 255), me);
+            sendInputs(from, len, UDP_RECEIVE_KEY_INFO, p, count, (uint8_t)std::min<uint32_t>(lead - count, 255));
             break;
         }
         case UDP_PAUSE_NOTICE: {
