@@ -247,19 +247,30 @@ object LibraryArrange {
     }
 
     fun title(game: LibraryGame, style: NameStyle, tidy: Boolean = false): String {
-        val t = if (style == NameStyle.Short) shortTitle(game.title) else game.title
-        return if (tidy) tidyTitle(t) else t
+        val t = if (tidy) tidyTitle(game.title) else game.title
+        return if (style == NameStyle.Short) shortTitle(t) else t
     }
 
     // No-Intro's names put an article at the end of the name or of a part of it: "Legend of Zelda, The - Ocarina of Time".
     private val TRAILING_ARTICLE = Regex("""^(.+), (The|A|An|Die|Der|Das|Le|La|Les|El|Los|Las|Il|Lo)$""")
+
+    private val GOOD_TAG = Regex(""" (?:\([UEJ]\)|\[!\])(?= |$)""")
 
     /**
      * Tidy names (2026-11-12): the article goes back in front, in each " - " part of the name before its tags:
      * "Legend of Zelda, The - Ocarina of Time (USA)" -> "The Legend of Zelda - Ocarina of Time (USA)",
      * "New Tetris, The" -> "The New Tetris". Only the name shown changes; sorting and matching use the file's name.
      */
-    fun tidyTitle(title: String): String {
+    fun tidyTitle(raw: String): String {
+        val spaced = raw.replace('_', ' ')
+        val title = GOOD_TAG.replace(spaced) { tag ->
+            when (tag.value) {
+                " (U)" -> " (USA)"
+                " (E)" -> " (Europe)"
+                " (J)" -> " (Japan)"
+                else -> "" // [!] is the verified dump marker.
+            }
+        }.trim().ifEmpty { raw }
         val cut = listOf(title.indexOf(" ("), title.indexOf(" [")).filter { it > 0 }.minOrNull() ?: title.length
         val name = title.substring(0, cut)
         val tidy = name.split(" - ").joinToString(" - ") { part ->
