@@ -12,6 +12,35 @@ import kotlin.random.Random
 
 /** The picked data folder's copies of a game's saves: save RAM and a 64DD disk save (2026-11-07). */
 class SrmSyncTest {
+    @Test fun diskEditWithSameLocalTimestampIsPublished() {
+        val space = DirSpace(tmp.newFolder())
+        val work = tmp.newFolder()
+        val st = MapStamps()
+        val local = File(work, name).apply { writeBytes(disk) }
+        assertTrue(SrmSync.pushFile(space, work, name, st))
+        val at = local.lastModified()
+        val changed = disk.copyOf().apply { this[lastIndex] = (last() + 1).toByte() }
+        local.writeBytes(changed)
+        assertTrue(local.setLastModified(at))
+        assertTrue(SrmSync.pushFile(space, work, name, st))
+        assertArrayEquals(changed, File(space.root, "saves/$name").readBytes())
+    }
+
+    @Test fun diskEditWithSameFolderTimestampIsPulled() {
+        val space = DirSpace(tmp.newFolder())
+        val work = tmp.newFolder()
+        val st = MapStamps()
+        val local = File(work, name).apply { writeBytes(disk) }
+        assertTrue(SrmSync.pushFile(space, work, name, st))
+        val remote = File(space.root, "saves/$name")
+        val at = remote.lastModified()
+        val changed = disk.copyOf().apply { this[lastIndex] = (last() + 1).toByte() }
+        remote.writeBytes(changed)
+        assertTrue(remote.setLastModified(at))
+        SrmSync.pullFile(space, work, name, st)
+        assertArrayEquals(changed, local.readBytes())
+    }
+
     @Test fun shortPositiveReadsAreStillComplete() {
         val work = tmp.newFolder()
         val folder = DirSpace(tmp.newFolder())
@@ -533,7 +562,33 @@ class SrmSyncTest {
         assertArrayEquals(byteArrayOf(1, 1, 7), File(space.root, "backups").listFiles { x -> x.name.endsWith(".srm") }!!.single().readBytes())
     }
 
-    @Test fun changedLargeDiskWithoutHashPreservesBothCopies() {
+    @Test fun sameTimestampDiskConflictPreservesBothCopies() = diskConflict(false)
+    @Test fun oldDiskStampWithoutDigestPreservesBothCopies() = diskConflict(true)
+
+    private fun diskConflict(legacy: Boolean) {
+        val space = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        val local = File(work, name).apply { writeBytes(disk) }
+        SrmSync.pushFile(space, work, name, st)
+        if (legacy) st.putText("$name|sha", null)
+        val remote = File(space.root, "saves/$name")
+        val newer = disk.copyOf().apply { this[0] = 42 }
+        val played = disk.copyOf().apply { this[0] = 17 }
+        val oldTime = remote.lastModified()
+        remote.writeBytes(newer)
+        assertTrue(remote.setLastModified(oldTime))
+        local.writeBytes(played)
+        assertTrue(local.setLastModified(oldTime + 9000))
+        SrmSync.pushFile(space, work, name, st)
+        assertArrayEquals(newer, remote.readBytes())
+        val zip = File(space.root, "backups").listFiles { x -> x.name.endsWith(".disk_save.zip") }!!.single()
+        java.util.zip.ZipFile(zip).use { z ->
+            z.getInputStream(z.getEntry(name)).use { assertArrayEquals(played, it.readBytes()) }
+        }
+    }
+
+    @Test fun changedLargeDiskPreservesBothCopies() {
         val space = DirSpace(tmp.newFolder("picked"))
         val work = tmp.newFolder("work")
         val st = MapStamps()

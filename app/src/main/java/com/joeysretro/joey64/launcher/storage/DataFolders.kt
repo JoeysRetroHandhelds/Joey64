@@ -222,25 +222,39 @@ object SrmSync {
         space.entry(savePath(name))?.takeIf { !it.isDir && it.modified > 0 }?.let { it.size to it.modified }
 
     /** Remembers the folder's copy as it is now in step with the working copy, so an unchanged one isn't pulled again. */
-    private fun noteFolder(space: FileSpace, name: String, st: Stamps, inStep: File? = null, known: Pair<Long, Long>? = null, published: ByteArray? = null) {
+    private fun noteFolder(space: FileSpace, name: String, st: Stamps, inStep: File? = null, known: Pair<Long, Long>? = null, published: String? = null) {
         val k = key(name)
         val fs = known ?: folderStamp(space, name)
         st.put("$k|size", fs?.first ?: -1L); st.put("$k|mod", fs?.second ?: -1L)
-        // The bytes in step, for saves up to 2 MB (a 64DD disk save goes by size and time alone): a folder copy whose
-        // time changed but whose bytes didn't (a sync app writing it again) isn't taken for another device's save.
-        st.putText("$k|sha", published?.let(::sha) ?: inStep?.takeIf { it.isFile && it.length() <= HASHED_MAX }?.let { sha(it.readBytes()) })
+        val digest = if (!name.endsWith(".disk_save") && (inStep?.length() ?: fs?.first ?: 0L) > SNAPSHOT_MAX) null
+            else published ?: inStep?.let(::fileSha)
+        st.putText("$k|sha", digest)
     }
 
-    private const val HASHED_MAX = 2L shl 20
-    private fun sha(b: ByteArray) = java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+    private const val SNAPSHOT_MAX = 2L shl 20
+    // A normal 64DD disk image fits below 80 MiB. Bound reads even for an opaque provider.
+    private const val DISK_MAX = 80L shl 20
+    private fun limit(name: String) = if (name.endsWith(".disk_save")) DISK_MAX else SNAPSHOT_MAX
 
-    // A timestamp alone cannot distinguish two saves in one filesystem tick.
-    // Keep the disk-save fast path for files above the existing hash limit.
+    private fun fileSha(f: File): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { input ->
+            val bytes = ByteArray(65536)
+            while (true) {
+                val n = fill(input, bytes)
+                if (n == 0) break
+                digest.update(bytes, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    // Old disk stamps carry no digest. Reconcile both copies before trusting them.
     private fun workingChanged(f: File, name: String, st: Stamps): Boolean {
         val k = key(name)
         if (f.lastModified() != st.get(k)) return true
-        val was = st.text("$k|sha") ?: return false
-        return f.length() > HASHED_MAX || sha(f.readBytes()) != was
+        val was = st.text("$k|sha") ?: return name.endsWith(".disk_save")
+        return fileSha(f) != was
     }
 
     /** A changed local save may replace only the folder bytes we last synchronized.
@@ -253,12 +267,13 @@ object SrmSync {
         if (entry?.isDir == true || st.get(k) < 0) return true
         val was = st.text("$k|sha")
         if (was == null) {
-            // Large disk saves and pre-hash stamps retain the metadata fast path.
+            // Size and time cannot authorize overwriting a hashless disk save.
+            if (name.endsWith(".disk_save")) return true
             if (entry != null && entry.modified > 0 && entry.modified == st.get("$k|mod") &&
                 entry.size == st.get("$k|size")) return false
             return !sameBytes(space, name, f)
         }
-        if (entry != null && entry.size > HASHED_MAX) return true
+        if (entry != null && entry.size > limit(name)) return true
         val digest = java.security.MessageDigest.getInstance("SHA-256")
         val input = space.openRead(path) ?: throw IOException("cannot verify folder save")
         input.use {
@@ -269,7 +284,7 @@ object SrmSync {
                 if (n < 0) break
                 if (n == 0) throw IOException("stalled save read")
                 count += n
-                if (count > HASHED_MAX) return true
+                if (count > limit(name)) return true
                 digest.update(buf, 0, n)
             }
             if (entry != null && entry.size > 0 && count != entry.size) throw IOException("short save read")
@@ -446,16 +461,19 @@ object SrmSync {
             var torn = false
             // Record the bytes actually sent. The core may save again during the
             // provider rename without changing the timestamp or file length.
-            val snapshot = if (size <= HASHED_MAX) f.readBytes() else null
+            val snapshot = if (size <= SNAPSHOT_MAX) f.readBytes() else null
             if (snapshot != null && snapshot.size.toLong() != size) return false
-            val input = snapshot?.inputStream() ?: f.inputStream()
+            val sent = java.security.MessageDigest.getInstance("SHA-256")
+            var published: String? = null
+            val input = java.security.DigestInputStream(snapshot?.inputStream() ?: f.inputStream(), sent)
             if (!input.use { FileCopy.writeChecked(it, space, savePath(name)) {
                     // Another device can save while our .part is being written.
                     // Returning false here also cleans up the staged file.
                     val safe = try { !folderMovedOn(space, name, f, st) } catch (_: Exception) { false }
+                    published = sent.digest().joinToString("") { "%02x".format(it) }
                     torn = try {
                         f.lastModified() != at || f.length() != size ||
-                            (snapshot != null && !snapshot.contentEquals(f.readBytes()))
+                            fileSha(f) != published
                     } catch (_: IOException) { true }
                     safe && !torn
                 } }) {
@@ -463,7 +481,7 @@ object SrmSync {
                 throw IOException("can't write $name")
             }
             st.put(key(name), at)
-            noteFolder(space, name, st, published = snapshot)
+            noteFolder(space, name, st, published = checkNotNull(published))
             if (workingChanged(f, name, st)) return false
             JLog.i(TAG, "$name: pushed ${f.length()} bytes to the data folder")
             return true
