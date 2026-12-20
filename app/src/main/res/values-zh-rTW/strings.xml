@@ -2107,6 +2107,7 @@
     <string name="video_choice_pacing_lowest">最低延遲</string>
     <string name="video_choice_pacing_lowest_detail">每幀準備好後立即顯示。</string>
     <string name="video_choice_pacing_steady">穩定</string>
+    <string name="video_pacing_low_audio">在高更新率螢幕上，低音訊延遲會使用「穩定」以避免爆音。原本的選擇會保留。</string>
     <string name="video_choice_pacing_steady_detail">每幀顯示時長一致，延遲較高。</string>
     <string name="video_choice_pacing_timed">穩定且延遲較低</string>
     <string name="video_choice_pacing_timed_detail">保持顯示節奏穩定，並依螢幕更新時序呈現畫面。</string>

@@ -2586,6 +2586,7 @@
     <string name="video_choice_pacing_lowest">Lowest lag</string>
     <string name="video_choice_pacing_lowest_detail">Each frame shows as soon as it\'s ready.</string>
     <string name="video_choice_pacing_steady">Steady</string>
+    <string name="video_pacing_low_audio">On high refresh rate screens, Low audio latency uses Steady to avoid crackling. Your selection stays saved.</string>
     <string name="video_choice_pacing_steady_detail">Each frame shows for the same time. More lag.</string>
     <string name="video_choice_pacing_timed">Steady, less lag</string>
     <string name="video_choice_pacing_timed_detail">Steady, with frames timed to the screen</string>

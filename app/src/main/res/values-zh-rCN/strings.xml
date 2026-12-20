@@ -2107,6 +2107,7 @@
     <string name="video_choice_pacing_lowest">最低延迟</string>
     <string name="video_choice_pacing_lowest_detail">每帧准备好后立即显示。</string>
     <string name="video_choice_pacing_steady">稳定</string>
+    <string name="video_pacing_low_audio">在高刷新率屏幕上，低音频延迟会使用“稳定”以避免爆音。原来的选择会保留。</string>
     <string name="video_choice_pacing_steady_detail">每帧显示时长一致，延迟较高。</string>
     <string name="video_choice_pacing_timed">稳定且延迟较低</string>
     <string name="video_choice_pacing_timed_detail">保持显示节奏稳定，并按屏幕刷新时序呈现画面。</string>
