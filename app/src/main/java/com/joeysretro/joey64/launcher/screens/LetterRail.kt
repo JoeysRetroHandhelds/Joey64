@@ -62,8 +62,7 @@ object LibraryLetters {
 
     /** A game's letter, from the name the library sorts by: A-Z (accents dropped), else '#'. */
     fun of(title: String): Char {
-        val first = title.trimStart().firstOrNull() ?: return '#'
-        val plain = java.text.Normalizer.normalize(first.toString(), java.text.Normalizer.Form.NFD).firstOrNull()?.uppercaseChar() ?: return '#'
+        val plain = com.joeysretro.joey64.launcher.library.LibraryArrange.sortName(title).firstOrNull()?.uppercaseChar() ?: return '#'
         return if (plain in 'A'..'Z') plain else '#'
     }
 
@@ -85,10 +84,10 @@ object LibraryLetters {
         }
         val rest = list.subList(from, list.size)
         fun letters(off: Int) {
-            for (l in LETTERS) {
-                val i = (off - from until rest.size).firstOrNull { of(rest[it].title) == l }
-                entries += RailEntry(l.toString(), start = i?.let { it + from } ?: -1)
-            }
+            // Normalize each title once, even when most letters are absent.
+            val starts = mutableMapOf<Char, Int>()
+            for (i in off until list.size) starts.getOrPut(of(list[i].title)) { i }
+            for (l in LETTERS) entries += RailEntry(l.toString(), start = starts[l] ?: -1)
         }
         fun played(icon: RailIcon, isPlayed: (LibraryGame) -> Boolean) {
             val n = rest.indexOfFirst { !isPlayed(it) }.let { if (it < 0) rest.size else it }

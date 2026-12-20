@@ -264,4 +264,14 @@ class LibraryArrangeTest {
         assertEquals("Wipeout 64 (USA, Europe)", LibraryArrange.tidyTitle("Wipeout 64 (USA, Europe)"))
         assertEquals("A Bug's Life [hack]", LibraryArrange.tidyTitle("Bug's Life, A [hack]"))
     }
+
+    @Test fun skipOnlyWholeLeadingArticlesForOrdering() {
+        for (prefix in listOf("The ", "A ", "an  ", "  THE ")) {
+            val name = prefix + "Legend"
+            assertEquals("Legend", LibraryArrange.sortName(name))
+            assertEquals(name, LibraryArrange.title(g(1, name), NameStyle.Full))
+        }
+        for (name in listOf("A", "An", "The", "Theatre", "A-Team", "Animal", "Legend, The"))
+            assertEquals(name, LibraryArrange.sortName(name))
+    }
 }

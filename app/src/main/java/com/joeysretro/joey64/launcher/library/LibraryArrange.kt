@@ -93,13 +93,21 @@ object LibraryArrange {
 
     private val MARKS = Regex("\\p{Mn}+")
 
-    /**
-     * The name Name sorts by: accents dropped, so "Éxcitebike 64" sorts with the E games, where the letter rail
-     * (`LibraryLetters.of`) puts it; it sorted after Z (release audit 0.2.13, S5).
-     */
-    fun sortName(title: String): String =
-        if (title.all { it.code < 0x80 }) title
-        else MARKS.replace(java.text.Normalizer.normalize(title, java.text.Normalizer.Form.NFD), "")
+    /** Shared name key for sorting and the letter rail. Keep the original title for display. */
+    fun sortName(title: String): String {
+        val text = title.trimStart()
+        val skip = when {
+            text.startsWith("The", ignoreCase = true) -> 3
+            text.startsWith("An", ignoreCase = true) -> 2
+            text.startsWith("A", ignoreCase = true) -> 1
+            else -> 0
+        }
+        val name = if (skip > 0 && text.getOrNull(skip)?.isWhitespace() == true)
+            text.substring(skip).trimStart().ifEmpty { text }
+        else text
+        return if (name.all { it.code < 0x80 }) name
+        else MARKS.replace(java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD), "")
+    }
 
     /**
      * What the grid shows of [games]: only the ticked [regions]; with [oneVersion], each game once ([arrange]).

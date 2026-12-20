@@ -130,4 +130,18 @@ class LibraryLettersTest {
             if (locale == java.util.Locale.US) assertEquals("Dec", p.entries.first().label)
         }
     }
+
+    @Test fun railUsesSameArticleAndAccentRulesAsSortedTitles() {
+        val names = listOf("The 1080", "A Bug's Life", "The Éxcitebike 64", "The Legend of Zelda", "An Owl", "Theatre")
+        val games = names.reversed().mapIndexed { i, name -> game(i, name) }
+        val sorted = com.joeysretro.joey64.launcher.library.LibraryArrange.sort(games, SortBy.Name, false)
+        val rail = LibraryLetters.plan(sorted, SortBy.Name, false)
+        val labels = listOf("#", "B", "E", "L", "O", "T")
+        assertEquals(labels, rail.entries.filter { it.present }.map { it.label })
+        assertEquals(names, sorted.map { it.title })
+        labels.forEachIndexed { i, label ->
+            assertEquals(i, rail.entries.single { it.label == label }.start)
+            assertEquals(label, rail.entries[rail.litAt(i)].label)
+        }
+    }
 }
