@@ -191,15 +191,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A pipeline warm-up still running (video/PipelineWarmup, :warm): when it builds for this start's setup the game
         // waits for it before loading (launch handoff, warmGate); otherwise it ends and the game builds what it needs itself.
         val ruleDriver = warmRuleDriver()
-        // CX-1220-027, debug only (--es warmrule wait2): a rule game started during the main warm-up waits for its own
-        // driver's warm-up on the Preparing card instead of loading at once: the main one stops at its checkpoint as
-        // before, then the second-driver warm-up is started and waited for (warmSecondGate). Default: load at once.
+        // Smooth start (CX-1220-027/031): a rule game started during the main warm-up waits for its own driver's warm-up
+        // on the Preparing card instead of loading at once and compiling in its first seconds: the main one stops at its
+        // checkpoint as before, then the second-driver warm-up is started and waited for (warmSecondGate).
         val mainBefore = com.joeysretro.joey64.video.PipelineWarmup.running(this)
-        if (devString("warmrule") == "wait2" && ruleDriver != null && warmSameSetup() && mainBefore != null &&
+        if (ruleDriver != null && warmSameSetup() && mainBefore != null &&
             com.joeysretro.joey64.video.PipelineWarmup.running(this, second = true) == null &&
             !com.joeysretro.joey64.video.PipelineWarmup.done(this, com.joeysretro.joey64.video.PipelineWarmup.secondKey(this), second = true)) {
             warmSecondFor = ruleDriver; warmSecondMain = mainBefore
-            JLog.i(TAG, "launch handoff: wait2: the game's rule runs $ruleDriver; the main warm-up stops at its checkpoint, then the $ruleDriver warm-up is waited for")
+            JLog.i(TAG, "launch handoff: smooth start: the game's rule runs $ruleDriver; the main warm-up stops at its checkpoint, then the $ruleDriver warm-up is waited for")
         }
         warmWait = com.joeysretro.joey64.video.PipelineWarmup.handoff(this, warmSameSetup(), ruleDriver)
         warmAfterUpdate = firstStartSinceUpdate()
@@ -2806,13 +2806,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return GpuRules.gameDriverByKey(launcherString(EXTRA_MD5), family)?.id
     }
 
-    /** wait2 (CX-1220-027): the rule driver whose warm-up this start waits for, the main warm-up it stopped, when it was started. */
+    /** Smooth start (CX-1220-027): the rule driver whose warm-up this start waits for, the main warm-up it stopped, when it was started. */
     private var warmSecondFor: String? = null
     private var warmSecondMain: com.joeysretro.joey64.video.PipelineWarmup.Running? = null
     private var warmSecondKickAt = 0L
 
     /**
-     * wait2's first phases, before the second-driver warm-up's progress line exists: the main warm-up ending at its
+     * The smooth start's first phases, before the second-driver warm-up's progress line exists: the main warm-up ending at its
      * checkpoint (the handoff's watcher stops it at 3 s and kills it 2 s later; given up here at [WARM2_MAIN_MS]), then
      * the second-driver warm-up started and seen ([WARM2_START_MS]). Each bound gives up to loading at once, as today.
      * True: still waiting (polled again); false: go on (warmWait set to the second warm-up, or loading).
@@ -2823,9 +2823,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (warmWaitFrom == 0L) { warmWaitFrom = now; warmLastBuildAt = now; warmLastBuilt = -1 }
         val waited = now - warmWaitFrom
         val main = warmSecondMain
-        fun giveUp(why: String): Boolean { JLog.w(TAG, "launch handoff: wait2: $why after $waited ms; loading"); warmSecondFor = null; warmCardDown(); return false }
+        fun giveUp(why: String): Boolean { JLog.w(TAG, "launch handoff: smooth start: $why after $waited ms; loading"); warmSecondFor = null; warmCardDown(); return false }
         com.joeysretro.joey64.video.PipelineWarmup.running(this, second = true)?.let { r ->
-            JLog.i(TAG, "launch handoff: wait2: the $rule warm-up is running after $waited ms (${r.driver}, ${r.built} of ${r.queued}); waiting for it")
+            JLog.i(TAG, "launch handoff: smooth start: the $rule warm-up is running after $waited ms (${r.driver}, ${r.built} of ${r.queued}); waiting for it")
             warmSecondFor = null; warmWait = r; warmLastBuildAt = now
             return false
         }
@@ -2834,7 +2834,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (waited >= WARM2_MAIN_MS) return giveUp("the main warm-up still there")
             } else {
                 warmSecondKickAt = now
-                JLog.i(TAG, "launch handoff: wait2: the main warm-up ended after $waited ms; starting the $rule warm-up")
+                JLog.i(TAG, "launch handoff: smooth start: the main warm-up ended after $waited ms; starting the $rule warm-up")
                 com.joeysretro.joey64.video.PipelineWarmup.kickSecond(this)
             }
         } else if (com.joeysretro.joey64.video.PipelineWarmup.done(this, com.joeysretro.joey64.video.PipelineWarmup.secondKey(this), second = true)) {
@@ -2865,8 +2865,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             JLog.i(TAG, "launch handoff: GPU family $family known after $waited ms; the game's rule ${rule ?: "(none)"} keeps the wait")
             return false
         }
-        JLog.i(TAG, "launch handoff: GPU family $family known after $waited ms; the game's rule runs $rule, not ${r.driver}: the warm-up stops at its checkpoint, loading")
         com.joeysretro.joey64.video.PipelineWarmup.stopAtCheckpoint(this, r)
+        // As at the handoff: the smooth start waits for the rule driver's own warm-up when it hasn't run here yet.
+        if (rule != null && !r.second && com.joeysretro.joey64.video.PipelineWarmup.running(this, second = true) == null &&
+            !com.joeysretro.joey64.video.PipelineWarmup.done(this, com.joeysretro.joey64.video.PipelineWarmup.secondKey(this), second = true)) {
+            warmSecondFor = rule; warmSecondMain = r
+            JLog.i(TAG, "launch handoff: GPU family $family known after $waited ms; the game's rule runs $rule, not ${r.driver}: the warm-up stops at its checkpoint, then the $rule warm-up is waited for")
+        } else JLog.i(TAG, "launch handoff: GPU family $family known after $waited ms; the game's rule runs $rule, not ${r.driver}: the warm-up stops at its checkpoint, loading")
         return true
     }
 
@@ -2889,23 +2894,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             return false
         }
         warmWait = r
-        if (warmAskAt == 0L && warmRuleLate(r, waited)) { warmWait = null; warmCardDown(); return false }
+        if (warmAskAt == 0L && warmRuleLate(r, waited)) {
+            warmWait = null
+            if (warmSecondFor != null) return warmSecondGate(p)
+            warmCardDown(); return false
+        }
         if (r.built != warmLastBuilt) { warmLastBuilt = r.built; warmLastBuildAt = now }
         if (warmAskAt == 0L) {
             // CX-1219-047: a healthy warm-up for this setup is waited out on the card, so the game starts with every
             // program it applies (Quit stays available). Recovery stays bounded: no new build for
             // WARM_STALL_MS, or WARM_MAX_MS in all, asks it to stop.
-            // Debug builds: --es warmbudget <ms> waits that long at most, without the stall rule; --es warmrule pace
-            // gives the CX-1219-029 rule (stop at once when far from done by its pace, else at most 1 s) for comparisons.
+            // Debug builds only (tests of Quit and a killed warm-up on a long wait): --es warmbudget <ms> waits that long
+            // at most, without the stall rule.
             val testBudget = devString("warmbudget")?.toLongOrNull()
             if (testBudget != null) {
                 if (waited >= testBudget) warmAsk("still running after $waited ms at ${r.built} of ${r.queued}")
-            } else if (devString("warmrule") == "pace") {
-                val far = com.joeysretro.joey64.video.PipelineWarmup.farFromDone(r, System.currentTimeMillis(), WARM_PACE_BUDGET_MS - waited)
-                when {
-                    far != null -> warmAsk(far)
-                    waited >= WARM_PACE_BUDGET_MS -> warmAsk("still running after $waited ms at ${r.built} of ${r.queued}")
-                }
             } else when {
                 now - warmLastBuildAt >= WARM_STALL_MS -> warmAsk("no new build for ${now - warmLastBuildAt} ms at ${r.built} of ${r.queued}")
                 waited >= WARM_MAX_MS -> warmAsk("still running after $waited ms at ${r.built} of ${r.queued}")
@@ -5913,11 +5916,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val TRIAL_POLL_MS = 500L
         private const val PREP_POLL_MS = 200L
         private const val WARM_POLL_MS = 100L
-        /** wait2 (debug): the most it waits for the main warm-up to end, then for the second-driver one to start. */
+        /** Smooth start: the most it waits for the main warm-up to end, then for the second-driver one to start. */
         private const val WARM2_MAIN_MS = 7_000L
         private const val WARM2_START_MS = 5_000L
-        /** The CX-1219-029 rule's budget, now only for comparisons (debug --es warmrule pace). */
-        private const val WARM_PACE_BUDGET_MS = 1_000L
         /** A warm-up with no new build for this long is stalled: it's asked to stop and the game loads (CX-1219-047). */
         private const val WARM_STALL_MS = 15_000L
         /** The longest a game start waits for a healthy warm-up. */
