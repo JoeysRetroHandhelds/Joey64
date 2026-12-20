@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.launcher.storage.TextureDestination
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -129,7 +131,7 @@ class TexConvertService : Service() {
     @Volatile private var building = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        store = TexPackStore(applicationContext)
+        store = TexPackStore(applicationContext) { TextureDestination.current(noBackupFilesDir) }
         nm = getSystemService(NotificationManager::class.java)
         channel()
         val first = note(getString(R.string.texpack_model_note_converting), getString(R.string.texpack_model_note_getting_ready), null, ongoing = true)
@@ -155,7 +157,7 @@ class TexConvertService : Service() {
         try {
             while (!timedOut) {
                 synchronized(this) { startSeen = lastStart }
-                val jobs = TexConvert.pending(applicationContext).filter { it.pack.id !in done }
+                val jobs = TexConvert.pending(applicationContext, store).filter { it.pack.id !in done }
                 val job = jobs.firstOrNull() ?: break
                 done.add(job.pack.id)
                 store.lastingFailure(job.pack)?.let { why ->
@@ -179,7 +181,7 @@ class TexConvertService : Service() {
                 // One pack's crash (an out-of-memory error unpacking a .7z) ends only that pack (audit 0.2.9): it ended the
                 // run before, unrecorded, and came first again next time, so the packs after it never went.
                 // A pack made before the LZ4 pass gets only that pass, and no "is ready" note after it.
-                val onlyLz4 = store.needsRepack(job.pack) || store.needsKeep(job.pack)
+                val onlyLz4 = store.isConverted(job.pack)
                 curJob = job
                 val why = try { convert(job, jobs.size - 1, room, failed) } catch (e: TimedOut) { throw e } catch (e: Removed) {
                     JLog.i(TAG, "texture packs: ${job.pack.shown} was removed, stopped"); store.tidy(); continue
@@ -235,9 +237,13 @@ class TexConvertService : Service() {
      * Null when it's ready, else why not.
      */
     private fun convert(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, TexFail>): TexFail? {
-        if (!store.needsKeep(job.pack)) make(job, after, room, failed)?.let { return it }
+        // A move back to app storage can drop the destination between pending() and
+        // this job. An already finished conversion stays playable without another build.
+        if (!store.isConverted(job.pack) || store.needsRepack(job.pack))
+            make(job, after, room, failed)?.let { return it }
         if (!store.needsKeep(job.pack)) return null
-        return keep(job, after, room, failed)
+        val lease = TextureDestination.acquire(noBackupFilesDir) ?: return TexFail(TexFail.Reason.NotCopied)
+        return lease.use { keep(job, after, room, failed) }
     }
 
     /**
@@ -248,7 +254,8 @@ class TexConvertService : Service() {
     private fun keep(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, TexFail>): TexFail? {
         val p = job.pack
         val hts = store.converted(p) ?: return null
-        val folder = com.joeysretro.joey64.launcher.storage.DataFolders.current(applicationContext)
+        val tree = TextureDestination.current(noBackupFilesDir) ?: return null
+        val folder = com.joeysretro.joey64.launcher.storage.DataFolder.of(applicationContext, tree)
         if (folder.isInternal) return null
         val total = hts.length()
         fun cur(done: Long) = TexConvStatus.Cur(p.id, p.shown, 5, done, total, playingTitle)
@@ -287,7 +294,7 @@ class TexConvertService : Service() {
         }
         // A game started meanwhile keeps the file it opened (deleted under it, it stays readable until it's closed).
         hold(job, after)
-        store.markKept(p, name, total)
+        store.markKept(p, name, total, space)
         JLog.i(TAG, "texture packs: ${p.shown} in the data folder (${TexPacks.sizeLabel(total)}) in ${(System.currentTimeMillis() - t0) / 1000} s")
         return null
     }

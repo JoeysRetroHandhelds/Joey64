@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.launcher.storage.TextureDestination
+
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -32,8 +34,7 @@ object TexConvert {
      * take out, PNG and .htc packs to make into one (nor left for the game to make, with an older core). Named after the
      * library game's header name when there is one, else the pack's.
      */
-    fun pending(context: Context): List<TexJob> {
-        val store = TexPackStore(context)
+    fun pending(context: Context, store: TexPackStore = TexPackStore(context)): List<TexJob> {
         val index = store.index() ?: return emptyList()
         index.forEach { store.endCrashedRepack(it) }
         // Made ones still in conv/ move to the picked data folder's textures/ (2026-12-07).
@@ -62,6 +63,13 @@ object TexConvert {
     fun kick(context: Context) {
         val app = context.applicationContext
         val store = TexPackStore(app)
+        try {
+            val lease = TextureDestination.acquire(app.noBackupFilesDir) ?: return
+            lease.use { it.publish(com.joeysretro.joey64.launcher.storage.DataFolders.treeUri(app)) }
+        } catch (e: Exception) {
+            JLog.w(TAG, "texture packs: cannot publish destination: $e")
+            return
+        }
         // Packs in the data folder's textures/ that aren't on the list (a new install on the same folder) are added.
         try { store.adoptKept() } catch (e: Exception) { JLog.w(TAG, "texture packs: reading the data folder's textures/: $e") }
         // Grants of packs now in are given back here, in Joey64's own process (audit 0.2.9): :texconv read the settings

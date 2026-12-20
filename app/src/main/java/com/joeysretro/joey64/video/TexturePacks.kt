@@ -314,7 +314,8 @@ object TexPacks {
  * pack's copy: a .hts copied or taken out, or made from PNGs or a .htc; a PNG copy meanwhile),
  * `shots/` (each game's pictures, with and without its pack) and `run/` (the game screen's links to the open .hts).
  */
-class TexPackStore(private val context: Context) {
+class TexPackStore(private val context: Context,
+                   private val selectedTree: () -> String? = { DataFolders.treeUri(context) }) {
     val dir = File(context.filesDir, "video/texpacks")
     private val foldersFile = File(dir, "folders.json")
     private val indexFile = File(dir, "index.json")
@@ -343,7 +344,7 @@ class TexPackStore(private val context: Context) {
 
     /** The picked data folder's storage name and free room, or null with Joey64's own storage (item 15, 2026-12-08). */
     private fun dataPlace(): Pair<String, Long?>? {
-        val tree = com.joeysretro.joey64.launcher.storage.DataFolders.treeUri(context) ?: return null
+        val tree = selectedTree() ?: return null
         val p = try { com.joeysretro.joey64.saves.NoSpace.placeOf(context, android.net.Uri.parse(tree)) } catch (e: Exception) { return null }
         return p.name to p.free
     }
@@ -758,7 +759,7 @@ class TexPackStore(private val context: Context) {
 
     /** [p] is made (and past its LZ4 pass) in conv/ while a data folder is picked: it moves to the folder's textures/. */
     fun needsKeep(p: TexPack): Boolean = p.kept == null && p.converts && !needsRepack(p) &&
-        converted(p)?.let { TexPacks.htsWhole(it) } == true && !DataFolders.current(context).isInternal
+        converted(p)?.let { TexPacks.htsWhole(it) } == true && selectedTree() != null
 
     /** A free name in textures/ for [p]: `<pack name>_HIRESTEXTURES.hts`, else `... (2).hts` and on. */
     fun keptName(space: com.joeysretro.joey64.launcher.storage.FileSpace, p: TexPack, size: Long, same: (String) -> Boolean): String {
@@ -774,10 +775,10 @@ class TexPackStore(private val context: Context) {
     }
 
     /** [p] is now played from textures/[name]: the list says so, the sidecar keeps its names, and its conv/ copy goes. */
-    @Synchronized fun markKept(p: TexPack, name: String, size: Long) {
+    @Synchronized fun markKept(p: TexPack, name: String, size: Long, destination: com.joeysretro.joey64.launcher.storage.FileSpace) {
         val list = index() ?: return
         writeIndex(list.map { if (it.id == p.id) it.copy(kept = name, size = size) else it })
-        writeSidecar { o -> o.put(name, JSONObject().put("shown", p.shown).put("packName", p.packName)
+        writeSidecar(destination) { o -> o.put(name, JSONObject().put("shown", p.shown).put("packName", p.packName)
             .put("addedFrom", p.source).put("addedAt", p.addedAt)) }
         convDir(p).deleteRecursively()
         JLog.i(TAG, "texture packs: ${p.shown} moved to the data folder as textures/$name")
@@ -790,9 +791,9 @@ class TexPackStore(private val context: Context) {
         space.openRead(listOf(DataKind.Textures.dir, sidecarName))?.use { JSONObject(it.readBytes().toString(Charsets.UTF_8)) }
     } catch (e: Exception) { null }
 
-    private fun writeSidecar(change: (JSONObject) -> Unit) {
+    private fun writeSidecar(destination: com.joeysretro.joey64.launcher.storage.FileSpace? = null, change: (JSONObject) -> Unit) {
         try {
-            val space = DataFolders.current(context).space
+            val space = destination ?: DataFolders.current(context).space
             val o = readSidecar(space) ?: JSONObject()
             change(o)
             com.joeysretro.joey64.launcher.storage.FileCopy.writeChecked(o.toString(1).byteInputStream(), space, listOf(DataKind.Textures.dir, sidecarName))

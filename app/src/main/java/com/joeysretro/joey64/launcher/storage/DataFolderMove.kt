@@ -95,6 +95,7 @@ object DataFolderMove {
     private suspend fun to(context: Context, tree: String?, progress: (Phase) -> Unit = {}): Outcome = withContext(Dispatchers.IO) {
         var transferStarted = false
         var newGrant: String? = null
+        var lease: TextureDestination? = null
         try {
             // Wait before taking a new grant or touching either tree. Keep the old folder
             // selected if the writer cannot finish in time.
@@ -115,13 +116,16 @@ object DataFolderMove {
             if (!from.canMoveTo(target)) return@withContext Outcome.Failed
             // Before anything moves: a folder Joey64 can't write would take every file and keep none.
             if (!canWrite(target.space)) return@withContext Outcome.Failed
+            lease = TextureDestination.acquire(context.noBackupFilesDir) ?: return@withContext Outcome.Failed
             val old = DataFolders.treeUri(context)
             val oldReadable = from.isInternal || (from.space as? TreeSpace)?.readable() == true
             val res = if (!oldReadable) null else {
                 if (!SaveTransfer.prepare(context)) return@withContext Outcome.Failed
+                lease.clear()
                 transferStarted = true
                 DataMover.settleSaves(from.space, target.space, DataMover.move(from.space, target.space, DataFolders.KINDS) { progress(Phase.Transferring) }, fromIsWorkingCopy = from.isInternal)
             }
+            if (!transferStarted) lease.clear()
             transferStarted = true
             // Covers (boxart/, CoverMirror) go along from one picked folder to another; the old folder kept them before.
             // Not out of Joey64's own storage (files/boxart is where the library shows them from: the next box-art run
@@ -132,6 +136,8 @@ object DataFolderMove {
                 }
             DataFolderRules.hideFromGallery(target.space, if (art != null) DataFolders.KINDS + DataKind.BoxArt else DataFolders.KINDS)
             DataFolders.set(context, tree)
+            try { lease.publish(tree) }
+            catch (e: Exception) { JLog.w(TAG, "texture destination deferred until next kick: $e") }
             SettingsStore(context).setDataFolder(tree)
             // The settings' copy follows (2026-11-07).
             com.joeysretro.joey64.saves.SettingsMirror.moved(context, old) { progress(Phase.Loading) }
@@ -157,6 +163,7 @@ object DataFolderMove {
         } catch (e: Exception) {
             JLog.e(TAG, "data folder: move failed: $e"); Outcome.Failed
         } finally {
+            lease?.close()
             // After the first transfer the destination may hold the only copy of a save.
             // Before that, return only a newly acquired permission unused by any other role.
             if (!transferStarted) newGrant?.let { uri ->

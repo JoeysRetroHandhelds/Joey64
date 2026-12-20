@@ -21,6 +21,45 @@ class SaveTransferTest {
         users.closeGame()
     }
 
+    private fun checkOtherProcess(root: java.io.File, expected: String) {
+        val cp = listOf(DestinationProbe::class.java, TextureDestination::class.java, Unit::class.java)
+            .joinToString(java.io.File.pathSeparator) { java.io.File(it.protectionDomain.codeSource.location.toURI()).path }
+        val javaBin = java.io.File(System.getProperty("java.home"), "bin/java")
+        val child = ProcessBuilder(javaBin.path, "-cp", cp, DestinationProbe::class.java.name, root.path, expected)
+            .inheritIO().start()
+        try {
+            assertTrue(child.waitFor(20, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals(0, child.exitValue())
+        } finally { if (child.isAlive) child.destroyForcibly() }
+    }
+
+
+    @Test fun converterAndMoveCannotShareADestinationLease() {
+        val root = java.nio.file.Files.createTempDirectory("destination").toFile()
+        try {
+            TextureDestination.acquire(root)!!.use { lock ->
+                lock.publish("tree:A")
+                assertEquals("tree:A", TextureDestination.current(root))
+                assertTrue(TextureDestination.acquire(root) == null)
+                checkOtherProcess(root, "busy")
+            }
+            TextureDestination.acquire(root)!!.use { move ->
+                move.clear()
+                assertTrue(TextureDestination.current(root) == null)
+                move.publish("tree:B")
+            }
+            checkOtherProcess(root, "tree:B")
+            TextureDestination.acquire(root)!!.use { copy ->
+                assertEquals("tree:B", TextureDestination.current(root))
+                copy.publish(null)
+                assertTrue(TextureDestination.current(root) == null)
+            }
+        } finally {
+            root.listFiles()?.forEach { it.delete() }
+            root.delete()
+        }
+    }
+
     @Test fun rejectedPushBlocksTransferBeforeCommit() {
         assertFalse(SaveTransfer.settle({ true }, { false }, { error("commit") }, { false }))
     }
@@ -39,5 +78,13 @@ class SaveTransferTest {
     @Test fun committedAutoCanBeComparedDuringPlanning() {
         var staged = true
         assertTrue(SaveTransfer.settle({ true }, { true }, { staged = false }, { staged }))
+    }
+}
+
+internal object DestinationProbe {
+    @JvmStatic fun main(args: Array<String>) {
+        val root = java.io.File(args[0])
+        val actual = TextureDestination.acquire(root)?.use { TextureDestination.current(root) ?: "internal" } ?: "busy"
+        check(actual == args[1]) { "Expected ${args[1]}, saw $actual" }
     }
 }
