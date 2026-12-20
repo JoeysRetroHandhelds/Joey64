@@ -163,7 +163,13 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                     else if (!RomFolderRules.sharedExtension(f.name)) notRoms.incrementAndGet()
                     step(done.incrementAndGet())
                 }
-            }.forEach { it.get() }
+            }.forEach { worker ->
+                if (!reporting) worker.get()
+                else window.await(worker, { SystemClock.elapsedRealtime() }, { job?.isActive != false }) {
+                    if (com.joeysretro.joey64.reports.ReportPrefs.on(context))
+                        com.joeysretro.joey64.reports.LibraryRecords.keep(context, scanRecord("running"))
+                }
+            }
             // Files whose read failed get one more, one at a time, after a short wait (2026-12-10, reports 1414, 768,
             // 1253, 1773: 3 to 47 plain .z64 files failed and the next scan read them all, so the errors don't last).
             if (again.isNotEmpty()) {
@@ -377,6 +383,26 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
     // A failed Future.get leaves sibling reads running even after pool.shutdown().
     // Finish any report already being saved and prevent later steps from replacing a failure.
     internal class ScanWindow(private val start: Long) {
+        /** A blocked read cannot call step(). Wake only when a running record could be due.
+         * A timeout observes the worker, never retries or cancels the read. */
+        fun await(worker: java.util.concurrent.Future<*>, now: () -> Long, active: () -> Boolean, write: () -> Unit) {
+            while (!worker.isDone && active()) {
+                val next = synchronized(this) {
+                    if (closed) null else maxOf(start + RUNNING_AFTER_MS, lastKept + RUNNING_EVERY_MS)
+                } ?: break
+                try {
+                    worker.get((next - now()).coerceAtLeast(1L), java.util.concurrent.TimeUnit.MILLISECONDS)
+                    return
+                } catch (_: java.util.concurrent.TimeoutException) {
+                    if (active() && !worker.isDone) progress(now()) {
+                        try { write() }
+                        catch (e: Exception) { JLog.w(TAG, "scan progress unavailable: ${e.javaClass.simpleName}") }
+                    }
+                }
+            }
+            worker.get()
+        }
+
         private var lastKept = 0L
         private var closed = false
 
