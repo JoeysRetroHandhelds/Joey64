@@ -1124,6 +1124,7 @@
     <string name="saves_app_storage">应用存储</string>
     <string name="saves_picked_folder">已选文件夹</string>
     <string name="saves_move_in_play">请先关闭游戏</string>
+    <string name="saves_move_unchanged">已在使用此文件夹</string>
     <string name="saves_move_wait">正在移动数据文件夹，请在移动完成后重试。</string>
     <string name="saves_move_failed">移动失败</string>
     <string name="saves_move_switched">已切换 · 未移动文件</string>

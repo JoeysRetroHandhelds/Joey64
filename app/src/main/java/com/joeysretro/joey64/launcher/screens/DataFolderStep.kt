@@ -70,6 +70,7 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
         }
         JLog.i("Joey64Setup", "first run: data folder " + when (o) {
             is DataFolderMove.Outcome.InPlay -> "game still open"
+            is DataFolderMove.Outcome.Unchanged -> "already in use"
             is DataFolderMove.Outcome.Failed -> "not used"
             is DataFolderMove.Outcome.OldUnreadable -> "in use, nothing moved (the old place can't be read)"
             is DataFolderMove.Outcome.Moved -> "in use, ${o.result.conflicts.size + o.result.failed.size} files left behind, ${o.result.keptAside} saves kept aside"
