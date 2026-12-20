@@ -12,6 +12,32 @@ import kotlin.random.Random
 
 /** The picked data folder's copies of a game's saves: save RAM and a 64DD disk save (2026-11-07). */
 class SrmSyncTest {
+    @Test fun opaqueOversizedDiskIsNeverPublished() {
+        val space = DirSpace(tmp.newFolder())
+        val work = tmp.newFolder()
+        val st = MapStamps()
+        val max = 80L shl 20
+        var count = 0L
+        var closed = false
+        val provider = object : FileSpace by space {
+            override fun entry(path: List<String>) = null
+            override fun openRead(path: List<String>) = object : java.io.InputStream() {
+                override fun read(): Int = error("bulk read expected")
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    if (count >= max + 65536) return -1
+                    count += len
+                    return len
+                }
+                override fun close() { closed = true }
+            }
+        }
+        SrmSync.pullFile(provider, work, name, st)
+        assertTrue(closed)
+        assertEquals(max + 1, count)
+        assertTrue(work.list()!!.isEmpty())
+        assertEquals(-1L, st.get(name))
+    }
+
     @Test fun diskEditWithSameLocalTimestampIsPublished() {
         val space = DirSpace(tmp.newFolder())
         val work = tmp.newFolder()

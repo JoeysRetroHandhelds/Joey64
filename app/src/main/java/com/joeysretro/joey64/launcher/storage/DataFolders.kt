@@ -191,9 +191,30 @@ object SrmSync {
     @Volatile private var swapsSettledIn: String? = null
 
     /** Whether the folder's copy of [name] has exactly [f]'s bytes. */
+    // Even a provider without trustworthy size metadata may return an unbounded stream.
+    // Read just one extra byte to distinguish a disk at the limit from a larger file.
+    private fun providerRead(name: String, input: java.io.InputStream): java.io.InputStream {
+        if (!name.endsWith(".disk_save")) return input
+        return object : java.io.FilterInputStream(input) {
+            private var left = DISK_MAX
+            override fun read(): Int = super.read().also {
+                if (it >= 0 && --left < 0) throw IOException("oversized disk save")
+            }
+            override fun read(b: ByteArray): Int = read(b, 0, b.size)
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                val n = super.read(b, off, minOf(len, left.toInt() + 1))
+                if (n > 0) {
+                    left -= n
+                    if (left < 0) throw IOException("oversized disk save")
+                }
+                return n
+            }
+        }
+    }
+
     private fun sameBytes(space: FileSpace, name: String, f: File): Boolean {
         val theirs = space.openRead(savePath(name)) ?: return false
-        return theirs.use { a -> f.inputStream().use { b ->
+        return providerRead(name, theirs).use { a -> f.inputStream().use { b ->
             val x = ByteArray(1 shl 16); val y = ByteArray(1 shl 16)
             var same = true
             while (same) {
@@ -273,10 +294,13 @@ object SrmSync {
                 entry.size == st.get("$k|size")) return false
             return !sameBytes(space, name, f)
         }
-        if (entry != null && entry.size > limit(name)) return true
+        if (entry != null && entry.size > limit(name)) {
+            if (name.endsWith(".disk_save")) throw IOException("oversized disk save")
+            return true
+        }
         val digest = java.security.MessageDigest.getInstance("SHA-256")
         val input = space.openRead(path) ?: throw IOException("cannot verify folder save")
-        input.use {
+        providerRead(name, input).use {
             val buf = ByteArray(65536)
             var count = 0L
             while (true) {
@@ -352,7 +376,7 @@ object SrmSync {
             val size: Long
             val fs: Pair<Long, Long>?
             try {
-                size = input.use { i ->
+                size = providerRead(name, input).use { i ->
                     f.parentFile?.mkdirs()
                     val part = File.createTempFile(".srm-", ".part", f.parentFile)
                     stage = part
@@ -411,7 +435,7 @@ object SrmSync {
         // A core can truncate before rewriting. Never publish that transient
         // file or mark it synced, even if its timestamp did not change.
         val size = f.length()
-        if (size <= 0L) return false
+        if (size <= 0L || (name.endsWith(".disk_save") && size > DISK_MAX)) return false
         try {
             if (!workingChanged(f, name, st)) return true
         } catch (e: IOException) {
