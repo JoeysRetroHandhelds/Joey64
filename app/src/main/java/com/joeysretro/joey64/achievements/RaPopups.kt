@@ -61,8 +61,13 @@ object RaPopupText {
 
     /**
      * Leaderboard pop-ups (approved 2026-11-04, toast2.html: the small card, top left with the unlocks). Started: the
-     * flag, "Leaderboard started" and its name. Keyed by board ("lb-<id>"), so the result takes the started one's place.
+     * flag, "Leaderboard started" and its name. Keyed by board ("lb-<id>"), so a failure or result replaces the start notice.
      */
+    fun lbFailed(words: Words, lb: JSONObject, enabled: Boolean): InGamePopup? =
+        if (enabled) InGamePopup("lb-${lb.optInt("id")}", InGamePopup.Kind.Leaderboard,
+            words.get(R.string.ra_pop_lb_failed), lb.optString("title"), "", compact = true, stayMs = SHORT_MS)
+        else null
+
     fun lbStarted(words: Words, lb: JSONObject) = InGamePopup("lb-${lb.optInt("id")}", InGamePopup.Kind.Leaderboard,
         words.get(R.string.ra_pop_lb_started), lb.optString("title"), "", compact = true, stayMs = SHORT_MS)
 
@@ -204,7 +209,10 @@ class RaPopups(
                 if (o.popLeaderboards) show(RaPopupText.lbResult(words, lb, b.optString("submitted").ifEmpty { score }, b, offline))
             }
             // A failed attempt has no pop-up of its own in the approved drawing: its timer goes.
-            "leaderboardFailed" -> ev.optJSONObject("leaderboard")?.let { JLog.i(TAG, "leaderboard failed: ${it.optString("title")}") }
+            "leaderboardFailed" -> ev.optJSONObject("leaderboard")?.let { lb ->
+                JLog.i(TAG, "leaderboard failed: ${lb.optString("title")}")
+                RaPopupText.lbFailed(words, lb, o.popLeaderboards)?.let { show(it) }
+            }
             "trackerShow", "trackerUpdate" -> ev.optJSONObject("tracker")?.let { t ->
                 val changed = trackers.put(t.optInt("id"), t.optString("display")) != t.optString("display")
                 if (changed) stack(o)

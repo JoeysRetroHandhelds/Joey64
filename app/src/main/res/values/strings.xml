@@ -1569,7 +1569,7 @@
     <string name="ra_help_unlocks">A pop-up for each achievement you unlock.</string>
     <string name="ra_help_progress">A small pop-up as you get closer to an achievement that counts up, like 3 / 16.</string>
     <string name="ra_help_challenge">A badge in the corner while a challenge is on, gone when you win or fail it.</string>
-    <string name="ra_help_leaderboards">When a leaderboard starts, its time or score as you play, and your result and rank. Only Hardcore plays have leaderboards.</string>
+    <string name="ra_help_leaderboards">Show when an attempt starts or fails, the current time or score, and your result and rank. Leaderboards require Hardcore mode.</string>
     <string name="ra_help_leaderboards_locked">Leaderboard pop-ups need Hardcore, which waits for RetroAchievements to approve Joey64.</string>
     <string name="ra_help_start_summary">When a game starts: its achievement set and how much of it you have.</string>
     <string name="ra_help_popup_place">Where unlock, progress and game-start pop-ups show over the game. Challenge badges and the leaderboard timer have their own place.</string>
@@ -3517,6 +3517,7 @@
     <string name="ra_pop_some">%1$d of %2$d achievements · %3$d of %4$d points</string>
     <string name="ra_pop_banner_hardcore">RetroAchievements · *Hardcore*</string>
     <string name="ra_pop_banner_casual">*RetroAchievements* · Casual</string>
+    <string name="ra_pop_lb_failed">*Attempt failed*</string>
     <string name="ra_pop_lb_started">*Leaderboard started*</string>
     <!-- %1$s the leaderboard, %2$s the score. -->
     <string name="ra_pop_lb_result">%1$s · *%2$s*</string>

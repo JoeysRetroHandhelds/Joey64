@@ -13,6 +13,21 @@ class RaPopupsTest {
     private val ach = JSONObject("""{"id":101,"title":"Time Trialist","description":"Win every cup","points":10,"progress":"4/16","badge":"https://media.retroachievements.org/Badge/12345.png","badgeLocked":"https://media.retroachievements.org/Badge/12345_lock.png"}""")
     private val game = JSONObject("""{"id":7,"title":"Mario Tennis","badge":"https://media.retroachievements.org/Images/000123.png","achievements":40,"unlocked":19,"points":400,"pointsUnlocked":164,"beaten":0,"completed":0}""")
 
+    @Test fun failedAttemptReplacesTheStartForThreeSeconds() {
+        val lb = JSONObject().put("id", 17).put("title", "Mario Raceway")
+        val popup = requireNotNull(RaPopupText.lbFailed(TestWords, lb, enabled = true))
+        assertEquals(RaPopupText.lbStarted(TestWords, lb).key, popup.key)
+        assertEquals(InGamePopup.Kind.Leaderboard, popup.kind)
+        assertEquals("*Attempt failed*", popup.label)
+        assertEquals("Mario Raceway", popup.name)
+        assertTrue(popup.compact)
+        assertEquals(3_000L, popup.stayMs)
+    }
+
+    @Test fun disabledLeaderboardNotificationsSuppressFailedAttempts() {
+        assertNull(RaPopupText.lbFailed(TestWords, JSONObject().put("id", 17), enabled = false))
+    }
+
     @Test fun unlockAsApproved() {
         val p = RaPopupText.unlock(TestWords, ach, game, offline = false, badge = null)
         assertEquals("Achievement unlocked · *10 points* · 19 of 40", p.label)

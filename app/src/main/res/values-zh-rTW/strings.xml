@@ -1282,7 +1282,7 @@
     <string name="ra_help_unlocks">每次解鎖成就時顯示彈出視窗。</string>
     <string name="ra_help_progress">顯示計數型成就的進度，例如 3 / 16。</string>
     <string name="ra_help_challenge">挑戰進行中在螢幕角落顯示徽章，成功或失敗後消失。</string>
-    <string name="ra_help_leaderboards">排行榜開始時顯示目前時間或分數，結束時顯示結果與名次。排行榜僅適用於硬核模式。</string>
+    <string name="ra_help_leaderboards">顯示排行榜挑戰開始或失敗的提示、目前時間或分數，以及最終結果和名次。排行榜僅適用於硬核模式。</string>
     <string name="ra_help_leaderboards_locked">排行榜彈出視窗需要硬核模式。Joey64 須先獲得 RetroAchievements 核准。</string>
     <string name="ra_help_start_summary">啟動遊戲時顯示成就清單與完成進度。</string>
     <string name="ra_help_popup_place">設定成就解鎖、進度與遊戲啟動彈出視窗的位置。挑戰徽章與排行榜計時器的位置單獨設定。</string>
@@ -2837,6 +2837,7 @@
     <string name="ra_pop_some">%1$d/%2$d 個成就 · %3$d/%4$d 點</string>
     <string name="ra_pop_banner_hardcore">RetroAchievements · *硬派模式*</string>
     <string name="ra_pop_banner_casual">*RetroAchievements* · 一般模式</string>
+    <string name="ra_pop_lb_failed">*挑戰失敗*</string>
     <string name="ra_pop_lb_started">*排行榜挑戰已開始*</string>
     <string name="ra_pop_lb_result">%1$s · *%2$s*</string>
     <string name="ra_pop_lb_rank">第 %1$d / %2$d 名</string>
