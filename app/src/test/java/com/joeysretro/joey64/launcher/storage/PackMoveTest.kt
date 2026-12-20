@@ -221,4 +221,35 @@ class PackMoveTest {
             if (mutate) assertEquals("{\"changed\":1}",a.entry(meta).readText())
         }
     }
+
+    private fun interruptedPack(sameList:Boolean,change:Boolean) {
+        val a=space("src")
+        val b=space("dst")
+        a.seed(name,"incoming",1)
+        if(sameList) a.entry(meta).copyTo(b.entry(meta)) else b.seed(second,"installed",2)
+        val before=b.entry(meta).readBytes()
+        val origin=a.entry(meta).readBytes()
+        val provider=object:FileSpace by b {
+            override fun rename(path:List<String>,newName:String):Boolean{
+                if(!b.rename(path,newName))return false
+                if(newName==name) (if(change)a else b).entry(name).writeBytes(ByteArray(256){77})
+                return true
+            }
+        }
+        assertFalse(DataMover.move(a,provider,kinds).complete)
+        assertArrayEquals(before,b.entry(meta).readBytes())
+        assertArrayEquals(origin,a.entry(meta).readBytes())
+        assertTrue(a.entry(name).exists())
+        if(change) assertArrayEquals(ByteArray(256){77},a.entry(name).readBytes())
+        // Simulate resolving the conflicting destination in the isolated fixture.
+        assertTrue(b.entry(name).delete())
+        val expected=a.entry(name).readBytes()
+        assertTrue(DataMover.move(a,b,kinds).complete)
+        assertArrayEquals(expected,b.entry(name).readBytes())
+        assertEquals("incoming",JSONObject(b.entry(meta).readText()).getJSONObject(name).getString("shown"))
+        assertFalse(a.entry(meta).exists() || a.entry(name).exists())
+    }
+    @Test fun publishedPackDamagedWithDistinctLists() = interruptedPack(false,false)
+    @Test fun publishedPackDamagedWithEqualLists() = interruptedPack(true,false)
+    @Test fun changedPackDuringCopy() = interruptedPack(false,true)
 }

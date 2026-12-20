@@ -223,6 +223,8 @@ class TreeSpace(
 
     override fun exists(path: List<String>) = path.isEmpty() || childId(path) != null
 
+    override fun entry(path: List<String>): SpaceEntry? = childId(path)?.entry
+
     override fun openRead(path: List<String>): InputStream? {
         val child = childId(path)?.takeIf { !it.entry.isDir } ?: return null
         return resolver.openInputStream(documentUri(child.docId))

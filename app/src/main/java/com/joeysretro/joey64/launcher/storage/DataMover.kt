@@ -12,7 +12,7 @@ enum class DataKind(val dir: String, val hiddenFromGallery: Boolean = false) {
     Textures("textures", hiddenFromGallery = true),
     Cheats("cheats", hiddenFromGallery = true),
     BoxArt("boxart", hiddenFromGallery = true),
-    /** Save RAM backups (Settings Ã¢â‚¬Âº Saves Ã¢â‚¬Âº Back up saves). */
+    /** Save RAM backups (Settings › Saves › Back up saves). */
     Backups("backups", hiddenFromGallery = true),
     /** BIOS files (the 64DD IPLs, BiosImport / BiosSync). */
     Bios("bios", hiddenFromGallery = true),
@@ -66,6 +66,15 @@ object DataMover {
         if (this is DirSpace && list(path).isEmpty()) delete(path)
     }
 
+    // A provider can change bytes on rename, or a game can update the
+    // source while we copy it. Never remove the source on a failed check.
+    private fun published(from: FileSpace, to: FileSpace, path: List<String>, modified: Long): Boolean {
+        if (modified > 0) {
+            try { to.setModified(path, modified) } catch (_: Exception) { /* optional metadata */ }
+        }
+        return try { FileCopy.sameContent(from, path, to, path) } catch (_: Exception) { false }
+    }
+
     fun move(from: FileSpace, to: FileSpace, kinds: Collection<DataKind> = DataKind.entries,
              onTransfer: () -> Unit = {}): MoveResult {
         var announced = false
@@ -77,14 +86,19 @@ object DataMover {
         // Keep the original packs until both lists have been reconciled. Otherwise a refused
         // metadata rename leaves no source bytes for the next attempt to verify against.
         val pendingPacks = mutableMapOf<List<String>, Boolean>()
-        val mergingPacks by lazy { from.exists(PackMetadata.path) && to.exists(PackMetadata.path) }
+        val mergingPacks by lazy { from.exists(PackMetadata.path) }
 
         fun finish(path: List<String>, existed: Boolean) {
             if (!from.delete(path)) failed += path.joinToString("/")
             else if (existed) already++ else moved++
         }
 
-        fun moveFile(path: List<String>, shown: String) {
+        var metadataTime: Long? = null
+        fun moveFile(path: List<String>, shown: String, modified: Long, deferList: Boolean = true) {
+            if (deferList && path == PackMetadata.path) {
+                metadataTime = modified
+                return
+            }
             if (!announced && path.last() != DataKind.NO_MEDIA) {
                 announced = true
                 onTransfer()
@@ -95,7 +109,7 @@ object DataMover {
                     conflicts += shown
                     return
                 }
-            } else if (!FileCopy.copyChecked(from, path, to, path)) {
+            } else if (!FileCopy.copyChecked(from, path, to, path) || !published(from, to, path, modified)) {
                 failed += shown
                 return
             }
@@ -128,11 +142,11 @@ object DataMover {
                         val real = e.name.removeSuffix(FileCopy.OLD_SUFFIX)
                         when {
                             real in names -> from.delete(path)
-                            from.rename(path, real) -> moveFile(dir + real, (dir + real).joinToString("/"))
+                            from.rename(path, real) -> moveFile(dir + real, (dir + real).joinToString("/"), e.modified)
                             else -> failed += shown
                         }
                     }
-                    else -> moveFile(path, shown)
+                    else -> moveFile(path, shown, e.modified)
                 }
             }
             return entries.isNotEmpty()
@@ -143,7 +157,15 @@ object DataMover {
             val hadEntries = walk(root)
             if (kind == DataKind.Textures) {
                 val file = PackMetadata.path.joinToString("/")
-                val merge = if (file in conflicts)
+                // Never publish a name for a pack that failed its final readback.
+                // Visit the list last even when both sides initially have identical lists.
+                fun packProblem(item: String) = item.startsWith(DataKind.Textures.dir + "/") && item.endsWith(".hts", true)
+                val blocked = failed.any(::packProblem) || conflicts.any(::packProblem)
+                metadataTime?.let {
+                    if (!blocked) moveFile(PackMetadata.path, file, it, deferList = false)
+                    else if (file !in conflicts) conflicts += file
+                }
+                val merge = if (!blocked && file in conflicts)
                     PackMetadata.combine(from, to, pendingPacks.keys.map { it.last() }.toSet()) else null
                 if (merge != null) conflicts.remove(file)
                 if (file !in conflicts && file !in failed) {
@@ -206,7 +228,7 @@ object DataMover {
             val name = path.drop(1).joinToString("/")
             if (save && com.joeysretro.joey64.saves.SaveBackups.keepAside(to, name, now) && FileCopy.replaceChecked(from, path, to, path)) {
                 kept++
-                removeSource(path, shown)
+                if (published(from, to, path, 0L)) removeSource(path, shown) else retained += shown
                 continue
             }
             left += shown

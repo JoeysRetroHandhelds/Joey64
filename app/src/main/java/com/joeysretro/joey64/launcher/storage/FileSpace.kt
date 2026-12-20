@@ -18,6 +18,9 @@ interface FileSpace {
     /** The entries directly inside [dir], or an empty list when it doesn't exist. */
     fun list(dir: List<String>): List<SpaceEntry>
     fun exists(path: List<String>): Boolean
+    /** Metadata for a named file, including providers that cannot enumerate a folder. */
+    fun entry(path: List<String>): SpaceEntry? =
+        if (path.isEmpty()) null else list(path.dropLast(1)).firstOrNull { it.name == path.last() }
     fun openRead(path: List<String>): InputStream?
     /** Creates missing parent folders; replaces the file's contents. */
     fun openWrite(path: List<String>): OutputStream
@@ -47,6 +50,9 @@ class DirSpace(val root: File) : FileSpace {
             ?: emptyList()
 
     override fun exists(path: List<String>) = file(path).exists()
+
+    override fun entry(path: List<String>): SpaceEntry? =
+        file(path).takeIf { it.exists() }?.let { SpaceEntry(it.name, it.isDirectory, if (it.isDirectory) 0 else it.length(), it.lastModified()) }
 
     override fun openRead(path: List<String>): InputStream? = file(path).takeIf { it.isFile }?.inputStream()
 
