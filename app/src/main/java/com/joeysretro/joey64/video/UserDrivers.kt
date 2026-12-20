@@ -205,7 +205,7 @@ object UserDrivers {
     /** A name that would land outside the driver's folder. */
     internal fun unsafe(n: String) = n.startsWith("/") || n.startsWith("\\") || '\\' in n || n.split('/').any { it == ".." } || ':' in n
 
-    private fun md5(f: File): String {
+    internal fun md5(f: File): String {
         val md = MessageDigest.getInstance("MD5")
         f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; md.update(b, 0, k) } }
         return md.digest().joinToString("") { "%02x".format(it) }
