@@ -366,8 +366,9 @@ object AppBackup {
         var n = 0
         val localAll = json(local(CONTROLS_ALL)?.readBytes())
         val inAll = json(held[CONTROLS_ALL])
-        val kept = if (inAll != null) carry.keptSlots(localAll, inAll) else (0 until 4).filter { s ->
-            localAll?.optJSONArray("players")?.optJSONObject(s)?.optJSONObject("device")?.optString("kind") == "builtin" }.toSet()
+        // An unsaved global setup still assigns the built-in pad to Player 1.
+        // Respect that default on either side even when only per-game files travel.
+        val kept = carry.keptSlots(localAll, inAll ?: com.joeysretro.joey64.controls.ControlsSet.defaults().toJson())
         val mergedAll = inAll?.let { carry.mergeAll(localAll, it, kept) } ?: localAll ?: com.joeysretro.joey64.controls.ControlsSet.defaults().toJson()
         if (inAll != null) { put(CONTROLS_ALL, mergedAll.toString().toByteArray()); n++ }
         for ((rel, bytes) in held) {

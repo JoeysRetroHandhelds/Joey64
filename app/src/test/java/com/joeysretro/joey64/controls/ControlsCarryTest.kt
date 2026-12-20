@@ -106,4 +106,35 @@ class ControlsCarryTest {
         assertEquals(listOf("8bitdo", "xbox"), File(files, "controls/seen.txt").readLines())
         assertEquals("1", File(files, "controls/toggleface.done").readText())
     }
+
+    @Test fun missingGlobalFileStillProtectsDefaultBuiltInOnNewHandheld() {
+        val files = tmp.newFolder()
+        val dir = File(files, "controls")
+        val incoming = set(player("builtin", 42), player("pad", 35, "pad"))
+        val expected = ControlsSet.defaults().players.first().deadZone
+        assertEquals(1, AppBackup.carryControls(files, mapOf("controls/games/Test.json" to incoming.toString().toByteArray())))
+        assertEquals(listOf(expected, 35), ControlsStore(dir).forGame("Test").players.take(2).map { it.deadZone })
+        assertFalse(File(dir, "all.json").exists())
+    }
+
+    @Test fun missingGlobalFilesStillKeepLocalGameSpecificBuiltInOverride() {
+        val files = tmp.newFolder()
+        val dir = File(files, "controls")
+        File(dir, "games").mkdirs()
+        File(dir, "games/Test.json").writeText(set(player("builtin", 31), player("none", 19)).toString())
+        val incoming = set(player("builtin", 42), player("pad", 35, "pad"))
+        AppBackup.carryControls(files, mapOf("controls/games/Test.json" to incoming.toString().toByteArray()))
+        assertEquals(listOf(31, 35), ControlsStore(dir).forGame("Test").players.take(2).map { it.deadZone })
+    }
+
+    @Test fun defaultIncomingBuiltInDoesNotOverwriteLocalExternalPlayerOne() {
+        val files = tmp.newFolder()
+        val dir = File(files, "controls").apply { mkdirs() }
+        File(dir, "all.json").writeText(set(player("pad", 23, "local"), player("pad", 12, "other")).toString())
+        val incoming = set(player("builtin", 42), player("pad", 35, "pad"))
+        AppBackup.carryControls(files, mapOf("controls/games/Test.json" to incoming.toString().toByteArray()))
+        val after = ControlsStore(dir).forGame("Test").players
+        assertEquals(listOf(23, 35), after.take(2).map { it.deadZone })
+        assertEquals("local", (after.first().device as DeviceChoice.Pad).descriptor)
+    }
 }
