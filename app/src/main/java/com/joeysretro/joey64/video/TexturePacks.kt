@@ -436,8 +436,11 @@ class TexPackStore(private val context: Context) {
 
     /** Card 3's Remove: Joey64's copy goes, with its pictures and notes; the pick's grant once nothing reads through it. */
     fun remove(p: TexPack) {
-        if (indexFile.exists() && index() == null) setAsideIndex()
-        val index = index().orEmpty().filter { it.id != p.id }
+        val current = index() ?: return
+        // A stale details card must not remove a newer copy with the same id.
+        if (current.singleOrNull { it.id == p.id } != p) return
+        if (p.kept != null && !unkeep(p.kept)) return
+        val index = current.filter { it.id != p.id }
         writeIndex(index)
         if (index.none { it.folder == p.folder && !it.converts }) folders().let { l -> if (l.any { it.uri == p.folder }) writeFolders(l.filter { it.uri != p.folder }) }
         forget(p)
@@ -509,7 +512,6 @@ class TexPackStore(private val context: Context) {
 
     private fun forget(p: TexPack) {
         if (p.converts) convDir(p).deleteRecursively()
-        p.kept?.let { unkeep(it) }
         // Its "is ready" / "waits for room" note goes too (Pocket Block 2026-11-16: it stayed after the folder was removed).
         try { context.getSystemService(android.app.NotificationManager::class.java)?.cancel(TexConvertService.resultId(p.id)) }
         catch (e: Exception) { }
@@ -798,12 +800,13 @@ class TexPackStore(private val context: Context) {
     }
 
     /** Remove: the kept file goes from textures/, and its sidecar line. */
-    private fun unkeep(name: String) {
-        try {
-            val space = DataFolders.current(context).space
-            if (!space.delete(listOf(DataKind.Textures.dir, name))) JLog.w(TAG, "texture packs: can't delete textures/$name")
-            if (readSidecar(space)?.has(name) == true) writeSidecar { it.remove(name) }
-        } catch (e: Exception) { JLog.w(TAG, "texture packs: removing textures/$name: $e") }
+    private fun unkeep(name: String): Boolean = try {
+        removeKeptPack(DataFolders.current(context).space, name, sidecarName).also {
+            if (!it) JLog.w(TAG, "texture packs: removal not confirmed for textures/$name")
+        }
+    } catch (e: Exception) {
+        JLog.w(TAG, "texture packs: removing textures/$name: $e")
+        false
     }
 
     /**
