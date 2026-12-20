@@ -7,7 +7,6 @@ import com.joeysretro.joey64.DataFeed
 import com.joeysretro.joey64.JLog
 import org.json.JSONObject
 import java.io.File
-import java.io.FileNotFoundException
 import java.io.IOException
 
 /**
@@ -313,7 +312,7 @@ object StateRequests {
                     val still = enough.filter { it.substringBefore('|') in now }.toSet()
                     if (still.size != enough.size) p.edit().putStringSet("enough", still).apply()
                 }
-            } catch (e: FileNotFoundException) {
+            } catch (e: DataFeed.NotPublished) {
                 // No list published yet: nothing is wanted. Kept as empty so it isn't asked for every session.
                 f.parentFile?.mkdirs(); f.writeText(""); DataFeed.forget(f)
             } catch (e: IOException) {

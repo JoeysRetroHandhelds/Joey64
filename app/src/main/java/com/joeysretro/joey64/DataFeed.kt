@@ -18,6 +18,14 @@ object DataFeed {
     /** How old a kept copy is before the next look: one look per opening of the launcher, not one per screen. */
     const val RECHECK_MS = 15 * 60_000L
 
+    /** Only a server 404 means an optional list is absent. Local opens can also throw FileNotFoundException. */
+    internal class NotPublished(url: String) : FileNotFoundException(url)
+
+    internal fun checkResponse(code: Int, url: String) {
+        if (code == 404) throw NotPublished(url)
+        if (code != 200) throw IOException("HTTP $code from $url")
+    }
+
     sealed interface Got {
         /** The file changed (or there was no kept copy): its bytes, to keep, then [keep]. */
         class New(val bytes: ByteArray, internal val tag: String?) : Got
@@ -63,8 +71,7 @@ object DataFeed {
                 kept.setLastModified(System.currentTimeMillis())
                 return Got.Same
             }
-            if (code == 404) throw FileNotFoundException(url)
-            if (code != 200) throw IOException("HTTP $code from $url")
+            checkResponse(code, url)
             val bytes = c.inputStream.use { Capped.bytes(it, max, what) }
             return Got.New(bytes, tagOf(c.getHeaderField("ETag"), c.getHeaderField("Last-Modified")))
         } finally {

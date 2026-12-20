@@ -2,7 +2,6 @@ package com.joeysretro.joey64
 
 import android.content.Context
 import java.io.File
-import java.io.FileNotFoundException
 import java.io.IOException
 
 /**
@@ -73,7 +72,7 @@ object GpuOrder {
             part.writeText(text)
             if (!part.renameTo(f)) { part.delete(); throw IOException("can't keep ${f.name}") }
             DataFeed.keep(f, got)
-        } catch (e: FileNotFoundException) {
+        } catch (e: DataFeed.NotPublished) {
             // No list published yet: kept empty, looked at again like a kept list.
             f.parentFile?.mkdirs(); f.writeText(""); DataFeed.forget(f)
         } catch (e: Exception) {

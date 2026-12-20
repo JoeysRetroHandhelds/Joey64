@@ -9,6 +9,18 @@ import java.io.File
 import java.nio.file.Files
 
 class DataFeedTest {
+    @Test fun onlyAnExplicit404MeansAnOptionalListIsAbsent() {
+        val source = "fixture"
+        DataFeed.checkResponse(200, source)
+        val missing = runCatching { DataFeed.checkResponse(404, source) }.exceptionOrNull()
+        assertTrue(missing is DataFeed.NotPublished)
+        assertTrue(missing is java.io.FileNotFoundException)
+        for (code in listOf(304, 400, 403, 429, 500, 503)) {
+            val error = runCatching { DataFeed.checkResponse(code, source) }.exceptionOrNull()
+            assertTrue(error is java.io.IOException && error !is DataFeed.NotPublished)
+        }
+    }
+
     @Test fun dueByAge() {
         val dir = Files.createTempDirectory("feed").toFile()
         val f = File(dir, "index.json")

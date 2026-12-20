@@ -2,7 +2,6 @@ package com.joeysretro.joey64
 
 import android.content.Context
 import java.io.File
-import java.io.FileNotFoundException
 import java.io.IOException
 
 /**
@@ -72,7 +71,7 @@ object GpuSwitches {
             part.writeText(text)
             if (!part.renameTo(f)) { part.delete(); throw IOException("can't keep ${f.name}") }
             DataFeed.keep(f, got)
-        } catch (e: FileNotFoundException) {
+        } catch (e: DataFeed.NotPublished) {
             // None published: kept empty, looked at again like a kept file.
             f.parentFile?.mkdirs(); f.writeText(""); DataFeed.forget(f)
         } catch (e: Exception) {
