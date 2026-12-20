@@ -7,6 +7,10 @@ import androidx.lifecycle.viewModelScope
 import com.joeysretro.joey64.JLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -126,18 +130,9 @@ class UpdateModel(app: Application) : AndroidViewModel(app) {
         val started = SystemClock.elapsedRealtime()
         _prompt.value = Prompt.Downloading(release, started, 0)
         downloading = viewModelScope.launch {
-            val apk = try {
-                AppUpdates.download(context, release) { b ->
-                    (_prompt.value as? Prompt.Downloading)?.let { _prompt.value = it.copy(bytes = b) }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val got = (_prompt.value as? Prompt.Downloading)?.bytes ?: 0
-                JLog.w(TAG, "download failed at $got bytes: ${e.message}")
-                _prompt.value = Prompt.Failed(release, got)
-                return@launch
-            }
+            val apk = downloadPrompt(_prompt, release, { progress ->
+                AppUpdates.download(context, release, progress)
+            }) { got, e -> JLog.w(TAG, "download failed at $got bytes: ${e.message}") } ?: return@launch
             if (AppUpdates.canInstall(context)) install(apk) else _prompt.value = Prompt.NeedPermission(release, apk)
         }
     }
@@ -174,4 +169,32 @@ class UpdateModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object { const val TAG = "Joey64Update" }
+}
+
+internal suspend fun downloadPrompt(
+    prompt: MutableStateFlow<UpdateModel.Prompt?>,
+    release: Releases.Release,
+    download: suspend ((Long) -> Unit) -> File,
+    failed: (Long, Exception) -> Unit,
+): File? {
+    // An old network read can finish after Cancel, even while the same release is retrying.
+    val owner = currentCoroutineContext().job
+    return try {
+        val apk = download { b ->
+            prompt.update { current ->
+                if (owner.isActive && current is UpdateModel.Prompt.Downloading) current.copy(bytes = b)
+                else current
+            }
+        }
+        owner.ensureActive()
+        apk
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        owner.ensureActive()
+        val got = (prompt.value as? UpdateModel.Prompt.Downloading)?.bytes ?: 0
+        failed(got, e)
+        prompt.value = UpdateModel.Prompt.Failed(release, got)
+        null
+    }
 }
