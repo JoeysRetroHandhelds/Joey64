@@ -38,9 +38,14 @@ object DataFolderMove {
     }
 
     /** A move under way, or the last one's outcome until the screen showing it takes it ([take]). */
+    enum class Phase { Preparing, Loading, Transferring }
+
     sealed interface State {
         data object Idle : State
-        data class Moving(val tree: String?) : State
+        data class Moving(val tree: String?, val phase: Phase = Phase.Preparing) : State {
+            // Loading the settings copy at the end must not relabel a real move.
+            fun showing(next: Phase) = if (phase == Phase.Transferring) this else copy(phase = next)
+        }
         data class Done(val tree: String?, val outcome: Outcome) : State
     }
 
@@ -57,7 +62,13 @@ object DataFolderMove {
             if (_state.value is State.Moving) return false
             _state.value = State.Moving(tree)
         }
-        scope.launch { _state.value = State.Done(tree, to(app, tree)) }
+        scope.launch {
+            val outcome = to(app, tree) { phase ->
+                val current = _state.value as? State.Moving
+                if (current != null) _state.value = current.showing(phase)
+            }
+            _state.value = State.Done(tree, outcome)
+        }
         return true
     }
 
@@ -67,7 +78,7 @@ object DataFolderMove {
     }
 
     /** [tree] null: back to Joey64's own storage. A file that couldn't move stays where it was (the result counts it). */
-    suspend fun to(context: Context, tree: String?): Outcome = withContext(Dispatchers.IO) {
+    suspend fun to(context: Context, tree: String?, progress: (Phase) -> Unit = {}): Outcome = withContext(Dispatchers.IO) {
         try {
             val target = if (tree == null) DataFolder.internal(context) else {
                 RomFolders.keep(context, tree.toUri(), write = true)
@@ -86,20 +97,20 @@ object DataFolderMove {
                 SrmSync.pushAll(context)
                 // Into the old folder first, so the move takes them along.
                 com.joeysretro.joey64.states.GameStates.commitAllNow(context)
-                DataMover.settleSaves(from.space, target.space, DataMover.move(from.space, target.space, DataFolders.KINDS), fromIsWorkingCopy = from.isInternal)
+                DataMover.settleSaves(from.space, target.space, DataMover.move(from.space, target.space, DataFolders.KINDS) { progress(Phase.Transferring) }, fromIsWorkingCopy = from.isInternal)
             }
             // Covers (boxart/, CoverMirror) go along from one picked folder to another; the old folder kept them before.
             // Not out of Joey64's own storage (files/boxart is where the library shows them from: the next box-art run
             // copies them in) and not into it (it has its own).
             val art = if (res == null || from.isInternal || target.isInternal) null
-                else DataMover.move(from.space, target.space, listOf(DataKind.BoxArt)).also {
+                else DataMover.move(from.space, target.space, listOf(DataKind.BoxArt)) { progress(Phase.Transferring) }.also {
                     JLog.i(TAG, "data folder: covers moved ${it.moved}, already there ${it.alreadyThere}, left ${it.conflicts.size}, failed ${it.failed.size}")
                 }
             DataFolderRules.hideFromGallery(target.space, if (art != null) DataFolders.KINDS + DataKind.BoxArt else DataFolders.KINDS)
             DataFolders.set(context, tree)
             SettingsStore(context).setDataFolder(tree)
             // The settings' copy follows (2026-11-07).
-            com.joeysretro.joey64.saves.SettingsMirror.moved(context, old)
+            com.joeysretro.joey64.saves.SettingsMirror.moved(context, old) { progress(Phase.Loading) }
             // GPU drivers the user added: the new folder's come in (a reinstall), this install's go out.
             com.joeysretro.joey64.video.DriverMirror.sync(context)
             // A folder that couldn't be read keeps its permission: its files are still there.

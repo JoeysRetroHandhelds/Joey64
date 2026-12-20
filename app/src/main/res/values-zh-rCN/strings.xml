@@ -3155,6 +3155,8 @@
         <item quantity="other">使用所选文件夹</item>
     </plurals>
     <string name="datafolder_picked">已选文件夹</string>
+    <string name="datafolder_preparing">正在准备数据文件夹</string>
+    <string name="datafolder_loading">正在加载已有数据</string>
     <string name="datafolder_moving">正在移动数据</string>
     <string name="datafolder_failed_title">无法使用此文件夹</string>
     <string name="datafolder_failed_body">Joey64 无法写入此位置。请选择其他文件夹，或暂时使用应用存储。</string>

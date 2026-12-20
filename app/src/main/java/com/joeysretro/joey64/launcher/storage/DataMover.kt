@@ -66,7 +66,9 @@ object DataMover {
         if (this is DirSpace && list(path).isEmpty()) delete(path)
     }
 
-    fun move(from: FileSpace, to: FileSpace, kinds: Collection<DataKind> = DataKind.entries): MoveResult {
+    fun move(from: FileSpace, to: FileSpace, kinds: Collection<DataKind> = DataKind.entries,
+             onTransfer: () -> Unit = {}): MoveResult {
+        var announced = false
         var moved = 0
         var already = 0
         val conflicts = ArrayList<String>()
@@ -75,6 +77,10 @@ object DataMover {
         val transferredPacks = mutableSetOf<String>()
 
         fun moveFile(path: List<String>, shown: String) {
+            if (!announced && path.last() != DataKind.NO_MEDIA) {
+                announced = true
+                onTransfer()
+            }
             val before = moved + already
             when {
                 to.exists(path) -> {

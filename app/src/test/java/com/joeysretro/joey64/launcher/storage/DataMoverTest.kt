@@ -17,6 +17,37 @@ class DataMoverTest {
     private fun DirSpace.put(path: String, text: String) = File(root, path).apply { parentFile?.mkdirs(); writeText(text) }
     private fun DirSpace.read(path: String) = File(root, path).takeIf { it.exists() }?.readText()
 
+    @Test fun emptyFolderAndInternalMarkersAreNotUserTransfers() {
+        val from = space("empty")
+        val to = space("picked")
+        var calls = 0
+        DataMover.move(from, to) { calls++ }
+        from.put("textures/.nomedia", "")
+        from.put("states/ring/game", "scratch")
+        DataMover.move(from, to) { calls++ }
+        assertEquals(0, calls)
+        from.put("screenshots/one.png", "first")
+        from.put("screenshots/two.png", "second")
+        DataMover.move(from, to) {
+            assertEquals(null, to.read("screenshots/one.png"))
+            assertEquals(null, to.read("screenshots/two.png"))
+            calls++
+        }
+        assertEquals(1, calls)
+        assertEquals("second", to.read("screenshots/two.png"))
+    }
+
+    @Test fun setupOnlyShowsLoadingWhenThereIsNoTransfer() {
+        val checking = DataFolderMove.State.Moving("folder")
+        assertEquals(DataFolderMove.Phase.Preparing, checking.phase)
+        val loading = checking.showing(DataFolderMove.Phase.Loading)
+        assertEquals(DataFolderMove.Phase.Loading, loading.phase)
+        val moving = checking.showing(DataFolderMove.Phase.Transferring)
+        assertEquals(moving, moving.showing(DataFolderMove.Phase.Loading))
+        assertEquals(moving, loading.showing(DataFolderMove.Phase.Transferring))
+        assertEquals("folder", moving.tree)
+    }
+
     @Test fun movesEveryKindAndEmptiesTheOldPlace() {
         val from = space("internal")
         val to = space("picked")

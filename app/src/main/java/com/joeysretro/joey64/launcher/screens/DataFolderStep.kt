@@ -98,7 +98,11 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
     SetupPage {
         val u = using
         when {
-            moving -> SetupHeading(stringResource(R.string.datafolder_moving))
+            moving -> SetupHeading(stringResource(when ((move as DataFolderMove.State.Moving).phase) {
+                DataFolderMove.Phase.Preparing -> R.string.datafolder_preparing
+                DataFolderMove.Phase.Loading -> R.string.datafolder_loading
+                DataFolderMove.Phase.Transferring -> R.string.datafolder_moving
+            }))
             failed -> {
                 SetupHeading(stringResource(R.string.datafolder_failed_title))
                 SetupBody(stringResource(R.string.datafolder_failed_body))

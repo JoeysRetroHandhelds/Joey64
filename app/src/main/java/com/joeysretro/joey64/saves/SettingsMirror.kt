@@ -196,7 +196,7 @@ object SettingsMirror {
      * The data folder moved from [oldTree] (null: Joey64's own): the copy goes to the new folder and
      * the old folder's copy is removed. Blocking: called from the move's own background work.
      */
-    suspend fun moved(context: Context, oldTree: String?) = lock.withLock {
+    suspend fun moved(context: Context, oldTree: String?, onLoading: () -> Unit = {}) = lock.withLock {
         writeBlocked = false
         prefs(context).edit().remove(KEEP_PENDING).remove(KEY).remove(OLD_KEY).remove(FILES_KEY).commit()
         if (oldTree != null && oldTree != DataFolders.treeUri(context)) try {
@@ -208,7 +208,7 @@ object SettingsMirror {
         // reinstall, or a new device) takes that copy's settings and library lists in, instead of setting it aside for
         // its own defaults (2026-12-07; the Fold 8 reinstall came back with defaults).
         val fresh = try { !com.joeysretro.joey64.launcher.settings.SettingsStore(context).settings.first().setupDone } catch (e: Exception) { false }
-        if (fresh && pull(context)) {
+        if (fresh && pull(context, onLoading)) {
             JLog.i(TAG, "first run: the folder's settings and library lists brought in")
             return@withLock
         }
@@ -252,12 +252,13 @@ object SettingsMirror {
         }
     }
 
-    private suspend fun pull(context: Context): Boolean {
+    private suspend fun pull(context: Context, onLoading: () -> Unit = {}): Boolean {
         val folder = DataFolders.current(context)
         if (folder.isInternal) return false
         return try {
             writeBlocked = false
             val input = openCopy(folder.space) ?: return false
+            onLoading()
             incoming(context.cacheDir, input) { snapshot, rawSha ->
                 val sha = contentSha(snapshot.inputStream())
                 val p = prefs(context)

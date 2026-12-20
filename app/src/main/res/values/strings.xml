@@ -3955,6 +3955,8 @@
     <!-- First run: where Joey64 keeps your data (DataFolderStep.kt). -->
     <!-- A folder whose name can't be read. -->
     <string name="datafolder_picked">Picked folder</string>
+    <string name="datafolder_preparing">Preparing your data folder</string>
+    <string name="datafolder_loading">Loading your existing data</string>
     <string name="datafolder_moving">Moving your data</string>
     <string name="datafolder_failed_title">Couldn\'t use that folder</string>
     <string name="datafolder_failed_body">Joey64 couldn\'t write there. Pick another folder, or use app storage for now.</string>
