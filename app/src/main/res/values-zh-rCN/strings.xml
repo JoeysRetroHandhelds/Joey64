@@ -1993,7 +1993,7 @@
     <string name="touch_help_show">控制何时在屏幕上显示触控按键：未连接手柄时、始终显示或从不显示。</string>
     <string name="touch_help_opacity">调整触控按键的透明程度。</string>
     <string name="touch_help_haptics">按下触控按键时给予轻微震动反馈。</string>
-    <string name="touch_help_hide">一段时间无触控后按键会淡出隐藏，下次触控时重新显示。</string>
+    <string name="touch_help_hide">一段时间无触控后按键会隐藏，下次触控时重新显示。</string>
     <string name="touch_help_landscape">在横屏状态下移动和缩放触控按键。</string>
     <string name="touch_help_portrait">在竖屏状态下移动和缩放触控按键。</string>
     <string name="touch_help_reset_layouts">将横屏与竖屏布局恢复为默认。</string>
@@ -2020,7 +2020,7 @@
     <string name="touch_stick_recentre">随触点重定中心</string>
     <string name="touch_stick_recentre_detail">在摇杆区域任意位置按下，该处即成为中心点。</string>
     <string name="touch_stick_left_half">左半屏任意位置</string>
-    <string name="touch_stick_left_half_detail">在画面左侧任意位置按下，摇杆即出现在拇指下方。</string>
+    <string name="touch_stick_left_half_detail">在屏幕左半边任意位置按下，摇杆即出现在拇指下方。</string>
     <string name="touch_hide_never">从不</string>
     <string name="touch_hide_after">%1$d 秒后</string>
     <string name="touch_kind_l">L 键</string>
@@ -2054,7 +2054,7 @@
     <string name="touch_sheet_same_size">全部设为相同大小</string>
     <string name="touch_add_title">添加控件</string>
     <string name="touch_add_subtitle">新增的控件会出现在屏幕中央，可直接拖动调整。</string>
-    <string name="touch_add_dpad_detail">适用于少数需要十字键的游戏</string>
+    <string name="touch_add_dpad_detail">显示并选中十字键</string>
     <string name="touch_add_fast_forward_detail">轻点开关，按住则松手即停。</string>
     <string name="touch_add_save_state_detail">保存到当前槽位，与即时存档快捷键相同。</string>
     <string name="touch_add_load_state_detail">读取当前槽位，与读取即时存档快捷键相同。</string>

@@ -2459,7 +2459,7 @@
     <string name="touch_help_show">When the buttons show on the screen: when no controller is connected, always, or never.</string>
     <string name="touch_help_opacity">How see-through the buttons are.</string>
     <string name="touch_help_haptics">A small tick when you press a button.</string>
-    <string name="touch_help_hide">The buttons fade away after a while without a touch, and come back at the next one.</string>
+    <string name="touch_help_hide">The buttons disappear after a while without a touch and return when you touch the screen.</string>
     <string name="touch_help_landscape">Move and resize the buttons for when the device is sideways.</string>
     <string name="touch_help_portrait">Move and resize the buttons for when the device is upright.</string>
     <string name="touch_help_reset_layouts">Puts both layouts back as they came.</string>
@@ -2487,7 +2487,7 @@
     <string name="touch_stick_recentre">Recentres where you touch</string>
     <string name="touch_stick_recentre_detail">Touch anywhere on the stick and that spot becomes the centre.</string>
     <string name="touch_stick_left_half">Anywhere on the left half</string>
-    <string name="touch_stick_left_half_detail">Touch anywhere left of the game; the stick appears under your thumb.</string>
+    <string name="touch_stick_left_half_detail">Touch anywhere on the left half of the screen to place the stick under your thumb.</string>
     <!-- Hide when not touched's choices: Never, or %1$d seconds (5, 10, 30). -->
     <string name="touch_hide_never">Never</string>
     <string name="touch_hide_after">After %1$d seconds</string>
@@ -2525,7 +2525,7 @@
     <string name="touch_sheet_same_size">Same size for all</string>
     <string name="touch_add_title">Add a control</string>
     <string name="touch_add_subtitle">Added controls appear in the middle, ready to drag.</string>
-    <string name="touch_add_dpad_detail">For the few games that use it</string>
+    <string name="touch_add_dpad_detail">Show and select the D-pad</string>
     <string name="touch_add_fast_forward_detail">Tap to turn on or off, hold for while held.</string>
     <string name="touch_add_save_state_detail">Saves to the current slot, like the Save state hotkey.</string>
     <string name="touch_add_load_state_detail">Loads the current slot, like the Load state hotkey.</string>

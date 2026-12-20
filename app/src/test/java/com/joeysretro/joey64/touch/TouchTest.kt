@@ -23,6 +23,18 @@ class TouchTest {
         TouchLayouts.place(list.first { it.kind == kind }, w, h, portrait)
 
     /** At the drawing's own size (832 x 374, one unit a pixel) every control is where the mockup draws it. */
+    @Test fun rightAndBottomAnchorsSnapToTheDrawnGridOnOddSizes() {
+        val c = TouchLayouts.LANDSCAPE.first { it.kind == TouchKind.A }
+        for (portrait in listOf(false, true)) {
+            val w = if (portrait) 374f else 835f
+            val h = if (portrait) 835f else 374f
+            val moved = TouchLayouts.moveTo(c, w - 110, h - 110, w, h, portrait, TouchLayouts.GRID)
+            val placed = TouchLayouts.place(moved, w, h, portrait)
+            near(placed.cx, if (portrait) 264f else 728f)
+            near(placed.cy, if (portrait) 728f else 264f)
+        }
+    }
+
     @Test fun landscapeIsTheMockups() {
         val a = placedOf(TouchKind.A, 832f, 374f); near(a.cx, 774f); near(a.cy, 282f); near(a.w, 64f)
         val z = placedOf(TouchKind.Z, 832f, 374f); near(z.cx, 697f); near(z.cy, 308f)
@@ -186,6 +198,20 @@ class TouchTest {
         assertEquals(bit(N64Button.CUp), t.buttonBits())
         t.move(0, 782f, 134f)
         assertEquals(bit(N64Button.CRight), t.buttonBits())
+    }
+
+    @Test fun aLidCancellationCannotSaveOrLoadAState() {
+        for (kind in listOf(TouchKind.SaveState, TouchKind.LoadState)) {
+            val (t, e) = input(list = listOf(TouchLayouts.newControl(kind, 832f, 374f, false)))
+            t.down(1, 416f, 187f)
+            assertTrue(e.log.isEmpty())
+            t.cancel()
+            t.up(1)
+            assertTrue(e.log.isEmpty())
+            t.down(2, 416f, 187f)
+            t.up(2)
+            assertEquals(listOf("$kind up"), e.log)
+        }
     }
 
     @Test fun menuAndAddedControlsAreActions() {

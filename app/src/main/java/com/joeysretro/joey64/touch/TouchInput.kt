@@ -55,7 +55,7 @@ class TouchInput(private val listener: Listener) {
         // which comes back here (report 1678: ConcurrentModificationException in the loop).
         val actions = holds.values.filterIsInstance<Action>().map { list[it.index] }
         holds.clear()
-        for (c in actions) listener.onCancelled(c)
+        for (c in actions) if (!waitForRelease(c)) listener.onCancelled(c)
     }
 
     val holding: Boolean get() = holds.isNotEmpty()
@@ -63,11 +63,19 @@ class TouchInput(private val listener: Listener) {
     /** Finger [id] is on no control (a tap there may be for a pop-up under the controls). */
     fun holdsNothing(id: Int): Boolean = holds[id] is Nothing
 
+    // LidTouch can retract the first finger of a closing lid. Save/load cannot be undone
+    // by sending a cancellation after they have already fired.
+    private fun waitForRelease(c: TouchControl) = c.kind == TouchKind.SaveState || c.kind == TouchKind.LoadState
+
     fun down(id: Int, x: Float, y: Float) {
         val hd = pick(x, y, buttonsOnly = false)
         holds[id] = hd
         when (hd) {
-            is Action -> { listener.onPress(); listener.onAction(list[hd.index], true) }
+            is Action -> {
+                listener.onPress()
+                val control = list[hd.index]
+                if (!waitForRelease(control)) listener.onAction(control, true)
+            }
             is Btn -> if (hd.buttons.isNotEmpty()) listener.onPress()
             is Stick -> listener.onPress()
             is Nothing -> {}

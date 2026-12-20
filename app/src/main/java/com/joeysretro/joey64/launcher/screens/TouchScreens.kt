@@ -296,6 +296,7 @@ internal fun TouchEditor(
                         val p0 = placed(hit)
                         val size0 = l[hit].size
                         var pinch0 = 0f
+                        var dragging = false
                         while (true) {
                             val ev = awaitPointerEvent()
                             val down = ev.changes.filter { it.pressed }
@@ -308,7 +309,9 @@ internal fun TouchEditor(
                             } else if (pinch0 == 0f) {
                                 val f = down.firstOrNull { it.id == first.id } ?: down[0]
                                 val dx = f.position.x - first.position.x; val dy = f.position.y - first.position.y
-                                set(hit, TouchLayouts.moveTo(listNow[hit], p0.cx + dx, p0.cy + dy, aw, ah, portrait, if (grid) 8f else 0f))
+                                if (!dragging) dragging = hypot(dx, dy) > viewConfiguration.touchSlop
+                                if (dragging) set(hit, TouchLayouts.moveTo(listNow[hit], p0.cx + dx, p0.cy + dy,
+                                    aw, ah, portrait, if (grid) TouchLayouts.GRID else 0f))
                             }
                             ev.changes.forEach { it.consume() }
                         }

@@ -173,6 +173,7 @@ object TouchLayouts {
 
     /** How far the editor's marks reach past a control's outline, in units: the ring 5 out, a corner handle 4.5 past it. */
     const val MARK = 9.5f
+    const val GRID = 8f
 
     /**
      * [c] moved so its centre is at ([cx], [cy]) pixels: kept from the nearer side (and in portrait from the bottom),
@@ -185,8 +186,11 @@ object TouchLayouts {
         val y = cy.coerceIn(0f, screenH) / u
         val right = cx > screenW / 2
         val wu = screenW / u; val hu = screenH / u
-        return if (portrait) c.copy(x = s(x), y = s(hu - y), fromRight = false, fromBottom = true)
-        else c.copy(x = s(if (right) wu - x else x), y = s(y), fromRight = right, fromBottom = false)
+        // Snap from the same origin as drawGrid before converting to edge-relative storage.
+        val sx = s(x).coerceIn(0f, wu)
+        val sy = s(y).coerceIn(0f, hu)
+        return if (portrait) c.copy(x = sx, y = hu - sy, fromRight = false, fromBottom = true)
+        else c.copy(x = if (right) wu - sx else sx, y = sy, fromRight = right, fromBottom = false)
     }
 
     fun toJson(list: List<TouchControl>) = JSONArray().also { a -> list.forEach { a.put(it.toJson()) } }

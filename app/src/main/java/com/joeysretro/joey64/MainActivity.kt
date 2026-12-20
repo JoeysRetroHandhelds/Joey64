@@ -4505,15 +4505,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             when (c.kind) {
                 com.joeysretro.joey64.touch.TouchKind.Menu -> if (!down && !menuOpen) openMenu()
                 com.joeysretro.joey64.touch.TouchKind.FastForward -> if (!net.inRoom) touchFastForward(down) else if (down) netBlocked(HotkeyAction.FastForward)
-                com.joeysretro.joey64.touch.TouchKind.SaveState -> if (down) hotkey(HotkeyAction.Save)
-                com.joeysretro.joey64.touch.TouchKind.LoadState -> if (down) hotkey(HotkeyAction.Load)
+                com.joeysretro.joey64.touch.TouchKind.SaveState -> if (!down) hotkey(HotkeyAction.Save)
+                com.joeysretro.joey64.touch.TouchKind.LoadState -> if (!down) hotkey(HotkeyAction.Load)
                 com.joeysretro.joey64.touch.TouchKind.Screenshot -> if (down) hotkey(HotkeyAction.Screenshot)
                 com.joeysretro.joey64.touch.TouchKind.Macro -> touchMacro(c, down)
                 else -> {}
             }
         }
         // A press taken away (settings audit 2026-12-10, T3): the menu doesn't open, a fast-forward press goes back to
-        // what it was, a macro stops; save, load and screenshot acted on the press already.
+        // what it was, a macro stops; save and load wait for release. Screenshot acts on press.
         override fun onTouchCancelled(c: com.joeysretro.joey64.touch.TouchControl) {
             if (quitting) return
             when (c.kind) {
@@ -5116,8 +5116,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // The release of a button the Controls remap popup took (it closed on the press).
         if (com.joeysretro.joey64.launcher.controls.PadCapture.swallowRelease(event)) return true
-        if (event.action == KeyEvent.ACTION_DOWN && (KeyEvent.isGamepadButton(event.keyCode) ||
-                event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD)) touch?.controllerUsed()
         val inGame = states != null && overlay != null && mine
         // A pad with an Xbox/Nintendo toggle (the RG477M): its Xbox position's codes as its Nintendo position sends them.
         Controllers.faceSeenLine(event)?.let { JLog.i(TAG, it) }
@@ -5170,6 +5168,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (code == KeyEvent.KEYCODE_BUTTON_Y && down && pauseByY(event.device)) { if (!quitting && !menuOpen) openMenu(); return true }
         }
         val p = playerFor(event.device, event.deviceId)
+        if (p == 0 && event.action == KeyEvent.ACTION_DOWN && (KeyEvent.isGamepadButton(event.keyCode) ||
+                event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD)) touch?.controllerUsed()
         if (KeyEvent.isGamepadButton(code) || p >= 0) usePad(event.device, event.deviceId)
         // A hotkey on its own wins over the game's use of the button (the Hotkeys popup says so).
         if (inGame) hotkeys.actionFor(code, alone = true)?.let { action -> hotkeyEdge(action, event, down); return true }
@@ -5207,13 +5207,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             event.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(event)
         val cal = usePad(event.device, event.deviceId)
         com.joeysretro.joey64.launcher.controls.PadCapture.note(event) // a remap capture over the paused game starts from these
-        // A stick pushed on purpose (not a resting stick's jitter) hides When no controller's touch controls.
-        if (touch != null && listOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ, MotionEvent.AXIS_HAT_X,
-                MotionEvent.AXIS_HAT_Y, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_RTRIGGER).any { kotlin.math.abs(event.getAxisValue(it)) > 0.5f })
-            touch?.controllerUsed()
         if (hotkeyHeld) hotkeyHat(event)
         if (inputLat) noteInputLat(if (event.historySize > 0) event.getHistoricalEventTime(0) else event.eventTime, false, event.historySize)
         val p = playerFor(event.device, event.deviceId)
+        // A stick pushed on purpose (not a resting stick's jitter) hides When no controller's touch controls.
+        if (p == 0 && touch != null && listOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ, MotionEvent.AXIS_HAT_X,
+                MotionEvent.AXIS_HAT_Y, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_RTRIGGER).any { kotlin.math.abs(event.getAxisValue(it)) > 0.5f })
+            touch?.controllerUsed()
         if (p < 0) return super.dispatchGenericMotionEvent(event)
         val input = players[p]
         val (lx, ly) = cal.apply(0, event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y))

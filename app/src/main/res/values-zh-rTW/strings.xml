@@ -1993,7 +1993,7 @@
     <string name="touch_help_show">控制何時在螢幕上顯示觸控按鍵：未連接手把時、一律顯示或永不顯示。</string>
     <string name="touch_help_opacity">調整觸控按鍵的透明程度。</string>
     <string name="touch_help_haptics">按下觸控按鍵時給予輕微震動回饋。</string>
-    <string name="touch_help_hide">一段時間無觸控後按鍵會淡出隱藏，下次觸控時重新顯示。</string>
+    <string name="touch_help_hide">一段時間無觸控後按鍵會隱藏，下次觸控時重新顯示。</string>
     <string name="touch_help_landscape">在橫向螢幕狀態下移動與縮放觸控按鍵。</string>
     <string name="touch_help_portrait">在直向螢幕狀態下移動與縮放觸控按鍵。</string>
     <string name="touch_help_reset_layouts">將橫向與直向版面配置還原為預設。</string>
@@ -2020,7 +2020,7 @@
     <string name="touch_stick_recentre">隨觸點重定中心</string>
     <string name="touch_stick_recentre_detail">在搖桿區域任意位置按下，該處即成為中心點。</string>
     <string name="touch_stick_left_half">左半螢幕任意位置</string>
-    <string name="touch_stick_left_half_detail">在畫面左側任意位置按下，搖桿即出現在拇指下方。</string>
+    <string name="touch_stick_left_half_detail">在螢幕左半邊任意位置按下，搖桿即出現在拇指下方。</string>
     <string name="touch_hide_never">永不隱藏</string>
     <string name="touch_hide_after">%1$d 秒後</string>
     <string name="touch_kind_l">L 鍵</string>
@@ -2054,7 +2054,7 @@
     <string name="touch_sheet_same_size">全部設為相同大小</string>
     <string name="touch_add_title">新增控制項</string>
     <string name="touch_add_subtitle">新增的控制項會出現在螢幕中央，可直接拖曳調整。</string>
-    <string name="touch_add_dpad_detail">適用於少數需要十字鍵的遊戲</string>
+    <string name="touch_add_dpad_detail">顯示並選取十字鍵</string>
     <string name="touch_add_fast_forward_detail">輕點開關，按住則放手即停。</string>
     <string name="touch_add_save_state_detail">儲存至目前欄位，與即時存檔快捷鍵相同。</string>
     <string name="touch_add_load_state_detail">讀取目前欄位，與讀取即時存檔快捷鍵相同。</string>

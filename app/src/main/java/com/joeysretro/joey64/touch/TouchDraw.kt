@@ -77,8 +77,10 @@ class TouchDraw(context: Context) {
 
     private fun drawGrid(canvas: Canvas, w: Float, h: Float, u: Float) {
         stroke.pathEffect = null; stroke.strokeWidth = 1f; stroke.color = argb(0xF0F3FA, .07f)
-        var x = 0f; while (x < w) { canvas.drawLine(x, 0f, x, h, stroke); x += 16 * u }
-        var y = 0f; while (y < h) { canvas.drawLine(0f, y, w, y, stroke); y += 16 * u }
+        val step = TouchLayouts.GRID * u
+        if (step <= 0f) return
+        var x = 0f; while (x < w) { canvas.drawLine(x, 0f, x, h, stroke); x += step }
+        var y = 0f; while (y < h) { canvas.drawLine(0f, y, w, y, stroke); y += step }
     }
 
     private fun drawMark(canvas: Canvas, p: Placed, u: Float, selected: Boolean) {
