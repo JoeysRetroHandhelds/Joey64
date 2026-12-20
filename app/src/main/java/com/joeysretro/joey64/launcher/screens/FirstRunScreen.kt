@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import com.joeysretro.joey64.launcher.layout.LocalScreenLayout
+import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -119,12 +122,27 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
                     Modifier.padding(top = 16.dp).width(IntrinsicSize.Max),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    // On a phone the count and Remove can leave only a few letters for the path.
+                    val narrow = LocalScreenLayout.current.widthDp < 480f
                     for (look in picked) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            FolderBox(look.place, look.folders, Modifier.weight(1f), subs = pluralStringResource(R.plurals.firstrun_games, look.roms, look.roms))
-                            JoeyButton(stringResource(R.string.firstrun_remove), primary = false) {
-                                picked.remove(look)
-                                landing?.arm()
+                        val count = pluralStringResource(R.plurals.firstrun_games, look.roms, look.roms)
+                        val remove = stringResource(R.string.firstrun_remove)
+                        val onRemove = { picked.remove(look); landing?.arm(); Unit }
+                        if (narrow) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FolderBox(look.place, look.folders, Modifier.fillMaxWidth())
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(count, style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim,
+                                        modifier = Modifier.weight(1f).padding(start = 14.dp))
+                                    JoeyButton(remove, primary = false, onClick = onRemove)
+                                }
+                            }
+                        } else {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                FolderBox(look.place, look.folders, Modifier.weight(1f), subs = count)
+                                JoeyButton(remove, primary = false, onClick = onRemove)
                             }
                         }
                     }
