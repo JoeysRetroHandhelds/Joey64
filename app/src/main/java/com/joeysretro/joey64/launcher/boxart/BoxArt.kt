@@ -303,9 +303,6 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
     /** Waits before trying a game again after no answer (timeout, connection refused, no DNS). */
     private val OFFLINE_RETRY_MS = longArrayOf(10_000, 60_000)
 
-    /** ScreenScraper answered with something other than a picture ("NOMEDIA" for a cover it doesn't have). */
-    private class NotAnImage(size: Int) : IOException("cover: not an image ($size bytes)")
-
     private fun lookUp(g: ArtLookup, table: Map<String, String>, fixes: Map<String, BoxArtFixes.Fix>, now: Long, maxWidth: Int): Result { return try {
         val base = ScreenScraper.base(devBase())
         val noIntro = table[g.md5]

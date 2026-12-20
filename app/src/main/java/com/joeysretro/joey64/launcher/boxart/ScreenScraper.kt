@@ -67,21 +67,28 @@ object ScreenScraper {
         return try { JSONObject(String(body, Charsets.UTF_8)) } catch (e: Exception) { throw IOException("$endpoint: not JSON") }
     }
 
-    /** GET [url]; [what] names it in errors, since the address holds the login. 404 and 400: not found. */
+    /** GET [url]; [what] names it in errors, since the address holds the login. A missing cover can fall back to another region. */
     fun get(url: String, what: String): ByteArray {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000
         c.readTimeout = 30_000
         c.setRequestProperty("User-Agent", "Joey64/${BuildConfig.VERSION_NAME}")
         try {
-            val code = c.responseCode
-            if (code == 404 || code == 400) throw FileNotFoundException(what)
-            if (code in BUSY) throw Busy(code)
-            if (code != 200) throw IOException("HTTP $code from $what")
-            return c.inputStream.use { Capped.bytes(it, MAX_REPLY, what) }
+            return readResponse(c, what)
         } finally {
             c.disconnect()
         }
+    }
+
+    internal fun readResponse(c: HttpURLConnection, what: String): ByteArray {
+        val code = c.responseCode
+        // A stale media link means the same as NOMEDIA. Only classify an explicit
+        // cover response here, never a failed file write or a missing game lookup.
+        if (code == 404 && what == "cover") throw NotAnImage()
+        if (code == 404 || code == 400) throw FileNotFoundException(what)
+        if (code in BUSY) throw Busy(code)
+        if (code != 200) throw IOException("HTTP $code from $what")
+        return c.inputStream.use { Capped.bytes(it, MAX_REPLY, what) }
     }
 
     // 401 closed to accountless callers, 403 login refused, 423 API closed, 426 this app refused,
@@ -152,3 +159,7 @@ object ScreenScraperPick {
         return n == t || (n.size >= 3 && shared * 4 > n.size * 3) || (t.size >= 2 && shared == t.size)
     }
 }
+
+/** A missing cover or a successful response that could not be decoded as an image. */
+internal class NotAnImage(size: Int? = null) :
+    IOException(if (size == null) "cover: not found" else "cover: not an image ($size bytes)")
