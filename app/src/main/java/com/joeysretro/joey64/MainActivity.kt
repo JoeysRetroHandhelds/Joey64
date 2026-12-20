@@ -2746,7 +2746,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // start 1 s into the Mali warm-up waited 6.3 s for it, against 1.1-2.3 s of stalls it saved: hence the budget.
     private var warmWait: com.joeysretro.joey64.video.PipelineWarmup.Running? = null
     private var warmWaitFrom = 0L
-    private var warmFirst: com.joeysretro.joey64.video.PipelineWarmup.Running? = null
     private var warmAskAt = 0L
     private var warmKillAt = 0L
 
@@ -2770,7 +2769,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun warmGate(p: Prepared): Boolean {
         val last = warmWait ?: return false
         val now = android.os.SystemClock.elapsedRealtime()
-        if (warmWaitFrom == 0L) { warmWaitFrom = now; warmFirst = last }
+        if (warmWaitFrom == 0L) warmWaitFrom = now
         val waited = now - warmWaitFrom
         val r = com.joeysretro.joey64.video.PipelineWarmup.running(this)
         if (r == null) {
@@ -2781,16 +2780,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         warmWait = r
         if (warmAskAt == 0L) {
-            // Projected end from the builds since the wait began; none yet after WARM_RATE_MS (the driver still loading,
-            // or one long build) counts as past the budget once the budget itself has gone by.
-            val first = warmFirst ?: r
-            val gained = r.built - first.built
-            val left = (r.queued - r.built).coerceAtLeast(0)
-            val projected = if (gained > 0) left.toLong() * waited / gained else Long.MAX_VALUE
+            // Judged at once from the warm-up's own pace and run time (CX-1219-029): clearly far from done stops it now,
+            // with no measuring wait; else wait, at most WARM_BUDGET_MS.
+            // Debug builds: --es warmbudget <ms> (tests of Skip, process death and the stop fallback on a long wait).
+            val budget = devString("warmbudget")?.toLongOrNull() ?: WARM_BUDGET_MS
+            val far = com.joeysretro.joey64.video.PipelineWarmup.farFromDone(r, System.currentTimeMillis(), budget - waited)
             when {
-                waited >= WARM_RATE_MS && gained > 0 && waited + projected > WARM_BUDGET_MS ->
-                    warmAsk("about ${projected} ms left at ${r.built} of ${r.queued}")
-                waited >= WARM_BUDGET_MS -> warmAsk("still running after $waited ms at ${r.built} of ${r.queued}")
+                far != null -> warmAsk(far)
+                waited >= budget -> warmAsk("still running after $waited ms at ${r.built} of ${r.queued}")
             }
         } else if (warmKillAt == 0L && now - warmAskAt > WARM_STOP_GRACE_MS) {
             warmKillAt = now
@@ -5801,7 +5798,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val TRIAL_POLL_MS = 500L
         private const val PREP_POLL_MS = 200L
         private const val WARM_POLL_MS = 100L
-        private const val WARM_RATE_MS = 300L
         private const val WARM_BUDGET_MS = 1_000L
         private const val WARM_STOP_GRACE_MS = 3_000L
         private const val WARM_KILL_GRACE_MS = 2_000L

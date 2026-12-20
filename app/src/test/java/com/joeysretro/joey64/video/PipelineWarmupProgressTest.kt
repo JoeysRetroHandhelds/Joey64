@@ -2,6 +2,7 @@ package com.joeysretro.joey64.video
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 /** The launch handoff's progress line (PipelineWarmup.parseProgress): fresh lines only, any field missing is no line. */
@@ -29,5 +30,35 @@ class PipelineWarmupProgressTest {
         assertNull(PipelineWarmup.parseProgress("12 $now 1 2 joey64", now))
         assertNull(PipelineWarmup.parseProgress("x $now 1 2 joey64 4", now))
         assertNull(PipelineWarmup.parseProgress("12 soon 1 2 joey64 4", now))
+    }
+
+    @Test fun olderLineHasNoWindow() {
+        val r = PipelineWarmup.parseProgress("42 1000 3 89 joey64 4", 1000)!!
+        assertEquals(0L, r.startAt); assertEquals(0L, r.windowMs)
+        assertNull(PipelineWarmup.farFromDone(r, 1000, 1000))
+    }
+
+    @Test fun fastWarmUpIsWaitedFor() { // Odin 3 at 1 s: 16 -> 46 of 89 in 300 ms, about 0.7 s left
+        val r = PipelineWarmup.parseProgress("42 2000 46 89 joey64 4 1000 16 300", 2000)!!
+        assertNull(PipelineWarmup.farFromDone(r, 2000, 1000))
+    }
+
+    @Test fun slowWarmUpStopsAtOnce() { // RG477M at 1 s: 8 -> 11 of 89 in 300 ms, about 7.8 s left
+        val r = PipelineWarmup.parseProgress("42 2000 11 89 malisx2 2 1000 8 300", 2000)!!
+        assertNotNull(PipelineWarmup.farFromDone(r, 2000, 1000))
+    }
+
+    @Test fun noBuildInTheWindow() {
+        val young = PipelineWarmup.parseProgress("42 1500 0 0 malisx2 2 1000 0 300", 1500)!! // half a second in: still loading
+        assertNull(PipelineWarmup.farFromDone(young, 1500, 1000))
+        val old = PipelineWarmup.parseProgress("42 2200 11 89 malisx2 2 1000 11 300", 2200)!! // 1.2 s in, one long build
+        assertNotNull(PipelineWarmup.farFromDone(old, 2200, 1000))
+        val short = PipelineWarmup.parseProgress("42 1300 0 0 malisx2 2 1000 0 100", 1300)!! // window too short to judge
+        assertNull(PipelineWarmup.farFromDone(short, 1300, 1000))
+    }
+
+    @Test fun doneIsNeverFar() {
+        val r = PipelineWarmup.parseProgress("42 5000 89 89 malisx2 2 1000 89 300", 5000)!!
+        assertNull(PipelineWarmup.farFromDone(r, 5000, 1000))
     }
 }

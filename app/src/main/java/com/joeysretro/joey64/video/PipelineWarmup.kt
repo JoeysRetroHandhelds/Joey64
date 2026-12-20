@@ -143,7 +143,36 @@ object PipelineWarmup {
     /** No new line for this long, or its process gone: the warm-up isn't running. */
     const val STALE_MS = 3000L
 
-    data class Running(val pid: Int, val built: Int, val queued: Int, val driver: String, val scale: Int)
+    /**
+     * [startAt]: the warm-up's own start (wall ms); [windowBuilt] built [windowMs] ago, from the warm-up's own samples,
+     * so a game start judges its pace at once instead of measuring it (0 / 0 from an older line).
+     */
+    data class Running(val pid: Int, val built: Int, val queued: Int, val driver: String, val scale: Int,
+                       val startAt: Long = 0, val windowBuilt: Int = 0, val windowMs: Long = 0)
+
+    /** The pace window the warm-up publishes, and the warm-up time past which no build in it means far from done. */
+    const val WINDOW_MS = 300L
+    const val FAR_MS = 1_000L
+
+    /**
+     * A game start's call on a running warm-up (CX-1219-029, no measuring wait): null = wait for it; else why it is
+     * clearly far from done and should stop now. Its pace over the last [WINDOW_MS] projects the rest against [budgetMs];
+     * no build in that window once it has run [FAR_MS] (the driver still loading, or one long build) is far too.
+     */
+    fun farFromDone(r: Running, now: Long, budgetMs: Long): String? {
+        val left = (r.queued - r.built).coerceAtLeast(0)
+        val ran = if (r.startAt > 0) now - r.startAt else 0L
+        if (r.queued > 0 && left == 0) return null
+        if (r.windowMs >= WINDOW_MS * 2 / 3) {
+            val gained = r.built - r.windowBuilt
+            if (gained > 0) {
+                val projected = left.toLong() * r.windowMs / gained
+                return if (projected > budgetMs) "about $projected ms left at ${r.built} of ${r.queued}, ${ran} ms in" else null
+            }
+            if (r.windowMs >= WINDOW_MS && ran >= FAR_MS) return "no build in ${r.windowMs} ms at ${r.built} of ${r.queued}, ${ran} ms in"
+        }
+        return null
+    }
 
     /** [progressFile]'s line, when its process is alive and the line is fresh. */
     fun running(ctx: Context, now: Long = System.currentTimeMillis()): Running? {
@@ -158,7 +187,8 @@ object PipelineWarmup {
         val pid = p[0].toIntOrNull() ?: return null
         val at = p[1].toLongOrNull() ?: return null
         if (now - at > STALE_MS || at - now > STALE_MS) return null
-        return Running(pid, p[2].toIntOrNull() ?: 0, p[3].toIntOrNull() ?: 0, p[4], p[5].toIntOrNull() ?: 0)
+        return Running(pid, p[2].toIntOrNull() ?: 0, p[3].toIntOrNull() ?: 0, p[4], p[5].toIntOrNull() ?: 0,
+            p.getOrNull(6)?.toLongOrNull() ?: 0, p.getOrNull(7)?.toIntOrNull() ?: 0, p.getOrNull(8)?.toLongOrNull() ?: 0)
     }
 
     /**
@@ -218,6 +248,8 @@ class PipelineWarmupService : Service() {
             val pid = android.os.Process.myPid()
             val stop = PipelineWarmup.stopFile(ctx)
             var stopSent = false; var stopSeen = false
+            val startAt = System.currentTimeMillis()
+            val samples = ArrayDeque<Pair<Long, Int>>() // (wall ms, built), the last WINDOW_MS and one before it
             try {
                 while (!Thread.currentThread().isInterrupted) {
                     // Sent once the core is loaded (warmPipelines finds the export); until then, or with a core without it,
@@ -236,7 +268,11 @@ class PipelineWarmupService : Service() {
                         try { file.delete(); stop.delete() } catch (_: Exception) {}
                         android.os.Process.killProcess(pid)
                     }
-                    tmp.writeText("$pid ${System.currentTimeMillis()} ${v and 0xffffffffL} ${(v ushr 32) and 0x7fffffffL} $warmDriver $warmScale\n")
+                    val nowMs = System.currentTimeMillis(); val built = (v and 0xffffffffL).toInt()
+                    samples.addLast(nowMs to built)
+                    while (samples.size > 1 && nowMs - samples[1].first >= PipelineWarmup.WINDOW_MS) samples.removeFirst()
+                    val (wAt, wBuilt) = samples.first()
+                    tmp.writeText("$pid $nowMs $built ${(v ushr 32) and 0x7fffffffL} $warmDriver $warmScale $startAt $wBuilt ${nowMs - wAt}\n")
                     tmp.renameTo(file)
                     Thread.sleep(PipelineWarmup.PROGRESS_MS)
                 }
