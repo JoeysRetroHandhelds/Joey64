@@ -187,7 +187,7 @@ object RomFolders {
     }
 
     fun scan(resolver: ContentResolver, treeUri: Uri, keepUnder: MutableSet<String>? = null, skips: Skips? = null): List<RomFile> {
-        val tree = TreeSpace(resolver, treeUri)
+        val tree = TreeSpace(resolver, treeUri, scanningRoms = true)
         val pickedName = DocumentsContract.getTreeDocumentId(treeUri).substringAfterLast(':').substringAfterLast('/')
         val dirs = (tree.listOrNull(emptyList()) ?: throw java.io.IOException("the picked folder couldn't be listed"))
             .filter { it.isDir }.map { it.name }

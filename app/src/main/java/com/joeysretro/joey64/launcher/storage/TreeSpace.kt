@@ -27,9 +27,10 @@ class TreeSpace(
     private val resolver: ContentResolver,
     val treeUri: Uri,
     val rootDocId: String = DocumentsContract.getTreeDocumentId(treeUri),
+    private val scanningRoms: Boolean = false,
 ) : FileSpace {
 
-    private data class Child(val docId: String, val entry: SpaceEntry)
+    internal data class Child(val docId: String, val entry: SpaceEntry)
 
     /** Folder path → its document id. Cleared on anything that changes the tree's shape. */
     private val dirIds = HashMap<List<String>, String>().apply { put(emptyList(), rootDocId) }
@@ -73,6 +74,7 @@ class TreeSpace(
         try {
             val cursor = resolver.query(uri, PROJECTION, null, null, null) ?: run { JLog.w(TAG, "listing $docId: no answer"); return null }
             cursor.use { c ->
+                if (scanningRoms) return readChildren(c) { c.incomplete() }
                 if (recovering && c.incomplete()) return null
                 while (c.moveToNext()) {
                     if (recovering && (c.isNull(0) || c.isNull(1) || c.isNull(2))) return null
@@ -348,6 +350,24 @@ class TreeSpace(
         dirId(dir, create = false)?.let { id -> childrenOrNull(id)?.map { it.entry } }
 
     internal companion object {
+        // A provider can return partial rows while loading or report an
+        // error after iteration. Neither snapshot can prove a ROM is absent.
+        internal fun readChildren(c: android.database.Cursor, incomplete: () -> Boolean): List<Child>? {
+            if (incomplete()) return null
+            val out = ArrayList<Child>()
+            while (c.moveToNext()) {
+                val id = c.getString(0)?.takeIf { it.isNotEmpty() } ?: return null
+                val name = c.getString(1)?.takeIf { it.isNotEmpty() } ?: return null
+                val mime = c.getString(2)?.takeIf { it.isNotEmpty() } ?: return null
+                out += Child(id, SpaceEntry(name, mime == Document.MIME_TYPE_DIR,
+                    if (c.isNull(3)) 0 else c.getLong(3),
+                    if (c.isNull(4)) 0 else c.getLong(4)))
+            }
+            return if (incomplete() || out.size != c.count) null else out
+        }
+
+
+
         internal fun recoveryTarget(parent: String, name: String, source: String,
                                     absent: (String) -> Boolean?): String? {
             if (':' !in parent || name.isEmpty() || '/' in name || name == "." || name == "..") return null
