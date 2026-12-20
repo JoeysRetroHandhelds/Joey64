@@ -146,10 +146,10 @@ class TouchInput(private val listener: Listener) {
     }
 
     /** How far the knob travels: to the base's rim, less the knob. */
-    private fun reach(p: Placed) = (p.r - 30 * u * p.c.size / 100f).coerceAtLeast(p.r * 0.3f)
+    private fun reach(p: Placed) = (p.r - 30 * u * TouchLayouts.detailScale(p.c)).coerceAtLeast(p.r * 0.3f)
 
     /** How far outside a control a touch still counts. */
-    private fun margin(p: Placed) = 10 * u * p.c.size / 100f
+    private fun margin(p: Placed) = 10 * u * TouchLayouts.detailScale(p.c)
 
     private fun stickFree() = holds.values.none { it is Stick }
 

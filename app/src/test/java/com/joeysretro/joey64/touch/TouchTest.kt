@@ -51,6 +51,47 @@ class TouchTest {
     }
 
     /** Portrait keeps the controls above the bottom edge: on the 1080 x 2400 phone, the mockup's places. */
+    @Test fun portraitDefaultClearsPictureAndOtherTargets() {
+        val original = TouchLayouts.PORTRAIT
+        val saved = original.map { it.copy() }
+        assertTrue(TouchLayouts.fit(saved, 1080f, 1920f) === saved)
+        assertTrue(TouchLayouts.fit(original, 1080f, 2400f) === original)
+        for (pixels in 1081..2400) {
+            val h = pixels.toFloat()
+            val controls = TouchLayouts.fit(original, 1080f, h)
+            val placed = controls.map { TouchLayouts.place(it, 1080f, h, true) }
+            val bottom = h * 0.048f + 810f
+            for ((i, p) in placed.withIndex()) {
+                assertTrue("$pixels ${p.c.kind}", p.cy - p.h / 2 > bottom + 3)
+                assertTrue(p.cy + p.h / 2 < h)
+                for (q in placed.take(i)) {
+                    assertTrue("$pixels ${p.c.kind} ${q.c.kind}",
+                        abs(p.cx - q.cx) >= (p.w + q.w) / 2 || abs(p.cy - q.cy) >= (p.h + q.h) / 2 ||
+                            (p.c.kind == TouchKind.A && q.c.kind == TouchKind.B &&
+                                kotlin.math.hypot(p.cx - q.cx, p.cy - q.cy) > p.r + q.r))
+                }
+            }
+        }
+    }
+
+    @Test fun portraitTargetsFollowDrawingAndSurviveFirstEdit() {
+        for (h in listOf(1081f, 1440f, 1920f, 2400f)) {
+            val controls = TouchLayouts.fit(TouchLayouts.PORTRAIT, 1080f, h)
+            val settings = TouchSettings(portrait = controls)
+            val saved = TouchSettings.fromJson(JSONObject(settings.toJson().toString())).layout(true)
+            assertEquals(controls, TouchLayouts.fit(saved, 1080f, h))
+            val t = TouchInput(Events())
+            t.setup(saved, 1080f, h, true, settings)
+            for ((kind, button) in listOf(TouchKind.A to N64Button.A, TouchKind.B to N64Button.B,
+                    TouchKind.L to N64Button.L, TouchKind.R to N64Button.R, TouchKind.Z to N64Button.Z)) {
+                val p = placedOf(kind, 1080f, h, true, controls)
+                t.down(0, p.cx, p.cy)
+                assertEquals("$h $kind", bit(button), t.buttonBits())
+                t.up(0)
+            }
+        }
+    }
+
     @Test fun portraitIsTheMockups() {
         val u = 1080f / 374f
         val a = placedOf(TouchKind.A, 1080f, 2400f, portrait = true)
@@ -130,6 +171,38 @@ class TouchTest {
     }
 
     private fun bit(b: N64Button) = 1 shl b.retroBit
+
+    @Test fun fullTurnThenBPreservesTheEightSidedGate() {
+        val stick = placedOf(TouchKind.Stick, 832f, 374f)
+        val b = placedOf(TouchKind.B, 832f, 374f)
+        val radius = (stick.r - 30f) * 0.85f
+        for (mode in TouchStick.entries) for (direction in listOf(-1, 1)) {
+            val (t, _) = input(TouchSettings(stick = mode))
+            t.down(0, stick.cx, stick.cy)
+            assertEquals(0f to 0f, t.stick())
+            for (step in 0..64) {
+                val angle = direction * step * Math.PI / 32
+                val x = kotlin.math.cos(angle).toFloat()
+                val y = kotlin.math.sin(angle).toFloat()
+                t.move(0, stick.cx + radius * x, stick.cy + radius * y)
+                val (sx, sy) = requireNotNull(t.stick())
+                // In units of 80, the edge joins (80, 0) and (70, 70).
+                val edge = maxOf(abs(sx), abs(sy)) + minOf(abs(sx), abs(sy)) / 7f
+                assertEquals("$mode step $step", 1f, edge, 0.0001f)
+                assertEquals(0f, sx * y - sy * x, 0.0001f)
+                assertTrue(sx * x + sy * y > 0f)
+                assertEquals(0, t.buttonBits())
+            }
+            t.down(1, b.cx, b.cy)
+            assertEquals(bit(N64Button.B), t.buttonBits())
+            assertEquals(1f, requireNotNull(t.stick()).first, 0.0001f)
+            t.up(0)
+            assertNull(t.stick())
+            assertEquals(bit(N64Button.B), t.buttonBits())
+            t.up(1)
+            assertEquals(0, t.buttonBits())
+        }
+    }
 
     /** Mockup screen 1: the stick pushed up-right while A is held, two fingers at once. */
     @Test fun stickAndAAtOnce() {

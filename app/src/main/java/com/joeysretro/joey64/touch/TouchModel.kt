@@ -138,6 +138,47 @@ object TouchLayouts {
         p(TouchKind.Menu, 222f, 774f, 36f, 36f),
     )
 
+    /** Fit only the built-in layout below the default 4:3 picture. Leave saved coordinates alone. */
+    fun fit(list: List<TouchControl>, width: Float, height: Float): List<TouchControl> {
+        if (list !== PORTRAIT || width <= 0f || height <= width) return list
+        val room = (height * 0.952f / width - 0.75f) * UNITS
+        val spread = PORTRAIT_H - 336f
+        val scale = ((room - 4f) / spread).coerceAtMost(1f)
+        if (scale >= 1f) return list
+        if (scale >= 0.5f) return list.map { it.copy(y = it.y * scale, w = it.w * scale, h = it.h * scale) }
+
+        // Short inner displays have as little as 75 units. Keep the three directional
+        // controls in their own columns and split the remaining buttons into two rows.
+        val band = minOf(room, 114f)
+        val pad = minOf(62f, band - 22f)
+        val key = minOf(32f, (band - 26f) / 2)
+        return list.map { c ->
+            fun column(x: Float) = c.copy(x = x, y = band / 2, w = pad, h = pad)
+            fun button(x: Float, upper: Boolean, w: Float = key) =
+                c.copy(x = x, y = band / 2 + (if (upper) 1 else -1) * (key / 2 + 2), w = w, h = key)
+            when (c.kind) {
+                TouchKind.Stick -> column(42f)
+                TouchKind.DPad -> column(109f)
+                TouchKind.C -> column(261f)
+                TouchKind.L -> button(162f, true, 38f)
+                TouchKind.Z -> button(162f, false, 38f)
+                TouchKind.R -> button(331f, true, 66f)
+                TouchKind.B -> button(313f, false)
+                TouchKind.A -> button(348f, false)
+                TouchKind.Start -> button(205f, true, 38f)
+                TouchKind.Menu -> button(205f, false)
+                else -> c
+            }
+        }
+    }
+
+    // Match the knob, input reach, lettering and hit margins to smaller base dimensions.
+    fun detailScale(c: TouchControl): Float {
+        val reference = if (c.fromBottom) PORTRAIT.firstOrNull { it.kind == c.kind } else null
+        val ratio = if (reference == null) 1f else minOf(1f, c.w / reference.w, c.h / reference.h)
+        return ratio * c.size / 100f
+    }
+
     /** What Add puts in the middle: its drawn size. */
     fun newControl(kind: TouchKind, screenW: Float, screenH: Float, portrait: Boolean, macro: String? = null): TouchControl {
         val (w, h) = when (kind) {

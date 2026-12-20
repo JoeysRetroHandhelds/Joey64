@@ -243,7 +243,7 @@ internal fun TouchEditor(
 ) {
     val context = LocalContext.current
     val c = JoeyTheme.colors
-    var list by remember { mutableStateOf(start) }
+    var stored by remember { mutableStateOf(start) }
     var selected by remember { mutableIntStateOf(-1) }
     var grid by remember { mutableStateOf(true) }
     var adding by remember { mutableStateOf(false) }
@@ -252,7 +252,7 @@ internal fun TouchEditor(
     val draw = remember { TouchDraw(context) }
     // In game the paused frame (the Controls page is under this window, not the game); in the launcher the newest screenshot.
     val shot by produceState<ImageBitmap?>(null) { value = withContext(Dispatchers.IO) { if (inGame) pausedFrame() else stockShot(context) } }
-    val done by rememberUpdatedState { onDone(list) }
+    val done by rememberUpdatedState { onDone(stored) }
 
     JoeyDialog(onDismiss = { done() }, hints = emptyList(), bare = true) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
@@ -268,9 +268,10 @@ internal fun TouchEditor(
             }
             val ox = (ww - aw) / 2; val oy = (wh - ah) / 2
             val u = TouchLayouts.unit(aw, ah, portrait)
+            val list = remember(stored, aw, ah) { TouchLayouts.fit(stored, aw, ah) }
             val listNow by rememberUpdatedState(list)
             fun placed(i: Int): Placed = TouchLayouts.place(listNow[i], aw, ah, portrait)
-            fun set(i: Int, ctl: TouchControl) { list = list.toMutableList().also { it[i] = ctl } }
+            fun set(i: Int, ctl: TouchControl) { stored = listNow.toMutableList().also { it[i] = ctl } }
 
             Box(Modifier.offset { IntOffset(ox.roundToInt(), oy.roundToInt()) }.size(with(density) { aw.toDp() }, with(density) { ah.toDp() })) {
                 // The game where it would be: 4:3, full height in landscape, at the top in portrait (mockup screen 6).
@@ -329,7 +330,7 @@ internal fun TouchEditor(
                 Text(stringResource(R.string.touch_editor_title), style = JoeyTheme.type.popupTitle, color = c.text, modifier = Modifier.padding(end = 14.dp))
                 BarButton(stringResource(R.string.touch_editor_add)) { adding = true }
                 BarButton(stringResource(R.string.touch_editor_grid), on = grid) { grid = !grid }
-                BarButton(stringResource(R.string.touch_editor_reset)) { list = resetTo; selected = -1 }
+                BarButton(stringResource(R.string.touch_editor_reset)) { stored = resetTo; selected = -1 }
                 BarButton(stringResource(R.string.touch_editor_done), primary = true, modifier = Modifier.initialFocus()) { done() }
             }
 
@@ -345,7 +346,7 @@ internal fun TouchEditor(
                         onSize = { set(sel, list[sel].copy(size = it)) },
                         onOpacity = { set(sel, list[sel].copy(opacity = it)) },
                         onHide = { set(sel, list[sel].copy(hidden = !list[sel].hidden)) },
-                        onSameSize = { val s = list[sel].size; list = list.map { it.copy(size = s) } })
+                        onSameSize = { val s = list[sel].size; stored = list.map { it.copy(size = s) } })
                 }
             }
 
@@ -354,13 +355,13 @@ internal fun TouchEditor(
                 if (kind == TouchKind.Macro) { macroPick = true; return@AddControlPopup }
                 val have = list.indexOfFirst { it.kind == kind }
                 if (have >= 0) { set(have, list[have].copy(hidden = false)); selected = have }
-                else { list = list + TouchLayouts.newControl(kind, aw, ah, portrait); selected = list.lastIndex }
+                else { stored = list + TouchLayouts.newControl(kind, aw, ah, portrait); selected = stored.lastIndex }
             }
             if (macroPick) MacroButtonPopup(macros, onDismiss = { macroPick = false }, onMake = { makingMacro = true }) { m ->
                 macroPick = false
                 val have = list.indexOfFirst { it.kind == TouchKind.Macro && it.macro == m.name }
                 if (have >= 0) { set(have, list[have].copy(hidden = false)); selected = have }
-                else { list = list + TouchLayouts.newControl(TouchKind.Macro, aw, ah, portrait, m.name); selected = list.lastIndex }
+                else { stored = list + TouchLayouts.newControl(TouchKind.Macro, aw, ah, portrait, m.name); selected = stored.lastIndex }
             }
             if (makingMacro) macrosPopup { makingMacro = false }
         }

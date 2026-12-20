@@ -70,7 +70,7 @@ class TouchDraw(context: Context) {
             var p = TouchLayouts.place(c, w, h, portrait)
             state.bases[i]?.let { (bx, by) -> p = p.copy(cx = bx, cy = by) }
             val m = (c.opacity ?: opacity) / 60f * (if (c.hidden) 0.35f else 1f)
-            drawOne(canvas, p, u * c.size / 100f, m, i in state.pressed, state, i)
+            drawOne(canvas, p, u * TouchLayouts.detailScale(c), m, i in state.pressed, state, i)
             if (marks != null) drawMark(canvas, p, u, i == marks.selected)
         }
     }

@@ -67,7 +67,7 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         val draw = TouchDraw(activity)
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { setupInput() }
         override fun onDraw(canvas: Canvas) {
-            draw.draw(canvas, settings.layout(portrait()), width.toFloat(), height.toFloat(), portrait(), settings.opacity, input.drawState())
+            draw.draw(canvas, controls, width.toFloat(), height.toFloat(), portrait(), settings.opacity, input.drawState())
         }
         @SuppressLint("ClickableViewAccessibility")
         val lid = com.joeysretro.joey64.controls.LidTouch()
@@ -100,10 +100,13 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         }
     }
 
+    private var controls = emptyList<TouchControl>()
+
     private fun portrait(): Boolean = view.height > view.width
 
     private fun setupInput() {
-        input.setup(settings.layout(portrait()), view.width.toFloat(), view.height.toFloat(), portrait(), settings)
+        controls = TouchLayouts.fit(settings.layout(portrait()), view.width.toFloat(), view.height.toFloat())
+        input.setup(controls, view.width.toFloat(), view.height.toFloat(), portrait(), settings)
         // A turn or resize lets every finger go (TouchInput.setup): the game hears it now (settings audit 2026-12-10, T4).
         send()
     }
