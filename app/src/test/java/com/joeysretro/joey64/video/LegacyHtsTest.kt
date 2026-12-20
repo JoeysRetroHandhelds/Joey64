@@ -80,4 +80,62 @@ class LegacyHtsTest {
         assertNull(LegacyHts.plan(json(pack("a",1),pack("a",1)),setOf("old"),Long.MAX_VALUE,null,1))
         assertNull(LegacyHts.plan(json(pack("a",1)),setOf("old"),Long.MAX_VALUE,0,1))
     }
+
+    @Test fun revokedWhileCheckingSpaceDoesNotSchedule() {
+        val index = temp.newFile()
+        val folders = temp.newFile()
+        val source = json(pack("doc", 12))
+        val original = """{"folders":[{"uri":"old"}]}"""
+        index.writeText(source)
+        folders.writeText(original)
+        var allowed = setOf("old")
+        LegacyHts.queue(index, folders, { allowed }, {
+            allowed = emptySet()
+            reserve + 12 to null
+        }) { file, data -> file.writeText(data.toString()) }
+        assertEquals(source, index.readText())
+        assertEquals(original, folders.readText())
+    }
+
+    @Test fun revokedAfterIndexWriteKeepsFolderForRecovery() {
+        val index = temp.newFile()
+        val folders = temp.newFile()
+        val original = """{"folders":[{"uri":"old"}]}"""
+        index.writeText(json(pack("doc", 12)))
+        folders.writeText(original)
+        var allowed = setOf("old")
+        LegacyHts.queue(index, folders, { allowed }, { reserve + 12 to null }) { file, data ->
+            file.writeText(data.toString())
+            allowed = emptySet()
+        }
+        assertEquals(original, folders.readText())
+        val row = JSONObject(index.readText()).getJSONArray("packs").getJSONObject(0)
+        assertTrue(TexPack.of(row).copies)
+        assertEquals("doc", TexPack.of(row).id)
+    }
+
+    @Test fun partialSpaceRetryDoesNotRescheduleTheFirstPack() {
+        val index = temp.newFile()
+        val folders = temp.newFile()
+        index.writeText(json(pack("small", 12), pack("large", 32)))
+        folders.writeText("""{"folders":[{"uri":"old"}]}""")
+        var writes = 0
+        fun run(bytes: Long) = LegacyHts.queue(index, folders, { setOf("old") },
+            { reserve + bytes to null }) { file, data ->
+            writes++
+            file.writeText(data.toString())
+        }
+        fun packs() = JSONObject(index.readText()).getJSONArray("packs")
+        run(12)
+        val first = packs().getJSONObject(0).toString()
+        assertTrue(TexPack.of(packs().getJSONObject(0)).copies)
+        assertFalse(TexPack.of(packs().getJSONObject(1)).copies)
+        run(12)
+        assertEquals(1, writes)
+        run(32)
+        assertEquals(first, packs().getJSONObject(0).toString())
+        assertTrue(TexPack.of(packs().getJSONObject(1)).copies)
+        run(32)
+        assertEquals(3, writes)
+    }
 }

@@ -27,10 +27,14 @@ internal object LegacyHts {
         val snapshot = index.readText()
         val (local, remote) = space()
         val plan = plan(snapshot, held, local, remote, System.currentTimeMillis()) ?: return
+        // A slow space check can outlive a folder grant. Recheck before each
+        // publication, without taking a new grant or changing another pick.
+        if (!grants().containsAll(held)) return
         if (index.readText() != snapshot || folders.readText() != original) return
         publish(index, plan.index)
         if (plan.transferred.isEmpty()) return
         // Preserve unknown fields. Never retire a pick on a failed or stale write.
+        if (!grants().containsAll(plan.transferred)) return
         if (JSONObject(index.readText()).toString() != plan.index.toString() || folders.readText() != original) return
         val keep = picks.filterIndexed { i, _ -> uris[i] !in plan.transferred }
         publish(folders, root.put("folders", JSONArray(keep)))
