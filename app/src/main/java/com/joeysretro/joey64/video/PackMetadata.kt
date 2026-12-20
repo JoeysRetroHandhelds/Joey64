@@ -10,10 +10,20 @@ import com.joeysretro.joey64.launcher.storage.SpaceEntry
 /** Never rebuild a whole folder's metadata from one pack when the original cannot be read. */
 internal fun updatePackMetadata(space: FileSpace, file: String, change: (JSONObject) -> Unit): Boolean {
     val path = listOf(DataKind.Textures.dir, file)
-    fun read() = space.openRead(path)?.use { it.readBytes() }
+    fun read(): ByteArray? {
+        val bytes = space.openRead(path)?.use { it.readBytes() } ?: return null
+        // Even two identical reads can both stop after a valid JSON prefix.
+        val expected = space.entry(path)?.size ?: 0L
+        if (expected > 0L && expected != bytes.size.toLong()) throw java.io.IOException("Incomplete texture metadata")
+        return bytes
+    }
     return try {
         val before = read()
-        if (before == null && space.exists(path)) return false
+        if (before == null) {
+            // A missing final name during an interrupted swap is not a new folder.
+            if (space.exists(path) || space.exists(listOf(DataKind.Textures.dir, file + FileCopy.OLD_SUFFIX)) ||
+                space.exists(listOf(DataKind.Textures.dir, file + FileCopy.PART_SUFFIX))) return false
+        }
         val entries = if (before == null) JSONObject() else JSONObject(before.decodeToString(throwOnInvalidSequence = true))
         val unchanged = entries.toString()
         change(entries)
