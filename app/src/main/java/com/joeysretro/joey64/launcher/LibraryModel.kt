@@ -59,9 +59,15 @@ object LibraryReads {
     val running = MutableStateFlow(false)
 
     // A cancelled or failed scan must not consume the next launch's daily check.
-    internal suspend fun runScan(day: Long?, remember: suspend (Long) -> Unit, read: suspend () -> Unit) {
-        read()
-        if (day != null) remember(day)
+    internal suspend fun runScan(
+        day: Long?,
+        remember: suspend (Long) -> Unit,
+        read: suspend () -> LibraryScanner.Result,
+    ) {
+        val result = read()
+        // A missing SD card can leave every folder unreadable without throwing. Retry when it returns.
+        // One bad file or a missing secondary folder should not repeat a successful library walk.
+        if (day != null && result.folders > result.foldersSkipped) remember(day)
     }
 }
 
@@ -1057,12 +1063,14 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 withContext(Dispatchers.IO) { db.forgetFoldersBut(keep) }.let { if (it > 0) JLog.i(TAG, "library: $it files of folders no longer listed removed") }
                 val started = android.os.SystemClock.elapsedRealtime()
                 LibraryReads.runScan(dailyDay, { settings.setLastLookDay(it) }) {
-                    newGames = scanner.scan(folders) { done, total ->
+                    val result = scanner.scan(folders) { done, total ->
                         _reading.value = Progress(done, total, started)
                         // New games appear as they're read, a few at a time.
                         if (done % 6 == 0 || done == total) _all.value = db.libraryGames()
-                    }.read > 0
+                    }
+                    newGames = result.read > 0
                     readPrefs().edit().putStringSet(READ_FOLDERS, folders.mapTo(HashSet()) { it.toString() }).apply()
+                    result
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 // A read stopped for a newer one (Try again, a folder picked again) isn't a failure (queue 2026-12-01: Share
