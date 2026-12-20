@@ -280,11 +280,15 @@ object SrmSync {
 
     /** A changed local save may replace only the folder bytes we last synchronized.
      * A sync client can preserve both the time and size of a different save. */
-    private fun folderMovedOn(space: FileSpace, name: String, f: File, st: Stamps): Boolean {
+    private fun folderMovedOn(space: FileSpace, name: String, f: File, st: Stamps, publishing: Boolean = false): Boolean {
         val path = savePath(name)
         val k = key(name)
         val entry = space.entry(path)
-        if (entry == null && !space.exists(path)) return false
+        if (entry == null && !space.exists(path)) {
+            if (publishing && name.endsWith(".disk_save") && st.get(k) >= 0)
+                throw IOException("cannot verify previous disk save")
+            return false
+        }
         if (entry?.isDir == true || st.get(k) < 0) return true
         val was = st.text("$k|sha")
         if (was == null) {
@@ -300,9 +304,9 @@ object SrmSync {
         }
         val digest = java.security.MessageDigest.getInstance("SHA-256")
         val input = space.openRead(path) ?: throw IOException("cannot verify folder save")
+        var count = 0L
         providerRead(name, input).use {
             val buf = ByteArray(65536)
-            var count = 0L
             while (true) {
                 val n = it.read(buf)
                 if (n < 0) break
@@ -311,7 +315,16 @@ object SrmSync {
                 if (count > limit(name)) return true
                 digest.update(buf, 0, n)
             }
-            if (entry != null && entry.size > 0 && count != entry.size) throw IOException("short save read")
+        }
+        if (entry != null && entry.size > 0 && count != entry.size) throw IOException("short save read")
+        if (publishing && name.endsWith(".disk_save")) {
+            // EOF at the old length may be a short read of a newer, longer file.
+            // Require a fresh length before allowing a destructive replacement.
+            val current = space.entry(path)
+            if (current?.isDir == true) throw IOException("disk save became a folder")
+            val length = current?.size?.takeIf { it > 0 }
+                ?: space.openFd(path, "r")?.use { fd -> fd.statSize }
+            if (length != count || count == 0L) throw IOException("unverified disk save length")
         }
         return digest.digest().joinToString("") { "%02x".format(it) } != was
     }
@@ -493,7 +506,7 @@ object SrmSync {
             if (!input.use { FileCopy.writeChecked(it, space, savePath(name)) {
                     // Another device can save while our .part is being written.
                     // Returning false here also cleans up the staged file.
-                    val safe = try { !folderMovedOn(space, name, f, st) } catch (_: Exception) { false }
+                    val safe = try { !folderMovedOn(space, name, f, st, publishing = true) } catch (_: Exception) { false }
                     published = sent.digest().joinToString("") { "%02x".format(it) }
                     torn = try {
                         f.lastModified() != at || f.length() != size ||

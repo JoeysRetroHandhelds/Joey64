@@ -12,6 +12,87 @@ import kotlin.random.Random
 
 /** The picked data folder's copies of a game's saves: save RAM and a 64DD disk save (2026-11-07). */
 class SrmSyncTest {
+    private fun diskAtPublish(fault: String, unknown: Boolean) {
+        val work = tmp.newFolder()
+        val folder = DirSpace(tmp.newFolder())
+        val local = File(work, name).apply { writeBytes(disk) }
+        val remote = File(folder.root, "saves/$name")
+        val st = MapStamps()
+        assertTrue(SrmSync.pushFile(folder, work, name, st))
+        val before = st.m.toMap()
+        val texts = st.texts.toMap()
+        val mine = disk.copyOf().apply { this[0] = 71 }
+        local.writeBytes(mine)
+        assertTrue(local.setLastModified(st.get(name) + 5000))
+        val competing = if (fault == "prefix" || fault == "onClose") disk + 44.toByte()
+            else disk.copyOf().apply { this[lastIndex] = 33 }
+        var published = false
+        var seen = 0
+        var closed = 0
+        val target = SrmSync.savePath(name)
+        val view = object : FileSpace by folder {
+            override fun entry(path: List<String>) = folder.entry(path)?.let {
+                if (path == target && unknown) it.copy(size = 0L) else it
+            }
+            override fun openFd(path: List<String>, mode: String): android.os.ParcelFileDescriptor? {
+                assertEquals("r", mode)
+                return null
+            }
+            override fun rename(path: List<String>, newName: String): Boolean {
+                if (path == target || newName == name) published = true
+                return folder.rename(path, newName)
+            }
+            override fun openRead(path: List<String>): java.io.InputStream? {
+                if (path != target || ++seen != 2) return folder.openRead(path)
+                assertTrue(File(remote.path + FileCopy.PART_SUFFIX).isFile)
+                val at = remote.lastModified()
+                if (fault != "onClose") remote.writeBytes(competing)
+                assertTrue(remote.setLastModified(at))
+                if (fault == "null") return null
+                return object : java.io.FilterInputStream(remote.inputStream()) {
+                    var left = if (fault == "prefix" || fault == "onClose") disk.size else 65536
+                    override fun read(b: ByteArray) = read(b, 0, b.size)
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        if (left == 0) {
+                            if (fault == "throw") throw java.io.IOException("provider failed")
+                            return -1
+                        }
+                        return super.read(b, off, minOf(left, len)).also { left -= it }
+                    }
+                    override fun close() {
+                        closed++
+                        super.close()
+                        if (fault == "onClose") remote.writeBytes(competing)
+                    }
+                }
+            }
+        }
+        assertFalse(SrmSync.pushFile(view, work, name, st))
+        assertEquals(2, seen)
+        assertEquals(if (fault == "null") 0 else 1, closed)
+        assertFalse(published)
+        assertEquals(before, st.m)
+        assertEquals(texts, st.texts)
+        assertArrayEquals(mine, local.readBytes())
+        assertArrayEquals(competing, remote.readBytes())
+        assertEquals(listOf(name), remote.parentFile!!.list()!!.toList())
+        SrmSync.pullFile(folder, work, name, st)
+        assertArrayEquals(competing, local.readBytes())
+        assertArrayEquals(competing, remote.readBytes())
+        val zip = File(folder.root, "backups").listFiles { x -> x.name.endsWith(".disk_save.zip") }!!.single()
+        java.util.zip.ZipFile(zip).use { z ->
+            z.getInputStream(z.getEntry(name)).use { assertArrayEquals(mine, it.readBytes()) }
+        }
+    }
+
+    @Test fun knownDiskShortAtPublish() = diskAtPublish("short", false)
+    @Test fun unknownDiskShortAtPublish() = diskAtPublish("short", true)
+    @Test fun unknownDiskThrowsAtPublish() = diskAtPublish("throw", true)
+    @Test fun unknownDiskRefusedAtPublish() = diskAtPublish("null", true)
+    @Test fun unknownDiskPrefixAtPublish() = diskAtPublish("prefix", true)
+    @Test fun diskGrowsWhenComparisonCloses() = diskAtPublish("onClose", false)
+    @Test fun knownDiskGrowsBetweenStatAndOpen() = diskAtPublish("prefix", false)
+
     @Test fun opaqueOversizedDiskIsNeverPublished() {
         val space = DirSpace(tmp.newFolder())
         val work = tmp.newFolder()
