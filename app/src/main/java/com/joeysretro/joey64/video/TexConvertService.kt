@@ -286,7 +286,7 @@ class TexConvertService : Service() {
                             return n
                         }
                     }
-                    com.joeysretro.joey64.launcher.storage.FileCopy.writeChecked(counted, space, listOf(dir, name))
+                    com.joeysretro.joey64.launcher.storage.FileCopy.createChecked(counted, space, listOf(dir, name))
                 }
             } catch (e: TimedOut) { throw e } catch (e: Removed) { throw e } catch (e: Exception) {
                 JLog.w(TAG, "texture packs: moving ${p.shown} to the data folder: $e"); false }
@@ -294,7 +294,11 @@ class TexConvertService : Service() {
         }
         // A game started meanwhile keeps the file it opened (deleted under it, it stays readable until it's closed).
         hold(job, after)
-        store.markKept(p, name, total, space)
+        // Listing and publication may disagree. A competing file must never count as our pack.
+        if (!keptPackMatches(hts, total, space, name)) return TexFail(TexFail.Reason.NotCopied)
+        hold(job, after)
+        if (timedOut) throw TimedOut()
+        if (!store.markKept(p, name, total, space)) return TexFail(TexFail.Reason.NotCopied)
         JLog.i(TAG, "texture packs: ${p.shown} in the data folder (${TexPacks.sizeLabel(total)}) in ${(System.currentTimeMillis() - t0) / 1000} s")
         return null
     }

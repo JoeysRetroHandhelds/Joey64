@@ -775,13 +775,12 @@ class TexPackStore(private val context: Context,
     }
 
     /** [p] is now played from textures/[name]: the list says so, the sidecar keeps its names, and its conv/ copy goes. */
-    @Synchronized fun markKept(p: TexPack, name: String, size: Long, destination: com.joeysretro.joey64.launcher.storage.FileSpace) {
-        val list = index() ?: return
-        writeIndex(list.map { if (it.id == p.id) it.copy(kept = name, size = size) else it })
-        writeSidecar(destination) { o -> o.put(name, JSONObject().put("shown", p.shown).put("packName", p.packName)
-            .put("addedFrom", p.source).put("addedAt", p.addedAt)) }
+    @Synchronized fun markKept(p: TexPack, name: String, size: Long,
+                               destination: com.joeysretro.joey64.launcher.storage.FileSpace): Boolean {
+        if (!recordKeptPack(p, name, size, destination, sidecarName, ::index, ::writeIndex)) return false
         convDir(p).deleteRecursively()
         JLog.i(TAG, "texture packs: ${p.shown} moved to the data folder as textures/$name")
+        return true
     }
 
     private val sidecarName = "joey64-packs.json"
@@ -790,15 +789,6 @@ class TexPackStore(private val context: Context,
     private fun readSidecar(space: com.joeysretro.joey64.launcher.storage.FileSpace): JSONObject? = try {
         space.openRead(listOf(DataKind.Textures.dir, sidecarName))?.use { JSONObject(it.readBytes().toString(Charsets.UTF_8)) }
     } catch (e: Exception) { null }
-
-    private fun writeSidecar(destination: com.joeysretro.joey64.launcher.storage.FileSpace? = null, change: (JSONObject) -> Unit) {
-        try {
-            val space = destination ?: DataFolders.current(context).space
-            val o = readSidecar(space) ?: JSONObject()
-            change(o)
-            com.joeysretro.joey64.launcher.storage.FileCopy.writeChecked(o.toString(1).byteInputStream(), space, listOf(DataKind.Textures.dir, sidecarName))
-        } catch (e: Exception) { JLog.w(TAG, "texture packs: can't write textures/$sidecarName: $e") }
-    }
 
     /** Remove: the kept file goes from textures/, and its sidecar line. */
     private fun unkeep(name: String): Boolean = try {
