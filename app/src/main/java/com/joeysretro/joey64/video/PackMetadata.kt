@@ -46,6 +46,7 @@ internal fun adoptNewKept(space: FileSpace, files: List<SpaceEntry>, hts: List<S
     if (hts.none { it.name !in have }) return emptyList()
     val matches = files.filter { it.name == sidecar }
     if (matches.size > 1 || matches.firstOrNull()?.isDir == true) return null
+    if (matches.isEmpty() && files.any { it.name == sidecar + FileCopy.OLD_SUFFIX || it.name == sidecar + FileCopy.PART_SUFFIX }) return null
     val path = listOf(DataKind.Textures.dir, sidecar)
     val side = try {
         val bytes = space.openRead(path)?.use { it.readBytes() }
@@ -59,4 +60,23 @@ internal fun adoptNewKept(space: FileSpace, files: List<SpaceEntry>, hts: List<S
         }
     } catch (e: Exception) { return null }
     return TexPacks.newKept(hts, have, side)
+}
+
+/** A crash after publishing the HTS but before updating the index leaves the
+ * playable private conversion under its original ID. Let the converter verify
+ * bytes and finish the handoff. Do not mint another ID on a launcher scan. */
+internal fun pendingKeptNames(cached: List<TexPack>, files: List<SpaceEntry>,
+                              converted: (TexPack) -> java.io.File?): Set<String> {
+    if (files.isEmpty()) return emptySet()
+    val held = mutableSetOf<String>()
+    for (pack in cached) {
+        if (!pack.converts || pack.kept != null) continue
+        val size = converted(pack)?.takeIf(TexPacks::htsWhole)?.length() ?: continue
+        val base = com.joeysretro.joey64.controls.ControlsStore.safe(pack.packName) + "_HIRESTEXTURES"
+        val target = Regex(Regex.escape(base) + """(?: \((?:[2-9]|[1-9][0-9]+)\))?\.hts""")
+        for (entry in files) {
+            if (!entry.isDir && (entry.size <= 0 || entry.size == size) && target.matches(entry.name)) held += entry.name
+        }
+    }
+    return held
 }

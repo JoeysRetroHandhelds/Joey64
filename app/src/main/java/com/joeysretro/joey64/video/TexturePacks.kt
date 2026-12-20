@@ -831,7 +831,8 @@ class TexPackStore(private val context: Context,
         val list = index().orEmpty()
         val names = hts.map { it.name }.toSet()
         val gone = list.filter { it.kept != null && it.kept !in names }
-        val have = list.mapNotNull { it.kept }.toSet()
+        val have = list.mapNotNullTo(mutableSetOf()) { it.kept }
+        have += pendingKeptNames(list, hts.filter { it.name !in have }, ::converted)
         val found = adoptNewKept(space, files, hts, have, sidecarName) ?: return
         if (found.isEmpty() && gone.isEmpty()) return
         writeIndex(list.filter { it !in gone } + found)
