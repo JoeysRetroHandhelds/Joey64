@@ -10,6 +10,9 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import android.util.Log
+import com.joeysretro.joey64.reports.ReportFiles
+import com.joeysretro.joey64.reports.ReportPrefs
+import com.joeysretro.joey64.reports.ReportRetention
 import java.io.File
 import java.io.InputStream
 import java.text.SimpleDateFormat
@@ -44,7 +47,7 @@ object JLog {
  *  - `-exit-<time>.txt` (+ `-exit-<time>.trace` / `.tombstone.pb`): an earlier run's end as Android recorded it
  *    (ApplicationExitInfo, Android 11+): crash, native crash, ANR, low memory, killed; Android 11+ adds the ANR's
  *    thread dump, Android 12+ a native crash's tombstone (protobuf).
- * The last [KEEP] sessions are kept. [zip] packs them for sending (Settings › About › Share logs).
+ * Up to [KEEP] sessions are kept, favouring unstaged problem sessions. [zip] packs them for sending (Settings › About › Share logs).
  */
 object LogFiles {
     private const val TAG = "Joey64"
@@ -73,7 +76,15 @@ object LogFiles {
         started = true
         val dir = dir(ctx)
         session = "${stamp.format(Date())}-${Process.myPid()}"
-        prune(dir)
+        prune(dir) {
+            ReportRetention.protectedNames(ReportFiles.dir(ctx), ReportPrefs.onByDefault(BuildConfig.VERSION_NAME)) {
+                when {
+                    ReportPrefs.on(ctx) -> ReportRetention.Consent.ALL
+                    ReportPrefs.once(ctx) -> ReportRetention.Consent.ONCE
+                    else -> ReportRetention.Consent.OFF
+                }
+            }
+        }
         NativeBridge.openLog(File(dir, "$session-app.log").absolutePath)
         captureLogcat(File(dir, "$session-system.log"))
         catchUncaught(ctx.applicationContext)
@@ -81,12 +92,17 @@ object LogFiles {
         previousExits(ctx, dir)
     }
 
-    /** Sessions sorted oldest first; keeps the newest KEEP - 1 plus the one starting now. */
-    private fun prune(dir: File) {
+    /** Reserve one slot for this process. Only consult the report queue on actual rollover. */
+    internal fun prune(dir: File, protectedNames: () -> Set<String>) {
         val sessions = dir.listFiles().orEmpty().filter { it.isFile }.groupBy { it.name.split('-').take(3).joinToString("-") }
             .toSortedMap()
         val drop = sessions.size - (KEEP - 1)
-        if (drop > 0) sessions.values.take(drop).flatten().forEach { it.delete() }
+        if (drop <= 0) return
+        val wanted = try { protectedNames() } catch (_: Exception) { emptySet() }
+        val pinned = sessions.keys.filter { it in wanted }.takeLast(KEEP / 2)
+        sessions.keys.filterNot { it in pinned }.take(drop).forEach { key ->
+            sessions.getValue(key).forEach { it.delete() }
+        }
     }
 
     /**

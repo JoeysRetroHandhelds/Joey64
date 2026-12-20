@@ -12,8 +12,11 @@ internal object CrashEvidence {
                     val frames: JSONArray? = null, val stack: File? = null, val logName: String? = null,
                     val fromHistory: Boolean = true)
 
+    internal fun matchesSession(pid: Int, name: String) =
+        pid > 0 && name.matches(Regex("""\d{8}-\d{6}-$pid"""))
+
     fun logFile(dir: File, pid: Int, name: String, suffix: String = "app"): File? {
-        if (pid <= 0 || !name.matches(Regex("""\d{8}-\d{6}-$pid"""))) return null
+        if (!matchesSession(pid, name)) return null
         return File(dir, "$name-$suffix.log").takeIf { it.isFile }
     }
 
