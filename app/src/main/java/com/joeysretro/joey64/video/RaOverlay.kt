@@ -172,7 +172,7 @@ class RaOverlayStore(private val context: Context) {
     }
 
     /** The picked folder (its read permission kept across restarts). */
-    fun setFolder(uri: Uri): Boolean {
+    suspend fun setFolder(uri: Uri): Boolean {
         val saved = StoreFiles.selectFolder(context, uri, save = {
             val name = displayName(uri) ?: "Overlays"
             writeJson(folderFile, JSONObject().put("uri", uri.toString()).put("name", com.joeysretro.joey64.controls.ControlsStore.safe(name)))

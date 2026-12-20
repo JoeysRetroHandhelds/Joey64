@@ -10,17 +10,40 @@ import java.io.File
 /** What the Video stores (shader presets, RetroArch overlays, texture packs) share: their JSON files and picked folders' names. */
 internal object StoreFiles {
     /** A failed pick must not displace a usable folder or trigger cleanup of its grant. */
-    fun selectFolder(context: Context, uri: Uri, save: () -> Unit, selected: () -> String?): Boolean {
+    suspend fun selectFolder(context: Context, uri: Uri, save: () -> Unit, selected: () -> String?): Boolean {
         val folders = com.joeysretro.joey64.launcher.storage.RomFolders
-        return selectFolder(uri.toString(),
-            { folders.stillReadable(context, uri) }, { folders.keep(context, uri, write = false) }, save, selected)
+        var acquired = false
+        val saved = selectFolder(uri.toString(),
+            { folders.stillReadable(context, uri) }, { folders.keep(context, uri, write = false) }, save, selected,
+            onAcquired = { acquired = true })
+        if (!saved && acquired) {
+            // A failed metadata write must not accumulate unused grants. Recheck all roles
+            // before releasing only the read bit we acquired for this pick.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+                try { folders.releaseIfUnused(context.applicationContext, uri.toString(), readOnly = true) }
+                catch (e: Exception) { JLog.w("Joey64Folders", "Could not check the rejected folder's permission") }
+            }
+        }
+        return saved
     }
 
     internal fun selectFolder(target: String, held: () -> Boolean, take: () -> Unit,
-                             save: () -> Unit, selected: () -> String?): Boolean {
-        if (!com.joeysretro.joey64.launcher.storage.FileLaunch.retainRead(true, held, take)) return false
-        save()
-        return selected() == target
+                             save: () -> Unit, selected: () -> String?, onAcquired: () -> Unit = {}): Boolean {
+        try {
+            if (!held()) {
+                take()
+                onAcquired()
+                if (!held()) return false
+            }
+        } catch (_: Exception) {
+            return false
+        }
+        return try {
+            save()
+            selected() == target
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** A picked folder's (document tree's) name as Android shows it, or null. */

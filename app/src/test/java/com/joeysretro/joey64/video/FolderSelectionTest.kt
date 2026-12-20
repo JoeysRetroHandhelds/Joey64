@@ -28,4 +28,21 @@ class FolderSelectionTest {
             assertEquals(if (existing) 0 else 1, requests)
         }
     }
+
+    @Test fun onlyFreshlyAcquiredGrantsCanBeRolledBack() {
+        for (old in listOf(true, false)) for (throws in listOf(true, false)) {
+            var held = old
+            var acquired = false
+            assertFalse(StoreFiles.selectFolder("new", { held }, { held = true },
+                { if (throws) error("no space") }, { "old" }, { acquired = true }))
+            assertEquals(!old, acquired)
+        }
+    }
+
+    @Test fun deniedReadDoesNotOwnAnyGrant() {
+        var acquired = false
+        assertFalse(StoreFiles.selectFolder("new", { false }, { throw SecurityException() },
+            { fail() }, { "old" }, { acquired = true }))
+        assertFalse(acquired)
+    }
 }
