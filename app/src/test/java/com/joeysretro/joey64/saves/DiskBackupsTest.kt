@@ -21,6 +21,17 @@ class DiskBackupsTest {
     private val disk = "$game.ndd.disk_save"
     private val ext = ".ndd.disk_save.zip"
 
+    @Test fun unreadableSourceNeverCountsAsKept() {
+        val dir = setup(byteArrayOf(1))
+        val blind = object : com.joeysretro.joey64.launcher.storage.FileSpace by dir {
+            override fun openRead(path: List<String>): java.io.InputStream? = null
+        }
+        assertEquals(false, SaveBackups.keepAside(blind, disk))
+        assertEquals(false, SaveBackups.keepAside(blind, "Game.srm"))
+        assertEquals(null, SaveBackups.keepAsideReplacing(dir, disk, File(dir.root, "missing"), "previous.zip"))
+        assertArrayEquals(byteArrayOf(1), File(dir.root, "saves/$disk").readBytes())
+    }
+
     private fun setup(bytes: ByteArray): DirSpace {
         val space = DirSpace(tmp.newFolder())
         File(space.root, "saves").mkdirs()

@@ -4,15 +4,12 @@ import android.content.Context
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.DataKind
-import com.joeysretro.joey64.launcher.storage.FileCopy
 import com.joeysretro.joey64.launcher.storage.FileSpace
 import com.joeysretro.joey64.launcher.storage.SrmSync
 import com.joeysretro.joey64.states.GameStates
 import com.joeysretro.joey64.states.StateSlots
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
-import java.util.zip.ZipInputStream
 
 /**
  * One game's Saves page (approved mockup 2026-11-08, scratchpad build_savemgr.py / savemgr_mock.png, "Approve as drawn"):
@@ -42,6 +39,7 @@ class SaveManager(private val context: Context, val saveName: String) {
 
     fun gameSaves(): List<GameSave> {
         SrmSync.push(context, saveName)
+        (space as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.invalidateAfterSync()
         val there = space.list(listOf(DataKind.Saves.dir)).filter { !it.isDir }.associateBy { it.name }
         return SrmSync.names(saveName).mapNotNull { n -> there[n]?.let { GameSave(n, it.size, it.modified) } }
     }
@@ -80,25 +78,27 @@ class SaveManager(private val context: Context, val saveName: String) {
     }
 
     /** Puts [b] back in place of its save. Today's save is backed up first (kept when it's the same as a backup already). */
-    fun restore(b: Backup): Boolean = try {
-        // Read before backing up: the new backup can push the oldest out, and that may be this one.
-        val bytes = space.openRead(listOf(DataKind.Backups.dir, b.name))?.use { it.readBytes() } ?: throw IOException("${b.name} is gone")
-        // Not without today's save kept first (code audit 3, M6: a failed backup went unnoticed and the save was replaced).
-        backUpNow() ?: throw IOException("today's save couldn't be backed up first")
-        val data = if (b.name.endsWith(".zip")) unzipOne(bytes) else bytes
-        if (!FileCopy.writeChecked(ByteArrayInputStream(data), space, listOf(DataKind.Saves.dir, b.of))) throw IOException("can't write ${b.of}")
-        dropWorkingCopy(b.of)
-        JLog.i(TAG, "restored ${b.of} from ${b.name}")
-        true
-    } catch (e: Exception) {
-        JLog.e(TAG, "can't restore ${b.name}: $e"); false
+    fun restore(b: Backup): Boolean = synchronized(SrmSync) {
+        try {
+            BackupRestore.restore(space, context.cacheDir, b) { change(b.of).keep { backUpNow() != null } }
+            dropWorkingCopy(b.of)
+            JLog.i(TAG, "restored ${b.of} from ${b.name}")
+            true
+        } catch (e: Exception) {
+            JLog.e(TAG, "can't restore ${b.name}: $e"); false
+        }
+    }
+
+    private fun change(name: String): SaveChange {
+        val working = if (folder.isInternal) null else File(File(context.filesDir, DataKind.Saves.dir), name)
+        return SaveChange(space, working, name)
     }
 
     /** Deletes [save] after backing it up; not when the backup fails (code audit 3, M6: the popup promises Restore a backup brings it back). */
-    fun delete(save: GameSave): Boolean {
-        if (backUpNow() == null) { JLog.e(TAG, "${save.name} not deleted: it couldn't be backed up first"); return false }
-        val ok = space.delete(listOf(DataKind.Saves.dir, save.name))
-        dropWorkingCopy(save.name)
+    fun delete(save: GameSave): Boolean = synchronized(SrmSync) {
+        val change = change(save.name)
+        if (!change.keep { backUpNow() != null }) { JLog.e(TAG, "${save.name} not deleted: it couldn't be backed up first"); return false }
+        val ok = change.delete { dropWorkingCopy(save.name) }
         JLog.i(TAG, "deleted ${save.name}: $ok")
         return ok
     }
@@ -113,9 +113,6 @@ class SaveManager(private val context: Context, val saveName: String) {
         File(File(context.filesDir, DataKind.Saves.dir), name).delete()
         SrmSync.forgetFile(context, name)
     }
-
-    private fun unzipOne(zip: ByteArray): ByteArray =
-        ZipInputStream(ByteArrayInputStream(zip)).use { z -> z.nextEntry ?: throw IOException("empty zip"); z.readBytes() }
 
     companion object {
         private const val TAG = "Joey64SaveManager"

@@ -31,7 +31,7 @@ object SaveBackups {
 
     /** Backs up [saveName]'s save RAM and disk save if [mode] says it's due. The new copies' names. Blocks: call it off the main thread. */
     fun maybeBackUp(space: FileSpace, saveName: String, mode: BackupWhen, keep: Int, now: Long = System.currentTimeMillis()): List<String> =
-        backUp(space, saveName, mode, keep, now).made
+        runBackup(space, saveName, mode, keep, now, verifyDisk = false).made
 
     /** What [backUp] did: the new copies' names, and the save files that couldn't be backed up. */
     data class Run(val made: List<String>, val failed: List<String>) {
@@ -42,13 +42,19 @@ object SaveBackups {
      * [maybeBackUp], also saying which save files couldn't be backed up (code audit 3, M6: Delete save and Restore a
      * backup keep a backup first, and went ahead when it had failed: a failure read as "the same as the newest backup").
      */
-    fun backUp(space: FileSpace, saveName: String, mode: BackupWhen, keep: Int, now: Long = System.currentTimeMillis()): Run {
+    fun backUp(space: FileSpace, saveName: String, mode: BackupWhen, keep: Int, now: Long = System.currentTimeMillis()): Run =
+        runBackup(space, saveName, mode, keep, now, verifyDisk = true)
+
+    private fun runBackup(space: FileSpace, saveName: String, mode: BackupWhen, keep: Int, now: Long, verifyDisk: Boolean): Run {
         if (mode == BackupWhen.Off || saveName.isEmpty()) return Run(emptyList(), emptyList())
+        // Another handle may have written a conflict backup or changed the save
+        // since the Restore screen listed it. Do not reuse a name or compare stale sizes.
+        (space as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.invalidateAfterSync()
         val made = ArrayList<String>()
         val failed = ArrayList<String>()
         for (file in SrmSync.names(saveName)) {
             try {
-                (if (file == "$saveName.srm") backUpPlain(space, saveName, file, ".srm", mode, keep, now) else backUpDisk(space, saveName, file, mode, keep, now))
+                (if (file == "$saveName.srm") backUpPlain(space, saveName, file, ".srm", mode, keep, now) else backUpDisk(space, saveName, file, mode, keep, now, verifyDisk = verifyDisk))
                     ?.let { made += it }
             } catch (e: Exception) {
                 JLog.e(TAG, "can't back up $file: $e"); failed += file
@@ -96,17 +102,23 @@ object SaveBackups {
         // game's (Perfect Dark (USA)), and that game's Restore a backup, keep-N and Daily read "<its name> <stamp>".
         val saveName = if (file.startsWith(com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR + "/"))
             file.substringAfterLast('/').removeSuffix(ending) + " (Transfer Pak)" else file.removeSuffix(ending)
-        val read: () -> InputStream? = if (from != null) ({ from.takeIf { it.isFile }?.inputStream() }) else ({ space.openRead(com.joeysretro.joey64.launcher.storage.SrmSync.savePath(file)) })
+        // An optional per-start backup may skip absent files. Here a caller is about
+        // to replace or delete this particular copy. A failed open must block it.
+        val read: () -> InputStream = {
+            if (from != null) from.inputStream()
+            else space.openRead(SrmSync.savePath(file)) ?: throw java.io.IOException("save unavailable")
+        }
         return when (ending) {
-            ".srm", ".gb.sav" -> backUpPlain(space, saveName, file, ending, BackupWhen.OnStart, Int.MAX_VALUE, now, read)
-            else -> backUpDisk(space, saveName, file, BackupWhen.OnStart, Int.MAX_VALUE, now, read)
+            ".srm", ".gb.sav" -> backUpPlain(space, saveName, file, ending, BackupWhen.OnStart, Int.MAX_VALUE, now, read, from)
+            else -> backUpDisk(space, saveName, file, BackupWhen.OnStart, Int.MAX_VALUE, now, read, from = from)
         }
     }
 
     /** [file] ("<save name>.srm", or a Transfer Pak copy) copied as it is to "<save name> <stamp>[ext]". Throws when it can't be. */
     private fun backUpPlain(space: FileSpace, saveName: String, file: String, ext: String, mode: BackupWhen, keep: Int, now: Long,
-                            read: () -> InputStream? = { space.openRead(listOf(DataKind.Saves.dir, file)) }): String? {
+                            read: () -> InputStream? = { openSave(space, file) }, from: java.io.File? = null): String? {
         val bytes = read()?.use { it.readBytes() } ?: return null
+        checkLength(space, file, from, bytes.size.toLong())
         val mine = BackupRules.backupsOf(saveName, backupNames(space), ext)
         val newest = mine.lastOrNull()
         val same = newest != null && space.openRead(listOf(DataKind.Backups.dir, newest))?.use { it.readBytes() }?.contentEquals(bytes) == true
@@ -116,12 +128,17 @@ object SaveBackups {
 
     /** [file] is "<save name>.ndd.disk_save" (or .d64): zipped into "<save name> <stamp>.ndd.disk_save.zip". Throws when it can't be. */
     private fun backUpDisk(space: FileSpace, saveName: String, file: String, mode: BackupWhen, keep: Int, now: Long,
-                           read: () -> InputStream? = { space.openRead(listOf(DataKind.Saves.dir, file)) }): String? {
+                           read: () -> InputStream? = { openSave(space, file) }, verifyDisk: Boolean = true, from: java.io.File? = null): String? {
         val sum = read()?.use { DiskZip.sum(it) } ?: return null
+        checkLength(space, file, from, sum.second)
         val ext = file.removePrefix(saveName) + ".zip"
         val mine = BackupRules.backupsOf(saveName, backupNames(space), ext)
         val newest = mine.lastOrNull()
-        val same = newest != null && space.openRead(listOf(DataKind.Backups.dir, newest))?.use { DiskZip.sumOf(it) } == sum
+        // Keep the header-only fast path for routine launches. Delete, Restore and
+        // keep-aside must be able to decompress the actual payload before trusting it.
+        val same = newest != null && space.openRead(listOf(DataKind.Backups.dir, newest))?.use {
+            if (verifyDisk) DiskZip.matches(it, file, sum) else DiskZip.sumOf(it) == sum
+        } == true
         if (newest != null && (same || !BackupRules.due(mode, BackupRules.stampOf(saveName, newest, ext), now))) return null
         val t0 = System.nanoTime()
         val name = put(space, saveName, mine, keep, now, ext) { out ->
@@ -131,17 +148,52 @@ object SaveBackups {
         return name
     }
 
+    // A provider can return EOF without an exception. Reading our backup back
+    // only verifies the bytes we received. Compare with the original as well.
+    private fun checkLength(space: FileSpace, file: String, from: java.io.File?, actual: Long) {
+        val path = SrmSync.savePath(file)
+        val size = from?.length() ?: space.entry(path)?.size
+        if (size != null && size > 0 && size != actual) throw IOException("incomplete save read")
+    }
+
+    private fun openSave(space: FileSpace, file: String): InputStream? {
+        val path = listOf(DataKind.Saves.dir, file)
+        val input = space.openRead(path)
+        if (input == null && space.exists(path)) throw IOException("cannot read existing save $file")
+        return input
+    }
+
     private fun backupNames(space: FileSpace) = space.list(listOf(DataKind.Backups.dir)).filter { !it.isDir }.map { it.name }
 
     /** Writes a new backup through "<name>.part", then drops the oldest past [keep]. Its name. */
     private fun put(space: FileSpace, saveName: String, mine: List<String>, keep: Int, now: Long, ext: String, write: (java.io.OutputStream) -> Unit): String {
         if (!space.exists(listOf(DataKind.Backups.dir, DataKind.NO_MEDIA))) space.openWrite(listOf(DataKind.Backups.dir, DataKind.NO_MEDIA)).close()
         val name = BackupRules.freeName(saveName, now, mine.toSet(), ext)
+        val part = listOf(DataKind.Backups.dir, "$name.${java.util.UUID.randomUUID()}.part")
+        val final = listOf(DataKind.Backups.dir, name)
+        val expected = java.security.MessageDigest.getInstance("SHA-256")
+        var published = false
         try {
-            space.openWrite(listOf(DataKind.Backups.dir, "$name.part")).use(write)
-            if (!space.rename(listOf(DataKind.Backups.dir, "$name.part"), name)) throw IOException("can't put $name in place")
-        } catch (e: IOException) {
-            space.delete(listOf(DataKind.Backups.dir, "$name.part")); throw e
+            java.security.DigestOutputStream(space.openWrite(part), expected).use(write)
+            if (space.exists(final) || !space.rename(part, name)) throw IOException("can't put $name in place")
+            published = true
+            // A provider can accept the write and still publish a short file. Check the
+            // actual final bytes (including ZIP trailer) before pruning or allowing a restore.
+            val actual = java.security.MessageDigest.getInstance("SHA-256")
+            val input = space.openRead(final) ?: throw IOException("cannot verify $name")
+            input.use {
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = it.read(buf)
+                    if (n < 0) break
+                    actual.update(buf, 0, n)
+                }
+            }
+            if (!actual.digest().contentEquals(expected.digest())) throw IOException("incomplete backup $name")
+        } catch (e: Exception) {
+            // Keep an unverified ZIP out of the next run's header-only duplicate check.
+            runCatching { space.delete(if (published) final else part) }
+            throw e
         }
         for (old in BackupRules.toRemove(mine + name, keep)) space.delete(listOf(DataKind.Backups.dir, old))
         return name
@@ -171,6 +223,13 @@ object DiskZip {
         val x = ZipInputStream(zip).nextEntry?.extra
         parse(x)
     } catch (e: IOException) { null }
+
+    internal fun matches(input: InputStream, file: String, expected: Pair<Long, Long>): Boolean = try {
+        ZipInputStream(input.buffered()).use { zip ->
+            val entry = zip.nextEntry ?: return false
+            entry.name == file && parse(entry.extra) == expected && sum(zip) == expected && zip.nextEntry == null
+        }
+    } catch (e: IOException) { false }
 
     fun parse(x: ByteArray?): Pair<Long, Long>? {
         if (x == null) return null
@@ -222,9 +281,14 @@ object BackupRules {
     /** "<save name> <stamp><ext>", or "-2", "-3" ... when that minute already has one. */
     fun freeName(saveName: String, now: Long, taken: Set<String>, ext: String = ".srm"): String {
         val base = "$saveName ${stampFormat().format(Date(now))}"
-        if ("$base$ext" !in taken) return "$base$ext"
-        var n = 2
-        while ("$base-$n$ext" in taken) n++
+        // Rotation can leave only -2 or -3. Reusing a hole would sort
+        // today's latest copy before the older one and recycle a selected name.
+        val suffix = taken.asSequence().filter { it.startsWith("$base-") && it.endsWith(ext) }
+            .mapNotNull { it.removePrefix("$base-").removeSuffix(ext).toIntOrNull() }
+            .maxOrNull()
+        if (suffix == null && "$base$ext" !in taken) return "$base$ext"
+        if (suffix == Int.MAX_VALUE) throw IOException("backup suffix exhausted")
+        val n = maxOf(suffix ?: 1, 1) + 1
         return "$base-$n$ext"
     }
 

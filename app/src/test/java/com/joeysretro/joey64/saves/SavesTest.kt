@@ -39,6 +39,8 @@ class SavesTest {
     @Test fun freeNameAndKeeping() {
         val now = at("2026-11-07 1530")
         assertEquals("Zelda 2026-11-07 1530.srm", BackupRules.freeName("Zelda", now, emptySet()))
+        val rotated = setOf("Zelda 2026-11-07 1530-2.srm", "Zelda 2026-11-07 1530-10.srm")
+        assertEquals("Zelda 2026-11-07 1530-11.srm", BackupRules.freeName("Zelda", now, rotated))
         assertEquals("Zelda 2026-11-07 1530-3.srm", BackupRules.freeName("Zelda", now, setOf("Zelda 2026-11-07 1530.srm", "Zelda 2026-11-07 1530-2.srm")))
         assertEquals(listOf("a", "b"), BackupRules.toRemove(listOf("a", "b", "c", "d", "e", "f", "g"), 5))
         assertEquals(emptyList<String>(), BackupRules.toRemove(listOf("a"), 5))
