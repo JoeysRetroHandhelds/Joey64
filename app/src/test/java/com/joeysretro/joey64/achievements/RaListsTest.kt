@@ -62,6 +62,7 @@ class RaListsTest {
         assertEquals("3 / 16", RaLists.progress(ach(1, progress = "3/16")))
         assertEquals("Just now", RaLists.unlockDate(TestWords, ach(1, unlocked = 1, time = 1_000), 1_000_000 + 20_000))
         assertNull(RaLists.unlockDate(TestWords, ach(1, unlocked = 1, time = 0), 1_000_000))
+        assertNull(RaLists.unlockDate(TestWords, ach(1, unlocked = 1, time = Long.MAX_VALUE), 1_000_000))
         assertEquals("Casual", RaLists.mode(TestWords, ach(1, unlocked = 1)))
         assertEquals("Hardcore", RaLists.mode(TestWords, ach(1, unlocked = 3)))
     }

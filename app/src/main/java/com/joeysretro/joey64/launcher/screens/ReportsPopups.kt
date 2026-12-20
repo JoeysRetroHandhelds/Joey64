@@ -68,9 +68,7 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
             val words = com.joeysretro.joey64.launcher.text.rememberWords()
             androidx.compose.runtime.LaunchedEffect(result) { if (result != null && result != sending) { kotlinx.coroutines.delay(4_000L); result = null; resultLine = null } }
             JoeyRow(stringResource(R.string.reports_send_now), enabled = on, value = result,
-                detail = if (!on) stringResource(R.string.reports_turn_on_first) else resultLine ?: if (sentAt == 0L) sentDay?.let { stringResource(R.string.reports_last_sent, it) } ?: stringResource(R.string.reports_nothing_sent_yet)
-                    else stringResource(R.string.reports_last_sent, com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(words, sentAt, System.currentTimeMillis())
-                        .replaceFirstChar { it.lowercase() })) {
+                detail = if (!on) stringResource(R.string.reports_turn_on_first) else resultLine ?: lastSentDetail(words, sentAt, sentDay, System.currentTimeMillis())) {
                 if (on && result != sending) {
                     result = sending
                     scope.launch {
@@ -132,4 +130,10 @@ fun AskReportsPopup(onAnswer: (Boolean) -> Unit) {
             JoeyOption(stringResource(R.string.reports_whats_sent_title), Modifier.initialFocus(fromSent), value = "›") { whatsSent = true }
         }
     }
+}
+
+internal fun lastSentDetail(words: com.joeysretro.joey64.launcher.text.Words, sentAt: Long, sentDay: String?, now: Long): String {
+    val date = if (sentAt <= 0L) sentDay ?: return words.get(R.string.reports_nothing_sent_yet)
+        else com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(words, sentAt, now).replaceFirstChar { it.lowercase() }
+    return words.get(R.string.reports_last_sent, date)
 }

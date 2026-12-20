@@ -669,7 +669,7 @@ private fun LeaderboardDetail(board: com.joeysretro.joey64.achievements.RaBoard,
             else {
                 a.entries.forEachIndexed { i, e -> EntryRow(e, you = a.userIndex == i, now = now, first = top?.entries.isNullOrEmpty() && i == 0) }
                 com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.ach_lb_your_entry))
-                JoeyRow(words.get(R.string.ach_lb_best, you.display), detail = words.get(R.string.ach_lb_hardcore_when, SlotDates.label(words, you.submitted * 1000, now)), value = rankLine(words, you, a.total),
+                JoeyRow(words.get(R.string.ach_lb_best, you.display), detail = RaLists.entryDetail(words, you.submitted, now, best = true), value = rankLine(words, you, a.total),
                     sideways = true)
             }
         })
@@ -683,7 +683,7 @@ private fun EntryRow(e: com.joeysretro.joey64.achievements.RaEntry, you: Boolean
     val words = rememberWords()
     // sideways: ◀ ▶ cross between Top 10 and Around you (a plain row cancels them; TV audit 2026-11-29).
     JoeyRow(e.user, Modifier.initialFocus(first), value = e.display, sideways = true,
-        detail = if (you) words.get(R.string.ach_lb_you_when, SlotDates.label(words, e.submitted * 1000, now)) else null,
+        detail = if (you) RaLists.entryDetail(words, e.submitted, now, best = false) else null,
         leading = {
             Text("${e.rank}", style = JoeyTheme.type.rowBold, color = if (you) c.gold else c.textDim,
                 modifier = Modifier.padding(end = 8.dp).widthIn(min = 28.dp))
