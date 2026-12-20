@@ -120,7 +120,11 @@ data class GameExtras(val widescreen: List<ExtraVersion>, val fps: List<ExtraVer
 data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val fps: Boolean, val log: String,
                     val widescreenName: String? = null, val fpsName: String? = null,
                     /** The widescreen code's line alone: the one code Hardcore keeps (2026-11-16, option A). */
-                    val widescreenLine: String? = null) {
+                    val widescreenLine: String? = null,
+                    /** Every widescreen version's code line the lists have for this game, so a code turned on in Cheats is known (AutoWide). */
+                    val wideCodes: List<String> = emptyList(),
+                    /** This start widens through the core's N64_WIDE (AutoWide; development switch). */
+                    val autoWide: Boolean = false) {
     companion object {
         val NONE = ExtrasOn(emptyList(), null, false, "none")
 
@@ -130,7 +134,8 @@ data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val
             val fps = if (hardcore) null else x.pick(ExtraKind.Fps, v[VideoKey.Fps])
             val lines = listOfNotNull(ws, fps).map { it.codes.joinToString(",") }
             val log = "widescreen ${ws?.name ?: "off"} (${x.widescreen.size} here), fps ${fps?.name ?: if (hardcore) "off in Hardcore" else "off"} (${x.fps.size} here)"
-            return ExtrasOn(lines, ws?.shape, fps != null, log, ws?.name, fps?.name, ws?.codes?.joinToString(","))
+            return ExtrasOn(lines, ws?.shape, fps != null, log, ws?.name, fps?.name, ws?.codes?.joinToString(","),
+                wideCodes = x.widescreen.map { it.codes.joinToString(",") })
         }
 
         /**

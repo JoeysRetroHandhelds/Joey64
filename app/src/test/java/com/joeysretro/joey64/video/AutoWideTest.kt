@@ -1,0 +1,107 @@
+package com.joeysretro.joey64.video
+
+import com.joeysretro.joey64.cheats.Cheat
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Automatic widescreen's no-stacking guard (CX-1220-070): each start path decided as MainActivity.prepareGame does. */
+class AutoWideTest {
+    private val sm64 = "20b854b239203baf6c961b850a4a51a2"
+    private val starRoad = "80e5019c9dd12648f909b3a5715ed580"
+    private val other = "0123456789abcdef0123456789abcdef"
+    private val wideCode = "8133B4D6 3FE3"
+    private fun lists(withCode: Boolean) = mapOf("project64" to listOfNotNull(
+        if (withCode) Cheat("16:9 Widescreen", listOf(wideCode), emptyList(), null, setOf("widescreen"), "project64") else null,
+        Cheat("Infinite Lives", listOf("8033B21E 0064"), emptyList(), null, setOf("none"), "project64")))
+
+    /** One start: the row, the game's lists, the user's cheats; as prepareGame (gameExtras, then AutoWide). */
+    private fun start(md5: String?, row: String, withCode: Boolean, user: List<String> = emptyList(), enabled: Boolean = true,
+                      room: Boolean = false, devEnv: Boolean = false, gameCode: String? = "NSME", fps: String = "off"): ExtrasOn {
+        val v = VideoSettings(mapOf(VideoKey.Widescreen to row, VideoKey.Fps to fps))
+        val x = if (row == "off" && fps == "off") ExtrasOn.NONE
+            else ExtrasOn.withOwnMode(ExtrasOn.of(GameExtras.from(lists(withCode), "635A2BFF-8B022326-45"), v, false), gameCode, v, false)
+        val d = AutoWide.decide(enabled, md5, v[VideoKey.Widescreen], x, user, x.wideCodes, room, devEnv)
+        return AutoWide.shaped(x, d)
+    }
+
+    // Launch
+    @Test fun launchWidensAQualifiedGameWithoutACode() {
+        val e = start(starRoad, GameExtras.ALL, withCode = false)
+        assertTrue(e.autoWide); assertEquals(16 to 9, e.shape); assertTrue(e.codeLines.isEmpty())
+    }
+    @Test fun launchNeverStacksOnTheGamesWidescreenCode() {
+        val e = start(sm64, GameExtras.ALL, withCode = true)
+        assertFalse(e.autoWide); assertEquals("16:9 Widescreen", e.widescreenName); assertEquals(listOf(wideCode), e.codeLines)
+    }
+    @Test fun launchNeverStacksOnACodeLeftOnInCheats() {
+        // The row is Off for the code (so no picked code), but Widescreen auto with the code in Cheats: off
+        val e = start(starRoad, GameExtras.ALL, withCode = true, user = listOf(wideCode.lowercase()))
+        assertFalse(e.autoWide)
+    }
+    @Test fun launchLeavesUnqualifiedGamesAlone() {
+        assertFalse(start(other, GameExtras.ALL, withCode = false).autoWide)
+        assertFalse(start(null, GameExtras.ALL, withCode = false).autoWide)
+    }
+    @Test fun launchLeavesAGamesOwn16by9ModeAlone() {
+        assertFalse(start(starRoad, GameExtras.ALL, withCode = false, gameCode = "NGEE").autoWide)
+    }
+    @Test fun netplayRoomAndDevEnvWin() {
+        assertFalse(start(starRoad, GameExtras.ALL, withCode = false, room = true).autoWide)
+        assertFalse(start(starRoad, GameExtras.ALL, withCode = false, devEnv = true).autoWide)
+    }
+
+    // Toggle: Widescreen is read at start (AT_START): a change takes the next start's decision
+    @Test fun toggleIsReadAtStart() {
+        assertTrue(VideoKey.Widescreen in VideoKey.AT_START)
+        assertTrue(start(starRoad, GameExtras.ALL, withCode = false).autoWide)
+        assertFalse(start(starRoad, "off", withCode = false).autoWide)
+        // A named version of a code: the code alone
+        val named = start(sm64, "16:9 Widescreen", withCode = true)
+        assertFalse(named.autoWide); assertEquals("16:9 Widescreen", named.widescreenName)
+    }
+    @Test fun midGameCodeInCheatsIsKeptAndFlagged() {
+        val e = start(starRoad, GameExtras.ALL, withCode = false)
+        // Star Road's lists have no code; a code the lists know (SM64's) turned on while SM64 is widened
+        val s = start(sm64, GameExtras.ALL, withCode = true)
+        assertFalse(AutoWide.cheatsStackNow(s.autoWide, listOf(wideCode), s.wideCodes)) // not widened: nothing to do
+        assertTrue(AutoWide.cheatsStackNow(true, listOf("8033B21E 0064", wideCode), listOf(wideCode)))
+        assertFalse(AutoWide.cheatsStackNow(e.autoWide, listOf("8033B21E 0064"), listOf(wideCode)))
+    }
+
+    // Restart: the same inputs give the same decision (a restart is a fresh process, decided again)
+    @Test fun restartDecidesTheSame() {
+        repeat(3) { assertTrue(start(starRoad, GameExtras.ALL, withCode = false).autoWide) }
+        repeat(3) { assertFalse(start(sm64, GameExtras.ALL, withCode = true).autoWide) }
+    }
+
+    // Disable / re-enable
+    @Test fun disableThenEnable() {
+        val seq = listOf(GameExtras.ALL, "off", GameExtras.ALL).map { start(starRoad, it, withCode = false).autoWide }
+        assertEquals(listOf(true, false, true), seq)
+        // The code in Cheats turned off again: automatic widescreen comes back at the next start
+        val withCheat = listOf(listOf(wideCode), emptyList()).map { start(starRoad, GameExtras.ALL, withCode = true, user = it) }
+        assertFalse(withCheat[0].autoWide)
+        assertFalse(withCheat[1].autoWide) // still off: the lists' own code is picked by auto, so the code wins
+    }
+
+    // Non-widescreen behaviour: the switch off changes nothing at all
+    @Test fun switchOffChangesNothing() {
+        for (md5 in listOf(sm64, starRoad, other)) for (row in listOf("off", GameExtras.ALL)) for (code in listOf(true, false)) for (fps in listOf("off", GameExtras.ALL)) {
+            val v = VideoSettings(mapOf(VideoKey.Widescreen to row, VideoKey.Fps to fps))
+            val x = if (row == "off" && fps == "off") ExtrasOn.NONE else ExtrasOn.of(GameExtras.from(lists(code), "635A2BFF-8B022326-45"), v, false)
+            val d = AutoWide.decide(false, md5, row, x, emptyList(), x.wideCodes, false, false)
+            assertEquals(x, AutoWide.shaped(x, d)); assertTrue(d.env.isEmpty())
+        }
+    }
+    @Test fun envOnlyWhenOn() {
+        assertEquals(mapOf("N64_WIDE" to "1"), AutoWide.decide(true, starRoad, GameExtras.ALL, ExtrasOn.NONE, emptyList(), emptyList(), false, false).env)
+        assertTrue(AutoWide.decide(true, other, GameExtras.ALL, ExtrasOn.NONE, emptyList(), emptyList(), false, false).env.isEmpty())
+    }
+    @Test fun codeMatchIgnoresCaseSpacingAndSplits() {
+        assertTrue(AutoWide.userHasWideCode(listOf("8133b4d6  3fe3,80000000 0000"), listOf("8133B4D6 3FE3")))
+        assertFalse(AutoWide.userHasWideCode(listOf("8133B4D6 3FE4"), listOf("8133B4D6 3FE3")))
+        assertFalse(AutoWide.userHasWideCode(listOf("8133B4D6 3FE3"), emptyList()))
+    }
+}
