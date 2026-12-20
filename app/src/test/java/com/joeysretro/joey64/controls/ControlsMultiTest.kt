@@ -55,6 +55,24 @@ class ControlsMultiTest {
         assertEquals(0, p.buttons())
     }
 
+    @Test fun fourAlternativesStayPressedUntilTheLastReleaseAfterReload() {
+        val keys = listOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_THUMBL,
+            KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_BUTTON_SELECT)
+        val setup = base.withInputs(N64Button.A, keys.map { PadInput.Key(it) })
+        val loaded = PlayerSetup.fromJson(JSONObject(setup.toJson().toString()), base)
+        val bit = 1 shl N64Button.A.retroBit
+        for (before in 0..15) for (after in 0..15) {
+            val input = PlayerInput(loaded)
+            keys.forEachIndexed { i, key -> if (before and (1 shl i) != 0) input.key(key, true) }
+            keys.forEachIndexed { i, key ->
+                if ((before xor after) and (1 shl i) != 0) input.key(key, after and (1 shl i) != 0)
+            }
+            assertEquals("$before -> $after", if (after == 0) 0 else bit, input.buttons() and bit)
+            input.release()
+            assertEquals(0, input.buttons())
+        }
+    }
+
     @Test fun theRowSaysThemWithOr() {
         assertEquals(InputNames.notSet(TestWords), InputNames.list(TestWords, emptyList(), null))
         val n = listOf(a, l3, r3, sel).map { InputNames.of(TestWords, it, null) }
