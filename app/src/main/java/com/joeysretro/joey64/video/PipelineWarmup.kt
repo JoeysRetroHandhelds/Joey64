@@ -31,7 +31,9 @@ object PipelineWarmup {
     const val LIST_ASSET = "pipelines/common.bin"
 
     fun dir(ctx: Context) = File(ctx.filesDir, "warm").apply { mkdirs() }
-    fun doneFile(ctx: Context) = File(dir(ctx), "done.txt")
+    /** [dir], or the second-driver warm-up's own folder ([PipelineWarmup2Service]): its progress, stop and done files. */
+    fun dir(ctx: Context, second: Boolean) = if (second) File(dir(ctx), "second").apply { mkdirs() } else dir(ctx)
+    fun doneFile(ctx: Context, second: Boolean = false) = File(dir(ctx, second), "done.txt")
     fun cacheFolder(ctx: Context) = File(ctx.filesDir, "system/Mupen64plus").apply { mkdirs() }
 
     /**
@@ -51,9 +53,58 @@ object PipelineWarmup {
         return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}|$autoRan|$system|${PipelineRecords.count(ctx)}|$failed"
     }
 
+    /**
+     * The system GPU's family key as the warm-up found it, for a game start before any game has run here (the device
+     * pref gpu_family is written at a game start, so the first start after an install doesn't know it yet).
+     */
+    fun familyFile(ctx: Context) = File(dir(ctx), "gpu-family.txt")
+    fun family(ctx: Context): String? = readFamily(familyFile(ctx))
+
+    /**
+     * The metadata files one process writes and another reads (the family file: :warm / :warm2 write, the game screen
+     * reads; the rule games: the launcher writes, :warm2 reads). Written whole ([writeWhole]: temp file, then rename in
+     * the same folder, so a reader sees the old file or the new one) and read defensively: a file cut short or empty
+     * (an interrupted write before a power loss, no fsync) reads as nothing, i.e. today's behaviour without the rule,
+     * and the next write puts it right (each warm-up run and each library kick compares and rewrites).
+     */
+    fun readFamily(f: File): String? = try { f.readText().trim().takeIf { FAMILY.matches(it) } } catch (_: Exception) { null }
+    fun readRuleGames(f: File): List<String> =
+        try { f.readLines().map { it.trim().lowercase() }.filter { MD5.matches(it) }.distinct() } catch (_: Exception) { emptyList() }
+    private val FAMILY = Regex("[a-z]+[0-9a-z]*")
+    private val MD5 = Regex("[0-9a-f]{32}")
+
+    /**
+     * [text] into [f] whole: a temp file beside it, then a rename over it. One writer at a time in a process (the lock;
+     * the two files each have one writing process at a time: :warm and :warm2 never run together, the rule games come
+     * from the launcher only). A temp file left by a process that died is overwritten by the next write. False: not
+     * written (the old file, or none, stays).
+     */
+    @Synchronized fun writeWhole(f: File, text: String): Boolean = try {
+        val tmp = File(f.path + ".tmp")
+        tmp.writeText(text)
+        // rename(2) over the old file (ATOMIC_MOVE + REPLACE_EXISTING; File.renameTo gives no reason on failure)
+        java.nio.file.Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        true
+    } catch (_: Exception) { try { File(f.path + ".tmp").delete() } catch (_: Exception) {}; false }
+
+    /**
+     * Second-driver warm-up (CX-1220-006, private prototype): a game with a per-game driver rule (GpuRules.gameDriver,
+     * today Pokemon Snap on the Mali-G615: the system driver, where Auto's pick is malisx2) runs a driver the main
+     * warm-up never loads, so its cache stayed empty and a completed import still stalled it 1.1 s (p23m game 40). The
+     * library notes its rule games in [ruleGamesFile] ([kick]); when there are any, [PipelineWarmup2Service] runs after
+     * the main warm-up in its own process (:warm2, as one process can't load a second driver), for the rule's driver
+     * only, into that driver's own cache file (another pipelineCacheUUID). It decides there whether a rule applies on
+     * this GPU and setup; it does nothing for a library without rule games, and a start of any other game stops it.
+     */
+    fun ruleGamesFile(ctx: Context) = File(dir(ctx), "rule-games.txt")
+    fun ruleGames(ctx: Context): List<String> = readRuleGames(ruleGamesFile(ctx))
+
+    /** The second warm-up's key: the main [key] and the rule games it is for. */
+    fun secondKey(ctx: Context): String = key(ctx) + "|" + ruleGames(ctx).joinToString(",").hashCode().toString(16)
+
     /** The last run's uuid, when it was for [key] and its cache file is still there. */
-    fun done(ctx: Context, key: String = key(ctx)): Boolean {
-        val line = try { doneFile(ctx).readText().trim() } catch (_: Exception) { return false }
+    fun done(ctx: Context, key: String = key(ctx), second: Boolean = false): Boolean {
+        val line = try { doneFile(ctx, second).readText().trim() } catch (_: Exception) { return false }
         return doneLine(line, key) { File(cacheFolder(ctx), "parallel-rdp-pipeline-cache-$it.bin").isFile }
     }
 
@@ -94,17 +145,45 @@ object PipelineWarmup {
     fun keptKey(key: String, tested: Boolean): String =
         if (!tested) key else key.split('|').toMutableList().also { if (it.size > AUTO_RAN) it[AUTO_RAN] = TESTED }.joinToString("|")
 
-    /** From the library's box-art and achievements step: starts the warm-up unless it ran for this setup. */
-    fun kick(ctx: Context) {
+    /**
+     * From the library's box-art and achievements step: starts the warm-up unless it ran for this setup. [md5s]: the
+     * library's games, whose rule games ([ruleGamesFile]) the second-driver warm-up is for; null keeps the last list.
+     */
+    fun kick(ctx: Context, md5s: Collection<String>? = null) {
         if (com.joeysretro.joey64.BuildConfig.DEBUG && File(ctx.filesDir, "dev_no_warmup").exists()) return
         val app = ctx.applicationContext
         try {
-            if (done(app)) return
-            app.startService(Intent(app, PipelineWarmupService::class.java))
+            if (md5s != null) noteRuleGames(app, GpuRules.ruleGames(md5s))
+            if (!done(app)) {
+                // Never two warm-ups at once: a second one still running finishes first (the next kick starts this one).
+                if (running(app, second = true) == null) app.startService(Intent(app, PipelineWarmupService::class.java))
+                return
+            }
+            kickSecond(app)
         } catch (e: Exception) {
             // Not allowed to start a service now (the launcher went to the background): the next step tries again.
             JLog.w(TAG, "pipeline warm-up not started: $e")
         }
+    }
+
+    /** The library's rule games, written only when they change (each kick would otherwise rewrite it). */
+    private fun noteRuleGames(ctx: Context, games: List<String>) = noteRuleGamesIn(ruleGamesFile(ctx), games)
+
+    /** [games] into [f] when they differ from what it reads as (so a damaged file is rewritten); none: no file. */
+    fun noteRuleGamesIn(f: File, games: List<String>) {
+        if (games.isEmpty()) { if (f.exists()) f.delete(); return }
+        if (readRuleGames(f) != games || !f.isFile) writeWhole(f, games.joinToString("\n", postfix = "\n"))
+    }
+
+    /** The warm-up's [key] into [f] when it doesn't already read as it. */
+    fun noteFamilyIn(f: File, key: String) { if (readFamily(f) != key) writeWhole(f, "$key\n") }
+
+    /** The second-driver warm-up, when the library has rule games and it hasn't run for them on this setup. */
+    fun kickSecond(ctx: Context) {
+        val app = ctx.applicationContext
+        if (ruleGames(app).isEmpty() || done(app, secondKey(app), second = true)) return
+        try { app.startService(Intent(app, PipelineWarmup2Service::class.java)) }
+        catch (e: Exception) { JLog.w(TAG, "second-driver warm-up not started: $e") }
     }
 
     /**
@@ -127,15 +206,158 @@ object PipelineWarmup {
     fun failedKey(driverFailed: String?, install: String): String =
         GpuRules.failedPicks(driverFailed, install).toSortedMap().entries.joinToString(",") { "${it.key}:${it.value}" }.ifEmpty { "-" }
 
+    /**
+     * Launch handoff (2026-12-19, CX-1219-024): the running warm-up's progress, written by [PipelineWarmupService] every
+     * [PROGRESS_MS] as "<pid> <wall ms> <built> <queued> <driver> <scale>" and removed when it ends. A game start whose
+     * renderer, driver and resolution are Global's waits for it ([handoff]) instead of killing it: its builds, done and
+     * in flight, reach the cache file the game then loads, with one writer at a time.
+     */
+    fun progressFile(ctx: Context, second: Boolean = false) = File(dir(ctx, second), "progress")
+    /** A game start asks the warm-up to stop early ([askStop]): its builds in flight finish and what it built is saved. */
+    fun stopFile(ctx: Context, second: Boolean = false) = File(dir(ctx, second), "stop")
+    fun askStop(ctx: Context, second: Boolean = false) { try { stopFile(ctx, second).writeText("${System.currentTimeMillis()}\n") } catch (_: Exception) {} }
+    /** The core's result for a warm-up stopped early: built pipelines saved, not done (the next kick builds the rest). */
+    const val RC_STOPPED = 3
+    const val PROGRESS_MS = 100L
+    /** No new line for this long, or its process gone: the warm-up isn't running. */
+    const val STALE_MS = 3000L
+
+    /**
+     * [startAt]: the warm-up's own start (wall ms); [windowBuilt] built [windowMs] ago, from the warm-up's own samples,
+     * so a game start judges its pace at once instead of measuring it (0 / 0 from an older line).
+     */
+    data class Running(val pid: Int, val built: Int, val queued: Int, val driver: String, val scale: Int,
+                       val startAt: Long = 0, val windowBuilt: Int = 0, val windowMs: Long = 0, val second: Boolean = false)
+
+    /** The pace window the warm-up publishes, and the warm-up time past which no build in it means far from done. */
+    const val WINDOW_MS = 300L
+    const val FAR_MS = 1_000L
+
+    /**
+     * A game start's call on a running warm-up (CX-1219-029, no measuring wait): null = wait for it; else why it is
+     * clearly far from done and should stop now. Its pace over the last [WINDOW_MS] projects the rest against [budgetMs];
+     * no build in that window once it has run [FAR_MS] (the driver still loading, or one long build) is far too.
+     */
+    fun farFromDone(r: Running, now: Long, budgetMs: Long): String? {
+        val left = (r.queued - r.built).coerceAtLeast(0)
+        val ran = if (r.startAt > 0) now - r.startAt else 0L
+        if (r.queued > 0 && left == 0) return null
+        if (r.windowMs >= WINDOW_MS * 2 / 3) {
+            val gained = r.built - r.windowBuilt
+            if (gained > 0) {
+                val projected = left.toLong() * r.windowMs / gained
+                return if (projected > budgetMs) "about $projected ms left at ${r.built} of ${r.queued}, ${ran} ms in" else null
+            }
+            if (r.windowMs >= WINDOW_MS && ran >= FAR_MS) return "no build in ${r.windowMs} ms at ${r.built} of ${r.queued}, ${ran} ms in"
+        }
+        return null
+    }
+
+    /** [progressFile]'s line, when its process is alive and the line is fresh. */
+    fun running(ctx: Context, now: Long = System.currentTimeMillis(), second: Boolean = false): Running? {
+        val line = try { progressFile(ctx, second).readText().trim() } catch (_: Exception) { return null }
+        val r = parseProgress(line, now) ?: return null
+        return r.takeIf { File("/proc/${it.pid}").exists() }?.copy(second = second)
+    }
+
+    fun parseProgress(line: String, now: Long): Running? {
+        val p = line.split(' ')
+        if (p.size < 6) return null
+        val pid = p[0].toIntOrNull() ?: return null
+        val at = p[1].toLongOrNull() ?: return null
+        if (now - at > STALE_MS || at - now > STALE_MS) return null
+        return Running(pid, p[2].toIntOrNull() ?: 0, p[3].toIntOrNull() ?: 0, p[4], p[5].toIntOrNull() ?: 0,
+            p.getOrNull(6)?.toLongOrNull() ?: 0, p.getOrNull(7)?.toIntOrNull() ?: 0, p.getOrNull(8)?.toLongOrNull() ?: 0)
+    }
+
+    /**
+     * At a game start: the running warm-up to wait for, or null (none, or one that isn't for this start, which is then
+     * stopped as before: [stop]). [same]: the game's renderer, driver and resolution are Global's (what the warm-up
+     * builds for) and no dev extra picks another driver, renderer or upscale.
+     */
+    fun handoff(ctx: Context, same: Boolean, ruleDriver: String? = null): Running? {
+        var wait: Running? = null
+        for (second in listOf(false, true)) {
+            val r = running(ctx, second = second) ?: continue
+            if (waitFor(same, ruleDriver, r.second, r.driver)) { wait = r; continue }
+            JLog.i(TAG, "pipeline ${if (second) "second-driver " else ""}warm-up: asked to stop at its checkpoint, this start isn't the setup it builds for (${r.driver} ${r.scale}x${if (ruleDriver != null) ", the game's rule runs $ruleDriver" else ""})")
+            stopAtCheckpoint(ctx, r)
+        }
+        return wait
+    }
+
+    /** How long a warm-up asked to stop for another setup's start has to save its checkpoint before it is stopped. */
+    const val CHECKPOINT_GRACE_MS = 3_000L
+    /** Then how long the service's stop has before the process is killed outright. */
+    const val CHECKPOINT_KILL_MS = 2_000L
+
+    /**
+     * A warm-up that isn't for this start (CX-1220-007): asked to stop, it saves what it built (the core's checkpoint)
+     * and ends itself, so the next library kick carries on from there instead of starting over. The game doesn't wait
+     * for it: a watcher stops the service after [CHECKPOINT_GRACE_MS] if the same process is still there (no core loaded
+     * yet, a core without the stop, a stuck build), and kills it [CHECKPOINT_KILL_MS] later, as before. If this process
+     * goes first (Quit), the ask stays in the stop file and the warm-up still ends at its first checkpoint.
+     */
+    fun stopAtCheckpoint(ctx: Context, r: Running) {
+        val app = ctx.applicationContext
+        askStop(app, r.second)
+        Thread({
+            val what = if (r.second) "second-driver warm-up" else "warm-up"
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            var stoppedAt = -1L
+            while (true) {
+                val ms = android.os.SystemClock.elapsedRealtime() - t0
+                when (checkpointStep(ms, File("/proc/${r.pid}").exists(), stoppedAt)) {
+                    CheckpointStep.WAIT -> {}
+                    CheckpointStep.ENDED -> { JLog.i(TAG, "pipeline $what: ended ${if (stoppedAt < 0) "at its checkpoint" else "after the stop"} $ms ms after the ask"); return@Thread }
+                    CheckpointStep.STOP -> { JLog.w(TAG, "pipeline $what: no checkpoint in $CHECKPOINT_GRACE_MS ms, stopped"); stop(app, r.second); stoppedAt = ms }
+                    CheckpointStep.KILL -> { JLog.w(TAG, "pipeline $what: still there $CHECKPOINT_KILL_MS ms after the stop, killed"); android.os.Process.killProcess(r.pid); return@Thread }
+                }
+                try { Thread.sleep(50) } catch (_: InterruptedException) { return@Thread }
+            }
+        }, "j64-warm-ckpt").apply { isDaemon = true; start() }
+    }
+
+    enum class CheckpointStep { WAIT, ENDED, STOP, KILL }
+
+    /**
+     * [stopAtCheckpoint]'s watcher at [ms] after the ask: the process gone is the end (its checkpoint, or the stop);
+     * else the service's stop at [CHECKPOINT_GRACE_MS], then the kill [CHECKPOINT_KILL_MS] after that stop ([stoppedAt],
+     * -1 before it).
+     */
+    fun checkpointStep(ms: Long, alive: Boolean, stoppedAt: Long): CheckpointStep = when {
+        !alive -> CheckpointStep.ENDED
+        stoppedAt < 0 -> if (ms >= CHECKPOINT_GRACE_MS) CheckpointStep.STOP else CheckpointStep.WAIT
+        ms - stoppedAt >= CHECKPOINT_KILL_MS -> CheckpointStep.KILL
+        else -> CheckpointStep.WAIT
+    }
+
+    /** The GPU family a game start uses for the driver rules: the last game start's ([pref]), else the warm-up's. */
+    fun ruleFamily(pref: String?, warmFamily: String?): String? = pref?.ifEmpty { null } ?: warmFamily
+
+    /**
+     * [handoff]'s call on one running warm-up: wait for it when it builds this start's setup. [ruleDriver]: the driver a
+     * per-game rule runs for this start (null: none), which only the second warm-up builds; every other start is the
+     * main warm-up's, never the second's (so the second costs no other game a wait).
+     */
+    fun waitFor(same: Boolean, ruleDriver: String?, second: Boolean, driver: String): Boolean =
+        same && if (ruleDriver == null) !second else second && driver == ruleDriver
+
     /** A game is starting: a warm-up still running ends (its process goes with it). */
-    fun stop(ctx: Context) {
-        try { ctx.applicationContext.stopService(Intent(ctx.applicationContext, PipelineWarmupService::class.java)) } catch (_: Exception) {}
+    fun stop(ctx: Context, second: Boolean = false) {
+        val cls = if (second) PipelineWarmup2Service::class.java else PipelineWarmupService::class.java
+        try { ctx.applicationContext.stopService(Intent(ctx.applicationContext, cls)) } catch (_: Exception) {}
     }
 }
 
 /** Runs [PipelineWarmup]'s one job in the :warm process, then ends the process (a loaded driver stays loaded). */
-class PipelineWarmupService : Service() {
+open class PipelineWarmupService : Service() {
+    /** The second-driver warm-up ([PipelineWarmup2Service], :warm2): its own files, and the rule's driver. */
+    protected open val second = false
     @Volatile private var worker: Thread? = null
+    /** What the warm-up builds for, for the progress line ("-" until [warm] knows). */
+    @Volatile private var warmDriver = "-"
+    @Volatile private var warmScale = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -149,7 +371,8 @@ class PipelineWarmupService : Service() {
     /** Stopped (a game starting, or Android): the process ends at once, compiles and all; nothing half-written stays. */
     override fun onDestroy() {
         if (worker?.isAlive == true) {
-            JLog.i(TAG, "pipeline warm-up: stopped before the end")
+            try { PipelineWarmup.progressFile(applicationContext, second).delete() } catch (_: Exception) {}
+            JLog.i(TAG, "pipeline ${if (second) "second-driver " else ""}warm-up: stopped before the end")
             android.os.Process.killProcess(android.os.Process.myPid())
         }
         super.onDestroy()
@@ -158,17 +381,66 @@ class PipelineWarmupService : Service() {
     private fun runOnce() {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
         val ctx = applicationContext
-        val key = PipelineWarmup.key(ctx)
+        val key = if (second) PipelineWarmup.secondKey(ctx) else PipelineWarmup.key(ctx)
+        // A stop request left by an earlier game start isn't this run's.
+        try { PipelineWarmup.stopFile(ctx, second).delete() } catch (_: Exception) {}
+        // The progress line for a game start that waits (PipelineWarmup.running), until the result is written.
+        val progress = Thread({
+            val file = PipelineWarmup.progressFile(ctx, second); val tmp = File(file.path + ".tmp")
+            val pid = android.os.Process.myPid()
+            val stop = PipelineWarmup.stopFile(ctx, second)
+            var stopSent = false; var stopSeen = false
+            val startAt = System.currentTimeMillis()
+            val samples = ArrayDeque<Pair<Long, Int>>() // (wall ms, built), the last WINDOW_MS and one before it
+            try {
+                while (!Thread.currentThread().isInterrupted) {
+                    // Sent once the core is loaded (warmPipelines finds the export); until then, or with a core without it,
+                    // the ask waits here and the game screen ends the process after its grace time.
+                    if (!stopSent && stop.exists()) {
+                        stopSent = NativeBridge.warmStop()
+                        if (stopSent || !stopSeen) JLog.i(TAG, "pipeline warm-up: a game start asked it to stop early${if (stopSent) "" else " (no core loaded yet, or one that can't)"}")
+                        stopSeen = true
+                    }
+                    val raw = NativeBridge.warmProgress()
+                    val v = if (raw == -1L) 0L else raw
+                    // bit 63: the stop ask's checkpoint is saved, so this process ends now with what was built (the builds
+                    // still in flight would hold the game's start for seconds on a slow GPU); no result line: not done.
+                    if (stopSent && v < 0) {
+                        JLog.i(TAG, "pipeline warm-up: stopped early for a game start, the cache saved at ${v and 0xffffffffL} of ${(v ushr 32) and 0x7fffffffL}; ending")
+                        try { file.delete(); stop.delete() } catch (_: Exception) {}
+                        android.os.Process.killProcess(pid)
+                    }
+                    val nowMs = System.currentTimeMillis(); val built = (v and 0xffffffffL).toInt()
+                    samples.addLast(nowMs to built)
+                    while (samples.size > 1 && nowMs - samples[1].first >= PipelineWarmup.WINDOW_MS) samples.removeFirst()
+                    val (wAt, wBuilt) = samples.first()
+                    tmp.writeText("$pid $nowMs $built ${(v ushr 32) and 0x7fffffffL} $warmDriver $warmScale $startAt $wBuilt ${nowMs - wAt}\n")
+                    tmp.renameTo(file)
+                    Thread.sleep(PipelineWarmup.PROGRESS_MS)
+                }
+            } catch (_: InterruptedException) {} catch (_: Exception) {}
+        }, "j64-warm-prog").apply { isDaemon = true; start() }
         val result = try { warm(ctx) } catch (e: Throwable) { JLog.w(TAG, "pipeline warm-up failed: $e"); Result(null, -99, 0, "exception") }
         // A result line for the tests and the next kick: "<key> <uuid|none> <rc> <ms> <what>", and " retried" on a
         // failure that follows a failure for the same key (PipelineWarmup.doneLine: one retry, then done)
-        try {
-            val file = PipelineWarmup.doneFile(ctx)
+        // Stopped early for a game start: what was built is in the cache file, but the run isn't done, so no result
+        // line (the next library kick runs it again and builds the rest; the cache it reads keeps what is there).
+        if (result.rc == PipelineWarmup.RC_STOPPED) JLog.i(TAG, "pipeline warm-up: stopped early for a game, built pipelines saved; the next kick finishes it")
+        else try {
+            val file = PipelineWarmup.doneFile(ctx, second)
             val kept = PipelineWarmup.keptKey(key, result.tested)
             val again = result.rc < 0 && PipelineWarmup.failedBefore(file.takeIf { it.isFile }?.readText(), kept)
             file.writeText("$kept ${result.uuid ?: "none"} ${result.rc} ${result.ms} ${result.what}${if (again) " " + PipelineWarmup.RETRIED else ""}\n")
             if (result.rc < 0) JLog.w(TAG, "pipeline warm-up: rc ${result.rc}, ${if (again) "failed again: not retried until the setup changes" else "retried at the next library kick"}")
         } catch (_: Exception) {}
+        // The result is kept: a game start waiting for it (MainActivity's warm gate) sees the line go and the process end.
+        progress.interrupt()
+        try { progress.join(500) } catch (_: Exception) {}
+        try { PipelineWarmup.progressFile(ctx, second).delete() } catch (_: Exception) {}
+        try { PipelineWarmup.stopFile(ctx, second).delete() } catch (_: Exception) {}
+        // The main warm-up done: the second-driver one next, when the library has rule games (it decides there whether
+        // one applies on this GPU). Not after an early stop: a game is starting, and the next kick carries on.
+        if (!second && result.rc != PipelineWarmup.RC_STOPPED) PipelineWarmup.kickSecond(ctx)
         stopSelf()
         android.os.Process.killProcess(android.os.Process.myPid())
     }
@@ -186,6 +458,8 @@ class PipelineWarmupService : Service() {
         val kgsl = try { File("/sys/class/kgsl/kgsl-3d0/gpu_model").readText().trim().takeIf { it.isNotEmpty() } } catch (_: Exception) { null }
         val system = parse(NativeBridge.probeVulkan(false)) ?: return none("no Vulkan")
         val systemFamily = GpuRules.family(system.vendor, system.name, kgsl)
+        // Written whole (temp file + rename): the game screen may read it in another process meanwhile.
+        PipelineWarmup.noteFamilyIn(PipelineWarmup.familyFile(ctx), GpuRules.familyKey(systemFamily))
         val cpuLse = CpuFeatures.lse()
         val pageSize = try { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) } catch (_: Exception) { 4096L }
         val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, upscale, pageSize, cpuLse).value
@@ -200,8 +474,19 @@ class PipelineWarmupService : Service() {
             "bundled" -> auto.id.takeIf { auto != GpuRules.Driver.SYSTEM } ?: "turnip"
             else -> { if (v.startsWith(UserDriver.PREFIX)) return none("a driver added by the user"); v }
         }
-        val driver = PipelineWarmup.warmDriver(pickId, GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install),
+        val mainDriver = PipelineWarmup.warmDriver(pickId, GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install),
             devicePrefs.getString("driver", null), auto, chain, GpuRules.tested(systemFamily), cpuLse, Build.VERSION.SDK_INT)
+        // The second warm-up: the driver a rule game runs, as MainActivity.setupGpu picks it (Driver and Renderer on Auto,
+        // a GPU we test, the rule's driver bundled), when it isn't the main warm-up's.
+        val driver = if (!second) mainDriver else {
+            if (pickId != null || video[VideoKey.Renderer] !in setOf("auto", "")) return none("Settings pick the driver or renderer, no rule applies")
+            if (!GpuRules.tested(systemFamily)) return none("no game rules on this GPU")
+            val games = PipelineWarmup.ruleGames(ctx)
+            val ruled = games.mapNotNull { GpuRules.gameDriver(it, systemFamily)?.value }.distinct()
+                .filter { it != mainDriver && (it.asset == null || BundledDriverFile.get(ctx, it.asset) != null) }
+            ruled.firstOrNull()?.also { JLog.i(TAG, "pipeline second-driver warm-up: ${it.id} for ${games.count { m -> GpuRules.gameDriver(m, systemFamily)?.value == it }} rule game(s), the main warm-up's is ${mainDriver.id}") }
+                ?: return none("no rule game needs another driver on ${GpuRules.familyKey(systemFamily)}")
+        }
         var custom: Probe? = null
         if (driver.asset != null) {
             val lib = BundledDriverFile.get(ctx, driver.asset) ?: return none("driver not bundled")
@@ -232,6 +517,7 @@ class PipelineWarmupService : Service() {
         val cls = PipelineRecords.gpuClass(PipelineRecords.coreId(ctx) ?: "nocore", driver.id, family, active)
         val games = PipelineRecords.listsFor(ctx, cls)
         val listPath = (listOfNotNull(common) + games.map { it.absolutePath }).joinToString(":").ifEmpty { null }
+        warmDriver = driver.id; warmScale = active
         val helpers = (Runtime.getRuntime().availableProcessors() / 2 - 1).coerceIn(0, 3)
         JLog.i(TAG, "pipeline warm-up: ${driver.id} on ${gpu.name}, ${active}x, requested=${upscale}x rangeMB=${gpu.rangeMb}, list ${if (common != null) list.length() / 88 else 0}, ${games.size} game lists ($cls, ${games.sumOf { it.length() }} bytes), $helpers helpers")
         // force: a cache file already there (games played, or a warm-up at another resolution) is read and added to, not
@@ -257,4 +543,9 @@ class PipelineWarmupService : Service() {
     }
 
     private companion object { const val TAG = "Joey64Warm" }
+}
+
+/** The second-driver warm-up ([PipelineWarmup.ruleGamesFile]) in its own process, :warm2. */
+class PipelineWarmup2Service : PipelineWarmupService() {
+    override val second = true
 }

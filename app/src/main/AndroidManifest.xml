@@ -139,5 +139,10 @@
             android:name=".video.PipelineWarmupService"
             android:process=":warm"
             android:exported="false" />
+        <!-- The second-driver warm-up (a game whose rule runs another driver, e.g. Pokemon Snap on the Mali-G615): a process of its own, as one process can't load two drivers. -->
+        <service
+            android:name=".video.PipelineWarmup2Service"
+            android:process=":warm2"
+            android:exported="false" />
     </application>
 </manifest>

@@ -3374,6 +3374,9 @@ JNIEXPORT jstring JNICALL JNI(probeVulkan)(JNIEnv* env, jobject, jboolean custom
     return toJava(env, VkContext::probe(custom));
 }
 
+static std::atomic<uint64_t (*)()> g_warmProgress{nullptr};
+static std::atomic<void (*)()> g_warmStop{nullptr};
+
 // Pipeline warm-up at library import (2026-12-17; PipelineWarmup.kt, run in its own process): the core builds
 // parallel-RDP's known pipelines and the records in [list] into the driver's pipeline cache file in [folder], with
 // no game (core joey64_rdp_warmup). The driver is the one setVulkanDriver set, as for a game. Returns "<rc>|<what>":
@@ -3387,12 +3390,30 @@ JNIEXPORT jstring JNICALL JNI(warmPipelines)(JNIEnv* env, jobject, jstring coreP
     using Warm = int (*)(PFN_vkGetInstanceProcAddr, const char*, const char*, unsigned, unsigned, int, char*, unsigned);
     auto warm = reinterpret_cast<Warm>(dlsym(h, "joey64_rdp_warmup"));
     if (!warm) { LOGE("warm-up: the core has no joey64_rdp_warmup"); return toJava(env, "-100|no warm-up in the core"); }
+    g_warmProgress = reinterpret_cast<uint64_t (*)()>(dlsym(h, "joey64_rdp_warm_progress"));
+    g_warmStop = reinterpret_cast<void (*)()>(dlsym(h, "joey64_rdp_warm_stop"));
     PFN_vkGetInstanceProcAddr gipa = VkContext::instanceProcAddr();
     if (!gipa) return toJava(env, "-101|no driver");
     char out[256] = {};
     int rc = warm(gipa, dir.c_str(), lst.empty() ? nullptr : lst.c_str(), (unsigned)scale, (unsigned)helpers, force ? 1 : 0, out, sizeof out);
     LOGI("warm-up: %d %s", rc, out);
     return toJava(env, std::to_string(rc) + "|" + out);
+}
+
+// The warm-up's progress while warmPipelines runs (launch handoff, 2026-12-19): built | queued << 32, -1 with a core
+// that doesn't say (or before warmPipelines loaded it). Read by PipelineWarmupService's progress thread.
+JNIEXPORT jlong JNICALL JNI(warmProgress)(JNIEnv*, jobject) {
+    auto f = g_warmProgress.load();
+    return f ? (jlong)f() : -1;
+}
+
+// Asks the running warm-up to stop early (builds in flight finish, the rest skipped, what was built saved: rc 3).
+// False with a core that can't (the caller then stops the service, which kills the process).
+JNIEXPORT jboolean JNICALL JNI(warmStop)(JNIEnv*, jobject) {
+    auto f = g_warmStop.load();
+    if (!f) return JNI_FALSE;
+    f();
+    return JNI_TRUE;
 }
 
 JNIEXPORT jstring JNICALL JNI(glInfo)(JNIEnv* env, jobject) {

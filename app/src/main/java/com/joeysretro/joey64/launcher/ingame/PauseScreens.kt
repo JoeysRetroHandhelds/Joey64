@@ -128,10 +128,11 @@ sealed interface PauseScreen {
     /**
      * Preparing graphics (approved prepgfx mockup 2026-12-07): over the black screen before the first frame, while the core
      * builds this game's saved pipeline list with real compiles (the first start after a shader-changing update). [left]:
-     * seconds left, null before there's a rate; [done] == [total] says Starting. B skips: the game starts, the rest builds
-     * while it runs.
+     * seconds left, null before there's a rate; [done] == [total] says Starting.
      */
-    data class Preparing(val game: String, val done: Int, val total: Int, val left: Long?, val hotkeyButton: Int = android.view.KeyEvent.KEYCODE_BUTTON_SELECT) : PauseScreen
+    /** [importWait]: the launch handoff's wait for the import warm-up (its own text); false: the update wait's text. */
+    data class Preparing(val game: String, val done: Int, val total: Int, val left: Long?, val hotkeyButton: Int = android.view.KeyEvent.KEYCODE_BUTTON_SELECT,
+                         val importWait: Boolean = false) : PauseScreen
     /** The pause menu's Hardcore row, Off to On (approved part B mockup 2026-11-16, screen 2): "Turn on Hardcore?", Cancel focused. */
     data object HardcoreOn : PauseScreen
 }
@@ -263,7 +264,6 @@ interface PauseActions {
     /** The driver trial card's B: back to the library (the start doesn't count against the driver). */
     fun gpuQuit() {}
     /** [PauseScreen.Preparing]'s B: start the game now. */
-    fun prepareSkip() {}
     /** [PauseScreen.Preparing]'s Quit: stop and go back, nothing saved (the game hasn't run). */
     fun prepareQuit() {}
     /** The end card's rows: Start with GLideN64, or ([send]) send what happened first (Send reports off). */
@@ -693,8 +693,7 @@ private fun GpuTrialPopup(screen: PauseScreen, actions: PauseActions) {
 }
 
 /**
- * Preparing graphics (approved prepgfx mockup 2026-12-07): the text, a thin bar, "23 of 48" and the time left; B Skip.
- * Skip and Quit buttons under the count (prepquit mockup B, 2026-12-11), Skip focused; A presses the focused one.
+     * Preparation finishes automatically. Back and outside taps must not bypass it.
  */
 @Composable
 private fun PreparingPopup(screen: PauseScreen.Preparing, actions: PauseActions) {
@@ -703,13 +702,13 @@ private fun PreparingPopup(screen: PauseScreen.Preparing, actions: PauseActions)
     // the activity while it is up. Start alone does nothing: on a slow first start (RG353P, 15-17 s of builds) a Start meant
     // for the game quit it with nothing saved (rel16d-353, 2026-12-13).
     var hotkeyHeld by remember { androidx.compose.runtime.mutableStateOf(false) }
-    JoeyDialog(onDismiss = { actions.prepareSkip() }, hints = listOf(Hint("A", stringResource(R.string.hint_select)),
-        Hint("B", stringResource(R.string.hint_skip))), onOptions = { if (hotkeyHeld) actions.prepareQuit() },
+    JoeyDialog(onDismiss = {}, dismissible = false, hints = listOf(Hint("A", stringResource(R.string.hint_select))),
+        onOptions = { if (hotkeyHeld) actions.prepareQuit() },
         onPadButton = { if (it == screen.hotkeyButton) hotkeyHeld = true },
         onPadButtonUp = { if (it == screen.hotkeyButton) hotkeyHeld = false }, width = 470.dp) {
         Column {
             PopupTitle(stringResource(R.string.prepgfx_title), com.joeysretro.joey64.launcher.components.gameName(screen.game))
-            com.joeysretro.joey64.launcher.components.PromptText(androidx.compose.ui.text.AnnotatedString(stringResource(R.string.prepgfx_text)))
+            com.joeysretro.joey64.launcher.components.PromptText(androidx.compose.ui.text.AnnotatedString(stringResource(if (screen.importWait) R.string.prepgfx_import else R.string.prepgfx_text)))
             val frac = if (screen.total > 0) screen.done.toFloat() / screen.total else 0f
             Box(Modifier.padding(start = 8.dp, end = 8.dp, top = 2.dp).fillMaxWidth().height(4.dp)
                 .clip(RoundedCornerShape(2.dp)).background(c.separator)) {
@@ -725,13 +724,8 @@ private fun PreparingPopup(screen: PauseScreen.Preparing, actions: PauseActions)
                 }
                 if (right != null) Text(right, color = c.textDim, style = JoeyTheme.type.small)
             }
-            Row(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 4.dp).fillMaxWidth(),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                com.joeysretro.joey64.launcher.components.JoeyButton(stringResource(R.string.hint_skip), primary = true,
-                    modifier = Modifier.weight(1f).initialFocus()) { actions.prepareSkip() }
-                com.joeysretro.joey64.launcher.components.JoeyButton(stringResource(R.string.prepgfx_quit), primary = false,
-                    modifier = Modifier.weight(1f)) { actions.prepareQuit() }
-            }
+            com.joeysretro.joey64.launcher.components.JoeyButton(stringResource(R.string.prepgfx_quit), primary = false,
+                modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 4.dp).fillMaxWidth().initialFocus()) { actions.prepareQuit() }
         }
     }
 }

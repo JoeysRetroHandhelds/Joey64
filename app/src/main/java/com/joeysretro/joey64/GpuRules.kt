@@ -370,6 +370,14 @@ object GpuRules {
     fun gameDriver(md5: String?, f: Family, rules: Map<String, List<Triple<String, Driver, String>>> = GAME_DRIVERS): Pick<Driver>? =
         md5?.lowercase()?.let { rules[it] }?.firstOrNull { it.first == familyKey(f) }?.let { Pick(it.second, it.third) }
 
+    /** [gameDriver] by family key ("mali615"), for callers that know only the key (the launch handoff). */
+    fun gameDriverByKey(md5: String?, key: String?, rules: Map<String, List<Triple<String, Driver, String>>> = GAME_DRIVERS): Driver? =
+        if (key == null) null else md5?.lowercase()?.let { rules[it] }?.firstOrNull { it.first == key }?.second
+
+    /** The [md5s] that have a per-game driver rule on any GPU, sorted (the second-driver warm-up's games). */
+    fun ruleGames(md5s: Collection<String>, rules: Map<String, List<Triple<String, Driver, String>>> = GAME_DRIVERS): List<String> =
+        md5s.map { it.lowercase() }.filter { it in rules }.distinct().sorted()
+
     /** Auto's per-game renderer, or null when the game has none. */
     fun gameRenderer(md5: String?): Pick<String>? = md5?.lowercase()?.let { GLIDEN_GAMES[it] }?.let { Pick("gliden64", it) }
 

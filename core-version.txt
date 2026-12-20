@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: codex/upstream-state-1219
-commit: 1c20999c5ac794fbe7f601393418fefaf31a3ab0 2026-12-19 20:25:52 -0600 Save states keep the two queued AI DMA addresses (state version 1.10, mupen64plus-core PR 1210); older states keep the best effort
+branch: claude/shader-prod-1220
+commit: 959868eb5ff73ad9c86ec83a48eded1aa454a0f4 2026-12-20 08:01:23 -0600 Warm-up: the warm-test.txt fault hook taken out (its tests are done, CX-1219-042); save timin
 uncommitted: none
-built: 2026-12-19 20:29
-md5: 7e7f06555ee4ed4746b79f39ac63c978
+built: 2026-12-20 08:01
+md5: 52ef65f99a853762f9d6e234515b9d67
