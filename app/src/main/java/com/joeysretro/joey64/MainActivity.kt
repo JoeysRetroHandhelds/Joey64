@@ -2789,7 +2789,32 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The last game start's GPU family, else (the first start after an install) the warm-up's own
         val family = com.joeysretro.joey64.video.PipelineWarmup.ruleFamily(
             getSharedPreferences("device", MODE_PRIVATE).getString("gpu_family", null), com.joeysretro.joey64.video.PipelineWarmup.family(this))
+        // The first start after an install, before the warm-up has probed the GPU: no family yet. A game that has a rule on
+        // some GPU then looks again in warmGate once the warm-up writes it (CX-1220-023).
+        warmRulePending = family == null && GpuRules.ruleGames(listOfNotNull(launcherString(EXTRA_MD5))).isNotEmpty()
         return GpuRules.gameDriverByKey(launcherString(EXTRA_MD5), family)?.id
+    }
+
+    /** Set by [warmRuleDriver]: this game's rule couldn't be known at the handoff (no GPU family yet). */
+    private var warmRulePending = false
+
+    /**
+     * [warmGate]'s second look for [warmRulePending]: once the warm-up has written the GPU family, the game's rule driver;
+     * when the warm-up being waited for doesn't build for it, it is asked to stop at its checkpoint and the game loads,
+     * as the handoff does when the rule is known at once. True: no longer waiting.
+     */
+    private fun warmRuleLate(r: com.joeysretro.joey64.video.PipelineWarmup.Running, waited: Long): Boolean {
+        if (!warmRulePending) return false
+        val family = com.joeysretro.joey64.video.PipelineWarmup.family(this) ?: return false
+        warmRulePending = false
+        val rule = GpuRules.gameDriverByKey(launcherString(EXTRA_MD5), family)?.id
+        if (com.joeysretro.joey64.video.PipelineWarmup.waitFor(true, rule, r.second, r.driver)) {
+            JLog.i(TAG, "launch handoff: GPU family $family known after $waited ms; the game's rule ${rule ?: "(none)"} keeps the wait")
+            return false
+        }
+        JLog.i(TAG, "launch handoff: GPU family $family known after $waited ms; the game's rule runs $rule, not ${r.driver}: the warm-up stops at its checkpoint, loading")
+        com.joeysretro.joey64.video.PipelineWarmup.stopAtCheckpoint(this, r)
+        return true
     }
 
     private fun warmCardDown() {
@@ -2810,6 +2835,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             return false
         }
         warmWait = r
+        if (warmAskAt == 0L && warmRuleLate(r, waited)) { warmWait = null; warmCardDown(); return false }
         if (r.built != warmLastBuilt) { warmLastBuilt = r.built; warmLastBuildAt = now }
         if (warmAskAt == 0L) {
             // CX-1219-047: a healthy warm-up for this setup is waited out on the card, so the game starts with every
