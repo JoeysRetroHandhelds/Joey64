@@ -868,7 +868,7 @@ private fun ColourBars(modifier: Modifier, b: Int, c: Int, s: Int, g: Int) {
     }
 }
 
-/** Sharpening (mockup 4): Off, CAS or FSR, and Strength (Left / Right) when one is on. */
+/** Sharpening (mockup 4): Off, CAS, FSR or SGSR, and Strength (Left / Right) when one is on. */
 @Composable
 private fun SharpenPopup(v: VideoSettings, onDismiss: () -> Unit, onSet: (VideoKey, String) -> Unit) {
     val words = com.joeysretro.joey64.launcher.text.rememberWords()

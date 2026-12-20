@@ -1,0 +1,75 @@
+#version 450
+// Snapdragon Game Super Resolution 1 (Settings > Video > Sharpening): the core's picture scaled to
+// the screen along its edges with a fast Lanczos-2 kernel, then the colour. Filter body: Qualcomm's SGSR 1.0
+// (Copyright (c) 2025, Qualcomm Innovation Center, Inc., BSD-3-Clause; see assets/licenses/sgsr.txt), in the compute form
+// and with the revised edge maths of Eden (PR #4257/#4293, GPL-3.0-or-later) as ARMSX2 carries it
+// (bin/resources/shaders/vulkan/sgsr.glsl). extra.z = edge sharpness (0..2, 1 = Qualcomm's).
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "post_common.glsl"
+
+#define EDGE_THRESHOLD (8.0 / 255.0)
+#define DIRECTION_EPSILON 6.5e-05
+#define DEVIATION_FLOOR 6.0e-02
+
+mediump vec4 fastLanczos2(mediump vec4 x) {
+    mediump vec4 wA = x - 4.0;
+    mediump vec4 wB = x * wA - wA;
+    wA *= wA;
+    return wB * wA;
+}
+
+mediump vec2 edgeDirection(mediump vec4 left, mediump vec4 right) {
+    mediump float RxLz = right.x - left.z;
+    mediump float RwLy = right.w - left.y;
+    mediump vec2 delta = vec2(RxLz + RwLy, RxLz - RwLy);
+    mediump float lengthInv = inversesqrt((delta.x * delta.x + DIRECTION_EPSILON) + delta.y * delta.y);
+    return delta * lengthInv;
+}
+
+mediump vec4 weightY(mediump vec4 dx, mediump vec4 dy, mediump vec4 c, mediump float std, mediump vec2 dir) {
+    mediump vec4 edgeDis = dx * dir.y + dy * dir.x;
+    mediump vec4 x = (dx * dx + dy * dy) + (edgeDis * edgeDis) * (clamp((c * c) * std, 0.0, 1.0) * 0.7 - 1.0);
+    return fastLanczos2(x);
+}
+
+void main() {
+    ivec2 pos = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 outSize = imageSize(imgDst);
+    if (pos.x >= outSize.x || pos.y >= outSize.y) return;
+    vec2 srcSz = pc.extra.xy;
+    vec2 inv = 1.0 / srcSz;
+    float edgeSharpness = pc.extra.z;
+    vec2 texcoord = (vec2(pos) + 0.5) / vec2(outSize);
+    vec4 color = textureLod(imgSrc, texcoord, 0.0);
+
+    vec2 icoord = texcoord * srcSz + vec2(-0.5, 0.5);
+    vec2 icoordPixel = floor(icoord);
+    vec2 coord = icoordPixel * inv;
+    vec2 pl = icoord - icoordPixel;
+    // left: 0, right: 1, upDown: 2
+    mat3x4 dg = mat3x4(
+        textureGather(imgSrc, coord, 1),
+        textureGather(imgSrc, coord + vec2(2.0 * inv.x, 0.0), 1),
+        vec4(textureGather(imgSrc, coord + vec2(inv.x, -inv.y), 1).wz,
+             textureGather(imgSrc, coord + vec2(inv.x, inv.y), 1).yx));
+    float edgeVote = abs(dg[0].z - dg[0].y) + abs(color.y - dg[0].y) + abs(color.y - dg[0].z);
+    if (edgeVote > EDGE_THRESHOLD) {
+        mediump float mean = (dg[0].y + dg[0].z + dg[1].x + dg[1].w) * 0.25;
+        dg = dg - mean;
+        mediump float sum = dot(abs(dg[0]) + abs(dg[1]) + abs(dg[2]), vec4(1.0));
+        mediump float sumMean = 1.014185e+01 / max(sum, DEVIATION_FLOOR);
+        mediump float std = sumMean * sumMean;
+        mediump vec2 dir = edgeDirection(dg[0], dg[1]);
+        mediump vec4 w0 = weightY(pl.xxxx + vec4(1.0, 0.0, 0.0, 1.0), pl.yyyy + vec4(-1.0, -1.0, 0.0, 0.0), dg[0], std, dir);
+        mediump vec4 w1 = weightY(pl.xxxx + vec4(-1.0, -2.0, -2.0, -1.0), pl.yyyy + vec4(-1.0, -1.0, 0.0, 0.0), dg[1], std, dir);
+        mediump vec4 w2 = weightY(pl.xxxx + vec4(0.0, -1.0, -1.0, 0.0), pl.yyyy + vec4(1.0, 1.0, -2.0, -2.0), dg[2], std, dir);
+        mediump float sumW = dot(w0 + w1 + w2, vec4(1.0));
+        mediump float sumWc = dot(w0 * dg[0] + w1 * dg[1] + w2 * dg[2], vec4(1.0));
+        mediump vec2 yb = vec2(min(min(dg[0].y, dg[0].z), min(dg[1].x, dg[1].w)),
+                               max(max(dg[0].y, dg[0].z), max(dg[1].x, dg[1].w)));
+        mediump float fy = clamp((abs(sumW) > 0.0001 ? sumWc / sumW : color.y - mean) * edgeSharpness, yb.x, yb.y);
+        mediump float dy = clamp(fy - color.y + mean, -23.0 / 255.0, 23.0 / 255.0);
+        color = clamp(color + dy, 0.0, 1.0);
+    }
+    imageStore(imgDst, pos, vec4(applyColour(color.rgb), 1.0));
+}

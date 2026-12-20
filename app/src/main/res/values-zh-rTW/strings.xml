@@ -2092,6 +2092,8 @@
     <string name="video_choice_cas">CAS</string>
     <string name="video_choice_cas_detail">輕量銳利化，適用於任何解析度。</string>
     <string name="video_choice_fsr">FSR</string>
+    <string name="video_choice_sgsr">SGSR 1</string>
+    <string name="video_choice_sgsr_detail">使用 paraLLEl 平滑鋸齒邊緣，可能降低遊戲速度。</string>
     <string name="video_choice_fsr_detail">效果更強，建議在 2x 及以上解析度下使用</string>
     <string name="video_choice_renderer_auto_detail">依 GPU 與遊戲自動選擇。</string>
     <string name="video_choice_parallel">parallel-RDP</string>

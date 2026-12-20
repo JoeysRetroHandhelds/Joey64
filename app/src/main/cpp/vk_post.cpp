@@ -41,7 +41,7 @@ void VkPost::setDevice(VkDevice device, const VkPhysicalDeviceMemoryProperties& 
 }
 
 bool VkPost::ensurePipelines() {
-    if (pipes_[kPlain]) return true;
+    if (pipes_[kPlain]) return !failed_;
     if (failed_ || !device_) return false;
     failed_ = true; // until everything below is made
 
@@ -78,25 +78,28 @@ bool VkPost::ensurePipelines() {
     dai.descriptorPool = pool_; dai.descriptorSetCount = kFrames * 2; dai.pSetLayouts = layouts;
     if (vkAllocateDescriptorSets(device_, &dai, &sets_[0][0]) != VK_SUCCESS) return false;
 
-    const uint32_t* code[kPipes] = {k_post_plain_spv, k_post_cas_spv, k_post_easu_spv, k_post_rcas_spv};
-    size_t size[kPipes] = {sizeof(k_post_plain_spv), sizeof(k_post_cas_spv), sizeof(k_post_easu_spv), sizeof(k_post_rcas_spv)};
-    for (int i = 0; i < kPipes; ++i) {
-        VkShaderModuleCreateInfo mi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
-        mi.codeSize = size[i]; mi.pCode = code[i];
-        if (vkCreateShaderModule(device_, &mi, nullptr, &modules_[i]) != VK_SUCCESS) return false;
-        VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
-        ci.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
-        ci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT; ci.stage.module = modules_[i]; ci.stage.pName = "main";
-        ci.layout = layout_;
-        if (vkCreateComputePipelines(device_, VK_NULL_HANDLE, 1, &ci, nullptr, &pipes_[i]) != VK_SUCCESS) {
+    const uint32_t* code[kSgsr] = {k_post_plain_spv, k_post_cas_spv, k_post_easu_spv, k_post_rcas_spv};
+    size_t size[kSgsr] = {sizeof(k_post_plain_spv), sizeof(k_post_cas_spv), sizeof(k_post_easu_spv), sizeof(k_post_rcas_spv)};
+    for (int i = 0; i < kSgsr; ++i) {
+        if (!makePipeline(i, code[i], size[i])) {
             LOGE("vulkan: present pass shader %d failed", i);
-            pipes_[kPlain] = VK_NULL_HANDLE; // ensurePipelines' "made" check
             return false;
         }
     }
     failed_ = false;
     LOGI("vulkan: colour/sharpening present pass ready");
     return true;
+}
+
+bool VkPost::makePipeline(int i, const uint32_t* code, size_t bytes) {
+    VkShaderModuleCreateInfo mi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+    mi.codeSize = bytes; mi.pCode = code;
+    if (vkCreateShaderModule(device_, &mi, nullptr, &modules_[i]) != VK_SUCCESS) return false;
+    VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+    ci.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
+    ci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT; ci.stage.module = modules_[i]; ci.stage.pName = "main";
+    ci.layout = layout_;
+    return vkCreateComputePipelines(device_, VK_NULL_HANDLE, 1, &ci, nullptr, &pipes_[i]) == VK_SUCCESS;
 }
 
 bool VkPost::makeImage(uint32_t w, uint32_t h, VkImageUsageFlags usage, VkImage& img, VkDeviceMemory& mem, VkImageView& view) {
@@ -147,13 +150,22 @@ void VkPost::destroyImages() {
 
 void VkPost::record(VkCommandBuffer cmd, uint32_t frame, VkImageView src, VkImageLayout srcLayout,
                     uint32_t srcW, uint32_t srcH, uint32_t outW, uint32_t outH, uint32_t sharpK, VkImage* out) {
-    int mode = Display::opts().sharpen; // 0 colour only, 1 CAS, 2 FSR
+    int mode = Display::opts().sharpen;
+    // Only compile SGSR on first use. Unsupported drivers keep colour and ordinary scaling.
+    if (mode == 3 && !pipes_[kSgsr]) {
+        if (!sgsrFailed_) {
+            sgsrFailed_ = !makePipeline(kSgsr, k_post_sgsr_spv, sizeof(k_post_sgsr_spv));
+            if (sgsrFailed_) LOGE("vulkan: SGSR unavailable, using ordinary scaling");
+            else LOGI("vulkan: SGSR ready");
+        }
+        if (sgsrFailed_) mode = 0;
+    }
     Push p{};
     float iw = (float)srcW, ih = (float)srcH, ow = (float)outW, oh = (float)outH;
     if (mode == 1) Post::cas(p.c, iw, ih, ow, oh);
     else if (mode == 2) Post::easu(p.c, iw, ih, iw, ih, ow, oh); // the whole image is the picture
     float on = Post::colour(p.colour);
-    p.extra[0] = iw; p.extra[1] = ih; p.extra[2] = (float)sharpK; p.extra[3] = on;
+    p.extra[0] = iw; p.extra[1] = ih; p.extra[2] = mode == 3 ? 2.f * Post::strength() : (float)sharpK; p.extra[3] = on;
 
     // The previous frame's copy (or the Picture pass) may still read out_, and RCAS mid_: wait for those before writing.
     barrier(vkCmdPipelineBarrier, cmd, out_, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, 0, VK_ACCESS_SHADER_WRITE_BIT,
@@ -177,7 +189,7 @@ void VkPost::record(VkCommandBuffer cmd, uint32_t frame, VkImageView src, VkImag
     vkUpdateDescriptorSets(device_, mode == 2 ? 4 : 2, w, 0, nullptr);
 
     uint32_t gx = (outW + 7) / 8, gy = (outH + 7) / 8;
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipes_[mode == 1 ? kCas : mode == 2 ? kEasu : kPlain]);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipes_[mode == 1 ? kCas : mode == 2 ? kEasu : mode == 3 ? kSgsr : kPlain]);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, layout_, 0, 1, &sets_[frame][0], 0, nullptr);
     vkCmdPushConstants(cmd, layout_, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(p), &p);
     vkCmdDispatch(cmd, gx, gy, 1);
@@ -198,6 +210,7 @@ void VkPost::record(VkCommandBuffer cmd, uint32_t frame, VkImageView src, VkImag
 }
 
 void VkPost::destroy() {
+    sgsrFailed_ = false;
     if (!device_) return;
     destroyImages();
     for (auto& pp : pipes_) if (pp) { vkDestroyPipeline(device_, pp, nullptr); pp = VK_NULL_HANDLE; }

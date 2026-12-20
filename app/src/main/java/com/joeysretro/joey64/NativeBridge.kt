@@ -102,7 +102,7 @@ object NativeBridge {
     /** Settings › Video › Colour: brightness, contrast, saturation in percent (-50..50), gamma in tenths (5..20). Any time. */
     external fun setColour(brightness: Int, contrast: Int, saturation: Int, gamma: Int)
 
-    /** Settings › Video › Sharpening: 0 off, 1 CAS, 2 FSR; strength in percent. Any time. */
+    /** Settings › Video › Sharpening: 0 off, 1 CAS, 2 FSR, 3 SGSR; strength in percent. Any time. */
     external fun setSharpen(mode: Int, strength: Int)
 
     /**

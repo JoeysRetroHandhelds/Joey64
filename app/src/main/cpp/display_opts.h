@@ -18,7 +18,7 @@ struct Opts {
     std::atomic<bool> bfi{false};         // black frame between pictures (screens at twice the game's rate)
     std::atomic<int> brightness{0}, contrast{0}, saturation{0}; // percent, -50..50
     std::atomic<int> gamma{10};           // tenths, 5..20
-    std::atomic<int> sharpen{0};          // 0 off, 1 CAS, 2 FSR
+    std::atomic<int> sharpen{0};          // 0 off, 1 CAS, 2 FSR, 3 SGSR (Vulkan)
     std::atomic<int> strength{50};        // percent
     bool colourOn() const { return brightness || contrast || saturation || gamma != 10; }
     bool postOn() const { return colourOn() || sharpen != 0; }

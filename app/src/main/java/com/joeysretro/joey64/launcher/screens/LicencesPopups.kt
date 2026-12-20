@@ -124,6 +124,8 @@ val OSS_ENTRIES = listOf(
         listOf("libadrenotools.txt"), R.string.licences_note_adrenotools),
     OssEntry("App", "FidelityFX CAS, FSR 1", "MIT", "MIT", "github.com/GPUOpen-Effects",
         listOf("amd-fidelityfx.txt"), R.string.licences_note_fidelityfx),
+    OssEntry("App", "Snapdragon Game Super Resolution 1", "BSD + GPL", "BSD 3-Clause and GPL 3.0+",
+        "github.com/SnapdragonStudios/snapdragon-gsr", listOf("sgsr.txt", "gpl-3.0.txt"), R.string.licences_note_fidelityfx),
     // Its own .so, built from v0.12.1 (CLAUDE.md, "librashader"); the notice lists every Rust crate built into it.
     OssEntry("App", "librashader", "MPL 2.0", "Mozilla Public License 2.0", "github.com/SnowflakePowered/librashader",
         listOf("librashader.txt", "mpl-2.0.txt", "apache-2.0.txt"), R.string.licences_note_librashader),

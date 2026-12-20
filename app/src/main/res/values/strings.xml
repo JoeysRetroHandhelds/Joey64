@@ -2569,6 +2569,8 @@
     <string name="video_choice_cas">CAS</string>
     <string name="video_choice_cas_detail">Light, works at any resolution.</string>
     <string name="video_choice_fsr">FSR</string>
+    <string name="video_choice_sgsr">SGSR 1</string>
+    <string name="video_choice_sgsr_detail">Smooths jagged edges with paraLLEl. Can slow down games.</string>
     <string name="video_choice_fsr_detail">Stronger, best with Resolution 2x or more</string>
     <string name="video_choice_renderer_auto_detail">Picks by GPU and game.</string>
     <string name="video_choice_parallel">parallel-RDP</string>

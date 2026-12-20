@@ -1,6 +1,6 @@
 #pragma once
 // Settings › Video's present pass on Vulkan: colour (brightness, contrast, saturation, gamma) and
-// sharpening (AMD CAS, or FSR 1 EASU + RCAS) as compute shaders from the core's picture into an image
+// sharpening (AMD CAS, FSR 1 EASU + RCAS, or SGSR 1) as compute shaders from the core's picture into an image
 // at the size it is shown, which VkContext then copies into the swapchain image. Made on first use,
 // so it costs nothing while every setting is at its default.
 #define VK_NO_PROTOTYPES
@@ -40,13 +40,15 @@ private:
     VkPhysicalDeviceMemoryProperties mem_{};
     std::function<void()> idle_;
     bool failed_ = false;
+    bool sgsrFailed_ = false;
+    bool makePipeline(int index, const uint32_t* code, size_t bytes);
 
     VkSampler sampler_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout setLayout_ = VK_NULL_HANDLE;
     VkPipelineLayout layout_ = VK_NULL_HANDLE;
     VkDescriptorPool pool_ = VK_NULL_HANDLE;
     VkDescriptorSet sets_[kFrames][2] = {};
-    enum { kPlain, kCas, kEasu, kRcas, kPipes };
+    enum { kPlain, kCas, kEasu, kRcas, kSgsr, kPipes };
     VkShaderModule modules_[kPipes] = {};
     VkPipeline pipes_[kPipes] = {};
 

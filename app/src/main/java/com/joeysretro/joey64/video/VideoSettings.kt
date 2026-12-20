@@ -164,7 +164,8 @@ object VideoChoices {
         VideoChoice("library", R.string.video_orient_use_library, R.string.video_orient_use_library_detail))
     val sharpen = listOf(
         VideoChoice("off", R.string.common_off), VideoChoice("cas", R.string.video_choice_cas, R.string.video_choice_cas_detail),
-        VideoChoice("fsr", R.string.video_choice_fsr, R.string.video_choice_fsr_detail))
+        VideoChoice("fsr", R.string.video_choice_fsr, R.string.video_choice_fsr_detail),
+        VideoChoice("sgsr", R.string.video_choice_sgsr, R.string.video_choice_sgsr_detail))
     val renderer = listOf(
         VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_renderer_auto_detail),
         VideoChoice("parallel", R.string.video_choice_parallel, R.string.video_choice_parallel_detail),
@@ -279,6 +280,14 @@ object VideoChoices {
 /** Video settings with every key filled in: All games over the defaults, then a game's own keys. */
 data class VideoSettings(val values: Map<VideoKey, String>) {
     operator fun get(k: VideoKey): String = values[k] ?: k.default
+    /** SGSR is a Vulkan display filter. Keep the saved choice when a preset takes over. */
+    fun sharpenMode(parallel: Boolean): Int = when (get(VideoKey.Sharpen)) {
+        "cas" -> 1
+        "fsr" -> 2
+        "sgsr" -> if (parallel && !Slang.isSlang(get(VideoKey.Shader))) 3 else 0
+        else -> 0
+    }
+
     fun on(k: VideoKey) = get(k) == "on"
     /** Auto follows Sharp at every resolution, including for individual rows of a custom Look. */
     fun filterOn(k: VideoKey) = (if (get(k) == AUTO) LOOKS.getValue("sharp")[k] else get(k)) == "on"

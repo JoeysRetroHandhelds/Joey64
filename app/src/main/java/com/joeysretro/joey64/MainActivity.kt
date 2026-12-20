@@ -2218,7 +2218,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         com.joeysretro.joey64.video.GameCrop.send(gameCode, v) // a game's default when Crop edges isn't set (OoT; Wave Race's edges)
         NativeBridge.setTrim(v.on(com.joeysretro.joey64.video.VideoKey.Trim))
         NativeBridge.setColour(v.int(com.joeysretro.joey64.video.VideoKey.Brightness), v.int(com.joeysretro.joey64.video.VideoKey.Contrast), v.int(com.joeysretro.joey64.video.VideoKey.Saturation), v.int(com.joeysretro.joey64.video.VideoKey.Gamma))
-        NativeBridge.setSharpen(when (v[com.joeysretro.joey64.video.VideoKey.Sharpen]) { "cas" -> 1; "fsr" -> 2; else -> 0 }, v.int(com.joeysretro.joey64.video.VideoKey.SharpenStrength))
+        NativeBridge.setSharpen(v.sharpenMode(parallel), v.int(com.joeysretro.joey64.video.VideoKey.SharpenStrength))
         // The state's picture held over a start goes where the game's will with these (a game's own Crop edges, Smash's
         // 4 lines, came after it was placed: it showed more and the game grew, 2026-11-17).
         held?.let { h -> runOnUiThread { h.place() } }
