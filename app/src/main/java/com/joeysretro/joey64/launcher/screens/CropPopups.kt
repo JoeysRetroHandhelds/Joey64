@@ -323,6 +323,14 @@ internal fun CropPopup(value: String, zoomOn: Boolean, zoom: Int, who: String, t
     }
 }
 
+/** Focus returns to the saved picture. Selecting an amount always overrides the
+ * game's default, even when both the automatic edges and Off show as "0". */
+internal fun panelPreview(code: String?, settings: VideoSettings, key: VideoKey, value: String,
+                          selected: Boolean): VideoSettings {
+    if (!selected && key == VideoKey.Crop && value == GameCrop.value(code, settings)) return settings
+    return VideoSettings.resolve(settings.values, mapOf(key to value))
+}
+
 /**
  * In game (mockup screen 3; How and Zoom added 2026-12-11): Game settings › Video › Crop edges as a panel down the right
  * over the paused game, which shows the focused choice at once; A keeps it (◀ ▶ on Exact keeps each step). This game /
@@ -346,17 +354,17 @@ internal fun CropPanel(saveName: String, onDone: () -> Unit) {
     val current = GameCrop.value(code, v)
     val zoomOn = GameCrop.zoomed(v)
     val zoom = GameCrop.zoomOf(v)
-    // A game with its own crop for each edge (Wave Race) shows that while its unset value is focused.
-    val edges = if (allGames) null else GameCrop.edges(gameCode, v)
-    fun show(value: String, size: Int) {
+    // The game code arrives asynchronously. Replay the focused settings when it
+    // arrives without discarding a choice made while the lookup was running.
+    var lastPreview by remember(saveName, allGames) { mutableStateOf<VideoSettings?>(null) }
+    fun show(preview: VideoSettings) {
+        lastPreview = preview
         try {
-            com.joeysretro.joey64.NativeBridge.setCrop(GameCrop.tenthsOf(value))
-            if (edges != null && value == current && size <= 100) com.joeysretro.joey64.NativeBridge.setCropEdges(edges[0], edges[1], edges[2], edges[3])
-            com.joeysretro.joey64.NativeBridge.setZoom(size)
+            GameCrop.send(code, preview)
             com.joeysretro.joey64.NativeBridge.showAgain()
         } catch (e: LinkageError) {}
     }
-    fun showKept() = show(current, if (zoomOn) zoom else 100)
+    fun showKept() = show(v)
     val trim = v.on(VideoKey.Trim)
     fun showTrim(on: Boolean) {
         try { com.joeysretro.joey64.NativeBridge.setTrim(on); com.joeysretro.joey64.NativeBridge.showAgain() } catch (e: LinkageError) {}
@@ -364,6 +372,10 @@ internal fun CropPanel(saveName: String, onDone: () -> Unit) {
     fun save(change: Map<VideoKey, String>) {
         if (allGames) store.saveAll(store.all() + change) else store.saveGame(saveName, (store.game(saveName) ?: emptyMap()) + change)
         version++
+    }
+    fun preview(key: VideoKey, value: String, selected: Boolean = false) {
+        if (selected) save(mapOf(key to value))
+        show(panelPreview(code, v, key, value, selected))
     }
     fun saveTrim(on: Boolean) { save(mapOf(VideoKey.Trim to if (on) "on" else "off")); showTrim(on) }
     // What the game plays with: its own amount, or All games'. Declared before the panel's effect,
@@ -381,8 +393,11 @@ internal fun CropPanel(saveName: String, onDone: () -> Unit) {
         val wide = window?.width ?: 0
         val panelPx = with(density) { 300.dp.toPx() }
         if (wide > 0) try { com.joeysretro.joey64.NativeBridge.setPanelRight((panelPx * 1000 / wide).toInt().coerceIn(0, 800)) } catch (e: LinkageError) {}
-        showKept()
         onDispose { try { com.joeysretro.joey64.NativeBridge.setPanelRight(0) } catch (e: LinkageError) {} }
+    }
+    androidx.compose.runtime.LaunchedEffect(window, code, allGames) {
+        showTrim(trim)
+        show(lastPreview ?: v)
     }
     JoeyDialog(onDismiss = onDone, sidePanel = true, width = 300.dp, hints = cropHints()) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -393,12 +408,15 @@ internal fun CropPanel(saveName: String, onDone: () -> Unit) {
                 com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.crop_global), null, on = allGames) { allGames = true }
             }
             TrimRow(trim, short = true, focusFirst = false, onFocus = { showKept() }, onSet = { saveTrim(it) })
-            HowRows(zoomOn, short = true, onFocus = { z -> show(current, if (z) zoom else 100) },
-                onPick = { z -> save(mapOf(VideoKey.CropHow to if (z) "zoom" else "crop")); show(current, if (z) zoom else 100) })
-            if (zoomOn) ZoomRows(zoom, short = true, focusFirst = true, onFocus = { show(current, it ?: zoom) },
-                onPick = { save(mapOf(VideoKey.Zoom to it.toString())); show(current, it) })
-            else CropRows(current, short = true, focusFirst = true, onFocus = { show(it ?: current, 100) },
-                onPick = { save(mapOf(VideoKey.Crop to it)); show(it, 100) })
+            HowRows(zoomOn, short = true,
+                onFocus = { z -> preview(VideoKey.CropHow, if (z) "zoom" else "crop") },
+                onPick = { z -> preview(VideoKey.CropHow, if (z) "zoom" else "crop", selected = true) })
+            if (zoomOn) ZoomRows(zoom, short = true, focusFirst = true,
+                onFocus = { preview(VideoKey.Zoom, (it ?: zoom).toString()) },
+                onPick = { preview(VideoKey.Zoom, it.toString(), selected = true) })
+            else CropRows(current, short = true, focusFirst = true,
+                onFocus = { preview(VideoKey.Crop, it ?: current) },
+                onPick = { preview(VideoKey.Crop, it, selected = true) })
         }
     }
 }
