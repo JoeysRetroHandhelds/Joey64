@@ -30,36 +30,43 @@ internal object PackMetadata {
         return obj
     }
 
-    fun combine(from: FileSpace, to: FileSpace, transferred: Set<String>): Boolean {
+    class Merge(private val source: ByteArray, private val merged: ByteArray) {
+        fun unchanged(from: FileSpace, to: FileSpace) = try {
+            source.contentEquals(read(from)) && merged.contentEquals(read(to))
+        } catch (_: Exception) { false }
+    }
+
+    fun combine(from: FileSpace, to: FileSpace, transferred: Set<String>): Merge? {
         try {
-            val source = read(from) ?: return false
-            val previous = read(to) ?: return false
-            val incoming = parse(source) ?: return false
-            val target = parse(previous) ?: return false
-            if (incoming.length() == 0) return false
+            val source = read(from) ?: return null
+            val previous = read(to) ?: return null
+            val incoming = parse(source) ?: return null
+            val target = parse(previous) ?: return null
+            if (incoming.length() == 0) return null
             var changed = false
             for (name in incoming.keys()) {
-                if (!name.endsWith(".hts", true) || '/' in name || '\\' in name) return false
-                val item = incoming.optJSONObject(name) ?: return false
-                if (item.optString("packName").isBlank() || item.optString("shown").isBlank()) return false
+                if (!name.endsWith(".hts", true) || '/' in name || '\\' in name) return null
+                val item = incoming.optJSONObject(name) ?: return null
+                if (item.optString("packName").isBlank() || item.optString("shown").isBlank()) return null
                 if (target.has(name)) {
                     // A previous attempt may have published the merge but failed to remove the source.
                     if (target.optJSONObject(name)?.toString() != item.toString() ||
-                        from.exists(listOf(path.first(), name)) || !to.exists(listOf(path.first(), name))) return false
+                        (name !in transferred && from.exists(listOf(path.first(), name))) ||
+                        !to.exists(listOf(path.first(), name))) return null
                 } else {
-                    if (name !in transferred || !to.exists(listOf(path.first(), name))) return false
+                    if (name !in transferred || !to.exists(listOf(path.first(), name))) return null
                     target.put(name, item)
                     changed = true
                 }
             }
             val merged = if (changed) target.toString(1).toByteArray() else previous
-            if (merged.size > 4 * 1024 * 1024) return false
+            if (merged.size > 4 * 1024 * 1024) return null
             if (changed && !FileCopy.writeChecked(merged.inputStream(), to, path) {
                     previous.contentEquals(read(to)) && source.contentEquals(read(from))
-                }) return false
-            return merged.contentEquals(read(to)) && source.contentEquals(read(from))
+                }) return null
+            return Merge(source, merged).takeIf { it.unchanged(from, to) }
         } catch (_: Exception) {
-            return false
+            return null
         }
     }
 }

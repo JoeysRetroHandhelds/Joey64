@@ -12,7 +12,7 @@ enum class DataKind(val dir: String, val hiddenFromGallery: Boolean = false) {
     Textures("textures", hiddenFromGallery = true),
     Cheats("cheats", hiddenFromGallery = true),
     BoxArt("boxart", hiddenFromGallery = true),
-    /** Save RAM backups (Settings › Saves › Back up saves). */
+    /** Save RAM backups (Settings Ã¢â‚¬Âº Saves Ã¢â‚¬Âº Back up saves). */
     Backups("backups", hiddenFromGallery = true),
     /** BIOS files (the 64DD IPLs, BiosImport / BiosSync). */
     Bios("bios", hiddenFromGallery = true),
@@ -74,26 +74,35 @@ object DataMover {
         val conflicts = ArrayList<String>()
         val failed = ArrayList<String>()
 
-        val transferredPacks = mutableSetOf<String>()
+        // Keep the original packs until both lists have been reconciled. Otherwise a refused
+        // metadata rename leaves no source bytes for the next attempt to verify against.
+        val pendingPacks = mutableMapOf<List<String>, Boolean>()
+        val mergingPacks by lazy { from.exists(PackMetadata.path) && to.exists(PackMetadata.path) }
+
+        fun finish(path: List<String>, existed: Boolean) {
+            if (!from.delete(path)) failed += path.joinToString("/")
+            else if (existed) already++ else moved++
+        }
 
         fun moveFile(path: List<String>, shown: String) {
             if (!announced && path.last() != DataKind.NO_MEDIA) {
                 announced = true
                 onTransfer()
             }
-            val before = moved + already
-            when {
-                to.exists(path) -> {
-                    if (FileCopy.sameContent(from, path, to, path)) {
-                        if (from.delete(path)) already++ else failed += shown
-                    } else conflicts += shown
+            val existed = to.exists(path)
+            if (existed) {
+                if (!FileCopy.sameContent(from, path, to, path)) {
+                    conflicts += shown
+                    return
                 }
-                else -> if (FileCopy.copyChecked(from, path, to, path)) {
-                    if (from.delete(path)) moved++ else failed += shown
-                } else failed += shown
+            } else if (!FileCopy.copyChecked(from, path, to, path)) {
+                failed += shown
+                return
             }
-            if (moved + already > before && path.size == 2 && path.first() == DataKind.Textures.dir &&
-                path.last().endsWith(".hts", ignoreCase = true)) transferredPacks += path.last()
+            if (path.size == 2 && path.first() == DataKind.Textures.dir &&
+                path.last().endsWith(".hts", ignoreCase = true) && mergingPacks) {
+                pendingPacks[path] = existed
+            } else finish(path, existed)
         }
 
         // Preserve directories that were empty from the start.
@@ -132,11 +141,22 @@ object DataMover {
         for (kind in kinds) {
             val root = listOf(kind.dir)
             val hadEntries = walk(root)
-            if (kind == DataKind.Textures && PackMetadata.path.joinToString("/") in conflicts &&
-                PackMetadata.combine(from, to, transferredPacks)) {
+            if (kind == DataKind.Textures) {
                 val file = PackMetadata.path.joinToString("/")
-                conflicts.remove(file)
-                if (from.delete(PackMetadata.path)) moved++ else failed += file
+                val merge = if (file in conflicts)
+                    PackMetadata.combine(from, to, pendingPacks.keys.map { it.last() }.toSet()) else null
+                if (merge != null) conflicts.remove(file)
+                if (file !in conflicts && file !in failed) {
+                    for ((path, existed) in pendingPacks) {
+                        if (FileCopy.sameContent(from, path, to, path)) finish(path, existed)
+                        else conflicts += path.joinToString("/")
+                    }
+                    if (merge != null && pendingPacks.keys.none { it.joinToString("/") in failed || it.joinToString("/") in conflicts }) {
+                        if (merge.unchanged(from, to)) finish(PackMetadata.path, false)
+                        else conflicts += file
+                    }
+                }
+                pendingPacks.clear()
             }
             if (hadEntries) from.pruneEmpty(root)
         }

@@ -56,6 +56,20 @@ class PackMoveTest {
         assertFalse(a.entry(name).exists())
         assertTrue(TexPacks.htsLoadable(b.entry(name)))
     }
+    @Test fun mergingPacksAnnouncesTransferOnceBeforeRemovingTheOriginal() {
+        val a=space("app")
+        val b=space("picked")
+        a.seed(name,"one.png",1)
+        b.seed(second,"two.htc",2)
+        var announcements=0
+        val result=DataMover.move(a,b,kinds) {
+            announcements++
+            assertTrue(a.entry(name).exists())
+        }
+        assertEquals(1,announcements)
+        assertTrue(result.failed.isEmpty() && result.conflicts.isEmpty())
+        assertFalse(a.entry(name).exists())
+    }
     @Test fun nonOverlappingPackKeepsOriginalDisplayName() {
         val a=space("app")
         val b=space("picked")
@@ -131,6 +145,42 @@ class PackMoveTest {
         assertTrue(attempted)
         assertArrayEquals(original,b.entry(meta).readBytes())
         assertTrue(a.entry(meta).exists())
+        val retry=DataMover.move(a,b,kinds)
+        assertTrue(retry.toString(),retry.complete)
+        assertEquals("one.png",JSONObject(b.entry(meta).readText()).getJSONObject(name).getString("shown"))
+        assertFalse(a.entry(name).exists())
+        assertFalse(a.entry(meta).exists())
+    }
+
+    @Test fun refusedPackRemovalAfterMergeCanRetry() {
+        val a=space("app")
+        val b=space("picked")
+        a.seed(name,"one.png",1)
+        b.seed(second,"two.htc",2)
+        val deny=object: FileSpace by a {
+            override fun delete(path: List<String>) = path.last()!=name && a.delete(path)
+        }
+        assertEquals(listOf("textures/$name"), DataMover.move(deny,b,kinds).failed)
+        assertTrue(a.entry(meta).exists())
+        val merged=b.entry(meta).readBytes()
+        assertTrue(DataMover.move(a,b,kinds).complete)
+        assertArrayEquals(merged,b.entry(meta).readBytes())
+        assertFalse(a.entry(meta).exists())
+    }
+
+    @Test fun changedListDuringPackCleanupSurvives() {
+        val a=space("app")
+        val b=space("picked")
+        a.seed(name,"one.png",1)
+        b.seed(second,"two.htc",2)
+        val change=object: FileSpace by a {
+            override fun delete(path: List<String>): Boolean {
+                if (path.last()==name) a.entry(meta).writeText("{}")
+                return a.delete(path)
+            }
+        }
+        assertEquals(listOf("textures/$meta"),DataMover.move(change,b,kinds).conflicts)
+        assertEquals("{}",a.entry(meta).readText())
     }
 
     @Test fun concurrentMetadataChangeStaysInPlace() {
