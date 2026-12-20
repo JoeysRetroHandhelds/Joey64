@@ -214,6 +214,45 @@ class FzImportTest {
         assertEquals(listOf(1, 2), kept.map { it.readBytes().single().toInt() }.sorted())
     }
 
+    @Test fun damagedPublishedAutoIsNotCountedAndOriginalPairSurvives() = badPublication(false)
+
+    @Test fun shortFinalReadDoesNotTriggerAnotherWrite() = badPublication(true)
+
+    private fun badPublication(shortRead: Boolean) {
+        val fz = DirSpace(fzFolder())
+        val dir = DirSpace(tmp.newFolder("joey"))
+        val auto = FzImport.plan(fz, FzImport.find(fz), names, dir).toCopy.single { it.name.endsWith(".state.auto") }
+        val original = byteArrayOf(1, 2, 3)
+        val picture = byteArrayOf(4, 5)
+        put(dir.root, "states/" + auto.name, original)
+        put(dir.root, "states/" + auto.name + ".png", picture)
+        var publications = 0
+        val damaged = object : com.joeysretro.joey64.launcher.storage.FileSpace by dir {
+            override fun openRead(path: List<String>): java.io.InputStream? =
+                if (shortRead && publications > 0 && path == auto.target) byteArrayOf(1).inputStream()
+                else dir.openRead(path)
+
+            override fun rename(path: List<String>, newName: String): Boolean {
+                if (!dir.rename(path, newName)) return false
+                if (newName == auto.name && path.last().endsWith(".joey64-part")) {
+                    publications++
+                    if (shortRead) return true
+                    val file = File(dir.root, "states/$newName")
+                    val bytes = file.readBytes()
+                    bytes[0] = bytes[0].inc()
+                    file.writeBytes(bytes)
+                }
+                return true
+            }
+        }
+        val result = FzImport.write(fz, damaged, auto, replace = true)
+        assertEquals(1, publications)
+        val kept = File(dir.root, "backups").listFiles()!!.single { it.name.endsWith(auto.name) }
+        assertArrayEquals(original, kept.readBytes())
+        assertArrayEquals(picture, File(kept.path + ".png").readBytes())
+        assertFalse(result)
+    }
+
     @Test fun aDifferentFileIsAClashAndOnlyReplacedWhenAsked() {
         val fz = DirSpace(fzFolder())
         val joeyDir = tmp.newFolder("joey")

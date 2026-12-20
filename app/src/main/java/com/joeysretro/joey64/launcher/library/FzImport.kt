@@ -231,6 +231,22 @@ object FzImport {
         return FzSaves.toSrm(parts, ours)
     }
 
+    // Providers can alter the file during rename. A read failure must not trigger another
+    // write over a potentially newer destination. Keep the prior backup for recovery.
+    private fun published(space: FileSpace, path: List<String>, expected: ByteArray): Boolean {
+        val buffer = ByteArray(64 * 1024)
+        (space.openRead(path) ?: return false).use { input ->
+            var offset = 0
+            while (offset < expected.size) {
+                val n = minOf(buffer.size, expected.size - offset)
+                if (input.readNBytesCompat(buffer, 0, n) != n) return false
+                for (i in 0 until n) if (buffer[i] != expected[offset + i]) return false
+                offset += n
+            }
+            return input.read() == -1
+        }
+    }
+
     private fun stateFor(fz: FileSpace, item: FzItem): ByteArray? {
         val s = item.game.states.first { it.slot == item.slot }
         return fz.openRead(s.path)?.use { FzSaves.stateForCore(it.buffered()) }
@@ -268,6 +284,7 @@ object FzImport {
             else if (exists && item.kind == DataKind.States && !ImportStateBackup.keep(joey, item.name)) "backup failed"
             else if (exists && !FileCopy.writeChecked(ByteArrayInputStream(bytes), joey, item.target)) "write failed"
             else if (!exists && !FileCopy.createChecked(ByteArrayInputStream(bytes), joey, item.target)) "already there or write failed"
+            else if (!published(joey, item.target, bytes)) "write failed"
             else {
                 joey.setModified(item.target, item.modified)
                 // A state Joey64 had here had its own picture; it isn't of this moment.
