@@ -58,7 +58,35 @@ object PipelineWarmup {
      * pref gpu_family is written at a game start, so the first start after an install doesn't know it yet).
      */
     fun familyFile(ctx: Context) = File(dir(ctx), "gpu-family.txt")
-    fun family(ctx: Context): String? = try { familyFile(ctx).readText().trim().ifEmpty { null } } catch (_: Exception) { null }
+    fun family(ctx: Context): String? = readFamily(familyFile(ctx))
+
+    /**
+     * The metadata files one process writes and another reads (the family file: :warm / :warm2 write, the game screen
+     * reads; the rule games: the launcher writes, :warm2 reads). Written whole ([writeWhole]: temp file, then rename in
+     * the same folder, so a reader sees the old file or the new one) and read defensively: a file cut short or empty
+     * (an interrupted write before a power loss, no fsync) reads as nothing, i.e. today's behaviour without the rule,
+     * and the next write puts it right (each warm-up run and each library kick compares and rewrites).
+     */
+    fun readFamily(f: File): String? = try { f.readText().trim().takeIf { FAMILY.matches(it) } } catch (_: Exception) { null }
+    fun readRuleGames(f: File): List<String> =
+        try { f.readLines().map { it.trim().lowercase() }.filter { MD5.matches(it) }.distinct() } catch (_: Exception) { emptyList() }
+    private val FAMILY = Regex("[a-z]+[0-9a-z]*")
+    private val MD5 = Regex("[0-9a-f]{32}")
+
+    /**
+     * [text] into [f] whole: a temp file beside it, then a rename over it. One writer at a time in a process (the lock;
+     * the two files each have one writing process at a time: :warm and :warm2 never run together, the rule games come
+     * from the launcher only). A temp file left by a process that died is overwritten by the next write. False: not
+     * written (the old file, or none, stays).
+     */
+    @Synchronized fun writeWhole(f: File, text: String): Boolean = try {
+        val tmp = File(f.path + ".tmp")
+        tmp.writeText(text)
+        // rename(2) over the old file (ATOMIC_MOVE + REPLACE_EXISTING; File.renameTo gives no reason on failure)
+        java.nio.file.Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        true
+    } catch (_: Exception) { try { File(f.path + ".tmp").delete() } catch (_: Exception) {}; false }
+
     /**
      * Second-driver warm-up (CX-1220-006, private prototype): a game with a per-game driver rule (GpuRules.gameDriver,
      * today Pokemon Snap on the Mali-G615: the system driver, where Auto's pick is malisx2) runs a driver the main
@@ -69,7 +97,7 @@ object PipelineWarmup {
      * this GPU and setup; it does nothing for a library without rule games, and a start of any other game stops it.
      */
     fun ruleGamesFile(ctx: Context) = File(dir(ctx), "rule-games.txt")
-    fun ruleGames(ctx: Context): List<String> = try { ruleGamesFile(ctx).readLines().map { it.trim() }.filter { it.isNotEmpty() } } catch (_: Exception) { emptyList() }
+    fun ruleGames(ctx: Context): List<String> = readRuleGames(ruleGamesFile(ctx))
 
     /** The second warm-up's key: the main [key] and the rule games it is for. */
     fun secondKey(ctx: Context): String = key(ctx) + "|" + ruleGames(ctx).joinToString(",").hashCode().toString(16)
@@ -139,13 +167,16 @@ object PipelineWarmup {
     }
 
     /** The library's rule games, written only when they change (each kick would otherwise rewrite it). */
-    private fun noteRuleGames(ctx: Context, games: List<String>) {
-        val f = ruleGamesFile(ctx)
+    private fun noteRuleGames(ctx: Context, games: List<String>) = noteRuleGamesIn(ruleGamesFile(ctx), games)
+
+    /** [games] into [f] when they differ from what it reads as (so a damaged file is rewritten); none: no file. */
+    fun noteRuleGamesIn(f: File, games: List<String>) {
         if (games.isEmpty()) { if (f.exists()) f.delete(); return }
-        val text = games.joinToString("\n", postfix = "\n")
-        // Whole (temp + rename): the :warm2 process may read it meanwhile.
-        if (try { f.readText() } catch (_: Exception) { null } != text) File(f.path + ".tmp").apply { writeText(text) }.renameTo(f)
+        if (readRuleGames(f) != games || !f.isFile) writeWhole(f, games.joinToString("\n", postfix = "\n"))
     }
+
+    /** The warm-up's [key] into [f] when it doesn't already read as it. */
+    fun noteFamilyIn(f: File, key: String) { if (readFamily(f) != key) writeWhole(f, "$key\n") }
 
     /** The second-driver warm-up, when the library has rule games and it hasn't run for them on this setup. */
     fun kickSecond(ctx: Context) {
@@ -428,7 +459,7 @@ open class PipelineWarmupService : Service() {
         val system = parse(NativeBridge.probeVulkan(false)) ?: return none("no Vulkan")
         val systemFamily = GpuRules.family(system.vendor, system.name, kgsl)
         // Written whole (temp file + rename): the game screen may read it in another process meanwhile.
-        try { PipelineWarmup.familyFile(ctx).let { f -> GpuRules.familyKey(systemFamily).let { k -> if (f.takeIf { it.isFile }?.readText()?.trim() != k) File(f.path + ".tmp").apply { writeText("$k\n") }.renameTo(f) } } } catch (_: Exception) {}
+        PipelineWarmup.noteFamilyIn(PipelineWarmup.familyFile(ctx), GpuRules.familyKey(systemFamily))
         val cpuLse = CpuFeatures.lse()
         val pageSize = try { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) } catch (_: Exception) { 4096L }
         val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, upscale, pageSize, cpuLse).value
