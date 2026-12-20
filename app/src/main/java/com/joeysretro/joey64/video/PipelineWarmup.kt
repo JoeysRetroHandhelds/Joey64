@@ -62,6 +62,12 @@ object PipelineWarmup {
      * only, into that driver's own cache file (another pipelineCacheUUID). It decides there whether a rule applies on
      * this GPU and setup; it does nothing for a library without rule games, and a start of any other game stops it.
      */
+    /**
+     * The system GPU's family key as the warm-up found it, for a game start before any game has run here (the device
+     * pref gpu_family is written at a game start, so the first start after an install doesn't know it yet).
+     */
+    fun familyFile(ctx: Context) = File(dir(ctx), "gpu-family.txt")
+    fun family(ctx: Context): String? = try { familyFile(ctx).readText().trim().ifEmpty { null } } catch (_: Exception) { null }
     fun ruleGamesFile(ctx: Context) = File(dir(ctx), "rule-games.txt")
     fun ruleGames(ctx: Context): List<String> = try { ruleGamesFile(ctx).readLines().map { it.trim() }.filter { it.isNotEmpty() } } catch (_: Exception) { emptyList() }
 
@@ -399,6 +405,7 @@ open class PipelineWarmupService : Service() {
         val kgsl = try { File("/sys/class/kgsl/kgsl-3d0/gpu_model").readText().trim().takeIf { it.isNotEmpty() } } catch (_: Exception) { null }
         val system = parse(NativeBridge.probeVulkan(false)) ?: return none("no Vulkan")
         val systemFamily = GpuRules.family(system.vendor, system.name, kgsl)
+        try { PipelineWarmup.familyFile(ctx).let { f -> GpuRules.familyKey(systemFamily).let { k -> if (f.takeIf { it.isFile }?.readText()?.trim() != k) f.writeText("$k\n") } } } catch (_: Exception) {}
         val cpuLse = CpuFeatures.lse()
         val pageSize = try { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) } catch (_: Exception) { 4096L }
         val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, upscale, pageSize, cpuLse).value
