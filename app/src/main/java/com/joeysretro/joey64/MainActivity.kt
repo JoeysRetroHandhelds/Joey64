@@ -2894,6 +2894,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         NativeBridge.workTotals(workBase)
         session?.action("startup")
         if (NativeBridge.loadGame(rom, saveName, rg353pEligible.getAndSet(false) && playUpscale == "1x")) {
+            drawnAtStart = NativeBridge.framesDrawn()
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
             // No Vulkan GPU: the reports name the chip by the GL context's renderer (Android 10-11 has no SoC name).
             val gl = if (!parallel && gpuName.isEmpty()) NativeBridge.glInfo().split('|', limit = 2) else emptyList()
@@ -2947,6 +2948,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * The core shut down (a 64DD disk whose region has no IPL BIOS: code audit 2, finding 2): no frames come, so the game
      * screen closes instead of staying black, and the library asks for the BIOS again ([GameStartFailed]).
      */
+    private var drawnAtStart = 0
     private val shutdownWatch = object : Runnable {
         override fun run() {
             if (destroyed || isFinishing) return
@@ -2976,7 +2978,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // connection was lost or the room can't be reached: no problem screen for that.
             else if (why in 3..6 || why == 8) { com.joeysretro.joey64.reports.NetStats.endOf(why)?.let { if (!quitting) netStats.end = it }; if (!quitting) intent?.takeIf { launcherString(EXTRA_MD5) != null }?.let { com.joeysretro.joey64.launcher.GameStartFailed.netEnded(it, why) } }
             else {
-                intent?.takeIf { launcherString(EXTRA_MD5) != null }?.let { com.joeysretro.joey64.launcher.GameStartFailed.romFailed(it, com.joeysretro.joey64.launcher.GameStartFailed.Why.Stopped) }
+                intent?.takeIf { launcherString(EXTRA_MD5) != null }?.let { com.joeysretro.joey64.launcher.GameStartFailed.romFailed(it,
+                    com.joeysretro.joey64.launcher.GameStartFailed.stopped(drawnAtStart, NativeBridge.framesDrawn())) }
+                // Keep the existing reporting reason unchanged. Only the on-device message differs.
                 keepStartFail(com.joeysretro.joey64.launcher.GameStartFailed.Why.Stopped)
             }
             finish()

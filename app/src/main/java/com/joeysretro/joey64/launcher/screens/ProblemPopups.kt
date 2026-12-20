@@ -49,15 +49,18 @@ internal fun StartFailedPopup(model: LibraryModel) {
         // Built again on each step, so focus starts on its first option.
         key(details) { Column {
             LandAgain()
+            val playing = f.why == com.joeysretro.joey64.launcher.GameStartFailed.Why.Playing
             if (!details) {
                 val folders = f.folders.joinToString(" › ")
                 val where = if (folders.isEmpty()) f.file else w(R.string.problem_start_where, f.file, folders)
-                PopupTitle(w(R.string.problem_start_title, com.joeysretro.joey64.launcher.components.gameName(f.game.title)),
+                val title = com.joeysretro.joey64.launcher.components.gameName(f.game.title)
+                if (playing) PopupTitle(w(R.string.problem_playing_title, title), where)
+                else PopupTitle(w(R.string.problem_start_title, title),
                     w(if (f.damaged) R.string.problem_start_damaged else R.string.problem_start_couldnt) + "\n" + where)
                 JoeyOption(w(R.string.common_ok), Modifier.initialFocus()) { model.startFailedSeen() }
                 JoeyOption(w(R.string.problem_start_details)) { details = true }
             } else {
-                PopupTitle(com.joeysretro.joey64.launcher.components.gameName(f.game.title), w(R.string.problem_why_title))
+                PopupTitle(com.joeysretro.joey64.launcher.components.gameName(f.game.title), w(if (playing) R.string.problem_why_what_happened else R.string.problem_why_title))
                 @Composable
                 fun Row(label: String, value: String, code: Boolean = false) =
                     InfoRow(label, value, labelColor = c.textDim, valueColor = c.text,

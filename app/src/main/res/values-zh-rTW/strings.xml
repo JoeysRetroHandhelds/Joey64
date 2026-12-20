@@ -3049,6 +3049,8 @@
     <string name="hint_restore">還原</string>
     <string name="hint_previous_next">上一個、下一個</string>
     <string name="hint_share_delete">分享、刪除</string>
+    <string name="problem_playing_title">%1$s 在執行時停止了</string>
+    <string name="problem_why_playing">遊戲啟動後模擬器停止了執行。</string>
     <string name="problem_start_title">無法啟動 %1$s</string>
     <string name="problem_start_damaged">檔案可能已損壞，因為它與已知的遊戲版本不符。重新複製檔案通常可以解決。</string>
     <string name="problem_start_couldnt">Joey64 無法啟動此遊戲。</string>

@@ -29,7 +29,13 @@ object GameStartFailed {
         Unreadable(com.joeysretro.joey64.R.string.problem_why_unreadable),
         Refused(com.joeysretro.joey64.R.string.problem_why_refused),
         Stopped(com.joeysretro.joey64.R.string.problem_why_stopped),
+        Playing(com.joeysretro.joey64.R.string.problem_why_playing),
     }
+    /** Only for the generic shutdown case. Disk, network and GPU errors have their own paths.
+     * Compare with the counter before this start, as the host may have run another game. */
+    internal fun stopped(startDrawn: Int, drawn: Int): Why =
+        if (drawn > startDrawn) Why.Playing else Why.Stopped
+
     /** [development]: a [Need.Bios] for a development disk, which starts from IPL_DEV.n64 or IPL.n64, not Japan v1.2. */
     class Failed(val need: Need, val intent: Intent, val why: Why? = null, val development: Boolean = false)
 

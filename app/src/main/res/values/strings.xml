@@ -3804,6 +3804,8 @@
 
     <!-- Problem screens over the library (ProblemPopups.kt): a game that didn't start. -->
     <!-- %1$s the game. -->
+    <string name="problem_playing_title">%1$s stopped while playing</string>
+    <string name="problem_why_playing">The emulator stopped after the game started.</string>
     <string name="problem_start_title">%1$s won\'t start</string>
     <string name="problem_start_damaged">The file looks damaged: it doesn\'t match any known copy of the game. Copying it again usually fixes this.</string>
     <string name="problem_start_couldnt">Joey64 couldn\'t start it.</string>
