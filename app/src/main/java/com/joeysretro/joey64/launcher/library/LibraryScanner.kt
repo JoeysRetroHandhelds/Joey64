@@ -119,7 +119,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         // For reports (2026-12-07): a scan still reading after 2 minutes keeps a "running" record every minute, and
         // one that fails a "failed" record, so a scan that never ends shows in the reports (Retroid Pocket 2S).
         val reporting = com.joeysretro.joey64.reports.ReportPrefs.on(context)
-        val window = ScanWindow(t1)
+        val job = coroutineContext[Job]
+        val window = ScanWindow(t1) { job?.isActive != false }
         fun scanRecord(outcome: String, error: String? = null) = com.joeysretro.joey64.reports.LibraryRecords.partial(
             treeUris.size, skipped, found.size, db.gameCount(), notRoms.get(), failed.get(),
             com.joeysretro.joey64.reports.LibraryRecords.ScanTime(outcome, read.get(), done.get(), toRead.size,
@@ -132,7 +133,6 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             }
         }
         JLog.i(TAG, "reading $threads files at a time, 7z ${NativeSevenZ.permits} at a time natively, ${SevenZGate.permits} through Java (heap ${Runtime.getRuntime().maxMemory() shr 20} MB)")
-        val job = coroutineContext[Job]
         val pool = Executors.newFixedThreadPool(threads)
         try {
             toRead.mapIndexed { i, f ->
@@ -205,6 +205,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             }
             throw e
         } finally {
+            window.close()
             pool.shutdown()
         }
         coroutineContext.ensureActive()
@@ -382,7 +383,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
 
     // A failed Future.get leaves sibling reads running even after pool.shutdown().
     // Finish any report already being saved and prevent later steps from replacing a failure.
-    internal class ScanWindow(private val start: Long) {
+    internal class ScanWindow(private val start: Long, private val jobActive: () -> Boolean = { true }) {
         /** A blocked read cannot call step(). Wake only when a running record could be due.
          * A timeout observes the worker, never retries or cancels the read. */
         fun await(worker: java.util.concurrent.Future<*>, now: () -> Long, active: () -> Boolean, write: () -> Unit) {
@@ -409,8 +410,9 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         @Synchronized
         fun progress(at: Long, write: () -> Unit) {
             if (closed || at - start < RUNNING_AFTER_MS || at - lastKept < RUNNING_EVERY_MS) return
+            // Workers can finish after cancellation while the coordinator is draining the pool.
             lastKept = at
-            write()
+            if (jobActive()) write()
         }
 
         @Synchronized
