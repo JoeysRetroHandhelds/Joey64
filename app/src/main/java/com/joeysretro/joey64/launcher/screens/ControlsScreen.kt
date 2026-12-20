@@ -973,7 +973,7 @@ private fun inputsInfo(words: Words, b: N64Button, setup: PlayerSetup, face: Aut
     val ins = setup.inputs(b)
     val name = buttonName(words, b)
     val head = words.get(R.string.controls_presses_head, name)
-    val choices = ins.mapIndexed { i, x -> com.joeysretro.joey64.launcher.components.PanelChoice(InputNames.of(words, x, face, cn, xbox), section = if (i == 0) head else null) } +
+    val choices = ins.mapIndexed { i, x -> mappedInputChoice(words, x, face, cn, xbox, section = if (i == 0) head else null) } +
         addInputChoice(words, name, ins.size)
     return com.joeysretro.joey64.launcher.components.PanelInfo(title, help, choices, enterLabel = words.get(R.string.controls_add_more), landAt = ins.size,
         insideHints = { i -> inputHints(words, ins.size, i, "\u25C0") }) { i -> onSlot(if (i in ins.indices) i else ADD) }
@@ -993,7 +993,9 @@ private fun InputsPopup(b: N64Button, setup: PlayerSetup, face: AutoMap.FaceCode
         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
             PopupTitle(buttonName(words, b), words.get(R.string.controls_what_presses, buttonName(words, b)))
             ins.forEachIndexed { i, x ->
-                JoeyRow(InputNames.of(words, x, face, cn, xbox), Modifier.initialFocus(!add.enabled && i == 0), onFocused = { if (it) focused = i }) { onPick(i) }
+                val row = mappedInputChoice(words, x, face, cn, xbox)
+                JoeyRow(row.label, Modifier.initialFocus(!add.enabled && i == 0),
+                    detail = row.detail, detailMaxLines = row.detailMaxLines, onFocused = { if (it) focused = i }) { onPick(i) }
             }
             JoeyRow(add.label, Modifier.initialFocus(add.enabled), enabled = add.enabled,
                 detail = add.detail, detailMaxLines = add.detailMaxLines,

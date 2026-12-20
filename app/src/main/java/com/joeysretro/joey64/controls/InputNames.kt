@@ -47,15 +47,6 @@ object InputNames {
      * issue #17, Odin 2 Portal: the page said B for the bottom button with the device set to Xbox).
      */
     fun key(words: Words, code: Int, face: AutoMap.FaceCodes?, xbox: Boolean = false): String {
-        val bottom = R.string.controls_face_bottom; val right = R.string.controls_face_right
-        val left = R.string.controls_face_left; val top = R.string.controls_face_top
-        val where = when (face) {
-            AutoMap.FaceCodes.POSITION -> mapOf(KeyEvent.KEYCODE_BUTTON_A to bottom, KeyEvent.KEYCODE_BUTTON_B to right,
-                KeyEvent.KEYCODE_BUTTON_X to left, KeyEvent.KEYCODE_BUTTON_Y to top)
-            AutoMap.FaceCodes.NINTENDO_LABELS -> mapOf(KeyEvent.KEYCODE_BUTTON_A to right, KeyEvent.KEYCODE_BUTTON_B to bottom,
-                KeyEvent.KEYCODE_BUTTON_X to top, KeyEvent.KEYCODE_BUTTON_Y to left)
-            null -> emptyMap()
-        }
         val name = when (code) {
             KeyEvent.KEYCODE_BUTTON_A -> if (xbox) "B" else "A"; KeyEvent.KEYCODE_BUTTON_B -> if (xbox) "A" else "B"
             KeyEvent.KEYCODE_BUTTON_X -> if (xbox) "Y" else "X"; KeyEvent.KEYCODE_BUTTON_Y -> if (xbox) "X" else "Y"
@@ -72,7 +63,20 @@ object InputNames {
             // Android's own name for the key.
             else -> KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").lowercase().replaceFirstChar { it.uppercase() }.replace('_', ' ')
         }
-        return where[code]?.let { words.get(R.string.controls_face_with_place, name, words.get(it)) } ?: name
+        return facePlace(code, face)?.let { words.get(R.string.controls_face_with_place, name, words.get(it)) } ?: name
+    }
+
+    internal fun facePlace(code: Int, face: AutoMap.FaceCodes?): Int? {
+        val bottom = R.string.controls_face_bottom; val right = R.string.controls_face_right
+        val left = R.string.controls_face_left; val top = R.string.controls_face_top
+        val where = when (face) {
+            AutoMap.FaceCodes.POSITION -> mapOf(KeyEvent.KEYCODE_BUTTON_A to bottom, KeyEvent.KEYCODE_BUTTON_B to right,
+                KeyEvent.KEYCODE_BUTTON_X to left, KeyEvent.KEYCODE_BUTTON_Y to top)
+            AutoMap.FaceCodes.NINTENDO_LABELS -> mapOf(KeyEvent.KEYCODE_BUTTON_A to right, KeyEvent.KEYCODE_BUTTON_B to bottom,
+                KeyEvent.KEYCODE_BUTTON_X to top, KeyEvent.KEYCODE_BUTTON_Y to left)
+            null -> emptyMap()
+        }
+        return where[code]
     }
 
     fun axis(words: Words, a: PadInput.Axis): String = when (a.axis) {

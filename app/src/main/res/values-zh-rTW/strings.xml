@@ -3562,4 +3562,12 @@
     <string name="touch_replace_info">儲存後將取代此螢幕方向的自訂配置。</string>
     <string name="touch_replace_keep">捨棄修改</string>
     <string name="touch_replace_save">取代</string>
+    <string name="map_bottom_face">下方按鍵</string>
+    <string name="map_right_face">右側按鍵</string>
+    <string name="map_left_face">左側按鍵</string>
+    <string name="map_top_face">上方按鍵</string>
+    <string name="map_left_trigger">左扳機</string>
+    <string name="map_right_trigger">右扳機</string>
+    <string name="map_left_click">按下左搖桿</string>
+    <string name="map_right_click">按下右搖桿</string>
 </resources>

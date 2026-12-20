@@ -4470,4 +4470,12 @@
     <string name="touch_replace_info">Saving these edits replaces your custom layout for this orientation.</string>
     <string name="touch_replace_keep">Discard edits</string>
     <string name="touch_replace_save">Replace</string>
+    <string name="map_bottom_face">Bottom face button</string>
+    <string name="map_right_face">Right face button</string>
+    <string name="map_left_face">Left face button</string>
+    <string name="map_top_face">Top face button</string>
+    <string name="map_left_trigger">Left trigger</string>
+    <string name="map_right_trigger">Right trigger</string>
+    <string name="map_left_click">Left stick click</string>
+    <string name="map_right_click">Right stick click</string>
 </resources>
