@@ -714,16 +714,25 @@ void shown(uint32_t presentId, int64_t actualNs, int64_t earliestNs, uint64_t re
     for (const Win& w : g_wins)
         if (w.id != ~0ull && w.id > prev.win && w.id <= r.win && (!worst || w.ms > worst->ms)) worst = &w;
     const double ivMs = (actualNs - prev.actualNs) / 1e6;
+    // Compare readiness with the game's due time too. A long run of duplicate
+    // scanouts is neither GPU work nor a display delay. Keep the raw interval
+    // in the trace, but charge the overlay only the usual cadence plus lateness.
+    const double heldMs = (dueR - cad) * refresh / 1e6;
+    const double chargedMs = ivMs - heldMs;
     char why[320];
     if (worst && worst->ms >= 1.5 * g_frameMs.load() && worst->act[PACE] < 0.4 * worst->ms) snprintf(why, sizeof why, "a slow frame (%.1f ms): %s", worst->ms, explain(*worst).c_str());
-    else if (earliestNs && earliestNs - prev.actualNs > (cad + 0.5) * refresh)
+    else if (earliestNs && earliestNs - prev.actualNs > (dueR + 0.5) * refresh)
         snprintf(why, sizeof why, "the picture was ready late (GPU or queue): could show %.1f ms after the last", (earliestNs - prev.actualNs) / 1e6);
     else if (earliestNs && actualNs - earliestNs > 0.5 * refresh)
         snprintf(why, sizeof why, "shown %.1f ms after it could have been (compositor or pacing)", (actualNs - earliestNs) / 1e6);
     else snprintf(why, sizeof why, "queued late: %.1f ms after the last picture was queued", (r.queuedNs - prev.queuedNs) / 1e6);
-    noteStutter(ivMs, why);
+    char adjusted[420];
+    if (heldMs > 0)
+        snprintf(adjusted, sizeof adjusted, "%.1f ms game hold excluded, %s", heldMs, why);
+    const char* reason = heldMs > 0 ? adjusted : why;
+    noteStutter(chargedMs, reason);
     if (allowLine())
-        LOGI("stutter #%u: %.1f ms between pictures (%d refreshes, cadence %d): %s%s%s", g_stutters.load(), ivMs, iv, cad, why,
+        LOGI("stutter #%u: %.1f ms between pictures (%d refreshes, cadence %d): %s%s%s", g_stutters.load(), ivMs, iv, cad, reason,
              worst ? " | " : "", worst ? details(*worst).c_str() : "");
 }
 
