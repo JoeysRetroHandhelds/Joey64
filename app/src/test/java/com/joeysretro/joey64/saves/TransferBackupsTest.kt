@@ -146,4 +146,39 @@ class TransferBackupsTest {
         assertFalse(work.exists())
         assertEquals("earlier", save.readText())
     }
+
+    @Test fun progressWrittenDuringFinalBackupReadIsNotDiscarded() {
+        seed()
+        save.writeText("current")
+        val files = tmp.newFolder()
+        val work = File(files, "saves/${blue.path}").apply { parentFile.mkdirs(); writeText("current") }
+        val copy = rows().single()
+        val note = File(files, "transferpak/gb/${blue.tag}.source")
+        val delayed = object : FileSpace by space {
+            override fun openRead(path: List<String>): java.io.InputStream? {
+                if (path.last() == copy.name && note.exists()) work.writeText("updated")
+                return space.openRead(path)
+            }
+        }
+        assertFalse(restore(copy, delayed, files))
+        assertEquals("updated", work.readText())
+        assertEquals("current", save.readText())
+        assertFalse(note.exists())
+    }
+
+    @Test fun progressReappearingDuringStagingStopsTheSwap() {
+        seed()
+        save.writeText("current")
+        val files = tmp.newFolder()
+        val work = File(files, "saves/${blue.path}").apply { parentFile.mkdirs(); writeText("current") }
+        val delayed = object : FileSpace by space {
+            override fun openRead(path: List<String>): java.io.InputStream? {
+                if (path == SrmSync.savePath(blue.path) && !work.exists()) work.writeText("updated")
+                return space.openRead(path)
+            }
+        }
+        assertFalse(restore(rows().single(), delayed, files))
+        assertEquals("updated", work.readText())
+        assertEquals("current", save.readText())
+    }
 }

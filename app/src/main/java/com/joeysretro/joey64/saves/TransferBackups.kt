@@ -77,11 +77,14 @@ internal object TransferBackups {
         if (!FileCopy.writeChecked(pick.source.byteInputStream(), local, note)) return false
         var written = false
         try {
-            if (!synced() || bytes(space, backups + copy.name)?.contentEquals(data) != true) return false
+            // The provider read can block while a game writes new progress. Check the working copy last.
+            if (bytes(space, backups + copy.name)?.contentEquals(data) != true || !synced()) return false
             // An external folder's unchanged working copy can be pulled back on the next start.
             if (external && work.exists() && !work.delete()) return false
             written = if (old == null) FileCopy.createChecked(data.inputStream(), space, path)
-                else FileCopy.writeChecked(data.inputStream(), space, path) { read()?.contentEquals(old) == true }
+                else FileCopy.writeChecked(data.inputStream(), space, path) {
+                    read()?.contentEquals(old) == true && synced()
+                }
             return written
         } finally {
             if (!written) {
