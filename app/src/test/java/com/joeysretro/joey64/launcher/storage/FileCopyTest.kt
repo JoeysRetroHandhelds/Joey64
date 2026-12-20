@@ -18,6 +18,44 @@ import java.util.zip.ZipOutputStream
 
 /** Checked writes from a stream (backup restore, settings copy, save push) and the settings copy's zip check (code audit 2026-11-07). */
 class FileCopyTest {
+    private fun stalled(which: String) {
+        val from = space()
+        val to = space()
+        val path = listOf("progress")
+        from.file("progress").writeText("whole")
+        to.file("progress").writeText("prior")
+        var calls = 0
+        var closed = false
+        fun broken(dir: FileSpace) = object : FileSpace by dir {
+            override fun openRead(path: List<String>) = object : java.io.ByteArrayInputStream("whole".toByteArray()) {
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    if (++calls == 1) return super.read(b, off, 2)
+                    if (calls > 5) throw IOException("test loop cutoff")
+                    return 0
+                }
+                override fun close() { closed = true; super.close() }
+            }
+        }
+        when (which) {
+            "source" -> assertFalse(FileCopy.replaceChecked(broken(from), path, to, path))
+            "check" -> assertFalse(FileCopy.replaceChecked(from, path, broken(to), path))
+            else -> org.junit.Assert.assertThrows(IOException::class.java) {
+                FileCopy.sameContent(from, path, broken(to), path)
+            }
+        }
+        assertEquals(2, calls)
+        assertTrue(closed)
+        assertEquals("prior", to.file("progress").readText())
+        assertEquals(listOf("progress"), to.root.list()!!.toList())
+        assertTrue(FileCopy.replaceChecked(from, path, to, path))
+        assertTrue(FileCopy.sameContent(from, path, to, path))
+        assertEquals("whole", from.file("progress").readText())
+    }
+
+    @Test fun stalledSourceDoesNotPublish() = stalled("source")
+    @Test fun stalledVerificationDoesNotPublish() = stalled("check")
+    @Test fun stalledComparisonFailsClosed() = stalled("compare")
+
     @Test fun comparisonClosesSourceWhenDestinationOpenThrows() {
         val dir = DirSpace(tmp.root)
         var closed = false

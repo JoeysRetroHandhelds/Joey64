@@ -115,6 +115,7 @@ object FileCopy {
                     while (true) {
                         val n = i.read(buf)
                         if (n < 0) break
+                        if (n == 0) throw java.io.IOException("stalled file read")
                         if (expectedSize > 0 && n > expectedSize - length) throw java.io.IOException("source grew")
                         crc.update(buf, 0, n)
                         o.write(buf, 0, n)
@@ -143,6 +144,7 @@ object FileCopy {
             while (true) {
                 val r = i.read(buf)
                 if (r < 0) break
+                if (r == 0) throw java.io.IOException("stalled file read")
                 check.update(buf, 0, r)
                 n += r
             }
@@ -188,6 +190,7 @@ object FileCopy {
         while (n < len) {
             val r = read(buf, off + n, len - n)
             if (r < 0) break
+            if (r == 0) throw java.io.IOException("stalled file read")
             n += r
         }
         return n
