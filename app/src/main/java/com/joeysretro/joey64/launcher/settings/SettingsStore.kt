@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.onEach
 /** The launcher's settings as one value; screens read it as a Flow and recompose on change. */
 data class LauncherSettings(
     val theme: ThemeChoice = ThemeChoice.Dark,
-    /** Settings â€º Appearance â€º Pop-ups: achievement, leaderboard and cheat pop-ups during play. */
+    /** Settings › Appearance › Pop-ups: achievement, leaderboard and cheat pop-ups during play. */
     val popupTheme: PopupTheme = PopupTheme.Dark,
     /** Tree URIs of the picked ROM folders. */
     val romFolders: Set<String> = emptySet(),
@@ -45,13 +45,13 @@ data class LauncherSettings(
     val dataAsked: Boolean = false,
     /** First run's Import from RetroArch was answered; Sign in to RetroAchievements comes next (approved D3, 2026-11-11). */
     val importAsked: Boolean = false,
-    // Settings â€º Library (approved mockup 2026-11-08): Show, Covers, Look for new games.
+    // Settings › Library (approved mockup 2026-11-08): Show, Covers, Look for new games.
     // Recently played by default (2026-11-11; it was Name). A sort someone picked is kept.
     val sortBy: SortBy = SortBy.RecentlyPlayed,
     val favouritesFirst: Boolean = false,
     val regions: Set<RegionGroup> = RegionGroup.entries.toSet(),
     val oneVersion: Boolean = true,
-    /** Regions â€º Betas and demos (approved mockup 1A, 2026-11-11), under One version per game. */
+    /** Regions › Betas and demos (approved mockup 1A, 2026-11-11), under One version per game. */
     val betas: BetaMode = BetaMode.WithGame,
     val coverSize: CoverSize = CoverSize.Medium,
     val names: NamesMode = NamesMode.DEFAULT,
@@ -78,7 +78,7 @@ private val Context.settingsStore: DataStore<Preferences> by preferencesDataStor
  */
 /**
  * The settings DataStore last gave anyone, so a screen opened later draws its first frame with them instead of
- * blank while DataStore answers (B4: Settings â€º Library's page was empty for a frame). Null until the first read.
+ * blank while DataStore answers (B4: Settings › Library's page was empty for a frame). Null until the first read.
  */
 @Volatile
 var lastSettings: LauncherSettings? = null

@@ -61,9 +61,9 @@ internal fun TransferSetupPopup(gameTitle: String, setup: PlayerSetup, row: Stri
         Column {
             PopupTitle(stringResource(R.string.paks_transfer), stringResource(R.string.tpak_setup_sub, gameTitle))
             JoeyRow(stringResource(R.string.tpak_row_game), Modifier.initialFocus(row == "game"),
-                value = (setup.gbGame?.let { GameBoyFiles.title(it.name) } ?: stringResource(R.string.controls_none)) + "  â€º", onClick = onGame)
+                value = (setup.gbGame?.let { GameBoyFiles.title(it.name) } ?: stringResource(R.string.controls_none)) + "  ›", onClick = onGame)
             JoeyRow(stringResource(R.string.tpak_row_save), Modifier.initialFocus(row == "save"),
-                value = (setup.gbSave?.name ?: stringResource(R.string.tpak_new_save)) + "  â€º", onClick = onSave)
+                value = (setup.gbSave?.name ?: stringResource(R.string.tpak_new_save)) + "  ›", onClick = onSave)
             PopupNote(stringResource(R.string.tpak_setup_note))
         }
     }
@@ -93,7 +93,7 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
     val landing = LocalFocusLanding.current
     var scanned by remember { mutableStateOf(0) }
     // The last scan shows at once, so the popup opens with its rows in and focus already on the ticked one
-    // (2026-11-17: it opened on Lookingâ€¦, then scrolled to the highlighted row on screen); the new scan replaces it.
+    // (2026-11-17: it opened on Looking…, then scrolled to the highlighted row on screen); the new scan replaces it.
     var found by remember { mutableStateOf(lastGameBoyScan) }
     var gbFolders by remember { mutableStateOf<List<String>>(emptyList()) }
     var romFolders by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -158,7 +158,7 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
                 trailing = if (current == null) { _ -> TickMark() } else null) { pick(null) }
             if (canPick) ChooseFileRow(games) { pick(it) }
             if (gbFolders.isNotEmpty()) JoeyRow(words.get(R.string.tpak_folders),
-                value = (if (gbFolders.size == 1) placeLabel(context, words, gbFolders[0]) else words.plural(R.plurals.tpak_folders_n, gbFolders.size, gbFolders.size)) + "  â€º", onClick = onFolders)
+                value = (if (gbFolders.size == 1) placeLabel(context, words, gbFolders[0]) else words.plural(R.plurals.tpak_folders_n, gbFolders.size, gbFolders.size)) + "  ›", onClick = onFolders)
         }
     }
 }
@@ -281,22 +281,22 @@ private suspend fun scanGameBoy(context: Context): GameBoyFiles.Scan {
     }
 }
 
-/** "SD card â€º ROMs": a picked folder, with its storage. */
+/** "SD card › ROMs": a picked folder, with its storage. */
 private fun placeLabel(context: Context, words: Words, tree: String): String = try {
-    FolderNames.of(context, tree.toUri()).let { (listOf(it.place) + it.folders).joinToString(" â€º ") }
+    FolderNames.of(context, tree.toUri()).let { (listOf(it.place) + it.folders).joinToString(" › ") }
 } catch (e: Exception) { words.get(R.string.tpak_picked_folder) }
 
-/** "RetroArch â€º saves â€º Gambatte": where a found file is, without its storage. */
+/** "RetroArch › saves › Gambatte": where a found file is, without its storage. */
 private fun pathLabel(context: Context, words: Words, from: GameBoyFiles.From): String = try {
     val f = FolderNames.of(context, from.tree.toUri())
-    (f.folders + listOfNotNull(from.sub.ifEmpty { null })).ifEmpty { listOf(f.place) }.joinToString(" â€º ")
+    (f.folders + listOfNotNull(from.sub.ifEmpty { null })).ifEmpty { listOf(f.place) }.joinToString(" › ")
 } catch (e: Exception) { words.get(R.string.tpak_picked_folder) }
 
-/** "SD card â€º ROMs â€º gb and gbc": the folders [shown] came from. */
+/** "SD card › ROMs › gb and gbc": the folders [shown] came from. */
 private fun fromLabel(context: Context, words: Words, scan: GameBoyFiles.Scan, shown: List<GameBoyFiles.Found>): String =
     shown.mapNotNull { scan.from[it.uri] }.groupBy { it.tree }.entries.joinToString("; ") { (tree, froms) ->
         val subs = froms.map { it.sub }.filter { it.isNotEmpty() }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-        placeLabel(context, words, tree) + if (subs.isEmpty()) "" else " â€º " + andList(words, subs)
+        placeLabel(context, words, tree) + if (subs.isEmpty()) "" else " › " + andList(words, subs)
     }.ifEmpty { words.get(R.string.tpak_your_folders) }
 
 /** "Games: 94, in its gb and gbc folders" / "Saves: in its Gambatte and mGBA folders". */
