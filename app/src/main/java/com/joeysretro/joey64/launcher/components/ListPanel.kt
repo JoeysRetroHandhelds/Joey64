@@ -53,7 +53,8 @@ class PanelChoice(val label: String, val detail: String? = null, val on: Boolean
                   val value: String? = null,
                   /** A padlock after the label (Add a driver… on a GPU that can't take one, approved drivers5k screen 6). */
                   val lock: Boolean = false,
-                  val swatch: com.joeysretro.joey64.launcher.theme.ConsoleColour? = null)
+                  val swatch: com.joeysretro.joey64.launcher.theme.ConsoleColour? = null,
+                  val detailMaxLines: Int = 2)
 
 /**
  * What the panel shows for the focused row (approved list + panel, 2026-11-11, scratchpad setlist_mock.png): its
@@ -341,7 +342,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
                         if (i == 0 && noteAction == null) up = FocusRequester.Cancel
                         if (i == shown.lastIndex) down = FocusRequester.Cancel
                     },
-                detail = ch.detail, detailWarn = ch.detailWarn, enabled = ch.enabled, experimental = ch.experimental, lock = ch.lock,
+                detail = ch.detail, detailMaxLines = ch.detailMaxLines, detailWarn = ch.detailWarn, enabled = ch.enabled, experimental = ch.experimental, lock = ch.lock,
                 leading = ch.swatch?.let { shell -> { _ -> com.joeysretro.joey64.launcher.theme.ShellSwatch(shell) } },
                 onFocused = { if (it) state.focusedChoice = i },
                 trailing = if (ch.on) { _ -> com.joeysretro.joey64.launcher.screens.PickerTick() }

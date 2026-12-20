@@ -91,6 +91,7 @@ fun JoeyRow(
     /** The part of [label] / [detail] lit in the value's colour: the words a search matched (setsearch mockup). */
     labelMatch: IntRange? = null,
     detailMatch: IntRange? = null,
+    detailMaxLines: Int = 2,
     onClick: () -> Unit = {},
 ) {
     val c = JoeyTheme.colors
@@ -170,7 +171,7 @@ fun JoeyRow(
             else if (detail != null) Text(marked(detail, detailMatch), style = JoeyTheme.type.small,
                 // A greyed row's reason reads in textDim (review sheet M34); only its label is faint.
                 color = if (!enabled) rowTextColor(c, focused, c.textDim) else if (detailWarn) rowValueColor(c, focused) else rowTextColor(c, focused, c.textDim),
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                maxLines = detailMaxLines, overflow = TextOverflow.Ellipsis)
         }
         if (value != null) {
             val valueColor = if (!enabled) rowTextColor(c, focused, c.textDim) else rowValueColor(c, focused)
