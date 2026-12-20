@@ -143,7 +143,8 @@ object PipelineWarmup {
         val f = ruleGamesFile(ctx)
         if (games.isEmpty()) { if (f.exists()) f.delete(); return }
         val text = games.joinToString("\n", postfix = "\n")
-        if (try { f.readText() } catch (_: Exception) { null } != text) f.writeText(text)
+        // Whole (temp + rename): the :warm2 process may read it meanwhile.
+        if (try { f.readText() } catch (_: Exception) { null } != text) File(f.path + ".tmp").apply { writeText(text) }.renameTo(f)
     }
 
     /** The second-driver warm-up, when the library has rule games and it hasn't run for them on this setup. */
