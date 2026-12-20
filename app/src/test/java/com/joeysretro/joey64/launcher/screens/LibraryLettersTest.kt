@@ -107,4 +107,27 @@ class LibraryLettersTest {
         assertEquals(0, LibraryLetters.firstIndex(titles, '#'))
         assertEquals(-1, LibraryLetters.firstIndex(titles, 'Q'))
     }
+
+    @Test fun sameMonthPrefixDoesNotHideAJumpTarget() {
+        val list = listOf(game(0, "Fav", fav = true, added = at(2026, 6)),
+            game(1, "July", added = at(2026, 7)), game(2, "June", added = at(2026, 6)),
+            game(3, "Also June", added = at(2026, 6)), game(4, "Older", added = at(2025, 1)))
+        val p = LibraryLetters.plan(list, SortBy.RecentlyAdded, true, at(2026, 11), utc, java.util.Locale.FRANCE)
+        assertEquals(listOf(0, 1, 2, 4), p.entries.map { it.start })
+        org.junit.Assert.assertTrue(p.entries[1].label != p.entries[2].label)
+        assertEquals(2, p.jumpFrom(1, 1))
+        assertEquals(1, p.jumpFrom(2, -1))
+        assertEquals(2, p.litAt(3))
+    }
+
+    @Test fun allMonthsKeepDistinctJumpTargetsAcrossLocales() {
+        val list = (12 downTo 1).map { game(it, "Game", added = at(2026, it)) }
+        for (locale in listOf(java.util.Locale.FRANCE, java.util.Locale.US, java.util.Locale.CHINA,
+            java.util.Locale.TAIWAN, java.util.Locale.forLanguageTag("pl"))) {
+            val p = LibraryLetters.plan(list, SortBy.RecentlyAdded, false, at(2026, 12), utc, locale)
+            assertEquals(list.indices.toList(), p.entries.map { it.start })
+            assertEquals(12, p.entries.map { it.label }.distinct().size)
+            if (locale == java.util.Locale.US) assertEquals("Dec", p.entries.first().label)
+        }
+    }
 }

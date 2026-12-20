@@ -75,7 +75,8 @@ object LibraryLetters {
      * order, each with the index of its first game. Months and years are in [zone], counted back from [now].
      */
     fun plan(list: List<LibraryGame>, by: SortBy, favouritesFirst: Boolean,
-             now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): RailPlan {
+             now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault(),
+             locale: Locale = Locale.getDefault()): RailPlan {
         val entries = ArrayList<RailEntry>()
         var from = 0
         if (favouritesFirst) {
@@ -101,15 +102,25 @@ object LibraryLetters {
             SortBy.RecentlyAdded -> {
                 val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().withDayOfMonth(1)
                 val firstMonth = today.minusMonths(11)
-                val month = DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
-                val seen = HashSet<String>()
+                // A three-character caption can collide (French juin and juil.). Group by
+                // calendar period, and use numbers for ambiguous captions on the narrow rail.
+                val month = DateTimeFormatter.ofPattern("MMM", locale)
+                val labels = (1..12).associateWith { today.withMonth(it).format(month).take(3) }
+                val counts = labels.values.groupingBy { it }.eachCount()
+                val seen = HashSet<Pair<Int, Int>>()
                 rest.forEachIndexed { i, g ->
-                    val e = if (g.addedAt <= 0) RailEntry("", word = com.joeysretro.joey64.R.string.letters_older) else {
-                        val d = Instant.ofEpochMilli(g.addedAt).atZone(zone).toLocalDate()
-                        if (!d.isBefore(firstMonth)) RailEntry(d.format(month).take(3), sub = d.year.toString())
-                        else RailEntry(d.year.toString())
+                    val d = if (g.addedAt > 0) Instant.ofEpochMilli(g.addedAt).atZone(zone).toLocalDate() else null
+                    val m = if (d != null && !d.isBefore(firstMonth)) d.monthValue else 0
+                    if (!seen.add((d?.year ?: 0) to m)) return@forEachIndexed
+                    val entry = when {
+                        d == null -> RailEntry("", word = com.joeysretro.joey64.R.string.letters_older)
+                        m == 0 -> RailEntry(d.year.toString())
+                        else -> {
+                            val label = labels.getValue(m)
+                            RailEntry(if (counts[label] == 1) label else m.toString(), sub = d.year.toString())
+                        }
                     }
-                    if (seen.add(e.label + "|" + e.sub)) entries += e.copy(start = from + i)
+                    entries += entry.copy(start = from + i)
                 }
             }
         }
