@@ -34,7 +34,7 @@
       "name": "mupen64plus-core",
       "repo": "mupen64plus/mupen64plus-core",
       "branch": "master",
-      "seen": "f215da56a150683005813e6795ed473a4d45bf2f",
+      "seen": "eb403312affbf1e17ad3338367e9a998b2dc90a0",
       "why": "libretro's copy in our core forked from here. Up to dc1411a read 2026-11-04: the six fixes ported to the core (01d92a9, 09c9871); FreeBSD/macOS build commits skipped. Up to a9ca8ec read 2026-11-06: the two Game Boy (Transfer Pak) fixes ported to the core (c052db1, f4e3041; the app does not load a Transfer Pak yet); the x18 change is Apple-only, skipped. Up to daae68e read 2026-11-15: Stadium GB Tower CountPerOp=1, RSP tasks that return without halting, 64DD buffer bounds ported (core 2313465); LoongArch skipped"
     },
     {
@@ -55,7 +55,7 @@
       "name": "mupen64plus-rsp-hle (upstream of the core's rsp-hle)",
       "repo": "mupen64plus/mupen64plus-rsp-hle",
       "branch": "master",
-      "seen": "4cdc3051efbae9cd615f5fea37c62e5ab15a1ded",
+      "seen": "ca44fa35480c337c3c927bfb6fe39c0748180a8e",
       "why": "libretro's copy lags upstream; added 2026-12-05 after the ucode cache fix (21f8bc494, 2025-09-27) went unnoticed. Read to 4cdc305 2026-12-05: 21f8bc494 drafted as upstream PR 6 for libretro; 136215e971 HVQM chroma guard ported (core trial-compile); LoongArch, CI, CRLF commits nothing to take"
     }
   ]
