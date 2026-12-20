@@ -3075,6 +3075,14 @@
     <string name="saves_page_label_disk">磁碟存檔</string>
     <string name="saves_page_back_up_now">立即備份</string>
     <string name="saves_page_restore">還原備份</string>
+    <string name="saves_pak_group">GB 轉接卡副本</string>
+    <string name="saves_pak_count">已保留 %1$d 份 GB 轉接卡副本</string>
+    <string name="saves_pak_help">%1$s 有 %2$d 份備份 · GB 轉接卡有 %3$d 份副本</string>
+    <string name="saves_pak_before">會先保留 %1$s 的現有副本。</string>
+    <string name="saves_pak_detail">%1$s · 改用其他副本時保留</string>
+    <string name="saves_pak_restored">已還原</string>
+    <string name="saves_pak_result">%1$s 的 GB 轉接卡副本 · %2$s</string>
+    <string name="saves_pak_failed">請檢查資料夾後再試一次。</string>
     <string name="saves_page_restore_count">"%1$d  ›"</string>
     <string name="saves_page_delete_save">刪除遊戲存檔</string>
     <string name="saves_page_states">即時存檔</string>
