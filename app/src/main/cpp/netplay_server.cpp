@@ -1,5 +1,6 @@
 // Netplay room server: see netplay_server.h. GPL-3.0-or-later.
 #include "netplay_server.h"
+#include "room_close.h"
 #include "joeylog.h"
 #include "upnp.h"
 #include "host_events.h"
@@ -120,6 +121,7 @@ std::thread g_thread;
 int g_wake[2] = {-1, -1};
 
 struct Room {
+    RoomClose goodbye;
     int players = 2, delay = 2;
     // The joiners' one-time keys by place (N64_NETPLAY_KEYS from the lobby, code audit 3 M21): with any set, a game
     // from another device registers for a place only with that place's key as its id. 0: no key for that place.
@@ -388,20 +390,23 @@ struct Room {
     // Both ways are covered for a joiner, as its inputs come back to it through the room too.
     int simDelay = 0, simJitter = 0, simLoss = 0;
     std::mt19937 simRng{12345};
-    struct Late { std::chrono::steady_clock::time_point at; sockaddr_storage to; socklen_t len; std::vector<uint8_t> d; };
+    struct Late { std::chrono::steady_clock::time_point at; sockaddr_storage to; socklen_t len; std::vector<uint8_t> d; int notify; };
     std::deque<Late> late;
     uint32_t simDropped = 0, simSent = 0;
     long simOverMax = 0; // the most a late packet went out past its time (the room thread not running)
     int offMin[1] = {0}, offMax[1] = {0}; // rollback diagnosis: hi[1] - hi[0] range in the log window
-    void udpSend(const uint8_t* d, size_t n, const sockaddr_storage& to, socklen_t len) {
+    void udpSend(const uint8_t* d, size_t n, const sockaddr_storage& to, socklen_t len, int notify = -1) {
         // the host's own game (loopback) isn't on the internet: the sim leaves it alone (2026-11-12, it waited on its own inputs)
         const bool loop = (to.ss_family == AF_INET && ntohl(((const sockaddr_in&)to).sin_addr.s_addr) == INADDR_LOOPBACK) ||
                           (to.ss_family == AF_INET6 && IN6_IS_ADDR_LOOPBACK(&((const sockaddr_in6&)to).sin6_addr));
-        if ((!simDelay && !simJitter && !simLoss) || loop) { sendto(udp, d, n, 0, (const sockaddr*)&to, len); return; }
+        if ((!simDelay && !simJitter && !simLoss) || loop) {
+            if (sendto(udp, d, n, 0, (const sockaddr*)&to, len) == (ssize_t)n) goodbye.sent(notify);
+            return;
+        }
         ++simSent;
         if (simLoss && (int)(simRng() % 100) < simLoss) { ++simDropped; return; }
         int ms = simDelay + (simJitter ? (int)(simRng() % (uint32_t)(simJitter + 1)) : 0);
-        Late l{std::chrono::steady_clock::now() + std::chrono::milliseconds(ms), to, len, std::vector<uint8_t>(d, d + n)};
+        Late l{std::chrono::steady_clock::now() + std::chrono::milliseconds(ms), to, len, std::vector<uint8_t>(d, d + n), notify};
         // kept in send-time order; jitter may reorder packets, as the internet can
         auto it = late.end();
         while (it != late.begin() && (it - 1)->at > l.at) --it;
@@ -412,7 +417,8 @@ struct Room {
         while (!late.empty() && late.front().at <= now) {
             auto& l = late.front();
             simOverMax = std::max<long>(simOverMax, (long)std::chrono::duration_cast<std::chrono::milliseconds>(now - l.at).count());
-            sendto(udp, l.d.data(), l.d.size(), 0, (const sockaddr*)&l.to, l.len);
+            if (sendto(udp, l.d.data(), l.d.size(), 0, (const sockaddr*)&l.to, l.len) == (ssize_t)l.d.size())
+                goodbye.sent(l.notify);
             late.pop_front();
         }
     }
@@ -554,6 +560,7 @@ struct Room {
     void markLeft(int player) {
         if (player < 0 || disconnected[player]) return;
         disconnected[player] = true;
+        goodbye.left(player);
         status |= (uint8_t)(1 << (player + 1));
         pausedMask &= (uint8_t)~(1 << player);
         NLOGI("netplay server: player %d left", player + 1);
@@ -735,13 +742,13 @@ struct Room {
     }
 
     // --- UDP ---
-    void sendInputs(const sockaddr_storage& to, socklen_t len, uint8_t kind, int p, uint32_t from, uint8_t lag) {
+    void sendInputs(const sockaddr_storage& to, socklen_t len, uint8_t kind, int p, uint32_t from, uint8_t lag, int requester = -1) {
         uint8_t out[512]; size_t k = 5; uint8_t n = 0;
         for (auto it = inputs[p].find(from); it != inputs[p].end() && it->first == from + n && n < kMaxPerPacket; ++it, ++n) {
             w32(out + k, it->first); w32(out + k + 4, it->second.keys); out[k + 8] = it->second.plugin; k += 9;
         }
         out[0] = kind; out[1] = (uint8_t)p; out[2] = statusByte(); out[3] = lag; out[4] = n;
-        udpSend(out, k, to, len);
+        udpSend(out, k, to, len, goodbye.closing ? requester : -1);
     }
     // A player's input sent at its event count cc (UDP_SEND_KEY_INFO or a batch)
     void gotInput(int p, uint32_t cc, uint32_t keys, uint8_t plugin) {
@@ -841,7 +848,7 @@ struct Room {
                     put(p, count, copy);
                 }
             }
-            sendInputs(from, len, UDP_RECEIVE_KEY_INFO, p, count, (uint8_t)std::min<uint32_t>(lead - count, 255));
+            sendInputs(from, len, UDP_RECEIVE_KEY_INFO, p, count, (uint8_t)std::min<uint32_t>(lead - count, 255), me);
             break;
         }
         case UDP_PAUSE_NOTICE: {
@@ -887,21 +894,31 @@ struct Room {
     void loop() {
         std::vector<pollfd> fds;
         std::vector<uint8_t> buf(65536);
-        bool hostMarked = false;
         while (g_running) {
-            if (g_closing && !hostMarked) {
-                hostMarked = true;
+            if (g_closing && !goodbye.closing) {
                 for (auto& c : clients) if (c.local && c.regId) markLeft(playerOf(c.regId));
+                unsigned remote = 0;
+                for (int p = 0; p < 4; ++p) if (active(p)) remote |= 1u << p;
+                goodbye.begin(remote, std::chrono::steady_clock::now());
             }
+            const int timeout = goodbye.pollMs(late.empty() ? 100 : 1, std::chrono::steady_clock::now());
+            if (!timeout) break;
             fds.clear();
             fds.push_back({g_wake[0], POLLIN, 0});
             fds.push_back({tcp, POLLIN, 0});
             fds.push_back({udp, POLLIN, 0});
             for (auto& c : clients) fds.push_back({c.fd, (short)(POLLIN | (c.out.size() > c.outAt ? POLLOUT : 0)), 0});
-            int r = poll(fds.data(), fds.size(), late.empty() ? 100 : 1);
+            int r = poll(fds.data(), fds.size(), timeout);
+            if (r < 0) {
+                if (errno == EINTR) continue;
+                break;
+            }
+            if (fds[0].revents) {
+                char wake;
+                if (read(g_wake[0], &wake, 1) <= 0 && errno != EINTR) break;
+                continue; // recheck stop and mark the host before the next reply
+            }
             sendLate();
-            if (r < 0 && errno != EINTR) break;
-            if (fds[0].revents) break;
             if (fds[1].revents & POLLIN) {
                 sockaddr_storage from{}; socklen_t flen = sizeof from;
                 int fd = accept(tcp, (sockaddr*)&from, &flen);
@@ -925,7 +942,8 @@ struct Room {
                 }
             }
             if (fds[2].revents & POLLIN) {
-                for (;;) {
+                // A constant stream of packets must not starve shutdown.
+                for (int batch = 0; batch < 256; ++batch) {
                     sockaddr_storage from; socklen_t len = sizeof from;
                     ssize_t n = recvfrom(udp, buf.data(), buf.size(), MSG_DONTWAIT, (sockaddr*)&from, &len);
                     if (n < 0) break;
@@ -1073,16 +1091,13 @@ void stop() {
 namespace {
 void stopLocked() {
     if (!g_running) return;
-    // Others in the room: tell them the host left (their next input replies carry it), then close. The room thread
-    // wakes every 100 ms at most, and each player asks for input every frame.
-    if (__builtin_popcount(g_regMask.load()) > 1) {
-        g_closing = true;
-        std::this_thread::sleep_for(std::chrono::milliseconds(400));
-    }
-    if (!g_running.exchange(false)) return;
-    HostEvents::bump(HostEvents::RoomServer);
+    // Wake the owner of the sockets. It drains host-left replies up to the old deadline.
+    if (__builtin_popcount(g_regMask.load()) > 1) g_closing = true;
+    else g_running = false;
     if (g_wake[1] >= 0) { char c = 0; (void)!write(g_wake[1], &c, 1); }
     if (g_thread.joinable()) g_thread.join();
+    g_running = false;
+    HostEvents::bump(HostEvents::RoomServer);
     close(g_room->tcp); close(g_room->udp);
     close(g_wake[0]); close(g_wake[1]); g_wake[0] = g_wake[1] = -1;
     delete g_room; g_room = nullptr;
