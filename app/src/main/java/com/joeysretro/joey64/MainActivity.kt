@@ -1406,7 +1406,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (over || now - prepStartedAt > PREP_WATCH_MAX_MS) {
                 if (over) session?.action("render")
                 // Timed out with the core still waiting: skip what is left (it builds while the game runs), so taking
-                // the window down doesn't leave a black screen with no Skip.
+                // the window down doesn't leave a black screen.
                 if (!over && state != 0) {
                     prepSkipped = true
                     NativeBridge.corePrepareSkip()
@@ -2740,8 +2740,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // (WARM_STALL_MS without a build) or runs past WARM_MAX_MS is asked to stop early (PipelineWarmup.askStop: builds in
     // flight finish, the rest are skipped, what was built is saved, and the next library kick builds the rest). The core
     // loads once the :warm process is gone, so nothing is built twice and one process at a time writes the cache file.
-    // The ROM and save work (prepareGame) goes on meanwhile; the UI isn't held (a poll every WARM_POLL_MS). Skip asks
-    // the stop at once; Quit leaves the warm-up running. A warm-up still there WARM_STOP_GRACE_MS after the ask is killed
+    // The ROM and save work (prepareGame) goes on meanwhile; the UI isn't held (a poll every WARM_POLL_MS). Quit leaves the warm-up running. A warm-up still there WARM_STOP_GRACE_MS after the ask is killed
     // (the service's stop, as before the handoff) and the game loads at the latest WARM_KILL_GRACE_MS after that.
     // Odin 3 Turnip 4x / RG477M malisx2 2x, full waits (h1t, h1m): play compiles 620-640 / 1100-1160 ms -> 11-18 ms, but a
     // start 1 s into the Mali warm-up waited 6.3 s for it, against 1.1-2.3 s of stalls it saved: hence the budget.
@@ -2799,7 +2798,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (r.built != warmLastBuilt) { warmLastBuilt = r.built; warmLastBuildAt = now }
         if (warmAskAt == 0L) {
             // CX-1219-047: a healthy warm-up for this setup is waited out on the card, so the game starts with every
-            // program it applies (Skip and Quit still answer at once). Recovery stays bounded: no new build for
+            // program it applies (Quit stays available). Recovery stays bounded: no new build for
             // WARM_STALL_MS, or WARM_MAX_MS in all, asks it to stop.
             // Debug builds: --es warmbudget <ms> waits that long at most, without the stall rule; --es warmrule pace
             // gives the CX-1219-029 rule (stop at once when far from done by its pace, else at most 1 s) for comparisons.
@@ -2835,7 +2834,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return true
     }
 
-    /** Over budget, or Skip: the warm-up finishes what it has in flight, saves what it built and ends; then the game loads. */
+    /** On a stall or timeout, the warm-up finishes what it has in flight, saves what it built and ends; then the game loads. */
     private fun warmAsk(why: String) {
         val r = warmWait ?: return
         if (warmAskAt != 0L) return
@@ -3669,13 +3668,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         // The trial card's B: the start doesn't count against the driver (it wasn't given its time).
         override fun gpuQuit() { cancelTrial(); trial = null; quit() }
-        override fun prepareSkip() {
-            if (warmWait != null) { warmAsk("Skip"); return }
-            prepSkipped = true
-            NativeBridge.corePrepareSkip()
-            if (overlay?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing) overlay?.screen = null
-            JLog.i(TAG, "Preparing graphics: skipped")
-        }
         override fun prepareQuit() = quitWhilePreparing()
         override fun gpuStart(send: Boolean) {
             GpuTrial(trialStore(), packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString(), trialGpuName, trialChain.size).told()

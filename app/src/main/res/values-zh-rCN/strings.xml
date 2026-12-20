@@ -3517,7 +3517,7 @@
     <string name="texpack_the_folder">该文件夹</string>
     <string name="prepgfx_title">正在准备图形</string>
     <string name="prepgfx_text">Joey64 已更新，因此需要重新构建此游戏的图形。每次更新只需一次；下次启动会跳过。</string>
-    <string name="prepgfx_import">正在为此游戏准备着色器。可以跳过，立即开始游戏。</string>
+    <string name="prepgfx_import">正在为此游戏准备着色器。</string>
     <string name="prepgfx_count">%1$d / %2$d</string>
     <string name="prepgfx_left">大约还剩 %1$d 秒</string>
     <string name="prepgfx_starting">正在启动</string>
