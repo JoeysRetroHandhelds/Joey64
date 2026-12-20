@@ -72,6 +72,10 @@ class ControlsStore(private val dir: File) {
     /** Whether All games was ever saved (else the first run: [PadDevices.firstSet]). */
     fun hasAll(): Boolean = all.isFile
 
+    internal fun prepareForEditing(first: ControlsSet) {
+        if (!hasAll()) saveAll(first) else fillButtonsFrom(first)
+    }
+
     /**
      * The players in all.json saved without buttons (a file holding only some settings, like the test devices' rumble-off
      * one) take [first]'s, this device's first-run set, instead of [ControlsSet.defaults]' position rule, which put N64 A

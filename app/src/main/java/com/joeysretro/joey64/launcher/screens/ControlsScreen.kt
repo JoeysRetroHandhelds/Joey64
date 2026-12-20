@@ -270,11 +270,9 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         val store = ControlsStore(context)
         if (store.hasAll()) PadDevices.fixStickless(store.all())?.let { store.saveAll(it); JLog.i(TAG, "controls: this device has no sticks, moved to the stickless setup") }
         PadDevices.fixToggleFaceOnce(store) { JLog.i(TAG, it) }
+        // ControlsEditor snapshots the store during composition. An effect runs too late for the first visit.
+        store.prepareForEditing(PadDevices.firstSet(com.joeysretro.joey64.launcher.layout.Tv.isTv(context)))
         store
-    }
-    LaunchedEffect(store) {
-        val first = PadDevices.firstSet(com.joeysretro.joey64.launcher.layout.Tv.isTv(context))
-        if (!store.hasAll()) store.saveAll(first) else store.fillButtonsFrom(first)
     }
     var target by remember { mutableStateOf(game) }
     var targetTitle by remember { mutableStateOf(gameTitle) }

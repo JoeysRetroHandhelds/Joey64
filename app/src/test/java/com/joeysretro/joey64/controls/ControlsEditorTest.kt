@@ -15,6 +15,29 @@ class ControlsEditorTest {
     private val byPos: (PlayerSetup) -> PlayerSetup = { AutoMap.byPosition(it.device, AutoMap.FaceCodes.POSITION) }
     private val r1 = PadInput.Key(KeyEvent.KEYCODE_BUTTON_R1)
 
+    @Test fun firstVisitUsesSticklessMappingAndKeepsEditsOnReturn() {
+        val store = ControlsStore(tmp.root)
+        val pad = AutoMap.stickless(DeviceChoice.BuiltIn, AutoMap.FaceCodes.POSITION)
+        val first = ControlsSet.defaults().with(0, pad)
+        store.prepareForEditing(first)
+        val editor = ControlsEditor(store, null, byPos)
+        assertEquals(pad.cHold, editor.shown.players[0].cHold)
+        assertTrue(editor.shown.players[0].stick.usesDPad)
+        editor.set(0, editor.shown.players[0].copy(cHold = r1))
+        store.prepareForEditing(first)
+        assertEquals(r1, ControlsEditor(store, "Game", byPos).shown.players[0].cHold)
+    }
+
+    @Test fun firstVisitFillsOnlyMissingButtonsBeforeReadingGameControls() {
+        val store = ControlsStore(tmp.root)
+        tmp.newFile("all.json").writeText("""{"players":[{"deadZone":25}]}""")
+        val first = ControlsSet.defaults().with(0, ControlsSet.defaults().players[0].with(N64Button.A, r1))
+        store.prepareForEditing(first)
+        val player = ControlsEditor(store, "Game", byPos).shown.players[0]
+        assertEquals(r1, player.buttons[N64Button.A])
+        assertEquals(25, player.deadZone)
+    }
+
     @Test fun allGamesEditsSaveAndResetToAutoMap() {
         val store = ControlsStore(tmp.root)
         val e = ControlsEditor(store, null, byPos)
