@@ -89,13 +89,16 @@ object FileCopy {
         } catch (_: Exception) { null }
     }
 
-    /** Writes [i] to a temporary file next to [toPath] and reads it back; its path, or null (nothing left behind). Leaves [i] open. */
     /**
      * [input] written to [toPath] only when no file is there (checked after the write, on a fresh listing): never replaces
      * one, so a stale listing can't put this copy over another device's. False when written nowhere.
      */
-    fun createChecked(input: InputStream, to: FileSpace, toPath: List<String>): Boolean {
-        val part = writePartFrom(input, to, toPath) ?: return false
+    fun createChecked(input: InputStream, to: FileSpace, toPath: List<String>): Boolean =
+        createChecked(input, to, toPath, 0L)
+
+    /** Check the independent source length before publishing, even if two truncated reads agree. */
+    internal fun createChecked(input: InputStream, to: FileSpace, toPath: List<String>, expectedSize: Long): Boolean {
+        val part = writePartFrom(input, to, toPath, expectedSize) ?: return false
         if (!to.exists(toPath) && to.rename(part, toPath.last())) return true
         to.delete(part); return false
     }
@@ -112,6 +115,7 @@ object FileCopy {
                     while (true) {
                         val n = i.read(buf)
                         if (n < 0) break
+                        if (expectedSize > 0 && n > expectedSize - length) throw java.io.IOException("source grew")
                         crc.update(buf, 0, n)
                         o.write(buf, 0, n)
                         length += n

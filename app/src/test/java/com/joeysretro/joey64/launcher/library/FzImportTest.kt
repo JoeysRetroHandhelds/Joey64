@@ -172,6 +172,48 @@ class FzImportTest {
         assertTrue(again.toCopy.isEmpty() && again.clashes.isEmpty())
     }
 
+    @Test fun lateSaveIsPreserved() = lateArrival(".srm", false)
+
+    @Test fun lateAutoKeepsItsPictureEvenInReplaceBatch() = lateArrival(".state.auto", true)
+
+    @Test fun lateManualStateKeepsItsPicture() = lateArrival(".state", false)
+
+    private fun lateArrival(suffix: String, replace: Boolean) {
+        val fz = DirSpace(fzFolder())
+        val dir = DirSpace(tmp.newFolder("joey"))
+        val item = FzImport.plan(fz, FzImport.find(fz), names, dir).toCopy.first { it.name.endsWith(suffix) }
+        val fresh = ByteArray(FzSaves.SRM_SIZE) { 39 }
+        val image = byteArrayOf(3, 7, 9)
+        val dest = item.target.joinToString("/")
+        val hasImage = suffix != ".srm"
+        val concurrent = object : com.joeysretro.joey64.launcher.storage.FileSpace by dir {
+            override fun openRead(path: List<String>): java.io.InputStream? {
+                if (path.last() == item.name + com.joeysretro.joey64.launcher.storage.FileCopy.PART_SUFFIX) {
+                    put(dir.root, dest, fresh)
+                    if (hasImage) put(dir.root, "$dest.png", image)
+                }
+                return dir.openRead(path)
+            }
+        }
+        assertFalse(FzImport.write(fz, concurrent, item, replace))
+        val file = File(dir.root, dest)
+        assertArrayEquals(fresh, file.readBytes())
+        if (hasImage) assertArrayEquals(image, File(dir.root, "$dest.png").readBytes())
+        assertEquals(if (hasImage) 2 else 1, file.parentFile!!.listFiles()!!.size)
+    }
+
+    @Test fun replacingAutoKeepsEachPriorStateEvenOnRepeatedImports() {
+        val fz = DirSpace(fzFolder())
+        val joey = DirSpace(tmp.newFolder("joey"))
+        val auto = FzImport.plan(fz, FzImport.find(fz), names, joey).toCopy.single { it.name.endsWith(".state.auto") }
+        for (i in 1..2) {
+            put(joey.root, "states/" + auto.name, byteArrayOf(i.toByte()))
+            assertTrue(FzImport.write(fz, joey, auto, replace = true))
+        }
+        val kept = File(joey.root, "backups").listFiles { it.name.endsWith(auto.name) }!!
+        assertEquals(listOf(1, 2), kept.map { it.readBytes().single().toInt() }.sorted())
+    }
+
     @Test fun aDifferentFileIsAClashAndOnlyReplacedWhenAsked() {
         val fz = DirSpace(fzFolder())
         val joeyDir = tmp.newFolder("joey")
