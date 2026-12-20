@@ -191,7 +191,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A pipeline warm-up still running (video/PipelineWarmup, :warm): when it builds for this start's setup the game
         // waits for it before loading (launch handoff, warmGate); otherwise it ends and the game builds what it needs itself.
         warmWait = com.joeysretro.joey64.video.PipelineWarmup.handoff(this, warmSameSetup())
-        if (warmWait != null) JLog.i(TAG, "launch handoff: the pipeline warm-up is running (${warmWait!!.driver} ${warmWait!!.scale}x, ${warmWait!!.built} of ${warmWait!!.queued}): the game loads when it ends")
+        warmAfterUpdate = firstStartSinceUpdate()
+        if (warmWait != null) JLog.i(TAG, "launch handoff: the pipeline warm-up is running (${warmWait!!.driver} ${warmWait!!.scale}x, ${warmWait!!.built} of ${warmWait!!.queued}): the game loads when it ends; card text: ${if (warmAfterUpdate) "update" else "import"}")
         // The bundled core (devtools/bundle-core.sh); older test builds still carry it under upstream's file names.
         val coreFile = listOf("libjoey64_libretro_android.so", "libmupen64plus_next_libretro_android.so", "mupen64plus_next_libretro_android.so")
             .map { File(applicationInfo.nativeLibraryDir, it) }
@@ -2748,6 +2749,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var warmWaitFrom = 0L
     private var warmAskAt = 0L
     private var warmKillAt = 0L
+    /** This is the first game start since Joey64 was updated (not a fresh install): the Preparing card keeps its update text. */
+    private var warmAfterUpdate = false
+
+    /**
+     * The first game start on this device since an update (the install's lastUpdateTime differs from its firstInstallTime
+     * and from the one the last game start noted in the `device` pref `play_install`); notes this start's.
+     */
+    private fun firstStartSinceUpdate(): Boolean = try {
+        val pkg = packageManager.getPackageInfo(packageName, 0)
+        val prefs = getSharedPreferences("device", MODE_PRIVATE)
+        val noted = prefs.getLong("play_install", 0L)
+        prefs.edit().putLong("play_install", pkg.lastUpdateTime).apply()
+        pkg.lastUpdateTime != pkg.firstInstallTime && noted != pkg.lastUpdateTime
+    } catch (_: Exception) { false }
 
     /** The game's renderer, driver and resolution are Global's, which the warm-up builds for, and no dev extra changes them. */
     private fun warmSameSetup(): Boolean {
@@ -2805,7 +2820,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val o = overlay ?: GameOverlay(this, pauseActions).also { overlay = it }
         if (r.queued > 0 && !menuOpen && (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing))
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
-                launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", r.built.coerceAtMost(r.queued), r.queued, null, hotkeys.button)
+                launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", r.built.coerceAtMost(r.queued), r.queued, null, hotkeys.button,
+                importWait = !warmAfterUpdate)
         fpsHandler.postDelayed({ if (!destroyed && !isFinishing) { if (surfaceUp) launchGame(p) else prepared = p } }, WARM_POLL_MS)
         return true
     }

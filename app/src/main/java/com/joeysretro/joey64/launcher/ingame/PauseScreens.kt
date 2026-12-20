@@ -131,7 +131,9 @@ sealed interface PauseScreen {
      * seconds left, null before there's a rate; [done] == [total] says Starting. B skips: the game starts, the rest builds
      * while it runs.
      */
-    data class Preparing(val game: String, val done: Int, val total: Int, val left: Long?, val hotkeyButton: Int = android.view.KeyEvent.KEYCODE_BUTTON_SELECT) : PauseScreen
+    /** [importWait]: the launch handoff's wait for the import warm-up (its own text); false: the update wait's text. */
+    data class Preparing(val game: String, val done: Int, val total: Int, val left: Long?, val hotkeyButton: Int = android.view.KeyEvent.KEYCODE_BUTTON_SELECT,
+                         val importWait: Boolean = false) : PauseScreen
     /** The pause menu's Hardcore row, Off to On (approved part B mockup 2026-11-16, screen 2): "Turn on Hardcore?", Cancel focused. */
     data object HardcoreOn : PauseScreen
 }
@@ -709,7 +711,7 @@ private fun PreparingPopup(screen: PauseScreen.Preparing, actions: PauseActions)
         onPadButtonUp = { if (it == screen.hotkeyButton) hotkeyHeld = false }, width = 470.dp) {
         Column {
             PopupTitle(stringResource(R.string.prepgfx_title), com.joeysretro.joey64.launcher.components.gameName(screen.game))
-            com.joeysretro.joey64.launcher.components.PromptText(androidx.compose.ui.text.AnnotatedString(stringResource(R.string.prepgfx_text)))
+            com.joeysretro.joey64.launcher.components.PromptText(androidx.compose.ui.text.AnnotatedString(stringResource(if (screen.importWait) R.string.prepgfx_import else R.string.prepgfx_text)))
             val frac = if (screen.total > 0) screen.done.toFloat() / screen.total else 0f
             Box(Modifier.padding(start = 8.dp, end = 8.dp, top = 2.dp).fillMaxWidth().height(4.dp)
                 .clip(RoundedCornerShape(2.dp)).background(c.separator)) {
