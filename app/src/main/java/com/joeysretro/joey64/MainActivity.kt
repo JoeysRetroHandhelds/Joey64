@@ -3238,7 +3238,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val n = NativeBridge.sessionStats(sessionStats)
         s.native(sessionStats, n)
         val normal = started && sessionCounting && !slowMotion && !rewindHeld && n > 0
-        s.samplePlay(now, ran, sessionStats[0], if (normal) NativeBridge.contentFps() else 0.0)
+        s.samplePlay(now, ran, if (n >= 16) sessionStats[14] else sessionStats[0],
+            if (normal) NativeBridge.contentFps() else 0.0,
+            if (normal && n >= 16) sessionStats[15] else 0.0,
+            if (normal) NativeBridge.coreCompiling() else -1L)
     }
 
     private val sessionTick = object : Runnable {

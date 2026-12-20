@@ -60,6 +60,7 @@ public:
     unsigned occupancyPct() const { return target_ ? (unsigned)std::min<size_t>(100, fill() * 100 / target_) : 100; }
     // Whether the ring ran dry since the last call: a game below full speed drains it within each slow frame, so the
     // fill seen before a frame can still look healthy (Duo at 70% speed: 15 of 20 ms on average, 824 underruns in 5 s).
+    unsigned totalUnderruns() const { return underrunsTotal_.load(std::memory_order_relaxed); }
     bool ranDrySinceLastAsked() { unsigned n = underrunsTotal_.load(std::memory_order_relaxed); bool dry = n != dryAsked_; dryAsked_ = n; return dry; }
 
 private:

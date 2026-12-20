@@ -206,8 +206,9 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
     private var stats: DoubleArray? = null
     private val play = SteadyPlay()
     @Synchronized fun interruptPlay() = play.interrupt()
-    @Synchronized fun samplePlay(now: Long, frames: Int, underruns: Double, target: Double) =
-        play.sample(now, frames, underruns, target)
+    @Synchronized fun samplePlay(now: Long, frames: Int, underruns: Double, target: Double,
+                                 hitchMs: Double = 0.0, compiling: Long = -1L) =
+        play.sample(now, frames, underruns, target, hitchMs, compiling)
 
     /**
      * Every few seconds, and when play stops or starts: the time since the last call counts when
@@ -244,7 +245,9 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
     @Synchronized fun event(ended: String): JSONObject = JSONObject(base.toString()).apply {
         put("type", "session")
         put("seconds", seconds)
-        if (play.sustained) put("steadyPlayIssue", true) // local selector only
+        if (play.sustained) put("steadyPlayIssue", true)
+        if (play.startupIssue) put("startupPlayIssue", true)
+        if (play.startupIssue || play.sustained) put("playPhases", play.summary())
         if (ms >= 1000) {
             put("emuFps", round1(run * 1000.0 / ms))
             put("drawnFps", round1(drawn * 1000.0 / ms))
@@ -403,7 +406,8 @@ object ReportJson {
                     val background = if (stored.optBoolean("lastBackground")) "yes" else "no"
                     "[Android exit history: $exit, last recorded in background: $background]\n"
                 } else ""
-                put("log", packLog(note + logText(log).takeLast(MAX_RAW_LOG - note.length)))
+                val phases = if (eligiblePlay(stored)) SteadyPlay.describe(stored.optJSONObject("playPhases")) else ""
+                put("log", packLog(note + logText(log).takeLast(MAX_RAW_LOG - note.length - phases.length) + phases))
             }
             // Added 2026-11-24 (server migrations/0008-session-logs.sql): the id its whole log is posted under (SessionLogs).
             stored.optString("logId").takeIf { Regex("[0-9a-f]{32}").matches(it) }?.let { put("logId", it) }
@@ -440,8 +444,15 @@ object ReportJson {
      * came with nothing to read), or any session in a testing build.
      */
     fun wantsLog(o: JSONObject, testing: Boolean): Boolean =
-        wantsFullLog(o, testing) || (o.optBoolean("steadyPlayIssue") && o.optString("ended") == "quit" &&
-            o.optJSONObject("diagnostics")?.optString("exit") != "planned" && o.optLong("seconds") >= 60)
+        wantsFullLog(o, testing) || eligiblePlay(o)
+
+    private fun eligiblePlay(o: JSONObject): Boolean {
+        val diag = o.optJSONObject("diagnostics")
+        if (o.optString("ended") != "quit" || diag?.optString("exit") == "planned" ||
+            diag?.optBoolean("background") == true || diag?.has("restart") == true) return false
+        return (o.optBoolean("steadyPlayIssue") && o.optLong("seconds") >= 60) ||
+            (o.optBoolean("startupPlayIssue") && o.optLong("seconds") >= SessionTracker.MIN_SECONDS)
+    }
 
     /** Additional steady-play cases get at most one existing masked excerpt per pending batch. */
     internal fun excerptTargets(sessions: List<JSONObject>, testing: Boolean): List<JSONObject> {

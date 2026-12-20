@@ -665,6 +665,8 @@ std::atomic<uint32_t> g_frameRingCount{0};
 constexpr int kSessBuckets = 100;
 std::atomic<uint32_t> g_sessFrameHist[kSessBuckets];
 std::atomic<uint32_t> g_sessSlowFrames{0};
+// Single frame producer. Only the session reporter consumes the interval peak.
+std::atomic<uint32_t> g_intervalHitchUs{0};
 static std::atomic<int> g_sessionGpuUs{-1};
 std::atomic<int> g_sessUnderruns{0}, g_sessLatWindows{0}, g_sessThermalMax{-1}, g_sessGovernorDrops{0};
 std::atomic<double> g_sessLatSum{0}, g_sessLatMax{0};
@@ -680,7 +682,7 @@ int g_sessStatWindows = 0;                          // stats windows since the l
 // the one bad play's 22 thousand carried along; its plays from a restart had 0).
 void resetSessionStats() {
     for (auto& b : g_sessFrameHist) b.store(0, std::memory_order_relaxed);
-    g_sessSlowFrames = 0;
+    g_sessSlowFrames = 0; g_intervalHitchUs = 0;
     g_sessionGpuUs = -1;
     g_sessUnderruns = 0; g_sessLatWindows = 0; g_sessThermalMax = -1; g_sessGovernorDrops = 0;
     g_sessLatSum = 0; g_sessLatMax = 0; g_sessHeadroomMax = -1;
@@ -714,6 +716,9 @@ void noteFrameTime(double ms) {
     if (ms > 33.0) {
         if (g_statSlowFrames < kSlowList)
             g_slowList[g_statSlowFrames] = {std::chrono::duration<float>(std::chrono::steady_clock::now() - g_loadStart).count(), (float)ms};
+        const auto us = static_cast<uint32_t>(std::min(ms, 60000.0) * 1000.0);
+        auto prior = g_intervalHitchUs.load(std::memory_order_relaxed);
+        while (prior < us && !g_intervalHitchUs.compare_exchange_weak(prior, us, std::memory_order_relaxed)) {}
         ++g_statSlowFrames; g_sessSlowFrames.fetch_add(1, std::memory_order_relaxed);
     }
     g_sessFrameHist[std::min(std::max((int)ms, 0), kSessBuckets - 1)].fetch_add(1, std::memory_order_relaxed);
@@ -4253,6 +4258,7 @@ JNIEXPORT jint JNICALL JNI(sessionStats)(JNIEnv* env, jobject, jdoubleArray out)
         (double)g_sessThermalMax.load(), (double)g_sessHeadroomMax.load(), (double)g_sessGovernorDrops.load(),
         g_rdpSync ? 1.0 : 0.0, (double)g_sessInterpreter.load(),
         g_firstFrameMs.load(), (double)total, pct(0.95), pct(0.99), (double)g_sessSlowFrames.load(), g_sessionGpuUs.load() / 1000.0,
+        (double)g_audio.totalUnderruns(), g_intervalHitchUs.exchange(0, std::memory_order_relaxed) / 1000.0,
     };
     jsize n = std::min((jsize)(sizeof v / sizeof v[0]), env->GetArrayLength(out));
     env->SetDoubleArrayRegion(out, 0, n, v);

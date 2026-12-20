@@ -247,7 +247,8 @@ object NativeBridge {
      * (-1 unknown), 4 highest headroom (-1 unknown), 5 Thermal fallback slowdowns, 6 parallel-RDP sync 1/0,
      * 7 CPU core interpreter 1 / dynarec 0, 8 ms from loading to the first frame (-1 none yet), 9 frames timed,
      * 10 95th and 11 99th percentile frame time in whole ms (-1 none), 12 frames over 33 ms,
-     * 13 average GPU draw ms per frame in the last stats window (-1 unavailable).
+     * 13 average GPU draw ms per frame in the last stats window (-1 unavailable),
+     * 14 raw audio underruns (process total), 15 longest frame over 33 ms since this call last ran (0 if none).
      */
     external fun sessionStats(out: DoubleArray): Int
 
