@@ -4452,4 +4452,22 @@
     <string name="prepgfx_left">About %1$d s left</string>
     <string name="prepgfx_starting">Starting</string>
     <string name="prepgfx_quit">Quit</string>
+    <string name="touch_preset_land">Landscape preset</string>
+    <string name="touch_preset_port">Portrait preset</string>
+    <string name="touch_preset_help">Choose a starting layout. Switching presets keeps your custom layout.</string>
+    <string name="touch_preset_auto">Automatic</string>
+    <string name="touch_preset_auto_info">Fit the default controls to your screen.</string>
+    <string name="touch_preset_classic">Classic</string>
+    <string name="touch_preset_classic_info">Use the original spacing. On short screens buttons may cover the picture.</string>
+    <string name="touch_preset_compact">Compact</string>
+    <string name="touch_preset_compact_info">Smaller controls that leave more room for the game.</string>
+    <string name="touch_preset_large">Large</string>
+    <string name="touch_preset_large_info">Larger buttons and stick for easier tapping.</string>
+    <string name="touch_preset_custom">Custom</string>
+    <string name="touch_preset_custom_info">Return to your saved layout for this orientation.</string>
+    <string name="touch_preset_create">Open the editor and make a change to save your own layout.</string>
+    <string name="touch_replace_title">Replace your custom layout?</string>
+    <string name="touch_replace_info">Saving these edits replaces your custom layout for this orientation.</string>
+    <string name="touch_replace_keep">Discard edits</string>
+    <string name="touch_replace_save">Replace</string>
 </resources>

@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.joeysretro.joey64.touch.TouchPreset
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -391,6 +392,10 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 when (row) {
                     "Tap", "Macros" -> if (target != null) edit { resetRow(editor, 0, row) }
                     "tResetLayouts", "tChipGame", "tChipEdit" -> {}
+                    "tPresetLand", "tPresetPort" -> {
+                        val vertical = row == "tPresetPort"
+                        setTouch(touchNow.withPreset(vertical, touchBase.preset(vertical)))
+                    }
                     else -> setTouch(touchNow.rowFrom(row, touchBase))
                 }
                 true
@@ -816,6 +821,20 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         Popup.Profiles -> ProfilesPopup(player, deviceName(words, setup.device), targetTitle ?: target, editor, version,
             onChanged = { version++ }, onLoaded = { name -> loaded = name; close() }, onDismiss = close)
         is Popup.TouchChoice -> when (p.row) {
+            "tPresetLand", "tPresetPort" -> {
+                val vertical = p.row == "tPresetPort"
+                ChoicePopup(words.get(if (vertical) R.string.touch_preset_port else R.string.touch_preset_land), null,
+                    TouchPreset.entries.map { preset ->
+                        val info = if (preset == TouchPreset.Custom && !touchNow.hasCustom(vertical))
+                            R.string.touch_preset_create else preset.info
+                        Choice(words.get(preset.label), words.get(info), preset == touchNow.preset(vertical))
+                    }, close) { i ->
+                        val preset = TouchPreset.entries[i]
+                        close()
+                        if (preset == TouchPreset.Custom && !touchNow.hasCustom(vertical)) touchEdit = vertical
+                        else setTouch(touchNow.withPreset(vertical, preset))
+                    }
+            }
             com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW -> ChoicePopup(words.get(R.string.controls_touch_show_title), null,
                 com.joeysretro.joey64.touch.TouchShow.entries.map { Choice(words.get(it.label), words.get(it.detail), it == touchNow.show) }, close) { i ->
                 setTouch(touchNow.copy(show = com.joeysretro.joey64.touch.TouchShow.entries[i])); close() }
@@ -829,7 +848,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         Popup.TouchResetLayouts -> ResetTabPopup(words.get(R.string.controls_touch_reset_layouts_title),
             words.get(if (target == null) R.string.controls_touch_reset_layouts_text_all else R.string.controls_touch_reset_layouts_text_game),
             words.get(R.string.controls_touch_keep_layouts), words.get(R.string.controls_touch_reset_layouts), close) {
-            setTouch(touchNow.copy(landscape = touchBase.landscape, portrait = touchBase.portrait)); close()
+            setTouch(touchNow.rowFrom("tLandscape", touchBase).rowFrom("tPortrait", touchBase)); close()
         }
         Popup.TouchResetPage -> {
             val g = targetTitle ?: target
@@ -867,18 +886,21 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     // The layout editor (approved mockup screens 3-6), over the paused game or, in the launcher, a screenshot.
     touchEdit?.let { portrait ->
         val p1 = editor.shown.players[0]
-        TouchEditor(portrait, touchNow.layout(portrait), touchBase.layout(portrait), touchNow.opacity, p1.macros, inGame,
+        TouchEditor(portrait, touchNow, touchBase, touchNow.opacity, p1.macros, inGame,
             macrosPopup = { onClose -> MacrosPopup(0, editor.shown.players[0].macros, editor.hotkeys,
                 { m -> setMacros(0, editor.shown.players[0], m) }, onClose,
-                com.joeysretro.joey64.Controllers.xboxLetters(PadDevices.deviceFor(editor.shown.players[0].device))) }) { edited ->
+                com.joeysretro.joey64.Controllers.xboxLetters(PadDevices.deviceFor(editor.shown.players[0].device))) }) { edited, reset ->
             touchEdit = null
+            if (edited == null) {
+                if (reset) setTouch(touchNow.rowFrom(if (portrait) "tPortrait" else "tLandscape", touchBase))
+                macroRenames = emptyMap(); macroRemoved = emptySet()
+                return@TouchEditor
+            }
             // The editor's own list still has the names from when it opened.
             val seen = editor.shown.players[0].macros.map { it.name }.toSet()
             val list = com.joeysretro.joey64.touch.TouchSettings(landscape = edited).withMacros(macroRenames, macroRemoved, seen).landscape ?: edited
             macroRenames = emptyMap(); macroRemoved = emptySet()
-            // Back to the starting layout on All games: kept as "the approved one", so a later default change reaches it.
-            val keep = if (target == null && list == com.joeysretro.joey64.touch.TouchSettings().layout(portrait)) null else list
-            setTouch(touchNow.withLayout(portrait, keep))
+            setTouch(touchNow.withLayout(portrait, list))
             JLog.i(TAG, "touch controls: ${if (portrait) "portrait" else "landscape"} layout saved, ${list.count { !it.hidden }} controls shown")
         }
     }

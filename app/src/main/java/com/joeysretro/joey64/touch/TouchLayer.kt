@@ -105,7 +105,7 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
     private fun portrait(): Boolean = view.height > view.width
 
     private fun setupInput() {
-        controls = TouchLayouts.fit(settings.layout(portrait()), view.width.toFloat(), view.height.toFloat())
+        controls = settings.resolved(portrait(), view.width.toFloat(), view.height.toFloat())
         input.setup(controls, view.width.toFloat(), view.height.toFloat(), portrait(), settings)
         // A turn or resize lets every finger go (TouchInput.setup): the game hears it now (settings audit 2026-12-10, T4).
         send()

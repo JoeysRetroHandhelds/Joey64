@@ -142,6 +142,8 @@ internal fun TouchControlsPage(
             TRow(stringResource(R.string.touch_row_haptics), TouchSettings.ROW_HAPTICS, if (t.haptics) on else off, focused, changed, onFocused) { onSet(t.copy(haptics = !t.haptics)) }
             TRow(stringResource(R.string.touch_row_hide), TouchSettings.ROW_HIDE, TouchSettings.hideLabel(words, t.hideAfter) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_HIDE) }
             SectionLabel(stringResource(R.string.touch_section_layouts))
+            TRow(stringResource(R.string.touch_preset_land), "tPresetLand", stringResource(t.preset(false).label) + "  ›", focused, changed, onFocused) { onPopup("tPresetLand") }
+            TRow(stringResource(R.string.touch_preset_port), "tPresetPort", stringResource(t.preset(true).label) + "  ›", focused, changed, onFocused) { onPopup("tPresetPort") }
             TRow(stringResource(R.string.touch_row_landscape), TouchSettings.ROW_LANDSCAPE, edit, focused, changed, onFocused) { onEdit(false) }
             TRow(stringResource(R.string.touch_row_portrait), TouchSettings.ROW_PORTRAIT, edit, focused, changed, onFocused) { onEdit(true) }
             TRow(stringResource(R.string.touch_row_reset_layouts), "tResetLayouts", null, focused, changed, onFocused) { onPopup("tResetLayouts") }
@@ -170,6 +172,8 @@ private fun touchRowHelp(words: Words, row: String): Pair<String, String> = when
     TouchSettings.ROW_OPACITY -> R.string.touch_row_opacity to R.string.touch_help_opacity
     TouchSettings.ROW_HAPTICS -> R.string.touch_row_haptics to R.string.touch_help_haptics
     TouchSettings.ROW_HIDE -> R.string.touch_row_hide to R.string.touch_help_hide
+    "tPresetLand" -> R.string.touch_preset_land to R.string.touch_preset_help
+    "tPresetPort" -> R.string.touch_preset_port to R.string.touch_preset_help
     TouchSettings.ROW_LANDSCAPE -> R.string.touch_row_landscape to R.string.touch_help_landscape
     TouchSettings.ROW_PORTRAIT -> R.string.touch_row_portrait to R.string.touch_help_portrait
     "tResetLayouts" -> R.string.touch_row_reset_layouts to R.string.touch_help_reset_layouts
@@ -233,17 +237,19 @@ internal fun touchPageHints(focused: String, game: Boolean, backLabel: String): 
 @Composable
 internal fun TouchEditor(
     portrait: Boolean,
-    start: List<TouchControl>,
-    resetTo: List<TouchControl>,
+    start: TouchSettings,
+    resetTo: TouchSettings,
     opacity: Int,
     macros: List<Macro>,
     inGame: Boolean,
     macrosPopup: @Composable (onClose: () -> Unit) -> Unit,
-    onDone: (List<TouchControl>) -> Unit,
+    onDone: (List<TouchControl>?, Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val c = JoeyTheme.colors
-    var stored by remember { mutableStateOf(start) }
+    var stored by remember { mutableStateOf<List<TouchControl>?>(null) }
+    var reset by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
     var selected by remember { mutableIntStateOf(-1) }
     var grid by remember { mutableStateOf(true) }
     var adding by remember { mutableStateOf(false) }
@@ -252,8 +258,19 @@ internal fun TouchEditor(
     val draw = remember { TouchDraw(context) }
     // In game the paused frame (the Controls page is under this window, not the game); in the launcher the newest screenshot.
     val shot by produceState<ImageBitmap?>(null) { value = withContext(Dispatchers.IO) { if (inGame) pausedFrame() else stockShot(context) } }
-    val done by rememberUpdatedState { onDone(stored) }
+    val done by rememberUpdatedState {
+        if (stored != null && start.hasCustom(portrait) &&
+            (reset || start.preset(portrait) != com.joeysretro.joey64.touch.TouchPreset.Custom)) confirm = true
+        else onDone(stored, reset)
+    }
 
+    if (confirm) {
+        ChoicePopup(stringResource(R.string.touch_replace_title), stringResource(R.string.touch_replace_info),
+            listOf(Choice(stringResource(R.string.touch_replace_keep), null, true),
+                Choice(stringResource(R.string.touch_replace_save), null, false)),
+            { confirm = false }) { if (it == 0) onDone(null, false) else onDone(stored, reset) }
+        return
+    }
     JoeyDialog(onDismiss = { done() }, hints = emptyList(), bare = true) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val density = LocalDensity.current
@@ -268,7 +285,9 @@ internal fun TouchEditor(
             }
             val ox = (ww - aw) / 2; val oy = (wh - ah) / 2
             val u = TouchLayouts.unit(aw, ah, portrait)
-            val list = remember(stored, aw, ah) { TouchLayouts.fit(stored, aw, ah) }
+            val list = remember(stored, reset, aw, ah) {
+                stored ?: (if (reset) resetTo else start).resolved(portrait, aw, ah)
+            }
             val listNow by rememberUpdatedState(list)
             fun placed(i: Int): Placed = TouchLayouts.place(listNow[i], aw, ah, portrait)
             fun set(i: Int, ctl: TouchControl) { stored = listNow.toMutableList().also { it[i] = ctl } }
@@ -330,7 +349,7 @@ internal fun TouchEditor(
                 Text(stringResource(R.string.touch_editor_title), style = JoeyTheme.type.popupTitle, color = c.text, modifier = Modifier.padding(end = 14.dp))
                 BarButton(stringResource(R.string.touch_editor_add)) { adding = true }
                 BarButton(stringResource(R.string.touch_editor_grid), on = grid) { grid = !grid }
-                BarButton(stringResource(R.string.touch_editor_reset)) { stored = resetTo; selected = -1 }
+                BarButton(stringResource(R.string.touch_editor_reset)) { stored = null; reset = true; selected = -1 }
                 BarButton(stringResource(R.string.touch_editor_done), primary = true, modifier = Modifier.initialFocus()) { done() }
             }
 
@@ -355,13 +374,13 @@ internal fun TouchEditor(
                 if (kind == TouchKind.Macro) { macroPick = true; return@AddControlPopup }
                 val have = list.indexOfFirst { it.kind == kind }
                 if (have >= 0) { set(have, list[have].copy(hidden = false)); selected = have }
-                else { stored = list + TouchLayouts.newControl(kind, aw, ah, portrait); selected = stored.lastIndex }
+                else { stored = list + TouchLayouts.newControl(kind, aw, ah, portrait); selected = list.size }
             }
             if (macroPick) MacroButtonPopup(macros, onDismiss = { macroPick = false }, onMake = { makingMacro = true }) { m ->
                 macroPick = false
                 val have = list.indexOfFirst { it.kind == TouchKind.Macro && it.macro == m.name }
                 if (have >= 0) { set(have, list[have].copy(hidden = false)); selected = have }
-                else { stored = list + TouchLayouts.newControl(TouchKind.Macro, aw, ah, portrait, m.name); selected = stored.lastIndex }
+                else { stored = list + TouchLayouts.newControl(TouchKind.Macro, aw, ah, portrait, m.name); selected = list.size }
             }
             if (makingMacro) macrosPopup { makingMacro = false }
         }

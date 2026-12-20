@@ -3544,4 +3544,22 @@
     <string name="video_orient_value_library">%1$s · 僅遊戲庫</string>
     <string name="video_orient_which">螢幕方向</string>
     <string name="video_orient_which_game">螢幕方向 · 此遊戲</string>
+    <string name="touch_preset_land">橫向預設</string>
+    <string name="touch_preset_port">直向預設</string>
+    <string name="touch_preset_help">選擇初始配置。切換預設會保留自訂配置。</string>
+    <string name="touch_preset_auto">自動</string>
+    <string name="touch_preset_auto_info">依螢幕自動調整預設按鍵。</string>
+    <string name="touch_preset_classic">經典</string>
+    <string name="touch_preset_classic_info">使用原始間距。較短的螢幕上按鍵可能遮住畫面。</string>
+    <string name="touch_preset_compact">精簡</string>
+    <string name="touch_preset_compact_info">縮小按鍵，為遊戲保留更多空間。</string>
+    <string name="touch_preset_large">大型</string>
+    <string name="touch_preset_large_info">放大按鍵和搖桿，方便操作。</string>
+    <string name="touch_preset_custom">自訂</string>
+    <string name="touch_preset_custom_info">還原此螢幕方向的自訂配置。</string>
+    <string name="touch_preset_create">開啟編輯器並修改配置即可儲存。</string>
+    <string name="touch_replace_title">取代自訂配置？</string>
+    <string name="touch_replace_info">儲存後將取代此螢幕方向的自訂配置。</string>
+    <string name="touch_replace_keep">捨棄修改</string>
+    <string name="touch_replace_save">取代</string>
 </resources>
