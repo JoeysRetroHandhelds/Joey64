@@ -57,6 +57,12 @@ data class FolderLook(val tree: Uri, val roms: Int, val place: String, val folde
 /** Whether a library read is under way in this process, for screens outside the library (the FZ import waits for it). */
 object LibraryReads {
     val running = MutableStateFlow(false)
+
+    // A cancelled or failed scan must not consume the next launch's daily check.
+    internal suspend fun runScan(day: Long?, remember: suspend (Long) -> Unit, read: suspend () -> Unit) {
+        read()
+        if (day != null) remember(day)
+    }
 }
 
 class LibraryModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
@@ -1002,7 +1008,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 if (android.os.SystemClock.elapsedRealtime() >= artRetryAt) fetchArt(newGames = false)
                 return@launch
             }
-            if (refresh(folders, automatic = true) && s.lookFor == com.joeysretro.joey64.launcher.library.LookFor.Daily) settings.setLastLookDay(today)
+            val daily = s.lookFor == com.joeysretro.joey64.launcher.library.LookFor.Daily
+            refresh(folders, automatic = true, dailyDay = today.takeIf { daily })
         }
     }
 
@@ -1036,7 +1043,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** Brings the library up to date with [folders]: quick when nothing changed (sizes and dates only). False: one is already under way. */
     fun refresh(folders: List<Uri>): Boolean = refresh(folders, automatic = false)
 
-    private fun refresh(folders: List<Uri>, automatic: Boolean): Boolean {
+    private fun refresh(folders: List<Uri>, automatic: Boolean, dailyDay: Long? = null): Boolean {
         if (scan?.isActive == true || folders.isEmpty()) return false
         readFolders = folders.toSet()
         _looking.value = true
@@ -1049,12 +1056,14 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 val keep = settings.settings.first().romFolders.toSet() + folders.map { it.toString() }
                 withContext(Dispatchers.IO) { db.forgetFoldersBut(keep) }.let { if (it > 0) JLog.i(TAG, "library: $it files of folders no longer listed removed") }
                 val started = android.os.SystemClock.elapsedRealtime()
-                newGames = scanner.scan(folders) { done, total ->
-                    _reading.value = Progress(done, total, started)
-                    // New games appear as they're read, a few at a time.
-                    if (done % 6 == 0 || done == total) _all.value = db.libraryGames()
-                }.read > 0
-                readPrefs().edit().putStringSet(READ_FOLDERS, folders.mapTo(HashSet()) { it.toString() }).apply()
+                LibraryReads.runScan(dailyDay, { settings.setLastLookDay(it) }) {
+                    newGames = scanner.scan(folders) { done, total ->
+                        _reading.value = Progress(done, total, started)
+                        // New games appear as they're read, a few at a time.
+                        if (done % 6 == 0 || done == total) _all.value = db.libraryGames()
+                    }.read > 0
+                    readPrefs().edit().putStringSet(READ_FOLDERS, folders.mapTo(HashSet()) { it.toString() }).apply()
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 // A read stopped for a newer one (Try again, a folder picked again) isn't a failure (queue 2026-12-01: Share
                 // logs read "library read failed" with a JobCancellationException).
