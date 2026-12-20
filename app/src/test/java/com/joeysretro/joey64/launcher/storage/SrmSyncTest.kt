@@ -12,6 +12,66 @@ import kotlin.random.Random
 
 /** The picked data folder's copies of a game's saves: save RAM and a 64DD disk save (2026-11-07). */
 class SrmSyncTest {
+    @Test fun shortPositiveReadsAreStillComplete() {
+        val work = tmp.newFolder()
+        val folder = DirSpace(tmp.newFolder())
+        val bytes = Random(19).nextBytes(65539)
+        val local = File(work, "Sample.srm")
+        val remote = File(folder.root, "saves/Sample.srm")
+        remote.parentFile!!.mkdirs()
+        remote.writeBytes(bytes)
+        val fragmented = object : FileSpace by folder {
+            override fun openRead(path: List<String>) = object : java.io.ByteArrayInputStream(bytes) {
+                override fun read(b: ByteArray, off: Int, len: Int) = super.read(b, off, minOf(len, 37))
+            }
+        }
+        SrmSync.pullFile(fragmented, work, local.name, MapStamps())
+        assertArrayEquals(bytes, local.readBytes())
+        assertTrue(SrmSync.pushFile(fragmented, work, local.name, MapStamps()))
+    }
+
+    private fun stalledProvider(compare: Boolean) {
+        val work = tmp.newFolder()
+        val folder = DirSpace(tmp.newFolder())
+        val local = File(work, "Sample.srm")
+        val remote = File(folder.root, "saves/Sample.srm")
+        remote.parentFile!!.mkdirs()
+        remote.writeText("newer")
+        val st = MapStamps()
+        if (compare) local.writeText("newer") else {
+            local.writeText("older")
+            st.put("Sample", local.lastModified())
+        }
+        val before = st.m.toMap()
+        var calls = 0
+        var closed = false
+        val stalled = object : FileSpace by folder {
+            override fun openRead(path: List<String>) = object : java.io.ByteArrayInputStream(remote.readBytes()) {
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    if (++calls == 1) return super.read(b, off, 2)
+                    if (calls > 5) throw java.io.IOException("test loop cutoff")
+                    return 0
+                }
+                override fun close() { closed = true; super.close() }
+            }
+        }
+        if (compare) assertFalse(SrmSync.pushFile(stalled, work, local.name, st))
+        else SrmSync.pullFile(stalled, work, local.name, st)
+        assertEquals(2, calls)
+        assertTrue(closed)
+        assertEquals(before, st.m)
+        assertEquals(if (compare) "newer" else "older", local.readText())
+        assertEquals("newer", remote.readText())
+        assertEquals(listOf(local.name), work.list()!!.toList())
+        if (compare) assertTrue(SrmSync.pushFile(folder, work, local.name, st))
+        else SrmSync.pullFile(folder, work, local.name, st)
+        assertEquals("newer", local.readText())
+        assertEquals(local.lastModified(), st.get("Sample"))
+    }
+
+    @Test fun stalledComparisonStopsAndRetries() = stalledProvider(true)
+    @Test fun stalledPullStopsAndRetries() = stalledProvider(false)
+
     @Test fun localRewriteDuringPublicationIsStillPendingAtSameTimeAndSize() {
         val work = tmp.newFolder()
         val local = File(work, "Sample.srm").apply { writeText("first") }

@@ -208,7 +208,12 @@ object SrmSync {
     /** Reads until [buf] is full or the stream ends; how many bytes. */
     private fun fill(input: java.io.InputStream, buf: ByteArray): Int {
         var n = 0
-        while (n < buf.size) { val r = input.read(buf, n, buf.size - n); if (r < 0) break; n += r }
+        while (n < buf.size) {
+            val r = input.read(buf, n, buf.size - n)
+            if (r < 0) break
+            if (r == 0) throw IOException("stalled save read")
+            n += r
+        }
         return n
     }
 
@@ -336,7 +341,17 @@ object SrmSync {
                     f.parentFile?.mkdirs()
                     val part = File.createTempFile(".srm-", ".part", f.parentFile)
                     stage = part
-                    part.outputStream().use { i.copyTo(it, 1 shl 16) }
+                    part.outputStream().use { out ->
+                        val buf = ByteArray(1 shl 16)
+                        var total = 0L
+                        while (true) {
+                            val n = fill(i, buf)
+                            if (n == 0) break
+                            out.write(buf, 0, n)
+                            total += n
+                        }
+                        total
+                    }
                 }
                 val part = checkNotNull(stage)
                 val entry = space.entry(savePath(name))
