@@ -94,6 +94,14 @@ object GameBoyFiles {
         val games = ArrayList<Hit>(); val saves = ArrayList<Hit>()
         val unreadable = HashSet<String>()
         for ((tree, gbFolder) in trees.map { it to false } + gbTrees.map { it to true }) {
+            // An imported folder is a hint. Require an exact persisted read grant before contacting
+            // its provider. The listing below also has to succeed (revoked grant or missing card).
+            if (gbFolder && !try {
+                    com.joeysretro.joey64.launcher.storage.RomFolders.stillReadable(context, tree)
+                } catch (_: SecurityException) { false }) {
+                unreadable += tree.toString()
+                continue
+            }
             val root = try { DocumentsContract.getTreeDocumentId(tree) } catch (e: Exception) { unreadable += tree.toString(); continue }
             val rootName = root.substringAfter(':', "").substringAfterLast('/')
             val children = list(context, tree, root)

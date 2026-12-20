@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.onEach
 /** The launcher's settings as one value; screens read it as a Flow and recompose on change. */
 data class LauncherSettings(
     val theme: ThemeChoice = ThemeChoice.Dark,
-    /** Settings › Appearance › Pop-ups: achievement, leaderboard and cheat pop-ups during play. */
+    /** Settings â€º Appearance â€º Pop-ups: achievement, leaderboard and cheat pop-ups during play. */
     val popupTheme: PopupTheme = PopupTheme.Dark,
     /** Tree URIs of the picked ROM folders. */
     val romFolders: Set<String> = emptySet(),
@@ -45,13 +45,13 @@ data class LauncherSettings(
     val dataAsked: Boolean = false,
     /** First run's Import from RetroArch was answered; Sign in to RetroAchievements comes next (approved D3, 2026-11-11). */
     val importAsked: Boolean = false,
-    // Settings › Library (approved mockup 2026-11-08): Show, Covers, Look for new games.
+    // Settings â€º Library (approved mockup 2026-11-08): Show, Covers, Look for new games.
     // Recently played by default (2026-11-11; it was Name). A sort someone picked is kept.
     val sortBy: SortBy = SortBy.RecentlyPlayed,
     val favouritesFirst: Boolean = false,
     val regions: Set<RegionGroup> = RegionGroup.entries.toSet(),
     val oneVersion: Boolean = true,
-    /** Regions › Betas and demos (approved mockup 1A, 2026-11-11), under One version per game. */
+    /** Regions â€º Betas and demos (approved mockup 1A, 2026-11-11), under One version per game. */
     val betas: BetaMode = BetaMode.WithGame,
     val coverSize: CoverSize = CoverSize.Medium,
     val names: NamesMode = NamesMode.DEFAULT,
@@ -78,7 +78,7 @@ private val Context.settingsStore: DataStore<Preferences> by preferencesDataStor
  */
 /**
  * The settings DataStore last gave anyone, so a screen opened later draws its first frame with them instead of
- * blank while DataStore answers (B4: Settings › Library's page was empty for a frame). Null until the first read.
+ * blank while DataStore answers (B4: Settings â€º Library's page was empty for a frame). Null until the first read.
  */
 @Volatile
 var lastSettings: LauncherSettings? = null
@@ -121,7 +121,14 @@ class SettingsStore(context: Context) {
     suspend fun setPopupTheme(choice: PopupTheme) = store.edit { it[POPUP_THEME] = choice.name }
     suspend fun addRomFolder(treeUri: String) = store.edit { it[ROM_FOLDERS] = (it[ROM_FOLDERS] ?: emptySet()) + treeUri }
     suspend fun removeRomFolder(treeUri: String) = store.edit { it[ROM_FOLDERS] = (it[ROM_FOLDERS] ?: emptySet()) - treeUri }
-    suspend fun addGbFolder(treeUri: String) = store.edit { it[GB_FOLDERS] = (it[GB_FOLDERS] ?: emptySet()) + treeUri }
+    suspend fun restoreGbFolders(trees: Set<String>) {
+        if (trees.isNotEmpty()) store.edit { it[GB_FOLDERS] = GameBoyFolders.merge(it[GB_FOLDERS].orEmpty(), trees) }
+    }
+    suspend fun addGbFolder(treeUri: String, previous: String?, readable: Boolean) = store.edit {
+        val before = it[GB_FOLDERS].orEmpty()
+        val after = GameBoyFolders.reconnect(before, previous, treeUri, readable)
+        if (before != after) it[GB_FOLDERS] = after
+    }
     suspend fun removeGbFolder(treeUri: String) = store.edit { it[GB_FOLDERS] = (it[GB_FOLDERS] ?: emptySet()) - treeUri }
     suspend fun setDataFolder(treeUri: String?) = store.edit { if (treeUri == null) it.remove(DATA_FOLDER) else it[DATA_FOLDER] = treeUri }
     suspend fun setDownloadBoxArt(on: Boolean) = store.edit { it[BOX_ART] = on }

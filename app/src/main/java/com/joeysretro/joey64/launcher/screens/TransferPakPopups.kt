@@ -61,9 +61,9 @@ internal fun TransferSetupPopup(gameTitle: String, setup: PlayerSetup, row: Stri
         Column {
             PopupTitle(stringResource(R.string.paks_transfer), stringResource(R.string.tpak_setup_sub, gameTitle))
             JoeyRow(stringResource(R.string.tpak_row_game), Modifier.initialFocus(row == "game"),
-                value = (setup.gbGame?.let { GameBoyFiles.title(it.name) } ?: stringResource(R.string.controls_none)) + "  ›", onClick = onGame)
+                value = (setup.gbGame?.let { GameBoyFiles.title(it.name) } ?: stringResource(R.string.controls_none)) + "  â€º", onClick = onGame)
             JoeyRow(stringResource(R.string.tpak_row_save), Modifier.initialFocus(row == "save"),
-                value = (setup.gbSave?.name ?: stringResource(R.string.tpak_new_save)) + "  ›", onClick = onSave)
+                value = (setup.gbSave?.name ?: stringResource(R.string.tpak_new_save)) + "  â€º", onClick = onSave)
             PopupNote(stringResource(R.string.tpak_setup_note))
         }
     }
@@ -93,7 +93,7 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
     val landing = LocalFocusLanding.current
     var scanned by remember { mutableStateOf(0) }
     // The last scan shows at once, so the popup opens with its rows in and focus already on the ticked one
-    // (2026-11-17: it opened on Looking…, then scrolled to the highlighted row on screen); the new scan replaces it.
+    // (2026-11-17: it opened on Lookingâ€¦, then scrolled to the highlighted row on screen); the new scan replaces it.
     var found by remember { mutableStateOf(lastGameBoyScan) }
     var gbFolders by remember { mutableStateOf<List<String>>(emptyList()) }
     var romFolders by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -158,7 +158,7 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
                 trailing = if (current == null) { _ -> TickMark() } else null) { pick(null) }
             if (canPick) ChooseFileRow(games) { pick(it) }
             if (gbFolders.isNotEmpty()) JoeyRow(words.get(R.string.tpak_folders),
-                value = (if (gbFolders.size == 1) placeLabel(context, words, gbFolders[0]) else words.plural(R.plurals.tpak_folders_n, gbFolders.size, gbFolders.size)) + "  ›", onClick = onFolders)
+                value = (if (gbFolders.size == 1) placeLabel(context, words, gbFolders[0]) else words.plural(R.plurals.tpak_folders_n, gbFolders.size, gbFolders.size)) + "  â€º", onClick = onFolders)
         }
     }
 }
@@ -177,6 +177,7 @@ internal fun GameBoyFoldersPopup(onDismiss: () -> Unit) {
     var folders by remember { mutableStateOf<List<String>?>(null) }
     var places by remember { mutableStateOf<Map<String, GameBoyFiles.Place>>(emptyMap()) }
     var removing by remember { mutableStateOf<String?>(null) }
+    var reconnect by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var romFolders by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(scanned) {
         val s = store.settings.first()
@@ -184,17 +185,27 @@ internal fun GameBoyFoldersPopup(onDismiss: () -> Unit) {
         places = scanGameBoy(context).places
     }
     val canPick = LocalActivityResultRegistryOwner.current != null
-    val picker = if (canPick) rememberGbFolderPicker { scanned++ } else null
+    val picker = if (canPick) rememberGbFolderPicker(reconnect) { reconnect = null; scanned++ } else null
     removing?.let { tree ->
         val name = placeLabel(context, words, tree)
         JoeyDialog(onDismiss = { removing = null }, hints = listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close))), width = 470.dp) {
             Column {
-                PopupTitle(words.get(R.string.tpak_remove_title, name), words.get(R.string.tpak_remove_sub))
+                val lost = picker != null && places[tree]?.readable == false
+                if (lost) PopupTitle(name, words.get(R.string.tpak_cant_read))
+                else PopupTitle(words.get(R.string.tpak_remove_title, name), words.get(R.string.tpak_remove_sub))
+                if (lost && picker != null) {
+                    JoeyRow(words.get(R.string.problem_lost_choose_again)) {
+                        reconnect = tree
+                        removing = null
+                        picker.launch(gamesPickerStart(context, romFolders))
+                    }
+                }
                 JoeyRow(words.get(R.string.tpak_keep_it), Modifier.initialFocus(true)) { removing = null }
                 JoeyRow(words.get(R.string.tpak_remove)) {
                     removing = null
                     scope.launch {
                         store.removeGbFolder(tree)
+                        lastGameBoyScan = null
                         // A ROM folder or the data folder may be the same folder: its grant stays.
                         RomFolders.releaseIfUnused(context, tree)
                         JLog.i("Joey64GameBoy", "Game Boy folder removed")
@@ -211,7 +222,7 @@ internal fun GameBoyFoldersPopup(onDismiss: () -> Unit) {
             folders?.forEachIndexed { i, tree ->
                 JoeyRow(placeLabel(context, words, tree), Modifier.initialFocus(i == 0), detail = placeDetail(words, places[tree])) { removing = tree }
             }
-            if (picker != null) JoeyRow(words.get(R.string.tpak_add_folder), Modifier.initialFocus(folders?.isEmpty() == true)) { picker.launch(gamesPickerStart(context, romFolders)) }
+            if (picker != null) JoeyRow(words.get(R.string.tpak_add_folder), Modifier.initialFocus(folders?.isEmpty() == true)) { reconnect = null; picker.launch(gamesPickerStart(context, romFolders)) }
         }
     }
 }
@@ -228,7 +239,7 @@ private fun gamesPickerStart(context: Context, romFolders: List<String>): Uri {
 
 /** Android's folder picker for a Game Boy folder: read only, the grant kept, the folder added to the list. */
 @Composable
-private fun rememberGbFolderPicker(onAdded: () -> Unit): androidx.activity.compose.ManagedActivityResultLauncher<Uri?, Uri?> {
+private fun rememberGbFolderPicker(previous: String? = null, onAdded: () -> Unit): androidx.activity.compose.ManagedActivityResultLauncher<Uri?, Uri?> {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val landing = LocalFocusLanding.current
@@ -236,8 +247,23 @@ private fun rememberGbFolderPicker(onAdded: () -> Unit): androidx.activity.compo
         landing?.arm()
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
-            try { RomFolders.keep(context, uri, write = false) } catch (e: Exception) { JLog.w("Joey64GameBoy", "no lasting permission for a Game Boy folder: $e") }
-            SettingsStore(context).addGbFolder(uri.toString())
+            val hadGrant = try {
+                context.contentResolver.persistedUriPermissions.any { it.uri == uri }
+            } catch (_: SecurityException) { true }
+            val readable = withContext(Dispatchers.IO) {
+                try {
+                    RomFolders.keep(context, uri, write = false)
+                    RomFolders.readableNow(context, uri)
+                } catch (_: Exception) { false }
+            }
+            SettingsStore(context).addGbFolder(uri.toString(), previous, readable)
+            if (!readable) {
+                if (!hadGrant) RomFolders.releaseIfUnused(context, uri.toString())
+                android.widget.Toast.makeText(context, R.string.tpak_cant_read, android.widget.Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            if (previous != null && previous != uri.toString()) RomFolders.releaseIfUnused(context, previous)
+            lastGameBoyScan = null
             JLog.i("Joey64GameBoy", "Game Boy folder added")
             onAdded()
         }
@@ -255,22 +281,22 @@ private suspend fun scanGameBoy(context: Context): GameBoyFiles.Scan {
     }
 }
 
-/** "SD card › ROMs": a picked folder, with its storage. */
+/** "SD card â€º ROMs": a picked folder, with its storage. */
 private fun placeLabel(context: Context, words: Words, tree: String): String = try {
-    FolderNames.of(context, tree.toUri()).let { (listOf(it.place) + it.folders).joinToString(" › ") }
+    FolderNames.of(context, tree.toUri()).let { (listOf(it.place) + it.folders).joinToString(" â€º ") }
 } catch (e: Exception) { words.get(R.string.tpak_picked_folder) }
 
-/** "RetroArch › saves › Gambatte": where a found file is, without its storage. */
+/** "RetroArch â€º saves â€º Gambatte": where a found file is, without its storage. */
 private fun pathLabel(context: Context, words: Words, from: GameBoyFiles.From): String = try {
     val f = FolderNames.of(context, from.tree.toUri())
-    (f.folders + listOfNotNull(from.sub.ifEmpty { null })).ifEmpty { listOf(f.place) }.joinToString(" › ")
+    (f.folders + listOfNotNull(from.sub.ifEmpty { null })).ifEmpty { listOf(f.place) }.joinToString(" â€º ")
 } catch (e: Exception) { words.get(R.string.tpak_picked_folder) }
 
-/** "SD card › ROMs › gb and gbc": the folders [shown] came from. */
+/** "SD card â€º ROMs â€º gb and gbc": the folders [shown] came from. */
 private fun fromLabel(context: Context, words: Words, scan: GameBoyFiles.Scan, shown: List<GameBoyFiles.Found>): String =
     shown.mapNotNull { scan.from[it.uri] }.groupBy { it.tree }.entries.joinToString("; ") { (tree, froms) ->
         val subs = froms.map { it.sub }.filter { it.isNotEmpty() }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-        placeLabel(context, words, tree) + if (subs.isEmpty()) "" else " › " + andList(words, subs)
+        placeLabel(context, words, tree) + if (subs.isEmpty()) "" else " â€º " + andList(words, subs)
     }.ifEmpty { words.get(R.string.tpak_your_folders) }
 
 /** "Games: 94, in its gb and gbc folders" / "Saves: in its Gambatte and mGBA folders". */
