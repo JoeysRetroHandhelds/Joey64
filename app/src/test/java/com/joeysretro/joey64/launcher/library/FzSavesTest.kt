@@ -132,9 +132,21 @@ class FzSavesTest {
         assertNull("before 1.0", FzSaves.stateForCore(ByteArrayInputStream(gz(state(0x00000900, need)))))
     }
 
-    /** The core checks only the major version: a 1.10 state (core PR 1210, 8 more bytes in the 4 KB extra block) imports. */
+    @Test fun queuedAudioAddressesUseExistingExtraBlock() {
+        assertEquals(0x00010A00, FzSaves.OUR_STATE_VERSION)
+        val size = FzSaves.stateSizeNeeded(0x00010900)
+        assertEquals(size, FzSaves.stateSizeNeeded(FzSaves.OUR_STATE_VERSION))
+        for (v in listOf(0x00010900, FzSaves.OUR_STATE_VERSION)) {
+            val raw = state(v, size)
+            raw.fill(0x5A, size - 4096, size)
+            assertArrayEquals(raw, FzSaves.stateForCore(ByteArrayInputStream(gz(raw))))
+            assertNull(FzSaves.stateForCore(ByteArrayInputStream(gz(raw.copyOf(size - 1)))))
+        }
+    }
+
+    /** Future minor versions within the existing fixed block remain readable. */
     @Test fun aNewerMinorVersionStillImports() {
-        val v = 0x00010A00
+        val v = 0x00010B00
         val raw = state(v, FzSaves.stateSizeNeeded(v))
         assertArrayEquals(raw, FzSaves.stateForCore(ByteArrayInputStream(gz(raw))))
     }

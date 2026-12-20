@@ -153,7 +153,7 @@ object FzSaves {
     }
 
     /** savestates.c savestate_latest_version in our core. */
-    const val OUR_STATE_VERSION = 0x00010900
+    const val OUR_STATE_VERSION = 0x00010A00
 
     private fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
     private fun be16(b: ByteArray, at: Int, v: Int) { b[at] = (v shr 8).toByte(); b[at + 1] = v.toByte() }

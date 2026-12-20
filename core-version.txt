@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: codex/release-batch-1219
-commit: 7c9886b06a77ce628230fd5e70f7c5116980d06a 2026-12-19 16:05:19 -0600 Preserve SIG2 on a running RSP task for the exact Snatcher64 v1.1 image
+branch: codex/upstream-state-1219
+commit: 1c20999c5ac794fbe7f601393418fefaf31a3ab0 2026-12-19 20:25:52 -0600 Save states keep the two queued AI DMA addresses (state version 1.10, mupen64plus-core PR 1210); older states keep the best effort
 uncommitted: none
-built: 2026-12-19 16:02
-md5: 6c9a10dd4d275a4c91dcc3db72eebbf4
+built: 2026-12-19 20:29
+md5: 7e7f06555ee4ed4746b79f39ac63c978
