@@ -11,8 +11,60 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 class TexPacksTest {
+    @get:org.junit.Rule val temp = org.junit.rules.TemporaryFolder()
+
+    @Test fun restoreFromFolderThenSelectAfterIndexReload() {
+        val folder = temp.newFolder("textures")
+        val name = "Mixed Case_HiResTextures (2).HTS"
+        File(folder, name).writeBytes(byteArrayOf(1, 2, 3))
+        val files = com.joeysretro.joey64.launcher.storage.DirSpace(temp.root).list(listOf("textures"))
+        val recovered = TexPacks.newKept(files, emptySet(), null).single()
+        val index = temp.newFile("index.json")
+        index.writeText(recovered.toJson().toString())
+        val pack = TexPack.of(org.json.JSONObject(index.readText()))
+        assertEquals(name, pack.kept)
+        assertEquals(3L, pack.size)
+        assertEquals(pack, TexPacks.pick(listOf(pack), "MIXED CASE", "on"))
+        assertEquals(pack, TexPacks.pick(listOf(pack), "Mixed Case", TexPacks.PICK + pack.id))
+        assertNull(TexPacks.pick(listOf(pack), "Other", "on"))
+        assertTrue(TexPacks.newKept(files, setOf(name), null).isEmpty())
+    }
+
+    @Test fun restoreHonoursOriginalMetadataAndIgnoresMissingValues() {
+        val name = "Renamed_HIRESTEXTURES.hts"
+        val files = listOf(com.joeysretro.joey64.launcher.storage.SpaceEntry(name, false, 100L, 55L))
+        val meta = org.json.JSONObject().put("packName", "Original").put("shown", "Custom")
+        val side = org.json.JSONObject().put(name, meta)
+        fun restore() = TexPacks.newKept(files, emptySet(), side).single()
+        assertEquals("Original", restore().packName)
+        assertEquals("Custom", restore().shown)
+        meta.put("packName", "  ")
+        assertEquals("Renamed", restore().packName)
+        meta.put("packName", org.json.JSONObject.NULL)
+        assertEquals("Renamed", restore().packName)
+    }
+
     private fun seen(path: String, size: Long = 100) = TexPacks.Seen(path.split('/'), "doc:$path", size)
     private fun find(vararg s: TexPacks.Seen) = TexPacks.find(s.toList(), "tree", { "uri:$it" }, { p -> "dir:" + p.joinToString("/") })
+
+    @Test fun folderRestoreMatchesMixedCaseLikeAnExplicitPick() {
+        for (suffix in listOf("_HiResTextures.HTS", "_HIRESTEXTURES.hts", "_hirestextures.hts")) {
+            val file = "Mixed Case$suffix"
+            val direct = find(seen(file)).single()
+            assertEquals(direct.packName, TexPacks.keptGame(file, null))
+            assertEquals(listOf(direct), TexPacks.forGame(listOf(direct), TexPacks.keptGame(file, null)))
+        }
+    }
+
+    @Test fun folderRestoreKeepsOriginalNamesBeforeNumberedCopies() {
+        val file = "Mixed Case_HiResTextures (2).hts"
+        assertEquals("Mixed Case", TexPacks.keptGame(file, null))
+        val metadata = org.json.JSONObject().put("packName", "Original Game")
+        assertEquals("Original Game", TexPacks.keptGame(file, metadata))
+        metadata.put("packName", org.json.JSONObject.NULL)
+        assertEquals("Mixed Case", TexPacks.keptGame(file, metadata))
+        assertNull(TexPacks.keptGame("_HiResTextures.hts", null))
+    }
 
     @Test fun htsAtTheTopAndInAFolder() {
         val packs = find(seen("GOLDENEYE_HIRESTEXTURES.hts", 593), seen("MK64 Reloaded/MARIOKART64_HIRESTEXTURES.hts", 3600), seen("readme.txt"))
