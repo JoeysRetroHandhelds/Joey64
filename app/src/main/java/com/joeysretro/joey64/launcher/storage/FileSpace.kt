@@ -18,6 +18,8 @@ interface FileSpace {
     /** The entries directly inside [dir], or an empty list when it doesn't exist. */
     fun list(dir: List<String>): List<SpaceEntry>
     fun exists(path: List<String>): Boolean
+    /** Drop a cached listing before verifying external changes. Uncached spaces need no action. */
+    fun invalidateListing(dir: List<String>) {}
     /** Metadata for a named file, including providers that cannot enumerate a folder. */
     fun entry(path: List<String>): SpaceEntry? =
         if (path.isEmpty()) null else list(path.dropLast(1)).firstOrNull { it.name == path.last() }

@@ -228,6 +228,10 @@ class TreeSpace(
         false
     }
 
+    override fun invalidateListing(dir: List<String>) {
+        dirId(dir, create = false)?.let { changed(it) }
+    }
+
     override fun list(dir: List<String>): List<SpaceEntry> =
         dirId(dir, create = false)?.let { id -> children(id).map { it.entry } } ?: emptyList()
 

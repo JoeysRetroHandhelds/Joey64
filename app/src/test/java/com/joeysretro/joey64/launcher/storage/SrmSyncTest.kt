@@ -31,8 +31,16 @@ class SrmSyncTest {
         var closed = 0
         val target = SrmSync.savePath(name)
         val view = object : FileSpace by folder {
-            override fun entry(path: List<String>) = folder.entry(path)?.let {
-                if (path == target && unknown) it.copy(size = 0L) else it
+            private var cached: SpaceEntry? = null
+            override fun invalidateListing(dir: List<String>) {
+                assertEquals(target.dropLast(1), dir)
+                cached = null
+            }
+            override fun entry(path: List<String>): SpaceEntry? {
+                if (path == target && fault == "onClose") {
+                    return cached ?: folder.entry(path)?.also { cached = it }
+                }
+                return folder.entry(path)?.let { if (path == target && unknown) it.copy(size = 0L) else it }
             }
             override fun openFd(path: List<String>, mode: String): android.os.ParcelFileDescriptor? {
                 assertEquals("r", mode)

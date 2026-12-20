@@ -320,6 +320,7 @@ object SrmSync {
         if (publishing && name.endsWith(".disk_save")) {
             // EOF at the old length may be a short read of a newer, longer file.
             // Require a fresh length before allowing a destructive replacement.
+            space.invalidateListing(path.dropLast(1))
             val current = space.entry(path)
             if (current?.isDir == true) throw IOException("disk save became a folder")
             val length = current?.size?.takeIf { it > 0 }
