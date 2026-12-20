@@ -471,11 +471,17 @@ class LibraryDb private constructor(context: Context) :
                     val pos = rawQuery("SELECT IFNULL(MAX(position), -1) + 1 FROM collections", null).use { r -> r.moveToFirst(); r.getInt(0) }
                     cid = insertOrThrow("collections", null, ContentValues().apply { put("name", name); put("position", pos); put("created_at", c.optLong("created_at", now)) })
                 }
+                // Export always includes an array, even for an intentionally empty collection.
+                // Reject incomplete membership so the transaction also rolls back earlier list edits.
+                val list = c.optJSONArray("games")
+                    ?: throw org.json.JSONException("Missing backup collection membership")
                 delete("collection_games", "collection_id = ?", arrayOf(cid.toString()))
-                val list = c.optJSONArray("games") ?: org.json.JSONArray()
                 var p = 0
                 for (k in 0 until list.length()) {
-                    val id = idOf(list.optString(k).lowercase()) ?: continue
+                    val member = list.opt(k) as? String
+                        ?: throw org.json.JSONException("Invalid backup collection member")
+                    val id = idOf(member.lowercase())
+                        ?: throw org.json.JSONException("Unknown game in backup collection")
                     insertWithOnConflict("collection_games", null, ContentValues().apply { put("collection_id", cid); put("game_id", id); put("position", p++) }, SQLiteDatabase.CONFLICT_IGNORE)
                 }
             }
