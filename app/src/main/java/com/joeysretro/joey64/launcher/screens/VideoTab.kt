@@ -389,7 +389,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         focused == "col" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = COLOUR_KEYS.map { k ->
             title2(words, k) to VideoSettings.colourLabel(k, v.int(k)) })
         focused == "shp" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOf(words.get(R.string.video_row_sharpening) to sharpenValue(words, v)))
-        focused == "filt" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOf(words.get(R.string.video_look) to lookLabel(words, v, at = true)))
+        focused == "filt" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOf(words.get(R.string.video_look) to v.lookLabel(words)))
         focused == "tex" -> if (target == null) com.joeysretro.joey64.launcher.components.PanelInfo(texInfo.title, texInfo.help) else texInfo
         focused == "crop" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOf(words.get(R.string.crop_trim) to VideoChoices.label(words, VideoKey.Trim, v[VideoKey.Trim]),
             words.get(R.string.video_row_crop) to com.joeysretro.joey64.video.GameCrop.label(words, gameCode, v)))
@@ -467,7 +467,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                     sideways = true, dot = dot(k), experimental = VideoChoices.of(k).any { it.value == v[k] && it.experimental },
                     onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Choice(k, row = id) }
             }
-            JoeyRow(stringResource(R.string.video_row_filters), Modifier.initialFocus(startRow == "filt"), value = "${lookLabel(words, v)}  ›", sideways = true,
+            JoeyRow(stringResource(R.string.video_row_filters), Modifier.initialFocus(startRow == "filt"), value = "${v.lookLabel(words)}  ›", sideways = true,
                 dot = dot(*FILTER_KEYS.toTypedArray()), onFocused = { if (it) focused = "filt" }) { popup = VPopup.Filters("look") }
         }
     }
@@ -568,7 +568,6 @@ internal val COLOUR_ROW_KEYS = COLOUR_KEYS + VideoKey.ColourBlind
 private val SHADER_KEYS = listOf(VideoKey.Shader, VideoKey.ShaderParams, VideoKey.ShaderScale, VideoKey.SlangParams)
 private val SIDES_KEYS = listOf(VideoKey.Sides, VideoKey.SidesImage, VideoKey.SidesPlace, VideoKey.SidesRa, VideoKey.SidesRaOther)
 private val OVERLAY_KEYS = listOf(VideoKey.Overlay, VideoKey.OverlayImage, VideoKey.OverlayOpacity)
-private fun lookLabel(words: com.joeysretro.joey64.launcher.text.Words, v: VideoSettings, at: Boolean = false) = v.lookLabel(words, at)
 
 private sealed class VPopup {
     /** [row]: the tab row it opened from, whose description is the popup's subtitle (review sheet L9). */
@@ -938,7 +937,7 @@ private fun FiltersPopup(v: VideoSettings, startRow: String, own: (VideoKey) -> 
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     var row by remember { mutableStateOf(startRow) }
     val native = v.int(VideoKey.Resolution) == 1
-    val look = lookLabel(words, v)
+    val look = v.lookLabel(words)
     @Composable
     fun toggle(id: String, label: String, k: VideoKey) {
         val dim = native && k in VideoKey.UPSCALE_ONLY
@@ -966,7 +965,7 @@ private fun FiltersPopup(v: VideoSettings, startRow: String, own: (VideoKey) -> 
             @Composable
             fun upscale(id: Int) = stringResource(id).let { if (native) stringResource(R.string.video_filter_upscale_only, it) else it }
             when (row) {
-                "look" -> DescriptionLine(stringResource(R.string.video_look), stringResource(if (native) R.string.video_help_look_native else R.string.video_help_look))
+                "look" -> DescriptionLine(stringResource(R.string.video_look), stringResource(R.string.video_help_look))
                 "aa" -> DescriptionLine(stringResource(R.string.video_filter_aa), stringResource(R.string.video_help_filter_aa))
                 "bil" -> DescriptionLine(stringResource(R.string.video_filter_bil), stringResource(R.string.video_help_filter_bil))
                 "dith" -> DescriptionLine(stringResource(R.string.video_filter_dith), stringResource(R.string.video_help_filter_dith))

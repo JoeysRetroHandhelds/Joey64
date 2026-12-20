@@ -978,8 +978,7 @@
     <string name="video_filter_ss">Supersampling</string>
     <string name="video_filter_lod">Native texture detail</string>
     <string name="video_filter_tr">Native 2D</string>
-    <string name="video_help_look_native">At Native, Auto keeps the N64\'s own edge smoothing and soft scaling: without them edges are jagged at this size.</string>
-    <string name="video_help_look">Auto is Sharp at 2x and up, Original at Native, where edge smoothing hides jagged edges. Original is the N64\'s own soft picture. Sharp turns off edge smoothing and soft scaling; Sharper, dither smoothing too.</string>
+    <string name="video_help_look">Auto uses Sharp. Original keeps the softer N64 picture. Sharp turns off edge smoothing and soft scaling. Sharper also turns off dither smoothing.</string>
     <string name="video_help_filter_aa">The N64\'s anti-aliasing on the edges of 3D shapes.</string>
     <string name="video_help_filter_bil">The N64\'s smooth scaling of the picture to the TV. Off is sharper.</string>
     <string name="video_help_filter_dith">Blurs away the dither pattern games use for colour. Off shows the grain.</string>
@@ -2593,7 +2592,6 @@
     <!-- Auto's line: %1$s what Auto picks here (video_choice_pacing_lowest or _timed), %2$d the screen's refresh rate. -->
     <string name="video_choice_pacing_auto_detail">%1$s on this %2$d Hz screen</string>
     <!-- Look (the N64 filters' presets). -->
-    <string name="video_choice_look_auto_detail">Sharp at 2x and up, Original at Native</string>
     <string name="video_choice_look_original">Original</string>
     <string name="video_choice_look_original_detail">The N64\'s own soft picture</string>
     <string name="video_choice_look_sharp">Sharp</string>
@@ -2603,8 +2601,6 @@
     <string name="video_choice_look_custom">Custom</string>
     <!-- Look Auto's value: %1$s what it gives ("Auto · Sharp"). -->
     <string name="video_choice_look_auto_gives">Auto · %1$s</string>
-    <!-- %1$s what it gives, %2$s the resolution (video_choice_native or video_choice_times): "Auto · Sharp at 4x". -->
-    <string name="video_choice_look_auto_gives_at">Auto · %1$s at %2$s</string>
     <string name="video_choice_bob">Bob</string>
     <string name="video_choice_bob_detail">Smooth, a little flicker</string>
     <string name="video_choice_weave">Weave</string>

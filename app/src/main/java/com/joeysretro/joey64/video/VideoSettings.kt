@@ -67,8 +67,7 @@ enum class VideoKey(val key: String, private val base: String) {
     Driver("driver", "auto"),
     /** "auto" (queue 5l, approved mockup pacingauto 2026-11-28): [VideoKey.pacingAuto] at each game start. */
     Pacing("pacing", "auto"),
-    // "auto" (Look Auto, the default since 2026-11-17, to Sharp when upscaled): off at 2x and up, on at
-    // Native (1x); [VideoSettings.filterOn] / [VideoApply.of] resolve it. "on" / "off" are a pick (Original, Sharp, a row).
+    // Keep Auto distinct from an explicit Sharp pick in saved settings.
     ViAa("vi_aa", "auto"),
     ViBilinear("vi_bilinear", "auto"),
     DitherFilter("dither_filter", "on"),
@@ -217,7 +216,7 @@ object VideoChoices {
         // No Experimental tag since it became the 120 Hz default (2026-11-25).
         VideoChoice("timed", R.string.video_choice_pacing_timed, R.string.video_choice_pacing_timed_detail))
     val look = listOf(
-        VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_look_auto_detail),
+        VideoChoice("auto", R.string.video_choice_auto),
         VideoChoice("original", R.string.video_choice_look_original, R.string.video_choice_look_original_detail),
         VideoChoice("sharp", R.string.video_choice_look_sharp, R.string.video_choice_look_sharp_detail),
         VideoChoice("sharper", R.string.video_choice_look_sharper, R.string.video_choice_look_sharper_detail))
@@ -281,24 +280,16 @@ object VideoChoices {
 data class VideoSettings(val values: Map<VideoKey, String>) {
     operator fun get(k: VideoKey): String = values[k] ?: k.default
     fun on(k: VideoKey) = get(k) == "on"
-    /** A filter row as it plays: "auto" (Look Auto's edge smoothing and soft scaling) is on only at Native (1x), [scale] the resolution in use. */
-    fun filterOn(k: VideoKey, scale: Int = int(VideoKey.Resolution)) = get(k).let { if (it == AUTO) scale < 2 else it == "on" }
+    /** Auto follows Sharp at every resolution, including for individual rows of a custom Look. */
+    fun filterOn(k: VideoKey) = (if (get(k) == AUTO) LOOKS.getValue("sharp")[k] else get(k)) == "on"
     fun int(k: VideoKey) = get(k).toIntOrNull() ?: k.default.toInt()
 
     /** The Look preset these filter rows match, or "custom". */
     val look: String get() = LOOKS.entries.firstOrNull { (_, v) -> VideoKey.LOOK_KEYS.all { get(it) == v.getValue(it) } }?.key ?: "custom"
 
-    /** What Look Auto gives at [scale]: "sharp" at 2x and up, else "original". */
-    fun autoLook(scale: Int = int(VideoKey.Resolution)) = if (scale >= 2) "sharp" else "original"
-
-    /** The Look's name; Auto says what it gives at this Resolution ("Auto · Sharp"), [at] adds the Resolution ("Auto · Sharp at 4x"). */
-    fun lookLabel(words: Words, at: Boolean = false): String {
+    fun lookLabel(words: Words): String {
         if (look != "auto") return VideoChoices.look.firstOrNull { it.value == look }?.label(words) ?: words.get(R.string.video_choice_look_custom)
-        val gives = VideoChoices.look.first { it.value == autoLook() }.label(words)
-        val res = int(VideoKey.Resolution)
-        if (!at) return words.get(R.string.video_choice_look_auto_gives, gives)
-        return words.get(R.string.video_choice_look_auto_gives_at, gives,
-            if (res == 1) words.get(R.string.video_choice_native) else words.get(R.string.video_choice_times, res))
+        return words.get(R.string.video_choice_look_auto_gives, words.get(R.string.video_choice_look_sharp))
     }
 
     companion object {
@@ -342,11 +333,10 @@ data class VideoApply(
     val env: Map<String, String>,
 ) {
     companion object {
-        /** [scale]: the resolution the game plays at (a netplay room plays at 1x), for Look Auto. */
         /** [audioLow]: Settings › Audio's Latency is Low for this game (Steady, less lag then plays Steady). */
-        fun of(v: VideoSettings, parallel: Boolean, scale: Int = v.int(VideoKey.Resolution), audioLow: Boolean = false): VideoApply {
+        fun of(v: VideoSettings, parallel: Boolean, audioLow: Boolean = false): VideoApply {
             val opts = LinkedHashMap<String, String>()
-            fun tf(k: VideoKey) = if (v.filterOn(k, scale)) "True" else "False"
+            fun tf(k: VideoKey) = if (v.filterOn(k)) "True" else "False"
             if (parallel) {
                 opts["mupen64plus-parallel-rdp-upscaling"] = "${v.int(VideoKey.Resolution)}x"
                 opts["mupen64plus-parallel-rdp-vi-aa"] = tf(VideoKey.ViAa)
@@ -379,15 +369,6 @@ data class VideoApply(
             return VideoApply(opts, env)
         }
 
-        /**
-         * parallel-RDP's N64 filter options (not the resolution) that differ between Look at scale [from] and at [to]: what
-         * an Upscale hotkey must send so Look Auto follows this play's resolution (settings audit 2026-12-10).
-         */
-        fun lookChanged(v: VideoSettings, from: Int, to: Int): Map<String, String> {
-            if (from == to) return emptyMap()
-            val was = of(v, true, from).coreOptions
-            return of(v, true, to).coreOptions.filter { (k, value) -> k != "mupen64plus-parallel-rdp-upscaling" && was[k] != value }
-        }
 
         /** The picture's shape as W:H (0:0 = stretch to the screen); Auto takes the widescreen code's [widescreen] shape. */
         fun aspect(v: VideoSettings, widescreen: Pair<Int, Int>?): Pair<Int, Int> = when (v[VideoKey.Aspect]) {

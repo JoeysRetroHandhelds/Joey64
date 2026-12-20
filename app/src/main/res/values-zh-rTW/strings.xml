@@ -794,8 +794,7 @@
     <string name="video_filter_ss">超取樣</string>
     <string name="video_filter_lod">原生紋理細節</string>
     <string name="video_filter_tr">原生 2D</string>
-    <string name="video_help_look_native">在原生解析度下，「自動」會保留 N64 內建的邊緣平滑和柔和縮放；若關閉，該解析度下邊緣會出現鋸齒。</string>
-    <string name="video_help_look">「自動」在 2x 及以上為「銳利」，在原生解析度下為「原始」（用邊緣平滑掩蓋鋸齒）。「原始」呈現 N64 原有的柔和畫質；「銳利」關閉邊緣平滑與柔和縮放；「更銳利」還會同時關閉抖動平滑。</string>
+    <string name="video_help_look">「自動」使用「銳利」。「原始」呈現 N64 原有的柔和畫質。「銳利」關閉邊緣平滑與柔和縮放。「更銳利」還會關閉抖動平滑。</string>
     <string name="video_help_filter_aa">N64 對 3D 模型邊緣的反鋸齒處理。</string>
     <string name="video_help_filter_bil">N64 將畫面平滑縮放至電視輸出的效果。關閉後畫面更銳利。</string>
     <string name="video_help_filter_dith">模糊掉遊戲用於表現色彩的抖動網點。關閉後可看到顆粒感。</string>
@@ -2112,7 +2111,6 @@
     <string name="video_choice_pacing_timed">穩定且延遲較低</string>
     <string name="video_choice_pacing_timed_detail">保持顯示節奏穩定，並依螢幕更新時序呈現畫面。</string>
     <string name="video_choice_pacing_auto_detail">在目前 %2$d Hz 螢幕上使用「%1$s」</string>
-    <string name="video_choice_look_auto_detail">2x 及以上使用銳利，原生解析度使用原版</string>
     <string name="video_choice_look_original">原版</string>
     <string name="video_choice_look_original_detail">N64 原生的柔和畫質</string>
     <string name="video_choice_look_sharp">銳利</string>
@@ -2121,7 +2119,6 @@
     <string name="video_choice_look_sharper_detail">同時關閉抖動平滑，保留原始抖動顆粒感。</string>
     <string name="video_choice_look_custom">自訂</string>
     <string name="video_choice_look_auto_gives">自動 · %1$s</string>
-    <string name="video_choice_look_auto_gives_at">自動 · %2$s 下為%1$s</string>
     <string name="video_choice_bob">Bob</string>
     <string name="video_choice_bob_detail">畫面流暢，略有閃爍</string>
     <string name="video_choice_weave">Weave</string>

@@ -25,9 +25,10 @@ class VideoSettingsTest {
         assertEquals(1, v.int(VideoKey.Resolution))
         assertEquals("auto", v.look)
         val a = VideoApply.of(v, parallel = true)
-        // The core's own defaults, so a user who never opens Video plays as before; deinterlace is ours (Weave, 2026-11-10).
+        // Default Auto uses Sharp even at native resolution.
         assertEquals("1x", a.coreOptions["mupen64plus-parallel-rdp-upscaling"])
-        assertEquals("True", a.coreOptions["mupen64plus-parallel-rdp-vi-aa"])
+        assertEquals("False", a.coreOptions["mupen64plus-parallel-rdp-vi-aa"])
+        assertEquals("False", a.coreOptions["mupen64plus-parallel-rdp-vi-bilinear"])
         assertEquals("True", a.coreOptions["mupen64plus-parallel-rdp-native-tex-rect"])
         assertEquals("disable", a.coreOptions["mupen64plus-parallel-rdp-downscaling"])
         assertEquals("Weave", a.coreOptions["mupen64plus-parallel-rdp-deinterlace-method"]) // ours, not the core's (Bob)
@@ -56,23 +57,15 @@ class VideoSettingsTest {
         assertEquals("custom", VideoSettings(mapOf(VideoKey.Divot to "off")).look)
     }
 
-    @Test fun lookAutoIsSharpWhenUpscaled() {
-        // Look Auto (2026-11-17): Sharp at 2x and up, Original at Native; a picked Look keeps its rows.
-        for ((res, tf) in listOf("1" to "True", "2" to "False", "4" to "False", "8" to "False")) {
-            val o = VideoApply.of(VideoSettings(mapOf(VideoKey.Resolution to res)), true).coreOptions
-            assertEquals(res, tf, o["mupen64plus-parallel-rdp-vi-aa"])
-            assertEquals(res, tf, o["mupen64plus-parallel-rdp-vi-bilinear"])
-            assertEquals(res, "True", o["mupen64plus-parallel-rdp-dither-filter"])
+    @Test fun autoMatchesSharpAtEveryResolution() {
+        for (res in listOf("1", "2", "4", "8")) {
+            val base = mapOf(VideoKey.Resolution to res)
+            fun options(preset: String) = VideoApply.of(VideoSettings(base + VideoSettings.LOOKS.getValue(preset)), true).coreOptions
+            assertEquals(options("sharp"), VideoApply.of(VideoSettings(base), true).coreOptions)
+            assertEquals(options("sharp"), options("auto"))
+            assertEquals("True", options("original")["mupen64plus-parallel-rdp-vi-aa"])
+            assertEquals("True", options("original")["mupen64plus-parallel-rdp-vi-bilinear"])
         }
-        // A netplay room plays at 1x whatever is asked: Original there.
-        assertEquals("True", VideoApply.of(VideoSettings(mapOf(VideoKey.Resolution to "4")), true, scale = 1).coreOptions["mupen64plus-parallel-rdp-vi-aa"])
-        val original = VideoSettings(mapOf(VideoKey.Resolution to "4") + VideoSettings.LOOKS.getValue("original"))
-        assertEquals("original", original.look)
-        assertEquals("True", VideoApply.of(original, true).coreOptions["mupen64plus-parallel-rdp-vi-aa"])
-        assertEquals("sharp", VideoSettings(mapOf(VideoKey.Resolution to "2")).autoLook())
-        assertEquals("original", VideoSettings.DEFAULTS.autoLook())
-        // One row changed away from Auto is Custom.
-        assertEquals("custom", VideoSettings(mapOf(VideoKey.ViAa to "on")).look)
     }
 
     @Test fun glidenGetsItsResolutionFactorOnly() {
@@ -170,16 +163,14 @@ class VideoSettingsTest {
         assertEquals(7, VideoChoices.driversFor(null).size)
     }
 
-    // Settings audit 2026-12-10: the Upscale hotkeys send Look Auto's filters for the new resolution, and nothing for a pick.
-    @Test fun lookFollowsTheHotkeyScaleOnlyForAuto() {
-        val auto = VideoSettings.DEFAULTS
-        assertEquals(mapOf("mupen64plus-parallel-rdp-vi-aa" to "False", "mupen64plus-parallel-rdp-vi-bilinear" to "False"),
-            VideoApply.lookChanged(auto, 1, 4))
-        assertEquals(mapOf("mupen64plus-parallel-rdp-vi-aa" to "True", "mupen64plus-parallel-rdp-vi-bilinear" to "True"),
-            VideoApply.lookChanged(auto, 4, 1))
-        assertTrue(VideoApply.lookChanged(auto, 2, 4).isEmpty())
-        assertTrue(VideoApply.lookChanged(auto, 4, 4).isEmpty())
-        val original = VideoSettings(VideoSettings.LOOKS.getValue("original"))
-        assertTrue(VideoApply.lookChanged(original, 1, 4).isEmpty())
+    @Test fun perGameCustomLookKeepsExplicitRowsWhenResolutionChanges() {
+        for (res in listOf("1", "4", "1")) {
+            val v = VideoSettings.resolve(VideoSettings.LOOKS.getValue("auto"),
+                mapOf(VideoKey.Resolution to res, VideoKey.ViAa to "on"))
+            assertEquals("custom", v.look)
+            assertTrue(v.filterOn(VideoKey.ViAa))
+            assertFalse(v.filterOn(VideoKey.ViBilinear))
+            assertTrue(v.filterOn(VideoKey.DitherFilter))
+        }
     }
 }
