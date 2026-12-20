@@ -3049,7 +3049,7 @@
     <string name="hint_restore">恢复</string>
     <string name="hint_previous_next">上一个、下一个</string>
     <string name="hint_share_delete">分享、删除</string>
-    <string name="problem_playing_title">%1$s 在运行时停止了</string>
+    <string name="problem_playing_title">%1$s 意外停止了</string>
     <string name="problem_why_playing">游戏启动后模拟器停止了运行。</string>
     <string name="problem_start_title">无法启动 %1$s</string>
     <string name="problem_start_damaged">文件可能已损坏，因为它与已知的游戏版本不符。重新复制文件通常可以解决。</string>
