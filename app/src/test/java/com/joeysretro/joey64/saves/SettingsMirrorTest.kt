@@ -99,4 +99,24 @@ class SettingsMirrorTest {
         assertEquals(setOf(ok), SettingsMirror.settingsEntries(bytes))
         assertEquals(listOf(ok), SettingsMirror.removedSince(names, emptySet()))
     }
+    @Test fun crossModelResetRetainsOnlySharedControlsFiles() {
+        val keep = setOf("files/controls/all.json", "files/controls/games/Game.json")
+        val gone = setOf("files/controls/profiles/Pad.json", "files/video/games/Game.json")
+        fun removals(model: String?): List<String> {
+            val archive = tmp.newFile()
+            val manifest = BackupInfo(123L, setOf(BackupPart.Settings), 0, 0, 0, model)
+            archive.writeBytes(zip(AppBackup.MANIFEST to manifest.toJson().toString().toByteArray()))
+            return SettingsMirror.mirrorRemovals(keep + gone, emptySet(), archive, "AYN Odin2 Portal")
+        }
+        assertEquals(gone.sorted(), removals("Retroid Pocket 5"))
+        assertEquals((keep + gone).sorted(), removals("AYN Odin2 Portal"))
+        assertEquals((keep + gone).sorted(), removals(null))
+    }
+
+    @Test fun missingSourceIdentityCannotAuthorizeAControlsReset() {
+        val archive = tmp.newFile()
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) {
+            SettingsMirror.mirrorRemovals(setOf("files/controls/all.json"), emptySet(), archive, "Test")
+        }
+    }
 }

@@ -121,6 +121,19 @@ object SettingsMirror {
         if (before == null) emptyList()
         else (before - now).filter { mirrorEntry(it) && it.substringAfterLast('/') !in DEVICE_ONLY }.sorted()
 
+    // An absent controls file cannot be merged slot by slot. A reset on another
+    // model must not erase the handheld's built-in settings along with it.
+    internal fun mirrorRemovals(before: Set<String>?, now: Set<String>, snapshot: File, here: String): List<String> {
+        val gone = removedSince(before, now)
+        fun sharedControls(path: String) = path == "files/controls/all.json" ||
+            (path.startsWith("files/controls/games/") && path.endsWith(".json") && path.count { it == '/' } == 3)
+        if (gone.none(::sharedControls)) return gone
+        val info = snapshot.inputStream().use { AppBackup.info(it) }
+            ?: throw java.io.IOException("Cannot verify settings source model")
+        return if (com.joeysretro.joey64.controls.ControlsCarry.otherModel(info.model, here))
+            gone.filterNot(::sharedControls) else gone
+    }
+
     // Accessed only under lock. A failed read or keep must not be followed by a push
     // overwriting the very copy we could not read. A subsequent sync retries the read.
     private var writeBlocked = false
@@ -275,7 +288,7 @@ object SettingsMirror {
                 }
                 // Restore only writes files: what the other device removed goes here too (settings audit M1, 2026-12-14).
                 // Only the mirror does this; Restore a backup never removes anything.
-                val gone = removedSince(before, entries)
+                val gone = mirrorRemovals(before, entries, snapshot, AppBackup.deviceModel())
                 var removed = 0
                 for (e in gone) if (java.io.File(context.filesDir, e.removePrefix("files/")).delete()) removed++
                 noteFiles(context, sha, entries)
