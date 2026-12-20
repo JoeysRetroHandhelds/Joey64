@@ -94,9 +94,11 @@ object DataFolderMove {
             val old = DataFolders.treeUri(context)
             val oldReadable = from.isInternal || (from.space as? TreeSpace)?.readable() == true
             val res = if (!oldReadable) null else {
-                SrmSync.pushAll(context)
-                // Into the old folder first, so the move takes them along.
-                com.joeysretro.joey64.states.GameStates.commitAllNow(context)
+                // Moving before all saves are durable can strand progress in the old folder.
+                if (!SaveTransfer.prepare(context)) {
+                    if (tree != null) RomFolders.releaseIfUnused(context, tree)
+                    return@withContext Outcome.Failed
+                }
                 DataMover.settleSaves(from.space, target.space, DataMover.move(from.space, target.space, DataFolders.KINDS) { progress(Phase.Transferring) }, fromIsWorkingCopy = from.isInternal)
             }
             // Covers (boxart/, CoverMirror) go along from one picked folder to another; the old folder kept them before.

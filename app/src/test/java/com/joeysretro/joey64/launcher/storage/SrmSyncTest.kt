@@ -12,6 +12,27 @@ import kotlin.random.Random
 
 /** The picked data folder's copies of a game's saves: save RAM and a 64DD disk save (2026-11-07). */
 class SrmSyncTest {
+    @Test fun localRewriteDuringPublicationIsStillPendingAtSameTimeAndSize() {
+        val work = tmp.newFolder()
+        val local = File(work, "Sample.srm").apply { writeText("first") }
+        val at = local.lastModified()
+        val folder = DirSpace(tmp.newFolder())
+        val st = MapStamps()
+        val race = object : FileSpace by folder {
+            override fun rename(path: List<String>, newName: String): Boolean {
+                val done = folder.rename(path, newName)
+                if (done && newName == local.name) {
+                    local.writeText("later")
+                    assertTrue(local.setLastModified(at))
+                }
+                return done
+            }
+        }
+        assertFalse(SrmSync.pushFile(race, work, local.name, st))
+        assertTrue(SrmSync.pushFile(folder, work, local.name, st))
+        assertEquals("later", File(folder.root, "saves/Sample.srm").readText())
+    }
+
     @get:Rule val tmp = TemporaryFolder()
 
     private class MapStamps : SrmSync.Stamps {
@@ -51,6 +72,97 @@ class SrmSyncTest {
         assertEquals("BLUE", File(work, "transferpak/Pokemon Blue.srm").readText())
         assertEquals("BLUE", File(picked, "saves/transferpak/Pokemon Blue.srm").readText())
         assertFalse(File(picked, "saves/transferpak/Pokemon Blue.srm.joey64-old").exists())
+    }
+
+    @Test fun shortOrEmptyFolderReadKeepsTheLastWholeWorkingCopyAndStamp() {
+        val real = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        val remote = File(real.root,"saves/$name").apply { parentFile!!.mkdirs(); writeText("safe") }
+        SrmSync.pullFile(real,work,name,st)
+        val before = st.m.toMap()
+        val local = File(work,name)
+        remote.writeText("whole remote save")
+        for (bytes in listOf("short","")) {
+            val partial = object : FileSpace by real {
+                override fun openRead(path: List<String>) = bytes.byteInputStream()
+                override fun entry(path: List<String>) = real.entry(path)?.copy(modified = 0)
+            }
+            SrmSync.pullFile(partial,work,name,st)
+            assertEquals("safe",local.readText())
+            assertEquals(before,st.m)
+            assertEquals(listOf(name),work.list()!!.toList())
+        }
+        SrmSync.pullFile(real,work,name,st)
+        assertEquals("whole remote save",local.readText())
+    }
+
+    @Test fun unknownSizeCannotShrinkAWorkingSaveOrCreateAnEmptyOne() {
+        val real = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        val remote = File(real.root,"saves/$name").apply { parentFile!!.mkdirs(); writeText("") }
+        val unknown = object : FileSpace by real {
+            override fun entry(path: List<String>) = null
+        }
+        val local = File(work,name)
+        SrmSync.pullFile(unknown,work,name,st)
+        assertFalse(local.exists())
+        remote.writeText("complete")
+        SrmSync.pullFile(unknown,work,name,st)
+        assertEquals("complete",local.readText())
+        remote.writeText("cut")
+        SrmSync.pullFile(unknown,work,name,st)
+        assertEquals("complete",local.readText())
+        SrmSync.pullFile(real,work,name,st)
+        assertEquals("cut",local.readText())
+    }
+
+    @Test fun failedSavePublishCannotDeleteAnExistingDestination() {
+        val real = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val destination = File(work,name).apply { mkdirs() }
+        File(real.root,"saves/$name").apply { parentFile!!.mkdirs(); writeText("remote") }
+        val st = MapStamps()
+        SrmSync.pullFile(real,work,name,st)
+        assertTrue(destination.isDirectory)
+        assertEquals(-1L,st.get(name))
+        assertEquals(listOf(name),work.list()!!.toList())
+    }
+
+    @Test fun aWorkingSaveWrittenDuringPullWins() {
+        val real = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        val local = File(work,name)
+        val remote = File(real.root,"saves/$name").apply { parentFile!!.mkdirs(); writeText("old") }
+        SrmSync.pullFile(real,work,name,st)
+        val before = st.m.toMap()
+        remote.writeText("new remote")
+        val racing = object : FileSpace by real {
+            override fun openRead(path: List<String>) = real.openRead(path).also { local.writeText("local progress") }
+        }
+        SrmSync.pullFile(racing,work,name,st)
+        assertEquals("local progress",local.readText())
+        assertEquals(before,st.m)
+        assertEquals(listOf(name),work.list()!!.toList())
+    }
+
+    @Test fun failedReadCannotLeaveAPartialSaveBehind() {
+        val real = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val broken = object : FileSpace by real {
+            override fun openRead(path: List<String>) = object : java.io.InputStream() {
+                var first = true
+                override fun read(): Int {
+                    if (!first) throw java.io.IOException("disconnected")
+                    first = false
+                    return 1
+                }
+            }
+        }
+        SrmSync.pullFile(broken,work,name,MapStamps())
+        assertTrue(work.list()!!.isEmpty())
     }
 
     @Test fun aPulledCopyKeepsTheFolderCopysTime() {
@@ -184,6 +296,57 @@ class SrmSyncTest {
         assertTrue(st.get("Game") > 0)
     }
 
+    private fun missingKeepAside(mode: String) {
+        val real = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        val local = File(work,"Game.srm").apply { writeText("mine") }
+        val remote = File(real.root,"saves/Game.srm").apply { parentFile!!.mkdirs(); writeText("peer") }
+        SrmSync.pushFile(real,work,local.name,st)
+        val backup = File(real.root,"backups").listFiles()!!.single { it.extension == "srm" }
+        when (mode) {
+            "changed" -> {
+                val at = local.lastModified()
+                local.writeText("more")
+                assertTrue(local.setLastModified(at))
+            }
+            "damaged" -> backup.writeText("bad")
+            else -> assertTrue(backup.delete())
+        }
+        val provider = object : FileSpace by real {
+            override fun openWrite(path: List<String>): java.io.OutputStream {
+                if (mode == "denied" && path.first() == "backups") throw java.io.IOException("denied")
+                return real.openWrite(path)
+            }
+        }
+        val progress = local.readText()
+        SrmSync.pullFile(provider,work,local.name,st)
+        assertEquals("peer",remote.readText())
+        if (mode == "denied") {
+            assertEquals(progress,local.readText())
+            assertEquals(-1L,st.get("Game"))
+        } else {
+            assertEquals("peer",local.readText())
+            assertTrue(backup.parentFile!!.listFiles()!!.any { it.extension == "srm" && it.readText() == progress })
+        }
+    }
+
+    @Test fun recoveringAnOldSwapMustProtectUnsyncedLocalProgress() {
+        val real = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val local = File(work,"Game.srm").apply { writeText("mine") }
+        File(real.root,"saves/Game.srm" + FileCopy.OLD_SUFFIX).apply { parentFile!!.mkdirs(); writeText("peer") }
+        SrmSync.pullFile(real,work,local.name,MapStamps())
+        assertEquals("peer",local.readText())
+        val backup = File(real.root,"backups").listFiles()!!.single { it.extension == "srm" }
+        assertEquals("mine",backup.readText())
+    }
+
+    @Test fun removedKeepAsideMustBeRecreatedBeforePull() = missingKeepAside("removed")
+    @Test fun damagedKeepAsideMustBeRecreatedBeforePull() = missingKeepAside("damaged")
+    @Test fun sameTimeProgressAfterKeepAsideIsNotLost() = missingKeepAside("changed")
+    @Test fun refusedReplacementKeepsLocalProgress() = missingKeepAside("denied")
+
     @Test fun neverPulledButSameBytesIsJustInStep() {
         val space = DirSpace(tmp.newFolder("picked"))
         val work = tmp.newFolder("work")
@@ -195,7 +358,72 @@ class SrmSyncTest {
         assertFalse(File(space.root, "backups").exists())
     }
 
-    /** The stale push: in step once, then another device saved to the folder while this one played its old copy. */
+    private fun competingSave(mode: String) {
+        val real = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        val local = File(work,"Game.srm").apply { writeText("base") }
+        val remote = File(real.root,"saves/Game.srm")
+        if (mode != "arrival") SrmSync.pushFile(real,work,local.name,st)
+        val at = remote.lastModified()
+        fun other() {
+            remote.writeText("next")
+            remote.setLastModified(if (mode == "same") at else at + 5000)
+        }
+        if (mode != "arrival" && mode != "race") other()
+        local.writeText("mine")
+        local.setLastModified(local.lastModified() + 9000)
+        val provider = object : FileSpace by real {
+            override fun entry(path: List<String>) = real.entry(path)?.let {
+                if (mode == "unknown") it.copy(modified = 0) else it
+            }
+            override fun openRead(path: List<String>) =
+                if (mode == "denied" && path.last() == local.name) null else real.openRead(path)
+            override fun openWrite(path: List<String>) = real.openWrite(path).also {
+                if (mode == "arrival" || mode == "race") other()
+            }
+        }
+        SrmSync.pushFile(provider,work,local.name,st)
+        assertEquals("next",remote.readText())
+        assertEquals("mine",local.readText())
+        assertTrue(st.get("Game") != local.lastModified())
+        assertEquals(listOf("Game.srm"),remote.parentFile!!.list()!!.toList())
+    }
+
+    private fun reusedTimes(changeLocal: Boolean, changeRemote: Boolean) {
+        val real = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        val local = File(work,"Game.srm").apply { writeText("base") }
+        SrmSync.pushFile(real,work,local.name,st)
+        val remote = File(real.root,"saves/Game.srm")
+        fun saved(file: File, bytes: String) {
+            val time = file.lastModified()
+            file.writeText(bytes)
+            check(file.setLastModified(time))
+        }
+        if (changeLocal) saved(local,"mine")
+        if (changeRemote) saved(remote,"next")
+        SrmSync.pullFile(real,work,local.name,st)
+        val expected = if (changeRemote) "next" else "mine"
+        assertEquals(expected,remote.readText())
+        assertEquals(expected,local.readText())
+        if (changeLocal && changeRemote) {
+            val backup = File(real.root,"backups").listFiles()!!.single { it.extension == "srm" }
+            assertEquals("mine",backup.readText())
+        }
+    }
+
+    @Test fun sameTimeLocalChangeIsPushedAtStartup() = reusedTimes(true,false)
+    @Test fun sameTimeRemoteChangeIsPulledAtStartup() = reusedTimes(false,true)
+    @Test fun simultaneousSameTimeChangesRetainBothSaves() = reusedTimes(true,true)
+
+    @Test fun equalStampCannotHideDifferentSaveBytes() = competingSave("same")
+    @Test fun absentModificationTimeCannotDisableConflictDetection() = competingSave("unknown")
+    @Test fun unreadableSaveCannotBeReplaced() = competingSave("denied")
+    @Test fun competingFirstSaveDuringPushSurvives() = competingSave("arrival")
+    @Test fun remoteChangeDuringPushSurvives() = competingSave("race")
+
     @Test fun folderThatMovedOnIsNotWrittenOver() {
         val space = DirSpace(tmp.newFolder("picked"))
         val work = tmp.newFolder("work")
@@ -245,21 +473,126 @@ class SrmSyncTest {
         assertArrayEquals(byteArrayOf(1, 1, 7), File(space.root, "backups").listFiles { x -> x.name.endsWith(".srm") }!!.single().readBytes())
     }
 
+    @Test fun changedLargeDiskWithoutHashPreservesBothCopies() {
+        val space = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        val local = File(work, name).apply { writeBytes(disk) }
+        SrmSync.pushFile(space, work, name, st)
+        val remote = File(space.root, "saves/$name")
+        val newer = disk.copyOf().apply { this[0] = 42 }
+        val played = disk.copyOf().apply { this[0] = 17 }
+        val oldTime = remote.lastModified()
+        remote.writeBytes(newer)
+        assertTrue(remote.setLastModified(oldTime + 5000))
+        local.writeBytes(played)
+        assertTrue(local.setLastModified(oldTime + 9000))
+        SrmSync.pushFile(space, work, name, st)
+        assertArrayEquals(newer, remote.readBytes())
+        val zip = File(space.root, "backups").listFiles { x -> x.name.endsWith(".disk_save.zip") }!!.single()
+        java.util.zip.ZipFile(zip).use { z ->
+            z.getInputStream(z.getEntry(name)).use { assertArrayEquals(played, it.readBytes()) }
+        }
+    }
+
+    @Test fun failedKeepAsideCannotEraseLocalProgressEvenOnRetry() {
+        val space = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        val local = File(work, "Game.srm").apply { writeText("start") }
+        SrmSync.pushFile(space, work, local.name, st)
+        val remote = File(space.root, "saves/Game.srm").apply { writeText("another device") }
+        local.writeText("progress")
+        assertTrue(local.setLastModified(local.lastModified() + 5000))
+        val full = object : FileSpace by space {
+            override fun openWrite(path: List<String>): java.io.OutputStream {
+                if (path.first() == "backups") throw java.io.IOException("full")
+                return space.openWrite(path)
+            }
+        }
+        repeat(2) {
+            SrmSync.pullFile(full, work, local.name, st)
+            assertEquals("progress", local.readText())
+            assertEquals("another device", remote.readText())
+        }
+        SrmSync.pullFile(space, work, local.name, st)
+        assertEquals("another device", local.readText())
+        assertEquals("progress", File(space.root, "backups").listFiles { x -> x.name.endsWith(".srm") }!!.single().readText())
+    }
+
+    @Test fun emptyFolderListingStillProtectsNamedSaves() {
+        val space = DirSpace(tmp.newFolder("picked"))
+        val blind = object : FileSpace by space {
+            override fun list(dir: List<String>) =
+                if (dir == listOf("saves")) emptyList() else space.list(dir)
+            override fun entry(path: List<String>) = space.entry(path)
+        }
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        val remote = File(space.root, "saves/Game.srm")
+        requireNotNull(remote.parentFile).mkdirs()
+        remote.writeText("start")
+        SrmSync.pullFile(blind, work, remote.name, st)
+        val local = File(work, remote.name)
+        assertEquals("start", local.readText())
+        remote.writeText("more recent")
+        local.writeText("progress")
+        assertTrue(local.setLastModified(local.lastModified() + 9000))
+        SrmSync.pushFile(blind, work, remote.name, st)
+        assertEquals("more recent", remote.readText())
+        assertEquals("progress", File(space.root, "backups").listFiles { it.name.endsWith(".srm") }!!.single().readText())
+    }
+
+    private fun blockedTransfer(relative: String, conflict: Boolean) {
+        val space = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        val local = File(work, relative).apply { parentFile!!.mkdirs(); writeText("recent") }
+        val remote = File(space.root, "saves/$relative")
+        if (conflict) { remote.parentFile!!.mkdirs(); remote.writeText("earlier") }
+        val denied = object : FileSpace by space {
+            override fun openWrite(path: List<String>): java.io.OutputStream = throw java.io.IOException("read only")
+        }
+        assertFalse(SrmSync.pushAllIn(denied, work, st))
+        assertEquals("recent", local.readText())
+        if (conflict) assertEquals("earlier", remote.readText()) else assertFalse(remote.exists())
+        assertTrue(SrmSync.pushAllIn(space, work, st))
+        if (conflict) {
+            assertEquals("earlier", remote.readText())
+            assertEquals("recent", File(space.root, "backups").listFiles()!!.single { it.name.endsWith(".srm") }.readText())
+        } else assertEquals("recent", remote.readText())
+    }
+
+    @Test fun deletedHeldBackupIsRebuiltBeforeTransfer() {
+        val space = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        File(work, "Sample.srm").writeText("new")
+        File(space.root, "saves/Sample.srm").apply { parentFile!!.mkdirs(); writeText("old") }
+        fun backup() = File(space.root, "backups").listFiles()!!.single { it.name.endsWith(".srm") }
+        assertTrue(SrmSync.pushAllIn(space, work, st))
+        assertTrue(backup().delete())
+        assertTrue(SrmSync.pushAllIn(space, work, st))
+        assertEquals("new", backup().readText())
+    }
+
+    @Test fun deniedSaveBlocksTransferUntilRetry() = blockedTransfer("Sample.srm", false)
+    @Test fun deniedGameBoyCopyBlocksTransferUntilRetry() = blockedTransfer("transferpak/Blue.srm", false)
+    @Test fun deniedConflictBackupBlocksTransferUntilRetry() = blockedTransfer("Sample.srm", true)
+
     @Test fun truncatedWorkingFileCannotEraseSyncedFolderProgress() {
         val space = DirSpace(tmp.newFolder("picked"))
         val work = tmp.newFolder("work")
         val st = MapStamps()
         val local = File(work, "Sample.srm").apply { writeText("progress") }
-        SrmSync.pushFile(space, work, "Sample.srm", st)
+        assertTrue(SrmSync.pushAllIn(space, work, st))
         val before = st.m.toMap()
         local.writeBytes(byteArrayOf())
-        assertTrue(local.setLastModified(st.get("Sample") + 4000))
-        SrmSync.pushFile(space, work, "Sample.srm", st)
+        assertFalse(SrmSync.pushAllIn(space, work, st))
         assertEquals("progress", File(space.root, "saves/Sample.srm").readText())
         assertEquals(before, st.m)
         local.writeText("recovered")
-        assertTrue(local.setLastModified(st.get("Sample") + 8000))
-        SrmSync.pushFile(space, work, "Sample.srm", st)
+        assertTrue(SrmSync.pushAllIn(space, work, st))
         assertEquals("recovered", File(space.root, "saves/Sample.srm").readText())
     }
 
@@ -269,7 +602,7 @@ class SrmSyncTest {
         val st = MapStamps()
         val paths = listOf("A.srm", "B.ndd.disk_save", "C.gb.sav", "transferpak/D.srm")
         for (path in paths) File(work, path).apply { parentFile!!.mkdirs(); createNewFile() }
-        for (path in paths) SrmSync.pushFile(space, work, path, st)
+        assertFalse(SrmSync.pushAllIn(space, work, st))
         for (path in paths) assertFalse(File(space.root, "saves/$path").exists())
         assertTrue(st.m.isEmpty())
     }
@@ -282,7 +615,6 @@ class SrmSyncTest {
         SrmSync.pushFile(space, work, local.name, st)
         val synced = st.get("Sample")
         local.writeBytes(byteArrayOf())
-        assertTrue(local.setLastModified(st.get("Sample") + 4000))
         assertTrue(local.setLastModified(synced + 4000))
         SrmSync.pullFile(space, work, local.name, st)
         assertEquals("progress", local.readText())

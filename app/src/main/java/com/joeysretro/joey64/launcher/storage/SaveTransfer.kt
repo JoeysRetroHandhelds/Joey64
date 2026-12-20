@@ -15,9 +15,8 @@ internal object SaveTransfer {
         { QuitStage.waiting(context).isNotEmpty() },
     )
 
-    internal fun settle(await: () -> Boolean, push: () -> Unit, commit: () -> Unit, pending: () -> Boolean): Boolean {
-        if (!await()) return false
-        push()
+    internal fun settle(await: () -> Boolean, push: () -> Boolean, commit: () -> Unit, pending: () -> Boolean): Boolean {
+        if (!await() || !push()) return false
         commit()
         // commitAllNow logs individual failures. Staged files must not disappear from the clash list.
         return !pending()

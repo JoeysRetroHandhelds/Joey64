@@ -104,7 +104,7 @@ class ManualArchiveTest {
         var pending = true
         var commits = 0
         fun prepare() = ManualArchive.prepare(summary.parts) {
-            com.joeysretro.joey64.launcher.storage.SaveTransfer.settle({ true }, {}, { commits++ }, { pending })
+            com.joeysretro.joey64.launcher.storage.SaveTransfer.settle({ true }, { true }, { commits++ }, { pending })
         }
         assertThrows(IOException::class.java) { prepare() }
         pending = false

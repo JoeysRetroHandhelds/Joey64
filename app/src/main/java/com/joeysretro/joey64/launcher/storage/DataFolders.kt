@@ -139,16 +139,29 @@ object SrmSync {
 
     /** Every working copy that changed (before a backup or a move reads the picked folder). */
     @Synchronized
-    fun pushAll(context: Context) {
+    fun pushAll(context: Context): Boolean {
         val folder = DataFolders.current(context)
-        if (folder.isInternal) return
-        val st = stamps(context)
-        workDir(context).listFiles { x -> x.isFile && (x.name.endsWith(".srm") || x.name.endsWith(".disk_save") || x.name.endsWith(".gb.sav")) }
-            ?.forEach { pushFile(folder.space, workDir(context), it.name, st) }
-        // The Transfer Pak's Game Boy copies, in their own folder.
+        if (folder.isInternal) return true
+        return pushAllIn(folder.space, workDir(context), stamps(context))
+    }
+
+    internal fun pushAllIn(space: FileSpace, work: File, st: Stamps): Boolean {
+        var ok = true
+        fun pushDir(dir: File, prefix: String) {
+            if (!dir.exists()) return
+            val files = dir.listFiles() ?: run { ok = false; return }
+            for (file in files) {
+                val n = file.name
+                if (!file.isFile || !(n.endsWith(".srm") ||
+                    (prefix.isEmpty() && (n.endsWith(".disk_save") || n.endsWith(".gb.sav"))))) continue
+                if (!pushFile(space, work, prefix + n, st, verifyHeld = true)) ok = false
+            }
+        }
+        pushDir(work, "")
         val gb = com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR
-        com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(context), folder.space)
-        File(workDir(context), gb).listFiles { x -> x.isFile && x.name.endsWith(".srm") }?.forEach { pushFile(folder.space, workDir(context), "$gb/${it.name}", st) }
+        com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(work, space)
+        pushDir(File(work, gb), "$gb/")
+        return ok
     }
 
     /** [name]'s working copy went (the Saves page restored or deleted it): nothing about it is in step any more. */
@@ -188,37 +201,62 @@ object SrmSync {
 
     /** The folder's copy of [name] as its listing gives it (size, time), or null when it has none or no time. */
     private fun folderStamp(space: FileSpace, name: String): Pair<Long, Long>? =
-        space.list(savePath(name).dropLast(1)).firstOrNull { it.name == name.substringAfterLast('/') && !it.isDir }?.takeIf { it.modified > 0 }?.let { it.size to it.modified }
+        space.entry(savePath(name))?.takeIf { !it.isDir && it.modified > 0 }?.let { it.size to it.modified }
 
     /** Remembers the folder's copy as it is now in step with the working copy, so an unchanged one isn't pulled again. */
-    private fun noteFolder(space: FileSpace, name: String, st: Stamps, inStep: File? = null, known: Pair<Long, Long>? = null) {
+    private fun noteFolder(space: FileSpace, name: String, st: Stamps, inStep: File? = null, known: Pair<Long, Long>? = null, published: ByteArray? = null) {
         val k = key(name)
         val fs = known ?: folderStamp(space, name)
         st.put("$k|size", fs?.first ?: -1L); st.put("$k|mod", fs?.second ?: -1L)
         // The bytes in step, for saves up to 2 MB (a 64DD disk save goes by size and time alone): a folder copy whose
         // time changed but whose bytes didn't (a sync app writing it again) isn't taken for another device's save.
-        st.putText("$k|sha", inStep?.takeIf { it.isFile && it.length() <= HASHED_MAX }?.let { sha(it.readBytes()) })
+        st.putText("$k|sha", published?.let(::sha) ?: inStep?.takeIf { it.isFile && it.length() <= HASHED_MAX }?.let { sha(it.readBytes()) })
     }
 
     private const val HASHED_MAX = 2L shl 20
     private fun sha(b: ByteArray) = java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
-    /**
-     * Whether the folder's copy of [name] changed since this device was last in step with it (another device saved
-     * there meanwhile): its size or time differ from the ones noted, and its bytes are neither [f]'s nor the ones in step.
-     */
-    private fun folderMovedOn(space: FileSpace, name: String, f: File, st: Stamps): Boolean {
+    // A timestamp alone cannot distinguish two saves in one filesystem tick.
+    // Keep the disk-save fast path for files above the existing hash limit.
+    private fun workingChanged(f: File, name: String, st: Stamps): Boolean {
         val k = key(name)
-        val fs = folderStamp(space, name)
-        if (fs == null) return false
-        if (fs.first == st.get("$k|size") && fs.second == st.get("$k|mod")) return false
-        if (sameBytes(space, name, f)) return false
-        // No bytes noted (stamps from before this check): size and time alone have been wrong after a SAF write, so
-        // trust them as before.
+        if (f.lastModified() != st.get(k)) return true
         val was = st.text("$k|sha") ?: return false
-        if (fs.first > HASHED_MAX) return true
-        val now = space.openRead(savePath(name))?.use { sha(it.readBytes()) } ?: return false
-        return now != was
+        return f.length() > HASHED_MAX || sha(f.readBytes()) != was
+    }
+
+    /** A changed local save may replace only the folder bytes we last synchronized.
+     * A sync client can preserve both the time and size of a different save. */
+    private fun folderMovedOn(space: FileSpace, name: String, f: File, st: Stamps): Boolean {
+        val path = savePath(name)
+        val k = key(name)
+        val entry = space.entry(path)
+        if (entry == null && !space.exists(path)) return false
+        if (entry?.isDir == true || st.get(k) < 0) return true
+        val was = st.text("$k|sha")
+        if (was == null) {
+            // Large disk saves and pre-hash stamps retain the metadata fast path.
+            if (entry != null && entry.modified > 0 && entry.modified == st.get("$k|mod") &&
+                entry.size == st.get("$k|size")) return false
+            return !sameBytes(space, name, f)
+        }
+        if (entry != null && entry.size > HASHED_MAX) return true
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val input = space.openRead(path) ?: throw IOException("cannot verify folder save")
+        input.use {
+            val buf = ByteArray(65536)
+            var count = 0L
+            while (true) {
+                val n = it.read(buf)
+                if (n < 0) break
+                if (n == 0) throw IOException("stalled save read")
+                count += n
+                if (count > HASHED_MAX) return true
+                digest.update(buf, 0, n)
+            }
+            if (entry != null && entry.size > 0 && count != entry.size) throw IOException("short save read")
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) } != was
     }
 
     /**
@@ -243,20 +281,31 @@ object SrmSync {
         val rec = st.get(key(name))
         // A new start keeps aside its own backup: only this start's pushes replace it, never what an earlier start kept.
         st.putText("${key(name)}|heldIn", null)
+        // A previous start's stamp cannot prove the backup still exists or
+        // contains today's bytes. Keep-aside compares the latest backup again.
+        if (st.get("${key(name)}|held") >= 0) st.put("${key(name)}|held", -1L)
         try {
-            // An interrupted save can leave an empty working file under the old stamp.
+            // A failed keep-aside leaves the stamp negative. Retry before allowing a pull,
+            // including after restart, and never replace unprotected local progress.
+            // An interrupted write can leave an empty working file under the
+            // previous stamp. Recover it from the folder before the next launch.
             val empty = f.isFile && f.length() == 0L
-            if (!empty && f.isFile && rec >= 0 && f.lastModified() != rec) {
+            if (!empty && f.isFile && ((rec >= 0 && workingChanged(f, name, st)) ||
+                    (rec < 0 && space.exists(savePath(name))))) {
                 JLog.i(TAG, "$name: the working copy is newer, pushing it first"); pushFile(space, work, name, st)
                 // Kept aside because the folder moved on: the folder's copy comes in below.
-                if (st.get(key(name)) >= 0) return
+                if (st.get(key(name)) >= 0 || st.get("${key(name)}|held") != f.lastModified()) return
             }
             if (!empty && f.isFile && st.get(key(name)) >= 0) {
                 val fs = folderStamp(space, name)
-                if (fs != null && fs.first == st.get("${key(name)}|size") && fs.second == st.get("${key(name)}|mod")) {
+                if (fs != null && fs.first == st.get("${key(name)}|size") && fs.second == st.get("${key(name)}|mod") &&
+                    !folderMovedOn(space, name, f, st)) {
                     JLog.i(TAG, "$name: in step with the data folder, not copied"); return
                 }
             }
+            val local = if (f.isFile) f.length() to f.lastModified() else null
+            if (empty && local != null && local.first != 0L) throw IOException("working save recovered during pull")
+            if (local == null && f.exists()) throw IOException("not a working save: $name")
             val input = space.openRead(savePath(name)) ?: oldPutBack(space, name)
             if (input == null) {
                 // No copy, or the folder can't be read now: told apart in the log; pushFile never writes over a copy
@@ -264,27 +313,43 @@ object SrmSync {
                 if (space is TreeSpace && !space.readable()) JLog.w(TAG, "$name: the data folder can't be read now; the game starts without its copy")
                 if (f.isFile) pushFile(space, work, name, st); return
             }
-            f.parentFile?.mkdirs()
+            // Close the provider before publication. A short or failed read
+            // must not replace progress or advance the synchronization stamp.
             var stage: File? = null
             val size: Long
             val fs: Pair<Long, Long>?
             try {
-                size = input.use { source ->
+                size = input.use { i ->
+                    f.parentFile?.mkdirs()
                     val part = File.createTempFile(".srm-", ".part", f.parentFile)
                     stage = part
-                    part.outputStream().use { source.copyTo(it, 1 shl 16) }
+                    part.outputStream().use { i.copyTo(it, 1 shl 16) }
                 }
                 val part = checkNotNull(stage)
-                fs = folderStamp(space, name)
-                if (size <= 0 || part.length() != size || (fs != null && fs.first > 0 && fs.first != size))
+                val entry = space.entry(savePath(name))
+                val expected = entry?.size?.takeIf { it > 0 }
+                if (entry?.isDir == true || size <= 0 || part.length() != size ||
+                    (expected != null && size != expected) ||
+                    (expected == null && f.isFile && size < f.length())) {
                     throw IOException("incomplete save: $name")
-                if (empty && f.exists() && (!f.isFile || f.length() != 0L))
-                    throw IOException("working save changed during recovery")
-                if (!part.renameTo(f)) throw IOException("cannot install save: $name")
+                }
+                fs = entry?.takeIf { it.modified > 0 }?.let { it.size to it.modified }
+                fs?.let { part.setLastModified(it.second) }
+                // A save can appear after exists(), including via oldPutBack.
+                // Never let that path bypass protection of an unsynced file.
+                if (local != null && local.first > 0L && st.get(key(name)) < 0 && st.get("${key(name)}|held") != local.second &&
+                    !com.joeysretro.joey64.saves.SaveBackups.keepAside(space, name, from = f)) {
+                    throw IOException("cannot protect working save: $name")
+                }
+                val changed = if (local == null) f.exists() else !f.isFile || local != (f.length() to f.lastModified())
+                if (changed) {
+                    throw IOException("working save changed during pull: $name")
+                }
+                // Same directory. Never remove the old file to retry a failed rename.
+                if (!part.renameTo(f)) throw IOException("can't put $name in place")
             } finally {
                 stage?.delete()
             }
-            fs?.let { f.setLastModified(it.second) }
             st.put(key(name), f.lastModified())
             st.put("${key(name)}|held", -1L)
             st.putText("${key(name)}|heldIn", null)
@@ -296,14 +361,20 @@ object SrmSync {
     }
 
     /** [name] from [work] to [space]'s saves/, when it changed since it was last in step. */
-    fun pushFile(space: FileSpace, work: File, name: String, st: Stamps) {
+    fun pushFile(space: FileSpace, work: File, name: String, st: Stamps, verifyHeld: Boolean = false): Boolean {
         val f = File(work, name)
-        if (!f.isFile) return
+        if (!f.isFile) return false
         val at = f.lastModified()
-        if (st.get(key(name)) == at) return
+        // A core can truncate before rewriting. Never publish that transient
+        // file or mark it synced, even if its timestamp did not change.
         val size = f.length()
-        // The core may truncate a save before rewriting it. Retry on the next push.
-        if (size <= 0L) return
+        if (size <= 0L) return false
+        try {
+            if (!workingChanged(f, name, st)) return true
+        } catch (e: IOException) {
+            JLog.e(TAG, "$name: cannot check local progress: $e")
+            return false
+        }
         // In step once, but another device saved to the folder since (this one started while the folder couldn't be
         // read, so it played its old working copy): treated as never pulled, so the branch below keeps this copy
         // aside and the next start pulls the folder's (code audit 4, the stale push).
@@ -314,17 +385,17 @@ object SrmSync {
                     st.put(key(name), -1L)
                 }
             } catch (e: Exception) {
-                JLog.e(TAG, "$name: can't compare with the data folder's copy: $e"); return
+                JLog.e(TAG, "$name: can't compare with the data folder's copy: $e"); return false
             }
         }
         // Never in step with the folder, and the folder has its own copy: the game started while the folder couldn't
         // be read, so this working copy began blank or old. It never goes over the folder's copy: when they differ it's
         // kept in the folder's backups (Restore a backup lists it), and the next start pulls the folder's copy back
         // (code audit 4, B-H1).
-        if (st.get(key(name)) < 0 && folderStamp(space, name) != null) {
+        if (st.get(key(name)) < 0 && (folderStamp(space, name) != null || space.exists(savePath(name)))) {
             try {
-                if (sameBytes(space, name, f)) { st.put(key(name), at); noteFolder(space, name, st, f); return }
-                if (st.get("${key(name)}|held") == at) return
+                if (sameBytes(space, name, f)) { st.put(key(name), at); noteFolder(space, name, st, f); return true }
+                if (!verifyHeld && st.get("${key(name)}|held") == at) return true
                 // One backup for the whole stretch: each later push (every 30 s while the game saves) takes the place of
                 // the one kept before, so a long play leaves one backup with its newest copy, not one per push.
                 val before = st.text("${key(name)}|heldIn")
@@ -333,27 +404,44 @@ object SrmSync {
                     st.put("${key(name)}|held", at)
                     if (now.isNotEmpty()) st.putText("${key(name)}|heldIn", now)
                     JLog.w(TAG, "$name: never pulled from the data folder (it couldn't be read at the start); kept aside as $now, the folder's copy left as it was")
+                    return f.lastModified() == at && f.length() == size
                 }
             } catch (e: Exception) {
                 JLog.e(TAG, "$name: can't compare with the data folder's copy: $e")
             }
-            return
+            return false
         }
         try {
             // Checked and renamed into place: a push cut off leaves the folder's last whole copy, which another
             // device would otherwise pull over its own save. A disk save the core wrote to while it was read is a torn
             // copy: it's dropped, and the next push (30 s) takes it again (code audit 3, p1 L9).
             var torn = false
-            if (!f.inputStream().use { FileCopy.writeChecked(it, space, savePath(name)) {
-                    (f.lastModified() == at && f.length() == size).also { same -> if (!same) torn = true } } }) {
-                if (torn) { JLog.i(TAG, "$name: written while it was copied, pushed next time"); return }
+            // Record the bytes actually sent. The core may save again during the
+            // provider rename without changing the timestamp or file length.
+            val snapshot = if (size <= HASHED_MAX) f.readBytes() else null
+            if (snapshot != null && snapshot.size.toLong() != size) return false
+            val input = snapshot?.inputStream() ?: f.inputStream()
+            if (!input.use { FileCopy.writeChecked(it, space, savePath(name)) {
+                    // Another device can save while our .part is being written.
+                    // Returning false here also cleans up the staged file.
+                    val safe = try { !folderMovedOn(space, name, f, st) } catch (_: Exception) { false }
+                    torn = try {
+                        f.lastModified() != at || f.length() != size ||
+                            (snapshot != null && !snapshot.contentEquals(f.readBytes()))
+                    } catch (_: IOException) { true }
+                    safe && !torn
+                } }) {
+                if (torn) { JLog.i(TAG, "$name: written while it was copied, pushed next time"); return false }
                 throw IOException("can't write $name")
             }
             st.put(key(name), at)
-            noteFolder(space, name, st, f)
+            noteFolder(space, name, st, published = snapshot)
+            if (workingChanged(f, name, st)) return false
             JLog.i(TAG, "$name: pushed ${f.length()} bytes to the data folder")
+            return true
         } catch (e: Exception) {
             JLog.e(TAG, "$name: can't push: $e")
+            return false
         }
     }
 }
