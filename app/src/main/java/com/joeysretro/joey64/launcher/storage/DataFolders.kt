@@ -25,9 +25,22 @@ object DataFolders {
 
     fun current(context: Context): DataFolder = DataFolder.of(context, treeUri(context))
 
-    fun set(context: Context, treeUri: String?) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply { if (treeUri == null) remove(KEY) else putString(KEY, treeUri) }.commit()
-        SrmSync.forget(context)
+    /** SharedPreferences changes memory even when its disk write fails. Put the
+     * previous selection back before exposing a retry to the user. */
+    fun set(context: Context, treeUri: String?): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val previous = prefs.getString(KEY, null)
+        fun write(value: String?) = prefs.edit().apply {
+            if (value == null) remove(KEY) else putString(KEY, value)
+        }.commit()
+        var saved = false
+        try {
+            saved = write(treeUri)
+        } finally {
+            if (!saved && !write(previous)) JLog.e("Joey64DataFolder", "folder rollback could not be persisted")
+        }
+        if (saved) SrmSync.forget(context)
+        return saved
     }
 }
 

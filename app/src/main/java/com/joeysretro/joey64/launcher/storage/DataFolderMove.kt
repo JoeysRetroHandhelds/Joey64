@@ -111,6 +111,8 @@ object DataFolderMove {
             // Keep a renewed permission for the selected tree. No probe or transfer is needed.
             if (from.treeUri == target.treeUri) {
                 newGrant = null
+                // Repair a stale launcher mirror on selection after an interrupted write.
+                SettingsStore(context).setDataFolder(tree)
                 return@withContext Outcome.Unchanged
             }
             if (!from.canMoveTo(target)) return@withContext Outcome.Failed
@@ -119,26 +121,31 @@ object DataFolderMove {
             lease = TextureDestination.acquire(context.noBackupFilesDir) ?: return@withContext Outcome.Failed
             val old = DataFolders.treeUri(context)
             val oldReadable = from.isInternal || (from.space as? TreeSpace)?.readable() == true
-            val res = if (!oldReadable) null else {
-                if (!SaveTransfer.prepare(context)) return@withContext Outcome.Failed
-                lease.clear()
-                transferStarted = true
-                DataMover.settleSaves(from.space, target.space, DataMover.move(from.space, target.space, DataFolders.KINDS) { progress(Phase.Transferring) }, fromIsWorkingCopy = from.isInternal)
-            }
-            if (!transferStarted) lease.clear()
+            if (oldReadable && !SaveTransfer.prepare(context)) return@withContext Outcome.Failed
+            lease.clear()
             transferStarted = true
-            // Covers (boxart/, CoverMirror) go along from one picked folder to another; the old folder kept them before.
-            // Not out of Joey64's own storage (files/boxart is where the library shows them from: the next box-art run
-            // copies them in) and not into it (it has its own).
-            val art = if (res == null || from.isInternal || target.isInternal) null
-                else DataMover.move(from.space, target.space, listOf(DataKind.BoxArt)) { progress(Phase.Transferring) }.also {
-                    JLog.i(TAG, "data folder: covers moved ${it.moved}, already there ${it.alreadyThere}, left ${it.conflicts.size}, failed ${it.failed.size}")
-                }
-            DataFolderRules.hideFromGallery(target.space, if (art != null) DataFolders.KINDS + DataKind.BoxArt else DataFolders.KINDS)
-            DataFolders.set(context, tree)
+            val data = if (!oldReadable) null else DataMover.prepare(from.space, target.space, DataFolders.KINDS) {
+                progress(Phase.Transferring)
+            }
+            // Internal box art belongs to the library and is mirrored separately.
+            val covers = if (!oldReadable || from.isInternal || target.isInternal) null
+                else DataMover.prepare(from.space, target.space, listOf(DataKind.BoxArt)) { progress(Phase.Transferring) }
+            DataFolderRules.hideFromGallery(target.space, if (covers != null) DataFolders.KINDS + DataKind.BoxArt else DataFolders.KINDS)
+            if (!DataFolders.set(context, tree)) return@withContext Outcome.Failed
+            try {
+                SettingsStore(context).setDataFolder(tree)
+            } catch (e: Exception) {
+                if (!DataFolders.set(context, old)) JLog.e(TAG, "failed to restore folder after mirror error")
+                throw e
+            }
+            // The converter may only target a selection committed by both stores.
+            // Leave it invalid on failure. Its next kick republishes the active tree.
             try { lease.publish(tree) }
             catch (e: Exception) { JLog.w(TAG, "texture destination deferred until next kick: $e") }
-            SettingsStore(context).setDataFolder(tree)
+            val res = data?.let {
+                DataMover.settleSaves(from.space, target.space, it(), fromIsWorkingCopy = from.isInternal)
+            }
+            val art = covers?.invoke()
             // The settings' copy follows (2026-11-07).
             com.joeysretro.joey64.saves.SettingsMirror.moved(context, old) { progress(Phase.Loading) }
             // GPU drivers the user added: the new folder's come in (a reinstall), this install's go out.

@@ -17,6 +17,43 @@ class DataMoverTest {
     private fun DirSpace.put(path: String, text: String) = File(root, path).apply { parentFile?.mkdirs(); writeText(text) }
     private fun DirSpace.read(path: String) = File(root, path).takeIf { it.exists() }?.readText()
 
+    @Test fun failedSelectionRetainsBothTreesAndRetryRetiresOnlyVerifiedCopies() {
+        val a = space("a")
+        val b = space("b")
+        a.put("saves/a.srm", "a")
+        b.put("saves/b.srm", "b")
+        a.put("saves/b.srm", "different")
+        a.put("states/game", "state")
+        a.put("boxart/test.png", "art")
+        DataMover.prepare(a, b, DataKind.entries) // selection refused, discard cleanup
+        assertEquals("a", a.read("saves/a.srm"))
+        assertEquals("a", b.read("saves/a.srm"))
+        assertEquals("b", b.read("saves/b.srm"))
+        assertEquals("different", a.read("saves/b.srm"))
+        assertEquals("state", a.read("states/game"))
+        assertEquals("art", a.read("boxart/test.png"))
+        val retry = DataMover.prepare(a, b, DataKind.entries).invoke()
+        assertEquals(3, retry.alreadyThere)
+        assertEquals(listOf("saves/b.srm"), retry.conflicts)
+        assertEquals(null, a.read("saves/a.srm"))
+        assertEquals("different", a.read("saves/b.srm"))
+    }
+
+    @Test fun changesDuringPreferenceWriteDoNotDeleteSource() {
+        val a = space("a")
+        val b = space("b")
+        a.put("saves/a.srm", "old")
+        a.put("saves/b.srm", "old")
+        val finish = DataMover.prepare(a, b, DataKind.entries)
+        a.put("saves/a.srm", "new")
+        b.put("saves/b.srm", "bad")
+        val result = finish()
+        assertEquals(0, result.moved)
+        assertEquals(setOf("saves/a.srm", "saves/b.srm"), result.failed.toSet())
+        assertEquals("new", a.read("saves/a.srm"))
+        assertEquals("old", a.read("saves/b.srm"))
+    }
+
     @Test fun emptyFolderAndInternalMarkersAreNotUserTransfers() {
         val from = space("empty")
         val to = space("picked")
