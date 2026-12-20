@@ -2736,8 +2736,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** On the main thread, with a surface: the rest of the start. */
     // Launch handoff (2026-12-19, CX-1219-024): a game started while the library's pipeline warm-up (:warm) runs for the
     // same setup doesn't kill it (which lost every build, the cache being written at its end). It holds loadGame, the
-    // warm-up's progress on the Preparing graphics card, and waits while the warm-up should be done within
-    // WARM_BUDGET_MS (the rate from its progress); a longer one is asked to stop early (PipelineWarmup.askStop: builds in
+    // warm-up's progress on the Preparing graphics card, and waits for it to finish (CX-1219-047); one that stalls
+    // (WARM_STALL_MS without a build) or runs past WARM_MAX_MS is asked to stop early (PipelineWarmup.askStop: builds in
     // flight finish, the rest are skipped, what was built is saved, and the next library kick builds the rest). The core
     // loads once the :warm process is gone, so nothing is built twice and one process at a time writes the cache file.
     // The ROM and save work (prepareGame) goes on meanwhile; the UI isn't held (a poll every WARM_POLL_MS). Skip asks
@@ -2748,6 +2748,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var warmWait: com.joeysretro.joey64.video.PipelineWarmup.Running? = null
     private var warmWaitFrom = 0L
     private var warmAskAt = 0L
+    private var warmLastBuilt = -1
+    private var warmLastBuildAt = 0L
     private var warmKillAt = 0L
     /** This is the first game start since Joey64 was updated (not a fresh install): the Preparing card keeps its update text. */
     private var warmAfterUpdate = false
@@ -2784,7 +2786,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun warmGate(p: Prepared): Boolean {
         val last = warmWait ?: return false
         val now = android.os.SystemClock.elapsedRealtime()
-        if (warmWaitFrom == 0L) warmWaitFrom = now
+        if (warmWaitFrom == 0L) { warmWaitFrom = now; warmLastBuildAt = now; warmLastBuilt = -1 }
         val waited = now - warmWaitFrom
         val r = com.joeysretro.joey64.video.PipelineWarmup.running(this)
         if (r == null) {
@@ -2794,18 +2796,25 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             return false
         }
         warmWait = r
+        if (r.built != warmLastBuilt) { warmLastBuilt = r.built; warmLastBuildAt = now }
         if (warmAskAt == 0L) {
-            // Judged at once from the warm-up's own pace and run time (CX-1219-029): clearly far from done stops it now,
-            // with no measuring wait; else wait, at most WARM_BUDGET_MS.
-            // Debug builds: --es warmbudget <ms> waits that long with the pace rule off (tests of Skip, process death and
-            // the stop fallback on a long wait).
+            // CX-1219-047: a healthy warm-up for this setup is waited out on the card, so the game starts with every
+            // program it applies (Skip and Quit still answer at once). Recovery stays bounded: no new build for
+            // WARM_STALL_MS, or WARM_MAX_MS in all, asks it to stop.
+            // Debug builds: --es warmbudget <ms> waits that long at most, without the stall rule; --es warmrule pace
+            // gives the CX-1219-029 rule (stop at once when far from done by its pace, else at most 1 s) for comparisons.
             val testBudget = devString("warmbudget")?.toLongOrNull()
-            val budget = testBudget ?: WARM_BUDGET_MS
-            val far = if (testBudget != null) null
-                else com.joeysretro.joey64.video.PipelineWarmup.farFromDone(r, System.currentTimeMillis(), budget - waited)
-            when {
-                far != null -> warmAsk(far)
-                waited >= budget -> warmAsk("still running after $waited ms at ${r.built} of ${r.queued}")
+            if (testBudget != null) {
+                if (waited >= testBudget) warmAsk("still running after $waited ms at ${r.built} of ${r.queued}")
+            } else if (devString("warmrule") == "pace") {
+                val far = com.joeysretro.joey64.video.PipelineWarmup.farFromDone(r, System.currentTimeMillis(), WARM_PACE_BUDGET_MS - waited)
+                when {
+                    far != null -> warmAsk(far)
+                    waited >= WARM_PACE_BUDGET_MS -> warmAsk("still running after $waited ms at ${r.built} of ${r.queued}")
+                }
+            } else when {
+                now - warmLastBuildAt >= WARM_STALL_MS -> warmAsk("no new build for ${now - warmLastBuildAt} ms at ${r.built} of ${r.queued}")
+                waited >= WARM_MAX_MS -> warmAsk("still running after $waited ms at ${r.built} of ${r.queued}")
             }
         } else if (warmKillAt == 0L && now - warmAskAt > WARM_STOP_GRACE_MS) {
             warmKillAt = now
@@ -5817,7 +5826,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val TRIAL_POLL_MS = 500L
         private const val PREP_POLL_MS = 200L
         private const val WARM_POLL_MS = 100L
-        private const val WARM_BUDGET_MS = 1_000L
+        /** The CX-1219-029 rule's budget, now only for comparisons (debug --es warmrule pace). */
+        private const val WARM_PACE_BUDGET_MS = 1_000L
+        /** A warm-up with no new build for this long is stalled: it's asked to stop and the game loads (CX-1219-047). */
+        private const val WARM_STALL_MS = 15_000L
+        /** The longest a game start waits for a healthy warm-up. */
+        private const val WARM_MAX_MS = 90_000L
         private const val WARM_STOP_GRACE_MS = 3_000L
         private const val WARM_KILL_GRACE_MS = 2_000L
         private const val PREP_SHOW_AFTER_MS = 500L
