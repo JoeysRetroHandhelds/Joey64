@@ -2787,8 +2787,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (global[com.joeysretro.joey64.video.VideoKey.Driver] !in setOf("auto", "") ||
             global[com.joeysretro.joey64.video.VideoKey.Renderer] !in setOf("auto", "")) return null
         // The last game start's GPU family, else (the first start after an install) the warm-up's own
-        val family = getSharedPreferences("device", MODE_PRIVATE).getString("gpu_family", null)
-            ?: com.joeysretro.joey64.video.PipelineWarmup.family(this)
+        val family = com.joeysretro.joey64.video.PipelineWarmup.ruleFamily(
+            getSharedPreferences("device", MODE_PRIVATE).getString("gpu_family", null), com.joeysretro.joey64.video.PipelineWarmup.family(this))
         return GpuRules.gameDriverByKey(launcherString(EXTRA_MD5), family)?.id
     }
 

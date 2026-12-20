@@ -271,16 +271,37 @@ object PipelineWarmup {
         askStop(app, r.second)
         Thread({
             val what = if (r.second) "second-driver warm-up" else "warm-up"
-            fun alive() = File("/proc/${r.pid}").exists()
             val t0 = android.os.SystemClock.elapsedRealtime()
-            while (alive() && android.os.SystemClock.elapsedRealtime() - t0 < CHECKPOINT_GRACE_MS) try { Thread.sleep(50) } catch (_: InterruptedException) { return@Thread }
-            if (!alive()) { JLog.i(TAG, "pipeline $what: ended at its checkpoint ${android.os.SystemClock.elapsedRealtime() - t0} ms after the ask"); return@Thread }
-            JLog.w(TAG, "pipeline $what: no checkpoint in $CHECKPOINT_GRACE_MS ms, stopped")
-            stop(app, r.second)
-            try { Thread.sleep(CHECKPOINT_KILL_MS) } catch (_: InterruptedException) { return@Thread }
-            if (alive()) { JLog.w(TAG, "pipeline $what: still there after the stop, killed"); android.os.Process.killProcess(r.pid) }
+            var stoppedAt = -1L
+            while (true) {
+                val ms = android.os.SystemClock.elapsedRealtime() - t0
+                when (checkpointStep(ms, File("/proc/${r.pid}").exists(), stoppedAt)) {
+                    CheckpointStep.WAIT -> {}
+                    CheckpointStep.ENDED -> { JLog.i(TAG, "pipeline $what: ended ${if (stoppedAt < 0) "at its checkpoint" else "after the stop"} $ms ms after the ask"); return@Thread }
+                    CheckpointStep.STOP -> { JLog.w(TAG, "pipeline $what: no checkpoint in $CHECKPOINT_GRACE_MS ms, stopped"); stop(app, r.second); stoppedAt = ms }
+                    CheckpointStep.KILL -> { JLog.w(TAG, "pipeline $what: still there $CHECKPOINT_KILL_MS ms after the stop, killed"); android.os.Process.killProcess(r.pid); return@Thread }
+                }
+                try { Thread.sleep(50) } catch (_: InterruptedException) { return@Thread }
+            }
         }, "j64-warm-ckpt").apply { isDaemon = true; start() }
     }
+
+    enum class CheckpointStep { WAIT, ENDED, STOP, KILL }
+
+    /**
+     * [stopAtCheckpoint]'s watcher at [ms] after the ask: the process gone is the end (its checkpoint, or the stop);
+     * else the service's stop at [CHECKPOINT_GRACE_MS], then the kill [CHECKPOINT_KILL_MS] after that stop ([stoppedAt],
+     * -1 before it).
+     */
+    fun checkpointStep(ms: Long, alive: Boolean, stoppedAt: Long): CheckpointStep = when {
+        !alive -> CheckpointStep.ENDED
+        stoppedAt < 0 -> if (ms >= CHECKPOINT_GRACE_MS) CheckpointStep.STOP else CheckpointStep.WAIT
+        ms - stoppedAt >= CHECKPOINT_KILL_MS -> CheckpointStep.KILL
+        else -> CheckpointStep.WAIT
+    }
+
+    /** The GPU family a game start uses for the driver rules: the last game start's ([pref]), else the warm-up's. */
+    fun ruleFamily(pref: String?, warmFamily: String?): String? = pref?.ifEmpty { null } ?: warmFamily
 
     /**
      * [handoff]'s call on one running warm-up: wait for it when it builds this start's setup. [ruleDriver]: the driver a
