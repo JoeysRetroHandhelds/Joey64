@@ -190,9 +190,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
         // A pipeline warm-up still running (video/PipelineWarmup, :warm): when it builds for this start's setup the game
         // waits for it before loading (launch handoff, warmGate); otherwise it ends and the game builds what it needs itself.
-        warmWait = com.joeysretro.joey64.video.PipelineWarmup.handoff(this, warmSameSetup())
+        warmWait = com.joeysretro.joey64.video.PipelineWarmup.handoff(this, warmSameSetup(), warmRuleDriver())
         warmAfterUpdate = firstStartSinceUpdate()
-        if (warmWait != null) JLog.i(TAG, "launch handoff: the pipeline warm-up is running (${warmWait!!.driver} ${warmWait!!.scale}x, ${warmWait!!.built} of ${warmWait!!.queued}): the game loads when it ends; card text: ${if (warmAfterUpdate) "update" else "import"}")
+        if (warmWait != null) JLog.i(TAG, "launch handoff: the pipeline ${if (warmWait!!.second) "second-driver " else ""}warm-up is running (${warmWait!!.driver} ${warmWait!!.scale}x, ${warmWait!!.built} of ${warmWait!!.queued}): the game loads when it ends; card text: ${if (warmAfterUpdate) "update" else "import"}")
         // The bundled core (devtools/bundle-core.sh); older test builds still carry it under upstream's file names.
         val coreFile = listOf("libjoey64_libretro_android.so", "libmupen64plus_next_libretro_android.so", "mupen64plus_next_libretro_android.so")
             .map { File(applicationInfo.nativeLibraryDir, it) }
@@ -2777,6 +2777,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.video.VideoKey.Resolution).all { game[it] == global[it] }
     }
 
+    /**
+     * The driver a per-game rule runs for this start (GpuRules.gameDriver, as setupGpu applies it: Global's Driver and
+     * Renderer on Auto, on the GPU family the last game start noted), which only the second-driver warm-up builds; null
+     * when no rule applies or the family isn't known yet (then the main warm-up is this start's, as before).
+     */
+    private fun warmRuleDriver(): String? {
+        val global = com.joeysretro.joey64.video.VideoStore(this).forGame(null)
+        if (global[com.joeysretro.joey64.video.VideoKey.Driver] !in setOf("auto", "") ||
+            global[com.joeysretro.joey64.video.VideoKey.Renderer] !in setOf("auto", "")) return null
+        val family = getSharedPreferences("device", MODE_PRIVATE).getString("gpu_family", null)
+        return GpuRules.gameDriverByKey(launcherString(EXTRA_MD5), family)?.id
+    }
+
     private fun warmCardDown() {
         if (overlay?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing) overlay?.screen = null
     }
@@ -2787,7 +2800,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val now = android.os.SystemClock.elapsedRealtime()
         if (warmWaitFrom == 0L) { warmWaitFrom = now; warmLastBuildAt = now; warmLastBuilt = -1 }
         val waited = now - warmWaitFrom
-        val r = com.joeysretro.joey64.video.PipelineWarmup.running(this)
+        val r = com.joeysretro.joey64.video.PipelineWarmup.running(this, second = last.second)
         if (r == null) {
             JLog.i(TAG, "launch handoff: the warm-up ended after $waited ms of waiting${if (warmAskAt != 0L) " (asked to stop at ${warmAskAt - warmWaitFrom} ms)" else ""}${if (warmKillAt != 0L) " (killed)" else ""}, ${last.built} of ${last.queued} last seen; loading")
             warmWait = null
@@ -2818,7 +2831,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         } else if (warmKillAt == 0L && now - warmAskAt > WARM_STOP_GRACE_MS) {
             warmKillAt = now
             JLog.w(TAG, "launch handoff: the warm-up didn't stop ${now - warmAskAt} ms after the ask; ending its process")
-            com.joeysretro.joey64.video.PipelineWarmup.stop(this)
+            com.joeysretro.joey64.video.PipelineWarmup.stop(this, last.second)
         } else if (warmKillAt != 0L && now - warmKillAt > WARM_KILL_GRACE_MS) {
             JLog.w(TAG, "launch handoff: the warm-up process is still there ${now - warmKillAt} ms after the stop; loading")
             warmWait = null
@@ -2840,7 +2853,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (warmAskAt != 0L) return
         warmAskAt = android.os.SystemClock.elapsedRealtime()
         JLog.i(TAG, "launch handoff: asking the warm-up to stop early ($why, ${r.built} of ${r.queued} built)")
-        com.joeysretro.joey64.video.PipelineWarmup.askStop(this)
+        com.joeysretro.joey64.video.PipelineWarmup.askStop(this, r.second)
     }
 
     private fun launchGame(p: Prepared) {
