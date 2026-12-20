@@ -76,6 +76,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 try { val keep = HashSet<String>(); RomFolders.scan(resolver, tree, keep, listSkips).also { keepUnder += keep } } catch (e: Exception) { JLog.w(TAG, "can't list $tree" + "\n" + Log.getStackTraceString(e)); null }
             } else null
             var files = list()
+            coroutineContext.ensureActive()
             // A folder that had games and now lists none is read again before they count as gone: the listing of a held,
             // readable folder once came back empty while the picker showed its 6 games (Odin 3 Portal 2026-11-14).
             val hadGames = known.count { it.treeUri == tree.toString() && it.gameId != null }
@@ -86,6 +87,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 JLog.w(TAG, "$tree listed no ROMs but had $hadGames games: reading it again in $wait ms")
                 kotlinx.coroutines.delay(wait)
                 files = list()
+                coroutineContext.ensureActive()
             }
             if (files == null) { skipped++; continue }
             skips.files += listSkips.files
@@ -103,6 +105,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val t1 = SystemClock.elapsedRealtime()
 
         val now = System.currentTimeMillis()
+        coroutineContext.ensureActive()
         db.markSeen(plan.unchanged.map { it.uri }, now)
         db.forgetFiles(plan.gone)
 
@@ -126,6 +129,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             com.joeysretro.joey64.reports.LibraryRecords.ScanTime(outcome, read.get(), done.get(), toRead.size,
                 SystemClock.elapsedRealtime() - t1, sevenZ, error))
         fun step(n: Int) {
+            if (job?.isActive == false) return
             onProgress(n, toRead.size)
             if (!reporting) return
             window.progress(SystemClock.elapsedRealtime()) {
@@ -181,6 +185,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                     val info = try {
                         readFile(f)
                     } catch (e: Exception) {
+                        coroutineContext.ensureActive()
                         JLog.w(TAG, "can't read ${f.name} again" + "\n" + Log.getStackTraceString(e))
                         failed.incrementAndGet()
                         failedNames += if (e is ArchiveReader.ZipUnreadable) "[zip: ${e.reason.take(60)}] ${f.name}"
@@ -189,6 +194,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                         step(done.incrementAndGet())
                         continue
                     }
+                    coroutineContext.ensureActive()
                     ok++
                     synchronized(db) { db.saveRead(f, info, ScanPlanner.titleOf(f.name), now) }
                     if (info != null) read.incrementAndGet()
