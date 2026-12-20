@@ -36,7 +36,8 @@ object SlotDates {
     private fun time(at: Long, zone: TimeZone, locale: Locale) = fmt("h:mm a", at, zone, locale).lowercase(locale)
 
     fun label(words: Words, savedAt: Long, now: Long, zone: TimeZone = TimeZone.getDefault(), locale: Locale = Locale.US): String =
-        when (day(savedAt, now, zone, locale)) {
+        // SAF can report an unknown timestamp for a real, loadable file.
+        if (savedAt <= 0L) "—" else when (day(savedAt, now, zone, locale)) {
             Day.Today -> words.get(R.string.slot_date_today, time(savedAt, zone, locale))
             Day.Yesterday -> words.get(R.string.slot_date_yesterday)
             Day.ThisYear -> fmt("MMM d", savedAt, zone, locale)
@@ -48,6 +49,7 @@ object SlotDates {
      * "Today, 9:12 pm", "Yesterday, 8:40 pm", "Nov 2, 7:05 pm". Two backups of one day stay told apart.
      */
     fun withTime(words: Words, savedAt: Long, now: Long, zone: TimeZone = TimeZone.getDefault(), locale: Locale = Locale.US): String {
+        if (savedAt <= 0L) return "—"
         val time = time(savedAt, zone, locale)
         return if (day(savedAt, now, zone, locale) == Day.Today) words.get(R.string.slot_date_today_with_time, time)
             else words.get(R.string.slot_date_with_time, label(words, savedAt, now, zone, locale), time)

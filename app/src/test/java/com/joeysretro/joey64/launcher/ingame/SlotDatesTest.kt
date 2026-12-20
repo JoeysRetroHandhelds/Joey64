@@ -49,4 +49,11 @@ class SlotDatesTest {
         assertEquals("Heute 9:12 pm", SlotDates.label(other, at(2026, 11, 6, 21, 12), now, zone))
         assertEquals("Heute um 9:12 pm", SlotDates.withTime(other, at(2026, 11, 6, 21, 12), now, zone))
     }
+
+    @Test fun missingFileTimeIsNotAnEpochDate() {
+        for (missing in listOf(0L, -1L)) {
+            assertEquals("—", SlotDates.label(TestWords, missing, now, zone))
+            assertEquals("—", SlotDates.withTime(TestWords, missing, now, zone))
+        }
+    }
 }
