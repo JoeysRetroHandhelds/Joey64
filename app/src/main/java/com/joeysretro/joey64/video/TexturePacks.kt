@@ -113,6 +113,23 @@ object TexPacks {
                 addedAt = o?.optLong("addedAt")?.takeIf { it > 0 } ?: e.modified, kept = e.name)
         }
 
+    // keptName writes collision copies with " (2)", " (3)", ... before the .hts extension.
+    private val numberedHts = Regex("""_HIRESTEXTURES \((?:[2-9]|[1-9][0-9]+)\)\.hts\z""", RegexOption.IGNORE_CASE)
+
+    private fun fileGame(file: String, htc: Boolean): String? {
+        val suffix = if (htc) HTC_SUFFIX else SUFFIX
+        if (file.endsWith(suffix, ignoreCase = true)) return file.dropLast(suffix.length).takeIf { it.isNotEmpty() }
+        if (htc || !file.endsWith(").hts", ignoreCase = true)) return null
+        val marker = numberedHts.find(file) ?: return null
+        return file.substring(0, marker.range.first).takeIf { it.isNotBlank() }
+    }
+
+    internal fun pickedFile(key: String, file: String, size: Long): TexPack? {
+        val htc = file.endsWith(HTC_SUFFIX, ignoreCase = true)
+        val game = fileGame(file, htc) ?: return null
+        return TexPack(key, key, game, game, file, size, png = false, htc = htc)
+    }
+
     /** One file the scan saw: its path below the pack folder (folder names, then its own), document id, and size. */
     data class Seen(val path: List<String>, val docId: String, val size: Long)
 
@@ -123,15 +140,11 @@ object TexPacks {
     fun find(seen: List<Seen>, folder: String, docUri: (String) -> String, dirUri: (List<String>) -> String?): List<TexPack> {
         val out = ArrayList<TexPack>()
         for (s in seen) {
-            if (!s.path.last().endsWith(SUFFIX, ignoreCase = true)) continue
-            val name = s.path.last().dropLast(SUFFIX.length)
-            if (name.isEmpty()) continue
+            val name = fileGame(s.path.last(), htc = false) ?: continue
             out.add(TexPack(docUri(s.docId), folder, name, s.path.dropLast(1).lastOrNull() ?: name, s.path.last(), s.size, png = false))
         }
         for (s in seen) {
-            if (!s.path.last().endsWith(HTC_SUFFIX, ignoreCase = true)) continue
-            val name = s.path.last().dropLast(HTC_SUFFIX.length)
-            if (name.isEmpty()) continue
+            val name = fileGame(s.path.last(), htc = true) ?: continue
             out.add(TexPack(docUri(s.docId), folder, name, s.path.dropLast(1).lastOrNull() ?: name, s.path.last(), s.size, png = false, htc = true))
         }
         // PNG packs: the folder named as the PNGs' NAME, nearest above them.
@@ -379,10 +392,9 @@ class TexPackStore(private val context: Context,
                     found.addAll(inIt)
                 }
                 else -> {
-                    val htc = n.endsWith(TexPacks.HTC_SUFFIX, ignoreCase = true)
-                    val suffix = if (htc) TexPacks.HTC_SUFFIX else TexPacks.SUFFIX
-                    if (!n.endsWith(suffix, ignoreCase = true) || n.length == suffix.length) leftOut.add(n to TexFail(TexFail.Reason.NotAPackFile))
-                    else n.dropLast(suffix.length).let { pn -> found.add(TexPack(key, key, pn, pn, n, size, png = false, htc = htc)) }
+                    val pack = TexPacks.pickedFile(key, n, size)
+                    if (pack == null) leftOut.add(n to TexFail(TexFail.Reason.NotAPackFile))
+                    else found.add(pack)
                 }
             }
         } else {

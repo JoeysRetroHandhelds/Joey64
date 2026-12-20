@@ -47,6 +47,41 @@ class TexPacksTest {
     private fun seen(path: String, size: Long = 100) = TexPacks.Seen(path.split('/'), "doc:$path", size)
     private fun find(vararg s: TexPacks.Seen) = TexPacks.find(s.toList(), "tree", { "uri:$it" }, { p -> "dir:" + p.joinToString("/") })
 
+    @Test fun pickNumberedCopyFromFile() {
+        for (n in listOf("2", "9", "10", "101")) {
+            val file = "Mixed Case_HiResTextures ($n).HTS"
+            val pack = requireNotNull(TexPacks.pickedFile("content:doc", file, 100))
+            assertEquals(TexPacks.keptGame(file, null), pack.packName)
+            assertEquals("Mixed Case", pack.shown)
+            assertEquals(file, pack.file)
+            assertEquals("content:doc", pack.id)
+            assertEquals(pack, TexPacks.pick(listOf(pack), "Mixed Case", "on"))
+            assertTrue(TexPacks.pickOrder(listOf(pack), listOf(pack)).first.isEmpty())
+        }
+    }
+
+    @Test fun pickNumberedCopyFromFolderAndArchive() {
+        val file = "Game (EU)_HIRESTEXTURES (12).hts"
+        val folder = find(seen("Edition/$file")).single()
+        assertEquals("Game (EU)", folder.packName)
+        assertEquals("Edition", folder.shown)
+        val entry = TexArchives.Entry("Edition/$file", listOf("Edition", file), 100)
+        val zip = TexPacks.findInArchive(listOf(entry), "folder", "content:zip", "packs.zip").single()
+        assertEquals("Edition/$file", zip.entry)
+        assertEquals(folder.packName, zip.packName)
+    }
+
+    @Test fun rejectLookalikesAndPreserveOrdinaryFiles() {
+        for (file in listOf("Game.hts", "_HIRESTEXTURES (2).hts", "Game_HIRESTEXTURES (1).hts",
+            "Game_HIRESTEXTURES (02).hts", "Game_HIRESTEXTURES (2).htc", "Game_HIRESTEXTURES (x).hts",
+            "Game_HIRESTEXTURES (2).hts.bak", "Game_HIRESTEXTURES backup.hts")) {
+            assertNull(file, TexPacks.pickedFile("uri", file, 1))
+            assertTrue(file, find(seen(file)).isEmpty())
+        }
+        assertTrue(TexPacks.pickedFile("uri", "Game_HIRESTEXTURES.HTC", 99)!!.htc)
+        assertEquals("Game", TexPacks.pickedFile("uri", "Game_HIRESTEXTURES.hts", 99)!!.packName)
+    }
+
     @Test fun folderRestoreMatchesMixedCaseLikeAnExplicitPick() {
         for (suffix in listOf("_HiResTextures.HTS", "_HIRESTEXTURES.hts", "_hirestextures.hts")) {
             val file = "Mixed Case$suffix"
