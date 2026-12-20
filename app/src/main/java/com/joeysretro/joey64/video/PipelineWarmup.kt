@@ -54,6 +54,12 @@ object PipelineWarmup {
     }
 
     /**
+     * The system GPU's family key as the warm-up found it, for a game start before any game has run here (the device
+     * pref gpu_family is written at a game start, so the first start after an install doesn't know it yet).
+     */
+    fun familyFile(ctx: Context) = File(dir(ctx), "gpu-family.txt")
+    fun family(ctx: Context): String? = try { familyFile(ctx).readText().trim().ifEmpty { null } } catch (_: Exception) { null }
+    /**
      * Second-driver warm-up (CX-1220-006, private prototype): a game with a per-game driver rule (GpuRules.gameDriver,
      * today Pokemon Snap on the Mali-G615: the system driver, where Auto's pick is malisx2) runs a driver the main
      * warm-up never loads, so its cache stayed empty and a completed import still stalled it 1.1 s (p23m game 40). The
@@ -62,12 +68,6 @@ object PipelineWarmup {
      * only, into that driver's own cache file (another pipelineCacheUUID). It decides there whether a rule applies on
      * this GPU and setup; it does nothing for a library without rule games, and a start of any other game stops it.
      */
-    /**
-     * The system GPU's family key as the warm-up found it, for a game start before any game has run here (the device
-     * pref gpu_family is written at a game start, so the first start after an install doesn't know it yet).
-     */
-    fun familyFile(ctx: Context) = File(dir(ctx), "gpu-family.txt")
-    fun family(ctx: Context): String? = try { familyFile(ctx).readText().trim().ifEmpty { null } } catch (_: Exception) { null }
     fun ruleGamesFile(ctx: Context) = File(dir(ctx), "rule-games.txt")
     fun ruleGames(ctx: Context): List<String> = try { ruleGamesFile(ctx).readLines().map { it.trim() }.filter { it.isNotEmpty() } } catch (_: Exception) { emptyList() }
 
@@ -426,7 +426,8 @@ open class PipelineWarmupService : Service() {
         val kgsl = try { File("/sys/class/kgsl/kgsl-3d0/gpu_model").readText().trim().takeIf { it.isNotEmpty() } } catch (_: Exception) { null }
         val system = parse(NativeBridge.probeVulkan(false)) ?: return none("no Vulkan")
         val systemFamily = GpuRules.family(system.vendor, system.name, kgsl)
-        try { PipelineWarmup.familyFile(ctx).let { f -> GpuRules.familyKey(systemFamily).let { k -> if (f.takeIf { it.isFile }?.readText()?.trim() != k) f.writeText("$k\n") } } } catch (_: Exception) {}
+        // Written whole (temp file + rename): the game screen may read it in another process meanwhile.
+        try { PipelineWarmup.familyFile(ctx).let { f -> GpuRules.familyKey(systemFamily).let { k -> if (f.takeIf { it.isFile }?.readText()?.trim() != k) File(f.path + ".tmp").apply { writeText("$k\n") }.renameTo(f) } } } catch (_: Exception) {}
         val cpuLse = CpuFeatures.lse()
         val pageSize = try { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) } catch (_: Exception) { 4096L }
         val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, upscale, pageSize, cpuLse).value
