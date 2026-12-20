@@ -6,6 +6,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SaveTransferTest {
+    @Test fun moveWaitsForBothTasksAndExcludesNewStarts() {
+        val users = GameFolderUsers()
+        assertTrue(users.openGame())
+        assertTrue(users.openGame())
+        users.closeGame()
+        assertFalse(users.beginMove())
+        users.closeGame()
+        assertTrue(users.beginMove())
+        assertFalse(users.openGame())
+        assertFalse(users.beginMove())
+        users.endMove()
+        assertTrue(users.openGame())
+        users.closeGame()
+    }
+
     @Test fun rejectedPushBlocksTransferBeforeCommit() {
         assertFalse(SaveTransfer.settle({ true }, { false }, { error("commit") }, { false }))
     }

@@ -57,7 +57,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** This instance only hands its game over (switchGame): it must not touch the native side. */
     private var switching = false
-    private val mine get() = !switching && (owner == null || owner === this)
+    private val mine get() = folderReserved && !switching && (owner == null || owner === this)
 
     private fun hasRom(i: Intent?) = i?.data != null || (devBuild && i?.getStringExtra("rom") != null) || i?.getStringExtra(EXTRA_ROM_PATH) != null
 
@@ -131,9 +131,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         com.joeysretro.joey64.launcher.text.AppLanguage.apply(this, base)
     }
 
+    private var folderReserved = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         com.joeysretro.joey64.video.ScreenRefresh.update(this)
         super.onCreate(savedInstanceState)
+        folderReserved = com.joeysretro.joey64.launcher.storage.DataFolderMove.openGame()
+        if (!folderReserved) {
+            android.widget.Toast.makeText(this, R.string.saves_move_wait, android.widget.Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         val firstLaunch = rg353pRenderer.fresh(savedInstanceState != null)
         LogFiles.start(this, intent)
         Controllers.init(this)
@@ -5476,7 +5484,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The Hardcore pause-hold thread, if one was made (audit 0.2.10 Low 2: one idle thread per game screen otherwise).
         if (pauseHoldLazy.isInitialized()) pauseHoldThread.shutdownNow()
         if (pickWaiting === this) pickWaiting = null
-        if (trialRestarting) { super.onDestroy(); return }
+        if (!folderReserved) { uiScope.cancel(); super.onDestroy(); return }
+        if (trialRestarting) {
+            gameIo.execute { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
+            super.onDestroy()
+            return
+        }
         held?.hide(); held = null
         if (isFinishing) {
             com.joeysretro.joey64.video.TexConvert.playing(this, null)
@@ -5515,6 +5528,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.clearRecovery() }
         if (states != null) stateThread.quitSafely()
+        // Wait for the final save push on this same serial executor.
+        gameIo.execute { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
         super.onDestroy()
     }
 

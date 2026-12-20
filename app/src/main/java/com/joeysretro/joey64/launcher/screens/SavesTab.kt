@@ -255,6 +255,7 @@ private fun folderLabel(context: android.content.Context, words: Words, tree: St
 
 /** The Data folder row's value after a move. A file that couldn't be moved stays where it was, and the row says how many. */
 private fun moveText(words: Words, o: DataFolderMove.Outcome): String = when (o) {
+    is DataFolderMove.Outcome.InPlay -> words.get(R.string.saves_move_in_play)
     is DataFolderMove.Outcome.Failed -> words.get(R.string.saves_move_failed)
     is DataFolderMove.Outcome.OldUnreadable -> words.get(R.string.saves_move_switched)
     is DataFolderMove.Outcome.Moved -> {

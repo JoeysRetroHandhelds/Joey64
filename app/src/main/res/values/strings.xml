@@ -1373,6 +1373,8 @@
     <string name="saves_recovery_every">Every %1$d min</string>
     <string name="saves_app_storage">App storage</string>
     <string name="saves_picked_folder">Picked folder</string>
+    <string name="saves_move_in_play">Close the game first</string>
+    <string name="saves_move_wait">Moving the data folder. Try again when the move finishes.</string>
     <string name="saves_move_failed">Couldn\'t move</string>
     <string name="saves_move_switched">Switched · nothing moved</string>
     <string name="saves_move_left_behind">Moved · %1$d files left behind</string>

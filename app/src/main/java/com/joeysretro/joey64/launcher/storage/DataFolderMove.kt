@@ -35,6 +35,7 @@ object DataFolderMove {
         data object OldUnreadable : Outcome
         /** Not switched: the picked folder can't be written, overlaps the one in use, or the move failed. */
         data object Failed : Outcome
+        data object InPlay : Outcome
     }
 
     /** A move under way, or the last one's outcome until the screen showing it takes it ([take]). */
@@ -49,6 +50,10 @@ object DataFolderMove {
         data class Done(val tree: String?, val outcome: Outcome) : State
     }
 
+    private val users = GameFolderUsers()
+    internal fun openGame() = users.openGame()
+    internal fun closeGame() = users.closeGame()
+
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
 
@@ -60,12 +65,20 @@ object DataFolderMove {
         val app = context.applicationContext
         synchronized(this) {
             if (_state.value is State.Moving) return false
+            if (!users.beginMove()) {
+                _state.value = State.Done(tree, Outcome.InPlay)
+                return true
+            }
             _state.value = State.Moving(tree)
         }
         scope.launch {
-            val outcome = to(app, tree) { phase ->
-                val current = _state.value as? State.Moving
-                if (current != null) _state.value = current.showing(phase)
+            val outcome = try {
+                to(app, tree) { phase ->
+                    val current = _state.value as? State.Moving
+                    if (current != null) _state.value = current.showing(phase)
+                }
+            } finally {
+                users.endMove()
             }
             _state.value = State.Done(tree, outcome)
         }
@@ -78,7 +91,7 @@ object DataFolderMove {
     }
 
     /** [tree] null: back to Joey64's own storage. A file that couldn't move stays where it was (the result counts it). */
-    suspend fun to(context: Context, tree: String?, progress: (Phase) -> Unit = {}): Outcome = withContext(Dispatchers.IO) {
+    private suspend fun to(context: Context, tree: String?, progress: (Phase) -> Unit = {}): Outcome = withContext(Dispatchers.IO) {
         try {
             val target = if (tree == null) DataFolder.internal(context) else {
                 RomFolders.keep(context, tree.toUri(), write = true)
@@ -146,4 +159,29 @@ object DataFolderMove {
     } catch (e: Exception) {
         JLog.e(TAG, "data folder: can't write the picked folder: $e"); false
     }
+}
+
+/** Both activities share the app process. A new screen can arrive before the previous one closes. */
+internal class GameFolderUsers {
+    private var games = 0
+    private var moving = false
+
+    @Synchronized fun openGame(): Boolean {
+        if (moving) return false
+        games++
+        return true
+    }
+
+    @Synchronized fun closeGame() {
+        check(games > 0)
+        games--
+    }
+
+    @Synchronized fun beginMove(): Boolean {
+        if (games != 0 || moving) return false
+        moving = true
+        return true
+    }
+
+    @Synchronized fun endMove() { moving = false }
 }

@@ -54,6 +54,7 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
     val landing = LocalFocusLanding.current
     // null: the question; else the folder in use (screen 4). Come back to with a folder already picked ([current]), screen 4 shows it.
     var using by remember { mutableStateOf<FolderName?>(current?.let { t -> try { FolderNames.of(context, t.toUri()) } catch (e: Exception) { null } }) }
+    var inPlay by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     // The move runs on its own (code audit 3, M5), so leaving this page doesn't cut it off; its outcome comes back here.
     val move by DataFolderMove.state.collectAsState()
@@ -62,11 +63,13 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
     LaunchedEffect(move) {
         val done = (move as? DataFolderMove.State.Done)?.let { DataFolderMove.take() } ?: return@LaunchedEffect
         val o = done.outcome
-        if (o is DataFolderMove.Outcome.Failed) failed = true else {
+        inPlay = o is DataFolderMove.Outcome.InPlay
+        if (o is DataFolderMove.Outcome.Failed || inPlay) failed = true else {
             failed = false
             using = done.tree?.let { t -> try { FolderNames.of(context, t.toUri()) } catch (e: Exception) { null } } ?: FolderName(pickedName, emptyList())
         }
         JLog.i("Joey64Setup", "first run: data folder " + when (o) {
+            is DataFolderMove.Outcome.InPlay -> "game still open"
             is DataFolderMove.Outcome.Failed -> "not used"
             is DataFolderMove.Outcome.OldUnreadable -> "in use, nothing moved (the old place can't be read)"
             is DataFolderMove.Outcome.Moved -> "in use, ${o.result.conflicts.size + o.result.failed.size} files left behind, ${o.result.keptAside} saves kept aside"
@@ -105,7 +108,7 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
             }))
             failed -> {
                 SetupHeading(stringResource(R.string.datafolder_failed_title))
-                SetupBody(stringResource(R.string.datafolder_failed_body))
+                SetupBody(stringResource(if (inPlay) R.string.saves_move_in_play else R.string.datafolder_failed_body))
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
                     JoeyButton(stringResource(R.string.datafolder_choose_another), primary = true, modifier = Modifier.initialFocus(), onClick = choose)
                     JoeyButton(stringResource(R.string.datafolder_use_app), primary = false, onClick = onDone)
