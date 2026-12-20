@@ -61,6 +61,13 @@ class TouchTest {
             val controls = TouchLayouts.fit(original, 1080f, h)
             val placed = controls.map { TouchLayouts.place(it, 1080f, h, true) }
             val bottom = h * 0.048f + 810f
+            val shoulders = placed.filter { it.c.kind == TouchKind.L || it.c.kind == TouchKind.R }
+            assertEquals(2, shoulders.size)
+            assertEquals(TouchLayouts.detailScale(shoulders[0].c), TouchLayouts.detailScale(shoulders[1].c), 0.001f)
+            for (shoulder in shoulders) {
+                val glow = 6f * TouchLayouts.unit(1080f, h, true) * TouchLayouts.detailScale(shoulder.c)
+                assertTrue("pressed $pixels", shoulder.cy - shoulder.h / 2 - glow > bottom)
+            }
             for ((i, p) in placed.withIndex()) {
                 assertTrue("$pixels ${p.c.kind}", p.cy - p.h / 2 > bottom + 3)
                 assertTrue(p.cy + p.h / 2 < h)

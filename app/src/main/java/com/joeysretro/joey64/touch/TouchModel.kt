@@ -143,7 +143,8 @@ object TouchLayouts {
         if (list !== PORTRAIT || width <= 0f || height <= width) return list
         val room = (height * 0.952f / width - 0.75f) * UNITS
         val spread = PORTRAIT_H - 336f
-        val scale = ((room - 4f) / spread).coerceAtMost(1f)
+        // A held shoulder glows six units past its face.
+        val scale = ((room - 8f) / spread).coerceAtMost(1f)
         if (scale >= 1f) return list
         if (scale >= 0.5f) return list.map { it.copy(y = it.y * scale, w = it.w * scale, h = it.h * scale) }
 
@@ -175,7 +176,12 @@ object TouchLayouts {
     // Match the knob, input reach, lettering and hit margins to smaller base dimensions.
     fun detailScale(c: TouchControl): Float {
         val reference = if (c.fromBottom) PORTRAIT.firstOrNull { it.kind == c.kind } else null
-        val ratio = if (reference == null) 1f else minOf(1f, c.w / reference.w, c.h / reference.h)
+        val ratio = when {
+            reference == null -> 1f
+            // Compact L and R have different widths but the same one-letter label.
+            c.kind == TouchKind.L || c.kind == TouchKind.R -> minOf(1f, c.h / reference.h)
+            else -> minOf(1f, c.w / reference.w, c.h / reference.h)
+        }
         return ratio * c.size / 100f
     }
 
