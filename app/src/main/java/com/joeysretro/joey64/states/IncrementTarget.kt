@@ -27,8 +27,15 @@ internal object IncrementTarget {
     // An interrupted replacement may leave the only good copy under .old. Never reuse it.
     fun fromNames(game: String, names: List<String>?): Int? {
         if (names == null) return null
+        val stem = game.lowercase()
+        val seen = HashSet<String>()
         return StateSlots.nextNumbered(names.mapNotNull {
-            StateSlots.slotOf(game.lowercase(), it.lowercase().removeSuffix(".old").removeSuffix(".png"))
+            val name = it.lowercase()
+            val slot = StateSlots.slotOf(stem, name.removeSuffix(".old").removeSuffix(".png"))
+                ?: return@mapNotNull null
+            // SAF permits distinct documents with the same name. Keep backups and thumbnails distinct.
+            if (!seen.add(name)) return null
+            slot
         })
     }
 }

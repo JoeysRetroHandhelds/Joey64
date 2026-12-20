@@ -40,4 +40,14 @@ class IncrementTargetTest {
             "Game.state.auto10", "Other.state999998")))
         assertEquals(1, IncrementTarget.fromNames("Game", listOf("Game.state.auto", "Other.state")))
     }
+
+    @Test fun duplicateSlotNamesAreAmbiguousButDistinctFilesAreSafe() {
+        val saves = listOf("Game.state", "Game.state.png", "Game.state.old", "Game.state.png.old",
+            "Other.state", "Other.state")
+        assertEquals(2, IncrementTarget.fromNames("Game", saves))
+        for (name in saves.take(4)) {
+            assertNull(IncrementTarget.fromNames("Game", saves + name))
+            assertNull(IncrementTarget.fromNames("Game", saves + name.uppercase()))
+        }
+    }
 }
