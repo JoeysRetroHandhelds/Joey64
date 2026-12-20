@@ -4078,6 +4078,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun saveIncrement(st: GameStates, taken: () -> Unit) {
         stateHandler.post {
             val slot = st.incrementSlot()
+            if (slot == null) {
+                runOnUiThread {
+                    pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_save_state_label),
+                        getString(R.string.ingame_screenshot_not_saved), getString(R.string.ingame_log_details))
+                }
+                return@post
+            }
             val ok = stateAction("stateSave") { st.save(slot, taken) }
             if (ok) { savedThisPlay = true; st.trimSlots(savesOpts.incrementKeep, slot) }
             runOnUiThread { if (ok) setCurrentSlot(slot); popSaved(slot, ok, twoLines = true) }

@@ -1,0 +1,34 @@
+package com.joeysretro.joey64.states
+
+import com.joeysretro.joey64.launcher.storage.DataKind
+import com.joeysretro.joey64.launcher.storage.DirSpace
+import com.joeysretro.joey64.launcher.storage.FileSpace
+import com.joeysretro.joey64.launcher.storage.TreeSpace
+import java.io.File
+
+/** Unlike the picker, a failed folder read must never become permission to write Slot 1. */
+internal object IncrementTarget {
+    fun choose(space: FileSpace, game: String): Int? {
+        val folder = DataKind.States.dir
+        val names = try {
+            when (space) {
+                is TreeSpace -> space.freshNames(folder)
+                is DirSpace -> {
+                    val dir = File(space.root, folder)
+                    dir.list()?.toList() ?: if (space.root.list()?.none { it.equals(folder, true) } == true)
+                        emptyList() else null
+                }
+                else -> null
+            }
+        } catch (_: Exception) { null }
+        return fromNames(game, names)
+    }
+
+    // An interrupted replacement may leave the only good copy under .old. Never reuse it.
+    fun fromNames(game: String, names: List<String>?): Int? {
+        if (names == null) return null
+        return StateSlots.nextNumbered(names.mapNotNull {
+            StateSlots.slotOf(game.lowercase(), it.lowercase().removeSuffix(".old").removeSuffix(".png"))
+        })
+    }
+}

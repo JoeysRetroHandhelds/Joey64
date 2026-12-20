@@ -261,6 +261,12 @@ object StateSlots {
     const val SLOT_MAX = AUTO_OLDER - 1
     const val AUTO_MAX = 10
 
+    /** Numbered slots never wrap onto an existing save or spill into the auto range. */
+    fun nextNumbered(used: List<Int>): Int? {
+        val last = used.maxOrNull() ?: return 1
+        return if (last < SLOT_MAX) last + 1 else null
+    }
+
     /** Auto n (1 = [AUTO]). */
     fun auto(n: Int): Int = if (n <= 1) AUTO else AUTO_OLDER + n - 2
 

@@ -9,6 +9,17 @@ import org.junit.Test
 import kotlin.random.Random
 
 class StateFormatTest {
+    @Test fun incrementNeverClobbersLastSlotOrUsesAnAutoSlot() {
+        val max = StateSlots.SLOT_MAX
+        assertEquals(1, StateSlots.nextNumbered(emptyList()))
+        assertEquals(11, StateSlots.nextNumbered(listOf(10, 1, 4)))
+        assertEquals(max, StateSlots.nextNumbered(listOf(max - 1)))
+        val slots = listOf("demo.state999998", "demo.state.auto", "demo.state.auto2", "demo.state")
+            .mapNotNull { StateSlots.slotOf("demo", it) }
+        assertEquals(listOf(max, 1), slots)
+        assertNull(StateSlots.nextNumbered(slots))
+    }
+
     /** Something shaped like the core's data: its magic, then a mix of repeats and noise, an odd length. */
     private fun coreData(size: Int): ByteArray {
         val r = Random(7)

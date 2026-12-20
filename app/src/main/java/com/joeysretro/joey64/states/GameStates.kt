@@ -441,7 +441,13 @@ class GameStates(
      * Increment save state automatically (approved slotinc mockup 2026-12-14): the slot after the newest numbered one
      * (Slot 1 when there's none), counting up past 10 as RetroArch's do.
      */
-    fun incrementSlot(): Int = ((usedSlots().lastOrNull() ?: 0) + 1).coerceAtMost(StateSlots.SLOT_MAX)
+    fun incrementSlot(): Int? {
+        failedNeed = 0
+        settled()
+        val slot = synchronized(viewLock(saveName)) { IncrementTarget.choose(space, saveName) }
+        if (slot == null) JLog.e(TAG, "Cannot confirm a free numbered slot (folder read failed or slot limit reached)")
+        return slot
+    }
 
     /** Save states to keep: deletes the oldest numbered slots past [keep] (0 keeps every one), never [justSaved]. */
     fun trimSlots(keep: Int, justSaved: Int): List<Int> {
