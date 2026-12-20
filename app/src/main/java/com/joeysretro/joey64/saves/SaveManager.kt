@@ -84,12 +84,7 @@ class SaveManager(private val context: Context, val saveName: String) {
     /** Every backup of this game's saves, newest first. */
     fun backups(): List<Backup> {
         val list = space.list(listOf(DataKind.Backups.dir)).filter { !it.isDir }
-        val names = list.map { it.name }
-        val sizes = list.associate { it.name to it.size }
-        return SrmSync.names(saveName).flatMap { save ->
-            val ext = backupExt(saveName, save)
-            BackupRules.backupsOf(saveName, names, ext).map { Backup(it, save, BackupRules.stampOf(saveName, it, ext), sizes[it] ?: 0L) }
-        }.sortedByDescending { it.at }
+        return backupRows(saveName, list)
     }
 
     /** Back up now: the new backups' names; empty when each save is the same as its newest backup; null when one couldn't be backed up. */
@@ -141,6 +136,18 @@ class SaveManager(private val context: Context, val saveName: String) {
         private const val TAG = "Joey64SaveManager"
         /** The recovery state's place in [states]. */
         const val RECOVERY = -1
+
+        internal fun backupRows(saveName: String, list: List<com.joeysretro.joey64.launcher.storage.SpaceEntry>): List<Backup> {
+            val names = list.map { it.name }
+            val sizes = list.associate { it.name to it.size }
+            return SrmSync.names(saveName).flatMap { save ->
+                val ext = backupExt(saveName, save)
+                // Preserve numeric suffix order within a minute when the stable sort merges save types.
+                BackupRules.backupsOf(saveName, names, ext).asReversed().map {
+                    Backup(it, save, BackupRules.stampOf(saveName, it, ext), sizes[it] ?: 0L)
+                }
+            }.sortedByDescending { it.at }
+        }
 
         /** The backups' ending for [saveFile], as SaveBackups names them: ".srm", or ".ndd.disk_save.zip" for a disk save. */
         fun backupExt(saveName: String, saveFile: String): String =
