@@ -260,7 +260,7 @@ private fun PopupWindowSetup(blur: Boolean) {
             // Analog-only triggers press L2 / R2 in popups and the pause menu too (TriggerKeys.Callback).
             if (window.callback !is com.joeysretro.joey64.controls.TriggerKeys.Callback)
                 window.callback = com.joeysretro.joey64.controls.TriggerKeys.Callback(
-                    com.joeysretro.joey64.controls.LidTouch.Callback(window.callback))
+                    KeyOrTouch(com.joeysretro.joey64.controls.LidTouch.Callback(window.callback)))
             WindowCompat.setDecorFitsSystemWindows(window, false)
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
             window.setDimAmount(0f)
@@ -291,7 +291,7 @@ private fun PopupWindowSetup(blur: Boolean) {
     // Counted before the keyboard-mode request, so the windows under it keep their pressed element ([PressedFocus]).
     androidx.compose.runtime.DisposableEffect(Unit) {
         PressedFocus.popupWindows++
-        onDispose { PressedFocus.popupWindows-- }
+        onDispose { PressedFocus.popupWindows--; if (PressedFocus.keyed) PressedFocus.keyCloses++ }
     }
     LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard) }
 }
@@ -568,7 +568,30 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
         // marked row had landed and LandAgain armed the landing again, so this sent focus in from the top, Player 1
         // lit for two frames, then the second landing took it back to Who can join. The marked row's own request lands it.
         if (windowFocused && landing.pending && !bodyHasFocus[0]) body.requestFocus(FocusDirection.Enter)
-        else if (windowFocused && wasBelow) { wasBelow = false; body.requestFocus(FocusDirection.Enter) }
+        else if (windowFocused && wasBelow) {
+            wasBelow = false
+            // The popup over this one closed by a key after a tap: leave touch mode, or the row stays unlit ([PressedFocus.keyed]).
+            // The row tapped to open it never had focus (touch mode), so the card's focusRestorer has nothing: go to
+            // the row pressed last in this window (Flip 2026-12-21: Add to collection tapped, B, nothing lit).
+            if (PressedFocus.keyed && inputMode.inputMode == InputMode.Touch) {
+                inputMode.requestInputMode(InputMode.Keyboard)
+                androidx.compose.runtime.withFrameNanos { }
+                if (PressedFocus.restore(view)) return@LaunchedEffect
+            }
+            body.requestFocus(FocusDirection.Enter)
+        }
+    }
+}
+
+/** Notes whether a popup window's last press was a key or a touch ([PressedFocus.keyed]). */
+private class KeyOrTouch(private val inner: android.view.Window.Callback) : android.view.Window.Callback by inner {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode != KeyEvent.KEYCODE_VOLUME_UP && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN && event.keyCode != KeyEvent.KEYCODE_VOLUME_MUTE) PressedFocus.keyed = true
+        return inner.dispatchKeyEvent(event)
+    }
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) PressedFocus.keyed = false
+        return inner.dispatchTouchEvent(event)
     }
 }
 

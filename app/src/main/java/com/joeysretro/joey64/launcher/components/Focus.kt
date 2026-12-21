@@ -134,7 +134,8 @@ fun Modifier.landFocus(landing: FocusLanding?, enabled: Boolean = true): Modifie
         // closing) and when the first controller key leaves touch mode (the picker was tapped):
         // without that, first-run came back from the folder picker with nothing highlighted.
         val windowFocused = LocalWindowInfo.current.isWindowFocused
-        val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+        val inputModes = LocalInputModeManager.current
+        val keys = inputModes.inputMode == InputMode.Keyboard
         LaunchedEffect(landing, generation, windowFocused, keys) {
             if (!windowFocused) return@LaunchedEffect
             // The element can still be composed while its focus node is already gone (the library
@@ -146,6 +147,11 @@ fun Modifier.landFocus(landing: FocusLanding?, enabled: Boolean = true): Modifie
                 false
             }
             if (landed) landing.landedAt = generation
+            // Refused in touch mode while the last press was a key (a popup page opened by a tap, then B back to the
+            // row it came from): the controller is in use, so keyboard mode again; the input mode change runs this
+            // effect once more and the landing goes through (Flip 2026-12-21: options › Add to collection tapped, B,
+            // nothing lit). A landing after a touch stays refused, as before: touch use keeps no focus ring.
+            else if (!keys && PressedFocus.keyed) inputModes.requestInputMode(InputMode.Keyboard)
             // Refused (not focusable now, or in touch mode): logged, since the only symptom is
             // "nothing highlighted"; it tries again on the next window focus or input mode change.
             else JLog.i(TAG, "A focus request was refused (landing $generation)")
@@ -197,6 +203,16 @@ internal object PressedFocus {
     var popupWindows = 0
         internal set
     fun note(view: android.view.View, element: FocusRequester) { pressed[view] = element }
+    /**
+     * The last press a popup window saw was a key, not a touch ([KeyOrTouch]). A tap anywhere (a row, the on-screen
+     * keyboard's Done) puts Android in touch mode, where Compose focuses no button; B on a popup doesn't leave it, so
+     * the row the popup came from stayed unlit and the first D-pad press went to the top bar (Flip dev_tv 2026-12-21).
+     * A popup closed by a key therefore asks for keyboard mode again where focus goes next.
+     */
+    @Volatile var keyed = false
+    /** Popup windows closed while [keyed]: the launcher's root ([keepPressedFocus]) lands focus again on each. */
+    var keyCloses by mutableIntStateOf(0)
+        internal set
     /** Focus to [view]'s last pressed element; false when there is none or it's gone. */
     fun restore(view: android.view.View): Boolean {
         val element = pressed[view] ?: return false
@@ -207,6 +223,35 @@ internal object PressedFocus {
 /** A window's root: focus coming in while a popup is up goes to the element pressed last ([PressedFocus]). */
 fun Modifier.keepPressedFocus(): Modifier = composed {
     val view = androidx.compose.ui.platform.LocalView.current
+    // A popup closed by a key ([PressedFocus.keyed]): focus back on the element pressed last, the row or chip the popup
+    // came from (TV focus guidance: Back returns focus to where it was). Opened by a tap, that element never had focus
+    // (touch mode), so the window gave focus to its first item, the top bar, when the popup went (Flip dev_tv
+    // 2026-12-21: the Show chip tapped, B, Library lit). Only while Android is still in touch mode.
+    val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
+    val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    val closes = PressedFocus.keyCloses
+    val handled = remember { intArrayOf(closes) }
+    // This window's input mode while a popup was up: the B that closes it can reach this window as it goes and leave
+    // touch mode before the effect below runs (Flip: the Show chip tapped, B, Library lit), so the mode now can't tell.
+    val modeNow = inputMode.inputMode
+    val touchWhileUp = remember { booleanArrayOf(false) }
+    androidx.compose.runtime.SideEffect { if (PressedFocus.popupWindows > 0) touchWhileUp[0] = modeNow == InputMode.Touch }
+    LaunchedEffect(closes, windowFocused) {
+        if (closes == handled[0] || !windowFocused || PressedFocus.popupWindows > 0) return@LaunchedEffect
+        handled[0] = closes
+        // Only after a tap (touch mode): with keys alone the window keeps its own focus, the element focus was on
+        // (Down to a game, Start, B: back on the game, not the chip pressed before).
+        if (!touchWhileUp[0] && inputMode.inputMode != InputMode.Touch) return@LaunchedEffect
+        touchWhileUp[0] = false
+        if (inputMode.inputMode == InputMode.Touch) inputMode.requestInputMode(InputMode.Keyboard)
+        androidx.compose.runtime.withFrameNanos { }
+        val back = PressedFocus.restore(view)
+        // A landing left pending from the touch time tries again once the input mode changes and can take focus
+        // after this; once more when that has run.
+        kotlinx.coroutines.delay(120)
+        if (back) PressedFocus.restore(view)
+        else JLog.i(TAG, "A popup closed by a key: no pressed element to land on")
+    }
     this.focusProperties { onEnter = { if (PressedFocus.popupWindows > 0) PressedFocus.restore(view) } }.focusGroup()
 }
 
