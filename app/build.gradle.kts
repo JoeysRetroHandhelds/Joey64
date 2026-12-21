@@ -95,6 +95,17 @@ val checkBundledFiles by tasks.registering {
     }
 }
 
+// Release check: box art needs ScreenScraper's developer login from local.properties. 0.2.18 was built in a checkout
+// without it, so its APK looked up no box art for any player (issue 29). Only release builds need it; test builds don't.
+val checkReleaseLogin by tasks.registering {
+    val missing = listOf("screenscraper.devId", "screenscraper.devPassword").filter { localProperties.getProperty(it, "").isBlank() }
+    doLast {
+        if (missing.isNotEmpty())
+            throw GradleException("Release check: local.properties has no " + missing.joinToString(" or ") + " (the APK would look up no box art)")
+        logger.lifecycle("Release check: the ScreenScraper login is set")
+    }
+}
+
 android {
     namespace = "com.joeysretro.joey64"
     compileSdk = 36
@@ -217,4 +228,4 @@ dependencies {
 }
 
 tasks.named("preBuild") { dependsOn(copyCoreVersion) }
-afterEvaluate { listOf("preReleaseBuild", "prePlayBuild").forEach { tasks.named(it) { dependsOn(checkBundledFiles) } } }
+afterEvaluate { listOf("preReleaseBuild", "prePlayBuild").forEach { tasks.named(it) { dependsOn(checkBundledFiles, checkReleaseLogin) } } }
