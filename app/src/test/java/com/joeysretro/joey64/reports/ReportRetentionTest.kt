@@ -131,4 +131,39 @@ class ReportRetentionTest {
         LogFiles.prune(logs) { emptySet() }
         assertEquals(expected, logs.listFiles()!!.toSet())
     }
+
+    @Test fun longStringsDoNotChangeWhichSessionCanBeKept() {
+        val text = "x".repeat(6000)
+        val f = record(0, crash(0).put("detail", text))
+        val initial = f.readText()
+        assertTrue(ReportRetention.retentionText(initial).length < 200)
+        assertEquals(setOf(name(0)), names())
+        assertEquals(initial, f.readText())
+        for (key in listOf("logName", "ended", "pid")) {
+            record(0, crash(0).put(key, text))
+            assertTrue(names().isEmpty())
+        }
+        record(0, crash(0).put("log", text).put("logId", text))
+        assertTrue(names().isEmpty())
+        record(0, crash(0).put("detail", "$text\"logName\":\""+name(1)))
+        assertEquals(setOf(name(0)), names())
+        for (bad in listOf(initial.dropLast(1), initial.dropLast(3), "{", initial.replace(text, "x".repeat(65536)))) {
+            f.writeText(bad)
+            assertTrue(names().isEmpty())
+        }
+    }
+
+    @Test fun ambiguousTextAndNumericStringsUseOriginalValues() {
+        val text = "x".repeat(5000)
+        for (v in listOf("Infinity".padEnd(6000), "NaN".padEnd(6000), "1".repeat(6000), "0".repeat(5000)+"1000", "$text\\", "$text#", "$text'", "$text/", "$text\n", "$text\"")) {
+            val json = JSONObject().put("pid", v).toString()
+            assertEquals(json, ReportRetention.retentionText(json))
+        }
+        val longKey = JSONObject().put(text, true).toString()
+        assertEquals(longKey, ReportRetention.retentionText(longKey))
+        val many = crash(0).put("log",text).put("nested", JSONObject().put("body",text))
+        val result = JSONObject(ReportRetention.retentionText(many.toString()))
+        assertEquals(name(0),result.getString("logName"))
+        assertTrue(result.has("log") && result.getJSONObject("nested").has("body"))
+    }
 }

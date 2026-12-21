@@ -39,7 +39,7 @@ internal object ReportRetention {
                         it.read() == -1
                     }
                     if (!exact) continue
-                    JSONObject(String(bytes, Charsets.UTF_8))
+                    JSONObject(retentionText(String(bytes, Charsets.UTF_8)))
                 } catch (_: Exception) { continue }
                 if (allowed == Consent.ONCE && !o.optBoolean("onceOnly")) continue
                 val pid = o.optInt("pid")
@@ -53,5 +53,35 @@ internal object ReportRetention {
             }
         }
         return if (consent() == allowed) names else emptySet()
+    }
+
+    /**
+     * Only the lookup sees this projection. Preserve keys, numeric strings and structure.
+     * A plain value starting with a letter and over 4K cannot be a session name, PID,
+     * number, boolean or status label. Preserve its presence for log and logId checks.
+     * Leave escapes, comments and noncanonical quotes to the regular parser.
+     */
+    internal fun retentionText(text: String): String {
+        if (text.length < 4096 || '\\' in text || '\'' in text || '/' in text || '#' in text) return text
+        var start = 0
+        var copied = 0
+        var out: StringBuilder? = null
+        while (true) {
+            val open = text.indexOf('"', start)
+            if (open < 0) break
+            val close = text.indexOf('"', open + 1)
+            if (close < 0) return text
+            start = close + 1
+            if (close - open <= 4096 || open == 0 || text[open - 1] != ':' ||
+                start == text.length || text[start] !in ",}") continue
+            val first = text[open + 1]
+            // Android can coerce padded Infinity and NaN to numeric values.
+            if (first !in 'a'..'z' && first !in 'A'..'Z' || first == 'I' || first == 'N') continue
+            for (i in open + 1 until close) if (text[i] < ' ') return text
+            if (out == null) out = StringBuilder()
+            out.append(text, copied, open + 1).append("opaque")
+            copied = close
+        }
+        return out?.append(text, copied, text.length)?.toString() ?: text
     }
 }
