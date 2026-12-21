@@ -1,0 +1,79 @@
+#version 450
+// SGSR 1 in half precision (post_sgsr.comp with 16-bit arithmetic; vk_post.cpp picks it where the device has
+// shaderFloat16, else post_sgsr.comp). Snapdragon Game Super Resolution 1 (Settings > Video > Sharpening): the core's picture scaled to
+// the screen along its edges with a fast Lanczos-2 kernel, then the colour. Filter body: Qualcomm's SGSR 1.0
+// (Copyright (c) 2025, Qualcomm Innovation Center, Inc., BSD-3-Clause; see assets/licenses/sgsr.txt), in the compute form
+// and with the revised edge maths of Eden (PR #4257/#4293, GPL-3.0-or-later) as ARMSX2 carries it
+// (bin/resources/shaders/vulkan/sgsr.glsl). extra.z = edge sharpness (0..2, 1 = Qualcomm's).
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "post_common.glsl"
+#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+
+#define EDGE_THRESHOLD (8.0 / 255.0)
+#define DIRECTION_EPSILON 6.5e-05hf
+#define DEVIATION_FLOOR 6.0e-02hf
+
+f16vec4 fastLanczos2(f16vec4 x) {
+    f16vec4 wA = x - 4.0hf;
+    f16vec4 wB = x * wA - wA;
+    wA *= wA;
+    return wB * wA;
+}
+
+f16vec2 edgeDirection(f16vec4 left, f16vec4 right) {
+    float16_t RxLz = right.x - left.z;
+    float16_t RwLy = right.w - left.y;
+    f16vec2 delta = f16vec2(RxLz + RwLy, RxLz - RwLy);
+    float16_t lengthInv = inversesqrt((delta.x * delta.x + DIRECTION_EPSILON) + delta.y * delta.y);
+    return delta * lengthInv;
+}
+
+f16vec4 weightY(f16vec4 dx, f16vec4 dy, f16vec4 c, float16_t std, f16vec2 dir) {
+    f16vec4 edgeDis = dx * dir.y + dy * dir.x;
+    f16vec4 x = (dx * dx + dy * dy) + (edgeDis * edgeDis) * (clamp((c * c) * std, 0.0hf, 1.0hf) * 0.7hf - 1.0hf);
+    return fastLanczos2(x);
+}
+
+void main() {
+    ivec2 pos = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 outSize = imageSize(imgDst);
+    if (pos.x >= outSize.x || pos.y >= outSize.y) return;
+    vec2 srcSz = pc.extra.xy;
+    vec2 inv = 1.0 / srcSz;
+    float edgeSharpness = pc.extra.z;
+    vec2 texcoord = (vec2(pos) + 0.5) / vec2(outSize);
+    vec4 color = textureLod(imgSrc, texcoord, 0.0);
+
+    // Coordinates stay 32-bit (a 16-bit texel position loses whole pixels on wide pictures); the filter maths is 16-bit.
+    vec2 icoord = texcoord * srcSz + vec2(-0.5, 0.5);
+    vec2 icoordPixel = floor(icoord);
+    vec2 coord = icoordPixel * inv;
+    vec2 pl = icoord - icoordPixel;
+    vec4 left = textureGather(imgSrc, coord, 1);
+    // The edge test stays 32-bit: in 16 bits pixels at the threshold flip, a whole step (up to 23 levels) apart.
+    float edgeVote = abs(left.z - left.y) + abs(color.y - left.y) + abs(color.y - left.z);
+    if (edgeVote > EDGE_THRESHOLD) {
+        f16vec4 l = f16vec4(left);
+        f16vec4 r = f16vec4(textureGather(imgSrc, coord + vec2(2.0 * inv.x, 0.0), 1));
+        f16vec4 ud = f16vec4(textureGather(imgSrc, coord + vec2(inv.x, -inv.y), 1).wz,
+                             textureGather(imgSrc, coord + vec2(inv.x, inv.y), 1).yx);
+        float16_t cy = float16_t(color.y);
+        float16_t mean = (l.y + l.z + r.x + r.w) * 0.25hf;
+        l -= mean; r -= mean; ud -= mean;
+        float16_t sum = dot(abs(l) + abs(r) + abs(ud), f16vec4(1.0hf));
+        float16_t sumMean = 1.014185e+01hf / max(sum, DEVIATION_FLOOR);
+        float16_t std = sumMean * sumMean;
+        f16vec2 dir = edgeDirection(l, r);
+        f16vec2 p = f16vec2(pl);
+        f16vec4 w0 = weightY(p.xxxx + f16vec4(1.0hf, 0.0hf, 0.0hf, 1.0hf), p.yyyy + f16vec4(-1.0hf, -1.0hf, 0.0hf, 0.0hf), l, std, dir);
+        f16vec4 w1 = weightY(p.xxxx + f16vec4(-1.0hf, -2.0hf, -2.0hf, -1.0hf), p.yyyy + f16vec4(-1.0hf, -1.0hf, 0.0hf, 0.0hf), r, std, dir);
+        f16vec4 w2 = weightY(p.xxxx + f16vec4(0.0hf, -1.0hf, -1.0hf, 0.0hf), p.yyyy + f16vec4(1.0hf, 1.0hf, -2.0hf, -2.0hf), ud, std, dir);
+        float16_t sumW = dot(w0 + w1 + w2, f16vec4(1.0hf));
+        float16_t sumWc = dot(w0 * l + w1 * r + w2 * ud, f16vec4(1.0hf));
+        f16vec2 yb = f16vec2(min(min(l.y, l.z), min(r.x, r.w)), max(max(l.y, l.z), max(r.x, r.w)));
+        float16_t fy = clamp((abs(sumW) > 0.0001hf ? sumWc / sumW : cy - mean) * float16_t(edgeSharpness), yb.x, yb.y);
+        float16_t dy = clamp(fy - cy + mean, float16_t(-23.0 / 255.0), float16_t(23.0 / 255.0));
+        color = clamp(color + float(dy), 0.0, 1.0);
+    }
+    imageStore(imgDst, pos, vec4(applyColour(color.rgb), 1.0));
+}

@@ -413,6 +413,22 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
         std::lock_guard<std::mutex> lk(queueMutex_);
         vkQueueWaitIdle(queue_);
     });
+    {
+        // Granite (the core's device) enables shaderFloat16 whenever VK_KHR_shader_float16_int8 lists it; our own
+        // fallback device doesn't chain it on Vulkan 1.1, so only the core's counts.
+        bool listed = false;
+        uint32_t en = 0;
+        vkEnumerateDeviceExtensionProperties(gpu_, nullptr, &en, nullptr);
+        std::vector<VkExtensionProperties> avail(en);
+        vkEnumerateDeviceExtensionProperties(gpu_, nullptr, &en, avail.data());
+        listed = hasExt(avail, VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME);
+        VkPhysicalDeviceShaderFloat16Int8Features f16{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES};
+        VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+        if (listed) { f2.pNext = &f16; vkGetPhysicalDeviceFeatures2(gpu_, &f2); }
+        bool half = !ownDevice_ && listed && f16.shaderFloat16;
+        post_.setFloat16(half);
+        LOGI("vulkan: shaderFloat16 %s", half ? "on" : listed && f16.shaderFloat16 ? "supported, not enabled (own device)" : "no");
+    }
     static_assert(kSyncFrames == VkLook::kFrames, "picture pass sets per frame");
     look_.setDevice(device_, memProps, vkGetDeviceProcAddr, [this] {
         std::lock_guard<std::mutex> lk(queueMutex_);

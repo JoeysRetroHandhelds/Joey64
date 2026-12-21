@@ -1,6 +1,7 @@
 #include "vk_post.h"
 #include "post_consts.h"
 #include "joeylog.h"
+#include "dev_env.h"
 #include "shaders/post_spv.h"
 #include <android/log.h>
 
@@ -154,9 +155,17 @@ void VkPost::record(VkCommandBuffer cmd, uint32_t frame, VkImageView src, VkImag
     // Only compile SGSR on first use. Unsupported drivers keep colour and ordinary scaling.
     if (mode == 3 && !pipes_[kSgsr]) {
         if (!sgsrFailed_) {
-            sgsrFailed_ = !makePipeline(kSgsr, k_post_sgsr_spv, sizeof(k_post_sgsr_spv));
+            // 16-bit maths where the device has it (Turnip runs mediump as 32-bit), else or if it won't build, 32-bit.
+            const char* f16env = devenv::get("N64_SGSR_FP16");
+            bool half = float16_ && !(f16env && *f16env == '0');
+            if (half && !makePipeline(kSgsr, k_post_sgsr16_spv, sizeof(k_post_sgsr16_spv))) {
+                LOGE("vulkan: SGSR 16-bit shader failed, using the 32-bit one");
+                if (modules_[kSgsr]) { vkDestroyShaderModule(device_, modules_[kSgsr], nullptr); modules_[kSgsr] = VK_NULL_HANDLE; }
+                half = false;
+            }
+            sgsrFailed_ = !half && !makePipeline(kSgsr, k_post_sgsr_spv, sizeof(k_post_sgsr_spv));
             if (sgsrFailed_) LOGE("vulkan: SGSR unavailable, using ordinary scaling");
-            else LOGI("vulkan: SGSR ready");
+            else LOGI("vulkan: SGSR ready (%s)", half ? "16-bit" : float16_ ? "32-bit, N64_SGSR_FP16=0" : "32-bit, no shaderFloat16");
         }
         if (sgsrFailed_) mode = 0;
     }

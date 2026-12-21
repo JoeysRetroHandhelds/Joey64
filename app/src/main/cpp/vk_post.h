@@ -14,6 +14,8 @@ public:
     // gdpa loads the device calls; idle waits for the queue (images are remade when the size changes).
     void setDevice(VkDevice device, const VkPhysicalDeviceMemoryProperties& mem, PFN_vkGetDeviceProcAddr gdpa,
                    std::function<void()> idle);
+    // Whether the device has shaderFloat16 enabled: SGSR then runs its 16-bit shader (dev N64_SGSR_FP16=0: the 32-bit one).
+    void setFloat16(bool on) { float16_ = on; }
 
     // Before the frame's barriers: makes the pipelines (first time) and the outW x outH images.
     // False if the pass can't run here (the caller blits as before).
@@ -41,6 +43,7 @@ private:
     std::function<void()> idle_;
     bool failed_ = false;
     bool sgsrFailed_ = false;
+    bool float16_ = false;
     bool makePipeline(int index, const uint32_t* code, size_t bytes);
 
     VkSampler sampler_ = VK_NULL_HANDLE;
