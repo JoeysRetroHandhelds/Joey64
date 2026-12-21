@@ -29,8 +29,13 @@ f16vec2 edgeDirection(f16vec4 left, f16vec4 right) {
 }
 
 f16vec4 weightY(f16vec4 dx, f16vec4 dy, f16vec4 c, float16_t std, f16vec2 dir) {
+#ifdef NO_EDGE_DIR
+    // Qualcomm's default (UseEdgeDirection not defined): a round kernel, no edge direction (dev N64_SGSR_NODIR=1).
+    f16vec4 x = (dx * dx + dy * dy) * 0.55hf + clamp(abs(c) * std, 0.0hf, 1.0hf);
+#else
     f16vec4 edgeDis = dx * dir.y + dy * dir.x;
     f16vec4 x = (dx * dx + dy * dy) + (edgeDis * edgeDis) * (clamp((c * c) * std, 0.0hf, 1.0hf) * 0.7hf - 1.0hf);
+#endif
     return fastLanczos2(x);
 }
 
@@ -63,7 +68,11 @@ void main() {
         float16_t sum = dot(abs(l) + abs(r) + abs(ud), f16vec4(1.0hf));
         float16_t sumMean = 1.014185e+01hf / max(sum, DEVIATION_FLOOR);
         float16_t std = sumMean * sumMean;
+#ifdef NO_EDGE_DIR
+        f16vec2 dir = f16vec2(0.0hf);
+#else
         f16vec2 dir = edgeDirection(l, r);
+#endif
         f16vec2 p = f16vec2(pl);
         f16vec4 w0 = weightY(p.xxxx + f16vec4(1.0hf, 0.0hf, 0.0hf, 1.0hf), p.yyyy + f16vec4(-1.0hf, -1.0hf, 0.0hf, 0.0hf), l, std, dir);
         f16vec4 w1 = weightY(p.xxxx + f16vec4(-1.0hf, -2.0hf, -2.0hf, -1.0hf), p.yyyy + f16vec4(-1.0hf, -1.0hf, 0.0hf, 0.0hf), r, std, dir);

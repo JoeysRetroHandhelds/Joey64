@@ -27,8 +27,13 @@ mediump vec2 edgeDirection(mediump vec4 left, mediump vec4 right) {
 }
 
 mediump vec4 weightY(mediump vec4 dx, mediump vec4 dy, mediump vec4 c, mediump float std, mediump vec2 dir) {
+#ifdef NO_EDGE_DIR
+    // Qualcomm's default (UseEdgeDirection not defined): a round kernel, no edge direction (dev N64_SGSR_NODIR=1).
+    mediump vec4 x = (dx * dx + dy * dy) * 0.55 + clamp(abs(c) * std, 0.0, 1.0);
+#else
     mediump vec4 edgeDis = dx * dir.y + dy * dir.x;
     mediump vec4 x = (dx * dx + dy * dy) + (edgeDis * edgeDis) * (clamp((c * c) * std, 0.0, 1.0) * 0.7 - 1.0);
+#endif
     return fastLanczos2(x);
 }
 
@@ -59,7 +64,11 @@ void main() {
         mediump float sum = dot(abs(dg[0]) + abs(dg[1]) + abs(dg[2]), vec4(1.0));
         mediump float sumMean = 1.014185e+01 / max(sum, DEVIATION_FLOOR);
         mediump float std = sumMean * sumMean;
+#ifdef NO_EDGE_DIR
+        mediump vec2 dir = vec2(0.0);
+#else
         mediump vec2 dir = edgeDirection(dg[0], dg[1]);
+#endif
         mediump vec4 w0 = weightY(pl.xxxx + vec4(1.0, 0.0, 0.0, 1.0), pl.yyyy + vec4(-1.0, -1.0, 0.0, 0.0), dg[0], std, dir);
         mediump vec4 w1 = weightY(pl.xxxx + vec4(-1.0, -2.0, -2.0, -1.0), pl.yyyy + vec4(-1.0, -1.0, 0.0, 0.0), dg[1], std, dir);
         mediump vec4 w2 = weightY(pl.xxxx + vec4(0.0, -1.0, -1.0, 0.0), pl.yyyy + vec4(1.0, 1.0, -2.0, -2.0), dg[2], std, dir);
