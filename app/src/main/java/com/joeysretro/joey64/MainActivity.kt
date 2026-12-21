@@ -1514,17 +1514,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Automatic widescreen's development switch: debug builds with files/dev_autowide (never in release until approved). */
     private fun autoWideEnabled(): Boolean = BuildConfig.DEBUG && File(filesDir, "dev_autowide").exists()
 
-    private fun gameExtras(rom: String): com.joeysretro.joey64.video.ExtrasOn =
-        com.joeysretro.joey64.video.ExtrasOn.withOwnMode(gameExtrasFromLists(rom), romGameCode(rom), videoAtStart,
+    private fun gameExtras(rom: String, cheats: List<String>): com.joeysretro.joey64.video.ExtrasOn =
+        com.joeysretro.joey64.video.ExtrasOn.withOwnMode(gameExtrasFromLists(rom, cheats), romGameCode(rom), videoAtStart,
             com.joeysretro.joey64.achievements.RaHardcore.on())
 
-    private fun gameExtrasFromLists(rom: String): com.joeysretro.joey64.video.ExtrasOn {
+    private fun gameExtrasFromLists(rom: String, cheats: List<String>): com.joeysretro.joey64.video.ExtrasOn {
         val keys = headerKeys(rom)
         if (keys.isEmpty()) return com.joeysretro.joey64.video.ExtrasOn.NONE
         // A netplay room (settings audit 2026-12-10, N1/P1): no widescreen or 60 fps codes for any player.
         if (roomPlay && !roomCheatsOld) return com.joeysretro.joey64.video.ExtrasOn.NONE.copy(log = "off in a netplay room")
         val v = videoAtStart
-        if (v[com.joeysretro.joey64.video.VideoKey.Widescreen] == "off" && v[com.joeysretro.joey64.video.VideoKey.Fps] == "off")
+        // With cheats on the lists are read whatever the rows say: one of them may be a widescreen code (its picture's shape, Hardcore).
+        if (cheats.isEmpty() && v[com.joeysretro.joey64.video.VideoKey.Widescreen] == "off" && v[com.joeysretro.joey64.video.VideoKey.Fps] == "off")
             return com.joeysretro.joey64.video.ExtrasOn.NONE
         val lists = kotlinx.coroutines.runBlocking { com.joeysretro.joey64.cheats.CheatLists(this@MainActivity).sourcesForGame(keys, download = false) }
             ?: return com.joeysretro.joey64.video.ExtrasOn.NONE.copy(log = "lists not downloaded")
@@ -2716,12 +2717,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The cheats left on, here too: a picked data folder's file is a provider query and read (code audit 3, M19).
         val cheats = if (saveName.isEmpty()) emptyList() else try { com.joeysretro.joey64.cheats.GameCheats(this, saveName).read().codeLines() }
             catch (e: Exception) { JLog.e(TAG, "cheats: can't read this game's: $e"); emptyList() }
-        val extras0 = gameExtras(if (disk) ddCart ?: "" else rom)
+        val extras0 = gameExtras(if (disk) ddCart ?: "" else rom, cheats)
         // Automatic widescreen (development switch): never on top of a widescreen code, the game's own 16:9 mode or a code in Cheats.
         val wide = com.joeysretro.joey64.video.AutoWide.decide(autoWideEnabled(), if (disk) null else md5,
             videoAtStart[com.joeysretro.joey64.video.VideoKey.Widescreen], extras0, cheats, extras0.wideCodes, roomPlay,
             devString("env")?.contains("N64_WIDE=") == true)
-        val extras = com.joeysretro.joey64.video.AutoWide.shaped(extras0, wide)
+        val extras = com.joeysretro.joey64.video.ExtrasOn.withUserCode(com.joeysretro.joey64.video.AutoWide.shaped(extras0, wide), cheats)
         return Prepared(rom, saveName, ddCart, opts, extras, if (disk) null else transferPak(saveName), md5, cheats)
     }
 
@@ -3638,8 +3639,28 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 JLog.i(TAG, "automatic widescreen: a widescreen code is on in Cheats; the core stands down on its projection (no stacking), off from the next start")
             NativeBridge.setCheats(lines.toTypedArray())
             JLog.i(TAG, "cheats: ${lines.size} on")
+            wideCodeTurnedOn(userLines)
             if (lines.size > cheatsMost) { cheatsMost = lines.size; session?.put("cheats", cheatsMost) }
         }
+    }
+
+    /**
+     * A widescreen code turned on in Cheats mid-game: the picture takes its shape at once. One turned off keeps the shape
+     * until the next start (the code's change to the game mostly stays in its memory until then). Off the main thread.
+     */
+    private fun wideCodeTurnedOn(userLines: List<String>) {
+        if (userLines.isEmpty() || roomPlay) return
+        val was = extrasOn
+        // Not read at the start when Widescreen, 60 fps and Cheats were all off.
+        val shapes = was.wideShapes.ifEmpty {
+            if (cheatKeys.isEmpty()) return
+            val lists = kotlinx.coroutines.runBlocking { com.joeysretro.joey64.cheats.CheatLists(this@MainActivity).sourcesForGame(cheatKeys, download = false) } ?: return
+            com.joeysretro.joey64.video.GameExtras.from(lists, cheatKeys.first()).wideShapes
+        }
+        val now = com.joeysretro.joey64.video.ExtrasOn.withUserCode(was.copy(wideShapes = shapes, wideCodes = shapes.keys.toList()), userLines)
+        if (now.shape == was.shape) return
+        JLog.i(TAG, "widescreen code on in Cheats: ${now.shape} picture for Aspect ratio's Auto")
+        runOnUiThread { if (!destroyed) { extrasOn = now; applyVideoDisplay() } }
     }
 
     // The GameShark cartridge's button (approved 2026-11-07): held with its hotkey (Not set by default since

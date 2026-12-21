@@ -95,7 +95,7 @@ class GameExtrasTest {
         assertEquals(listOf("81000000 0003"), on.codeLines)
         assertNull(on.shape); assertNull(on.widescreenName)
         assertTrue(on.fps)
-        assertEquals(2, on.wideCodes.size)
+        assertEquals(3, on.wideCodes.size) // every list's, libretro's too: the Cheats page shows them all
         val off = ExtrasOn.of(x, VideoSettings.DEFAULTS, hardcore = false)
         assertTrue(off.codeLines.isEmpty()); assertNull(off.shape); assertFalse(off.fps)
         // Hardcore: 60 fps goes; a widescreen code the user turned on in Cheats is kept by MainActivity.applyCheats.

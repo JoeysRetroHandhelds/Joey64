@@ -24,7 +24,7 @@ class AutoWideTest {
         val x = if (row == "off" && fps == "off") ExtrasOn.NONE
             else ExtrasOn.withOwnMode(ExtrasOn.of(GameExtras.from(lists(withCode), "635A2BFF-8B022326-45"), v, false), gameCode, v, false)
         val d = AutoWide.decide(enabled, md5, v[VideoKey.Widescreen], x, user, x.wideCodes, room, devEnv)
-        return AutoWide.shaped(x, d)
+        return ExtrasOn.withUserCode(AutoWide.shaped(x, d), user)
     }
 
     // Launch
@@ -50,6 +50,26 @@ class AutoWideTest {
         // The row is Off for the code (so no picked code), but Widescreen auto with the code in Cheats: off
         val e = start(starRoad, GameExtras.ALL, withCode = true, user = listOf(wideCode.lowercase()))
         assertFalse(e.autoWide)
+    }
+    @Test fun aCodeOnInCheatsGivesThePictureItsShape() {
+        for (md5 in listOf(sm64, other)) {
+            val e = start(md5, GameExtras.ALL, withCode = true, user = listOf(wideCode))
+            assertFalse(e.autoWide); assertEquals(16 to 9, e.shape); assertTrue(e.codeLines.isEmpty())
+            assertNull(start(other, GameExtras.ALL, withCode = true, user = listOf("8033B21E 0064")).shape)
+        }
+        // On a game with its own 16:9 mode the code fills the picture: no need for the game's option
+        val own = start(other, GameExtras.ALL, withCode = true, user = listOf(wideCode), gameCode = "NGEE")
+        assertEquals(16 to 9, own.shape); assertFalse(own.ownMode)
+    }
+    @Test fun everyListsWidescreenCodesAreKnownWithTheirShapes() {
+        fun c(n: String, code: String, src: String) = Cheat(n, listOf(code), emptyList(), null, setOf("widescreen"), src)
+        val x = GameExtras.from(mapOf("project64" to listOf(c("16:9 Widescreen", "81000000 0001", "project64"), c("21:9 Widescreen", "81000000 0002", "project64")),
+            "libretro" to listOf(c("Widescreen", "81000000 0009", "libretro"))), null)
+        assertEquals(mapOf("81000000 0001" to (16 to 9), "81000000 0002" to (21 to 9), "81000000 0009" to (16 to 9)), x.wideShapes)
+        val on = ExtrasOn.of(x, VideoSettings(emptyMap()), false)
+        assertEquals(21 to 9, ExtrasOn.withUserCode(on, listOf("81000000 0002")).shape)
+        assertEquals(16 to 9, ExtrasOn.withUserCode(on, listOf("81000000 0009")).shape)
+        assertEquals(on, ExtrasOn.withUserCode(on, emptyList()))
     }
     @Test fun launchLeavesUnqualifiedGamesAlone() {
         assertFalse(start(other, GameExtras.ALL, withCode = false).autoWide)
