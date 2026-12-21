@@ -535,7 +535,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         // (Look for new games: Once a day / Only when I ask). Players 2026-11-22: "added games while it was scraping and it
         // broke ... didn't rescrape new ones". So the run goes again for them when it ends.
         // With the box art and achievements: parallel-RDP's pipelines for this GPU, once per driver (no UI; video/PipelineWarmup).
-        // The library's per-game pipeline records first (debug feed only for now), so the warm-up compiles them too.
+        // The pipeline records' index first (joey64-data's pipelines/), noting the library's games it has lists for: the
+        // warm-up fetches its own class's lists of them and compiles them too.
         val headerKeys = _all.value.orEmpty().map { it.headerKey }
         // And the games with a per-game driver rule, for the second-driver warm-up (none in most libraries).
         val md5s = _all.value?.map { it.md5 }

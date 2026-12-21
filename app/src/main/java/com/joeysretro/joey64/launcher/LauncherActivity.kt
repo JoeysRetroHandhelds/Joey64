@@ -299,6 +299,17 @@ class LauncherActivity : ComponentActivity() {
                     else if (what == "size") com.joeysretro.joey64.launcher.layout.DevScreen.size = com.joeysretro.joey64.launcher.layout.DevScreen.parse(i.getStringExtra("size"))
                     else if (what == "boxart-reset") model.debugResetArt()
                     else if (what == "warmup") com.joeysretro.joey64.video.PipelineWarmup.kick(applicationContext, i.getStringExtra("md5s")?.split(',')?.filter { it.isNotBlank() })
+                    // The library's import step for these header keys (CRC1-CRC2-CC), as if they were its games, then the warm-up.
+                    else if (what == "pipes") {
+                        val keys = i.getStringExtra("keys")?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
+                        Thread {
+                            try {
+                                val n = com.joeysretro.joey64.video.PipelineRecords.prefetch(applicationContext, keys)
+                                com.joeysretro.joey64.JLog.i("Joey64Warm", "pipeline records (dev): $n of ${keys.size} games have lists")
+                            } catch (e: Exception) { com.joeysretro.joey64.JLog.w("Joey64Warm", "pipeline records (dev): $e") }
+                            com.joeysretro.joey64.video.PipelineWarmup.kick(applicationContext, null)
+                        }.start()
+                    }
                     else if (what.startsWith("art-")) model.debugArtLine(what)
                     else if (what == "reports-ask") model.debugAskReports()
                     else if (what == "state-ask" || what == "state-ask-problem") model.debugAskState(what.endsWith("problem"))

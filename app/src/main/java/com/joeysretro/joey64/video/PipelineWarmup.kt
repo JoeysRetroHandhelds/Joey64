@@ -50,7 +50,7 @@ object PipelineWarmup {
         // The picks noted as failed on this install (MainActivity's driver_failed): a pick failing after a warm-up moves
         // the game to Auto's driver, so the warm-up runs again for that one (Mobile 10).
         val failed = failedKey(ctx.getSharedPreferences("device", Context.MODE_PRIVATE).getString("driver_failed", null), install.toString())
-        return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}|$autoRan|$system|${PipelineRecords.count(ctx)}|$failed"
+        return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}|$autoRan|$system|${PipelineRecords.stamp(ctx)}|$failed"
     }
 
     /**
@@ -512,9 +512,11 @@ open class PipelineWarmupService : Service() {
             .map { File(ctx.applicationInfo.nativeLibraryDir, it) }.firstOrNull { it.exists() } ?: return none("no core")
         val list = File(PipelineWarmup.dir(ctx), "common.bin")
         val common = try { ctx.assets.open(PipelineWarmup.LIST_ASSET).use { i -> list.outputStream().use { i.copyTo(it) } }; list.absolutePath } catch (_: Exception) { null }
-        // Then the library's per-game records for this GPU class (PipelineRecords; none unless fetched).
+        // Then the library's per-game records for this GPU class (PipelineRecords): this class's lists of the library's
+        // games are fetched here, where the driver, GPU and scale are known; a failed fetch warms with what is kept.
         val active = GpuRules.effectiveUpscale(upscale, family, custom != null, driver, gpu.rangeMb)
-        val cls = PipelineRecords.gpuClass(PipelineRecords.coreId(ctx) ?: "nocore", driver.id, family, active)
+        val cls = PipelineRecords.gpuClass(driver.id, family, active)
+        try { PipelineRecords.fetchFor(ctx, cls) } catch (e: Exception) { JLog.w(TAG, "pipeline records: $e") }
         val games = PipelineRecords.listsFor(ctx, cls)
         val listPath = (listOfNotNull(common) + games.map { it.absolutePath }).joinToString(":").ifEmpty { null }
         warmDriver = driver.id; warmScale = active
