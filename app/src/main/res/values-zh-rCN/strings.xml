@@ -748,11 +748,11 @@
     <string name="video_help_filters">在 parallel-RDP 中使用 N64 原有的画面滤镜。</string>
     <string name="video_fps_note">游戏将以每秒 60 帧而非 30 帧运行。为此 Joey64 还会提升 N64 CPU 的运行速度，性能较弱的设备可能会掉帧变慢。</string>
     <string name="video_fps_hardcore">开启 RetroAchievements 硬核模式时将自动关闭。关闭硬核模式后会恢复你的选择。</string>
-    <string name="video_no_widescreen_code">暂无适用于此游戏的宽屏代码。</string>
+    <string name="video_no_widescreen_code">此游戏暂不支持自动宽屏。如有宽屏金手指代码，可在金手指中开启。</string>
     <string name="video_no_fps_code">暂无适用于此游戏的 60 fps 代码。</string>
-    <string name="video_help_widescreen">实验性功能：部分游戏可能会出现画面异常。可在屏幕两侧显示更多画面以适配宽屏，开启后画面将切换为 16:9，部分游戏的 HUD 也会随之拉宽。下次启动游戏时生效。</string>
+    <string name="video_help_widescreen">实验性功能。自动宽屏可在两侧显示更多画面，并将画面切换为 16:9，HUD 保持原有比例。仅适用于我们检查过的游戏。宽屏金手指代码在金手指中。下次启动游戏时生效。</string>
     <string name="video_help_fps">实验性功能：部分游戏可能会出现画面异常。%1$s 下次启动游戏时生效。</string>
-    <string name="video_extras_counts">%1$d 款游戏有宽屏代码，%2$d 款有 60 fps 代码。</string>
+    <string name="video_extras_counts">自动宽屏支持 %1$d 款游戏，%2$d 款有 60 fps 代码。</string>
     <string name="video_codes_joey64">代码来自 Joey64 自有列表。</string>
     <string name="video_codes_project64">代码来自 Project64 增强功能。</string>
     <string name="video_codes_libretro">代码来自 libretro 金手指数据库。</string>

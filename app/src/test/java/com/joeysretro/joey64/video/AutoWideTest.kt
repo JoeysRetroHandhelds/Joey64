@@ -3,6 +3,7 @@ package com.joeysretro.joey64.video
 import com.joeysretro.joey64.cheats.Cheat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,9 +32,19 @@ class AutoWideTest {
         val e = start(starRoad, GameExtras.ALL, withCode = false)
         assertTrue(e.autoWide); assertEquals(16 to 9, e.shape); assertTrue(e.codeLines.isEmpty())
     }
-    @Test fun launchNeverStacksOnTheGamesWidescreenCode() {
+    @Test fun widescreenRowNeverPicksACode() {
+        // Since 2026-12-20 the row is automatic widescreen alone: the lists' code stays in Cheats for the user to turn on
         val e = start(sm64, GameExtras.ALL, withCode = true)
-        assertFalse(e.autoWide); assertEquals("16:9 Widescreen", e.widescreenName); assertEquals(listOf(wideCode), e.codeLines)
+        assertTrue(e.autoWide); assertNull(e.widescreenName); assertNull(e.widescreenLine); assertTrue(e.codeLines.isEmpty())
+        assertEquals(listOf(wideCode), e.wideCodes)
+    }
+    @Test fun unlistedGameGetsNothingFromTheRow() {
+        val e = start(other, GameExtras.ALL, withCode = true)
+        assertFalse(e.autoWide); assertNull(e.shape); assertTrue(e.codeLines.isEmpty())
+    }
+    @Test fun listedNeedsTheSwitchAndTheList() {
+        assertTrue(AutoWide.listed(true, sm64.uppercase())); assertTrue(AutoWide.listed(true, starRoad))
+        assertFalse(AutoWide.listed(false, sm64)); assertFalse(AutoWide.listed(true, other)); assertFalse(AutoWide.listed(true, null))
     }
     @Test fun launchNeverStacksOnACodeLeftOnInCheats() {
         // The row is Off for the code (so no picked code), but Widescreen auto with the code in Cheats: off
@@ -57,15 +68,16 @@ class AutoWideTest {
         assertTrue(VideoKey.Widescreen in VideoKey.AT_START)
         assertTrue(start(starRoad, GameExtras.ALL, withCode = false).autoWide)
         assertFalse(start(starRoad, "off", withCode = false).autoWide)
-        // A named version of a code: the code alone
+        // A code's name stored before 2026-12-20 counts as on: automatic widescreen, no code
         val named = start(sm64, "16:9 Widescreen", withCode = true)
-        assertFalse(named.autoWide); assertEquals("16:9 Widescreen", named.widescreenName)
+        assertTrue(named.autoWide); assertNull(named.widescreenName); assertTrue(named.codeLines.isEmpty())
     }
     @Test fun midGameCodeInCheatsIsKeptAndFlagged() {
         val e = start(starRoad, GameExtras.ALL, withCode = false)
         // Star Road's lists have no code; a code the lists know (SM64's) turned on while SM64 is widened
         val s = start(sm64, GameExtras.ALL, withCode = true)
-        assertFalse(AutoWide.cheatsStackNow(s.autoWide, listOf(wideCode), s.wideCodes)) // not widened: nothing to do
+        assertTrue(AutoWide.cheatsStackNow(s.autoWide, listOf(wideCode), s.wideCodes)) // widened, then the code turned on in Cheats
+        assertFalse(AutoWide.cheatsStackNow(false, listOf(wideCode), s.wideCodes)) // not widened: nothing to do
         assertTrue(AutoWide.cheatsStackNow(true, listOf("8033B21E 0064", wideCode), listOf(wideCode)))
         assertFalse(AutoWide.cheatsStackNow(e.autoWide, listOf("8033B21E 0064"), listOf(wideCode)))
     }
@@ -73,7 +85,7 @@ class AutoWideTest {
     // Restart: the same inputs give the same decision (a restart is a fresh process, decided again)
     @Test fun restartDecidesTheSame() {
         repeat(3) { assertTrue(start(starRoad, GameExtras.ALL, withCode = false).autoWide) }
-        repeat(3) { assertFalse(start(sm64, GameExtras.ALL, withCode = true).autoWide) }
+        repeat(3) { assertFalse(start(sm64, GameExtras.ALL, withCode = true, user = listOf(wideCode)).autoWide) }
     }
 
     // Disable / re-enable
@@ -83,7 +95,7 @@ class AutoWideTest {
         // The code in Cheats turned off again: automatic widescreen comes back at the next start
         val withCheat = listOf(listOf(wideCode), emptyList()).map { start(starRoad, GameExtras.ALL, withCode = true, user = it) }
         assertFalse(withCheat[0].autoWide)
-        assertFalse(withCheat[1].autoWide) // still off: the lists' own code is picked by auto, so the code wins
+        assertTrue(withCheat[1].autoWide) // the row never picks the lists' code, so automatic widescreen is back
     }
 
     // Non-widescreen behaviour: the switch off changes nothing at all

@@ -47,7 +47,7 @@ object CheatLogic {
     val SOURCES = listOf("joey64", "project64", "rmg-custom", "fz-retroben", "libretro")
 
     /** Flags whose codes live outside Cheats, in their own menu spots (2026-11-06). */
-    val OWN_SPOTS = setOf("widescreen", "60fps")
+    val OWN_SPOTS = setOf("60fps")
 
     /**
      * libretro's cheats go in a folder of their own at the bottom (2026-11-06): its lists
@@ -106,7 +106,8 @@ object CheatLogic {
      */
     fun tidy(c: Cheat): Cheat? {
         if ("needs_value" in c.flags) return null
-        // Widescreen and 60 fps get their own menu spots, not Cheats (2026-11-06).
+        // 60 fps gets its own menu spot, not Cheats (2026-11-06). Widescreen codes are on the Cheats page since 2026-12-20:
+        // Video's Widescreen row turns on automatic widescreen only (AutoWide), never a code.
         if (c.flags.any { it in OWN_SPOTS }) return null
         val opts = c.options.filter { !it.label.equals("Off", ignoreCase = true) }
         if (c.options.isNotEmpty() && opts.isEmpty()) return null

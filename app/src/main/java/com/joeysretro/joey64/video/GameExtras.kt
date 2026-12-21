@@ -128,13 +128,16 @@ data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val
     companion object {
         val NONE = ExtrasOn(emptyList(), null, false, "none")
 
-        /** [hardcore]: the widescreen code stays (RetroAchievements counts widescreen as quality of life), 60 fps is off. */
+        /**
+         * [hardcore]: 60 fps is off. Widescreen never picks a code (2026-12-20): Video's Widescreen row turns on automatic
+         * widescreen for the games on [AutoWide.QUALIFIED] only, and a game's widescreen codes are on the Cheats page,
+         * turned on by hand. [wideCodes] still lists them, so a code turned on in Cheats is known (no stacking).
+         */
         fun of(x: GameExtras, v: VideoSettings, hardcore: Boolean): ExtrasOn {
-            val ws = x.pick(ExtraKind.Widescreen, v[VideoKey.Widescreen])
             val fps = if (hardcore) null else x.pick(ExtraKind.Fps, v[VideoKey.Fps])
-            val lines = listOfNotNull(ws, fps).map { it.codes.joinToString(",") }
-            val log = "widescreen ${ws?.name ?: "off"} (${x.widescreen.size} here), fps ${fps?.name ?: if (hardcore) "off in Hardcore" else "off"} (${x.fps.size} here)"
-            return ExtrasOn(lines, ws?.shape, fps != null, log, ws?.name, fps?.name, ws?.codes?.joinToString(","),
+            val lines = listOfNotNull(fps).map { it.codes.joinToString(",") }
+            val log = "widescreen codes in Cheats (${x.widescreen.size} here), fps ${fps?.name ?: if (hardcore) "off in Hardcore" else "off"} (${x.fps.size} here)"
+            return ExtrasOn(lines, null, fps != null, log, null, fps?.name, null,
                 wideCodes = x.widescreen.map { it.codes.joinToString(",") })
         }
 
@@ -145,7 +148,7 @@ data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val
          */
         @Suppress("UNUSED_PARAMETER")
         fun withOwnMode(on: ExtrasOn, gameCode: String?, v: VideoSettings, hardcore: Boolean): ExtrasOn {
-            if (on.shape != null || v[VideoKey.Widescreen] != GameExtras.ALL) return on
+            if (on.shape != null || AutoWide.rowOff(v[VideoKey.Widescreen])) return on
             val where = OwnWidescreen.where(gameCode) ?: return on
             return on.copy(shape = 16 to 9, log = on.log + ", the game's own 16:9 mode: 16:9 picture (set in the game: $where)")
         }

@@ -6,10 +6,13 @@ package com.joeysretro.joey64.video
  * by itself on a widescreen projection too (core 569ab4d6). Decided once per start, like Video's Widescreen row (AT_START):
  * a change to the row, to the game's cheats or a restart gets a fresh decision at the next start.
  *
+ * Video's Widescreen row is this alone since 2026-12-20: it never picks a widescreen code (those are on the Cheats page,
+ * turned on by hand), and a game not on [QUALIFIED] gets nothing from it.
+ *
  * On only when all hold: the development switch ([enabled]: debug builds with files/dev_autowide; never in release
- * until Joey approves it), a qualified game ([QUALIFIED], by ROM MD5: checked on a device, 4:3 unchanged and the 2D in
- * proportion), Widescreen is "When a game has one" (auto), no widescreen code picked, no 16:9 mode of the game's own,
- * none of the user's cheats is one of the game's widescreen codes, not in a netplay room, and no N64_WIDE from --es env.
+ * until approved), a game on the working list ([QUALIFIED], by ROM MD5: checked on a device, 4:3 unchanged and the 2D in
+ * proportion), the Widescreen row not Off, no 16:9 mode of the game's own, none of the user's cheats is one of the
+ * game's widescreen codes, not in a netplay room, and no N64_WIDE from --es env.
  */
 object AutoWide {
     /** Verified copies (Odin 3 Portal 2026-12-20 panel: 4:3 exact, 3D widened, 2D corrected), by ROM MD5. */
@@ -20,6 +23,12 @@ object AutoWide {
 
     const val ENV = "N64_WIDE"
     const val VALUE = "1" // 4:3 to 16:9
+
+    /** Whether Video's Widescreen row can turn it on for this game: the switch is set and the game is on the list. */
+    fun listed(enabled: Boolean, md5: String?): Boolean = enabled && md5 != null && md5.lowercase() in QUALIFIED
+
+    /** The row's stored value is Off. Any other ("auto", or a code's name stored before 2026-12-20) means on. */
+    fun rowOff(value: String): Boolean = value == "off" || value.isEmpty()
 
     /** [quiet]: the development switch is off, so nothing at all changes (not even the log line). */
     data class Decision(val on: Boolean, val why: String, val quiet: Boolean = false) {
@@ -45,8 +54,7 @@ object AutoWide {
         devEnvWide -> Decision(false, "off (--es env sets N64_WIDE)")
         md5 == null || md5.lowercase() !in QUALIFIED -> Decision(false, "off (not a qualified game)")
         room -> Decision(false, "off in a netplay room")
-        widescreenRow != GameExtras.ALL -> Decision(false, "off (Widescreen is ${widescreenRow.ifEmpty { "off" }})")
-        extras.widescreenName != null -> Decision(false, "off (the widescreen code ${extras.widescreenName} is on: no stacking)")
+        rowOff(widescreenRow) -> Decision(false, "off (Widescreen is off)")
         extras.shape != null -> Decision(false, "off (the game's own 16:9 mode)")
         userHasWideCode(userLines, wideCodes) -> Decision(false, "off (a widescreen code is on in Cheats: no stacking)")
         else -> Decision(true, "on for ${QUALIFIED[md5.lowercase()]} ($ENV=$VALUE)")

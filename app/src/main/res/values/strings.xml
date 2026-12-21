@@ -925,13 +925,13 @@
     <string name="video_help_filters">The N64\'s own picture filters, for parallel-RDP.</string>
     <string name="video_fps_note">The game runs at 60 frames a second instead of 30. Joey64 also runs the N64\'s CPU faster for it, so a weaker device may slow down.</string>
     <string name="video_fps_hardcore">Off while RetroAchievements Hardcore is on. Your pick comes back when it\'s off.</string>
-    <string name="video_no_widescreen_code">There\'s no widescreen code for this game yet.</string>
+    <string name="video_no_widescreen_code">Automatic widescreen isn\'t ready for this game yet. Widescreen cheat codes, where there are any, are in Cheats.</string>
     <string name="video_no_fps_code">There\'s no 60 fps code for this game yet.</string>
-    <string name="video_help_widescreen">Experimental: some games glitch with it. Shows more of the game at the sides, for a wide screen. The picture switches to 16:9 with it. Some games draw the HUD wider. Applies when the game next starts.</string>
+    <string name="video_help_widescreen">Experimental. Automatic widescreen shows more of the game at the sides and switches the picture to 16:9, with the HUD kept in shape. Only for games we\'ve checked. Widescreen cheat codes are in Cheats. Applies when the game next starts.</string>
     <!-- %1$s video_fps_note. -->
     <string name="video_help_fps">Experimental: some games glitch with it. %1$s Applies when the game next starts.</string>
     <!-- Global's "When a game has one": %1$d games with a widescreen code, %2$d with a 60 fps code. -->
-    <string name="video_extras_counts">%1$d games have a widescreen code, %2$d have 60 fps.</string>
+    <string name="video_extras_counts">Automatic widescreen works in %1$d games, %2$d have 60 fps.</string>
     <string name="video_codes_joey64">Codes from Joey64\'s own list.</string>
     <string name="video_codes_project64">Codes from Project64\'s enhancements.</string>
     <string name="video_codes_libretro">Codes from libretro\'s cheat database.</string>

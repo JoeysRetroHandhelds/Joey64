@@ -2384,8 +2384,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun applyCheats(rom: String, saveName: String, userLines: List<String>) {
         cheatKeys = headerKeys(rom) // "": a 64DD disk with no cartridge, no header
         if (saveName.isEmpty()) return
-        // The codes Hardcore keeps: the widescreen code (2026-11-16, option A), also for Hardcore turned on mid-game.
-        NativeBridge.setHardcoreCodes(listOfNotNull(extrasOn.widescreenLine).toTypedArray())
+        // The codes Hardcore keeps: widescreen codes (2026-11-16, option A), also for Hardcore turned on mid-game. Since
+        // 2026-12-20 a widescreen code is one the user turned on in Cheats (Video's Widescreen row picks none).
+        val wideUser = userLines.filter { com.joeysretro.joey64.video.AutoWide.userHasWideCode(listOf(it), extrasOn.wideCodes) }
+        NativeBridge.setHardcoreCodes(wideUser.toTypedArray())
         // A netplay room (settings audit 2026-12-10, N1/P1): every player's cheats and codes are off for the play, host and
         // guests alike, so everyone plays the same game; the host gives the core none either (applyCheats). One pop-up.
         if (roomPlay && !roomCheatsOld) {
@@ -2398,10 +2400,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Hardcore: no cheats (RetroAchievements' rules; the host also refuses them), 60 fps off; one pop-up says so
         // (approved part B mockup 2026-11-16, screen 7).
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) {
-            extrasOn.widescreenLine?.let { NativeBridge.addCheat(it) }
-            if (userLines.isNotEmpty()) {
-                JLog.i(TAG, "cheats: ${userLines.size} left on, not used in Hardcore")
-                val n = userLines.size
+            wideUser.forEach { NativeBridge.addCheat(it) }
+            val dropped = userLines - wideUser.toSet()
+            if (dropped.isNotEmpty()) {
+                JLog.i(TAG, "cheats: ${dropped.size} left on, not used in Hardcore (${wideUser.size} widescreen kept)")
+                val n = dropped.size
                 hardcoreStartPops += InGamePopup("hccheats", InGamePopup.Kind.Hardcore, getString(R.string.ingame_hardcore_label),
                     resources.getQuantityString(R.plurals.ingame_hardcore_cheats_off, n, n), getString(R.string.ingame_hardcore_cheats_casual))
             }
@@ -3430,7 +3433,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         for (k in com.joeysretro.joey64.audio.AudioKey.entries) if (a[k] != k.default) settings.put("audio." + k.key, a[k])
         for (k in com.joeysretro.joey64.emulation.EmuKey.entries) if (emuAtStart[k] != k.default) settings.put("emulation." + k.key, emuAtStart[k])
         // The widescreen / 60 fps versions actually on (the rows above say what was asked for).
-        extrasOn.widescreenName?.let { settings.put("on.widescreen", it) }
+        if (extrasOn.autoWide) settings.put("on.widescreen", "automatic")
         extrasOn.fpsName?.let { settings.put("on.fps", it) }
         for ((k, v) in modes) settings.put("device.$k", v)
         val scale = if (parallel) (playUpscale ?: "1x").removeSuffix("x").toIntOrNull() ?: 1
