@@ -1502,6 +1502,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** The widescreen and 60 fps codes this game started with (Settings › Video), from [prepareGame]. */
     private var extrasOn = com.joeysretro.joey64.video.ExtrasOn.NONE
+    /** The code lines the user left on in Cheats at this start. */
+    private var cheatsAtStart: List<String> = emptyList()
     /** This play's [com.joeysretro.joey64.video.GameCrop] key: the header game code ("CZLE"), or "md5:..." for a listed game with none; null before or for a disk alone. */
     private var gameCode: String? = null
 
@@ -2975,6 +2977,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         NativeBridge.setDiskHash(if (RomFiles.isDiskName(rom)) p.md5 ?: "" else "")
         NativeBridge.setTransferPak(Array(4) { p.tpak?.get(it)?.first ?: "" }, Array(4) { p.tpak?.get(it)?.second ?: "" })
         applyControls(rom, saveName)
+        cheatsAtStart = p.cheats
         extrasOn = p.extras // before applyCheats, which hands the core their codes
         // Automatic widescreen: the core reads N64_WIDE once, at the game's first frames. Set for this start only (unset again
         // at the next start in the process with the other settings keys); --es env's own N64_WIDE stays as it is.
@@ -3668,7 +3671,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (resumed && !quitting && !hotkeyPaused) setRumbling(NativeBridge.rumble())
         touch?.setActive(touchActive())
         // The next controller card waiting (approved newpad3 mockup): never over another card, so after this one.
-        if (goneQueue.isNotEmpty() || missingAtStart.isNotEmpty() || newPadQueue.isNotEmpty()) fpsHandler.post { showNextCard() }
+        if (goneQueue.isNotEmpty() || missingAtStart.isNotEmpty() || newPadQueue.isNotEmpty() || ownWideWaiting) fpsHandler.post { showNextCard() }
     }
 
     /** The picker's cells: each slot's date and its picture, shrunk for a 100 x 75 dp cell. */
@@ -3807,6 +3810,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun newPadPick(player: Int) = newPadAnswer(player)
         override fun newPadSettings(settings: com.joeysretro.joey64.controls.ConnectSettings) = controlsStore.saveConnecting(settings)
         override fun closeNoSpace() { closeMenu() }
+        override fun ownWideAnswered(never: Boolean) {
+            if (never) com.joeysretro.joey64.video.OwnWideNote.hide(this@MainActivity, ownWideKey())
+            JLog.i(TAG, "own widescreen option popup: " + if (never) "not again for this game" else "OK")
+            closeMenu()
+        }
         // A play started in a room stays one for the menu (also before the room has connected).
         override val inRoom: Boolean get() = net.inRoom || roomPlay
         override val netLine: String? get() = if (!net.inRoom) null
@@ -5061,6 +5069,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val notNowThisPlay = HashSet<String>()
     /** Players whose controller wasn't connected at the start, still to ask about. */
     private val missingAtStart = ArrayList<Int>()
+    /** The game's own widescreen option popup ([com.joeysretro.joey64.video.OwnWideNote]) is still to show at this start, after the controller cards. */
+    private var ownWideWaiting = false
+    private fun ownWideKey(): String? = com.joeysretro.joey64.video.OwnWideNote.key(gameMd5, startSave ?: "")
 
     /**
      * Another card takes the new controller card's place (Controller disconnected, Not enough space): the card goes back to
@@ -5114,6 +5125,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (d is DeviceChoice.Pad && pads.none { PadDevices.matches(d, it) }) missingAtStart += p
         }
         for (d in pads) if (!PadDevices.isBuiltIn(d) && playerOfDevice[d.id] == null) offerNewPad(d.id, event = false)
+        ownWideWaiting = com.joeysretro.joey64.video.OwnWideNote.due(extrasOn, videoAtStart, cheatsAtStart, inNetRoom(),
+            com.joeysretro.joey64.video.OwnWideNote.hidden(this, ownWideKey()))
         showNextCard()
     }
 
@@ -5154,6 +5167,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             newPadShown = id to card
             openMenu(force = true)
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.NewPad(card)
+            return true
+        }
+        if (ownWideWaiting) {
+            ownWideWaiting = false
+            JLog.i(TAG, "own widescreen option popup: the game has one and Widescreen stretches its picture")
+            openMenu(force = true)
+            o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.OwnWide
             return true
         }
         return false

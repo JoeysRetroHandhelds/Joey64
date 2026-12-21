@@ -2767,6 +2767,9 @@
     <string name="pause_hardcore_load_locked">硬核模式下不能读取即时存档，仍可保存。</string>
     <string name="pause_ach_back_to_game">返回游戏</string>
     <string name="pause_ach_back_to_menu">返回暂停菜单</string>
+    <string name="ingame_ownwide_title">此游戏自带宽屏选项</string>
+    <string name="ingame_ownwide_text">请在游戏内的设置中开启，否则画面会被拉伸。</string>
+    <string name="ingame_ownwide_never">不再为此游戏显示</string>
     <string name="pause_hardcore_on_title">开启硬核模式？</string>
     <string name="pause_hardcore_on_text">%1$s 将从头启动。游戏内未保存的进度会丢失，已有即时存档会保留。</string>
     <string name="pause_hardcore_on_cancel">取消</string>

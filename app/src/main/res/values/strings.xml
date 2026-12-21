@@ -3421,6 +3421,9 @@
     <string name="pause_ach_back_to_menu">Back to pause menu</string>
 
     <!-- Pause menu: the Hardcore row's question, Off to On. %1$s the game's name. -->
+    <string name="ingame_ownwide_title">This game has its own widescreen option</string>
+    <string name="ingame_ownwide_text">Turn it on in the game\'s settings, or the picture will look stretched.</string>
+    <string name="ingame_ownwide_never">Don\'t show again for this game</string>
     <string name="pause_hardcore_on_title">Turn on Hardcore?</string>
     <string name="pause_hardcore_on_text">%1$s restarts from the start. Anything not saved in the game is lost. Your save states stay.</string>
     <string name="pause_hardcore_on_cancel">Cancel</string>

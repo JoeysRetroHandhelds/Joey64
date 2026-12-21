@@ -124,7 +124,9 @@ data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val
                     /** Every widescreen version's code line the lists have for this game, so a code turned on in Cheats is known (AutoWide). */
                     val wideCodes: List<String> = emptyList(),
                     /** This start widens through the core's N64_WIDE (AutoWide; development switch). */
-                    val autoWide: Boolean = false) {
+                    val autoWide: Boolean = false,
+                    /** [shape] is for the game's own 16:9 mode ([OwnWidescreen]): stretched until it's on in the game ([OwnWideNote]). */
+                    val ownMode: Boolean = false) {
     companion object {
         val NONE = ExtrasOn(emptyList(), null, false, "none")
 
@@ -150,7 +152,7 @@ data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val
         fun withOwnMode(on: ExtrasOn, gameCode: String?, v: VideoSettings, hardcore: Boolean): ExtrasOn {
             if (on.shape != null || AutoWide.rowOff(v[VideoKey.Widescreen])) return on
             val where = OwnWidescreen.where(gameCode) ?: return on
-            return on.copy(shape = 16 to 9, log = on.log + ", the game's own 16:9 mode: 16:9 picture (set in the game: $where)")
+            return on.copy(shape = 16 to 9, ownMode = true, log = on.log + ", the game's own 16:9 mode: 16:9 picture (set in the game: $where)")
         }
     }
 }

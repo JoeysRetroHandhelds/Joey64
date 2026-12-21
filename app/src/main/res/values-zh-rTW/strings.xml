@@ -2767,6 +2767,9 @@
     <string name="pause_hardcore_load_locked">硬派模式下無法讀取即時存檔，仍可儲存。</string>
     <string name="pause_ach_back_to_game">返回遊戲</string>
     <string name="pause_ach_back_to_menu">返回暫停選單</string>
+    <string name="ingame_ownwide_title">此遊戲內建寬螢幕選項</string>
+    <string name="ingame_ownwide_text">請在遊戲內的設定中開啟，否則畫面會被拉伸。</string>
+    <string name="ingame_ownwide_never">不再為此遊戲顯示</string>
     <string name="pause_hardcore_on_title">開啟硬派模式？</string>
     <string name="pause_hardcore_on_text">%1$s 將從頭啟動。遊戲內未儲存的進度會遺失，已有即時存檔會保留。</string>
     <string name="pause_hardcore_on_cancel">取消</string>
