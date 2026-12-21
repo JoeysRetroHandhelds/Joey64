@@ -916,7 +916,7 @@
     <string name="video_help_shader">How the picture is drawn on your screen: sharp pixels, a TV\'s scanlines, a handheld\'s LCD grid.</string>
     <string name="video_help_sides">What fills the screen beside the picture: the game blurred, the Joey64 frame or your own image.</string>
     <string name="video_help_overlay">An image drawn over the game and its shader, such as a screen-glass or grid PNG.</string>
-    <string name="video_help_bfi">Experimental. On 120 Hz screens, a black frame between pictures: less motion blur, a darker picture and a little more lag.</string>
+    <string name="video_help_bfi">Experimental. On 120 Hz screens, a black frame between pictures: less motion blur, but a darker picture.</string>
     <!-- %1$s video_bfi_needs, %2$s the screen's refresh rate. -->
     <string name="video_help_bfi_needs">%1$s: this screen runs at %2$s Hz, so there\'s no spare refresh for a black frame between pictures.</string>
     <string name="video_help_renderer">parallel-RDP draws like the real N64. GLideN64 is the fallback for GPUs that can\'t run it. Auto picks by GPU and game. Applies when the game next starts.</string>
