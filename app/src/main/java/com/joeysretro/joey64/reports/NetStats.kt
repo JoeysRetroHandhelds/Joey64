@@ -56,6 +56,12 @@ class NetStats {
         leftMask = leftMask or n.left
     }
 
+    /**
+     * A host whose room never had another player (report 3037: the game waited on frame 1 for player 2, who never
+     * joined, and the player left after 10 s). A core held up there is waiting for the room, not stuck.
+     */
+    val hostAlone: Boolean get() = seen && hosting && playersMost <= 1
+
     /** The session's "netplay" part, or null when it never was in a room. */
     fun json(): JSONObject? = if (!seen) null else JSONObject().apply {
         put("role", if (hosting) "host" else "join")

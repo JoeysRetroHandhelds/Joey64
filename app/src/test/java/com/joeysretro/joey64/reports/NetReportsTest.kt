@@ -14,6 +14,19 @@ class NetReportsTest {
     private fun room(waitingFor: Int = 0, pausedBy: Int = 0, out: Boolean = false, left: Int = 0, delay: Int = 4) =
         NetInfo(true, false, 0b11, out, left, pausedBy, waitingFor, me = 2, delay = delay)
 
+    @Test fun hostAloneOnlyWhileNoOneElseJoined() {
+        val s = NetStats()
+        assertFalse(s.hostAlone)
+        val host = NetInfo(true, true, 0b01, false, 0, 0, 0, me = 1, delay = 2)
+        s.sample(host, listOf(NetPlayer(1, "Me", 0)), 1000)
+        assertTrue(s.hostAlone)
+        s.sample(host.copy(joined = 0b11), listOf(NetPlayer(1, "Me", 0), NetPlayer(2, "Joey", 7)), 1250)
+        assertFalse(s.hostAlone)
+        val join = NetStats()
+        join.sample(room(), listOf(NetPlayer(2, "Me", 0)), 1000)
+        assertFalse(join.hostAlone)
+    }
+
     @Test fun netStatsCountsWaitsPingsAndEnds() {
         val s = NetStats()
         assertNull(s.json())

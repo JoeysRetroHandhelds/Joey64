@@ -5685,8 +5685,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (gameLoaded) NativeBridge.workTotals(speedBuf)
             val wf = speedBuf[1] - workBase[1]
             if (gameLoaded && wf > 0) s.put("workMs", Math.round((speedBuf[0] - workBase[0]) / wf * 100) / 100.0)
-            // A core stuck in a frame (endStuckProcess follows): its own ending, not a quit.
-            if (gameLoaded && NativeBridge.coreStuckMs() > STUCK_MS) sessionEnd = "stuck"
+            // A core stuck in a frame (endStuckProcess follows): its own ending, not a quit. A host alone in its room
+            // is waiting for the other players, not stuck (report 3037).
+            if (gameLoaded && NativeBridge.coreStuckMs() > STUCK_MS && !netStats.hostAlone) sessionEnd = "stuck"
             s.finish(sessionEnd)
         }
         session = null
