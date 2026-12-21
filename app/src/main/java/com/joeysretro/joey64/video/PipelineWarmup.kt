@@ -521,7 +521,7 @@ open class PipelineWarmupService : Service() {
         val listPath = (listOfNotNull(common) + games.map { it.absolutePath }).joinToString(":").ifEmpty { null }
         warmDriver = driver.id; warmScale = active
         // Debug: N64_WARM_HELPERS=<n> in files/dev_warm_env sets the helper count (thread-count sweep, shader-prep idea 4).
-        val devHelpers = if (com.joeysretro.joey64.BuildConfig.DEBUG) System.getenv("N64_WARM_HELPERS")?.toIntOrNull() else null
+        val devHelpers = if (com.joeysretro.joey64.BuildConfig.DEBUG) android.system.Os.getenv("N64_WARM_HELPERS")?.toIntOrNull() else null
         val helpers = devHelpers?.coerceIn(0, 7) ?: (Runtime.getRuntime().availableProcessors() / 2 - 1).coerceIn(0, 3)
         JLog.i(TAG, "pipeline warm-up: ${driver.id} on ${gpu.name}, ${active}x, requested=${upscale}x rangeMB=${gpu.rangeMb}, list ${if (common != null) list.length() / 88 else 0}, ${games.size} game lists ($cls, ${games.sumOf { it.length() }} bytes), $helpers helpers")
         // force: a cache file already there (games played, or a warm-up at another resolution) is read and added to, not
