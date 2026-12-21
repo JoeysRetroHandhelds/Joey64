@@ -638,7 +638,7 @@
         <item quantity="other">开启 · %1$d 个材质包</item>
     </plurals>
     <string name="texpack_none">无</string>
-    <string name="texpack_none_for_game">本游戏暂无成就</string>
+    <string name="texpack_none_for_game">本游戏没有</string>
     <string name="texpack_auto">自动</string>
     <string name="texpack_auto_pack">自动 · %1$s</string>
     <string name="texpack_auto_detail">使用为本游戏制作的材质包</string>
@@ -710,7 +710,7 @@
     <string name="video_row_50fps">50 fps</string>
     <string name="video_global">全局</string>
     <string name="video_off_in_hardcore">硬核模式下关闭</string>
-    <string name="video_none_for_game">本游戏暂无成就</string>
+    <string name="video_none_for_game">本游戏没有</string>
     <string name="video_changed_for_game">此游戏使用单独设置。%1$s</string>
     <string name="video_global_is">全局设置为「%1$s」。</string>
     <string name="video_global_is_trim">全局设置为「%1$s」，边缘修剪为「%2$s」。</string>
