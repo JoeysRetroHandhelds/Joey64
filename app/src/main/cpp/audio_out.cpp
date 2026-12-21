@@ -195,6 +195,13 @@ bool AudioOut::openStream() {
         capN_ = 0; capWritten_ = false;
         LOGI("audio: capturing 30 s of output to %s (N64_AUDIO_CAPTURE)", cp);
     }
+    {
+        const char* cc = getenv("N64_AUDIO_CONCEAL"); conceal_ = cc && *cc == '1';
+        hist_.assign(conceal_ ? (size_t)dstRate * kConcealMs / 1000 * 2 : 0, 0.0f);
+        histW_ = histN_ = 0; concealing_ = false; concealAt_ = 0;
+        concealedFrames_.store(0, std::memory_order_relaxed);
+        if (conceal_) LOGI("audio: gap replay on (N64_AUDIO_CONCEAL): the last %d ms, back and forth", kConcealMs);
+    }
     ffPos_ = 0; ffLen_ = 0; ffHaveTail_ = false;
     { const char* rd = getenv("N64_RESUME_DROP"); resumeDropOn_ = !(rd && *rd == '0'); }
     { const char* xf = getenv("N64_AUDIO_XFADE"); xfadeOn_ = !(xf && *xf == '0'); }
@@ -419,6 +426,9 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
             LOGI("audio: target back down to %.0f ms after %d s without an underrun", ms((double)target_), quietWindows_ * 5);
         }
     }
+    if (conceal_)
+        if (const long long cf = concealedFrames_.exchange(0, std::memory_order_relaxed); cf > 0)
+            LOGI("audio: gap replay covered %.0f of %.0f ms short", cf * 1000.0 / dstRate_, shortW * 1000.0 / dstRate_);
     keep_.store(target_, std::memory_order_relaxed);
     targetMs = ms((double)target_);
 }
@@ -553,6 +563,17 @@ void AudioOut::setMix(int volumePct, bool mute, bool mono) {
     LOGI("audio: volume %d%%%s%s", volumePct, mute ? ", muted" : "", mono ? ", mono" : "");
 }
 
+bool AudioOut::replayFrame(long long k, float* out) const {
+    const size_t size = hist_.size();
+    const long long h = (long long)(histN_ / 2) - 1; // the frame just played isn't repeated at once
+    if (h <= 0 || k >= 4 * h) { out[0] = out[1] = 0.0f; return false; }
+    const long long in = k % (2 * h), idx = in < h ? h - 1 - in : in - h; // back, then forth
+    const float g = k < 2 * h ? 1.0f : 1.0f - (float)in / (float)(2 * h);
+    const size_t at = (histW_ + size - histN_ + (size_t)idx * 2) % size;
+    out[0] = hist_[at] * g; out[1] = hist_[at + 1] * g;
+    return true;
+}
+
 aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data, int32_t frames) {
     auto* self = static_cast<AudioOut*>(user);
     auto* out = static_cast<float*>(data);
@@ -591,6 +612,11 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
         }
         self->resumeDrop_.store(false, std::memory_order_release);
     }
+    if (self->concealing_ && ((self->w_.load(std::memory_order_acquire) + self->cap_ - self->r_.load(std::memory_order_relaxed)) % self->cap_) >= 2) {
+        // Sound is back: it fades in under what the replay would have played next (silence once the replay has ended).
+        for (int j = 0; j < kXfadeFrames; ++j) self->replayFrame(self->concealAt_ + j, self->xfade_ + j * 2);
+        self->xfadeN_ = kXfadeFrames; self->xfadeAt_ = 0; self->concealing_ = false;
+    }
     for (size_t i = 0; i < samples; ++i) {
         size_t r = self->r_.load(std::memory_order_relaxed);
         if (r == self->w_.load(std::memory_order_acquire)) { // underrun → silence
@@ -601,7 +627,13 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
             if (self->fed_.load(std::memory_order_relaxed))
                 self->shortWin_.fetch_add((long long)((samples - i + 1) / 2), std::memory_order_relaxed);
             memset(out + i, 0, (samples - i) * sizeof(float));
-            if (self->fadeOn_) {
+            if (self->conceal_ && self->fed_.load(std::memory_order_relaxed)) {
+                size_t j = i; // the ring holds whole frames, so this is a left sample
+                if (!self->concealing_) { self->concealing_ = true; self->concealAt_ = 0; }
+                long long made = 0;
+                for (; j + 1 < samples && self->replayFrame(self->concealAt_, out + j); j += 2, ++self->concealAt_) ++made;
+                self->concealedFrames_.fetch_add(made, std::memory_order_relaxed);
+            } else if (self->fadeOn_) {
                 // N64_AUDIO_FADE: from the last frame played down to zero over kFadeFrames, then the next sound fades in.
                 size_t start = i & ~(size_t)1;
                 if (start < i) out[start] = self->last_[0]; // a frame cut between its two samples: finish it
@@ -628,6 +660,11 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
         }
         out[i] = s;
         if (self->fadeOn_) self->last_[i & 1] = s;
+        if (self->conceal_ && !self->concealing_) {
+            self->hist_[self->histW_] = s;
+            self->histW_ = (self->histW_ + 1) % self->hist_.size();
+            if (self->histN_ < self->hist_.size()) ++self->histN_;
+        }
         self->r_.store((r + 1) % self->cap_, std::memory_order_release);
     }
     const float g = self->gain_.load(std::memory_order_relaxed);

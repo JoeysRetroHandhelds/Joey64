@@ -181,6 +181,16 @@ private:
     float xfade_[kXfadeFrames * 2] = {};
     int xfadeN_ = 0, xfadeAt_ = 0;     // frames in xfade_, and how many of them are played (callback thread)
     int fadeIn_ = 0;                   // frames of fade-in left after an underrun (callback thread)
+    // N64_AUDIO_CONCEAL=1 (dev, off by default): an underrun replays the last kConcealMs of played sound back and forth
+    // (mirrored, so the turns join without a jump): once at full level, once fading out, then silence; the sound after
+    // it fades in over kXfadeFrames. Underruns are counted as before. All but the counter: callback thread only.
+    static constexpr int kConcealMs = 10;
+    bool conceal_ = false, concealing_ = false;
+    std::vector<float> hist_;          // the last kConcealMs played (before gain), a ring of whole stereo frames
+    size_t histW_ = 0, histN_ = 0;     // its write place, and how many samples it holds
+    long long concealAt_ = 0;          // frames of the replay played in this gap
+    std::atomic<long long> concealedFrames_{0}; // per takeStats window
+    bool replayFrame(long long k, float* out) const; // the replay's frame k; false (and silence) once it has ended
     // N64_AUDIO_SHRINK (on unless =0, since 2026-12-08): after 10 s (two stats windows) without an underrun, the grown target comes down 5 ms a window,
     // to where it started, so one bad scene doesn't keep its extra latency for the whole play.
     bool shrinkOn_ = true;
