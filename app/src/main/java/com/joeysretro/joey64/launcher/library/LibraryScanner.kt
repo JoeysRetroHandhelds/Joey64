@@ -154,7 +154,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                         if (ScanPlanner.readAgain(e)) { again += f; return@submit }
                         failed.incrementAndGet()
                         // Why, first (FileKind's tag style: a cut-off long name keeps it), for the report's record
-                        failedNames += if (e is ArchiveReader.ZipUnreadable) "[zip: ${e.reason.take(60)}] ${f.name}" else f.name
+                        failedNames += if (e is ArchiveReader.ZipUnreadable) "[zip: ${e.kind}] ${f.name}" else f.name
                         // A zip neither reader can read is kept as not a ROM under its size and date, so the next scans
                         // don't read it whole and count it failed again; a changed file is read again (0.2.13 audit M6).
                         // Other errors (a card pulled, a grant gone) leave it to be tried again.
@@ -188,7 +188,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                         coroutineContext.ensureActive()
                         JLog.w(TAG, "can't read ${f.name} again" + "\n" + Log.getStackTraceString(e))
                         failed.incrementAndGet()
-                        failedNames += if (e is ArchiveReader.ZipUnreadable) "[zip: ${e.reason.take(60)}] ${f.name}"
+                        failedNames += if (e is ArchiveReader.ZipUnreadable) "[zip: ${e.kind}] ${f.name}"
                             else com.joeysretro.joey64.reports.LibraryRecords.readFailTag(e) + f.name
                         if (e is ArchiveReader.ZipUnreadable) synchronized(db) { db.saveRead(f, null, ScanPlanner.titleOf(f.name), now) }
                         step(done.incrementAndGet())

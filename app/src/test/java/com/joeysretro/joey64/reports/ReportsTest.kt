@@ -370,6 +370,11 @@ class ReportsTest {
         // a tagged file keeps its tag; a record kept by an older build loses its names when sent, counts kept
         assertEquals("[zip, 25.3 MB] .z64", LibraryRecords.kindOnly("[zip, 25.3 MB] The Legend of Zelda Ocarina of Time (USA).z64"))
         assertEquals("(none)", LibraryRecords.kindOnly("README"))
+        // a zip's failure kind holds no names and is kept (report 3310: three zips came in only as "unreadable")
+        assertEquals("[zip: method 9] .zip", LibraryRecords.kindOnly("[zip: method 9] Mario (USA).zip"))
+        assertEquals("[zip: encrypted] .zip", LibraryRecords.kindOnly("[zip: encrypted] Mario (USA).zip"))
+        assertEquals("[zip: cut off] .zip", LibraryRecords.kindOnly("[zip: cut off] Mario (USA).zip"))
+        assertEquals("[zip: unreadable] .zip", LibraryRecords.kindOnly("[zip: method 9 in Mario.z64] Mario (USA).zip"))
         val old = JSONObject(r.toString()).put("names", JSONObject().put("other", org.json.JSONArray(listOf("Taxes 2025.pdf", "a.rar")))
             .put("dirs", org.json.JSONArray(listOf("Private"))).put("notRom", org.json.JSONArray(listOf("[zip, 6.0 MB] Ocarina zipped.z64")))
             .put("failed", org.json.JSONArray()))

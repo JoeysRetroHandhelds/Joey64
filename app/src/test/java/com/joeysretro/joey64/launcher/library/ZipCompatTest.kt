@@ -2,6 +2,7 @@ package com.joeysretro.joey64.launcher.library
 
 import com.joeysretro.joey64.RomFiles
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -50,6 +51,32 @@ class ZipCompatTest {
         val rom = deflate64().let { z -> RomFiles.run { tmp.newFile("x.z64").also { o -> extract({ ByteArrayInputStream(z) }, o) } }.readBytes() }
         val plain = ByteArrayOutputStream().also { o -> ZipOutputStream(o).use { z -> z.putNextEntry(ZipEntry("g.z64")); z.write(rom); z.closeEntry() } }.toByteArray()
         assertEquals(ArchiveReader.readZip(ByteArrayInputStream(plain))!!.info.md5, ArchiveReader.readZipCompat(null) { ByteArrayInputStream(plain) }!!.info.md5)
+    }
+
+    @Test fun anEncryptedZipSaysSoWithoutItsNames() {
+        val plain = ByteArrayOutputStream().also { o -> ZipOutputStream(o).use { z -> z.putNextEntry(ZipEntry("Secret Name.z64")); z.write(ByteArray(4096) { it.toByte() }); z.closeEntry() } }.toByteArray()
+        // set the encryption bit in the local header (offset 6) and the central directory's entry (offset 8)
+        val enc = plain.copyOf()
+        enc[6] = (enc[6].toInt() or 1).toByte()
+        val cd = (0 until enc.size - 4).first { enc[it] == 0x50.toByte() && enc[it + 1] == 0x4b.toByte() && enc[it + 2] == 1.toByte() && enc[it + 3] == 2.toByte() }
+        enc[cd + 8] = (enc[cd + 8].toInt() or 1).toByte()
+        try {
+            ArchiveReader.readZipCompat(null) { ByteArrayInputStream(enc) }
+            fail("an encrypted entry read")
+        } catch (e: ArchiveReader.ZipUnreadable) {
+            assertEquals("encrypted", e.kind)
+            assertFalse(e.kind.contains("Secret"))
+        }
+    }
+
+    @Test fun aCutZipSaysCutOffOrDamaged() {
+        val cut = deflate64().copyOf(2000)
+        try {
+            ArchiveReader.readZipCompat(null) { ByteArrayInputStream(cut) }
+            fail("a cut-off zip read")
+        } catch (e: ArchiveReader.ZipUnreadable) {
+            assertTrue(e.kind, e.kind == "cut off" || e.kind == "damaged")
+        }
     }
 
     @Test fun aDamagedZipIsUnreadableToBoth() {
