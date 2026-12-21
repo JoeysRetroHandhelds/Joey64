@@ -21,7 +21,10 @@ internal object ReportRetention {
         for (folder in listOf("open", "pending")) {
             val records = try {
                 Files.newDirectoryStream(File(root, folder).toPath()).use { files ->
-                    files.asSequence().take(MAX_RECORDS).map { it.toFile() }.toList()
+                    val batch = ArrayList<File>()
+                    val it = files.iterator()
+                    while (batch.size < MAX_RECORDS && it.hasNext()) batch.add(it.next().toFile())
+                    batch
                 }
             } catch (_: Exception) { continue }
             for (file in records) {
@@ -44,9 +47,9 @@ internal object ReportRetention {
                 if (!CrashEvidence.matchesSession(pid, name)) continue
                 // Unfinished open sessions have no exit classification until the sweep.
                 val unresolved = folder == "open" && !o.optBoolean("finished")
-                val needsFull = !o.has("logId") && ReportJson.wantsFullLog(o, testing)
-                val needsExcerpt = !o.has("log") && ReportJson.wantsLog(o, testing)
-                if (unresolved || needsFull || needsExcerpt) names += name
+                if (unresolved ||
+                    (!o.has("logId") && ReportJson.Eligibility.wantsFullLog(o, testing)) ||
+                    (!o.has("log") && ReportJson.Eligibility.wantsLog(o, testing))) names += name
             }
         }
         return if (consent() == allowed) names else emptySet()

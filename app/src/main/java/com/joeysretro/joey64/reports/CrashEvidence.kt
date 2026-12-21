@@ -12,8 +12,13 @@ internal object CrashEvidence {
                     val frames: JSONArray? = null, val stack: File? = null, val logName: String? = null,
                     val fromHistory: Boolean = true)
 
-    internal fun matchesSession(pid: Int, name: String) =
-        pid > 0 && name.matches(Regex("""\d{8}-\d{6}-$pid"""))
+    internal fun matchesSession(pid: Int, name: String): Boolean {
+        if (pid <= 0 || name.length < 17 || name[8] != '-' || name[15] != '-') return false
+        val suffix = pid.toString()
+        if (name.length != 16 + suffix.length || !name.endsWith(suffix)) return false
+        for (i in 0 until 15) if (i != 8 && name[i] !in '0'..'9') return false
+        return true
+    }
 
     fun logFile(dir: File, pid: Int, name: String, suffix: String = "app"): File? {
         if (!matchesSession(pid, name)) return null

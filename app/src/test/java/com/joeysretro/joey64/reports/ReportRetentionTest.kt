@@ -108,4 +108,27 @@ class ReportRetentionTest {
         assertTrue(names().isEmpty())
         assertEquals(setOf(name(0)), ReportRetention.protectedNames(root, true) { Consent.ALL })
     }
+
+    @Test fun sessionNamesRequireExactAsciiFieldsAndPositivePid() {
+        for (pid in listOf(1, 777, Int.MAX_VALUE)) {
+            val stamp = "20261220-120102-$pid"
+            assertTrue(CrashEvidence.matchesSession(pid, stamp))
+            for (bad in listOf("x$stamp", "$stamp-", stamp.replaceFirst('-', '_'), stamp.drop(1),
+                stamp.replaceFirst("2", "٢"), stamp.replace("-$pid", "-0$pid"), stamp + "\n")) {
+                assertFalse(bad, CrashEvidence.matchesSession(pid, bad))
+            }
+        }
+        assertFalse(CrashEvidence.matchesSession(0, "20261220-120102-0"))
+    }
+
+    @Test fun groupingMatchesLegacyFieldsEvenForOddFileNames() {
+        repeat(22, ::add)
+        for (key in listOf("-a", "0", "0-x", "0-x-y", "0-x-y-", "0-x-y-more-parts", "z")) {
+            File(logs, key).writeText("synthetic")
+        }
+        val before = logs.listFiles()!!.groupBy { it.name.split('-').take(3).joinToString("-") }
+        val expected = before.toSortedMap().values.toList().takeLast(19).flatten().toSet()
+        LogFiles.prune(logs) { emptySet() }
+        assertEquals(expected, logs.listFiles()!!.toSet())
+    }
 }

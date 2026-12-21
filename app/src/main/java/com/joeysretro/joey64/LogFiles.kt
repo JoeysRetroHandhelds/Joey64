@@ -77,7 +77,9 @@ object LogFiles {
         val dir = dir(ctx)
         session = "${stamp.format(Date())}-${Process.myPid()}"
         prune(dir) {
-            ReportRetention.protectedNames(ReportFiles.dir(ctx), ReportPrefs.onByDefault(BuildConfig.VERSION_NAME)) {
+            val root = ReportFiles.dir(ctx)
+            if (!File(root, "open").isDirectory && !File(root, "pending").isDirectory) return@prune emptySet()
+            ReportRetention.protectedNames(root, ReportPrefs.onByDefault(BuildConfig.VERSION_NAME)) {
                 when {
                     ReportPrefs.on(ctx) -> ReportRetention.Consent.ALL
                     ReportPrefs.once(ctx) -> ReportRetention.Consent.ONCE
@@ -94,8 +96,19 @@ object LogFiles {
 
     /** Reserve one slot for this process. Only consult the report queue on actual rollover. */
     internal fun prune(dir: File, protectedNames: () -> Set<String>) {
-        val sessions = dir.listFiles().orEmpty().filter { it.isFile }.groupBy { it.name.split('-').take(3).joinToString("-") }
-            .toSortedMap()
+        val sessions = java.util.TreeMap<String, MutableList<File>>()
+        for (file in dir.listFiles().orEmpty()) {
+            if (!file.isFile) continue
+            // Same first three fields as split('-').take(3), without allocating the suffixes.
+            val name = file.name
+            var end = -1
+            for (field in 1..3) {
+                end = name.indexOf('-', end + 1)
+                if (end < 0) break
+            }
+            val key = if (end < 0) name else name.substring(0, end)
+            sessions.getOrPut(key) { ArrayList() }.add(file)
+        }
         val drop = sessions.size - (KEEP - 1)
         if (drop <= 0) return
         val wanted = try { protectedNames() } catch (_: Exception) { emptySet() }
