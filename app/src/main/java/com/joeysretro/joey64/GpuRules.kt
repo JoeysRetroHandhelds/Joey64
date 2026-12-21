@@ -663,10 +663,10 @@ object GpuRules {
         // 3.37 ms, Perfect Dark 9.96 -> 3.86, Banjo 7.56 -> 3.90, OoT 4.32 -> 2.83, GoldenEye unchanged (no waits).
         // Adreno only: Mali runs smart sync for Snap alone and wasn't measured.
         if (adreno) add(Setting("N64_RDP_NATIVE_FIRST", "1", false, "Adreno: native-first upscaled passes"))
-        // No pipeline pre-build on Adreno (2026-11-07): with the driver cache cold (after a driver update or a cleared
-        // cache) building the saved list first stalled ~0.6 s at start in every game on the Portal (portal-pbfirst),
-        // on-demand compiling 63-170 ms; warm launches wait 0 ms either way. Mali keeps it.
-        if (adreno) add(Setting("N64_RDP_PREBUILD", "0", false, "Adreno: no pipeline pre-build"))
+        // Pipeline pre-build on Adreno too (shader-prep 1221 branch, after the audio lane's pre-build A/B 2026-12-21: with
+        // the core's 1 s limit it cut cold-start underruns on the 650, 722 Turnip and stock, 735, 740 and 830 stock and
+        // never made a warm start worse; ~1.0-1.3 s held picture only after a cache loss). It was off since 2026-11-07
+        // (portal-pbfirst: ~0.6 s stall at a cold start, before the wait limit existed).
         // GPU clock held while the game makes the CPU wait on the GPU (host N64_GPU_TURBO=3: a KGSL power constraint
         // at 10+ smart-sync waits a second, off after 5 quiet seconds; 2026-11-17). The governor
         // keeps the GPU low through wait-bound frames. Odin 2 Portal in Standard mode at 4x (o2p-turbo3b): Cruis'n USA
