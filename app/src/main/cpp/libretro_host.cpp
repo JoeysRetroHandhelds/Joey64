@@ -3948,6 +3948,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
         g_egl.ensureFbo(g_av.geometry.max_width, g_av.geometry.max_height);
         if (g_hwRequested && g_hw.context_reset) g_hw.context_reset();
     }
+    g_audio.setFrameRate(g_av.timing.fps);
     g_audio.open((int)(g_av.timing.sample_rate + 0.5));
 
     if (!g_vulkan) // release for run thread
