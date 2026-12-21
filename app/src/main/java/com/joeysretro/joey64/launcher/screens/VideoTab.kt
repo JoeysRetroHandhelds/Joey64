@@ -158,13 +158,16 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             } catch (e: Exception) { com.joeysretro.joey64.JLog.e("Joey64Video", "can't look up $target's versions: $e"); GameExtras.NONE }
         }
     }
-    // Widescreen is automatic widescreen alone (2026-12-20): the row turns it on for games on AutoWide's list only.
+    // Widescreen is automatic widescreen alone (2026-12-20): the row turns it on for games on AutoWide's list, and shows a
+    // game with a 16:9 mode of its own at 16:9 (OwnWidescreen), so those two kinds have Off and On; any other has none.
+    var wideOwn by remember(target) { androidx.compose.runtime.mutableStateOf(false) }
     val autoWideOn = remember { com.joeysretro.joey64.BuildConfig.DEBUG && java.io.File(context.filesDir, "dev_autowide").exists() }
     val wideListed by androidx.compose.runtime.produceState<Boolean?>(null, target) {
         value = if (target == null) autoWideOn else withContext(Dispatchers.IO) {
             try {
                 val game = com.joeysretro.joey64.launcher.data.LibraryDb.get(context).gameWithFile(target, com.joeysretro.joey64.states.GameStates::saveNameOf)
-                com.joeysretro.joey64.video.AutoWide.listed(autoWideOn, game?.md5)
+                wideOwn = com.joeysretro.joey64.video.OwnWidescreen.where(game?.headerId) != null
+                wideOwn || com.joeysretro.joey64.video.AutoWide.listed(autoWideOn, game?.md5)
             } catch (e: Exception) { false }
         }
     }
@@ -340,7 +343,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val speedTried = remember { speedTried(context) }
     val changed = target != null && rowKeys[focused].orEmpty().any { it in own }
     val (title, text) = when (focused) {
-        "ws" -> words.get(R.string.video_row_widescreen) to extraText(words, ExtraKind.Widescreen, hardcore, target != null && wideListed == false)
+        "ws" -> words.get(R.string.video_row_widescreen) to if (wideOwn) words.get(R.string.video_help_widescreen_own) else extraText(words, ExtraKind.Widescreen, hardcore, target != null && wideListed == false)
         "fps" -> fpsTitle to extraText(words, ExtraKind.Fps, hardcore, target != null && extras?.fps?.isEmpty() == true)
         else -> describe(words, focused, v)
     }

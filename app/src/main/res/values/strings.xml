@@ -927,6 +927,7 @@
     <string name="video_fps_hardcore">Off while RetroAchievements Hardcore is on. Your pick comes back when it\'s off.</string>
     <string name="video_no_widescreen_code">Automatic widescreen isn\'t ready for this game yet. Widescreen cheat codes, where there are any, are in Cheats.</string>
     <string name="video_no_fps_code">There\'s no 60 fps code for this game yet.</string>
+    <string name="video_help_widescreen_own">This game has its own widescreen option. On shows the picture at 16:9 to match it, so turn it on in the game\'s settings too, or the picture will look stretched. Applies when the game next starts.</string>
     <string name="video_help_widescreen">Experimental. Automatic widescreen shows more of the game at the sides and switches the picture to 16:9, with the HUD kept in shape. Only for games we\'ve checked. Widescreen cheat codes are in Cheats. Applies when the game next starts.</string>
     <!-- %1$s video_fps_note. -->
     <string name="video_help_fps">Experimental: some games glitch with it. %1$s Applies when the game next starts.</string>

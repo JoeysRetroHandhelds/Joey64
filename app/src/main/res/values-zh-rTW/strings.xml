@@ -750,6 +750,7 @@
     <string name="video_fps_hardcore">開啟 RetroAchievements 硬核模式時將自動關閉。關閉硬核模式後會還原你的選擇。</string>
     <string name="video_no_widescreen_code">此遊戲暫不支援自動寬螢幕。如有寬螢幕金手指代碼，可在金手指中開啟。</string>
     <string name="video_no_fps_code">尚無適用於此遊戲的 60 fps 代碼。</string>
+    <string name="video_help_widescreen_own">此遊戲內建寬螢幕選項。開啟後畫面將以 16:9 顯示以與之相符，請同時在遊戲內的設定中開啟，否則畫面會被拉伸。將於下次啟動遊戲時生效。</string>
     <string name="video_help_widescreen">實驗性功能。自動寬螢幕可在兩側顯示更多畫面，並將畫面切換為 16:9，HUD 保持原有比例。僅適用於我們檢查過的遊戲。寬螢幕金手指代碼在金手指中。將於下次啟動遊戲時生效。</string>
     <string name="video_help_fps">實驗性功能：部分遊戲可能會出現畫面異常。%1$s 將於下次啟動遊戲時生效。</string>
     <string name="video_extras_counts">自動寬螢幕支援 %1$d 款遊戲，%2$d 款有 60 fps 代碼。</string>
