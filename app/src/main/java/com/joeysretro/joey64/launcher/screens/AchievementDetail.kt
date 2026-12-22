@@ -3,13 +3,17 @@ package com.joeysretro.joey64.launcher.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.R
@@ -134,14 +138,28 @@ private fun CommentPanel(id: Int, user: String, session: RaComments.Session?,
                 if (p.total == 0) Text(stringResource(R.string.ach_detail_empty), style = JoeyTheme.type.note, color = c.textSecondary)
                 else {
                     Text(stringResource(R.string.ach_detail_summary, rows.size, p.total), style = JoeyTheme.type.small, color = c.textSecondary)
-                    Text(stringResource(R.string.ach_detail_spoilers), style = JoeyTheme.type.note, color = c.textDim)
                 }
             }
             rows.forEachIndexed { i, row ->
-                var revealed by remember(session, row) { mutableStateOf(false) }
-                JoeyRow(row.user, Modifier.initialFocus(i == 0).landFocus(land, i == landAt), detail = row.date.take(10),
-                    value = stringResource(if (revealed) R.string.ach_detail_hide else R.string.ach_detail_reveal)) { revealed = !revealed }
-                if (revealed) Text(row.body, color = c.text, style = JoeyTheme.type.row, modifier = Modifier.padding(horizontal = 10.dp))
+                var focused by remember(session, row) { mutableStateOf(false) }
+                val shape = RoundedCornerShape(10.dp)
+                Column(
+                    Modifier.fillMaxWidth()
+                        .then(if (focused) Modifier.border(2.dp, c.gold, shape) else Modifier)
+                        .initialFocus(i == 0)
+                        .landFocus(land, i == landAt)
+                        .onFocusChanged { focused = it.isFocused }
+                        .semantics(mergeDescendants = true) {}
+                        .focusable()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(row.user, Modifier.weight(1f), color = c.gold, style = JoeyTheme.type.row, fontWeight = FontWeight.Bold)
+                        Text(row.date.take(10), color = c.textSecondary, style = JoeyTheme.type.small)
+                    }
+                    Text(row.body, color = c.text, style = JoeyTheme.type.row)
+                }
             }
             if (busy) Text(stringResource(R.string.ach_detail_loading), style = JoeyTheme.type.note, color = c.textSecondary)
             else if (error != 0) {
@@ -165,7 +183,7 @@ private fun CommentPanel(id: Int, user: String, session: RaComments.Session?,
                 change(null)
             }
         }
-        if (id > 0) JoeyRow(stringResource(R.string.ach_detail_web), Modifier.initialFocus(user.isBlank() || (session != null && rows.isEmpty()))) {
+        if (id > 0) JoeyRow(stringResource(R.string.ach_detail_web), Modifier.initialFocus(user.isBlank() || (session != null && !busy && error == 0 && rows.isEmpty()))) {
             try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://retroachievements.org/achievement/$id"))) }
             catch (_: android.content.ActivityNotFoundException) { browserError = true }
             catch (_: SecurityException) { browserError = true }

@@ -16,8 +16,5 @@
     <string name="ach_detail_retry">重试</string>
     <string name="ach_detail_browser">没有可用的浏览器。</string>
     <string name="ach_detail_summary">%1$d / %2$d · 最新在前</string>
-    <string name="ach_detail_reveal">显示评论</string>
-    <string name="ach_detail_hide">隐藏评论</string>
-    <string name="ach_detail_spoilers">选择一条评论即可阅读。评论可能包含剧透。</string>
     <string name="ach_detail_unlock">已解锁 · %1$s</string>
 </resources>
