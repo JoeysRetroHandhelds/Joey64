@@ -561,7 +561,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 else if (target == null) R.string.controls_x_default else R.string.controls_x_global)
             // A player with no controller keeps the Pak row when a Transfer Pak can plug them in (as on the Paks card).
             val pakRowOn = focused == "Pak" && off && pakOpen(setup, tpakGroup, target)
-            val (ctlTitle, ctlHelp0) = controlsRowHelp(words, player, focused, played, face, cn, xbox, off && !pakRowOn, stickless, wide = panel.isWide, xLine = xLine)
+            val (ctlTitle, ctlHelp0) = controlsRowHelp(words, player, focused, played, face, cn, xbox, off && !pakRowOn, stickless, N64Button.entries.filterTo(HashSet()) { setup.inputs(it) != played.inputs(it) }, wide = panel.isWide, xLine = xLine)
             val ctlHelp = if (focused == "Stick" && !panel.isWide && triggersTaken != null) ctlHelp0 + " " + triggersTaken.first + " " + triggersTaken.second
                 else if (pakRowOn) words.get(R.string.paks_no_controller_tpak) + "\n\n" + ctlHelp0 else ctlHelp0
             val focusedButton = N64Button.entries.firstOrNull { it.name == focused }
@@ -949,13 +949,13 @@ private fun macrosValue(words: Words, n: Int) = if (n == 0) words.get(R.string.c
 private fun pakOpen(setup: PlayerSetup, tpakGroup: String?, target: String?) =
     setup.device != DeviceChoice.None || setup.plugged || (tpakGroup != null && target != null)
 
-private fun controlsRowHelp(words: Words, player: Int, row: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, off: Boolean, stickless: Boolean = false,
+private fun controlsRowHelp(words: Words, player: Int, row: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, off: Boolean, stickless: Boolean = false, taken: Set<N64Button> = emptySet(),
                             wide: Boolean = true, xLine: String = words.get(R.string.controls_x_clears)): Pair<String, String> {
     fun t(id: Int) = words.get(id)
     if (off) return t(R.string.controls_help_off_title) to t(R.string.controls_help_off)
     N64Button.entries.firstOrNull { it.name == row }?.let { b ->
         // Titled as the popups are, "C up" / "D-pad up", not the row's bare "Up" (5g, 2026-11-28).
-        return buttonName(words, b) to words.get(R.string.controls_help_button, buttonName(words, b), InputNames.list(words, setup.inputs(b), face, cn, xbox),
+        return buttonName(words, b) to words.get(R.string.controls_help_button, buttonName(words, b), if (b in taken && setup.inputs(b).isEmpty()) words.get(R.string.controls_none) else InputNames.list(words, setup.inputs(b), face, cn, xbox),
             words.get(if (wide) R.string.controls_help_button_wide else R.string.controls_help_button_narrow, xLine))
     }
     val hold = setup.cHoldPlayed()?.let { InputNames.key(words, it.code, null, xbox) }
