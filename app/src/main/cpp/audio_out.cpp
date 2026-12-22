@@ -355,7 +355,6 @@ void AudioOut::waitForRoom() {
     if (stCarry_ > 0) {
         // 1% faster until the fill is back at the target; the integral doesn't learn from it, or it would then overshoot.
         if (f > target_) { step_ = baseStep_ * 1.01; return; }
-        stCarry_ = 0;
     }
     double err = std::max(-1.0, std::min(1.0, ((double)f - (double)target_) / (double)target_));
     if (err > -0.1 && err < 0.1) err = 0; // within ~4 ms: the wait loop's own granularity
@@ -552,10 +551,13 @@ void AudioOut::stretchEnd() {
         stretchEmit(base + (off + O) * 2, keep - off - O);
     }
     const size_t after = fill();
-    stCarry_ = after > target_ ? (double)(after - target_) : 0;
+    // Half a frame more than it holds: a game can give more of its sound in one of two frames.
+    stCarry_ = (after > target_ ? (double)(after - target_) : 0) + dstRate_ / frameRate_;
     drcI_ = std::max(-0.003, std::min(0.003, stDrc_)); // the clocks' own difference, not what the slow stretch taught it
-    // The smoothed wait starts over: its average and excess are of the stretch's lumps.
-    lastW_ = w_.load(std::memory_order_relaxed); avgWrite_ = -1; excess_ = 0; peak_ = 0;
+    // The smoothed wait goes on from the average it had before the stretch, not the stretch's lumps. It isn't learned again
+    // from the next write: a game that gives two frames' sound every other frame then had double the average, the ceiling
+    // fell to nothing, and frames waited 30 ms with the ring dry.
+    lastW_ = w_.load(std::memory_order_relaxed); avgWrite_ = stAvg_ > 0 ? stAvg_ : 2.0 * dstRate_ / frameRate_; excess_ = 0; peak_ = 0;
     LOGI("audio: time stretch ends: fill %.0f -> %.0f ms, target %.0f", f / 2 * 1000.0 / dstRate_, after / 2 * 1000.0 / dstRate_, target_ / 2 * 1000.0 / dstRate_);
 }
 
@@ -577,7 +579,7 @@ void AudioOut::stretchWrite(const int16_t* frames, size_t frameCount) {
         stDry_ = dry;
         stHigh_ = speed > kStretchOff ? stHigh_ + 1 : 0;
         if (!stActive_ && (stLow_ >= 3 || stDryLow_ >= 4)) {
-            stActive_ = true; stStart_ = stIn_.size() / 2; stCarry_ = 0; stDrc_ = drcI_; ++stOns_;
+            stActive_ = true; stStart_ = stIn_.size() / 2; stCarry_ = 0; stDrc_ = drcI_; stAvg_ = avgWrite_; ++stOns_;
         }
         else if (stActive_ && stHigh_ >= 4) {
             stretchEnd(); stretchReset(); stLastNs_ = now; stActive_ = false; ++stOffs_;
@@ -605,7 +607,11 @@ void AudioOut::stretchWrite(const int16_t* frames, size_t frameCount) {
     // twice the target half as fast again, so a game back at full speed isn't held at the old one).
     const double target = (double)std::max<size_t>(target_, 2);
     const double err = std::max(-1.0, std::min(1.0, ((double)fill() - target) / target));
-    const double tempo = std::max(kStretchMin, std::min(kStretchMax, stSpeed_ * (1.0 + 0.5 * err)));
+    double tempo = std::max(kStretchMin, std::min(kStretchMax, stSpeed_ * (1.0 + 0.5 * err)));
+    // Back at full speed after a deep slowdown the smoothed speed is still low for a second or two, and the ring filled to
+    // 350 ms. Past twice the target it plays faster, up to half as fast again, whatever the speed says.
+    const double over = ((double)fill() - 2 * target) / target;
+    if (over > 0) tempo = std::max(tempo, std::min(1.5, 1.0 + 0.5 * over));
     stTempoSum_ += tempo; ++stTempoN_;
     stretchSequences(tempo);
 }

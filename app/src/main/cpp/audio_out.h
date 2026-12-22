@@ -248,6 +248,7 @@ private:
     // samples) and drains by the rate control's 1%.
     void stretchEnd();
     double stCarry_ = 0;
+    double stAvg_ = -1;                // avgWrite_ when it turned on, put back when it turns off
     double stDrc_ = 0;                 // the rate control's integral part when it turned on, put back when it turns off
     void stretchReset();               // forgets the buffered sound
     // N64_AUDIO_CAPTURE=<file> (dev, 2026-11-18): the callback's output (after gain) for the first 30 s after the game's
