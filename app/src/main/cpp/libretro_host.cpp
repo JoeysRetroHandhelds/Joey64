@@ -2012,6 +2012,19 @@ void runLoop() {
     // alone, as mode 3 does, and is never let go for a test. A pin that ends after 5 quiet seconds starts over at 10 s.
     const bool pinShort = pinOnWaits && !(getenv("N64_PIN_SHORT") && *getenv("N64_PIN_SHORT") == '0');
     int pinLong = 0, pinHoldS = 10, pinTesting = 0; int64_t pinSince = 0;
+    // DEV N64_PIN_CHECK=1 (with N64_PIN_SHORT): a test ends at its second long frame that waited on the GPU, not after two
+    // seconds of them, and one failed test puts the next off by 60 s, then 120 s. Every test cost late pictures in the games
+    // that need the clock (Adreno 650 at 2x, 2026-12-21).
+    // DEV N64_PIN_LATE=1 (with N64_PIN_SHORT): pictures ready late with little emulation in their frames also hold the
+    // clock, for 60 s, longer when they come back soon after: a game that never waits on the GPU isn't seen by the rule
+    // above, and the governor leaves the GPU at its lowest clock there.
+    const bool pinCheck = pinShort && getenv("N64_PIN_CHECK") && *getenv("N64_PIN_CHECK") == '1';
+    const bool pinLate = pinShort && getenv("N64_PIN_LATE") && *getenv("N64_PIN_LATE") == '1';
+    int pinTestLong = 0; int64_t pinTestAt = 0;
+    bool lateHold = false; unsigned lateSeen = 0; int64_t lateUntil = 0, lateEnded = 0; int lateHoldS = 60;
+    auto pinStart = [&] { return lateHold || clockPin.start(); };
+    auto pinStop = [&] { if (!lateHold) clockPin.stop(); };
+    if (pinCheck || pinLate) LOGI("GPU clock pin: early test end %s, hold on late pictures %s", pinCheck ? "on" : "off", pinLate ? "on" : "off");
     // Thread item 1, DEV N64_SPIN_SHORT=<us> (2026-12-11; research/thread-placement-2026-12-11.md, ARMSX2 WaitPolicy): the
     // core's GPU waits spin up to <us> before sleeping only while frames run short of time (uncapped, fast-forward, or 3+
     // frames a second whose run took over 85% of the frame), so the CPU governor doesn't read the waits as idle and drop
@@ -2573,13 +2586,38 @@ void runLoop() {
                 auto t1 = std::chrono::steady_clock::now();
                 const int presentsBefore = g_statPresents;
                 const uint64_t presentNsBefore = g_vk.presentNs(), fenceNsBefore = g_vk.fenceWaitNs();
+                const uint64_t pinWaitNsBefore = pinCheck && g_rdpWaitNs ? g_rdpWaitNs() : 0;
                 runCoreFrame();
                 auto t3 = std::chrono::steady_clock::now();
                 // The core's own present (video_refresh inside retro_run) is present time, not emulation.
                 const double presentInRunMs = (g_vk.presentNs() - presentNsBefore) / 1e6;
                 const double fenceInRunMs = (g_vk.fenceWaitNs() - fenceNsBefore) / 1e6; // the core's wait_sync_index
                 if (pinShort && !ff && std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs >
-                                            0.85e3 / g_av.timing.fps) ++pinLong;
+                                            0.85e3 / g_av.timing.fps) {
+                    ++pinLong;
+                    if (pinCheck && pinTesting && g_rdpWaitNs && g_rdpWaitNs() - pinWaitNsBefore >= 2000000 && ++pinTestLong >= 2) {
+                        const int64_t nowMs = steadyMs();
+                        pinTesting = 0; pinQuiet = 0; pinOn = pinStart(); pinSince = nowMs; pinHoldS = pinHoldS < 60 ? 60 : 120;
+                        LOGI("GPU clock pin back on: test ended after %lld ms at its second long frame (next test in %d s)",
+                             (long long)(nowMs - pinTestAt), pinHoldS);
+                    }
+                }
+                if (pinLate && !ff) {
+                    const unsigned late = hitch::readyLate();
+                    const int64_t nowMs = steadyMs();
+                    if (late != lateSeen && !lateHold) {
+                        lateHoldS = lateEnded && nowMs - lateEnded < 60000 ? std::min(lateHoldS * 2, 240) : 60;
+                        const bool started = pinOn || clockPin.start();
+                        lateHold = started; lateUntil = nowMs + lateHoldS * 1000LL;
+                        if (pinTesting) { pinTesting = 0; pinQuiet = 0; pinOn = started; pinSince = nowMs; }
+                        LOGI("GPU clock hold on late pictures %s: %u late so far (for %d s)", started ? "on" : "failed", late, lateHoldS);
+                    } else if (lateHold && nowMs >= lateUntil) {
+                        lateHold = false; lateEnded = nowMs;
+                        if (!pinOn) clockPin.stop();
+                        LOGI("GPU clock hold on late pictures over after %d s", lateHoldS);
+                    }
+                    lateSeen = late;
+                }
                 if (spinShortUs && g_rdpSetSpin) {
                     if (!ff && std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs > 0.85e3 / g_av.timing.fps) ++spinLong;
                     ++spinFrames;
@@ -2625,15 +2663,15 @@ void runLoop() {
                         } else if (pinTesting == 1) {
                             pinTesting = 0;
                             if ((longFrames >= 3 || ff) && d >= 10) {
-                                pinQuiet = 0; pinOn = clockPin.start(); pinSince = nowMs; pinHoldS = std::min(pinHoldS * 2, 120);
+                                pinQuiet = 0; pinOn = pinStart(); pinSince = nowMs; pinHoldS = std::min(pinHoldS * 2, 120);
                                 LOGI("GPU clock pin back on: %d long frames without it (next test in %d s)", longFrames, pinHoldS);
                             } else { pinHoldS = 10; LOGI("GPU clock pin stays off: %d long frames without it", longFrames); }
-                        } else if (pinOn && (d < 10 ? ++pinQuiet >= 5 : !ff && nowMs - pinSince >= pinHoldS * 1000LL)) {
-                            clockPin.stop(); pinOn = false;
+                        } else if (pinOn && (d < 10 ? ++pinQuiet >= 5 : !ff && !lateHold && nowMs - pinSince >= pinHoldS * 1000LL)) {
+                            pinStop(); pinOn = false;
                             if (d < 10) { pinHoldS = 10; LOGI("GPU clock pin off: no GPU waits for 5 s"); }
-                            else { pinTesting = 2; LOGI("GPU clock pin let go for a test after %d s", pinHoldS); }
+                            else { pinTesting = 2; pinTestLong = 0; pinTestAt = nowMs; LOGI("GPU clock pin let go for a test after %d s", pinHoldS); }
                         } else if (!pinOn && d >= 10 && (longFrames >= 3 || ff)) {
-                            pinQuiet = 0; pinOn = clockPin.start(); pinSince = nowMs;
+                            pinQuiet = 0; pinOn = pinStart(); pinSince = nowMs;
                             LOGI("GPU clock pin %s: %u GPU waits, %d long frames in the last second", pinOn ? "on" : "failed", d, longFrames);
                         } else if (d >= 10) pinQuiet = 0;
                     }

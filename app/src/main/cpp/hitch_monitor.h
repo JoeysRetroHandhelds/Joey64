@@ -105,6 +105,8 @@ void frame(bool skip);
 void presented(uint32_t presentId, bool newImage, int64_t queuedNs, int64_t desiredNs);
 // Its present timing came back (VkContext::collectTiming): when it was shown, the earliest it could have been.
 void shown(uint32_t presentId, int64_t actualNs, int64_t earliestNs, uint64_t refreshNs);
+// Pictures that were ready late with little emulation in their frames: the GPU's own lateness (N64_PIN_LATE).
+unsigned readyLate();
 // The counts and the last stutter and hang with their reasons, for the stats log and an overlay; false when off.
 bool overlay(char* buf, size_t n);
 // A "monitor:" log line when the counts changed since the last call (the stats line's cadence).

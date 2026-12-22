@@ -142,6 +142,7 @@ Samples samplesOf(uint64_t id, bool clear) {
 }
 
 // Counts and the last reasons, for logStatus and overlay.
+std::atomic<unsigned> g_readyLate{0};
 std::atomic<unsigned> g_stutters{0}, g_hangs{0}, g_dropped{0}, g_slips{0}, g_gameRate{0};
 // Windows not measured at the start: boot, a dev state load (3 s at 60 fps).
 uint64_t g_frames = 0;
@@ -721,8 +722,10 @@ void shown(uint32_t presentId, int64_t actualNs, int64_t earliestNs, uint64_t re
     const double chargedMs = ivMs - heldMs;
     char why[320];
     if (worst && worst->ms >= 1.5 * g_frameMs.load() && worst->act[PACE] < 0.4 * worst->ms) snprintf(why, sizeof why, "a slow frame (%.1f ms): %s", worst->ms, explain(*worst).c_str());
-    else if (earliestNs && earliestNs - prev.actualNs > (dueR + 0.5) * refresh)
+    else if (earliestNs && earliestNs - prev.actualNs > (dueR + 0.5) * refresh) {
+        if (!worst || worst->act[RUN] < 0.7 * g_frameMs.load()) ++g_readyLate;
         snprintf(why, sizeof why, "the picture was ready late (GPU or queue): could show %.1f ms after the last", (earliestNs - prev.actualNs) / 1e6);
+    }
     else if (earliestNs && actualNs - earliestNs > 0.5 * refresh)
         snprintf(why, sizeof why, "shown %.1f ms after it could have been (compositor or pacing)", (actualNs - earliestNs) / 1e6);
     else snprintf(why, sizeof why, "queued late: %.1f ms after the last picture was queued", (r.queuedNs - prev.queuedNs) / 1e6);
@@ -735,6 +738,8 @@ void shown(uint32_t presentId, int64_t actualNs, int64_t earliestNs, uint64_t re
         LOGI("stutter #%u: %.1f ms between pictures (%d refreshes, cadence %d): %s%s%s", g_stutters.load(), ivMs, iv, cad, reason,
              worst ? " | " : "", worst ? details(*worst).c_str() : "");
 }
+
+unsigned readyLate() { return g_readyLate.load(std::memory_order_relaxed); }
 
 bool overlay(char* buf, size_t n) {
     if (!g_on.load() || !n) return false;
