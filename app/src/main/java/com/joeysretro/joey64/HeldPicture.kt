@@ -24,7 +24,9 @@ import android.widget.ImageView
  */
 class HeldPicture(private val activity: Activity, private val picture: Bitmap,
                   /** The game's border saved with the picture (FramePicture.trimOf), cut off as the game's will be. */
-                  private val trim: IntArray? = null) {
+                  private val trim: IntArray? = null,
+                  /** Shown at 4:3 whatever the game's shape: a 4:3 picture (a menu) of a game with automatic widescreen on. */
+                  private val flat: () -> Boolean = { false }) {
     private val handler = Handler(Looper.getMainLooper())
     private val root = FrameLayout(activity).apply { setBackgroundColor(Color.BLACK) }
     private val image = ImageView(activity).apply { scaleType = ImageView.ScaleType.FIT_XY; setImageBitmap(picture) }
@@ -102,7 +104,7 @@ class HeldPicture(private val activity: Activity, private val picture: Bitmap,
             if (android.os.Build.VERSION.SDK_INT >= 30) activity.windowManager.currentWindowMetrics.bounds.let { w = it.width(); h = it.height() }
             else activity.resources.displayMetrics.let { w = it.widthPixels; h = it.heightPixels }
         }
-        val r = NativeBridge.pictureRect(w, h, picture.width, picture.height, trim)
+        val r = NativeBridge.pictureRect(w, h, picture.width, picture.height, trim, flat())
         // The part the game shows: its border (Smash) and Crop edges off, as the presents cut them.
         val cut = if (r.size >= 8) listOf(r[4], r[5], r[6], r[7]) else listOf(0, 0, 0, 0)
         if (cut != shownCut) {

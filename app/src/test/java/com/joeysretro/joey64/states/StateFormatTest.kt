@@ -90,6 +90,20 @@ class StateFormatTest {
         assertArrayEquals(StateFormat.wrap(data, achv, compress = false), StateFormat.wrap(data, achv, compress = false, vru = ByteArray(0)))
     }
 
+    @Test fun thePicturesShapeGoesLastInItsOwnBlock() {
+        val data = coreData(1234)
+        val vru = "VRU1\n1\nhi\n".toByteArray()
+        for (compress in listOf(true, false)) {
+            val parts = StateFormat.read(StateFormat.wrap(data, null, compress, vru, byteArrayOf(2)))!!
+            assertArrayEquals(data, parts.mem)
+            assertArrayEquals(vru, parts.vru)
+            assertArrayEquals(byteArrayOf(2), parts.wide)
+        }
+        // Automatic widescreen off: the file is what it was.
+        assertArrayEquals(StateFormat.wrap(data, compress = false), StateFormat.wrap(data, compress = false, wide = null))
+        assertNull(StateFormat.read(StateFormat.wrap(data))!!.wide)
+    }
+
     @Test fun plainLayoutIsRetroArchs() {
         val data = coreData(13)
         val file = StateFormat.wrap(data, compress = false)

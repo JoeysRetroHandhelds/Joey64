@@ -981,6 +981,7 @@ bool environment(unsigned cmd, void* data) {
 
 // Automatic widescreen (N64_WIDE): 0 off, 1 the picture shown is a 4:3 one, 2 a wide one (null on a core without it).
 int (*g_wideShape)() = nullptr;
+void (*g_wideShapeSet)(int) = nullptr; // after a state load: the shape saved with it
 
 void video_refresh(const void* data, unsigned w, unsigned h, size_t) {
     if (g_raHide) { // run-ahead: submitted, not shown
@@ -1703,6 +1704,7 @@ struct StateRequest {
     unsigned w = 0, h = 0;
     std::vector<uint8_t> data;   // filled by a save, read by a load
     std::vector<uint8_t> achv;   // the achievements' progress with it (RetroArch's ACHV block)
+    std::vector<uint8_t> wide;   // automatic widescreen: the shape of the picture on screen with it (Joey64's "WIDE" block, one byte: g_wideShape's 1 or 2; empty with it off)
     std::vector<uint8_t> vru;    // the VRU game's word list with it (Joey64's "VRU " block; empty for other games)
     bool done = false, ok = false;
 };
@@ -1753,6 +1755,7 @@ void serveStateRequest(bool ready, bool failEarly) {
             Cheevos::captureProgress(r->achv);
             const std::string w = vruStateWords();
             r->vru.assign(w.begin(), w.end());
+            if (const int shape = g_wideShape ? g_wideShape() : 0) r->wide.assign(1, (uint8_t)shape);
         }
     } else if (Cheevos::hardcore()) {
         // RetroAchievements Hardcore: no state loads (the app turns them away first; a start from a state plays Casual).
@@ -1770,6 +1773,7 @@ void serveStateRequest(bool ready, bool failEarly) {
         r->ok = core.unserialize(r->data.data(), r->data.size());
         // Achievements carry on from the progress saved with the state, or start over without one.
         if (r->ok) Cheevos::stateLoaded(r->achv.data(), r->achv.size());
+        if (r->ok && r->wide.size() == 1 && g_wideShapeSet) g_wideShapeSet(r->wide[0]);
         if (r->ok && !r->vru.empty()) vruStateLoaded(r->vru.data(), r->vru.size());
         if (r->ok) g_rewind.clear(); // rewind starts over from the loaded moment
     }
@@ -3323,6 +3327,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     rg353pLaunch = reinterpret_cast<void (*)(unsigned)>(dlsym(core.handle, "joey64_rg353p_launch"));
     g_rdpGpuNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_gpu_ns"));
     g_wideShape = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_wide_shape"));
+    g_wideShapeSet = reinterpret_cast<void (*)(int)>(dlsym(core.handle, "joey64_wide_shape_set"));
     Display::opts().flat43 = false;
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
@@ -4031,16 +4036,18 @@ JNIEXPORT void JNICALL JNI(showAgain)(JNIEnv*, jobject) {
 // border and Crop edges, as the presents cut them). [trim]: the game's border saved with the picture (null: none).
 // For the state's picture held over a start (HeldPicture): placed without its border it showed the border and the
 // game grew when it took over (Smash, 2026-11-17).
-JNIEXPORT jintArray JNICALL JNI(pictureRect)(JNIEnv* env, jobject, jint winW, jint winH, jint imgW, jint imgH, jintArray trim) {
+JNIEXPORT jintArray JNICALL JNI(pictureRect)(JNIEnv* env, jobject, jint winW, jint winH, jint imgW, jint imgH, jintArray trim, jboolean flat) {
     int x = 0, y = 0, w = winW, h = winH;
     int given[4] = {0, 0, 0, 0};
     if (trim && env->GetArrayLength(trim) >= 4) env->GetIntArrayRegion(trim, 0, 4, given);
     Display::Cut c;
+    Display::heldFlat() = flat ? 1 : 0;
     if (winW > 0 && winH > 0 && imgW > 0 && imgH > 0) {
         bool crop = Display::cutOf(imgW, imgH, c, given, winW, winH);
         double shape = crop ? Display::cutShape(imgW, imgH, c, given) : 1.0;
         Display::fit(winW, winH, imgW - c.l - c.r, imgH - c.t - c.b, x, y, w, h, shape);
     }
+    Display::heldFlat() = -1;
     jint r[8] = {x, y, w, h, c.l, c.t, c.r, c.b};
     jintArray out = env->NewIntArray(8);
     if (out) env->SetIntArrayRegion(out, 0, 8, r);
@@ -4369,6 +4376,8 @@ JNIEXPORT jboolean JNICALL JNI(stop)(JNIEnv*, jobject) {
 thread_local std::vector<uint8_t> t_stateProgress;
 // The VRU game's word list taken with this thread's last saveState (stateVru hands it over).
 thread_local std::vector<uint8_t> t_stateVru;
+// Automatic widescreen: the picture's shape at this thread's last saveState (stateWide hands it over).
+thread_local std::vector<uint8_t> t_stateWide;
 
 // The core's state between frames (paused or not), or null if it couldn't be taken in [timeoutMs].
 JNIEXPORT jbyteArray JNICALL JNI(saveState)(JNIEnv* env, jobject, jint timeoutMs) {
@@ -4376,9 +4385,11 @@ JNIEXPORT jbyteArray JNICALL JNI(saveState)(JNIEnv* env, jobject, jint timeoutMs
     req.save = true;
     t_stateProgress.clear();
     t_stateVru.clear();
+    t_stateWide.clear();
     if (!runStateRequest(req, timeoutMs) || !req.ok) return nullptr;
     t_stateProgress.swap(req.achv);
     t_stateVru.swap(req.vru);
+    t_stateWide.swap(req.wide);
     jbyteArray out = env->NewByteArray((jsize)req.data.size());
     if (out) env->SetByteArrayRegion(out, 0, (jsize)req.data.size(), reinterpret_cast<const jbyte*>(req.data.data()));
     return out;
@@ -4426,7 +4437,15 @@ JNIEXPORT jbyteArray JNICALL JNI(stateVru)(JNIEnv* env, jobject) {
     return out;
 }
 
-JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jbyteArray vru, jint timeoutMs) {
+JNIEXPORT jbyteArray JNICALL JNI(stateWide)(JNIEnv* env, jobject) {
+    if (t_stateWide.empty()) return nullptr;
+    jbyteArray out = env->NewByteArray((jsize)t_stateWide.size());
+    if (out) env->SetByteArrayRegion(out, 0, (jsize)t_stateWide.size(), reinterpret_cast<const jbyte*>(t_stateWide.data()));
+    t_stateWide.clear();
+    return out;
+}
+
+JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jbyteArray vru, jbyteArray wide, jint timeoutMs) {
     if (g_netplay) { LOGI("netplay: state load refused"); return JNI_FALSE; }
     StateRequest req;
     req.save = false;
@@ -4442,6 +4461,10 @@ JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data,
         jsize a = env->GetArrayLength(vru);
         req.vru.resize((size_t)a);
         env->GetByteArrayRegion(vru, 0, a, reinterpret_cast<jbyte*>(req.vru.data()));
+    }
+    if (wide && env->GetArrayLength(wide) == 1) {
+        req.wide.resize(1);
+        env->GetByteArrayRegion(wide, 0, 1, reinterpret_cast<jbyte*>(req.wide.data()));
     }
     return runStateRequest(req, timeoutMs) && req.ok ? JNI_TRUE : JNI_FALSE;
 }

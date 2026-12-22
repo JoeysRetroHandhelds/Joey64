@@ -25,6 +25,7 @@ internal object QuitStage {
     private const val STATE = "mem"
     private const val ACHV = "achv"
     private const val VRU = "vru"
+    private const val WIDE = "wide"
     private const val PICTURE = "picture.png"
     private const val INFO = "info.properties"
 
@@ -32,6 +33,7 @@ internal object QuitStage {
         fun mem(): ByteArray = File(dir, STATE).readBytes()
         fun achv(): ByteArray? = File(dir, ACHV).takeIf { it.isFile }?.readBytes()
         fun vru(): ByteArray? = File(dir, VRU).takeIf { it.isFile }?.readBytes()
+        fun wide(): ByteArray? = File(dir, WIDE).takeIf { it.isFile }?.readBytes()
         fun picture(): ByteArray? = try { File(dir, PICTURE).takeIf { it.isFile }?.readBytes() } catch (e: IOException) { null } catch (e: OutOfMemoryError) { null } // report 1385: shown without its picture
     }
 
@@ -80,13 +82,14 @@ internal object QuitStage {
         return Staged(dir, at, keep)
     }
 
-    /** Stages [mem] (and [achv], [picture], [vru]) in [dir], replacing what's there; false when it couldn't be written. */
-    fun write(dir: File, mem: ByteArray, achv: ByteArray?, picture: ByteArray?, savedAt: Long, keep: Int, vru: ByteArray? = null): Boolean = try {
+    /** Stages [mem] (and [achv], [picture], [vru], [wide]) in [dir], replacing what's there; false when it couldn't be written. */
+    fun write(dir: File, mem: ByteArray, achv: ByteArray?, picture: ByteArray?, savedAt: Long, keep: Int, vru: ByteArray? = null, wide: ByteArray? = null): Boolean = try {
         clear(dir)
         dir.mkdirs()
         put(dir, STATE, mem)
         if (achv != null) put(dir, ACHV, achv)
         if (vru != null) put(dir, VRU, vru)
+        if (wide != null) put(dir, WIDE, wide)
         if (picture != null) put(dir, PICTURE, picture)
         val p = Properties().apply { setProperty("saved_at", savedAt.toString()); setProperty("keep", keep.toString()) }
         val part = File(dir, "$INFO.part")

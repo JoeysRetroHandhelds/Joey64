@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.states
 
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -30,5 +31,14 @@ class FramePictureTrimTest {
         assertSame(png, FramePicture.withTrim(png, null))
         assertNull(FramePicture.trimOf(png))
         assertNull(FramePicture.trimOf(ByteArray(4)))
+    }
+
+    @Test fun theShapeGoesWithTheBorder() {
+        val both = FramePicture.withShape(FramePicture.withTrim(png, intArrayOf(125, 41, 109, 83)), byteArrayOf(1))
+        assertEquals(true, FramePicture.flat(both))
+        assertArrayEquals(intArrayOf(125, 41, 109, 83), FramePicture.trimOf(both))
+        assertEquals(false, FramePicture.flat(FramePicture.withShape(png, byteArrayOf(2))))
+        assertEquals(false, FramePicture.flat(png))
+        assertSame(png, FramePicture.withShape(png, null))
     }
 }

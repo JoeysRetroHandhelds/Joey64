@@ -2514,9 +2514,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         gameIo.execute {
             var trim: IntArray? = null
+            var flat = false
             val bmp = try {
                 val states = GameStates(this, name)
                 states.startPicture(slot)?.let {
+                    flat = com.joeysretro.joey64.states.FramePicture.flat(it)
                     // Only a picture from before borders were saved borrows one: since then a picture without one is a
                     // game with no border at that moment, and a border borrowed from another slot would cut it.
                     trim = com.joeysretro.joey64.states.FramePicture.trimOf(it)
@@ -2525,7 +2527,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 }
             } catch (e: Exception) { JLog.w(TAG, "held picture: can't read it: $e"); null }
             if (bmp != null) runOnUiThread {
-                if (!destroyed && !started && held == null) held = HeldPicture(this, bmp, trim).takeIf { it.show() }
+                if (!destroyed && !started && held == null) held = HeldPicture(this, bmp, trim) { flat && extrasOn.autoWide }.takeIf { it.show() }
             }
         }
     }

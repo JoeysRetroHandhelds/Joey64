@@ -126,9 +126,9 @@ object NativeBridge {
     /**
      * Where an [imgW] x [imgH] picture goes in a [winW] x [winH] window with the display settings now: x, y, w, h, then
      * the pixels that come off its left, top, right and bottom (the game's border [trim], saved with the picture, and
-     * Crop edges). Any time.
+     * Crop edges). [flat]: a 4:3 picture of a game with automatic widescreen on, placed at 4:3. Any time.
      */
-    external fun pictureRect(winW: Int, winH: Int, imgW: Int, imgH: Int, trim: IntArray?): IntArray
+    external fun pictureRect(winW: Int, winH: Int, imgW: Int, imgH: Int, trim: IntArray?, flat: Boolean): IntArray
 
     /** The sides (slot 0) or overlay (slot 1) image as RGBA8, top row first; null clears it. Any time. */
     external fun setLookImage(slot: Int, rgba: ByteArray?, w: Int, h: Int)
@@ -291,6 +291,12 @@ object NativeBridge {
     external fun stateVru(): ByteArray?
 
     /**
+     * With automatic widescreen on, the shape of the picture on screen at this thread's last [saveState] (Joey64's
+     * "WIDE" block in the state file: 1 a 4:3 picture, 2 a wide one), once; null with it off.
+     */
+    external fun stateWide(): ByteArray?
+
+    /**
      * The last frame the core drew, between frames (also while paused): 8 bytes of width and height
      * (little-endian u32), then top-down RGBA8 rows (Screenshots). Null if there's none yet.
      */
@@ -302,10 +308,11 @@ object NativeBridge {
     /**
      * Puts a state taken by [saveState] (or unwrapped from a RetroArch state) back, between frames,
      * with the achievements' progress saved with it ([achv]; null: they start over) and a VRU game's word list
-     * ([vru]; null: the list stays as it is).
+     * ([vru]; null: the list stays as it is) and the picture's shape with automatic widescreen ([wide]; null: the core
+     * works it out from the game).
      * Right after [start] it waits until the core can take it (about half a second of boot).
      */
-    external fun loadState(data: ByteArray, achv: ByteArray?, vru: ByteArray?, timeoutMs: Int): Boolean
+    external fun loadState(data: ByteArray, achv: ByteArray?, vru: ByteArray?, wide: ByteArray?, timeoutMs: Int): Boolean
 
     /** Fast-forward: no vsync, capped at 4x; its sound follows setAudio (muted by default). */
     external fun setFastForward(on: Boolean)

@@ -215,11 +215,13 @@ inline bool envAspect(int& w, int& h) {
 
 // The shape the picture on screen is shown at: Settings › Video's (or N64_ASPECT's), 4:3 for a 4:3 picture of a game
 // with automatic widescreen on.
+// heldFlat(): this thread places another picture than the game's (the state's picture held over a start): 1 a 4:3 one, 0 not, -1 the game's.
+inline int& heldFlat() { static thread_local int v = -1; return v; }
 inline void shapeNow(int& w, int& h) {
     w = opts().aspW; h = opts().aspH;
     int ew, eh;
     if (envAspect(ew, eh)) { w = ew; h = eh; }
-    if (opts().flat43 && (w <= 0 || h <= 0 || w * 3 > h * 4)) { w = 4; h = 3; }
+    if ((heldFlat() < 0 ? (bool)opts().flat43 : heldFlat() == 1) && (w <= 0 || h <= 0 || w * 3 > h * 4)) { w = 4; h = 3; }
 }
 
 // Zoom (Opts::cropWord): the kept part (c so far: the game's border) fitted to the window at the picture's shape,
