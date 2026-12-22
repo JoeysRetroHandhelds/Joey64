@@ -42,7 +42,7 @@ fun PageChip(text: String, @DrawableRes icon: Int?, modifier: Modifier = Modifie
     Row(
         modifier = modifier
             .coverSelection(focused, corner = 7.dp)
-            .background(if (blue) c.buttonPrimary else c.chip, shape)
+            .joeyFill(if (blue) c.buttonPrimary else c.chip, shape)
             .pressable(source, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -64,7 +64,7 @@ fun TabChip(text: String, on: Boolean, modifier: Modifier = Modifier) {
     val focused = LocalTabFocused.current
     Text(text, style = JoeyTheme.type.tab, color = if (focused) c.onButtonPrimary else if (on) c.text else c.textDim, maxLines = 1, softWrap = false,
         modifier = modifier.then(if (focused) Modifier.background(c.buttonPrimary, RoundedCornerShape(7.dp))
-            else if (on) Modifier.background(c.chip, RoundedCornerShape(7.dp)) else Modifier)
+            else if (on) Modifier.joeyFill(c.chip, RoundedCornerShape(7.dp)) else Modifier)
             .padding(horizontal = 13.dp, vertical = 6.dp))
 }
 
@@ -136,7 +136,7 @@ fun Modifier.tabScroll(state: androidx.compose.foundation.ScrollState): Modifier
 fun InfoChip(text: String, @DrawableRes icon: Int?, on: Boolean = false) {
     val c = JoeyTheme.colors
     Row(
-        modifier = Modifier.background(if (on) c.buttonPrimary else c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier = Modifier.joeyFill(if (on) c.buttonPrimary else c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

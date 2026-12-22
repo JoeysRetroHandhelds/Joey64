@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import com.joeysretro.joey64.launcher.components.TwoColumns
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -249,7 +250,7 @@ private fun SwitchCovers(items: List<Pair<String, String>>, always: String?, hea
                 append(a)
             }, style = JoeyTheme.type.note, color = c.text,
                 modifier = Modifier.padding(top = 10.dp).fillMaxWidth()
-                    .background(c.chip, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp))
+                    .joeyFill(c.chip, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp))
         }
     }
 }

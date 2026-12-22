@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import com.joeysretro.joey64.launcher.components.TwoColumns
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -393,7 +394,7 @@ internal fun SettingsTabs(
                 .then(m)
                 .then(if (i in dots) Modifier.semantics { stateDescription = activeChallenge } else Modifier)
                 .then(if (com.joeysretro.joey64.launcher.components.LocalTabFocused.current) Modifier.background(c.buttonPrimary, RoundedCornerShape(6.dp))
-                    else if (i == on) Modifier.background(c.chip, RoundedCornerShape(6.dp)) else Modifier)
+                    else if (i == on) Modifier.joeyFill(c.chip, RoundedCornerShape(6.dp)) else Modifier)
                 .padding(horizontal = 12.dp, vertical = 4.dp)) {
                 val count = counts.getOrNull(i)
                 val text = if (count == null) androidx.compose.ui.text.AnnotatedString(label) else androidx.compose.ui.text.buildAnnotatedString {

@@ -626,7 +626,7 @@ fun PopupBackButton(modifier: Modifier = Modifier) {
     if (!androidx.compose.runtime.remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(ctx) }) return
     val c = JoeyTheme.colors
     val backWord = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_back)
-    Box(modifier.size(30.dp).background(c.chip, androidx.compose.foundation.shape.CircleShape)
+    Box(modifier.size(30.dp).joeyFill(c.chip, androidx.compose.foundation.shape.CircleShape)
         .focusProperties { canFocus = false }
         .clickable(onClickLabel = backWord) { back() }
         .semantics { contentDescription = backWord },
@@ -687,7 +687,7 @@ fun PromptHeader(@androidx.annotation.DrawableRes icon: Int, title: String, tag:
             Text(title, style = JoeyTheme.type.popupTitle, color = c.text)
             if (tag != null) {
                 androidx.compose.foundation.layout.Row(
-                    Modifier.padding(start = 8.dp).background(c.chip, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+                    Modifier.padding(start = 8.dp).joeyFill(c.chip, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (tagIcon != null) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(tagIcon), contentDescription = null,
@@ -705,7 +705,7 @@ fun PopupInfoNote(text: String) {
     val c = JoeyTheme.colors
     androidx.compose.foundation.layout.Row(
         Modifier.padding(horizontal = 6.dp).padding(top = 4.dp, bottom = 2.dp).fillMaxWidth()
-            .background(c.page, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+            .joeyFill(c.page, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_info), contentDescription = null,
@@ -725,7 +725,7 @@ fun DeviceNote(text: String, modifier: Modifier = Modifier,
     val c = JoeyTheme.colors
     androidx.compose.foundation.layout.Row(
         modifier.padding(horizontal = 6.dp).padding(top = 2.dp, bottom = 6.dp).fillMaxWidth()
-            .background(c.chip, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+            .joeyFill(c.chip, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
         androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_alert), contentDescription = null,
@@ -743,7 +743,7 @@ fun PopupWarnNote(text: String) {
     val c = JoeyTheme.colors
     androidx.compose.foundation.layout.Row(
         Modifier.padding(horizontal = 6.dp).padding(top = 4.dp, bottom = 2.dp).fillMaxWidth()
-            .background(c.warnBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+            .joeyFill(c.warnBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
         androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_alert_triangle), contentDescription = null,
@@ -767,7 +767,7 @@ fun PromptNotes(heading: String, text: String) {
         Modifier
             .padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 8.dp)
             .fillMaxWidth()
-            .background(c.page, RoundedCornerShape(8.dp))
+            .joeyFill(c.page, RoundedCornerShape(8.dp))
             .heightIn(max = 140.dp)
             .verticalScroll(androidx.compose.foundation.rememberScrollState())
             .padding(horizontal = 12.dp, vertical = 10.dp),

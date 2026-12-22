@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -287,7 +288,7 @@ private fun DetailsBody(game: LibraryGame, d: GameDetails, model: LibraryModel, 
         val picture by rememberCover(file)
         Box(
             Modifier.padding(top = 4.dp).size(190.dp, 131.dp).initialFocus().coverSelection(focused, 5.dp)
-                .background(c.chip, shape).pressable(source, onClick = onCover),
+                .joeyFill(c.chip, shape).pressable(source, onClick = onCover),
             contentAlignment = Alignment.Center,
         ) {
             val p = picture

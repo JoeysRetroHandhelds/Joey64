@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.ingame
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -580,7 +581,7 @@ private fun SlotCell(s: SlotView, off: Boolean, now: Long, initial: Boolean, onF
             .coverSelection(focused, 6.dp)
             .alpha(if (off) 0.35f else 1f)
             .clip(shape)
-            .background(c.chip)
+            .joeyFill(c.chip, shape)
             .then(if (initial && !off) Modifier.initialFocus() else Modifier)
             // A dimmed cell is still a focus stop (as greyed rows are, 2026-11-12); A does nothing on it.
             .pressable(source, onClick = { if (!off) onClick() }),

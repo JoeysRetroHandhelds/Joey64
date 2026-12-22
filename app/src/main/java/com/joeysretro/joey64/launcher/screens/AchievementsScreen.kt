@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import androidx.compose.foundation.border
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -497,13 +498,13 @@ private fun Picture(file: File?, size: Dp) {
     val shape = RoundedCornerShape(6.dp)
     if (bmp != null) Image(bmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size).clip(shape))
     // An outline, so the empty square still shows on a focused row, whose fill is the same colour (found 2026-11-29).
-    else Box(Modifier.size(size).background(c.chip, shape).border(1.dp, c.border, shape))
+    else Box(Modifier.size(size).joeyFill(c.chip, shape).border(1.dp, c.border, shape))
 }
 
 @Composable
 private fun LockTile() {
     val c = JoeyTheme.colors
-    Box(Modifier.size(40.dp).background(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(40.dp).joeyFill(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.ach_locked), tint = c.textDim, modifier = Modifier.size(16.dp))
     }
 }
@@ -610,7 +611,7 @@ private fun LeaderboardRows(boards: List<com.joeysretro.joey64.achievements.RaBo
 @Composable
 private fun BoardTile(running: Boolean) {
     val c = JoeyTheme.colors
-    Box(Modifier.size(40.dp).background(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(40.dp).joeyFill(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_stopwatch), contentDescription = null, tint = if (running) c.gold else c.textDim, modifier = Modifier.size(20.dp))
     }
 }

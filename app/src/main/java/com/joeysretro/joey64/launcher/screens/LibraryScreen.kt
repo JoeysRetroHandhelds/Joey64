@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -669,7 +670,7 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
             .fillMaxWidth()
             .aspectRatio(1.45f)
             .coverSelection(focused)
-            .background(c.chip, shape)
+            .joeyFill(c.chip, shape)
             .pressable(source, onLongClick = onOptions, onClick = onClick)
             // TalkBack (code audit 3, M33): the game's name, picture or not, and why it's greyed.
             .semantics { contentDescription = described; if (greyed) stateDescription = unreachable },
@@ -788,7 +789,7 @@ internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey6
                     // 4:3 at the column's width pushed them below the popup (Thor as a TV, 2026-11-12). Kept 4:3; with room
                     // it is the column's width, as before.
                     Box(Modifier.weight(1f, fill = false).aspectRatio(4f / 3f, matchHeightConstraintsFirst = true).clip(shape)
-                        .background(c.chip, shape), contentAlignment = Alignment.Center) {
+                        .joeyFill(c.chip, shape), contentAlignment = Alignment.Center) {
                         val big = if (focused == FRESH) cover else pictures[focused]
                         if (big != null) Image(big, contentDescription = null,
                             contentScale = if (focused == FRESH) ContentScale.Fit else ContentScale.Crop,
@@ -810,7 +811,7 @@ internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey6
 private fun CarryOnRow(title: String, detail: String, picture: androidx.compose.ui.graphics.ImageBitmap?, icon: Int?, modifier: Modifier, onClick: () -> Unit) {
     val c = JoeyTheme.colors
     com.joeysretro.joey64.launcher.components.JoeyRow(title, modifier, detail = detail, leading = {
-        Box(Modifier.size(52.dp, 39.dp).clip(RoundedCornerShape(3.dp)).background(c.chip), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(52.dp, 39.dp).clip(RoundedCornerShape(3.dp)).joeyFill(c.chip, RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
             if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = c.textDim, modifier = Modifier.size(20.dp))
         }

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import androidx.compose.foundation.layout.isImeVisible
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -137,7 +138,7 @@ private fun SignedOut(onHints: (List<Hint>) -> Unit, modifier: Modifier, onSignI
     LaunchedEffect(Unit) { onHints(signedOutHints) }
     Column(modifier.fillMaxSize().padding(horizontal = 40.dp).padding(bottom = 30.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(56.dp).background(c.chip, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(56.dp).joeyFill(c.chip, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
             Icon(painterResource(R.drawable.ic_trophy), contentDescription = null, tint = c.gold, modifier = Modifier.size(30.dp))
         }
         Spacer(Modifier.height(14.dp))
@@ -336,7 +337,7 @@ fun InGameSignIn(onDone: () -> Unit) {
 private fun StaticField(text: String) {
     val c = JoeyTheme.colors
     val shape = RoundedCornerShape(JoeyTheme.spacing.rowCorner)
-    Box(Modifier.fillMaxWidth().background(c.chip, shape).border(1.dp, c.border, shape).padding(horizontal = 12.dp, vertical = 10.dp)) {
+    Box(Modifier.fillMaxWidth().joeyFill(c.chip, shape).border(1.dp, c.border, shape).padding(horizontal = 12.dp, vertical = 10.dp)) {
         Text(text, style = JoeyTheme.type.row, color = c.textDim, maxLines = 1)
     }
 }

@@ -296,7 +296,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
         }
     }
     Column(modifier
-        .background(c.choicePanel, RoundedCornerShape(10.dp))
+        .joeyFill(c.choicePanel, RoundedCornerShape(10.dp))
         .onPreviewKeyEvent { e ->
             val n = e.nativeKeyEvent
             if (!state.inside) return@onPreviewKeyEvent false

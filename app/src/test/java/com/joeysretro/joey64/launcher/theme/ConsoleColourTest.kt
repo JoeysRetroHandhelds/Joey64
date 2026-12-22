@@ -43,4 +43,31 @@ class ConsoleColourTest {
             checkPair(c.onButtonPrimary, c.buttonPrimary)
         }
     }
+
+    @Test fun oledIsBlackWhateverTheShell() {
+        fun ratio(a: Color, b: Color) = (maxOf(a.luminance(), b.luminance()) + .05f) / (minOf(a.luminance(), b.luminance()) + .05f)
+        for (shell in ConsoleColour.entries) {
+            val c = shell.palette(true, oled = true)
+            val dark = shell.palette(true)
+            for (bg in listOf(c.page, c.surface, c.chip, c.choicePanel, c.keyBadge, c.warnBg, c.tagMissableBg, c.tagChallengeBg))
+                assertEquals("$shell", Color.Black, bg)
+            assertEquals(0f, c.scrim.luminance(), 0f)
+            for (line in listOf(c.border, c.separator, c.track)) assertEquals(0x3A3A3A, line.toArgb() and 0xffffff)
+            // The accent, the values and the text are the shell's own.
+            assertEquals(listOf(dark.accent, dark.value, dark.text, dark.buttonPrimary), listOf(c.accent, c.value, c.text, c.buttonPrimary))
+            for (fg in listOf(c.text, c.textSecondary, c.textDim, c.value, c.good, c.error, c.warn, c.tagMissable, c.tagChallenge))
+                assertTrue("$shell $fg", ratio(fg, Color.Black) >= 4.5f)
+            assertTrue("$shell faint", ratio(c.textFaint, Color.Black) >= ratio(dark.textFaint, dark.page).coerceAtMost(3f))
+            assertTrue("$shell button", ratio(c.onButtonPrimary, c.buttonPrimary) >= 4.5f)
+        }
+    }
+
+    @Test fun oledPopupsAreBlack() {
+        assertEquals(ThemeChoice.Oled, PopupTheme.MatchTheme.resolve(ThemeChoice.Oled))
+        assertEquals(ThemeChoice.Oled, PopupTheme.Dark.resolve(ThemeChoice.Oled))
+        assertEquals(ThemeChoice.Light, PopupTheme.Light.resolve(ThemeChoice.Oled))
+        assertEquals(ThemeChoice.Dark, PopupTheme.Dark.resolve(ThemeChoice.Light))
+        assertEquals(ThemeChoice.Dark, LauncherSettings().theme)
+        assertFalse(DarkColors.oled || LightColors.oled)
+    }
 }

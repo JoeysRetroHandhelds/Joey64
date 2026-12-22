@@ -146,7 +146,7 @@ fun ControllerTextField(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(c.chip, shape)
+            .joeyFill(c.chip, shape)
             .border(1.dp, c.border, shape)
             .rowSelection(lit, shape)
             .padding(horizontal = 12.dp, vertical = 10.dp),

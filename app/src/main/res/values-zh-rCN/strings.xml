@@ -2493,6 +2493,7 @@
     <string name="saves_choice_backup_settings_only">仅设置</string>
     <string name="saves_choice_backup_settings_only_detail">设置、收藏、合集、游玩时长</string>
     <string name="appearance_choice_theme_dark">深色</string>
+    <string name="appearance_choice_theme_oled">OLED 纯黑</string>
     <string name="appearance_choice_theme_light">浅色</string>
     <string name="appearance_choice_theme_match_system">跟随系统</string>
     <string name="appearance_choice_popups_match_theme">跟随主题</string>

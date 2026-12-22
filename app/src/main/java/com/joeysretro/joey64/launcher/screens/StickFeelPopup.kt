@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -151,7 +152,7 @@ private fun StickPreview(setup: PlayerSetup, axes: FloatArray, modifier: Modifie
     val rx = if (right) axes[2] else axes[0]
     val ry = if (right) axes[3] else axes[1]
     val (ox, oy) = if (setup.stick == StickSource.DPad) 0f to 0f else setup.feel.apply(rx, ry, setup.deadZone)
-    Column(modifier.background(c.page, RoundedCornerShape(10.dp)).border(1.dp, c.separator, RoundedCornerShape(10.dp)).padding(8.dp),
+    Column(modifier.joeyFill(c.page, RoundedCornerShape(10.dp)).border(1.dp, c.separator, RoundedCornerShape(10.dp)).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(if (setup.stick == StickSource.DPad) R.string.stickfeel_preview_dpad else R.string.stickfeel_preview_try),
             style = JoeyTheme.type.small, color = c.textDim, textAlign = TextAlign.Center)

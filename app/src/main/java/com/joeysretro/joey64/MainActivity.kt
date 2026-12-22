@@ -4420,7 +4420,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // The players chip (approved), top right; at the bottom right when the stats are top right.
             if (netChip == null && netPlayers.isNotEmpty()) netChip = com.joeysretro.joey64.netplay.NetChip(this@MainActivity, windowManager)
             netChip?.show(if (quitting) emptyList() else netPlayers,
-                onScreen.stats != com.joeysretro.joey64.onscreen.StatsMode.Off && onScreen.corner.top && !onScreen.corner.left)
+                onScreen.stats != com.joeysretro.joey64.onscreen.StatsMode.Off && onScreen.corner.top && !onScreen.corner.left,
+                oled = overlay?.oledTheme == true)
             fpsHandler.postDelayed(this, NET_POLL_MS)
         }
     }

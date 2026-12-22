@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import android.content.Intent
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
@@ -161,7 +162,7 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
                 }
                 Column(Modifier.padding(4.dp)) {
                     Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).initialFocus(i == at).coverSelection(isFocused, 6.dp)
-                        .clip(RoundedCornerShape(6.dp)).background(c.chip).focusRequester(tileFocus)
+                        .clip(RoundedCornerShape(6.dp)).joeyFill(c.chip, RoundedCornerShape(6.dp)).focusRequester(tileFocus)
                         .pressable(source, onLongClick = {
                             inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
                             runCatching { tileFocus.requestFocus() }

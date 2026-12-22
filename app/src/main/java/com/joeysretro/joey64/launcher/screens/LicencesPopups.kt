@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import android.content.Context
 import android.view.KeyEvent
 import androidx.compose.foundation.background
@@ -205,7 +206,7 @@ fun TextBoxPopup(title: String, subtitle: String?, text: String, onDismiss: () -
                 Modifier
                     .padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 4.dp)
                     .fillMaxWidth().height(250.dp)
-                    .background(c.page, RoundedCornerShape(8.dp))
+                    .joeyFill(c.page, RoundedCornerShape(8.dp))
                     .drawWithContent {
                         drawContent()
                         val max = scroll.maxValue
