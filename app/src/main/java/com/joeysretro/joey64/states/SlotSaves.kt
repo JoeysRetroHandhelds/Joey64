@@ -20,6 +20,10 @@ import java.util.Properties
  *
  * [view] is the game's view lock: held while slots are read and while a commit puts files in place. [Shared.lock] is only
  * for moments, and [stage] takes only that one, so a save never waits for the data folder.
+ *
+ * Increment save state automatically ([stageNext]): the save takes the number after the highest one known, and the folder is
+ * read again when it goes in. A number that is taken by then (another app, a sync, a changed card) is left alone and the
+ * save moves on to the next free one ([moveOn]).
  */
 internal class SlotSaves(
     private val space: FileSpace,
@@ -31,6 +35,10 @@ internal class SlotSaves(
     private val encode: (ByteArray, IntArray?) -> ByteArray?,
     private val keepOld: (FileSpace, String) -> Boolean = ImportStateBackup::keep,
     private val stopping: () -> Boolean = { false },
+    /** What the states folder holds, read now, or null when it can't be. */
+    private val names: () -> List<String>? = { IncrementTarget.names(space) },
+    /** An incremented save got another number, before anything can read it: from, to, and whether it is the last one made. */
+    private val moved: (from: Int, to: Int, last: Boolean) -> Unit = { _, _, _ -> },
 ) {
     /** One game's, for the whole process: the game screen's and the commit thread's [SlotSaves] both use it. */
     class Shared {
@@ -43,6 +51,10 @@ internal class SlotSaves(
         var undo: Undo? = null
         /** Goes up with each change to the folder, so another instance's listing isn't trusted ([GameStates.fresh]). */
         @Volatile var changes = 0
+        /** The numbered slots in the folder when last looked at and what went in since; null: not known. */
+        var numbers: MutableSet<Int>? = null
+        /** The last incremented save: its id and its slot now. */
+        var last: Pair<Long, Int>? = null
         /** The save (id) the player was already told couldn't go in. */
         var told = 0L
     }
@@ -68,7 +80,9 @@ internal class SlotSaves(
         var savedAt: Long? = null
     }
 
-    class Staged(val dir: File, val id: Long, val slot: Int, val savedAt: Long, val base: Print?, val trim: IntArray? = null) {
+    class Staged(val dir: File, val id: Long, val slot: Int, val savedAt: Long, val base: Print?, val trim: IntArray? = null,
+        /** Its number was given by [stageNext]: it moves on when the number is taken. */
+        val next: Boolean = false) {
         fun parts() = StateFormat.Parts(File(dir, MEM).readBytes(), bytes(ACHV), bytes(VRU))
         fun capture() = bytes(CAPTURE)
         fun png(): ByteArray? = bytes(PICTURE)
@@ -102,7 +116,31 @@ internal class SlotSaves(
      * Keeps a save in Joey64's own storage. False when it can't be written whole; the slot is then as it was. From
      * true on it is [slot]'s save.
      */
-    fun stage(slot: Int, mem: ByteArray, achv: ByteArray?, vru: ByteArray?, capture: ByteArray?, now: Long, trim: IntArray? = null): Boolean {
+    fun stage(slot: Int, mem: ByteArray, achv: ByteArray?, vru: ByteArray?, capture: ByteArray?, now: Long, trim: IntArray? = null): Boolean =
+        keep(slot, mem, achv, vru, capture, now, trim) != null
+
+    /**
+     * [stage] into the slot after the highest one; that slot, or null when it can't be kept or there's no number. [kept] is
+     * told the slot before a commit can move it on, and must not wait for anything.
+     */
+    fun stageNext(mem: ByteArray, achv: ByteArray?, vru: ByteArray?, capture: ByteArray?, now: Long, trim: IntArray? = null, kept: (Int) -> Unit = {}): Int? =
+        keep(null, mem, achv, vru, capture, now, trim, kept)
+
+    /** The number [stageNext] would give now; null when the folder isn't known or the numbers are used up. */
+    fun nextFree(): Int? = synchronized(shared.lock) { shared.numbers?.let { StateSlots.nextNumbered(it + staged().keys) } }
+
+    /** Whether the folder's numbers are known. */
+    fun known() = synchronized(shared.lock) { shared.numbers != null }
+
+    /** Reads the folder's numbers. One that can't be read keeps what was known: a save checks again as it goes in. */
+    fun lookAtNumbers() = synchronized(view) {
+        val now = IncrementTarget.numbers(game, names())
+        if (now != null) synchronized(shared.lock) { shared.numbers = now.toMutableSet() }
+    }
+
+    fun forgetNumbers() = synchronized(shared.lock) { shared.numbers = null; shared.last = null }
+
+    private fun keep(into: Int?, mem: ByteArray, achv: ByteArray?, vru: ByteArray?, capture: ByteArray?, now: Long, trim: IntArray?, kept: (Int) -> Unit = {}): Int? {
         val id = maxOf(now, ((dir.listFiles() ?: emptyArray()).mapNotNull { idOf(it.name) }.maxOrNull() ?: 0L) + 1)
         val next = File(dir, "$NEXT$id")
         try {
@@ -113,13 +151,16 @@ internal class SlotSaves(
             if (vru != null) File(next, VRU).writeBytes(vru)
             // The picture is extra: a save goes on without it.
             if (capture != null) try { File(next, CAPTURE).writeBytes(capture) } catch (e: IOException) { File(next, CAPTURE).delete() }
-            synchronized(shared.lock) {
+            return synchronized(shared.lock) {
+                val slot = into ?: nextFree()
+                if (slot == null) { clear(next); return null }
                 val prev = staged(slot)
                 // The folder's file is as it was before a save still staged; else as last seen.
-                val base = if (prev != null) prev.base else shared.seen[slot] ?: if (shared.seenAll) Print.NONE else null
+                val base = if (into == null) Print.NONE else if (prev != null) prev.base else shared.seen[slot] ?: if (shared.seenAll) Print.NONE else null
                 val p = Properties().apply {
                     setProperty("slot", "$slot"); setProperty("saved_at", "$now"); setProperty("size", "${mem.size}")
                     if (base != null) setProperty("base", "$base")
+                    if (into == null) setProperty("next", "1")
                     // The game may be gone when the picture is made.
                     if (trim != null) setProperty("trim", trim.joinToString(","))
                 }
@@ -127,19 +168,20 @@ internal class SlotSaves(
                 val to = File(dir, "$id")
                 if (!next.renameTo(to)) throw IOException("can't rename ${next.name}")
                 replaced(slot, id, prev)
+                if (into == null) { shared.last = id to slot; kept(slot) }
+                slot
             }
-            return true
         } catch (e: IOException) {
-            JLog.e(TAG, "can't stage slot $slot: $e")
+            JLog.e(TAG, "can't stage slot ${into ?: "after the newest"}: $e")
             clear(next)
-            return false
+            return null
         }
     }
 
     /** Save [id] took [slot]'s place: what Undo goes back to is [prev], or the folder's file. Under [Shared.lock]. */
     private fun replaced(slot: Int, id: Long, prev: Staged?) {
         dropUndo()
-        val kept = prev?.let { File(dir, "$UNDO${it.id}").let { to -> if (it.dir.renameTo(to)) Staged(to, it.id, slot, it.savedAt, it.base, it.trim) else null } }
+        val kept = prev?.let { File(dir, "$UNDO${it.id}").let { to -> if (it.dir.renameTo(to)) Staged(to, it.id, slot, it.savedAt, it.base, it.trim, it.next) else null } }
         for (s in all()) if (s.slot == slot && s.id < id) clear(s.dir)
         shared.undo = if (prev != null && kept == null) null else Undo(this, slot, id, kept)
     }
@@ -160,18 +202,33 @@ internal class SlotSaves(
         wrote(slot)
     }
 
+    /** [slot], an incremented save, was written straight to the folder. */
+    fun wroteNext(slot: Int) = synchronized(shared.lock) { shared.last = 0L to slot }
+
+    /** The slot of the last incremented save, or null. */
+    fun lastSlot(): Int? = synchronized(shared.lock) { shared.last?.second }
+
+    /** [slot]'s file was deleted from the folder. */
+    fun removed(slot: Int) { synchronized(shared.lock) { shared.numbers?.remove(slot) } }
+
     // ---- into the data folder ----
 
     /** Every staged save, oldest first. The caller holds the game's lock, so commits never overlap. */
     fun commitAll(failed: (slot: Int, need: Long) -> Unit = { _, _ -> }): Boolean {
         var ok = true
-        for (s in staged().values.sortedBy { it.id }) when (commit(s)) {
-            Went.In -> Unit
-            Went.Stopping -> return false
-            Went.Failed -> {
-                ok = false
-                val tell = synchronized(shared.lock) { (staged(s.slot)?.id == s.id && shared.told != s.id).also { if (it) shared.told = s.id } }
-                if (tell) failed(s.slot, need)
+        // Looked up again each time: one that moved on can have moved those after it.
+        for (id in staged().values.map { it.id }.sorted()) {
+            val s = staged().values.firstOrNull { it.id == id } ?: continue
+            when (commit(s)) {
+                Went.In -> Unit
+                Went.Stopping -> return false
+                Went.Failed -> {
+                    ok = false
+                    val tell = synchronized(shared.lock) {
+                        staged().values.firstOrNull { it.id == id && shared.told != id }?.slot.also { if (it != null) shared.told = id }
+                    }
+                    if (tell != null) failed(tell, need)
+                }
             }
         }
         return ok
@@ -195,9 +252,17 @@ internal class SlotSaves(
             val bytes = s.parts().let { StateFormat.wrap(it.mem, it.achv, vru = it.vru) }
             val packMs = ms(t0)
             space.invalidateListing(listOf(DataKind.States.dir))
-            val there = look(s.slot)
             var in_ = false
-            if (there.size >= 0 && !there.same(s.base) && !there.same(synchronized(shared.lock) { shared.ours[s.slot] })) {
+            if (s.next) {
+                val numbers = IncrementTarget.numbers(game, names()) ?: throw IOException("can't tell which slots are free")
+                if (s.slot in numbers || look(s.slot).size >= 0) {
+                    // Ours already, when the process ended before the staged one went.
+                    if (look(s.slot).size >= 0 && readWhole(name)?.contentEquals(bytes) == true) in_ = true
+                    else return moveOn(s, numbers)
+                }
+            }
+            val there = look(s.slot)
+            if (!in_ && there.size >= 0 && !there.same(s.base) && !there.same(synchronized(shared.lock) { shared.ours[s.slot] })) {
                 // Not the file this save was made over. Ours already, when the process ended before the staged one went.
                 if (readWhole(name)?.contentEquals(bytes) == true) in_ = true
                 else if (!keepOld(space, name)) throw IOException("$name changed since the save and can't be kept")
@@ -210,11 +275,14 @@ internal class SlotSaves(
                 JLog.e(TAG, "slot ${s.slot}: can't write its picture: $e"); false
             }
             val writeMs = ms(t0) - packMs
-            synchronized(view) {
+            val placed = synchronized(view) {
                 if (stopping()) return Went.Stopping
                 if (!current(s)) { dropParts(s.slot); return Went.In }
                 if (!in_) {
-                    if (!look(s.slot).same(there)) throw IOException("$name changed while it was being replaced")
+                    val then = look(s.slot)
+                    // Taken while this one was written: the next try gives it another number.
+                    if (s.next && then.size >= 0) { dropParts(s.slot); return@synchronized false }
+                    if (!then.same(there)) throw IOException("$name changed while it was being replaced")
                     place(name)
                 }
                 runCatching { space.delete(path(thumb)) }
@@ -223,7 +291,9 @@ internal class SlotSaves(
                 if (pictureThere) space.setModified(path(thumb), s.savedAt)
                 wrote(s.slot)
                 synchronized(shared.lock) { clear(s.dir) }
+                true
             }
+            if (!placed) return commit(s)
             need = 0
             JLog.i(TAG, "saved $name: ${bytes.size} written, picture ${png?.size ?: 0}; behind the game ${ms(t0)} ms (picture and packing $packMs, undo copy and writing $writeMs)")
             return Went.In
@@ -234,6 +304,49 @@ internal class SlotSaves(
             runCatching { dropParts(s.slot) }
             return Went.Failed
         }
+    }
+
+    /**
+     * The number of [s] is taken in the folder ([inFolder]: the numbers there): it gets the next free one, and incremented
+     * saves made after it that are still staged stay after it. Then it goes in.
+     */
+    private fun moveOn(s: Staged, inFolder: Set<Int>): Went {
+        var free = StateSlots.nextNumbered(inFolder + s.slot) ?: throw IOException("no free slot after ${s.slot}")
+        // A folder whose listing leaves files out: asked for by name.
+        while (look(free).size >= 0) { free++; if (free > StateSlots.SLOT_MAX) throw IOException("no free slot") }
+        val now = synchronized(shared.lock) {
+            if (!current(s)) return Went.In
+            val all = staged().values
+            val later = all.filter { it.next && it.id > s.id }.sortedBy { it.id }
+            var n = maxOf(free, (all.filter { it.id != s.id && it !in later }.maxOfOrNull { it.slot } ?: 0) + 1)
+            val to = ArrayList<Pair<Staged, Int>>()
+            to += s to n
+            for (o in later) { n = maxOf(n + 1, o.slot); to += o to n }
+            if (n > StateSlots.SLOT_MAX) throw IOException("no free slot after ${s.slot}")
+            shared.numbers = inFolder.toMutableSet()
+            // The highest first, so no two ever have the same number, also when the process ends in between.
+            for ((o, slot) in to.reversed()) if (slot != o.slot) {
+                relabel(o.dir, slot)
+                shared.undo?.takeIf { it.id == o.id }?.let { u ->
+                    shared.undo = Undo(u.owner, slot, u.id, u.prev).also { it.read = u.read; it.state = u.state; it.picture = u.picture; it.savedAt = u.savedAt }
+                }
+                val last = shared.last?.first == o.id
+                if (last) shared.last = o.id to slot
+                JLog.i(TAG, "${StateSlots.logName(o.slot)} is taken in the data folder: the save goes to ${StateSlots.logName(slot)}")
+                moved(o.slot, slot, last)
+            }
+            all().first { it.id == s.id }
+        }
+        return commit(now)
+    }
+
+    private fun relabel(d: File, slot: Int) {
+        val p = Properties()
+        File(d, INFO).inputStream().use { p.load(it) }
+        p.setProperty("slot", "$slot")
+        val part = File(d, "$INFO.part")
+        part.outputStream().use { p.store(it, null) }
+        if (!part.renameTo(File(d, INFO))) throw IOException("can't renumber ${d.name}")
     }
 
     private fun ms(from: Long) = (System.nanoTime() - from) / 1_000_000
@@ -324,7 +437,10 @@ internal class SlotSaves(
     fun wrote(slot: Int) {
         space.invalidateListing(listOf(DataKind.States.dir))
         val now = look(slot)
-        synchronized(shared.lock) { shared.ours[slot] = now; shared.seen[slot] = now; shared.changes++ }
+        synchronized(shared.lock) {
+            shared.ours[slot] = now; shared.seen[slot] = now; shared.changes++
+            shared.numbers?.let { if (now.size >= 0) it += slot else it -= slot }
+        }
     }
 
     private fun writePart(name: String, bytes: ByteArray) {
@@ -391,7 +507,7 @@ internal class SlotSaves(
             // Power lost before the bytes reached the storage: shorter than it was, so not a save.
             if (File(d, MEM).length() != p.getProperty("size")?.toLongOrNull()) return null
             return Staged(d, id, slot, at, Print.of(p.getProperty("base")),
-                p.getProperty("trim")?.split(',')?.mapNotNull { it.toIntOrNull() }?.toIntArray())
+                p.getProperty("trim")?.split(',')?.mapNotNull { it.toIntOrNull() }?.toIntArray(), p.getProperty("next") != null)
         }
 
         /** The info first, so a cut-off clear leaves nothing that reads as a save. */

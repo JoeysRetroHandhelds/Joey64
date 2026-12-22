@@ -270,6 +270,85 @@ class SlotSavesTest {
         assertEquals(2, IncrementTarget.fromNames(game, emptyList(), listOf(1)))
     }
 
+    // ---- Increment save state automatically ----
+    private val moves = ArrayList<Triple<Int, Int, Boolean>>()
+    private var unreadable = false
+    private fun opened(): SlotSaves = SlotSaves(folder, game, dir, view, shared, { c, _ -> c },
+        names = { if (unreadable) null else IncrementTarget.names(folder.real) }, moved = { f, t, l -> moves += Triple(f, t, l) }).also { s = it }
+    private fun next(v: Int): Int? { clock += 5000; return s.stageNext(mem(v), byteArrayOf(v.toByte()), null, byteArrayOf(9, v.toByte()), clock) }
+    /** Another app's save. */
+    private fun foreign(slot: Int, v: Int, name: String = file(slot).name) = File(data, "states/$name").writeBytes(StateFormat.wrap(mem(v), byteArrayOf(v.toByte())))
+    private fun foreignIn(slot: Int) = StateFormat.read(file(slot).readBytes())!!.achv!!.first().toInt()
+
+    @Test fun incrementTakesItsNumberWithoutReadingTheFolder() {
+        foreign(1, 1); foreign(2, 2); opened().lookAtNumbers()
+        unreadable = true; folder.gone = true
+        assertEquals(3, next(3)); assertEquals(4, next(4)); assertEquals(3, shown(3)); assertEquals(4, shown(4))
+        assertFalse(s.commitAll())
+        unreadable = false; folder.gone = false
+        assertTrue(s.commitAll()); assertEquals(3, inFolder(3)); assertEquals(4, inFolder(4)); assertTrue(moves.isEmpty())
+        assertEquals(5, next(5)); s.undo(); assertEquals(5, next(6))
+        assertTrue(s.commitAll()); assertEquals(5 to null, s.undo()); assertNull(inFolder(5)); assertEquals(5, next(7))
+    }
+
+    @Test fun incrementNotKnownOrUsedUpKeepsNothing() {
+        opened(); assertFalse(s.known()); assertNull(next(1)); assertTrue(SlotSaves.waitingIn(own).isEmpty()); assertEquals(0, dir.list()!!.size)
+        foreign(StateSlots.SLOT_MAX, 1); s.lookAtNumbers(); assertNull(next(2)); assertEquals(1, foreignIn(StateSlots.SLOT_MAX))
+    }
+
+    @Test fun incrementNeverWritesOverAnotherSave() {
+        for (other in listOf(".state", ".state.png", ".state.old")) {
+            data.resolve("states").listFiles()!!.forEach { it.delete() }; moves.clear()
+            opened().lookAtNumbers(); assertEquals(1, next(1)); assertEquals(2, next(2)); assertEquals(3, next(3))
+            foreign(1, 77, game.uppercase() + other); val was = File(data, "states/" + game.uppercase() + other).readBytes()
+            assertTrue(s.commitAll())
+            // They keep their order, and what follows them is told once each, the highest first.
+            assertEquals(listOf(Triple(3, 4, true), Triple(2, 3, false), Triple(1, 2, false)), moves)
+            assertEquals(1, inFolder(2)); assertEquals(2, inFolder(3)); assertEquals(3, inFolder(4)); assertEquals(4, s.lastSlot())
+            assertArrayEquals(was, File(data, "states/" + game.uppercase() + other).readBytes()); assertTrue(backups().isEmpty())
+            assertEquals(4 to null, s.undo()); assertNull(inFolder(4)); assertEquals(4, next(4)); assertTrue(s.commitAll())
+        }
+    }
+
+    @Test fun incrementTakenWhileItIsWritten() {
+        opened().lookAtNumbers(); next(1)
+        var once = true
+        folder.beforeWrite = { if (once && it.endsWith(".part")) { once = false; foreign(1, 88) } }
+        assertTrue(s.commitAll()); assertEquals(88, foreignIn(1)); assertEquals(1, inFolder(2)); assertEquals(listOf(Triple(1, 2, true)), moves)
+        assertTrue(leftovers().isEmpty()); assertTrue(backups().isEmpty())
+    }
+
+    @Test fun incrementEndedAtAnyChange() {
+        for (at in 1..12) for (taken in listOf(false, true)) {
+            data.resolve("states").listFiles()!!.forEach { it.delete() }; own.deleteRecursively(); own.mkdirs(); shared = SlotSaves.Shared()
+            opened().lookAtNumbers(); assertEquals(1, next(1)); assertEquals(2, next(2))
+            if (taken) foreign(1, 99)
+            folder.changes = 0; folder.killAt = at
+            try { s.commitAll() } catch (e: Killed) { }
+            restart(); opened(); assertTrue("at $at", s.commitAll())
+            val first = if (taken) 2 else 1
+            if (taken) assertEquals(99, foreignIn(1))
+            assertEquals("at $at", 1, inFolder(first)); assertEquals("at $at", 2, inFolder(first + 1)); assertNull(inFolder(first + 2))
+            assertTrue(backups().isEmpty()); assertTrue(leftovers().isEmpty())
+        }
+    }
+
+    @Test fun manyIncrementsWhileOthersWriteLoseNothing() {
+        opened().lookAtNumbers()
+        val done = java.util.concurrent.atomic.AtomicBoolean(false); val errors = java.util.Collections.synchronizedList(ArrayList<Throwable>())
+        val t = Thread { try { while (!done.get()) s.commitAll() } catch (e: Throwable) { errors += e } }.apply { start() }
+        var others = 0
+        for (v in 1..60) {
+            assertNotNull(next(v))
+            // Another app takes a number well ahead, whole at once.
+            if (v % 10 == 0) { others++; val n = file(v + 40); File(data, "tmp").writeBytes(StateFormat.wrap(mem(100 + others), byteArrayOf((100 + others).toByte()))); assertTrue(File(data, "tmp").renameTo(n)) }
+        }
+        done.set(true); t.join(); assertTrue("$errors", errors.isEmpty()); assertTrue(s.commitAll())
+        val all = File(data, "states").listFiles()!!.filter { StateSlots.slotOf(game, it.name) != null }.sortedBy { StateSlots.slotOf(game, it.name) }.map { StateFormat.read(it.readBytes())!!.achv!!.first().toInt() }
+        assertEquals((1..60).toList(), all.filter { it <= 60 }); assertEquals((101..100 + others).toList(), all.filter { it > 100 }.sorted())
+        assertTrue(backups().isEmpty())
+    }
+
     @Test fun thePicturesBorderIsTheOneAtTheSave() {
         val got = ArrayList<List<Int>?>()
         val other = SlotSaves(folder, game, dir, view, shared, { c, t -> got += t?.toList(); c })

@@ -3253,6 +3253,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val recoveryEveryMs get() = savesOpts.recoveryMinutes * 60_000L
 
     private var saveWaits: ((String, Int, Long) -> Unit)? = null
+    private var saveMoved: ((String, Int) -> Unit)? = null
 
     /** The game is up: load the state the launcher asked for (Continue), and start the recovery state's timer. */
     private fun startStates(saveName: String) {
@@ -3263,6 +3264,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A save the data folder couldn't take: it's kept and tried again, and the player hears it once.
         saveWaits = { game, slot, need -> if (game == saveName) runOnUiThread { if (!destroyed && states === st) popSaved(slot, false, need = need) } }
         GameStates.onSaveWaits = saveWaits
+        // An incremented save whose number was taken in the data folder: the pop-up again, with the slot it went to.
+        saveMoved = { game, slot -> if (game == saveName) runOnUiThread { if (!destroyed && states === st) { overlay?.saveSlotName = slotName(currentSlot()); popSaved(slot, true, twoLines = true) } } }
+        GameStates.onSaveMoved = saveMoved
         val givenTitle = launcherString(EXTRA_TITLE)
         overlay = (overlay ?: GameOverlay(this, pauseActions)).also {
             it.title = givenTitle ?: saveName
@@ -3568,14 +3572,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var raPopups: com.joeysretro.joey64.achievements.RaPopups? = null
     private var raCache: com.joeysretro.joey64.achievements.RaCache? = null
     @Volatile private var menuOpen = false
-    private val slotPrefs by lazy { getSharedPreferences("states", Context.MODE_PRIVATE) }
+    private val slotPrefs by lazy { getSharedPreferences(GameStates.SLOT_PREFS, Context.MODE_PRIVATE) }
 
     /** The slot Save state saves to: the last one saved to or loaded, per game; Slot 1 at first. */
-    private fun currentSlot(): Int = states?.let { slotPrefs.getInt("slot/" + it.saveName, 1) }?.coerceIn(1, StateSlots.SLOT_MAX) ?: 1
+    private fun currentSlot(): Int = states?.let { slotPrefs.getInt(GameStates.SLOT_KEY + it.saveName, 1) }?.coerceIn(1, StateSlots.SLOT_MAX) ?: 1
     private fun setCurrentSlot(slot: Int) {
         val st = states ?: return
         if (slot !in 1..StateSlots.SLOT_MAX) return
-        slotPrefs.edit().putInt("slot/" + st.saveName, slot).apply()
+        slotPrefs.edit().putInt(GameStates.SLOT_KEY + st.saveName, slot).apply()
         overlay?.saveSlotName = slotName(slot)
     }
     private fun slotName(slot: Int) = StateSlots.label(com.joeysretro.joey64.launcher.text.ContextWords(this), slot)
@@ -4175,17 +4179,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun saveIncrement(st: GameStates, taken: () -> Unit) {
         stateHandler.post {
-            val slot = st.incrementSlot()
-            if (slot == null) {
+            // The slot in use and the pop-up before the save starts for the data folder, so a move there comes after both.
+            val done = stateAction("stateSave") { st.saveNext(taken) { slot ->
+                savedThisPlay = true
+                setCurrentSlot(slot)
+                runOnUiThread { popSaved(slot, true, twoLines = true) }
+            } }
+            if (done?.slot == null) {
                 runOnUiThread {
                     pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_save_state_label),
                         getString(R.string.ingame_screenshot_not_saved), getString(R.string.ingame_log_details))
                 }
                 return@post
             }
-            val ok = stateAction("stateSave") { st.save(slot, taken) }
-            if (ok) { savedThisPlay = true; st.trimLater(savesOpts.incrementKeep, slot) }
-            runOnUiThread { if (ok) setCurrentSlot(slot); popSaved(slot, ok, twoLines = true) }
+            if (done.ok) st.trimLater(savesOpts.incrementKeep)
+            else runOnUiThread { popSaved(done.slot, false, twoLines = true) }
         }
     }
 
@@ -4193,8 +4201,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val st = states ?: return
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore(R.string.ingame_hardcore_off_load); return }
         letGoHeld()
-        val slot = currentSlot()
         stateHandler.post {
+            // Read here: a save asked for just before may still be giving the slot in use its number.
+            val slot = currentSlot()
             val savedAt = st.savedAt(slot)
             if (savedAt == null) { runOnUiThread { popEmpty(slot) }; return@post }
             val ok = stateAction("stateLoad") { st.load(slot, undoable = true) }
@@ -5769,6 +5778,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!mine) return
         if (!menuOpen && !hotkeyPaused) NativeBridge.pause(false)
         if (started) { reportGameState(loading = false); requestAudioFocus() }
+        // The folder may have changed meanwhile (a sync, a file manager, another card).
+        if (started && savesOpts.increment) states?.lookAgain()
         if (started && speedTry != null && speedDrew) speed?.again()
         // Written now, not at the next tick: an end within 5 s of coming back read the old bgSince and was filed as a
         // background kill with no log excerpt (code review 2026-12-05 of a68a0762).
@@ -5895,6 +5906,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.clearRecovery() }
         if (saveWaits != null && GameStates.onSaveWaits === saveWaits) GameStates.onSaveWaits = null
+        if (saveMoved != null && GameStates.onSaveMoved === saveMoved) GameStates.onSaveMoved = null
         if (states != null) { val st = states; stateHandler.post { st?.closed() }; stateThread.quitSafely() }
         // Wait for the final save push on this same serial executor.
         gameIo.execute { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }

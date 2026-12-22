@@ -8,9 +8,13 @@ import java.io.File
 
 /** Unlike the picker, a failed folder read must never become permission to write Slot 1. */
 internal object IncrementTarget {
-    fun choose(space: FileSpace, game: String, onTheirWay: Collection<Int> = emptyList()): Int? {
+    fun choose(space: FileSpace, game: String, onTheirWay: Collection<Int> = emptyList()): Int? =
+        fromNames(game, names(space), onTheirWay)
+
+    /** What the states folder holds, read now; null when it can't be read. */
+    fun names(space: FileSpace): List<String>? {
         val folder = DataKind.States.dir
-        val names = try {
+        return try {
             when (space) {
                 is TreeSpace -> space.freshNames(folder)
                 is DirSpace -> {
@@ -21,22 +25,26 @@ internal object IncrementTarget {
                 else -> null
             }
         } catch (_: Exception) { null }
-        return fromNames(game, names, onTheirWay)
     }
 
     // An interrupted replacement may leave the only good copy under .old. Never reuse it.
     /** [onTheirWay]: slots saved but not in the folder yet. */
-    fun fromNames(game: String, names: List<String>?, onTheirWay: Collection<Int> = emptyList()): Int? {
+    fun fromNames(game: String, names: List<String>?, onTheirWay: Collection<Int> = emptyList()): Int? =
+        numbers(game, names)?.let { StateSlots.nextNumbered(it + onTheirWay) }
+
+    /** The slots [names] take, pictures and copies set aside too; null when that can't be told. */
+    fun numbers(game: String, names: List<String>?): Set<Int>? {
         if (names == null) return null
         val stem = game.lowercase()
         val seen = HashSet<String>()
-        return StateSlots.nextNumbered(names.mapNotNull {
-            val name = it.lowercase()
-            val slot = StateSlots.slotOf(stem, name.removeSuffix(".old").removeSuffix(".png"))
-                ?: return@mapNotNull null
+        val slots = HashSet<Int>()
+        for (n in names) {
+            val name = n.lowercase()
+            val slot = StateSlots.slotOf(stem, name.removeSuffix(".old").removeSuffix(".png")) ?: continue
             // SAF permits distinct documents with the same name. Keep backups and thumbnails distinct.
             if (!seen.add(name)) return null
-            slot
-        } + onTheirWay)
+            slots += slot
+        }
+        return slots
     }
 }

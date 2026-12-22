@@ -41,7 +41,13 @@ class GameStates(
     private val shared = sharedOf(saveName)
     /** Saves by hand on their way to the data folder: until they're there, they are their slots ([SlotSaves]). */
     private val slots = SlotSaves(space, saveName, File(File(context.filesDir, SlotSaves.DIR), saveName), viewLock(saveName), shared,
-        { capture, trim -> FramePicture.encodePng(capture, PICTURE_MAX_WIDTH, trim) }, stopping = { stopping })
+        { capture, trim -> FramePicture.encodePng(capture, PICTURE_MAX_WIDTH, trim) }, stopping = { stopping },
+        moved = { from, to, last ->
+            // The slot in use goes with it here, before a load could read the other save that has the number.
+            val prefs = appContext.getSharedPreferences(SLOT_PREFS, Context.MODE_PRIVATE)
+            if (prefs.getInt(SLOT_KEY + saveName, 1) == from) prefs.edit().putInt(SLOT_KEY + saveName, to).apply()
+            if (last) onSaveMoved?.invoke(saveName, to)
+        })
 
     private fun path(name: String) = listOf(DataKind.States.dir, name)
 
@@ -55,8 +61,13 @@ class GameStates(
     /** The game screen opened with this game: nothing to undo yet, and the slots are looked at behind it. */
     fun opened() {
         slots.forgetUndo()
+        slots.forgetNumbers()
         committer.execute { try { synchronized(viewLock(saveName)) { listed() } } catch (e: Exception) { JLog.w(TAG, "slots of $saveName: $e") } }
+        lookAgain()
     }
+
+    /** Reads which numbered slots there are, behind the game, for [saveNext] (the game opened, or came back to the front). */
+    fun lookAgain() = committer.execute { try { slots.lookAtNumbers() } catch (e: Exception) { JLog.w(TAG, "numbered slots of $saveName: $e") } }
 
     /** The game screen closed: Undo save state's copy goes. */
     fun closed() = slots.closed()
@@ -452,17 +463,48 @@ class GameStates(
      * Increment save state automatically (approved slotinc mockup 2026-12-14): the slot after the newest numbered one
      * (Slot 1 when there's none), counting up past 10 as RetroArch's do.
      */
-    fun incrementSlot(): Int? {
-        failedNeed = 0
-        settled()
+    private fun incrementSlot(): Int? {
         val slot = synchronized(viewLock(saveName)) { IncrementTarget.choose(space, saveName, slots.staged().keys) }
         if (slot == null) JLog.e(TAG, "Cannot confirm a free numbered slot (folder read failed or slot limit reached)")
         return slot
     }
 
-    /** Save states to keep: deletes the oldest numbered slots past [keep] (0 keeps every one), never [justSaved]. */
-    fun trimSlots(keep: Int, justSaved: Int): List<Int> {
+    /** What became of [saveNext]: [slot] null when no free number could be confirmed. */
+    class NextSave(val slot: Int?, val ok: Boolean)
+
+    /**
+     * Increment save state automatically: takes the moment first, then finds its slot from the numbers known, without
+     * reading the folder (only when they aren't known yet, with the moment already taken). [kept] is told the slot once the
+     * save is safe and before it starts for the data folder, where it can still move on ([onSaveMoved]).
+     */
+    fun saveNext(taken: () -> Unit = {}, kept: (Int) -> Unit = {}): NextSave? {
+        failedNeed = 0
+        val t0 = SystemClock.elapsedRealtime()
+        val shot = take(StateSlots.AUTO) ?: return null
+        taken()
+        val t1 = SystemClock.elapsedRealtime()
+        if (!slots.known()) slots.lookAtNumbers()
+        val t2 = SystemClock.elapsedRealtime()
+        if (slots.nextFree() == null) { JLog.e(TAG, "Cannot confirm a free numbered slot (folder read failed or slot limit reached)"); return NextSave(null, false) }
+        val slot = slots.stageNext(shot.data, shot.achv, shot.vru, shot.capture, System.currentTimeMillis(), shot.trim, kept)
+        if (slot != null) {
+            JLog.i(TAG, "${StateSlots.logName(slot)} saved: ${shot.data.size} bytes, taking it ${shot.tookMs} ms, keeping it ${SystemClock.elapsedRealtime() - t2} ms, all ${SystemClock.elapsedRealtime() - t0} ms (the next slot, ${t2 - t1} ms to know it)")
+            commitLater(appContext, saveName)
+            return NextSave(slot, true)
+        }
+        // No room in Joey64's own storage: straight to the data folder, into a number read from it now.
+        return synchronized(gameLock(saveName)) {
+            val direct = incrementSlot() ?: return NextSave(null, false)
+            val ok = write(direct, shot)
+            if (ok) { slots.wroteNext(direct); kept(direct) }
+            NextSave(direct, ok)
+        }
+    }
+
+    /** Save states to keep: deletes the oldest numbered slots past [keep] (0 keeps every one), never the last one saved. */
+    fun trimSlots(keep: Int): List<Int> {
         if (keep <= 0) return emptyList()
+        val justSaved = slots.lastSlot()
         val used = usedSlots()
         if (used.size <= keep) return emptyList()
         val gone = used.filter { it != justSaved }.take(used.size - keep)
@@ -472,14 +514,15 @@ class GameStates(
     }
 
     /** [trimSlots] behind the game, after the saves on their way: it lists the folder and waits for them. */
-    fun trimLater(keep: Int, justSaved: Int) {
-        if (keep > 0) committer.execute { try { trimSlots(keep, justSaved) } catch (e: Exception) { JLog.e(TAG, "save states to keep: $e") } }
+    fun trimLater(keep: Int) {
+        if (keep > 0) committer.execute { try { trimSlots(keep) } catch (e: Exception) { JLog.e(TAG, "save states to keep: $e") } }
     }
 
     private fun removeSlot(slot: Int) {
         space.delete(path(StateSlots.fileName(saveName, slot)))
         space.delete(path(StateSlots.thumbnailName(saveName, slot)))
         shared.changes++
+        slots.removed(slot)
     }
 
     /**
@@ -774,6 +817,11 @@ class GameStates(
 
         /** Told, once for each save by hand, that the data folder couldn't take it yet: save name, slot, bytes needed. */
         @Volatile var onSaveWaits: ((String, Int, Long) -> Unit)? = null
+        /** Told when an incremented save got another number because its own was taken in the data folder: save name, slot now. */
+        @Volatile var onSaveMoved: ((String, Int) -> Unit)? = null
+        /** The slot in use of each game. */
+        const val SLOT_PREFS = "states"
+        const val SLOT_KEY = "slot/"
         private val retrying = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         private const val RETRY_S = 30L
         private val gameLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
