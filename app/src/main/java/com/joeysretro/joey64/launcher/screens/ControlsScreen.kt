@@ -561,7 +561,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 else if (target == null) R.string.controls_x_default else R.string.controls_x_global)
             // A player with no controller keeps the Pak row when a Transfer Pak can plug them in (as on the Paks card).
             val pakRowOn = focused == "Pak" && off && pakOpen(setup, tpakGroup, target)
-            val (ctlTitle, ctlHelp0) = controlsRowHelp(words, focused, played, face, cn, xbox, off && !pakRowOn, stickless, wide = panel.isWide, xLine = xLine)
+            val (ctlTitle, ctlHelp0) = controlsRowHelp(words, player, focused, played, face, cn, xbox, off && !pakRowOn, stickless, wide = panel.isWide, xLine = xLine)
             val ctlHelp = if (focused == "Stick" && !panel.isWide && triggersTaken != null) ctlHelp0 + " " + triggersTaken.first + " " + triggersTaken.second
                 else if (pakRowOn) words.get(R.string.paks_no_controller_tpak) + "\n\n" + ctlHelp0 else ctlHelp0
             val focusedButton = N64Button.entries.firstOrNull { it.name == focused }
@@ -593,6 +593,9 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     popup = Popup.Remap(Target.Button(focusedButton, slot)) }
                 else -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp)
             }
+            // Into [row]'s choices beside the list. A tap lands on a row that isn't focused yet while the panel still has the
+            // last row's choices (C buttons opened Stick's, 2026-12-22): its own popup opens then.
+            fun enterFrom(row: String) = focused == row && panel.enter()
             // A on a button row: Change (one button) beside the panel; on a narrow screen, the button's list.
             fun onButton(b: N64Button) { popup = if (panel.isWide) Popup.Remap(Target.Button(b)) else Popup.Inputs(b) }
             com.joeysretro.joey64.launcher.components.ListPanel(panel, ctlInfo, ctlHints, onHints, Modifier.weight(1f),
@@ -601,7 +604,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 JoeyRow(stringResource(R.string.controls_row_controller), Modifier.initialFocus(focused == "Controller"), value = deviceName(words, setup.device) + (if (stickless) stringResource(R.string.controls_no_sticks_suffix) else "") + "  ›", sideways = true,
                     onFocused = { if (it) focused = "Controller" }) { popup = Popup.Controller }
                 SectionLabel(stringResource(R.string.controls_section_buttons))
-                for (b in N64Button.BUTTONS) BindingRow(b, b.label, played, face, cn, xbox, off, b.name in changed, { focused = it }) { onButton(b) }
+                for (b in N64Button.BUTTONS) BindingRow(b, b.label, played, face, cn, xbox, off, b.name in changed, { focused = it }, taken = setup.inputs(b) != played.inputs(b)) { onButton(b) }
                 SectionLabel(stringResource(R.string.controls_section_dpad_c))
                 for ((key, label, dirs) in listOf(Triple(DPAD, words.get(R.string.controls_group_dpad), N64Button.DPAD), Triple(CGROUP, words.get(R.string.controls_row_c_buttons), N64Button.C))) {
                     // The D-pad moves the stick: its row is greyed (approved stickless mockup 2026-11-13, screen 2).
@@ -620,21 +623,21 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                         // C buttons (approved csticks mockup 2026-12-14): A opens Right stick / Left stick / Split, Split
                         // opens the four rows; open, A closes them. With Hold for C buttons it opens as before.
                         if (dpadIsStick) Unit
-                        else if (key == CGROUP && !expanded && hold == null) { if (!panel.enter()) popup = Popup.CGroup }
+                        else if (key == CGROUP && !expanded && hold == null) { if (!enterFrom(CGROUP)) popup = Popup.CGroup }
                         else open = if (expanded) open - key else open + key
                     }
                     if (expanded && key == CGROUP) JoeyRow(stringResource(R.string.controls_row_c_hold), Modifier.padding(start = 16.dp),
                         value = (setup.cHoldPlayed()?.let { InputNames.key(words, it.code, null, xbox) } ?: stringResource(R.string.controls_none)) + "  ›", enabled = !off, sideways = true,
-                        dot = "CHold" in changed, onFocused = { if (it) focused = "CHold" }) { if (!panel.enter()) popup = Popup.CHold }
+                        dot = "CHold" in changed, onFocused = { if (it) focused = "CHold" }) { if (!enterFrom("CHold")) popup = Popup.CHold }
                     if (expanded) for (b in dirs) BindingRow(b, arrow(b) + " " + dirLabel(words, b), played, face, cn, xbox, off, b.name in changed, { focused = it }, indent = true,
-                        prefix = hold?.let { (setup.cHoldPlayed()?.let { k -> InputNames.key(words, k.code, null, xbox) } ?: words.get(R.string.controls_none)) + " + " } ?: "") {
+                        prefix = hold?.let { (setup.cHoldPlayed()?.let { k -> InputNames.key(words, k.code, null, xbox) } ?: words.get(R.string.controls_none)) + " + " } ?: "", taken = setup.inputs(b) != played.inputs(b)) {
                         onButton(b)
                     }
                 }
                 SectionLabel(stringResource(R.string.controls_section_stick))
                 JoeyRow(stringResource(R.string.controls_row_stick), value = stringResource(setup.stick.label) + "  ›", enabled = !off, sideways = true,
                     dot = "Stick" in changed,
-                    onFocused = { if (it) focused = "Stick" }) { if (!panel.enter()) popup = Popup.Stick }
+                    onFocused = { if (it) focused = "Stick" }) { if (!enterFrom("Stick")) popup = Popup.Stick }
                 JoeyRow(stringResource(R.string.controls_row_dead_zone), Modifier.onPreviewKeyEvent { e ->
                     val n = e.nativeKeyEvent
                     val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
@@ -662,7 +665,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 val rumble = !off && when (setup.pak) { Pak.Rumble -> !cpOnly; Pak.Auto -> autoPak == null || autoPak == Pak.Rumble; else -> false }
                 JoeyRow(stringResource(R.string.controls_row_rumble_on), value = stringResource(setup.rumbleOn.label) + "  ›", enabled = rumble, sideways = true,
                     dot = "RumbleOn" in changed,
-                    onFocused = { if (it) focused = "RumbleOn" }) { if (rumble && !panel.enter()) popup = Popup.RumbleOnChoice }
+                    onFocused = { if (it) focused = "RumbleOn" }) { if (rumble && !enterFrom("RumbleOn")) popup = Popup.RumbleOnChoice }
                 val strengthWorks = remember(setup.device, setup.rumbleOn, pads) { rumbleStrengthWorks(context, dev, setup) }
                 JoeyRow(stringResource(R.string.controls_row_rumble_strength), Modifier.onPreviewKeyEvent { e ->
                     val n = e.nativeKeyEvent
@@ -946,7 +949,7 @@ private fun macrosValue(words: Words, n: Int) = if (n == 0) words.get(R.string.c
 private fun pakOpen(setup: PlayerSetup, tpakGroup: String?, target: String?) =
     setup.device != DeviceChoice.None || setup.plugged || (tpakGroup != null && target != null)
 
-private fun controlsRowHelp(words: Words, row: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, off: Boolean, stickless: Boolean = false,
+private fun controlsRowHelp(words: Words, player: Int, row: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, off: Boolean, stickless: Boolean = false,
                             wide: Boolean = true, xLine: String = words.get(R.string.controls_x_clears)): Pair<String, String> {
     fun t(id: Int) = words.get(id)
     if (off) return t(R.string.controls_help_off_title) to t(R.string.controls_help_off)
@@ -963,7 +966,7 @@ private fun controlsRowHelp(words: Words, row: String, setup: PlayerSetup, face:
         DPAD -> t(R.string.controls_group_dpad) to t(if (setup.stick.usesDPad) R.string.controls_help_dpad_stick else R.string.controls_help_dpad)
         CGROUP -> t(R.string.controls_row_c_buttons) to (if (hold != null) words.get(R.string.controls_help_c_hold, hold) else t(R.string.controls_help_c))
         "CHold" -> t(R.string.controls_row_c_hold) to t(R.string.controls_help_c_hold_row)
-        "Stick" -> t(R.string.controls_row_stick) to t(R.string.controls_stick_help)
+        "Stick" -> words.get(R.string.controls_stick_title, player + 1) to t(R.string.controls_stick_help)
         "DeadZone" -> t(R.string.controls_row_dead_zone) to t(if (stickless) R.string.controls_help_no_stick else R.string.controls_help_dead_zone)
         "StickFeel" -> t(R.string.controls_row_stick_feel) to t(if (stickless) R.string.controls_help_no_stick else R.string.controls_help_stick_feel)
         "Pak" -> t(R.string.controls_row_pak) to t(R.string.controls_help_pak)
@@ -984,8 +987,9 @@ private fun controlsRowHelp(words: Words, row: String, setup: PlayerSetup, face:
 
 @Composable
 private fun BindingRow(b: N64Button, label: String, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, off: Boolean, changed: Boolean,
-                      onFocused: (String) -> Unit, indent: Boolean = false, prefix: String = "", onClick: () -> Unit) {
-    JoeyRow(label, Modifier.padding(start = if (indent) 16.dp else 0.dp), value = prefix + InputNames.list(rememberWords(), setup.inputs(b), face, cn, xbox),
+                      onFocused: (String) -> Unit, indent: Boolean = false, prefix: String = "",
+                      /** Its trigger moves the stick now: None, as the Stick panel's note says. */ taken: Boolean = false, onClick: () -> Unit) {
+    JoeyRow(label, Modifier.padding(start = if (indent) 16.dp else 0.dp), value = prefix + (if (taken && setup.inputs(b).isEmpty()) stringResource(R.string.controls_none) else InputNames.list(rememberWords(), setup.inputs(b), face, cn, xbox)),
         enabled = !off, sideways = true, dot = changed,
         onFocused = { if (it) onFocused(b.name) }, onClick = onClick)
 }
