@@ -131,6 +131,18 @@ class AutoWideTest {
         assertEquals(mapOf("N64_WIDE" to "1"), AutoWide.decide(true, starRoad, GameExtras.ALL, ExtrasOn.NONE, emptyList(), emptyList(), false, false).env)
         assertTrue(AutoWide.decide(true, other, GameExtras.ALL, ExtrasOn.NONE, emptyList(), emptyList(), false, false).env.isEmpty())
     }
+    @Test fun onlySnapMovesItsCounterToTheSide() {
+        val snap = "fc3c9329b7cdd67cf7650abf63b9a580"
+        assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_EDGE" to "1"), AutoWide.envFor(snap))
+        assertEquals(AutoWide.envFor(snap), AutoWide.envFor(snap.uppercase()))
+        for (md5 in AutoWide.QUALIFIED.keys - snap + listOf(other, null)) assertEquals(mapOf("N64_WIDE" to "1"), AutoWide.envFor(md5))
+        assertEquals(setOf(snap), AutoWide.EDGE_GAMES.keys)
+        assertTrue(AutoWide.ENVS.containsAll(AutoWide.envFor(snap).keys)) // all unset again at the next start
+    }
+    @Test fun theCounterSwitchNeverWidensAGameByItself() {
+        // Only the release list widens; the switch goes with a widened start and nothing else
+        for (md5 in AutoWide.EDGE_GAMES.keys) assertEquals(md5 in AutoWide.QUALIFIED, AutoWide.listed(true, md5))
+    }
     @Test fun codeMatchIgnoresCaseSpacingAndSplits() {
         assertTrue(AutoWide.userHasWideCode(listOf("8133b4d6  3fe3,80000000 0000"), listOf("8133B4D6 3FE3")))
         assertFalse(AutoWide.userHasWideCode(listOf("8133B4D6 3FE4"), listOf("8133B4D6 3FE3")))

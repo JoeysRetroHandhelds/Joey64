@@ -24,6 +24,24 @@ object AutoWide {
     const val ENV = "N64_WIDE"
     const val VALUE = "1" // 4:3 to 16:9
 
+    /**
+     * Games whose items at the picture's side move on to the wide picture's side, by ROM MD5 (the core's N64_WIDE_EDGE).
+     * Per game: in others an item near the side belongs with its neighbours (about 50 of 324 save states come apart).
+     * Pokemon Snap: its film counter runs off the right side, and squeezed with the rest it stops in mid-picture.
+     * Not a list of games that are widened: that is [QUALIFIED] alone.
+     */
+    val EDGE_GAMES = mapOf(
+        "fc3c9329b7cdd67cf7650abf63b9a580" to "Pokemon Snap (USA)",
+    )
+    const val EDGE_ENV = "N64_WIDE_EDGE"
+
+    /** Every variable a start may set: unset before each start, so one game's never reaches the next. */
+    val ENVS = listOf(ENV, EDGE_ENV)
+
+    /** The process environment of a widened start of this game. */
+    fun envFor(md5: String?): Map<String, String> =
+        if (md5 != null && md5.lowercase() in EDGE_GAMES) mapOf(ENV to VALUE, EDGE_ENV to "1") else mapOf(ENV to VALUE)
+
     /** Whether Video's Widescreen row can turn it on for this game: the switch is set and the game is on the list. */
     fun listed(enabled: Boolean, md5: String?): Boolean = enabled && md5 != null && md5.lowercase() in QUALIFIED
 
@@ -31,9 +49,9 @@ object AutoWide {
     fun rowOff(value: String): Boolean = value == "off" || value.isEmpty()
 
     /** [quiet]: the development switch is off, so nothing at all changes (not even the log line). */
-    data class Decision(val on: Boolean, val why: String, val quiet: Boolean = false) {
+    data class Decision(val on: Boolean, val why: String, val quiet: Boolean = false, val md5: String? = null) {
         /** The process environment to set for this start (empty when off: the core's default, nothing widened). */
-        val env: Map<String, String> get() = if (on) mapOf(ENV to VALUE) else emptyMap()
+        val env: Map<String, String> get() = if (on) envFor(md5) else emptyMap()
     }
 
     /** A code line as the core reads it, for comparing the user's cheats with the game's widescreen codes. */
@@ -57,7 +75,7 @@ object AutoWide {
         rowOff(widescreenRow) -> Decision(false, "off (Widescreen is off)")
         extras.shape != null -> Decision(false, "off (the game's own 16:9 mode)")
         userHasWideCode(userLines, wideCodes) -> Decision(false, "off (a widescreen code is on in Cheats: no stacking)")
-        else -> Decision(true, "on for ${QUALIFIED[md5.lowercase()]} ($ENV=$VALUE)")
+        else -> Decision(true, "on for ${QUALIFIED[md5.lowercase()]} (${envFor(md5).entries.joinToString(",")})", md5 = md5)
     }
 
     /** Aspect ratio's Auto follows the widened picture: 16:9 while on. */

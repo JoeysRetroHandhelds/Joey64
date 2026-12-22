@@ -2983,8 +2983,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Automatic widescreen: the core reads N64_WIDE once, at the game's first frames. Set for this start only (unset again
         // at the next start in the process with the other settings keys); --es env's own N64_WIDE stays as it is.
         if (devString("env")?.contains("N64_WIDE=") != true) {
-            android.system.Os.unsetenv(com.joeysretro.joey64.video.AutoWide.ENV)
-            for ((k, v) in (if (p.extras.autoWide) mapOf(com.joeysretro.joey64.video.AutoWide.ENV to com.joeysretro.joey64.video.AutoWide.VALUE) else emptyMap())) {
+            for (k in com.joeysretro.joey64.video.AutoWide.ENVS) android.system.Os.unsetenv(k)
+            for ((k, v) in (if (p.extras.autoWide) com.joeysretro.joey64.video.AutoWide.envFor(p.md5) else emptyMap())) {
                 android.system.Os.setenv(k, v, true)
                 settingsEnvKeys.add(k)
             }
