@@ -41,7 +41,7 @@ class GameStates(
     private val shared = sharedOf(saveName)
     /** Saves by hand on their way to the data folder: until they're there, they are their slots ([SlotSaves]). */
     private val slots = SlotSaves(space, saveName, File(File(context.filesDir, SlotSaves.DIR), saveName), viewLock(saveName), shared,
-        { FramePicture.encodePng(it, PICTURE_MAX_WIDTH) }, stopping = { stopping })
+        { capture, trim -> FramePicture.encodePng(capture, PICTURE_MAX_WIDTH, trim) }, stopping = { stopping })
 
     private fun path(name: String) = listOf(DataKind.States.dir, name)
 
@@ -139,7 +139,7 @@ class GameStates(
         val shot = take(slot) ?: return false
         taken()
         val t1 = SystemClock.elapsedRealtime()
-        if (!StateSlots.isAuto(slot) && slots.stage(slot, shot.data, shot.achv, shot.vru, shot.capture, System.currentTimeMillis())) {
+        if (!StateSlots.isAuto(slot) && slots.stage(slot, shot.data, shot.achv, shot.vru, shot.capture, System.currentTimeMillis(), shot.trim)) {
             JLog.i(TAG, "${StateSlots.logName(slot)} saved: ${shot.data.size} bytes, taking it ${shot.tookMs} ms, keeping it ${SystemClock.elapsedRealtime() - t1} ms, all ${SystemClock.elapsedRealtime() - t0} ms")
             commitLater(appContext, saveName)
             return true
@@ -152,7 +152,7 @@ class GameStates(
      * picture as the core drew it (made a PNG while the state is written, [write]).
      */
     class Shot internal constructor(internal val data: ByteArray, internal val achv: ByteArray?, internal val capture: ByteArray?,
-        internal val tookMs: Long, internal val vru: ByteArray? = null)
+        internal val tookMs: Long, internal val vru: ByteArray? = null, internal val trim: IntArray? = null)
 
     // Only what must be the same moment happens here: the state and the frame it holds (~25 ms on the Thor). Undo's
     // copy of the slot and the picture's PNG moved to [write] (2026-11-14, : with
@@ -164,7 +164,7 @@ class GameStates(
         val vru = NativeBridge.stateVru()
         // The same moment's picture (the game is paused or between frames, so it's the frame the state holds).
         val capture = NativeBridge.captureFrame(2000)
-        return Shot(data, achv, capture, SystemClock.elapsedRealtime() - t0, vru)
+        return Shot(data, achv, capture, SystemClock.elapsedRealtime() - t0, vru, FramePicture.trimNow())
     }
 
     /**

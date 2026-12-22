@@ -32,7 +32,7 @@ object FramePicture {
      * state holds the game only for the capture (~15 ms) and encodes on its own thread (2026-11-14:
      * on the Thor at 4x the encode was most of the 0.2-0.4 s a save paused).
      */
-    fun encodePng(capture: ByteArray, maxWidth: Int = Int.MAX_VALUE): ByteArray? {
+    fun encodePng(capture: ByteArray, maxWidth: Int = Int.MAX_VALUE, trim: IntArray? = trimNow()): ByteArray? {
         val (w, h) = size(capture) ?: return null
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         // ARGB_8888's memory order is R, G, B, A: the capture's own.
@@ -44,9 +44,11 @@ object FramePicture {
         shown.compress(Bitmap.CompressFormat.PNG, 100, out)
         shown.recycle()
         // The game's border with it, so the picture held over a start from this state is cut as the game will be.
-        val trim = try { NativeBridge.viTrim() } catch (e: Throwable) { null }
         return withTrim(out.toByteArray(), trim)
     }
+
+    /** The running game's border now, for a picture made later ([encodePng]). */
+    fun trimNow(): IntArray? = try { NativeBridge.viTrim() } catch (e: Throwable) { null }
 
     /** The PNG text chunk's keyword for the game's border ("left,top,right,bottom", ten thousandths of the picture). */
     const val TRIM_KEY = "Joey64 trim"

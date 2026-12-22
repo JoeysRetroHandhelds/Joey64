@@ -27,7 +27,8 @@ internal class SlotSaves(
     private val dir: File,
     private val view: Any,
     private val shared: Shared,
-    private val encode: (ByteArray) -> ByteArray?,
+    /** A capture as PNG, with the game's border at that moment. */
+    private val encode: (ByteArray, IntArray?) -> ByteArray?,
     private val keepOld: (FileSpace, String) -> Boolean = ImportStateBackup::keep,
     private val stopping: () -> Boolean = { false },
 ) {
@@ -67,7 +68,7 @@ internal class SlotSaves(
         var savedAt: Long? = null
     }
 
-    class Staged(val dir: File, val id: Long, val slot: Int, val savedAt: Long, val base: Print?) {
+    class Staged(val dir: File, val id: Long, val slot: Int, val savedAt: Long, val base: Print?, val trim: IntArray? = null) {
         fun parts() = StateFormat.Parts(File(dir, MEM).readBytes(), bytes(ACHV), bytes(VRU))
         fun capture() = bytes(CAPTURE)
         fun png(): ByteArray? = bytes(PICTURE)
@@ -93,7 +94,7 @@ internal class SlotSaves(
     private fun all(): List<Staged> = allIn(dir)
 
     /** The picture of [s] as PNG, made from its capture when the commit hasn't yet. */
-    fun picture(s: Staged): ByteArray? = try { s.png() ?: s.capture()?.let(encode) } catch (e: IOException) { null } catch (e: OutOfMemoryError) { null }
+    fun picture(s: Staged): ByteArray? = try { s.png() ?: s.capture()?.let { encode(it, s.trim) } } catch (e: IOException) { null } catch (e: OutOfMemoryError) { null }
 
     // ---- saving ----
 
@@ -101,7 +102,7 @@ internal class SlotSaves(
      * Keeps a save in Joey64's own storage. False when it can't be written whole; the slot is then as it was. From
      * true on it is [slot]'s save.
      */
-    fun stage(slot: Int, mem: ByteArray, achv: ByteArray?, vru: ByteArray?, capture: ByteArray?, now: Long): Boolean {
+    fun stage(slot: Int, mem: ByteArray, achv: ByteArray?, vru: ByteArray?, capture: ByteArray?, now: Long, trim: IntArray? = null): Boolean {
         val id = maxOf(now, ((dir.listFiles() ?: emptyArray()).mapNotNull { idOf(it.name) }.maxOrNull() ?: 0L) + 1)
         val next = File(dir, "$NEXT$id")
         try {
@@ -119,6 +120,8 @@ internal class SlotSaves(
                 val p = Properties().apply {
                     setProperty("slot", "$slot"); setProperty("saved_at", "$now"); setProperty("size", "${mem.size}")
                     if (base != null) setProperty("base", "$base")
+                    // The game may be gone when the picture is made.
+                    if (trim != null) setProperty("trim", trim.joinToString(","))
                 }
                 File(next, INFO).outputStream().use { p.store(it, null) }
                 val to = File(dir, "$id")
@@ -136,7 +139,7 @@ internal class SlotSaves(
     /** Save [id] took [slot]'s place: what Undo goes back to is [prev], or the folder's file. Under [Shared.lock]. */
     private fun replaced(slot: Int, id: Long, prev: Staged?) {
         dropUndo()
-        val kept = prev?.let { File(dir, "$UNDO${it.id}").let { to -> if (it.dir.renameTo(to)) Staged(to, it.id, slot, it.savedAt, it.base) else null } }
+        val kept = prev?.let { File(dir, "$UNDO${it.id}").let { to -> if (it.dir.renameTo(to)) Staged(to, it.id, slot, it.savedAt, it.base, it.trim) else null } }
         for (s in all()) if (s.slot == slot && s.id < id) clear(s.dir)
         shared.undo = if (prev != null && kept == null) null else Undo(this, slot, id, kept)
     }
@@ -387,7 +390,8 @@ internal class SlotSaves(
             val at = p.getProperty("saved_at")?.toLongOrNull() ?: return null
             // Power lost before the bytes reached the storage: shorter than it was, so not a save.
             if (File(d, MEM).length() != p.getProperty("size")?.toLongOrNull()) return null
-            return Staged(d, id, slot, at, Print.of(p.getProperty("base")))
+            return Staged(d, id, slot, at, Print.of(p.getProperty("base")),
+                p.getProperty("trim")?.split(',')?.mapNotNull { it.toIntOrNull() }?.toIntArray())
         }
 
         /** The info first, so a cut-off clear leaves nothing that reads as a save. */

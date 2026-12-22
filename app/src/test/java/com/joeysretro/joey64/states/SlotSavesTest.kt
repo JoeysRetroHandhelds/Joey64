@@ -51,7 +51,7 @@ class SlotSavesTest {
     private val view = Any()
     private lateinit var s: SlotSaves
 
-    private fun open(): SlotSaves = SlotSaves(folder, game, dir, view, shared, { it })
+    private fun open(): SlotSaves = SlotSaves(folder, game, dir, view, shared, { c, _ -> c })
     /** A new process: nothing in memory. */
     private fun restart() { shared = SlotSaves.Shared(); SlotSaves.sweep(own); folder.killAt = -1; folder.changes = 0; s = open() }
 
@@ -177,7 +177,7 @@ class SlotSavesTest {
     @Test fun ownStorageFullLeavesTheSlotAndSaysNo() {
         save(1, 1)
         File(own, "blocked").writeText("x")
-        val broken = SlotSaves(folder, "blocked", File(own, "blocked"), view, SlotSaves.Shared(), { it })
+        val broken = SlotSaves(folder, "blocked", File(own, "blocked"), view, SlotSaves.Shared(), { c, _ -> c })
         assertFalse(broken.stage(1, mem(2), null, null, null, clock))
         assertEquals(1, shown(1))
     }
@@ -228,7 +228,7 @@ class SlotSavesTest {
 
     @Test fun oneThatCannotBeKeptIsNotReplaced() {
         save(1, 1); s.commitAll()
-        s = SlotSaves(folder, game, dir, view, shared, { it }, keepOld = { _, _ -> false })
+        s = SlotSaves(folder, game, dir, view, shared, { c, _ -> c }, keepOld = { _, _ -> false })
         save(1, 2)
         file(1).writeBytes(StateFormat.wrap(mem(7), byteArrayOf(7))); file(1).setLastModified(clock + 60_000)
         assertFalse(s.commitAll())
@@ -248,7 +248,7 @@ class SlotSavesTest {
 
     @Test fun aProcessAboutToEndLeavesItForTheNext() {
         save(1, 1)
-        val ending = SlotSaves(folder, game, dir, view, shared, { it }, stopping = { true })
+        val ending = SlotSaves(folder, game, dir, view, shared, { c, _ -> c }, stopping = { true })
         assertFalse(ending.commitAll()); assertNull(inFolder(1))
         restart(); assertTrue(s.commitAll()); assertEquals(1, inFolder(1)); assertTrue(leftovers().isEmpty())
     }
@@ -268,6 +268,14 @@ class SlotSavesTest {
         assertEquals(4, IncrementTarget.fromNames(game, listOf("$game.state", "$game.state1"), listOf(3)))
         assertEquals(3, IncrementTarget.fromNames(game, listOf("$game.state", "$game.state1"), listOf(2)))
         assertEquals(2, IncrementTarget.fromNames(game, emptyList(), listOf(1)))
+    }
+
+    @Test fun thePicturesBorderIsTheOneAtTheSave() {
+        val got = ArrayList<List<Int>?>()
+        val other = SlotSaves(folder, game, dir, view, shared, { c, t -> got += t?.toList(); c })
+        assertTrue(other.stage(1, mem(1), null, null, byteArrayOf(1), clock, intArrayOf(10, 0, 20, 5)))
+        assertTrue(other.commitAll()); assertTrue(other.stage(1, mem(1), null, null, byteArrayOf(1), clock + 1, null)); assertTrue(other.commitAll())
+        assertEquals(listOf(listOf(10, 0, 20, 5), null), got)
     }
 
     @Test fun manySavesWhileCommitsRunKeepTheLast() {

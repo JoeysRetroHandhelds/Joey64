@@ -3252,6 +3252,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var savesOpts = com.joeysretro.joey64.saves.SavesOptions()
     private val recoveryEveryMs get() = savesOpts.recoveryMinutes * 60_000L
 
+    private var saveWaits: ((String, Int, Long) -> Unit)? = null
+
     /** The game is up: load the state the launcher asked for (Continue), and start the recovery state's timer. */
     private fun startStates(saveName: String) {
         if (saveName.isEmpty()) { JLog.i(TAG, "states: off for a ROM without a name (the dev path)"); return }
@@ -3259,7 +3261,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         states = st
         st.opened()
         // A save the data folder couldn't take: it's kept and tried again, and the player hears it once.
-        GameStates.onSaveWaits = { game, slot, need -> if (game == saveName) runOnUiThread { if (!destroyed && states === st) popSaved(slot, false, need = need) } }
+        saveWaits = { game, slot, need -> if (game == saveName) runOnUiThread { if (!destroyed && states === st) popSaved(slot, false, need = need) } }
+        GameStates.onSaveWaits = saveWaits
         val givenTitle = launcherString(EXTRA_TITLE)
         overlay = (overlay ?: GameOverlay(this, pauseActions)).also {
             it.title = givenTitle ?: saveName
@@ -5891,6 +5894,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         startSave?.let { save -> val app = applicationContext; gameIo.execute { com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save) } }
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.clearRecovery() }
+        if (saveWaits != null && GameStates.onSaveWaits === saveWaits) GameStates.onSaveWaits = null
         if (states != null) { val st = states; stateHandler.post { st?.closed() }; stateThread.quitSafely() }
         // Wait for the final save push on this same serial executor.
         gameIo.execute { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
