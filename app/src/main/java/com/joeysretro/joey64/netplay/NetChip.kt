@@ -29,7 +29,8 @@ object NetPlayers {
 /**
  * The players chip (approved netplay mockups, 2026-11-05 and 2026-11-10): "P1 18 ms  P2 24 ms  P3 140 ms" in a small dark
  * panel top right over the game while it's in a room, pings green, orange from [NetPlayers.SLOW_MS]. A non-focusable,
- * non-touchable panel window like the stats overlay; at the bottom right when the stats are top right.
+ * non-touchable panel window like the stats overlay; at the bottom right when the stats are top right. With Theme on OLED
+ * black the panel is solid black with the theme's thin grey outline.
  */
 class NetChip(private val activity: Activity, private val wm: WindowManager) {
     private val dp = activity.resources.displayMetrics.density
@@ -37,10 +38,11 @@ class NetChip(private val activity: Activity, private val wm: WindowManager) {
     private var added = false
     private var bottom = false
 
-    /** [players] to show (none removes the chip); [statsTopRight]: the stats overlay is in that corner. Main thread. */
-    fun show(players: List<NetPlayer>, statsTopRight: Boolean) {
+    /** [players] to show (none removes the chip); [statsTopRight]: the stats overlay is in that corner; [oled]: Theme is OLED black. Main thread. */
+    fun show(players: List<NetPlayer>, statsTopRight: Boolean, oled: Boolean) {
         if (players.isEmpty()) { remove(); return }
         view.players = players
+        view.oled = oled
         if (added && bottom == statsTopRight) { view.requestLayout(); view.invalidate(); return }
         bottom = statsTopRight
         val lp = WindowManager.LayoutParams(
@@ -63,12 +65,14 @@ class NetChip(private val activity: Activity, private val wm: WindowManager) {
 
     private class ChipView(ctx: Context) : View(ctx) {
         var players: List<NetPlayer> = emptyList()
+        var oled = false
         private val d = ctx.resources.displayMetrics.density
         private val sp = ctx.resources.displayMetrics.scaledDensity
         private val font = try { androidx.core.content.res.ResourcesCompat.getFont(ctx, com.joeysretro.joey64.R.font.rubik_variable) } catch (e: Exception) { null }
         private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = LABEL; textSize = 11.5f * sp; typeface = font }
         private val ping = Paint(label).apply { typeface = android.graphics.Typeface.create(font, 600, false) }
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BG }
+        private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = OLED_LINE; style = Paint.Style.STROKE; strokeWidth = d }
         private val padH = 8 * d; private val padV = 4 * d; private val gap = 8 * d
 
         private fun parts() = players.map { "P${it.player} " to "${it.pingMs} ms" }
@@ -80,7 +84,9 @@ class NetChip(private val activity: Activity, private val wm: WindowManager) {
         }
 
         override fun onDraw(c: Canvas) {
+            bg.color = if (oled) Color.BLACK else BG
             c.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), 8 * d, 8 * d, bg)
+            if (oled) c.drawRoundRect(RectF(d / 2, d / 2, width - d / 2, height - d / 2), 7.5f * d, 7.5f * d, line)
             var x = padH
             val y = padV - label.fontMetrics.ascent
             for ((i, p) in players.withIndex()) {
@@ -93,6 +99,7 @@ class NetChip(private val activity: Activity, private val wm: WindowManager) {
 
         companion object {
             val BG = Color.argb(217, 11, 17, 40)
+            val OLED_LINE = Color.rgb(0x3A, 0x3A, 0x3A)
             val LABEL = Color.rgb(0xC9, 0xCF, 0xE4)
             val OK = Color.rgb(0x5F, 0xC2, 0x7E)
             val SLOW = Color.rgb(0xF0, 0xA0, 0x4B)

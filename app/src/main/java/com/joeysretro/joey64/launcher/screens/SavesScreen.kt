@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import androidx.activity.compose.BackHandler
 import com.joeysretro.joey64.JLog
 import androidx.compose.foundation.Image
@@ -229,7 +230,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             val state = d.states.firstOrNull { "s:${it.slot}" == at }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(8.dp)).padding(10.dp)) {
                 val picture = state?.let { d.pictures[it.slot] }
-                Box(Modifier.widthIn(max = pictureMaxW / 0.78f).fillMaxWidth(0.78f).aspectRatio(4f / 3f).onSizeChanged { pictureH = it.height }.clip(RoundedCornerShape(6.dp)).background(c.chip), contentAlignment = Alignment.Center) {
+                Box(Modifier.widthIn(max = pictureMaxW / 0.78f).fillMaxWidth(0.78f).aspectRatio(4f / 3f).onSizeChanged { pictureH = it.height }.clip(RoundedCornerShape(6.dp)).joeyFill(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
                     if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     else Icon(painterResource(if (state != null) R.drawable.ic_camera else R.drawable.ic_device_floppy), contentDescription = null,
                         tint = c.textFaint, modifier = Modifier.size(54.dp))

@@ -257,7 +257,7 @@ private fun StepButton(step: Int, rowFocused: Boolean, row: FocusRequester) {
                 }
             }
             .size(width = 24.dp, height = 18.dp) // no taller than the value, so a stepped row is as tall as the rest
-            .background(if (rowFocused && !c.isDark) c.navy.copy(alpha = 0.12f) else if (c.isDark) c.border else c.chip,
+            .joeyFill(if (rowFocused && !c.isDark) c.navy.copy(alpha = 0.12f) else if (c.isDark && !c.oled) c.border else c.chip,
                 RoundedCornerShape(5.dp)),
         contentAlignment = Alignment.Center,
     ) {
@@ -282,7 +282,7 @@ fun KeyBadge(key: String) {
     val arrows = badgeArrows(key)
     Box(
         modifier = Modifier
-            .background(c.keyBadge, RoundedCornerShape(50))
+            .joeyFill(c.keyBadge, RoundedCornerShape(50))
             .padding(horizontal = 6.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -501,7 +501,7 @@ fun ExperimentalTag() = RowTag(androidx.compose.ui.res.stringResource(com.joeysr
 @Composable
 fun RowTag(text: String, color: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color, @androidx.annotation.DrawableRes icon: Int? = null) {
     Row(
-        Modifier.padding(start = 8.dp).background(background, RoundedCornerShape(4.dp)).padding(start = 4.dp, end = 6.dp, top = 1.dp, bottom = 1.dp),
+        Modifier.padding(start = 8.dp).joeyFill(background, RoundedCornerShape(4.dp)).padding(start = 4.dp, end = 6.dp, top = 1.dp, bottom = 1.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         if (icon != null) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(11.dp))

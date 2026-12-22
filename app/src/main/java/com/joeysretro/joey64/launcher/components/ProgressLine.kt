@@ -68,7 +68,7 @@ fun ProgressLine(progress: Progress, modifier: Modifier = Modifier, width: Dp = 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = JoeyTheme.type.note, color = c.textDim, maxLines = 1, softWrap = false)
                 val shape = RoundedCornerShape(3.dp)
-                Box(Modifier.padding(horizontal = 12.dp).width(bar).height(6.dp).background(c.chip, shape)) {
+                Box(Modifier.padding(horizontal = 12.dp).width(bar).height(6.dp).background(c.track, shape)) {
                     Box(Modifier.fillMaxWidth(shown).fillMaxHeight().background(c.buttonPrimary, shape))
                 }
                 Text(n, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, softWrap = !fit)
@@ -78,7 +78,7 @@ fun ProgressLine(progress: Progress, modifier: Modifier = Modifier, width: Dp = 
     }
     Column(modifier.width(width), horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
         val shape = RoundedCornerShape(3.dp)
-        Box(Modifier.fillMaxWidth().height(6.dp).background(c.chip, shape)) {
+        Box(Modifier.fillMaxWidth().height(6.dp).background(c.track, shape)) {
             Box(Modifier.fillMaxWidth(shown).fillMaxHeight().background(c.buttonPrimary, shape))
         }
         Text(progress.text(words, now),

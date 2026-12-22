@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.ingame
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -228,7 +229,7 @@ fun ChallengeBadges(files: List<File?>, timers: List<String> = emptyList(), onTi
                 val picture = rememberBadge(f)
                 val badgeShape = RoundedCornerShape(5.dp)
                 if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(30.dp).clip(badgeShape))
-                else Box(Modifier.size(30.dp).background(c.chip, badgeShape), contentAlignment = Alignment.Center) {
+                else Box(Modifier.size(30.dp).joeyFill(c.chip, badgeShape), contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.ic_trophy), contentDescription = null, tint = c.gold, modifier = Modifier.size(17.dp))
                 }
             }

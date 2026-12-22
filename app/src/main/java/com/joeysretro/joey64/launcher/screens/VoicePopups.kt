@@ -44,7 +44,7 @@ internal fun VoiceProgress(m: com.joeysretro.joey64.voice.SpeechModels.Model, do
             Text(stringResource(R.string.speech_bar_of, done / 1_000_000, m.mb), style = JoeyTheme.type.note, color = JoeyTheme.colors.textSecondary)
         }
         val f = if (m.bytes > 0) (done.toFloat() / m.bytes).coerceIn(0f, 1f) else 0f
-        Box(Modifier.fillMaxWidth().height(4.dp).background(JoeyTheme.colors.chip, RoundedCornerShape(2.dp))) {
+        Box(Modifier.fillMaxWidth().height(4.dp).background(JoeyTheme.colors.track, RoundedCornerShape(2.dp))) {
             Box(Modifier.fillMaxWidth(f).fillMaxHeight().background(JoeyTheme.colors.value, RoundedCornerShape(2.dp)))
         }
     }

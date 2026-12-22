@@ -38,6 +38,16 @@ fun Modifier.rowSelection(focused: Boolean, shape: RoundedCornerShape = RoundedC
     else this.background(c.accent, shape).border(JoeyTheme.spacing.focusOutline, c.navy, shape)
 }
 
+/**
+ * A filled shape (chip, button, tag, note box, cover's empty tile). With OLED black the fill is the page's own black, so it
+ * gets the thin grey outline instead; over a picture inside the shape too. A coloured fill is left as it is.
+ */
+@Composable
+fun Modifier.joeyFill(color: Color, shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val c = JoeyTheme.colors
+    return background(color, shape).then(if (c.oled && color == Color.Black) Modifier.border(1.dp, c.border, shape) else Modifier)
+}
+
 /** Text colour on a row: navy on light mode's yellow fill, else [normal]. */
 fun rowTextColor(colors: JoeyColors, focused: Boolean, normal: Color): Color =
     if (focused && !colors.isDark) colors.navy else normal

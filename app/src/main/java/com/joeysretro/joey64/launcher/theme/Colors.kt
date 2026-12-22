@@ -55,6 +55,10 @@ data class JoeyColors(
     val warn: Color,
     val warnBg: Color,
     val choicePanel: Color = surface,
+    /** The empty part of a progress bar. */
+    val track: Color = chip,
+    /** Every background is black (Theme › OLED black), so shapes are told apart by a thin [border] outline: see joeyFill. */
+    val oled: Boolean = false,
 )
 
 private val Yellow = Color(0xFFF9D036)
@@ -88,6 +92,18 @@ val DarkColors = JoeyColors(
     tagChallengeBg = Color(0xFF1E2A55),
     warn = Color(0xFFF2D27A),
     warnBg = Color(0xFF2A2412),
+)
+
+private val OledLine = Color(0xFF3A3A3A)
+
+/** Theme › OLED black: these colours with every background pure black and grey lines; text, accent and values are kept. */
+fun JoeyColors.oledBlack(): JoeyColors = copy(
+    page = Color.Black, surface = Color.Black, chip = Color.Black, choicePanel = Color.Black, keyBadge = Color.Black,
+    tagMissableBg = Color.Black, tagChallengeBg = Color.Black, warnBg = Color.Black,
+    separator = OledLine, border = OledLine, track = OledLine,
+    // The shells' faint, good and error colours are picked for their own page colour; on black the plain dark theme's read.
+    textFaint = DarkColors.textFaint, good = DarkColors.good, error = DarkColors.error,
+    scrim = Color(0xA6000000), oled = true,
 )
 
 val LightColors = JoeyColors(

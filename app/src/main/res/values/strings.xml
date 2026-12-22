@@ -3077,6 +3077,7 @@
 
     <!-- Settings › Appearance › Theme (ThemeChoice). -->
     <string name="appearance_choice_theme_dark">Dark</string>
+    <string name="appearance_choice_theme_oled">OLED black</string>
     <string name="appearance_choice_theme_light">Light</string>
     <string name="appearance_choice_theme_match_system">Match system</string>
 

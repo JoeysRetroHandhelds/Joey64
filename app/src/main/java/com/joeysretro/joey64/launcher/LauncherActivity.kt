@@ -353,7 +353,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
     val settings by store.settings.collectAsState(initial = lastSettings)
     val scope = rememberCoroutineScope()
     val s = settings
-    JoeyTheme(s?.theme ?: com.joeysretro.joey64.launcher.theme.ThemeChoice.Dark, s?.consoleColour ?: ConsoleColour.Joey64) {
+    // Until the settings are read the page is black, as the window is: OLED black mustn't flash navy at start.
+    JoeyTheme(s?.theme ?: com.joeysretro.joey64.launcher.theme.ThemeChoice.Oled, s?.consoleColour ?: ConsoleColour.Joey64) {
     // The launcher's one popup window (2026-11-12, F2): every card popup draws in it.
     val popupHost = remember { com.joeysretro.joey64.launcher.components.PopupHost() }
     CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalPopupHost provides popupHost,
