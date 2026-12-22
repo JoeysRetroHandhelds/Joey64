@@ -230,6 +230,12 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val byName = HashMap<String, Int>()
         for (kind in listOf(com.joeysretro.joey64.launcher.storage.DataKind.Saves, com.joeysretro.joey64.launcher.storage.DataKind.States))
             for (e in folder.list(kind)) LibraryArrange.saveFileOf(e.name)?.let { byName[it] = (byName[it] ?: 0) + 1 }
+        // Saves by hand still on their way to the folder count too.
+        for ((save, slots) in GameStates.waitingSlots(getApplication())) {
+            val there = folder.list(com.joeysretro.joey64.launcher.storage.DataKind.States).map { it.name }.toSet()
+            val more = slots.count { com.joeysretro.joey64.states.StateSlots.fileName(save, it) !in there }
+            if (more > 0) byName[save] = (byName[save] ?: 0) + more
+        }
         val out = HashMap<Long, Int>()
         if (byName.isEmpty()) return out
         for ((id, file) in db.gameFileNames()) {

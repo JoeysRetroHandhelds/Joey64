@@ -8,7 +8,7 @@ import java.io.File
 
 /** Unlike the picker, a failed folder read must never become permission to write Slot 1. */
 internal object IncrementTarget {
-    fun choose(space: FileSpace, game: String): Int? {
+    fun choose(space: FileSpace, game: String, onTheirWay: Collection<Int> = emptyList()): Int? {
         val folder = DataKind.States.dir
         val names = try {
             when (space) {
@@ -21,11 +21,12 @@ internal object IncrementTarget {
                 else -> null
             }
         } catch (_: Exception) { null }
-        return fromNames(game, names)
+        return fromNames(game, names, onTheirWay)
     }
 
     // An interrupted replacement may leave the only good copy under .old. Never reuse it.
-    fun fromNames(game: String, names: List<String>?): Int? {
+    /** [onTheirWay]: slots saved but not in the folder yet. */
+    fun fromNames(game: String, names: List<String>?, onTheirWay: Collection<Int> = emptyList()): Int? {
         if (names == null) return null
         val stem = game.lowercase()
         val seen = HashSet<String>()
@@ -36,6 +37,6 @@ internal object IncrementTarget {
             // SAF permits distinct documents with the same name. Keep backups and thumbnails distinct.
             if (!seen.add(name)) return null
             slot
-        })
+        } + onTheirWay)
     }
 }

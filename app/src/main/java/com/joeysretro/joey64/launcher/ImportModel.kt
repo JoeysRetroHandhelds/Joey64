@@ -91,6 +91,8 @@ class ImportModel(app: Application) : AndroidViewModel(app) {
                     val top = ra.list(emptyList()).filter { it.isDir }.map { it.name }
                     val subs = listOf("saves", "states").filter { it in top }.joinToString(" · ").ifEmpty { null }
                     val found = RetroArchImport.find(ra, threads = THREADS)
+                    // Saves still on their way to the data folder go in first, so what's already there is seen whole.
+                    com.joeysretro.joey64.states.GameStates.commitAllNow(app)
                     val plan = RetroArchImport.plan(ra, found, DataFolder.of(app, dataFolder).space)
                     JLog.i(TAG, "found ${found.saves.size} saves, ${found.states.size} states in ${android.os.SystemClock.elapsedRealtime() - t0} ms; ${plan.toCopy.size} new, " +
                         "${plan.alreadyThere.size} already there, ${plan.clashes.size} clashes, ${found.olderCopies.size} older copies, " +

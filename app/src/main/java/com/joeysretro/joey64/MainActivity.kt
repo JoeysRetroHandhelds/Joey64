@@ -3257,6 +3257,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (saveName.isEmpty()) { JLog.i(TAG, "states: off for a ROM without a name (the dev path)"); return }
         val st = GameStates(this, saveName)
         states = st
+        st.opened()
+        // A save the data folder couldn't take: it's kept and tried again, and the player hears it once.
+        GameStates.onSaveWaits = { game, slot, need -> if (game == saveName) runOnUiThread { if (!destroyed && states === st) popSaved(slot, false, need = need) } }
         val givenTitle = launcherString(EXTRA_TITLE)
         overlay = (overlay ?: GameOverlay(this, pauseActions)).also {
             it.title = givenTitle ?: saveName
@@ -4178,7 +4181,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 return@post
             }
             val ok = stateAction("stateSave") { st.save(slot, taken) }
-            if (ok) { savedThisPlay = true; st.trimSlots(savesOpts.incrementKeep, slot) }
+            if (ok) { savedThisPlay = true; st.trimLater(savesOpts.incrementKeep, slot) }
             runOnUiThread { if (ok) setCurrentSlot(slot); popSaved(slot, ok, twoLines = true) }
         }
     }
@@ -4347,8 +4350,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private val earlyPops = ArrayList<InGamePopup>()
 
-    private fun popSaved(slot: Int, ok: Boolean, twoLines: Boolean = false) {
-        if (!ok && noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, states?.failedNeed ?: 0, slotName(slot))) return
+    private fun popSaved(slot: Int, ok: Boolean, twoLines: Boolean = false, need: Long = states?.failedNeed ?: 0) {
+        if (!ok && noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, need, slotName(slot))) return
         // Increment save state automatically: two lines, without the game's name (approved slotinc mockup 2026-12-14).
         if (ok) pop("state", InGamePopup.Kind.Saved, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_saved, slotName(slot)), if (twoLines) "" else overlay?.title ?: "")
         else pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_not_saved, slotName(slot)), getString(R.string.ingame_log_details))
@@ -5888,7 +5891,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         startSave?.let { save -> val app = applicationContext; gameIo.execute { com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save) } }
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.clearRecovery() }
-        if (states != null) stateThread.quitSafely()
+        if (states != null) { val st = states; stateHandler.post { st?.closed() }; stateThread.quitSafely() }
         // Wait for the final save push on this same serial executor.
         gameIo.execute { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
         super.onDestroy()
