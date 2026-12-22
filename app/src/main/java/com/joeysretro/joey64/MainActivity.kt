@@ -605,7 +605,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * restarts the game (the host, at its next frame); macros, slow motion and rewind stop. Off: the approved pop-up.
      */
     private fun hardcoreMidGame(on: Boolean) {
-        if (on && overclockedPlay) { restartInHardcore(); return }
+        // Automatic widescreen that changes the game's memory is off in Hardcore, and the core reads its part only when a game starts.
+        if (on && (overclockedPlay || extrasOn.camera.isNotEmpty())) { restartInHardcore(); return }
         com.joeysretro.joey64.achievements.RaHardcore.setMidGame(on)
         if (on) {
             for (p in 0 until 4) NativeBridge.stopMacro(p, true)
@@ -1922,7 +1923,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         sessionMark(); menuOpen = false
         NativeBridge.pause(true)
         stateHandler.removeCallbacks(recoveryTick)
-        JLog.i(TAG, "Hardcore turned on mid-game in an overclocked or own-VI-refresh play: the game starts again at Normal speed, Auto VI refresh")
+        JLog.i(TAG, "Hardcore turned on mid-game in an overclocked or own-VI-refresh play, or with this game's camera widened: the game starts again at Normal speed, Auto VI refresh, its own camera")
         val next = gameStart(this).apply {
             carriedExtras()?.let { putExtras(it) }
             removeExtra("rom")
@@ -2386,6 +2387,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The cheats the user left on for this game ([Prepared.cheats], read in [prepareGame]), given to the core before it loads the game. */
     private fun applyCheats(rom: String, saveName: String, userLines: List<String>) {
         cheatKeys = headerKeys(rom) // "": a 64DD disk with no cartridge, no header
+        NativeBridge.setWideCamera(if (extrasOn.autoWide) extrasOn.camera.flatMap { listOf(it.address, it.wide, it.own) }.toIntArray() else IntArray(0))
         if (saveName.isEmpty()) return
         // The codes Hardcore keeps: widescreen codes (2026-11-16, option A), also for Hardcore turned on mid-game. Since
         // 2026-12-20 a widescreen code is one the user turned on in Cheats (Video's Widescreen row picks none).
@@ -2415,6 +2417,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         val lines = com.joeysretro.joey64.netplay.RoomCodes.lines(false, userLines, extrasOn.codeLines)
         for (l in lines) NativeBridge.addCheat(l)
+        for (l in com.joeysretro.joey64.video.AutoWide.cameraLines(extrasOn, userLines)) NativeBridge.addCheat(l)
         cheatsMost = lines.size
         JLog.i(TAG, "cheats: ${lines.size} on, keys ${cheatKeys.joinToString()}")
     }
@@ -2723,7 +2726,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Automatic widescreen (development switch): never on top of a widescreen code, the game's own 16:9 mode or a code in Cheats.
         val wide = com.joeysretro.joey64.video.AutoWide.decide(autoWideEnabled(), if (disk) null else md5,
             videoAtStart[com.joeysretro.joey64.video.VideoKey.Widescreen], extras0, cheats, extras0.wideCodes, roomPlay,
-            devString("env")?.contains("N64_WIDE=") == true)
+            devString("env")?.contains("N64_WIDE=") == true, com.joeysretro.joey64.achievements.RaHardcore.on())
         val extras = com.joeysretro.joey64.video.ExtrasOn.withUserCode(com.joeysretro.joey64.video.AutoWide.shaped(extras0, wide), cheats)
         return Prepared(rom, saveName, ddCart, opts, extras, if (disk) null else transferPak(saveName), md5, cheats)
     }
@@ -3638,8 +3641,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // A widescreen code turned on mid-game while widened automatically: the code is kept (the user's pick), the core
             // stands down on its projection for the rest of this play, and the next start leaves automatic widescreen off.
             if (com.joeysretro.joey64.video.AutoWide.cheatsStackNow(extrasOn.autoWide, userLines, extrasOn.wideCodes))
-                JLog.i(TAG, "automatic widescreen: a widescreen code is on in Cheats; the core stands down on its projection (no stacking), off from the next start")
-            NativeBridge.setCheats(lines.toTypedArray())
+                JLog.i(TAG, "automatic widescreen: a widescreen code is on in Cheats; its camera is left as it is (no stacking), automatic widescreen is off from the next start")
+            NativeBridge.setCheats((lines + com.joeysretro.joey64.video.AutoWide.cameraLines(extrasOn, userLines)).toTypedArray())
             JLog.i(TAG, "cheats: ${lines.size} on")
             wideCodeTurnedOn(userLines)
             if (lines.size > cheatsMost) { cheatsMost = lines.size; session?.put("cheats", cheatsMost) }

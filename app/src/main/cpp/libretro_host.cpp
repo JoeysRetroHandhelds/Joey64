@@ -1722,6 +1722,31 @@ int stateReadyFrames() {
     return n;
 }
 
+// Automatic widescreen's changes to the game's memory (setWideCamera): a save state gets the game's own values, so it
+// loads the same with widescreen off, and the codes put the wide ones back at the next frame. Not for rewind, which stays
+// in the same play. Written before the game starts.
+struct WidePoke { uint32_t addr; uint16_t wide, own; };
+std::vector<WidePoke> g_wideCamera;
+bool serializeOwn(void* d, size_t n) {
+    std::vector<uint16_t*> put;
+    auto* ram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM));
+    const size_t size = core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
+    for (const auto& p : g_wideCamera) {
+        if (!ram || (p.addr & 1) || p.addr + 2 > size) continue;
+        auto* h = reinterpret_cast<uint16_t*>(ram + (p.addr ^ 2)); // RDRAM is kept as little-endian words
+        if (*h != p.wide) { put.push_back(nullptr); continue; }
+        *h = p.own;
+        put.push_back(h);
+    }
+    const bool ok = core.serialize(d, n);
+    size_t i = 0;
+    for (const auto& p : g_wideCamera) {
+        if (!ram || (p.addr & 1) || p.addr + 2 > size) continue;
+        if (uint16_t* h = put[i++]) *h = p.wide;
+    }
+    return ok;
+}
+
 // Serves a waiting request. [ready]: the core has run long enough. Too early, a request waits for a
 // later frame, unless [failEarly] (paused: no frame is coming), when it fails.
 void serveStateRequest(bool ready, bool failEarly) {
@@ -1749,7 +1774,7 @@ void serveStateRequest(bool ready, bool failEarly) {
     } else if (r->save) {
         size_t n = core.serialize_size();
         r->data.resize(n);
-        r->ok = n > 0 && core.serialize(r->data.data(), n);
+        r->ok = n > 0 && serializeOwn(r->data.data(), n);
         if (!r->ok) r->data.clear();
         else {
             Cheevos::captureProgress(r->achv);
@@ -2962,7 +2987,7 @@ void runLoop() {
         // State-request ring: normal play only (not fast-forward, rewind, a benchmark, or before a dev state loads).
         { hitch::Span span(hitch::STATE);
         g_stateRing.frame(!rewinding && !ff && !g_bench && !g_paused && stateWait <= 0, g_av.timing.fps,
-                          [] { return core.serialize_size(); }, [](void* d, size_t n) { return core.serialize(d, n); }); }
+                          [] { return core.serialize_size(); }, [](void* d, size_t n) { return serializeOwn(d, n); }); }
         logStats();
         if (stateWait > 0 && --stateWait == 0) {
             std::vector<char> s;
@@ -4125,6 +4150,15 @@ JNIEXPORT void JNICALL JNI(setOptionsLive)(JNIEnv* env, jobject, jobjectArray ke
         for (auto& kv : next) g_liveOptions.push_back(std::move(kv));
     }
     g_liveOptionsChanged = true;
+}
+
+// Automatic widescreen's changes to the game's memory (address, wide value, the game's own; three numbers each), before loadGame.
+JNIEXPORT void JNICALL JNI(setWideCamera)(JNIEnv* env, jobject, jintArray pokes) {
+    const jsize n = env->GetArrayLength(pokes);
+    std::vector<jint> v((size_t)n);
+    if (n) env->GetIntArrayRegion(pokes, 0, n, v.data());
+    g_wideCamera.clear();
+    for (jsize i = 0; i + 2 < n; i += 3) g_wideCamera.push_back({(uint32_t)v[i], (uint16_t)v[i + 1], (uint16_t)v[i + 2]});
 }
 
 // Replaces every cheat; a running game takes them between frames (a paused one when it resumes).

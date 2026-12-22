@@ -19,11 +19,11 @@ class AutoWideTest {
 
     /** One start: the row, the game's lists, the user's cheats; as prepareGame (gameExtras, then AutoWide). */
     private fun start(md5: String?, row: String, withCode: Boolean, user: List<String> = emptyList(), enabled: Boolean = true,
-                      room: Boolean = false, devEnv: Boolean = false, gameCode: String? = "NSME", fps: String = "off"): ExtrasOn {
+                      room: Boolean = false, devEnv: Boolean = false, gameCode: String? = "NSME", fps: String = "off", hardcore: Boolean = false): ExtrasOn {
         val v = VideoSettings(mapOf(VideoKey.Widescreen to row, VideoKey.Fps to fps))
         val x = if (row == "off" && fps == "off") ExtrasOn.NONE
             else ExtrasOn.withOwnMode(ExtrasOn.of(GameExtras.from(lists(withCode), "635A2BFF-8B022326-45"), v, false), gameCode, v, false)
-        val d = AutoWide.decide(enabled, md5, v[VideoKey.Widescreen], x, user, x.wideCodes, room, devEnv)
+        val d = AutoWide.decide(enabled, md5, v[VideoKey.Widescreen], x, user, x.wideCodes, room, devEnv, hardcore)
         return ExtrasOn.withUserCode(AutoWide.shaped(x, d), user)
     }
 
@@ -135,10 +135,45 @@ class AutoWideTest {
         val snap = "fc3c9329b7cdd67cf7650abf63b9a580"
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_EDGE" to "1"), AutoWide.envFor(snap))
         assertEquals(AutoWide.envFor(snap), AutoWide.envFor(snap.uppercase()))
-        for (md5 in AutoWide.QUALIFIED.keys - snap + listOf(other, null)) assertEquals(mapOf("N64_WIDE" to "1"), AutoWide.envFor(md5))
+        for (md5 in AutoWide.QUALIFIED.keys - snap - AutoWide.CAMERA_GAMES.keys + listOf(other, null)) assertEquals(mapOf("N64_WIDE" to "1"), AutoWide.envFor(md5))
         assertEquals(setOf(snap), AutoWide.EDGE_GAMES.keys)
         assertTrue(AutoWide.ENVS.containsAll(AutoWide.envFor(snap).keys)) // all unset again at the next start
     }
+    // Banjo-Kazooie: the game's own camera widened with the core's 2D correction
+    private val banjo = "b29599651a13f681c9923d69354bf4a3"
+    @Test fun banjoGetsBothPartsTogether() {
+        assertEquals(3, AutoWide.CAMERA_GAMES.size)
+        for (md5 in AutoWide.CAMERA_GAMES.keys) {
+            assertTrue(md5 in AutoWide.QUALIFIED)
+            val e = start(md5, GameExtras.ALL, withCode = false, gameCode = "NBKE")
+            assertTrue(e.autoWide); assertEquals(16 to 9, e.shape); assertEquals(3, e.camera.size)
+            assertEquals(1, AutoWide.cameraLines(e, emptyList()).size)
+            assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_CODE" to "1"), AutoWide.envFor(md5))
+        }
+        assertEquals("81277A0C 4334,81277A10 4334,81275D24 3FE6", AutoWide.cameraLine(AutoWide.cameraOf(banjo.uppercase())!!))
+        assertTrue(start(sm64, GameExtras.ALL, withCode = false).camera.isEmpty())
+        assertFalse("N64_WIDE_CODE" in AutoWide.envFor(sm64))
+    }
+    @Test fun banjoIsOffInHardcoreRoomsAndWithTheRowOff() {
+        for (e in listOf(start(banjo, GameExtras.ALL, withCode = false, hardcore = true), start(banjo, GameExtras.ALL, withCode = false, room = true),
+            start(banjo, "off", withCode = false), start(banjo, GameExtras.ALL, withCode = false, enabled = false))) {
+            assertFalse(e.autoWide); assertNull(e.shape); assertTrue(e.camera.isEmpty()); assertTrue(AutoWide.cameraLines(e, emptyList()).isEmpty())
+        }
+        assertTrue(start(sm64, GameExtras.ALL, withCode = false, hardcore = true).autoWide) // nothing in the game's memory: stays
+    }
+    @Test fun banjoNeverStacksOnTheUsersCode() {
+        // The same code, its 21:9 one, or a part of it, whether or not the lists know it: the user's stays alone
+        for (user in listOf("81277A0C 4334,81277A10 4334,81275D24 3FE6", "81277a0c 4334;81277a10 4334;81275d24 4019", "81275D24 3FE6", "80275D25 00E6")) {
+            val e = start(banjo, GameExtras.ALL, withCode = false, user = listOf(user))
+            assertFalse(user, e.autoWide); assertTrue(e.camera.isEmpty())
+            // Turned on mid-game: ours goes, and comes back when it's turned off again
+            val on = start(banjo, GameExtras.ALL, withCode = false)
+            assertTrue(AutoWide.cameraLines(on, listOf(user)).isEmpty())
+            assertEquals(1, AutoWide.cameraLines(on, listOf("8037C3A0 0001")).size)
+        }
+        assertTrue(start(banjo, GameExtras.ALL, withCode = false, user = listOf("81275D26 0000", "D0275D24 0008", "80275D23 0001")).autoWide)
+    }
+
     @Test fun theCounterSwitchNeverWidensAGameByItself() {
         // Only the release list widens; the switch goes with a widened start and nothing else
         for (md5 in AutoWide.EDGE_GAMES.keys) assertEquals(md5 in AutoWide.QUALIFIED, AutoWide.listed(true, md5))
