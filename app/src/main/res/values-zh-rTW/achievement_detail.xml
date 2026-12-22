@@ -1,0 +1,23 @@
+<resources>
+    <string name="ach_detail_points">%1$d 分</string>
+    <string name="ach_detail_author">作者：%1$s</string>
+    <string name="ach_detail_comments">留言</string>
+    <string name="ach_detail_more">顯示更多留言</string>
+    <string name="ach_detail_connect">連接留言</string>
+    <string name="ach_detail_load">載入留言</string>
+    <string name="ach_detail_forget">清除 Web API 金鑰</string>
+    <string name="ach_detail_key">RetroAchievements Web API 金鑰</string>
+    <string name="ach_detail_help">選用。使用 RetroAchievements 帳號設定中你自己的 Web API 金鑰。Joey64 只將其保存在記憶體中，登出或關閉應用程式後即清除。開啟詳細頁面時，會將成就編號和金鑰傳送給 RetroAchievements 以取得留言和作者資訊。</string>
+    <string name="ach_detail_web">在 RetroAchievements 上檢視</string>
+    <string name="ach_detail_empty">還沒有留言。</string>
+    <string name="ach_detail_loading">正在載入留言…</string>
+    <string name="ach_detail_error">無法載入留言。請檢查網路連線或 Web API 金鑰。</string>
+    <string name="ach_detail_limit">RetroAchievements 正在限制請求。請稍後再試。</string>
+    <string name="ach_detail_retry">重試</string>
+    <string name="ach_detail_browser">沒有可用的瀏覽器。</string>
+    <string name="ach_detail_summary">%1$d / %2$d · 最新在前</string>
+    <string name="ach_detail_reveal">顯示留言</string>
+    <string name="ach_detail_hide">隱藏留言</string>
+    <string name="ach_detail_spoilers">選擇一則留言即可閱讀。留言可能包含劇透。</string>
+    <string name="ach_detail_unlock">已解鎖 · %1$s</string>
+</resources>

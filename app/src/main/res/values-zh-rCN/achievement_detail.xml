@@ -1,0 +1,23 @@
+<resources>
+    <string name="ach_detail_points">%1$d 分</string>
+    <string name="ach_detail_author">作者：%1$s</string>
+    <string name="ach_detail_comments">评论</string>
+    <string name="ach_detail_more">显示更多评论</string>
+    <string name="ach_detail_connect">连接评论</string>
+    <string name="ach_detail_load">加载评论</string>
+    <string name="ach_detail_forget">清除 Web API 密钥</string>
+    <string name="ach_detail_key">RetroAchievements Web API 密钥</string>
+    <string name="ach_detail_help">可选。使用 RetroAchievements 账户设置中你自己的 Web API 密钥。Joey64 只将其保存在内存中，退出登录或关闭应用后即清除。打开详情页时，会将成就编号和密钥发送给 RetroAchievements 以获取评论和作者信息。</string>
+    <string name="ach_detail_web">在 RetroAchievements 上查看</string>
+    <string name="ach_detail_empty">还没有评论。</string>
+    <string name="ach_detail_loading">正在加载评论…</string>
+    <string name="ach_detail_error">无法加载评论。请检查网络连接或 Web API 密钥。</string>
+    <string name="ach_detail_limit">RetroAchievements 正在限制请求。请稍后再试。</string>
+    <string name="ach_detail_retry">重试</string>
+    <string name="ach_detail_browser">没有可用的浏览器。</string>
+    <string name="ach_detail_summary">%1$d / %2$d · 最新在前</string>
+    <string name="ach_detail_reveal">显示评论</string>
+    <string name="ach_detail_hide">隐藏评论</string>
+    <string name="ach_detail_spoilers">选择一条评论即可阅读。评论可能包含剧透。</string>
+    <string name="ach_detail_unlock">已解锁 · %1$s</string>
+</resources>
