@@ -36,6 +36,13 @@ class VideoSettingsTest {
         assertEquals(4 to 3, VideoApply.aspect(v, widescreen = null))
     }
 
+    @Test fun integerScalingKeepsWhatOnWas() {
+        fun mode(v: String) = VideoSettings.resolve(mapOf(VideoKey.Integer to v), null).integerMode
+        assertEquals(listOf(0, 1, 2, 3, 0), listOf("off", "on", "fill", "smart", "later").map(::mode))
+        assertEquals(listOf("off", "on", "fill", "smart"), VideoChoices.of(VideoKey.Integer).map { it.value })
+        assertEquals(com.joeysretro.joey64.R.string.video_choice_integer_fit, VideoChoices.integer.first { it.value == "on" }.label)
+    }
+
     @Test fun gameKeysOverAllGames() {
         val all = mapOf(VideoKey.Resolution to "2", VideoKey.Aspect to "4:3")
         val game = mapOf(VideoKey.Resolution to "4")

@@ -2288,7 +2288,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun applyVideoDisplay() {
         val v = video
         val (aw, ah) = com.joeysretro.joey64.video.VideoApply.aspect(v, extrasOn.shape)
-        NativeBridge.setDisplay(aw, ah, v.on(com.joeysretro.joey64.video.VideoKey.Integer), v.on(com.joeysretro.joey64.video.VideoKey.Bfi))
+        NativeBridge.setDisplay(aw, ah, v.integerMode, v.on(com.joeysretro.joey64.video.VideoKey.Bfi))
         com.joeysretro.joey64.video.GameCrop.send(gameCode, v) // a game's default when Crop edges isn't set (OoT; Wave Race's edges)
         NativeBridge.setTrim(v.on(com.joeysretro.joey64.video.VideoKey.Trim))
         NativeBridge.setColour(v.int(com.joeysretro.joey64.video.VideoKey.Brightness), v.int(com.joeysretro.joey64.video.VideoKey.Contrast), v.int(com.joeysretro.joey64.video.VideoKey.Saturation), v.int(com.joeysretro.joey64.video.VideoKey.Gamma))
@@ -6180,7 +6180,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     // Black frame insertion turned on / off mid-game, as Game settings › Video does (5j), nothing saved.
                     "bfi-on", "bfi-off" -> {
                         val (aw, ah) = com.joeysretro.joey64.video.VideoApply.aspect(video, extrasOn.shape)
-                        NativeBridge.setDisplay(aw, ah, video.on(com.joeysretro.joey64.video.VideoKey.Integer), i.getStringExtra("what") == "bfi-on")
+                        NativeBridge.setDisplay(aw, ah, video.integerMode, i.getStringExtra("what") == "bfi-on")
                     }
                     // A live pak swap as the Paks card makes one (5a): --ei player 1-4 --es pak memory|rumble|none, nothing saved.
                     "pak" -> NativeBridge.setOptionsLive(arrayOf("mupen64plus-pak${i.getIntExtra("player", 1)}"), arrayOf(i.getStringExtra("pak") ?: "memory"))

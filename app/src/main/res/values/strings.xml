@@ -896,7 +896,7 @@
     <string name="video_help_resolution">Native draws the game at the N64\'s own size, the most accurate and the fastest. Higher is sharper but slower. Applies when the game next starts.</string>
     <string name="video_help_aspect">The shape of the picture. Auto is 4:3, and 16:9 when Widescreen is on.</string>
     <string name="video_help_crop">Trims the black border a game leaves around its picture, and can cut off more. The picture keeps its shape and grows to fill the space.</string>
-    <string name="video_help_integer">Scales by whole numbers only, so every pixel is the same size. Leaves a border.</string>
+    <string name="video_help_integer">Scales the picture by whole numbers, so every pixel is the same size.</string>
     <string name="video_help_orientation">Which way Joey64 is shown, and whether that holds for games, the library, or both. Landscape on handhelds.</string>
     <string name="video_orient_which">Which way</string>
     <string name="video_orient_which_game">Which way · this game</string>
@@ -2576,6 +2576,13 @@
     <string name="video_choice_aspect_16_9_detail">For widescreen cheats and hacks</string>
     <string name="video_choice_stretch">Stretch to the screen</string>
     <string name="video_choice_stretch_detail">Fills the screen, the picture is pulled wider.</string>
+    <string name="video_choice_integer_off_detail">Fit the screen using any scale.</string>
+    <string name="video_choice_integer_fit">Fit</string>
+    <string name="video_choice_integer_fit_detail">Use the largest whole step that fits.</string>
+    <string name="video_choice_integer_fill">Fill</string>
+    <string name="video_choice_integer_fill_detail">Use the next whole step and crop the edges.</string>
+    <string name="video_choice_integer_smart">Smart</string>
+    <string name="video_choice_integer_smart_detail">Use a whole step when the picture fits well.</string>
     <string name="video_choice_landscape">Landscape</string>
     <string name="video_choice_landscape_detail">Sideways, either way up</string>
     <string name="video_choice_orient_auto_detail">Turns with the device</string>

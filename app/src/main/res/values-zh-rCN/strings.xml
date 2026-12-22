@@ -734,7 +734,7 @@
     <string name="video_help_resolution">原生分辨率按 N64 的原始尺寸渲染，最准确也最快。更高分辨率更清晰，但会降低速度。下次启动游戏时生效。</string>
     <string name="video_help_aspect">设置画面比例。自动模式通常使用 4:3，开启宽屏时使用 16:9。</string>
     <string name="video_help_crop">裁掉游戏画面周围的黑边，也可以继续向内裁剪。画面会按原比例放大以填满可用空间。</string>
-    <string name="video_help_integer">只按整数倍缩放，让每个像素大小一致。画面周围可能留边。</string>
+    <string name="video_help_integer">按整数倍缩放画面，让每个像素大小一致。</string>
     <string name="video_help_orientation">设置游戏显示方向。掌机通常使用横屏。</string>
     <string name="video_help_cutout">使用拉伸至全屏时，允许画面延伸到摄像头开孔所在的区域。</string>
     <string name="video_help_colour">调整亮度、对比度、饱和度、伽马和色觉辅助。</string>
@@ -2101,6 +2101,13 @@
     <string name="video_choice_aspect_16_9_detail">适用于宽屏金手指和改版游戏</string>
     <string name="video_choice_stretch">拉伸至全屏</string>
     <string name="video_choice_stretch_detail">将画面横向拉伸以填满屏幕。</string>
+    <string name="video_choice_integer_off_detail">以任意比例适应屏幕。</string>
+    <string name="video_choice_integer_fit">适应</string>
+    <string name="video_choice_integer_fit_detail">使用能完整显示的最大整数倍。</string>
+    <string name="video_choice_integer_fill">填充</string>
+    <string name="video_choice_integer_fill_detail">使用下一个整数倍，并裁剪边缘。</string>
+    <string name="video_choice_integer_smart">智能</string>
+    <string name="video_choice_integer_smart_detail">画面合适时使用整数倍。</string>
     <string name="video_choice_landscape">横屏</string>
     <string name="video_choice_portrait">竖屏</string>
     <string name="video_choice_portrait_detail">适合竖着使用的手机</string>

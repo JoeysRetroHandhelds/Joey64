@@ -734,7 +734,7 @@
     <string name="video_help_resolution">原生解析度依 N64 的原始尺寸渲染，最準確也最快。較高解析度更清晰，但會降低速度。將於下次啟動遊戲時生效。</string>
     <string name="video_help_aspect">設定畫面比例。自動模式通常使用 4:3，開啟寬螢幕時使用 16:9。</string>
     <string name="video_help_crop">裁掉遊戲畫面周圍的黑邊，也可以繼續向內裁切。畫面會依原比例放大以填滿可用空間。</string>
-    <string name="video_help_integer">僅依整數倍縮放，讓每個像素大小一致。畫面周圍可能會留邊。</string>
+    <string name="video_help_integer">依整數倍縮放畫面，讓每個像素大小一致。</string>
     <string name="video_help_orientation">設定遊戲顯示方向。掌機通常使用橫向顯示。</string>
     <string name="video_help_cutout">使用延展至全螢幕時，允許畫面延伸到相機開孔所在的區域。</string>
     <string name="video_help_colour">調整亮度、對比度、飽和度、Gamma 與色覺輔助。</string>
@@ -2101,6 +2101,13 @@
     <string name="video_choice_aspect_16_9_detail">適用於寬螢幕金手指與改版遊戲</string>
     <string name="video_choice_stretch">延展至全螢幕</string>
     <string name="video_choice_stretch_detail">將畫面橫向延展以填滿螢幕。</string>
+    <string name="video_choice_integer_off_detail">以任意比例符合螢幕。</string>
+    <string name="video_choice_integer_fit">符合</string>
+    <string name="video_choice_integer_fit_detail">使用能完整顯示的最大整數倍。</string>
+    <string name="video_choice_integer_fill">填滿</string>
+    <string name="video_choice_integer_fill_detail">使用下一個整數倍，並裁切邊緣。</string>
+    <string name="video_choice_integer_smart">智慧</string>
+    <string name="video_choice_integer_smart_detail">畫面合適時使用整數倍。</string>
     <string name="video_choice_landscape">橫向</string>
     <string name="video_choice_portrait">直向</string>
     <string name="video_choice_portrait_detail">適合直握使用手機</string>
