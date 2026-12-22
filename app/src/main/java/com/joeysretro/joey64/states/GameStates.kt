@@ -398,6 +398,10 @@ class GameStates(
                 JLog.e(TAG, "quit save of $saveName: can't write its picture: $e"); space.delete(path(thumb + ASIDE))
             }
             failedNeed = 0
+        } catch (e: QuitStage.Damaged) {
+            // Left in the queue it would hold back every later quit save of this game.
+            val moved = synchronized(viewLock(saveName)) { QuitStage.setAside(dir, olderDir).also { if (it) shared.changes++ } }
+            JLog.e(TAG, "quit save of $saveName: $e, ${if (moved) "kept aside" else "kept staged"}"); return moved
         } catch (e: IOException) {
             JLog.e(TAG, "quit save of $saveName: can't put it in the data folder yet, kept staged: $e"); return false
         }

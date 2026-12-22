@@ -28,6 +28,79 @@ class QuitStageTest {
         assertEquals(listOf("Conker's Bad Fur Day (USA)"), QuitStage.waitingIn(File(tmp.root, "quitsave")))
     }
 
+    @Test fun rejectInvalidHistoryDepthAndBrokenPropertiesBeforeRotating() {
+        val dir = tmp.newFolder("bad")
+        File(dir,"mem").writeBytes(byteArrayOf(1))
+        val info = File(dir,"info.properties")
+        for (value in listOf("0","-1","2147483647","\\uWXYZ")) {
+            info.writeText("saved_at=1\nkeep=$value\n")
+            assertNull(QuitStage.read(dir))
+        }
+        info.writeText("saved_at=1\nkeep=1\n")
+        assertArrayEquals(byteArrayOf(1),QuitStage.read(dir)!!.mem())
+    }
+
+    @Test fun invalidReplacementCannotClearAValidStage() {
+        val dir = tmp.newFolder("valid")
+        assertTrue(QuitStage.write(dir,byteArrayOf(1),null,null,1,1))
+        assertEquals(false,QuitStage.write(dir,byteArrayOf(),null,null,2,1))
+        assertEquals(false,QuitStage.write(dir,byteArrayOf(3),null,null,3,0))
+        assertEquals(1L,QuitStage.read(dir)!!.savedAt)
+    }
+
+    @Test fun aDamagedStageIsKeptAsideAndTheNextQuitSaveGoesIn() {
+        val root = tmp.newFolder("aside")
+        val dir = File(root,"now"); val older = File(root,"older")
+        fun put(n: Int) = QuitStage.replace(dir,older,1) { QuitStage.write(it,byteArrayOf(n.toByte(),1),null,null,n.toLong(),1) }
+        assertTrue(put(1))
+        File(dir,"mem").writeBytes(byteArrayOf(9))
+        assertTrue(put(2))
+        assertEquals(listOf(2L),QuitStage.all(dir,older).map { it.second.savedAt })
+        assertArrayEquals(byteArrayOf(9),File(older,"damaged/mem").readBytes())
+        assertTrue(QuitStage.setAside(dir,older))
+        assertTrue(QuitStage.all(dir,older).isEmpty())
+        assertArrayEquals(byteArrayOf(2,1),File(older,"damaged/mem").readBytes())
+    }
+
+    @Test fun aStageFromAnEarlierVersionStillLoads() {
+        val dir = tmp.newFolder("old")
+        File(dir,"mem").writeBytes(byteArrayOf(5,6))
+        File(dir,"achv").writeBytes(byteArrayOf(7))
+        File(dir,"info.properties").writeText("saved_at=42\nkeep=3\n")
+        val st = QuitStage.read(dir)!!
+        assertEquals(42L,st.savedAt)
+        assertArrayEquals(byteArrayOf(5,6),st.mem())
+        assertArrayEquals(byteArrayOf(7),st.achv())
+        assertNull(st.vru())
+    }
+
+    @Test fun rejectTruncatedStateWhenLoadingTheStage() {
+        val dir = tmp.newFolder("short")
+        assertTrue(QuitStage.write(dir,byteArrayOf(1,2),null,null,1,1))
+        File(dir,"mem").writeBytes(byteArrayOf(1))
+        assertNull(QuitStage.read(dir))
+    }
+
+    @Test fun refuseSameSizeDamageBeforePublishingAState() {
+        val dir = tmp.newFolder("damaged")
+        assertTrue(QuitStage.write(dir,byteArrayOf(1,2),null,null,1,1))
+        val stage = QuitStage.read(dir)!!
+        File(dir,"mem").writeBytes(byteArrayOf(2,1))
+        try {
+            stage.mem()
+            org.junit.Assert.fail("read corrupt quit save")
+        } catch (_: java.io.IOException) { }
+    }
+
+    @Test fun rejectLostProgressSidecarButKeepPictureOptional() {
+        val dir = tmp.newFolder("missing")
+        assertTrue(QuitStage.write(dir,byteArrayOf(1),byteArrayOf(2),byteArrayOf(3),1,1,byteArrayOf(4)))
+        assertTrue(File(dir,"picture.png").delete())
+        assertArrayEquals(byteArrayOf(4),QuitStage.read(dir)!!.vru())
+        assertTrue(File(dir,"achv").delete())
+        assertNull(QuitStage.read(dir))
+    }
+
     @Test fun noPictureIsFine() {
         val dir = File(tmp.root, "g")
         assertTrue(QuitStage.write(dir, ByteArray(10), null, null, 5L, 1))
