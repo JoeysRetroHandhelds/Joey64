@@ -379,7 +379,7 @@ private fun IncrementKeepPopup(start: Int, onDone: () -> Unit, onSet: (Int) -> U
     var n by remember { mutableStateOf(start) }
     fun step(by: Int) { n = (n + by).coerceIn(0, SavesOptions.INCREMENT_KEEP_MAX); onSet(n) }
     JoeyDialog(onDismiss = onDone, hints = listOf(Hint("◀▶", stringResource(R.string.hint_change)), Hint("L1 R1", stringResource(R.string.hint_by_ten)),
-        Hint("A", stringResource(R.string.hint_done)), Hint("B", stringResource(R.string.hint_back))), width = 470.dp) {
+        Hint("A", stringResource(R.string.hint_done)), Hint("B", stringResource(R.string.hint_back))), width = 470.dp, rowHandlesShoulders = true) {
         Column {
             PopupTitle(stringResource(R.string.saves_row_increment_keep), stringResource(R.string.saves_increment_keep_sub))
             JoeyRow(stringResource(R.string.saves_row_increment_keep), Modifier.initialFocus().onPreviewKeyEvent { e ->
