@@ -4327,10 +4327,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val x = if (hx < -0.5f) -1 else if (hx > 0.5f) 1 else 0
         if (x != 0 && x != hotkeyHatX && !quitting)
             hotkeys.actionFor(if (x < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT, alone = false)?.let { hotkey(it) }
-        if (x != 0) train.cancelPrefix()
         hotkeyHatX = x
         val hy = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
         val y = if (hy < -0.5f) -1 else if (hy > 0.5f) 1 else 0
+        if (x != 0 || y != 0) train.cancelPrefix()
         if (y != hotkeyHatY) {
             if (volumeHeld != 0) volumeKey(0, false)
             if (y != 0 && !quitting) hotkeys.actionFor(if (y < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN, alone = false)?.let {
@@ -5766,11 +5766,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (KeyEvent.isGamepadButton(code) || p >= 0) usePad(event.device, event.deviceId)
         // A hotkey on its own wins over the game's use of the button (the Hotkeys popup says so).
         if (inGame) hotkeys.actionFor(code, alone = true)?.let { action -> hotkeyEdge(action, event, down); return true }
-        // A macro's button wins over the player's use of it.
         if (trainKey && TrainController.button(code) != 0) {
             train.key(code, event.action == KeyEvent.ACTION_DOWN)
             NativeBridge.setTrainButtons(train.mask)
         }
+        // A macro's button wins over the player's use of it.
         if (inGame && p >= 0 && macroKey(p, code, event, withHotkey = false)) return true
         // In game, a pad button no player uses goes nowhere: handed to super, Android's fallback turns an unhandled
         // BUTTON_B into BACK, the pause menu (Xbox-layout pads: Auto map leaves B and Y unused; tester's Mini V2,
