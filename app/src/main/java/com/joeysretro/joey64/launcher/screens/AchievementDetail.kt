@@ -87,6 +87,11 @@ private fun CommentPanel(id: Int, user: String, session: RaComments.Session?,
     var page by remember(session) { mutableStateOf<RaPage?>(null) }
     var error by remember(session) { mutableIntStateOf(0) }
     var busy by remember(session) { mutableStateOf(session != null) }
+    // The row pressed goes away while comments load, so focus lands on what the press brought: the first new comment,
+    // else Retry, else the row left. Without it A pressed whatever row Android picked (View on RetroAchievements).
+    val land = remember { FocusLanding(armed = session != null) }
+    var landAt by remember { mutableIntStateOf(0) }
+    fun landOn(comment: Int) { landAt = comment; land.arm() }
     LaunchedEffect(session, offset, retry) {
         if (session == null || id <= 0) return@LaunchedEffect
         busy = true
@@ -108,13 +113,15 @@ private fun CommentPanel(id: Int, user: String, session: RaComments.Session?,
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.ach_detail_comments), style = JoeyTheme.type.heading, color = c.text)
         if (session == null && user.isNotBlank() && id > 0) {
-            if (!entering) JoeyRow(stringResource(R.string.ach_detail_connect), Modifier.initialFocus()) { entering = true }
+            if (!entering) JoeyRow(stringResource(R.string.ach_detail_connect), Modifier.initialFocus().landFocus(land)) { entering = true }
             else {
-                Text(stringResource(R.string.ach_detail_help), style = JoeyTheme.type.note, color = c.textSecondary)
+                // First: the on-screen keyboard covers whatever is lower on a 4:3 screen.
                 ControllerTextField(draft, { if (it.length <= 128) draft = it.trim() },
                     stringResource(R.string.ach_detail_key), Modifier.initialFocus(), isPassword = true, startTyping = true)
+                Text(stringResource(R.string.ach_detail_help), style = JoeyTheme.type.note, color = c.textSecondary)
                 JoeyRow(stringResource(R.string.ach_detail_load), enabled = RaComments.valid(draft)) {
                     if (RaComments.valid(draft)) {
+                        landOn(0)
                         change(RaComments.connect(user, draft))
                         draft = ""
                         entering = false
@@ -132,18 +139,31 @@ private fun CommentPanel(id: Int, user: String, session: RaComments.Session?,
             }
             rows.forEachIndexed { i, row ->
                 var revealed by remember(session, row) { mutableStateOf(false) }
-                JoeyRow(row.user, Modifier.initialFocus(i == 0), detail = row.date.take(10),
+                JoeyRow(row.user, Modifier.initialFocus(i == 0).landFocus(land, i == landAt), detail = row.date.take(10),
                     value = stringResource(if (revealed) R.string.ach_detail_hide else R.string.ach_detail_reveal)) { revealed = !revealed }
                 if (revealed) Text(row.body, color = c.text, style = JoeyTheme.type.row, modifier = Modifier.padding(horizontal = 10.dp))
             }
             if (busy) Text(stringResource(R.string.ach_detail_loading), style = JoeyTheme.type.note, color = c.textSecondary)
             else if (error != 0) {
                 Text(stringResource(error), style = JoeyTheme.type.note, color = c.textSecondary)
-                JoeyRow(stringResource(R.string.ach_detail_retry), Modifier.initialFocus(rows.isEmpty())) { retry++ }
+                JoeyRow(stringResource(R.string.ach_detail_retry), Modifier.initialFocus(rows.isEmpty()).landFocus(land)) {
+                    landOn(rows.size)
+                    busy = true
+                    retry++
+                }
             } else page?.next?.let { next ->
-                JoeyRow(stringResource(R.string.ach_detail_more)) { offset = next }
+                JoeyRow(stringResource(R.string.ach_detail_more)) {
+                    landOn(rows.size)
+                    busy = true
+                    offset = next
+                }
             }
-            JoeyRow(stringResource(R.string.ach_detail_forget)) { RaComments.clear(); change(null) }
+            JoeyRow(stringResource(R.string.ach_detail_forget),
+                Modifier.landFocus(land, !busy && error == 0 && landAt >= rows.size)) {
+                landOn(0)
+                RaComments.clear()
+                change(null)
+            }
         }
         if (id > 0) JoeyRow(stringResource(R.string.ach_detail_web), Modifier.initialFocus(user.isBlank() || (session != null && rows.isEmpty()))) {
             try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://retroachievements.org/achievement/$id"))) }
