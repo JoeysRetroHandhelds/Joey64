@@ -22,6 +22,7 @@ object AutoWide {
         "b29599651a13f681c9923d69354bf4a3" to "Banjo-Kazooie (USA)",
         "b11f476d4bc8e039355241e871dc08cf" to "Banjo-Kazooie (USA) (Rev 1)",
         "06a43bacf5c0687f596df9b018ca6d7f" to "Banjo-Kazooie (Europe) (En,Fr,De)",
+        "3d3855a86fd5a1b4d30beb0f5a4a85af" to "Banjo to Kazooie no Daibouken (Japan)",
     )
 
     const val ENV = "N64_WIDE"
@@ -38,56 +39,44 @@ object AutoWide {
     )
     const val EDGE_ENV = "N64_WIDE_EDGE"
 
-    /** One halfword of the game's memory: where, the value for a 16:9 picture, and the game's own. */
-    data class Poke(val address: Int, val wide: Int, val own: Int)
+    /** One word of the game's memory, a float: where, the game's own value as its bits, and [wide]'s. */
+    data class Poke(val address: Int, val own: Int) {
+        /** The value for a picture of [shape]: the game's own is for 4:3, and grows with the picture's width. */
+        fun wide(shape: Pair<Int, Int>): Int = (Float.fromBits(own) * (shape.first * 3f / (shape.second * 4f))).toRawBits()
+    }
 
     /**
-     * Games that leave out the scenery at the sides themselves, by ROM MD5: their own camera is made 16:9, so the game
-     * draws it, and the core only keeps the 2D in proportion (its N64_WIDE_CODE). Never without the core's part.
-     * It writes the game's memory, so it is off in Hardcore and in a netplay room, and a save state is written with the
-     * game's own values ([NativeBridge.setWideCamera]), so it loads the same with widescreen off.
-     * Banjo-Kazooie: the USA addresses are Project64's "16:9 Widescreen" enhancement (project64/project64,
-     * Config/Enhancements); Europe's are the same words found in its data. All three ROMs hold these own values there.
+     * Games that leave out the scenery past a 4:3 picture's sides, by ROM MD5: the words that say where the sides are. Our
+     * own widescreen, not cheats. The camera itself stays the game's and is widened by the core as in every game. Only for
+     * a game that misses scenery without it, each version checked on a device. The host writes them ([NativeBridge.setWideCamera])
+     * only while the memory holds every one of the game's own values, and a save state gets the game's own back.
+     * They change the game's memory, so these games' widescreen is off in Hardcore, and as every game's in a netplay room.
+     *
+     * Banjo-Kazooie: the forward part (45.1685) of the left and the right side plane's normal (sideways 89.2178), which each
+     * thing's box is tested against before it is drawn (8024CFD4 in the USA version). Found through Project64's
+     * "16:9 Widescreen" enhancement, which writes 180 there; ours is 60.22, the picture's own sides with the game's margin.
      */
     val CAMERA_GAMES = mapOf(
-        "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C, 0x277A10, 0x275D24),
-        "b11f476d4bc8e039355241e871dc08cf" to banjo(0x27683C, 0x276840, 0x274B74),
-        "06a43bacf5c0687f596df9b018ca6d7f" to banjo(0x27773C, 0x277740, 0x275A74),
+        "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C), // USA
+        "b11f476d4bc8e039355241e871dc08cf" to banjo(0x27683C), // USA Rev 1
+        "06a43bacf5c0687f596df9b018ca6d7f" to banjo(0x27773C), // Europe
+        "3d3855a86fd5a1b4d30beb0f5a4a85af" to banjo(0x27683C), // Japan
     )
-    const val CAMERA_ENV = "N64_WIDE_CODE"
 
-    /** The two angles scenery is left out past (45 degrees to 180) and the camera's aspect (1.35 to 1.80). */
-    private fun banjo(left: Int, right: Int, aspect: Int) =
-        listOf(Poke(left, 0x4334, 0x4234), Poke(right, 0x4334, 0x4234), Poke(aspect, 0x3FE6, 0x3FAD))
+    private fun banjo(left: Int) = listOf(Poke(left, 0x4234AC8F), Poke(left + 4, 0x4234AC8F))
 
     fun cameraOf(md5: String?): List<Poke>? = md5?.let { CAMERA_GAMES[it.lowercase()] }
 
-    /** [pokes] as a code line for the core. */
-    fun cameraLine(pokes: List<Poke>): String = pokes.joinToString(",") { "81%06X %04X".format(it.address, it.wide) }
-
-    /** Whether a code in [userLines] writes any of [pokes]' bytes: the user's code is the one that stays. */
-    fun writesCamera(userLines: List<String>, pokes: List<Poke>): Boolean {
-        val at = pokes.flatMap { listOf(it.address, it.address + 1) }.toSet()
-        return userLines.flatMap { norm(it) }.any { part ->
-            val a = part.substringBefore(' ').toLongOrNull(16) ?: return@any false
-            val from = (a and 0xFFFFFF).toInt()
-            when ((a shr 24).toInt()) {
-                0x80, 0xA0, 0x88, 0xA8 -> from in at
-                0x81, 0xA1, 0x89, 0xA9 -> from in at || from + 1 in at
-                else -> false
-            }
-        }
-    }
+    /** What the host writes in this play: address, the game's own value, the wide one; empty when not widened. */
+    fun cameraWords(on: ExtrasOn): IntArray =
+        if (!on.autoWide) IntArray(0) else on.camera.flatMap { listOf(it.address, it.own, it.wide(on.shape ?: (16 to 9))) }.toIntArray()
 
     /** Every variable a start may set: unset before each start, so one game's never reaches the next. */
-    val ENVS = listOf(ENV, EDGE_ENV, CAMERA_ENV)
+    val ENVS = listOf(ENV, EDGE_ENV)
 
     /** The process environment of a widened start of this game. */
-    fun envFor(md5: String?): Map<String, String> = buildMap {
-        put(ENV, VALUE)
-        if (md5 != null && md5.lowercase() in EDGE_GAMES) put(EDGE_ENV, "1")
-        if (cameraOf(md5) != null) put(CAMERA_ENV, "1")
-    }
+    fun envFor(md5: String?): Map<String, String> =
+        if (md5 != null && md5.lowercase() in EDGE_GAMES) mapOf(ENV to VALUE, EDGE_ENV to "1") else mapOf(ENV to VALUE)
 
     /** Whether Video's Widescreen row can turn it on for this game: the switch is set and the game is on the list. */
     fun listed(enabled: Boolean, md5: String?): Boolean = enabled && md5 != null && md5.lowercase() in QUALIFIED
@@ -120,9 +109,9 @@ object AutoWide {
         md5 == null || md5.lowercase() !in QUALIFIED -> Decision(false, "off (not a qualified game)")
         room -> Decision(false, "off in a netplay room")
         rowOff(widescreenRow) -> Decision(false, "off (Widescreen is off)")
-        hardcore && cameraOf(md5) != null -> Decision(false, "off in Hardcore (this game's camera is changed in its memory)")
+        hardcore && cameraOf(md5) != null -> Decision(false, "off in Hardcore (this game's sides are changed in its memory)")
         extras.shape != null -> Decision(false, "off (the game's own 16:9 mode)")
-        userHasWideCode(userLines, wideCodes) || cameraOf(md5)?.let { writesCamera(userLines, it) } == true -> Decision(false, "off (a widescreen code is on in Cheats: no stacking)")
+        userHasWideCode(userLines, wideCodes) -> Decision(false, "off (a widescreen code is on in Cheats: no stacking)")
         else -> Decision(true, "on for ${QUALIFIED[md5.lowercase()]} (${envFor(md5).entries.joinToString(",")})", md5 = md5)
     }
 
@@ -139,9 +128,4 @@ object AutoWide {
      */
     fun cheatsStackNow(widened: Boolean, userLines: List<String>, wideCodes: List<String>): Boolean =
         widened && userHasWideCode(userLines, wideCodes)
-
-    /** The game camera's code line to go with [userLines] in this play, or none: a code of the user's on the same memory wins. */
-    fun cameraLines(on: ExtrasOn, userLines: List<String>): List<String> =
-        if (!on.autoWide || on.camera.isEmpty() || writesCamera(userLines, on.camera) || userHasWideCode(userLines, on.wideCodes)) emptyList()
-        else listOf(cameraLine(on.camera))
 }

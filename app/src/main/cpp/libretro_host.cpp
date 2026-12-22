@@ -338,8 +338,24 @@ static int64_t steadyMs() {
 static void (*rg353pLaunch)(unsigned) = nullptr;
 static std::atomic<bool> rg353pPending{false};
 static bool rg353pExact();
+// Automatic widescreen's changes to the game's memory (setWideCamera, before the game starts): all of them, and only while
+// the memory holds the value each is changed from. [own]: the game's values back. True when they were written.
+struct WideWord { uint32_t addr, own, wide; };
+static std::vector<WideWord> g_wideCamera;
+static bool wideWords(bool own) {
+    if (g_wideCamera.empty()) return false;
+    auto* ram = static_cast<uint32_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM)); // words in the host's order
+    const size_t size = core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
+    if (!ram) return false;
+    for (const auto& w : g_wideCamera)
+        if ((w.addr & 3) || w.addr + 4 > size || ram[w.addr >> 2] != (own ? w.wide : w.own)) return false;
+    for (const auto& w : g_wideCamera) ram[w.addr >> 2] = own ? w.own : w.wide;
+    return true;
+}
 static void runCoreFrame() {
     g_runSince = steadyMs();
+    static bool said = false;
+    if (wideWords(false) && !said) { said = true; LOGI("automatic widescreen: the game's sides are widened, %zu words", g_wideCamera.size()); }
     // Dev: N64_HANG_TEST=<frames> spins in the frame after that many, as a stuck core does (the stop time limit's check).
     static const long hangAt = getenv("N64_HANG_TEST") ? atol(getenv("N64_HANG_TEST")) : 0;
     static long frames = 0;
@@ -1722,28 +1738,12 @@ int stateReadyFrames() {
     return n;
 }
 
-// Automatic widescreen's changes to the game's memory (setWideCamera): a save state gets the game's own values, so it
-// loads the same with widescreen off, and the codes put the wide ones back at the next frame. Not for rewind, which stays
-// in the same play. Written before the game starts.
-struct WidePoke { uint32_t addr; uint16_t wide, own; };
-std::vector<WidePoke> g_wideCamera;
+// A save state gets the game's own values where automatic widescreen changed them, so it loads the same with widescreen
+// off (the wide ones are back before the next frame). Not for rewind, which stays in the same play.
 bool serializeOwn(void* d, size_t n) {
-    std::vector<uint16_t*> put;
-    auto* ram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM));
-    const size_t size = core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
-    for (const auto& p : g_wideCamera) {
-        if (!ram || (p.addr & 1) || p.addr + 2 > size) continue;
-        auto* h = reinterpret_cast<uint16_t*>(ram + (p.addr ^ 2)); // RDRAM is kept as little-endian words
-        if (*h != p.wide) { put.push_back(nullptr); continue; }
-        *h = p.own;
-        put.push_back(h);
-    }
+    const bool wide = wideWords(true);
     const bool ok = core.serialize(d, n);
-    size_t i = 0;
-    for (const auto& p : g_wideCamera) {
-        if (!ram || (p.addr & 1) || p.addr + 2 > size) continue;
-        if (uint16_t* h = put[i++]) *h = p.wide;
-    }
+    if (wide) wideWords(false);
     return ok;
 }
 
@@ -4152,13 +4152,13 @@ JNIEXPORT void JNICALL JNI(setOptionsLive)(JNIEnv* env, jobject, jobjectArray ke
     g_liveOptionsChanged = true;
 }
 
-// Automatic widescreen's changes to the game's memory (address, wide value, the game's own; three numbers each), before loadGame.
+// Automatic widescreen's changes to the game's memory (address, the game's own word, the wide one), before loadGame.
 JNIEXPORT void JNICALL JNI(setWideCamera)(JNIEnv* env, jobject, jintArray pokes) {
     const jsize n = env->GetArrayLength(pokes);
     std::vector<jint> v((size_t)n);
     if (n) env->GetIntArrayRegion(pokes, 0, n, v.data());
     g_wideCamera.clear();
-    for (jsize i = 0; i + 2 < n; i += 3) g_wideCamera.push_back({(uint32_t)v[i], (uint16_t)v[i + 1], (uint16_t)v[i + 2]});
+    for (jsize i = 0; i + 2 < n; i += 3) g_wideCamera.push_back({(uint32_t)v[i], (uint32_t)v[i + 1], (uint32_t)v[i + 2]});
 }
 
 // Replaces every cheat; a running game takes them between frames (a paused one when it resumes).

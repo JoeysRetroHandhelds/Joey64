@@ -161,7 +161,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     // Widescreen is automatic widescreen alone (2026-12-20): the row turns it on for games on AutoWide's list, and shows a
     // game with a 16:9 mode of its own at 16:9 (OwnWidescreen), so those two kinds have Off and On; any other has none.
     var wideOwn by remember(target) { androidx.compose.runtime.mutableStateOf(false) }
-    // A game whose camera is changed in its memory (AutoWide.CAMERA_GAMES): Hardcore plays go without, this one or the next.
+    // A game widescreen changes the memory of (AutoWide.CAMERA_GAMES): Hardcore plays go without, this one or the next.
     var wideCamera by remember(target) { androidx.compose.runtime.mutableStateOf(false) }
     val hardcoreNext = remember { com.joeysretro.joey64.achievements.RaHardcore.on() || com.joeysretro.joey64.achievements.RaHardcore.wanted(context) }
     val autoWideOn = remember { com.joeysretro.joey64.BuildConfig.DEBUG && java.io.File(context.filesDir, "dev_autowide").exists() }
