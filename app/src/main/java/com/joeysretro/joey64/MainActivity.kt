@@ -209,6 +209,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (warmWait == null && warmSecondFor == null && devString("env")?.split(',')?.any { it.trim() == "N64_WARM_KICK=0" } != true && warmSameSetup() &&
             com.joeysretro.joey64.video.PipelineWarmup.running(this) == null &&
             com.joeysretro.joey64.video.PipelineWarmup.running(this, second = true) == null &&
+            !com.joeysretro.joey64.video.PipelineWarmup.refused(this, second = ruleDriver != null) &&
             (if (ruleDriver == null) !com.joeysretro.joey64.video.PipelineWarmup.done(this) else {
                 // A rule game: its driver's warm-up is the one this start can use (the main one runs at the next library kick).
                 com.joeysretro.joey64.video.PipelineWarmup.noteRuleGame(this, launcherString(EXTRA_MD5))
@@ -2887,7 +2888,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
         } else if (com.joeysretro.joey64.video.PipelineWarmup.done(this, com.joeysretro.joey64.video.PipelineWarmup.secondKey(this), second = true)) {
             return giveUp("the $rule warm-up ended before it was seen")
-        } else if (now - warmSecondKickAt >= WARM2_START_MS) return giveUp("the $rule warm-up didn't start in ${now - warmSecondKickAt} ms")
+        } else if (kickFailed(now - warmSecondKickAt, second = true)) return giveUp("the $rule warm-up didn't start in ${now - warmSecondKickAt} ms")
         val o = overlay ?: GameOverlay(this, pauseActions).also { overlay = it }
         if (!menuOpen && (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing))
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
@@ -2956,6 +2957,32 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.i(TAG, "launch handoff: ${if (second) "second-driver " else ""}warm-up bound for this wait: $ok")
     }
 
+    private var warmKickRetries = 0
+
+    /**
+     * True: the kicked warm-up isn't coming, load the game. Until then it is kicked again while it has no process: a
+     * service refused before the game screen was in front may be let through now (PipelineWarmup.kickStep). One refused
+     * to the end is noted, so the next start doesn't wait for it.
+     */
+    private fun kickFailed(ms: Long, second: Boolean): Boolean {
+        val w = com.joeysretro.joey64.video.PipelineWarmup
+        when (w.kickStep(ms, w.processUp(this, second), warmKickRetries, WARM2_START_MS)) {
+            com.joeysretro.joey64.video.PipelineWarmup.KickStep.WAIT -> return false
+            com.joeysretro.joey64.video.PipelineWarmup.KickStep.RETRY -> {
+                warmKickRetries++
+                JLog.i(TAG, "launch handoff: no warm-up process after $ms ms, asked again ($warmKickRetries)")
+                if (second) w.kickSecond(applicationContext) else w.kick(applicationContext, null)
+                return false
+            }
+            com.joeysretro.joey64.video.PipelineWarmup.KickStep.REFUSED -> {
+                JLog.w(TAG, "launch handoff: this device didn't start the warm-up service; later starts don't wait for it")
+                w.noteRefused(this, second)
+                return true
+            }
+            com.joeysretro.joey64.video.PipelineWarmup.KickStep.LATE -> return true
+        }
+    }
+
     /** The warm-up this start kicked (onCreate), until its progress line shows ([WARM2_START_MS] at most): then waited for. */
     private fun warmKickGate(p: Prepared): Boolean {
         if (warmKickAt == 0L || warmWait != null) return false
@@ -2965,7 +2992,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             warmKickAt = 0L; warmWait = r
             return false
         }
-        if (com.joeysretro.joey64.video.PipelineWarmup.done(this) || now - warmKickAt >= WARM2_START_MS) {
+        if (com.joeysretro.joey64.video.PipelineWarmup.done(this) || kickFailed(now - warmKickAt, second = false)) {
             JLog.w(TAG, "launch handoff: the kicked warm-up ${if (com.joeysretro.joey64.video.PipelineWarmup.done(this)) "ended before it was seen" else "didn't start"} in ${now - warmKickAt} ms; loading")
             warmKickAt = 0L
             return false

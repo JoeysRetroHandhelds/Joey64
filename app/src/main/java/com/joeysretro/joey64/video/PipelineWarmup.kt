@@ -166,6 +166,42 @@ object PipelineWarmup {
         }
     }
 
+    /**
+     * A warm-up a game start kicked that never got a process: some devices' Android refuses the service without an error
+     * (MediaTek, Pocket Block 2026-12-22: "bringUpServiceLocked, suppress to start service!"), and nothing then writes a
+     * done line, so every later start would wait again. The key it was refused for is kept; [PipelineWarmupService]
+     * removes it whenever it does run.
+     */
+    fun refusedFile(ctx: Context, second: Boolean = false) = File(dir(ctx, second), "refused.txt")
+    fun noteRefused(ctx: Context, second: Boolean = false) { writeWhole(refusedFile(ctx, second), (if (second) secondKey(ctx) else key(ctx)) + "\n") }
+    fun refused(ctx: Context, second: Boolean = false): Boolean = try {
+        refusedFile(ctx, second).readText().trim() == if (second) secondKey(ctx) else key(ctx)
+    } catch (_: Exception) { false }
+
+    /** The warm-up service's process is there (this app's own processes are listed to it), before its first progress line. */
+    fun processUp(ctx: Context, second: Boolean = false): Boolean = try {
+        val name = ctx.packageName + if (second) ":warm2" else ":warm"
+        ctx.getSystemService(android.app.ActivityManager::class.java).runningAppProcesses?.any { it.processName == name } == true
+    } catch (_: Exception) { true }
+
+    enum class KickStep { WAIT, RETRY, REFUSED, LATE }
+    const val KICK_RETRY_MS = 500L
+    const val KICK_RETRIES = 3
+    const val KICK_REFUSED_MS = 2_500L
+
+    /**
+     * A game start's step [ms] after it kicked a warm-up that shows no progress yet: with no process it is kicked again
+     * every [KICK_RETRY_MS] ([retries] so far, [KICK_RETRIES] at most) and given up as refused at [KICK_REFUSED_MS]; with
+     * one it has until [lateMs].
+     */
+    fun kickStep(ms: Long, processUp: Boolean, retries: Int, lateMs: Long): KickStep = when {
+        ms >= lateMs -> if (processUp) KickStep.LATE else KickStep.REFUSED
+        processUp -> KickStep.WAIT
+        ms >= KICK_REFUSED_MS -> KickStep.REFUSED
+        retries < KICK_RETRIES && ms >= KICK_RETRY_MS * (retries + 1) -> KickStep.RETRY
+        else -> KickStep.WAIT
+    }
+
     /** One rule game a start knows of, added to the kept list (a start before the library's first kick noted any). */
     fun noteRuleGame(ctx: Context, md5: String?) {
         val games = GpuRules.ruleGames(listOfNotNull(md5))
@@ -404,6 +440,7 @@ open class PipelineWarmupService : Service() {
     } catch (_: Exception) { "?" }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        try { PipelineWarmup.refusedFile(applicationContext, second).delete() } catch (_: Exception) {}
         synchronized(this) {
             if (worker == null) worker = Thread({ runOnce() }, "j64-warm").apply { start() }
         }
