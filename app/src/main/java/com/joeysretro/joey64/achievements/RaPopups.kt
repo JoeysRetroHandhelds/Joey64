@@ -174,7 +174,7 @@ class RaPopups(
                 unlocked += a.optInt("id")
                 if (o.screenshotOnUnlock) screenshot()
                 UnlockSound.play(app, o.unlockSound, o.soundVolume)
-                if (o.popUnlocks) show(RaPopupText.unlock(words, a, game, offline, badge(a.optString("badge"))))
+                if (o.popUnlocks) show(RaPopupText.unlock(words, a, game, ev.optBoolean("offline", offline), badge(a.optString("badge"))))
                 // The unlock that beats the game (a progression or win one): the Beaten card after it.
                 val nowBeaten = game != null && game.optDouble("beaten", 0.0) > 0
                 if (nowBeaten && !beaten && o.popUnlocks) show(RaPopupText.beaten(words, game!!, badge(game.optString("badge"))))

@@ -42,6 +42,8 @@ object RaBridge {
     private const val PROXY_START_WAIT_MS = 500L
     /** After a start gave up waiting, a late answer doesn't move the route for this long (the game is loading). */
     private const val START_HOLD_MS = 30_000L
+    private const val LOCAL_SUMMARY_MS = 1_000L
+    private const val KEPT_WAIT_MS = 2_000L
 
     /** Events from rc_client, as it sent them: {"event": "unlocked", "achievement": {...}, "game": {...}}. */
     fun interface Listener { fun onEvent(event: JSONObject) }
@@ -110,6 +112,8 @@ object RaBridge {
         nativeInit()
         userAgent = agentFor(BuildConfig.VERSION_NAME, android.os.Build.VERSION.RELEASE, coreVersion(app), userAgentClause())
         ready = true
+        localNativeReady = true
+        localBinding.bind(OfflineGame.Catalog(app), null, offlineNow())
         val p = prefs(app)
         // Until 2026-11-07 a dev build kept the account here unsealed; it lives in SignInStore now.
         if (p.contains("token") || p.contains("user")) p.edit().remove("token").remove("user").apply()
@@ -125,14 +129,20 @@ object RaBridge {
                 // A kept sign-in that got no answer (Joey64 opened offline) is tried again first: until it's in,
                 // rc_client has no account, so no game loads its set and no waiting unlock can be sent
                 // (2026-12-02).
-                override fun onAvailable(network: android.net.Network) { signInAgain("back online"); sendLater(5_000) }
+                override fun onAvailable(network: android.net.Network) { signInAgain("back online"); sendLater(5_000); refreshConnection() }
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) { refreshConnection() }
+                override fun onLost(network: android.net.Network) { refreshConnection() }
             })
         } catch (e: Exception) { JLog.w(TAG, "no network callback: $e") }
         // The kept account, read off the main thread: a DataStore read and a Keystore decrypt (code audit 3, p4 L1). A game
         // that starts first loads its set once this sign-in is done (achievements.cpp, g_loadAgain).
         io.launch {
-            val kept = try { SignInStore(app).load() } catch (e: Exception) { JLog.e(TAG, "kept sign-in unreadable: $e"); null } ?: return@launch
-            _account.value = Account(kept.user, kept.user, null, null, avatarFile(app).takeIf { it.exists() })
+            val kept = try {
+                try { SignInStore(app).load() } catch (e: Exception) { JLog.e(TAG, "kept sign-in unreadable: $e"); null }?.also {
+                    _account.value = Account(it.user, it.user, null, null, avatarFile(app).takeIf { f -> f.exists() })
+                    refreshConnection()
+                }
+            } finally { keptRead.countDown() } ?: return@launch
             JLog.i(TAG, "signing in (kept account)")
             com.joeysretro.joey64.reports.ReportPrefs.addMaskNames(app, listOf(kept.user))
             login = Login.Token
@@ -167,23 +177,15 @@ object RaBridge {
     fun signOut() {
         RaComments.clear()
         val user = _account.value?.user
-        val isolated=localBinding.source
-        if (isolated!=null) {
-            // Synthetic transport has no destructive confirmation route. Preserve unsent work.
-            if (user!=null && !isolated.canSignOut(user)) return
-            localBinding.signedOut()
-            _account.value=null
-            _expired.value=false
-            return
-        }
         logout()
         _account.value = null
         _expired.value = false
+        localBinding.signedOut()
         // The progress cache was that account's (LibrarySchema.RA_CACHE).
         appContext?.let { ctx -> io.launch {
             try { SignInStore(ctx).clear() } catch (e: Exception) { JLog.e(TAG, "sign-in not cleared: $e") }
             avatarFile(ctx).delete()
-            if (user != null) queue?.clear(user)
+            if (user != null) { queue?.clear(user); localBinding.source?.forget(user) }
             try { com.joeysretro.joey64.launcher.data.LibraryDb.get(ctx).clearAchievementCache() } catch (e: Exception) { JLog.e(TAG, "progress cache not cleared: $e") }
         } }
         JLog.i(TAG, "signed out")
@@ -235,7 +237,9 @@ object RaBridge {
     }
 
     @JvmStatic fun localEarned(generation: Int, id: Int) {
-        OfflineGame.earned(generation,id,account.value?.user)
+        // The kept sign-in was refused since (back online in this play): the play's own account goes on, its unlocks wait
+        // for the next sign-in. Signed out by hand: nothing more is kept.
+        OfflineGame.earned(generation, id, _account.value?.user ?: OfflineGame.active.value?.badge?.user?.takeIf { _expired.value }, ::localSaved)
     }
 
     @JvmStatic private external fun stageCasual(hash: String?, bytes: ByteArray?, ids: IntArray?, generation: Int): Boolean
@@ -244,17 +248,53 @@ object RaBridge {
         if (localNativeReady) cancelLocalPlay()
     }
     @Volatile private var localNativeReady = false
+    /** Open once init has read the kept account (or found none). */
+    private val keptRead = java.util.concurrent.CountDownLatch(1)
     @JvmStatic private external fun cancelLocalPlay()
     @JvmStatic private external fun localStartOnly(on: Boolean)
 
-    /** The isolated host supplies the disconnected library. Keep the normal service unbound here. */
-    internal fun useOfflineLibrary(source: OfflineGame.Catalog?, disconnected:Boolean=true) {
-        localBinding.bind(source,account.value?.user,disconnected)
+    /**
+     * The account or the connection changed: what the pages say, and where the next game's achievements come from. A play
+     * that started offline goes on from its kept set until it ends, back online or not, so nothing earned in it is lost.
+     */
+    private fun refreshConnection() {
+        if (!ready) return
+        val user = _account.value?.user
+        val playing = OfflineGame.active.value?.badge?.user
+        if (playing != null && (playing.equals(user, true) || (user == null && _expired.value))) return
+        localBinding.transition(user, offlineNow())
     }
 
-    /** Synthetic transport signals the current route, including a profile switch. No service calls. */
-    internal fun localConnectionChanged(disconnected:Boolean) {
-        localBinding.transition(account.value?.user,disconnected)
+    /** No connection achievements could use now ([OfflineGame.disconnected]). */
+    private fun offlineNow(): Boolean = try {
+        val cm = appContext?.getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        cm != null && OfflineGame.disconnected(
+            internet = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
+            checked = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true,
+            signedIn = _account.value?.score != null)
+    } catch (e: Exception) { JLog.w(TAG, "connection not read: $e"); false }
+
+    /** MainActivity: the game stopped. The next one looks at the connection again, and what was earned goes. */
+    fun localGameEnded() {
+        OfflineGame.gameEnded()
+        if (!ready) return
+        localStartOnly(false)
+        refreshConnection()
+        if (unsentCount() > 0) sendLater(5_000)
+    }
+
+    /** An unlock earned from the kept set is on disk: the pop-up, the library's row, and the send when there's a connection. */
+    private fun localSaved(play: OfflineGame.Prepared, id: Int, atMs: Long) {
+        JLog.i(TAG, "unlocked offline: $id")
+        val offline = offlineNow()
+        val shown = OfflineGame.display(play)
+        val a = shown?.let { org.json.JSONArray(it.second) }?.let { l -> (0 until l.length()).map { l.getJSONObject(it) }.firstOrNull { it.optInt("id") == id } }
+        if (a != null) onEvent(JSONObject().put("event", "unlocked").put("achievement", a.put("unlockTime", atMs / 1000))
+            .put("game", JSONObject(shown.first)).put("offline", offline).toString())
+        try { appContext?.let { com.joeysretro.joey64.launcher.data.LibraryDb.get(it).markEarned(play.badge.libraryId, id, atMs) } }
+        catch (e: Exception) { JLog.e(TAG, "progress cache: $e") }
+        if (!offline) sendLater(5_000)
     }
 
     internal val localRevision get() = localBinding.revision
@@ -291,6 +331,8 @@ object RaBridge {
 
     /** Called once at native game load, after the actual cartridge hash and memory are known. */
     @JvmStatic fun prepareLocalGame(hash: String): Boolean {
+        // Started by a frontend: the kept account may still be on its way out of the keystore.
+        if (!keptRead.await(KEPT_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) JLog.w(TAG, "kept sign-in not read in time")
         if (!localLookup(null,hash)) return false
         val play=OfflineGame.forLaunch(account.value?.user,localOptions(),RaHardcore.on()) ?: return false
         if (play.badge.hash!=hash) return false
@@ -299,25 +341,23 @@ object RaBridge {
             cancelLocalPlay()
             return false
         }
+        JLog.i(TAG, "no connection: ${play.badge.earned} of ${play.badge.total} unlocked, from the kept set")
+        // The start summary, once the game screen listens.
+        io.launch {
+            kotlinx.coroutines.delay(LOCAL_SUMMARY_MS)
+            if (OfflineGame.active.value?.play !== play) return@launch
+            OfflineGame.display(play)?.let { onEvent(JSONObject().put("event", "gameLoaded").put("game", JSONObject(it.first)).toString()) }
+        }
         return true
     }
 
     /** MainActivity, just before the game loads. */
     fun gameStarting() {
         val o = opts ?: return
-        if (localBinding.source != null) {
-            // A failed or unsupported launch must never inherit the previous pause panel.
-            OfflineGame.clear()
-            NativeBridge
-            nativeInit()
-            setOptions(o.achievements,false,false,false)
-            localNativeReady=true
-            localStartOnly(true)
-            offThisGame=false
-            return
-        }
-        if (ready) localStartOnly(false)
         if (!ready) return
+        // The last play's panel never shows on this one.
+        OfflineGame.clear()
+        refreshConnection()
         // The proxy's own answer, now: a proxy killed since the last look sent nothing. Asked on the io threads and
         // waited for at most PROXY_START_WAIT_MS (this runs on the main thread, and the query can cold-start the proxy's
         // process); no answer by then counts as not running for this game.
@@ -342,6 +382,9 @@ object RaBridge {
         // once it's in (achievements.cpp g_loadAgain) instead of the whole play going without achievements.
         if (o.achievements && !route.blocked) signInAgain("a game is starting")
         offThisGame = o.achievements && route.blocked
+        // No connection: the game's kept set first ([prepareLocalGame], asked once its hash is known). One that isn't kept
+        // starts as always: its set loads if the connection comes back.
+        localStartOnly(o.achievements && o.offlineBy == OfflineBy.Joey64 && offlineNow())
         if (offThisGame) JLog.i(TAG, "game starts without achievements: RAOfflineProxy is picked and isn't running")
         // An answer in time was used above: later changes move the route again (once the route and options are set).
         if (answered) startGaveUpAt = 0L
@@ -486,6 +529,7 @@ object RaBridge {
                 ctx?.let { avatarFile(it) }?.takeIf { it.exists() })
             ctx?.let { fetchAvatar(it, user.optString("avatar")) }
             _expired.value = false
+            refreshConnection()
             _signIn.value = SignInState.Idle
             // Hardcore On for a new sign-in (approved part B mockup 2026-11-16, screen 1).
             if (kind == Login.Password && ctx != null) RaSettings.newSignIn(ctx)
@@ -498,8 +542,9 @@ object RaBridge {
             Login.Password -> _signIn.value = signInResult(result)
             Login.Token -> if (result == RC_INVALID_CREDENTIALS || result == RC_EXPIRED_TOKEN) {
                 // The website no longer takes the kept key: the account goes, and the game says so.
-                _account.value = null
                 _expired.value = true
+                _account.value = null
+                refreshConnection()
                 if (ctx != null) io.launch { SignInStore(ctx).clear() }
             } // offline or the server is down: the account stays
             else -> {}
@@ -567,6 +612,7 @@ object RaBridge {
                     // proxy never answered is kept here too (code audit 3, M9: Android closed the proxy mid-game, and every
                     // unlock after that was lost); it goes once the proxy, or RetroAchievements itself, answers.
                     if (RaUnlockQueue.settled(status, body)) {
+                        if (RaUnlockQueue.earned(body)) remember(award.user, award.hash, award.id, award.hardcore)
                         if (pending != null && !q.acknowledge(pending)) sendLater()
                     } else if (RaUnlockQueue.authRefused(status, body)) {
                         // rc_client gives up on it: kept for the next sign-in, which sends the queue (loginDone).
@@ -640,10 +686,17 @@ object RaBridge {
             if (RaUnlockQueue.settled(status, body)) {
                 val answer = try { JSONObject(String(body!!)) } catch (e: Exception) { JSONObject() }
                 if (!answer.optBoolean("Success", false)) JLog.e(TAG, "waiting unlock ${u.id} refused: ${answer.optString("Error")}")
-                if (!q.acknowledge(u)) left++
+                // Kept as earned first: closed between the two, it's only sent once more.
+                if (RaUnlockQueue.earned(body)) remember(u.user, u.hash, u.id, u.hardcore)
+                if (!q.acknowledge(u)) left++ else OfflineGame.delivered(u.user)
             } else left++
         }
         if (left > 0) sendLater() else JLog.i(TAG, "offline queue: all sent")
+    }
+
+    /** An unlock RetroAchievements has: the offline sets know it, so a game started offline doesn't give it again. */
+    private fun remember(user: String, hash: String, id: Int, hardcore: Boolean) {
+        try { localBinding.source?.remember(user, hash, id, hardcore) } catch (e: Exception) { JLog.w(TAG, "unlock $id not kept with the offline sets: $e") }
     }
 
     /** One POST to RetroAchievements (or the proxy): the status (-2 without an answer) and the body. */

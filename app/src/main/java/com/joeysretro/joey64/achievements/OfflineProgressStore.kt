@@ -54,6 +54,11 @@ internal class OfflineProgressStore(private val dir: File) {
         catch (_: Exception) { null }
     }
 
+    /** Signed out: the next account, or the same one again, starts from RetroAchievements' own answer. */
+    fun clear(user: String): Unit = synchronized(lock) {
+        if (user.isNotBlank()) File(dir, key(user)).deleteRecursively()
+    }
+
     /** A stale refresh cannot erase local receipts. A damaged file blocks writes until recovery. */
     fun merge(user: String, gameId: Int, ids: Set<Int>, refreshed: Boolean = false,
               hardcore: Set<Int> = emptySet()): Boolean = synchronized(lock) {

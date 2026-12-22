@@ -5,8 +5,8 @@ import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
-/** The launch adapter has no service or login dependency. Keep unbound unless a verified
- * local profile, game-specific definitions and a disconnected Casual route are available. */
+/** A game started without a connection, from its kept set. Needs a verified local profile, the game's own definitions
+ * and Joey64's own route for offline unlocks ([RaBridge] decides when). */
 internal object OfflineGame {
     // A first password sign-in stores Hardcore on even while that setting is unavailable.
     // Mirror RaHardcore.wanted for this lookup only, without changing the preference.
@@ -26,10 +26,13 @@ internal object OfflineGame {
         screenshotOnUnlock = b.screenshotOnUnlock, unlockSound = b.unlockSound, soundVolume = b.soundVolume
     ) == b)
 
+    /** Whether a game starts from its kept set: no network, or one Android couldn't reach the internet through and
+     * RetroAchievements hasn't answered on either (some networks never pass Android's check and still work). */
+    fun disconnected(internet: Boolean, checked: Boolean, signedIn: Boolean) = !internet || (!checked && !signedIn)
+
     data class Badge(val user: String, val libraryId: Long, val gameId: Int, val hash: String,
                      val earned: Int, val total: Int, val pending: Int)
     data class Prepared(val generation: Int, val badge: Badge, val session: OfflineCasualSession, val options: RaOptions)
-    private val writes = AtomicInteger()
     private val ids = AtomicInteger()
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "Casual progress") }
     private val _badge = MutableStateFlow<Badge?>(null)
@@ -59,7 +62,14 @@ internal object OfflineGame {
         private val queue=RaUnlockQueue.of(app)
 
         fun count(user:String) = queue.count(user)
-        fun canSignOut(user:String) = writes.get()==0 && queue.snapshot()?.none { it.user.equals(user,true) }==true
+        fun forget(user: String) = history.clear(user)
+
+        /** Only a player whose progress is known already: one unlock says nothing about the rest. */
+        fun remember(user: String, hash: String, id: Int, hardcore: Boolean): Boolean {
+            val game = com.joeysretro.joey64.launcher.data.LibraryDb.get(app).offlineIdentity(null, hash)?.third ?: return false
+            if (history.read(user, game) == null) return false
+            return history.merge(user, game, setOf(id), hardcore = if (hardcore) setOf(id) else emptySet())
+        }
 
         fun preview(user: String, options: RaOptions, id: Long, current: () -> Boolean): Boolean {
             val target=com.joeysretro.joey64.launcher.data.LibraryDb.get(app).offlineIdentity(id,null) ?: return false
@@ -138,6 +148,8 @@ internal object OfflineGame {
         return display(snapshot.play, snapshot.badge)?.takeIf { active.value === snapshot }
     }
 
+    fun display(play: Prepared): Pair<String,String>? = try { display(play, play.badge) } catch (_: org.json.JSONException) { null }
+
     private fun display(play: Prepared, b: Badge): Pair<String,String>? {
         val root=org.json.JSONObject(String(play.session.definitions,Charsets.UTF_8))
         val groups=root.getJSONArray("Sets")
@@ -148,14 +160,12 @@ internal object OfflineGame {
     }
 
     /** JNI calls this on a frame. File I/O and notifications stay on the serial worker. */
-    @Synchronized fun earned(generation: Int, id: Int, user: String?) {
+    @Synchronized fun earned(generation: Int, id: Int, user: String?, saved: (Prepared, Int, Long) -> Unit = { _, _, _ -> }) {
         val play=playing ?: return
         if (play.generation!=generation || !play.badge.user.equals(user,true)) return
         val at=System.currentTimeMillis()
-        writes.incrementAndGet()
         worker.execute {
-            val saved=try { play.session.record(id,at) } finally { writes.decrementAndGet() }
-            if (!saved) return@execute
+            if (!play.session.record(id,at)) return@execute
             synchronized(this) {
                 val current = _active.value ?: return@synchronized
                 if (current.play !== play) return@synchronized
@@ -164,6 +174,15 @@ internal object OfflineGame {
                 _active.value = Active(play, updated)
                 if (prepared === play) _badge.value = updated
             }
+            saved(play, id, at)
         }
+    }
+
+    /** One of [user]'s waiting unlocks was sent (the pause menu's "waiting" line). */
+    @Synchronized fun delivered(user: String) {
+        val now = _active.value?.forProfile(user) ?: return
+        val updated = now.badge.copy(pending = (now.badge.pending - 1).coerceAtLeast(0))
+        _active.value = Active(now.play, updated)
+        if (prepared === now.play) _badge.value = updated
     }
 }

@@ -192,6 +192,12 @@ class RaUnlockQueue(private val file: File, private val log: (String) -> Unit = 
             return !authRefused(answer)
         }
 
+        /** A settled answer that says the account has the unlock, by this request or an earlier one. */
+        fun earned(body: ByteArray?): Boolean {
+            val answer = try { JSONObject(String(body ?: return false)) } catch (e: Exception) { return false }
+            return answer.optBoolean("Success", false) || answer.optString("Error").startsWith("User already has")
+        }
+
         /** The server refused the request's sign-in key (rcheevos' "invalid_credentials" / "expired_token" codes). */
         fun authRefused(status: Int, body: ByteArray?): Boolean {
             if (body == null || body.isEmpty()) return false

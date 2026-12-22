@@ -412,22 +412,24 @@ void localFrame() {
 
 namespace Cheevos {
 
+// Started without a connection: asks RaBridge for this game's kept set.
+static bool prepareLocal() {
+    if (!g_enabled || g_hardcore || !g_hash[0] || !g_bridge) return false;
+    Env e;
+    if (!e.env) return false;
+    auto fn = e.env->GetStaticMethodID(g_bridge, "prepareLocalGame", "(Ljava/lang/String;)Z");
+    jstring hash = fn ? e.env->NewStringUTF(g_hash) : nullptr;
+    const bool prepared = hash && e.env->CallStaticBooleanMethod(g_bridge, fn, hash);
+    if (hash) e.env->DeleteLocalRef(hash);
+    if (e.env->ExceptionCheck()) { e.env->ExceptionClear(); return false; }
+    return prepared;
+}
+
 // Identifies the game and loads its set, once the RDRAM is there.
 static void startLoad() {
     if (localOnly) {
-        g_loadAgain=false;
-        if (!g_enabled || g_hardcore || !g_hash[0] || !g_bridge) return;
-        Env e;
-        if (!e.env) return;
-        auto fn=e.env->GetStaticMethodID(g_bridge,"prepareLocalGame","(Ljava/lang/String;)Z");
-        if (!fn) { e.env->ExceptionClear(); return; }
-        auto hash=e.env->NewStringUTF(g_hash);
-        if (!hash) { e.env->ExceptionClear(); return; }
-        auto prepared=e.env->CallStaticBooleanMethod(g_bridge,fn,hash);
-        e.env->DeleteLocalRef(hash);
-        if (e.env->ExceptionCheck()) { e.env->ExceptionClear(); return; }
-        if (prepared) startCasual();
-        return; // Never fall through to the service from a local-only load.
+        if (prepareLocal() && startCasual()) { g_loadAgain = false; return; }
+        localOnly = false; // no kept set: as with a connection, so the set loads once a sign-in works
     }
     if (!g_client || !g_hash[0]) return;
     if (!g_enabled) { RLOGI("achievements are off in Settings"); return; }
@@ -505,6 +507,12 @@ void captureProgress(std::vector<uint8_t>& out) {
             return;
         }
     }
+    if (activeCasual) {
+        // The same bytes rc_client writes, so the state works with a connection too.
+        out.resize(rc_runtime_progress_size(&activeCasual->runtime, nullptr));
+        if (rc_runtime_serialize_progress_sized(out.data(), (uint32_t)out.size(), &activeCasual->runtime, nullptr) != RC_OK) out.clear();
+        return;
+    }
     if (!g_client || !rc_client_is_game_loaded(g_client)) return;
     size_t n = rc_client_progress_size(g_client);
     if (n == 0) return;
@@ -513,6 +521,13 @@ void captureProgress(std::vector<uint8_t>& out) {
 }
 
 void stateLoaded(const uint8_t* progress, size_t size) {
+    if (activeCasual) {
+        // Without a state's own counts, or with ones that don't read, everything starts over: nothing unlocks by the jump.
+        const int r = size ? rc_runtime_deserialize_progress_sized(&activeCasual->runtime, progress, (uint32_t)size, nullptr) : RC_INVALID_STATE;
+        if (r != RC_OK) rc_runtime_reset(&activeCasual->runtime);
+        RLOGI("state: achievement progress %s (%zu bytes, offline)", r == RC_OK ? "restored" : "started over", size);
+        return;
+    }
     {
         std::lock_guard<std::mutex> lk(g_progressMutex);
         g_pendingProgress.clear();

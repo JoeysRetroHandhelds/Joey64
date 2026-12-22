@@ -1004,6 +1004,16 @@ class LibraryDb private constructor(context: Context) :
         readableDatabase.rawQuery("SELECT game_json, list_json, fetched_at FROM ra_sets WHERE game_id = ? AND game_json IS NOT NULL", arrayOf("$gameId"))
             .use { c -> if (c.moveToFirst()) Triple(c.getString(0), c.getString(1) ?: "[]", c.getLong(2)) else null }
 
+    /** Achievement [id] of [gameId] was earned with no connection: its kept set shows it. */
+    fun markEarned(gameId: Long, id: Int, atMs: Long) {
+        writableDatabase.transaction {
+            val (game, list) = achievementsOf(gameId) ?: return@transaction
+            val (g, l) = com.joeysretro.joey64.achievements.RaCache.earned(game, list, id, atMs) ?: return@transaction
+            update("ra_sets", ContentValues().apply { put("earned", g.optInt("unlocked")); put("game_json", g.toString()); put("list_json", l) },
+                "game_id = ?", arrayOf("$gameId"))
+        }
+    }
+
     /** Sign-out: the cached progress belonged to that account. */
     fun clearAchievementCache() {
         writableDatabase.transaction {

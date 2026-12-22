@@ -6099,7 +6099,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val stopped = if (owner === this) NativeBridge.stop().also { owner = null } else if (owner == null && !switching) NativeBridge.stop() else true
         if (owner == null && !switching) {
             com.joeysretro.joey64.achievements.RaHardcore.gameEnded()
-            if (stopped) com.joeysretro.joey64.achievements.OfflineGame.gameEnded()
+            if (stopped) com.joeysretro.joey64.achievements.RaBridge.localGameEnded()
         }
         if (!stopped) endStuckProcess()
         // The save RAM and a 64DD disk save written as the core stopped, into a picked data folder: on [gameIo], after
