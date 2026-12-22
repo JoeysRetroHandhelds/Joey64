@@ -770,14 +770,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             video[com.joeysretro.joey64.video.VideoKey.Renderer] != "gliden64" && video[com.joeysretro.joey64.video.VideoKey.Renderer] != "parallel"
         trialGpuName = system?.name ?: "none"
         trialTested = GpuRules.tested(systemFamily)
-        val trialPick = if (autoOnly) GpuTrial(trialStore(), install, trialGpuName, chain.value.size, earlyMd5()).also { trial = it }.apply {
+        fun trialNow() = GpuTrial(trialStore(), install, trialGpuName, chain.value.size, earlyMd5()).apply {
             // After an update, start on the driver Auto ran before (review 2026-11-15)
             // (not when that was only Auto's first pick then: a new best first replaces it, GpuRules.carryOver; never on
             // a GPU we test, where our pick is the one to run)
             if (!GpuRules.tested(systemFamily)) GpuRules.carryOver(GpuRules.Driver.byId(devicePrefs.getString("driver", null)), devicePrefs.getString("driver_first", null), systemFamily)
                 ?.let { d -> carry(chain.value.indexOf(d)) }
-        }.also { it.pid = { android.os.Process.myPid() } }.decide(lastMemoryKillAt, lastMemoryKillPid) else null
-        val level = trialPick?.level ?: 0
+        }.also { it.pid = { android.os.Process.myPid() } }
+        val trialPick = if (autoOnly) trialNow().also { trial = it }.decide(lastMemoryKillAt, lastMemoryKillPid) else null
+        // Only the renderer was picked (Driver on Auto): the driver is still Auto's, so it is the one the trial settled on,
+        // not the chain's first, which may have failed here. The start isn't judged: the renderer is the user's.
+        val driverAuto = dev == null && devString("driver") == null && videoDriver == null && devString("renderer") == null
+        val glPicked = driverAuto && video[com.joeysretro.joey64.video.VideoKey.Renderer] == "gliden64"
+        val rendererLevel = if (driverAuto && !autoOnly && !glPicked) trialNow().decide(lastMemoryKillAt, lastMemoryKillPid).level else null
+        val level = trialPick?.level ?: GpuRules.pickedRendererLevel(rendererLevel, chain.value.size)
         trialChain = chain.value
         trialInfo = trialPick
         // Auto looks for a faster driver once the trial has a good one (approved drvspeed mockup 2026-11-15): a try of
@@ -811,7 +817,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         gameDrv?.let { JLog.i(TAG, "GPU: game rule: ${it.value.shown} (${it.rule}); the trial leaves this start out") }
         if (gameDrv != null) { trial = null; trialInfo = null }
         val trialOn = trialPick != null && gameDrv == null
-        val stepDriver: GpuRules.Driver = autoInstead ?: GpuRules.Driver.byId(devString("driver") ?: videoDriver)
+        // GLideN64 picked: it draws with GLES, so no Vulkan driver is loaded for it.
+        val stepDriver: GpuRules.Driver = if (glPicked) GpuRules.Driver.SYSTEM else autoInstead ?: GpuRules.Driver.byId(devString("driver") ?: videoDriver)
             ?: gameDrv?.value ?: chain.value.getOrNull(runLevel) ?: GpuRules.Driver.SYSTEM
         // Settings' added driver, unless it failed here before (then Auto's pick runs, as for a bundled one).
         val userDriver = userPick?.takeIf { dev == null && devString("driver") == null && autoInstead == null }
@@ -928,7 +935,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             "default renderer ${if (parallel) "parallel" else "gliden64"}")
         // Which rule picked what (README item 38 e: a tester's log says it).
         JLog.i(TAG, "GPU rules: family $systemFamily; Auto drivers: ${chain.rule}; Auto renderer: ${rendererPick.rule}; " +
-            "trial: ${trialPick?.what ?: "off (driver or renderer not left on Auto)"}${if (trialGl) ", so GLideN64" else ""}" +
+            "trial: ${trialPick?.what ?: rendererLevel?.let { "off (renderer picked), Auto's driver at level $level" } ?: "off (driver or renderer not left on Auto)"}${if (trialGl) ", so GLideN64" else ""}" +
             (gamePick?.let { "; this game: ${it.rule}" } ?: ""))
         // The same for reports (2026-11-09): which rules picked the driver and renderer, the trial's level, and
         // whether Auto picked at all (Settings did when autoOnly is false; the rules then say what Auto would pick).
@@ -942,8 +949,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // the renderer by GPU, and the driver that ran when nothing but Auto chose it (a dev driver in
         // files/drivers counts: it is what Auto uses then).
         val prefs = getSharedPreferences("device", MODE_PRIVATE).edit()
-        prefs.putString("auto_renderer", if (parallelForGpu) "parallel" else "gliden64")
-        if (devString("driver") == null && videoDriver == null) prefs.putString("driver", when {
+        // (GLideN64 picked loads no driver, so it says nothing about either; nor does a start past the chain's end.)
+        if (!glPicked) prefs.putString("auto_renderer", if (parallelForGpu) "parallel" else "gliden64")
+        if (devString("driver") == null && videoDriver == null && !glPicked && (rendererLevel == null || rendererLevel == level)) prefs.putString("driver", when {
             custom == null -> "system"
             dev != null -> "custom"
             speedTry != null -> chain.value.getOrNull(level)?.id ?: stepDriver.id

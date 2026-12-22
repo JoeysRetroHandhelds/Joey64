@@ -212,6 +212,12 @@ object GpuRules {
     }
 
     /**
+     * The chain's driver for a start whose renderer the user picked with Driver on Auto: [trialLevel], the one the trial
+     * settled on. Past the chain's end (no driver drew, Auto runs GLideN64) the first one, as Auto has none to give.
+     */
+    fun pickedRendererLevel(trialLevel: Int?, drivers: Int): Int = trialLevel?.takeIf { it in 0 until drivers } ?: 0
+
+    /**
      * The driver Auto ran before an update ([prev], the `device` pref "driver") is carried over only when the trial or
      * the speed check moved there, not when it was just Auto's first pick then, so a new best first reaches devices
      * already playing. [prevFirst] is the `device` pref "driver_first" (the chain's first at that start); installs from
