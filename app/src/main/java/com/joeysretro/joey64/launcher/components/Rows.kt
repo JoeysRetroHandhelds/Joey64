@@ -103,17 +103,20 @@ fun JoeyRow(
     // The row's own requester: a tap on its ◀ ▶ or a long press focuses it first, so the key goes to this row.
     val self = androidx.compose.runtime.remember { FocusRequester() }
     // A long press: the caller's own, else the row's key-only actions (review sheet M30), else a tap as before.
-    val tap = { if (enabled) onClick() }
+    val panel = LocalListPanel.current
+    val pageLanding = LocalFocusLanding.current
+    val press = androidx.compose.runtime.remember { RowPress() }
+    val run = { if (enabled) onClick() }
+    val tap = { press.press(panel, focused, self, onFocused, pageLanding, run) }
+    if (press.waiting) androidx.compose.runtime.LaunchedEffect(press) { press.redrawn(run) }
     val actions = rememberRowLongPress(label, self, tap)
     ReportFocusedRow(focused, label, self, tap)
     // In a ListPanel's list: ◀ / B from the panel come back to this row.
-    val panel = LocalListPanel.current
     if (panel != null && focused) androidx.compose.runtime.SideEffect { panel.lastRow = self }
     // Settings search (approved setsearch mockup screen 5): the row it went to takes focus after the tab's own landing
     // (two frames), then is lit for a second.
     val seek = LocalRowSeek.current
     val hostView = androidx.compose.ui.platform.LocalView.current
-    val pageLanding = LocalFocusLanding.current
     if (panel != null && seek != null && seek.wants(label)) androidx.compose.runtime.LaunchedEffect(seek, label) {
         androidx.compose.runtime.withFrameNanos { }
         androidx.compose.runtime.withFrameNanos { }
@@ -134,6 +137,7 @@ fun JoeyRow(
             .fillMaxWidth()
             .then(if (sideways) Modifier else Modifier.focusProperties { left = FocusRequester.Cancel; right = FocusRequester.Cancel })
             .focusRequester(self)
+            .then(if (panel != null && panel.tappedRow === self) Modifier.landFocus(panel.rowLanding) else Modifier)
             .then(if (lit) Modifier.background(c.accent.copy(alpha = 0.22f), shape) else Modifier)
             .rowSelection(focused, shape)
             // Locked rows stay a focus stop (enabled = true) but ignore the press.

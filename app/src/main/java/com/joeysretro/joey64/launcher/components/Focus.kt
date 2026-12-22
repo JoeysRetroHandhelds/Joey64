@@ -117,7 +117,8 @@ class FocusLanding(armed: Boolean = true) {
     /**
      * Focus was placed on purpose (a searched-for row, [RowSeek]): drop a landing still waiting for the window. A page
      * opened from a popup takes the row's focus while the popup still closes; the landing came after it and moved
-     * focus to the page's first row, off screen.
+     * focus to the page's first row, off screen. The same when the player tapped another element first (a tab opened by
+     * a tap keeps its landing waiting for the first key).
      */
     fun settle() { landedAt = armedAt }
 }
