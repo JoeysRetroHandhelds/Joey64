@@ -60,6 +60,14 @@ object AutoWide {
     )
     const val WALL_ENV = "N64_WIDE_WALL"
 
+    /** Games with small letters of strokes one pixel wide, by ROM MD5: drawn twice at Native, so no stroke is lost (the core's N64_WIDE_INK). */
+    val INK_GAMES = WALL_GAMES + mapOf(
+        "41417fce2b37eaae787c5a845a0015c4" to "Buck Bumble (USA)",
+        "a2e4be02876cb0f0d1e925ff95090c96" to "Buck Bumble (Europe)",
+        "aee981977d8f069003574cd10a268d47" to "Buck Bumble (Japan)",
+    )
+    const val INK_ENV = "N64_WIDE_INK"
+
     /**
      * One word of the game's memory: where, the game's own value, and [wide]'s. A float by default; [at16x9] is the word
      * for a 16:9 picture where it isn't one (an instruction, half of a double).
@@ -153,7 +161,7 @@ object AutoWide {
         if (!on.autoWide) IntArray(0) else on.camera.flatMap { listOf(it.address, it.own, it.wide(on.shape ?: (16 to 9))) }.toIntArray()
 
     /** Every variable a start may set: unset before each start, so one game's never reaches the next. */
-    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV)
+    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, INK_ENV)
 
     /** The process environment of a widened start of this game. */
     fun envFor(md5: String?): Map<String, String> = buildMap {
@@ -162,6 +170,7 @@ object AutoWide {
         if (id in EDGE_GAMES) put(EDGE_ENV, "1")
         if (id in BAR_GAMES) put(BAR_ENV, "1")
         if (id in WALL_GAMES) put(WALL_ENV, "1")
+        if (id in INK_GAMES) put(INK_ENV, "1")
     }
 
     /** Whether Video's Widescreen row can turn it on for this game: the switch is set and the game is on the list. */

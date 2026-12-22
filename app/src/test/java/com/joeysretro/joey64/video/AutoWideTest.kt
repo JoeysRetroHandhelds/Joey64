@@ -186,7 +186,7 @@ class AutoWideTest {
     }
     @Test fun aGamesSwitchesGoWithItAndAreUnsetAfterwards() {
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_BAR" to "1"), AutoWide.envFor("29BC5C1A24D3979D376AD421000AC9CB"))
-        assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_WALL" to "1"), AutoWide.envFor("722c3a74a90305d6079a37994cebf5b2"))
+        assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_WALL" to "1", "N64_WIDE_INK" to "1"), AutoWide.envFor("722c3a74a90305d6079a37994cebf5b2"))
         for (id in AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) assertTrue(AutoWide.ENVS.containsAll(AutoWide.envFor(id).keys))
     }
     @Test fun banjoIsOffInHardcoreRoomsAndWithTheRowOff() {
