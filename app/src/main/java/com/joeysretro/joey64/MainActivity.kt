@@ -950,7 +950,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // files/drivers counts: it is what Auto uses then).
         val prefs = getSharedPreferences("device", MODE_PRIVATE).edit()
         // (GLideN64 picked loads no driver, so it says nothing about either; nor does a start past the chain's end.)
-        if (!glPicked) prefs.putString("auto_renderer", if (parallelForGpu) "parallel" else "gliden64")
+        // A picked renderer on the trial's stock driver reads as GLideN64 here, though Auto runs parallel-RDP there: kept as Auto left it.
+        if (!glPicked && (rendererLevel == null || parallelForGpu)) prefs.putString("auto_renderer", if (parallelForGpu) "parallel" else "gliden64")
         if (devString("driver") == null && videoDriver == null && !glPicked && (rendererLevel == null || rendererLevel == level)) prefs.putString("driver", when {
             custom == null -> "system"
             dev != null -> "custom"
