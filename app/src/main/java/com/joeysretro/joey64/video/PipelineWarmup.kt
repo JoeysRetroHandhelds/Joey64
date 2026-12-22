@@ -359,7 +359,39 @@ open class PipelineWarmupService : Service() {
     @Volatile private var warmDriver = "-"
     @Volatile private var warmScale = 0
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    /** A game start waits for this warm-up (MainActivity.warmBoost binds while its card is up): build at normal priority. */
+    @Volatile private var boosted = false
+    private val lowered = java.util.Collections.synchronizedSet(HashSet<Int>())
+
+    override fun onBind(intent: Intent?): IBinder? { boost(true); return null }
+    override fun onUnbind(intent: Intent?): Boolean { boost(false); return true }
+    override fun onRebind(intent: Intent?) = boost(true)
+
+    /**
+     * Behind the library the builds run at background priority, which on Android also keeps them on the slow cores. While a
+     * game start waits for them they get normal priority; the waiting screen's binding lifts the process itself. Threads
+     * started later take the priority of the warm-up thread that starts them, so that one goes first.
+     */
+    private fun boost(on: Boolean) {
+        boosted = on
+        val before = cpus()
+        try {
+            val all = listOfNotNull(warmTid.takeIf { it != 0 }) + (File("/proc/self/task").list()?.mapNotNull { it.toIntOrNull() } ?: emptyList())
+            for (t in all) try {
+                if (on && android.os.Process.getThreadPriority(t) == android.os.Process.THREAD_PRIORITY_BACKGROUND) {
+                    android.os.Process.setThreadPriority(t, android.os.Process.THREAD_PRIORITY_DEFAULT); lowered.add(t)
+                } else if (!on && t in lowered) android.os.Process.setThreadPriority(t, android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            } catch (_: Exception) {}
+        } catch (_: Exception) {}
+        JLog.i(TAG, "pipeline warm-up: ${if (on) "a game start waits: normal priority" else "nothing waits: background priority"}, ${lowered.size} threads, cores $before -> ${cpus()}")
+    }
+
+    @Volatile private var warmTid = 0
+    /** The cores the warm-up thread may run on now, for the log. */
+    private fun cpus(): String = try {
+        File("/proc/self/task/${if (warmTid != 0) warmTid else android.os.Process.myTid()}/status").readLines()
+            .firstOrNull { it.startsWith("Cpus_allowed_list") }?.substringAfter(':')?.trim() ?: "?"
+    } catch (_: Exception) { "?" }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         synchronized(this) {
@@ -380,6 +412,8 @@ open class PipelineWarmupService : Service() {
 
     private fun runOnce() {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+        warmTid = android.os.Process.myTid()
+        if (boosted) boost(true) // the game start bound before this thread ran
         val ctx = applicationContext
         val key = if (second) PipelineWarmup.secondKey(ctx) else PipelineWarmup.key(ctx)
         // A stop request left by an earlier game start isn't this run's.

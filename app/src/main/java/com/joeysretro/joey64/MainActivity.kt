@@ -213,6 +213,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             warmKickAt = android.os.SystemClock.elapsedRealtime()
             JLog.i(TAG, "launch handoff: the main warm-up hasn't run for this setup; started it for this start")
         }
+        if (warmWait != null || warmKickAt != 0L) warmBoost(true)
         warmAfterUpdate = firstStartSinceUpdate()
         if (warmWait != null) JLog.i(TAG, "launch handoff: the pipeline ${if (warmWait!!.second) "second-driver " else ""}warm-up is running (${warmWait!!.driver} ${warmWait!!.scale}x, ${warmWait!!.built} of ${warmWait!!.queued}): the game loads when it ends; card text: ${if (warmAfterUpdate) "update" else "import"}")
         // The bundled core (devtools/bundle-core.sh); older test builds still carry it under upstream's file names.
@@ -2908,6 +2909,32 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** True while the game waits for the warm-up: [launchGame] runs again in WARM_POLL_MS. */
     private var warmKickAt = 0L
 
+    private var warmBound: android.content.ServiceConnection? = null
+    private var warmBoundSecond = false
+
+    /**
+     * Bound to the warm-up this start waits for, so Android runs it as the foreground game's work and it builds at normal
+     * priority (PipelineWarmupService.boost); let go when the wait ends. Without BIND_AUTO_CREATE: a warm-up that ends
+     * isn't started again. N64_WARM_BOOST=0 in --es env: not bound, background priority as before.
+     */
+    private fun warmBoost(on: Boolean) {
+        val second = warmWait?.second ?: (warmSecondFor != null && warmSecondKickAt != 0L)
+        if (warmBound != null && (!on || warmBoundSecond != second)) {
+            try { unbindService(warmBound!!) } catch (_: Exception) {}
+            warmBound = null
+        }
+        if (!on || warmBound != null || devString("env")?.split(',')?.any { it.trim() == "N64_WARM_BOOST=0" } == true) return
+        val conn = object : android.content.ServiceConnection {
+            override fun onServiceConnected(name: android.content.ComponentName?, service: android.os.IBinder?) {}
+            override fun onServiceDisconnected(name: android.content.ComponentName?) {}
+        }
+        val cls = if (second) com.joeysretro.joey64.video.PipelineWarmup2Service::class.java else com.joeysretro.joey64.video.PipelineWarmupService::class.java
+        val ok = try { bindService(Intent(this, cls), conn, BIND_IMPORTANT) } catch (e: Exception) { JLog.w(TAG, "launch handoff: warm-up not bound: $e"); false }
+        // Kept either way: a bind that returned false still has to be let go.
+        warmBound = conn; warmBoundSecond = second
+        JLog.i(TAG, "launch handoff: ${if (second) "second-driver " else ""}warm-up bound for this wait: $ok")
+    }
+
     /** The warm-up this start kicked (onCreate), until its progress line shows ([WARM2_START_MS] at most): then waited for. */
     private fun warmKickGate(p: Prepared): Boolean {
         if (warmKickAt == 0L || warmWait != null) return false
@@ -2993,7 +3020,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Back (or Leave the room) while the game was getting ready: nothing loads, and Auto's GPU trial isn't started
         // for a start that never ran (code audit 3, p1 L7).
         if (isFinishing) { JLog.i(TAG, "closed while the game was getting ready: not loaded"); reportGameState(loading = false); return }
-        if (warmGate(p)) return
+        if (warmGate(p)) { warmBoost(true); return }
+        warmBoost(false)
         // The state's picture first, on screen before loadGame holds the main thread.
         held?.let { h -> if (!h.ready) { h.whenDrawn { if (destroyed) return@whenDrawn; if (surfaceUp) launchGame(p) else prepared = p }; return } }
         val rom = p.rom; val saveName = p.saveName; val ddCart = p.ddCart
@@ -5811,6 +5839,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     override fun onDestroy() {
+        warmBoost(false)
         rg353pEligible.set(false)
         paceDeadline.stop()
         micSilencedCb?.let { (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).unregisterAudioRecordingCallback(it) }
