@@ -494,6 +494,12 @@ class LibraryDb private constructor(context: Context) :
             buildList { while (c.moveToNext()) add(c.getLong(0) to c.getString(1)) }
         }
 
+    /** The library's files with their game's title, header code and MD5, the newest seen first (OwnSettings names games by them). */
+    fun ownFiles(): List<com.joeysretro.joey64.launcher.gamesettings.OwnFile> =
+        readableDatabase.rawQuery("SELECT f.name, g.title, g.header_id, g.md5 FROM files f JOIN games g ON g.id = f.game_id ORDER BY f.seen_at DESC", null).use { c ->
+            buildList { while (c.moveToNext()) add(com.joeysretro.joey64.launcher.gamesettings.OwnFile(c.getString(0), c.getString(1), c.getString(2), c.getString(3))) }
+        }
+
     /** Every file the library knows, for the scan to compare against (ScanPlanner). */
     fun knownFiles(): List<KnownFile> =
         readableDatabase.rawQuery("SELECT uri, tree_uri, size, modified, game_id, reread FROM files", null).use { c ->

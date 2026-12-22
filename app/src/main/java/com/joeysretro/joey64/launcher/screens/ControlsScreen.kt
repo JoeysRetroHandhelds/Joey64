@@ -500,7 +500,8 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 onEdit = { touchEdit = it },
                 onPopup = { row -> popup = when (row) { "Tap" -> Popup.Tap; "Macros" -> Popup.Macros; "tResetLayouts" -> Popup.TouchResetLayouts
                     else -> Popup.TouchChoice(row) } },
-                onSet = { setTouch(it) }, hints = withControlsSearch(words, touchPageHints(focused, target != null, backLabel), onSearch != null), onHints = onHints, modifier = Modifier.weight(1f))
+                onSet = { setTouch(it) }, hints = withControlsSearch(words, touchPageHints(focused, target != null, backLabel), onSearch != null), onHints = onHints, modifier = Modifier.weight(1f),
+                own = com.joeysretro.joey64.launcher.gamesettings.rememberOwnLine(target == null, version to touchVer, focused) { touch() })
         } else {
             // Down from the chip lands on the player tab in use (A8 2026-11-12: it skipped the tabs to Auto map).
             val tabsEntry = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -580,7 +581,8 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             }
             // A on a button row: Change (one button) beside the panel; on a narrow screen, the button's list.
             fun onButton(b: N64Button) { popup = if (panel.isWide) Popup.Remap(Target.Button(b)) else Popup.Inputs(b) }
-            com.joeysretro.joey64.launcher.components.ListPanel(panel, ctlInfo, ctlHints, onHints, Modifier.weight(1f)) {
+            com.joeysretro.joey64.launcher.components.ListPanel(panel, ctlInfo, ctlHints, onHints, Modifier.weight(1f),
+                own = com.joeysretro.joey64.launcher.gamesettings.rememberOwnLine(target == null && !off, version to player, focused) { controls(player) }) {
                 SectionLabel(stringResource(R.string.controls_section_controller))
                 JoeyRow(stringResource(R.string.controls_row_controller), Modifier.initialFocus(focused == "Controller"), value = deviceName(words, setup.device) + (if (stickless) stringResource(R.string.controls_no_sticks_suffix) else "") + "  ›", sideways = true,
                     onFocused = { if (it) focused = "Controller" }) { popup = Popup.Controller }

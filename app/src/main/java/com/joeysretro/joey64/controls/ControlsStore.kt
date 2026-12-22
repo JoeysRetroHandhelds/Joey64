@@ -199,8 +199,9 @@ class ControlsStore(private val dir: File) {
             base.withRowsFrom(mine, rows).copy(device = mine.device)
         })
         private const val TAG = "Joey64Controls"
+        private val RESERVED = Regex("""[\\/:*?"<>|\u0000-\u001f]""")
         /** A save name as a file name: path separators and other unsafe characters become '_'. */
-        fun safe(name: String) = name.replace(Regex("""[\\/:*?"<>|\u0000-\u001f]"""), "_").take(150)
+        fun safe(name: String) = name.replace(RESERVED, "_").take(150)
     }
 }
 

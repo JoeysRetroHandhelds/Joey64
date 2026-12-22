@@ -1694,6 +1694,18 @@
     <string name="games_for_remove">Remove</string>
     <string name="games_for_global">Global</string>
     <string name="games_for_global_detail">Every game without its own</string>
+    <!-- Global's panel: a game that has its own setting of the row. %1$s = the game; its value follows. -->
+    <string name="own_one">%1$s has its own:</string>
+    <!-- The same without a value ("Changed" would say nothing more). -->
+    <string name="own_one_plain">%1$s has its own</string>
+    <plurals name="own_many">
+        <item quantity="one">%1$d game has its own:</item>
+        <item quantity="other">%1$d games have their own:</item>
+    </plurals>
+    <!-- %1$s = up to three games' names, %2$d = how many more. -->
+    <string name="own_and_more">%1$s and %2$d more</string>
+    <!-- Between two games' names. -->
+    <string name="own_separator">", "</string>
     <plurals name="games_for_changes">
         <item quantity="one">%1$d change</item>
         <item quantity="other">%1$d changes</item>

@@ -231,6 +231,8 @@ val LocalListPanel = androidx.compose.runtime.compositionLocalOf<ListPanelState?
  */
 @Composable
 fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier,
+              /** Global: the games that have their own setting of the focused row (approved mockup own-setting-1222). */
+              own: com.joeysretro.joey64.launcher.gamesettings.OwnLine? = null,
               list: @Composable ColumnScope.() -> Unit) {
     val wide = !com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings
     state.wide = wide
@@ -238,6 +240,7 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
     if (!wide && state.inside) state.inside = false
     val inside = state.inside
     val shownInfo = LocalPanelHelp.current ?: info
+    val shownOwn = own.takeIf { shownInfo === info }
     // L2 / R2: a screen of rows less one, by the focus system's own moves (all rows are composed: no frame wait).
     // A move that leaves the list (Up from the first row goes to the tabs) is taken back and the paging stops there.
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -305,12 +308,24 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
             .verticalScroll(listScroll)) { androidx.compose.runtime.CompositionLocalProvider(LocalListPanel provides state) { list() } }
         // Its top lines up with the list's first section label, a gap under a chip row above (2026-11-26: on Controls
         // the panel ran up into the Auto map / Touch controls chips).
-        Panel(state, shownInfo, Modifier.weight(0.44f).fillMaxHeight().padding(top = 8.dp, bottom = 6.dp))
+        Panel(state, shownInfo, shownOwn, Modifier.weight(0.44f).fillMaxHeight().padding(top = 8.dp, bottom = 6.dp))
     }
 }
 
+/** The box under the help on Global: "Paper Mario has its own: 16:9". Not a focus stop. */
 @Composable
-private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
+private fun OwnNote(own: com.joeysretro.joey64.launcher.gamesettings.OwnLine) {
+    val c = JoeyTheme.colors
+    Text(androidx.compose.ui.text.buildAnnotatedString {
+        pushStyle(androidx.compose.ui.text.SpanStyle(color = c.value, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)); append(own.lead); pop()
+        append(own.tail)
+    }, style = JoeyTheme.type.note, color = c.text, maxLines = 6, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(horizontal = 6.dp).padding(top = 2.dp, bottom = 6.dp).fillMaxWidth()
+            .joeyFill(c.chip, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp))
+}
+
+@Composable
+private fun Panel(state: ListPanelState, info: PanelInfo, own: com.joeysretro.joey64.launcher.gamesettings.OwnLine?, modifier: Modifier) {
     val c = JoeyTheme.colors
     val inside = state.inside
     val shown = info.choices
@@ -372,6 +387,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
             modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH))
         if (info.help.isNotEmpty()) Text(info.help, style = JoeyTheme.type.note, color = c.textDim,
             modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 2.dp, bottom = 8.dp))
+        own?.let { OwnNote(it) }
         val noteAction = info.noteAction.takeIf { info.note != null }
         info.note?.let { n ->
             DeviceNote(n, action = noteAction?.let { (label, act) -> {

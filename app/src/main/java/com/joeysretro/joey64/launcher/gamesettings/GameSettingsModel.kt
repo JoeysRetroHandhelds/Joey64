@@ -88,11 +88,11 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
 
     // ---- what changed ----
 
-    private fun videoChanges(save: String): List<GameChange> {
+    internal fun videoChanges(save: String, global: Map<VideoKey, String> = video.all()): List<GameChange> {
         val own = video.game(save).orEmpty()
         if (own.isEmpty()) return emptyList()
-        val all = VideoSettings.resolve(video.all(), null)
-        val g = VideoSettings.resolve(video.all(), own)
+        val all = VideoSettings.resolve(global, null)
+        val g = VideoSettings.resolve(global, own)
         val out = ArrayList<GameChange>()
         fun one(k: VideoKey, @StringRes name: Int, row: String) {
             if (k in own) out += GameChange(GamePart.Video, words.get(name), VideoChoices.label(words, k, g[k]), VideoChoices.label(words, k, all[k]), row)

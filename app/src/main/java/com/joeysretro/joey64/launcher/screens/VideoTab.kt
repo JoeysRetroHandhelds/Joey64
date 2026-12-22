@@ -426,7 +426,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         else -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help)
     }
 
-    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
+    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier, own = com.joeysretro.joey64.launcher.gamesettings.rememberOwnLine(target == null, version, focused) { video() }) {
         run {
             SectionLabel(stringResource(R.string.video_section_picture))
             @Composable

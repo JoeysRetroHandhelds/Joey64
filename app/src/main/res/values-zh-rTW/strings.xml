@@ -1380,6 +1380,17 @@
     <string name="games_for_remove">移除</string>
     <string name="games_for_global">全域</string>
     <string name="games_for_global_detail">適用於所有未單獨設定的遊戲</string>
+    <!-- Global's panel: a game that has its own setting of the row. %1$s = the game; its value follows. -->
+    <string name="own_one">%1$s 有自己的設定：</string>
+    <!-- The same without a value ("Changed" would say nothing more). -->
+    <string name="own_one_plain">%1$s 有自己的設定</string>
+    <plurals name="own_many">
+        <item quantity="other">%1$d 款遊戲有自己的設定：</item>
+    </plurals>
+    <!-- %1$s = up to three games' names, %2$d = how many more. -->
+    <string name="own_and_more">%1$s 等，另有 %2$d 款</string>
+    <!-- Between two games' names. -->
+    <string name="own_separator">、</string>
     <plurals name="games_for_changes">
         <item quantity="other">%1$d 項修改</item>
     </plurals>
