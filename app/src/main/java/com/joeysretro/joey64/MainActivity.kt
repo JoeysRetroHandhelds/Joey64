@@ -1,5 +1,6 @@
 package com.joeysretro.joey64
 
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import com.joeysretro.joey64.launcher.storage.openChannel
@@ -4395,6 +4396,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var netPlayers = emptyList<com.joeysretro.joey64.netplay.NetPlayer>()
     private val netNames = HashMap<Int, String>()
     private var netChip: com.joeysretro.joey64.netplay.NetChip? = null
+    /** Theme is OLED black, for the chip; null until read, and the chip waits for it. */
+    private var netChipOled: Boolean? = null
     private fun netName(p: Int) = netNames[p]
 
     private val netWatch = object : Runnable {
@@ -4419,10 +4422,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
             if (n.inRoom && !quitting) netShow(n)
             // The players chip (approved), top right; at the bottom right when the stats are top right.
-            if (netChip == null && netPlayers.isNotEmpty()) netChip = com.joeysretro.joey64.netplay.NetChip(this@MainActivity, windowManager)
-            netChip?.show(if (quitting) emptyList() else netPlayers,
+            if (netChip == null && netPlayers.isNotEmpty()) {
+                netChip = com.joeysretro.joey64.netplay.NetChip(this@MainActivity, windowManager)
+                uiScope.launch {
+                    com.joeysretro.joey64.launcher.settings.SettingsStore(this@MainActivity).settings.catch { netChipOled = false }
+                        .collect { netChipOled = it.theme == com.joeysretro.joey64.launcher.theme.ThemeChoice.Oled }
+                }
+            }
+            netChip?.show(if (quitting || netChipOled == null) emptyList() else netPlayers,
                 onScreen.stats != com.joeysretro.joey64.onscreen.StatsMode.Off && onScreen.corner.top && !onScreen.corner.left,
-                oled = overlay?.oledTheme == true)
+                oled = netChipOled == true)
             fpsHandler.postDelayed(this, NET_POLL_MS)
         }
     }

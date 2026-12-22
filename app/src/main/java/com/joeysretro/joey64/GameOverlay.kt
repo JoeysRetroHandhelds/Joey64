@@ -107,9 +107,6 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
         get() = popupState
         set(v) { popupState = v; popupView.visibility = if (v == null) View.INVISIBLE else View.VISIBLE }
     private var popupState by mutableStateOf<InGamePopup?>(null)
-    /** Settings › Appearance › Theme is OLED black, for the game screen's plain windows (the players chip). Main thread. */
-    var oledTheme = false
-        private set
     private val handler = Handler(Looper.getMainLooper())
     private val popupTick = Runnable { advancePopups() }
     private val view = ComposeView(activity).apply {
@@ -119,7 +116,6 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
         setContent {
             val store = remember { SettingsStore(context) }
             val settings by store.settings.collectAsState(initial = null)
-            androidx.compose.runtime.SideEffect { oledTheme = settings?.theme == ThemeChoice.Oled }
             val s = screen
             // The game screen's card popups share one window too (F2 step 2, 2026-11-12), as in the launcher:
             // the pause menu, the slot picker, Restart, the problem and netplay cards. A card that takes another's
