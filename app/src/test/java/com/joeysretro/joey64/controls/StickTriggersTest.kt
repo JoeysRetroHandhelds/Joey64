@@ -73,6 +73,20 @@ class StickTriggersTest {
         p.release(); assertEquals(0f to 0f, p.stick())
     }
 
+    @Test fun `a pad that sends a key and a depth goes by the depth`() {
+        val p = PlayerInput(trig.copy(deadZone = 0))
+        p.setTriggers(0f, 0.3f); p.key(R2.code, true); p.setTriggers(0f, 0.6f)
+        assertEquals(-0.6f, p.stick().second, 1e-3f)
+        p.key(R2.code, false); p.setTriggers(0f, 0f); assertEquals(0f, p.stick().second, 1e-3f)
+        // The next pull's key first, before its depth.
+        p.key(R2.code, true); assertEquals(0f, p.stick().second, 1e-3f)
+        p.setTriggers(0f, 0.4f); assertEquals(-0.4f, p.stick().second, 1e-3f)
+        p.key(R2.code, false); p.setTriggers(0f, 0f)
+        // The handheld's trigger setting changed to Digital: keys alone count again from the second press.
+        p.key(R2.code, true); p.key(R2.code, false); p.key(R2.code, true)
+        assertEquals(-1f, p.stick().second, 1e-3f)
+    }
+
     @Test fun `a trigger that is a hotkey now doesn't move the stick`() {
         val p = PlayerInput(trig)
         p.setTriggers(0f, 1f, forStickR = 0f); assertEquals(0f, p.stick().second, 0f)

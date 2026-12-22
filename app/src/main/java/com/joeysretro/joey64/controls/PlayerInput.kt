@@ -31,6 +31,12 @@ class PlayerInput(setup: PlayerSetup) {
     private var triggerKeys = 0      // bits: L2, R2
     private var stickL = 0f          // how far L2 and R2 are down, for the stick
     private var stickR = 0f
+    /**
+     * This pad's triggers come with a depth: their keys (most pads send both) are then no full tilt. A key pressed and
+     * let go with no depth in between turns it off again (a handheld's trigger setting changed to Digital).
+     */
+    private var depthTriggers = false
+    private var depthSinceKey = false
     private var keyBits = keyBitsFor(this.setup)
     // Hold for C buttons: the keys the C buttons use, which press nothing else while the hold key is down.
     private var cKeys = cKeysFor(this.setup)
@@ -64,7 +70,12 @@ class PlayerInput(setup: PlayerSetup) {
     fun uses(keyCode: Int): Boolean = keyCode in keyBits ||
         (stickOnDPad && keyCode in DPAD_CODES) || (setup.stick.usesTriggers && keyCode in TRIGGER_CODES) || keyCode == setup.cHold?.code
 
-    fun key(keyCode: Int, down: Boolean) { if (down) held.add(keyCode) else held.remove(keyCode) }
+    fun key(keyCode: Int, down: Boolean) {
+        if (keyCode in TRIGGER_CODES) {
+            if (down) { if (keyCode !in held) depthSinceKey = stickL > TRIGGER_REST || stickR > TRIGGER_REST } else if (keyCode in held && !depthSinceKey) depthTriggers = false
+        }
+        if (down) held.add(keyCode) else held.remove(keyCode)
+    }
 
     fun setAxes(x: Float, y: Float, z: Float, rz: Float) { axes[0] = x; axes[1] = y; axes[2] = z; axes[3] = rz }
 
@@ -78,6 +89,7 @@ class PlayerInput(setup: PlayerSetup) {
      */
     fun setTriggers(l: Float, r: Float, forStickL: Float = l, forStickR: Float = r) {
         stickL = forStickL; stickR = forStickR
+        if (l > TRIGGER_REST || r > TRIGGER_REST) { depthTriggers = true; depthSinceKey = true }
         val t = setup.feel.triggerThreshold / 100f
         triggerKeys = (if (l > t) 1 else 0) or (if (r > t) 2 else 0)
     }
@@ -151,9 +163,9 @@ class PlayerInput(setup: PlayerSetup) {
     fun stick(): Pair<Float, Float> = touchStick ?: when (setup.stick) {
         StickSource.LeftStick -> setup.feel.apply(axes[0], axes[1], setup.deadZone)
         StickSource.RightStick -> setup.feel.apply(axes[2], axes[3], setup.deadZone)
-        // A pad whose triggers only click sends their keys: full tilt while held.
+        // A pad whose triggers only click sends only their keys: full tilt while held.
         StickSource.LeftStickTriggers -> setup.feel.applyTriggers(axes[0], axes[1],
-            if (KeyEvent.KEYCODE_BUTTON_L2 in held) 1f else stickL, if (KeyEvent.KEYCODE_BUTTON_R2 in held) 1f else stickR, setup.deadZone)
+            if (!depthTriggers && KeyEvent.KEYCODE_BUTTON_L2 in held) 1f else stickL, if (!depthTriggers && KeyEvent.KEYCODE_BUTTON_R2 in held) 1f else stickR, setup.deadZone)
         StickSource.DPad -> if (dpadSwapped) 0f to 0f else dpad()
         StickSource.LeftStickDPad -> dpad().takeIf { !dpadSwapped && (it.first != 0f || it.second != 0f) } ?: setup.feel.apply(axes[0], axes[1], setup.deadZone)
     }
@@ -168,6 +180,8 @@ class PlayerInput(setup: PlayerSetup) {
         private fun maskOf(bs: Set<N64Button>) = bs.fold(0) { m, b -> m or (1 shl b.retroBit) }
         private val DPAD_CODES = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
 
+        /** A trigger axis under this is at rest. */
+        private const val TRIGGER_REST = 0.02f
         private val TRIGGER_CODES = setOf(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2)
 
         /** A round dead zone: inside [percent] of the reach is still, outside is scaled so full reach stays full. */
