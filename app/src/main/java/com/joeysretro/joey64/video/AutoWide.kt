@@ -39,10 +39,38 @@ object AutoWide {
     )
     const val EDGE_ENV = "N64_WIDE_EDGE"
 
-    /** One word of the game's memory, a float: where, the game's own value as its bits, and [wide]'s. */
-    data class Poke(val address: Int, val own: Int) {
+    /**
+     * Games whose status bar goes from side to side and moves as one item with what is on it, by ROM MD5 (the core's
+     * N64_WIDE_BAR): in others such a band is part of the background.
+     */
+    val BAR_GAMES = mapOf(
+        "96ca36d474e82c270a129d775c63167a" to "Ganbare Goemon - Dero Dero Douchuu Obake Tenkomori (Japan)",
+        "29bc5c1a24d3979d376ad421000ac9cb" to "Goemon's Great Adventure (USA)",
+        "e6b5c17b7bbbb7c432b3506c085d16c4" to "Mystical Ninja 2 Starring Goemon (Europe)",
+    )
+    const val BAR_ENV = "N64_WIDE_BAR"
+
+    /** Games that hang panels on a wall of 2D tiles behind the scene, by ROM MD5: they go with the wall (the core's N64_WIDE_WALL). */
+    val WALL_GAMES = mapOf(
+        "d61d97a7658c419a25a9bac96b0a3df8" to "Fighters Destiny (USA)",
+        "ef5cb24ce3fe4e0f850901205437b574" to "Fighters Destiny (Europe)",
+        "02689be7b904b76ee083489579e6df89" to "Fighters Destiny (France)",
+        "1cf379aca2397222af9f3dc5d8e3c444" to "Fighters Destiny (Germany)",
+        "722c3a74a90305d6079a37994cebf5b2" to "Fighting Cup (Japan)",
+    )
+    const val WALL_ENV = "N64_WIDE_WALL"
+
+    /**
+     * One word of the game's memory: where, the game's own value, and [wide]'s. A float by default; [at16x9] is the word
+     * for a 16:9 picture where it isn't one (an instruction, half of a double).
+     */
+    data class Poke(val address: Int, val own: Int, val at16x9: Int? = null) {
         /** The value for a picture of [shape]: the game's own is for 4:3, and grows with the picture's width. */
-        fun wide(shape: Pair<Int, Int>): Int = (Float.fromBits(own) * (shape.first * 3f / (shape.second * 4f))).toRawBits()
+        fun wide(shape: Pair<Int, Int>): Int = when {
+            at16x9 == null -> (Float.fromBits(own) * (shape.first * 3f / (shape.second * 4f))).toRawBits()
+            shape.first * 9 == shape.second * 16 -> at16x9
+            else -> own
+        }
     }
 
     /**
@@ -55,15 +83,68 @@ object AutoWide {
      * Banjo-Kazooie: the forward part (45.1685) of the left and the right side plane's normal (sideways 89.2178), which each
      * thing's box is tested against before it is drawn (8024CFD4 in the USA version). Found through Project64's
      * "16:9 Widescreen" enhancement, which writes 180 there; ours is 60.22, the picture's own sides with the game's margin.
+     *
+     * The rest were found in the games' own code (disassembled, and each branch tried on a PC core), no other source:
+     * Buck Bumble: how far to each side the ground's tiles are drawn, 1.15 for each 2.4 forward (two doubles, 80085054).
+     * Goemon's Great Adventure and Ganbare Goemon 2: the half angle of the view (0.8 of the field of view), which each
+     * block of the level is tested against (800E0DB4, 800DE7E4). It widens top and bottom too: a little more is drawn.
+     * A Bug's Life: each corner's X on the screen is worked out by the CPU and a polygon with all of them past 0 or 320 is
+     * dropped, in about 20 places; X is made 3/4 as far from the middle where it is worked out (80063064 on).
+     * Army Men - Sarge's Heroes: the view's width over its height where the side planes are made, for the level (80007060)
+     * and for the things in it (8000A0A0).
      */
     val CAMERA_GAMES = mapOf(
         "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C), // USA
         "b11f476d4bc8e039355241e871dc08cf" to banjo(0x27683C), // USA Rev 1
         "06a43bacf5c0687f596df9b018ca6d7f" to banjo(0x27773C), // Europe
         "3d3855a86fd5a1b4d30beb0f5a4a85af" to banjo(0x27683C), // Japan
+        "41417fce2b37eaae787c5a845a0015c4" to buck(0x048258), // Buck Bumble (USA)
+        "a2e4be02876cb0f0d1e925ff95090c96" to buck(0x04A6B8), // Europe
+        "aee981977d8f069003574cd10a268d47" to buck(0x048268), // Japan
+        "96ca36d474e82c270a129d775c63167a" to goemon(0x109304), // Ganbare Goemon 2 (Japan)
+        "29bc5c1a24d3979d376ad421000ac9cb" to goemon(0x10D4B4), // Goemon's Great Adventure (USA)
+        "e6b5c17b7bbbb7c432b3506c085d16c4" to goemon(0x111964), // Mystical Ninja 2 Starring Goemon (Europe)
+        "7fd6bffb80f920e01ef869829d485ea3" to bugsLife(0), // A Bug's Life (USA)
+        "ed3e962653a1cd56aab175deee6ee52a" to bugsLife(0xA40), // Europe
+        "d2860d4fbd0ec4b2711a6ef8d78f9866" to bugsLife(0xCA0), // France
+        "cbef54768670f4b5602ccbc90150007a" to bugsLife(0xCA0), // Germany
+        "e3609fd12369c464e832c6d2a4d20790" to bugsLife(0xCA0), // Italy
+        "b8085c2edb1c6d23e52ed8c06d92b4f8" to armyMen(0, 0x1430, 0x1E14), // Army Men - Sarge's Heroes (USA)
+        "53e2872612760133ab7b2cc2e22b847c" to armyMen(0x2D0, 0x5E60, 0x6844), // Europe
     )
 
     private fun banjo(left: Int) = listOf(Poke(left, 0x4234AC8F), Poke(left + 4, 0x4234AC8F))
+
+    /** 1.15 to 1.5333: the upper halves of two doubles. */
+    private fun buck(left: Int) = listOf(Poke(left, 0x3FF26666, 0x3FF88888), Poke(left + 0x48, 0x3FF26666, 0x3FF88888))
+
+    private fun goemon(at: Int) = listOf(Poke(at, 0x3F4CCCCD))
+
+    /** [by]: how far this version's code lies past the USA one's. The first seven have two idle instructions after the multiply. */
+    private fun bugsLife(by: Int) = listOf(0x063064, 0x0631A0, 0x0632DC, 0x0634B0, 0x0635D0, 0x0636F0, 0x063810).flatMap {
+        listOf(Poke(it + by, 0, 0x0016C883), Poke(it + 4 + by, 0, 0x02D9B023)) // sra t9,s6,2; subu s6,s6,t9
+    } + listOf(
+        Poke(0x063AFC + by, 0x0016B140, 0x0016B0C0), // sll s6,s6,3
+        Poke(0x063B08 + by, 0x00162880, 0x00162900), // sll a1,s6,4
+        Poke(0x063B10 + by, 0x02C5B020, 0x00B6B023), // subu s6,a1,s6
+    )
+
+    /** [by] as above; [low], [aspect]: the low halves of the camera's address and of its aspect's, in this version. */
+    private fun armyMen(by: Int, low: Int, aspect: Int) = listOf(
+        Poke(0x007060 + by, 0x46002287, 0x3C013FAB), // lui at,0x3fab (1.336)
+        Poke(0x007064 + by, 0x46145282, 0x44815000), // mtc1 at,f10
+        Poke(0x007068 + by, 0x3C028010, 0x460A2102), // mul.s f4,f4,f10
+        Poke(0x00706C + by, 0x24420000 or low, 0x46002287), // neg.s f10,f4
+        Poke(0x007074 + by, 0x3C030004, 0x46145282), // mul.s f10,f10,f20
+        Poke(0x007078 + by, 0x00431021, 0x3C028014), // lui v0,0x8014
+        Poke(0x00707C + by, 0xC44609E4.toInt(), 0xC4460000.toInt() or aspect), // lwc1 f6,aspect(v0)
+        Poke(0x00A0C4 + by, 0xC66200C0.toInt(), 0x08002828 + by / 4), // j 8000A0A0: a branch for angles over 2^31, never taken
+        Poke(0x00A0A0 + by, 0x46041001, 0xC66200C0.toInt()), // lwc1 f2,0xc0(s3)
+        Poke(0x00A0A4 + by, 0x3C028000, 0x3C013FAB), // lui at,0x3fab
+        Poke(0x00A0A8 + by, 0x4600040D, 0x44812000), // mtc1 at,f4
+        Poke(0x00A0AC + by, 0x44048000, 0x08002833 + by / 4), // j 8000A0CC
+        Poke(0x00A0B0 + by, 0x00822025, 0x46041082), // mul.s f2,f2,f4
+    )
 
     fun cameraOf(md5: String?): List<Poke>? = md5?.let { CAMERA_GAMES[it.lowercase()] }
 
@@ -72,11 +153,16 @@ object AutoWide {
         if (!on.autoWide) IntArray(0) else on.camera.flatMap { listOf(it.address, it.own, it.wide(on.shape ?: (16 to 9))) }.toIntArray()
 
     /** Every variable a start may set: unset before each start, so one game's never reaches the next. */
-    val ENVS = listOf(ENV, EDGE_ENV)
+    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV)
 
     /** The process environment of a widened start of this game. */
-    fun envFor(md5: String?): Map<String, String> =
-        if (md5 != null && md5.lowercase() in EDGE_GAMES) mapOf(ENV to VALUE, EDGE_ENV to "1") else mapOf(ENV to VALUE)
+    fun envFor(md5: String?): Map<String, String> = buildMap {
+        put(ENV, VALUE)
+        val id = md5?.lowercase() ?: return@buildMap
+        if (id in EDGE_GAMES) put(EDGE_ENV, "1")
+        if (id in BAR_GAMES) put(BAR_ENV, "1")
+        if (id in WALL_GAMES) put(WALL_ENV, "1")
+    }
 
     /** Whether Video's Widescreen row can turn it on for this game: the switch is set and the game is on the list. */
     fun listed(enabled: Boolean, md5: String?): Boolean = enabled && md5 != null && md5.lowercase() in QUALIFIED

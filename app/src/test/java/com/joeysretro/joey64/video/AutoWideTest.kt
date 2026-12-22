@@ -142,8 +142,9 @@ class AutoWideTest {
     // Banjo-Kazooie: the core widens the picture as in every game, and the game's own test for what is in view is widened to match
     private val banjo = "b29599651a13f681c9923d69354bf4a3"
     @Test fun banjoDrawsTheSceneryAtTheSides() {
-        assertEquals(4, AutoWide.CAMERA_GAMES.size)
-        for (md5 in AutoWide.CAMERA_GAMES.keys) {
+        val all = AutoWide.CAMERA_GAMES.filterKeys { AutoWide.QUALIFIED[it].orEmpty().startsWith("Banjo") }
+        assertEquals(4, all.size)
+        for (md5 in all.keys) {
             assertTrue(md5 in AutoWide.QUALIFIED)
             val e = start(md5, GameExtras.ALL, withCode = false, gameCode = "NBKE")
             assertTrue(e.autoWide); assertEquals(16 to 9, e.shape)
@@ -160,6 +161,33 @@ class AutoWideTest {
         assertEquals(1.5f, Float.fromBits(p.wide(4 to 3)), 1e-6f)
         assertEquals(2f, Float.fromBits(p.wide(16 to 9)), 1e-6f)
         assertEquals(2.625f, Float.fromBits(p.wide(21 to 9)), 1e-6f)
+    }
+    @Test fun aWordThatIsNoFloatIsFor16By9Only() {
+        val p = AutoWide.Poke(0, 0x3FF26666, 0x3FF88888)
+        assertEquals(0x3FF88888, p.wide(16 to 9)); assertEquals(0x3FF26666, p.wide(4 to 3)); assertEquals(0x3FF26666, p.wide(21 to 9))
+    }
+    @Test fun everyGamesWordsAreSound() {
+        for ((md5, words) in AutoWide.CAMERA_GAMES) {
+            assertTrue(Regex("[0-9a-f]{32}").matches(md5))
+            assertEquals(words.size, words.map { it.address }.toSet().size)
+            for (w in words) { assertEquals(0, w.address and 3); assertTrue(w.address in 0 until 0x800000); assertTrue(w.wide(16 to 9) != w.own) }
+        }
+        val us = AutoWide.CAMERA_GAMES.getValue("b8085c2edb1c6d23e52ed8c06d92b4f8").associate { it.address to it.wide(16 to 9) }
+        assertEquals(0xC4461E14.toInt(), us[0x00707C]); assertEquals(0x08002828, us[0x00A0C4]); assertEquals(0x08002833, us[0x00A0AC])
+        val eu = AutoWide.CAMERA_GAMES.getValue("53e2872612760133ab7b2cc2e22b847c").associate { it.address to it.wide(16 to 9) }
+        assertEquals(0xC4466844.toInt(), eu[0x00734C]); assertEquals(0x080028DC, eu[0x00A394]); assertEquals(0x080028E7, eu[0x00A37C])
+        assertEquals(17, AutoWide.CAMERA_GAMES.getValue("7fd6bffb80f920e01ef869829d485ea3").size)
+        assertEquals(0x3F888889, AutoWide.CAMERA_GAMES.getValue("29bc5c1a24d3979d376ad421000ac9cb").single().wide(16 to 9))
+    }
+    @Test fun aTableEntryAloneWidensNothing() {
+        for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) if (id !in AutoWide.QUALIFIED) {
+            assertFalse(AutoWide.listed(true, id)); assertEquals(0, AutoWide.cameraWords(start(id, GameExtras.ALL, withCode = false)).size)
+        }
+    }
+    @Test fun aGamesSwitchesGoWithItAndAreUnsetAfterwards() {
+        assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_BAR" to "1"), AutoWide.envFor("29BC5C1A24D3979D376AD421000AC9CB"))
+        assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_WALL" to "1"), AutoWide.envFor("722c3a74a90305d6079a37994cebf5b2"))
+        for (id in AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) assertTrue(AutoWide.ENVS.containsAll(AutoWide.envFor(id).keys))
     }
     @Test fun banjoIsOffInHardcoreRoomsAndWithTheRowOff() {
         for (e in listOf(start(banjo, GameExtras.ALL, withCode = false, hardcore = true), start(banjo, GameExtras.ALL, withCode = false, room = true),

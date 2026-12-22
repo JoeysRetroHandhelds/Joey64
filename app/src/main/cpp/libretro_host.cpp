@@ -342,14 +342,19 @@ static bool rg353pExact();
 // the memory holds the value each is changed from. [own]: the game's values back. True when they were written.
 struct WideWord { uint32_t addr, own, wide; };
 static std::vector<WideWord> g_wideCamera;
-static bool wideWords(bool own) {
-    if (g_wideCamera.empty()) return false;
+static void (*g_codeChanged)(uint32_t, unsigned) = nullptr; // the core's joey64_code_changed: instructions among them
+// [quiet]: the game doesn't run before they are changed back, so compiled code stays.
+static bool wideWords(bool own, bool quiet = false) {
+    if (g_wideCamera.empty() || !g_codeChanged) return false;
     auto* ram = static_cast<uint32_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM)); // words in the host's order
     const size_t size = core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
     if (!ram) return false;
     for (const auto& w : g_wideCamera)
         if ((w.addr & 3) || w.addr + 4 > size || ram[w.addr >> 2] != (own ? w.wide : w.own)) return false;
-    for (const auto& w : g_wideCamera) ram[w.addr >> 2] = own ? w.own : w.wide;
+    for (const auto& w : g_wideCamera) {
+        ram[w.addr >> 2] = own ? w.own : w.wide;
+        if (!quiet) g_codeChanged(w.addr, 4);
+    }
     return true;
 }
 static void runCoreFrame() {
@@ -1741,9 +1746,9 @@ int stateReadyFrames() {
 // A save state gets the game's own values where automatic widescreen changed them, so it loads the same with widescreen
 // off (the wide ones are back before the next frame). Not for rewind, which stays in the same play.
 bool serializeOwn(void* d, size_t n) {
-    const bool wide = wideWords(true);
+    const bool wide = wideWords(true, true);
     const bool ok = core.serialize(d, n);
-    if (wide) wideWords(false);
+    if (wide) wideWords(false, true);
     return ok;
 }
 
@@ -3353,6 +3358,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_rdpGpuNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_gpu_ns"));
     g_wideShape = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_wide_shape"));
     g_wideShapeSet = reinterpret_cast<void (*)(int)>(dlsym(core.handle, "joey64_wide_shape_set"));
+    g_codeChanged = reinterpret_cast<void (*)(uint32_t, unsigned)>(dlsym(core.handle, "joey64_code_changed"));
     Display::opts().flat43 = false;
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
