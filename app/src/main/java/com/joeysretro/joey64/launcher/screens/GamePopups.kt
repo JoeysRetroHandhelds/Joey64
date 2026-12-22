@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -297,6 +298,19 @@ private fun DetailsBody(game: LibraryGame, d: GameDetails, model: LibraryModel, 
                 maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp))
         }
     }
+    // Year and developer, the genre in grey under them, in the space under the box art; nothing for a game
+    // ScreenScraper doesn't know.
+    val cover: @Composable () -> Unit = {
+        Column(Modifier.width(190.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            art()
+            d.info?.let { i ->
+                val made = listOfNotNull(i.year, i.developer).joinToString(stringResource(R.string.common_separator))
+                if (made.isNotEmpty()) Text(made, style = JoeyTheme.type.rowBold, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp))
+                i.genre?.let { Text(it, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+        }
+    }
     val info: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
             val now = System.currentTimeMillis()
@@ -313,8 +327,8 @@ private fun DetailsBody(game: LibraryGame, d: GameDetails, model: LibraryModel, 
             DetailRow(stringResource(R.string.game_details_ra_hash), d.md5, code = true)
         }
     }
-    if (stacked) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { art(); info(Modifier.fillMaxWidth()) }
-    else Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { art(); info(Modifier.weight(1f)) }
+    if (stacked) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { cover(); info(Modifier.fillMaxWidth()) }
+    else Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { cover(); info(Modifier.weight(1f)) }
     }
 }
 

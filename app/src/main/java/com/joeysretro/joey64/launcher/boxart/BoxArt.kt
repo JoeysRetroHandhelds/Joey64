@@ -298,6 +298,40 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         }
     }
 
+    /** Library games whose year, developer and genre haven't been looked up (or nothing was found a month ago). */
+    fun infoToLookUp(): List<ArtLookup> =
+        if (ScreenScraper.usable) db.infoToLookUp(System.currentTimeMillis() - RETRY_INFO_MS) else emptyList()
+
+    /**
+     * Looks up one game's year, developer and genre (Details, under the box art): the game its cover came from, else the
+     * ROM's hash. Nothing is kept from a game that isn't this one ([ScreenScraperPick.isItself]). False: ScreenScraper
+     * or the network stopped answering, so the rest wait. Blocking: one ScreenScraper request at a time (the caller's lock).
+     */
+    fun lookUpInfo(g: ArtLookup): Boolean {
+        val noIntro = BoxArtTable.get(context)[g.md5]
+        return try {
+            val p = mutableMapOf("systemeid" to "${ScreenScraper.N64}")
+            val known = g.cover?.takeIf { it.startsWith("screenscraper:") }?.split(':')?.getOrNull(1)
+            if (known != null) p["gameid"] = known
+            else {
+                p["romtype"] = "rom"; p["romnom"] = g.fileName + ".z64"; p["md5"] = g.md5
+                if (g.romSize > 0) p["romtaille"] = "${g.romSize}"
+                if (g.crc32.isNotEmpty()) p["crc"] = g.crc32
+            }
+            saveInfo(g, ScreenScraperPick.game(ScreenScraper.jeuInfos(ScreenScraper.base(devBase()), p)), noIntro)
+            true
+        } catch (e: ScreenScraper.Busy) {
+            JLog.w(TAG, "game info: ScreenScraper busy or closed (${e.code}), stopping until next time"); false
+        } catch (e: IOException) {
+            JLog.w(TAG, "game info: ${g.fileName}: $e, stopping until next time"); false
+        }
+    }
+
+    private fun saveInfo(g: ArtLookup, game: ScreenScraperPick.Game?, noIntro: String?) {
+        val info = game?.takeIf { ScreenScraperPick.isItself(it, noIntro, g.fileName) }?.let { ScreenScraperPick.info(it, noIntro ?: g.fileName) }
+        db.setInfo(g.gameId, info, System.currentTimeMillis())
+    }
+
     private enum class Result { Found, None, Failed, Busy, Offline }
 
     /** Waits before trying a game again after no answer (timeout, connection refused, no DNS). */
@@ -343,6 +377,8 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
             hashed != null && hashed.fits(term) -> hashed to "MD5"
             else -> byName()?.let { it to "name" } ?: hashed?.let { it to "MD5, the original game" } ?: (null to "")
         }
+        // The answer has the year, developer and genre too. No game: the hash alone is asked later ([lookUpInfo]).
+        if (game != null) saveInfo(g, game, noIntro)
         val pick = game?.let { ScreenScraperPick.cover(it, noIntro ?: g.fileName) }
         // A cover whose address answers with something that isn't a picture: the game's other covers, then none (looked
         // up again in a week). It was Failed, with no row, so the game was looked up again on every run and never got
@@ -407,6 +443,7 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         const val LOW_WIDTH = 320
         private const val TAG = "Joey64BoxArt"
         private const val RETRY_NONE_MS = 7 * 24 * 3600_000L
+        private const val RETRY_INFO_MS = 30 * 24 * 3600_000L
         private const val CUSTOM_WIDTH = 1024
 
         /** Keep the usual width for photos, but also bound tall screenshots before allocating a bitmap. */

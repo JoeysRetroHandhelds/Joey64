@@ -593,6 +593,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
             if (got > 0) com.joeysretro.joey64.launcher.boxart.CoverImages.changed()
             waitingForNetwork = outcome is BoxArt.Outcome.Offline
+            if (outcome !is BoxArt.Outcome.Offline && !_artPaused.value) fetchInfo()
             if (outcome is BoxArt.Outcome.Offline) {
                 val prefs = getApplication<Application>().getSharedPreferences("box_art", android.content.Context.MODE_PRIVATE)
                 if (newGames || !prefs.getBoolean("offline_shown", false)) {
@@ -605,6 +606,32 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             if (artAgain && outcome !is BoxArt.Outcome.Offline && !_artPaused.value) {
                 val self = coroutineContext[Job]
                 viewModelScope.launch { self?.join(); fetchArt(newGames = true) }
+            }
+        }
+    }
+
+    private var infoJob: Job? = null
+
+    /**
+     * Year, developer and genre (Details) for games whose covers were already here, quietly and one at a time: the lock is
+     * let go between games, so covers and room covers never wait for this.
+     */
+    private fun fetchInfo() {
+        if (infoJob?.isActive == true) return
+        infoJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val todo = boxArt.infoToLookUp()
+                var n = 0
+                for (g in todo) {
+                    if (!settings.settings.first().downloadBoxArt) break
+                    if (!screenScraperOne.withLock { boxArt.lookUpInfo(g) }) break
+                    n++
+                }
+                if (todo.isNotEmpty()) JLog.i(TAG, "game info: $n of ${todo.size} games looked up")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                JLog.w(TAG, "game info: the run stopped" + "\n" + Log.getStackTraceString(e))
             }
         }
     }
