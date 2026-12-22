@@ -299,7 +299,7 @@
     <string name="saves_row_import_fz">從 M64Plus FZ 匯入</string>
     <string name="saves_row_data_folder">資料資料夾</string>
     <string name="saves_row_timed">定時即時存檔</string>
-    <string name="saves_timed_help">遊玩時定期儲存。定時存檔與離開時的存檔共用自動即時存檔欄位，存滿後會取代最舊的一份。還原用即時存檔會另外儲存。</string>
+    <string name="saves_timed_help">遊玩時定期儲存。定時存檔與離開時的存檔共用自動即時存檔欄位，存滿後會取代最舊的一份：只保留 1 份時，第一次定時存檔就會取代上次離開時的存檔。還原用即時存檔會另外儲存。</string>
     <string name="saves_row_recovery">還原用即時存檔</string>
     <string name="saves_section_states">即時存檔</string>
     <string name="saves_row_increment">自動遞增即時存檔槽位</string>

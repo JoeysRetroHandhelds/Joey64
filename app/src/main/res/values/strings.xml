@@ -353,7 +353,7 @@
     <string name="saves_row_import_fz">Import from M64Plus FZ</string>
     <string name="saves_row_data_folder">Data folder</string>
     <string name="saves_row_timed">Timed save state</string>
-    <string name="saves_timed_help">Save while you play. Timed saves share Auto slots with quit saves and replace the oldest when full. Recovery stays separate.</string>
+    <string name="saves_timed_help">Save while you play. Timed saves share Auto slots with quit saves and replace the oldest when full: with 1 kept, the first timed save replaces your last quit save. Recovery stays separate.</string>
     <string name="saves_row_recovery">Recovery state</string>
     <!-- Approved slotinc mockup 2026-12-14. -->
     <string name="saves_section_states">Save states</string>
