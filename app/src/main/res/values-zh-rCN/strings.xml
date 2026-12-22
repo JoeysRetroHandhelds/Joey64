@@ -1400,6 +1400,14 @@
     <string name="games_for_no_games">游戏库中还没有游戏。</string>
     <string name="controls_stick_left">左摇杆</string>
     <string name="controls_stick_right">右摇杆</string>
+    <string name="controls_stick_left_triggers">左摇杆和扳机键</string>
+    <string name="controls_stick_left_triggers_detail">R2 将摇杆向上推，L2 将摇杆向下拉，幅度随按压深度变化。左摇杆仍用于转向。</string>
+    <string name="controls_stick_only_click">需要可以半按的扳机键。此控制器的扳机键只有按下和松开。</string>
+    <string name="controls_trigger_was">%1$s 原先使用 %2$s。</string>
+    <string name="controls_trigger_pick_in_buttons">请在“按键”中为它选择其他按键。</string>
+    <string name="controls_trigger_pick">请为它选择其他按键。</string>
+    <string name="controls_trigger_pick_more">请为它们选择其他按键。</string>
+    <string name="controls_trigger_refused">%1$s 正用于控制摇杆。请按其他按键。</string>
     <string name="controls_stick_dpad">方向键 · 数字输入</string>
     <string name="controls_stick_dpad_detail">用十字键以最大幅度推动摇杆。</string>
     <string name="controls_stick_left_dpad">左摇杆和方向键</string>
@@ -3566,6 +3574,7 @@
     <string name="row_less">收起</string>
     <string name="row_more">更多</string>
     <string name="row_experimental">实验性功能</string>
+    <string name="row_new">新</string>
     <string name="library_tab_bios_set">已设置</string>
     <string name="field_show_password">显示密码</string>
     <string name="field_hide_password">隐藏密码</string>

@@ -52,7 +52,7 @@ fun ControllerDiagram(player: Int, name: String, setup: PlayerSetup, face: AutoM
     val c = JoeyTheme.colors
     // Hold for C buttons (stickless pads, 2026-11-13): the C buttons read as the Controls rows do, "R2 + Y".
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
-    val hold = setup.cHold?.let { InputNames.key(words, it.code, face, xbox) + " + " } ?: ""
+    val hold = setup.cHoldPlayed()?.let { InputNames.key(words, it.code, face, xbox) + " + " } ?: ""
     fun v(b: N64Button) = (if (b in N64Button.C && setup.buttons[b] != null) hold else "") + InputNames.list(words, setup.inputs(b), face, cn, xbox)
     val screen = LocalScreenLayout.current
     Column {

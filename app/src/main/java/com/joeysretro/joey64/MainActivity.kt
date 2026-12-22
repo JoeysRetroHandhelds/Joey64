@@ -5621,6 +5621,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** A macro's button for player [p] ([withHotkey]: the hotkey button is held): it plays, and the game never sees the button. */
     private fun macroKey(p: Int, code: Int, event: KeyEvent, withHotkey: Boolean): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN) return false
+        // Triggers that move the stick play no macro on their own (with the hotkey button they still do).
+        if (!withHotkey && players[p].setup.stick.usesTriggers && com.joeysretro.joey64.controls.PadInput.Key(code) in com.joeysretro.joey64.controls.PadInput.TRIGGERS) return false
         val m = com.joeysretro.joey64.controls.Macro.forKey(players[p].setup.macros, code, withHotkey) ?: return false
         if (event.repeatCount == 0) {
             playMacro(p, m)
@@ -5674,6 +5676,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         Controllers.faceSeenLine(event)?.let { JLog.i(TAG, it) }
         val code = Controllers.faceKey(event.device, event.keyCode)
         val down = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+        if (down) com.joeysretro.joey64.controls.TriggerDepth.ui.key(event.deviceId, code)
         // A pad on Both whose trigger axis came first already pressed this hotkey: the key's press is that same press
         // (its release, as a key, lets the hotkey go).
         if (triggerKeys.key(event.deviceId, code) && axisHotkeys.remove(code) != null && event.action == KeyEvent.ACTION_DOWN) return true
@@ -5778,6 +5781,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
         val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
         triggerDepth[0] = lt; triggerDepth[1] = rt
+        com.joeysretro.joey64.controls.TriggerDepth.ui.axes(event)
         // A pad whose triggers come only as axes (AYN and Retroid's trigger setting on Analog; a tester's Nova, 2026-11-30)
         // presses hotkey button + R2 / L2 through them (TriggerKeys); while one is a hotkey the game doesn't see it.
         val inGameNow = states != null && overlay != null && mine
@@ -5803,7 +5807,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val ffAdaptive = ffHeld && hotkeys.ffAdaptive
         if (ffAdaptive) NativeBridge.setFastForwardSpeed(adaptivePercent())
         val lHot = KeyEvent.KEYCODE_BUTTON_L2 in axisHotkeys.keys; val rHot = KeyEvent.KEYCODE_BUTTON_R2 in axisHotkeys.keys
-        input.setTriggers(if (lHot || ffAdaptive && ffTrigger() == 0) 0f else lt, if (rHot || ffAdaptive && ffTrigger() == 1) 0f else rt)
+        val l = if (lHot || ffAdaptive && ffTrigger() == 0) 0f else lt; val r = if (rHot || ffAdaptive && ffTrigger() == 1) 0f else rt
+        // On a pad that sends keys too, a trigger pressed as a hotkey is one by its key: the stick doesn't move with it.
+        fun hot(code: Int) = code in hotkeyPresses || hotkeys.actionFor(code, alone = true) != null
+        input.setTriggers(l, r, if (hot(KeyEvent.KEYCODE_BUTTON_L2)) 0f else l, if (hot(KeyEvent.KEYCODE_BUTTON_R2)) 0f else r)
         push(p)
         return true
     }

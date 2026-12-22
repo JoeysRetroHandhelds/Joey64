@@ -78,7 +78,7 @@ object PadCapture {
 }
 
 /**
- * Inside a popup: the sticks' axes (X, Y, Z, RZ) as they move, for Stick feel's preview. Stick moves
+ * Inside a popup: the sticks' axes (X, Y, Z, RZ) and L2 / R2's depths as they move, for Stick feel's preview. Stick moves
  * stay in the popup (they no longer move focus); a hat D-pad still does.
  */
 @Composable
@@ -94,7 +94,9 @@ fun StickWatch(onAxes: (FloatArray) -> Unit) {
                     if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) return original.dispatchGenericMotionEvent(event)
                     PadCapture.note(event)
                     current.value(floatArrayOf(event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y),
-                        event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ)))
+                        event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ),
+                        maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE)),
+                        maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))))
                     val hat = event.getAxisValue(MotionEvent.AXIS_HAT_X) != 0f || event.getAxisValue(MotionEvent.AXIS_HAT_Y) != 0f
                     return if (hat || hatHeld) { hatHeld = hat; original.dispatchGenericMotionEvent(event) } else true
                 }

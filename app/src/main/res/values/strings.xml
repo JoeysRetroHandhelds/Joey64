@@ -1718,6 +1718,14 @@
     <!-- Controls › Stick: what moves the N64 stick. -->
     <string name="controls_stick_left">Left stick</string>
     <string name="controls_stick_right">Right stick</string>
+    <string name="controls_stick_left_triggers">Left stick and triggers</string>
+    <string name="controls_stick_left_triggers_detail">R2 pushes the stick up, L2 pulls it down, as far as you squeeze. The left stick still steers.</string>
+    <string name="controls_stick_only_click">Needs triggers you can press part way. This controller\'s only click.</string>
+    <string name="controls_trigger_was">%1$s was on %2$s.</string>
+    <string name="controls_trigger_pick_in_buttons">Pick another button for it in Buttons.</string>
+    <string name="controls_trigger_pick">Pick another button for it.</string>
+    <string name="controls_trigger_pick_more">Pick other buttons for them.</string>
+    <string name="controls_trigger_refused">%1$s moves the stick. Press another button.</string>
     <string name="controls_stick_dpad">D-pad · digital</string>
     <string name="controls_stick_dpad_detail">The D-pad moves the stick, full tilt.</string>
     <string name="controls_stick_left_dpad">Left stick and D-pad</string>
@@ -4496,6 +4504,7 @@
     <string name="row_more">More</string>
     <!-- The tag after an experimental row's name. -->
     <string name="row_experimental">Experimental</string>
+    <string name="row_new">NEW</string>
     <!-- Settings › Library › 64DD BIOS: a BIOS file Joey64 doesn't know is there. -->
     <string name="library_tab_bios_set">Set</string>
 

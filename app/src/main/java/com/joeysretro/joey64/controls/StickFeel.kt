@@ -89,6 +89,17 @@ data class StickFeel(
         return (ax * k).coerceIn(-MAX, MAX) to (ay * k).coerceIn(-MAX, MAX)
     }
 
+    /**
+     * The N64 stick with the triggers on it ([StickSource.LeftStickTriggers]): R2's depth [r] pushes up, L2's [l] pulls
+     * down, both held add up; the left stick's [x], [y] steers only. Each way has its own dead zone, curve and range, so
+     * full gas stays full in a bend. Swap and Invert work on the left stick's part: R2 is always up.
+     */
+    fun applyTriggers(x: Float, y: Float, l: Float, r: Float, deadZone: Int): Pair<Float, Float> {
+        val own = copy(invert = StickInvert.Off, swap = false)
+        val steer = (if (swap) y else x) * (if (invert.x) -1f else 1f)
+        return own.apply(steer, 0f, deadZone).first to own.apply(0f, l - r, deadZone).second
+    }
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("range", range); put("curve", curve.name); put("gate", gate); put("invert", invert.name); put("swap", swap)
         put("antiDeadZone", antiDeadZone); put("triggerThreshold", triggerThreshold)

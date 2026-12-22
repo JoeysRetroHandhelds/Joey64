@@ -1400,6 +1400,14 @@
     <string name="games_for_no_games">遊戲庫中還沒有遊戲。</string>
     <string name="controls_stick_left">左搖桿</string>
     <string name="controls_stick_right">右搖桿</string>
+    <string name="controls_stick_left_triggers">左搖桿與扳機鍵</string>
+    <string name="controls_stick_left_triggers_detail">R2 將搖桿向上推，L2 將搖桿向下拉，幅度隨按壓深度變化。左搖桿仍用於轉向。</string>
+    <string name="controls_stick_only_click">需要可以半按的扳機鍵。此控制器的扳機鍵只有按下和放開。</string>
+    <string name="controls_trigger_was">%1$s 原先使用 %2$s。</string>
+    <string name="controls_trigger_pick_in_buttons">請在「按鍵」中為它選擇其他按鍵。</string>
+    <string name="controls_trigger_pick">請為它選擇其他按鍵。</string>
+    <string name="controls_trigger_pick_more">請為它們選擇其他按鍵。</string>
+    <string name="controls_trigger_refused">%1$s 正用於控制搖桿。請按其他按鍵。</string>
     <string name="controls_stick_dpad">方向鍵 · 數位輸入</string>
     <string name="controls_stick_dpad_detail">用十字鍵以最大幅度推動搖桿。</string>
     <string name="controls_stick_left_dpad">左搖桿與方向鍵</string>
@@ -3566,6 +3574,7 @@
     <string name="row_less">收起</string>
     <string name="row_more">更多</string>
     <string name="row_experimental">實驗性功能</string>
+    <string name="row_new">新</string>
     <string name="library_tab_bios_set">已設定</string>
     <string name="field_show_password">顯示密碼</string>
     <string name="field_hide_password">隱藏密碼</string>
