@@ -4714,6 +4714,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     // Immersive: hide status + nav bars so the surface is the whole screen. Re-applied on focus
     // because the system shows the bars again after dialogs / swipes.
+    /** The way the screen was last held, for [onConfigurationChanged]. */
+    private var heldPortrait: Boolean? = null
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // A RetroArch overlay has its own image and hole for each way up ([raOverlayFor]).
+        val portrait = newConfig.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+        if (heldPortrait == portrait) return
+        heldPortrait = portrait
+        if (raKey != null && !destroyed) applyPicture(lastPictureV)
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         // The hotkey button's release goes to whichever window has focus (the menu, the notification
