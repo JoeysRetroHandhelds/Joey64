@@ -19,7 +19,9 @@ struct Opts {
     // of the ordinary size, else off).
     std::atomic<int> integer{0};
     // What the core draws one N64 line with (Resolution over Supersampling, as it last asked for them): lineScale.
-    std::atomic<int> upscale{1}, downscale{1};
+    // Upscale 0: not known. GLideN64 hands over 480 rows for 240 lines at its own native size, and a held picture is
+    // placed before the core has asked.
+    std::atomic<int> upscale{0}, downscale{1};
     std::atomic<bool> bfi{false};         // black frame between pictures (screens at twice the game's rate)
     std::atomic<int> brightness{0}, contrast{0}, saturation{0}; // percent, -50..50
     std::atomic<int> gamma{10};           // tenths, 5..20
@@ -243,9 +245,10 @@ inline void zoomCut(int w, int h, int winW, int winH, int zoom, Cut& c) {
     c.l += cx; c.r += cx; c.t += cy; c.b += cy;
 }
 
-// The picture's rows for one of the N64's lines. A value that can't be it (GLideN64 at the screen's size) falls back to
-// the nearest whole number of times 240.
+// The picture's rows for one of the N64's lines. Not known, or a value that can't be it: the nearest whole number of
+// times 240.
 inline double lineScale(int h) {
+    if (opts().upscale <= 0) return std::max(1, (int)std::lround(h / 240.0));
     const double k = std::max(1.0, (double)opts().upscale / std::max(1, (int)opts().downscale)), lines = h / k;
     return lines >= 100 && lines <= 620 ? k : (double)std::max(1, (int)std::lround(h / 240.0));
 }

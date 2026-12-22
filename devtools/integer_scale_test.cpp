@@ -42,6 +42,11 @@ int main() {
     r = run(2, 1080, 2400, 320, 240); assert(r.c.t == 0 && r.c.l > 20 && r.h == 960 && r.w == 1080 && r.step == 4);
     // Stretch keeps the whole width.
     r = run(2, 1920, 1080, 320, 240, 1, 0, 0); assert(r.c.t == 12 && r.c.l == 0 && r.w == 1920 && r.h == 1080);
+    // GLideN64's native size: 480 rows of 240 lines, 474 with the border off; PAL's 576 of 288.
+    for (int m = 2; m <= 3; ++m) { r = run(m, 1920, 1080, 640, 480, 0); assert(r.c.t == 24 && r.c.b == 24 && r.h == 1080 && r.w == 1600); }
+    r = run(1, 1920, 1080, 640, 480, 0); assert(none(r.c) && r.h == 960);
+    r = run(2, 1920, 1080, 640, 576, 0); assert(r.c.t + r.c.b == 36 && r.h == 1080);
+    r = run(2, 1920, 1080, 1280, 960, 0); assert(r.c.t == 48 && r.h == 1080);
     // PAL's 288 lines, and 237.
     r = run(2, 1920, 1080, 320, 288); assert(r.step == 4 && r.h == 1080);
     run(2, 1920, 1080, 320, 237); run(3, 1920, 1200, 320, 237);

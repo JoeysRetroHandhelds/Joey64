@@ -926,15 +926,15 @@ bool environment(unsigned cmd, void* data) {
             static bool said = false;
             if (!said) { said = true; LOGI("netplay: rendering at 1x in a room"); }
             v->value = !strcmp(v->key, kUpscaleKey) ? "1x" : "1";
-            Display::opts().upscale = 1;
+            Display::opts().upscale = g_vulkan ? 1 : 0;
             return true;
         }
         auto it = g_optionOverrides.find(v->key);
         auto d = it == g_optionOverrides.end() ? g_options.find(v->key) : g_options.end();
         v->value = it != g_optionOverrides.end() ? it->second.c_str() : d != g_options.end() ? d->second.c_str() : nullptr;
         // Integer scaling's Fill and Smart count in the N64's lines (Display::lineScale).
-        if (v->value && (!strcmp(v->key, kUpscaleKey) || (!g_vulkan && !strcmp(v->key, "mupen64plus-EnableNativeResFactor"))))
-            Display::opts().upscale = std::max(1, atoi(v->value));
+        if (v->value && !strcmp(v->key, kUpscaleKey))
+            Display::opts().upscale = g_vulkan ? std::max(1, atoi(v->value)) : 0;
         else if (v->value && !strcmp(v->key, "mupen64plus-parallel-rdp-downscaling"))
             Display::opts().downscale = !strncmp(v->value, "1/", 2) ? std::max(1, atoi(v->value + 2)) : 1;
         return v->value != nullptr;
