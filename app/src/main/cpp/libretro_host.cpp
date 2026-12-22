@@ -2017,7 +2017,8 @@ void runLoop() {
     // that need the clock (Adreno 650 at 2x, 2026-12-21).
     // DEV N64_PIN_LATE=1 (with N64_PIN_SHORT): pictures ready late with little emulation in their frames also hold the
     // clock, for 60 s, longer when they come back soon after: a game that never waits on the GPU isn't seen by the rule
-    // above, and the governor leaves the GPU at its lowest clock there.
+    // above, and the governor leaves the GPU at its lowest clock there. A picture late while the clock is held already
+    // doesn't count: the clock isn't its cause, and holding longer only costs power.
     const bool pinCheck = pinShort && getenv("N64_PIN_CHECK") && *getenv("N64_PIN_CHECK") == '1';
     const bool pinLate = pinShort && getenv("N64_PIN_LATE") && *getenv("N64_PIN_LATE") == '1';
     int pinTestLong = 0; int64_t pinTestAt = 0;
@@ -2605,11 +2606,14 @@ void runLoop() {
                 if (pinLate && !ff) {
                     const unsigned late = hitch::readyLate();
                     const int64_t nowMs = steadyMs();
-                    if (late != lateSeen && !lateHold) {
+                    if (late != lateSeen && pinTesting) { // the test failed: the same as its second long frame
+                        pinTesting = 0; pinQuiet = 0; pinOn = pinStart(); pinSince = nowMs; pinHoldS = pinHoldS < 60 ? 60 : 120;
+                        LOGI("GPU clock pin back on: test ended after %lld ms by a late picture (next test in %d s)",
+                             (long long)(nowMs - pinTestAt), pinHoldS);
+                    } else if (late != lateSeen && !lateHold && !pinOn) {
                         lateHoldS = lateEnded && nowMs - lateEnded < 60000 ? std::min(lateHoldS * 2, 240) : 60;
-                        const bool started = pinOn || clockPin.start();
+                        const bool started = clockPin.start();
                         lateHold = started; lateUntil = nowMs + lateHoldS * 1000LL;
-                        if (pinTesting) { pinTesting = 0; pinQuiet = 0; pinOn = started; pinSince = nowMs; }
                         LOGI("GPU clock hold on late pictures %s: %u late so far (for %d s)", started ? "on" : "failed", late, lateHoldS);
                     } else if (lateHold && nowMs >= lateUntil) {
                         lateHold = false; lateEnded = nowMs;
