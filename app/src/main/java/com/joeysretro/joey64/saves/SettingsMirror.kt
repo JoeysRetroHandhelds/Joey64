@@ -134,6 +134,24 @@ object SettingsMirror {
             gone.filterNot(::sharedControls) else gone
     }
 
+    internal fun removeGone(root: java.io.File, gone: List<String>): Int {
+        var removed = 0
+        // Do not acknowledge the incoming copy until removals succeeded. Missing
+        // files are fine when retrying after a partially applied mirror.
+        val base = root.canonicalFile
+        for (e in gone) {
+            if (!mirrorEntry(e)) throw java.io.IOException("Invalid mirror entry")
+            val file = java.io.File(base, e.removePrefix("files/"))
+            if (file.canonicalFile != file) throw java.io.IOException("Linked mirror entry")
+            val path = file.toPath()
+            if (java.nio.file.Files.notExists(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) continue
+            if (!java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                throw java.io.IOException("Cannot verify removed setting")
+            if (java.nio.file.Files.deleteIfExists(path)) removed++
+        }
+        return removed
+    }
+
     // Accessed only under lock. A failed read or keep must not be followed by a push
     // overwriting the very copy we could not read. A subsequent sync retries the read.
     private var writeBlocked = false
@@ -289,8 +307,7 @@ object SettingsMirror {
                 // Restore only writes files: what the other device removed goes here too (settings audit M1, 2026-12-14).
                 // Only the mirror does this; Restore a backup never removes anything.
                 val gone = mirrorRemovals(before, entries, snapshot, AppBackup.deviceModel())
-                var removed = 0
-                for (e in gone) if (java.io.File(context.filesDir, e.removePrefix("files/")).delete()) removed++
+                val removed = removeGone(context.filesDir, gone)
                 noteFiles(context, sha, entries)
                 JLog.i(TAG, "settings brought in from the data folder: $n files" + if (removed > 0) ", $removed removed there gone here too" else "")
                 // Notify the retained library model only after the restore has succeeded.

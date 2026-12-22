@@ -10,6 +10,24 @@ import java.util.zip.ZipOutputStream
 class SettingsMirrorTest {
     @get:org.junit.Rule val tmp = org.junit.rules.TemporaryFolder()
 
+    @Test fun refusedRemovalBlocksMirrorAcknowledgementAndCanBeRetried() {
+        val dir = tmp.newFolder("video", "games")
+        val sent = setOf("files/video/games/A.json", "files/video/games/B.json")
+        val gone = SettingsMirror.removedSince(sent, emptySet())
+        assertEquals(2, gone.size)
+        val a = java.io.File(dir, "A.json").apply { writeText("old") }
+        val b = java.io.File(dir, "B.json").apply { mkdir() }
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) {
+            SettingsMirror.removeGone(tmp.root, gone)
+        }
+        org.junit.Assert.assertTrue(b.isDirectory)
+        org.junit.Assert.assertFalse(a.exists())
+        org.junit.Assert.assertTrue(b.delete())
+        b.writeText("old")
+        assertEquals(1, SettingsMirror.removeGone(tmp.root, gone))
+        assertEquals(0, SettingsMirror.removeGone(tmp.root, gone))
+    }
+
     @Test fun unreadableSettingsAreNotTreatedAsMissing() {
         val dir = com.joeysretro.joey64.launcher.storage.DirSpace(tmp.root)
         val space = object : com.joeysretro.joey64.launcher.storage.FileSpace by dir {
