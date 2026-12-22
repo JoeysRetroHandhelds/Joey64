@@ -57,7 +57,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
 
     /** This instance only hands its game over (switchGame): it must not touch the native side. */
-    private var switching = false
+    @Volatile private var switching = false
     private val mine get() = folderReserved && !switching && (owner == null || owner === this)
 
     private fun hasRom(i: Intent?) = i?.data != null || (devBuild && i?.getStringExtra("rom") != null) || i?.getStringExtra(EXTRA_ROM_PATH) != null
@@ -561,7 +561,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // back while Hotkeys.rewindOn records; the pop-up says how far, and the game goes on from there when let go.
     private var slowMotion = false
     private var slowHeld = false
-    private var rewindHeld = false
+    @Volatile private var rewindHeld = false
     /** This press of rewind has shown the full "Can't go further back" pop-up. */
     private var rewindEndShown = false
     /** The rewind settings last given to the host (a change starts the recording over). */
@@ -3239,7 +3239,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var states: GameStates? = null
     private val stateThread by lazy { android.os.HandlerThread("joey64-states").apply { start() } }
     private val stateHandler by lazy { Handler(stateThread.looper) }
-    private var quitting = false
+    @Volatile private var quitting = false
     /** Restart now's state is the recovery state the next start loads: closing mustn't remove it. */
     @Volatile private var keepRecovery = false
     /**
@@ -3252,11 +3252,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var savesOpts = com.joeysretro.joey64.saves.SavesOptions()
     private val recoveryEveryMs get() = savesOpts.recoveryMinutes * 60_000L
 
+    private var saveWaits: ((String, Int, Long) -> Unit)? = null
+    private var saveMoved: ((String, Int) -> Unit)? = null
+
     /** The game is up: load the state the launcher asked for (Continue), and start the recovery state's timer. */
     private fun startStates(saveName: String) {
         if (saveName.isEmpty()) { JLog.i(TAG, "states: off for a ROM without a name (the dev path)"); return }
         val st = GameStates(this, saveName)
         states = st
+        st.opened()
+        // A save the data folder couldn't take: it's kept and tried again, and the player hears it once.
+        saveWaits = { game, slot, need -> if (game == saveName) runOnUiThread { if (!destroyed && states === st) popSaved(slot, false, need = need) } }
+        GameStates.onSaveWaits = saveWaits
+        // An incremented save whose number was taken in the data folder: the pop-up again, with the slot it went to.
+        saveMoved = { game, slot -> if (game == saveName) runOnUiThread { if (!destroyed && states === st) { overlay?.saveSlotName = slotName(currentSlot()); popSaved(slot, true, twoLines = true) } } }
+        GameStates.onSaveMoved = saveMoved
         val givenTitle = launcherString(EXTRA_TITLE)
         overlay = (overlay ?: GameOverlay(this, pauseActions)).also {
             it.title = givenTitle ?: saveName
@@ -3318,9 +3328,24 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         held?.let { h -> stateHandler.post { val ok = !startLoadFailed; runOnUiThread { if (ok) h.hideAfterFrames() else h.hide() } } }
         // A picked data folder gets the save RAM the core wrote, every 30 s when it changed (and on exit).
         stateHandler.postDelayed(srmTick, SRM_PUSH_MS)
+        if (!roomPlay && savesOpts.timedMinutes > 0) {
+            val timer = com.joeysretro.joey64.states.TimedAuto(st, savesOpts)
+            stateHandler.post(object : Runnable {
+                fun allowed() = mine && !quitting && !startLoadFailed && !inNetRoom() &&
+                    !com.joeysretro.joey64.achievements.RaHardcore.on()
+                fun playing() = resumed && !menuOpen && !hotkeyPaused && !rewindHeld
+                override fun run() {
+                    if (!mine || quitting || states !== st) return
+                    timer.tick(android.os.SystemClock.elapsedRealtime(), playing(), allowed(), recoverySpacing.near(android.os.SystemClock.elapsedRealtime())) {
+                        allowed() && playing() && NativeBridge.coreStuckMs() <= STUCK_MS
+                    }
+                    if (mine && !quitting) stateHandler.postDelayed(this, 1000L)
+                }
+            })
+        }
         // Settings › Saves › Recovery state Off: none is written, so none is offered after a crash.
         if (roomPlay) {}
-        else if (recoveryEveryMs > 0) stateHandler.postDelayed(recoveryTick, recoveryEveryMs)
+        else if (recoveryEveryMs > 0) scheduleRecovery()
         else stateHandler.post { st.clearRecovery() }
         // Dev (--es env N64_POPUP_TEST=1): a pop-up kept on screen the whole time, renewed every 4 s,
         // to measure what one costs (plan, Phase 3: the measure).
@@ -3523,9 +3548,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val recoveryTick = object : Runnable {
         override fun run() {
             val st = states ?: return
-            if (resumed && !quitting && !menuOpen && !hotkeyPaused) stateAction("recovery") { st.saveRecovery("periodic") }
-            stateHandler.postDelayed(this, recoveryEveryMs)
+            if (resumed && !quitting && !menuOpen && !hotkeyPaused) {
+                stateAction("recovery") { st.saveRecovery("periodic") }
+                recoverySpacing.done(android.os.SystemClock.elapsedRealtime())
+            }
+            scheduleRecovery()
         }
+    }
+
+    /** Used on the state thread, where the recovery state and the timed save both run. */
+    private val recoverySpacing = com.joeysretro.joey64.saves.RecoverySpacing()
+
+    private fun scheduleRecovery() {
+        val at = android.os.SystemClock.elapsedRealtime() + recoveryEveryMs
+        stateHandler.post { recoverySpacing.next(at) }
+        stateHandler.postDelayed(recoveryTick, recoveryEveryMs)
     }
 
     // ---- pause menu (plan, Phase 3) ------------------------------------------------------------------
@@ -3534,15 +3571,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var overlay: GameOverlay? = null
     private var raPopups: com.joeysretro.joey64.achievements.RaPopups? = null
     private var raCache: com.joeysretro.joey64.achievements.RaCache? = null
-    private var menuOpen = false
-    private val slotPrefs by lazy { getSharedPreferences("states", Context.MODE_PRIVATE) }
+    @Volatile private var menuOpen = false
+    private val slotPrefs by lazy { getSharedPreferences(GameStates.SLOT_PREFS, Context.MODE_PRIVATE) }
 
     /** The slot Save state saves to: the last one saved to or loaded, per game; Slot 1 at first. */
-    private fun currentSlot(): Int = states?.let { slotPrefs.getInt("slot/" + it.saveName, 1) }?.coerceIn(1, StateSlots.SLOT_MAX) ?: 1
+    private fun currentSlot(): Int = states?.let { slotPrefs.getInt(GameStates.SLOT_KEY + it.saveName, 1) }?.coerceIn(1, StateSlots.SLOT_MAX) ?: 1
     private fun setCurrentSlot(slot: Int) {
         val st = states ?: return
         if (slot !in 1..StateSlots.SLOT_MAX) return
-        slotPrefs.edit().putInt("slot/" + st.saveName, slot).apply()
+        slotPrefs.edit().putInt(GameStates.SLOT_KEY + st.saveName, slot).apply()
         overlay?.saveSlotName = slotName(slot)
     }
     private fun slotName(slot: Int) = StateSlots.label(com.joeysretro.joey64.launcher.text.ContextWords(this), slot)
@@ -4057,7 +4094,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** Stopped by the Pause hotkey: no menu, the pop-up stays until it's pressed again (or the menu's Resume). */
-    private var hotkeyPaused = false
+    @Volatile private var hotkeyPaused = false
     private fun togglePause() {
         if (menuOpen) return
         if (!hotkeyPaused && pauseHeldBack { if (!menuOpen && !hotkeyPaused) togglePause() }) return
@@ -4142,17 +4179,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun saveIncrement(st: GameStates, taken: () -> Unit) {
         stateHandler.post {
-            val slot = st.incrementSlot()
-            if (slot == null) {
+            // The slot in use and the pop-up before the save starts for the data folder, so a move there comes after both.
+            val done = stateAction("stateSave") { st.saveNext(taken) { slot ->
+                savedThisPlay = true
+                setCurrentSlot(slot)
+                runOnUiThread { popSaved(slot, true, twoLines = true) }
+            } }
+            if (done?.slot == null) {
                 runOnUiThread {
                     pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_save_state_label),
                         getString(R.string.ingame_screenshot_not_saved), getString(R.string.ingame_log_details))
                 }
                 return@post
             }
-            val ok = stateAction("stateSave") { st.save(slot, taken) }
-            if (ok) { savedThisPlay = true; st.trimSlots(savesOpts.incrementKeep, slot) }
-            runOnUiThread { if (ok) setCurrentSlot(slot); popSaved(slot, ok, twoLines = true) }
+            if (done.ok) st.trimLater(savesOpts.incrementKeep)
+            else runOnUiThread { popSaved(done.slot, false, twoLines = true) }
         }
     }
 
@@ -4160,8 +4201,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val st = states ?: return
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore(R.string.ingame_hardcore_off_load); return }
         letGoHeld()
-        val slot = currentSlot()
         stateHandler.post {
+            // Read here: a save asked for just before may still be giving the slot in use its number.
+            val slot = currentSlot()
             val savedAt = st.savedAt(slot)
             if (savedAt == null) { runOnUiThread { popEmpty(slot) }; return@post }
             val ok = stateAction("stateLoad") { st.load(slot, undoable = true) }
@@ -4320,8 +4362,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private val earlyPops = ArrayList<InGamePopup>()
 
-    private fun popSaved(slot: Int, ok: Boolean, twoLines: Boolean = false) {
-        if (!ok && noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, states?.failedNeed ?: 0, slotName(slot))) return
+    private fun popSaved(slot: Int, ok: Boolean, twoLines: Boolean = false, need: Long = states?.failedNeed ?: 0) {
+        if (!ok && noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, need, slotName(slot))) return
         // Increment save state automatically: two lines, without the game's name (approved slotinc mockup 2026-12-14).
         if (ok) pop("state", InGamePopup.Kind.Saved, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_saved, slotName(slot)), if (twoLines) "" else overlay?.title ?: "")
         else pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_not_saved, slotName(slot)), getString(R.string.ingame_log_details))
@@ -4381,7 +4423,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // Play together screens). Screens: (1) another player paused, (2) the pauser's menu line (PauseScreens), (3) waiting for a
     // slow player, (5) out of step, (6) a hotkey that waits until you leave; the player-left popup (approved 2026-11-05).
     // Room lost (4) is the library's (GameStartFailed.netEnded).
-    private var net = com.joeysretro.joey64.netplay.NetInfo.OFF
+    @Volatile private var net = com.joeysretro.joey64.netplay.NetInfo.OFF
     /** This device's player (1-4), 0 until known. */
     private var netMe = 0
     /** The room's figures for this play's report (Send reports): see reports/NetStats. */
@@ -5727,6 +5769,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val st = states ?: return
         if (recoveryEveryMs > 0 && !startLoadFailed && !roomPlay) stateHandler.post {
             if (stateAction("recovery") { st.saveRecovery("background") }) JLog.i(TAG, "recovery state: written on going to the background")
+            recoverySpacing.done(android.os.SystemClock.elapsedRealtime())
         }
         stateHandler.post { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, st.saveName) }
     }
@@ -5735,6 +5778,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!mine) return
         if (!menuOpen && !hotkeyPaused) NativeBridge.pause(false)
         if (started) { reportGameState(loading = false); requestAudioFocus() }
+        // The folder may have changed meanwhile (a sync, a file manager, another card).
+        if (started && savesOpts.increment) states?.lookAgain()
         if (started && speedTry != null && speedDrew) speed?.again()
         // Written now, not at the next tick: an end within 5 s of coming back read the old bgSince and was filed as a
         // background kill with no log excerpt (code review 2026-12-05 of a68a0762).
@@ -5860,7 +5905,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         startSave?.let { save -> val app = applicationContext; gameIo.execute { com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save) } }
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.clearRecovery() }
-        if (states != null) stateThread.quitSafely()
+        if (saveWaits != null && GameStates.onSaveWaits === saveWaits) GameStates.onSaveWaits = null
+        if (saveMoved != null && GameStates.onSaveMoved === saveMoved) GameStates.onSaveMoved = null
+        if (states != null) { val st = states; stateHandler.post { st?.closed() }; stateThread.quitSafely() }
         // Wait for the final save push on this same serial executor.
         gameIo.execute { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
         super.onDestroy()

@@ -80,6 +80,8 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
                     if (found.unmatched.isNotEmpty()) JLog.i(TAG, "loose FZ files for no game: ${found.unmatched.take(20).joinToString()}" +
                         if (found.unmatched.size > 20) " and ${found.unmatched.size - 20} more" else "")
                     val md5s = found.games.map { it.md5 }.toSet()
+                    // Saves still on their way to the data folder go in first, so what's already there is seen whole.
+                    com.joeysretro.joey64.states.GameStates.commitAllNow(app)
                     val plan = FzImport.plan(fz, found, saveNames(app, md5s), DataFolder.of(app, dataFolder).space, playSeconds(app, md5s))
                     JLog.i(TAG, "found ${found.games.size} FZ games in ${android.os.SystemClock.elapsedRealtime() - t0} ms (root ${found.root}): " +
                         "${plan.saves} saves, ${plan.states} states for the library; ${plan.toCopy.size} new, ${plan.alreadyThere.size} already there, " +

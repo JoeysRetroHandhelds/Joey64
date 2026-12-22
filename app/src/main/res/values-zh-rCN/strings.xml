@@ -298,6 +298,8 @@
     <string name="saves_row_import_ra">从 RetroArch 导入</string>
     <string name="saves_row_import_fz">从 M64Plus FZ 导入</string>
     <string name="saves_row_data_folder">数据文件夹</string>
+    <string name="saves_row_timed">定时即时存档</string>
+    <string name="saves_timed_help">游玩时定期保存。定时存档与退出时的存档共用自动即时存档槽，存满后会替换最旧的一份：只保留 1 份时，第一次定时存档就会替换上次退出时的存档。恢复用即时存档单独保存。</string>
     <string name="saves_row_recovery">恢复用即时存档</string>
     <string name="saves_section_states">即时存档</string>
     <string name="saves_row_increment">自动递增即时存档槽位</string>

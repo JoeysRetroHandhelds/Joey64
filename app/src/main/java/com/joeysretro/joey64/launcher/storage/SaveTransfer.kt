@@ -2,7 +2,6 @@ package com.joeysretro.joey64.launcher.storage
 
 import android.content.Context
 import com.joeysretro.joey64.states.GameStates
-import com.joeysretro.joey64.states.QuitStage
 
 /** IO thread only. Both imports and folder moves need the same settled view of saves. */
 internal object SaveTransfer {
@@ -12,7 +11,7 @@ internal object SaveTransfer {
         ::awaitWrites,
         { SrmSync.pushAll(context) },
         { GameStates.commitAllNow(context) },
-        { QuitStage.waiting(context).isNotEmpty() },
+        { GameStates.waiting(context).isNotEmpty() },
     )
 
     internal fun settle(await: () -> Boolean, push: () -> Boolean, commit: () -> Unit, pending: () -> Boolean): Boolean {

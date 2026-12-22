@@ -156,6 +156,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
         "cfrom" -> pick(ContinueFrom.entries, o.continueFrom, { words.get(it.label) }, { words.get(it.detail) }) { set(o.copy(continueFrom = it)) }
         "keep" -> pick(SavesOptions.QUIT_SAVES, o.quitSaves, { "$it" }, { if (it == 1) words.get(R.string.saves_keep_one_detail) else null }) { set(o.copy(quitSaves = it)) }
         "rec" -> pick(SavesOptions.RECOVERY_MINUTES, o.recoveryMinutes, { recoveryLabel(words, it) }, { null }) { set(o.copy(recoveryMinutes = it)) }
+        "timed" -> pick(SavesOptions.TIMED_MINUTES, o.timedMinutes, { recoveryLabel(words, it) }, { null }) { set(o.copy(timedMinutes = it)) }
         "bk" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
             lines = listOf(words.get(R.string.saves_line_when) to words.get(o.backups.label), words.get(R.string.saves_copies_to_keep) to "${o.backupsKeep}"))
         "fzimport" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text, lines = fzLastImport(context, words))
@@ -194,6 +195,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             row("folder", stringResource(R.string.saves_row_data_folder), more(folderLabel(context, words, folderTree))) { popup = "folder" }
             SectionLabel(stringResource(R.string.saves_section_advanced))
             row("rec", stringResource(R.string.saves_row_recovery), more(recoveryLabel(words, o.recoveryMinutes))) { if (!panel.enter()) popup = "rec" }
+            row("timed", stringResource(R.string.saves_row_timed), more(recoveryLabel(words, o.timedMinutes))) { if (!panel.enter()) popup = "timed" }
         }
     }
 
@@ -210,6 +212,8 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
         "bk", "bkback" -> BackupsPopup(o, popup == "bkback", close, { set(o.copy(backups = it)); popup = null }) { popup = "bkkeep" }
         "bkkeep" -> ChoiceList(stringResource(R.string.saves_copies_to_keep), SavesOptions.BACKUPS_KEEP.map { Triple("$it", null, it == o.backupsKeep) }, { popup = "bkback" },
             sub = stringResource(R.string.saves_copies_popup_note)) { set(o.copy(backupsKeep = SavesOptions.BACKUPS_KEEP[it])); popup = "bkback" }
+        "timed" -> ChoiceList(stringResource(R.string.saves_row_timed), SavesOptions.TIMED_MINUTES.map { Triple(recoveryLabel(words, it), null, it == o.timedMinutes) }, close,
+            sub = stringResource(R.string.saves_timed_help)) { set(o.copy(timedMinutes = SavesOptions.TIMED_MINUTES[it])); popup = null }
         "rec" -> ChoiceList(stringResource(R.string.saves_row_recovery), SavesOptions.RECOVERY_MINUTES.map { Triple(recoveryLabel(words, it), null, it == o.recoveryMinutes) }, close,
             sub = stringResource(R.string.saves_recovery_popup_note)) { set(o.copy(recoveryMinutes = SavesOptions.RECOVERY_MINUTES[it])); popup = null }
         "backup" -> ChoiceList(stringResource(R.string.saves_row_back_up_joey64), BackupChoice.entries.map { Triple(words.get(it.label), words.get(it.detail), false) }, close,
@@ -294,6 +298,7 @@ private fun describe(words: Words, row: String, o: SavesOptions): Pair<String, S
     "import" -> words.get(R.string.saves_row_import_ra) to words.get(R.string.saves_import_ra_help)
     "fzimport" -> words.get(R.string.saves_row_import_fz) to words.get(R.string.saves_import_fz_help)
     "folder" -> words.get(R.string.saves_row_data_folder) to words.get(R.string.saves_data_folder_help)
+    "timed" -> words.get(R.string.saves_row_timed) to words.get(R.string.saves_timed_help)
     else -> words.get(R.string.saves_row_recovery) to words.get(R.string.saves_recovery_help)
 }
 
