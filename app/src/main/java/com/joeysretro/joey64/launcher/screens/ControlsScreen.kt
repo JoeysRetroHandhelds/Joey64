@@ -576,6 +576,9 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 focused == "Stick" -> com.joeysretro.joey64.launcher.components.PanelInfo(ctlTitle, ctlHelp,
                     stickChoices(words, setup, dev).map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it.on, enabled = it.enabled,
                         detailMaxLines = it.detailMaxLines, isNew = it.isNew) },
+                    // X works inside too: on a game it's Use global (screen 1's hints).
+                    insideHints = if (target == null) null else { _ -> listOf(Hint("A", words.get(R.string.hint_pick)), Hint("\u25C0", words.get(R.string.hint_back_to_the_list)),
+                        Hint("X", hUseGlobal), Hint("B", backLabel)) },
                     // Under the help, so it can't be missed after picking (approved triggers mockup 2026-12-22, screen 2).
                     top = triggersTaken?.let { t -> { TakenByStickNote(t) } }) { i ->
                     edit { editor.set(player, setup.copy(stick = StickSource.entries[i])) } }
