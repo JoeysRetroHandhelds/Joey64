@@ -26,6 +26,14 @@ class RomFilesTest {
         return out.toByteArray()
     }
 
+    @Test fun failedCacheReplacementDoesNotRemoveTheDestination() {
+        val out = tmp.newFolder("cache")
+        val error = runCatching { RomFiles.extract(rom.inputStream(), out) }.exceptionOrNull()
+        assertTrue(error is java.io.IOException)
+        assertTrue(out.isDirectory)
+        assertFalse(tmp.root.resolve("cache.part").exists())
+    }
+
     @Test fun diskNames() {
         assertTrue(RomFiles.isDiskName("SimCity 64 (Japan).ndd"))
         assertTrue(RomFiles.isDiskName("x.D64"))
