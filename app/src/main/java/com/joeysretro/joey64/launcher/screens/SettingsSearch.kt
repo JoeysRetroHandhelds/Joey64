@@ -121,6 +121,7 @@ object SettingsSearch {
             a(R.string.audio_section_sound, R.string.audio_row_mono, AudioKey.Mono),
             a(R.string.audio_section_sound, R.string.audio_row_apps, AudioKey.Apps),
             a(R.string.audio_section_fast_forward, R.string.audio_row_ff_sound, AudioKey.FfSound),
+            a(R.string.audio_section_fast_forward, R.string.audio_row_keep_pitch, AudioKey.KeepPitch),
             a(R.string.audio_section_advanced, R.string.audio_row_latency, AudioKey.Latency),
 
             r(SettingsTab.OnScreen, R.string.onscreen_section_stats, R.string.onscreen_row_stats, com.joeysretro.joey64.onscreen.StatsMode.entries.map { t(it.label) }),

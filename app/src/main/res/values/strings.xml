@@ -308,13 +308,14 @@
 
     <!-- Settings › Audio: section and row names (Settings search reads the same ones). -->
     <string name="audio_section_sound">Sound</string>
-    <string name="audio_section_fast_forward">Fast-forward</string>
+    <string name="audio_section_fast_forward">Fast-forward and slow motion</string>
     <string name="audio_section_advanced">Advanced</string>
     <string name="audio_row_volume">Volume</string>
     <string name="audio_row_mute">Mute</string>
     <string name="audio_row_mono">Mono</string>
     <string name="audio_row_apps">Play alongside other apps</string>
     <string name="audio_row_ff_sound">Fast-forward sound</string>
+    <string name="audio_row_keep_pitch">Keep pitch</string>
     <string name="audio_row_latency">Latency</string>
 
     <!-- Settings › On screen: section and row names (Settings search reads the same ones). -->
@@ -1257,6 +1258,7 @@
     <string name="audio_mono_help">The same sound from both sides, for one earbud or a mono speaker.</string>
     <string name="audio_apps_help">Keep music from other apps playing during a game. Applies when the game next starts.</string>
     <string name="audio_ff_sound_help">What you hear while the game runs faster.</string>
+    <string name="audio_keep_pitch_help">Voices and music keep their usual pitch while the game runs faster or slower. Needs Fast-forward sound on Quieter or Full.</string>
     <string name="audio_latency_help">How far the sound runs behind the picture. Low is experimental. Applies when the game next starts.</string>
 
     <!-- Settings › On screen -->
@@ -2841,6 +2843,8 @@
     <string name="audio_choice_ff_quieter_detail">Half volume, sped up</string>
     <string name="audio_choice_ff_full">Full</string>
     <string name="audio_choice_ff_full_detail">Full volume, sped up</string>
+    <string name="audio_choice_keep_pitch_off_detail">Pitch follows the game speed.</string>
+    <string name="audio_choice_keep_pitch_on_detail">Try to keep voices and music at their usual pitch.</string>
     <string name="audio_choice_latency_auto">Auto</string>
     <string name="audio_choice_latency_auto_detail">Small, grows only when the sound breaks up.</string>
     <string name="audio_choice_latency_low">Low</string>

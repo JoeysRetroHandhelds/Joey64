@@ -119,6 +119,7 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             row(AudioKey.Apps, stringResource(R.string.audio_row_apps))
             SectionLabel(stringResource(R.string.audio_section_fast_forward))
             row(AudioKey.FfSound, stringResource(R.string.audio_row_ff_sound))
+            row(AudioKey.KeepPitch, stringResource(R.string.audio_row_keep_pitch))
             SectionLabel(stringResource(R.string.audio_section_advanced))
             row(AudioKey.Latency, stringResource(R.string.audio_row_latency))
         }
@@ -135,6 +136,7 @@ private fun describe(words: Words, k: AudioKey): Pair<String, String> = title(wo
     AudioKey.Mono -> R.string.audio_mono_help
     AudioKey.Apps -> R.string.audio_apps_help
     AudioKey.FfSound -> R.string.audio_ff_sound_help
+    AudioKey.KeepPitch -> R.string.audio_keep_pitch_help
     AudioKey.Latency -> R.string.audio_latency_help
 })
 
@@ -144,6 +146,7 @@ private fun title(words: Words, k: AudioKey) = words.get(when (k) {
     AudioKey.Mono -> R.string.audio_row_mono
     AudioKey.Apps -> R.string.audio_row_apps
     AudioKey.FfSound -> R.string.audio_row_ff_sound
+    AudioKey.KeepPitch -> R.string.audio_row_keep_pitch
     AudioKey.Latency -> R.string.audio_row_latency
 })
 

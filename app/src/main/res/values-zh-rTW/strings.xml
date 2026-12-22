@@ -258,13 +258,14 @@
     <string name="emulation_row_overclock">超頻</string>
     <string name="emulation_row_cpu_core">CPU 核心</string>
     <string name="audio_section_sound">音效</string>
-    <string name="audio_section_fast_forward">快轉</string>
+    <string name="audio_section_fast_forward">快轉與慢動作</string>
     <string name="audio_section_advanced">進階</string>
     <string name="audio_row_volume">音量</string>
     <string name="audio_row_mute">靜音</string>
     <string name="audio_row_mono">單聲道</string>
     <string name="audio_row_apps">與其他應用程式同時播放</string>
     <string name="audio_row_ff_sound">快轉音效</string>
+    <string name="audio_row_keep_pitch">保持音調</string>
     <string name="audio_row_latency">延遲</string>
     <string name="onscreen_section_stats">效能資訊</string>
     <string name="onscreen_section_popups">彈出視窗</string>
@@ -1018,6 +1019,7 @@
     <string name="audio_mono_help">左右聲道播放相同的聲音，適用於只戴一隻耳機或使用單聲道喇叭。</string>
     <string name="audio_apps_help">遊戲執行時允許其他應用程式繼續播放聲音。將於下次啟動遊戲時生效。</string>
     <string name="audio_ff_sound_help">選擇遊戲快轉時播放的聲音。</string>
+    <string name="audio_keep_pitch_help">遊戲加速或減速時，人聲和音樂保持原來的音調。需要將快轉音效設為「降低音量」或「完整」。</string>
     <string name="audio_latency_help">設定聲音相對於畫面的延遲。低延遲為實驗性選項，將於下次啟動遊戲時生效。</string>
     <string name="onscreen_lines_custom_only_help">在「統計資訊」中選擇「自訂」即可自選顯示項目。</string>
     <string name="onscreen_value_more">"%1$s  ›"</string>
@@ -2316,6 +2318,8 @@
     <string name="audio_choice_ff_quieter_detail">快轉時以一半音量播放</string>
     <string name="audio_choice_ff_full">完整</string>
     <string name="audio_choice_ff_full_detail">快轉時依原音量播放</string>
+    <string name="audio_choice_keep_pitch_off_detail">音調隨遊戲速度變化。</string>
+    <string name="audio_choice_keep_pitch_on_detail">盡量讓人聲和音樂保持原來的音調。</string>
     <string name="audio_choice_latency_auto">自動</string>
     <string name="audio_choice_latency_auto_detail">使用較小的緩衝區，僅在聲音斷續時增大。</string>
     <string name="audio_choice_latency_low">低</string>

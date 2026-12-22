@@ -4202,7 +4202,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun applyAudioNow(saveName: String): com.joeysretro.joey64.audio.AudioSettings {
         val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName)
         val start = audioAtStart ?: a
-        NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, start.latencyMode)
+        NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, a.on(com.joeysretro.joey64.audio.AudioKey.KeepPitch), start.latencyMode)
         return a
     }
 
@@ -5807,7 +5807,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName)
         audioAtStart = a
         audioApps = a.on(com.joeysretro.joey64.audio.AudioKey.Apps)
-        NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, a.latencyMode)
+        NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, a.on(com.joeysretro.joey64.audio.AudioKey.KeepPitch), a.latencyMode)
         JLog.i(TAG, "audio settings: volume ${a.volume}, ff sound ${a.ffMode}, latency ${a.latencyMode}, play alongside other apps $audioApps")
         requestAudioFocus()
     }

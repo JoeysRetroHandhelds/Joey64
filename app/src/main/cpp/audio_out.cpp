@@ -184,10 +184,9 @@ bool AudioOut::openStream() {
         // N64_AUDIO_GROW_ONCE=<ms> (test only): the target grows by this once, as if underruns had grown it, so the shrink
         // can be measured where a game doesn't underrun by itself.
         const char* go = getenv("N64_AUDIO_GROW_ONCE"); growOnceMs_ = go ? atoi(go) : 0; growOnceDone_ = false;
-        const char* fp = getenv("N64_FF_PITCH"); ffPitchOn_ = fp && *fp == '1';
-        if (fadeOn_ || shrinkOn_ || ffPitchOn_)
-            LOGI("audio: dev switches:%s%s%s", fadeOn_ ? " underrun fade (N64_AUDIO_FADE)" : "",
-                 shrinkOn_ ? " target shrinks back (N64_AUDIO_SHRINK)" : "", ffPitchOn_ ? " fast-forward keeps pitch (N64_FF_PITCH)" : "");
+        if (fadeOn_ || shrinkOn_)
+            LOGI("audio: dev switches:%s%s", fadeOn_ ? " underrun fade (N64_AUDIO_FADE)" : "",
+                 shrinkOn_ ? " target shrinks back (N64_AUDIO_SHRINK)" : "");
     }
     last_[0] = last_[1] = 0; fadeIn_ = 0;
     if (const char* cp = getenv("N64_AUDIO_CAPTURE"); cp && *cp && cap_buf_.empty()) {
@@ -206,11 +205,10 @@ bool AudioOut::openStream() {
     {
         const char* ts = getenv("N64_AUDIO_STRETCH"); stretchOn_ = ts && *ts == '1';
         stSeq_ = (size_t)srcRate * 40 / 1000; stOverlap_ = (size_t)srcRate * 8 / 1000; stSeek_ = (size_t)srcRate * 15 / 1000;
-        stActive_ = false; stSpeed_ = -1; stCarry_ = 0; stretchReset();
+        stActive_ = false; stSpeed_ = -1; stCarry_ = 0; keepPitch_ = false; fastGain_ = 1.0f; stretchReset();
         if (stretchOn_) LOGI("audio: time stretch ready (N64_AUDIO_STRETCH=1): on below %.1f%% speed, or %.1f%% when the ring runs dry, off above %.1f%%",
                              kStretchOn * 100, kStretchDry * 100, kStretchOff * 100);
     }
-    ffPos_ = 0; ffLen_ = 0; ffHaveTail_ = false;
     { const char* rd = getenv("N64_RESUME_DROP"); resumeDropOn_ = !(rd && *rd == '0'); }
     { const char* xf = getenv("N64_AUDIO_XFADE"); xfadeOn_ = !(xf && *xf == '0'); }
     resumeDrop_.store(false, std::memory_order_relaxed);
@@ -445,7 +443,9 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
             LOGI("audio: target back down to %.0f ms after %d s without an underrun", ms((double)target_), quietWindows_ * 5);
         }
     }
-    if (stretchOn_ && (stActive_ || stOns_ || stOffs_)) { // windows with any stretching only
+    if (stTempoN_ && keepPitch_) LOGI("audio: keep pitch, tempo %.1f%% mean, CPU %.1f ms", stTempoSum_ * 100 / stTempoN_, stCpuMs_);
+    if (keepPitch_) { stTempoSum_ = 0; stTempoN_ = 0; stCpuMs_ = 0; }
+    if (stretchOn_ && !keepPitch_ && (stActive_ || stOns_ || stOffs_)) { // windows with any stretching only
         LOGI("audio: time stretch %s, sound at %.1f%%, frames at %.1f%%, tempo %.1f%% mean, on %d times, off %d, CPU %.1f ms", stActive_ ? "on" : "off",
              std::max(0.0, stSpeed_) * 100, stFrameSpeed_ * 100, stTempoN_ ? stTempoSum_ * 100 / stTempoN_ : 100.0, stOns_, stOffs_, stCpuMs_);
         stTempoSum_ = 0; stTempoN_ = 0; stCpuMs_ = 0; stOns_ = stOffs_ = 0;
@@ -468,6 +468,7 @@ bool AudioOut::push(float left, float right) {
     for (size_t r; (r = r_.load(std::memory_order_acquire)) == next || r == (w + 1) % cap_;) { // full: wait for consumer
         // Once a wait gave up, drop samples without waiting until the consumer moves again: a stream that stalls
         // without reporting an error cost ~0.5 s on every write, so the game crawled.
+        if (keepPitch_) return false; // fast-forward and slow motion never wait for room: what doesn't fit is dropped
         if (lost_ || stalled_ || ++spins > 2000) { stalled_ = true; return false; } // ~give up, avoid deadlock on pause
         hitch::Span span(hitch::AUDIO);
         std::this_thread::sleep_for(std::chrono::microseconds(250));
@@ -489,6 +490,7 @@ void AudioOut::write(const int16_t* frames, size_t frameCount) {
     if (!stream_) return;
     srcFrames_.fetch_add((long long)frameCount, std::memory_order_relaxed);
     srcWin_.fetch_add((long long)frameCount, std::memory_order_relaxed);
+    if (keepPitch_) endKeepPitch();
     if (stretchOn_) stretchWrite(frames, frameCount); else resample(frames, frameCount);
 }
 
@@ -514,7 +516,7 @@ void AudioOut::stretchReset() {
 
 void AudioOut::stretchEmit(const float* frames, size_t frameCount) {
     stOut_.resize(frameCount * 2);
-    for (size_t i = 0; i < frameCount * 2; ++i) stOut_[i] = (int16_t)std::lrintf(std::max(-32768.0f, std::min(32767.0f, frames[i])));
+    for (size_t i = 0; i < frameCount * 2; ++i) stOut_[i] = (int16_t)std::lrintf(std::max(-32768.0f, std::min(32767.0f, frames[i] * fastGain_)));
     resample(stOut_.data(), frameCount);
 }
 
@@ -522,6 +524,41 @@ void AudioOut::stretchFlush() {
     size_t from = std::max(stPos_, stStart_);
     if (!stTail_.empty()) { stretchEmit(stTail_.data(), stTail_.size() / 2); from = stTailEnd_; }
     if (stIn_.size() / 2 > from) stretchEmit(stIn_.data() + from * 2, stIn_.size() / 2 - from);
+}
+
+// Turning on: whether the sound kept from before is joined yet.
+bool AudioOut::stretchJoin() {
+    const size_t need = stSeq_ + stSeek_;
+    if (stStart_) {
+        // The ring is dry when it turns on, so it doesn't wait for a whole sequence of new sound: the first one is read
+        // back from what was just played and joins at the new sound's first 8 ms.
+        const size_t end = stStart_ + stOverlap_;
+        if (stIn_.size() / 2 < end) return false;
+        if (end >= need) {
+            stTail_.assign(stIn_.begin() + (std::ptrdiff_t)(stStart_ * 2), stIn_.begin() + (std::ptrdiff_t)(end * 2));
+            stTailEnd_ = end; stPos_ = end - need;
+        } else stPos_ = stStart_;
+        stStart_ = 0;
+    }
+    return true;
+}
+
+// Keep pitch over (normal speed again): the kept end fades into the newest sound, so neither a click nor the sound fast-forward
+// was about to skip is heard; in slow motion what little is left plays as it is.
+void AudioOut::endKeepPitch() {
+    keepPitch_ = false;
+    const size_t n = stIn_.size() / 2, O = stTail_.size() / 2;
+    if (O && n >= O && n - std::min(n, stTailEnd_) > stSeq_) {
+        const float* p = stIn_.data() + (n - O) * 2;
+        for (size_t k = 0; k < O; ++k)
+            for (int ch = 0; ch < 2; ++ch) {
+                const float t = (float)(k + 1) / (float)(O + 1);
+                stTail_[k * 2 + ch] = stTail_[k * 2 + ch] * (1.0f - t) + p[k * 2 + ch] * t;
+            }
+        stretchEmit(stTail_.data(), O);
+    } else stretchFlush();
+    fastGain_ = 1.0f;
+    stActive_ = false; stSpeed_ = -1; stretchReset();
 }
 
 void AudioOut::stretchEnd() {
@@ -592,17 +629,7 @@ void AudioOut::stretchWrite(const int16_t* frames, size_t frameCount) {
         resample(frames, frameCount);
         return;
     }
-    if (stStart_) {
-        // The ring is dry when it turns on, so it doesn't wait for a whole sequence of new sound: the first one is read
-        // back from what was just played and joins at the new sound's first 8 ms.
-        const size_t end = stStart_ + stOverlap_;
-        if (stIn_.size() / 2 < end) return;
-        if (end >= need) {
-            stTail_.assign(stIn_.begin() + (std::ptrdiff_t)(stStart_ * 2), stIn_.begin() + (std::ptrdiff_t)(end * 2));
-            stTailEnd_ = end; stPos_ = end - need;
-        } else stPos_ = stStart_;
-        stStart_ = 0;
-    }
+    if (!stretchJoin()) return;
     // The game's speed, steered by the ring's fill: a low ring stretches more, a full one less (at
     // twice the target half as fast again, so a game back at full speed isn't held at the old one).
     const double target = (double)std::max<size_t>(target_, 2);
@@ -655,50 +682,44 @@ void AudioOut::stretchSequences(double tempo) {
         stPos_ += (size_t)skip;
     }
     if (stPos_ > 16384) {
-        stIn_.erase(stIn_.begin(), stIn_.begin() + stPos_ * 2);
-        stTailEnd_ -= stPos_; // the end is always past the next read place
-        stPos_ = 0;
+        // In fast-forward the next read place can be past the sound there is, and the end before it.
+        const size_t used = std::min(stPos_, stIn_.size() / 2);
+        stIn_.erase(stIn_.begin(), stIn_.begin() + (std::ptrdiff_t)(used * 2));
+        stTailEnd_ -= std::min(stTailEnd_, used);
+        stPos_ -= used;
     }
 }
 
-void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed, float gain) {
+void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed, float gain, bool keepPitch) {
     if (!stream_ || !cap_) return;
-    if (stretchOn_ && (stActive_ || stLastNs_)) { stActive_ = false; stSpeed_ = -1; stretchReset(); } // starts over after it
+    if (keepPitch_ && !keepPitch) endKeepPitch();
+    if (!keepPitch && stretchOn_ && (stActive_ || stLastNs_)) { stActive_ = false; stSpeed_ = -1; stretchReset(); } // starts over after it
     // Steer around the target: up to half again faster when the ring fills, slower when it empties.
     const size_t f = fill();
     fillSum_ += f; ++fillCount_; // the stats line's fill, as waitForRoom keeps it outside fast-forward
     double err = std::max(-1.0, std::min(1.0, ((double)f - (double)target_) / (double)target_));
     // Below 1: slow motion (approved 2026-11-08), its sound slower and lower.
-    const float k = gain * (1.0f / 32768);
-    if (ffPitchOn_ && speed > 1.0) {
-        // N64_FF_PITCH: keep B source frames (20 ms) of every block of speed x B, the first C (2 ms) crossfaded from the
-        // previous block's frames just after its kept piece; the fill steers the block length (more dropped when the
-        // ring fills), never the pitch. The kept frames go through the normal-rate resampler.
-        const size_t B = (size_t)srcRate_ / 50, C = std::min<size_t>(96, (size_t)srcRate_ / 500);
-        for (size_t i = 0; i < frameCount; ++i) {
-            const int16_t* cur = frames + i * 2;
-            if (ffPos_ == 0) ffLen_ = std::max((double)(B + C), B * speed * (1.0 + 0.5 * err));
-            if (ffPos_ < C) {
-                if (ffHaveTail_) {
-                    float t = (float)(ffPos_ + 1) / (float)(C + 1);
-                    int16_t m[2];
-                    for (int ch = 0; ch < 2; ++ch) m[ch] = (int16_t)(ffTail_[ffPos_ * 2 + ch] * (1.0f - t) + cur[ch] * t);
-                    ffEmit(m, k);
-                } else ffEmit(cur, k);
-            } else if (ffPos_ < B) {
-                ffEmit(cur, k);
-            } else if (ffPos_ < B + C) {
-                ffNext_[(ffPos_ - B) * 2] = cur[0]; ffNext_[(ffPos_ - B) * 2 + 1] = cur[1];
-            }
-            if (++ffPos_ >= (size_t)ffLen_) {
-                std::memcpy(ffTail_, ffNext_, sizeof ffTail_);
-                ffHaveTail_ = true;
-                ffPos_ = 0;
-            }
+    if (keepPitch) {
+        // Keep pitch: the time stretch at the game's speed, steered by the fill the same way. The sound just played is
+        // still in stIn_ (stretchWrite keeps it), so it joins on without a gap.
+        if (!keepPitch_) {
+            keepPitch_ = true;
+            if (!stActive_) stStart_ = stIn_.size() / 2;
         }
+        fastGain_ = gain;
+        step_ = baseStep_;
+        stIn_.insert(stIn_.end(), frames, frames + frameCount * 2);
+        if (!stretchJoin()) return;
+        const double tempo = std::max(0.1, speed) * (1.0 + 0.5 * err);
+        stTempoSum_ += tempo; ++stTempoN_;
+        // The ring runs low while the next sequence still waits for its sound (fast-forward straight to slow motion, or a
+        // very low speed): it is read a little further back, over sound already heard, rather than leaving a gap.
+        const size_t n = stIn_.size() / 2, need = stSeq_ + stSeek_;
+        if (f < target_ / 2 && n >= need && stPos_ + need > n) stPos_ = n - need;
+        stretchSequences(tempo);
         return;
     }
-    ffPos_ = 0; ffHaveTail_ = false;
+    const float k = gain * (1.0f / 32768);
     const double step = baseStep_ * std::max(0.1, speed) * (1.0 + 0.5 * err);
     for (size_t i = 0; i < frameCount; ++i) {
         const int16_t* cur = frames + i * 2;
@@ -719,25 +740,6 @@ void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed,
         pos_ -= 1.0;
         prev_[0] = cur[0]; prev_[1] = cur[1];
     }
-}
-
-void AudioOut::ffEmit(const int16_t* cur, float k) {
-    // One source frame at the normal rate (step_ = baseStep_ with rate control), dropped when the ring is full.
-    while (pos_ < 1.0) {
-        size_t w = w_.load(std::memory_order_relaxed);
-        size_t next = (w + 2) % cap_;
-        if ((w + 1) % cap_ == r_.load(std::memory_order_acquire) || next == r_.load(std::memory_order_acquire)) {
-            pos_ += baseStep_;
-            continue;
-        }
-        ring_[w] = (prev_[0] + (cur[0] - prev_[0]) * (float)pos_) * k;
-        ring_[(w + 1) % cap_] = (prev_[1] + (cur[1] - prev_[1]) * (float)pos_) * k;
-        w_.store(next, std::memory_order_release);
-        fed_.store(true, std::memory_order_relaxed);
-        pos_ += baseStep_;
-    }
-    pos_ -= 1.0;
-    prev_[0] = cur[0]; prev_[1] = cur[1];
 }
 
 void AudioOut::setMix(int volumePct, bool mute, bool mono) {

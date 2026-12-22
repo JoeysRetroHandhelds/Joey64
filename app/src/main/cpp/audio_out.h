@@ -22,7 +22,7 @@ public:
     // Fast-forward sound (Settings › Audio): never blocks. Resamples [speed] times faster (sped up, higher
     // pitch), steered by the ring's fill so a game running below or above that speed neither runs dry nor
     // piles up; what doesn't fit is dropped. [gain] scales it (Quieter).
-    void writeFast(const int16_t* frames, size_t frameCount, double speed, float gain);
+    void writeFast(const int16_t* frames, size_t frameCount, double speed, float gain, bool keepPitch = false);
     // Settings › Audio, any thread, applied in the callback (heard at once): volume 0-100 (a loudness
     // curve: gain = (v/100)^2), mute, mono (L+R averaged).
     void setMix(int volumePct, bool mute, bool mono);
@@ -201,15 +201,12 @@ private:
     bool growOnceDone_ = false;
     size_t startTarget_ = 0;
     int quietWindows_ = 0;
-    // N64_FF_PITCH=1: fast-forward (speed above 1) keeps normal pitch: of every speed x 20 ms of the game's sound, 20 ms
-    // is kept, each kept piece crossfaded over 2 ms into the one before; the fill steers how much is dropped, not the pitch.
-    bool ffPitchOn_ = false;
-    size_t ffPos_ = 0;                 // source frames into the current block
-    double ffLen_ = 0;                 // this block's length in source frames
-    int16_t ffTail_[2 * 96] = {};      // the previous block's frames just after its kept piece (for the crossfade)
-    int16_t ffNext_[2 * 96] = {};
-    bool ffHaveTail_ = false;
-    void ffEmit(const int16_t* f, float k); // one source frame through the normal-rate resampler into the ring
+    // Keep pitch (Settings › Audio): fast-forward's and slow motion's sound goes through the time stretch below at the
+    // game's speed instead of being resampled, so it is shorter or longer but not higher or lower.
+    bool keepPitch_ = false;           // writeFast is doing so now
+    float fastGain_ = 1.0f;            // its volume (Quieter), applied as it leaves the stretch
+    void endKeepPitch();
+    bool stretchJoin();
     // Time stretch (dev, off unless N64_AUDIO_STRETCH=1): below full speed the game hands over less sound per real second than the
     // device plays, so the ring keeps running dry. Its sound is then stretched in time at its own pitch before the
     // resampler (our own SOLA): sequences of 40 ms joined over 8 ms at the best match within 15 ms. The speed is measured

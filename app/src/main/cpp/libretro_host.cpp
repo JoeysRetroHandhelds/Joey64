@@ -378,6 +378,7 @@ std::atomic<bool> g_fastForward{false};
 std::atomic<int> g_ffSpeedPct{400};
 // Settings › Audio's Fast-forward sound: 0 mute (as before), 1 quieter (half the loudness), 2 full.
 std::atomic<int> g_ffSound{0};
+std::atomic<bool> g_keepPitch{false}; // Settings › Audio › Keep pitch: that sound keeps its pitch
 // The speed fast-forward runs at now (speed setting under the thermal cap), for its sound.
 std::atomic<double> g_ffSpeedNow{1.0};
 // Slow motion (approved Slow motion and Rewind mockup, 2026-11-08): percent of full speed, 0 = off. Its sound
@@ -1018,8 +1019,8 @@ void audio_sample(int16_t l, int16_t r) {
     if (g_bench || g_paused) return; // paused: a frame advance step, whose sound would pile up in the paused stream
     if (g_rewindActive || g_raMute) return; // going back, or run-ahead's extra frames: no sound
     int16_t s[2] = {l, r};
-    if (double sl = g_slowNow.load(); sl > 0) { if (int m = g_ffSound.load()) g_audio.writeFast(s, 1, sl, m == 1 ? 0.25f : 1.0f); return; }
-    if (g_fastForward) { if (int m = g_ffSound.load()) g_audio.writeFast(s, 1, g_ffSpeedNow.load(), m == 1 ? 0.25f : 1.0f); return; }
+    if (double sl = g_slowNow.load(); sl > 0) { if (int m = g_ffSound.load()) g_audio.writeFast(s, 1, sl, m == 1 ? 0.25f : 1.0f, g_keepPitch); return; }
+    if (g_fastForward) { if (int m = g_ffSound.load()) g_audio.writeFast(s, 1, g_ffSpeedNow.load(), m == 1 ? 0.25f : 1.0f, g_keepPitch); return; }
     if (double cu = g_catchUpNow.load(); cu > 0) { g_audio.writeFast(s, 1, cu, 1.0f); return; }
     g_audio.write(s, 1);
 }
@@ -1033,8 +1034,8 @@ size_t audio_batch(const int16_t* d, size_t frames) {
     if (g_bench || g_paused) return frames; // paused: a frame advance step (the stream is paused, nothing drains)
     if (g_rewindActive || g_raMute) return frames; // going back, or run-ahead's extra frames: no sound
     // A blocking write would throttle fast-forward: its sound (if any) goes through writeFast; slow motion's too.
-    if (double sl = g_slowNow.load(); sl > 0) { if (int m = g_ffSound.load()) g_audio.writeFast(d, frames, sl, m == 1 ? 0.25f : 1.0f); }
-    else if (g_fastForward) { if (int m = g_ffSound.load()) g_audio.writeFast(d, frames, g_ffSpeedNow.load(), m == 1 ? 0.25f : 1.0f); }
+    if (double sl = g_slowNow.load(); sl > 0) { if (int m = g_ffSound.load()) g_audio.writeFast(d, frames, sl, m == 1 ? 0.25f : 1.0f, g_keepPitch); }
+    else if (g_fastForward) { if (int m = g_ffSound.load()) g_audio.writeFast(d, frames, g_ffSpeedNow.load(), m == 1 ? 0.25f : 1.0f, g_keepPitch); }
     else if (double cu = g_catchUpNow.load(); cu > 0) g_audio.writeFast(d, frames, cu, 1.0f);
     else {
         g_audio.write(d, frames);
@@ -4307,10 +4308,11 @@ JNIEXPORT jintArray JNICALL JNI(rewindInfo)(JNIEnv* env, jobject) {
 
 // Settings › Audio. Volume, mute, mono and fast-forward sound apply at once; latency when the stream
 // next opens (call before loadGame).
-JNIEXPORT void JNICALL JNI(setAudio)(JNIEnv*, jobject, jint volume, jboolean mute, jboolean mono, jint ffSound, jint latency) {
+JNIEXPORT void JNICALL JNI(setAudio)(JNIEnv*, jobject, jint volume, jboolean mute, jboolean mono, jint ffSound, jboolean keepPitch, jint latency) {
     g_audio.setMix((int)volume, mute, mono);
     g_audio.setLatencyMode(std::clamp((int)latency, 0, 2));
     g_ffSound = std::clamp((int)ffSound, 0, 2);
+    g_keepPitch = keepPitch;
 }
 
 // HostEvents (host_events.h): the count of one kind so far, and a wait until it reaches [until] (timeoutMs at most).
