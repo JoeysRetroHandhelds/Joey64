@@ -979,6 +979,9 @@ bool environment(unsigned cmd, void* data) {
     }
 }
 
+// Automatic widescreen (N64_WIDE): 0 off, 1 the picture shown is a 4:3 one, 2 a wide one (null on a core without it).
+int (*g_wideShape)() = nullptr;
+
 void video_refresh(const void* data, unsigned w, unsigned h, size_t) {
     if (g_raHide) { // run-ahead: submitted, not shown
         if (data) { g_raFresh = true; g_lastW = w; g_lastH = h; }
@@ -991,6 +994,7 @@ void video_refresh(const void* data, unsigned w, unsigned h, size_t) {
     g_raPrevShown = g_raReplay && data != nullptr;
     g_raFresh = false;
     if (data) readViTrim();
+    if (data) Display::opts().flat43 = g_wideShape && g_wideShape() == 1;
     if (g_vulkan) {
         if (!data) ++g_statDupes;
         else { g_lastW = w; g_lastH = h; ++g_statPresents; noteDrawn(); }
@@ -3318,6 +3322,8 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_rdpWaitNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_wait_ns"));
     rg353pLaunch = reinterpret_cast<void (*)(unsigned)>(dlsym(core.handle, "joey64_rg353p_launch"));
     g_rdpGpuNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_gpu_ns"));
+    g_wideShape = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_wide_shape"));
+    Display::opts().flat43 = false;
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
     g_rdpPrepare = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_prepare"));
