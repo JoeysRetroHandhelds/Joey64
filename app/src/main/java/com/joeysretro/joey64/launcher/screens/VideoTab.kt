@@ -138,8 +138,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val pictures = remember { com.joeysretro.joey64.video.PictureStore(context) }
     var presetsVersion by remember { mutableIntStateOf(0) }
     val presets = remember(presetsVersion) { pictures.presets() }
-    val screenH = remember { context.resources.displayMetrics.let { minOf(it.widthPixels, it.heightPixels) } }
-    val autoSharp = com.joeysretro.joey64.video.Picture.autoSharp(v.int(VideoKey.Resolution), screenH)
+    val autoSharp = com.joeysretro.joey64.video.Picture.autoSharp(v.int(VideoKey.Resolution))
     val widescreenOn = target != null && v[VideoKey.Widescreen] != "off"
     val picCtx = PictureCtx(v, target, autoSharp, widescreenOn, pictures, presets, set = { set(it) }, presetsChanged = { presetsVersion++; version++ })
 

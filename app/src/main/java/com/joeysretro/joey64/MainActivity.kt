@@ -2080,7 +2080,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var shaderOff = false
     private val lookImageKeys = arrayOfNulls<String>(2)
 
-    /** The screen's height in landscape, for Auto (Sharp pixels when it isn't a whole number of times 240). */
+    /** The screen's size in landscape: width, height. */
     private fun screenSize(): Pair<Int, Int> {
         val (w, h) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) windowManager.maximumWindowMetrics.bounds.let { it.width() to it.height() }
             else android.graphics.Point().also { @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealSize(it) }.let { it.x to it.y }
@@ -2091,7 +2091,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     internal fun autoSharp(v: com.joeysretro.joey64.video.VideoSettings): Boolean {
         val res = if (parallel) playUpscale?.removeSuffix("x")?.toIntOrNull() ?: v.int(com.joeysretro.joey64.video.VideoKey.Resolution)
             else v.int(com.joeysretro.joey64.video.VideoKey.Resolution)
-        return com.joeysretro.joey64.video.Picture.autoSharp(res, screenSize().second)
+        return com.joeysretro.joey64.video.Picture.autoSharp(res)
     }
 
     /**

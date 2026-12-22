@@ -16,11 +16,9 @@ class PictureTest {
     private fun v(vararg kv: Pair<VideoKey, String>) = VideoSettings(kv.toMap())
     private val noPresets: (String) -> ShaderPreset? = { null }
 
-    @Test fun autoIsSharpPixelsOnlyWhenPixelsWouldBeUneven() {
-        assertTrue(Picture.autoSharp(1, 1080))   // 4.5 times 240
-        assertFalse(Picture.autoSharp(1, 960))   // 4 times
-        assertFalse(Picture.autoSharp(1, 720))   // 3 times
-        assertFalse(Picture.autoSharp(2, 1080))  // upscaled: None
+    @Test fun autoIsSharpPixelsAtNativeOnly() {
+        assertTrue(Picture.autoSharp(1))
+        for (x in listOf(2, 3, 4, 8)) assertFalse(Picture.autoSharp(x))  // upscaled: None
         assertEquals(listOf("sharp"), Picture.setup(VideoSettings.DEFAULTS, noPresets, autoSharp = true).stack)
         assertTrue(Picture.setup(VideoSettings.DEFAULTS, noPresets, autoSharp = false).stack.isEmpty())
         assertEquals("Sharp pixels on this screen", Picture.autoLabel(com.joeysretro.joey64.TestWords, true))

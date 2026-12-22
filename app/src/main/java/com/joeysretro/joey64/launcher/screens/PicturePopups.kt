@@ -997,8 +997,7 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
     val presets = remember(version) { pictures.presets() }
     val v = if (allGames) VideoSettings.resolve(all, null) else VideoSettings.resolve(all, own)
     val res = if (allGames) all[VideoKey.Resolution] else (own[VideoKey.Resolution] ?: all[VideoKey.Resolution])
-    val screenH = remember { context.resources.displayMetrics.let { minOf(it.widthPixels, it.heightPixels) } }
-    val autoSharp = Picture.autoSharp(res?.toIntOrNull() ?: 1, screenH)
+    val autoSharp = Picture.autoSharp(res?.toIntOrNull() ?: 1)
     val ctx = PictureCtx(v, if (allGames) null else saveName, autoSharp, false, pictures, presets,
         set = { changes ->
             // From the store: a picker's result can arrive through an older composition's ctx (code audit 3, M26).
