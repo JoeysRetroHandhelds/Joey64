@@ -60,11 +60,13 @@ object AutoWide {
     )
     const val WALL_ENV = "N64_WIDE_WALL"
 
-    /** Games with small letters of strokes one pixel wide, by ROM MD5: drawn twice at Native, so no stroke is lost (the core's N64_WIDE_INK). */
+    /** Games with small letters of strokes one pixel wide, by ROM MD5: drawn column by column at Native, so no stroke is lost (the core's N64_WIDE_INK). */
     val INK_GAMES = WALL_GAMES + mapOf(
         "41417fce2b37eaae787c5a845a0015c4" to "Buck Bumble (USA)",
         "a2e4be02876cb0f0d1e925ff95090c96" to "Buck Bumble (Europe)",
         "aee981977d8f069003574cd10a268d47" to "Buck Bumble (Japan)",
+        "b8085c2edb1c6d23e52ed8c06d92b4f8" to "Army Men - Sarge's Heroes (USA)",
+        "53e2872612760133ab7b2cc2e22b847c" to "Army Men - Sarge's Heroes (Europe)",
     )
     const val INK_ENV = "N64_WIDE_INK"
 
