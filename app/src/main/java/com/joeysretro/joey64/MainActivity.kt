@@ -208,12 +208,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (warmWait == null && warmSecondFor == null && devString("env")?.split(',')?.any { it.trim() == "N64_WARM_KICK=0" } != true && warmSameSetup() &&
             com.joeysretro.joey64.video.PipelineWarmup.running(this) == null &&
             com.joeysretro.joey64.video.PipelineWarmup.running(this, second = true) == null &&
-            !com.joeysretro.joey64.video.PipelineWarmup.done(this)) {
-            com.joeysretro.joey64.video.PipelineWarmup.kick(applicationContext, null)
-            warmKickAt = android.os.SystemClock.elapsedRealtime()
-            JLog.i(TAG, "launch handoff: the main warm-up hasn't run for this setup; started it for this start")
+            (if (ruleDriver == null) !com.joeysretro.joey64.video.PipelineWarmup.done(this) else {
+                // A rule game: its driver's warm-up is the one this start can use (the main one runs at the next library kick).
+                com.joeysretro.joey64.video.PipelineWarmup.noteRuleGame(this, launcherString(EXTRA_MD5))
+                !com.joeysretro.joey64.video.PipelineWarmup.done(this, com.joeysretro.joey64.video.PipelineWarmup.secondKey(this), second = true)
+            })) {
+            if (ruleDriver == null) {
+                com.joeysretro.joey64.video.PipelineWarmup.kick(applicationContext, null)
+                warmKickAt = android.os.SystemClock.elapsedRealtime()
+            } else {
+                com.joeysretro.joey64.video.PipelineWarmup.kickSecond(applicationContext)
+                warmSecondFor = ruleDriver; warmSecondKickAt = android.os.SystemClock.elapsedRealtime()
+            }
+            JLog.i(TAG, "launch handoff: the ${if (ruleDriver == null) "main" else "$ruleDriver (this game's rule)"} warm-up hasn't run for this setup; started it for this start")
         }
-        if (warmWait != null || warmKickAt != 0L) warmBoost(true)
+        if (warmWait != null || warmKickAt != 0L || warmSecondFor != null) warmBoost(true)
         warmAfterUpdate = firstStartSinceUpdate()
         if (warmWait != null) JLog.i(TAG, "launch handoff: the pipeline ${if (warmWait!!.second) "second-driver " else ""}warm-up is running (${warmWait!!.driver} ${warmWait!!.scale}x, ${warmWait!!.built} of ${warmWait!!.queued}): the game loads when it ends; card text: ${if (warmAfterUpdate) "update" else "import"}")
         // The bundled core (devtools/bundle-core.sh); older test builds still carry it under upstream's file names.
@@ -2862,6 +2871,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             } else {
                 warmSecondKickAt = now
                 JLog.i(TAG, "launch handoff: smooth start: the main warm-up ended after $waited ms; starting the $rule warm-up")
+                // A start before the library's first kick: nothing has noted this rule game yet.
+                com.joeysretro.joey64.video.PipelineWarmup.noteRuleGame(this, launcherString(EXTRA_MD5))
                 com.joeysretro.joey64.video.PipelineWarmup.kickSecond(this)
             }
         } else if (com.joeysretro.joey64.video.PipelineWarmup.done(this, com.joeysretro.joey64.video.PipelineWarmup.secondKey(this), second = true)) {
@@ -5748,6 +5759,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * timed recovery state minutes before (queue "Never lose progress when Android kills the app", 2026-11-13).
      */
     override fun onStop() {
+        warmBoost(false) // off screen: nobody watches the wait (launchGame binds again when the surface is back)
         super.onStop()
         held?.hide()
         if (mine && started && speed != null) { speedLast = null; speedFlush(false); speed?.ended() }

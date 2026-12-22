@@ -166,6 +166,12 @@ object PipelineWarmup {
         }
     }
 
+    /** One rule game a start knows of, added to the kept list (a start before the library's first kick noted any). */
+    fun noteRuleGame(ctx: Context, md5: String?) {
+        val games = GpuRules.ruleGames(listOfNotNull(md5))
+        if (games.isNotEmpty()) noteRuleGames(ctx, (ruleGames(ctx) + games).distinct().sorted())
+    }
+
     /** The library's rule games, written only when they change (each kick would otherwise rewrite it). */
     private fun noteRuleGames(ctx: Context, games: List<String>) = noteRuleGamesIn(ruleGamesFile(ctx), games)
 
@@ -361,7 +367,6 @@ open class PipelineWarmupService : Service() {
 
     /** A game start waits for this warm-up (MainActivity.warmBoost binds while its card is up): build at normal priority. */
     @Volatile private var boosted = false
-    private val lowered = java.util.Collections.synchronizedSet(HashSet<Int>())
 
     override fun onBind(intent: Intent?): IBinder? { boost(true); return null }
     override fun onUnbind(intent: Intent?): Boolean { boost(false); return true }
@@ -372,20 +377,25 @@ open class PipelineWarmupService : Service() {
      * game start waits for them they get normal priority; the waiting screen's binding lifts the process itself. Threads
      * started later take the priority of the warm-up thread that starts them, so that one goes first.
      */
-    private fun boost(on: Boolean) {
+    @Synchronized private fun boost(on: Boolean) {
         boosted = on
-        val before = cpus()
-        try {
-            val all = listOfNotNull(warmTid.takeIf { it != 0 }) + (File("/proc/self/task").list()?.mapNotNull { it.toIntOrNull() } ?: emptyList())
-            for (t in all) try {
-                if (on && android.os.Process.getThreadPriority(t) == android.os.Process.THREAD_PRIORITY_BACKGROUND) {
-                    android.os.Process.setThreadPriority(t, android.os.Process.THREAD_PRIORITY_DEFAULT); lowered.add(t)
-                } else if (!on && t in lowered) android.os.Process.setThreadPriority(t, android.os.Process.THREAD_PRIORITY_BACKGROUND)
-            } catch (_: Exception) {}
-        } catch (_: Exception) {}
-        JLog.i(TAG, "pipeline warm-up: ${if (on) "a game start waits: normal priority" else "nothing waits: background priority"}, ${lowered.size} threads, cores $before -> ${cpus()}")
+        if (warmTid == 0) return // runOnce applies it when its thread starts
+        val before = cpus(); var n = 0
+        // The warm-up thread first, then the builders it (or the core's renderer) started: every one of them takes the
+        // priority of the thread that starts it. Only the builds: the service's own and the progress thread stay as they are.
+        val from = if (on) android.os.Process.THREAD_PRIORITY_BACKGROUND else android.os.Process.THREAD_PRIORITY_DEFAULT
+        val to = if (on) android.os.Process.THREAD_PRIORITY_DEFAULT else android.os.Process.THREAD_PRIORITY_BACKGROUND
+        val leave = setOf(android.os.Process.myPid(), progressTid)
+        val all = listOf(warmTid) + (File("/proc/self/task").list()?.mapNotNull { it.toIntOrNull() } ?: emptyList())
+        for (t in all.distinct()) if (t !in leave) try {
+            val name = File("/proc/self/task/$t/comm").readText().trim()
+            if (t != warmTid && !name.startsWith("j64-")) continue
+            if (android.os.Process.getThreadPriority(t) == from) { android.os.Process.setThreadPriority(t, to); n++ }
+        } catch (_: Exception) {} // a thread that has just ended
+        JLog.i(TAG, "pipeline warm-up: ${if (on) "a game start waits: normal priority" else "nothing waits: background priority"}, $n threads, cores $before -> ${cpus()}")
     }
 
+    @Volatile private var progressTid = 0
     @Volatile private var warmTid = 0
     /** The cores the warm-up thread may run on now, for the log. */
     private fun cpus(): String = try {
@@ -420,6 +430,7 @@ open class PipelineWarmupService : Service() {
         try { PipelineWarmup.stopFile(ctx, second).delete() } catch (_: Exception) {}
         // The progress line for a game start that waits (PipelineWarmup.running), until the result is written.
         val progress = Thread({
+            progressTid = android.os.Process.myTid()
             val file = PipelineWarmup.progressFile(ctx, second); val tmp = File(file.path + ".tmp")
             val pid = android.os.Process.myPid()
             val stop = PipelineWarmup.stopFile(ctx, second)
