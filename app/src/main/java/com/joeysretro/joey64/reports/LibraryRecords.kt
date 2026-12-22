@@ -141,6 +141,7 @@ object LibraryRecords {
             !tags || tag == null -> ""
             FILE_TAG.matches(tag.value) -> tag.value
             read != null -> readTag(read.groupValues[1], read.groupValues[2])
+            ZIP_TAG.matches(tag.value) -> tag.value
             tag.value.startsWith("[zip: ") -> "[zip: unreadable] "
             tag.value.startsWith("[read: ") -> "[read: unavailable] "
             else -> ""
@@ -157,6 +158,8 @@ object LibraryRecords {
     )
     private val FILE_TAG = Regex("""\[(?:zip|7z|rar|gzip|bzip2|xz|zstd|empty|can't open|text/html|64DD BIOS|bytes(?: [0-9a-f]{2}){1,4}), (?:[0-9]{1,16} KB|[0-9]{1,16}\.[0-9] MB)] """)
     private val READ_TAG = Regex("""\[read: (IOException|FileNotFoundException|SecurityException|IllegalArgumentException|IllegalStateException|OutOfMemoryError|EOFException|ZipException|ErrnoException|AccessDeniedException|RemoteException|DeadObjectException|FileSystemException|unavailable)(?: (E[A-Z0-9]{2,14}))?] """)
+    /** ZipUnreadable.kind's words, which hold no names. */
+    private val ZIP_TAG = Regex("""\[zip: (?:encrypted|method(?: [0-9]{1,5})?|data descriptor|split|cut off|damaged)] """)
     private val TAG_RE = Regex("^\\[[^\\]]*\\] ")
 
     /** A raw filename can end in " x1234567". Only a stored group with a nameless

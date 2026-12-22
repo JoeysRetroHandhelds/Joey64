@@ -64,8 +64,9 @@ class CheatLogicTest {
         assertEquals(listOf("Infinite Items", "More from libretro"), tree.map { it.label })
     }
 
-    @Test fun widescreenAnd60FpsStayOutOfCheats() {
-        assertNull(CheatLogic.tidy(Cheat("Widescreen", listOf("80000000 0001"), flags = setOf("widescreen"))))
+    @Test fun widescreenIsInCheatsAnd60FpsStaysOut() {
+        // Widescreen codes are turned on by hand on the Cheats page since 2026-12-20
+        org.junit.Assert.assertNotNull(CheatLogic.tidy(Cheat("Widescreen", listOf("80000000 0001"), flags = setOf("widescreen"))))
         assertNull(CheatLogic.tidy(Cheat("60 FPS", listOf("80000000 0001"), flags = setOf("60fps"))))
     }
 

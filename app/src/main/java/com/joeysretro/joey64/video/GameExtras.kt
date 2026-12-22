@@ -27,7 +27,9 @@ data class ExtraVersion(val name: String, val label: String, val note: String?, 
 }
 
 /** A game's versions of each, from the first list (in [CheatLogic.SOURCES] order) that has that kind. */
-data class GameExtras(val widescreen: List<ExtraVersion>, val fps: List<ExtraVersion>, val source: Map<ExtraKind, String>, val pal: Boolean) {
+data class GameExtras(val widescreen: List<ExtraVersion>, val fps: List<ExtraVersion>, val source: Map<ExtraKind, String>, val pal: Boolean,
+                      /** Every widescreen code of every list, as a code line, with the picture's shape it is made for: the Cheats page shows them all. */
+                      val wideShapes: Map<String, Pair<Int, Int>> = emptyMap()) {
     fun of(k: ExtraKind) = if (k == ExtraKind.Widescreen) widescreen else fps
 
     /** The version a stored value picks: "off" none, "auto" (All games' "When a game has one") the first one not marked WIP. */
@@ -59,7 +61,15 @@ data class GameExtras(val widescreen: List<ExtraVersion>, val fps: List<ExtraVer
             }
             val ws = found[ExtraKind.Widescreen]?.second.orEmpty()
             val fps = found[ExtraKind.Fps]?.second.orEmpty()
-            return GameExtras(named(ws), named(fps), found.mapValues { it.value.first }, isPal(key))
+            return GameExtras(named(ws), named(fps), found.mapValues { it.value.first }, isPal(key), wideShapes(lists))
+        }
+
+        private fun wideShapes(lists: Map<String, List<Cheat>>): Map<String, Pair<Int, Int>> = buildMap {
+            for (c in lists.values.flatten()) {
+                if (ExtraKind.Widescreen.flag !in c.flags || c.gsButton) continue
+                val sets = if (c.options.isEmpty()) listOf(c.codes) else c.options.map { CheatLogic.resolve(c, it.value) }
+                for (codes in sets) if (codes.isNotEmpty()) put(codes.joinToString(","), if ("21:9" in c.name) 21 to 9 else 16 to 9)
+            }
         }
 
         /** One version alone reads On, as a plain switch. */
@@ -120,17 +130,38 @@ data class GameExtras(val widescreen: List<ExtraVersion>, val fps: List<ExtraVer
 data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val fps: Boolean, val log: String,
                     val widescreenName: String? = null, val fpsName: String? = null,
                     /** The widescreen code's line alone: the one code Hardcore keeps (2026-11-16, option A). */
-                    val widescreenLine: String? = null) {
+                    val widescreenLine: String? = null,
+                    /** Every widescreen version's code line the lists have for this game, so a code turned on in Cheats is known (AutoWide). */
+                    val wideCodes: List<String> = emptyList(),
+                    /** This start widens through the core's N64_WIDE (AutoWide; development switch). */
+                    val autoWide: Boolean = false,
+                    /** [shape] is for the game's own 16:9 mode ([OwnWidescreen]): stretched until it's on in the game ([OwnWideNote]). */
+                    val ownMode: Boolean = false,
+                    /** [wideCodes] with the picture's shape each is made for ([withUserCode]). */
+                    val wideShapes: Map<String, Pair<Int, Int>> = emptyMap()) {
     companion object {
         val NONE = ExtrasOn(emptyList(), null, false, "none")
 
-        /** [hardcore]: the widescreen code stays (RetroAchievements counts widescreen as quality of life), 60 fps is off. */
+        /**
+         * [hardcore]: 60 fps is off. Widescreen never picks a code (2026-12-20): Video's Widescreen row turns on automatic
+         * widescreen for the games on [AutoWide.QUALIFIED] only, and a game's widescreen codes are on the Cheats page,
+         * turned on by hand. [wideCodes] still lists them, so a code turned on in Cheats is known (no stacking).
+         */
         fun of(x: GameExtras, v: VideoSettings, hardcore: Boolean): ExtrasOn {
-            val ws = x.pick(ExtraKind.Widescreen, v[VideoKey.Widescreen])
             val fps = if (hardcore) null else x.pick(ExtraKind.Fps, v[VideoKey.Fps])
-            val lines = listOfNotNull(ws, fps).map { it.codes.joinToString(",") }
-            val log = "widescreen ${ws?.name ?: "off"} (${x.widescreen.size} here), fps ${fps?.name ?: if (hardcore) "off in Hardcore" else "off"} (${x.fps.size} here)"
-            return ExtrasOn(lines, ws?.shape, fps != null, log, ws?.name, fps?.name, ws?.codes?.joinToString(","))
+            val lines = listOfNotNull(fps).map { it.codes.joinToString(",") }
+            val log = "widescreen codes in Cheats (${x.widescreen.size} here), fps ${fps?.name ?: if (hardcore) "off in Hardcore" else "off"} (${x.fps.size} here)"
+            return ExtrasOn(lines, null, fps != null, log, null, fps?.name, null,
+                wideCodes = x.wideShapes.keys.toList(), wideShapes = x.wideShapes)
+        }
+
+        /**
+         * A widescreen code the user turned on in Cheats ([userLines]) shows more at the sides squeezed into the N64's picture,
+         * so Aspect ratio's Auto takes the shape the code is made for, as it did when Video's Widescreen row picked the code.
+         */
+        fun withUserCode(on: ExtrasOn, userLines: List<String>): ExtrasOn {
+            val shape = on.wideShapes.entries.firstOrNull { AutoWide.userHasWideCode(userLines, listOf(it.key)) }?.value ?: return on
+            return on.copy(shape = shape, ownMode = false, log = on.log + ", a widescreen code on in Cheats: ${shape.first}:${shape.second} picture")
         }
 
         /**
@@ -140,9 +171,9 @@ data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val
          */
         @Suppress("UNUSED_PARAMETER")
         fun withOwnMode(on: ExtrasOn, gameCode: String?, v: VideoSettings, hardcore: Boolean): ExtrasOn {
-            if (on.shape != null || v[VideoKey.Widescreen] != GameExtras.ALL) return on
+            if (on.shape != null || AutoWide.rowOff(v[VideoKey.Widescreen])) return on
             val where = OwnWidescreen.where(gameCode) ?: return on
-            return on.copy(shape = 16 to 9, log = on.log + ", the game's own 16:9 mode: 16:9 picture (set in the game: $where)")
+            return on.copy(shape = 16 to 9, ownMode = true, log = on.log + ", the game's own 16:9 mode: 16:9 picture (set in the game: $where)")
         }
     }
 }

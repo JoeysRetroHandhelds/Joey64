@@ -638,7 +638,7 @@
         <item quantity="other">开启 · %1$d 个材质包</item>
     </plurals>
     <string name="texpack_none">无</string>
-    <string name="texpack_none_for_game">本游戏暂无成就</string>
+    <string name="texpack_none_for_game">本游戏没有</string>
     <string name="texpack_auto">自动</string>
     <string name="texpack_auto_pack">自动 · %1$s</string>
     <string name="texpack_auto_detail">使用为本游戏制作的材质包</string>
@@ -710,7 +710,7 @@
     <string name="video_row_50fps">50 fps</string>
     <string name="video_global">全局</string>
     <string name="video_off_in_hardcore">硬核模式下关闭</string>
-    <string name="video_none_for_game">本游戏暂无成就</string>
+    <string name="video_none_for_game">本游戏没有</string>
     <string name="video_changed_for_game">此游戏使用单独设置。%1$s</string>
     <string name="video_global_is">全局设置为「%1$s」。</string>
     <string name="video_global_is_trim">全局设置为「%1$s」，边缘修剪为「%2$s」。</string>
@@ -740,7 +740,7 @@
     <string name="video_help_shader">选择画面显示效果，例如清晰像素、电视扫描线或掌机液晶网格。</string>
     <string name="video_help_sides">选择用模糊游戏画面、Joey64 边框或自定义图片填充画面两侧。</string>
     <string name="video_help_overlay">在游戏和着色器效果上叠加图片，例如屏幕玻璃或网格 PNG。</string>
-    <string name="video_help_bfi">实验功能。在 120 Hz 屏幕上于画面之间插入黑帧，可减少运动模糊，但画面会变暗，延迟也会略增。</string>
+    <string name="video_help_bfi">实验功能。在 120 Hz 屏幕上于画面之间插入黑帧，可减少运动模糊，但画面会变暗。</string>
     <string name="video_help_bfi_needs">%1$s：当前屏幕刷新率为 %2$s Hz，没有多余刷新周期在画面之间插入黑帧。</string>
     <string name="video_help_renderer">parallel-RDP 尽量还原 N64 实机的渲染。GPU 无法运行时可用 GLideN64。自动模式按 GPU 和游戏选择，下次启动游戏时生效。</string>
     <string name="video_help_driver">Joey64 的 Turnip 驱动可改善 Adreno GPU 上的 parallel-RDP 兼容性。所选驱动加载失败或无法运行 parallel-RDP 时，会回退到自动选择并弹出提示。下次启动游戏时生效。</string>
@@ -748,11 +748,12 @@
     <string name="video_help_filters">在 parallel-RDP 中使用 N64 原有的画面滤镜。</string>
     <string name="video_fps_note">游戏将以每秒 60 帧而非 30 帧运行。为此 Joey64 还会提升 N64 CPU 的运行速度，性能较弱的设备可能会掉帧变慢。</string>
     <string name="video_fps_hardcore">开启 RetroAchievements 硬核模式时将自动关闭。关闭硬核模式后会恢复你的选择。</string>
-    <string name="video_no_widescreen_code">暂无适用于此游戏的宽屏代码。</string>
+    <string name="video_no_widescreen_code">此游戏暂不支持自动宽屏。如有宽屏金手指代码，可在金手指中开启。</string>
     <string name="video_no_fps_code">暂无适用于此游戏的 60 fps 代码。</string>
-    <string name="video_help_widescreen">实验性功能：部分游戏可能会出现画面异常。可在屏幕两侧显示更多画面以适配宽屏，开启后画面将切换为 16:9，部分游戏的 HUD 也会随之拉宽。下次启动游戏时生效。</string>
+    <string name="video_help_widescreen_own">此游戏自带宽屏选项。开启后画面将以 16:9 显示以与之匹配，请同时在游戏内的设置中开启，否则画面会被拉伸。下次启动游戏时生效。</string>
+    <string name="video_help_widescreen">实验性功能。自动宽屏可在两侧显示更多画面，并将画面切换为 16:9，HUD 保持原有比例。仅适用于我们检查过的游戏。宽屏金手指代码在金手指中。下次启动游戏时生效。</string>
     <string name="video_help_fps">实验性功能：部分游戏可能会出现画面异常。%1$s 下次启动游戏时生效。</string>
-    <string name="video_extras_counts">%1$d 款游戏有宽屏代码，%2$d 款有 60 fps 代码。</string>
+    <string name="video_extras_counts">自动宽屏支持 %1$d 款游戏，%2$d 款有 60 fps 代码。</string>
     <string name="video_codes_joey64">代码来自 Joey64 自有列表。</string>
     <string name="video_codes_project64">代码来自 Project64 增强功能。</string>
     <string name="video_codes_libretro">代码来自 libretro 金手指数据库。</string>
@@ -2767,6 +2768,9 @@
     <string name="pause_hardcore_load_locked">硬核模式下不能读取即时存档，仍可保存。</string>
     <string name="pause_ach_back_to_game">返回游戏</string>
     <string name="pause_ach_back_to_menu">返回暂停菜单</string>
+    <string name="ingame_ownwide_title">此游戏自带宽屏选项</string>
+    <string name="ingame_ownwide_text">请在游戏内的设置中开启，否则画面会被拉伸。</string>
+    <string name="ingame_ownwide_never">不再为此游戏显示</string>
     <string name="pause_hardcore_on_title">开启硬核模式？</string>
     <string name="pause_hardcore_on_text">%1$s 将从头启动。游戏内未保存的进度会丢失，已有即时存档会保留。</string>
     <string name="pause_hardcore_on_cancel">取消</string>

@@ -91,15 +91,16 @@ class GameExtrasTest {
     @Test fun whatAGameStartsWith() {
         val x = GameExtras.from(mk64, null)
         val on = ExtrasOn.of(x, VideoSettings(mapOf(VideoKey.Widescreen to "21:9 Widescreen", VideoKey.Fps to GameExtras.ALL)), hardcore = false)
-        assertEquals(listOf("81000000 0002", "81000000 0003"), on.codeLines)
-        assertEquals(21 to 9, on.shape)
+        // Widescreen never picks a code (2026-12-20): only the 60 fps code, no shape; the widescreen codes are known for Cheats
+        assertEquals(listOf("81000000 0003"), on.codeLines)
+        assertNull(on.shape); assertNull(on.widescreenName)
         assertTrue(on.fps)
-        assertEquals(21 to 9, VideoApply.aspect(VideoSettings(emptyMap()), on.shape))
+        assertEquals(3, on.wideCodes.size) // every list's, libretro's too: the Cheats page shows them all
         val off = ExtrasOn.of(x, VideoSettings.DEFAULTS, hardcore = false)
         assertTrue(off.codeLines.isEmpty()); assertNull(off.shape); assertFalse(off.fps)
-        // Hardcore (2026-11-16, option A): the widescreen code stays, 60 fps goes.
+        // Hardcore: 60 fps goes; a widescreen code the user turned on in Cheats is kept by MainActivity.applyCheats.
         val hc = ExtrasOn.of(x, VideoSettings(mapOf(VideoKey.Widescreen to "21:9 Widescreen", VideoKey.Fps to GameExtras.ALL)), hardcore = true)
-        assertEquals(1, hc.codeLines.size); assertEquals(hc.widescreenLine, hc.codeLines[0]); assertEquals(21 to 9, hc.shape); assertFalse(hc.fps)
+        assertTrue(hc.codeLines.isEmpty()); assertNull(hc.widescreenLine); assertNull(hc.shape); assertFalse(hc.fps)
     }
 
     @Test fun rowsStartOffAndApplyAtStart() {

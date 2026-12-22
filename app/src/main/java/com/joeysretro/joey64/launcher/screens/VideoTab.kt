@@ -158,6 +158,24 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             } catch (e: Exception) { com.joeysretro.joey64.JLog.e("Joey64Video", "can't look up $target's versions: $e"); GameExtras.NONE }
         }
     }
+    // Widescreen is automatic widescreen alone (2026-12-20): the row turns it on for games on AutoWide's list, and shows a
+    // game with a 16:9 mode of its own at 16:9 (OwnWidescreen), so those two kinds have Off and On; any other has none.
+    var wideOwn by remember(target) { androidx.compose.runtime.mutableStateOf(false) }
+    val autoWideOn = remember { com.joeysretro.joey64.BuildConfig.DEBUG && java.io.File(context.filesDir, "dev_autowide").exists() }
+    val wideListed by androidx.compose.runtime.produceState<Boolean?>(null, target) {
+        value = if (target == null) autoWideOn else withContext(Dispatchers.IO) {
+            try {
+                val game = com.joeysretro.joey64.launcher.data.LibraryDb.get(context).gameWithFile(target, com.joeysretro.joey64.states.GameStates::saveNameOf)
+                wideOwn = com.joeysretro.joey64.video.OwnWidescreen.where(game?.headerId) != null
+                wideOwn || com.joeysretro.joey64.video.AutoWide.listed(autoWideOn, game?.md5)
+            } catch (e: Exception) { false }
+        }
+    }
+    /** Widescreen's choices for one game: Off and On when it's on the list, none otherwise. */
+    fun wideOptions(): List<ExtraOption> = if (wideListed == true)
+        listOf(ExtraOption("off", words.get(R.string.common_off), null, false), ExtraOption(GameExtras.ALL, words.get(R.string.common_on), null, false))
+        else emptyList()
+    fun wideCurrent(): String = if (com.joeysretro.joey64.video.AutoWide.rowOff(v[VideoKey.Widescreen])) "off" else GameExtras.ALL
     // The game's header code: Crop edges shows a game's own default (GameCrop: Ocarina of Time).
     val gameCode by androidx.compose.runtime.produceState<String?>(null, target) {
         value = target?.let { t -> withContext(Dispatchers.IO) { com.joeysretro.joey64.video.GameCrop.codeFor(context, t) } }
@@ -175,6 +193,11 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         return when {
             hardcore && k == ExtraKind.Fps -> words.get(R.string.video_off_in_hardcore) to false // widescreen stays in Hardcore (2026-11-16)
             target == null -> VideoChoices.label(words, key, v[key]) to true
+            k == ExtraKind.Widescreen -> when (wideListed) {
+                null -> "" to false
+                false -> words.get(R.string.video_none_for_game) to false
+                true -> words.get(if (wideCurrent() == "off") R.string.common_off else R.string.common_on) to true
+            }
             x == null -> "" to false
             x.of(k).isEmpty() -> words.get(R.string.video_none_for_game) to false
             else -> (x.pick(k, v[key])?.label(words) ?: words.get(R.string.common_off)) to true
@@ -320,7 +343,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val speedTried = remember { speedTried(context) }
     val changed = target != null && rowKeys[focused].orEmpty().any { it in own }
     val (title, text) = when (focused) {
-        "ws" -> words.get(R.string.video_row_widescreen) to extraText(words, ExtraKind.Widescreen, hardcore, target != null && extras?.widescreen?.isEmpty() == true)
+        "ws" -> words.get(R.string.video_row_widescreen) to if (wideOwn) words.get(R.string.video_help_widescreen_own) else extraText(words, ExtraKind.Widescreen, hardcore, target != null && wideListed == false)
         "fps" -> fpsTitle to extraText(words, ExtraKind.Fps, hardcore, target != null && extras?.fps?.isEmpty() == true)
         else -> describe(words, focused, v)
     }
@@ -385,10 +408,11 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             val opts = when {
                 !extraValue(kind).second -> emptyList()
                 target == null -> VideoChoices.extrasAll.map { ch -> ExtraOption(ch.value, ch.label(words), if (ch.value == GameExtras.ALL) countsLine(words, counts) else ch.detail(words), false) }
+                kind == ExtraKind.Widescreen -> wideOptions()
                 x != null -> listOf(ExtraOption("off", words.get(R.string.common_off), null, false)) + x.of(kind).map { ExtraOption(it.name, it.label(words), it.detail(words), it.wip) }
                 else -> emptyList()
             }
-            val cur = if (target == null) v[key] else x?.pick(kind, v[key])?.name ?: "off"
+            val cur = if (target == null) v[key] else if (kind == ExtraKind.Widescreen) wideCurrent() else x?.pick(kind, v[key])?.name ?: "off"
             com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
                 opts.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label, it.detail, it.value == cur, it.wip) }) { i -> set(key, opts[i].value) }
         }
@@ -558,7 +582,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             if (target == null) ExtraPopup(stringResource(if (p.kind == ExtraKind.Widescreen) R.string.video_row_widescreen else R.string.video_row_60fps), stringResource(R.string.video_global),
                 VideoChoices.extrasAll.map { ch -> ExtraOption(ch.value, ch.label(words), if (ch.value == GameExtras.ALL) countsLine(words, counts) else ch.detail(words), false) },
                 v[key], if (p.kind == ExtraKind.Fps) stringResource(FPS_NOTE) else null, onDismiss = { popup = null }) { set(key, it); popup = null }
-            else if (x != null) ExtraPopup(if (p.kind == ExtraKind.Widescreen) stringResource(R.string.video_row_widescreen) else fpsTitle, target,
+            else if (p.kind == ExtraKind.Widescreen && wideListed == true) ExtraPopup(stringResource(R.string.video_row_widescreen), target,
+                wideOptions(), wideCurrent(), null, onDismiss = { popup = null }) { set(key, it); popup = null }
+            else if (x != null && p.kind == ExtraKind.Fps) ExtraPopup(if (p.kind == ExtraKind.Widescreen) stringResource(R.string.video_row_widescreen) else fpsTitle, target,
                 listOf(ExtraOption("off", stringResource(R.string.common_off), null, false)) + x.of(p.kind).map { ExtraOption(it.name, it.label(words), it.detail(words), it.wip) },
                 x.pick(p.kind, v[key])?.name ?: "off",
                 listOfNotNull(if (p.kind == ExtraKind.Fps) stringResource(FPS_NOTE) else null, credit(words, x.source[p.kind])).joinToString(" "),
@@ -662,7 +688,7 @@ private fun extraText(words: Words, k: ExtraKind, hardcore: Boolean, none: Boole
 }
 
 /** All games' "When a game has one": how many games the downloaded lists have codes for. */
-private fun countsLine(words: Words, c: Pair<Int, Int>?): String? = c?.let { (ws, fps) -> words.get(R.string.video_extras_counts, ws, fps) }
+private fun countsLine(words: Words, c: Pair<Int, Int>?): String? = c?.let { (_, fps) -> words.get(R.string.video_extras_counts, com.joeysretro.joey64.video.AutoWide.QUALIFIED.size, fps) }
 
 /** Where a game's codes came from, in small type (approved version A, screen 2). */
 private fun credit(words: Words, source: String?): String? = when (source) {

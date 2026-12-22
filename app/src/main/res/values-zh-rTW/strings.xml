@@ -740,7 +740,7 @@
     <string name="video_help_shader">選擇畫面顯示效果，例如清晰像素、電視掃描線或掌機液晶網格。</string>
     <string name="video_help_sides">選擇用模糊遊戲畫面、Joey64 邊框或自訂圖片填滿畫面兩側。</string>
     <string name="video_help_overlay">在遊戲和著色器效果上方疊加圖片，例如螢幕玻璃或網格 PNG。</string>
-    <string name="video_help_bfi">實驗性功能。在 120 Hz 螢幕上於畫面之間插入黑幀，可減少動態模糊，但畫面會變暗，延遲也會略增。</string>
+    <string name="video_help_bfi">實驗性功能。在 120 Hz 螢幕上於畫面之間插入黑幀，可減少動態模糊，但畫面會變暗。</string>
     <string name="video_help_bfi_needs">%1$s：目前螢幕更新率為 %2$s Hz，沒有多餘更新週期可在畫面之間插入黑幀。</string>
     <string name="video_help_renderer">parallel-RDP 盡量還原 N64 實機的渲染效果。GPU 無法執行時可改用 GLideN64。自動模式依 GPU 與遊戲選擇，將於下次啟動遊戲時生效。</string>
     <string name="video_help_driver">Joey64 的 Turnip 驅動程式可改善 Adreno GPU 上的 parallel-RDP 相容性。所選驅動程式載入失敗或無法執行 parallel-RDP 時，將退回自動選擇並顯示提示。將於下次啟動遊戲時生效。</string>
@@ -748,11 +748,12 @@
     <string name="video_help_filters">在 parallel-RDP 中使用 N64 原有的畫面濾鏡。</string>
     <string name="video_fps_note">遊戲將以每秒 60 幀而非 30 幀執行。為此 Joey64 也會提高 N64 CPU 的運作速度，效能較弱的裝置可能會掉幀變慢。</string>
     <string name="video_fps_hardcore">開啟 RetroAchievements 硬核模式時將自動關閉。關閉硬核模式後會還原你的選擇。</string>
-    <string name="video_no_widescreen_code">尚無適用於此遊戲的寬螢幕代碼。</string>
+    <string name="video_no_widescreen_code">此遊戲暫不支援自動寬螢幕。如有寬螢幕金手指代碼，可在金手指中開啟。</string>
     <string name="video_no_fps_code">尚無適用於此遊戲的 60 fps 代碼。</string>
-    <string name="video_help_widescreen">實驗性功能：部分遊戲可能會出現畫面異常。可在螢幕兩側顯示更多畫面以配合寬螢幕，開啟後畫面將切換為 16:9，部分遊戲的 HUD 也會隨之拉寬。將於下次啟動遊戲時生效。</string>
+    <string name="video_help_widescreen_own">此遊戲內建寬螢幕選項。開啟後畫面將以 16:9 顯示以與之相符，請同時在遊戲內的設定中開啟，否則畫面會被拉伸。將於下次啟動遊戲時生效。</string>
+    <string name="video_help_widescreen">實驗性功能。自動寬螢幕可在兩側顯示更多畫面，並將畫面切換為 16:9，HUD 保持原有比例。僅適用於我們檢查過的遊戲。寬螢幕金手指代碼在金手指中。將於下次啟動遊戲時生效。</string>
     <string name="video_help_fps">實驗性功能：部分遊戲可能會出現畫面異常。%1$s 將於下次啟動遊戲時生效。</string>
-    <string name="video_extras_counts">%1$d 款遊戲有寬螢幕代碼，%2$d 款有 60 fps 代碼。</string>
+    <string name="video_extras_counts">自動寬螢幕支援 %1$d 款遊戲，%2$d 款有 60 fps 代碼。</string>
     <string name="video_codes_joey64">代碼來自 Joey64 自有清單。</string>
     <string name="video_codes_project64">代碼來自 Project64 增強功能。</string>
     <string name="video_codes_libretro">代碼來自 libretro 金手指資料庫。</string>
@@ -2767,6 +2768,9 @@
     <string name="pause_hardcore_load_locked">硬派模式下無法讀取即時存檔，仍可儲存。</string>
     <string name="pause_ach_back_to_game">返回遊戲</string>
     <string name="pause_ach_back_to_menu">返回暫停選單</string>
+    <string name="ingame_ownwide_title">此遊戲內建寬螢幕選項</string>
+    <string name="ingame_ownwide_text">請在遊戲內的設定中開啟，否則畫面會被拉伸。</string>
+    <string name="ingame_ownwide_never">不再為此遊戲顯示</string>
     <string name="pause_hardcore_on_title">開啟硬派模式？</string>
     <string name="pause_hardcore_on_text">%1$s 將從頭啟動。遊戲內未儲存的進度會遺失，已有即時存檔會保留。</string>
     <string name="pause_hardcore_on_cancel">取消</string>

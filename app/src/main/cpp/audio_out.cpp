@@ -4,6 +4,7 @@
 #include "display_opts.h"
 #include <android/log.h>
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -195,6 +196,20 @@ bool AudioOut::openStream() {
         capN_ = 0; capWritten_ = false;
         LOGI("audio: capturing 30 s of output to %s (N64_AUDIO_CAPTURE)", cp);
     }
+    {
+        const char* cc = getenv("N64_AUDIO_CONCEAL"); conceal_ = !(cc && *cc == '0');
+        hist_.assign(conceal_ ? (size_t)dstRate * kConcealMs / 1000 * 2 : 0, 0.0f);
+        histW_ = histN_ = 0; concealing_ = false; concealAt_ = 0;
+        concealedFrames_.store(0, std::memory_order_relaxed);
+        if (conceal_) LOGI("audio: gap replay on (N64_AUDIO_CONCEAL=0 off): the last %d ms, back and forth", kConcealMs);
+    }
+    {
+        const char* ts = getenv("N64_AUDIO_STRETCH"); stretchOn_ = !(ts && *ts == '0');
+        stSeq_ = (size_t)srcRate * 40 / 1000; stOverlap_ = (size_t)srcRate * 8 / 1000; stSeek_ = (size_t)srcRate * 15 / 1000;
+        stActive_ = false; stSpeed_ = -1; stretchReset();
+        if (stretchOn_) LOGI("audio: time stretch ready (N64_AUDIO_STRETCH=0 off): on below %.1f%% speed, or %.1f%% when the ring runs dry, off above %.1f%%",
+                             kStretchOn * 100, kStretchDry * 100, kStretchOff * 100);
+    }
     ffPos_ = 0; ffLen_ = 0; ffHaveTail_ = false;
     { const char* rd = getenv("N64_RESUME_DROP"); resumeDropOn_ = !(rd && *rd == '0'); }
     { const char* xf = getenv("N64_AUDIO_XFADE"); xfadeOn_ = !(xf && *xf == '0'); }
@@ -283,6 +298,7 @@ void AudioOut::waitForRoom() {
         resumeDrop_.store(false, std::memory_order_relaxed);
     }
     resumeFrames_ = 0;
+    ++stFrames_;
     // Waits only above target + one frame of audio: where vsync paces the frames (fill near the
     // target via rate control), audio then never delays a frame past its vsync.
     const size_t frameAudio = (size_t)dstRate_ / 60 * 2;
@@ -316,7 +332,7 @@ void AudioOut::waitForRoom() {
     // Sleep for as long as the excess takes to play, then check again (the callback drains in bursts):
     // a few wake-ups per frame. Polling every 250 us was ~47 per frame, ~3.5% of the Duo's CPU samples.
     auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(100); // never deadlock
-    for (size_t f; (f = fill()) > ceiling && std::chrono::steady_clock::now() < deadline;) {
+    for (size_t f; !stActive_ && (f = fill()) > ceiling && std::chrono::steady_clock::now() < deadline;) {
         long us = (long)((double)(f - ceiling) * 1e6 / (dstRate_ * 2.0));
         std::this_thread::sleep_for(std::chrono::microseconds(std::max(250L, us)));
         waited = true;
@@ -330,6 +346,8 @@ void AudioOut::waitForRoom() {
     // learns from moderate errors (not slowdowns). While audio paces (it waited), the correction
     // fades and never pulls the fill down, which would only speed the game up.
     ++frames_;
+    // While the time stretch is on, its tempo steers the fill: the resampler stays at the plain rate, or the pitch moves.
+    if (stActive_) { step_ = baseStep_; return; }
     double err = std::max(-1.0, std::min(1.0, ((double)f - (double)target_) / (double)target_));
     if (err > -0.1 && err < 0.1) err = 0; // within ~4 ms: the wait loop's own granularity
     // Timed pacing (2026-11-22, N64_AUDIO_DRAIN=0 off): the display grid paces the frames, so a wait here means the
@@ -419,17 +437,27 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
             LOGI("audio: target back down to %.0f ms after %d s without an underrun", ms((double)target_), quietWindows_ * 5);
         }
     }
+    if (stretchOn_ && (stActive_ || stOns_ || stOffs_)) { // windows with any stretching only
+        LOGI("audio: time stretch %s, sound at %.1f%%, frames at %.1f%%, tempo %.1f%% mean, on %d times, off %d, CPU %.1f ms", stActive_ ? "on" : "off",
+             std::max(0.0, stSpeed_) * 100, stFrameSpeed_ * 100, stTempoN_ ? stTempoSum_ * 100 / stTempoN_ : 100.0, stOns_, stOffs_, stCpuMs_);
+        stTempoSum_ = 0; stTempoN_ = 0; stCpuMs_ = 0; stOns_ = stOffs_ = 0;
+    }
+    if (conceal_)
+        if (const long long cf = concealedFrames_.exchange(0, std::memory_order_relaxed); cf > 0)
+            LOGI("audio: gap replay covered %.0f of %.0f ms short", cf * 1000.0 / dstRate_, shortW * 1000.0 / dstRate_);
     keep_.store(target_, std::memory_order_relaxed);
     targetMs = ms((double)target_);
 }
 
 // Returns false if the ring stayed full (paused / stalled consumer).
 
-bool AudioOut::push(float s) {
-    size_t w = w_.load(std::memory_order_relaxed);
-    size_t next = (w + 1) % cap_;
+bool AudioOut::push(float left, float right) {
+    // A whole stereo frame at a time: with one sample a time, a callback that ran dry between the two played the left one,
+    // and every frame after it with left and right swapped.
+    const size_t w = w_.load(std::memory_order_relaxed);
+    const size_t next = (w + 2) % cap_;
     int spins = 0;
-    while (next == r_.load(std::memory_order_acquire)) { // full: wait for consumer
+    for (size_t r; (r = r_.load(std::memory_order_acquire)) == next || r == (w + 1) % cap_;) { // full: wait for consumer
         // Once a wait gave up, drop samples without waiting until the consumer moves again: a stream that stalls
         // without reporting an error cost ~0.5 s on every write, so the game crawled.
         if (lost_ || stalled_ || ++spins > 2000) { stalled_ = true; return false; } // ~give up, avoid deadlock on pause
@@ -437,7 +465,8 @@ bool AudioOut::push(float s) {
         std::this_thread::sleep_for(std::chrono::microseconds(250));
     }
     stalled_ = false;
-    ring_[w] = s;
+    ring_[w] = left;
+    ring_[(w + 1) % cap_] = right;
     w_.store(next, std::memory_order_release);
     fed_.store(true, std::memory_order_relaxed);
     return true;
@@ -452,12 +481,16 @@ void AudioOut::write(const int16_t* frames, size_t frameCount) {
     if (!stream_) return;
     srcFrames_.fetch_add((long long)frameCount, std::memory_order_relaxed);
     srcWin_.fetch_add((long long)frameCount, std::memory_order_relaxed);
+    if (stretchOn_) stretchWrite(frames, frameCount); else resample(frames, frameCount);
+}
+
+void AudioOut::resample(const int16_t* frames, size_t frameCount) {
     // Linear interpolation between prev_ and each new source frame.
     for (size_t i = 0; i < frameCount; ++i) {
         const int16_t* cur = frames + i * 2;
         while (pos_ < 1.0) {
-            for (int ch = 0; ch < 2; ++ch)
-                if (!push((prev_[ch] + (cur[ch] - prev_[ch]) * (float)pos_) * (1.0f / 32768))) return;
+            const float t = (float)pos_, k = 1.0f / 32768;
+            if (!push((prev_[0] + (cur[0] - prev_[0]) * t) * k, (prev_[1] + (cur[1] - prev_[1]) * t) * k)) return;
             pos_ += step_;
         }
         pos_ -= 1.0;
@@ -465,8 +498,121 @@ void AudioOut::write(const int16_t* frames, size_t frameCount) {
     }
 }
 
+void AudioOut::stretchReset() {
+    stIn_.clear(); stPos_ = 0; stSkipFrac_ = 0; stStart_ = 0;
+    stTail_.clear(); stTailEnd_ = 0;
+    stLastNs_ = 0; stWall_ = 0; stSrc_ = 0; stFrames_ = 0; stLow_ = stHigh_ = 0; stDry_ = totalUnderruns();
+}
+
+void AudioOut::stretchEmit(const float* frames, size_t frameCount) {
+    stOut_.resize(frameCount * 2);
+    for (size_t i = 0; i < frameCount * 2; ++i) stOut_[i] = (int16_t)std::lrintf(std::max(-32768.0f, std::min(32767.0f, frames[i])));
+    resample(stOut_.data(), frameCount);
+}
+
+void AudioOut::stretchFlush() {
+    size_t from = std::max(stPos_, stStart_);
+    if (!stTail_.empty()) { stretchEmit(stTail_.data(), stTail_.size() / 2); from = stTailEnd_; }
+    if (stIn_.size() / 2 > from) stretchEmit(stIn_.data() + from * 2, stIn_.size() / 2 - from);
+}
+
+void AudioOut::stretchWrite(const int16_t* frames, size_t frameCount) {
+    const long long now = nowNs();
+    if (stLastNs_ > 0 && now - stLastNs_ < 250000000LL) { stWall_ += (now - stLastNs_) / 1e9; stSrc_ += (long long)frameCount; }
+    else { stWall_ = 0; stSrc_ = 0; stFrames_ = 0; stDry_ = totalUnderruns(); }
+    stLastNs_ = now;
+    if (stWall_ >= 0.5) {
+        const double sound = (double)stSrc_ / srcRate_ / stWall_, ran = stFrames_ / frameRate_ / stWall_;
+        const bool first = stSpeed_ < 0;
+        stSpeed_ = first ? sound : stSpeed_ + 0.4 * (sound - stSpeed_);
+        stFrameSpeed_ = first ? ran : stFrameSpeed_ + 0.4 * (ran - stFrameSpeed_);
+        stWall_ = 0; stSrc_ = 0; stFrames_ = 0;
+        const double speed = std::max(stSpeed_, stFrameSpeed_);
+        const unsigned dry = totalUnderruns();
+        stLow_ = speed < kStretchOn || (speed < kStretchDry && dry != stDry_) ? stLow_ + 1 : 0;
+        stDry_ = dry;
+        stHigh_ = speed > kStretchOff ? stHigh_ + 1 : 0;
+        if (!stActive_ && stLow_ >= 2) { stActive_ = true; stStart_ = stIn_.size() / 2; ++stOns_; }
+        else if (stActive_ && stHigh_ >= 4) {
+            stretchFlush(); stretchReset(); stLastNs_ = now; stActive_ = false; ++stOffs_;
+            drcI_ = std::max(-0.01, std::min(0.01, speed - 1.0)); // the rate control carries on at the game's speed
+        }
+    }
+    stIn_.insert(stIn_.end(), frames, frames + frameCount * 2);
+    const size_t need = stSeq_ + stSeek_; // source frames one sequence reads from
+    if (!stActive_) {
+        if (stIn_.size() / 2 > need + 8192) stIn_.erase(stIn_.begin(), stIn_.end() - (std::ptrdiff_t)(need * 2));
+        resample(frames, frameCount);
+        return;
+    }
+    if (stStart_) {
+        // The ring is dry when it turns on, so it doesn't wait for a whole sequence of new sound: the first one is read
+        // back from what was just played and joins at the new sound's first 8 ms.
+        const size_t end = stStart_ + stOverlap_;
+        if (stIn_.size() / 2 < end) return;
+        if (end >= need) {
+            stTail_.assign(stIn_.begin() + (std::ptrdiff_t)(stStart_ * 2), stIn_.begin() + (std::ptrdiff_t)(end * 2));
+            stTailEnd_ = end; stPos_ = end - need;
+        } else stPos_ = stStart_;
+        stStart_ = 0;
+    }
+    // The game's speed, steered by the ring's fill: a low ring stretches more, a full one less (at
+    // twice the target half as fast again, so a game back at full speed isn't held at the old one).
+    const double target = (double)std::max<size_t>(target_, 2);
+    const double err = std::max(-1.0, std::min(1.0, ((double)fill() - target) / target));
+    const double tempo = std::max(kStretchMin, std::min(kStretchMax, stSpeed_ * (1.0 + 0.5 * err)));
+    stTempoSum_ += tempo; ++stTempoN_;
+    stretchSequences(tempo);
+}
+
+void AudioOut::stretchSequences(double tempo) {
+    const size_t S = stSeq_, O = stOverlap_, W = stSeek_;
+    while (stIn_.size() / 2 >= stPos_ + S + W) {
+        timespec c0; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &c0);
+        const float* base = stIn_.data() + stPos_ * 2;
+        size_t off = 0;
+        if (!stTail_.empty()) {
+            // The best match of the kept end within the seek range: normalised cross-correlation in mono, coarse then fine.
+            auto score = [&](size_t o) {
+                const float* p = base + o * 2;
+                float c = 0, e = 1e-3f;
+                for (size_t k = 0; k < O; k += 2) {
+                    const float a = stTail_[k * 2] + stTail_[k * 2 + 1], b = p[k * 2] + p[k * 2 + 1];
+                    c += a * b; e += b * b;
+                }
+                return c / std::sqrt(e);
+            };
+            float best = score(0);
+            auto take = [&](size_t o) { const float s = score(o); if (s > best) { best = s; off = o; } };
+            for (size_t o = 4; o < W; o += 4) take(o);
+            const size_t mid = off;
+            for (size_t o = mid >= 3 ? mid - 3 : 0; o <= std::min(W - 1, mid + 3); ++o) if (o != mid) take(o);
+            for (size_t k = 0; k < O; ++k) {
+                const float t = (float)(k + 1) / (float)(O + 1);
+                for (int ch = 0; ch < 2; ++ch)
+                    stTail_[k * 2 + ch] = stTail_[k * 2 + ch] * (1.0f - t) + base[(off + k) * 2 + ch] * t;
+            }
+        }
+        timespec c1; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &c1);
+        stCpuMs_ += (c1.tv_sec - c0.tv_sec) * 1e3 + (c1.tv_nsec - c0.tv_nsec) / 1e6;
+        stretchEmit(stTail_.empty() ? base : stTail_.data(), O);
+        stretchEmit(base + (off + O) * 2, S - 2 * O);
+        stTail_.assign(base + (off + S - O) * 2, base + (off + S) * 2);
+        stTailEnd_ = stPos_ + off + S;
+        const double skip = tempo * (double)(S - O) + stSkipFrac_;
+        stSkipFrac_ = skip - std::floor(skip);
+        stPos_ += (size_t)skip;
+    }
+    if (stPos_ > 16384) {
+        stIn_.erase(stIn_.begin(), stIn_.begin() + stPos_ * 2);
+        stTailEnd_ -= stPos_; // the end is always past the next read place
+        stPos_ = 0;
+    }
+}
+
 void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed, float gain) {
     if (!stream_ || !cap_) return;
+    if (stretchOn_ && (stActive_ || stLastNs_)) { stActive_ = false; stSpeed_ = -1; stretchReset(); } // starts over after it
     // Steer around the target: up to half again faster when the ring fills, slower when it empties.
     const size_t f = fill();
     fillSum_ += f; ++fillCount_; // the stats line's fill, as waitForRoom keeps it outside fast-forward
@@ -550,6 +696,17 @@ void AudioOut::setMix(int volumePct, bool mute, bool mono) {
     LOGI("audio: volume %d%%%s%s", volumePct, mute ? ", muted" : "", mono ? ", mono" : "");
 }
 
+bool AudioOut::replayFrame(long long k, float* out) const {
+    const size_t size = hist_.size();
+    const long long h = (long long)(histN_ / 2) - 1; // the frame just played isn't repeated at once
+    if (h <= 0 || k >= 4 * h) { out[0] = out[1] = 0.0f; return false; }
+    const long long in = k % (2 * h), idx = in < h ? h - 1 - in : in - h; // back, then forth
+    const float g = k < 2 * h ? 1.0f : 1.0f - (float)in / (float)(2 * h);
+    const size_t at = (histW_ + size - histN_ + (size_t)idx * 2) % size;
+    out[0] = hist_[at] * g; out[1] = hist_[at + 1] * g;
+    return true;
+}
+
 aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data, int32_t frames) {
     auto* self = static_cast<AudioOut*>(user);
     auto* out = static_cast<float*>(data);
@@ -588,6 +745,11 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
         }
         self->resumeDrop_.store(false, std::memory_order_release);
     }
+    if (self->concealing_ && ((self->w_.load(std::memory_order_acquire) + self->cap_ - self->r_.load(std::memory_order_relaxed)) % self->cap_) >= 2) {
+        // Sound is back: it fades in under what the replay would have played next (silence once the replay has ended).
+        for (int j = 0; j < kXfadeFrames; ++j) self->replayFrame(self->concealAt_ + j, self->xfade_ + j * 2);
+        self->xfadeN_ = kXfadeFrames; self->xfadeAt_ = 0; self->concealing_ = false;
+    }
     for (size_t i = 0; i < samples; ++i) {
         size_t r = self->r_.load(std::memory_order_relaxed);
         if (r == self->w_.load(std::memory_order_acquire)) { // underrun → silence
@@ -598,7 +760,13 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
             if (self->fed_.load(std::memory_order_relaxed))
                 self->shortWin_.fetch_add((long long)((samples - i + 1) / 2), std::memory_order_relaxed);
             memset(out + i, 0, (samples - i) * sizeof(float));
-            if (self->fadeOn_) {
+            if (self->conceal_ && self->fed_.load(std::memory_order_relaxed)) {
+                size_t j = i; // the ring holds whole frames, so this is a left sample
+                if (!self->concealing_) { self->concealing_ = true; self->concealAt_ = 0; }
+                long long made = 0;
+                for (; j + 1 < samples && self->replayFrame(self->concealAt_, out + j); j += 2, ++self->concealAt_) ++made;
+                self->concealedFrames_.fetch_add(made, std::memory_order_relaxed);
+            } else if (self->fadeOn_) {
                 // N64_AUDIO_FADE: from the last frame played down to zero over kFadeFrames, then the next sound fades in.
                 size_t start = i & ~(size_t)1;
                 if (start < i) out[start] = self->last_[0]; // a frame cut between its two samples: finish it
@@ -625,6 +793,11 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
         }
         out[i] = s;
         if (self->fadeOn_) self->last_[i & 1] = s;
+        if (self->conceal_ && !self->concealing_) {
+            self->hist_[self->histW_] = s;
+            self->histW_ = (self->histW_ + 1) % self->hist_.size();
+            if (self->histN_ < self->hist_.size()) ++self->histN_;
+        }
         self->r_.store((r + 1) % self->cap_, std::memory_order_release);
     }
     const float g = self->gain_.load(std::memory_order_relaxed);

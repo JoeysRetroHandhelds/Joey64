@@ -916,7 +916,7 @@
     <string name="video_help_shader">How the picture is drawn on your screen: sharp pixels, a TV\'s scanlines, a handheld\'s LCD grid.</string>
     <string name="video_help_sides">What fills the screen beside the picture: the game blurred, the Joey64 frame or your own image.</string>
     <string name="video_help_overlay">An image drawn over the game and its shader, such as a screen-glass or grid PNG.</string>
-    <string name="video_help_bfi">Experimental. On 120 Hz screens, a black frame between pictures: less motion blur, a darker picture and a little more lag.</string>
+    <string name="video_help_bfi">Experimental. On 120 Hz screens, a black frame between pictures: less motion blur, but a darker picture.</string>
     <!-- %1$s video_bfi_needs, %2$s the screen's refresh rate. -->
     <string name="video_help_bfi_needs">%1$s: this screen runs at %2$s Hz, so there\'s no spare refresh for a black frame between pictures.</string>
     <string name="video_help_renderer">parallel-RDP draws like the real N64. GLideN64 is the fallback for GPUs that can\'t run it. Auto picks by GPU and game. Applies when the game next starts.</string>
@@ -925,13 +925,14 @@
     <string name="video_help_filters">The N64\'s own picture filters, for parallel-RDP.</string>
     <string name="video_fps_note">The game runs at 60 frames a second instead of 30. Joey64 also runs the N64\'s CPU faster for it, so a weaker device may slow down.</string>
     <string name="video_fps_hardcore">Off while RetroAchievements Hardcore is on. Your pick comes back when it\'s off.</string>
-    <string name="video_no_widescreen_code">There\'s no widescreen code for this game yet.</string>
+    <string name="video_no_widescreen_code">Automatic widescreen isn\'t ready for this game yet. Widescreen cheat codes, where there are any, are in Cheats.</string>
     <string name="video_no_fps_code">There\'s no 60 fps code for this game yet.</string>
-    <string name="video_help_widescreen">Experimental: some games glitch with it. Shows more of the game at the sides, for a wide screen. The picture switches to 16:9 with it. Some games draw the HUD wider. Applies when the game next starts.</string>
+    <string name="video_help_widescreen_own">This game has its own widescreen option. On shows the picture at 16:9 to match it, so turn it on in the game\'s settings too, or the picture will look stretched. Applies when the game next starts.</string>
+    <string name="video_help_widescreen">Experimental. Automatic widescreen shows more of the game at the sides and switches the picture to 16:9, with the HUD kept in shape. Only for games we\'ve checked. Widescreen cheat codes are in Cheats. Applies when the game next starts.</string>
     <!-- %1$s video_fps_note. -->
     <string name="video_help_fps">Experimental: some games glitch with it. %1$s Applies when the game next starts.</string>
     <!-- Global's "When a game has one": %1$d games with a widescreen code, %2$d with a 60 fps code. -->
-    <string name="video_extras_counts">%1$d games have a widescreen code, %2$d have 60 fps.</string>
+    <string name="video_extras_counts">Automatic widescreen works in %1$d games, %2$d have 60 fps.</string>
     <string name="video_codes_joey64">Codes from Joey64\'s own list.</string>
     <string name="video_codes_project64">Codes from Project64\'s enhancements.</string>
     <string name="video_codes_libretro">Codes from libretro\'s cheat database.</string>
@@ -3421,6 +3422,9 @@
     <string name="pause_ach_back_to_menu">Back to pause menu</string>
 
     <!-- Pause menu: the Hardcore row's question, Off to On. %1$s the game's name. -->
+    <string name="ingame_ownwide_title">This game has its own widescreen option</string>
+    <string name="ingame_ownwide_text">Turn it on in the game\'s settings, or the picture will look stretched.</string>
+    <string name="ingame_ownwide_never">Don\'t show again for this game</string>
     <string name="pause_hardcore_on_title">Turn on Hardcore?</string>
     <string name="pause_hardcore_on_text">%1$s restarts from the start. Anything not saved in the game is lost. Your save states stay.</string>
     <string name="pause_hardcore_on_cancel">Cancel</string>

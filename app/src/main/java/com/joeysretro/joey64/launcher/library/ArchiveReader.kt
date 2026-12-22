@@ -85,7 +85,34 @@ object ArchiveReader {
      * scan's report record (2026-12-05: a Nova player's library found 260 of 303 Myrient zips, an RP5's scan marked 30
      * zips of 10-13 MB "not a ROM"; such a zip was saved as not a ROM and never read again).
      */
-    class ZipUnreadable(val reason: String, cause: Throwable? = null) : IOException("zip: $reason", cause)
+    class ZipUnreadable(val reason: String, cause: Throwable? = null, kind: String? = null) : IOException("zip: $reason", cause) {
+        /**
+         * Why, in words that hold no names (the library's message can quote an entry's name), for the scan's report
+         * record: "encrypted", "method 9", "data descriptor", "split", "cut off" or "damaged" (reports 3310: three
+         * zips of 13-26 MB on an RP5 came in only as "unreadable").
+         */
+        val kind: String = kind ?: kindOf(cause)
+    }
+
+    /** [ZipUnreadable.kind] from what the zip library threw. */
+    internal fun kindOf(cause: Throwable?): String = when (cause) {
+        is org.apache.commons.compress.archivers.zip.UnsupportedZipFeatureException -> when (cause.feature) {
+            org.apache.commons.compress.archivers.zip.UnsupportedZipFeatureException.Feature.ENCRYPTION -> "encrypted"
+            org.apache.commons.compress.archivers.zip.UnsupportedZipFeatureException.Feature.METHOD ->
+                cause.entry?.method?.let { "method $it" } ?: "method"
+            org.apache.commons.compress.archivers.zip.UnsupportedZipFeatureException.Feature.DATA_DESCRIPTOR -> "data descriptor"
+            org.apache.commons.compress.archivers.zip.UnsupportedZipFeatureException.Feature.SPLITTING -> "split"
+            else -> "damaged"
+        }
+        is java.io.EOFException -> "cut off"
+        is OutOfMemoryError -> "data descriptor"
+        else -> "damaged"
+    }
+
+    /** "encrypted" or "method N" for an entry the reader can't give the data of. */
+    private fun cantRead(e: org.apache.commons.compress.archivers.zip.ZipArchiveEntry): ZipUnreadable =
+        if (e.generalPurposeBit.usesEncryption()) ZipUnreadable("the entry is encrypted", kind = "encrypted")
+        else ZipUnreadable("compression method ${e.method} isn't supported", kind = "method ${e.method}")
 
     /**
      * Offers each file in the zip [input] to [take] until it returns non-null. Null when nothing was taken.
@@ -139,7 +166,7 @@ object ArchiveReader {
         while (found == null && entries.hasMoreElements()) {
             val e = entries.nextElement()
             if (e.isDirectory || skip(e.name)) continue
-            if (!zip.canReadEntryData(e)) throw ZipUnreadable("compression method ${e.method} isn't supported")
+            if (!zip.canReadEntryData(e)) throw cantRead(e)
             found = zip.getInputStream(e).use { take(e.name, it) }
         }
         found
@@ -168,7 +195,7 @@ object ArchiveReader {
         while (found == null) {
             val e = zip.nextEntry ?: break
             if (e.isDirectory || skip(e.name)) continue
-            if (!zip.canReadEntryData(e)) throw ZipUnreadable("compression method ${e.method} isn't supported")
+            if (!zip.canReadEntryData(e)) throw cantRead(e)
             val held = e.method == java.util.zip.ZipEntry.STORED && e.generalPurposeBit.usesDataDescriptor()
             found = if (!held) take(e.name, zip) else try {
                 counted.limit = counted.count + maxHeld
@@ -195,7 +222,7 @@ object ArchiveReader {
         override fun skip(n: Long): Long = super.skip(n).also { if (it > 0) add(it) }
         private fun add(n: Number) {
             count += n.toLong()
-            if (count > limit) throw ZipUnreadable("a stored entry with a data descriptor too long to read from a stream")
+            if (count > limit) throw ZipUnreadable("a stored entry with a data descriptor too long to read from a stream", kind = "data descriptor")
         }
     }
 

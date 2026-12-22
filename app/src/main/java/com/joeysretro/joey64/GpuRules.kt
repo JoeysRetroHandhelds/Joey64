@@ -21,10 +21,11 @@ object GpuRules {
     /**
      * Qualcomm's marketing names in the Vulkan name, to a model (README item 38: "Adreno (TM) A12" is a 613). A32 is the
      * Snapdragon G3x Gen 2's (SG8275): chip 0x43050a00, Mesa's FDA32 in the 740 family (report 774, AYANEO Pocket S:
-     * Pokemon Snap at 59.4 fps on Turnip Gen8, 2026-12-05). The G2 Gen 2's "Adreno 22" (A22, report 924) is left
-     * unknown until its generation is: Turnip Gen8 as for any Adreno without a model.
+     * Pokemon Snap at 59.4 fps on Turnip Gen8, 2026-12-05). The G2 Gen 2's Qualcomm driver says "Adreno (TM) 22"
+     * (SG6275P: Retroid Pocket G2, report 924; RG DDS), where Turnip names the same GPU "Adreno 735": a 735, so the
+     * driver choice and the system driver's settings follow the same family as the Turnip run does.
      */
-    private val MARKETING = mapOf("A12" to 613, "A32" to 740)
+    private val MARKETING = mapOf("A12" to 613, "A32" to 740, "22" to 735)
 
     /**
      * Marketing names whose model is a tested one ([tested]) but which no test device of ours has (audit 0.2.13 S3):

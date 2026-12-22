@@ -15,6 +15,8 @@ class AudioOut {
 public:
     bool open(int srcRate);
     void close();
+    // The game's own frame rate, before open(): the time stretch compares the frames run with it.
+    void setFrameRate(double fps) { frameRate_ = fps; }
     // Called from the emulation thread. Only blocks if the ring is completely full.
     void write(const int16_t* frames, size_t frameCount);
     // Fast-forward sound (Settings › Audio): never blocks. Resamples [speed] times faster (sped up, higher
@@ -121,7 +123,8 @@ private:
     std::vector<float> ring_;
     size_t cap_ = 0; // in samples
     std::atomic<size_t> r_{0}, w_{0};
-    bool push(float s);
+    bool push(float left, float right);
+    void resample(const int16_t* frames, size_t frameCount); // write's own part: into the ring at the device's rate
     std::atomic<float> gain_{1.0f};
     std::atomic<bool> mono_{false};
     std::atomic<int> latencyMode_{0};
@@ -181,6 +184,16 @@ private:
     float xfade_[kXfadeFrames * 2] = {};
     int xfadeN_ = 0, xfadeAt_ = 0;     // frames in xfade_, and how many of them are played (callback thread)
     int fadeIn_ = 0;                   // frames of fade-in left after an underrun (callback thread)
+    // Gap replay (N64_AUDIO_CONCEAL=0 turns it off): an underrun replays the last kConcealMs of played sound back and forth
+    // (mirrored, so the turns join without a jump): once at full level, once fading out, then silence; the sound after
+    // it fades in over kXfadeFrames. Underruns are counted as before. All but the counter: callback thread only.
+    static constexpr int kConcealMs = 10;
+    bool conceal_ = false, concealing_ = false;
+    std::vector<float> hist_;          // the last kConcealMs played (before gain), a ring of whole stereo frames
+    size_t histW_ = 0, histN_ = 0;     // its write place, and how many samples it holds
+    long long concealAt_ = 0;          // frames of the replay played in this gap
+    std::atomic<long long> concealedFrames_{0}; // per takeStats window
+    bool replayFrame(long long k, float* out) const; // the replay's frame k; false (and silence) once it has ended
     // N64_AUDIO_SHRINK (on unless =0, since 2026-12-08): after 10 s (two stats windows) without an underrun, the grown target comes down 5 ms a window,
     // to where it started, so one bad scene doesn't keep its extra latency for the whole play.
     bool shrinkOn_ = true;
@@ -197,6 +210,38 @@ private:
     int16_t ffNext_[2 * 96] = {};
     bool ffHaveTail_ = false;
     void ffEmit(const int16_t* f, float k); // one source frame through the normal-rate resampler into the ring
+    // Time stretch (N64_AUDIO_STRETCH=0 turns it off): below full speed the game hands over less sound per real second than the
+    // device plays, so the ring keeps running dry. Its sound is then stretched in time at its own pitch before the
+    // resampler (our own SOLA): sequences of 40 ms joined over 8 ms at the best match within 15 ms. The speed is measured
+    // in half-second steps (writes over 250 ms apart start a new one: a pause, a load), as the game's sound and as its
+    // frames per real second; two steps with both below kStretchOn turn it on (a game that is only quiet at full speed
+    // doesn't), and so do two with both below kStretchDry in which the ring ran dry (a game a few percent slow, more than
+    // the rate control's 1% makes up for); four with either above kStretchOff turn it off. While it's on nothing waits for audio: the speed cap
+    // paces, and the tempo follows the ring's fill. All emulation thread only.
+    static constexpr double kStretchOn = 0.95, kStretchDry = 0.985, kStretchOff = 0.99, kStretchMin = 0.35, kStretchMax = 1.05;
+    bool stretchOn_ = false;           // the switch
+    bool stActive_ = false;            // stretching now
+    double frameRate_ = 60;
+    double stSpeed_ = -1;              // the game's sound per real second, smoothed (-1 = none yet)
+    double stFrameSpeed_ = 0;          // its frames, the same way
+    int stFrames_ = 0;                 // frames in the step being measured
+    double stWall_ = 0; long long stSrc_ = 0, stLastNs_ = 0; // the step being measured
+    int stLow_ = 0, stHigh_ = 0;       // steps in a row past a threshold
+    unsigned stDry_ = 0;               // totalUnderruns() when the step began
+    size_t stSeq_ = 0, stOverlap_ = 0, stSeek_ = 0; // source frames
+    std::vector<float> stIn_;          // the game's sound not yet used (from stPos_); while off, the last of what was played
+    size_t stStart_ = 0;               // turning on: where in stIn_ the sound not yet played starts (0 = started)
+    size_t stPos_ = 0;
+    double stSkipFrac_ = 0;
+    std::vector<float> stTail_;        // the last sequence's end, for the next join; empty before the first
+    size_t stTailEnd_ = 0;             // where in stIn_ that end stops
+    std::vector<int16_t> stOut_;
+    double stTempoSum_ = 0, stCpuMs_ = 0; long long stTempoN_ = 0; int stOns_ = 0, stOffs_ = 0; // per takeStats window
+    void stretchWrite(const int16_t* frames, size_t frameCount);
+    void stretchSequences(double tempo);
+    void stretchEmit(const float* frames, size_t frameCount);
+    void stretchFlush();               // plays what is buffered as it is
+    void stretchReset();               // forgets the buffered sound
     // N64_AUDIO_CAPTURE=<file> (dev, 2026-11-18): the callback's output (after gain) for the first 30 s after the game's
     // first sound, written as raw float stereo at the device rate (a .f32 file) once full, from takeStats.
     std::vector<float> cap_buf_;

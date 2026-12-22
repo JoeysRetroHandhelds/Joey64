@@ -100,6 +100,8 @@ sealed interface PauseScreen {
     data class NewPad(val card: com.joeysretro.joey64.controls.NewPadCard) : PauseScreen
     /** Not enough space to save (screen 5): [text] says what wasn't saved and how much room there is. OK goes back to the game. */
     data class NoSpace(val text: String) : PauseScreen
+    /** At game start, Widescreen stretching a game with a widescreen option of its own (2026-12-21): OK, or not again for this game. */
+    data object OwnWide : PauseScreen
     /**
      * Continue on Play's Ask for a start from another launcher (2026-11-30):
      * the library's "Pick where to start" (approved E4) over the game screen before the game starts. [cover] is the game's
@@ -251,6 +253,8 @@ interface PauseActions {
     fun newPadSettings(settings: com.joeysretro.joey64.controls.ConnectSettings) {}
     /** Not enough space to save: OK or B, back to the game. */
     fun closeNoSpace() {}
+    /** The game's own widescreen option popup: OK or B, or [never] Don't show again for this game. */
+    fun ownWideAnswered(never: Boolean) {}
     /** In a netplay room: the menu greys Save state, Load state, Cheats and Reset, and Quit is Leave the room. */
     val inRoom: Boolean get() = false
     /** In a netplay room: the menu's line under its title (screen 2), "Players 1 and 3 are waiting for you". */
@@ -358,6 +362,16 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
             Column {
                 PopupTitle(stringResource(com.joeysretro.joey64.saves.NoSpace.TITLE), screen.text)
                 JoeyOption(stringResource(R.string.common_ok), Modifier.initialFocus()) { actions.closeNoSpace() }
+            }
+        }
+        return
+    }
+    if (screen == PauseScreen.OwnWide) {
+        JoeyDialog(onDismiss = { actions.ownWideAnswered(false) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_back_to_game))), width = 470.dp) {
+            Column {
+                PopupTitle(stringResource(R.string.ingame_ownwide_title), stringResource(R.string.ingame_ownwide_text))
+                JoeyOption(stringResource(R.string.common_ok), Modifier.initialFocus()) { actions.ownWideAnswered(false) }
+                JoeyOption(stringResource(R.string.ingame_ownwide_never)) { actions.ownWideAnswered(true) }
             }
         }
         return
@@ -481,7 +495,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                     detail = stringResource(R.string.pause_restart_later_line)) { actions.restartLater() }
             }
             is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn,
-            is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
+            is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, PauseScreen.OwnWide, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
             is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart, is PauseScreen.Preparing -> {}
         }
     }

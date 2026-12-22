@@ -2256,7 +2256,10 @@ void runLoop() {
         if (!g_running) break;
         if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
         serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false);
-        if (g_portsChanged.exchange(false)) applyPorts(); // a controller given to a player mid-game
+        // A controller given to a player mid-game. In a netplay room the change is dropped: plugging or unplugging a
+        // port on one device only changes that device's controller set and the room desyncs; loadGame applies the
+        // start's ports either way.
+        if (g_portsChanged.exchange(false) && !g_netplay) applyPorts();
         if (g_cheatsChanged.exchange(false)) applyCheats(); // the Cheats page, from the pause menu
         if (g_liveOptionsChanged.exchange(false)) applyLiveOptions(); // Game settings, from the pause menu
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
@@ -3945,6 +3948,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
         g_egl.ensureFbo(g_av.geometry.max_width, g_av.geometry.max_height);
         if (g_hwRequested && g_hw.context_reset) g_hw.context_reset();
     }
+    g_audio.setFrameRate(g_av.timing.fps);
     g_audio.open((int)(g_av.timing.sample_rate + 0.5));
 
     if (!g_vulkan) // release for run thread

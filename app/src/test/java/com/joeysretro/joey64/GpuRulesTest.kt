@@ -329,6 +329,9 @@ class GpuRulesTest {
         // the G3x Gen 2's A32 is a 740 (Mesa FDA32), on the system driver and on Turnip
         assertEquals(740, GpuRules.family(adreno, "Adreno (TM) A32", null).model)
         assertEquals(740, GpuRules.family(adreno, "Turnip Adreno (TM) A32", null).model)
+        // the G2 Gen 2's Qualcomm driver names no model ("22"); Turnip calls it a 735
+        assertEquals(735, GpuRules.family(adreno, "Adreno (TM) 22", null).model)
+        assertEquals("marketing name", GpuRules.family(adreno, "Adreno (TM) 22", null).source)
         // kgsl fills in a name without a number; the name's number wins over kgsl's
         assertEquals(650, GpuRules.family(adreno, "Adreno (TM) A1", "Adreno650v2").model)
         assertEquals(740, GpuRules.family(adreno, "Adreno (TM) 740", "Adreno999v1").model)
