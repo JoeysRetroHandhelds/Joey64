@@ -2022,9 +2022,9 @@ void runLoop() {
     const bool pinCheck = pinShort && getenv("N64_PIN_CHECK") && *getenv("N64_PIN_CHECK") == '1';
     const bool pinLate = pinShort && getenv("N64_PIN_LATE") && *getenv("N64_PIN_LATE") == '1';
     // Both only while the GPU has real work: its share of the last second, doubled while the clock is held (the lowest clock
-    // is under half the highest), at N64_PIN_GPU_PCT or more (30 by default, 0 = always). Below it the clock isn't why a
+    // is under half the highest), at N64_PIN_GPU_PCT or more (22 by default, 0 = always). Below it the clock isn't why a
     // picture was late, and one stray late picture a minute would hold the clock for most of a play at 1x.
-    const int pinGpuMin = getenv("N64_PIN_GPU_PCT") && *getenv("N64_PIN_GPU_PCT") ? atoi(getenv("N64_PIN_GPU_PCT")) : 30;
+    const int pinGpuMin = getenv("N64_PIN_GPU_PCT") && *getenv("N64_PIN_GPU_PCT") ? atoi(getenv("N64_PIN_GPU_PCT")) : 22;
     int pinGpuPct = 0; uint64_t pinGpuNsBefore = 0; bool pinHeavy = pinGpuMin <= 0;
     int pinTestLong = 0; int64_t pinTestAt = 0;
     bool lateHold = false; unsigned lateSeen = 0; int64_t lateUntil = 0, lateEnded = 0; int lateHoldS = 60;
