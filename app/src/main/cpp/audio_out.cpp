@@ -425,11 +425,13 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
 
 // Returns false if the ring stayed full (paused / stalled consumer).
 
-bool AudioOut::push(float s) {
-    size_t w = w_.load(std::memory_order_relaxed);
-    size_t next = (w + 1) % cap_;
+bool AudioOut::push(float left, float right) {
+    // A whole stereo frame at a time: with one sample a time, a callback that ran dry between the two played the left one,
+    // and every frame after it with left and right swapped.
+    const size_t w = w_.load(std::memory_order_relaxed);
+    const size_t next = (w + 2) % cap_;
     int spins = 0;
-    while (next == r_.load(std::memory_order_acquire)) { // full: wait for consumer
+    for (size_t r; (r = r_.load(std::memory_order_acquire)) == next || r == (w + 1) % cap_;) { // full: wait for consumer
         // Once a wait gave up, drop samples without waiting until the consumer moves again: a stream that stalls
         // without reporting an error cost ~0.5 s on every write, so the game crawled.
         if (lost_ || stalled_ || ++spins > 2000) { stalled_ = true; return false; } // ~give up, avoid deadlock on pause
@@ -437,7 +439,8 @@ bool AudioOut::push(float s) {
         std::this_thread::sleep_for(std::chrono::microseconds(250));
     }
     stalled_ = false;
-    ring_[w] = s;
+    ring_[w] = left;
+    ring_[(w + 1) % cap_] = right;
     w_.store(next, std::memory_order_release);
     fed_.store(true, std::memory_order_relaxed);
     return true;
@@ -456,8 +459,8 @@ void AudioOut::write(const int16_t* frames, size_t frameCount) {
     for (size_t i = 0; i < frameCount; ++i) {
         const int16_t* cur = frames + i * 2;
         while (pos_ < 1.0) {
-            for (int ch = 0; ch < 2; ++ch)
-                if (!push((prev_[ch] + (cur[ch] - prev_[ch]) * (float)pos_) * (1.0f / 32768))) return;
+            const float t = (float)pos_, k = 1.0f / 32768;
+            if (!push((prev_[0] + (cur[0] - prev_[0]) * t) * k, (prev_[1] + (cur[1] - prev_[1]) * t) * k)) return;
             pos_ += step_;
         }
         pos_ -= 1.0;

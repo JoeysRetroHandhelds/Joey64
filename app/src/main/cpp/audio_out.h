@@ -121,7 +121,7 @@ private:
     std::vector<float> ring_;
     size_t cap_ = 0; // in samples
     std::atomic<size_t> r_{0}, w_{0};
-    bool push(float s);
+    bool push(float left, float right);
     std::atomic<float> gain_{1.0f};
     std::atomic<bool> mono_{false};
     std::atomic<int> latencyMode_{0};
