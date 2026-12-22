@@ -4313,6 +4313,7 @@ JNIEXPORT void JNICALL JNI(setAudio)(JNIEnv*, jobject, jint volume, jboolean mut
     g_audio.setLatencyMode(std::clamp((int)latency, 0, 2));
     g_ffSound = std::clamp((int)ffSound, 0, 2);
     g_keepPitch = keepPitch;
+    g_audio.setKeepPitch(keepPitch);
 }
 
 // HostEvents (host_events.h): the count of one kind so far, and a wait until it reaches [until] (timeoutMs at most).

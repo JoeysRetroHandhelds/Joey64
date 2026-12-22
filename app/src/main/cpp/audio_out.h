@@ -23,6 +23,8 @@ public:
     // pitch), steered by the ring's fill so a game running below or above that speed neither runs dry nor
     // piles up; what doesn't fit is dropped. [gain] scales it (Quieter).
     void writeFast(const int16_t* frames, size_t frameCount, double speed, float gain, bool keepPitch = false);
+    // Settings › Audio › Keep pitch is on (any thread): write then keeps the last sound played for writeFast to join.
+    void setKeepPitch(bool on) { keepPitchSet_.store(on, std::memory_order_relaxed); }
     // Settings › Audio, any thread, applied in the callback (heard at once): volume 0-100 (a loudness
     // curve: gain = (v/100)^2), mute, mono (L+R averaged).
     void setMix(int volumePct, bool mute, bool mono);
@@ -203,9 +205,11 @@ private:
     int quietWindows_ = 0;
     // Keep pitch (Settings › Audio): fast-forward's and slow motion's sound goes through the time stretch below at the
     // game's speed instead of being resampled, so it is shorter or longer but not higher or lower.
+    std::atomic<bool> keepPitchSet_{false};
     bool keepPitch_ = false;           // writeFast is doing so now
-    float fastGain_ = 1.0f;            // its volume (Quieter), applied as it leaves the stretch
+    float fastGain_ = 1.0f, gainNow_ = 1.0f; // its volume (Quieter), applied as it leaves the stretch, and where the change to it is
     void endKeepPitch();
+    void keepRecent(const int16_t* frames, size_t frameCount); // the last 55 ms played stay in stIn_
     bool stretchJoin();
     // Time stretch (dev, off unless N64_AUDIO_STRETCH=1): below full speed the game hands over less sound per real second than the
     // device plays, so the ring keeps running dry. Its sound is then stretched in time at its own pitch before the
