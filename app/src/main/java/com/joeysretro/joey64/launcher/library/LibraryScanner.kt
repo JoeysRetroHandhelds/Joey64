@@ -54,7 +54,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
 
     /** [onProgress] gets (files read so far, files to read) after each one. Cancellable between files. */
     suspend fun scan(treeUris: List<Uri>, onProgress: (Int, Int) -> Unit = { _, _ -> }): Result = withContext(Dispatchers.IO) {
-        val t0 = SystemClock.elapsedRealtime()
+        val t0 = SystemClock.uptimeMillis()
         val resolver = context.contentResolver
         val found = ArrayList<FoundRom>()
         val scanned = HashSet<String>()
@@ -102,7 +102,10 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val rereadZips = !scanPrefs.getBoolean(ZIP_REREAD_KEY, false)
         val plan = ScanPlanner.plan(found, known, scanned, keepUnder, rereadZips)
         if (rereadZips) JLog.i(TAG, "looking again at the ${plan.recheck.size} zips kept as not ROMs (once, after the zip fix)")
-        val t1 = SystemClock.elapsedRealtime()
+        // Uptime, less any time a game was in front: read time was elapsed time, so a scan left behind a game or a
+        // sleeping device reported the whole span (daily reports 2026-12-11: 25-31 minutes on a player's Duo)
+        val t1 = SystemClock.uptimeMillis()
+        val played1 = GameInFront.millis()
 
         val now = System.currentTimeMillis()
         coroutineContext.ensureActive()
@@ -127,20 +130,25 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         fun scanRecord(outcome: String, error: String? = null) = com.joeysretro.joey64.reports.LibraryRecords.partial(
             treeUris.size, skipped, found.size, db.gameCount(), notRoms.get(), failed.get(),
             com.joeysretro.joey64.reports.LibraryRecords.ScanTime(outcome, read.get(), done.get(), toRead.size,
-                SystemClock.elapsedRealtime() - t1, sevenZ, error))
+                SystemClock.uptimeMillis() - t1 - (GameInFront.millis() - played1), sevenZ, error))
         fun step(n: Int) {
             if (job?.isActive == false) return
             onProgress(n, toRead.size)
             if (!reporting) return
-            window.progress(SystemClock.elapsedRealtime()) {
+            window.progress(SystemClock.uptimeMillis()) {
                 com.joeysretro.joey64.reports.LibraryRecords.keep(context, scanRecord("running"))
             }
         }
         JLog.i(TAG, "reading $threads files at a time, 7z ${NativeSevenZ.permits} at a time natively, ${SevenZGate.permits} through Java (heap ${Runtime.getRuntime().maxMemory() shr 20} MB)")
-        val pool = Executors.newFixedThreadPool(threads)
+        // Below the game's threads, and each read waits while a game is in front (the scan runs in the launcher's
+        // view model, which a game start doesn't stop)
+        val pool = Executors.newFixedThreadPool(threads) { r ->
+            Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "joey64-scan")
+        }
         try {
             toRead.mapIndexed { i, f ->
                 pool.submit {
+                    GameInFront.waitWhilePlaying { job?.isActive != false }
                     if (job?.isActive == false) return@submit   // cancelled: the rest wait for the next scan
                     if (i >= firstRecheck) {
                         if (!mayHaveMissed(f)) { step(done.incrementAndGet()); return@submit }
@@ -169,7 +177,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 }
             }.forEach { worker ->
                 if (!reporting) worker.get()
-                else window.await(worker, { SystemClock.elapsedRealtime() }, { job?.isActive != false }) {
+                else window.await(worker, { SystemClock.uptimeMillis() }, { job?.isActive != false }) {
                     if (com.joeysretro.joey64.reports.ReportPrefs.on(context))
                         com.joeysretro.joey64.reports.LibraryRecords.keep(context, scanRecord("running"))
                 }
@@ -237,11 +245,11 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         // and given to the 64DD BIOS import; they stay out of the games as before.
         val bios = biosDumps()
         offerBios(bios)
-        val t2 = SystemClock.elapsedRealtime()
+        val t2 = SystemClock.uptimeMillis()
         Result(
             folders = treeUris.size, foldersSkipped = skipped, files = found.size, read = read.get(), notRoms = notRoms.get(),
             unchanged = plan.unchanged.size, gone = plan.gone.size, threads = threads,
-            failed = failed.get(), headers = headers, games = db.gameCount(), listMillis = t1 - t0, readMillis = t2 - t1,
+            failed = failed.get(), headers = headers, games = db.gameCount(), listMillis = t1 - t0, readMillis = t2 - t1 - (GameInFront.millis() - played1),
         ).also {
             JLog.i(TAG, "scan: $it")
             // For reports (2026-11-30: a player's Ocarina of Time never showed and no report could say why). With

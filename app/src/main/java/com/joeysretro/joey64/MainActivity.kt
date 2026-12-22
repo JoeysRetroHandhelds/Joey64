@@ -5750,6 +5750,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     override fun onPause() {
         super.onPause()
+        com.joeysretro.joey64.launcher.library.GameInFront.set(false)
         if (!mine) return
         netWifiLockSet(false)
         session?.note("lifecycle", "paused")
@@ -5795,6 +5796,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
     override fun onResume() {
         super.onResume()
+        com.joeysretro.joey64.launcher.library.GameInFront.set(true)
         if (!mine) return
         if (!menuOpen && !hotkeyPaused) NativeBridge.pause(false)
         if (started) { reportGameState(loading = false); requestAudioFocus() }
