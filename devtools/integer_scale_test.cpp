@@ -45,6 +45,8 @@ int main() {
     // PAL's 288 lines, and 237.
     r = run(2, 1920, 1080, 320, 288); assert(r.step == 4 && r.h == 1080);
     run(2, 1920, 1080, 320, 237); run(3, 1920, 1200, 320, 237);
+    r = run(2, 1200, 720, 640, 237); assert(none(r.c) && r.h == 711); // 3.04x: 9 lines of bars, nothing cut
+    r = run(2, 1200, 720, 640, 224); assert(r.c.t > 0 && r.step == 4);
     // A step that doesn't divide the screen (7x on 1080+): a few black lines, never a wrong step.
     r = run(2, 2560, 1600, 320, 240); assert(r.step == 7 && r.h == 1596 && r.y == 2);
     // With the game's border trimmed (8 lines off the top and bottom): 224 lines, 4.8x; 5x keeps 216.

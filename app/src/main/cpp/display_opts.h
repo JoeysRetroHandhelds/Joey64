@@ -251,7 +251,8 @@ inline double lineScale(int h) {
 }
 
 // Fill's and Smart's crop: the kept part (c so far) is made the next whole step of the N64's lines, and what then runs
-// off the window is cut, the same off both ends; nothing when the picture fits a whole step already, for Smart when
+// off the window is cut, the same off both ends; nothing when the picture fits a whole step
+// already (bars under 3% count as that: Mario Kart 64's 237 lines on 720), for Smart when
 // under 80% of it would stay, and never half of it. The rows left are a whole number at that step, so fit() finds the
 // same step again.
 inline void fillCut(int w, int h, int winW, int winH, Cut& c) {
@@ -266,6 +267,7 @@ inline void fillCut(int w, int h, int winW, int winH, Cut& c) {
     const double fh = shaped ? std::min((double)winH, winW / ratio) : winH; // its height without integer scaling
     const double rows = lineScale(h), lines = kh / rows, s = fh / lines;
     const int step = (int)std::ceil(s - 0.03);
+    if (std::floor(s) >= 1 && std::floor(s) >= s * 0.97) return; // bars under 3% are left, not a whole step cut for them
     if (step < 1 || step <= s || s * 2 <= step || (o.integer == 3 && s / step < 0.8)) return;
     const int keepH = std::min(kh, (int)(winH / (double)step * rows + 1e-6));
     int keepW = kw;
