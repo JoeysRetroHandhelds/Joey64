@@ -5698,9 +5698,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val path = fileNeedsFolder.orEmpty()
         val tree = data?.data?.takeIf { resultCode == RESULT_OK }
         if (tree != null) {
-            try { contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            catch (e: Exception) { JLog.e(TAG, "can't keep the ROM folder's grant: $e") }
-            if (com.joeysretro.joey64.launcher.storage.FileLaunch.documentFor(listOf(tree), path) != null) {
+            val launch = com.joeysretro.joey64.launcher.storage.FileLaunch
+            val retained = launch.retainRead(launch.documentFor(listOf(tree), path) != null,
+                held = { contentResolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission } },
+                take = { contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) })
+            if (retained) {
                 JLog.i(TAG, "ROM folder granted: starting the game again")
                 sessionEnd = "next"; endSession()
                 finish()
@@ -5708,7 +5710,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 RestartActivity.restart(this, android.content.Intent(intent).setClass(this, MainActivity::class.java).also { keepOutsideAnswer(it) })
                 return
             }
-            JLog.w(TAG, "the folder picked doesn't hold the ROM")
+            JLog.w(TAG, "the picked folder does not cover the ROM or its read permission was not retained")
         } else JLog.w(TAG, "no folder picked for the ROM")
         reportGameState(loading = false)
         notStarted(cart = false, why = com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
