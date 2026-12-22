@@ -3326,7 +3326,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 fun playing() = resumed && !menuOpen && !hotkeyPaused && !rewindHeld
                 override fun run() {
                     if (!mine || quitting || states !== st) return
-                    timer.tick(android.os.SystemClock.elapsedRealtime(), playing(), allowed()) {
+                    timer.tick(android.os.SystemClock.elapsedRealtime(), playing(), allowed(), recoverySpacing.near(android.os.SystemClock.elapsedRealtime())) {
                         allowed() && playing() && NativeBridge.coreStuckMs() <= STUCK_MS
                     }
                     if (mine && !quitting) stateHandler.postDelayed(this, 1000L)
@@ -3335,7 +3335,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         // Settings › Saves › Recovery state Off: none is written, so none is offered after a crash.
         if (roomPlay) {}
-        else if (recoveryEveryMs > 0) stateHandler.postDelayed(recoveryTick, recoveryEveryMs)
+        else if (recoveryEveryMs > 0) scheduleRecovery()
         else stateHandler.post { st.clearRecovery() }
         // Dev (--es env N64_POPUP_TEST=1): a pop-up kept on screen the whole time, renewed every 4 s,
         // to measure what one costs (plan, Phase 3: the measure).
@@ -3538,9 +3538,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val recoveryTick = object : Runnable {
         override fun run() {
             val st = states ?: return
-            if (resumed && !quitting && !menuOpen && !hotkeyPaused) stateAction("recovery") { st.saveRecovery("periodic") }
-            stateHandler.postDelayed(this, recoveryEveryMs)
+            if (resumed && !quitting && !menuOpen && !hotkeyPaused) {
+                stateAction("recovery") { st.saveRecovery("periodic") }
+                recoverySpacing.done(android.os.SystemClock.elapsedRealtime())
+            }
+            scheduleRecovery()
         }
+    }
+
+    /** Used on the state thread, where the recovery state and the timed save both run. */
+    private val recoverySpacing = com.joeysretro.joey64.saves.RecoverySpacing()
+
+    private fun scheduleRecovery() {
+        val at = android.os.SystemClock.elapsedRealtime() + recoveryEveryMs
+        stateHandler.post { recoverySpacing.next(at) }
+        stateHandler.postDelayed(recoveryTick, recoveryEveryMs)
     }
 
     // ---- pause menu (plan, Phase 3) ------------------------------------------------------------------
@@ -5742,6 +5754,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val st = states ?: return
         if (recoveryEveryMs > 0 && !startLoadFailed && !roomPlay) stateHandler.post {
             if (stateAction("recovery") { st.saveRecovery("background") }) JLog.i(TAG, "recovery state: written on going to the background")
+            recoverySpacing.done(android.os.SystemClock.elapsedRealtime())
         }
         stateHandler.post { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, st.saveName) }
     }
