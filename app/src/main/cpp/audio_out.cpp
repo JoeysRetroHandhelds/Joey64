@@ -204,10 +204,10 @@ bool AudioOut::openStream() {
         if (conceal_) LOGI("audio: gap replay on (N64_AUDIO_CONCEAL=0 off): the last %d ms, back and forth", kConcealMs);
     }
     {
-        const char* ts = getenv("N64_AUDIO_STRETCH"); stretchOn_ = !(ts && *ts == '0');
+        const char* ts = getenv("N64_AUDIO_STRETCH"); stretchOn_ = ts && *ts == '1';
         stSeq_ = (size_t)srcRate * 40 / 1000; stOverlap_ = (size_t)srcRate * 8 / 1000; stSeek_ = (size_t)srcRate * 15 / 1000;
         stActive_ = false; stSpeed_ = -1; stretchReset();
-        if (stretchOn_) LOGI("audio: time stretch ready (N64_AUDIO_STRETCH=0 off): on below %.1f%% speed, or %.1f%% when the ring runs dry, off above %.1f%%",
+        if (stretchOn_) LOGI("audio: time stretch ready (N64_AUDIO_STRETCH=1): on below %.1f%% speed, or %.1f%% when the ring runs dry, off above %.1f%%",
                              kStretchOn * 100, kStretchDry * 100, kStretchOff * 100);
     }
     ffPos_ = 0; ffLen_ = 0; ffHaveTail_ = false;

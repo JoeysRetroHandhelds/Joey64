@@ -210,7 +210,7 @@ private:
     int16_t ffNext_[2 * 96] = {};
     bool ffHaveTail_ = false;
     void ffEmit(const int16_t* f, float k); // one source frame through the normal-rate resampler into the ring
-    // Time stretch (N64_AUDIO_STRETCH=0 turns it off): below full speed the game hands over less sound per real second than the
+    // Time stretch (dev, off unless N64_AUDIO_STRETCH=1): below full speed the game hands over less sound per real second than the
     // device plays, so the ring keeps running dry. Its sound is then stretched in time at its own pitch before the
     // resampler (our own SOLA): sequences of 40 ms joined over 8 ms at the best match within 15 ms. The speed is measured
     // in half-second steps (writes over 250 ms apart start a new one: a pause, a load), as the game's sound and as its
