@@ -145,12 +145,36 @@ class TreeSpace(
         return listing.firstOrNull { it.entry.name == path.last() } ?: if (listing.isEmpty()) direct(parent, path.last()) else null
     }
 
-    /** [childId], with the folder read again once when it isn't there: for a rename or delete, which must not miss it. */
-    private fun childIdFresh(path: List<String>): Child? {
-        childId(path)?.let { return it }
-        val parent = dirId(path.dropLast(1), create = false) ?: return null
+    /**
+     * Does [action] to [path]'s document, for a rename to [newName] or, with none, a delete. The kept listing answers when
+     * it has the file once and [newName] not at all; anything else is read again first. A folder that can't be listed is a
+     * failure: read as empty, a delete that never happened counted as done.
+     */
+    private fun changeChild(path: List<String>, newName: String?, action: (Child) -> Boolean): Boolean {
+        if (path.isEmpty()) return false
+        val parent = dirId(path.dropLast(1), create = false) ?: return newName == null && absent(path.dropLast(1))
+        var rows = childrenOrNull(parent)
+        if (rows == null || rows.count { it.entry.name == path.last() } != 1 || rows.any { it.entry.name == newName }) {
+            changed(parent)
+            rows = childrenOrNull(parent)
+        }
+        return changeListedChild(rows, path.last(), newName, { direct(parent, it) }) { child ->
+            try {
+                action(child)
+            } finally {
+                changed(parent)
+                if (child.entry.isDir) forgetDirs(path)
+            }
+        }
+    }
+
+    /** Whether the folder [dir] is known not to be there: a listing says so, not one that failed. */
+    private fun absent(dir: List<String>): Boolean {
+        if (dir.isEmpty()) return false
+        val parent = dirId(dir.dropLast(1), create = false) ?: return absent(dir.dropLast(1))
         changed(parent)
-        return children(parent).firstOrNull { it.entry.name == path.last() } ?: direct(parent, path.last())
+        val rows = childrenOrNull(parent) ?: return false
+        return rows.none { it.entry.name == dir.last() } && direct(parent, dir.last()) == null
     }
 
     /**
@@ -286,39 +310,31 @@ class TreeSpace(
         }
     }
 
-    override fun rename(path: List<String>, newName: String): Boolean {
-        val child = childIdFresh(path) ?: return false
-        val parent = dirId(path.dropLast(1), create = false)
-        if (exists(path.dropLast(1) + newName)) return false
-        return try {
+    override fun rename(path: List<String>, newName: String): Boolean = changeChild(path, newName) { child ->
+        try {
             DocumentsContract.renameDocument(resolver, documentUri(child.docId), newName) != null
         } catch (e: Exception) {
             JLog.w(TAG, "renaming ${child.entry.name} failed: $e")
             false
-        } finally {
-            parent?.let(::changed)
-            if (child.entry.isDir) forgetDirs(path)
         }
     }
 
-    override fun delete(path: List<String>): Boolean {
-        val child = childIdFresh(path) ?: return true
+    override fun delete(path: List<String>): Boolean = changeChild(path, null) { child ->
         // deleteDocument takes a folder with everything in it: a folder goes only when a fresh listing shows it empty
         // (every caller checked a listing first, but a stale or empty-by-mistake one, as on the Duo 2026-12-08, would
         // have taken the files with it; release audit 0.2.16 rc3).
         if (child.entry.isDir) {
             val inside = query(child.docId)
-            if (inside == null || inside.isNotEmpty()) { JLog.w(TAG, "${child.entry.name}: not deleted, ${if (inside == null) "can't list it" else "${inside.size} entries in it"}"); return false }
+            if (inside == null || inside.isNotEmpty()) {
+                JLog.w(TAG, "${child.entry.name}: not deleted, ${if (inside == null) "can't list it" else "${inside.size} entries in it"}")
+                return@changeChild false
+            }
         }
-        val parent = dirId(path.dropLast(1), create = false)
-        return try {
+        try {
             DocumentsContract.deleteDocument(resolver, documentUri(child.docId))
         } catch (e: Exception) {
             JLog.w(TAG, "deleting ${child.entry.name} failed: $e")
             false
-        } finally {
-            parent?.let(::changed)
-            if (child.entry.isDir) forgetDirs(path)
         }
     }
 
@@ -363,6 +379,17 @@ class TreeSpace(
         dirId(dir, create = false)?.let { id -> childrenOrNull(id)?.map { it.entry } }
 
     internal companion object {
+        /** [changeChild]'s rule over one listing [rows] (null: it couldn't be read); [direct] looks a name up by its path. */
+        internal fun changeListedChild(rows: List<Child>?, name: String, newName: String?,
+                                       direct: (String) -> Child?, action: (Child) -> Boolean): Boolean {
+            if (rows == null) return false
+            val matches = rows.filter { it.entry.name == name }
+            if (matches.size > 1) return false
+            val child = matches.firstOrNull() ?: direct(name) ?: return newName == null
+            if (newName != null && (rows.any { it.entry.name == newName } || direct(newName) != null)) return false
+            return action(child)
+        }
+
         // A provider can return partial rows while loading or report an
         // error after iteration. Neither snapshot can prove a ROM is absent.
         internal fun readChildren(c: android.database.Cursor, incomplete: () -> Boolean): List<Child>? {

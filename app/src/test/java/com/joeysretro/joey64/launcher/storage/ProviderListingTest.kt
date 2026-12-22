@@ -8,6 +8,37 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProviderListingTest {
+    private val source = Child("1",SpaceEntry("progress",false,10,0))
+    private val target = Child("2",SpaceEntry("previous",false,10,0))
+
+    @Test fun failedListOrAmbiguousSourceNeverMutatesOrReportsSuccess() {
+        for (to in listOf(null,"previous")) {
+            for (rows in listOf(null, listOf(source,source.copy(docId="3")))) {
+                assertFalse(TreeSpace.changeListedChild(rows,"progress",to,{ source }) { error("mutation") })
+            }
+        }
+    }
+
+    @Test fun missingDeleteIsIdempotentAndRenameCannotOverwriteHiddenDestination() {
+        assertTrue(TreeSpace.changeListedChild(emptyList(),"progress",null,{ null }) { error("delete") })
+        assertFalse(TreeSpace.changeListedChild(listOf(source),"progress","previous",{ target }) { error("overwrite") })
+        assertFalse(TreeSpace.changeListedChild(listOf(source,target),"progress","previous",{ null }) { error("overwrite") })
+        assertFalse(TreeSpace.changeListedChild(emptyList(),"progress","previous",{ null }) { error("absent") })
+    }
+
+    @Test fun pathFallbackAndProviderRefusalArePreserved() {
+        var called = 0
+        for (result in listOf(true,false)) {
+            assertEquals(result,TreeSpace.changeListedChild(emptyList(),"progress","previous",
+                { if (it == "progress") source else null }) {
+                assertEquals(source,it)
+                called++
+                result
+            })
+        }
+        assertEquals(2,called)
+    }
+
     private val save = listOf("42", "game.srm", "application/octet-stream")
     private fun cursor(vararg rows: List<String?>): Cursor {
         var pos = -1
