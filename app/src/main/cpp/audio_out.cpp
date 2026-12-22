@@ -197,17 +197,17 @@ bool AudioOut::openStream() {
         LOGI("audio: capturing 30 s of output to %s (N64_AUDIO_CAPTURE)", cp);
     }
     {
-        const char* cc = getenv("N64_AUDIO_CONCEAL"); conceal_ = cc && *cc == '1';
+        const char* cc = getenv("N64_AUDIO_CONCEAL"); conceal_ = !(cc && *cc == '0');
         hist_.assign(conceal_ ? (size_t)dstRate * kConcealMs / 1000 * 2 : 0, 0.0f);
         histW_ = histN_ = 0; concealing_ = false; concealAt_ = 0;
         concealedFrames_.store(0, std::memory_order_relaxed);
-        if (conceal_) LOGI("audio: gap replay on (N64_AUDIO_CONCEAL): the last %d ms, back and forth", kConcealMs);
+        if (conceal_) LOGI("audio: gap replay on (N64_AUDIO_CONCEAL=0 off): the last %d ms, back and forth", kConcealMs);
     }
     {
-        const char* ts = getenv("N64_AUDIO_STRETCH"); stretchOn_ = ts && *ts == '1';
+        const char* ts = getenv("N64_AUDIO_STRETCH"); stretchOn_ = !(ts && *ts == '0');
         stSeq_ = (size_t)srcRate * 40 / 1000; stOverlap_ = (size_t)srcRate * 8 / 1000; stSeek_ = (size_t)srcRate * 15 / 1000;
         stActive_ = false; stSpeed_ = -1; stretchReset();
-        if (stretchOn_) LOGI("audio: time stretch ready (N64_AUDIO_STRETCH): on below %.1f%% speed, or %.1f%% when the ring runs dry, off above %.1f%%",
+        if (stretchOn_) LOGI("audio: time stretch ready (N64_AUDIO_STRETCH=0 off): on below %.1f%% speed, or %.1f%% when the ring runs dry, off above %.1f%%",
                              kStretchOn * 100, kStretchDry * 100, kStretchOff * 100);
     }
     ffPos_ = 0; ffLen_ = 0; ffHaveTail_ = false;
@@ -437,7 +437,7 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
             LOGI("audio: target back down to %.0f ms after %d s without an underrun", ms((double)target_), quietWindows_ * 5);
         }
     }
-    if (stretchOn_) {
+    if (stretchOn_ && (stActive_ || stOns_ || stOffs_)) { // windows with any stretching only
         LOGI("audio: time stretch %s, sound at %.1f%%, frames at %.1f%%, tempo %.1f%% mean, on %d times, off %d, CPU %.1f ms", stActive_ ? "on" : "off",
              std::max(0.0, stSpeed_) * 100, stFrameSpeed_ * 100, stTempoN_ ? stTempoSum_ * 100 / stTempoN_ : 100.0, stOns_, stOffs_, stCpuMs_);
         stTempoSum_ = 0; stTempoN_ = 0; stCpuMs_ = 0; stOns_ = stOffs_ = 0;

@@ -184,7 +184,7 @@ private:
     float xfade_[kXfadeFrames * 2] = {};
     int xfadeN_ = 0, xfadeAt_ = 0;     // frames in xfade_, and how many of them are played (callback thread)
     int fadeIn_ = 0;                   // frames of fade-in left after an underrun (callback thread)
-    // N64_AUDIO_CONCEAL=1 (dev, off by default): an underrun replays the last kConcealMs of played sound back and forth
+    // Gap replay (N64_AUDIO_CONCEAL=0 turns it off): an underrun replays the last kConcealMs of played sound back and forth
     // (mirrored, so the turns join without a jump): once at full level, once fading out, then silence; the sound after
     // it fades in over kXfadeFrames. Underruns are counted as before. All but the counter: callback thread only.
     static constexpr int kConcealMs = 10;
@@ -210,7 +210,7 @@ private:
     int16_t ffNext_[2 * 96] = {};
     bool ffHaveTail_ = false;
     void ffEmit(const int16_t* f, float k); // one source frame through the normal-rate resampler into the ring
-    // N64_AUDIO_STRETCH=1 (dev, off by default): below full speed the game hands over less sound per real second than the
+    // Time stretch (N64_AUDIO_STRETCH=0 turns it off): below full speed the game hands over less sound per real second than the
     // device plays, so the ring keeps running dry. Its sound is then stretched in time at its own pitch before the
     // resampler (our own SOLA): sequences of 40 ms joined over 8 ms at the best match within 15 ms. The speed is measured
     // in half-second steps (writes over 250 ms apart start a new one: a pause, a load), as the game's sound and as its
