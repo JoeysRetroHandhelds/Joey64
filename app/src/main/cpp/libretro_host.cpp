@@ -2021,11 +2021,16 @@ void runLoop() {
     // doesn't count: the clock isn't its cause, and holding longer only costs power.
     const bool pinCheck = pinShort && getenv("N64_PIN_CHECK") && *getenv("N64_PIN_CHECK") == '1';
     const bool pinLate = pinShort && getenv("N64_PIN_LATE") && *getenv("N64_PIN_LATE") == '1';
+    // Both only while the GPU has real work: its share of the last second, doubled while the clock is held (the lowest clock
+    // is under half the highest), at N64_PIN_GPU_PCT or more (30 by default, 0 = always). Below it the clock isn't why a
+    // picture was late, and one stray late picture a minute would hold the clock for most of a play at 1x.
+    const int pinGpuMin = getenv("N64_PIN_GPU_PCT") && *getenv("N64_PIN_GPU_PCT") ? atoi(getenv("N64_PIN_GPU_PCT")) : 30;
+    int pinGpuPct = 0; uint64_t pinGpuNsBefore = 0; bool pinHeavy = pinGpuMin <= 0;
     int pinTestLong = 0; int64_t pinTestAt = 0;
     bool lateHold = false; unsigned lateSeen = 0; int64_t lateUntil = 0, lateEnded = 0; int lateHoldS = 60;
     auto pinStart = [&] { return lateHold || clockPin.start(); };
     auto pinStop = [&] { if (!lateHold) clockPin.stop(); };
-    if (pinCheck || pinLate) LOGI("GPU clock pin: early test end %s, hold on late pictures %s", pinCheck ? "on" : "off", pinLate ? "on" : "off");
+    if (pinCheck || pinLate) LOGI("GPU clock pin: early test end %s, hold on late pictures %s, from %d%% GPU", pinCheck ? "on" : "off", pinLate ? "on" : "off", pinGpuMin);
     // Thread item 1, DEV N64_SPIN_SHORT=<us> (2026-12-11; research/thread-placement-2026-12-11.md, ARMSX2 WaitPolicy): the
     // core's GPU waits spin up to <us> before sleeping only while frames run short of time (uncapped, fast-forward, or 3+
     // frames a second whose run took over 85% of the frame), so the CPU governor doesn't read the waits as idle and drop
@@ -2596,7 +2601,7 @@ void runLoop() {
                 if (pinShort && !ff && std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs >
                                             0.85e3 / g_av.timing.fps) {
                     ++pinLong;
-                    if (pinCheck && pinTesting && g_rdpWaitNs && g_rdpWaitNs() - pinWaitNsBefore >= 2000000 && ++pinTestLong >= 2) {
+                    if (pinCheck && pinHeavy && pinTesting && g_rdpWaitNs && g_rdpWaitNs() - pinWaitNsBefore >= 2000000 && ++pinTestLong >= 2) {
                         const int64_t nowMs = steadyMs();
                         pinTesting = 0; pinQuiet = 0; pinOn = pinStart(); pinSince = nowMs; pinHoldS = pinHoldS < 60 ? 60 : 120;
                         LOGI("GPU clock pin back on: test ended after %lld ms at its second long frame (next test in %d s)",
@@ -2606,11 +2611,11 @@ void runLoop() {
                 if (pinLate && !ff) {
                     const unsigned late = hitch::readyLate();
                     const int64_t nowMs = steadyMs();
-                    if (late != lateSeen && pinTesting) { // the test failed: the same as its second long frame
+                    if (late != lateSeen && pinHeavy && pinTesting) { // the test failed: the same as its second long frame
                         pinTesting = 0; pinQuiet = 0; pinOn = pinStart(); pinSince = nowMs; pinHoldS = pinHoldS < 60 ? 60 : 120;
                         LOGI("GPU clock pin back on: test ended after %lld ms by a late picture (next test in %d s)",
                              (long long)(nowMs - pinTestAt), pinHoldS);
-                    } else if (late != lateSeen && !lateHold && !pinOn) {
+                    } else if (late != lateSeen && pinHeavy && !lateHold && !pinOn) {
                         lateHoldS = lateEnded && nowMs - lateEnded < 60000 ? std::min(lateHoldS * 2, 240) : 60;
                         const bool started = clockPin.start();
                         lateHold = started; lateUntil = nowMs + lateHoldS * 1000LL;
@@ -2658,6 +2663,14 @@ void runLoop() {
                 if (pinShort && g_rdpWaits) {
                     const int64_t nowMs = steadyMs();
                     if (nowMs - pinCheckAt >= 1000) {
+                        if ((pinCheck || pinLate) && pinGpuMin > 0) {
+                            const uint64_t n = g_rdpGpuNs ? g_rdpGpuNs() : 0, gd = n >= pinGpuNsBefore ? n - pinGpuNsBefore : 0;
+                            const bool was = pinHeavy;
+                            if (pinGpuNsBefore && gd > 0) pinGpuPct = (int)(gd / 1e4 / (double)(nowMs - pinCheckAt)) * (pinOn || lateHold ? 2 : 1);
+                            pinGpuNsBefore = n;
+                            pinHeavy = n == 0 || pinGpuPct >= pinGpuMin; // no GPU time from this driver: the rules stay on
+                            if (was != pinHeavy) LOGI("GPU clock pin: the GPU has %s work (%d%%)", pinHeavy ? "real" : "little", pinGpuPct);
+                        }
                         pinCheckAt = nowMs;
                         const unsigned w = g_rdpWaits(), d = w - pinWaitsBefore;
                         pinWaitsBefore = w;
