@@ -51,7 +51,12 @@ enum : uint8_t { UDP_SEND_KEY_INFO = 0, UDP_RECEIVE_KEY_INFO = 1, UDP_REQUEST_KE
                  UDP_JOEY_OWN_PLAN = 9,
                  // [10, player, 0, 0, 4 x int16 lead*16]: a rollback game's lead over each player, passed on to the
                  // others for time sync (2026-11-24, rollback prototype)
-                 UDP_JOEY_LEAD = 10 };
+                 UDP_JOEY_LEAD = 10,
+                 // [11, player, count32], from the room to the game playing that player (2026-12-11): its input sent at
+                 // that count never came while later ones did; send it again (the core keeps its last 256). A room in
+                 // rollback has no other repair for it (the 1 s fill is off there, a filled copy would differ from what
+                 // the sender played), and every other game waited for it for good (daily reports 1796-1798)
+                 UDP_JOEY_RESEND_ASK = 11 };
 enum : uint8_t { TCP_SEND_SAVE = 1, TCP_RECEIVE_SAVE = 2, TCP_SEND_SETTINGS = 3, TCP_RECEIVE_SETTINGS = 4,
                  TCP_REGISTER_PLAYER = 5, TCP_GET_REGISTRATION = 6, TCP_DISCONNECT_NOTICE = 7,
                  // Joey64's own (2026-11-10): [0x40, ROM MD5 as 32 hex characters], answered 2 = the host's ROM,
@@ -163,6 +168,10 @@ struct Room {
     int base[4] = {};
     std::vector<std::pair<uint32_t, int>> plan[4];   // (count, change), in count order
     uint32_t promised[4] = {};                       // no change planned below this count
+    // where each player's inputs come from (its game's UDP socket), for UDP_JOEY_RESEND_ASK
+    sockaddr_storage inAddr[4] = {}; socklen_t inLen[4] = {};
+    bool askOff = false; // dev: N64_NETPLAY_ASK=0, the room never asks (as before 2026-12-11)
+    uint32_t askedSlot[4] = {}; std::chrono::steady_clock::time_point askedWhen[4] = {}; uint32_t resendAsks = 0;
     uint32_t hi[4] = {}; bool started[4] = {};       // newest client event count heard per player
     static bool after(uint32_t a, uint32_t b) { return (int32_t)(a - b) > 0; } // a later than b
     using tp = std::chrono::steady_clock::time_point;
@@ -389,6 +398,9 @@ struct Room {
     // delay plus up to jitter, and drops loss % of them, so an internet connection can be tried on one Wi-Fi.
     // Both ways are covered for a joiner, as its inputs come back to it through the room too.
     int simDelay = 0, simJitter = 0, simLoss = 0;
+    // Dev (2026-12-11): N64_NETPLAY_SIM_INLOSS=<%> drops that share of the players' input packets on their way in
+    // (not the host's own game), as a lossy link does; two lost in a row is what left a slot missing for good
+    int simInLoss = 0; uint32_t simInDropped = 0;
     std::mt19937 simRng{12345};
     struct Late { std::chrono::steady_clock::time_point at; sockaddr_storage to; socklen_t len; std::vector<uint8_t> d; };
     std::deque<Late> late;
@@ -746,6 +758,20 @@ struct Room {
         out[0] = kind; out[1] = (uint8_t)p; out[2] = statusByte(); out[3] = lag; out[4] = n;
         udpSend(out, k, to, len);
     }
+    // A slot of player p's that the room never got, with later ones in: ask p's game to send that input again. Only
+    // while p's offsets have no planned changes (rollback, or adaptive between changes), so the slot maps back to one
+    // count; at most once every 50 ms per player.
+    void askAgain(int p, uint32_t slot) {
+        if (askOff || !inLen[p] || !plan[p].empty()) return;
+        auto now = std::chrono::steady_clock::now();
+        if (askedSlot[p] && now - askedWhen[p] < std::chrono::milliseconds(50)) return;
+        askedSlot[p] = slot + 1; askedWhen[p] = now;
+        uint32_t cc = slot - (uint32_t)base[p];
+        uint8_t out[6]; out[0] = UDP_JOEY_RESEND_ASK; out[1] = (uint8_t)p; w32(out + 2, cc);
+        udpSend(out, 6, inAddr[p], inLen[p]);
+        if (++resendAsks <= 20 || resendAsks % 100 == 0)
+            NLOGI("netplay server: asked player %d again for count %u (slot %u), %u asks", p + 1, cc, slot, resendAsks);
+    }
     // A player's input sent at its event count cc (UDP_SEND_KEY_INFO or a batch)
     void gotInput(int p, uint32_t cc, uint32_t keys, uint8_t plugin) {
         heard(p);
@@ -782,10 +808,17 @@ struct Room {
     }
     void handleUdp(const uint8_t* d, ssize_t n, const sockaddr_storage& from, socklen_t len) {
         if (n < 1) return;
+        if (simInLoss && (d[0] == UDP_SEND_KEY_INFO || d[0] == UDP_JOEY_KEY_BATCH) &&
+            !(from.ss_family == AF_INET && ntohl(((const sockaddr_in&)from).sin_addr.s_addr) == INADDR_LOOPBACK) &&
+            (int)(simRng() % 100) < simInLoss) {
+            if (++simInDropped <= 5 || simInDropped % 500 == 0) NLOGI("netplay server: simulated loss: %u input packets dropped on the way in", simInDropped);
+            return;
+        }
         switch (d[0]) {
         case UDP_JOEY_KEY_BATCH: {
             if (n < 3 || d[1] >= 4 || !fromPlayer(from, d[1])) return;
             addPeer(from, len);
+            inAddr[d[1]] = from; inLen[d[1]] = len;
             for (int i = 0, k = 3; i < d[2] && k + 9 <= n; i++, k += 9) gotInput(d[1], r32(d + k), r32(d + k + 4), d[k + 8]);
             announce(d[1], from, len);
             break;
@@ -800,6 +833,7 @@ struct Room {
         case UDP_SEND_KEY_INFO: {
             if (n < 11 || d[1] >= 4 || !fromPlayer(from, d[1])) return;
             addPeer(from, len);
+            inAddr[d[1]] = from; inLen[d[1]] = len;
             gotInput(d[1], r32(d + 2), r32(d + 6), d[10]);
             announce(d[1], from, len);
             break;
@@ -826,6 +860,7 @@ struct Room {
                 if (told++ < 20)
                     NLOGI("netplay server: player %d asks player %d's slot %u: not here, newest %u (sent count %u)",
                           me + 1, p + 1, count, inputs[p].rbegin()->first, hi[p]);
+                askAgain(p, count);
             }
             if (adaptive && active(p) && !inputs[p].count(count)) {
                 auto now = std::chrono::steady_clock::now();
@@ -1056,6 +1091,11 @@ bool start(int port, int players, int delay) {
         sscanf(s, "%d%*[^0-9]%d%*[^0-9]%d", &room->simDelay, &room->simJitter, &room->simLoss);
         room->simLoss = std::clamp(room->simLoss, 0, 90);
         NLOGI("netplay server: simulated internet: %d ms late, up to %d ms more, %d%% lost", room->simDelay, room->simJitter, room->simLoss);
+    }
+    if (const char* a = getenv("N64_NETPLAY_ASK"); a && *a == '0') { room->askOff = true; NLOGI("netplay server: asking again for lost inputs off (dev)"); }
+    if (const char* s = getenv("N64_NETPLAY_SIM_INLOSS"); s && *s) {
+        room->simInLoss = std::clamp(atoi(s), 0, 90);
+        NLOGI("netplay server: simulated loss on the way in: %d%% of the players' input packets", room->simInLoss);
     }
     room->tcp = openSocket(SOCK_STREAM, port);
     room->udp = openSocket(SOCK_DGRAM, port);

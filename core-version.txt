@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: claude/shader-prod-1220
-commit: 959868eb5ff73ad9c86ec83a48eded1aa454a0f4 2026-12-20 08:01:23 -0600 Warm-up: the warm-test.txt fault hook taken out (its tests are done, CX-1219-042); save timin
+branch: netfix-1222
+commit: 59aed6d54ebcd7365e443ecc360189a94f57c597 2026-12-22 17:42:26 -0600 joey64_cpu_probe: export the CPU's PC, CP0 Status, MI_INTR and MI_INTR_MASK between frames fo
 uncommitted: none
-built: 2026-12-20 08:01
-md5: 52ef65f99a853762f9d6e234515b9d67
+built: 2026-12-22 17:43
+md5: 43ac47f032d26229387547733befee93

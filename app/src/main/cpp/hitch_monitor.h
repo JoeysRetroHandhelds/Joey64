@@ -111,5 +111,9 @@ unsigned readyLate();
 bool overlay(char* buf, size_t n);
 // A "monitor:" log line when the counts changed since the last call (the stats line's cadence).
 void logStatus();
+// Reports (crash capture audit 2026-12-09, gap 5): hangs since the game loaded and the longest (ms), an open one counted
+// as long as it has lasted; sessionReset starts both over for a new game in the process.
+void sessionHangs(unsigned& count, double& maxMs);
+void sessionReset();
 
 } // namespace hitch

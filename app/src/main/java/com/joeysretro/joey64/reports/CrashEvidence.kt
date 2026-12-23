@@ -10,7 +10,9 @@ internal object CrashEvidence {
     data class Exit(val pid: Int, val process: String, val at: Long, val ended: String, val category: String,
                     val kind: String? = null, val status: Int? = null, val summary: String = "",
                     val frames: JSONArray? = null, val stack: File? = null, val logName: String? = null,
-                    val fromHistory: Boolean = true)
+                    val fromHistory: Boolean = true,
+                    /** What Android wrote about an end no reason covers ([ReportSender.exitDetail]); null for the others. */
+                    val detail: String? = null)
 
     internal fun matchesSession(pid: Int, name: String): Boolean {
         if (pid <= 0 || name.length < 17 || name[8] != '-' || name[15] != '-') return false
@@ -37,7 +39,7 @@ internal object CrashEvidence {
     }
 
     fun resolve(o: JSONObject, exit: Exit?) {
-        ReportSender.recordEnd(o, exit?.ended, exit?.at)
+        ReportSender.recordEnd(o, exit?.ended, exit?.at, exit?.detail)
         val d = o.optJSONObject("diagnostics") ?: JSONObject().also { o.put("diagnostics", it) }
         d.put("exit", exit?.category ?: "unknown")
         d.put("exitMatched", exit?.fromHistory == true)
