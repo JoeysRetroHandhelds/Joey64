@@ -112,7 +112,14 @@ class PipelineWarmupMetaTest {
         val stop = java.util.concurrent.atomic.AtomicBoolean(false)
         val w = Thread { var n = 0; while (!stop.get()) PipelineWarmup.writeWhole(f, if (n++ % 2 == 0) "adreno740\n" else "mali615\n") }
         w.start()
-        repeat(5000) { val v = PipelineWarmup.readFamily(f); assertTrue("read $v", v == "mali615" || v == "adreno740") }
-        stop.set(true); w.join()
+        // Windows takes the old name away for a moment while it replaces a file (Android's rename(2) never does), so there an
+        // open that finds no file is tried again; what a read does return must still be whole.
+        val windows = System.getProperty("os.name").orEmpty().startsWith("Windows")
+        fun read(): String {
+            while (true) try { return f.readText() } catch (e: java.io.FileNotFoundException) { if (!windows) throw e }
+        }
+        try {
+            repeat(5000) { val v = read(); assertTrue("read $v", v == "mali615\n" || v == "adreno740\n") }
+        } finally { stop.set(true); w.join() }
     }
 }
