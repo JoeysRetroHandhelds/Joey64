@@ -674,10 +674,11 @@ object GpuRules {
         // the core's 1 s limit it cut cold-start underruns on the 650, 722 Turnip and stock, 735, 740 and 830 stock and
         // never made a warm start worse; ~1.0-1.3 s held picture only after a cache loss). It was off since 2026-11-07
         // (portal-pbfirst: ~0.6 s stall at a cold start, before the wait limit existed).
-        // Still off on the 650-690 (2026-12-22): Conker's opening at 2x after a finished library warm-up, first 5 s, AIR X Pro
-        // (650), 2 plays each: on 36.0 / 36.2 fps (GPU 12 ms a frame), off 49.4 / 49.5 (6.3 ms), as before the change 49.8 / 48.8;
-        // level after 5 s. The 735 is 59 fps either way. The 660-690 weren't measured. Only game starts read it, not the warm-up.
-        if (adreno && f.model in 650..699) add(Setting("N64_RDP_PREBUILD", "0", false, "Adreno 650-690: pipeline pre-build off"))
+        // Still off on the Adreno 6xx (2026-12-22): Conker's opening after a finished library warm-up, first 5 s, pre-build on / off /
+        // the build before: AIR X Pro (650) 2x 36 / 49 / 49 fps, GPU 12.0 / 6.3 / 6.3 ms a frame; Duo Lite (610) 1x 23-24 / 29 / 29
+        // fps, 29-30 / 23.6 / 23.8 ms. The warm-up alone leaves no stalls there. The 735 is 59 fps on or off. The rest of the 6xx
+        // keep it off with them. Only game starts read it, not the warm-up.
+        if (adreno && f.model in 600..699) add(Setting("N64_RDP_PREBUILD", "0", false, "Adreno 6xx: pipeline pre-build off"))
         // GPU clock held while the game makes the CPU wait on the GPU (host N64_GPU_TURBO=3: a KGSL power constraint
         // at 10+ smart-sync waits a second, off after 5 quiet seconds; 2026-11-17). The governor
         // keeps the GPU low through wait-bound frames. Odin 2 Portal in Standard mode at 4x (o2p-turbo3b): Cruis'n USA
