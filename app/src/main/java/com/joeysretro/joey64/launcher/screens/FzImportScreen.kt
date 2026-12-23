@@ -82,7 +82,7 @@ fun FzImportScreen(model: FzImportModel, dataFolder: String?, firstRun: Boolean,
         if (uri == null) landing?.arm() else model.look(uri, dataFolder)
     }
     val choose = { if (debugOnly) onDone() else picker.launch(model.pickerUri()) }
-    BackHandler(enabled = step is FzStep.Offer || step is FzStep.Found) { if (step is FzStep.Offer) onBack() else model.back() }
+    BackHandler(enabled = step is FzStep.Offer || step is FzStep.Found || step is FzStep.SavesWaiting) { if (step is FzStep.Offer) onBack() else model.back() }
     // First run (2026-11-29): Looking and Done go back to FZ's first page; Copying ignores Back.
     BackHandler(enabled = firstRun && (step is FzStep.Looking || step is FzStep.Copying || step is FzStep.Done)) {
         if (step !is FzStep.Copying) model.restart()
@@ -107,6 +107,14 @@ fun FzImportScreen(model: FzImportModel, dataFolder: String?, firstRun: Boolean,
                 SetupSmall(stringResource(R.string.fzimport_copies_only))
             }
             FzStep.Looking -> SetupHeading(stringResource(R.string.import_looking))
+            is FzStep.SavesWaiting -> {
+                SetupHeading(stringResource(R.string.import_nothing_copied))
+                SetupBody(stringResource(R.string.import_saves_waiting))
+                ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
+                    JoeyButton(stringResource(R.string.import_try_again), primary = true, modifier = Modifier.initialFocus()) { model.look(s.tree, dataFolder) }
+                    JoeyButton(stringResource(R.string.fzimport_back), primary = false) { model.back() }
+                }
+            }
             is FzStep.Found -> if (s.plan.all.isEmpty()) {
                 SetupHeading(stringResource(if (s.plan.notInLibrary.isEmpty()) R.string.fzimport_no_saves else R.string.fzimport_none_in_library))
                 SetupBody(if (s.plan.notInLibrary.isEmpty()) stringResource(R.string.fzimport_pick_hint)

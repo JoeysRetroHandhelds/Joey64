@@ -4104,6 +4104,8 @@
     <string name="import_copies_only_ra">Copies only. RetroArch keeps its own files.</string>
     <string name="import_copying">Copying %1$s</string>
     <string name="import_nothing_copied">Nothing copied</string>
+    <string name="import_saves_waiting">Your newest saves aren\'t in your data folder yet. Check the data folder and try again.</string>
+    <string name="import_try_again">Try again</string>
     <string name="import_copied">Copied %1$s</string>
     <plurals name="import_failed_ra">
         <item quantity="one">%1$d file couldn\'t be copied. RetroArch still has them.</item>

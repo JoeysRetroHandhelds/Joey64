@@ -34,6 +34,8 @@ sealed interface FzStep {
     /** "Copy your saves from M64Plus FZ": where FZ keeps its data, Choose FZ folder. */
     data object Offer : FzStep
     data object Looking : FzStep
+    /** Nothing was planned or copied: a save is still on its way to the data folder. Try again looks in [tree] again. */
+    data class SavesWaiting(val tree: Uri) : FzStep
     data class Found(val tree: Uri, val place: String, val folders: List<String>, val found: FzFound, val plan: FzPlan) : FzStep
     data class Copying(val saves: Int, val states: Int, val progress: Progress) : FzStep
     /**
@@ -51,7 +53,7 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
     fun restart() { lookJob?.cancel(); _step.value = FzStep.Offer }
 
     /** From Found or Nothing found back to the first page. */
-    fun back() { lookJob?.cancel(); if (_step.value is FzStep.Found) _step.value = FzStep.Offer }
+    fun back() { lookJob?.cancel(); if (_step.value is FzStep.Found || _step.value is FzStep.SavesWaiting) _step.value = FzStep.Offer }
 
     /** The picker opens at internal storage's M64Plus folder, where FZ's guides put the external game data. */
     fun pickerUri(): Uri = DocumentsContract.buildDocumentUri(RomFolders.EXTERNAL_STORAGE, RomFolderRules.PRIMARY + ":M64Plus")
@@ -80,8 +82,9 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
                     if (found.unmatched.isNotEmpty()) JLog.i(TAG, "loose FZ files for no game: ${found.unmatched.take(20).joinToString()}" +
                         if (found.unmatched.size > 20) " and ${found.unmatched.size - 20} more" else "")
                     val md5s = found.games.map { it.md5 }.toSet()
-                    // Saves still on their way to the data folder go in first, so what's already there is seen whole.
-                    com.joeysretro.joey64.states.GameStates.commitAllNow(app)
+                    // Saves still on their way to the data folder go in first, so what's already there is seen whole; one that
+                    // can't stops the import here, before anything is planned or copied.
+                    if (found.games.isNotEmpty() && !com.joeysretro.joey64.launcher.storage.SaveTransfer.readyForImport(app)) return@withContext FzStep.SavesWaiting(tree)
                     val plan = FzImport.plan(fz, found, saveNames(app, md5s), DataFolder.of(app, dataFolder).space, playSeconds(app, md5s))
                     JLog.i(TAG, "found ${found.games.size} FZ games in ${android.os.SystemClock.elapsedRealtime() - t0} ms (root ${found.root}): " +
                         "${plan.saves} saves, ${plan.states} states for the library; ${plan.toCopy.size} new, ${plan.alreadyThere.size} already there, " +

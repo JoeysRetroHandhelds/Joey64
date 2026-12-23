@@ -150,15 +150,15 @@ object SrmSync {
         for (n in syncNames(context, saveName)) pushFile(folder.space, workDir(context), n, st)
     }
 
-    /** Every working copy that changed (before a backup or a move reads the picked folder). */
+    /** Every working copy that changed (before a backup, a move or an import reads the picked folder). [skipEmpty]: an empty one doesn't count as failed. */
     @Synchronized
-    fun pushAll(context: Context): Boolean {
+    fun pushAll(context: Context, skipEmpty: Boolean = false): Boolean {
         val folder = DataFolders.current(context)
         if (folder.isInternal) return true
-        return pushAllIn(folder.space, workDir(context), stamps(context))
+        return pushAllIn(folder.space, workDir(context), stamps(context), skipEmpty)
     }
 
-    internal fun pushAllIn(space: FileSpace, work: File, st: Stamps): Boolean {
+    internal fun pushAllIn(space: FileSpace, work: File, st: Stamps, skipEmpty: Boolean = false): Boolean {
         var ok = true
         fun pushDir(dir: File, prefix: String) {
             if (!dir.exists()) return
@@ -167,6 +167,7 @@ object SrmSync {
                 val n = file.name
                 if (!file.isFile || !(n.endsWith(".srm") ||
                     (prefix.isEmpty() && (n.endsWith(".disk_save") || n.endsWith(".gb.sav"))))) continue
+                if (skipEmpty && file.length() == 0L) continue
                 if (!pushFile(space, work, prefix + n, st, verifyHeld = true)) ok = false
             }
         }
