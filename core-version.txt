@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: netfix-1222
-commit: 59aed6d54ebcd7365e443ecc360189a94f57c597 2026-12-22 17:42:26 -0600 joey64_cpu_probe: export the CPU's PC, CP0 Status, MI_INTR and MI_INTR_MASK between frames fo
+branch: combined-1223
+commit: e5d638f77502e2614afda57c2a19a9298f32204b 2026-12-23 02:46:24 -0600 Merge shaderprep-1221: fuller pipeline warm-up, no launch wait before its helper threads
 uncommitted: none
-built: 2026-12-22 17:43
-md5: 43ac47f032d26229387547733befee93
+built: 2026-12-23 02:46
+md5: 683cd1b75ed7cf5b6f8018dab2d02f1f
