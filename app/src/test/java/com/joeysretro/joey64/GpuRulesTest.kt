@@ -13,6 +13,13 @@ class GpuRulesTest {
 
     private fun env(f: GpuRules.Family) = GpuRules.settings(f).associate { it.key to it.value }
 
+    @Test fun pipelinePrebuildIsOffOnlyOnThe650Range() {
+        for (n in listOf("Adreno (TM) 650", "Turnip Adreno (TM) 650", "Adreno (TM) 690"))
+            assertEquals(n, "0", env(GpuRules.family(adreno, n, null))["N64_RDP_PREBUILD"])
+        for (n in listOf("Adreno (TM) 610", "Adreno (TM) 613", "Turnip Adreno (TM) 722", "Adreno (TM) 735", "Adreno (TM) 740", "Adreno (TM) 830"))
+            assertNull(n, env(GpuRules.family(adreno, n, null))["N64_RDP_PREBUILD"])
+    }
+
     @Test fun aSetEnvKeyWinsOverTheDefaults() {
         val f = GpuRules.family(adreno, "Adreno (TM) 740", null)
         val all = GpuRules.settings(f)
