@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: acf1000d1a0bdd8d3dfb4d7fa4c32c564eeb975b 2026-12-23 06:47:25 -0600 parallel-RDP: the upscaled pass waits for its span setup before binning; N64_BIN_SYNC=0 turns
+commit: f6fcba49742df4c09d2f4d58ac72bb6432618152 2026-12-23 10:02:58 -0600 Texture packs: a re-pack cut short goes on from its last save point (joey64_texpack_repack_re
 uncommitted: none
-built: 2026-12-23 06:48
-md5: 252a0108a84aff5fbd67e9a5c1a53df3
+built: 2026-12-23 11:36
+md5: d4e6590e8f69e7e8bd06f9be61eb065e
