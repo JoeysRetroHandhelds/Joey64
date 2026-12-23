@@ -1357,6 +1357,20 @@ void VkContext::present(bool newImage) {
         bool sharp = sharp_ || ffSharp_ || Display::opts().has(1);
         uint32_t kx = sharp ? std::max(1, (dstW + (int32_t)cropW - 1) / (int32_t)cropW) : 1;
         uint32_t ky = sharp ? std::max(1, (dstH + (int32_t)cropH - 1) / (int32_t)cropH) : 1;
+        // Shown at a whole multiple both ways (and all of it on the screen), the linear step below would copy the
+        // enlarged picture 1:1: one nearest blit straight to the screen gives the same pixels without it.
+        // Dev switch N64_SHARP_ONE=0: the two blits there too.
+        static const bool sharpOneOk = [] { const char* e = getenv("N64_SHARP_ONE"); return !(e && e[0] == '0'); }();
+        const bool sharpOne = sharpOneOk && (kx > 1 || ky > 1) && dstW == (int32_t)(cropW * kx) && dstH == (int32_t)(cropH * ky) &&
+                              x >= 0 && y >= 0 && x + dstW <= winW && y + dstH <= winH;
+        if (sharp && !sampled) {
+            static int told[5] = {-1}; // once each time the picture's size or the way changes
+            const int now[5] = {(int)sharpOne, (int)cropW, (int)cropH, dstW, dstH};
+            if (memcmp(told, now, sizeof now) != 0) {
+                memcpy(told, now, sizeof now);
+                LOGI("vulkan: sharp pixels %ux%u -> %dx%d in %s", cropW, cropH, dstW, dstH, sharpOne ? "one draw" : "two draws");
+            }
+        }
         VkImageBlit whole{}; // the Picture pass's window, copied as it is
         whole.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
         whole.srcOffsets[1] = {winW, winH, 1};
@@ -1440,6 +1454,8 @@ void VkContext::present(bool newImage) {
             // A blit, not a copy: the swapchain may be BGRA. Same size, so nearest is exact.
             vkCmdBlitImage(cmd, out, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                            1, &copy, VK_FILTER_NEAREST);
+        } else if (sharpOne) {
+            vkCmdBlitImage(cmd, pic, blitLayout, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_NEAREST);
         } else if ((kx > 1 || ky > 1) && ensureSharpImage(cropW * kx, cropH * ky, picFormat)) {
             VkImageSubresourceRange whole{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
             // The previous frame's linear blit may still read it: wait for that before writing.
