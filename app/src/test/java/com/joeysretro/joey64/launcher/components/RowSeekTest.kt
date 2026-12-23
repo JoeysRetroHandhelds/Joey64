@@ -24,6 +24,18 @@ class RowSeekTest {
         assertEquals("50 fps", s.lit)
     }
 
+    @Test fun settledLandingIsNotPendingUntilArmedAgain() {
+        val l = FocusLanding()
+        assertTrue(l.pending)
+        l.settle()
+        assertFalse(l.pending)
+        l.arm()
+        assertTrue(l.pending)
+        l.arm()
+        l.settle()
+        assertFalse(l.pending)
+    }
+
     @Test fun newSearchWinsDuringFocus() {
         val s = RowSeek()
         s.seek("Pak")

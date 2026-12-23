@@ -111,6 +111,7 @@ fun JoeyRow(
     // (two frames), then is lit for a second.
     val seek = LocalRowSeek.current
     val hostView = androidx.compose.ui.platform.LocalView.current
+    val pageLanding = LocalFocusLanding.current
     if (panel != null && seek != null && seek.wants(label)) androidx.compose.runtime.LaunchedEffect(seek, label) {
         androidx.compose.runtime.withFrameNanos { }
         androidx.compose.runtime.withFrameNanos { }
@@ -119,7 +120,8 @@ fun JoeyRow(
         if (hostView.isInTouchMode) hostView.requestFocusFromTouch()
         // Bound retries to the opening transition so later controller movement wins.
         repeat(4) { attempt ->
-            if (!seek.wants(label) || seek.tryFocus(label) { self.requestFocus() }) return@LaunchedEffect
+            if (!seek.wants(label)) return@LaunchedEffect
+            if (seek.tryFocus(label) { self.requestFocus() }) { pageLanding?.settle(); return@LaunchedEffect }
             if (attempt < 3) androidx.compose.runtime.withFrameNanos { }
         }
     }
