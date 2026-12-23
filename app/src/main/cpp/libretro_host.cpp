@@ -1307,6 +1307,7 @@ void logStats() {
     // counted as keeping up and its underruns never raised the target).
     g_audio.takeStats(!g_fastForward && !g_bench && refill == 0 && g_statRuns / secs >= 0.975 * g_av.timing.fps, fillMs, targetMs, underruns,
                      g_av.timing.fps > 0 ? g_statRuns / g_av.timing.fps : -1.0);
+    const int silent = std::min(g_audio.takeSilentUnderruns(), underruns);
     Thermal::update();
     // Reports: underruns and lag from the third window on. The first 10 s are the boot and the audio buffer
     // settling (Super Mario 64 on the Thor 2026-11-08: 89 + 40 underruns and a 486 ms lag max, then none).
@@ -1315,7 +1316,8 @@ void logStats() {
     // 1331 underruns in one fast-forward window, 0 in every normal one; the session read as crackling at full speed).
     const bool normalSpeed = !g_fastForward && refill == 0 && g_statRuns / secs <= 1.05 * g_av.timing.fps;
     const bool settled = ++g_sessStatWindows > 2 && normalSpeed;
-    if (settled) g_sessUnderruns += underruns;
+    // Without those of a silence: a game that starts no sound for 25 s read as 1,500 gaps in a play with none.
+    if (settled) g_sessUnderruns += underruns - silent;
     if (settled && lat[0]) {
         g_sessLatSum = g_sessLatSum.load() + latMean; ++g_sessLatWindows;
         if (latMax > g_sessLatMax.load()) g_sessLatMax = latMax;
@@ -1369,6 +1371,7 @@ void logStats() {
          g_statRunMs / g_statRuns, split, drew, g_statWaitMs / g_statRuns, cap, g_statAudioWaitMs / g_statRuns, fillMs,
          targetMs, underruns, g_audio.outputLatencyMs(), lat, g_statSlowestMs, g_statSlowFrames,
          gpuClockText().c_str(), Thermal::text().c_str(), audioIn, audioOut);
+    if (silent) LOGI("audio: %d of the %d underruns with no sound handed over (the game's own silence, or a speed with its sound off)", silent, underruns);
     hitch::logStatus();
     if (g_statSlowFrames > 0) {
         std::string list;
@@ -3081,6 +3084,7 @@ void runLoop() {
         // speed, so the pause neither counts nor breaks the freeze check: a FROZEN play stays frozen through the menu and
         // Recents. A frame advance step does break it.
         freeze::frame(ff || g_bench || stepped || rewinding || slow || catchUp || g_netplay);
+        g_audio.frameRan();
         logStats();
         if (stateWait > 0 && --stateWait == 0) {
             std::vector<char> s;
@@ -4416,7 +4420,7 @@ JNIEXPORT jint JNICALL JNI(sessionStats)(JNIEnv* env, jobject, jdoubleArray out)
         (double)g_sessThermalMax.load(), (double)g_sessHeadroomMax.load(), (double)g_sessGovernorDrops.load(),
         g_rdpSync ? 1.0 : 0.0, (double)g_sessInterpreter.load(),
         g_firstFrameMs.load(), (double)total, pct(0.95), pct(0.99), (double)g_sessSlowFrames.load(), g_sessionGpuUs.load() / 1000.0,
-        (double)g_audio.totalUnderruns(), g_intervalHitchUs.exchange(0, std::memory_order_relaxed) / 1000.0,
+        (double)(g_audio.totalUnderruns() - g_audio.totalSilentUnderruns()), g_intervalHitchUs.exchange(0, std::memory_order_relaxed) / 1000.0,
         (double)hangs, hangMaxMs,
     };
     jsize n = std::min((jsize)(sizeof v / sizeof v[0]), env->GetArrayLength(out));
