@@ -448,6 +448,26 @@ class GameStates(
         }
     }
 
+    /**
+     * Puts a kept state ([ReplacedStates]) in [into], keeping the one that is there first when [mayReplace]. Saves still on
+     * their way go in the folder before, so none can land on it after; false when one can't, or nothing was put.
+     */
+    internal fun putReplaced(k: ReplacedStates.Kept, into: Int, mayReplace: Boolean): Boolean {
+        settled()
+        return synchronized(gameLock(saveName)) {
+            commitNow()
+            synchronized(viewLock(saveName)) {
+                listed()
+                if (stopping || slots.staged(into) != null || (StateSlots.isAuto(into) && staged().isNotEmpty())) return false
+                val ok = ReplacedStates.put(space, saveName, k, into, mayReplace)
+                shared.changes++
+                // Undo save state no longer has this slot's save before to go back to.
+                if (!StateSlots.isAuto(into)) slots.wroteDirect(into, null, null, null, known = false)
+                ok
+            }
+        }
+    }
+
     /** The numbered slots there are, in the folder or on their way to it (staged quit saves are auto slots, so none of them). */
     fun usedSlots(): List<Int> {
         settled()

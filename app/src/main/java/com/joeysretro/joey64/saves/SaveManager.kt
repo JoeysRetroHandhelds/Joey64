@@ -7,6 +7,7 @@ import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.FileSpace
 import com.joeysretro.joey64.launcher.storage.SrmSync
 import com.joeysretro.joey64.states.GameStates
+import com.joeysretro.joey64.states.ReplacedStates
 import com.joeysretro.joey64.states.StateSlots
 import java.io.File
 import java.io.IOException
@@ -124,6 +125,20 @@ class SaveManager(private val context: Context, val saveName: String) {
     fun deleteState(slot: Int): Boolean =
         if (slot == RECOVERY) { GameStates.Recovery.clear(context, saveName); true }
         else GameStates(context, saveName, space).deleteSlot(slot)
+
+    /** The save states another one replaced, kept in backups/ ([ReplacedStates]). */
+    internal fun replaced(): List<ReplacedStates.Kept> = try {
+        space.invalidateListing(listOf(DataKind.Backups.dir))
+        ReplacedStates.list(space.list(listOf(DataKind.Backups.dir)), saveName)
+    } catch (e: Exception) { JLog.w(TAG, "can't list the replaced save states: $e"); emptyList() }
+
+    internal fun replacedPicture(k: ReplacedStates.Kept): ByteArray? = ReplacedStates.picture(space, k)
+
+    /** Puts [k] in [into]; the state that is there takes its place in the list ([mayReplace]), else the slot must be empty. */
+    internal fun putReplaced(k: ReplacedStates.Kept, into: Int, mayReplace: Boolean): Boolean =
+        GameStates(context, saveName, space).putReplaced(k, into, mayReplace)
+
+    internal fun deleteReplaced(k: ReplacedStates.Kept): Boolean = ReplacedStates.delete(space, k)
 
     /** A picked folder: the core's working copy in `files/saves` goes, so the next start takes the folder's. */
     private fun dropWorkingCopy(name: String) {

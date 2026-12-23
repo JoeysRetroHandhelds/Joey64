@@ -59,6 +59,7 @@ import com.joeysretro.joey64.launcher.data.LibraryGame
 import com.joeysretro.joey64.launcher.ingame.SlotDates
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.saves.SaveManager
+import com.joeysretro.joey64.states.ReplacedStates
 import com.joeysretro.joey64.states.StateSlots
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,6 +75,7 @@ private class SavesData(
     val pictures: Map<Int, ImageBitmap>,
     val backups: List<SaveManager.Backup>,
     val kept: List<com.joeysretro.joey64.saves.TransferBackups.Copy>,
+    val replaced: List<ReplacedStates.Kept>,
 )
 
 private sealed interface SvPopup {
@@ -82,6 +84,9 @@ private sealed interface SvPopup {
     /** [fromDelete]: back from Delete's question (B or Keep it), focus on Delete (A8 2026-11-12). */
     data class StateOptions(val state: SaveManager.State, val fromDelete: Boolean = false) : SvPopup
     data class DeleteState(val state: SaveManager.State) : SvPopup
+    /** A replaced save state's popup (approved replaced-states mockup A 2026-12-22, screen 2); [fromDelete] as above. */
+    data class ReplacedOptions(val state: ReplacedStates.Kept, val fromDelete: Boolean = false) : SvPopup
+    data class DeleteReplaced(val state: ReplacedStates.Kept) : SvPopup
     /** Play from here with Hardcore wanted: "Play from this state?" (approved part B mockup 2026-11-16, screen 5). */
     data class HardcoreState(val state: SaveManager.State) : SvPopup
 }
@@ -102,6 +107,8 @@ private fun shortName(t: String) = t.substringBefore(" (").ifBlank { t }
  * when there's nothing to act on), then the states that are there (Auto and the older quit saves, Recovery when it's this
  * game's, the slots) with the empty slots in one line. Right: the save's size, date and last backup, or the focused state's
  * picture, size and date. A on a state: Play from here, Delete (asks). States have no Rename (the drawing has none).
+ * Below the slots, only when there are any: Replaced save states (approved replaced-states mockup A, 2026-12-22), the ones an
+ * import or another app put another in the place of; A puts one back (the two swap) or in the first empty slot, or deletes it.
  */
 @Composable
 fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: String?, casual: Boolean) -> Unit,
@@ -119,6 +126,9 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
     // Back up now's pop-up (approved mockup 2026-11-08, build_backupmsg.py): (made a new one, the time it names); 3 s like Profiles loaded.
     var restored by remember { mutableStateOf<Pair<String, Long>?>(null) }
     LaunchedEffect(restored) { if (restored != null) { kotlinx.coroutines.delay(3_000L); restored = null } }
+    // Put back's pop-up: (the slot, whether the state that was there is in the list now, its title).
+    var putBack by remember { mutableStateOf<Triple<Int, Boolean, Int>?>(null) }
+    LaunchedEffect(putBack) { if (putBack != null) { kotlinx.coroutines.delay(3_000L); putBack = null } }
     var backedUp by remember { mutableStateOf<Pair<Boolean, Long>?>(null) }
     LaunchedEffect(backedUp) { if (backedUp != null) { kotlinx.coroutines.delay(3_000L); backedUp = null } }
     // An action that didn't work (code audit 3, M6 and p2 L7): the same pop-up in the error colour, with what stayed as it was.
@@ -134,7 +144,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             val states = manager.states()
             SavesData(manager.gameSaves(), states,
                 states.mapNotNull { st -> st.picture?.let { p -> com.joeysretro.joey64.states.GameStates.decodePicture(p)?.asImageBitmap()?.let { st.slot to it } } }.toMap(),
-                manager.backups(), manager.keptCopies())
+                manager.backups(), manager.keptCopies(), manager.replaced())
         }
     }
     BackHandler { onClose() }
@@ -149,7 +159,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
      * [job] off the main thread; false or an exception (a picked folder's permission half gone) shows [failed] with [stays]
      * (string ids; [what] names it in the log).
      */
-    fun work(what: String, failed: Int, stays: Int, restoredGame: String? = null, job: () -> Boolean) {
+    fun work(what: String, failed: Int, stays: Int, restoredGame: String? = null, onDone: () -> Unit = {}, job: () -> Boolean) {
         if (working) return
         working = true
         popup = null
@@ -158,9 +168,10 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             working = false
             restored = null
             backedUp = null
+            putBack = null
             problem = null
-            if (!ok) problem = failed to stays
-            else if (restoredGame != null) restored = restoredGame to System.currentTimeMillis()
+            if (!ok) problem = failed to stays else onDone()
+            if (ok && restoredGame != null) restored = restoredGame to System.currentTimeMillis()
             changed()
         }
     }
@@ -177,7 +188,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         val count = d.backups.size + d.kept.size
         val hasBackups = count > 0
         // A deleted state's row went: focus goes back to the first row.
-        val keys = listOf("bu", "rs", "del") + d.states.map { "s:${it.slot}" }
+        val keys = listOf("bu", "rs", "del") + d.states.map { "s:${it.slot}" } + d.replaced.map { "r:${it.file}" }
         val at = if (focused in keys) focused else keys.first()
         // The right panel's picture is no taller than leaves room for its lines (Odin 2 Portal 1920x1080: the
         // Last backup line was cut off at the bottom, and the panel has nothing to focus to scroll to it). What the
@@ -224,19 +235,35 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             SaveManager.emptySlots(words, d.states.map { it.slot }.toSet())?.let {
                 Text(it, style = JoeyTheme.type.row, color = c.textFaint, modifier = Modifier.padding(horizontal = s.rowPadH, vertical = 10.dp))
             }
+            if (d.replaced.isNotEmpty()) SectionLabel(w(R.string.saves_page_replaced))
+            for (k in d.replaced) {
+                JoeyRow(SaveManager.stateLabel(words, k.slot), Modifier.initialFocus(at == "r:${k.file}"), value = SlotDates.withTime(words, k.at, now),
+                    onFocused = { if (it) focused = "r:${k.file}" }) { popup = SvPopup.ReplacedOptions(k) }
+            }
         } }) {
             Column(Modifier.onSizeChanged { rightH = it.height }) {
             SectionLabel(" ")
             val state = d.states.firstOrNull { "s:${it.slot}" == at }
+            val old = d.replaced.firstOrNull { "r:${it.file}" == at }
+            // Read when focused: there can be many of them.
+            val oldPicture by produceState<Pair<String, ImageBitmap?>?>(null, old) {
+                if (old != null) value = old.file to withContext(Dispatchers.IO) {
+                    try { manager.replacedPicture(old)?.let { com.joeysretro.joey64.states.GameStates.decodePicture(it)?.asImageBitmap() } }
+                    catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
+                }
+            }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(8.dp)).padding(10.dp)) {
-                val picture = state?.let { d.pictures[it.slot] }
+                val picture = if (old != null) oldPicture?.takeIf { it.first == old.file }?.second else state?.let { d.pictures[it.slot] }
                 Box(Modifier.widthIn(max = pictureMaxW / 0.78f).fillMaxWidth(0.78f).aspectRatio(4f / 3f).onSizeChanged { pictureH = it.height }.clip(RoundedCornerShape(6.dp)).joeyFill(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
                     if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    else Icon(painterResource(if (state != null) R.drawable.ic_camera else R.drawable.ic_device_floppy), contentDescription = null,
+                    else Icon(painterResource(if (state != null || old != null) R.drawable.ic_camera else R.drawable.ic_device_floppy), contentDescription = null,
                         tint = c.textFaint, modifier = Modifier.size(54.dp))
                 }
                 Spacer(Modifier.height(8.dp))
-                if (state != null) {
+                if (old != null) {
+                    Text(w(R.string.saves_page_replaced_title, SaveManager.stateLabel(words, old.slot)), style = JoeyTheme.type.rowBold, color = c.text)
+                    Text(w(R.string.saves_page_size_when, SaveManager.sizeLabel(words, old.size), w(R.string.saves_page_replaced_when, SlotDates.withTime(words, old.at, now))), style = JoeyTheme.type.note, color = c.textSecondary)
+                } else if (state != null) {
                     Text(SaveManager.stateLabel(words, state.slot), style = JoeyTheme.type.rowBold, color = c.text)
                     Text(w(R.string.saves_page_size_when, SaveManager.sizeLabel(words, state.size), SlotDates.withTime(words, state.savedAt, now)), style = JoeyTheme.type.note, color = c.textSecondary)
                 } else {
@@ -270,6 +297,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                 else -> words.plural(R.plurals.saves_page_restore_help, n, n)
             }
             "del" -> w(R.string.saves_page_delete_save) to w(if (hasSave) R.string.saves_page_delete_help else R.string.saves_page_delete_help_none, name)
+            in d.replaced.map { "r:${it.file}" } -> SaveManager.stateLabel(words, d.replaced.first { "r:${it.file}" == at }.slot) to w(R.string.saves_page_replaced_help)
             else -> {
                 val slot = at.removePrefix("s:").toInt()
                 SaveManager.stateLabel(words, slot) to when {
@@ -290,6 +318,12 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
     restored?.let { (game, at) ->
         com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_circle_check, w(R.string.saves_page_toast),
             w(R.string.saves_pak_restored), w(R.string.saves_pak_result, game, SlotDates.withTime(words, at, now)),
+            Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp))
+    }
+    putBack?.let { (slot, swapped, title) ->
+        val label = SaveManager.stateLabel(words, slot)
+        com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_circle_check, w(R.string.saves_page_toast),
+            w(title, label), w(if (swapped) R.string.saves_page_put_done_swapped else R.string.saves_page_put_done_empty),
             Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp))
     }
     problem?.let { (what, line) ->
@@ -349,6 +383,36 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                 }
                 PopupDivider()
                 JoeyOption(w(R.string.saves_page_delete), Modifier.initialFocus(p.fromDelete)) { popup = SvPopup.DeleteState(p.state) }
+            }
+        }
+        is SvPopup.ReplacedOptions -> JoeyDialog(onDismiss = { popup = null }, hints = hints, width = 470.dp) {
+            Column {
+                val label = SaveManager.stateLabel(words, p.state.slot)
+                val there = d?.states.orEmpty().map { it.slot }
+                val full = p.state.slot in there
+                val empty = ReplacedStates.firstEmpty(there)
+                PopupTitle(w(R.string.saves_page_replaced_title, label), w(R.string.saves_page_replaced_when, SlotDates.withTime(words, p.state.at, now)))
+                fun put(into: Int, mayReplace: Boolean) = work("Couldn't put a replaced save state back", R.string.saves_page_cant_put, R.string.saves_page_nothing_changed,
+                    onDone = { focused = "s:$into"; putBack = Triple(into, mayReplace, when {
+                        into != p.state.slot -> R.string.saves_page_put_done_other
+                        StateSlots.isAuto(into) -> R.string.saves_page_put_done_auto
+                        else -> R.string.saves_page_put_done
+                    }) }) { manager.putReplaced(p.state, into, mayReplace) }
+                JoeyRow(w(if (StateSlots.isAuto(p.state.slot)) R.string.saves_page_put_back_auto else R.string.saves_page_put_back, label), Modifier.initialFocus(!p.fromDelete), detail = w(if (full) R.string.saves_page_put_back_swaps else R.string.saves_page_put_back_empty)) { put(p.state.slot, full) }
+                if (empty != null && empty != p.state.slot) JoeyRow(w(R.string.saves_page_put_in, SaveManager.stateLabel(words, empty)),
+                    detail = if (full) w(R.string.saves_page_put_in_detail, label) else w(R.string.saves_page_put_in_first)) { put(empty, false) }
+                PopupDivider()
+                JoeyOption(w(R.string.saves_page_delete), Modifier.initialFocus(p.fromDelete)) { popup = SvPopup.DeleteReplaced(p.state) }
+            }
+        }
+        is SvPopup.DeleteReplaced -> JoeyDialog(onDismiss = { popup = SvPopup.ReplacedOptions(p.state, fromDelete = true) },
+            hints = listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_back))), width = 470.dp) {
+            Column {
+                PopupTitle(w(R.string.saves_page_delete_replaced_title, SaveManager.stateLabel(words, p.state.slot)), w(R.string.saves_page_delete_state_sub))
+                JoeyOption(w(R.string.saves_page_keep_it), Modifier.initialFocus()) { popup = SvPopup.ReplacedOptions(p.state, fromDelete = true) }
+                JoeyOption(w(R.string.saves_page_delete)) {
+                    work("Couldn't delete a replaced save state", R.string.saves_page_cant_delete_state, R.string.saves_page_still_there) { manager.deleteReplaced(p.state) }
+                }
             }
         }
         is SvPopup.HardcoreState -> PlayFromStateCard(w(R.string.saves_page_state_when, SaveManager.stateLabel(words, p.state.slot), SlotDates.withTime(words, p.state.savedAt, System.currentTimeMillis()))) { how ->

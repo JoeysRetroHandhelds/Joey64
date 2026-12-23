@@ -3923,6 +3923,31 @@
     <string name="saves_page_state_when">%1$s · %2$s</string>
     <string name="saves_page_delete_state_title">Delete %1$s?</string>
     <string name="saves_page_delete_state_sub">The save state and its picture go. This can\'t be undone.</string>
+    <!-- Save states another one replaced (an import, or another app), kept: a group under the slots. -->
+    <string name="saves_page_replaced">Replaced save states</string>
+    <!-- %1$s the slot ("Slot 1"). -->
+    <string name="saves_page_replaced_title">%1$s, replaced</string>
+    <!-- %1$s when (slot_date_*). -->
+    <string name="saves_page_replaced_when">Replaced: %1$s</string>
+    <string name="saves_page_replaced_help">The save state that was here before another one replaced it. A puts it back or deletes it.</string>
+    <!-- %1$s the slot. -->
+    <string name="saves_page_put_back">Put it back in %1$s</string>
+    <!-- %1$s an auto save state ("Auto save state 2"). -->
+    <string name="saves_page_put_back_auto">Put it back as %1$s</string>
+    <string name="saves_page_put_back_swaps">The save state there now is kept in this list instead.</string>
+    <string name="saves_page_put_back_empty">It\'s empty now.</string>
+    <string name="saves_page_put_in">Put it in %1$s</string>
+    <string name="saves_page_put_in_detail">The first empty slot. %1$s stays as it is.</string>
+    <string name="saves_page_put_in_first">The first empty slot.</string>
+    <string name="saves_page_put_done">Put back in %1$s</string>
+    <string name="saves_page_put_done_auto">Put back as %1$s</string>
+    <string name="saves_page_put_done_other">Put in %1$s</string>
+    <string name="saves_page_put_done_swapped">The one that was there is under Replaced save states.</string>
+    <string name="saves_page_put_done_empty">Nothing was replaced.</string>
+    <string name="saves_page_cant_put">Couldn\'t put it back</string>
+    <!-- %1$s the game. -->
+    <string name="saves_page_nothing_changed">%1$s · nothing was lost</string>
+    <string name="saves_page_delete_replaced_title">Delete the replaced %1$s?</string>
 
     <!-- A game's Screenshots page (ScreenshotsScreen.kt). -->
     <string name="shots_title">Screenshots</string>
