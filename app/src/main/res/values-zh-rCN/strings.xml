@@ -377,7 +377,7 @@
     <string name="settings_tab_video">画面</string>
     <string name="settings_tab_video_help">设置画面效果、渲染器和显卡驱动，可应用于所有游戏或单个游戏。</string>
     <string name="settings_tab_emulation">模拟</string>
-    <string name="settings_tab_emulation_help">设置超频、CPU 核心、内存扩展卡与过热降级，可应用于所有游戏或单个游戏。</string>
+    <string name="settings_tab_emulation_help">设置超频、CPU 核心与内存扩展卡，可应用于所有游戏或单个游戏；过热降速应用于所有游戏。</string>
     <string name="settings_tab_audio">声音</string>
     <string name="settings_tab_audio_help">设置音量、音频延迟和快进时的声音，可应用于所有游戏或单个游戏。</string>
     <string name="settings_tab_onscreen">屏幕显示</string>
@@ -975,7 +975,7 @@
     <string name="emulation_overclock_help">提高 N64 CPU 频率可以减少原主机上的掉速。频率过高可能影响部分游戏的时序。</string>
     <string name="emulation_cpu_core_help">设置模拟 N64 CPU 的方式。自动模式适合绝大多数游戏。</string>
     <string name="emulation_expansion_pak_help">提供额外的 4 MB 内存。关闭后可能提升少数游戏的速度。</string>
-    <string name="emulation_thermal_help">设备发热时降低快进速度。</string>
+    <string name="emulation_thermal_help">设备发热时降低快进速度。需要 Android 11 或更高版本。所有游戏共用此设置。</string>
     <string name="emulation_run_ahead_help">在后台预先运行游戏帧，让按键反馈更早出现在屏幕上。预运行的帧数越多，对设备性能的要求越高。超过游戏本身的延迟可能导致画面跳动。联机房间中关闭。</string>
     <string name="emulation_frame_skip_help">游戏无法全速运行时跳过部分画面的绘制，以保持游戏和声音的速度。画面会变得不那么流畅。仅在 parallel-RDP 中有效。</string>
     <string name="emulation_row_vi_refresh">VI 刷新率</string>
@@ -2291,7 +2291,7 @@
     <string name="emu_choice_interpreter_detail">速度较慢，适用于动态重编译时崩溃或出现异常的游戏。</string>
     <string name="emu_choice_pak_on_detail">提供额外的 4 MB 内存。</string>
     <string name="emu_choice_pak_off_detail">可能加快少数游戏，但需要内存扩展卡的游戏将无法运行。</string>
-    <string name="emu_choice_thermal_on_detail">设备发热时降低快进速度。</string>
+    <string name="emu_choice_thermal_on_detail">设备发热时降低快进速度。需要 Android 11 或更高版本。所有游戏共用此设置。</string>
     <string name="emu_choice_run_ahead_off_detail">使用 N64 实机时序。</string>
     <string name="emu_choice_run_ahead_1">1 帧</string>
     <string name="emu_choice_run_ahead_1_detail">减少约 17 毫秒延迟。</string>
@@ -2368,7 +2368,7 @@
     <string name="game_settings_stick_feel_row">摇杆手感 · %1$s</string>
     <string name="game_settings_percent">%1$d%%</string>
     <string name="game_settings_copied_to">已复制到 %1$s</string>
-    <string name="game_settings_tab_emulation_help">此游戏的超频、CPU 核心、内存扩展卡与温控降频设置。</string>
+    <string name="game_settings_tab_emulation_help">此游戏的超频、CPU 核心与内存扩展卡设置。</string>
     <string name="game_settings_tab_audio_help">此游戏的专属音量与音频延迟设置。</string>
     <string name="game_settings_tab_video_help">此游戏的画面表现以及所使用的渲染器与驱动。</string>
     <string name="game_settings_video_none">%1$s 使用全局画面设置。进入该页更改任一选项，即可为此游戏单独设置。</string>

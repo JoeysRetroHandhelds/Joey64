@@ -377,7 +377,7 @@
     <string name="settings_tab_video">畫面</string>
     <string name="settings_tab_video_help">設定畫面效果、渲染器和顯示卡驅動程式，可套用至所有遊戲或單一遊戲。</string>
     <string name="settings_tab_emulation">模擬</string>
-    <string name="settings_tab_emulation_help">設定超頻、CPU 核心、記憶體擴充卡與過熱降頻，可套用至所有遊戲或單一遊戲。</string>
+    <string name="settings_tab_emulation_help">設定超頻、CPU 核心與記憶體擴充卡，可套用至所有遊戲或單一遊戲；過熱降頻套用至所有遊戲。</string>
     <string name="settings_tab_audio">音效</string>
     <string name="settings_tab_audio_help">設定音量、音訊延遲和快轉時的音效，可套用至所有遊戲或單一遊戲。</string>
     <string name="settings_tab_onscreen">螢幕顯示</string>
@@ -975,7 +975,7 @@
     <string name="emulation_overclock_help">提高 N64 CPU 頻率可以減少原主機上的降速。頻率過高可能影響部分遊戲的時序。</string>
     <string name="emulation_cpu_core_help">設定模擬 N64 CPU 的方式。自動模式適合絕大多數遊戲。</string>
     <string name="emulation_expansion_pak_help">提供額外的 4 MB 記憶體。關閉後可能提升少數遊戲的速度。</string>
-    <string name="emulation_thermal_help">裝置發熱時降低快轉速度。</string>
+    <string name="emulation_thermal_help">裝置發熱時降低快轉速度。需要 Android 11 或更新版本。所有遊戲共用此設定。</string>
     <string name="emulation_run_ahead_help">在背景預先執行遊戲幀，讓按鍵回饋更早顯示在螢幕上。預先執行的幀數越多，對裝置效能的要求越高。超過遊戲本身的延遲可能導致畫面跳動。連線遊玩房間中關閉。</string>
     <string name="emulation_frame_skip_help">遊戲無法全速執行時略過部分畫面的繪製，以維持遊戲和聲音的速度。畫面會變得較不流暢。僅在 parallel-RDP 中有效。</string>
     <string name="emulation_row_vi_refresh">VI 刷新率</string>
@@ -2291,7 +2291,7 @@
     <string name="emu_choice_interpreter_detail">速度較慢，適用於動態重編譯時當機或出現異常的遊戲。</string>
     <string name="emu_choice_pak_on_detail">提供額外的 4 MB 記憶體。</string>
     <string name="emu_choice_pak_off_detail">可能加快少數遊戲，但需要記憶體擴充卡的遊戲將無法執行。</string>
-    <string name="emu_choice_thermal_on_detail">裝置發熱時降低快轉速度。</string>
+    <string name="emu_choice_thermal_on_detail">裝置發熱時降低快轉速度。需要 Android 11 或更新版本。所有遊戲共用此設定。</string>
     <string name="emu_choice_run_ahead_off_detail">使用 N64 實機時序。</string>
     <string name="emu_choice_run_ahead_1">1 幀</string>
     <string name="emu_choice_run_ahead_1_detail">減少約 17 毫秒延遲。</string>
@@ -2368,7 +2368,7 @@
     <string name="game_settings_stick_feel_row">搖桿手感 · %1$s</string>
     <string name="game_settings_percent">%1$d%%</string>
     <string name="game_settings_copied_to">已複製到 %1$s</string>
-    <string name="game_settings_tab_emulation_help">此遊戲的超頻、CPU 核心、記憶體擴充卡與溫控降頻設定。</string>
+    <string name="game_settings_tab_emulation_help">此遊戲的超頻、CPU 核心與記憶體擴充卡設定。</string>
     <string name="game_settings_tab_audio_help">此遊戲的專屬音量與音訊延遲設定。</string>
     <string name="game_settings_tab_video_help">此遊戲的畫面表現以及所使用的渲染器與驅動程式。</string>
     <string name="game_settings_video_none">%1$s 使用全域畫面設定。進入該頁變更任一選項，即可為此遊戲單獨設定。</string>

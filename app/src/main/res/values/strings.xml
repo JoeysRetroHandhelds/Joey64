@@ -443,7 +443,7 @@
     <string name="settings_tab_video">Video</string>
     <string name="settings_tab_video_help">How the picture looks and which renderer and driver draw it, for every game or one.</string>
     <string name="settings_tab_emulation">Emulation</string>
-    <string name="settings_tab_emulation_help">Overclock, the CPU core, the Expansion Pak and thermal fallback, for every game or one.</string>
+    <string name="settings_tab_emulation_help">Overclock, the CPU core and the Expansion Pak, for every game or one. Thermal fallback, for every game.</string>
     <string name="settings_tab_audio">Audio</string>
     <string name="settings_tab_audio_help">Volume, latency and the fast-forward sound, for every game or one.</string>
     <string name="settings_tab_onscreen">On screen</string>
@@ -1210,7 +1210,7 @@
     <string name="emulation_overclock_help">A faster N64 CPU removes the slowdown real hardware had. Too fast can break some games\' timing.</string>
     <string name="emulation_cpu_core_help">How the N64\'s CPU is run. Auto is right for almost every game.</string>
     <string name="emulation_expansion_pak_help">The extra 4 MB of memory. Off can help speed in a few games.</string>
-    <string name="emulation_thermal_help">Lowers the fast-forward speed as the device gets hot.</string>
+    <string name="emulation_thermal_help">Lowers the fast-forward speed as the device gets hot. Needs Android 11 or later. The same for every game.</string>
     <string name="emulation_run_ahead_help">Runs the game ahead in the background, so a press shows on screen sooner. Each frame is run once more for every frame ahead, so it needs a fast device. More frames than the game\'s own delay can make it skip. Off in netplay rooms.</string>
     <string name="emulation_frame_skip_help">When the game can\'t keep full speed, leaves some pictures undrawn so the game and its sound stay at the right speed. The picture moves less smoothly. Works on parallel-RDP only.</string>
     <string name="emulation_row_vi_refresh">VI refresh</string>
@@ -2813,7 +2813,7 @@
     <string name="emu_choice_interpreter_detail">Slower, for a game that crashes or glitches with the recompiler</string>
     <string name="emu_choice_pak_on_detail">The extra 4 MB of memory, as most players had</string>
     <string name="emu_choice_pak_off_detail">Can help speed in a few games. Games that need it won\'t run.</string>
-    <string name="emu_choice_thermal_on_detail">Lowers the fast-forward speed as the device gets hot.</string>
+    <string name="emu_choice_thermal_on_detail">Lowers the fast-forward speed as the device gets hot. Needs Android 11 or later. The same for every game.</string>
     <string name="emu_choice_run_ahead_off_detail">The N64\'s own timing</string>
     <string name="emu_choice_run_ahead_1">1 frame</string>
     <string name="emu_choice_run_ahead_1_detail">About 17 ms less lag</string>
@@ -2912,7 +2912,7 @@
     <!-- Game settings page (GameSettingsScreen). %1$s in the part helps is the game's short name. -->
     <!-- %1$s the game the settings were copied to. -->
     <string name="game_settings_copied_to">Copied to %1$s</string>
-    <string name="game_settings_tab_emulation_help">This game\'s overclock, CPU core, Expansion Pak and thermal fallback.</string>
+    <string name="game_settings_tab_emulation_help">This game\'s overclock, CPU core and Expansion Pak.</string>
     <string name="game_settings_tab_audio_help">This game\'s own volume and latency.</string>
     <string name="game_settings_tab_video_help">How this game\'s picture looks and which renderer and driver draw it.</string>
     <string name="game_settings_video_none">%1$s follows global Video. Change a row there to give it its own.</string>
