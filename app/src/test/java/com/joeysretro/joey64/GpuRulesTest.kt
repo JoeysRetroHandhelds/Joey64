@@ -41,6 +41,11 @@ class GpuRulesTest {
             assertEquals("1", env(GpuRules.family(adreno, "Adreno (TM) $model", null))[st])
     }
 
+    @Test fun shortClockTestsOn650Only() {
+        for (name in listOf("Adreno (TM) 650", "Turnip Adreno (TM) 650")) assertEquals("1", env(GpuRules.family(adreno, name, null))["N64_PIN_CHECK"])
+        for (m in listOf(610, 613, 660, 722, 735, 740, 750, 830)) assertNull(env(GpuRules.family(adreno, "Adreno (TM) $m", null))["N64_PIN_CHECK"])
+    }
+
     @Test fun primeRuleNotOnEqualCores() {
         val f = GpuRules.family(arm, "Mali-G52 MC2", null)
         val rk3566 = (0..3).joinToString("\n") { "processor\t: $it\nCPU part\t: 0xd05" }
