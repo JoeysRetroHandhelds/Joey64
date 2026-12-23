@@ -359,7 +359,8 @@ class TexConvertService : Service() {
     /**
      * Research idea 2 (2026-12-07): [hts]'s entries written again with LZ4 by the core's joey64_texpack_repack (zlib took
      * 2-5x as long to unpack in play: Odin 3 Portal 1,224 against 5,974 MB/s, worst entry 9.3 against 1.7 ms), into
-     * `<name>.lz4tmp` beside it, checked, then renamed over it. Any failure keeps [hts] as it was. Marked `lz4` either way
+     * `<name>.lz4tmp` beside it, checked, then renamed over it. A pass cut short goes on from its last save point
+     * (`<name>.lz4note`, the core's; it checks both). Any failure keeps [hts] as it was. Marked `lz4` either way
      * (with how it went), so each pack gets the pass once, or again when it was cut short ([TexRepack]).
      * A game playing it meanwhile keeps the file it opened.
      */
@@ -368,9 +369,11 @@ class TexConvertService : Service() {
         val total = hts.length()
         // Copy-in may have consumed the remaining headroom. Leave a
         // playable copy without a failed-attempt marker and retry later.
-        if (!LegacyHts.room(total, hts.parentFile?.usableSpace ?: 0L)) return
+        val tmp = TexRepack.copyOf(hts)
+        val note = TexRepack.noteOf(hts)
+        if (!LegacyHts.room(TexRepack.room(total, tmp.length()), hts.parentFile?.usableSpace ?: 0L)) return
+        store.dropRepackParts(p, listOf(tmp, note)) // a pass of the pack under another name
         fun cur(done: Long) = TexConvStatus.Cur(p.id, p.shown, 3, done, total, playingTitle)
-        val tmp = File(hts.parentFile, hts.name.removeSuffix(TexPacks.SUFFIX) + ".lz4tmp")
         publish(status.copy(cur = cur(0)), force = true)
         hold(job, after)
         if (timedOut) throw TimedOut()
@@ -378,17 +381,17 @@ class TexConvertService : Service() {
         val t0 = System.currentTimeMillis()
         // "trying" until it comes back; one that doesn't is looked at at the next start (endStoppedRepack).
         val before = store.repackMarker(p)
-        store.markRepacked(p, TexRepack.trying(before, android.os.Process.myPid()))
+        store.markRepacked(p, TexRepack.trying(before, android.os.Process.myPid(), TexRepack.savedBytes(note)))
+        val stats = LongArray(5)
         building = true
         val n = try {
-            TexBuild.repack(core, hts.path, tmp.path) { kb ->
+            TexBuild.repack(core, hts.path, tmp.path, note.path, stats) { kb ->
                 publish(status.copy(cur = cur(kb.toLong() shl 10)))
                 hold(job, after)
             }
         } finally { building = false }
-        // Android's time limit: the pass is tried again next time.
+        // Android's time limit: the pass goes on next time.
         if (timedOut) {
-            tmp.delete()
             if (before == null) File(store.convDir(p), "lz4").delete() else store.markRepacked(p, before)
             throw TimedOut()
         }
@@ -401,13 +404,15 @@ class TexConvertService : Service() {
             !tmp.renameTo(hts) -> "not renamed"
             else -> null
         }
+        store.dropRepackParts(p)
         if (how != null) {
-            tmp.delete()
             JLog.w(TAG, "texture packs: ${p.shown} kept as it was, LZ4 pass: $how ($s s)")
             store.markRepacked(p, "kept: $how")
             return
         }
-        JLog.i(TAG, "texture packs: ${p.shown} LZ4 pass: ${TexPacks.sizeLabel(total)} -> ${TexPacks.sizeLabel(hts.length())}, $n textures, $s s")
+        JLog.i(TAG, "texture packs: ${p.shown} LZ4 pass: ${TexPacks.sizeLabel(total)} -> ${TexPacks.sizeLabel(hts.length())}, $n textures, $s s" +
+            (if (stats[0] > 0) "; went on from ${stats[0]} textures (${TexPacks.sizeLabel(stats[1])}, checked in ${stats[2]} ms)" else "") +
+            "; ${stats[3]} save points, ${stats[4]} ms")
         store.markRepacked(p, "lz4 $n")
     }
 
