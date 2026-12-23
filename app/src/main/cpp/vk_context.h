@@ -1,6 +1,7 @@
 #pragma once
 #define VK_USE_PLATFORM_ANDROID_KHR
 #define VK_NO_PROTOTYPES // all calls go through pointers from the loaded driver (system or Turnip)
+#include "pace_aside.h"
 #include "pace_lead.h"
 #include <vulkan/vulkan.h>
 #include <android/native_window.h>
@@ -256,8 +257,8 @@ private:
     std::atomic<bool> paceCadence_{false}; // N64_PACE_ADAPTIVE=2: slips against the cadence slot can grow the lead too
     pacelead::CadenceSlip cadSlip_;      // its cadence and slip counts (timingMutex_)
     int64_t adaptLogNs_ = 0;             // paceFrame: the last 5 s adaptive lead line
-    bool pace60Want_ = false, pace60Aside_ = false;
-    int p60Frames_ = 0, p60Asides_ = 0, p60Begun_ = 0; int64_t p60From_ = 0;
+    bool pace60Want_ = false;
+    paceaside::Rule pace60Rule_; // 60 Hz timed pacing: aside while the game runs behind
     uint64_t refreshNs_ = 0;
     int64_t frameStartNs_ = 0;   // when the current frame's work began (after the pacing sleep)
     double extraLeadNs_ = 0;     // timed pacing: lead added after missed slots (timingMutex_)
