@@ -210,13 +210,14 @@ private:
     int16_t ffNext_[2 * 96] = {};
     bool ffHaveTail_ = false;
     void ffEmit(const int16_t* f, float k); // one source frame through the normal-rate resampler into the ring
-    // Time stretch (N64_AUDIO_STRETCH=0 turns it off): below full speed the game hands over less sound per real second than the
+    // Time stretch (dev, off unless N64_AUDIO_STRETCH=1): below full speed the game hands over less sound per real second than the
     // device plays, so the ring keeps running dry. Its sound is then stretched in time at its own pitch before the
     // resampler (our own SOLA): sequences of 40 ms joined over 8 ms at the best match within 15 ms. The speed is measured
     // in half-second steps (writes over 250 ms apart start a new one: a pause, a load), as the game's sound and as its
-    // frames per real second; two steps with both below kStretchOn turn it on (a game that is only quiet at full speed
-    // doesn't), and so do two with both below kStretchDry in which the ring ran dry (a game a few percent slow, more than
-    // the rate control's 1% makes up for); four with either above kStretchOff turn it off. While it's on nothing waits for audio: the speed cap
+    // frames per real second; three in a row with both below kStretchOn turn it on (a game that is only quiet at full speed
+    // doesn't, nor does one long frame, which can fall across two steps), and so do four with both below kStretchDry in
+    // which the ring ran dry (a game a few percent slow, more than the rate control's 1% makes up for); four with the
+    // smoothed speed above kStretchOff turn it off. While it's on nothing waits for audio: the speed cap
     // paces, and the tempo follows the ring's fill. All emulation thread only.
     static constexpr double kStretchOn = 0.95, kStretchDry = 0.985, kStretchOff = 0.99, kStretchMin = 0.35, kStretchMax = 1.05;
     bool stretchOn_ = false;           // the switch
@@ -226,7 +227,7 @@ private:
     double stFrameSpeed_ = 0;          // its frames, the same way
     int stFrames_ = 0;                 // frames in the step being measured
     double stWall_ = 0; long long stSrc_ = 0, stLastNs_ = 0; // the step being measured
-    int stLow_ = 0, stHigh_ = 0;       // steps in a row past a threshold
+    int stLow_ = 0, stDryLow_ = 0, stHigh_ = 0; // steps in a row past a threshold
     unsigned stDry_ = 0;               // totalUnderruns() when the step began
     size_t stSeq_ = 0, stOverlap_ = 0, stSeek_ = 0; // source frames
     std::vector<float> stIn_;          // the game's sound not yet used (from stPos_); while off, the last of what was played
@@ -241,6 +242,14 @@ private:
     void stretchSequences(double tempo);
     void stretchEmit(const float* frames, size_t frameCount);
     void stretchFlush();               // plays what is buffered as it is
+    // Turning off: the ~55 ms the stretch holds would go into the ring at once, and the next frames would wait for it to
+    // play (late pictures, and timed pacing falling behind its grid). The kept end joins the newest sound instead, with only
+    // as much of it as the ring has room for; what is still above the target raises the audio wait's ceiling (stCarry_,
+    // samples) and drains by the rate control's 1%.
+    void stretchEnd();
+    double stCarry_ = 0;
+    double stAvg_ = -1;                // avgWrite_ when it turned on, put back when it turns off
+    double stDrc_ = 0;                 // the rate control's integral part when it turned on, put back when it turns off
     void stretchReset();               // forgets the buffered sound
     // N64_AUDIO_CAPTURE=<file> (dev, 2026-11-18): the callback's output (after gain) for the first 30 s after the game's
     // first sound, written as raw float stereo at the device rate (a .f32 file) once full, from takeStats.
