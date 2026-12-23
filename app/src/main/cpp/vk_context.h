@@ -16,6 +16,7 @@
 #include "libretro_vulkan.h"
 #include "vk_post.h"
 #include "vk_look.h"
+#include "vk_sharp.h"
 #include "libra.h"
 
 // Vulkan frontend for libretro cores that render with RETRO_HW_CONTEXT_VULKAN (parallel-RDP).
@@ -323,6 +324,15 @@ private:
     VkPost post_;
     // Settings › Video's Shader, Sides of the picture, Overlay and colour-blind help (vk_look.h).
     VkLook look_;
+    // Sharp pixels at a size that is no whole multiple, in one pass (vk_sharp.h).
+    VkSharp sharpDraw_;
+    // Dev N64_PRESENT_GPU=1: the GPU time of present()'s own commands.
+    VkQueryPool gpuTimes_ = VK_NULL_HANDLE;
+    bool gpuTimed_[kSyncFrames] = {};
+    double gpuTickNs_ = 0, gpuSumMs_ = 0, gpuWorstMs_ = 0;
+    int gpuTimedN_ = 0;
+    void gpuTimeBegin(VkCommandBuffer cmd);
+    void gpuTimeEnd(VkCommandBuffer cmd);
     // Your own RetroArch preset through librashader (libra.h), drawn into libraImage_ at the picture's shown
     // size, then blitted in or drawn by the Picture pass (Sides, Overlay).
     LibraVk libra_;

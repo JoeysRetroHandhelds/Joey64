@@ -28,7 +28,7 @@ int64_t monoNs() {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
 }
-#define VK_FUNCS(X) X(vkAcquireNextImageKHR) X(vkAllocateCommandBuffers) X(vkBeginCommandBuffer) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkCmdPipelineBarrier) X(vkCreateAndroidSurfaceKHR) X(vkCreateCommandPool) X(vkCreateDevice) X(vkCreateFence) X(vkCreateSemaphore) X(vkCreateSwapchainKHR) X(vkDestroyCommandPool) X(vkDestroyDevice) X(vkDestroyFence) X(vkDestroyInstance) X(vkDestroySemaphore) X(vkDestroySurfaceKHR) X(vkDestroySwapchainKHR) X(vkDeviceWaitIdle) X(vkEndCommandBuffer) X(vkEnumerateDeviceExtensionProperties) X(vkEnumeratePhysicalDevices) X(vkFreeCommandBuffers) X(vkGetDeviceQueue) X(vkGetPhysicalDeviceFeatures2) X(vkGetPhysicalDeviceProperties) X(vkGetPhysicalDeviceQueueFamilyProperties) X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) X(vkGetPhysicalDeviceSurfaceFormatsKHR) X(vkGetPhysicalDeviceSurfacePresentModesKHR) X(vkGetPhysicalDeviceSurfaceSupportKHR) X(vkGetSwapchainImagesKHR) X(vkQueuePresentKHR) X(vkQueueSubmit) X(vkResetCommandBuffer) X(vkResetFences) X(vkWaitForFences) X(vkGetFenceStatus) X(vkGetDeviceProcAddr) X(vkCreateImage) X(vkDestroyImage) X(vkGetImageMemoryRequirements) X(vkAllocateMemory) X(vkFreeMemory) X(vkBindImageMemory) X(vkGetPhysicalDeviceMemoryProperties) X(vkQueueWaitIdle) X(vkCreateImageView) X(vkDestroyImageView) X(vkCreateBuffer) X(vkDestroyBuffer) X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkMapMemory) X(vkUnmapMemory) X(vkCmdCopyImageToBuffer) X(vkInvalidateMappedMemoryRanges)
+#define VK_FUNCS(X) X(vkAcquireNextImageKHR) X(vkAllocateCommandBuffers) X(vkBeginCommandBuffer) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkCmdPipelineBarrier) X(vkCreateAndroidSurfaceKHR) X(vkCreateCommandPool) X(vkCreateDevice) X(vkCreateFence) X(vkCreateSemaphore) X(vkCreateSwapchainKHR) X(vkDestroyCommandPool) X(vkDestroyDevice) X(vkDestroyFence) X(vkDestroyInstance) X(vkDestroySemaphore) X(vkDestroySurfaceKHR) X(vkDestroySwapchainKHR) X(vkDeviceWaitIdle) X(vkEndCommandBuffer) X(vkEnumerateDeviceExtensionProperties) X(vkEnumeratePhysicalDevices) X(vkFreeCommandBuffers) X(vkGetDeviceQueue) X(vkGetPhysicalDeviceFeatures2) X(vkGetPhysicalDeviceProperties) X(vkGetPhysicalDeviceQueueFamilyProperties) X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) X(vkGetPhysicalDeviceSurfaceFormatsKHR) X(vkGetPhysicalDeviceSurfacePresentModesKHR) X(vkGetPhysicalDeviceSurfaceSupportKHR) X(vkGetSwapchainImagesKHR) X(vkQueuePresentKHR) X(vkQueueSubmit) X(vkResetCommandBuffer) X(vkResetFences) X(vkWaitForFences) X(vkGetFenceStatus) X(vkGetDeviceProcAddr) X(vkCreateImage) X(vkDestroyImage) X(vkGetImageMemoryRequirements) X(vkAllocateMemory) X(vkFreeMemory) X(vkBindImageMemory) X(vkGetPhysicalDeviceMemoryProperties) X(vkQueueWaitIdle) X(vkCreateImageView) X(vkDestroyImageView) X(vkCreateBuffer) X(vkDestroyBuffer) X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkMapMemory) X(vkUnmapMemory) X(vkCmdCopyImageToBuffer) X(vkInvalidateMappedMemoryRanges) X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkCmdResetQueryPool) X(vkCmdWriteTimestamp) X(vkGetQueryPoolResults)
 #define VK_DECLARE(f) PFN_##f f = nullptr;
 VK_FUNCS(VK_DECLARE)
 PFN_vkCreateInstance vkCreateInstance = nullptr;
@@ -435,6 +435,8 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
         std::lock_guard<std::mutex> lk(queueMutex_);
         vkQueueWaitIdle(queue_);
     });
+    static_assert(kSyncFrames == VkSharp::kFrames, "sharp pass sets per frame");
+    sharpDraw_.setDevice(device_, vkGetDeviceProcAddr);
     const char* dupes = getenv("N64_SKIP_DUPES");
     skipDupesWanted_ = !(dupes && *dupes == '0');
     // Black frame insertion presents every refresh (a frame, then black), so repeats can't be skipped.
@@ -704,6 +706,7 @@ void VkContext::destroySwapchain() {
     if (!swapchain_) return;
     for (auto s : renderDone_) vkDestroySemaphore(device_, s, nullptr);
     for (auto s : acquireSems_) vkDestroySemaphore(device_, s, nullptr);
+    sharpDraw_.dropTargets();
     renderDone_.clear(); acquireSems_.clear(); images_.clear();
     vkDestroySwapchainKHR(device_, swapchain_, nullptr);
     swapchain_ = VK_NULL_HANDLE;
@@ -1218,6 +1221,37 @@ void VkContext::endFrame() {
     pollNs_ = poll;
 }
 
+// Dev N64_PRESENT_GPU=1: the GPU time of present()'s own commands (crop, shader, scaling to the screen), read back when
+// the frame slot comes round again (its fence is waited for first); mean and worst of every 300 presents in the log.
+void VkContext::gpuTimeBegin(VkCommandBuffer cmd) {
+    static const bool on = [] { const char* e = getenv("N64_PRESENT_GPU"); return e && *e == '1'; }();
+    if (!on) return;
+    if (!gpuTimes_) {
+        VkPhysicalDeviceProperties props;
+        vkGetPhysicalDeviceProperties(gpu_, &props);
+        gpuTickNs_ = props.limits.timestampPeriod;
+        VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+        qi.queryType = VK_QUERY_TYPE_TIMESTAMP; qi.queryCount = 2 * kSyncFrames;
+        if (vkCreateQueryPool(device_, &qi, nullptr, &gpuTimes_) != VK_SUCCESS) { gpuTimes_ = VK_NULL_HANDLE; return; }
+    }
+    uint64_t t[2];
+    if (gpuTimed_[sync_] && vkGetQueryPoolResults(device_, gpuTimes_, 2 * sync_, 2, sizeof t, t, sizeof t[0], VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && t[1] >= t[0]) {
+        const double ms = (double)(t[1] - t[0]) * gpuTickNs_ / 1e6;
+        gpuSumMs_ += ms; gpuWorstMs_ = std::max(gpuWorstMs_, ms);
+        if (++gpuTimedN_ == 300) {
+            LOGI("present GPU (300): %.3f ms, worst %.2f", gpuSumMs_ / 300, gpuWorstMs_);
+            gpuSumMs_ = gpuWorstMs_ = 0; gpuTimedN_ = 0;
+        }
+    }
+    vkCmdResetQueryPool(cmd, gpuTimes_, 2 * sync_, 2);
+    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, gpuTimes_, 2 * sync_);
+    gpuTimed_[sync_] = true;
+}
+
+void VkContext::gpuTimeEnd(VkCommandBuffer cmd) {
+    if (gpuTimes_) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, gpuTimes_, 2 * sync_ + 1);
+}
+
 void VkContext::present(bool newImage) {
     if (lost_) { presented_ = true; return; } // nothing more goes to a GPU that stopped answering
     if (skip_) { submitSkipped(newImage); return; }
@@ -1238,6 +1272,7 @@ void VkContext::present(bool newImage) {
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vkBeginCommandBuffer(cmd, &bi);
+    gpuTimeBegin(cmd);
 
     imageBarrier(cmd, dst, kColorRange, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                  0, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
@@ -1246,9 +1281,10 @@ void VkContext::present(bool newImage) {
     static const bool barsOnly = [] { const char* e = getenv("N64_CLEAR_BARS"); return e && e[0] == '1'; }();
     const bool clearBarsOnly = barsOnly && haveImage_ && imageW_ && imageH_ && !black_ && ensureBarsImage();
     VkClearColorValue black{};
-    if (!clearBarsOnly) vkCmdClearColorImage(cmd, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &kColorRange);
+    const bool picture = haveImage_ && imageW_ && imageH_ && !black_;
+    if (!picture) vkCmdClearColorImage(cmd, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &kColorRange);
 
-    if (haveImage_ && imageW_ && imageH_ && !black_) {
+    if (picture) {
         VkImage src = image_.create_info.image;
         VkImageLayout layout = image_.image_layout;
         VkImageSubresourceRange range = image_.create_info.subresourceRange;
@@ -1312,23 +1348,56 @@ void VkContext::present(bool newImage) {
         bool look = Display::opts().lookOn(true) && picView && dstW > 0 && dstH > 0 &&
                     look_.prepare((uint32_t)winW, (uint32_t)winH);
         bool sampled = post || look || libra;
-        if (clearBarsOnly && !look) clearBars(cmd, dst, winW, winH, x, y, dstW, dstH);
+        // Sharp display: nearest to the first whole multiple at least the screen size, then a linear step
+        // down (under 2:1, so the 2x2 blit filter sees every pixel). Rounding down instead left OoT's
+        // 640x480 at 1x on the Flip's 752-line screen, a plain linear 1.57x stretch.
+        // Sharp pixels: the dev switch (setSharp) or Settings › Video › Shader (look.glsl's id 1).
+        bool sharp = sharp_ || ffSharp_ || Display::opts().has(1);
+        uint32_t kx = sharp ? std::max(1, (dstW + (int32_t)cropW - 1) / (int32_t)cropW) : 1;
+        uint32_t ky = sharp ? std::max(1, (dstH + (int32_t)cropH - 1) / (int32_t)cropH) : 1;
+        // Shown at a whole multiple both ways (and all of it on the screen), the linear step below would copy the
+        // enlarged picture 1:1: one nearest blit straight to the screen gives the same pixels without it.
+        // Dev switch N64_SHARP_ONE=0: the two blits there too.
+        static const bool sharpOneOk = [] { const char* e = getenv("N64_SHARP_ONE"); return !(e && e[0] == '0'); }();
+        const bool sharpOne = sharpOneOk && (kx > 1 || ky > 1) && dstW == (int32_t)(cropW * kx) && dstH == (int32_t)(cropH * ky) &&
+                              x >= 0 && y >= 0 && x + dstW <= winW && y + dstH <= winH;
+        // At any other size the two blits give what one render pass can work out (vk_sharp.h): the core's picture, the crop
+        // too, straight to the screen. N64_SHARP_ONE=0 leaves this out as well.
+        const VkFormat srcView = image_.create_info.format;
+        const bool sharpPass = sharpOneOk && !sharpOne && (kx > 1 || ky > 1) && !sampled && image_.image_view && dstW > 0 && dstH > 0 &&
+                               (srcView == VK_FORMAT_R8G8B8A8_UNORM || srcView == VK_FORMAT_B8G8R8A8_UNORM) &&
+                               (format_ == VK_FORMAT_R8G8B8A8_UNORM || format_ == VK_FORMAT_B8G8R8A8_UNORM) &&
+                               sharpDraw_.prepare(dst, format_, (uint32_t)winW, (uint32_t)winH);
+        if (sharp && !sampled) {
+            static int told[5] = {-1}; // once each time the picture's size or the way changes
+            const int now[5] = {sharpOne ? 1 : sharpPass ? 2 : 0, (int)cropW, (int)cropH, dstW, dstH};
+            if (memcmp(told, now, sizeof now) != 0) {
+                memcpy(told, now, sizeof now);
+                LOGI("vulkan: sharp pixels %ux%u -> %dx%d in %s", cropW, cropH, dstW, dstH, sharpOne ? "one draw" : sharpPass ? "one pass" : "two draws");
+            }
+        }
+        const bool sampledHere = sampled || sharpPass; // the picture is read by a shader, not by a blit
+        const bool cropCopy = crop && !sharpPass;      // the sharp pass reads the kept part itself
+        // The sharp pass clears as it begins; the bars are all it leaves black.
+        if (!clearBarsOnly && !sharpPass) vkCmdClearColorImage(cmd, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &kColorRange);
+        if (clearBarsOnly && !look && !sharpPass) clearBars(cmd, dst, winW, winH, x, y, dstW, dstH);
         // librashader's descriptors say SHADER_READ_ONLY_OPTIMAL, so it gets that even from a GENERAL image.
         VkImageLayout blitLayout = libra ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
-                                 : layout == VK_IMAGE_LAYOUT_GENERAL && !crop ? VK_IMAGE_LAYOUT_GENERAL
-                                 : sampled ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-        VkAccessFlags readAccess = sampled ? VK_ACCESS_SHADER_READ_BIT : VK_ACCESS_TRANSFER_READ_BIT;
+                                 : layout == VK_IMAGE_LAYOUT_GENERAL && !cropCopy ? VK_IMAGE_LAYOUT_GENERAL
+                                 : sampledHere ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+        VkAccessFlags readAccess = sampledHere ? VK_ACCESS_SHADER_READ_BIT : VK_ACCESS_TRANSFER_READ_BIT;
         VkPipelineStageFlags readStage = libra ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT
+                                       : sharpPass ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT
                                        : sampled ? VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT : VK_PIPELINE_STAGE_TRANSFER_BIT;
         // With Crop edges the core's picture is only read by the crop copy.
-        VkImageLayout srcLayout = !crop ? blitLayout : layout == VK_IMAGE_LAYOUT_GENERAL ? VK_IMAGE_LAYOUT_GENERAL
+        VkImageLayout srcLayout = !cropCopy ? blitLayout : layout == VK_IMAGE_LAYOUT_GENERAL ? VK_IMAGE_LAYOUT_GENERAL
                                 : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-        VkAccessFlags srcAccess = crop ? VK_ACCESS_TRANSFER_READ_BIT : readAccess;
-        VkPipelineStageFlags srcStage = crop ? VK_PIPELINE_STAGE_TRANSFER_BIT : readStage;
+        VkAccessFlags srcAccess = cropCopy ? VK_ACCESS_TRANSFER_READ_BIT : readAccess;
+        VkPipelineStageFlags srcStage = cropCopy ? VK_PIPELINE_STAGE_TRANSFER_BIT : readStage;
         imageBarrier(cmd, src, range, layout, srcLayout,
                      VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
                      srcAccess, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, srcStage, fromFam, toFam);
-        if (crop) {
+        if (cropCopy) {
             VkImageSubresourceRange one{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
             // The previous frame's reads of it come first.
             imageBarrier(cmd, cropImage_, one, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
@@ -1350,27 +1419,6 @@ void VkContext::present(bool newImage) {
         blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
         blit.dstOffsets[0] = {x, y, 0};
         blit.dstOffsets[1] = {x + dstW, y + dstH, 1};
-        // Sharp display: nearest to the first whole multiple at least the screen size, then a linear step
-        // down (under 2:1, so the 2x2 blit filter sees every pixel). Rounding down instead left OoT's
-        // 640x480 at 1x on the Flip's 752-line screen, a plain linear 1.57x stretch.
-        // Sharp pixels: the dev switch (setSharp) or Settings › Video › Shader (look.glsl's id 1).
-        bool sharp = sharp_ || ffSharp_ || Display::opts().has(1);
-        uint32_t kx = sharp ? std::max(1, (dstW + (int32_t)cropW - 1) / (int32_t)cropW) : 1;
-        uint32_t ky = sharp ? std::max(1, (dstH + (int32_t)cropH - 1) / (int32_t)cropH) : 1;
-        // Shown at a whole multiple both ways (and all of it on the screen), the linear step below would copy the
-        // enlarged picture 1:1: one nearest blit straight to the screen gives the same pixels without it.
-        // Dev switch N64_SHARP_ONE=0: the two blits there too.
-        static const bool sharpOneOk = [] { const char* e = getenv("N64_SHARP_ONE"); return !(e && e[0] == '0'); }();
-        const bool sharpOne = sharpOneOk && (kx > 1 || ky > 1) && dstW == (int32_t)(cropW * kx) && dstH == (int32_t)(cropH * ky) &&
-                              x >= 0 && y >= 0 && x + dstW <= winW && y + dstH <= winH;
-        if (sharp && !sampled) {
-            static int told[5] = {-1}; // once each time the picture's size or the way changes
-            const int now[5] = {(int)sharpOne, (int)cropW, (int)cropH, dstW, dstH};
-            if (memcmp(told, now, sizeof now) != 0) {
-                memcpy(told, now, sizeof now);
-                LOGI("vulkan: sharp pixels %ux%u -> %dx%d in %s", cropW, cropH, dstW, dstH, sharpOne ? "one draw" : "two draws");
-            }
-        }
         VkImageBlit whole{}; // the Picture pass's window, copied as it is
         whole.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
         whole.srcOffsets[1] = {winW, winH, 1};
@@ -1456,6 +1504,9 @@ void VkContext::present(bool newImage) {
                            1, &copy, VK_FILTER_NEAREST);
         } else if (sharpOne) {
             vkCmdBlitImage(cmd, pic, blitLayout, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_NEAREST);
+        } else if (sharpPass) {
+            sharpDraw_.record(cmd, sync_, image_.image_view, srcLayout, {x, y, dstW, dstH, crop ? (uint32_t)cut0.l : 0, crop ? (uint32_t)cut0.t : 0,
+                                                                         cropW, cropH, imageW_, imageH_, kx, ky});
         } else if ((kx > 1 || ky > 1) && ensureSharpImage(cropW * kx, cropH * ky, picFormat)) {
             VkImageSubresourceRange whole{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
             // The previous frame's linear blit may still read it: wait for that before writing.
@@ -1483,6 +1534,7 @@ void VkContext::present(bool newImage) {
 
     imageBarrier(cmd, dst, kColorRange, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
                  VK_ACCESS_TRANSFER_WRITE_BIT, 0, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
+    gpuTimeEnd(cmd);
     vkEndCommandBuffer(cmd);
 
     std::vector<VkCommandBuffer> submitCmds;
@@ -1895,6 +1947,10 @@ void VkContext::destroy() {
     if (device_) waitIdle();
     post_.destroy();
     look_.destroy();
+    sharpDraw_.destroy();
+    if (gpuTimes_) vkDestroyQueryPool(device_, gpuTimes_, nullptr);
+    gpuTimes_ = VK_NULL_HANDLE;
+    for (auto& t : gpuTimed_) t = false;
     libra_.destroy();
     destroyLibraImage();
     destroySharpImage();
