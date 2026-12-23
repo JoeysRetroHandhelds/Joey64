@@ -208,6 +208,9 @@ private:
     std::atomic<bool> keepPitchSet_{false};
     bool keepPitch_ = false;           // writeFast is doing so now
     float fastGain_ = 1.0f, gainNow_ = 1.0f; // its volume (Quieter), applied as it leaves the stretch, and where the change to it is
+    bool keepDrain_ = false;           // back at normal speed, playing off what the ring holds over its target
+    long long drainLeft_ = 0;          // source frames it may still take
+    bool drainKeepPitch(const int16_t* frames, size_t frameCount);
     void endKeepPitch();
     void keepRecent(const int16_t* frames, size_t frameCount); // the last 55 ms played stay in stIn_
     bool stretchJoin();

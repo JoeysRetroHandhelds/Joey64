@@ -205,7 +205,7 @@ bool AudioOut::openStream() {
     {
         const char* ts = getenv("N64_AUDIO_STRETCH"); stretchOn_ = ts && *ts == '1';
         stSeq_ = (size_t)srcRate * 40 / 1000; stOverlap_ = (size_t)srcRate * 8 / 1000; stSeek_ = (size_t)srcRate * 15 / 1000;
-        stActive_ = false; stSpeed_ = -1; stCarry_ = 0; keepPitch_ = false; fastGain_ = gainNow_ = 1.0f; stretchReset();
+        stActive_ = false; stSpeed_ = -1; stCarry_ = 0; keepPitch_ = keepDrain_ = false; fastGain_ = gainNow_ = 1.0f; stretchReset();
         if (stretchOn_) LOGI("audio: time stretch ready (N64_AUDIO_STRETCH=1): on below %.1f%% speed, or %.1f%% when the ring runs dry, off above %.1f%%",
                              kStretchOn * 100, kStretchDry * 100, kStretchOff * 100);
     }
@@ -334,7 +334,7 @@ void AudioOut::waitForRoom() {
     // Sleep for as long as the excess takes to play, then check again (the callback drains in bursts):
     // a few wake-ups per frame. Polling every 250 us was ~47 per frame, ~3.5% of the Duo's CPU samples.
     auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(100); // never deadlock
-    for (size_t f; !stActive_ && (f = fill()) > ceiling && std::chrono::steady_clock::now() < deadline;) {
+    for (size_t f; !stActive_ && !keepDrain_ && (f = fill()) > ceiling && std::chrono::steady_clock::now() < deadline;) {
         long us = (long)((double)(f - ceiling) * 1e6 / (dstRate_ * 2.0));
         std::this_thread::sleep_for(std::chrono::microseconds(std::max(250L, us)));
         waited = true;
@@ -349,7 +349,7 @@ void AudioOut::waitForRoom() {
     // fades and never pulls the fill down, which would only speed the game up.
     ++frames_;
     // While the time stretch is on, its tempo steers the fill: the resampler stays at the plain rate, or the pitch moves.
-    if (stActive_) { step_ = baseStep_; return; }
+    if (stActive_ || keepDrain_) { step_ = baseStep_; return; }
     if (stCarry_ > 0) {
         // 1% faster until the fill is back at the target; the integral doesn't learn from it, or it would then overshoot.
         if (f > target_) { step_ = baseStep_ * 1.01; return; }
@@ -490,7 +490,10 @@ void AudioOut::write(const int16_t* frames, size_t frameCount) {
     if (!stream_) return;
     srcFrames_.fetch_add((long long)frameCount, std::memory_order_relaxed);
     srcWin_.fetch_add((long long)frameCount, std::memory_order_relaxed);
-    if (keepPitch_) endKeepPitch();
+    if (keepPitch_) {
+        if (drainKeepPitch(frames, frameCount)) return;
+        endKeepPitch();
+    }
     if (stretchOn_) { stretchWrite(frames, frameCount); return; }
     // Keep pitch needs the sound just played to start without a gap (stretchJoin), also with the time stretch off.
     if (keepPitchSet_.load(std::memory_order_relaxed)) keepRecent(frames, frameCount); else if (!stIn_.empty()) stretchReset();
@@ -556,6 +559,20 @@ bool AudioOut::stretchJoin() {
     return true;
 }
 
+// Normal speed again after Keep pitch, the ring still fuller than its target (slow motion holds it so): this sound goes through
+// the stretch too, up to half as fast again at its own pitch, until the ring is back (within a second or so). The rate control's
+// 1% took ten seconds, with the sound that much late. False once it is done.
+bool AudioOut::drainKeepPitch(const int16_t* frames, size_t frameCount) {
+    const size_t f = fill();
+    if (!keepDrain_) { keepDrain_ = true; drainLeft_ = 2LL * srcRate_; } // two seconds at most
+    if (f <= target_ * 3 / 4 || drainLeft_ <= 0) return false; // the end itself brings some 20 ms
+    drainLeft_ -= (long long)frameCount;
+    fastGain_ = 1.0f;
+    stIn_.insert(stIn_.end(), frames, frames + frameCount * 2);
+    if (stretchJoin()) stretchSequences(1.0 + 0.5 * std::max(0.2, std::min(1.0, ((double)f - (double)target_) / (double)target_ + 0.2)));
+    return true;
+}
+
 // Keep pitch over (normal speed again): its end joins the newest sound as the time stretch's does, with only as much of it
 // as the ring has room for, so the next frames don't wait for it to play.
 void AudioOut::endKeepPitch() {
@@ -563,7 +580,7 @@ void AudioOut::endKeepPitch() {
     const double drc = stDrc_;
     stretchEnd(); // with keepPitch_ still on: push doesn't wait
     if (!stActive_) drcI_ = drc; // no slow stretch before it: the correction is the clocks' own
-    keepPitch_ = false; gainNow_ = 1.0f;
+    keepPitch_ = keepDrain_ = false; gainNow_ = 1.0f;
     stActive_ = false; stSpeed_ = -1; stretchReset();
 }
 
@@ -708,6 +725,7 @@ void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed,
             if (!stActive_) { stStart_ = stIn_.size() / 2; stDrc_ = drcI_; stAvg_ = avgWrite_; } // put back when it ends
             stCarry_ = 0;
         }
+        keepDrain_ = false;
         fastGain_ = gain;
         step_ = baseStep_;
         stIn_.insert(stIn_.end(), frames, frames + frameCount * 2);
