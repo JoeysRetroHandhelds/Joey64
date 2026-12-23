@@ -145,6 +145,13 @@ function event(e) {
         app_version: str(e.appVersion, "appVersion", 32),
         // Added 2026-12-05 (migrations/0014-session-background.sql): seconds in the background when Android ended it.
         bg_seconds: num(e.bgSeconds, "bgSeconds", 0, 30 * 24 * 3600, { int: true }),
+        // Added 2026-12-09 (migrations/0018-session-freezes.sql): frames of 500 ms or more (the hang monitor) and the
+        // longest; the longest stretch the game showed one picture at speed (stillMaxSeconds) and the longest it was sure
+        // the game had locked up (frozenSeconds: no picture, no controller read, the CPU in one loop, presses ignored).
+        hangs: num(e.hangs, "hangs", 0, 1e6, { int: true }),
+        hang_max_ms: num(e.hangMaxMs, "hangMaxMs", 0, 7 * 24 * 3600 * 1000, { int: true }),
+        still_max_seconds: num(e.stillMaxSeconds, "stillMaxSeconds", 0, 7 * 24 * 3600, { int: true }),
+        frozen_seconds: num(e.frozenSeconds, "frozenSeconds", 0, 7 * 24 * 3600, { int: true }),
       };
     case "nocover":
     case "replaced":
@@ -251,9 +258,11 @@ const IMPORT_COUNTS = [
 /**
  * How a session ended. quit and crash from the start; since 2026-11-14 also next (Joey64 restarted the process for
  * another game or settings), stuck (the core hung), and Android's record of a process that ended mid-game: anr,
- * killed (memory or resources), closed (swiped away or force stopped), signal, gone (no record).
+ * killed (memory or resources), closed (swiped away or force stopped), signal, gone (no record). Since 2026-12-09:
+ * frozen (the game locked up while the emulator ran on: the app's freeze check was sure) and gpu (the GPU stopped
+ * answering and the game screen closed).
  */
-export const ENDED = ["quit", "next", "stuck", "crash", "anr", "killed", "closed", "signal", "gone"];
+export const ENDED = ["quit", "next", "stuck", "crash", "anr", "killed", "closed", "signal", "gone", "frozen", "gpu"];
 
 const NET_ENDS = ["lost", "unreachable", "full", "mismatch", "hostclosed", "outofstep", "left"];
 const NET_NUMBERS = {
@@ -329,7 +338,7 @@ export function validate(body) {
 
 // Never pass through arbitrary context, stack arguments, file paths or local process identifiers.
 const fields = {
-  exit: /^(planned|crash|anr|memory|closed|self|signal|killed|unknown|stuck|quit|next)$/,
+  exit: /^(planned|crash|anr|memory|closed|self|signal|killed|unknown|stuck|quit|next|frozen|gpu)$/,
   restart: /^(swapWatch|trial|settings)$/,
   reason: /^(swapchain|load|unsupported|missing|noPicture|speed|settings|hardcore|display|refused|unknown)$/,
   action: /^(driver|core|startup|shader|stateLoad|stateSave|recovery|render|pause|resume|background|restart)$/,
