@@ -81,6 +81,11 @@ fun ImportScreen(model: ImportModel, dataFolder: String?, debugOnly: Boolean = f
     // The offer lands on the button pressed last: From M64Plus FZ when back from its pages ([fromFz]), else From RetroArch.
     var lastFz by remember { mutableStateOf(fromFz) }
     val choose = { lastFz = false; if (debugOnly) onDone() else picker.launch(model.pickerUri()) }
+    // Only the explicit "Also from RetroArch" action requests a picker. Consume before
+    // launching so cancellation, Back or activity recreation cannot open it again.
+    LaunchedEffect(model) {
+        if (model.takePickerRequest() && step is ImportStep.Offer) choose()
+    }
     BackHandler(enabled = step is ImportStep.Found) { model.back() }
     // First run (2026-11-29): Back on the offer goes to the data folder step ([onBack]); on Looking or
     // Done back to the offer; Copying ignores it (the copy goes on).

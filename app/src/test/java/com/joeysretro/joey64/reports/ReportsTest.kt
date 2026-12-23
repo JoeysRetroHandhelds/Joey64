@@ -252,6 +252,60 @@ class ReportsTest {
         assertEquals(120L, sent.getLong("refreshHz"))
     }
 
+    @Test fun closedSendsItsLogUnlessItWasABackgroundKill() {
+        val o = JSONObject().put("md5", md5).put("seconds", 67).put("ended", "closed").put("frames", 3000)
+        assertTrue(ReportJson.wantsLog(o, false))                                   // swiped away in play
+        assertTrue(ReportJson.wantsLog(JSONObject(o.toString()).put("bgSeconds", 4), false))
+        assertFalse(ReportJson.wantsLog(JSONObject(o.toString()).put("bgSeconds", 600), false)) // closed long after it left the front
+        assertFalse(ReportJson.wantsLog(JSONObject(o.toString()).put("ended", "quit"), false))
+        for (e in listOf("frozen", "gpu", "stuck")) assertTrue(e, ReportJson.wantsLog(JSONObject(o.toString()).put("ended", e).put("bgSeconds", 600), false))
+        // A suspected freeze sends its log even when it ended as a quit.
+        assertTrue(ReportJson.wantsLog(JSONObject(o.toString()).put("ended", "quit").put("stillMaxSeconds", 20), false))
+        assertFalse(ReportJson.wantsLog(JSONObject(o.toString()).put("ended", "quit").put("stillMaxSeconds", 19), false))
+    }
+
+    @Test fun freezeAndHangNumbersGoInTheSession() {
+        val (t, open, _) = tracker()
+        t.tick(false, 0, 0, 0)
+        t.tick(true, 1800, 1800, 30_000)
+        t.native(doubleArrayOf(0.0, -1.0, -1.0, -1.0, -1.0, 0.0, 1.0, 0.0, 900.0, 1800.0, 9.0, 14.0, 0.0, 4.2, 1.0, 0.0, 2.0, 812.0), 18)
+        t.live(3400, true, 41_500, 37_200)
+        t.writeOpen()
+        val o = JSONObject(open.readText())
+        // The open file says how the play stands, for an end nobody saw.
+        assertEquals(3400L, o.getLong(SessionTracker.OPEN_STUCK_MS))
+        assertTrue(o.getBoolean(SessionTracker.OPEN_FROZEN))
+        assertFalse(o.has(SessionTracker.OPEN_GPU_LOST))
+        val e = t.event("frozen")
+        assertEquals(2L, e.getLong("hangs"))
+        assertEquals(3400L, e.getLong("hangMaxMs")) // the core seen stuck longer than the monitor's longest
+        assertEquals(41L, e.getLong("stillMaxSeconds"))
+        assertEquals(37L, e.getLong("frozenSeconds"))
+        val sent = ReportJson.session(e, null)!!
+        assertEquals("frozen", sent.getString("ended"))
+        for (k in listOf("hangs", "hangMaxMs", "stillMaxSeconds", "frozenSeconds")) assertTrue(k, sent.has(k))
+        assertFalse(sent.has(SessionTracker.OPEN_STUCK_MS))
+        // Later writes only raise the maxima.
+        t.live(0, false, 1000, 0)
+        val later = t.event("quit")
+        assertEquals(41L, later.getLong("stillMaxSeconds"))
+        assertEquals(37L, later.getLong("frozenSeconds"))
+        t.gpuLost(); t.writeOpen()
+        assertTrue(JSONObject(open.readText()).getBoolean(SessionTracker.OPEN_GPU_LOST))
+        assertFalse(JSONObject(open.readText()).has(SessionTracker.OPEN_FROZEN))
+    }
+
+    @Test fun aStuckCoreTheMonitorMissedStillCountsAsAHang() {
+        val (t, _, _) = tracker()
+        t.tick(false, 0, 0, 0)
+        t.tick(true, 1800, 1800, 30_000)
+        t.live(2600, false, 0, 0)
+        val e = t.event("stuck")
+        assertEquals(1L, e.getLong("hangs"))
+        assertEquals(2600L, e.getLong("hangMaxMs"))
+        assertFalse(e.has("frozenSeconds"))
+    }
+
     @Test fun sessionNumbersAreKeptInTheServersRange() {
         val stored = JSONObject().put("md5", md5).put("seconds", 60).put("ended", "quit").put("p99Ms", 250).put("underruns", 5e6)
             .put("lagMs", -1).put("cpuCore", "jit").put("thermalMax", 9)

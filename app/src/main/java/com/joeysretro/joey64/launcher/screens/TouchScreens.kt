@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.view.KeyEvent
@@ -392,7 +393,7 @@ internal fun TouchEditor(
 private fun BarButton(text: String, primary: Boolean = false, on: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
-    Box(modifier.coverSelection(focused, corner = 9.dp).background(if (primary) c.accent else c.chip, RoundedCornerShape(9.dp))
+    Box(modifier.coverSelection(focused, corner = 9.dp).joeyFill(if (primary) c.accent else c.chip, RoundedCornerShape(9.dp))
         .pressable(source, onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp)) {
         Text(text, style = JoeyTheme.type.rowValue, color = when { primary -> c.navy; on -> c.accent; else -> c.text })
     }
@@ -444,7 +445,7 @@ private fun SheetSlider(label: String, value: Int, min: Int, max: Int, step: Int
                 fun at(x: Float) = (min + (x / size.width).coerceIn(0f, 1f) * (max - min)).roundToInt()
                 detectDragGestures(onDragStart = { change(at(it.x)) }) { ch, _ -> change(at(ch.position.x)) }
             }, contentAlignment = Alignment.CenterStart) {
-            Box(Modifier.fillMaxWidth().height(4.dp).background(c.chip, RoundedCornerShape(2.dp)))
+            Box(Modifier.fillMaxWidth().height(4.dp).background(c.track, RoundedCornerShape(2.dp)))
             Box(Modifier.fillMaxWidth(f).height(4.dp).background(c.accent, RoundedCornerShape(2.dp)))
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 Box(Modifier.offset(x = maxWidth * f - 8.dp).size(16.dp).background(c.accent, CircleShape))

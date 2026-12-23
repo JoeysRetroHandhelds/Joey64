@@ -142,10 +142,12 @@ fun JoeyDialog(
      * "up from resume should reach quit"). A held key still stops at the end.
      */
     wrap: Boolean = false,
+    /** A single focused stepper handles L1/R1 itself, including repeats and release. */
+    rowHandlesShoulders: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val spec = PopupSpec(onDismiss, hints, dismissible, tapOutsideCloses, onOptions, interceptBack, onPadButton, onPadButtonUp, width,
-        fullScreen, atTop, riseWithKeyboard, sidePanel, hintEnd, bare, wrap,
+        fullScreen, atTop, riseWithKeyboard, sidePanel, hintEnd, bare, wrap, rowHandlesShoulders,
         JoeyTheme.colors, JoeyTheme.type, JoeyTheme.spacing, content)
     val entry = remember { PopupEntry(spec) }
     // Handed over while composing, not after: a popup whose contents follow its own state (Options turning into
@@ -196,7 +198,7 @@ internal class PopupSpec(
     val onDismiss: () -> Unit, val hints: List<Hint>, val dismissible: Boolean, val tapOutsideCloses: Boolean,
     val onOptions: (() -> Unit)?, val interceptBack: (() -> Boolean)?, val onPadButton: ((Int) -> Unit)?, val onPadButtonUp: ((Int) -> Unit)?,
     val width: Dp, val fullScreen: Boolean, val atTop: Boolean, val riseWithKeyboard: Boolean, val sidePanel: Boolean,
-    val hintEnd: String?, val bare: Boolean, val wrap: Boolean,
+    val hintEnd: String?, val bare: Boolean, val wrap: Boolean, val rowHandlesShoulders: Boolean,
     val colors: com.joeysretro.joey64.launcher.theme.JoeyColors, val type: com.joeysretro.joey64.launcher.theme.JoeyType,
     val spacing: com.joeysretro.joey64.launcher.theme.JoeySpacing, val content: @Composable () -> Unit,
 )
@@ -536,7 +538,7 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                             true
                         }
                         else -> {
-                            val pad = KeyEvent.isGamepadButton(native.keyCode)
+                            val pad = popupConsumesPad(native.keyCode, KeyEvent.isGamepadButton(native.keyCode), p.rowHandlesShoulders)
                             if (pad && native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) p.onPadButton?.invoke(native.keyCode)
                             if (pad && native.action == KeyEvent.ACTION_UP) p.onPadButtonUp?.invoke(native.keyCode)
                             pad
@@ -626,7 +628,7 @@ fun PopupBackButton(modifier: Modifier = Modifier) {
     if (!androidx.compose.runtime.remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(ctx) }) return
     val c = JoeyTheme.colors
     val backWord = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_back)
-    Box(modifier.size(30.dp).background(c.chip, androidx.compose.foundation.shape.CircleShape)
+    Box(modifier.size(30.dp).joeyFill(c.chip, androidx.compose.foundation.shape.CircleShape)
         .focusProperties { canFocus = false }
         .clickable(onClickLabel = backWord) { back() }
         .semantics { contentDescription = backWord },
@@ -687,7 +689,7 @@ fun PromptHeader(@androidx.annotation.DrawableRes icon: Int, title: String, tag:
             Text(title, style = JoeyTheme.type.popupTitle, color = c.text)
             if (tag != null) {
                 androidx.compose.foundation.layout.Row(
-                    Modifier.padding(start = 8.dp).background(c.chip, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+                    Modifier.padding(start = 8.dp).joeyFill(c.chip, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (tagIcon != null) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(tagIcon), contentDescription = null,
@@ -705,7 +707,7 @@ fun PopupInfoNote(text: String) {
     val c = JoeyTheme.colors
     androidx.compose.foundation.layout.Row(
         Modifier.padding(horizontal = 6.dp).padding(top = 4.dp, bottom = 2.dp).fillMaxWidth()
-            .background(c.page, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+            .joeyFill(c.page, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_info), contentDescription = null,
@@ -725,7 +727,7 @@ fun DeviceNote(text: String, modifier: Modifier = Modifier,
     val c = JoeyTheme.colors
     androidx.compose.foundation.layout.Row(
         modifier.padding(horizontal = 6.dp).padding(top = 2.dp, bottom = 6.dp).fillMaxWidth()
-            .background(c.chip, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+            .joeyFill(c.chip, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
         androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_alert), contentDescription = null,
@@ -743,7 +745,7 @@ fun PopupWarnNote(text: String) {
     val c = JoeyTheme.colors
     androidx.compose.foundation.layout.Row(
         Modifier.padding(horizontal = 6.dp).padding(top = 4.dp, bottom = 2.dp).fillMaxWidth()
-            .background(c.warnBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+            .joeyFill(c.warnBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
         androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_alert_triangle), contentDescription = null,
@@ -767,7 +769,7 @@ fun PromptNotes(heading: String, text: String) {
         Modifier
             .padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 8.dp)
             .fillMaxWidth()
-            .background(c.page, RoundedCornerShape(8.dp))
+            .joeyFill(c.page, RoundedCornerShape(8.dp))
             .heightIn(max = 140.dp)
             .verticalScroll(androidx.compose.foundation.rememberScrollState())
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -776,3 +778,6 @@ fun PromptNotes(heading: String, text: String) {
         Text(text, style = JoeyTheme.type.small, color = c.textSecondary)
     }
 }
+
+internal fun popupConsumesPad(code: Int, gamepad: Boolean, rowHandlesShoulders: Boolean): Boolean =
+    gamepad && !(rowHandlesShoulders && (code == KeyEvent.KEYCODE_BUTTON_L1 || code == KeyEvent.KEYCODE_BUTTON_R1))

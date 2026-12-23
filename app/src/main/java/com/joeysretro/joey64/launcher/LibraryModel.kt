@@ -230,6 +230,12 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val byName = HashMap<String, Int>()
         for (kind in listOf(com.joeysretro.joey64.launcher.storage.DataKind.Saves, com.joeysretro.joey64.launcher.storage.DataKind.States))
             for (e in folder.list(kind)) LibraryArrange.saveFileOf(e.name)?.let { byName[it] = (byName[it] ?: 0) + 1 }
+        // Saves by hand still on their way to the folder count too.
+        for ((save, slots) in GameStates.waitingSlots(getApplication())) {
+            val there = folder.list(com.joeysretro.joey64.launcher.storage.DataKind.States).map { it.name }.toSet()
+            val more = slots.count { com.joeysretro.joey64.states.StateSlots.fileName(save, it) !in there }
+            if (more > 0) byName[save] = (byName[save] ?: 0) + more
+        }
         val out = HashMap<Long, Int>()
         if (byName.isEmpty()) return out
         for ((id, file) in db.gameFileNames()) {
@@ -535,7 +541,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         // (Look for new games: Once a day / Only when I ask). Players 2026-11-22: "added games while it was scraping and it
         // broke ... didn't rescrape new ones". So the run goes again for them when it ends.
         // With the box art and achievements: parallel-RDP's pipelines for this GPU, once per driver (no UI; video/PipelineWarmup).
-        // The library's per-game pipeline records first (debug feed only for now), so the warm-up compiles them too.
+        // The pipeline records' index first (joey64-data's pipelines/), noting the library's games it has lists for: the
+        // warm-up fetches its own class's lists of them and compiles them too.
         val headerKeys = _all.value.orEmpty().map { it.headerKey }
         // And the games with a per-game driver rule, for the second-driver warm-up (none in most libraries).
         val md5s = _all.value?.map { it.md5 }
@@ -805,8 +812,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val app = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
             val saveName = _all.value?.firstOrNull { it.md5.equals(ask.wanted.md5, ignoreCase = true) }?.let { launcher.saveNameFor(it) }
-            com.joeysretro.joey64.staterequest.StateRequests.answer(app, ask, answer, saveName)
-            if (answer == com.joeysretro.joey64.staterequest.StateRequests.Answer.Yes) {
+            if (com.joeysretro.joey64.staterequest.StateRequests.answer(app, ask, answer, saveName)) {
                 // "Thanks! The save state is on its way." at the bottom for 3 s (approved mockup 2026-11-12, screen 6).
                 _libraryNote.value = words().let { w -> LibraryNote(w.get(com.joeysretro.joey64.R.string.library_note_save_state), w.get(com.joeysretro.joey64.R.string.library_note_state_thanks)) }
                 com.joeysretro.joey64.staterequest.StateUpload.maybeSend(app)
@@ -1679,7 +1685,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     private val _roomCovers = MutableStateFlow<Map<String, java.io.File>>(emptyMap())
     /** Covers for rooms of games not in this library, by MD5 ([lookUpRoomCover]). */
     val roomCovers: StateFlow<Map<String, java.io.File>> = _roomCovers
-    private val roomCoversAsked = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val roomRequests = RoomCoverRequests(screenScraperOne)
 
     /**
      * The cover of a room's game this library doesn't have (2026-11-10: greyed covers as drawn), looked up by its
@@ -1688,20 +1694,21 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun lookUpRoomCover(md5: String, title: String) {
         val key = md5.lowercase()
         // It names the cover's file: only an MD5 (code audit 3, p3 L6).
-        if (!com.joeysretro.joey64.netplay.LobbyLines.isMd5(key) || !roomCoversAsked.add(key)) return
+        if (!com.joeysretro.joey64.netplay.LobbyLines.isMd5(key) || key in _roomCovers.value) return
         viewModelScope.launch(Dispatchers.IO) {
             val kept = boxArt.roomCoverFile(key)
             val f = if (kept.exists()) kept else try {
-                val s = settings.settings.first()
-                if (!s.downloadBoxArt) return@launch
-                screenScraperOne.withLock { boxArt.roomCover(key, title, if (s.boxArtLow) BoxArt.LOW_WIDTH else BoxArt.HIGH_WIDTH) } ?: return@launch
+                roomRequests.once(key, width = {
+                    val s = settings.settings.first()
+                    if (!s.downloadBoxArt) null else if (s.boxArtLow) BoxArt.LOW_WIDTH else BoxArt.HIGH_WIDTH
+                }) { width -> boxArt.roomCover(key, title, width) } ?: return@launch
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // As the box-art run: the room goes without a cover, the launcher stays up (code audit 3, p3 L9).
                 JLog.w(TAG, "room cover for $key" + "\n" + Log.getStackTraceString(e)); return@launch
             }
-            _roomCovers.value = _roomCovers.value + (key to f)
+            _roomCovers.update { it + (key to f) }
         }
     }
 

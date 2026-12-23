@@ -361,10 +361,16 @@ static void runCoreFrame() {
     g_runSince = steadyMs();
     static bool said = false;
     if (wideWords(false) && !said) { said = true; LOGI("automatic widescreen: the game's sides are widened, %zu words", g_wideCamera.size()); }
-    // Dev: N64_HANG_TEST=<frames> spins in the frame after that many, as a stuck core does (the stop time limit's check).
-    static const long hangAt = getenv("N64_HANG_TEST") ? atol(getenv("N64_HANG_TEST")) : 0;
+    // Dev: N64_HANG_TEST=<frames> spins in the frame once that many have run, as a stuck core does (the stop time limit's
+    // check). Read through DevEnv, so the debug ENV broadcast can start it mid-game in a play that is recorded (an --es env
+    // start is a dev start, which records no session): N64_HANG_TEST=1 hangs the next frame.
+    static DevEnv eHang("N64_HANG_TEST");
     static long frames = 0;
-    if (hangAt > 0 && ++frames == hangAt) { LOGE("hang test: the core stops in this frame for good"); for (volatile unsigned x = 0;; x++) {} }
+    ++frames;
+    if (const char* h = eHang.get()) {
+        const long hangAt = atol(h);
+        if (hangAt > 0 && frames >= hangAt) { LOGE("hang test: the core stops in this frame for good"); for (volatile unsigned x = 0;; x++) {} }
+    }
     // ad57eebf opens parallelRomOpen on the first retro_run coroutine switch.
     const bool rg353p = rg353pPending.load() && rg353pPending.exchange(false) && rg353pLaunch && rg353pExact();
     if (rg353p) rg353pLaunch(1);
@@ -393,6 +399,7 @@ std::atomic<bool> g_fastForward{false};
 std::atomic<int> g_ffSpeedPct{400};
 // Settings › Audio's Fast-forward sound: 0 mute (as before), 1 quieter (half the loudness), 2 full.
 std::atomic<int> g_ffSound{0};
+std::atomic<bool> g_keepPitch{false}; // Settings › Audio › Keep pitch: that sound keeps its pitch
 // The speed fast-forward runs at now (speed setting under the thermal cap), for its sound.
 std::atomic<double> g_ffSpeedNow{1.0};
 // Slow motion (approved Slow motion and Rewind mockup, 2026-11-08): percent of full speed, 0 = off. Its sound
@@ -709,6 +716,7 @@ void resetSessionStats() {
     g_sessLatSum = 0; g_sessLatMax = 0; g_sessHeadroomMax = -1;
     g_firstFrameMs = -1;
     g_sessStatWindows = 0;
+    hitch::sessionReset();
 }
 
 // Tester logs (2026-11-14): the stats window's frames over 33 ms with when they came (seconds since the game
@@ -1037,8 +1045,8 @@ void audio_sample(int16_t l, int16_t r) {
     if (g_bench || g_paused) return; // paused: a frame advance step, whose sound would pile up in the paused stream
     if (g_rewindActive || g_raMute) return; // going back, or run-ahead's extra frames: no sound
     int16_t s[2] = {l, r};
-    if (double sl = g_slowNow.load(); sl > 0) { if (int m = g_ffSound.load()) g_audio.writeFast(s, 1, sl, m == 1 ? 0.25f : 1.0f); return; }
-    if (g_fastForward) { if (int m = g_ffSound.load()) g_audio.writeFast(s, 1, g_ffSpeedNow.load(), m == 1 ? 0.25f : 1.0f); return; }
+    if (double sl = g_slowNow.load(); sl > 0) { if (int m = g_ffSound.load()) g_audio.writeFast(s, 1, sl, m == 1 ? 0.25f : 1.0f, g_keepPitch); return; }
+    if (g_fastForward) { if (int m = g_ffSound.load()) g_audio.writeFast(s, 1, g_ffSpeedNow.load(), m == 1 ? 0.25f : 1.0f, g_keepPitch); return; }
     if (double cu = g_catchUpNow.load(); cu > 0) { g_audio.writeFast(s, 1, cu, 1.0f); return; }
     g_audio.write(s, 1);
 }
@@ -1046,12 +1054,14 @@ size_t g_frameAudio = 0; // audio frames the core gave during this retro_run (N6
 // rb25: a rollback room's last shown frame's sound (interleaved stereo), played again for a time-sync hold
 std::vector<int16_t> g_rbAudioNow, g_rbLastAudio;
 bool g_rbKeepAudio = false;
+namespace freeze { extern std::atomic<uint32_t> audioFrames; void reset(); }
 size_t audio_batch(const int16_t* d, size_t frames) {
+    freeze::audioFrames.fetch_add((uint32_t)frames, std::memory_order_relaxed);
     if (g_bench || g_paused) return frames; // paused: a frame advance step (the stream is paused, nothing drains)
     if (g_rewindActive || g_raMute) return frames; // going back, or run-ahead's extra frames: no sound
     // A blocking write would throttle fast-forward: its sound (if any) goes through writeFast; slow motion's too.
-    if (double sl = g_slowNow.load(); sl > 0) { if (int m = g_ffSound.load()) g_audio.writeFast(d, frames, sl, m == 1 ? 0.25f : 1.0f); }
-    else if (g_fastForward) { if (int m = g_ffSound.load()) g_audio.writeFast(d, frames, g_ffSpeedNow.load(), m == 1 ? 0.25f : 1.0f); }
+    if (double sl = g_slowNow.load(); sl > 0) { if (int m = g_ffSound.load()) g_audio.writeFast(d, frames, sl, m == 1 ? 0.25f : 1.0f, g_keepPitch); }
+    else if (g_fastForward) { if (int m = g_ffSound.load()) g_audio.writeFast(d, frames, g_ffSpeedNow.load(), m == 1 ? 0.25f : 1.0f, g_keepPitch); }
     else if (double cu = g_catchUpNow.load(); cu > 0) g_audio.writeFast(d, frames, cu, 1.0f);
     else {
         g_audio.write(d, frames);
@@ -1135,6 +1145,57 @@ static void readPressScript() {
     }
 }
 
+// ---- freeze check (crash capture audit 2026-12-09, gap 1) ----------------------------------------------
+// What the app's FreezeCheck (reports/FreezeCheck.kt) decides from, counted here per frame on the emulation thread and
+// taken by NativeBridge.freezeProbe (the counts since its last call): frames at normal speed and at any other speed,
+// new pictures, frames in which the game read a controller (the core asks input_state only when the game reads the
+// PIF), the player's presses, state changes (load, reset, cheats), and once a frame the CPU's PC from the core
+// (joey64_cpu_probe, core capture-1209: where the frame's VI event found the CPU), kept as counts per 64-byte line.
+namespace freeze {
+constexpr int kLines = 16;
+std::atomic<uint32_t> frames{0}, skipped{0}, pictures{0}, readFrames{0}, presses{0}, disturbed{0}, viIgnored{0}, audioFrames{0};
+std::atomic<bool> readThisFrame{false};
+std::mutex mu;                  // pcLine/pcCount/pcN/pcOther/pcSamples: the emulation thread once a frame, the probe once a second
+uint32_t pcLine[kLines], pcCount[kLines];
+int pcN = 0;
+uint32_t pcOther = 0, pcSamples = 0;
+uint32_t drawnSeen = 0;
+int (*cpuProbe)(uint32_t*, int) = nullptr;
+
+// After each frame (the run loop, before logStats). skip: not normal speed (fast-forward, slow motion, rewind, a frame
+// advance step, a benchmark, netplay). Pausing isn't a skip: paused, no frame runs (nothing counted, nothing broken).
+void frame(bool skip) {
+    const uint32_t drawn = g_framesDrawn.load(std::memory_order_relaxed);
+    const bool read = readThisFrame.exchange(false, std::memory_order_relaxed);
+    const uint32_t newPics = drawn - drawnSeen;
+    drawnSeen = drawn;
+    if (skip) { skipped.fetch_add(1, std::memory_order_relaxed); return; }
+    frames.fetch_add(1, std::memory_order_relaxed);
+    if (newPics) pictures.fetch_add(newPics, std::memory_order_relaxed);
+    if (read) readFrames.fetch_add(1, std::memory_order_relaxed);
+    if (!cpuProbe) return;
+    uint32_t v[4] = {};
+    if (cpuProbe(v, 4) < 4) return;
+    // A VI interrupt raised and unmasked, while the CPU takes none (Status IE off, or EXL/ERL set): it stays unanswered.
+    if ((v[2] & v[3] & 0x08) && (!(v[1] & 1) || (v[1] & 6))) viIgnored.fetch_add(1, std::memory_order_relaxed);
+    const uint32_t line = v[0] & ~63u;
+    std::lock_guard<std::mutex> lk(mu);
+    ++pcSamples;
+    for (int i = 0; i < pcN; ++i) if (pcLine[i] == line) { ++pcCount[i]; return; }
+    if (pcN < kLines) { pcLine[pcN] = line; pcCount[pcN] = 1; ++pcN; }
+    else ++pcOther;
+}
+
+// The game screen's start: counts from this game only.
+void reset() {
+    frames = 0; skipped = 0; pictures = 0; readFrames = 0; presses = 0; disturbed = 0; viIgnored = 0; audioFrames = 0;
+    readThisFrame = false;
+    drawnSeen = g_framesDrawn.load();
+    std::lock_guard<std::mutex> lk(mu);
+    pcN = 0; pcOther = 0; pcSamples = 0;
+}
+} // namespace freeze
+
 void sampleButtons() {
     for (int p = 0; p < kPorts; ++p) {
         int taps = g_tapped[p].exchange(0), held = 0;
@@ -1196,6 +1257,7 @@ void sampleButtons() {
 int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id) {
     if (port >= (unsigned)kPorts) return 0;
     if (device == RETRO_DEVICE_JOYPAD) {
+        freeze::readThisFrame.store(true, std::memory_order_relaxed); // the game read its controller (the PIF)
         if (g_pollPending && !g_raReplay) { g_pollPending = false; sampleButtons(); }
         int mask = g_polledButtons[port];
         if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return (int16_t)mask;
@@ -1769,6 +1831,7 @@ void serveStateRequest(bool ready, bool failEarly) {
     } else if (r->reset) {
         core.reset();
         Cheevos::reset();
+        freeze::disturbed.fetch_add(1, std::memory_order_relaxed);
         r->ok = true;
         g_rewind.clear(); // rewind starts over from here
     } else if (r->capture) {
@@ -1801,6 +1864,7 @@ void serveStateRequest(bool ready, bool failEarly) {
         // retro_unserialize gives the load's own result: false for another ROM's state, another major version or
         // data cut short (core libretro.c); the core logs why.
         r->ok = core.unserialize(r->data.data(), r->data.size());
+        freeze::disturbed.fetch_add(1, std::memory_order_relaxed);
         // Achievements carry on from the progress saved with the state, or start over without one.
         if (r->ok) Cheevos::stateLoaded(r->achv.data(), r->achv.size());
         if (r->ok && r->wide.size() == 1 && g_wideShapeSet) g_wideShapeSet(r->wide[0]);
@@ -2050,6 +2114,25 @@ void runLoop() {
     // alone, as mode 3 does, and is never let go for a test. A pin that ends after 5 quiet seconds starts over at 10 s.
     const bool pinShort = pinOnWaits && !(getenv("N64_PIN_SHORT") && *getenv("N64_PIN_SHORT") == '0');
     int pinLong = 0, pinHoldS = 10, pinTesting = 0; int64_t pinSince = 0;
+    // DEV N64_PIN_CHECK=1 (with N64_PIN_SHORT): a test ends at its second long frame that waited on the GPU, not after two
+    // seconds of them, and one failed test puts the next off by 60 s, then 120 s. Every test cost late pictures in the games
+    // that need the clock (Adreno 650 at 2x, 2026-12-21).
+    // DEV N64_PIN_LATE=1 (with N64_PIN_SHORT): pictures ready late with little emulation in their frames also hold the
+    // clock, for 60 s, longer when they come back soon after: a game that never waits on the GPU isn't seen by the rule
+    // above, and the governor leaves the GPU at its lowest clock there. A picture late while the clock is held already
+    // doesn't count: the clock isn't its cause, and holding longer only costs power.
+    const bool pinCheck = pinShort && getenv("N64_PIN_CHECK") && *getenv("N64_PIN_CHECK") == '1';
+    const bool pinLate = pinShort && getenv("N64_PIN_LATE") && *getenv("N64_PIN_LATE") == '1';
+    // Both only while the GPU has real work: its share of the last second, doubled while the clock is held (the lowest clock
+    // is under half the highest), at N64_PIN_GPU_PCT or more (22 by default, 0 = always). Below it the clock isn't why a
+    // picture was late, and one stray late picture a minute would hold the clock for most of a play at 1x.
+    const int pinGpuMin = getenv("N64_PIN_GPU_PCT") && *getenv("N64_PIN_GPU_PCT") ? atoi(getenv("N64_PIN_GPU_PCT")) : 22;
+    int pinGpuPct = 0; uint64_t pinGpuNsBefore = 0; bool pinHeavy = pinGpuMin <= 0;
+    int pinTestLong = 0; int64_t pinTestAt = 0;
+    bool lateHold = false; unsigned lateSeen = 0; int64_t lateUntil = 0, lateEnded = 0; int lateHoldS = 60;
+    auto pinStart = [&] { return lateHold || clockPin.start(); };
+    auto pinStop = [&] { if (!lateHold) clockPin.stop(); };
+    if (pinCheck || pinLate) LOGI("GPU clock pin: early test end %s, hold on late pictures %s, from %d%% GPU", pinCheck ? "on" : "off", pinLate ? "on" : "off", pinGpuMin);
     // Thread item 1, DEV N64_SPIN_SHORT=<us> (2026-12-11; research/thread-placement-2026-12-11.md, ARMSX2 WaitPolicy): the
     // core's GPU waits spin up to <us> before sleeping only while frames run short of time (uncapped, fast-forward, or 3+
     // frames a second whose run took over 85% of the frame), so the CPU governor doesn't read the waits as idle and drop
@@ -2252,6 +2335,8 @@ void runLoop() {
         }
         // Paused: the monitor's open window isn't a frame (release audit 2026-11-17: a pause over 0.5 s logged a HANG).
         const bool wasPaused = g_paused;
+        // This frame is a frame advance step (the freeze check counts it as play at another speed, as before).
+        bool stepped = false;
         if (wasPaused) {
             flushSave(); hitch::unmeasured();
             // Black frame insertion: the last frame before the pause ends on a black repeat (audit 0.2.9).
@@ -2267,7 +2352,7 @@ void runLoop() {
                 }
                 if (!g_paused || !g_running) break;
                 // Frame advance: one frame while staying paused (its sound is dropped, see audio_batch).
-                if (g_stepFrames > 0) { --g_stepFrames; break; }
+                if (g_stepFrames > 0) { --g_stepFrames; stepped = true; break; }
                 if (g_showAgain.exchange(false)) {
                     lk.unlock();
                     applySurfaceIfChanged();
@@ -2298,7 +2383,7 @@ void runLoop() {
         // port on one device only changes that device's controller set and the room desyncs; loadGame applies the
         // start's ports either way.
         if (g_portsChanged.exchange(false) && !g_netplay) applyPorts();
-        if (g_cheatsChanged.exchange(false)) applyCheats(); // the Cheats page, from the pause menu
+        if (g_cheatsChanged.exchange(false)) { applyCheats(); freeze::disturbed.fetch_add(1, std::memory_order_relaxed); } // the Cheats page, from the pause menu
         if (g_liveOptionsChanged.exchange(false)) applyLiveOptions(); // Game settings, from the pause menu
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
         applySurfaceIfChanged();
@@ -2611,13 +2696,41 @@ void runLoop() {
                 auto t1 = std::chrono::steady_clock::now();
                 const int presentsBefore = g_statPresents;
                 const uint64_t presentNsBefore = g_vk.presentNs(), fenceNsBefore = g_vk.fenceWaitNs();
+                const uint64_t pinWaitNsBefore = pinCheck && g_rdpWaitNs ? g_rdpWaitNs() : 0;
                 runCoreFrame();
                 auto t3 = std::chrono::steady_clock::now();
                 // The core's own present (video_refresh inside retro_run) is present time, not emulation.
                 const double presentInRunMs = (g_vk.presentNs() - presentNsBefore) / 1e6;
                 const double fenceInRunMs = (g_vk.fenceWaitNs() - fenceNsBefore) / 1e6; // the core's wait_sync_index
                 if (pinShort && !ff && std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs >
-                                            0.85e3 / g_av.timing.fps) ++pinLong;
+                                            0.85e3 / g_av.timing.fps) {
+                    ++pinLong;
+                    if (pinCheck && pinHeavy && pinTesting && g_rdpWaitNs && g_rdpWaitNs() - pinWaitNsBefore >= 2000000 && ++pinTestLong >= 2) {
+                        const int64_t nowMs = steadyMs();
+                        pinTesting = 0; pinQuiet = 0; pinOn = pinStart(); pinSince = nowMs; pinHoldS = pinHoldS < 60 ? 60 : 120;
+                        LOGI("GPU clock pin back on: test ended after %lld ms at its second long frame (next test in %d s)",
+                             (long long)(nowMs - pinTestAt), pinHoldS);
+                    }
+                }
+                if (pinLate && !ff) {
+                    const unsigned late = hitch::readyLate();
+                    const int64_t nowMs = steadyMs();
+                    if (late != lateSeen && pinHeavy && pinTesting) { // the test failed: the same as its second long frame
+                        pinTesting = 0; pinQuiet = 0; pinOn = pinStart(); pinSince = nowMs; pinHoldS = pinHoldS < 60 ? 60 : 120;
+                        LOGI("GPU clock pin back on: test ended after %lld ms by a late picture (next test in %d s)",
+                             (long long)(nowMs - pinTestAt), pinHoldS);
+                    } else if (late != lateSeen && pinHeavy && !lateHold && !pinOn) {
+                        lateHoldS = lateEnded && nowMs - lateEnded < 60000 ? std::min(lateHoldS * 2, 240) : 60;
+                        const bool started = clockPin.start();
+                        lateHold = started; lateUntil = nowMs + lateHoldS * 1000LL;
+                        LOGI("GPU clock hold on late pictures %s: %u late so far (for %d s)", started ? "on" : "failed", late, lateHoldS);
+                    } else if (lateHold && nowMs >= lateUntil) {
+                        lateHold = false; lateEnded = nowMs;
+                        if (!pinOn) clockPin.stop();
+                        LOGI("GPU clock hold on late pictures over after %d s", lateHoldS);
+                    }
+                    lateSeen = late;
+                }
                 if (spinShortUs && g_rdpSetSpin) {
                     if (!ff && std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs > 0.85e3 / g_av.timing.fps) ++spinLong;
                     ++spinFrames;
@@ -2654,6 +2767,14 @@ void runLoop() {
                 if (pinShort && g_rdpWaits) {
                     const int64_t nowMs = steadyMs();
                     if (nowMs - pinCheckAt >= 1000) {
+                        if ((pinCheck || pinLate) && pinGpuMin > 0) {
+                            const uint64_t n = g_rdpGpuNs ? g_rdpGpuNs() : 0, gd = n >= pinGpuNsBefore ? n - pinGpuNsBefore : 0;
+                            const bool was = pinHeavy;
+                            if (pinGpuNsBefore && gd > 0) pinGpuPct = (int)(gd / 1e4 / (double)(nowMs - pinCheckAt)) * (pinOn || lateHold ? 2 : 1);
+                            pinGpuNsBefore = n;
+                            pinHeavy = n == 0 || pinGpuPct >= pinGpuMin; // no GPU time from this driver: the rules stay on
+                            if (was != pinHeavy) LOGI("GPU clock pin: the GPU has %s work (%d%%)", pinHeavy ? "real" : "little", pinGpuPct);
+                        }
                         pinCheckAt = nowMs;
                         const unsigned w = g_rdpWaits(), d = w - pinWaitsBefore;
                         pinWaitsBefore = w;
@@ -2663,15 +2784,15 @@ void runLoop() {
                         } else if (pinTesting == 1) {
                             pinTesting = 0;
                             if ((longFrames >= 3 || ff) && d >= 10) {
-                                pinQuiet = 0; pinOn = clockPin.start(); pinSince = nowMs; pinHoldS = std::min(pinHoldS * 2, 120);
+                                pinQuiet = 0; pinOn = pinStart(); pinSince = nowMs; pinHoldS = std::min(pinHoldS * 2, 120);
                                 LOGI("GPU clock pin back on: %d long frames without it (next test in %d s)", longFrames, pinHoldS);
                             } else { pinHoldS = 10; LOGI("GPU clock pin stays off: %d long frames without it", longFrames); }
-                        } else if (pinOn && (d < 10 ? ++pinQuiet >= 5 : !ff && nowMs - pinSince >= pinHoldS * 1000LL)) {
-                            clockPin.stop(); pinOn = false;
+                        } else if (pinOn && (d < 10 ? ++pinQuiet >= 5 : !ff && !lateHold && nowMs - pinSince >= pinHoldS * 1000LL)) {
+                            pinStop(); pinOn = false;
                             if (d < 10) { pinHoldS = 10; LOGI("GPU clock pin off: no GPU waits for 5 s"); }
-                            else { pinTesting = 2; LOGI("GPU clock pin let go for a test after %d s", pinHoldS); }
+                            else { pinTesting = 2; pinTestLong = 0; pinTestAt = nowMs; LOGI("GPU clock pin let go for a test after %d s", pinHoldS); }
                         } else if (!pinOn && d >= 10 && (longFrames >= 3 || ff)) {
-                            pinQuiet = 0; pinOn = clockPin.start(); pinSince = nowMs;
+                            pinQuiet = 0; pinOn = pinStart(); pinSince = nowMs;
                             LOGI("GPU clock pin %s: %u GPU waits, %d long frames in the last second", pinOn ? "on" : "failed", d, longFrames);
                         } else if (d >= 10) pinQuiet = 0;
                     }
@@ -2978,6 +3099,7 @@ void runLoop() {
                 // rewind starts over.
                 core.reset();
                 Cheevos::reset();
+                freeze::disturbed.fetch_add(1, std::memory_order_relaxed);
                 g_rewind.clear();
                 g_gsButton = false;
                 applyCheats();
@@ -2993,6 +3115,10 @@ void runLoop() {
         { hitch::Span span(hitch::STATE);
         g_stateRing.frame(!rewinding && !ff && !g_bench && !g_paused && stateWait <= 0, g_av.timing.fps,
                           [] { return core.serialize_size(); }, [](void* d, size_t n) { return serializeOwn(d, n); }); }
+        // Not g_paused: a pause (the pause menu, the background) runs no frames, and the frame it lands in ran at normal
+        // speed, so the pause neither counts nor breaks the freeze check: a FROZEN play stays frozen through the menu and
+        // Recents. A frame advance step does break it.
+        freeze::frame(ff || g_bench || stepped || rewinding || slow || catchUp || g_netplay);
         logStats();
         if (stateWait > 0 && --stateWait == 0) {
             std::vector<char> s;
@@ -3001,6 +3127,7 @@ void runLoop() {
                 s.resize(fread(s.data(), 1, s.size(), f)); fclose(f);
             }
             bool ok = !s.empty() && core.unserialize(s.data(), s.size());
+            freeze::disturbed.fetch_add(1, std::memory_order_relaxed);
             LOGI("state %s: %s (%zu bytes)", statePath, ok ? "loaded" : "FAILED", s.size());
             if (probeAt >= 0) probeFrame = 0;
         }
@@ -3362,6 +3489,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     Display::opts().flat43 = false;
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
+    freeze::cpuProbe = reinterpret_cast<int (*)(uint32_t*, int)>(dlsym(core.handle, "joey64_cpu_probe"));
     g_rdpPrepare = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_prepare"));
     g_rdpPrepareSkip = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_prepare_skip"));
     g_rdpSetSpin = reinterpret_cast<void (*)(unsigned)>(dlsym(core.handle, "joey64_rdp_set_wait_spin_us"));
@@ -3738,6 +3866,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     rg353pPending = false;
     rg353pRead = rg353pInvalid = false;
     resetSessionStats();
+    freeze::reset();
     g_loadStart = std::chrono::steady_clock::now();
     vruGameLoading();   // Hey You, Pikachu!'s speech model, off this thread
     g_coreShutDown = false;
@@ -4232,10 +4361,12 @@ JNIEXPORT jintArray JNICALL JNI(rewindInfo)(JNIEnv* env, jobject) {
 
 // Settings › Audio. Volume, mute, mono and fast-forward sound apply at once; latency when the stream
 // next opens (call before loadGame).
-JNIEXPORT void JNICALL JNI(setAudio)(JNIEnv*, jobject, jint volume, jboolean mute, jboolean mono, jint ffSound, jint latency) {
+JNIEXPORT void JNICALL JNI(setAudio)(JNIEnv*, jobject, jint volume, jboolean mute, jboolean mono, jint ffSound, jboolean keepPitch, jint latency) {
     g_audio.setMix((int)volume, mute, mono);
     g_audio.setLatencyMode(std::clamp((int)latency, 0, 2));
     g_ffSound = std::clamp((int)ffSound, 0, 2);
+    g_keepPitch = keepPitch;
+    g_audio.setKeepPitch(keepPitch);
 }
 
 // HostEvents (host_events.h): the count of one kind so far, and a wait until it reaches [until] (timeoutMs at most).
@@ -4331,16 +4462,42 @@ JNIEXPORT jint JNICALL JNI(sessionStats)(JNIEnv* env, jobject, jdoubleArray out)
         return kSessBuckets;
     };
     int lw = g_sessLatWindows.load();
+    unsigned hangs = 0; double hangMaxMs = 0;
+    hitch::sessionHangs(hangs, hangMaxMs);
     double v[] = {
         (double)g_sessUnderruns.load(), lw ? g_sessLatSum.load() / lw : -1, lw ? g_sessLatMax.load() : -1,
         (double)g_sessThermalMax.load(), (double)g_sessHeadroomMax.load(), (double)g_sessGovernorDrops.load(),
         g_rdpSync ? 1.0 : 0.0, (double)g_sessInterpreter.load(),
         g_firstFrameMs.load(), (double)total, pct(0.95), pct(0.99), (double)g_sessSlowFrames.load(), g_sessionGpuUs.load() / 1000.0,
         (double)g_audio.totalUnderruns(), g_intervalHitchUs.exchange(0, std::memory_order_relaxed) / 1000.0,
+        (double)hangs, hangMaxMs,
     };
     jsize n = std::min((jsize)(sizeof v / sizeof v[0]), env->GetArrayLength(out));
     env->SetDoubleArrayRegion(out, 0, n, v);
     return n;
+}
+// The freeze check's counts since the last call into out (see NativeBridge.freezeProbe for the order); returns how many.
+JNIEXPORT jint JNICALL JNI(freezeProbe)(JNIEnv* env, jobject, jlongArray out) {
+    std::vector<jlong> v = {
+        (jlong)freeze::frames.exchange(0), (jlong)freeze::skipped.exchange(0), (jlong)freeze::pictures.exchange(0),
+        (jlong)freeze::readFrames.exchange(0), (jlong)freeze::presses.exchange(0), (jlong)freeze::disturbed.exchange(0),
+    };
+    uint32_t lines[freeze::kLines], counts[freeze::kLines]; int n; uint32_t other, samples;
+    {
+        std::lock_guard<std::mutex> lk(freeze::mu);
+        n = freeze::pcN; other = freeze::pcOther; samples = freeze::pcSamples;
+        std::copy(freeze::pcLine, freeze::pcLine + n, lines); std::copy(freeze::pcCount, freeze::pcCount + n, counts);
+        freeze::pcN = 0; freeze::pcOther = 0; freeze::pcSamples = 0;
+    }
+    v.push_back((jlong)samples);
+    v.push_back((jlong)freeze::viIgnored.exchange(0));
+    v.push_back((jlong)freeze::audioFrames.exchange(0));
+    v.push_back((jlong)other);
+    v.push_back((jlong)n);
+    for (int i = 0; i < n; ++i) { v.push_back((jlong)lines[i]); v.push_back((jlong)counts[i]); }
+    jsize k = std::min((jsize)v.size(), env->GetArrayLength(out));
+    env->SetLongArrayRegion(out, 0, k, v.data());
+    return k;
 }
 JNIEXPORT jdouble JNICALL JNI(contentFps)(JNIEnv*, jobject) {
     return g_av.timing.fps;
@@ -4511,7 +4668,9 @@ JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data,
 
 JNIEXPORT void JNICALL JNI(setButtons)(JNIEnv*, jobject, jint port, jint mask) {
     if (port < 0 || port >= kPorts) return;
-    g_tapped[port] |= mask & ~g_buttons[port].exchange(mask);
+    const int down = mask & ~g_buttons[port].exchange(mask);
+    g_tapped[port] |= down;
+    if (down) freeze::presses.fetch_add(1, std::memory_order_relaxed);
 }
 
 // Plays a macro on [port] from its next poll: each step's RetroPad bits and stick for its frames.

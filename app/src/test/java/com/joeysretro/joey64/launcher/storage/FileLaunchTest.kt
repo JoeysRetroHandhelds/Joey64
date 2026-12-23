@@ -7,6 +7,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FileLaunchTest {
+    @Test fun wrongFolderAndExistingReadGrantsNeverRequestAccess() {
+        assertFalse(FileLaunch.retainRead(false, { error("unexpected lookup") }, { error("unexpected grant") }))
+        var taken = false
+        assertTrue(FileLaunch.retainRead(true, { true }, { taken = true }))
+        assertFalse(taken)
+    }
+
+    @Test fun onlyRestartOnceReadAccessIsDurable() {
+        assertFalse(FileLaunch.retainRead(true, { false }, { throw SecurityException() }))
+        assertFalse(FileLaunch.retainRead(true, { false }, {}))
+        var read = false
+        assertTrue(FileLaunch.retainRead(true, { read }, { read = true }))
+    }
+
+    @Test fun invalidSegmentsNeverResolveThroughAnExistingTree() {
+        for (path in listOf("/sdcard/ROMs/../Else/game.z64", "/storage/ABCD-1234/./x", "/sdcard/a\u0000b"))
+            assertNull(FileLaunch.docIdOf(path))
+        assertEquals("primary:ROMs/.hidden/a..b.gz", FileLaunch.docIdOf("/sdcard/ROMs/.hidden/a..b.gz"))
+    }
+
     @Test fun docIds() {
         assertEquals("primary:Roms/n64/Smash.z64", FileLaunch.docIdOf("/storage/emulated/0/Roms/n64/Smash.z64"))
         assertEquals("primary:Roms/n64/Smash.z64", FileLaunch.docIdOf("/sdcard//Roms/n64/Smash.z64"))

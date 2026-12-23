@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   drawn_fps  REAL,
   dupes      REAL,            -- duplicate frames a second
   underruns  INTEGER,         -- audio underruns (the buffer ran dry: a crackle) in the session
-  ended      TEXT NOT NULL,   -- quit, next, stuck, crash, anr, killed, closed, signal, gone (validate.js ENDED)
+  ended      TEXT NOT NULL,   -- quit, next, stuck, crash, anr, killed, closed, signal, gone, frozen, gpu (validate.js ENDED)
   frames          INTEGER,   -- frames drawn; few after 5 s or more is a game that didn't boot
   first_frame_ms  INTEGER,   -- from loading the game to its first frame
   frames_timed    INTEGER,   -- frames in p95_ms / p99_ms
@@ -68,7 +68,11 @@ CREATE TABLE IF NOT EXISTS sessions (
   app_version     TEXT,      -- the app version the play ran on (reports.app is the sender's; migrations/0013-session-app.sql)
   event_id TEXT,
   diagnostics TEXT,
-  bg_seconds      INTEGER    -- seconds in the background when Android ended the process (migrations/0014-session-background.sql)
+  bg_seconds      INTEGER,   -- seconds in the background when Android ended the process (migrations/0014-session-background.sql)
+  hangs           INTEGER,   -- frames of 500 ms or more the hang monitor counted (migrations/0018-session-freezes.sql)
+  hang_max_ms     INTEGER,   -- the longest of them, or the longest the core was seen in one frame
+  still_max_seconds INTEGER, -- the longest stretch at speed with one picture and no controller read
+  frozen_seconds  INTEGER    -- the longest stretch the freeze check was sure the game had locked up (ended frozen)
 );
 CREATE INDEX IF NOT EXISTS sessions_md5 ON sessions (md5);
 CREATE INDEX IF NOT EXISTS sessions_log_id ON sessions (log_id);

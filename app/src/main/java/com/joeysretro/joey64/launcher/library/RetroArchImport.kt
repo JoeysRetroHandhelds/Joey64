@@ -54,13 +54,36 @@ object RetroArchImport {
 
     /**
      * Finds the N64 files in RetroArch's folder [ra] (its root, with `saves/` and `states/`; or
-     * a saves or states folder picked by itself). Reads only states, and only their first bytes.
+     * a saves or states folder picked by itself). Reads only states, and only their first bytes. When that has nothing,
+     * [findWider] looks further; a folder that has something is never looked at again, so it gives what it always did.
      */
     fun find(ra: FileSpace, threads: Int = 1): RaFound {
         val space = ra as? ReadOnlySpace ?: ReadOnlySpace(ra)
         val top = space.list(emptyList()).filter { it.isDir }.map { it.name }
         val roots = listOf("saves", "states").filter { it in top }.map { listOf(it) }.ifEmpty { listOf(emptyList()) }
+        val found = findIn(space, roots, threads)
+        return if (found.hasFiles) found else findWider(space, threads) ?: found
+    }
 
+    /**
+     * For a folder with nothing to find as RetroArch's own: its saves and states folders with their names in any case
+     * ("Saves"), then the same in a folder named RetroArch up to two folders below ([NamedFolders]). Two RetroArch folders
+     * that both have N64 files give null: which one is played and which is a copy can't be told (a copied file's date is
+     * often the day it was copied), and the wrong one would bring back old saves.
+     */
+    private fun findWider(space: FileSpace, threads: Int): RaFound? {
+        fun at(dir: List<String>): RaFound? {
+            val roots = space.list(dir).filter { it.isDir && (it.name.equals("saves", ignoreCase = true) || it.name.equals("states", ignoreCase = true)) }
+                .map { dir + it.name }
+            return if (roots.isEmpty()) null else findIn(space, roots, threads).takeIf { it.hasFiles }
+        }
+        return at(emptyList()) ?: NamedFolders.below(space, setOf("RetroArch")).mapNotNull(::at).singleOrNull()
+    }
+
+    private val RaFound.hasFiles get() = saves.isNotEmpty() || states.isNotEmpty()
+
+    /** The N64 files in [roots] and the folders in them. */
+    private fun findIn(space: FileSpace, roots: List<List<String>>, threads: Int): RaFound {
         val saves = ArrayList<RaFile>()
         val states = ArrayList<RaFile>()
         val other = ArrayList<RaFile>()
@@ -76,7 +99,8 @@ object RetroArchImport {
                     ext == "srm" && e.size == N64_SRM_SIZE -> saves += RaFile(DataKind.Saves, path, e.size, e.modified)
                     ext in OTHER_FORMAT_SAVES -> other += RaFile(DataKind.Saves, path, e.size, e.modified)
                     // A state; whether it's N64 is read from its first bytes below.
-                    STATE.matches(e.name) -> {
+                    STATE.matches(e.name) && (e.name.endsWith(".state.auto") ||
+                        com.joeysretro.joey64.states.StateSlots.slotOf(e.name.substringBeforeLast(".state"), e.name) != null) -> {
                         val png = names[e.name + ".png"]?.takeIf { !it.isDir }?.let { RaFile(DataKind.States, dir + it.name, it.size, it.modified) }
                         states += RaFile(DataKind.States, path, e.size, e.modified, png)
                     }
@@ -201,15 +225,23 @@ object RetroArchImport {
         val space = ra as? ReadOnlySpace ?: ReadOnlySpace(ra)
         val copied = java.util.concurrent.atomic.AtomicInteger()
         val failed = java.util.Collections.synchronizedList(ArrayList<String>())
+        // One revoked or unreachable document must not abort the other
+        // workers or prevent the UI from receiving a complete count.
+        fun attempt(file: RaFile, overwrite: Boolean): Boolean = try {
+            put(space, joey, file, overwrite)
+        } catch (_: java.io.IOException) { false }
+          catch (_: SecurityException) { false }
+
         fun one(f: RaFile) {
-            if (put(space, joey, f, replace)) {
+            if (attempt(f, replace)) {
                 copied.incrementAndGet()
                 // A state's picture follows its state (a missing one is no failure). The picture already
                 // in Joey64 under that name was of another moment: RetroArch's replaces it, or it goes.
                 if (f.kind == DataKind.States) {
                     val t = f.thumbnail
-                    if (t != null) put(space, joey, t, replace = true)
-                    else runCatching { joey.delete(target(f).dropLast(1) + (f.name + ".png")) }
+                    if (t == null || !attempt(t, true)) {
+                        runCatching { joey.delete(target(f).dropLast(1) + (f.name + ".png")) }
+                    }
                 }
             } else failed += f.path.joinToString("/")
             onFile(f)
@@ -235,6 +267,8 @@ object RetroArchImport {
         val t = target(f)
         // Joey64's save replaced: kept in backups/ first (settings audit 2026-12-10, import I1), where Restore a backup lists it.
         if (replace && t.size == 2 && t[0] == DataKind.Saves.dir && joey.exists(t) && !com.joeysretro.joey64.saves.SaveBackups.keepAside(joey, t[1])) return false
+        if (replace && f.kind == DataKind.States && !f.name.endsWith(".png") &&
+            joey.exists(t) && !ImportStateBackup.keep(joey, f.name)) return false
         return if (replace) FileCopy.replaceChecked(ra, f.path, joey, t)
         else !joey.exists(t) && FileCopy.copyChecked(ra, f.path, joey, t)
     }

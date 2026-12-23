@@ -9,17 +9,20 @@ import com.joeysretro.joey64.launcher.storage.FileSpace
  * in backups/ under a common prefix. Removing that prefix restores the original slot names.
  * Serialize creation because some providers create duplicate folders on concurrent first use. */
 internal object ImportStateBackup {
+    /** Then the time and the state's own name (states/ReplacedStates reads them back). */
+    const val PREFIX = "Before import "
+
     @Synchronized
     fun keep(space: FileSpace, name: String): Boolean = try {
         val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HHmmss", java.util.Locale.US).format(java.util.Date())
         val backups = DataKind.Backups.dir
         val marker = listOf(backups, DataKind.NO_MEDIA)
         if (!space.exists(marker)) space.openWrite(marker).close()
-        var prefix = "Before import $stamp "
+        var prefix = "$PREFIX$stamp "
         var n = 2
         while (space.exists(listOf(backups, prefix + name)) || space.exists(listOf(backups, prefix + name + ".png"))) {
             check(n <= 1000)
-            prefix = "Before import $stamp (${n++}) "
+            prefix = "$PREFIX$stamp (${n++}) "
         }
         val states = listOf(DataKind.States.dir)
         val originals = space.list(states).filter { it.name == name || it.name == "$name.png" }

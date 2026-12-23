@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: claude/shader-prod-1220
-commit: 959868eb5ff73ad9c86ec83a48eded1aa454a0f4 2026-12-20 08:01:23 -0600 Warm-up: the warm-test.txt fault hook taken out (its tests are done, CX-1219-042); save timin
+branch: main
+commit: acf1000d1a0bdd8d3dfb4d7fa4c32c564eeb975b 2026-12-23 06:47:25 -0600 parallel-RDP: the upscaled pass waits for its span setup before binning; N64_BIN_SYNC=0 turns
 uncommitted: none
-built: 2026-12-20 08:01
-md5: 52ef65f99a853762f9d6e234515b9d67
+built: 2026-12-23 06:48
+md5: 252a0108a84aff5fbd67e9a5c1a53df3

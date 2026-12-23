@@ -4,6 +4,7 @@
 #include "vk_context.h"
 #include "display_opts.h"
 #include "hitch_monitor.h"
+#include "pace_aside.h"
 #include "pace_lead.h"
 #include "present_margin_stats.h"
 #include <android/log.h>
@@ -683,7 +684,7 @@ void VkContext::updateSwapInterval() {
             LOGI("vulkan: 60 Hz timed pacing %s (refresh %.2f Hz, game %.2f fps, %.2f%% off)", want ? "on" : "off",
                  1e9 / (double)rc.refreshDuration, contentHz_, (ratio - 1.0) * 100.0);
         pace60Want_ = want;
-        timed1_ = want && !pace60Aside_;
+        timed1_ = want && !pace60Rule_.aside();
         if (want) swapMode_ = 2;
         static DevEnv eFrac("N64_PACE_FRAC");
         const bool frac = eFrac.is('1') && swapMode_ == 2 && interval == 1 && !want && ratio > 1.5 && getPastTiming_ &&
@@ -876,28 +877,23 @@ void VkContext::paceFrame() {
     // 60 Hz timed pacing steps aside while the game runs behind (prototype d, 2026-11-25; N64_PACE60_BEHIND=0 never): below
     // full speed the timed lead only adds lag and uneven pictures (RG353P OoT 57 fps: 25-29 -> 45-50 stutters, 35 -> 51 ms;
     // Conker 49 fps 53-61 -> 140-145). Speed is frames begun per 2 s window against the game's rate: under 97% free-running,
-    // at 99.5% or more paced again; after 3 step-asides past the first 600 frames (a load's slow seconds) it stays off.
+    // at 99.5% or more paced again. The third step-aside past the first 600 frames (a load's slow seconds) used to last for
+    // the play: right for a slow game, but three resolution changes or short slowdowns left the rest of the play unpaced
+    // (Mario Kart 64 on the Flip: 120-127 late pictures a minute after them, 2 with pacing back). Since 2026-12-23 stalls aren't
+    // counted, and after the third it comes back once the speed has held for 30 s, then 60 s, then 120 s (pace_aside.h).
+    // N64_PACE60_EXCUSE=0 (dev): the old rule.
     static const bool behindOk = !(getenv("N64_PACE60_BEHIND") && *getenv("N64_PACE60_BEHIND") == '0');
+    static const bool comeBack = !(getenv("N64_PACE60_EXCUSE") && *getenv("N64_PACE60_EXCUSE") == '0');
     if (pace60Want_ && behindOk && !unthrottled_ && contentHz_ > 0) {
-        const int64_t t = monoNs();
-        ++p60Frames_; ++p60Begun_;
-        if (!p60From_) p60From_ = t;
-        else if (t - p60From_ >= 2000000000ll) {
-            const double dt = (double)(t - p60From_);
-            const double speed = p60Frames_ / (dt / 1e9) / contentHz_;
-            if (dt < 2500000000.0) { // a longer window had a pause or a stall in it: not the game's speed
-                if (!pace60Aside_ && speed < 0.97) {
-                    pace60Aside_ = true;
-                    if (p60Begun_ >= 600) ++p60Asides_;
-                    LOGI("pacing: 60 Hz timed pacing off while the game runs behind (%.1f%% speed)", speed * 100.0);
-                } else if (pace60Aside_ && speed >= 0.995 && p60Asides_ < 3) {
-                    pace60Aside_ = false; lastTargetNs_ = 0;
-                    LOGI("pacing: 60 Hz timed pacing back on (%.1f%% speed)", speed * 100.0);
-                }
-            }
-            p60From_ = t; p60Frames_ = 0;
+        const paceaside::Step s = pace60Rule_.frame(monoNs(), contentHz_, comeBack);
+        if (s.changed && pace60Rule_.aside())
+            LOGI("pacing: 60 Hz timed pacing off while the game runs behind (%.1f%% speed, %.1f%% without %d long frames; counted %d of %d)",
+                 s.speed * 100.0, s.rest * 100.0, s.stalls, pace60Rule_.counted(), paceaside::kFree);
+        else if (s.changed) {
+            lastTargetNs_ = 0;
+            LOGI("pacing: 60 Hz timed pacing back on (%.1f%% speed, %d windows at full speed)", s.speed * 100.0, pace60Rule_.fullWindows());
         }
-        timed1_ = !pace60Aside_;
+        timed1_ = !pace60Rule_.aside();
     }
     if (swapMode_ != 2 || (swapInterval_ < 2 && !timed1_ && !fracTimed_) || unthrottled_ || paceOff_ || !refreshNs_) {
         if (paceOff_) lastTargetNs_ = 0; // aim from now when pacing comes back

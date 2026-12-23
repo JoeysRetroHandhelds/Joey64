@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import com.joeysretro.joey64.launcher.text.rememberWords
@@ -247,7 +248,7 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 6.dp)) {
         com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.cheats_title)) {
             Row(
-                Modifier.background(c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+                Modifier.joeyFill(c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(painterResource(R.drawable.ic_rail_controls), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(16.dp))
@@ -260,7 +261,7 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
         if (path.isNotEmpty()) Text(path.joinToString("  ›  "), style = JoeyTheme.type.small, color = c.textDim,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = s.rowPadH, top = 4.dp))
         if (hardcore) Row(
-            Modifier.padding(top = 8.dp).fillMaxWidth().background(c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.padding(top = 8.dp).fillMaxWidth().joeyFill(c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = c.value, modifier = Modifier.size(16.dp))

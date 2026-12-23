@@ -68,6 +68,25 @@ test("an older app's session, without the details, is taken", () => {
   assert.equal(r.events[0].bg_seconds, null);
 });
 
+test("freeze and hang numbers are kept, each may be missing, out of range refused", () => {
+  const b = good();
+  Object.assign(b.events[0], { ended: "frozen", hangs: 3, hangMaxMs: 4200, stillMaxSeconds: 41, frozenSeconds: 37 });
+  const e = validate(b).events[0];
+  assert.equal(e.ended, "frozen");
+  assert.equal(e.hangs, 3);
+  assert.equal(e.hang_max_ms, 4200);
+  assert.equal(e.still_max_seconds, 41);
+  assert.equal(e.frozen_seconds, 37);
+  const old = validate(good()).events[0];
+  for (const k of ["hangs", "hang_max_ms", "still_max_seconds", "frozen_seconds"]) assert.equal(old[k], null);
+  for (const bad of [{ hangs: -1 }, { hangs: 1.5 }, { hangMaxMs: 8 * 24 * 3600 * 1000 }, { stillMaxSeconds: "x" }, { frozenSeconds: -3 }]) {
+    const c = good(); Object.assign(c.events[0], bad);
+    assert.throws(() => validate(c), Invalid);
+  }
+  const d = good(); d.events[0].ended = "hung";
+  assert.throws(() => validate(d), Invalid);
+});
+
 test("a session ended in the background keeps how long it had been there", () => {
   const b = good();
   b.events[0].ended = "killed";
@@ -143,7 +162,7 @@ for (const [name, change] of [
 }
 
 test("new endings, netplay figures and a log excerpt are kept", () => {
-  for (const ended of ["next", "stuck", "anr", "killed", "closed", "signal", "gone"]) {
+  for (const ended of ["next", "stuck", "anr", "killed", "closed", "signal", "gone", "frozen", "gpu"]) {
     const b = good(); b.events[0].ended = ended; assert.equal(validate(b).events[0].ended, ended);
   }
   const b = good();

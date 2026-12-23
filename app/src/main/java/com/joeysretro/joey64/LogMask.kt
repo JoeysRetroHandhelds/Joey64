@@ -9,8 +9,45 @@ object LogMask {
     // Not part of a longer dotted number (a version "1.2.3.4.5"); a full stop after one is the sentence's.
     private val IPV4 = Regex("""(?<!\w|\d\.)(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})(?!\d|\.\d)""")
 
-    /** [text] with every public IPv4 address as "<public address>". */
-    fun addresses(text: String): String = IPV4.replace(text) { m ->
+    // Match a bounded literal, never resolve a host name. Validate group counts separately
+    // so times, hardware addresses and version strings do not turn into network addresses.
+    private val V6_TOKEN = Regex("""(?<!\w|\d\.)(?:[0-9a-fA-F]{1,4}:|::)[0-9a-fA-F:.]{1,44}(?:%[0-9A-Za-z_.-]+)?""")
+
+    private fun publicV6(literal: String): Boolean {
+        var host = literal.substringBefore('%')
+        if (!host.contains("::") && host.count { it == ':' } < 6) return false
+        if ('.' in host) {
+            val tail = host.substringAfterLast(':')
+            val bytes = IPV4.matchEntire(tail)?.groupValues?.drop(1)?.map { it.toInt() } ?: return false
+            if (bytes.any { it > 255 } || '.' in host.dropLast(tail.length)) return false
+            host = host.dropLast(tail.length) + "1:1"
+        }
+        val halves = host.split("::")
+        if (halves.size > 2) return false
+        val groups = halves.flatMap { if (it.isEmpty()) emptyList() else it.split(':') }
+        if (groups.any { it.length !in 1..4 }) return false
+        if (halves.size == 1 && groups.size != 8 || halves.size == 2 && groups.size >= 8) return false
+        val first = halves.first().substringBefore(':').toIntOrNull(16) ?: 0
+        if (first in 0xfc00..0xfdff || first in 0xfe80..0xfebf) return false
+        // Keep unspecified and loopback, including expanded forms.
+        val nonzero = groups.filter { it.toInt(16) != 0 }
+        if (nonzero.isEmpty()) return false
+        return nonzero.size != 1 || host.substringAfterLast(':').toIntOrNull(16) != 1
+    }
+
+    private fun maskV6(text: String): String = V6_TOKEN.replace(text) { m ->
+        val literal = m.value.trimEnd('.')
+        val host = literal.substringBeforeLast(':')
+        when {
+            publicV6(literal) -> "<public address>" + m.value.drop(literal.length)
+            literal.substringAfterLast(':').toIntOrNull() in 0..65535 && publicV6(host) ->
+                "<public address>" + m.value.drop(host.length)
+            else -> m.value
+        }
+    }
+
+    /** [text] with public IP literals removed. */
+    fun addresses(text: String): String = IPV4.replace(maskV6(text)) { m ->
         val b = m.groupValues.drop(1).map { it.toInt() }
         if (b.any { it > 255 } || notPublic(b)) m.value else "<public address>"
     }

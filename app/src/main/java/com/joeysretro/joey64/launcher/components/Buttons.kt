@@ -35,7 +35,7 @@ fun JoeyButton(text: String, primary: Boolean, modifier: Modifier = Modifier, on
     Box(
         modifier = modifier
             .coverSelection(focused, corner = 8.dp)
-            .background(if (primary) c.buttonPrimary else c.chip, shape)
+            .joeyFill(if (primary) c.buttonPrimary else c.chip, shape)
             .pressable(source, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,

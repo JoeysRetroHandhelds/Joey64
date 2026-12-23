@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -100,7 +101,7 @@ private fun Drawing(setup: PlayerSetup, v: (N64Button) -> String) {
         // Start and the stick
         Dot(c.error, 360.dp, 116.dp, 22.dp, null)
         Caption(stringResource(R.string.diagram_start), 360.dp, 144.dp); Value(v(N64Button.Start), 360.dp, 164.dp)
-        Box(Modifier.offset(360.dp - 34.dp, 196.dp).size(68.dp).background(c.chip, CircleShape).border(2.dp, c.border, CircleShape),
+        Box(Modifier.offset(360.dp - 34.dp, 196.dp).size(68.dp).joeyFill(c.chip, CircleShape).border(2.dp, c.border, CircleShape),
             contentAlignment = Alignment.Center) { Box(Modifier.size(30.dp).background(c.textDim, CircleShape)) }
         Caption(stringResource(R.string.diagram_stick), 360.dp, 270.dp); Value(stringResource(setup.stick.label), 360.dp, 290.dp, width = 200.dp)
         if (setup.stick.usesDPad) Note(stringResource(R.string.diagram_dpad_full_tilt), 360.dp, 312.dp)
@@ -154,7 +155,7 @@ private fun Pill(text: String, x: Dp, y: Dp, dashed: Boolean) {
     val shape = RoundedCornerShape(50)
     // Grows with its words (review sheet L8, 2026-11-11): at least 118 x 30 dp, centred where it was.
     Box(Modifier.offset(x - 118.dp / 2, y).width(118.dp).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true)) {
-        Box(Modifier.widthIn(min = 118.dp).heightIn(min = 30.dp).then(if (dashed) Modifier.border(1.dp, c.textDim, shape) else Modifier.background(c.chip, shape))
+        Box(Modifier.widthIn(min = 118.dp).heightIn(min = 30.dp).then(if (dashed) Modifier.border(1.dp, c.textDim, shape) else Modifier.joeyFill(c.chip, shape))
             .padding(horizontal = 12.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center) {
             Text(text, style = JoeyTheme.type.tab, color = c.text, maxLines = 1, softWrap = false)

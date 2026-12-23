@@ -142,6 +142,7 @@ Samples samplesOf(uint64_t id, bool clear) {
 }
 
 // Counts and the last reasons, for logStatus and overlay.
+std::atomic<unsigned> g_readyLate{0};
 std::atomic<unsigned> g_stutters{0}, g_hangs{0}, g_dropped{0}, g_slips{0}, g_gameRate{0};
 // Windows not measured at the start: boot, a dev state load (3 s at 60 fps).
 uint64_t g_frames = 0;
@@ -149,6 +150,10 @@ const uint64_t kWarmFrames = 180;
 std::mutex g_lm;
 char g_lastStutter[256] = "", g_lastHang[256] = "";
 double g_lastStutterMs = 0, g_lastHangMs = 0;
+// The session's hangs for reports: the count when it began, and the longest hang since (closed, or open as long as it is).
+std::atomic<unsigned> g_hangsAtSession{0};
+std::atomic<double> g_hangMaxSession{0};
+void noteHangMs(double ms) { if (ms > g_hangMaxSession.load(std::memory_order_relaxed)) g_hangMaxSession.store(ms, std::memory_order_relaxed); }
 int64_t g_lastStutterAt = 0, g_lastHangAt = 0;
 double g_worstMs = 0;
 
@@ -481,6 +486,7 @@ void watchdog() {
                     snprintf(g_lastHang, sizeof g_lastHang, "%s", s.nTop ? s.top[0].key : kActName[std::min<uint32_t>(g_emu.act.load(), ACT_N - 1)]);
                     g_lastHangAt = now;
                 }
+                noteHangMs(el);
                 LOGI("HANG %s: frame open %.0f ms, in %s, CPU %.0f ms of it; %d samples, %d asleep:%s", first ? "started" : "ongoing", el,
                      kActName[std::min<uint32_t>(g_emu.act.load(), ACT_N - 1)], cpuMs, s.total, s.asleep, top);
                 if (first) logOtherThreads();
@@ -510,6 +516,7 @@ void closeWindow(uint64_t id, const Snap& a, const Snap& b, const Samples& smp) 
     w.smp = smp;
     if (w.ms >= g_hangMs) {
         if (!g_hangOpen.exchange(false)) ++g_hangs;
+        noteHangMs(w.ms);
         const std::string why = explain(w);
         {
             std::lock_guard<std::mutex> lk(g_lm);
@@ -714,18 +721,31 @@ void shown(uint32_t presentId, int64_t actualNs, int64_t earliestNs, uint64_t re
     for (const Win& w : g_wins)
         if (w.id != ~0ull && w.id > prev.win && w.id <= r.win && (!worst || w.ms > worst->ms)) worst = &w;
     const double ivMs = (actualNs - prev.actualNs) / 1e6;
+    // Compare readiness with the game's due time too. A long run of duplicate
+    // scanouts is neither GPU work nor a display delay. Keep the raw interval
+    // in the trace, but charge the overlay only the usual cadence plus lateness.
+    const double heldMs = (dueR - cad) * refresh / 1e6;
+    const double chargedMs = ivMs - heldMs;
     char why[320];
     if (worst && worst->ms >= 1.5 * g_frameMs.load() && worst->act[PACE] < 0.4 * worst->ms) snprintf(why, sizeof why, "a slow frame (%.1f ms): %s", worst->ms, explain(*worst).c_str());
-    else if (earliestNs && earliestNs - prev.actualNs > (cad + 0.5) * refresh)
+    else if (earliestNs && earliestNs - prev.actualNs > (dueR + 0.5) * refresh) {
+        if (!worst || worst->act[RUN] < 0.7 * g_frameMs.load()) ++g_readyLate;
         snprintf(why, sizeof why, "the picture was ready late (GPU or queue): could show %.1f ms after the last", (earliestNs - prev.actualNs) / 1e6);
+    }
     else if (earliestNs && actualNs - earliestNs > 0.5 * refresh)
         snprintf(why, sizeof why, "shown %.1f ms after it could have been (compositor or pacing)", (actualNs - earliestNs) / 1e6);
     else snprintf(why, sizeof why, "queued late: %.1f ms after the last picture was queued", (r.queuedNs - prev.queuedNs) / 1e6);
-    noteStutter(ivMs, why);
+    char adjusted[420];
+    if (heldMs > 0)
+        snprintf(adjusted, sizeof adjusted, "%.1f ms game hold excluded, %s", heldMs, why);
+    const char* reason = heldMs > 0 ? adjusted : why;
+    noteStutter(chargedMs, reason);
     if (allowLine())
-        LOGI("stutter #%u: %.1f ms between pictures (%d refreshes, cadence %d): %s%s%s", g_stutters.load(), ivMs, iv, cad, why,
+        LOGI("stutter #%u: %.1f ms between pictures (%d refreshes, cadence %d): %s%s%s", g_stutters.load(), ivMs, iv, cad, reason,
              worst ? " | " : "", worst ? details(*worst).c_str() : "");
 }
+
+unsigned readyLate() { return g_readyLate.load(std::memory_order_relaxed); }
 
 bool overlay(char* buf, size_t n) {
     if (!g_on.load() || !n) return false;
@@ -751,4 +771,15 @@ void logStatus() {
     s0 = s; h0 = h; d0 = d; l0 = l; g0 = g;
 }
 
+} // namespace hitch
+
+namespace hitch {
+void sessionHangs(unsigned& count, double& maxMs) {
+    count = g_hangs.load() - g_hangsAtSession.load();
+    maxMs = g_hangMaxSession.load();
+}
+void sessionReset() {
+    g_hangsAtSession = g_hangs.load();
+    g_hangMaxSession = 0;
+}
 } // namespace hitch

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64
 
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import com.joeysretro.joey64.launcher.storage.openChannel
@@ -56,7 +57,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
 
     /** This instance only hands its game over (switchGame): it must not touch the native side. */
-    private var switching = false
+    @Volatile private var switching = false
     private val mine get() = folderReserved && !switching && (owner == null || owner === this)
 
     private fun hasRom(i: Intent?) = i?.data != null || (devBuild && i?.getStringExtra("rom") != null) || i?.getStringExtra(EXTRA_ROM_PATH) != null
@@ -202,6 +203,28 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             JLog.i(TAG, "launch handoff: smooth start: the game's rule runs $ruleDriver; the main warm-up stops at its checkpoint, then the $ruleDriver warm-up is waited for")
         }
         warmWait = com.joeysretro.joey64.video.PipelineWarmup.handoff(this, warmSameSetup(), ruleDriver)
+        // A start that didn't come through the library (a frontend, a shortcut) never had the library's kick: when the main
+        // warm-up hasn't run for this build and driver, nothing is warming and it builds for this start's setup, it is
+        // started here and waited for as a running one is (warmKickGate). N64_WARM_KICK=0 in --es env: not started.
+        if (warmWait == null && warmSecondFor == null && devString("env")?.split(',')?.any { it.trim() == "N64_WARM_KICK=0" } != true && warmSameSetup() &&
+            com.joeysretro.joey64.video.PipelineWarmup.running(this) == null &&
+            com.joeysretro.joey64.video.PipelineWarmup.running(this, second = true) == null &&
+            !com.joeysretro.joey64.video.PipelineWarmup.refused(this, second = ruleDriver != null) &&
+            (if (ruleDriver == null) !com.joeysretro.joey64.video.PipelineWarmup.done(this) else {
+                // A rule game: its driver's warm-up is the one this start can use (the main one runs at the next library kick).
+                com.joeysretro.joey64.video.PipelineWarmup.noteRuleGame(this, launcherString(EXTRA_MD5))
+                !com.joeysretro.joey64.video.PipelineWarmup.done(this, com.joeysretro.joey64.video.PipelineWarmup.secondKey(this), second = true)
+            })) {
+            if (ruleDriver == null) {
+                com.joeysretro.joey64.video.PipelineWarmup.kick(applicationContext, null)
+                warmKickAt = android.os.SystemClock.elapsedRealtime()
+            } else {
+                com.joeysretro.joey64.video.PipelineWarmup.kickSecond(applicationContext)
+                warmSecondFor = ruleDriver; warmSecondKickAt = android.os.SystemClock.elapsedRealtime()
+            }
+            JLog.i(TAG, "launch handoff: the ${if (ruleDriver == null) "main" else "$ruleDriver (this game's rule)"} warm-up hasn't run for this setup; started it for this start")
+        }
+        if (warmWait != null || warmKickAt != 0L || warmSecondFor != null) warmBoost(true)
         warmAfterUpdate = firstStartSinceUpdate()
         if (warmWait != null) JLog.i(TAG, "launch handoff: the pipeline ${if (warmWait!!.second) "second-driver " else ""}warm-up is running (${warmWait!!.driver} ${warmWait!!.scale}x, ${warmWait!!.built} of ${warmWait!!.queued}): the game loads when it ends; card text: ${if (warmAfterUpdate) "update" else "import"}")
         // The bundled core (devtools/bundle-core.sh); older test builds still carry it under upstream's file names.
@@ -560,7 +583,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // back while Hotkeys.rewindOn records; the pop-up says how far, and the game goes on from there when let go.
     private var slowMotion = false
     private var slowHeld = false
-    private var rewindHeld = false
+    @Volatile private var rewindHeld = false
     /** This press of rewind has shown the full "Can't go further back" pop-up. */
     private var rewindEndShown = false
     /** The rewind settings last given to the host (a change starts the recording over). */
@@ -771,14 +794,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             video[com.joeysretro.joey64.video.VideoKey.Renderer] != "gliden64" && video[com.joeysretro.joey64.video.VideoKey.Renderer] != "parallel"
         trialGpuName = system?.name ?: "none"
         trialTested = GpuRules.tested(systemFamily)
-        val trialPick = if (autoOnly) GpuTrial(trialStore(), install, trialGpuName, chain.value.size, earlyMd5()).also { trial = it }.apply {
+        fun trialNow() = GpuTrial(trialStore(), install, trialGpuName, chain.value.size, earlyMd5()).apply {
             // After an update, start on the driver Auto ran before (review 2026-11-15)
             // (not when that was only Auto's first pick then: a new best first replaces it, GpuRules.carryOver; never on
             // a GPU we test, where our pick is the one to run)
             if (!GpuRules.tested(systemFamily)) GpuRules.carryOver(GpuRules.Driver.byId(devicePrefs.getString("driver", null)), devicePrefs.getString("driver_first", null), systemFamily)
                 ?.let { d -> carry(chain.value.indexOf(d)) }
-        }.also { it.pid = { android.os.Process.myPid() } }.decide(lastMemoryKillAt, lastMemoryKillPid) else null
-        val level = trialPick?.level ?: 0
+        }.also { it.pid = { android.os.Process.myPid() } }
+        val trialPick = if (autoOnly) trialNow().also { trial = it }.decide(lastMemoryKillAt, lastMemoryKillPid) else null
+        // Only the renderer was picked (Driver on Auto): the driver is still Auto's, so it is the one the trial settled on,
+        // not the chain's first, which may have failed here. The start isn't judged: the renderer is the user's.
+        val driverAuto = dev == null && devString("driver") == null && videoDriver == null && devString("renderer") == null
+        val glPicked = driverAuto && video[com.joeysretro.joey64.video.VideoKey.Renderer] == "gliden64"
+        val rendererLevel = if (driverAuto && !autoOnly && !glPicked) trialNow().decide(lastMemoryKillAt, lastMemoryKillPid).level else null
+        val level = trialPick?.level ?: GpuRules.pickedRendererLevel(rendererLevel, chain.value.size)
         trialChain = chain.value
         trialInfo = trialPick
         // Auto looks for a faster driver once the trial has a good one (approved drvspeed mockup 2026-11-15): a try of
@@ -812,7 +841,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         gameDrv?.let { JLog.i(TAG, "GPU: game rule: ${it.value.shown} (${it.rule}); the trial leaves this start out") }
         if (gameDrv != null) { trial = null; trialInfo = null }
         val trialOn = trialPick != null && gameDrv == null
-        val stepDriver: GpuRules.Driver = autoInstead ?: GpuRules.Driver.byId(devString("driver") ?: videoDriver)
+        // GLideN64 picked: it draws with GLES, so no Vulkan driver is loaded for it.
+        val stepDriver: GpuRules.Driver = if (glPicked) GpuRules.Driver.SYSTEM else autoInstead ?: GpuRules.Driver.byId(devString("driver") ?: videoDriver)
             ?: gameDrv?.value ?: chain.value.getOrNull(runLevel) ?: GpuRules.Driver.SYSTEM
         // Settings' added driver, unless it failed here before (then Auto's pick runs, as for a bundled one).
         val userDriver = userPick?.takeIf { dev == null && devString("driver") == null && autoInstead == null }
@@ -929,7 +959,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             "default renderer ${if (parallel) "parallel" else "gliden64"}")
         // Which rule picked what (README item 38 e: a tester's log says it).
         JLog.i(TAG, "GPU rules: family $systemFamily; Auto drivers: ${chain.rule}; Auto renderer: ${rendererPick.rule}; " +
-            "trial: ${trialPick?.what ?: "off (driver or renderer not left on Auto)"}${if (trialGl) ", so GLideN64" else ""}" +
+            "trial: ${trialPick?.what ?: rendererLevel?.let { "off (renderer picked), Auto's driver at level $level" } ?: "off (driver or renderer not left on Auto)"}${if (trialGl) ", so GLideN64" else ""}" +
             (gamePick?.let { "; this game: ${it.rule}" } ?: ""))
         // The same for reports (2026-11-09): which rules picked the driver and renderer, the trial's level, and
         // whether Auto picked at all (Settings did when autoOnly is false; the rules then say what Auto would pick).
@@ -943,8 +973,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // the renderer by GPU, and the driver that ran when nothing but Auto chose it (a dev driver in
         // files/drivers counts: it is what Auto uses then).
         val prefs = getSharedPreferences("device", MODE_PRIVATE).edit()
-        prefs.putString("auto_renderer", if (parallelForGpu) "parallel" else "gliden64")
-        if (devString("driver") == null && videoDriver == null) prefs.putString("driver", when {
+        // (GLideN64 picked loads no driver, so it says nothing about either; nor does a start past the chain's end.)
+        // A picked renderer on the trial's stock driver reads as GLideN64 here, though Auto runs parallel-RDP there: kept as Auto left it.
+        if (!glPicked && (rendererLevel == null || parallelForGpu)) prefs.putString("auto_renderer", if (parallelForGpu) "parallel" else "gliden64")
+        if (devString("driver") == null && videoDriver == null && !glPicked && (rendererLevel == null || rendererLevel == level)) prefs.putString("driver", when {
             custom == null -> "system"
             dev != null -> "custom"
             speedTry != null -> chain.value.getOrNull(level)?.id ?: stepDriver.id
@@ -1307,6 +1339,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * once each play, the first time player 1 holds Z to talk (the game turns the unit's mic on: `vruMicAsks`), for 6 s.
      */
     private var micOffWatch = false
+    private val micPrompt = com.joeysretro.joey64.voice.MicPrompt()
     /**
      * 2S Pikachu report (2026-12-08): Android can hand an app's microphone recording silence when another app holds the
      * mic (CDD 5.4, an always-on assistant say), and vru.cpp can't tell that from a quiet room. From Android 10 the
@@ -1337,10 +1370,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val micOffCheck = object : Runnable {
         override fun run() {
             if (!micOffWatch || micOffShown || isFinishing || quitting) return
-            if (NativeBridge.vruMicAsks() > 0) {
+            if (micPrompt.ready() && NativeBridge.vruMicAsks() > 0) {
                 micOffShown = true
-                // Allowed in Android's question after the game started (it comes up over the running game).
-                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+                if (micAllowed()) {
+                    watchMicSilenced()
+                    return
+                }
                 JLog.i(TAG, "voice: the game listened with the microphone off")
                 val p = InGamePopup("micoff", InGamePopup.Kind.MicOff, getString(R.string.ingame_mic_off_label),
                     getString(if (micOffPikachu) R.string.ingame_mic_pikachu else R.string.ingame_mic_game),
@@ -1560,7 +1595,22 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             return
         }
         JLog.i(TAG, "voice: Voice Recognition Unit game, asking for the microphone")
+        micPrompt.requested()
         requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+    }
+
+    private fun micAllowed() =
+        checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_MIC) return
+        // The game can already be listening while Android's permission dialog is up.
+        // On cancellation the result arrays may be empty. Read the current permission.
+        if (micPrompt.answered(micAllowed(), micOffWatch && !isFinishing && !isDestroyed && !quitting)) {
+            micOffWatch = false
+            watchMicSilenced()
+        }
     }
 
     /** [rom]'s header name as texture packs are filed (RomHeader.packName), or null. */
@@ -1964,7 +2014,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // Always saved, Save on quit or not: the restart loads it straight back. As the recovery state, so the quit
             // saves stay as they were (code audit 3, M1: each restart pushed the oldest kept one out); the restarted
             // game replaces or clears it as any play does.
-            val saved = !fresh && !startLoadFailed && !roomPlay && stateAction("recovery") { st.saveRecovery("restart") }
+            val saved = !fresh && !startLoadFailed && !roomPlay && freezeCheck?.frozen != true && stateAction("recovery") { st.saveRecovery("restart") }
             if (saved) keepRecovery = true
             JLog.i(TAG, "game settings: restarting for the new settings, ${if (fresh) "fresh (no state)" else "its state ${if (saved) "kept as the recovery state" else "not written"}"}")
             runOnUiThread {
@@ -2854,11 +2904,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             } else {
                 warmSecondKickAt = now
                 JLog.i(TAG, "launch handoff: smooth start: the main warm-up ended after $waited ms; starting the $rule warm-up")
+                // A start before the library's first kick: nothing has noted this rule game yet.
+                com.joeysretro.joey64.video.PipelineWarmup.noteRuleGame(this, launcherString(EXTRA_MD5))
                 com.joeysretro.joey64.video.PipelineWarmup.kickSecond(this)
             }
         } else if (com.joeysretro.joey64.video.PipelineWarmup.done(this, com.joeysretro.joey64.video.PipelineWarmup.secondKey(this), second = true)) {
             return giveUp("the $rule warm-up ended before it was seen")
-        } else if (now - warmSecondKickAt >= WARM2_START_MS) return giveUp("the $rule warm-up didn't start in ${now - warmSecondKickAt} ms")
+        } else if (kickFailed(now - warmSecondKickAt, second = true)) return giveUp("the $rule warm-up didn't start in ${now - warmSecondKickAt} ms")
         val o = overlay ?: GameOverlay(this, pauseActions).also { overlay = it }
         if (!menuOpen && (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing))
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
@@ -2899,7 +2951,80 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** True while the game waits for the warm-up: [launchGame] runs again in WARM_POLL_MS. */
+    private var warmKickAt = 0L
+
+    private var warmBound: android.content.ServiceConnection? = null
+    private var warmBoundSecond = false
+
+    /**
+     * Bound to the warm-up this start waits for, so Android runs it as the foreground game's work and it builds at normal
+     * priority (PipelineWarmupService.boost); let go when the wait ends. Without BIND_AUTO_CREATE: a warm-up that ends
+     * isn't started again. N64_WARM_BOOST=0 in --es env: not bound, background priority as before.
+     */
+    private fun warmBoost(on: Boolean) {
+        val second = warmWait?.second ?: (warmSecondFor != null && warmSecondKickAt != 0L)
+        if (warmBound != null && (!on || warmBoundSecond != second)) {
+            try { unbindService(warmBound!!) } catch (_: Exception) {}
+            warmBound = null
+        }
+        if (!on || warmBound != null || devString("env")?.split(',')?.any { it.trim() == "N64_WARM_BOOST=0" } == true) return
+        val conn = object : android.content.ServiceConnection {
+            override fun onServiceConnected(name: android.content.ComponentName?, service: android.os.IBinder?) {}
+            override fun onServiceDisconnected(name: android.content.ComponentName?) {}
+        }
+        val cls = if (second) com.joeysretro.joey64.video.PipelineWarmup2Service::class.java else com.joeysretro.joey64.video.PipelineWarmupService::class.java
+        val ok = try { bindService(Intent(this, cls), conn, BIND_IMPORTANT) } catch (e: Exception) { JLog.w(TAG, "launch handoff: warm-up not bound: $e"); false }
+        // Kept either way: a bind that returned false still has to be let go.
+        warmBound = conn; warmBoundSecond = second
+        JLog.i(TAG, "launch handoff: ${if (second) "second-driver " else ""}warm-up bound for this wait: $ok")
+    }
+
+    private var warmKickRetries = 0
+
+    /**
+     * True: the kicked warm-up isn't coming, load the game. Until then it is kicked again while it has no process: a
+     * service refused before the game screen was in front may be let through now (PipelineWarmup.kickStep). One refused
+     * to the end is noted, so the next start doesn't wait for it.
+     */
+    private fun kickFailed(ms: Long, second: Boolean): Boolean {
+        val w = com.joeysretro.joey64.video.PipelineWarmup
+        when (w.kickStep(ms, w.processUp(this, second), warmKickRetries, WARM2_START_MS)) {
+            com.joeysretro.joey64.video.PipelineWarmup.KickStep.WAIT -> return false
+            com.joeysretro.joey64.video.PipelineWarmup.KickStep.RETRY -> {
+                warmKickRetries++
+                JLog.i(TAG, "launch handoff: no warm-up process after $ms ms, asked again ($warmKickRetries)")
+                if (second) w.kickSecond(applicationContext) else w.kick(applicationContext, null)
+                return false
+            }
+            com.joeysretro.joey64.video.PipelineWarmup.KickStep.REFUSED -> {
+                JLog.w(TAG, "launch handoff: this device didn't start the warm-up service; later starts don't wait for it")
+                w.noteRefused(this, second)
+                return true
+            }
+            com.joeysretro.joey64.video.PipelineWarmup.KickStep.LATE -> return true
+        }
+    }
+
+    /** The warm-up this start kicked (onCreate), until its progress line shows ([WARM2_START_MS] at most): then waited for. */
+    private fun warmKickGate(p: Prepared): Boolean {
+        if (warmKickAt == 0L || warmWait != null) return false
+        val now = android.os.SystemClock.elapsedRealtime()
+        com.joeysretro.joey64.video.PipelineWarmup.running(this)?.let { r ->
+            JLog.i(TAG, "launch handoff: the kicked warm-up is running after ${now - warmKickAt} ms (${r.driver} ${r.scale}x, ${r.built} of ${r.queued}); waiting for it")
+            warmKickAt = 0L; warmWait = r
+            return false
+        }
+        if (com.joeysretro.joey64.video.PipelineWarmup.done(this) || kickFailed(now - warmKickAt, second = false)) {
+            JLog.w(TAG, "launch handoff: the kicked warm-up ${if (com.joeysretro.joey64.video.PipelineWarmup.done(this)) "ended before it was seen" else "didn't start"} in ${now - warmKickAt} ms; loading")
+            warmKickAt = 0L
+            return false
+        }
+        fpsHandler.postDelayed({ if (!destroyed && !isFinishing) { if (surfaceUp) launchGame(p) else prepared = p } }, WARM_POLL_MS)
+        return true
+    }
+
     private fun warmGate(p: Prepared): Boolean {
+        if (warmKickGate(p)) return true
         if (warmWait == null && warmSecondGate(p)) return true
         val last = warmWait ?: return false
         val now = android.os.SystemClock.elapsedRealtime()
@@ -2965,7 +3090,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Back (or Leave the room) while the game was getting ready: nothing loads, and Auto's GPU trial isn't started
         // for a start that never ran (code audit 3, p1 L7).
         if (isFinishing) { JLog.i(TAG, "closed while the game was getting ready: not loaded"); reportGameState(loading = false); return }
-        if (warmGate(p)) return
+        if (warmGate(p)) { warmBoost(true); return }
+        warmBoost(false)
         // The state's picture first, on screen before loadGame holds the main thread.
         held?.let { h -> if (!h.ready) { h.whenDrawn { if (destroyed) return@whenDrawn; if (surfaceUp) launchGame(p) else prepared = p }; return } }
         val rom = p.rom; val saveName = p.saveName; val ddCart = p.ddCart
@@ -3152,6 +3278,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // Android's compositor deadline: logged every game, used by the dev switch N64_PACE_DEADLINE=1 (video/PaceDeadline).
             paceDeadline.start()
             voteFrameRate() // the game's own rate now that the core has said it
+            startFreezeCheck(disk = RomFiles.isDiskName(rom))
             fpsHandler.postDelayed(shutdownWatch, SHUTDOWN_POLL_MS)
             fpsHandler.postDelayed(saveRamWatch, SAVE_RAM_POLL_MS)
             if (android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null)
@@ -3200,6 +3327,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 // state stays, so the library offers to carry on from it.
                 JLog.e(TAG, "the GPU stopped answering: closing the game screen")
                 keepRecovery = true
+                // Its own ending, with its log (crash capture audit 2026-12-09, gap 6; it was a plain quit).
+                sessionEnd = "gpu"
+                session?.let { s -> s.gpuLost(); stateHandler.post { s.writeOpen() } }
                 pop("gpu", InGamePopup.Kind.Problem, getString(R.string.ingame_gpu_lost_label), getString(R.string.ingame_gpu_lost), getString(R.string.ingame_gpu_lost_line))
                 fpsHandler.postDelayed({ if (!destroyed && !isFinishing) finish() }, GPU_LOST_CLOSE_MS)
                 return
@@ -3233,7 +3363,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var states: GameStates? = null
     private val stateThread by lazy { android.os.HandlerThread("joey64-states").apply { start() } }
     private val stateHandler by lazy { Handler(stateThread.looper) }
-    private var quitting = false
+    @Volatile private var quitting = false
     /** Restart now's state is the recovery state the next start loads: closing mustn't remove it. */
     @Volatile private var keepRecovery = false
     /**
@@ -3246,11 +3376,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var savesOpts = com.joeysretro.joey64.saves.SavesOptions()
     private val recoveryEveryMs get() = savesOpts.recoveryMinutes * 60_000L
 
+    private var saveWaits: ((String, Int, Long) -> Unit)? = null
+    private var saveMoved: ((String, Int) -> Unit)? = null
+
     /** The game is up: load the state the launcher asked for (Continue), and start the recovery state's timer. */
     private fun startStates(saveName: String) {
         if (saveName.isEmpty()) { JLog.i(TAG, "states: off for a ROM without a name (the dev path)"); return }
         val st = GameStates(this, saveName)
         states = st
+        st.opened()
+        // A save the data folder couldn't take: it's kept and tried again, and the player hears it once.
+        saveWaits = { game, slot, need -> if (game == saveName) runOnUiThread { if (!destroyed && states === st) popSaved(slot, false, need = need) } }
+        GameStates.onSaveWaits = saveWaits
+        // An incremented save whose number was taken in the data folder: the pop-up again, with the slot it went to.
+        saveMoved = { game, slot -> if (game == saveName) runOnUiThread { if (!destroyed && states === st) { overlay?.saveSlotName = slotName(currentSlot()); popSaved(slot, true, twoLines = true) } } }
+        GameStates.onSaveMoved = saveMoved
         val givenTitle = launcherString(EXTRA_TITLE)
         overlay = (overlay ?: GameOverlay(this, pauseActions)).also {
             it.title = givenTitle ?: saveName
@@ -3312,9 +3452,25 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         held?.let { h -> stateHandler.post { val ok = !startLoadFailed; runOnUiThread { if (ok) h.hideAfterFrames() else h.hide() } } }
         // A picked data folder gets the save RAM the core wrote, every 30 s when it changed (and on exit).
         stateHandler.postDelayed(srmTick, SRM_PUSH_MS)
+        if (!roomPlay && savesOpts.timedMinutes > 0) {
+            val timer = com.joeysretro.joey64.states.TimedAuto(st, savesOpts)
+            stateHandler.post(object : Runnable {
+                fun allowed() = mine && !quitting && !startLoadFailed && !inNetRoom() &&
+                    !com.joeysretro.joey64.achievements.RaHardcore.on()
+                fun playing() = resumed && !menuOpen && !hotkeyPaused && !rewindHeld
+                override fun run() {
+                    if (!mine || quitting || states !== st) return
+                    timer.tick(android.os.SystemClock.elapsedRealtime(), playing(), allowed(),
+                        recoverySpacing.near(android.os.SystemClock.elapsedRealtime()) || freezeHoldsRecovery()) {
+                        allowed() && playing() && NativeBridge.coreStuckMs() <= STUCK_MS && !freezeHoldsRecovery()
+                    }
+                    if (mine && !quitting) stateHandler.postDelayed(this, 1000L)
+                }
+            })
+        }
         // Settings › Saves › Recovery state Off: none is written, so none is offered after a crash.
         if (roomPlay) {}
-        else if (recoveryEveryMs > 0) stateHandler.postDelayed(recoveryTick, recoveryEveryMs)
+        else if (recoveryEveryMs > 0) scheduleRecovery()
         else stateHandler.post { st.clearRecovery() }
         // Dev (--es env N64_POPUP_TEST=1): a pop-up kept on screen the whole time, renewed every 4 s,
         // to measure what one costs (plan, Phase 3: the measure).
@@ -3357,7 +3513,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var sessionEnd = "quit"
     /** The most cheat codes on at once this session (reports: a game that misbehaves with cheats on). */
     private var cheatsMost = 0
-    private val sessionStats = DoubleArray(16)
+    private val sessionStats = DoubleArray(18)
 
     private val paceDeadline by lazy { com.joeysretro.joey64.video.PaceDeadline(this) }
 
@@ -3494,6 +3650,49 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (normal) NativeBridge.contentFps() else 0.0,
             if (normal && n >= 16) sessionStats[15] else 0.0,
             if (normal) NativeBridge.coreCompiling() else -1L)
+        val fc = freezeCheck
+        s.live(if (gameLoaded) NativeBridge.coreStuckMs() else 0L, fc?.frozen == true, fc?.stillMaxMs ?: 0L, fc?.frozenMaxMs ?: 0L)
+    }
+
+    // ---- freeze check (crash capture audit 2026-12-09, gap 1; reports/FreezeCheck.kt) ---------------------------------
+    // Once a second the host's counts go to FreezeCheck, which logs FREEZE? (the same picture for 20 s at speed) and
+    // FROZEN (sure: no controller read, the CPU in one loop, presses ignored). A frozen play quits with no Auto save state
+    // (the last good one and the recovery state from before stay) and ends "frozen"; the session carries the numbers.
+    private var freezeCheck: com.joeysretro.joey64.reports.FreezeCheck? = null
+    private val freezeBuf = LongArray(48)
+    private var freezeLastAt = 0L
+
+    private fun startFreezeCheck(disk: Boolean) {
+        if (android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null) return
+        if (android.system.Os.getenv("N64_FREEZE_CHECK") == "0") { JLog.i(TAG, "freeze check: off (N64_FREEZE_CHECK=0)"); return }
+        val fps = NativeBridge.contentFps().takeIf { it > 1.0 } ?: 60.0
+        freezeCheck = com.joeysretro.joey64.reports.FreezeCheck(fps, certainAllowed = !disk)
+        NativeBridge.freezeProbe(freezeBuf) // counts from here
+        freezeLastAt = android.os.SystemClock.elapsedRealtime()
+        fpsHandler.postDelayed(freezeTick, FREEZE_POLL_MS)
+    }
+
+    private val freezeTick = object : Runnable {
+        override fun run() {
+            val fc = freezeCheck ?: return
+            if (destroyed) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            val n = NativeBridge.freezeProbe(freezeBuf)
+            val wasFrozen = fc.frozen
+            fc.feed(com.joeysretro.joey64.reports.FreezeCheck.sample(freezeBuf, n), now - freezeLastAt, sessionCounting && !slowMotion && !rewindHeld)?.let { e ->
+                if (e is com.joeysretro.joey64.reports.FreezeCheck.Event.Frozen) JLog.e(TAG, e.line) else JLog.w(TAG, e.line)
+            }
+            freezeLastAt = now
+            // Frozen or back: written at once, so a swipe straight after still reads it (ReportSender's sweep).
+            if (fc.frozen != wasFrozen) session?.let { s -> sessionMark(); stateHandler.post { s.writeOpen() } }
+            fpsHandler.postDelayed(this, FREEZE_POLL_MS)
+        }
+    }
+
+    /** No recovery state now: the picture has been still with no controller read for a while (it may be a freeze). */
+    private fun freezeHoldsRecovery(): Boolean {
+        val fc = freezeCheck ?: return false
+        return fc.frozen || fc.quietNowMs >= FREEZE_RECOVERY_HOLD_MS
     }
 
     private val sessionTick = object : Runnable {
@@ -3517,9 +3716,28 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val recoveryTick = object : Runnable {
         override fun run() {
             val st = states ?: return
-            if (resumed && !quitting && !menuOpen && !hotkeyPaused) stateAction("recovery") { st.saveRecovery("periodic") }
-            stateHandler.postDelayed(this, recoveryEveryMs)
+            if (resumed && !quitting && !menuOpen && !hotkeyPaused) {
+                if (freezeHoldsRecovery()) {
+                    // A still picture with no controller read may be a freeze: not written over the last good one; tried again soon.
+                    JLog.i(TAG, "recovery state: not written, the picture has been still with no controller read (freeze check)")
+                    recoverySpacing.next(android.os.SystemClock.elapsedRealtime() + FREEZE_RECOVERY_RETRY_MS)
+                    stateHandler.postDelayed(this, FREEZE_RECOVERY_RETRY_MS)
+                    return
+                }
+                stateAction("recovery") { st.saveRecovery("periodic") }
+                recoverySpacing.done(android.os.SystemClock.elapsedRealtime())
+            }
+            scheduleRecovery()
         }
+    }
+
+    /** Used on the state thread, where the recovery state and the timed save both run. */
+    private val recoverySpacing = com.joeysretro.joey64.saves.RecoverySpacing()
+
+    private fun scheduleRecovery() {
+        val at = android.os.SystemClock.elapsedRealtime() + recoveryEveryMs
+        stateHandler.post { recoverySpacing.next(at) }
+        stateHandler.postDelayed(recoveryTick, recoveryEveryMs)
     }
 
     // ---- pause menu (plan, Phase 3) ------------------------------------------------------------------
@@ -3528,15 +3746,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var overlay: GameOverlay? = null
     private var raPopups: com.joeysretro.joey64.achievements.RaPopups? = null
     private var raCache: com.joeysretro.joey64.achievements.RaCache? = null
-    private var menuOpen = false
-    private val slotPrefs by lazy { getSharedPreferences("states", Context.MODE_PRIVATE) }
+    @Volatile private var menuOpen = false
+    private val slotPrefs by lazy { getSharedPreferences(GameStates.SLOT_PREFS, Context.MODE_PRIVATE) }
 
     /** The slot Save state saves to: the last one saved to or loaded, per game; Slot 1 at first. */
-    private fun currentSlot(): Int = states?.let { slotPrefs.getInt("slot/" + it.saveName, 1) }?.coerceIn(1, StateSlots.SLOT_MAX) ?: 1
+    private fun currentSlot(): Int = states?.let { slotPrefs.getInt(GameStates.SLOT_KEY + it.saveName, 1) }?.coerceIn(1, StateSlots.SLOT_MAX) ?: 1
     private fun setCurrentSlot(slot: Int) {
         val st = states ?: return
         if (slot !in 1..StateSlots.SLOT_MAX) return
-        slotPrefs.edit().putInt("slot/" + st.saveName, slot).apply()
+        slotPrefs.edit().putInt(GameStates.SLOT_KEY + st.saveName, slot).apply()
         overlay?.saveSlotName = slotName(slot)
     }
     private fun slotName(slot: Int) = StateSlots.label(com.joeysretro.joey64.launcher.text.ContextWords(this), slot)
@@ -3988,7 +4206,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun applyAudioNow(saveName: String): com.joeysretro.joey64.audio.AudioSettings {
         val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName)
         val start = audioAtStart ?: a
-        NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, start.latencyMode)
+        NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, a.on(com.joeysretro.joey64.audio.AudioKey.KeepPitch), start.latencyMode)
         return a
     }
 
@@ -4051,7 +4269,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** Stopped by the Pause hotkey: no menu, the pop-up stays until it's pressed again (or the menu's Resume). */
-    private var hotkeyPaused = false
+    @Volatile private var hotkeyPaused = false
     private fun togglePause() {
         if (menuOpen) return
         if (!hotkeyPaused && pauseHeldBack { if (!menuOpen && !hotkeyPaused) togglePause() }) return
@@ -4136,17 +4354,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun saveIncrement(st: GameStates, taken: () -> Unit) {
         stateHandler.post {
-            val slot = st.incrementSlot()
-            if (slot == null) {
+            // The slot in use and the pop-up before the save starts for the data folder, so a move there comes after both.
+            val done = stateAction("stateSave") { st.saveNext(taken) { slot ->
+                savedThisPlay = true
+                setCurrentSlot(slot)
+                runOnUiThread { popSaved(slot, true, twoLines = true) }
+            } }
+            if (done?.slot == null) {
                 runOnUiThread {
                     pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_save_state_label),
                         getString(R.string.ingame_screenshot_not_saved), getString(R.string.ingame_log_details))
                 }
                 return@post
             }
-            val ok = stateAction("stateSave") { st.save(slot, taken) }
-            if (ok) { savedThisPlay = true; st.trimSlots(savesOpts.incrementKeep, slot) }
-            runOnUiThread { if (ok) setCurrentSlot(slot); popSaved(slot, ok, twoLines = true) }
+            if (done.ok) st.trimLater(savesOpts.incrementKeep)
+            else runOnUiThread { popSaved(done.slot, false, twoLines = true) }
         }
     }
 
@@ -4154,8 +4376,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val st = states ?: return
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore(R.string.ingame_hardcore_off_load); return }
         letGoHeld()
-        val slot = currentSlot()
         stateHandler.post {
+            // Read here: a save asked for just before may still be giving the slot in use its number.
+            val slot = currentSlot()
             val savedAt = st.savedAt(slot)
             if (savedAt == null) { runOnUiThread { popEmpty(slot) }; return@post }
             val ok = stateAction("stateLoad") { st.load(slot, undoable = true) }
@@ -4314,8 +4537,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private val earlyPops = ArrayList<InGamePopup>()
 
-    private fun popSaved(slot: Int, ok: Boolean, twoLines: Boolean = false) {
-        if (!ok && noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, states?.failedNeed ?: 0, slotName(slot))) return
+    private fun popSaved(slot: Int, ok: Boolean, twoLines: Boolean = false, need: Long = states?.failedNeed ?: 0) {
+        if (!ok && noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, need, slotName(slot))) return
         // Increment save state automatically: two lines, without the game's name (approved slotinc mockup 2026-12-14).
         if (ok) pop("state", InGamePopup.Kind.Saved, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_saved, slotName(slot)), if (twoLines) "" else overlay?.title ?: "")
         else pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_not_saved, slotName(slot)), getString(R.string.ingame_log_details))
@@ -4375,7 +4598,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // Play together screens). Screens: (1) another player paused, (2) the pauser's menu line (PauseScreens), (3) waiting for a
     // slow player, (5) out of step, (6) a hotkey that waits until you leave; the player-left popup (approved 2026-11-05).
     // Room lost (4) is the library's (GameStartFailed.netEnded).
-    private var net = com.joeysretro.joey64.netplay.NetInfo.OFF
+    @Volatile private var net = com.joeysretro.joey64.netplay.NetInfo.OFF
     /** This device's player (1-4), 0 until known. */
     private var netMe = 0
     /** The room's figures for this play's report (Send reports): see reports/NetStats. */
@@ -4390,6 +4613,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var netPlayers = emptyList<com.joeysretro.joey64.netplay.NetPlayer>()
     private val netNames = HashMap<Int, String>()
     private var netChip: com.joeysretro.joey64.netplay.NetChip? = null
+    /** Theme is OLED black, for the chip; null until read, and the chip waits for it. */
+    private var netChipOled: Boolean? = null
     private fun netName(p: Int) = netNames[p]
 
     private val netWatch = object : Runnable {
@@ -4414,9 +4639,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
             if (n.inRoom && !quitting) netShow(n)
             // The players chip (approved), top right; at the bottom right when the stats are top right.
-            if (netChip == null && netPlayers.isNotEmpty()) netChip = com.joeysretro.joey64.netplay.NetChip(this@MainActivity, windowManager)
-            netChip?.show(if (quitting) emptyList() else netPlayers,
-                onScreen.stats != com.joeysretro.joey64.onscreen.StatsMode.Off && onScreen.corner.top && !onScreen.corner.left)
+            if (netChip == null && netPlayers.isNotEmpty()) {
+                netChip = com.joeysretro.joey64.netplay.NetChip(this@MainActivity, windowManager)
+                uiScope.launch {
+                    com.joeysretro.joey64.launcher.settings.SettingsStore(this@MainActivity).settings.catch { netChipOled = false }
+                        .collect { netChipOled = it.theme == com.joeysretro.joey64.launcher.theme.ThemeChoice.Oled }
+                }
+            }
+            netChip?.show(if (quitting || netChipOled == null) emptyList() else netPlayers,
+                onScreen.stats != com.joeysretro.joey64.onscreen.StatsMode.Off && onScreen.corner.top && !onScreen.corner.left,
+                oled = netChipOled == true)
             fpsHandler.postDelayed(this, NET_POLL_MS)
         }
     }
@@ -4519,6 +4751,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     keepRecovery = true
                     JLog.e(TAG, "states: the core has been in one frame for $stuckMs ms: no quit save, the recovery state is kept")
                 }
+                else if (freezeCheck?.frozen == true) null.also {
+                    // Sure the game locked up (FROZEN in the log): Continue would resume into the freeze. The Auto save
+                    // states stay as they were and the recovery state from before the freeze is kept, so the library offers it.
+                    keepRecovery = true
+                    JLog.e(TAG, "states: the game is frozen (FROZEN above): no quit save, the Auto save states and the recovery state are kept")
+                }
                 else if (startLoadFailed) null.also { JLog.e(TAG, "states: the state asked for at start didn't load, so the auto slot is kept as it was") }
                 else if (!savesOpts.saveOnQuit) null.also { JLog.i(TAG, "states: Save on quit is off, no quit save written") }
                 else st.takeQuit()
@@ -4529,7 +4767,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 keepRecovery = true
                 val keep = savesOpts.quitSaves
                 GameStates.writeLater(st.saveName) { if (st.writeQuit(shot, keep)) st.clearRecovery() }
-            } else if (stuckMs <= STUCK_MS && !roomPlay) st.clearRecovery()
+            } else if (stuckMs <= STUCK_MS && !roomPlay && freezeCheck?.frozen != true) st.clearRecovery()
             recent?.let { RecentlyPlayed.record(this, it.copy(lastPlayed = System.currentTimeMillis())) }
             // Quit to: the library (or the frontend that started the game), or out of Joey64 altogether:
             // every screen of ours in this task closes, so Android shows the frontend or home screen.
@@ -4710,6 +4948,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     // Immersive: hide status + nav bars so the surface is the whole screen. Re-applied on focus
     // because the system shows the bars again after dialogs / swipes.
+    /** The way the screen was last held, for [onConfigurationChanged]. */
+    private var heldPortrait: Boolean? = null
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // A RetroArch overlay has its own image and hole for each way up ([raOverlayFor]).
+        val portrait = newConfig.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+        if (heldPortrait == portrait) return
+        heldPortrait = portrait
+        if (raKey != null && !destroyed) applyPicture(lastPictureV)
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         // The hotkey button's release goes to whichever window has focus (the menu, the notification
@@ -5561,7 +5811,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName)
         audioAtStart = a
         audioApps = a.on(com.joeysretro.joey64.audio.AudioKey.Apps)
-        NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, a.latencyMode)
+        NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, a.on(com.joeysretro.joey64.audio.AudioKey.KeepPitch), a.latencyMode)
         JLog.i(TAG, "audio settings: volume ${a.volume}, ff sound ${a.ffMode}, latency ${a.latencyMode}, play alongside other apps $audioApps")
         requestAudioFocus()
     }
@@ -5611,9 +5861,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val path = fileNeedsFolder.orEmpty()
         val tree = data?.data?.takeIf { resultCode == RESULT_OK }
         if (tree != null) {
-            try { contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            catch (e: Exception) { JLog.e(TAG, "can't keep the ROM folder's grant: $e") }
-            if (com.joeysretro.joey64.launcher.storage.FileLaunch.documentFor(listOf(tree), path) != null) {
+            val launch = com.joeysretro.joey64.launcher.storage.FileLaunch
+            val retained = launch.retainRead(launch.documentFor(listOf(tree), path) != null,
+                held = { contentResolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission } },
+                take = { contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) })
+            if (retained) {
                 JLog.i(TAG, "ROM folder granted: starting the game again")
                 sessionEnd = "next"; endSession()
                 finish()
@@ -5621,7 +5873,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 RestartActivity.restart(this, android.content.Intent(intent).setClass(this, MainActivity::class.java).also { keepOutsideAnswer(it) })
                 return
             }
-            JLog.w(TAG, "the folder picked doesn't hold the ROM")
+            JLog.w(TAG, "the picked folder does not cover the ROM or its read permission was not retained")
         } else JLog.w(TAG, "no folder picked for the ROM")
         reportGameState(loading = false)
         notStarted(cart = false, why = com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
@@ -5661,6 +5913,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     override fun onPause() {
         super.onPause()
+        com.joeysretro.joey64.launcher.library.GameInFront.set(false)
         if (!mine) return
         netWifiLockSet(false)
         session?.note("lifecycle", "paused")
@@ -5692,22 +5945,27 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * timed recovery state minutes before (queue "Never lose progress when Android kills the app", 2026-11-13).
      */
     override fun onStop() {
+        warmBoost(false) // off screen: nobody watches the wait (launchGame binds again when the surface is back)
         super.onStop()
         held?.hide()
         if (mine && started && speed != null) { speedLast = null; speedFlush(false); speed?.ended() }
         if (!mine || isFinishing || quitting || !started) return
         session?.let { s -> s.background(System.currentTimeMillis()); s.action("background"); s.writeOpen() }
         val st = states ?: return
-        if (recoveryEveryMs > 0 && !startLoadFailed && !roomPlay) stateHandler.post {
+        if (recoveryEveryMs > 0 && !startLoadFailed && !roomPlay && !freezeHoldsRecovery()) stateHandler.post {
             if (stateAction("recovery") { st.saveRecovery("background") }) JLog.i(TAG, "recovery state: written on going to the background")
+            recoverySpacing.done(android.os.SystemClock.elapsedRealtime())
         }
         stateHandler.post { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, st.saveName) }
     }
     override fun onResume() {
         super.onResume()
+        com.joeysretro.joey64.launcher.library.GameInFront.set(true)
         if (!mine) return
         if (!menuOpen && !hotkeyPaused) NativeBridge.pause(false)
         if (started) { reportGameState(loading = false); requestAudioFocus() }
+        // The folder may have changed meanwhile (a sync, a file manager, another card).
+        if (started && savesOpts.increment) states?.lookAgain()
         if (started && speedTry != null && speedDrew) speed?.again()
         // Written now, not at the next tick: an end within 5 s of coming back read the old bgSince and was filed as a
         // background kill with no log excerpt (code review 2026-12-05 of a68a0762).
@@ -5775,14 +6033,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val wf = speedBuf[1] - workBase[1]
             if (gameLoaded && wf > 0) s.put("workMs", Math.round((speedBuf[0] - workBase[0]) / wf * 100) / 100.0)
             // A core stuck in a frame (endStuckProcess follows): its own ending, not a quit. A host alone in its room
-            // is waiting for the other players, not stuck (report 3037).
-            if (gameLoaded && NativeBridge.coreStuckMs() > STUCK_MS && !netStats.hostAlone) sessionEnd = "stuck"
+            // is waiting for the other players, not stuck (report 3037). The GPU lost keeps its own.
+            if (sessionEnd != "gpu" && gameLoaded && NativeBridge.coreStuckMs() > STUCK_MS && !netStats.hostAlone) sessionEnd = "stuck"
+            // A quit while the freeze check is sure the game locked up (FROZEN in the log).
+            else if (sessionEnd == "quit" && freezeCheck?.frozen == true) sessionEnd = "frozen"
+            sessionMark()
             s.finish(sessionEnd)
         }
         session = null
     }
 
     override fun onDestroy() {
+        warmBoost(false)
         rg353pEligible.set(false)
         paceDeadline.stop()
         micSilencedCb?.let { (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).unregisterAudioRecordingCallback(it) }
@@ -5833,7 +6095,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         startSave?.let { save -> val app = applicationContext; gameIo.execute { com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save) } }
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.clearRecovery() }
-        if (states != null) stateThread.quitSafely()
+        if (saveWaits != null && GameStates.onSaveWaits === saveWaits) GameStates.onSaveWaits = null
+        if (saveMoved != null && GameStates.onSaveMoved === saveMoved) GameStates.onSaveMoved = null
+        if (states != null) { val st = states; stateHandler.post { st?.closed() }; stateThread.quitSafely() }
         // Wait for the final save push on this same serial executor.
         gameIo.execute { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
         super.onDestroy()
@@ -6086,6 +6350,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         /** Where the host keeps a game's state ring (EXTRA_STATE_RING). */
         fun stateRingDir(ctx: android.content.Context, md5: String): File = File(ctx.filesDir, "states/ring/$md5")
         private const val SESSION_TICK_MS = 5_000L
+        private const val FREEZE_POLL_MS = 1_000L
+        /** A still picture with no controller read this long holds the recovery state back (FreezeCheck); tried again after RETRY. */
+        private const val FREEZE_RECOVERY_HOLD_MS = 2_000L
+        private const val FREEZE_RECOVERY_RETRY_MS = 10_000L
         /** A 64DD disk's cartridge, as a content URI (F-Zero X Expansion Kit: F-Zero X (Japan)); without it a disk boots alone. */
         const val EXTRA_DD_CART = "com.joeysretro.joey64.DD_CART"
         /** Play together: host a room, "port:players:auto" (N64_NETPLAY_SERVE); with [EXTRA_NETPLAY_JOIN] "127.0.0.1:port:own player". */

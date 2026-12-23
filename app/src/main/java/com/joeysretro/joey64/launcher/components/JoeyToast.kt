@@ -86,7 +86,7 @@ fun JoeyToast(
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
                 .padding(12.dp)
                 .width(IntrinsicSize.Max) // the bar as wide as the icon and words
-                .background(c.surface.copy(alpha = 0.82f), shape)
+                .background(c.surface.copy(alpha = if (c.oled) 1f else 0.82f), shape)
                 .border(1.dp, c.border, shape)
                 .padding(start = 7.dp, top = 4.dp, end = 10.dp, bottom = if (bar != null) 5.dp else 4.dp),
         ) {
@@ -95,7 +95,7 @@ fun JoeyToast(
                 Text(name, style = JoeyTheme.type.button, color = if (warn) c.tagMissable else c.text, maxLines = 1,
                     modifier = Modifier.padding(start = 6.dp))
             }
-            if (bar != null) Box(Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp).background(c.chip, RoundedCornerShape(2.dp))) {
+            if (bar != null) Box(Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp).background(c.track, RoundedCornerShape(2.dp))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(bar.coerceIn(0f, 1f)).background(c.good, RoundedCornerShape(2.dp)))
             }
         }
@@ -118,7 +118,7 @@ fun JoeyToast(
         val badgeShape = RoundedCornerShape(5.dp)
         if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop,
             modifier = Modifier.size(size).clip(badgeShape))
-        else Box(Modifier.size(size).background(c.chip, badgeShape), contentAlignment = Alignment.Center) {
+        else Box(Modifier.size(size).joeyFill(c.chip, badgeShape), contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), contentDescription = null, tint = iconTint ?: c.good, modifier = Modifier.size(if (compact) 17.dp else 22.dp))
         }
         Column(Modifier.padding(start = if (compact) 9.dp else 10.dp)) {
@@ -126,7 +126,7 @@ fun JoeyToast(
             Text(name, style = if (framed) JoeyTheme.type.button.copy(fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic) else JoeyTheme.type.button,
                 color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!compact && line.isNotEmpty()) Text(line, style = JoeyTheme.type.small, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (bar != null) Box(Modifier.padding(top = 4.dp).size(170.dp, 5.dp).background(c.chip, RoundedCornerShape(3.dp))) {
+            if (bar != null) Box(Modifier.padding(top = 4.dp).size(170.dp, 5.dp).background(c.track, RoundedCornerShape(3.dp))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(bar.coerceIn(0f, 1f)).background(c.gold, RoundedCornerShape(3.dp)))
             }
             if (extra != null) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {

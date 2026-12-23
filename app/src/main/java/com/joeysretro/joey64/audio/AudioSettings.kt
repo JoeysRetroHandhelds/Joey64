@@ -20,6 +20,8 @@ enum class AudioKey(val key: String, val default: String) {
     Mono("mono", "off"),
     Apps("apps", "off"),
     FfSound("ff_sound", "mute"),
+    /** Fast-forward's and slow motion's sound keeps its usual pitch. */
+    KeepPitch("keep_pitch", "off"),
     Latency("latency", "auto");
 
     companion object {
@@ -48,6 +50,9 @@ object AudioChoices {
         AudioChoice("mute", R.string.audio_choice_ff_mute, R.string.audio_choice_ff_mute_detail),
         AudioChoice("quieter", R.string.audio_choice_ff_quieter, R.string.audio_choice_ff_quieter_detail),
         AudioChoice("full", R.string.audio_choice_ff_full, R.string.audio_choice_ff_full_detail))
+    val keepPitch = listOf(
+        AudioChoice("off", R.string.common_off, R.string.audio_choice_keep_pitch_off_detail),
+        AudioChoice("on", R.string.common_on, R.string.audio_choice_keep_pitch_on_detail))
     val latency = listOf(
         AudioChoice("auto", R.string.audio_choice_latency_auto, R.string.audio_choice_latency_auto_detail),
         AudioChoice("low", R.string.audio_choice_latency_low, R.string.audio_choice_latency_low_detail, experimental = true),
@@ -58,6 +63,7 @@ object AudioChoices {
         AudioKey.Mono -> mono
         AudioKey.Apps -> apps
         AudioKey.FfSound -> ffSound
+        AudioKey.KeepPitch -> keepPitch
         AudioKey.Latency -> latency
         AudioKey.Volume -> emptyList()
     }

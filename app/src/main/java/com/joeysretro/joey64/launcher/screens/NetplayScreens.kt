@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import androidx.compose.foundation.basicMarquee
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
@@ -260,7 +261,7 @@ private fun ActionCard(icon: Int, title: String, line: String, modifier: Modifie
     val (source, focused) = rememberFocusState()
     LaunchedEffect(focused) { if (focused) onFocused() }
     val shape = RoundedCornerShape(8.dp)
-    Row(modifier.width(220.dp).background(c.surface, shape).rowSelection(focused, shape).pressable(source, onClick = onClick)
+    Row(modifier.width(220.dp).then(if (focused) Modifier else Modifier.joeyFill(c.surface, shape)).rowSelection(focused, shape).pressable(source, onClick = onClick)
         .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(painterResource(icon), null, tint = rowTextColor(c, focused, c.gold), modifier = Modifier.size(20.dp))
         Column {
@@ -287,7 +288,7 @@ private fun RoomCard(model: LibraryModel, game: LibraryGame?, md5: String, gameT
     if (game == null) LaunchedEffect(md5) { model.lookUpRoomCover(md5, gameTitle) }
     val cover by rememberCover(if (game != null) model.cover(game) else roomCovers[md5.lowercase()])
     Column(Modifier.width(150.dp)) {
-        Box(modifier.fillMaxWidth().aspectRatio(1.45f).coverSelection(focused).background(c.chip, RoundedCornerShape(4.dp))
+        Box(modifier.fillMaxWidth().aspectRatio(1.45f).coverSelection(focused).joeyFill(c.chip, RoundedCornerShape(4.dp))
             .clip(RoundedCornerShape(4.dp)).pressable(source, onClick = onClick)
             // TalkBack reads the card as the room it joins (code audit 4, E2-M3).
             .semantics {
@@ -364,7 +365,7 @@ private fun RoomRow(model: LibraryModel, game: LibraryGame?, md5: String, gameTi
             }
         },
         picture = {
-            Box(Modifier.width(44.dp).aspectRatio(1.45f).clip(RoundedCornerShape(4.dp)).background(c.chip)) {
+            Box(Modifier.width(44.dp).aspectRatio(1.45f).clip(RoundedCornerShape(4.dp)).joeyFill(c.chip, RoundedCornerShape(4.dp))) {
                 if (game == null && cover == null) Icon(painterResource(R.drawable.ic_rail_controls), null, tint = c.textDim,
                     modifier = Modifier.size(20.dp).align(Alignment.Center))
                 cover?.let {
@@ -466,7 +467,7 @@ private fun PickTile(model: LibraryModel, game: LibraryGame, modifier: Modifier,
     val cover by rememberCover(model.cover(game))
     val spoken = shortGame(com.joeysretro.joey64.launcher.components.gameName(game.title))
     Column(modifier) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1.45f).coverSelection(focused).background(c.chip, RoundedCornerShape(4.dp))
+        Box(Modifier.fillMaxWidth().aspectRatio(1.45f).coverSelection(focused).joeyFill(c.chip, RoundedCornerShape(4.dp))
             .clip(RoundedCornerShape(4.dp)).pressable(source, onClick = onClick)
             .semantics { contentDescription = spoken }, // TalkBack names the game (code audit 4, E2-M3)
             contentAlignment = Alignment.Center) {
@@ -573,7 +574,7 @@ fun JoinByCodePopup(model: LibraryModel, title: String, subtitle: String, onDism
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center) {
                 for (i in 0 until RoomCode.LENGTH) {
                     if (i == 4) Box(Modifier.width(12.dp))
-                    Box(Modifier.padding(horizontal = 3.dp).size(36.dp, 46.dp).background(c.page, RoundedCornerShape(6.dp))
+                    Box(Modifier.padding(horizontal = 3.dp).size(36.dp, 46.dp).joeyFill(c.page, RoundedCornerShape(6.dp))
                         .then(if (i == code.length.coerceAtMost(RoomCode.LENGTH - 1) && !bad) Modifier.rowSelection(true, RoundedCornerShape(6.dp)) else Modifier),
                         contentAlignment = Alignment.Center) {
                         Text(code.getOrNull(i)?.toString() ?: "", style = JoeyTheme.type.roomCode.copy(letterSpacing = TextUnit.Unspecified), color = c.text)
@@ -606,7 +607,7 @@ fun JoinByCodePopup(model: LibraryModel, title: String, subtitle: String, onDism
 private fun KeyCap(label: String, modifier: Modifier, word: Boolean = false, onClick: () -> Unit) {
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
-    Box(modifier.height(34.dp).background(c.chip, RoundedCornerShape(6.dp)).rowSelection(focused, RoundedCornerShape(6.dp))
+    Box(modifier.height(34.dp).then(if (focused) Modifier else Modifier.joeyFill(c.chip, RoundedCornerShape(6.dp))).rowSelection(focused, RoundedCornerShape(6.dp))
         .pressable(source, onClick = onClick), contentAlignment = Alignment.Center) {
         Text(label, style = if (!word) JoeyTheme.type.rowBold else JoeyTheme.type.small, color = rowTextColor(c, focused, c.text))
     }
@@ -670,7 +671,7 @@ private fun PlayerRow(n: Int, p: PlayTogether.Player?, line: String?, modifier: 
     val c = JoeyTheme.colors
     JoeyRow(p?.name ?: stringResource(R.string.netplay_player_waiting), modifier, detail = line, enabled = true, sideways = true, onFocused = onFocused,
         leading = { _ ->
-            Box(Modifier.size(24.dp).background(if (p != null) c.gold else c.chip, CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(24.dp).joeyFill(if (p != null) c.gold else c.chip, CircleShape), contentAlignment = Alignment.Center) {
                 Text("$n", style = JoeyTheme.type.playerNumber, color = if (p != null) c.navy else c.textDim)
             }
         },
@@ -724,7 +725,7 @@ private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             LandAgain()
             PopupTitle(stringResource(R.string.netplay_your_room), shortGame(com.joeysretro.joey64.launcher.components.gameName(s.game.title)))
-            Row(Modifier.padding(horizontal = 8.dp).padding(bottom = 6.dp).fillMaxWidth().background(c.page, RoundedCornerShape(8.dp))
+            Row(Modifier.padding(horizontal = 8.dp).padding(bottom = 6.dp).fillMaxWidth().joeyFill(c.page, RoundedCornerShape(8.dp))
                 .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(s.code?.let { RoomCode.shown(it) } ?: stringResource(R.string.netplay_no_wifi), style = JoeyTheme.type.roomCode, color = c.text,
                     modifier = Modifier.weight(1f))

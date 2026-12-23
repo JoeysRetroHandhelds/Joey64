@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.joeyFill
 import androidx.compose.foundation.layout.isImeVisible
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -66,6 +67,8 @@ import com.joeysretro.joey64.achievements.RaOptions
 import com.joeysretro.joey64.achievements.RaSettings
 import com.joeysretro.joey64.achievements.UnlockSound
 import com.joeysretro.joey64.achievements.UnlockSoundChoice
+import com.joeysretro.joey64.launcher.components.FocusLanding
+import com.joeysretro.joey64.launcher.components.landFocus
 import com.joeysretro.joey64.launcher.components.TwoColumns
 import com.joeysretro.joey64.launcher.components.ControllerTextField
 import com.joeysretro.joey64.launcher.components.PromptText
@@ -79,7 +82,6 @@ import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.PopupNote
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.SectionLabel
-import com.joeysretro.joey64.launcher.components.FocusLanding
 import com.joeysretro.joey64.launcher.components.landFocus
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.components.rowTextColor
@@ -137,7 +139,7 @@ private fun SignedOut(onHints: (List<Hint>) -> Unit, modifier: Modifier, onSignI
     LaunchedEffect(Unit) { onHints(signedOutHints) }
     Column(modifier.fillMaxSize().padding(horizontal = 40.dp).padding(bottom = 30.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(56.dp).background(c.chip, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(56.dp).joeyFill(c.chip, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
             Icon(painterResource(R.drawable.ic_trophy), contentDescription = null, tint = c.gold, modifier = Modifier.size(30.dp))
         }
         Spacer(Modifier.height(14.dp))
@@ -269,7 +271,15 @@ fun RaSetupStep(debugOnly: Boolean = false, onDone: () -> Unit) {
         if (debugOnly) fakeWrong = true else RaBridge.signIn(user, password)
     }
     fun skip() { RaBridge.cancelSignIn(); onDone() }
-    androidx.activity.compose.BackHandler { if (busy) RaBridge.cancelSignIn() else skip() }
+    // Cancelling stays here. Only arm the retry button on that path, leaving the
+    // initial Username landing and wrong-password recovery alone.
+    val retry = remember { FocusLanding(armed = false) }
+    androidx.activity.compose.BackHandler {
+        if (busy) {
+            retry.arm()
+            RaBridge.cancelSignIn()
+        } else skip()
+    }
     val yHandler: (com.joeysretro.joey64.launcher.controls.Control) -> Boolean = remember {
         { ctl -> if (ctl == com.joeysretro.joey64.launcher.controls.Control.Search && onPassword) { shown = !shown; true } else false }
     }
@@ -312,7 +322,7 @@ fun RaSetupStep(debugOnly: Boolean = false, onDone: () -> Unit) {
                     CircularProgressIndicator(Modifier.size(14.dp), color = c.onButtonPrimary, strokeWidth = 2.dp)
                     Text(stringResource(R.string.ra_signing_in), style = JoeyTheme.type.button, color = c.onButtonPrimary, modifier = Modifier.padding(start = 8.dp))
                 }
-                else JoeyButton(stringResource(R.string.ra_sign_in), primary = true, onClick = ::submit)
+                else JoeyButton(stringResource(R.string.ra_sign_in), primary = true, modifier = Modifier.landFocus(retry), onClick = ::submit)
                 JoeyButton(stringResource(R.string.ra_setup_skip), primary = false, onClick = ::skip)
             }
             com.joeysretro.joey64.launcher.components.SetupSmall(stringResource(R.string.ra_setup_later))
@@ -336,7 +346,7 @@ fun InGameSignIn(onDone: () -> Unit) {
 private fun StaticField(text: String) {
     val c = JoeyTheme.colors
     val shape = RoundedCornerShape(JoeyTheme.spacing.rowCorner)
-    Box(Modifier.fillMaxWidth().background(c.chip, shape).border(1.dp, c.border, shape).padding(horizontal = 12.dp, vertical = 10.dp)) {
+    Box(Modifier.fillMaxWidth().joeyFill(c.chip, shape).border(1.dp, c.border, shape).padding(horizontal = 12.dp, vertical = 10.dp)) {
         Text(text, style = JoeyTheme.type.row, color = c.textDim, maxLines = 1)
     }
 }

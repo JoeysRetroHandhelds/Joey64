@@ -13,6 +13,13 @@ class GpuRulesTest {
 
     private fun env(f: GpuRules.Family) = GpuRules.settings(f).associate { it.key to it.value }
 
+    @Test fun pipelinePrebuildIsOffOnlyOnThe6xx() {
+        for (n in listOf("Adreno (TM) 610", "Turnip Adreno (TM) 613", "Adreno (TM) 619", "Turnip Adreno (TM) 650", "Adreno (TM) 690"))
+            assertEquals(n, "0", env(GpuRules.family(adreno, n, null))["N64_RDP_PREBUILD"])
+        for (n in listOf("Turnip Adreno (TM) 722", "Adreno (TM) 735", "Adreno (TM) 740", "Adreno (TM) 830"))
+            assertNull(n, env(GpuRules.family(adreno, n, null))["N64_RDP_PREBUILD"])
+    }
+
     @Test fun aSetEnvKeyWinsOverTheDefaults() {
         val f = GpuRules.family(adreno, "Adreno (TM) 740", null)
         val all = GpuRules.settings(f)
@@ -23,7 +30,7 @@ class GpuRulesTest {
         assertTrue(GpuRules.envToSet(all) { false }.any { it.key == "N64_SPIN_SHORT" })
     }
 
-    @Test fun adreno610And613SingleThreadedOnTurnip() {
+    @Test fun adrenoBelow650SingleThreadedOnSelectedTurnipModels() {
         val st = "PARALLEL_RDP_SINGLE_THREADED_COMMAND"
         // our Turnip loaded: the name is Turnip's (Duo Lite 610, RG 55G1 613 on the 0.2.14 candidate)
         assertEquals("1", env(GpuRules.family(adreno, "Turnip Adreno (TM) 610", null))[st])
@@ -31,9 +38,19 @@ class GpuRulesTest {
         // the Qualcomm driver keeps the ring (the 613 was mixed there on 11-22)
         assertNull(env(GpuRules.family(adreno, "Adreno (TM) 610", null))[st])
         assertNull(env(GpuRules.family(adreno, "Adreno (TM) 613", null))[st])
-        // other 6xx below 650 not measured: the ring
-        assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 618", null))[st])
-        assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 640", null))[st])
+        for (model in 618..644) {
+            assertEquals("1", env(GpuRules.family(adreno, "Turnip Adreno (TM) $model", null))[st])
+            assertNull(env(GpuRules.family(adreno, "Adreno (TM) $model", null))[st])
+        }
+        for (model in listOf(617, 645, 649))
+            assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) $model", null))[st])
+        for (model in listOf(650, 722))
+            assertEquals("1", env(GpuRules.family(adreno, "Adreno (TM) $model", null))[st])
+    }
+
+    @Test fun shortClockTestsOn650Only() {
+        for (name in listOf("Adreno (TM) 650", "Turnip Adreno (TM) 650")) assertEquals("1", env(GpuRules.family(adreno, name, null))["N64_PIN_CHECK"])
+        for (m in listOf(610, 613, 660, 722, 735, 740, 750, 830)) assertNull(env(GpuRules.family(adreno, "Adreno (TM) $m", null))["N64_PIN_CHECK"])
     }
 
     @Test fun primeRuleNotOnEqualCores() {
@@ -127,7 +144,7 @@ class GpuRulesTest {
         assertEquals(GpuRules.Driver.TURNIP, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 750", null)).value)
         // with Turnip loaded the name is Turnip's
         val t = GpuRules.family(adreno, "Turnip Adreno (TM) 740", null)
-        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_SMOOTHER" to "1", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_RDP_PREBUILD" to "0", "N64_GPU_TURBO" to "3"), env(t))
+        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_SMOOTHER" to "1", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_GPU_TURBO" to "3"), env(t))
         assertEquals(8, GpuRules.upscaleTop(t).value)
         assertEquals("parallel", GpuRules.autoRenderer(true, true, true, t).value)
         assertEquals("gliden64", GpuRules.autoRenderer(true, true, false, f).value)
@@ -136,7 +153,7 @@ class GpuRulesTest {
     @Test fun odin3830() {
         val f = GpuRules.family(adreno, "Adreno (TM) 830", "Adreno830v2")
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f).value)
-        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_SMOOTHER" to "1", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_RDP_PREBUILD" to "0", "N64_GPU_TURBO" to "3"), env(f))
+        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_SMOOTHER" to "1", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_GPU_TURBO" to "3"), env(f))
         assertEquals(listOf("N64_KGSL_PRIO"), GpuRules.beforeDriver("Odin3").map { it.key })
         assertTrue(GpuRules.beforeDriver("Retroid Pocket 5").isEmpty())
     }
@@ -172,7 +189,7 @@ class GpuRulesTest {
     @Test fun duo722() {
         val f = GpuRules.family(adreno, "Turnip Adreno (TM) 722", null)
         assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 722", null)).value)
-        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_RDP_PREBUILD" to "0", "N64_GPU_TURBO" to "3"), env(f))
+        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_GPU_TURBO" to "3"), env(f))
         // Turnip at 1x/2x; 4x (and 8x, capped to 4x by the 128 MB storage range) on the system driver with parallel-RDP
         assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(f, 2).value)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, 4).value)
@@ -683,5 +700,17 @@ class GpuRulesTest {
         assertEquals("2", ad(GpuRules.family(arm, "Mali-G52 MC2", null), "rk356x"))
         assertEquals("2", ad(GpuRules.family(adreno, "Adreno (TM) 740", null), "kalama", 120f))
         assertEquals("2", ad(GpuRules.family(adreno, "Adreno (TM) 610", null), null))
+    }
+
+    @Test fun rendererPickKeepsTheTrialsDriver() {
+        val st = MapStore()
+        fun t() = GpuTrial(st, "1", "Adreno (TM) 999", 3)
+        t().apply { decide(); begin(); fail("no Vulkan 1.1", anyGame = true) }
+        t().apply { decide(); begin(); drew() }
+        val before = st.keys().associateWith { st.get(it) }
+        assertEquals(1, GpuRules.pickedRendererLevel(t().decide().level, 3))
+        assertEquals(before, st.keys().associateWith { st.get(it) }) // reading it changes nothing
+        assertEquals(0, GpuRules.pickedRendererLevel(3, 3)) // no driver drew here
+        assertEquals(0, GpuRules.pickedRendererLevel(null, 3))
     }
 }

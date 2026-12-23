@@ -111,13 +111,19 @@ fun JoeyRow(
     // (two frames), then is lit for a second.
     val seek = LocalRowSeek.current
     val hostView = androidx.compose.ui.platform.LocalView.current
+    val pageLanding = LocalFocusLanding.current
     if (panel != null && seek != null && seek.wants(label)) androidx.compose.runtime.LaunchedEffect(seek, label) {
         androidx.compose.runtime.withFrameNanos { }
         androidx.compose.runtime.withFrameNanos { }
         // A result picked with a tap leaves the window in touch mode, where the row couldn't take focus (RG477M
         // 2026-12-06: the tab opened with nothing focused); leave touch mode first, as a key press would.
         if (hostView.isInTouchMode) hostView.requestFocusFromTouch()
-        if (runCatching { self.requestFocus() }.isSuccess) { seek.label = null; seek.lit = label }
+        // Bound retries to the opening transition so later controller movement wins.
+        repeat(4) { attempt ->
+            if (!seek.wants(label)) return@LaunchedEffect
+            if (seek.tryFocus(label) { self.requestFocus() }) { pageLanding?.settle(); return@LaunchedEffect }
+            if (attempt < 3) androidx.compose.runtime.withFrameNanos { }
+        }
     }
     val ownSetting = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_game_own_setting)
     val lit = panel != null && seek != null && seek.lit == label
@@ -257,7 +263,7 @@ private fun StepButton(step: Int, rowFocused: Boolean, row: FocusRequester) {
                 }
             }
             .size(width = 24.dp, height = 18.dp) // no taller than the value, so a stepped row is as tall as the rest
-            .background(if (rowFocused && !c.isDark) c.navy.copy(alpha = 0.12f) else if (c.isDark) c.border else c.chip,
+            .joeyFill(if (rowFocused && !c.isDark) c.navy.copy(alpha = 0.12f) else if (c.isDark && !c.oled) c.border else c.chip,
                 RoundedCornerShape(5.dp)),
         contentAlignment = Alignment.Center,
     ) {
@@ -282,7 +288,7 @@ fun KeyBadge(key: String) {
     val arrows = badgeArrows(key)
     Box(
         modifier = Modifier
-            .background(c.keyBadge, RoundedCornerShape(50))
+            .joeyFill(c.keyBadge, RoundedCornerShape(50))
             .padding(horizontal = 6.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -501,7 +507,7 @@ fun ExperimentalTag() = RowTag(androidx.compose.ui.res.stringResource(com.joeysr
 @Composable
 fun RowTag(text: String, color: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color, @androidx.annotation.DrawableRes icon: Int? = null) {
     Row(
-        Modifier.padding(start = 8.dp).background(background, RoundedCornerShape(4.dp)).padding(start = 4.dp, end = 6.dp, top = 1.dp, bottom = 1.dp),
+        Modifier.padding(start = 8.dp).joeyFill(background, RoundedCornerShape(4.dp)).padding(start = 4.dp, end = 6.dp, top = 1.dp, bottom = 1.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         if (icon != null) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(11.dp))

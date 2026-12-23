@@ -17,6 +17,7 @@ class AudioSettingsTest {
         assertFalse(a.on(AudioKey.Mute))
         assertFalse(a.on(AudioKey.Mono))
         assertEquals(0, a.ffMode)      // fast-forward muted, as before
+        assertFalse(a.on(AudioKey.KeepPitch)) // its pitch follows the speed, as before
         assertEquals(0, a.latencyMode) // Auto: today's adaptive target
     }
 

@@ -51,7 +51,8 @@ private fun Color.mix(to: Color, amount: Float) = Color(
     red + (to.red - red) * amount, green + (to.green - green) * amount, blue + (to.blue - blue) * amount
 )
 
-internal fun ConsoleColour.palette(dark: Boolean): JoeyColors {
+internal fun ConsoleColour.palette(dark: Boolean, oled: Boolean = false): JoeyColors {
+    if (oled) return palette(true).oledBlack()
     val original = if (dark) DarkColors else LightColors
     if (this == ConsoleColour.Joey64) return original
     val shell = rgb(top)
@@ -101,7 +102,7 @@ internal fun Modifier.shellPage(): Modifier {
     val shell = LocalShell.current
     val colors = JoeyTheme.colors
     val page = background(colors.page)
-    if (!shell.glass) return page
+    if (!shell.glass || colors.oled) return page
     return page.drawBehind {
         val trace = colors.text.copy(alpha = .075f)
         val step = 96.dp.toPx()

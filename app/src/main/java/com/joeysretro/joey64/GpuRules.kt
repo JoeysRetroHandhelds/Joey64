@@ -212,6 +212,12 @@ object GpuRules {
     }
 
     /**
+     * The chain's driver for a start whose renderer the user picked with Driver on Auto: [trialLevel], the one the trial
+     * settled on. Past the chain's end (no driver drew, Auto runs GLideN64) the first one, as Auto has none to give.
+     */
+    fun pickedRendererLevel(trialLevel: Int?, drivers: Int): Int = trialLevel?.takeIf { it in 0 until drivers } ?: 0
+
+    /**
      * The driver Auto ran before an update ([prev], the `device` pref "driver") is carried over only when the trial or
      * the speed check moved there, not when it was just Auto's first pick then, so a new best first reaches devices
      * already playing. [prevFirst] is the `device` pref "driver_first" (the chain's first at that start); installs from
@@ -542,8 +548,9 @@ object GpuRules {
         // command processing." in every single-threaded run: 613 OoT +4.5% (frames over 33 ms 63-85 -> 0-1), GoldenEye +0.7%,
         // Perfect Dark +1%, Conker and Mario Tennis the same; 610 OoT +3.8%, the rest within 1%; none slower. The 11-22 mixed
         // result on the 613 (above) was before our Turnip, so the Qualcomm driver keeps the ring.
-        if (adreno && (f.model == 610 || f.model == 613) && f.name.contains("Turnip"))
-            add(Setting("PARALLEL_RDP_SINGLE_THREADED_COMMAND", "1", false, "Adreno 610/613 on Turnip: single-threaded RDP commands"))
+        // Extend only the Turnip path to 618-644. This range has no lab device.
+        if (adreno && (f.model == 610 || f.model == 613 || f.model in 618..644) && f.name.contains("Turnip"))
+            add(Setting("PARALLEL_RDP_SINGLE_THREADED_COMMAND", "1", false, "Adreno 610/613 or 618-644 on Turnip: single-threaded RDP commands"))
         // One frame in flight on the Adreno 613 on Turnip (host N64_FRAMES_IN_FLIGHT=1, 2026-12-15): the frame waits before
         // pacing and the input poll until the last one is done on the GPU, so the CPU no longer runs ahead of a GPU-bound
         // 613 and queues pictures. RG 55G1, capped New Tetris 1x, rotated rounds without the USB dialog: 44.9 -> 40.3 fps
@@ -664,10 +671,15 @@ object GpuRules {
         // 3.37 ms, Perfect Dark 9.96 -> 3.86, Banjo 7.56 -> 3.90, OoT 4.32 -> 2.83, GoldenEye unchanged (no waits).
         // Adreno only: Mali runs smart sync for Snap alone and wasn't measured.
         if (adreno) add(Setting("N64_RDP_NATIVE_FIRST", "1", false, "Adreno: native-first upscaled passes"))
-        // No pipeline pre-build on Adreno (2026-11-07): with the driver cache cold (after a driver update or a cleared
-        // cache) building the saved list first stalled ~0.6 s at start in every game on the Portal (portal-pbfirst),
-        // on-demand compiling 63-170 ms; warm launches wait 0 ms either way. Mali keeps it.
-        if (adreno) add(Setting("N64_RDP_PREBUILD", "0", false, "Adreno: no pipeline pre-build"))
+        // Pipeline pre-build on Adreno too (shader-prep 1221 branch, after the audio lane's pre-build A/B 2026-12-21: with
+        // the core's 1 s limit it cut cold-start underruns on the 650, 722 Turnip and stock, 735, 740 and 830 stock and
+        // never made a warm start worse; ~1.0-1.3 s held picture only after a cache loss). It was off since 2026-11-07
+        // (portal-pbfirst: ~0.6 s stall at a cold start, before the wait limit existed).
+        // Still off on the Adreno 6xx (2026-12-22): Conker's opening after a finished library warm-up, first 5 s, pre-build on / off /
+        // the build before: AIR X Pro (650) 2x 36 / 49 / 49 fps, GPU 12.0 / 6.3 / 6.3 ms a frame; Duo Lite (610) 1x 23-24 / 29 / 29
+        // fps, 29-30 / 23.6 / 23.8 ms. The warm-up alone leaves no stalls there. The 735 is 59 fps on or off. The rest of the 6xx
+        // keep it off with them. Only game starts read it, not the warm-up.
+        if (adreno && f.model in 600..699) add(Setting("N64_RDP_PREBUILD", "0", false, "Adreno 6xx: pipeline pre-build off"))
         // GPU clock held while the game makes the CPU wait on the GPU (host N64_GPU_TURBO=3: a KGSL power constraint
         // at 10+ smart-sync waits a second, off after 5 quiet seconds; 2026-11-17). The governor
         // keeps the GPU low through wait-bound frames. Odin 2 Portal in Standard mode at 4x (o2p-turbo3b): Cruis'n USA
@@ -676,6 +688,11 @@ object GpuRules {
         // -> 3.92-3.98 W (+0.1-0.2 W), no GPU or battery temperature difference, 6,002-7,600 -> 0 frames over 33 ms.
         // Odin 3 4x and Duo 2x: no change either way (their GPU already runs at full clock). KGSL only, so Adreno only.
         if (adreno) add(Setting("N64_GPU_TURBO", "3", false, "Adreno: GPU clock held while the game waits on it"))
+        // The test that lets the held clock go ends at its second long frame, and the next one waits longer (host
+        // N64_PIN_CHECK=1). Adreno 650 at 2x, 2026-12-22, eight games, two 60 s plays each: stutters 130 -> 90 (Retroid
+        // Pocket 5) and 252 -> 98 (Mangmi AIR X Pro), uncapped speed and RAM equal, the clock no higher in games that run
+        // at the low one. Level on the 613, 722, 735, 740 and 830, which hold the clock longer with it: not there.
+        if (adreno && f.model == 650) add(Setting("N64_PIN_CHECK", "1", false, "Adreno 650: short GPU clock tests"))
     }
 
     /**

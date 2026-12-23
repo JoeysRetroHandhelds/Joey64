@@ -634,15 +634,12 @@ class TexPackStore(private val context: Context,
                 !to.canonicalPath.startsWith(out.canonicalPath + File.separator)) {
                 failed++; JLog.w(TAG, "texture packs: left out a file with an unsafe name: ${e.second.name}"); continue
             }
-            if (!(to.isFile && to.length() == e.second.size)) {
-                hold()
-                to.parentFile?.mkdirs()
-                val part = File(to.path + ".part")
-                val ok = try {
-                    context.contentResolver.openInputStream(space.documentUri(e.first))?.use { i -> part.outputStream().use { o -> i.copyTo(o, 1 shl 16) } } != null &&
-                        (part.renameTo(to) || run { to.delete(); part.renameTo(to) })
-                } catch (x: Exception) { false }
-                if (!ok) { part.delete(); failed++; JLog.w(TAG, "texture packs: can't copy ${e.second.name}"); continue }
+            if (!resumePng(to, e.second.size, hold) {
+                    context.contentResolver.openInputStream(space.documentUri(e.first))
+                }) {
+                failed++
+                JLog.w(TAG, "texture packs: can't copy ${e.second.name}")
+                continue
             }
             done += e.second.size
             progress(done, total)

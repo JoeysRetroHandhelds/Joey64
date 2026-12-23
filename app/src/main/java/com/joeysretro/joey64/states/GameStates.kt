@@ -32,13 +32,45 @@ class GameStates(
     private val appContext = context.applicationContext
     /** A quit save waiting to go into the data folder ([writeQuit], [commitStaged]). */
     private val stagedDir = QuitStage.dirOf(context, saveName)
-    /** Earlier quit saves of this game still staged behind it ([QuitStage.pushOlder]). */
+    /** Earlier quit saves of this game still staged behind it ([QuitStage.replace]). */
     private val olderDir = QuitStage.olderOf(context, saveName)
 
     /** This game's staged quit saves, newest first. */
     private fun staged() = QuitStage.all(stagedDir, olderDir)
 
+    private val shared = sharedOf(saveName)
+    /** Saves by hand on their way to the data folder: until they're there, they are their slots ([SlotSaves]). */
+    private val slots = SlotSaves(space, saveName, File(File(context.filesDir, SlotSaves.DIR), saveName), viewLock(saveName), shared,
+        { capture, trim -> FramePicture.encodePng(capture, PICTURE_MAX_WIDTH, trim) }, stopping = { stopping },
+        moved = { from, to, last ->
+            // The slot in use goes with it here, before a load could read the other save that has the number.
+            val prefs = appContext.getSharedPreferences(SLOT_PREFS, Context.MODE_PRIVATE)
+            if (prefs.getInt(SLOT_KEY + saveName, 1) == from) prefs.edit().putInt(SLOT_KEY + saveName, to).apply()
+            if (last) onSaveMoved?.invoke(saveName, to)
+        })
+
     private fun path(name: String) = listOf(DataKind.States.dir, name)
+
+    /** The changes to the folder this one's listing knows of: another instance's commit made it stale. */
+    private var listedAt = shared.changes
+    private fun fresh() {
+        val now = shared.changes
+        if (now != listedAt) { space.invalidateListing(listOf(DataKind.States.dir)); listedAt = now }
+    }
+
+    /** The game screen opened with this game: nothing to undo yet, and the slots are looked at behind it. */
+    fun opened() {
+        slots.forgetUndo()
+        slots.forgetNumbers()
+        committer.execute { try { synchronized(viewLock(saveName)) { listed() } } catch (e: Exception) { JLog.w(TAG, "slots of $saveName: $e") } }
+        lookAgain()
+    }
+
+    /** Reads which numbered slots there are, behind the game, for [saveNext] (the game opened, or came back to the front). */
+    fun lookAgain() = committer.execute { try { slots.lookAtNumbers() } catch (e: Exception) { JLog.w(TAG, "numbered slots of $saveName: $e") } }
+
+    /** The game screen closed: Undo save state's copy goes. */
+    fun closed() = slots.closed()
 
     /** Waits for this game's quit save still being written ([writeLater]), so what's read here is the newest. */
     private fun settled() { awaitWrites(saveName, WRITE_WAIT_MS) }
@@ -46,8 +78,10 @@ class GameStates(
     fun exists(slot: Int): Boolean {
         settled()
         return synchronized(viewLock(saveName)) {
+            fresh()
             val from = shownFrom(slot, staged())
             when {
+                slots.staged(slot) != null -> true
                 from == NONE -> false
                 from <= STAGED -> true
                 else -> space.exists(path(StateSlots.fileName(saveName, from)))
@@ -70,7 +104,6 @@ class GameStates(
     private class UndoLoad(val slot: Int, val mem: ByteArray, val achv: ByteArray?, val vru: ByteArray?, val wide: ByteArray?)
     internal class UndoSave(val slot: Int, val state: ByteArray?, val picture: ByteArray?, val savedAt: Long?)
     @Volatile private var undoLoad: UndoLoad? = null
-    @Volatile private var undoSave: UndoSave? = null
 
     /** What Undo save state put back: the slot, and when its old save was from (null: the slot was empty). */
     class UndoneSave(val slot: Int, val savedAt: Long?)
@@ -79,7 +112,7 @@ class GameStates(
     /** The slot Undo load state goes back to before, or null with nothing to undo. */
     fun undoLoadSlot(): Int? = undoLoad?.slot
     /** What Undo save state would put back (the slot, its old save's date or null when it was empty), or null with nothing to undo. */
-    fun undoSavePending(): UndoneSave? = undoSave?.let { UndoneSave(it.slot, it.savedAt) }
+    fun undoSavePending(): UndoneSave? = slots.undoPending()?.let { UndoneSave(it.first, it.second) }
 
     /** Goes back to just before the last load by hand: the slot that load was from, or null with nothing to undo. */
     fun undoLoad(): Int? {
@@ -94,22 +127,11 @@ class GameStates(
 
     /** Puts the slot the last save wrote over back as it was, or null with nothing to undo. */
     fun undoSave(): UndoneSave? {
-        val u = undoSave ?: return null
-        val name = StateSlots.fileName(saveName, u.slot)
-        val thumb = StateSlots.thumbnailName(saveName, u.slot)
-        try {
-            if (u.state == null) { space.delete(path(name)); space.delete(path(thumb)) }
-            else {
-                writeWhole(name, u.state)
-                if (u.picture != null) writeWhole(thumb, u.picture) else space.delete(path(thumb))
-                if (u.savedAt != null) { space.setModified(path(name), u.savedAt); if (u.picture != null) space.setModified(path(thumb), u.savedAt) }
-            }
-        } catch (e: IOException) {
-            JLog.e(TAG, "undo save: can't put ${StateSlots.logName(u.slot)} back: $e"); return null
-        }
-        undoSave = null
-        JLog.i(TAG, "undo save: ${StateSlots.logName(u.slot)} back to " + (u.savedAt?.toString() ?: "empty"))
-        return UndoneSave(u.slot, u.savedAt)
+        val (slot, at) = slots.undo() ?: return null
+        // A save that was itself still on its way goes to the data folder again.
+        commitLater(appContext, saveName)
+        JLog.i(TAG, "undo save: ${StateSlots.logName(slot)} back to " + (at?.toString() ?: "empty"))
+        return UndoneSave(slot, at)
     }
 
     /** How many bytes the last save or screenshot that couldn't be written needed (Not enough space to save); 0 after one that was. */
@@ -119,13 +141,21 @@ class GameStates(
     /**
      * Saves the game as it is now into [slot]. False if the core's state couldn't be taken or written. [taken] runs
      * once the moment is taken, before anything is written: the game can go on from then (the pause menu closes).
+     * True once Joey64's own storage has it whole ([SlotSaves.stage]); packing it and the data folder come after, on the
+     * commit thread. With no room there it goes straight to the data folder, as before.
      */
     fun save(slot: Int, taken: () -> Unit = {}): Boolean {
-        settled()
         failedNeed = 0
+        val t0 = SystemClock.elapsedRealtime()
         val shot = take(slot) ?: return false
         taken()
-        return write(slot, shot)
+        val t1 = SystemClock.elapsedRealtime()
+        if (!StateSlots.isAuto(slot) && slots.stage(slot, shot.data, shot.achv, shot.vru, shot.capture, System.currentTimeMillis(), shot.trim, shot.wide)) {
+            JLog.i(TAG, "${StateSlots.logName(slot)} saved: ${shot.data.size} bytes, taking it ${shot.tookMs} ms, keeping it ${SystemClock.elapsedRealtime() - t1} ms, all ${SystemClock.elapsedRealtime() - t0} ms")
+            commitLater(appContext, saveName)
+            return true
+        }
+        return synchronized(gameLock(saveName)) { write(slot, shot) }
     }
 
     /**
@@ -133,7 +163,7 @@ class GameStates(
      * picture as the core drew it (made a PNG while the state is written, [write]).
      */
     class Shot internal constructor(internal val data: ByteArray, internal val achv: ByteArray?, internal val capture: ByteArray?,
-        internal val tookMs: Long, internal val vru: ByteArray? = null, internal val wide: ByteArray? = null)
+        internal val tookMs: Long, internal val vru: ByteArray? = null, internal val trim: IntArray? = null, internal val wide: ByteArray? = null)
 
     // Only what must be the same moment happens here: the state and the frame it holds (~25 ms on the Thor). Undo's
     // copy of the slot and the picture's PNG moved to [write] (2026-11-14, : with
@@ -146,7 +176,7 @@ class GameStates(
         val wide = NativeBridge.stateWide()
         // The same moment's picture (the game is paused or between frames, so it's the frame the state holds).
         val capture = NativeBridge.captureFrame(2000)
-        return Shot(data, achv, capture, SystemClock.elapsedRealtime() - t0, vru, wide)
+        return Shot(data, achv, capture, SystemClock.elapsedRealtime() - t0, vru, FramePicture.trimNow(), wide)
     }
 
     /**
@@ -162,9 +192,14 @@ class GameStates(
         // What the slot held before, for Undo save state (a slot's own quit save rotation isn't kept); read before
         // anything of the slot is written.
         val before = if (StateSlots.isAuto(slot)) null else try {
-            UndoSave(slot, readWhole(StateSlots.fileName(saveName, slot)),
-                space.openRead(path(StateSlots.thumbnailName(saveName, slot)))?.use { it.readBytes() }, savedAt(slot))
-        } catch (e: IOException) { null }
+            val previous = readWhole(StateSlots.fileName(saveName, slot))
+            val picture = try { space.openRead(path(thumb))?.use { it.readBytes() } } catch (_: Exception) { null }
+            UndoSave(slot, previous, picture, savedAt(slot))
+        } catch (e: Exception) {
+            failedNeed = 0
+            JLog.e(TAG, "slot $slot left unchanged: could not read the previous state")
+            return false
+        }
         val readMs = SystemClock.elapsedRealtime() - t1
         // The picture is made and written on its own thread while the state is packed and written (on an SD card
         // data folder each took 0.3-2 s, one after the other). It goes to a file of its own and takes the old one's
@@ -174,7 +209,7 @@ class GameStates(
         var pictureMs = 0L
         val pictureJob = Thread({
             val p0 = SystemClock.elapsedRealtime()
-            png = shot.capture?.let { FramePicture.encodePng(it, PICTURE_MAX_WIDTH, shot.wide) }
+            png = shot.capture?.let { FramePicture.encodePng(it, PICTURE_MAX_WIDTH, shot.trim, shot.wide) }
             png?.let { bytes ->
                 pictureWritten = try { space.openWrite(path(thumb + NEXT)).use { it.write(bytes) }; true } catch (e: IOException) {
                     JLog.e(TAG, "slot $slot: can't write its picture: $e"); false
@@ -198,7 +233,7 @@ class GameStates(
                 if (png == null) JLog.e(TAG, "slot $slot: no picture from the core")
                 else if (pictureWritten) JLog.e(TAG, "slot $slot: can't put its picture in place")
             }
-            if (before != null) undoSave = before
+            if (!StateSlots.isAuto(slot)) slots.wroteDirect(slot, before?.state, before?.picture, before?.savedAt, before != null)
             failedNeed = 0
             JLog.i(TAG, "saved $name: ${shot.data.size} bytes, ${file.size} written, picture ${png?.size ?: 0}; " +
                 "taking it ${shot.tookMs} ms, then ${SystemClock.elapsedRealtime() - t1} ms " +
@@ -218,6 +253,7 @@ class GameStates(
     fun savedAt(slot: Int): Long? {
         settled()
         return synchronized(viewLock(saveName)) {
+            slots.staged(slot)?.let { return it.savedAt }
             val st = staged()
             val from = shownFrom(slot, st)
             when {
@@ -239,16 +275,19 @@ class GameStates(
         return synchronized(viewLock(saveName)) {
             val entries = listed()
             val st = staged()
+            val byHand = slots.staged()
             fun from(slot: Int) = shownFrom(slot, st)
             fun there(slot: Int) = from(slot).let { f -> f <= STAGED || (f != NONE && StateSlots.fileName(saveName, f) in entries) }
             val older = (2..StateSlots.AUTO_MAX).map { StateSlots.auto(it) }.filter { there(it) }
             // Slots past 10 (Increment save state automatically, 2026-12-14). Only the newest [HIGH_PICTURES] of them get
             // their pictures read: up to 999 slots' pictures don't fit in memory.
-            val high = entries.keys.mapNotNull { StateSlots.slotOf(saveName, it) }.filter { it > StateSlots.COUNT }.sorted()
+            val high = (entries.keys.mapNotNull { StateSlots.slotOf(saveName, it) } + byHand.keys).distinct().filter { it > StateSlots.COUNT }.sorted()
             val noPicture = high.dropLast(HIGH_PICTURES).toSet()
             (listOf(StateSlots.AUTO) + (1..StateSlots.COUNT) + high + older).map { slot ->
                 val f = from(slot)
+                val s = byHand[slot]
                 when {
+                    s != null -> SlotFile(slot, s.savedAt, if (slot in noPicture) null else slots.picture(s))
                     f <= STAGED -> st[STAGED - f].second.let { SlotFile(slot, it.savedAt, it.picture()) }
                     f == NONE -> SlotFile(slot, null, null)
                     else -> {
@@ -296,10 +335,11 @@ class GameStates(
             // (the data folder out of reach) stays staged behind this one, not written over (review 2026-11-15).
             earlierLeft = staged().isNotEmpty() && !commitStaged()
             // Staged as the core gave it: packing (deflate, 0.6-0.9 s on the Portal) waits for the commit.
-            val png = shot.capture?.let { FramePicture.encodePng(it, PICTURE_MAX_WIDTH, shot.wide) }
+            val png = shot.capture?.let { FramePicture.encodePng(it, PICTURE_MAX_WIDTH, shot.trim, shot.wide) }
             synchronized(viewLock(saveName)) {
-                (!earlierLeft || QuitStage.pushOlder(stagedDir, olderDir, k - 1)) &&
-                    QuitStage.write(stagedDir, shot.data, shot.achv, png, System.currentTimeMillis(), k, shot.vru, shot.wide)
+                QuitStage.replace(stagedDir, olderDir, k) { next ->
+                    QuitStage.write(next, shot.data, shot.achv, png, System.currentTimeMillis(), k, shot.vru, shot.wide)
+                }
             }.also { if (it) JLog.i(TAG, "quit save of $saveName staged: ${shot.data.size} bytes, picture ${png?.size ?: 0}; " +
                     "taking it ${shot.tookMs} ms, then ${SystemClock.elapsedRealtime() - t0} ms" + if (earlierLeft) "; an earlier one waits behind it" else "") }
         }
@@ -310,25 +350,9 @@ class GameStates(
     }
 
     private fun writeQuitDirect(shot: Shot, k: Int): Boolean {
-        if (k == 1 || !exists(StateSlots.AUTO)) {
-            if (!write(StateSlots.AUTO, shot)) return false
-            for (n in StateSlots.AUTO_MAX downTo k + 1) removeSlot(StateSlots.auto(n))
-            return true
-        }
         if (!write(StateSlots.AUTO, shot, aside = true)) return false
-        for (n in StateSlots.AUTO_MAX downTo k) removeSlot(StateSlots.auto(n))
-        for (n in k - 1 downTo 1) moveSlot(StateSlots.auto(n), StateSlots.auto(n + 1))
-        if (putInPlace(StateSlots.AUTO)) return true
-        unshift(k)
-        return false
-    }
-
-    /**
-     * A new auto save state that couldn't be put in place: the kept ones move back up, so each is where it was (review
-     * 2026-11-15: only the newest moved back, the rest stayed one down, and each retry dropped one more).
-     */
-    private fun unshift(k: Int) {
-        for (n in 1 until k) moveSlot(StateSlots.auto(n + 1), StateSlots.auto(n))
+        val bytes = StateFormat.wrap(shot.data, shot.achv, vru = shot.vru, wide = shot.wide)
+        return synchronized(viewLock(saveName)) { AutoInstall(space,saveName).install(k,bytes) }
     }
 
     /**
@@ -349,8 +373,24 @@ class GameStates(
         val t0 = SystemClock.elapsedRealtime()
         val name = StateSlots.fileName(saveName, StateSlots.AUTO)
         val thumb = StateSlots.thumbnailName(saveName, StateSlots.AUTO)
+        val bytes: ByteArray
+        val install = AutoInstall(space,saveName,dir)
         try {
-            val bytes = StateFormat.wrap(st.mem(), st.achv(), vru = st.vru(), wide = st.wide())
+            bytes = StateFormat.wrap(st.mem(), st.achv(), vru = st.vru(), wide = st.wide())
+            synchronized(viewLock(saveName)) {
+                if (stopping) return false
+                when (install.recover(st.keep,bytes)) {
+                    null -> return false
+                    true -> {
+                        space.setModified(path(name),st.savedAt)
+                        if (space.exists(path(thumb))) space.setModified(path(thumb),st.savedAt)
+                        QuitStage.clear(dir)
+                        shared.changes++
+                        return true
+                    }
+                    false -> Unit
+                }
+            }
             failedNeed = bytes.size.toLong()
             writeWhole(name + ASIDE, bytes)
             val png = st.picture()
@@ -359,6 +399,10 @@ class GameStates(
                 JLog.e(TAG, "quit save of $saveName: can't write its picture: $e"); space.delete(path(thumb + ASIDE))
             }
             failedNeed = 0
+        } catch (e: QuitStage.Damaged) {
+            // Left in the queue it would hold back every later quit save of this game.
+            val moved = synchronized(viewLock(saveName)) { QuitStage.setAside(dir, olderDir).also { if (it) shared.changes++ } }
+            JLog.e(TAG, "quit save of $saveName: $e, ${if (moved) "kept aside" else "kept staged"}"); return moved
         } catch (e: IOException) {
             JLog.e(TAG, "quit save of $saveName: can't put it in the data folder yet, kept staged: $e"); return false
         }
@@ -366,16 +410,11 @@ class GameStates(
         synchronized(viewLock(saveName)) {
             // The process is about to end (switchGame): the renames wait for the next start rather than be cut off.
             if (stopping) { JLog.i(TAG, "quit save of $saveName: written beside, put in place at the next start"); return false }
-            val k = st.keep
-            for (n in StateSlots.AUTO_MAX downTo k) removeSlot(StateSlots.auto(n))
-            for (n in k - 1 downTo 1) moveSlot(StateSlots.auto(n), StateSlots.auto(n + 1))
-            if (!putInPlace(StateSlots.AUTO)) {
-                unshift(k)
-                return false
-            }
+            if (!install.install(st.keep,bytes)) return false
             space.setModified(path(name), st.savedAt)
             if (space.exists(path(thumb))) space.setModified(path(thumb), st.savedAt)
             QuitStage.clear(dir)
+            shared.changes++
         }
         JLog.i(TAG, "quit save of $saveName in the data folder: writing $writeMs ms, " +
             "all ${SystemClock.elapsedRealtime() - t0} ms")
@@ -383,24 +422,12 @@ class GameStates(
     }
 
     /** [commitStaged] for this game, now (the Saves page's Delete, a backup, a data folder move). */
-    fun commitNow(): Boolean = synchronized(gameLock(saveName)) { commitStaged() }
-
-    /** Puts [write]'s aside files in [slot]'s place, which must be free; false (and the aside files gone) when it can't. */
-    private fun putInPlace(slot: Int): Boolean {
-        val name = StateSlots.fileName(saveName, slot)
-        val thumb = StateSlots.thumbnailName(saveName, slot)
-        if (!space.rename(path(name + ASIDE), name)) {
-            JLog.e(TAG, "can't put the new $name in place")
-            space.delete(path(name + ASIDE)); space.delete(path(thumb + ASIDE))
-            return false
-        }
-        if (space.exists(path(thumb + ASIDE))) {
-            space.delete(path(thumb))
-            if (!space.rename(path(thumb + ASIDE), thumb)) JLog.e(TAG, "can't put the new $thumb in place")
-        }
-        return true
+    fun commitNow(): Boolean = synchronized(gameLock(saveName)) {
+        val auto = commitStaged()
+        slots.commitAll { slot, need -> JLog.e(TAG, "${StateSlots.logName(slot)} of $saveName waits in Joey64's own storage"); onSaveWaits?.invoke(saveName, slot, need) } && auto
     }
 
+    /** Puts [write]'s aside files in [slot]'s place, which must be free; false (and the aside files gone) when it can't. */
     /** Deletes [slot]'s state and picture (the Saves page); true when it's gone. */
     fun deleteSlot(slot: Int): Boolean {
         settled()
@@ -409,6 +436,8 @@ class GameStates(
         // folder (review 2026-11-15: the folder's own Auto n went while the page showed its Auto n-1 there).
         return synchronized(gameLock(saveName)) {
             synchronized(viewLock(saveName)) {
+                fresh()
+                if (!StateSlots.isAuto(slot)) slots.drop(slot)
                 val st = staged()
                 val from = shownFrom(slot, st)
                 when {
@@ -420,11 +449,31 @@ class GameStates(
         }
     }
 
-    /** The numbered slots there are in the folder (staged quit saves are auto slots, so none of them). */
+    /**
+     * Puts a kept state ([ReplacedStates]) in [into], keeping the one that is there first when [mayReplace]. Saves still on
+     * their way go in the folder before, so none can land on it after; false when one can't, or nothing was put.
+     */
+    internal fun putReplaced(k: ReplacedStates.Kept, into: Int, mayReplace: Boolean): Boolean {
+        settled()
+        return synchronized(gameLock(saveName)) {
+            commitNow()
+            synchronized(viewLock(saveName)) {
+                listed()
+                if (stopping || slots.staged(into) != null || (StateSlots.isAuto(into) && staged().isNotEmpty())) return false
+                val ok = ReplacedStates.put(space, saveName, k, into, mayReplace)
+                shared.changes++
+                // Undo save state no longer has this slot's save before to go back to.
+                if (!StateSlots.isAuto(into)) slots.wroteDirect(into, null, null, null, known = false)
+                ok
+            }
+        }
+    }
+
+    /** The numbered slots there are, in the folder or on their way to it (staged quit saves are auto slots, so none of them). */
     fun usedSlots(): List<Int> {
         settled()
         return synchronized(viewLock(saveName)) {
-            listed().keys.mapNotNull { StateSlots.slotOf(saveName, it) }.sorted()
+            (listed().keys.mapNotNull { StateSlots.slotOf(saveName, it) } + slots.staged().keys).distinct().sorted()
         }
     }
 
@@ -433,47 +482,77 @@ class GameStates(
      * [viewLock].
      */
     private fun listed(): Map<String, com.joeysretro.joey64.launcher.storage.SpaceEntry> {
-        val entries = space.list(listOf(DataKind.States.dir)).associateBy { it.name }
-        if (healCutWrites(space, saveName, entries.keys).isEmpty()) return entries
-        return space.list(listOf(DataKind.States.dir)).associateBy { it.name }
+        fresh()
+        var entries = space.list(listOf(DataKind.States.dir)).associateBy { it.name }
+        if (healCutWrites(space, saveName, entries.keys).isNotEmpty()) entries = space.list(listOf(DataKind.States.dir)).associateBy { it.name }
+        slots.lookAtAll(entries)
+        return entries
     }
 
     /**
      * Increment save state automatically (approved slotinc mockup 2026-12-14): the slot after the newest numbered one
      * (Slot 1 when there's none), counting up past 10 as RetroArch's do.
      */
-    fun incrementSlot(): Int? {
-        failedNeed = 0
-        settled()
-        val slot = synchronized(viewLock(saveName)) { IncrementTarget.choose(space, saveName) }
+    private fun incrementSlot(): Int? {
+        val slot = synchronized(viewLock(saveName)) { IncrementTarget.choose(space, saveName, slots.staged().keys) }
         if (slot == null) JLog.e(TAG, "Cannot confirm a free numbered slot (folder read failed or slot limit reached)")
         return slot
     }
 
-    /** Save states to keep: deletes the oldest numbered slots past [keep] (0 keeps every one), never [justSaved]. */
-    fun trimSlots(keep: Int, justSaved: Int): List<Int> {
+    /** What became of [saveNext]: [slot] null when no free number could be confirmed. */
+    class NextSave(val slot: Int?, val ok: Boolean)
+
+    /**
+     * Increment save state automatically: takes the moment first, then finds its slot from the numbers known, without
+     * reading the folder (only when they aren't known yet, with the moment already taken). [kept] is told the slot once the
+     * save is safe and before it starts for the data folder, where it can still move on ([onSaveMoved]).
+     */
+    fun saveNext(taken: () -> Unit = {}, kept: (Int) -> Unit = {}): NextSave? {
+        failedNeed = 0
+        val t0 = SystemClock.elapsedRealtime()
+        val shot = take(StateSlots.AUTO) ?: return null
+        taken()
+        val t1 = SystemClock.elapsedRealtime()
+        if (!slots.known()) slots.lookAtNumbers()
+        val t2 = SystemClock.elapsedRealtime()
+        if (slots.nextFree() == null) { JLog.e(TAG, "Cannot confirm a free numbered slot (folder read failed or slot limit reached)"); return NextSave(null, false) }
+        val slot = slots.stageNext(shot.data, shot.achv, shot.vru, shot.capture, System.currentTimeMillis(), shot.trim, shot.wide, kept)
+        if (slot != null) {
+            JLog.i(TAG, "${StateSlots.logName(slot)} saved: ${shot.data.size} bytes, taking it ${shot.tookMs} ms, keeping it ${SystemClock.elapsedRealtime() - t2} ms, all ${SystemClock.elapsedRealtime() - t0} ms (the next slot, ${t2 - t1} ms to know it)")
+            commitLater(appContext, saveName)
+            return NextSave(slot, true)
+        }
+        // No room in Joey64's own storage: straight to the data folder, into a number read from it now.
+        return synchronized(gameLock(saveName)) {
+            val direct = incrementSlot() ?: return NextSave(null, false)
+            val ok = write(direct, shot)
+            if (ok) { slots.wroteNext(direct); kept(direct) }
+            NextSave(direct, ok)
+        }
+    }
+
+    /** Save states to keep: deletes the oldest numbered slots past [keep] (0 keeps every one), never the last one saved. */
+    fun trimSlots(keep: Int): List<Int> {
         if (keep <= 0) return emptyList()
+        val justSaved = slots.lastSlot()
         val used = usedSlots()
         if (used.size <= keep) return emptyList()
         val gone = used.filter { it != justSaved }.take(used.size - keep)
-        synchronized(gameLock(saveName)) { synchronized(viewLock(saveName)) { for (s in gone) removeSlot(s) } }
+        synchronized(gameLock(saveName)) { synchronized(viewLock(saveName)) { fresh(); for (s in gone) { slots.drop(s); removeSlot(s) } } }
         JLog.i(TAG, "save states to keep $keep: deleted ${gone.joinToString { StateSlots.logName(it) }}")
         return gone
+    }
+
+    /** [trimSlots] behind the game, after the saves on their way: it lists the folder and waits for them. */
+    fun trimLater(keep: Int) {
+        if (keep > 0) committer.execute { try { trimSlots(keep) } catch (e: Exception) { JLog.e(TAG, "save states to keep: $e") } }
     }
 
     private fun removeSlot(slot: Int) {
         space.delete(path(StateSlots.fileName(saveName, slot)))
         space.delete(path(StateSlots.thumbnailName(saveName, slot)))
-    }
-
-    /** Renames [from]'s state and picture to [to]'s names ([to] must be free). */
-    private fun moveSlot(from: Int, to: Int) {
-        val a = StateSlots.fileName(saveName, from)
-        if (!space.exists(path(a))) return
-        removeSlot(to)
-        if (!space.rename(path(a), StateSlots.fileName(saveName, to))) JLog.e(TAG, "can't move $a to ${StateSlots.logName(to)}")
-        val t = StateSlots.thumbnailName(saveName, from)
-        if (space.exists(path(t))) space.rename(path(t), StateSlots.thumbnailName(saveName, to))
+        shared.changes++
+        slots.removed(slot)
     }
 
     /**
@@ -487,12 +566,18 @@ class GameStates(
         // A staged quit save is the core's own data, not packed ([writeQuit]).
         var staged: StateFormat.Parts? = null
         val bytes = synchronized(viewLock(saveName)) {
+            fresh()
             val st = staged()
             val from = shownFrom(slot, st)
+            val byHand = slots.staged(slot)
             when {
+                byHand != null -> { staged = try { byHand.parts() } catch (e: IOException) { null }; null }
                 from <= STAGED -> { staged = try { st[STAGED - from].second.let { StateFormat.Parts(it.mem(), it.achv(), it.vru(), it.wide()) } } catch (e: IOException) { null }; null }
                 from == NONE -> null
-                else -> readWhole(StateSlots.fileName(saveName, from))
+                else -> try { readWhole(StateSlots.fileName(saveName, from)) } catch (e: IOException) {
+                    JLog.e(TAG, "could not read slot $slot: $e")
+                    return false
+                }
             }
         }
         if (bytes == null && staged == null) return false.also { JLog.e(TAG, "no $name") }
@@ -554,7 +639,7 @@ class GameStates(
             Recovery.write(recoveryDir, saveName, StateFormat.wrap(data, achv, vru = vru, wide = wide)) {
                 NativeBridge.captureFrame(2000)?.let {
                     JLog.i(TAG, "recovery state: encoding picture (${it.size} bytes)")
-                    FramePicture.encodePng(it, PICTURE_MAX_WIDTH, wide)
+                    FramePicture.encodePng(it, PICTURE_MAX_WIDTH, wide = wide)
                 }
             }
             true
@@ -578,6 +663,8 @@ class GameStates(
         if (slot != null) settled()
         if (slot == null) File(recoveryDir, RECOVERY_PICTURE).takeIf { it.exists() }?.readBytes()
         else synchronized(viewLock(saveName)) {
+            fresh()
+            slots.staged(slot)?.let { return slots.picture(it) }
             val st = staged()
             val from = shownFrom(slot, st)
             when {
@@ -594,22 +681,10 @@ class GameStates(
     // ---- files -------------------------------------------------------------------------------------
 
     /** Written whole or not at all: to `.part`, then put in place; the old file goes only once the new one is in. */
-    private fun writeWhole(name: String, bytes: ByteArray) {
-        val part = "$name.part"
-        val old = "$name.old"
-        space.openWrite(path(part)).use { it.write(bytes) }
-        space.delete(path(old))
-        if (space.exists(path(name)) && !space.rename(path(name), old)) throw IOException("can't move the old $name aside")
-        if (!space.rename(path(part), name)) {
-            space.rename(path(old), name)
-            throw IOException("can't put $name in place")
-        }
-        space.delete(path(old))
-    }
+    private fun writeWhole(name: String, bytes: ByteArray) = StateWriter.write(space, name, bytes)
 
     /** The file, or the copy set aside by a write that was cut off before it finished. */
-    private fun readWhole(name: String): ByteArray? =
-        (space.openRead(path(name)) ?: space.openRead(path("$name.old")))?.use { it.readBytes() }
+    private fun readWhole(name: String): ByteArray? = StateReader.read(space, name)
 
     /** A recovery state waiting to be offered, for the launcher (crash popup) and the Saves page. */
     data class Recovery(val saveName: String, val savedAt: Long, val size: Long = 0L) {
@@ -741,6 +816,8 @@ class GameStates(
         private val lock = Object()
 
         /** Runs [job] (writing [saveName]'s quit save) on the quit-save thread; [awaitWrites] waits for it. */
+        internal fun writing(saveName: String) = synchronized(lock) { saveName in pending }
+
         fun writeLater(saveName: String, job: () -> Unit) {
             synchronized(lock) { pending[saveName] = (pending[saveName] ?: 0) + 1 }
             writer.execute {
@@ -756,7 +833,19 @@ class GameStates(
         }
 
         // ---- staged quit saves going into the data folder ([writeQuit], [commitStaged]) ----
-        private val committer = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "joey64-quit-commit") }
+        private val committer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "joey64-quit-commit") }
+        private val shareds = java.util.concurrent.ConcurrentHashMap<String, SlotSaves.Shared>()
+        private fun sharedOf(saveName: String) = shareds.getOrPut(saveName) { SlotSaves.Shared() }
+
+        /** Told, once for each save by hand, that the data folder couldn't take it yet: save name, slot, bytes needed. */
+        @Volatile var onSaveWaits: ((String, Int, Long) -> Unit)? = null
+        /** Told when an incremented save got another number because its own was taken in the data folder: save name, slot now. */
+        @Volatile var onSaveMoved: ((String, Int) -> Unit)? = null
+        /** The slot in use of each game. */
+        const val SLOT_PREFS = "states"
+        const val SLOT_KEY = "slot/"
+        private val retrying = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        private const val RETRY_S = 30L
         private val gameLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
         private fun gameLock(saveName: String): Any = gameLocks.getOrPut(saveName) { Any() }
         /**
@@ -771,16 +860,33 @@ class GameStates(
         fun commitLater(context: Context, saveName: String) {
             val app = context.applicationContext
             committer.execute {
-                try { GameStates(app, saveName).commitNow() } catch (e: Exception) { JLog.e(TAG, "quit save of $saveName: $e") }
+                val ok = try { GameStates(app, saveName).commitNow() } catch (e: Exception) { JLog.e(TAG, "save of $saveName: $e"); false }
+                // A save by hand the folder couldn't take (card out or full) is tried again while the process lives.
+                if (!ok && !stopping && SlotSaves.allIn(File(File(app.filesDir, SlotSaves.DIR), saveName)).isNotEmpty() && retrying.add(saveName))
+                    committer.schedule({ retrying.remove(saveName); commitLater(app, saveName) }, RETRY_S, java.util.concurrent.TimeUnit.SECONDS)
             }
         }
 
+        /** The save names with anything still on its way to the data folder. */
+        fun waiting(context: Context): List<String> =
+            (QuitStage.waiting(context) + SlotSaves.waitingIn(File(context.filesDir, SlotSaves.DIR))).distinct()
+
+        /** The numbered slots of every game still on their way, by save name. */
+        fun waitingSlots(context: Context): Map<String, Set<Int>> = File(context.filesDir, SlotSaves.DIR).let { root ->
+            SlotSaves.waitingIn(root).associateWith { g -> SlotSaves.allIn(File(root, g)).map { it.slot }.toSet() }
+        }
+        private var swept = false
+
         /** Every game's staged quit save into the data folder, on the commit thread (launcher and game start). */
-        fun commitAllLater(context: Context) { for (name in QuitStage.waiting(context)) commitLater(context, name) }
+        fun commitAllLater(context: Context) {
+            // Once a process, before any game is open: what the last one left for its Undo.
+            synchronized(shareds) { if (!swept) { swept = true; SlotSaves.sweep(File(context.filesDir, SlotSaves.DIR)) } }
+            for (name in waiting(context)) commitLater(context, name)
+        }
 
         /** Every staged quit save into the data folder before returning (a backup, a data folder move). */
         fun commitAllNow(context: Context) {
-            for (name in QuitStage.waiting(context)) try { GameStates(context, name).commitNow() } catch (e: Exception) {
+            for (name in waiting(context)) try { GameStates(context, name).commitNow() } catch (e: Exception) {
                 JLog.e(TAG, "quit save of $name: $e")
             }
         }

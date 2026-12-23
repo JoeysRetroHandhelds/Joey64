@@ -28,12 +28,39 @@ internal object QuitStage {
     private const val WIDE = "wide"
     private const val PICTURE = "picture.png"
     private const val INFO = "info.properties"
+    private const val DAMAGED = "damaged"
 
-    class Staged(private val dir: File, val savedAt: Long, val keep: Int) {
-        fun mem(): ByteArray = File(dir, STATE).readBytes()
-        fun achv(): ByteArray? = File(dir, ACHV).takeIf { it.isFile }?.readBytes()
-        fun vru(): ByteArray? = File(dir, VRU).takeIf { it.isFile }?.readBytes()
-        fun wide(): ByteArray? = File(dir, WIDE).takeIf { it.isFile }?.readBytes()
+    private fun checksum(data: ByteArray) = java.util.zip.CRC32().apply { update(data) }.value
+
+    /** A staged file isn't the one written: trying again can't help, unlike a data folder out of reach. */
+    class Damaged(message: String) : IOException(message)
+
+    /** Takes a damaged save in [dir] out of the queue, so later ones go in; the newest such one is kept in [older]. */
+    fun setAside(dir: File, older: File): Boolean {
+        val to = File(older, DAMAGED)
+        clear(to)
+        older.mkdirs()
+        return !to.exists() && dir.renameTo(to)
+    }
+
+    class Staged(private val dir: File, val savedAt: Long, val keep: Int, private val info: Properties) {
+        private fun payload(name: String): ByteArray? {
+            val file = File(dir, name)
+            if (!info.containsKey("format")) return file.takeIf { it.isFile }?.readBytes()
+            val expected = info.getProperty("$name.size").toLong()
+            if (expected < 0) return null
+            if (!file.isFile || file.length() != expected) throw Damaged("missing staged $name")
+            val bytes = file.readBytes()
+            if (bytes.size.toLong() != expected || checksum(bytes) != info.getProperty("$name.crc").toLong())
+                throw Damaged("damaged staged $name")
+            return bytes
+        }
+
+        fun mem(): ByteArray = payload(STATE) ?: throw Damaged("missing staged state")
+        fun achv(): ByteArray? = payload(ACHV)
+        fun vru(): ByteArray? = payload(VRU)
+        /** Null too for one staged before Joey64 kept it. */
+        fun wide(): ByteArray? = if (info.containsKey("$WIDE.size")) payload(WIDE) else null
         fun picture(): ByteArray? = try { File(dir, PICTURE).takeIf { it.isFile }?.readBytes() } catch (e: IOException) { null } catch (e: OutOfMemoryError) { null } // report 1385: shown without its picture
     }
 
@@ -71,19 +98,67 @@ internal object QuitStage {
         return dir.renameTo(File(older, "1"))
     }
 
+    /** Build the replacement away from the visible slots. A full disk or failed rename must
+     * leave every previously readable Auto available, including when the user keeps just one.
+     * The caller holds the game and view locks. Only numeric children are visible to readers. */
+    fun replace(dir: File, older: File, keep: Int, build: (File) -> Boolean): Boolean {
+        require(keep >= 1)
+        val next = File(older, "next")
+        clear(next)
+        if (next.exists() || !build(next) || read(next)?.keep != keep) return false
+        if (read(dir) != null) {
+            val children = older.listFiles() ?: return false
+            val entries = children.mapNotNull { f -> f.name.toIntOrNull()?.let { it to f } }
+            for ((n, f) in entries.sortedByDescending { it.first }) {
+                if (n < 1 || n == Int.MAX_VALUE) return false
+                val to = File(older, (n + 1).toString())
+                if (to.exists() || !f.renameTo(to)) return false
+            }
+            if (!dir.renameTo(File(older, "1"))) return false
+        } else if (dir.exists()) {
+            // An incomplete stage goes; one with a manifest that no longer fits its files is kept aside, not overwritten.
+            if (File(dir, INFO).exists()) { if (!setAside(dir, older)) return false } else clear(dir)
+        }
+        dir.parentFile?.mkdirs()
+        if (!next.renameTo(dir)) return false
+        olderIn(older).drop(keep - 1).forEach { clear(it.first) }
+        return true
+    }
+
     /** The staged quit save in [dir], or null when there's none (or only part of one). */
     fun read(dir: File): Staged? {
         val info = File(dir, INFO)
         if (!info.isFile || !File(dir, STATE).isFile) return null
         val p = Properties()
-        try { info.inputStream().use { p.load(it) } } catch (e: IOException) { return null }
+        try { info.inputStream().use { p.load(it) } }
+        catch (_: IOException) { return null }
+        catch (_: IllegalArgumentException) { return null }
         val at = p.getProperty("saved_at")?.toLongOrNull() ?: return null
         val keep = p.getProperty("keep")?.toIntOrNull() ?: return null
-        return Staged(dir, at, keep)
+        if (keep !in 1..StateSlots.AUTO_MAX || File(dir, STATE).length() <= 0) return null
+        // Old info files have only saved_at and keep. Validate lengths while
+        // listing, then verify checksums when loading or committing the bytes.
+        if (p.containsKey("format")) {
+            if (p.getProperty("format") != "2") return null
+            for (name in listOf(STATE, ACHV, VRU, WIDE)) {
+                if (name == WIDE && !p.containsKey("$name.size")) continue // staged before Joey64 kept it
+                val size = p.getProperty("$name.size")?.toLongOrNull() ?: return null
+                if (size == -1L && name != STATE) continue
+                val file = File(dir, name)
+                if (size < 0 || !file.isFile || file.length() != size) return null
+                val crc = p.getProperty("$name.crc")?.toLongOrNull() ?: return null
+                if (crc !in 0L..0xffffffffL) return null
+            }
+        }
+        return Staged(dir, at, keep, p)
     }
 
     /** Stages [mem] (and [achv], [picture], [vru], [wide]) in [dir], replacing what's there; false when it couldn't be written. */
-    fun write(dir: File, mem: ByteArray, achv: ByteArray?, picture: ByteArray?, savedAt: Long, keep: Int, vru: ByteArray? = null, wide: ByteArray? = null): Boolean = try {
+    fun write(dir: File, mem: ByteArray, achv: ByteArray?, picture: ByteArray?, savedAt: Long, keep: Int, vru: ByteArray? = null, wide: ByteArray? = null): Boolean =
+        if (mem.isEmpty() || keep !in 1..StateSlots.AUTO_MAX) false else writeStage(dir, mem, achv, picture, savedAt, keep, vru, wide)
+
+    private fun writeStage(dir: File, mem: ByteArray, achv: ByteArray?, picture: ByteArray?, savedAt: Long,
+                           keep: Int, vru: ByteArray?, wide: ByteArray?): Boolean = try {
         clear(dir)
         dir.mkdirs()
         put(dir, STATE, mem)
@@ -91,7 +166,15 @@ internal object QuitStage {
         if (vru != null) put(dir, VRU, vru)
         if (wide != null) put(dir, WIDE, wide)
         if (picture != null) put(dir, PICTURE, picture)
-        val p = Properties().apply { setProperty("saved_at", savedAt.toString()); setProperty("keep", keep.toString()) }
+        val p = Properties().apply {
+            setProperty("format", "2")
+            setProperty("saved_at", savedAt.toString())
+            setProperty("keep", keep.toString())
+            for ((name, bytes) in listOf(STATE to mem, ACHV to achv, VRU to vru, WIDE to wide)) {
+                setProperty("$name.size", (bytes?.size ?: -1).toString())
+                if (bytes != null) setProperty("$name.crc", checksum(bytes).toString())
+            }
+        }
         val part = File(dir, "$INFO.part")
         part.outputStream().use { p.store(it, null) }
         if (!part.renameTo(File(dir, INFO))) throw IOException("can't rename $INFO.part")
@@ -111,6 +194,7 @@ internal object QuitStage {
     private fun put(dir: File, name: String, bytes: ByteArray) {
         val part = File(dir, "$name.part")
         part.writeBytes(bytes)
+        if (part.length() != bytes.size.toLong()) throw IOException("short staged $name")
         if (!part.renameTo(File(dir, name))) throw IOException("can't rename $name.part")
     }
 }

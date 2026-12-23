@@ -101,21 +101,29 @@ object SpeechModels {
     internal fun fetchFresh(rootDir: File, url: String, m: Model, progress: (Long, Long) -> Unit, alive: () -> Boolean): Boolean {
         val stage = File(rootDir, "fresh")
         if (!fetch(stage, url, m, progress, alive)) return false
-        val dst = File(rootDir, m.lang)
-        val old = File(rootDir, "${m.lang}.old")
-        synchronized(swapping) {
-            restoreOld(rootDir, m)   // an old copy a swap cut short left, before it is cleared
-            old.deleteRecursively()
-            // The old copy moves aside whole, its .ok with it, so it can come back as it was (0.2.13 audit M8)
-            if (dst.exists() && !dst.renameTo(old)) { File(dst, ".ok").delete(); dst.deleteRecursively() }
-            if (!File(stage, m.lang).renameTo(dst)) {
-                if (!dst.exists() && old.exists()) old.renameTo(dst)   // the old one back: the game keeps it
-                throw Failed("Couldn't unpack the speech model.", com.joeysretro.joey64.R.string.speech_failed_unpack)
-            }
-        }
-        old.deleteRecursively()
+        swapFresh(rootDir, m)
         stage.deleteRecursively()
         return true
+    }
+
+    /** Never delete the installed copy to work around a failed rename. Keep a failed rollback recoverable. */
+    internal fun swapFresh(rootDir: File, m: Model, move: (File, File) -> Boolean = File::renameTo) {
+        val fresh = File(rootDir, "fresh/${m.lang}")
+        val dst = File(rootDir, m.lang)
+        val old = File(rootDir, "${m.lang}.old")
+        fun failed(): Nothing = throw Failed("Couldn't unpack the speech model.", com.joeysretro.joey64.R.string.speech_failed_unpack)
+        synchronized(swapping) {
+            if (!File(fresh, ".ok").isFile) failed()
+            if (!dst.exists() && old.exists() && !move(old, dst)) failed()
+            if (old.exists() && !old.deleteRecursively()) failed()
+            if (dst.exists() && !move(dst, old)) failed()
+            try {
+                if (!move(fresh, dst)) failed()
+            } finally {
+                if (!dst.exists() && old.exists()) move(old, dst)
+            }
+            old.deleteRecursively()
+        }
     }
 
     /** Held while [fetchFresh] swaps the folders and while [restoreOld] looks, so neither sees the other half done. */

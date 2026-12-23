@@ -50,7 +50,7 @@ object PipelineWarmup {
         // The picks noted as failed on this install (MainActivity's driver_failed): a pick failing after a warm-up moves
         // the game to Auto's driver, so the warm-up runs again for that one (Mobile 10).
         val failed = failedKey(ctx.getSharedPreferences("device", Context.MODE_PRIVATE).getString("driver_failed", null), install.toString())
-        return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}|$autoRan|$system|${PipelineRecords.count(ctx)}|$failed"
+        return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}|$autoRan|$system|${PipelineRecords.stamp(ctx)}|$failed"
     }
 
     /**
@@ -164,6 +164,48 @@ object PipelineWarmup {
             // Not allowed to start a service now (the launcher went to the background): the next step tries again.
             JLog.w(TAG, "pipeline warm-up not started: $e")
         }
+    }
+
+    /**
+     * A warm-up a game start kicked that never got a process: some devices' Android refuses the service without an error
+     * (MediaTek, Pocket Block 2026-12-22: "bringUpServiceLocked, suppress to start service!"), and nothing then writes a
+     * done line, so every later start would wait again. The key it was refused for is kept; [PipelineWarmupService]
+     * removes it whenever it does run.
+     */
+    fun refusedFile(ctx: Context, second: Boolean = false) = File(dir(ctx, second), "refused.txt")
+    fun noteRefused(ctx: Context, second: Boolean = false) { writeWhole(refusedFile(ctx, second), (if (second) secondKey(ctx) else key(ctx)) + "\n") }
+    fun refused(ctx: Context, second: Boolean = false): Boolean = try {
+        refusedFile(ctx, second).readText().trim() == if (second) secondKey(ctx) else key(ctx)
+    } catch (_: Exception) { false }
+
+    /** The warm-up service's process is there (this app's own processes are listed to it), before its first progress line. */
+    fun processUp(ctx: Context, second: Boolean = false): Boolean = try {
+        val name = ctx.packageName + if (second) ":warm2" else ":warm"
+        ctx.getSystemService(android.app.ActivityManager::class.java).runningAppProcesses?.any { it.processName == name } == true
+    } catch (_: Exception) { true }
+
+    enum class KickStep { WAIT, RETRY, REFUSED, LATE }
+    const val KICK_RETRY_MS = 500L
+    const val KICK_RETRIES = 3
+    const val KICK_REFUSED_MS = 2_500L
+
+    /**
+     * A game start's step [ms] after it kicked a warm-up that shows no progress yet: with no process it is kicked again
+     * every [KICK_RETRY_MS] ([retries] so far, [KICK_RETRIES] at most) and given up as refused at [KICK_REFUSED_MS]; with
+     * one it has until [lateMs].
+     */
+    fun kickStep(ms: Long, processUp: Boolean, retries: Int, lateMs: Long): KickStep = when {
+        ms >= lateMs -> if (processUp) KickStep.LATE else KickStep.REFUSED
+        processUp -> KickStep.WAIT
+        ms >= KICK_REFUSED_MS -> KickStep.REFUSED
+        retries < KICK_RETRIES && ms >= KICK_RETRY_MS * (retries + 1) -> KickStep.RETRY
+        else -> KickStep.WAIT
+    }
+
+    /** One rule game a start knows of, added to the kept list (a start before the library's first kick noted any). */
+    fun noteRuleGame(ctx: Context, md5: String?) {
+        val games = GpuRules.ruleGames(listOfNotNull(md5))
+        if (games.isNotEmpty()) noteRuleGames(ctx, (ruleGames(ctx) + games).distinct().sorted())
     }
 
     /** The library's rule games, written only when they change (each kick would otherwise rewrite it). */
@@ -359,9 +401,46 @@ open class PipelineWarmupService : Service() {
     @Volatile private var warmDriver = "-"
     @Volatile private var warmScale = 0
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    /** A game start waits for this warm-up (MainActivity.warmBoost binds while its card is up): build at normal priority. */
+    @Volatile private var boosted = false
+
+    override fun onBind(intent: Intent?): IBinder? { boost(true); return null }
+    override fun onUnbind(intent: Intent?): Boolean { boost(false); return true }
+    override fun onRebind(intent: Intent?) = boost(true)
+
+    /**
+     * Behind the library the builds run at background priority, which on Android also keeps them on the slow cores. While a
+     * game start waits for them they get normal priority; the waiting screen's binding lifts the process itself. Threads
+     * started later take the priority of the warm-up thread that starts them, so that one goes first.
+     */
+    @Synchronized private fun boost(on: Boolean) {
+        boosted = on
+        if (warmTid == 0) return // runOnce applies it when its thread starts
+        val before = cpus(); var n = 0
+        // The warm-up thread first, then the builders it (or the core's renderer) started: every one of them takes the
+        // priority of the thread that starts it. Only the builds: the service's own and the progress thread stay as they are.
+        val from = if (on) android.os.Process.THREAD_PRIORITY_BACKGROUND else android.os.Process.THREAD_PRIORITY_DEFAULT
+        val to = if (on) android.os.Process.THREAD_PRIORITY_DEFAULT else android.os.Process.THREAD_PRIORITY_BACKGROUND
+        val leave = setOf(android.os.Process.myPid(), progressTid)
+        val all = listOf(warmTid) + (File("/proc/self/task").list()?.mapNotNull { it.toIntOrNull() } ?: emptyList())
+        for (t in all.distinct()) if (t !in leave) try {
+            val name = File("/proc/self/task/$t/comm").readText().trim()
+            if (t != warmTid && !name.startsWith("j64-")) continue
+            if (android.os.Process.getThreadPriority(t) == from) { android.os.Process.setThreadPriority(t, to); n++ }
+        } catch (_: Exception) {} // a thread that has just ended
+        JLog.i(TAG, "pipeline warm-up: ${if (on) "a game start waits: normal priority" else "nothing waits: background priority"}, $n threads, cores $before -> ${cpus()}")
+    }
+
+    @Volatile private var progressTid = 0
+    @Volatile private var warmTid = 0
+    /** The cores the warm-up thread may run on now, for the log. */
+    private fun cpus(): String = try {
+        File("/proc/self/task/${if (warmTid != 0) warmTid else android.os.Process.myTid()}/status").readLines()
+            .firstOrNull { it.startsWith("Cpus_allowed_list") }?.substringAfter(':')?.trim() ?: "?"
+    } catch (_: Exception) { "?" }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        try { PipelineWarmup.refusedFile(applicationContext, second).delete() } catch (_: Exception) {}
         synchronized(this) {
             if (worker == null) worker = Thread({ runOnce() }, "j64-warm").apply { start() }
         }
@@ -380,12 +459,15 @@ open class PipelineWarmupService : Service() {
 
     private fun runOnce() {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+        warmTid = android.os.Process.myTid()
+        if (boosted) boost(true) // the game start bound before this thread ran
         val ctx = applicationContext
         val key = if (second) PipelineWarmup.secondKey(ctx) else PipelineWarmup.key(ctx)
         // A stop request left by an earlier game start isn't this run's.
         try { PipelineWarmup.stopFile(ctx, second).delete() } catch (_: Exception) {}
         // The progress line for a game start that waits (PipelineWarmup.running), until the result is written.
         val progress = Thread({
+            progressTid = android.os.Process.myTid()
             val file = PipelineWarmup.progressFile(ctx, second); val tmp = File(file.path + ".tmp")
             val pid = android.os.Process.myPid()
             val stop = PipelineWarmup.stopFile(ctx, second)
@@ -512,13 +594,17 @@ open class PipelineWarmupService : Service() {
             .map { File(ctx.applicationInfo.nativeLibraryDir, it) }.firstOrNull { it.exists() } ?: return none("no core")
         val list = File(PipelineWarmup.dir(ctx), "common.bin")
         val common = try { ctx.assets.open(PipelineWarmup.LIST_ASSET).use { i -> list.outputStream().use { i.copyTo(it) } }; list.absolutePath } catch (_: Exception) { null }
-        // Then the library's per-game records for this GPU class (PipelineRecords; none unless fetched).
+        // Then the library's per-game records for this GPU class (PipelineRecords): this class's lists of the library's
+        // games are fetched here, where the driver, GPU and scale are known; a failed fetch warms with what is kept.
         val active = GpuRules.effectiveUpscale(upscale, family, custom != null, driver, gpu.rangeMb)
-        val cls = PipelineRecords.gpuClass(PipelineRecords.coreId(ctx) ?: "nocore", driver.id, family, active)
+        val cls = PipelineRecords.gpuClass(driver.id, family, active)
+        try { PipelineRecords.fetchFor(ctx, cls) } catch (e: Exception) { JLog.w(TAG, "pipeline records: $e") }
         val games = PipelineRecords.listsFor(ctx, cls)
         val listPath = (listOfNotNull(common) + games.map { it.absolutePath }).joinToString(":").ifEmpty { null }
         warmDriver = driver.id; warmScale = active
-        val helpers = (Runtime.getRuntime().availableProcessors() / 2 - 1).coerceIn(0, 3)
+        // Debug: N64_WARM_HELPERS=<n> in files/dev_warm_env sets the helper count (thread-count sweep, shader-prep idea 4).
+        val devHelpers = if (com.joeysretro.joey64.BuildConfig.DEBUG) android.system.Os.getenv("N64_WARM_HELPERS")?.toIntOrNull() else null
+        val helpers = devHelpers?.coerceIn(0, 7) ?: (Runtime.getRuntime().availableProcessors() / 2 - 1).coerceIn(0, 3)
         JLog.i(TAG, "pipeline warm-up: ${driver.id} on ${gpu.name}, ${active}x, requested=${upscale}x rangeMB=${gpu.rangeMb}, list ${if (common != null) list.length() / 88 else 0}, ${games.size} game lists ($cls, ${games.sumOf { it.length() }} bytes), $helpers helpers")
         // force: a cache file already there (games played, or a warm-up at another resolution) is read and added to, not
         // left as it is: a resolution change after a warm-up found the file there and built nothing (Codex review 12-17).

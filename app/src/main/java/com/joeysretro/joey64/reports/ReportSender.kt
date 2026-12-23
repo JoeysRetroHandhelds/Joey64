@@ -339,21 +339,49 @@ object ReportSender {
         }
     }
 
-    internal fun category(reason: Int): String = when (reason) {
+    internal fun category(reason: Int, description: String? = null): String = when (reason) {
         ApplicationExitInfo.REASON_LOW_MEMORY -> "memory"
         ApplicationExitInfo.REASON_EXIT_SELF -> "self"
-        else -> endedOf(reason).let { if (it == "gone") "unknown" else it }
+        else -> endedOf(reason, description).let { if (it == "gone") "unknown" else it }
     }
 
-    /** A session's ending (ReportJson.ENDED) from Android's reason its process ended. */
-    internal fun endedOf(reason: Int): String = when (reason) {
+    /**
+     * A session's ending (ReportJson.ENDED) from Android's reason its process ended. MIUI and HyperOS give a swipe out of the
+     * recent apps as REASON_OTHER with [description] "SwipeUpClean". ColorOS's "o-stop(40)" isn't told apart: it is a swipe on
+     * some devices and the system stopping the app on others, so it stays "gone" and the report says it ([exitDetail]).
+     */
+    internal fun endedOf(reason: Int, description: String? = null): String = when (reason) {
+        ApplicationExitInfo.REASON_OTHER -> when {
+            SWIPED.matches(description?.trim().orEmpty()) -> "closed"
+            // Android clearing out processes with nothing in front (crash capture audit 2026-12-09).
+            CLEARED.containsMatchIn(description.orEmpty()) -> "killed"
+            else -> "gone"
+        }
         ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE -> "crash"
         ApplicationExitInfo.REASON_ANR -> "anr"
         ApplicationExitInfo.REASON_LOW_MEMORY, ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, ApplicationExitInfo.REASON_PERMISSION_CHANGE,
         ApplicationExitInfo.REASON_DEPENDENCY_DIED, 14 /* REASON_FREEZER, Android 14 */ -> "killed"
-        ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED -> "closed"
+        ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED,
+        16 /* REASON_PACKAGE_UPDATED: an update installed over the running app */ -> "closed"
         ApplicationExitInfo.REASON_SIGNALED, ApplicationExitInfo.REASON_EXIT_SELF -> "signal"
         else -> "gone"
+    }
+
+    private val CLEARED = Regex("""\btoo many empty|\bempty for """)
+    private val SWIPED = Regex("""(?:.* due to )?SwipeUpClean""")
+    private const val DETAIL_MAX = 100
+    private val DOTTED = Regex("""[A-Za-z_]\w*(?:\.\w+)+""")
+
+    /**
+     * "reason 13: [UNKNOWN] stop com.joeysretro.joey64 due to o-stop(40)": the reason and description of an end [endedOf]
+     * can't place, on one short line. Paths, addresses, player names and other apps' names are taken out.
+     */
+    internal fun exitDetail(reason: Int, description: String?, app: String, names: List<String>): String {
+        val line = description.orEmpty().lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty().take(500)
+        val said = cleanText(line, names).replace(Regex("""\S*[/\\@]\S*""")) { if (it.value == "<path>") it.value else "<removed>" }
+            .replace(DOTTED) { if (it.value == app) it.value else "<removed>" }
+            .filter { it >= ' ' }.take(DETAIL_MAX)
+        return if (said.isEmpty()) "reason $reason" else "reason $reason: $said"
     }
 
     /** Lines of a log excerpt: the last ones, and before them the room's own lines from earlier in the process. */
@@ -462,8 +490,10 @@ object ReportSender {
             val detail = if (!once && seen.fresh(x.pid, x.timestamp, kind) && x.timestamp <= now)
                 summary(ctx, x, stack?.second?.optString("stack"), frames) else ""
             val alreadyCaptured = kind == "java" && stack == null && receipts.any { CrashEvidence.near(it.second, x.pid, x.timestamp) }
-            Exit(x.pid, x.processName, x.timestamp, endedOf(x.reason), category(x.reason),
-                if (alreadyCaptured) null else kind, x.status, detail, frames, stack?.first, stack?.second?.optString("logName"))
+            val ended = endedOf(x.reason, x.description)
+            Exit(x.pid, x.processName, x.timestamp, ended, category(x.reason, x.description),
+                if (alreadyCaptured) null else kind, x.status, detail, frames, stack?.first, stack?.second?.optString("logName"),
+                detail = if (ended == "gone") exitDetail(x.reason, x.description, ctx.packageName, ReportPrefs.maskNames(ctx)) else null)
         }
     }
 
@@ -560,6 +590,7 @@ object ReportSender {
                     it.second.optLong("startedAt") == o.optLong("startedAt") } > 1
                 val x = if (duplicate) null else CrashEvidence.match(o, exits, minOf(now, next - 1))
                 CrashEvidence.resolve(o, x)
+                sweptLive(o)
                 if (x?.kind != null) claims[x] = o
             }
             resolved += f to o
@@ -586,8 +617,31 @@ object ReportSender {
         }
     }
 
+    /**
+     * How a session left open by a dead process ended: a crash or ANR as Android recorded it; else what the play's last
+     * open write said (the GPU lost, the core stuck in a frame past [SessionTracker.STUCK_MS], the game frozen: crash
+     * capture audit 2026-12-09, gaps 1, 5, 6), so a swipe or kill after them isn't a plain close; else Android's reason
+     * ([endedOf]), gone with no record. Pure: unit tested.
+     */
+    internal fun sweptEnded(android: String, stuckMs: Long, frozen: Boolean, gpuLost: Boolean): String = when {
+        android == "crash" || android == "anr" -> android
+        gpuLost -> "gpu"
+        stuckMs > SessionTracker.STUCK_MS -> "stuck"
+        frozen -> "frozen"
+        else -> android
+    }
+
+    /** [sweptEnded] for a session [CrashEvidence.resolve] has just given Android's ending; its live fields come out. */
+    internal fun sweptLive(o: JSONObject) {
+        val android = o.optString("ended")
+        val ended = sweptEnded(android, o.optLong(SessionTracker.OPEN_STUCK_MS, 0), o.optBoolean(SessionTracker.OPEN_FROZEN),
+            o.optBoolean(SessionTracker.OPEN_GPU_LOST))
+        for (k in listOf(SessionTracker.OPEN_STUCK_MS, SessionTracker.OPEN_FROZEN, SessionTracker.OPEN_GPU_LOST)) o.remove(k)
+        o.put("ended", ended)
+    }
+
     /** Without an exit time the last lifecycle event is still known. Never count time until the next launch as play in the background. */
-    internal fun recordEnd(o: JSONObject, ended: String?, timestamp: Long?) {
+    internal fun recordEnd(o: JSONObject, ended: String?, timestamp: Long?, detail: String? = null) {
         val bgSince = o.optLong("bgSince", 0)
         o.remove("bgSince")
         o.put("ended", ended ?: "gone")
@@ -595,6 +649,7 @@ object ReportSender {
         if (ended == null || ended == "gone") {
             o.put("exitMatched", ended != null)
             o.put("lastBackground", bgSince > 0)
+            if (detail != null) o.put("exitDetail", detail)
         }
     }
 

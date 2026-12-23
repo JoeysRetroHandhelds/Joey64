@@ -17,13 +17,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Settings › Appearance › Theme (approved 2026-11-04): Dark is the default. */
-enum class ThemeChoice(@StringRes val label: Int) { Dark(R.string.appearance_choice_theme_dark), Light(R.string.appearance_choice_theme_light), MatchSystem(R.string.appearance_choice_theme_match_system) }
+enum class ThemeChoice(@StringRes val label: Int) { Dark(R.string.appearance_choice_theme_dark), Oled(R.string.appearance_choice_theme_oled), Light(R.string.appearance_choice_theme_light), MatchSystem(R.string.appearance_choice_theme_match_system) }
 
 /** Settings › Appearance › Pop-ups (approved appearance.html, 2026-11-05): the pop-ups over a game. Dark as the mockup shows. */
 enum class PopupTheme(@StringRes val label: Int) {
     MatchTheme(R.string.appearance_choice_popups_match_theme), Dark(R.string.appearance_choice_popups_dark), Light(R.string.appearance_choice_popups_light);
 
-    fun resolve(theme: ThemeChoice) = when (this) { MatchTheme -> theme; Dark -> ThemeChoice.Dark; Light -> ThemeChoice.Light }
+    /** Dark is black too with Theme on OLED black: everything dark is black there. */
+    fun resolve(theme: ThemeChoice) = when (this) { MatchTheme -> theme; Dark -> if (theme == ThemeChoice.Oled) theme else ThemeChoice.Dark; Light -> ThemeChoice.Light }
 }
 
 /** Spacing from the mockups, in one place so screens can't drift a margin at a time. */
@@ -70,7 +71,7 @@ object JoeyTheme {
 
 @Composable
 fun isDark(choice: ThemeChoice): Boolean = when (choice) {
-    ThemeChoice.Dark -> true
+    ThemeChoice.Dark, ThemeChoice.Oled -> true
     ThemeChoice.Light -> false
     ThemeChoice.MatchSystem -> isSystemInDarkTheme()
 }
@@ -85,7 +86,7 @@ fun JoeyTheme(choice: ThemeChoice = ThemeChoice.Dark, console: ConsoleColour = C
     val preview = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<ConsoleColour?>(null) }
     val shell = preview.value ?: console
     val dark = isDark(choice)
-    val colors = androidx.compose.runtime.remember(shell, dark) { shell.palette(dark) }
+    val colors = androidx.compose.runtime.remember(shell, dark, choice) { shell.palette(dark, oled = choice == ThemeChoice.Oled) }
     val scheme = if (colors.isDark) darkColorScheme(
         primary = colors.accent, onPrimary = colors.navy,
         background = colors.page, onBackground = colors.text,

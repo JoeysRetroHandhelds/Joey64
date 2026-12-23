@@ -191,13 +191,19 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
         is GsView.Tabs -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
             GameTabs(game, v, onHints, { tabControl = it }, onPicturePanel, { tabsFocused = it }, { tabsInsideChoices = it }, inGame) { show(GsView.Tabs(it, null)) }
         }
-        is GsView.Controls -> Column(Modifier.fillMaxSize()) {
-            GameControlsPage(game.saveName, game.title, v.player, inner, onHints, inGame, onSearch = { searching = true })
+        is GsView.Controls -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
+            Column(Modifier.fillMaxSize()) {
+                GameControlsPage(game.saveName, game.title, v.player, inner, onHints, inGame, onSearch = { searching = true })
+            }
         }
     }
     if (searching) SettingsSearchPopup(onDismiss = { searching = false }, gameSave = game.saveName) { row ->
         searching = false
         seek.seek(row.label, row.also)
+        if (row.tab == null) {
+            if (view !is GsView.Controls) view = GsView.Controls(0)
+            return@SettingsSearchPopup
+        }
         val part = when (row.tab) { SettingsTab.Emulation -> GamePart.Emulation; SettingsTab.Audio -> GamePart.Audio; else -> GamePart.Video }
         val now = view
         if (now !is GsView.Tabs || now.part != part) view = GsView.Tabs(part, null)

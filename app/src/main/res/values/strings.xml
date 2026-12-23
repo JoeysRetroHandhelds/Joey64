@@ -308,13 +308,14 @@
 
     <!-- Settings › Audio: section and row names (Settings search reads the same ones). -->
     <string name="audio_section_sound">Sound</string>
-    <string name="audio_section_fast_forward">Fast-forward</string>
+    <string name="audio_section_fast_forward">Fast-forward and slow motion</string>
     <string name="audio_section_advanced">Advanced</string>
     <string name="audio_row_volume">Volume</string>
     <string name="audio_row_mute">Mute</string>
     <string name="audio_row_mono">Mono</string>
     <string name="audio_row_apps">Play alongside other apps</string>
     <string name="audio_row_ff_sound">Fast-forward sound</string>
+    <string name="audio_row_keep_pitch">Keep pitch</string>
     <string name="audio_row_latency">Latency</string>
 
     <!-- Settings › On screen: section and row names (Settings search reads the same ones). -->
@@ -352,6 +353,8 @@
     <string name="saves_row_import_ra">Import from RetroArch</string>
     <string name="saves_row_import_fz">Import from M64Plus FZ</string>
     <string name="saves_row_data_folder">Data folder</string>
+    <string name="saves_row_timed">Timed save state</string>
+    <string name="saves_timed_help">Save while you play. Timed saves share Auto slots with quit saves and replace the oldest when full: with 1 kept, the first timed save replaces your last quit save. Recovery stays separate.</string>
     <string name="saves_row_recovery">Recovery state</string>
     <!-- Approved slotinc mockup 2026-12-14. -->
     <string name="saves_section_states">Save states</string>
@@ -1256,6 +1259,7 @@
     <string name="audio_mono_help">The same sound from both sides, for one earbud or a mono speaker.</string>
     <string name="audio_apps_help">Keep music from other apps playing during a game. Applies when the game next starts.</string>
     <string name="audio_ff_sound_help">What you hear while the game runs faster.</string>
+    <string name="audio_keep_pitch_help">Voices and music keep their usual pitch while the game runs faster or slower. Needs Fast-forward sound on Quieter or Full.</string>
     <string name="audio_latency_help">How far the sound runs behind the picture. Low is experimental. Applies when the game next starts.</string>
 
     <!-- Settings › On screen -->
@@ -2840,6 +2844,8 @@
     <string name="audio_choice_ff_quieter_detail">Half volume, sped up</string>
     <string name="audio_choice_ff_full">Full</string>
     <string name="audio_choice_ff_full_detail">Full volume, sped up</string>
+    <string name="audio_choice_keep_pitch_off_detail">Pitch follows the game speed.</string>
+    <string name="audio_choice_keep_pitch_on_detail">Try to keep voices and music at their usual pitch.</string>
     <string name="audio_choice_latency_auto">Auto</string>
     <string name="audio_choice_latency_auto_detail">Small, grows only when the sound breaks up.</string>
     <string name="audio_choice_latency_low">Low</string>
@@ -3078,6 +3084,7 @@
 
     <!-- Settings › Appearance › Theme (ThemeChoice). -->
     <string name="appearance_choice_theme_dark">Dark</string>
+    <string name="appearance_choice_theme_oled">OLED black</string>
     <string name="appearance_choice_theme_light">Light</string>
     <string name="appearance_choice_theme_match_system">Match system</string>
 
@@ -3921,6 +3928,31 @@
     <string name="saves_page_state_when">%1$s · %2$s</string>
     <string name="saves_page_delete_state_title">Delete %1$s?</string>
     <string name="saves_page_delete_state_sub">The save state and its picture go. This can\'t be undone.</string>
+    <!-- Save states another one replaced (an import, or another app), kept: a group under the slots. -->
+    <string name="saves_page_replaced">Replaced save states</string>
+    <!-- %1$s the slot ("Slot 1"). -->
+    <string name="saves_page_replaced_title">%1$s, replaced</string>
+    <!-- %1$s when (slot_date_*). -->
+    <string name="saves_page_replaced_when">Replaced: %1$s</string>
+    <string name="saves_page_replaced_help">The save state that was here before another one replaced it. A puts it back or deletes it.</string>
+    <!-- %1$s the slot. -->
+    <string name="saves_page_put_back">Put it back in %1$s</string>
+    <!-- %1$s an auto save state ("Auto save state 2"). -->
+    <string name="saves_page_put_back_auto">Put it back as %1$s</string>
+    <string name="saves_page_put_back_swaps">The save state there now is kept in this list instead.</string>
+    <string name="saves_page_put_back_empty">It\'s empty now.</string>
+    <string name="saves_page_put_in">Put it in %1$s</string>
+    <string name="saves_page_put_in_detail">The first empty slot. %1$s stays as it is.</string>
+    <string name="saves_page_put_in_first">The first empty slot.</string>
+    <string name="saves_page_put_done">Put back in %1$s</string>
+    <string name="saves_page_put_done_auto">Put back as %1$s</string>
+    <string name="saves_page_put_done_other">Put in %1$s</string>
+    <string name="saves_page_put_done_swapped">The one that was there is under Replaced save states.</string>
+    <string name="saves_page_put_done_empty">Nothing was replaced.</string>
+    <string name="saves_page_cant_put">Couldn\'t put it back</string>
+    <!-- %1$s the game. -->
+    <string name="saves_page_nothing_changed">%1$s · nothing was lost</string>
+    <string name="saves_page_delete_replaced_title">Delete the replaced %1$s?</string>
 
     <!-- A game's Screenshots page (ScreenshotsScreen.kt). -->
     <string name="shots_title">Screenshots</string>
