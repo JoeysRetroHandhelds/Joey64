@@ -39,6 +39,11 @@ object AutoWide {
     )
     const val EDGE_ENV = "N64_WIDE_EDGE"
 
+    /** As [EDGE_GAMES], for bars up to two thirds of the picture wide that run past its side (N64_WIDE_EDGE=2). */
+    val LONG_EDGE_GAMES = mapOf(
+        "9d4891bf26881c4541171b0235015fd4" to "Tony Hawk's Pro Skater 3 (USA)",
+    )
+
     /**
      * Games whose status bar goes from side to side and moves as one item with what is on it, by ROM MD5 (the core's
      * N64_WIDE_BAR): in others such a band is part of the background.
@@ -107,6 +112,8 @@ object AutoWide {
      * Buck Bumble: how far to each side the ground's tiles are drawn, 1.15 for each 2.4 forward (two doubles, 80085054).
      * Goemon's Great Adventure and Ganbare Goemon 2: the half angle of the view (0.8 of the field of view), which each
      * block of the level is tested against (800E0DB4, 800DE7E4). It widens top and bottom too: a little more is drawn.
+     * Mystical Ninja Starring Goemon: the size of the waving cloth behind the pause screen, which ends short of the wide
+     * picture's left side (a constant of the pause screen's own code, read when it opens).
      * A Bug's Life: each corner's X on the screen is worked out by the CPU and a polygon with all of them past 0 or 320 is
      * dropped, in about 20 places; X is made 3/4 as far from the middle where it is worked out (80063064 on).
      * Army Men - Sarge's Heroes: the view's width over its height where the side planes are made, for the level (80007060)
@@ -125,6 +132,9 @@ object AutoWide {
         "96ca36d474e82c270a129d775c63167a" to goemon(0x109304), // Ganbare Goemon 2 (Japan)
         "29bc5c1a24d3979d376ad421000ac9cb" to goemon(0x10D4B4), // Goemon's Great Adventure (USA)
         "e6b5c17b7bbbb7c432b3506c085d16c4" to goemon(0x111964), // Mystical Ninja 2 Starring Goemon (Europe)
+        "643cce1ab06f97e9590241d27e5c2363" to goemonPause(0x217948), // Mystical Ninja Starring Goemon (USA)
+        "698930c7ccd844673d77ffeccb3dd66e" to goemonPause(0x218658), // Europe
+        "9b929e0bf8d63e62820f2fa6257cc5cf" to goemonPause(0x21C690), // Ganbare Goemon - Neo Momoyama Bakufu no Odori (Japan)
         "7fd6bffb80f920e01ef869829d485ea3" to bugsLife(0), // A Bug's Life (USA)
         "ed3e962653a1cd56aab175deee6ee52a" to bugsLife(0xA40), // Europe
         "d2860d4fbd0ec4b2711a6ef8d78f9866" to bugsLife(0xCA0), // France
@@ -144,6 +154,9 @@ object AutoWide {
     private fun buck(left: Int) = listOf(Poke(left, 0x3FF26666, 0x3FF88888), Poke(left + 0x48, 0x3FF26666, 0x3FF88888))
 
     private fun goemon(at: Int) = listOf(Poke(at, 0x3F4CCCCD))
+
+    /** 0.2 to 0.234: the cloth's left side stays past the wide picture's at the deepest point of its wave. */
+    private fun goemonPause(at: Int) = listOf(Poke(at, 0x3E4CCCCD, 0x3E700000))
 
     /** [by]: how far this version's code lies past the USA one's. The first seven have two idle instructions after the multiply. */
     private fun bugsLife(by: Int) = listOf(0x063064, 0x0631A0, 0x0632DC, 0x0634B0, 0x0635D0, 0x0636F0, 0x063810).flatMap {
@@ -203,6 +216,7 @@ object AutoWide {
         put(ENV, VALUE)
         val id = md5?.lowercase() ?: return@buildMap
         if (id in EDGE_GAMES) put(EDGE_ENV, "1")
+        if (id in LONG_EDGE_GAMES) put(EDGE_ENV, "2")
         if (id in BAR_GAMES) put(BAR_ENV, "1")
         if (id in WALL_GAMES) put(WALL_ENV, "1")
         if (id in INK_GAMES) put(INK_ENV, "1")

@@ -187,6 +187,7 @@ class AutoWideTest {
     @Test fun aGamesSwitchesGoWithItAndAreUnsetAfterwards() {
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_BAR" to "1"), AutoWide.envFor("29BC5C1A24D3979D376AD421000AC9CB"))
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_WALL" to "1", "N64_WIDE_INK" to "1"), AutoWide.envFor("722c3a74a90305d6079a37994cebf5b2"))
+        assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_EDGE" to "2"), AutoWide.envFor("9d4891bf26881c4541171b0235015fd4"))
         for ((id, own) in AutoWide.OWN_GAMES) assertEquals(own, AutoWide.envFor(id)[AutoWide.OWN_ENV])
         assertTrue(AutoWide.ENVS.contains(AutoWide.OWN_ENV))
         for (id in AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) assertTrue(AutoWide.ENVS.containsAll(AutoWide.envFor(id).keys))
