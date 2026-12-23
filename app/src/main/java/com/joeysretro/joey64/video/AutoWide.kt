@@ -102,6 +102,8 @@ object AutoWide {
      * dropped, in about 20 places; X is made 3/4 as far from the middle where it is worked out (80063064 on).
      * Army Men - Sarge's Heroes: the view's width over its height where the side planes are made, for the level (80007060)
      * and for the things in it (8000A0A0).
+     * Perfect Dark leaves no scenery out, but a lamp's glare: the CPU works out where each lamp is in the picture and reads
+     * the depth buffer there to see whether it is in sight. X is made 3/4 as far from the middle in both places.
      */
     val CAMERA_GAMES = mapOf(
         "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C), // USA
@@ -121,6 +123,10 @@ object AutoWide {
         "e3609fd12369c464e832c6d2a4d20790" to bugsLife(0xCA0), // Italy
         "b8085c2edb1c6d23e52ed8c06d92b4f8" to armyMen(0, 0x1430, 0x1E14), // Army Men - Sarge's Heroes (USA)
         "53e2872612760133ab7b2cc2e22b847c" to armyMen(0x2D0, 0x5E60, 0x6844), // Europe
+        "7f4171b0c8d17815be37913f535e4e93" to perfectDark(0x35C9AC, 0x5858), // Perfect Dark (USA)
+        "e03b088b6ac9e0080440efed07c1e40f" to perfectDark(0x35CBDC, 0x59C8), // USA Rev 1
+        "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C, 0x6CE8), // Europe
+        "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC, 0x66A8), // Japan
     )
 
     private fun banjo(left: Int) = listOf(Poke(left, 0x4234AC8F), Poke(left + 4, 0x4234AC8F))
@@ -154,6 +160,24 @@ object AutoWide {
         Poke(0x00A0A8 + by, 0x4600040D, 0x44812000), // mtc1 at,f4
         Poke(0x00A0AC + by, 0x44048000, 0x08002833 + by / 4), // j 8000A0CC
         Poke(0x00A0B0 + by, 0x00822025, 0x46041082), // mul.s f2,f2,f4
+    )
+
+    /** [at]: the first place, where a lamp near the picture's side fades; the second, the depth test, is 0x56C on. [low]: a constant's address. */
+    private fun perfectDark(at: Int, low: Int) = listOf(
+        Poke(at + 0x14, 0, 0x3C013F40), // lui at,0x3f40 (0.75)
+        Poke(at + 0x1C, 0x461A5180, 0x44818000), // mtc1 at,f16
+        Poke(at + 0x20, 0xC7AA01B8.toInt(), 0x46105282), // mul.s f10,f10,f16
+        Poke(at + 0x24, 0x46043202, 0x46045282), // mul.s f10,f10,f4
+        Poke(at + 0x28, 0x44813000, 0x46045200), // add.s f8,f10,f4
+        Poke(at + 0x2C, 0, 0xC7AA01B8.toInt()), // lwc1 f10,0x1b8(sp)
+        Poke(at + 0x578, 0x44815000, 0x3C013F40), // lui at,0x3f40
+        Poke(at + 0x57C, 0x3C017F1B, 0x44818000), // mtc1 at,f16
+        Poke(at + 0x584, 0xC4240000.toInt() or low, 0x3C017F1B), // lui at,0x7f1b
+        Poke(at + 0x58C, 0x3C017F1B, 0xC4240000.toInt() or low), // lwc1 f4,low(at)
+        Poke(at + 0x590, 0x460A4582, 0x46064582), // mul.s f22,f8,f6
+        Poke(at + 0x5A8, 0x3C017F1B, 0x46100402), // mul.s f16,f0,f16
+        Poke(at + 0x5CC, 0x461A5100, 0x46105102), // mul.s f4,f10,f16
+        Poke(at + 0x5D0, 0x46002182, 0x46002180), // add.s f6,f4,f0
     )
 
     fun cameraOf(md5: String?): List<Poke>? = md5?.let { CAMERA_GAMES[it.lowercase()] }
