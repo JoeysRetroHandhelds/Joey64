@@ -642,6 +642,12 @@ object ReportJson {
     /** FZ's layouts and RetroArch's (validate.js LAYOUTS). */
     val LAYOUTS = listOf("pergame", "flat", "mixed", "folders")
 
+    /** The kinds of folder an import was given (validate.js PICKED), and the known folder names it saw (IMPORT_SEEN). */
+    val IMPORT_PICKED = com.joeysretro.joey64.launcher.library.FolderLook.Picked.entries.map { it.id }
+    val IMPORT_SEEN = com.joeysretro.joey64.launcher.library.FolderLook.Known.entries.map { it.key }
+    /** The deepest a seen name can be; the looks end at 6. */
+    const val IMPORT_DEEPEST = 9L
+
     /** A kept import record ([ImportRecords.record]) as the server takes it: known fields only, counts 0 to a million. */
     fun importEvent(stored: JSONObject): JSONObject? {
         val source = stored.optString("source").takeIf { it == "fz" || it == "retroarch" } ?: return null
@@ -655,6 +661,11 @@ object ReportJson {
                 val l = (0 until minOf(a.length(), 8)).mapNotNull { a.optString(it).takeIf { s -> s.isNotBlank() }?.take(60) }
                 if (l.isNotEmpty()) put("failedWhy", org.json.JSONArray(l))
             }
+            // The picked folder (2026-12-23, migrations/0019); older Workers ignore these.
+            stored.optString("picked").takeIf { it in IMPORT_PICKED }?.let { put("picked", it) }
+            for (k in IMPORT_SEEN) stored.optLong(k, -1).takeIf { it in 1..IMPORT_DEEPEST }?.let { put(k, it) }
+            if (stored.has("unusable")) stored.optLong("unusable", -1).takeIf { it >= 0 }?.let { put("unusable", it.coerceAtMost(1_000_000)) }
+            (stored.opt("readFailed") as? Boolean)?.let { put("readFailed", it) }
         }
     }
 

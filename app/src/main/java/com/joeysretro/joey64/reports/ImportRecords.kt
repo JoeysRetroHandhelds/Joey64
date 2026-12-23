@@ -2,13 +2,15 @@ package com.joeysretro.joey64.reports
 
 import android.content.Context
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.launcher.library.FolderLook
 import org.json.JSONObject
 import java.io.File
 
 /**
  * Each M64Plus FZ or RetroArch import, kept for the next report while Send reports is on (2026-11-30: "No report field
  * records FZ imports - why not?", then "just do it"; server migrations/0009-imports.sql). Counts only: where from, the
- * layout, the games and files found and what became of them. No file or folder names. Waits in files/reports/imports/
+ * layout, the games and files found, what became of them and what the picked folder looked like ([FolderLook]: fixed words
+ * and numbers). No file or folder names. Waits in files/reports/imports/
  * <time>.json and rides with the day's first report, like crashes; Send reports Off deletes them with the rest.
  */
 object ImportRecords {
@@ -30,7 +32,7 @@ object ImportRecords {
         why.groupingBy { it }.eachCount().entries.take(8).map { (r, n) -> if (n > 1) "$r x$n" else r }
 
     /** The record as kept and sent ([ReportJson.importEvent] checks it again when it goes). */
-    fun record(source: String, layout: String?, c: Counts): JSONObject = JSONObject().apply {
+    fun record(source: String, layout: String?, c: Counts, look: FolderLook? = null): JSONObject = JSONObject().apply {
         put("type", "import")
         put("source", source)
         layout?.let { put("layout", it) }
@@ -39,6 +41,13 @@ object ImportRecords {
         put("kept", c.kept); put("failed", c.failed); put("unmatched", c.unmatched)
         // Server 0012 keeps it (failed_why); before that the server leaves it out (it reads the import's known fields only).
         if (c.failedWhy.isNotEmpty()) put("failedWhy", org.json.JSONArray(c.failedWhy.map { it.take(60) }))
+        // Server 0019 keeps these; before that the server leaves them out.
+        if (look != null) {
+            put("picked", look.picked.id)
+            for ((name, depth) in look.seen) put(name.key, depth)
+            put("unusable", look.unusable)
+            put("readFailed", look.readFailed)
+        }
     }
 
     /** Keeps [record] for the next report; nothing with Send reports off. */
