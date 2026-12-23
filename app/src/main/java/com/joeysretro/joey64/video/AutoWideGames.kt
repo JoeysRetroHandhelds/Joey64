@@ -169,4 +169,14 @@ internal object AutoWideGames {
         "33fb7852c180b18ea0b9620b630f413f" to "Zelda no Densetsu - Toki no Ocarina GC (Japan) (GameCube)",
         "69895c5c78442260f6eafb2506dc482a" to "Zelda no Densetsu - Toki no Ocarina GC Ura (Japan) (GameCube)",
     )
+
+    /** Right in play; a short scene or title change isn't. */
+    val BRIEF = mapOf(
+        "3d3855a86fd5a1b4d30beb0f5a4a85af" to "Banjo to Kazooie no Daibouken (Japan)",
+        "06a43bacf5c0687f596df9b018ca6d7f" to "Banjo-Kazooie (Europe) (En,Fr,De)",
+        "b29599651a13f681c9923d69354bf4a3" to "Banjo-Kazooie (USA)",
+        "b11f476d4bc8e039355241e871dc08cf" to "Banjo-Kazooie (USA) (Rev 1)",
+        "1408fcf68b60d845f090107ef355a7e5" to "Daffy Duck Starring as Duck Dodgers (Europe) (En,Fr,De,Es,It,Nl)",
+        "02192b4b3797983bbe5e452336584208" to "Duck Dodgers Starring Daffy Duck (USA) (En,Fr,Es)",
+    )
 }
