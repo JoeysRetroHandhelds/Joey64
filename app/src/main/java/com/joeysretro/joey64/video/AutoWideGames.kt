@@ -134,4 +134,26 @@ internal object AutoWideGames {
         "400a14f132d993f5544f8b008ec136fa" to "WWF No Mercy (Europe) (Rev 1)",
         "04c492be7f89fc6f425238bd67629544" to "WWF No Mercy (USA)",
     )
+
+    /** As [RELEASE]: prototypes, unlicensed copies, game jam games and rental copies. */
+    val UNOFFICIAL = mapOf(
+        "b88c172ed14f4acb43c4a352d71cc640" to "40 Winks (USA) (Piko Interactive)",
+        "fcaccc60351a9e7de6647ce71e9c56c3" to "Big Burger (World) (N64brew Game Jam 2020)",
+        "794e6096bec6349ea09307268a3140ac" to "Bird Kart (World) (Demo 1) (N64brew Game Jam 2021)",
+        "6c329dc4cc2fc9a96475e8a30abfe735" to "Doubutsu Banchou (Japan) (Proto)",
+        "bc34b1aabd1109593abf9cf017573201" to "Excitebike 64 (USA) (LodgeNet)",
+        "8ccbdcdb66980f9d2eb9f603afec5528" to "Kumi-Daiko Beatoff 64 (World) (N64brew Game Jam 2020)",
+        "c65d67dd5b61ebc1f58d7202dde78bbe" to "Legend of Zelda, The - The Sealed Palace (World) (v1.3) (Pirate)",
+        "9c6cf9d3cb5852439de4ef4a399253b9" to "Mini Racers (USA) (Ja) (Proto)",
+        "1ea682f8aede4ea427f2cb91ce9d4a55" to "Riqa (Europe) (Proto)",
+        "f1e6f4acb88c9e2950e173c1697f10f1" to "Simpson Kart 64 (World) (Pirate)",
+        "ef7e8f7c8060df356a482f96cf357c02" to "Slasher Kart 64 (World) (Pirate)",
+        "29fa9a270a4b09eb78fc36e97ad4f9d3" to "Swamp Hero 64 (World) (Proto) (N64brew Game Jam 2022)",
+        "eb0b4d1541e40103c48c05f7baa78c41" to "Swoop 64, The (World) (N64brew Game Jam 2020)",
+        "25f4578b0732c851a7224c6fea530125" to "Tecto (World) (N64brew Game Jam 2020)",
+        "99f95ad4a3b0c78b6f58a0fc3ad22db6" to "Tommy Thunder (USA) (Proto)",
+        "365ac892b951eed7b227f4a200b7ea53" to "Wave Race 64 - Kawasaki Jet Ski (USA) (LodgeNet)",
+        "aab9c595a91b9f26e12cae2ff2649881" to "Whack 'n' Roll (USA) (Proto)",
+        "1878c3d3cc1bfb7a40fcdbaf4f1b1db5" to "X'treme Roller (USA) (Proto)",
+    )
 }

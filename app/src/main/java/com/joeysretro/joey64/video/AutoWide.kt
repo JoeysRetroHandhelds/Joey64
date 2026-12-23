@@ -16,7 +16,8 @@ package com.joeysretro.joey64.video
  */
 object AutoWide {
     /** The games it works in, by ROM MD5. */
-    val QUALIFIED = AutoWideGames.RELEASE
+    val QUALIFIED = AutoWideGames.RELEASE +
+        AutoWideGames.UNOFFICIAL
 
     const val ENV = "N64_WIDE"
     const val VALUE = "1" // 4:3 to 16:9
