@@ -95,7 +95,7 @@ fun GamesForPopup(
             pluralStringResource(R.plurals.games_for_remove_note, n, n, own?.title ?: g),
             keep = stringResource(R.string.games_for_keep), reset = stringResource(R.string.games_for_remove), onDismiss = { asking = null; backTo = g; focusedGame = null }) {
             asking = null; backTo = ""
-            onRemoved(g); games = gamesWithOwn(); focusedGame = null
+            onRemoved(g); com.joeysretro.joey64.launcher.gamesettings.OwnSettings.changes++; games = gamesWithOwn(); focusedGame = null
             if (chosen(g)) onPick(null, null)
         }
         return

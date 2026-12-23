@@ -10,6 +10,7 @@
 // send again; the app tells them apart by the body "not wanted", so keep it); 413 too big; 429 with Retry-After (seconds) when a limit is reached; 503 the wanted list didn't load.
 import { blockOf, limiterKeyOf, scramble } from "./address.js";
 import { today } from "./store.js";
+import { secondsToMidnight } from "./refused.js";
 
 /** An RZIP state: 16.8 MB raw packs to about 2 MB (OoT's quit state 1.9 MB). */
 export const MAX_STATE = 20 << 20;
@@ -73,12 +74,6 @@ export async function isStateOf(state, md5) {
   if (out.length < 60 || !ascii(out, 0, "RASTATE") || out[7] !== 1 || !ascii(out, 8, "MEM ")) return false;
   if (!ascii(out, 16, "M64+SAVE")) return false;
   return ascii(out, 28, md5.toUpperCase());
-}
-
-function secondsToMidnight() {
-  const now = new Date();
-  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-  return Math.max(60, Math.ceil((next - now.getTime()) / 1000));
 }
 
 export async function handleState(request, env, text) {

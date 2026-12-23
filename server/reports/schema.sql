@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   frozen_seconds  INTEGER    -- the longest stretch the freeze check was sure the game had locked up (ended frozen)
 );
 CREATE INDEX IF NOT EXISTS sessions_md5 ON sessions (md5);
+CREATE INDEX IF NOT EXISTS sessions_report ON sessions (report);
 CREATE INDEX IF NOT EXISTS sessions_log_id ON sessions (log_id);
 
 -- Box art: a library game that got no cover, or one whose downloaded cover the user replaced (a wrong cover, most likely).
@@ -115,7 +116,16 @@ CREATE TABLE IF NOT EXISTS imports (
   kept          INTEGER,        -- clashes that kept Joey64's file
   failed        INTEGER,
   unmatched     INTEGER,        -- loose files no game was found for (FZ), or games not in the library (RetroArch)
-  failed_why    TEXT            -- why the failed ones failed, "; "-joined: "state: state not readable x2" (0012, 2026-12-05)
+  failed_why    TEXT,           -- why the failed ones failed, "; "-joined: "state: state not readable x2" (0012, 2026-12-05)
+  -- What the picked folder looked like (0019, 2026-12-23), fixed words and numbers; NULL from apps before it.
+  picked        TEXT,           -- the kind of folder picked: storage (a whole storage), retroarch, m64plus, gamedata, saves, states, game (one M64Plus FZ game's), other
+  seen_retroarch INTEGER,       -- folders below the picked one to the nearest RetroArch folder seen, 1: right in it; null: none seen
+  seen_m64plus  INTEGER,        -- the same for M64Plus
+  seen_gamedata INTEGER,        -- the same for GameData
+  seen_saves    INTEGER,        -- the same for saves
+  seen_states   INTEGER,        -- the same for states
+  unusable      INTEGER,        -- saves seen of a format or size the import can't use (RetroArch: other systems' .srm too)
+  read_failed   INTEGER         -- 1: the picked folder, or one looked at in it, couldn't be read
 );
 
 -- The day's totals (code audit 3, M23): rows written, kept under D1's free plan (store.js DAY_ROWS), bytes posted, and
@@ -125,7 +135,8 @@ CREATE TABLE IF NOT EXISTS days (
   day      TEXT PRIMARY KEY,  -- yyyy-mm-dd, UTC
   written  INTEGER NOT NULL,  -- rows written by the day's reports, as D1 counts them (store.js rowsOf)
   bytes    INTEGER NOT NULL,  -- the reports' size as posted
-  salt     TEXT               -- NULL once the day is over
+  salt     TEXT,              -- NULL once the day is over
+  logs     INTEGER NOT NULL DEFAULT 0  -- logs taken that day (migrations/0020-read-costs.sql)
 ) WITHOUT ROWID;
 
 -- One address block's share of the day (an IPv4 /24 or an IPv6 /64), under its hash with the day's salt, never the
@@ -163,6 +174,13 @@ CREATE TABLE IF NOT EXISTS logs_sent (
   who TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS logs_sent_day ON logs_sent (day, who);
+
+-- Sums kept as one row each (migrations/0020-read-costs.sql): log_bytes is sum(sessions.log_bytes), for the storage cap
+-- (src/logs.js). The daily cleanup sets it to the real sum, and so does the first log when the row isn't there.
+CREATE TABLE IF NOT EXISTS totals (
+  name  TEXT PRIMARY KEY,
+  value INTEGER NOT NULL
+) WITHOUT ROWID;
 
 -- The library scan (migrations/0010-library.sql): counts and the names of what it left out, file names only.
 CREATE TABLE IF NOT EXISTS library_scans (

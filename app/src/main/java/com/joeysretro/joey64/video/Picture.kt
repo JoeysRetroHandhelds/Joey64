@@ -142,10 +142,10 @@ object Picture {
     }
 
     /**
-     * Auto: Sharp pixels when the game is drawn at Native (1x) and the screen's height isn't a whole number
-     * of times 240 lines (1080 / 240 = 4.5, so pixels would come out uneven), None otherwise.
+     * Auto: Sharp pixels when the game is drawn at Native (1x), None otherwise. Also on a screen a whole number of times
+     * 240 lines tall: None magnifies with a linear filter there too, and Trim makes the scale uneven anyway.
      */
-    fun autoSharp(resolution: Int, screenH: Int): Boolean = resolution == 1 && screenH > 0 && screenH % 240 != 0
+    fun autoSharp(resolution: Int): Boolean = resolution == 1
 
     /** What Auto gives here: "Sharp pixels" or "None". */
     fun autoGives(words: Words, autoSharp: Boolean) = words.get(if (autoSharp) Shaders.SHARP.label else R.string.picture_none)

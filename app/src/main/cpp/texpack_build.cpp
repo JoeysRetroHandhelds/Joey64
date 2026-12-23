@@ -5,6 +5,8 @@
 #include "joeylog.h"
 #include <jni.h>
 #include <dlfcn.h>
+#include <stdint.h>
+#include <stdio.h>
 
 #define LOGE(...) joeyLog(ANDROID_LOG_ERROR, "joey64host", __VA_ARGS__)
 
@@ -68,24 +70,36 @@ extern "C" JNIEXPORT jint JNICALL Java_com_joeysretro_joey64_video_TexBuild_htc(
     return n;
 }
 
-// A made .hts written again with LZ4 entries (research idea 2, 2026-12-07): the core's joey64_texpack_repack, the KB
-// of <in> read so far to the listener. -1: no such call in this core, -2: the core can't be opened; else the textures
-// written (0: nothing made, <out> removed).
+// A made .hts written again with LZ4 entries (research idea 2, 2026-12-07): the core's joey64_texpack_repack_resume, the
+// KB of <in> read so far to the listener. It goes on from what an earlier pass left in <out>, up to that pass's last save
+// point in <note>. An older core has only joey64_texpack_repack: from the start, no note. <stats> (5): entries and bytes
+// gone on with, ms checking them, save points, ms on those; all 0 with the older call. -1: neither call in this core,
+// -2: the core can't be opened; else the textures written (0: nothing made, <out> and <note> removed).
 extern "C" JNIEXPORT jint JNICALL Java_com_joeysretro_joey64_video_TexBuild_repack(JNIEnv* env, jclass, jstring corePath,
-                                                                                     jstring in, jstring out, jobject listener) {
+                                                                                     jstring in, jstring out, jstring note,
+                                                                                     jlongArray stats, jobject listener) {
     const char* p = env->GetStringUTFChars(corePath, nullptr);
     void* h = dlopen(p, RTLD_NOW | RTLD_LOCAL);
     if (!h) LOGE("texture packs: dlopen %s: %s", p, dlerror());
     env->ReleaseStringUTFChars(corePath, p);
     if (!h) return -2;
+    auto resume = reinterpret_cast<int (*)(const char*, const char*, const char*, int64_t, int (*)(int), int64_t*)>(
+        dlsym(h, "joey64_texpack_repack_resume"));
     auto repack = reinterpret_cast<int (*)(const char*, const char*, int (*)(int))>(dlsym(h, "joey64_texpack_repack"));
-    if (!repack) return -1;
+    if (!resume && !repack) return -1;
     g_env = env;
     g_listener = listener;
     g_onTexture = env->GetMethodID(env->GetObjectClass(listener), "onTexture", "(I)V");
     const char* i = env->GetStringUTFChars(in, nullptr);
     const char* o = env->GetStringUTFChars(out, nullptr);
-    const int n = repack(i, o, on_texture);
+    const char* t = env->GetStringUTFChars(note, nullptr);
+    int64_t st[5] = {};
+    if (!resume) remove(t);
+    const int n = resume ? resume(i, o, t, 0, on_texture, st) : repack(i, o, on_texture);
+    jlong js[5];
+    for (int k = 0; k < 5; k++) js[k] = jlong(st[k]);
+    env->SetLongArrayRegion(stats, 0, 5, js);
+    env->ReleaseStringUTFChars(note, t);
     env->ReleaseStringUTFChars(in, i);
     env->ReleaseStringUTFChars(out, o);
     g_env = nullptr;

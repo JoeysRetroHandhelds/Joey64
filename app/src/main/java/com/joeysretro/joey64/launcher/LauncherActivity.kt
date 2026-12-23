@@ -168,6 +168,7 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.joeysretro.joey64.launcher.gamesettings.OwnSettings.changes++ // a play may have changed its game's own
         applyTurn()
         // Again on every resume (2026-11-29: devices with a 60/120 Hz switch): a rate changed in the system's settings
         // while Joey64 was in the background reaches Frame pacing's Auto and Black frame insertion's greying.

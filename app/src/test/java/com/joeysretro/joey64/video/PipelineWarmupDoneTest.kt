@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.video
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,4 +40,28 @@ class PipelineWarmupDoneTest {
     // A run on a tested GPU keeps "tested" in the Auto-ran field; the next run's key has the driver there
     @Test fun failedBeforeMatchesTheKeptTestedKey() =
         assertTrue(PipelineWarmup.failedBefore("$key none -7 40 x", "1|parallel|auto|4|system|ab12|28|-"))
+
+    // The first game start after an install: the warm-up it kicks reads no driver yet, the next start's key has it
+    private fun setup(ran: String) = "1|auto|auto|1|$ran|ab12|28|-"
+    private fun keptFirst(ran: String?) = PipelineWarmup.keptKey(setup("-"), false, ran) + " $uuid 0 3200 joey64,built=98"
+
+    @Test fun firstRunCountsOnceAutoRanItsDriver() = assertTrue(PipelineWarmup.doneLine(keptFirst("joey64"), setup("joey64"), there))
+
+    @Test fun firstRunCountsWhileNoGameRan() = assertTrue(PipelineWarmup.doneLine(keptFirst("joey64"), setup("-"), there))
+
+    @Test fun firstRunIsNotForAnotherDriver() = assertFalse(PipelineWarmup.doneLine(keptFirst("joey64"), setup("system"), there))
+
+    @Test fun firstRunThatGotToNoDriverRunsAgain() = assertFalse(PipelineWarmup.doneLine(keptFirst(null), setup("joey64"), there))
+
+    @Test fun firstRunIsNotForAnotherResolution() =
+        assertFalse(PipelineWarmup.doneLine(keptFirst("joey64"), "1|auto|auto|2|joey64|ab12|28|-", there))
+
+    @Test fun failedFirstRunIsTheSameSetupLater() =
+        assertTrue(PipelineWarmup.failedBefore(PipelineWarmup.keptKey(setup("-"), false, "joey64") + " none -8 40 x", setup("joey64")))
+
+    @Test fun keptKeyLeavesTheOtherFields() {
+        assertEquals(setup("first:joey64"), PipelineWarmup.keptKey(setup("-"), false, "joey64"))
+        assertEquals(setup("system"), PipelineWarmup.keptKey(setup("system"), false, "joey64"))
+        assertEquals(setup("tested"), PipelineWarmup.keptKey(setup("-"), true, "joey64"))
+    }
 }

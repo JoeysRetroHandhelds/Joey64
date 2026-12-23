@@ -15,23 +15,23 @@ export const BLOCK_DAY_ROWS = 3_000;
 export const BLOCK_DAY_BYTES = 1 << 20;
 
 /**
- * Rows a report writes as D1 counts them (README "Free plan limits"): the report row and its index entry, a session or
- * cover and its md5 index entry (a session with a logId its log_id index entry too), a start failure and its md5 index
- * entry, a crash or an import, and the day's
- * two counts.
+ * Rows a report writes as D1 counts them (README "Free plan limits"): each row and an entry in each of its table's
+ * indexes, an empty value's too. The report (1 index) and the day's two counts; a session (4 indexes), a crash (2), a
+ * cover or start failure (1), an import or library scan (none). test/local-reads.sh holds these against D1's own count.
  */
+const EVENT_ROWS = { session: 5, crash: 3, cover: 2, startfail: 2, import: 1, library: 1 };
 export function rowsOf(r) {
   let n = 2 + 2;
-  for (const e of r.events) n += e.type === "crash" || e.type === "import" || e.type === "library" ? 1 : e.type === "startfail" ? 2 : e.log_id ? 3 : 2;
+  for (const e of r.events) n += EVENT_ROWS[e.type];
   return n;
 }
 
 /**
- * The day's row: rows written, bytes posted, and the salt its address counts are hashed with. The day's first post
+ * The day's row: rows written, bytes posted, logs taken, and the salt its address counts are hashed with. The day's first post
  * makes it with a new random salt and deletes the days before's address counts and salts, so none outlives its day.
  */
 export async function today(db, day) {
-  const read = () => db.prepare("SELECT written, bytes, salt FROM days WHERE day = ?").bind(day).first();
+  const read = () => db.prepare("SELECT written, bytes, salt, logs FROM days WHERE day = ?").bind(day).first();
   const row = await read();
   if (row?.salt) return row;
   await db.batch([
@@ -66,8 +66,10 @@ export async function store(db, r, day, count) {
           .bind(id, e.md5, e.kind, e.header, e.title, e.cover);
       case "import":
         return db.prepare(
-          "INSERT INTO imports (report, source, layout, games, in_library, saves_found, states_found, saves_copied, states_copied, already, replaced, kept, failed, unmatched, failed_why) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        ).bind(id, e.source, e.layout, e.games, e.in_library, e.saves_found, e.states_found, e.saves_copied, e.states_copied, e.already, e.replaced, e.kept, e.failed, e.unmatched, e.failed_why ?? null);
+          "INSERT INTO imports (report, source, layout, games, in_library, saves_found, states_found, saves_copied, states_copied, already, replaced, kept, failed, unmatched, failed_why, picked, seen_retroarch, seen_m64plus, seen_gamedata, seen_saves, seen_states, unusable, read_failed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ).bind(id, e.source, e.layout, e.games, e.in_library, e.saves_found, e.states_found, e.saves_copied, e.states_copied, e.already, e.replaced, e.kept, e.failed, e.unmatched, e.failed_why ?? null,
+          e.picked ?? null, e.seen_retroarch ?? null, e.seen_m64plus ?? null, e.seen_gamedata ?? null, e.seen_saves ?? null, e.seen_states ?? null,
+          e.unusable ?? null, e.read_failed ?? null);
       case "library":
         return db.prepare(
           "INSERT INTO library_scans (report, folders, folders_skipped, files, games, not_roms, failed, other_files, names, outcome, read_files, done_files, total_files, read_ms, seven_z, heap_mb, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -92,7 +94,7 @@ export async function store(db, r, day, count) {
     await db.batch(statements);
   } catch (e) {
     // The events didn't go in: take the report row back out, so a retry isn't counted twice.
-    await db.prepare("DELETE FROM reports WHERE id = ?").bind(id).run();
+    try { await db.prepare("DELETE FROM reports WHERE id = ?").bind(id).run(); } catch { /* D1 refuses this too */ }
     throw e;
   }
 }

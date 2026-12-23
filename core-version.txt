@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: main
-commit: acf1000d1a0bdd8d3dfb4d7fa4c32c564eeb975b 2026-12-23 06:47:25 -0600 parallel-RDP: the upscaled pass waits for its span setup before binning; N64_BIN_SYNC=0 turns
+branch: speed-1223c
+commit: 9a0ad7475afb4d9e58d5b23f92fb83d3e43913f6 2026-12-23 13:55:10 -0600 parallel-RDP: faster shaders for GPUs without 8/16-bit storage buffers (off by default)
 uncommitted: none
-built: 2026-12-23 06:48
-md5: 252a0108a84aff5fbd67e9a5c1a53df3
+built: 2026-12-23 13:56
+md5: bc54b26d376768c5409167135c13ccf6

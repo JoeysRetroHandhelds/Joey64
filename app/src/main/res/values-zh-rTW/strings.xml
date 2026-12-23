@@ -377,7 +377,7 @@
     <string name="settings_tab_video">畫面</string>
     <string name="settings_tab_video_help">設定畫面效果、渲染器和顯示卡驅動程式，可套用至所有遊戲或單一遊戲。</string>
     <string name="settings_tab_emulation">模擬</string>
-    <string name="settings_tab_emulation_help">設定超頻、CPU 核心、記憶體擴充卡與過熱降頻，可套用至所有遊戲或單一遊戲。</string>
+    <string name="settings_tab_emulation_help">設定超頻、CPU 核心與記憶體擴充卡，可套用至所有遊戲或單一遊戲；過熱降頻套用至所有遊戲。</string>
     <string name="settings_tab_audio">音效</string>
     <string name="settings_tab_audio_help">設定音量、音訊延遲和快轉時的音效，可套用至所有遊戲或單一遊戲。</string>
     <string name="settings_tab_onscreen">螢幕顯示</string>
@@ -836,7 +836,7 @@
     <string name="picture_your_own_named">自訂：%1$s</string>
     <string name="picture_your_own_preset">自訂 RetroArch 預設集</string>
     <string name="picture_advanced">進階</string>
-    <string name="picture_auto_text">依螢幕自動選擇。當遊戲以原生（1 倍）解析度渲染，且螢幕高度並非遊戲畫面高度的整數倍時，使用清晰像素；其他情況不使用著色器。%1$s。</string>
+    <string name="picture_auto_text">遊戲以原生（1 倍）解析度渲染時使用清晰像素；其他情況不使用著色器。%1$s。</string>
     <string name="picture_none_text">將畫面平滑縮放到螢幕，保留原有色彩和效果。</string>
     <string name="picture_preset_text">%1$s，使用你的自訂設定。按 Start 重新命名或刪除。</string>
     <string name="picture_own_text">RetroArch 預設集。按 X 檢視預設集內建設定，按 A 選擇其他預設集。</string>
@@ -976,10 +976,11 @@
     <string name="emulation_overclock_help">提高 N64 CPU 頻率可以減少原主機上的降速。頻率過高可能影響部分遊戲的時序。</string>
     <string name="emulation_cpu_core_help">設定模擬 N64 CPU 的方式。自動模式適合絕大多數遊戲。</string>
     <string name="emulation_expansion_pak_help">提供額外的 4 MB 記憶體。關閉後可能提升少數遊戲的速度。</string>
-    <string name="emulation_thermal_help">裝置發熱時降低快轉速度。</string>
+    <string name="emulation_thermal_help">裝置發熱時降低快轉速度。需要 Android 11 或更新版本。所有遊戲共用此設定。</string>
     <string name="emulation_run_ahead_help">在背景預先執行遊戲幀，讓按鍵回饋更早顯示在螢幕上。預先執行的幀數越多，對裝置效能的要求越高。超過遊戲本身的延遲可能導致畫面跳動。連線遊玩房間中關閉。</string>
     <string name="emulation_frame_skip_help">遊戲無法全速執行時略過部分畫面的繪製，以維持遊戲和聲音的速度。畫面會變得較不流暢。僅在 parallel-RDP 中有效。</string>
     <string name="emulation_row_vi_refresh">VI 刷新率</string>
+    <string name="emulation_vi_hardcore_help">硬核模式下，VI 刷新率使用自動設定。若要變更此設定，請前往「設定 › RetroAchievements」關閉硬核模式。休閒模式仍會使用先前的設定。</string>
     <string name="emulation_auto_in_hardcore">硬核模式下為自動</string>
     <string name="emulation_vi_refresh_help">設定 N64 繪製每行畫面的耗時。大多數遊戲選擇「自動」即可；設為 1500 可修復部分 PAL 遊戲過場音畫不同步的問題（《完美黑暗》、《任天堂明星大亂鬥》、《雷曼 2》、《大金剛 64》）。硬核模式下始終使用「自動」。</string>
     <string name="emu_choice_vi_auto_detail">使用核心預設時序</string>
@@ -1019,7 +1020,7 @@
     <string name="audio_mute_help">關閉聲音，遊戲仍以原速度執行。</string>
     <string name="audio_mono_help">左右聲道播放相同的聲音，適用於只戴一隻耳機或使用單聲道喇叭。</string>
     <string name="audio_apps_help">遊戲執行時允許其他應用程式繼續播放聲音。將於下次啟動遊戲時生效。</string>
-    <string name="audio_ff_sound_help">選擇遊戲快轉時播放的聲音。</string>
+    <string name="audio_ff_sound_help">選擇快轉和慢動作時播放的聲音。</string>
     <string name="audio_keep_pitch_help">遊戲加速或減速時，人聲和音樂保持原來的音調。需要將快轉音效設為「降低音量」或「完整」。</string>
     <string name="audio_latency_help">設定聲音相對於畫面的延遲。低延遲為實驗性選項，將於下次啟動遊戲時生效。</string>
     <string name="onscreen_lines_custom_only_help">在「統計資訊」中選擇「自訂」即可自選顯示項目。</string>
@@ -1148,7 +1149,7 @@
     <string name="saves_continue_help">當遊戲存在自動即時存檔時，點擊「遊玩」的行為：從頭開始、詢問，或直接繼續。</string>
     <string name="saves_keep_help">保留多份時，「讀取即時存檔」會在插槽後顯示「自動即時存檔 2、3…」。「繼續」始終讀取最新的一份。</string>
     <string name="saves_back_up_saves_help">將每款遊戲的遊戲內存檔備份到 saves/ 同層的 backups/ 資料夾中。每款遊戲保留最新的 %1$d 份。</string>
-    <string name="saves_back_up_joey64_help">在所選資料夾中產生一個包含存檔、即時存檔、截圖和設定的 .zip 壓縮檔。不包含 ROM 和封面圖。</string>
+    <string name="saves_back_up_joey64_help">在所選資料夾中產生一個包含存檔、即時存檔、存檔備份、BIOS 檔案、截圖和設定的 .zip 壓縮檔。不包含 ROM 和封面圖。</string>
     <string name="saves_restore_help">還原 Joey64 備份。同名檔案將被取代，其餘檔案保留。</string>
     <string name="saves_import_ra_help">將 RetroArch 的 N64 存檔和即時存檔複製到 Joey64，不會修改 RetroArch 的原有檔案。</string>
     <string name="saves_import_fz_help">從 M64Plus FZ 的遊戲資料資料夾或匯出副本中複製 N64 存檔和即時存檔到 Joey64，不會修改 M64Plus FZ 的原有檔案。</string>
@@ -1174,7 +1175,7 @@
     <string name="saves_restore_saves_only">僅存檔</string>
     <string name="saves_restore_settings_only">僅設定</string>
     <string name="saves_restore_warn">同名存檔和設定將被備份中的檔案取代，其餘保留不變。</string>
-    <string name="saves_folder_popup_note">包含存檔、即時存檔、截圖、金手指、存檔備份、BIOS 檔案及設定副本。移動時會先全部複製，再刪除舊檔案。</string>
+    <string name="saves_folder_popup_note">包含存檔、即時存檔、截圖、金手指、存檔備份、BIOS 檔案、材質包及設定副本。移動時會先全部複製，再刪除舊檔案。</string>
     <string name="saves_app_storage_detail">應用程式內部儲存空間。解除安裝 Joey64 時會被刪除</string>
     <string name="saves_pick_a_folder">選擇資料夾</string>
     <string name="saves_pick_a_folder_detail">例如儲存在 SD 卡中。解除安裝 Joey64 後仍會保留</string>
@@ -1349,7 +1350,7 @@
     <string name="reports_whats_sent_title">傳送內容說明</string>
     <string name="reports_whats_sent_1">"本裝置\n  • 製造商、型號、主機板與硬體名稱、晶片、GPU 及驅動程式（無 Vulkan GPU 時為 OpenGL 渲染器）、Android 版本\n  • 螢幕尺寸與像素密度\n  • Joey64 與核心版本\n\n每次遊玩的遊戲\n  • 遊戲 ID（ROM 的 MD5）與檔案標頭代碼\n  • 渲染器、解析度及你變更過的設定\n  • 遊玩分鐘數與平均速度\n  • 結束方式：主動退出、當機、無回應或被 Android 關閉\n  • 是否成功啟動，以及首幀畫面耗時\n  • 卡頓（慢幀）、音訊爆音與輸入延遲\n  • 裝置發熱情況，以及效能、風扇和省電模式狀態\n  • 所用 CPU 核心與圖形時序、螢幕更新率、開啟的金手指數量，以及是否從即時存檔啟動\n\n連線遊玩\n  • 建立或加入房間、玩家人數、輸入延遲、網路延遲（ping）、遊戲等待的頻率與時長、是否發生不同步、中途退出的玩家及房間結束方式。不包含暱稱、房間代碼或網路位址\n\n問題診斷\n  • 當遊戲當機、卡死、被 Android 關閉或嚴重卡頓，以及連線遊玩時：該次遊玩的完整 Joey64 日誌（最大約 4 MB），已濾除資料夾路徑、名稱及外部位址\n"</string>
     <string name="reports_whats_sent_testing">"  • 此測試版會為每次遊玩傳送上述日誌\n"</string>
-    <string name="reports_whats_sent_2">"\n資料匯入\n  • 每次從 M64Plus FZ 或 RetroArch 匯入：來源應用程式、資料夾結構、掃描到的遊戲/存檔/即時存檔數量，以及成功複製、保留或失敗的數量。不包含任何檔案或資料夾名稱\n\n遊戲庫\n  • 每次 Joey64 掃描 ROM 資料夾：掃描到的資料夾、檔案與遊戲數量，以及被跳過檔案的類型（如 .rar 或命名類似 ROM 的 zip），無法讀取的檔案還會附上讀取錯誤的類型。不包含任何檔案或資料夾名稱\n\n封面圖\n  • 缺少封面或你手動更換過封面的遊戲：遊戲 ID 與檔名\n\n當機報告\n  • 發生位置與錯誤前幾行；若模擬器核心當機，則為當時執行的程式碼位置（僅含函式庫名稱）\n\n絕不傳送：你的姓名、帳號或 RetroAchievements 登入資訊、資料夾、ROM、存檔及位置資訊。伺服器僅會檢視你的 IP 位址以防止惡意洗流量，且僅保留經去識別化處理的部分資訊一天。"</string>
+    <string name="reports_whats_sent_2">"\n資料匯入\n  • 每次從 M64Plus FZ 或 RetroArch 匯入：來源應用程式、資料夾結構、掃描到的遊戲/存檔/即時存檔數量，以及成功複製、保留或失敗的數量。你選擇的資料夾：屬於哪種類型，裡面是否有 RetroArch、M64Plus、GameData、saves 或 states 資料夾及其所在層級，有多少存檔無法使用，以及是否有內容無法讀取。不包含任何其他檔案或資料夾名稱\n\n遊戲庫\n  • 每次 Joey64 掃描 ROM 資料夾：掃描到的資料夾、檔案與遊戲數量，以及被跳過檔案的類型（如 .rar 或命名類似 ROM 的 zip），無法讀取的檔案還會附上讀取錯誤的類型。不包含任何檔案或資料夾名稱\n\n封面圖\n  • 缺少封面或你手動更換過封面的遊戲：遊戲 ID 與檔名\n\n當機報告\n  • 發生位置與錯誤前幾行；若模擬器核心當機，則為當時執行的程式碼位置（僅含函式庫名稱）\n\n絕不傳送：你的姓名、帳號或 RetroAchievements 登入資訊、資料夾、ROM、存檔及位置資訊。伺服器僅會檢視你的 IP 位址以防止惡意洗流量，且僅保留經去識別化處理的部分資訊一天。"</string>
     <string name="reports_title">傳送報告</string>
     <string name="reports_subtitle">協助為各裝置搭配最佳驅動程式與設定、補全缺失封面並修復當機問題。</string>
     <string name="reports_off_detail">Joey64 不會傳送任何資料。</string>
@@ -1380,6 +1381,17 @@
     <string name="games_for_remove">移除</string>
     <string name="games_for_global">全域</string>
     <string name="games_for_global_detail">適用於所有未單獨設定的遊戲</string>
+    <!-- Global's panel: a game that has its own setting of the row. %1$s = the game; its value follows. -->
+    <string name="own_one">%1$s 有自己的設定：</string>
+    <!-- The same without a value ("Changed" would say nothing more). -->
+    <string name="own_one_plain">%1$s 有自己的設定</string>
+    <plurals name="own_many">
+        <item quantity="other">%1$d 款遊戲有自己的設定：</item>
+    </plurals>
+    <!-- %1$s = up to three games' names, %2$d = how many more. -->
+    <string name="own_and_more">%1$s 等，另有 %2$d 款</string>
+    <!-- Between two games' names. -->
+    <string name="own_separator">、</string>
     <plurals name="games_for_changes">
         <item quantity="other">%1$d 項修改</item>
     </plurals>
@@ -2314,11 +2326,11 @@
     <string name="audio_choice_apps_off_detail">遊戲執行時暫停其他應用程式的聲音。</string>
     <string name="audio_choice_apps_on_detail">其他應用程式會繼續播放聲音，並與遊戲聲音混合。</string>
     <string name="audio_choice_ff_mute">靜音</string>
-    <string name="audio_choice_ff_mute_detail">快轉時靜音</string>
+    <string name="audio_choice_ff_mute_detail">快轉和慢動作時靜音</string>
     <string name="audio_choice_ff_quieter">降低音量</string>
-    <string name="audio_choice_ff_quieter_detail">快轉時以一半音量播放</string>
+    <string name="audio_choice_ff_quieter_detail">一半音量</string>
     <string name="audio_choice_ff_full">完整</string>
-    <string name="audio_choice_ff_full_detail">快轉時依原音量播放</string>
+    <string name="audio_choice_ff_full_detail">原音量</string>
     <string name="audio_choice_keep_pitch_off_detail">音調隨遊戲速度變化。</string>
     <string name="audio_choice_keep_pitch_on_detail">盡量讓人聲和音樂保持原來的音調。</string>
     <string name="audio_choice_latency_auto">自動</string>
@@ -2369,7 +2381,7 @@
     <string name="game_settings_stick_feel_row">搖桿手感 · %1$s</string>
     <string name="game_settings_percent">%1$d%%</string>
     <string name="game_settings_copied_to">已複製到 %1$s</string>
-    <string name="game_settings_tab_emulation_help">此遊戲的超頻、CPU 核心、記憶體擴充卡與溫控降頻設定。</string>
+    <string name="game_settings_tab_emulation_help">此遊戲的超頻、CPU 核心與記憶體擴充卡設定。</string>
     <string name="game_settings_tab_audio_help">此遊戲的專屬音量與音訊延遲設定。</string>
     <string name="game_settings_tab_video_help">此遊戲的畫面表現以及所使用的渲染器與驅動程式。</string>
     <string name="game_settings_video_none">%1$s 使用全域畫面設定。進入該頁變更任一選項，即可為此遊戲單獨設定。</string>
@@ -2494,9 +2506,9 @@
     <string name="saves_choice_backups_daily_detail">每款遊戲每天最多備份一次</string>
     <string name="saves_choice_backups_off_detail"></string>
     <string name="saves_choice_backup_everything">全部內容</string>
-    <string name="saves_choice_backup_everything_detail">存檔、即時存檔、截圖、設定、遊戲庫清單</string>
+    <string name="saves_choice_backup_everything_detail">存檔、即時存檔、存檔備份、BIOS 檔案、截圖、設定、遊戲庫清單</string>
     <string name="saves_choice_backup_saves_only">僅存檔</string>
-    <string name="saves_choice_backup_saves_only_detail">遊戲內存檔與即時存檔</string>
+    <string name="saves_choice_backup_saves_only_detail">遊戲內存檔、即時存檔、存檔備份和 BIOS 檔案</string>
     <string name="saves_choice_backup_settings_only">僅設定</string>
     <string name="saves_choice_backup_settings_only_detail">設定、收藏、合集、遊玩時間</string>
     <string name="appearance_choice_theme_dark">深色</string>
@@ -3279,6 +3291,11 @@
     <string name="import_copies_only_ra">僅執行複製，不會修改 RetroArch 的原始檔案。</string>
     <string name="import_copying">正在複製 %1$s</string>
     <string name="import_nothing_copied">未複製任何內容</string>
+    <string name="import_wait_card">SD 卡未插入，最新的存檔無法複製到資料夾。請重新插入 SD 卡後再試一次。</string>
+    <string name="import_wait_access">Joey64 無法再開啟你的資料夾。請在「設定 › 存檔」中重新選擇，然後再次開始匯入。</string>
+    <string name="import_wait_full">你的資料夾（%1$s）空間已滿，放不下最新的存檔。請清理空間後再試一次。</string>
+    <string name="import_wait_other">最新的存檔無法複製到資料夾。你的存檔仍安全保存在 Joey64 中。請再試一次。</string>
+    <string name="import_try_again">重試</string>
     <string name="import_copied">已複製 %1$s</string>
     <plurals name="import_failed_ra">
         <item quantity="other">有 %1$d 個檔案未能複製，它們仍保留在 RetroArch 中。</item>

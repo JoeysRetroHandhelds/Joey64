@@ -1,27 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { cleanup, cutoff } from "../src/cleanup.js";
 import worker from "../src/index.js";
-
-/** D1's calls over a real SQLite with schema.sql, so the cleanup's SQL runs as written. */
-function d1() {
-  const db = new DatabaseSync(":memory:");
-  db.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
-  const stmt = (sql, args = []) => ({
-    sql, args,
-    bind: (...a) => stmt(sql, a),
-    run: async () => db.prepare(sql).run(...args),
-    all: async () => ({ results: db.prepare(sql).all(...args) }),
-    first: async (col) => { const r = db.prepare(sql).get(...args); return col ? r?.[col] : r; },
-  });
-  return {
-    raw: db,
-    prepare: (sql) => stmt(sql),
-    batch: async (list) => { db.exec("BEGIN"); try { for (const s of list) db.prepare(s.sql).run(...s.args); db.exec("COMMIT"); } catch (e) { db.exec("ROLLBACK"); throw e; } },
-  };
-}
+import { d1 } from "./sqlite-fixture.js";
 
 /** R2's list (prefix, delimiter, pages of [page]) and delete. */
 function r2(keys, page = 2) {
@@ -100,4 +81,18 @@ test("the cron trigger runs the cleanup", async () => {
   seed(db);
   await worker.scheduled({ scheduledTime: NOW.getTime() }, { DB: db, LOGS: r2([]), STATES: r2([]) });
   assert.equal(db.raw.prepare("SELECT count(*) AS n FROM reports").get().n, 2);
+});
+
+test("the cleanup sets the running total of log_bytes to the real sum", async () => {
+  const db = d1();
+  seed(db); // 100 bytes past their period, 100 kept
+  const total = () => db.raw.prepare("SELECT value AS v FROM totals WHERE name = 'log_bytes'").get()?.v;
+  await cleanup({ DB: db, LOGS: r2([]), STATES: r2([]) }, NOW);
+  assert.equal(total(), 100, "a total that wasn't there");
+  db.raw.exec("UPDATE totals SET value = 987654");
+  await cleanup({ DB: db, LOGS: r2([]), STATES: r2([]) }, NOW);
+  assert.equal(total(), 100, "a total that was off");
+  db.raw.exec("UPDATE sessions SET log_bytes = NULL, log_key = NULL");
+  await cleanup({ DB: db, LOGS: r2([]), STATES: r2([]) }, NOW);
+  assert.equal(total(), 0, "no logs left");
 });

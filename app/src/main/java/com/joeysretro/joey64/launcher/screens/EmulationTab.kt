@@ -117,7 +117,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     // Hardcore", as Video's 60 fps row (approved mockup hardcore-overclock, Settings row A, 2026-11-17).
     val hardcore = remember { com.joeysretro.joey64.achievements.RaHardcore.on() || com.joeysretro.joey64.achievements.RaHardcore.wanted(context) }
     fun fixed(k: EmuKey) = (k == EmuKey.ExpansionPak && (!game || needsPak)) || (k == EmuKey.Thermal && game) || (k == EmuKey.SaveType && !game) ||
-        (k == EmuKey.Overclock && hardcore)
+        k.fixedByHardcore(hardcore)
     // No dot on a greyed row: a game that needs the pak keeps it on whatever its file says.
     fun dot(k: EmuKey) = game && k in own && !fixed(k)
     fun autoGives(k: EmuKey): String? = when (k) {
@@ -168,6 +168,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
             fk == EmuKey.SaveType -> describe(words, fk)
             fk == EmuKey.Thermal && game -> sameForAll
             fk == EmuKey.Overclock && hardcore -> words.get(R.string.emulation_overclock_hardcore_help, describe(words, fk))
+            fk == EmuKey.ViRefresh && hardcore -> words.get(R.string.emulation_vi_hardcore_help)
             dot(fk) -> words.get(R.string.emulation_changed_for_game, EmuChoices.label(words, fk, allE[fk]))
             else -> listOfNotNull(describe(words, fk), autoGives(fk)?.let { words.get(R.string.emulation_sentence, it) }).joinToString(" ")
         }
@@ -179,7 +180,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
                 EmuKey.SaveType -> words.get(R.string.emulation_save_note); else -> null }) { i -> set(fk, chs[i].value) } }
     } else speedInfo(words, focused, hk, game, sameForAll) { f -> setHk(f) }
 
-    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
+    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier, own = com.joeysretro.joey64.launcher.gamesettings.rememberOwnLine(target == null, version, focused) { emulation() }) {
         @Composable
         fun row(k: EmuKey, label: String, value: String = EmuChoices.label(words, k, e[k])) =
             JoeyRow(label, Modifier.initialFocus(focused == k.name), value = value, sideways = true, enabled = !fixed(k),

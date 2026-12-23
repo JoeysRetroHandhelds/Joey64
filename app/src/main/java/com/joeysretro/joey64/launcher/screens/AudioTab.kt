@@ -104,7 +104,7 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 chs.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), it.detail(words), it.value == a[fk], it.experimental) }) { i -> set(fk, chs[i].value) }
         }
 
-    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
+    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier, own = com.joeysretro.joey64.launcher.gamesettings.rememberOwnLine(target == null, version, focused.name) { audio() }) {
         @Composable
         fun row(k: AudioKey, label: String) =
             JoeyRow(label, Modifier.initialFocus(start == k), value = AudioChoices.label(words, k, a[k]), sideways = true, enabled = !fixed(k),

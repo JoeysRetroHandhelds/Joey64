@@ -77,4 +77,14 @@ class ProviderListingTest {
         assertEquals(emptyList<Child>(), readChildren(cursor()) { false })
         assertEquals(listOf(Child("42", SpaceEntry("game.srm",false,0,0))), readChildren(cursor(save)) { false })
     }
+
+    @Test fun aNumberedSecondFolderIsToldFromTheOneAskedFor() {
+        assertTrue(TreeSpace.isNumberedCopy("primary:data", "states", "primary:data/states (1)"))
+        assertTrue(TreeSpace.isNumberedCopy("primary:", "states", "primary:states (32)"))
+        assertFalse(TreeSpace.isNumberedCopy("primary:data", "states", "primary:data/states"))
+        // A name the provider had to change is still the folder asked for.
+        assertFalse(TreeSpace.isNumberedCopy("primary:data", "a:b", "primary:data/a_b"))
+        assertFalse(TreeSpace.isNumberedCopy("primary:data", "Pack", "primary:data/Pack (old)"))
+        assertFalse(TreeSpace.isNumberedCopy("17", "states", "18"))
+    }
 }

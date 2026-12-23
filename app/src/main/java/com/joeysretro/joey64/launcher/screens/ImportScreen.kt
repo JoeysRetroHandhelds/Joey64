@@ -86,10 +86,10 @@ fun ImportScreen(model: ImportModel, dataFolder: String?, debugOnly: Boolean = f
     LaunchedEffect(model) {
         if (model.takePickerRequest() && step is ImportStep.Offer) choose()
     }
-    BackHandler(enabled = step is ImportStep.Found) { model.back() }
+    BackHandler(enabled = step is ImportStep.Found || step is ImportStep.SavesWaiting) { model.back() }
     // First run (2026-11-29): Back on the offer goes to the data folder step ([onBack]); on Looking or
     // Done back to the offer; Copying ignores it (the copy goes on).
-    BackHandler(enabled = onBack != null && step !is ImportStep.Found) {
+    BackHandler(enabled = onBack != null && step !is ImportStep.Found && step !is ImportStep.SavesWaiting) {
         when (step) {
             ImportStep.Offer -> onBack?.invoke()
             is ImportStep.Copying -> {}
@@ -126,6 +126,14 @@ fun ImportScreen(model: ImportModel, dataFolder: String?, debugOnly: Boolean = f
                 if (firstRun) SetupSmall(stringResource(R.string.import_later))
             }
             ImportStep.Looking -> SetupHeading(stringResource(R.string.import_looking))
+            is ImportStep.SavesWaiting -> {
+                SetupHeading(stringResource(R.string.import_nothing_copied))
+                s.hold.text(com.joeysretro.joey64.launcher.text.ContextWords(androidx.compose.ui.platform.LocalContext.current))?.let { SetupBody(it) }
+                ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
+                    JoeyButton(stringResource(R.string.import_try_again), primary = true, modifier = Modifier.initialFocus()) { model.look(s.tree, dataFolder) }
+                    JoeyButton(stringResource(R.string.import_skip), primary = false, onClick = onDone)
+                }
+            }
             is ImportStep.Found -> if (s.onlyKind != null && !useAnyway) {
                 // Picked RetroArch's saves or states folder, likely by mistake: the RetroArch folder has both.
                 // RetroArch's own folder names, compared with the picked folder's name.

@@ -1,3 +1,5 @@
+import { recountLogs } from "./logs.js";
+
 /**
  * How long things are kept (2026-12-07, for the privacy policy: "Yes, those periods"). The daily cron trigger
  * (wrangler.toml [triggers]) runs [cleanup]; each run deletes what has passed its period, so the policy's periods
@@ -42,8 +44,12 @@ export async function cleanup(env, now = new Date()) {
       cursor = page.truncated ? page.cursor : undefined;
     } while (cursor);
   }
-  await env.DB.prepare("UPDATE sessions SET log_key = NULL, log_bytes = NULL WHERE log_key IS NOT NULL AND log_key < ?")
-    .bind(`logs/${logDay}/`).run();
+  // The running total of log_bytes goes with it, as the real sum: whatever put it off (rows deleted by hand, logs taken
+  // by a Worker from before the total) is right again the next morning.
+  await env.DB.batch([
+    env.DB.prepare("UPDATE sessions SET log_key = NULL, log_bytes = NULL WHERE log_key IS NOT NULL AND log_key < ?").bind(`logs/${logDay}/`),
+    recountLogs(env.DB),
+  ]);
 
   // Sent save states: their R2 objects, then their rows.
   const { results: states } = await env.DB.prepare("SELECT id, r2_key FROM states WHERE day < ?").bind(stateDay).all();

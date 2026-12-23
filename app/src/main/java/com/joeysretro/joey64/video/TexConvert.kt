@@ -36,7 +36,7 @@ object TexConvert {
      */
     fun pending(context: Context, store: TexPackStore = TexPackStore(context)): List<TexJob> {
         val index = store.index() ?: return emptyList()
-        index.forEach { store.endCrashedRepack(it) }
+        index.forEach { store.endStoppedRepack(it) }
         // Made ones still in conv/ move to the picked data folder's textures/ (2026-12-07).
         val todo = index.filter { it.converts && ((!store.isConverted(it) && !store.isCopied(it)) || store.needsRepack(it) || store.needsKeep(it)) }
         if (todo.isEmpty()) return emptyList()

@@ -27,11 +27,13 @@ object TexBuild {
     @JvmStatic external fun htc(corePath: String, htc: String, out: String, listener: Listener): Int
 
     /**
-     * A made .hts ([hts]) written again as [out] with LZ4 entries by the core's joey64_texpack_repack (research idea 2,
-     * 2026-12-07: zlib entries took 2-5x as long to unpack in play); [listener] gets the KB of [hts] read. -1: the core
-     * has no such call, -2: the core can't be opened; else the textures written (0: nothing made, [out] removed).
+     * A made .hts ([hts]) written again as [out] with LZ4 entries by the core's joey64_texpack_repack_resume (research idea
+     * 2, 2026-12-07: zlib entries took 2-5x as long to unpack in play); [listener] gets the KB of [hts] read. It goes on
+     * from the last save point an earlier pass left in [out] and [note]; an older core always starts over. [stats] (5):
+     * textures and bytes gone on with, ms checking them, save points, ms on those. -1: the core has no such call, -2: the
+     * core can't be opened; else the textures written (0: nothing made, [out] and [note] removed).
      */
-    @JvmStatic external fun repack(corePath: String, hts: String, out: String, listener: Listener): Int
+    @JvmStatic external fun repack(corePath: String, hts: String, out: String, note: String, stats: LongArray, listener: Listener): Int
 
     /** The bundled core (as MainActivity finds it; older test builds carry it under upstream's file names). */
     fun corePath(context: Context): String =

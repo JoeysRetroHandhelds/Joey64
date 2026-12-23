@@ -2,45 +2,27 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import worker from "../src/index.js";
-import { BLOCK_DAY_LOGS, MAX_LOG_GZ } from "../src/logs.js";
-import { rowsOf } from "../src/store.js";
+import { BLOCK_DAY_LOGS, DAY_LOGS, LOG_ROWS, MAX_LOG_GZ, MAX_TOTAL_LOG_BYTES } from "../src/logs.js";
 import { validate, Invalid } from "../src/validate.js";
 import { good } from "./fixture.js";
+import { d1 } from "./sqlite-fixture.js";
 
 const ID = "0123456789abcdef0123456789abcdef";
 const OTHER = "fedcba9876543210fedcba9876543210";
 const TODAY = new Date().toISOString().slice(0, 10);
 
-/** Enough of D1 for the log route: sessions joined to their report's day, the day's row, logs_sent. */
-function fakeDb(sessions) {
-  const t = { sessions, days: {}, logs: [] };
-  const prep = (sql) => ({
-    sql, args: [],
-    bind(...a) { this.args = a; return this; },
-    async first(col) {
-      const a = this.args;
-      let v;
-      if (sql.startsWith("SELECT s.rowid")) { const s = t.sessions.find((x) => x.log_id === a[0]); v = s ? { row: 1, bytes: s.log_bytes ?? null, day: s.day } : null; }
-      else if (sql.startsWith("SELECT coalesce(sum(log_bytes)")) v = { b: t.sessions.reduce((x, s) => x + (s.log_bytes ?? 0), 0) };
-      else if (sql.startsWith("SELECT written, bytes, salt FROM days")) v = t.days[a[0]] ? { ...t.days[a[0]] } : null;
-      else if (sql.startsWith("SELECT count(*) AS n FROM logs_sent WHERE day = ? AND who")) v = { n: t.logs.filter((l) => l.day === a[0] && l.who === a[1]).length };
-      else if (sql.startsWith("SELECT count(*) AS n FROM logs_sent WHERE day")) v = { n: t.logs.filter((l) => l.day === a[0]).length };
-      else throw new Error("unexpected " + sql);
-      return v && col ? v[col] : v;
-    },
-    async run() {
-      const a = this.args;
-      if (sql.startsWith("UPDATE sessions SET log_bytes")) { const s = t.sessions.find((x) => x.log_id === a[2] && x.log_bytes == null); if (s) { s.log_bytes = a[0]; s.log_key = a[1]; } }
-      else if (sql.startsWith("INSERT INTO logs_sent")) t.logs.push({ day: a[0], who: a[1] });
-      else if (sql.startsWith("DELETE FROM logs_sent")) t.logs = t.logs.filter((l) => l.day >= a[0]);
-      else if (sql.startsWith("INSERT INTO days")) { if (!t.days[a[0]]) t.days[a[0]] = { written: 0, bytes: 0, salt: a[1] }; }
-      else if (sql.startsWith("UPDATE days SET written")) { if (t.days[a[0]]) t.days[a[0]].written += 3; }
-      else if (sql.startsWith("DELETE FROM posters") || sql.startsWith("UPDATE days SET salt")) {}
-      else throw new Error("unexpected " + sql);
-    },
-  });
-  return { t, prepare: prep, async batch(list) { for (const s of list) await s.run(); } };
+/** A database with [sessions] ({ log_id, day, bytes }), each under a report of its day. */
+function dbWith(sessions) {
+  const db = d1();
+  for (const s of sessions) {
+    const { lastInsertRowid: id } = db.raw.prepare("INSERT INTO reports (install, day, app) VALUES ('i', ?, '0.2.18')").run(s.day);
+    db.raw.prepare("INSERT INTO sessions (report, md5, ended, log_id, log_bytes) VALUES (?, 'm', 'quit', ?, ?)").run(id, s.log_id, s.bytes ?? null);
+  }
+  return db;
 }
+const sum = (e) => e.DB.raw.prepare("SELECT coalesce(sum(log_bytes), 0) AS v FROM sessions").get().v;
+const total = (e) => e.DB.raw.prepare("SELECT value AS v FROM totals WHERE name = 'log_bytes'").get()?.v;
+const dayRow = (e) => e.DB.raw.prepare("SELECT * FROM days WHERE day = ?").get(TODAY);
 
 function fakeR2() {
   const objects = new Map();
@@ -55,7 +37,7 @@ function post(id, body = LOG, ip = "203.0.113.7") {
   });
 }
 
-function env(sessions) { return { DB: fakeDb(sessions), LOGS: fakeR2() }; }
+function env(sessions) { return { DB: dbWith(sessions), LOGS: fakeR2() }; }
 
 test("a session's log is stored under its report's day and counted once", async () => {
   const e = env([{ log_id: ID, day: TODAY }]);
@@ -63,8 +45,9 @@ test("a session's log is stored under its report's day and counted once", async 
   assert.equal(res.status, 204);
   const key = `logs/${TODAY}/${ID}.log.gz`;
   assert.deepEqual([...e.LOGS.objects.keys()], [key]);
-  assert.equal(e.DB.t.sessions[0].log_bytes, LOG.length);
-  assert.equal(e.DB.t.sessions[0].log_key, key);
+  const row = e.DB.raw.prepare("SELECT log_bytes, log_key FROM sessions").get();
+  assert.equal(row.log_bytes, LOG.length);
+  assert.equal(row.log_key, key);
   assert.equal((await worker.fetch(post(ID), e)).status, 409);
 });
 
@@ -90,15 +73,71 @@ test("one address block gets its day's share of logs", async () => {
   assert.equal((await worker.fetch(post(ids[BLOCK_DAY_LOGS], LOG, "198.51.100.9"), e)).status, 204);
 });
 
-test("a session event's logId is checked and counted", () => {
+test("a session event's logId is checked", () => {
   const r = good();
   const s = r.events.find((e) => e.type === "session");
   s.logId = ID;
   const v = validate(r);
   const vs = v.events.find((e) => e.type === "session");
   assert.equal(vs.log_id, ID);
-  const without = validate(good());
-  assert.equal(rowsOf(v), rowsOf(without) + 1);
   s.logId = "ABC";
   assert.throws(() => validate(r), Invalid);
+});
+
+test("the running total is the real sum after uploads, repeats and refusals", async () => {
+  // Two sessions of one process share an id, and so a log: both rows are filled, and the sum counts both.
+  const e = env([{ log_id: ID, day: TODAY }, { log_id: ID, day: TODAY }, { log_id: OTHER, day: TODAY }, { log_id: "a", day: TODAY, bytes: 5000 }]);
+  assert.equal(total(e), undefined);
+  assert.equal((await worker.fetch(post(ID), e)).status, 204);
+  assert.equal(total(e), 5000 + 2 * LOG.length, "the first log made the row from the real sum");
+  assert.equal((await worker.fetch(post(ID), e)).status, 409);
+  assert.equal((await worker.fetch(post(OTHER, Buffer.from("not gzip, but long enough to be looked at")), e)).status, 400);
+  assert.equal((await worker.fetch(post(OTHER), e)).status, 204);
+  assert.equal(total(e), sum(e));
+  assert.equal(dayRow(e).logs, 2);
+  assert.equal(dayRow(e).written, 2 * LOG_ROWS);
+});
+
+test("two uploads of the same log at once count once", async () => {
+  const e = env([{ log_id: ID, day: TODAY }]);
+  // Both are past the "have it" check before either writes.
+  let waiting = 0, go;
+  const both = new Promise((r) => { go = r; });
+  const put = e.LOGS.put.bind(e.LOGS);
+  e.LOGS.put = async (...a) => { if (++waiting === 2) go(); await both; return put(...a); };
+  const res = await Promise.all([worker.fetch(post(ID), e), worker.fetch(post(ID), e)]);
+  assert.deepEqual(res.map((r) => r.status), [204, 204]);
+  assert.equal(sum(e), LOG.length);
+  assert.equal(total(e), sum(e));
+});
+
+test("a batch that fails leaves the total, the day and the bucket as they were", async () => {
+  const e = env([{ log_id: ID, day: TODAY }, { log_id: OTHER, day: TODAY }]);
+  await worker.fetch(post(OTHER), e);
+  const before = total(e);
+  // The last statement of the batch, after the total and the session were written.
+  e.DB.refuse = (sql) => (sql.startsWith("UPDATE days SET written") ? "disk I/O error" : null);
+  await assert.rejects(worker.fetch(post(ID), e));
+  assert.equal(total(e), before);
+  assert.equal(sum(e), before);
+  assert.equal(dayRow(e).logs, 1);
+  assert.equal(e.LOGS.objects.size, 1);
+  e.DB.refuse = () => null;
+  assert.equal((await worker.fetch(post(ID), e)).status, 204);
+  assert.equal(total(e), sum(e));
+});
+
+test("the storage cap and the day's cap read the kept counts", async () => {
+  const e = env([{ log_id: ID, day: TODAY }]);
+  e.DB.raw.prepare("INSERT INTO totals VALUES ('log_bytes', ?)").run(MAX_TOTAL_LOG_BYTES - LOG.length + 1);
+  const full = await worker.fetch(post(ID), e);
+  assert.equal(full.status, 429);
+  assert.equal(await full.text(), "storage full");
+  e.DB.raw.exec("UPDATE totals SET value = 0");
+  e.DB.raw.prepare("INSERT INTO days (day, written, bytes, salt, logs) VALUES (?, 0, 0, 's', ?) ON CONFLICT (day) DO UPDATE SET logs = excluded.logs").run(TODAY, DAY_LOGS);
+  const day = await worker.fetch(post(ID), e);
+  assert.equal(day.status, 429);
+  assert.equal(await day.text(), "full for today");
+  e.DB.raw.prepare("UPDATE days SET logs = ?").run(DAY_LOGS - 1);
+  assert.equal((await worker.fetch(post(ID), e)).status, 204);
 });

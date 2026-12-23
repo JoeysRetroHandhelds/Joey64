@@ -13,6 +13,8 @@ import com.joeysretro.joey64.launcher.library.FzImport
 import com.joeysretro.joey64.launcher.library.FzItem
 import com.joeysretro.joey64.launcher.library.FzPlan
 import com.joeysretro.joey64.launcher.library.GameLauncher
+import com.joeysretro.joey64.launcher.library.FolderLook
+import com.joeysretro.joey64.launcher.library.LookedAt
 import com.joeysretro.joey64.launcher.library.Progress
 import com.joeysretro.joey64.launcher.storage.DataFolder
 import com.joeysretro.joey64.launcher.storage.DataKind
@@ -34,7 +36,11 @@ sealed interface FzStep {
     /** "Copy your saves from M64Plus FZ": where FZ keeps its data, Choose FZ folder. */
     data object Offer : FzStep
     data object Looking : FzStep
-    data class Found(val tree: Uri, val place: String, val folders: List<String>, val found: FzFound, val plan: FzPlan) : FzStep
+    /** Nothing was planned or copied: a save is still on its way to the data folder. [hold] says why. Try again looks in [tree] again. */
+    data class SavesWaiting(val tree: Uri, val hold: com.joeysretro.joey64.launcher.storage.ImportHold) : FzStep
+    data class Found(val tree: Uri, val place: String, val folders: List<String>, val found: FzFound, val plan: FzPlan,
+                     /** What the look saw of the folder, for the import's record. */
+                     val look: FolderLook? = null) : FzStep
     data class Copying(val saves: Int, val states: Int, val progress: Progress) : FzStep
     /**
      * [saves], [states]: FZ's now in Joey64 (written, or the same already there); [kept]: clashes left as Joey64 had them,
@@ -51,7 +57,7 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
     fun restart() { lookJob?.cancel(); _step.value = FzStep.Offer }
 
     /** From Found or Nothing found back to the first page. */
-    fun back() { lookJob?.cancel(); if (_step.value is FzStep.Found) _step.value = FzStep.Offer }
+    fun back() { lookJob?.cancel(); if (_step.value is FzStep.Found || _step.value is FzStep.SavesWaiting) _step.value = FzStep.Offer }
 
     /** The picker opens at internal storage's M64Plus folder, where FZ's guides put the external game data. */
     fun pickerUri(): Uri = DocumentsContract.buildDocumentUri(RomFolders.EXTERNAL_STORAGE, RomFolderRules.PRIMARY + ":M64Plus")
@@ -74,35 +80,44 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
             _step.value = withContext(Dispatchers.IO) {
                 val name = FolderNames.of(app, tree)
                 val t0 = android.os.SystemClock.elapsedRealtime()
+                val picked = FolderLook.pickedKind(name.folders)
+                val fz = TreeSpace(app.contentResolver, tree)
+                val seen = LookedAt(fz, FolderLook::fzCantUse, fz::listOrNull)
+                var look: FolderLook? = null
                 try {
-                    val fz = TreeSpace(app.contentResolver, tree)
-                    val found = FzImport.find(fz, fzNames(app))
+                    val found = FzImport.find(seen, fzNames(app))
+                    look = seen.look(picked)
                     if (found.unmatched.isNotEmpty()) JLog.i(TAG, "loose FZ files for no game: ${found.unmatched.take(20).joinToString()}" +
                         if (found.unmatched.size > 20) " and ${found.unmatched.size - 20} more" else "")
                     val md5s = found.games.map { it.md5 }.toSet()
-                    // Saves still on their way to the data folder go in first, so what's already there is seen whole.
-                    com.joeysretro.joey64.states.GameStates.commitAllNow(app)
+                    // Saves still on their way to the data folder go in first, so what's already there is seen whole; one that
+                    // can't stops the import here, before anything is planned or copied.
+                    if (found.games.isNotEmpty()) com.joeysretro.joey64.launcher.storage.SaveTransfer.readyForImport(app)?.let { return@withContext FzStep.SavesWaiting(tree, it) }
                     val plan = FzImport.plan(fz, found, saveNames(app, md5s), DataFolder.of(app, dataFolder).space, playSeconds(app, md5s))
                     JLog.i(TAG, "found ${found.games.size} FZ games in ${android.os.SystemClock.elapsedRealtime() - t0} ms (root ${found.root}): " +
                         "${plan.saves} saves, ${plan.states} states for the library; ${plan.toCopy.size} new, ${plan.alreadyThere.size} already there, " +
                         "${plan.clashes.size} clashes, ${plan.notInLibrary.size} games not in the library; " +
                         "${found.loose} loose files, ${found.inFolders} in game folders")
                     // Nothing to copy: no copy follows, so the import's record is kept now (with something, copy keeps it).
-                    if (plan.all.isEmpty()) ImportRecords.keep(app, record(found, plan, ImportRecords.Counts(0, 0, 0, 0)))
-                    FzStep.Found(tree, name.place, name.folders, found, plan)
+                    if (plan.all.isEmpty()) ImportRecords.keep(app, record(found, plan, ImportRecords.Counts(0, 0, 0, 0), look))
+                    FzStep.Found(tree, name.place, name.folders, found, plan, look)
                 } catch (e: Exception) {
                     JLog.w(TAG, "can't read $tree" + "\n" + Log.getStackTraceString(e))
-                    FzStep.Found(tree, name.place, name.folders, FzFound(emptyList(), emptyList()), FzPlan(emptyList(), emptyList(), emptyList(), emptyList()))
+                    val none = FzFound(emptyList(), emptyList())
+                    val nothing = FzPlan(emptyList(), emptyList(), emptyList(), emptyList())
+                    // The folder itself couldn't be looked through: a record too, or the report shows no import at all.
+                    if (look == null) ImportRecords.keep(app, record(none, nothing, ImportRecords.Counts(0, 0, 0, 0), seen.look(picked, failed = true)))
+                    FzStep.Found(tree, name.place, name.folders, none, nothing)
                 }
             }
         }
     }
 
     /** The import's record for reports (reports/ImportRecords): [c]'s copy counts, the found counts from [found] and [plan]. */
-    private fun record(found: FzFound, plan: FzPlan, c: ImportRecords.Counts) = ImportRecords.record("fz", ImportRecords.fzLayout(found.loose, found.inFolders),
+    private fun record(found: FzFound, plan: FzPlan, c: ImportRecords.Counts, look: FolderLook?) = ImportRecords.record("fz", ImportRecords.fzLayout(found.loose, found.inFolders),
         c.copy(games = found.games.size, inLibrary = found.games.size - plan.notInLibrary.size,
             savesFound = found.games.count { it.parts.isNotEmpty() }, statesFound = found.games.sumOf { it.states.size },
-            unmatched = found.unmatched.size))
+            unmatched = found.unmatched.size), look)
 
     /** FZ's GoodNames by ROM MD5 (assets/fznames.tsv), for FZ's flat layout ([FzImport.find]). */
     private fun fzNames(app: Application): Map<String, List<String>> = try {
@@ -172,7 +187,7 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
                 val kept = keptItems.size
                 ImportRecords.keep(app, record(f.found, f.plan, ImportRecords.Counts(0, 0, 0, 0, savesCopied = savesCopied, statesCopied = statesCopied,
                     already = f.plan.alreadyThere.size, replaced = replaced, kept = kept, failed = failed,
-                    failedWhy = ImportRecords.reasons(why))))
+                    failedWhy = ImportRecords.reasons(why)), f.look))
                 JLog.i(TAG, "copied in ${android.os.SystemClock.elapsedRealtime() - t0} ms: $saves saves, $states states in Joey64, $failed failed, " +
                     "$replaced replaced, $kept kept")
                 app.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit()

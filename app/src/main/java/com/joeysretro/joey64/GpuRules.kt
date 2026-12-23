@@ -476,6 +476,9 @@ object GpuRules {
     /** Adrenos whose Turnip, and those whose Qualcomm driver, get parallel-RDP's 32-bit storage path at every Resolution. */
     val NO8_TURNIP = setOf(722, 735, 740)
     val NO8_SYSTEM = setOf(722, 735, 740, 830)
+    /** Adrenos whose Turnip gets it above 1x only: the TG4070's 710 gained in all 23 short-list games at 2x (+6-57%) and 4x
+     *  (+9-72%), but at 1x lost The New Tetris -18%, Yoshi's Story -20% and Ocarina of Time -5% (2026-12-22). */
+    val NO8_TURNIP_UP = setOf(710)
     /** The same for a Qualcomm driver that names no model: the G2 Gen 2's 735 calls itself "Adreno (TM) 22" (RG DDS). */
     val NO8_SYSTEM_NAMES = setOf("Adreno (TM) 22")
     /** Adrenos whose passes stay at 256 triangles at 4x (the rest take 512). */
@@ -615,8 +618,17 @@ object GpuRules {
         // default at 1x (735 +25-122%, 740 +18-78%) and below it at 4x, where the failed pipelines draw less.
         // [upscale] is the Resolution the game starts at.
         val turnip = f.name.contains("Turnip")
-        if (adreno && ((turnip && f.model in NO8_TURNIP) || (!turnip && (f.model in NO8_SYSTEM || f.name in NO8_SYSTEM_NAMES))))
+        if (adreno && ((turnip && (f.model in NO8_TURNIP || (upscale > 1 && f.model in NO8_TURNIP_UP))) || (!turnip && (f.model in NO8_SYSTEM || f.name in NO8_SYSTEM_NAMES))))
             add(Setting("PARALLEL_RDP_NO_STORAGE_8BIT", "1", false, if (turnip) "Adreno ${f.model} on Turnip: 32-bit storage path" else "Adreno ${f.model}: 32-bit storage path"))
+        // Tiles hidden behind a nearer triangle of the same pass are not shaded (core N64_RDP_TILE_HIDE=1, 2026-12-22), on every
+        // GPU at every Resolution: GoldenEye +10 to +29% on nearly every device, Perfect Dark and Ocarina of Time next, the
+        // rest level. A game that gains nothing rests from it. Measured on the Adreno 6xx to 830 and the G52, G57 and G615.
+        add(Setting("N64_RDP_TILE_HIDE", "1", false, "hidden tiles are not shaded"))
+        // The faster shaders for GPUs without 16-bit storage buffers (Adreno 610-640, 2026-12-22): 8/16-bit arithmetic, setup data
+        // through texel buffers (above 1x too) and the blend shortcuts. The core checks the feature itself and leaves them off
+        // where the GPU has 16-bit storage. RG 55G1 1x +5-47%, 2x 0-27%. Not other vendors: none without it was measured.
+        if (adreno) for (k in listOf("N64_RDP_SMALL_ARITH" to "1", "N64_RDP_TEXEL_DATA" to "1", "N64_RDP_TEXEL_DATA_UP" to "1", "N64_RDP_NATIVE_BLEND" to "4"))
+            add(Setting(k.first, k.second, false, "Adreno: faster shaders without 16-bit storage"))
         // Screens a little off 60 Hz (2026-12-11, as RetroArch does): timed pacing follows a panel up to 2% off the game's
         // rate (N64_PACE60_NEAR=2, was 1%) and the sound follows it (N64_AUDIO_DRIFT=0.02), so the game runs that much fast
         // with its pitch. RG 55G1 (61.00 Hz, its only mode) with the adaptive lead: Banjo 86.7 -> 2.5 stutters a minute,

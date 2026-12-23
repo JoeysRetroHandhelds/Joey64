@@ -48,7 +48,7 @@ data class RaImportResult(val copied: Int, val failed: List<String>)
 object RetroArchImport {
     const val N64_SRM_SIZE = 296960L
     private val STATE = Regex("""^.+\.state(\d+|\.auto)?$""")
-    private val OTHER_FORMAT_SAVES = setOf("eep", "sra", "fla", "mpk")
+    internal val OTHER_FORMAT_SAVES = setOf("eep", "sra", "fla", "mpk")
     /** saves/<core>/<content folder>/file: two levels below saves/ and states/. */
     private const val MAX_DEPTH = 2
 

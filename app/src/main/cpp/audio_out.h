@@ -6,6 +6,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include "sound_silence.h"
 
 // AAudio low-latency output fed by a lock-free SPSC ring buffer of interleaved stereo float
 // (float matches the device mixer, which the fast path needs).
@@ -53,6 +54,13 @@ public:
     // the emulation ran at full speed meanwhile: underruns then raise the target by 10 ms (devices
     // whose frames sometimes miss a vsync need more queued), up to kMaxTargetMs.
     void takeStats(bool keepingUp, double& fillMs, double& targetMs, int& underruns, double emulatedSecs = -1.0);
+    // A frame has run (each one, at any speed): underruns while nothing is handed over are the game's own silence, or a
+    // muted fast-forward (sound_silence.h).
+    void frameRan() { silent_.store(silence_.frame(), std::memory_order_relaxed); }
+    // How many of the underruns came in such a silence: since the last call, and since the process started. takeStats and
+    // totalUnderruns still have them in theirs (the target's growth and the time stretch go by those).
+    int takeSilentUnderruns() { return silentUnderruns_.exchange(0); }
+    unsigned totalSilentUnderruns() const { return silentTotal_.load(std::memory_order_relaxed); }
     // Underruns since the last takeStats (N64_FRAME_TRACE).
     int underrunsNow() const { return underruns_.load(std::memory_order_relaxed); }
     // Audio frames per second since the last call: from the game (write) and taken by the device's callbacks. The
@@ -136,6 +144,11 @@ private:
     size_t target_ = 0;      // samples the ring is kept near (audio latency)
     std::atomic<int> underruns_{0};
     std::atomic<unsigned> underrunsTotal_{0}; // never reset (ranDrySinceLastAsked)
+    SoundSilence silence_;                    // emulation thread
+    std::atomic<bool> silent_{false};
+    std::atomic<int> silentUnderruns_{0};
+    std::atomic<unsigned> silentTotal_{0};    // never reset, as underrunsTotal_
+    void soundWritten() { silence_.sound(); silent_.store(false, std::memory_order_relaxed); }
     unsigned dryAsked_ = 0;
     // The game has put sound in the ring since open(). Before that the stream plays silence that isn't an
     // underrun (Paper Mario on the Portal 2026-11-14: 80-210 counted in every start's first 5 s).

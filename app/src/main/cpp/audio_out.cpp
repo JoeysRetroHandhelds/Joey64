@@ -29,6 +29,7 @@ bool AudioOut::open(int srcRate) {
     endStream();
     stalled_ = false;
     fed_.store(false, std::memory_order_relaxed);
+    silence_.reset(); silent_.store(false, std::memory_order_relaxed);
     { const char* pe = getenv("N64_AUDIO_PLAIN"); plain_ = pe && *pe == '1'; }
     timeoutsSeen_ = timeouts_.load(std::memory_order_relaxed);
     for (auto& t : timeoutTimes_) t = 0;
@@ -488,6 +489,7 @@ void AudioOut::takeRates(double secs, double& inHz, double& outHz) {
 
 void AudioOut::write(const int16_t* frames, size_t frameCount) {
     if (!stream_) return;
+    if (frameCount) soundWritten();
     srcFrames_.fetch_add((long long)frameCount, std::memory_order_relaxed);
     srcWin_.fetch_add((long long)frameCount, std::memory_order_relaxed);
     if (keepPitch_) {
@@ -714,6 +716,7 @@ void AudioOut::stretchSequences(double tempo) {
 
 void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed, float gain, bool keepPitch) {
     if (!stream_ || !cap_) return;
+    if (frameCount) soundWritten();
     if (keepPitch_ && !keepPitch) endKeepPitch();
     if (!keepPitch && stretchOn_ && (stActive_ || stLastNs_)) { stActive_ = false; stSpeed_ = -1; stretchReset(); } // starts over after it
     // Steer around the target: up to half again faster when the ring fills, slower when it empties.
@@ -842,6 +845,10 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
             if (self->fed_.load(std::memory_order_relaxed)) {
                 self->underruns_.fetch_add(1, std::memory_order_relaxed);
                 self->underrunsTotal_.fetch_add(1, std::memory_order_relaxed);
+                if (self->silent_.load(std::memory_order_relaxed)) {
+                    self->silentUnderruns_.fetch_add(1, std::memory_order_relaxed);
+                    self->silentTotal_.fetch_add(1, std::memory_order_relaxed);
+                }
             }
             if (self->fed_.load(std::memory_order_relaxed))
                 self->shortWin_.fetch_add((long long)((samples - i + 1) / 2), std::memory_order_relaxed);

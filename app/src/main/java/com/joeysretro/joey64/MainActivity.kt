@@ -2081,7 +2081,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var shaderOff = false
     private val lookImageKeys = arrayOfNulls<String>(2)
 
-    /** The screen's height in landscape, for Auto (Sharp pixels when it isn't a whole number of times 240). */
+    /** The screen's size in landscape: width, height. */
     private fun screenSize(): Pair<Int, Int> {
         val (w, h) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) windowManager.maximumWindowMetrics.bounds.let { it.width() to it.height() }
             else android.graphics.Point().also { @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealSize(it) }.let { it.x to it.y }
@@ -2092,7 +2092,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     internal fun autoSharp(v: com.joeysretro.joey64.video.VideoSettings): Boolean {
         val res = if (parallel) playUpscale?.removeSuffix("x")?.toIntOrNull() ?: v.int(com.joeysretro.joey64.video.VideoKey.Resolution)
             else v.int(com.joeysretro.joey64.video.VideoKey.Resolution)
-        return com.joeysretro.joey64.video.Picture.autoSharp(res, screenSize().second)
+        return com.joeysretro.joey64.video.Picture.autoSharp(res)
     }
 
     /**
@@ -2684,6 +2684,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         val o = overlay ?: com.joeysretro.joey64.GameOverlay(this, pauseActions).also { overlay = it }
                         o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.PickStart(launcherString(EXTRA_TITLE) ?: name!!, states)
                         pickWaiting = this
+                        session?.choosing(true, android.os.SystemClock.elapsedRealtime())
                         return@runOnUiThread
                     }
                 }
@@ -2699,6 +2700,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (pickWaiting === this) pickWaiting = null
         overlay?.screen = null
         if (slot == null) { JLog.i(TAG, "Continue on Play: Pick where to start closed, nothing starts"); pickingStart = false; finish(); return }
+        session?.choosing(false, android.os.SystemClock.elapsedRealtime())
         if (always) {
             val store = com.joeysretro.joey64.saves.SavesStore(this)
             val to = if (slot == com.joeysretro.joey64.launcher.FRESH) com.joeysretro.joey64.saves.ContinueOnPlay.Never else com.joeysretro.joey64.saves.ContinueOnPlay.Always

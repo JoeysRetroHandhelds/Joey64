@@ -562,19 +562,28 @@ class TexPackStore(private val context: Context,
     fun isConverted(p: TexPack) = p.kept != null || converted(p)?.let { TexPacks.htsWhole(it) } == true
     /**
      * The copy's entries were written again as LZ4, or that was tried (research idea 2, 2026-12-07): `lz4` in its folder.
-     * Copies made before it get the pass once, in the background, as a conversion step.
+     * Copies made before it get the pass once, in the background, as a conversion step. What the file says: [TexRepack].
      */
-    fun isRepacked(p: TexPack) = File(convDir(p), "lz4").isFile
+    fun isRepacked(p: TexPack) = TexRepack.settled(repackMarker(p))
+    /** The `lz4` file's text, "" when it's there but can't be read, null without one. */
+    fun repackMarker(p: TexPack): String? = File(convDir(p), "lz4").let { f -> if (!f.isFile) null else runCatching { f.readText().trim() }.getOrDefault("") }
     fun markRepacked(p: TexPack, how: String) = try { File(convDir(p), "lz4").writeText(how) } catch (e: Exception) { }
     /**
-     * A pass that never came back (the core crashed in it: the marker still says "trying"): its part-written copy goes
-     * and the pack keeps the file it had, so a crash happens once, not at every start (audit of batch-1207, 2026-12-07).
+     * A pass that never came back (its process is gone and the marker still says "trying"): the pack keeps the file it
+     * had. A crash in the core happens once, not at every start (audit of batch-1207, 2026-12-07); a pass cut short any
+     * other way (Joey64 closed, the device off) goes on from its last save point ([TexRepack]), so its copy stays.
      */
-    fun endCrashedRepack(p: TexPack) {
-        val m = File(convDir(p), "lz4")
-        if (!m.isFile || runCatching { m.readText() }.getOrNull() != "trying") return
-        convDir(p).listFiles { f -> f.name.endsWith(".lz4tmp") }?.forEach { it.delete() }
-        markRepacked(p, "kept: crashed")
+    fun endStoppedRepack(p: TexPack) {
+        val now = TexRepack.after(repackMarker(p), TexRepack::converterRuns, { TexRepack.converterCrashed(context, it) }) { repackSaved(p) } ?: return
+        if (TexRepack.settled(now) || repackSaved(p) == 0L) dropRepackParts(p)
+        JLog.i(TAG, "texture packs: the LZ4 pass of ${p.shown} was stopped before its end: $now")
+        markRepacked(p, now)
+    }
+    /** How far an unfinished LZ4 pass of [p] is saved, in bytes of its copy. */
+    private fun repackSaved(p: TexPack): Long = converted(p)?.let { TexRepack.savedBytes(TexRepack.noteOf(it)) } ?: 0L
+    /** An unfinished LZ4 pass's copy and note go ([but]: these stay). */
+    fun dropRepackParts(p: TexPack, but: List<File> = emptyList()) {
+        convDir(p).listFiles { f -> TexRepack.isPart(f) && f !in but }?.forEach { it.delete() }
     }
     /** Made, but its LZ4 pass is still to do. */
     fun needsRepack(p: TexPack) = p.kept == null && p.converts && isConverted(p) && !isRepacked(p)
@@ -591,8 +600,9 @@ class TexPackStore(private val context: Context,
     fun room(p: TexPack): Pair<Long, Long> {
         // Moving a made pack to the data folder needs no room here (the folder's own is found out by the copy).
         if (needsKeep(p)) return 0L to 1L
-        // The LZ4 pass writes a second copy beside the first (about as big, a little smaller) before replacing it.
-        if (needsRepack(p)) return ((converted(p)?.length() ?: 0L) + (64L shl 20)) to dir.apply { mkdirs() }.usableSpace
+        // The LZ4 pass writes a second copy beside the first (about as big, a little smaller) before replacing it;
+        // what an unfinished pass left of it is there already.
+        if (needsRepack(p)) return (converted(p).let { f -> if (f == null) 0L else TexRepack.room(f.length(), TexRepack.copyOf(f).length()) } + (64L shl 20)) to dir.apply { mkdirs() }.usableSpace
         if (p.copies) return (p.size + (64L shl 20)) to freeSpace()
         if (p.takenOut) return (p.size + (64L shl 20)) to dir.apply { mkdirs() }.usableSpace
         if (p.htc) return (p.size + p.size / 20 + (if (p.archiveUri != null) p.size else 0L) + (64L shl 20)) to dir.apply { mkdirs() }.usableSpace

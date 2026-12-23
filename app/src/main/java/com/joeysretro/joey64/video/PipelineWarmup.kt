@@ -45,7 +45,7 @@ object PipelineWarmup {
     fun key(ctx: Context): String {
         val v = VideoStore(ctx).forGame(null)
         val install = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
-        val autoRan = ctx.getSharedPreferences("device", Context.MODE_PRIVATE).getString("driver", null) ?: "-"
+        val autoRan = ctx.getSharedPreferences("device", Context.MODE_PRIVATE).getString("driver", null) ?: NOT_RUN
         val system = Integer.toHexString(Build.FINGERPRINT.hashCode())
         // The picks noted as failed on this install (MainActivity's driver_failed): a pick failing after a warm-up moves
         // the game to Auto's driver, so the warm-up runs again for that one (Mobile 10).
@@ -131,19 +131,38 @@ object PipelineWarmup {
 
     const val RETRIED = "retried"
 
-    /** [AUTO_RAN] is left out when the run's GPU is one we test: there the warm-up never reads the driver Auto last ran. */
+    /**
+     * [AUTO_RAN] is left out when the run's GPU is one we test: there the warm-up never reads the driver Auto last ran.
+     * A run from before any game ran here ([FIRST]) also counts once Auto has run the driver it built for.
+     */
     private fun sameKey(kept: String, now: String): Boolean {
         val a = kept.split('|'); val b = now.split('|')
-        return a.size == b.size && a.indices.all { i -> a[i] == b[i] || (i == AUTO_RAN && a[i] == TESTED) }
+        return a.size == b.size && a.indices.all { i ->
+            a[i] == b[i] || (i == AUTO_RAN && (a[i] == TESTED ||
+                (a[i].startsWith(FIRST) && (b[i] == NOT_RUN || b[i] == a[i].removePrefix(FIRST)))))
+        }
     }
 
-    /** [key]'s field of the driver Auto last ran, and what a run on a tested GPU writes there. */
+    /**
+     * [key]'s field of the driver Auto last ran ([NOT_RUN] before the first game), what a run on a tested GPU writes
+     * there, and what a run before the first game writes there on another GPU: the driver it built for.
+     */
     const val AUTO_RAN = 4
+    const val NOT_RUN = "-"
     const val TESTED = "tested"
+    const val FIRST = "first:"
 
-    /** The key a finished run keeps. */
-    fun keptKey(key: String, tested: Boolean): String =
-        if (!tested) key else key.split('|').toMutableList().also { if (it.size > AUTO_RAN) it[AUTO_RAN] = TESTED }.joinToString("|")
+    /**
+     * The key a finished run keeps. [ran]: the driver the run took for the main warm-up's, null when it got to none. The
+     * first game start after an install kicks the warm-up before it saves the driver Auto ran, so without [FIRST] the
+     * second start found another key and waited while a full cache was warmed again (Adreno 610, 2026-12-22).
+     */
+    fun keptKey(key: String, tested: Boolean, ran: String? = null): String {
+        val p = key.split('|').toMutableList()
+        if (p.size <= AUTO_RAN) return key
+        if (tested) p[AUTO_RAN] = TESTED else if (p[AUTO_RAN] == NOT_RUN && ran != null) p[AUTO_RAN] = FIRST + ran
+        return p.joinToString("|")
+    }
 
     /**
      * From the library's box-art and achievements step: starts the warm-up unless it ran for this setup. [md5s]: the
@@ -510,7 +529,7 @@ open class PipelineWarmupService : Service() {
         if (result.rc == PipelineWarmup.RC_STOPPED) JLog.i(TAG, "pipeline warm-up: stopped early for a game, built pipelines saved; the next kick finishes it")
         else try {
             val file = PipelineWarmup.doneFile(ctx, second)
-            val kept = PipelineWarmup.keptKey(key, result.tested)
+            val kept = PipelineWarmup.keptKey(key, result.tested, result.mainDriver)
             val again = result.rc < 0 && PipelineWarmup.failedBefore(file.takeIf { it.isFile }?.readText(), kept)
             file.writeText("$kept ${result.uuid ?: "none"} ${result.rc} ${result.ms} ${result.what}${if (again) " " + PipelineWarmup.RETRIED else ""}\n")
             if (result.rc < 0) JLog.w(TAG, "pipeline warm-up: rc ${result.rc}, ${if (again) "failed again: not retried until the setup changes" else "retried at the next library kick"}")
@@ -527,7 +546,8 @@ open class PipelineWarmupService : Service() {
         android.os.Process.killProcess(android.os.Process.myPid())
     }
 
-    private class Result(val uuid: String?, val rc: Int, val ms: Long, val what: String, val tested: Boolean = false)
+    private class Result(val uuid: String?, val rc: Int, val ms: Long, val what: String, val tested: Boolean = false,
+                         val mainDriver: String? = null)
 
     private fun warm(ctx: Context): Result {
         val t0 = android.os.SystemClock.elapsedRealtime()
@@ -614,7 +634,7 @@ open class PipelineWarmupService : Service() {
         val uuid = Regex("uuid=([0-9a-f]{32})").find(what)?.groupValues?.get(1)
         val ms = android.os.SystemClock.elapsedRealtime() - t0
         JLog.i(TAG, "pipeline warm-up: rc $rc in $ms ms: $what")
-        return Result(uuid, rc, ms, "${driver.id},${what.replace(' ', ',')}", GpuRules.tested(systemFamily))
+        return Result(uuid, rc, ms, "${driver.id},${what.replace(' ', ',')}", GpuRules.tested(systemFamily), mainDriver.id)
     }
 
     /** probeVulkan's "vendor|major.minor|storage|range|name|driver": vendor, name, (Vulkan 1.1, can run parallel-RDP). */

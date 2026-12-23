@@ -7,6 +7,8 @@ import android.provider.DocumentsContract
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.joeysretro.joey64.launcher.library.FolderLook
+import com.joeysretro.joey64.launcher.library.LookedAt
 import com.joeysretro.joey64.launcher.library.Progress
 import com.joeysretro.joey64.launcher.library.RaFile
 import com.joeysretro.joey64.launcher.library.RaFound
@@ -30,6 +32,8 @@ sealed interface ImportStep {
     /** "Copy your saves from RetroArch?" */
     data object Offer : ImportStep
     data object Looking : ImportStep
+    /** Nothing was planned or copied: a save is still on its way to the data folder. [hold] says why. Try again looks in [tree] again. */
+    data class SavesWaiting(val tree: Uri, val hold: com.joeysretro.joey64.launcher.storage.ImportHold) : ImportStep
     /**
      * "Found N saves and N states" in [place] › [folders]; [subs]: the folders inside that were
      * read ("saves · states"). [onlyKind]: the folder picked is RetroArch's saves or states folder
@@ -43,6 +47,8 @@ sealed interface ImportStep {
         val found: RaFound,
         val plan: RaImportPlan,
         val onlyKind: DataKind? = null,
+        /** What the look saw of the folder, for the import's record. */
+        val look: FolderLook? = null,
     ) : ImportStep {
         val total get() = found.saves.size + found.states.size
     }
@@ -86,23 +92,31 @@ class ImportModel(app: Application) : AndroidViewModel(app) {
             _step.value = withContext(Dispatchers.IO) {
                 val name = FolderNames.of(app, tree)
                 val t0 = android.os.SystemClock.elapsedRealtime()
+                val picked = FolderLook.pickedKind(name.folders)
+                val ra = TreeSpace(app.contentResolver, tree)
+                val seen = LookedAt(ra, FolderLook::retroArchCantUse, ra::listOrNull)
+                var look: FolderLook? = null
                 try {
-                    val ra = TreeSpace(app.contentResolver, tree)
                     val top = ra.list(emptyList()).filter { it.isDir }.map { it.name }
                     val subs = listOf("saves", "states").filter { it in top }.joinToString(" · ").ifEmpty { null }
-                    val found = RetroArchImport.find(ra, threads = THREADS)
-                    // Saves still on their way to the data folder go in first, so what's already there is seen whole.
-                    com.joeysretro.joey64.states.GameStates.commitAllNow(app)
+                    val found = RetroArchImport.find(seen, threads = THREADS)
+                    look = seen.look(picked)
+                    // Saves still on their way to the data folder go in first, so what's already there is seen whole; one that
+                    // can't stops the import here, before anything is planned or copied.
+                    if ((found.saves.isNotEmpty() || found.states.isNotEmpty())) com.joeysretro.joey64.launcher.storage.SaveTransfer.readyForImport(app)?.let { return@withContext ImportStep.SavesWaiting(tree, it) }
                     val plan = RetroArchImport.plan(ra, found, DataFolder.of(app, dataFolder).space)
                     JLog.i(TAG, "found ${found.saves.size} saves, ${found.states.size} states in ${android.os.SystemClock.elapsedRealtime() - t0} ms; ${plan.toCopy.size} new, " +
                         "${plan.alreadyThere.size} already there, ${plan.clashes.size} clashes, ${found.olderCopies.size} older copies, " +
                         "${found.otherFormatSaves.size} other-format saves")
                     // Nothing found: no copy follows, so the import's record is kept now (with something, copy keeps it).
-                    if (found.saves.isEmpty() && found.states.isEmpty()) ImportRecords.keep(app, record(found, ImportRecords.Counts(0, 0, 0, 0)))
-                    ImportStep.Found(tree, name.place, name.folders, subs, found, plan, RetroArchImport.onlyKindOf(name.folders))
+                    if (found.saves.isEmpty() && found.states.isEmpty()) ImportRecords.keep(app, record(found, ImportRecords.Counts(0, 0, 0, 0), look))
+                    ImportStep.Found(tree, name.place, name.folders, subs, found, plan, RetroArchImport.onlyKindOf(name.folders), look)
                 } catch (e: Exception) {
                     JLog.w(TAG, "can't read $tree" + "\n" + Log.getStackTraceString(e))
-                    ImportStep.Found(tree, name.place, name.folders, null, RaFound(emptyList(), emptyList(), emptyList(), emptyList()),
+                    val none = RaFound(emptyList(), emptyList(), emptyList(), emptyList())
+                    // The folder itself couldn't be looked through: a record too, or the report shows no import at all.
+                    if (look == null) ImportRecords.keep(app, record(none, ImportRecords.Counts(0, 0, 0, 0), seen.look(picked, failed = true)))
+                    ImportStep.Found(tree, name.place, name.folders, null, none,
                         RaImportPlan(emptyList(), emptyList(), emptyList()))
                 }
             }
@@ -122,7 +136,7 @@ class ImportModel(app: Application) : AndroidViewModel(app) {
 
     fun back() {
         lookJob?.cancel()
-        if (_step.value is ImportStep.Found) _step.value = ImportStep.Offer
+        if (_step.value is ImportStep.Found || _step.value is ImportStep.SavesWaiting) _step.value = ImportStep.Offer
     }
 
     /** Copies what [f] found. [useTheirs]: the clashes the user answered "Use RetroArch's"; the other clashes keep Joey64's file. */
@@ -171,7 +185,7 @@ class ImportModel(app: Application) : AndroidViewModel(app) {
                 states += f.plan.alreadyThere.count { it.kind == DataKind.States }
                 ImportRecords.keep(app, record(f.found, ImportRecords.Counts(0, 0, 0, 0, savesCopied = savesCopied, statesCopied = statesCopied,
                     already = f.plan.alreadyThere.size, replaced = replaced, kept = f.plan.clashes.size - replace.size, failed = failed,
-                    failedWhy = ImportRecords.reasons(why))))
+                    failedWhy = ImportRecords.reasons(why)), f.look))
                 JLog.i(TAG, "copied in ${android.os.SystemClock.elapsedRealtime() - t0} ms: $saves saves, $states states in Joey64, $failed failed, " +
                     "$replaced replaced, ${f.plan.clashes.size - replace.size} kept")
                 ImportStep.Done(saves, states, failed)
@@ -183,13 +197,13 @@ class ImportModel(app: Application) : AndroidViewModel(app) {
      * The import's record for reports (reports/ImportRecords): [c]'s copy counts and what [found] has. RetroArch's files go by
      * name, so its games are the names they go by, in the library when a library game's ROM file has that name.
      */
-    private fun record(found: RaFound, c: ImportRecords.Counts): org.json.JSONObject {
+    private fun record(found: RaFound, c: ImportRecords.Counts, look: FolderLook?): org.json.JSONObject {
         val games = (found.saves + found.states).map { ImportRecords.raGame(it.name) }.toSet()
         val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(getApplication())
         val names = db.libraryGames().flatMap { g -> db.filesOf(g.id).map { com.joeysretro.joey64.states.GameStates.saveNameOf(it.name) } }.toSet()
         val inLibrary = games.count { it in names }
         return ImportRecords.record("retroarch", ImportRecords.raLayout((found.saves + found.states).map { it.path }),
-            c.copy(games = games.size, inLibrary = inLibrary, savesFound = found.saves.size, statesFound = found.states.size, unmatched = games.size - inLibrary))
+            c.copy(games = games.size, inLibrary = inLibrary, savesFound = found.saves.size, statesFound = found.states.size, unmatched = games.size - inLibrary), look)
     }
 
     private companion object {

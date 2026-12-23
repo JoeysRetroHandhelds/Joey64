@@ -36,6 +36,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -103,6 +104,9 @@ class ListPanelState {
      * back to it. The list's focusRestorer didn't (A8 2026-11-12, Thor: focus went to the tab's first row).
      */
     internal var lastRow: FocusRequester? = null
+    /** The row tapped last, and focus waiting to go to it: touch mode refuses it, the first key press lands it ([landFocus]). */
+    internal var tappedRow by mutableStateOf<FocusRequester?>(null)
+    internal val rowLanding = FocusLanding(armed = false)
     /** The panel is taller than its room (a short screen): a row with no choices can go in to scroll it. */
     internal var overflows by mutableStateOf(false)
     /** The focused row steps its value with ◀ ▶ (its hints have "◀▶"): ▶ stays the row's. */
@@ -124,19 +128,49 @@ class ListPanelState {
         if (wide && info?.pickable == true) {
             if (info?.choices?.firstOrNull()?.swatch != null) focusedChoice = -1
             inside = true
+            rowLanding.settle()
             landing.arm()
             return true
         }
         // Short screens (TV audit 2026-11-29): a panel with lines or a list
         // under its help and no choices is read by going in and scrolling it with Up / Down.
-        if (canRead) { inside = true; return true }  // the panel takes focus once it's focusable (Panel's effect)
+        if (canRead) { inside = true; rowLanding.settle(); return true }  // the panel takes focus once it's focusable (Panel's effect)
         return false
     }
 
     internal fun leave() {
         val row = lastRow
+        if (row != null && row === tappedRow) rowLanding.arm()
         if (row == null || runCatching { row.requestFocus() }.isFailure) runCatching { list.requestFocus() }
         inside = false
+    }
+}
+
+/**
+ * A press on a row of a [ListPanel]'s list. A tap leaves the row without focus (touch mode), so the page went on showing
+ * the row that had it, and a row that opens the panel opened that other row's choices. Such a press tells the page about
+ * the row first, as focus would, and runs once the page has been redrawn for it ([waiting]); any other runs at once.
+ */
+internal class RowPress {
+    var waiting by mutableStateOf(false)
+        private set
+
+    /** [page]: where focus lands when the page opens. The tapped row takes its place. */
+    fun press(panel: ListPanelState?, focused: Boolean, row: FocusRequester, onFocused: ((Boolean) -> Unit)?, page: FocusLanding? = null, run: () -> Unit) {
+        if (panel == null || focused || onFocused == null) return run()
+        panel.lastRow = row
+        panel.tappedRow = row
+        panel.rowLanding.arm()
+        page?.settle()
+        onFocused(true)
+        waiting = true
+    }
+
+    /** After the redraw: the press itself, once. */
+    fun redrawn(run: () -> Unit) {
+        if (!waiting) return
+        waiting = false
+        run()
     }
 }
 
@@ -197,6 +231,8 @@ val LocalListPanel = androidx.compose.runtime.compositionLocalOf<ListPanelState?
  */
 @Composable
 fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier,
+              /** Global: the games that have their own setting of the focused row (approved mockup own-setting-1222). */
+              own: com.joeysretro.joey64.launcher.gamesettings.OwnLine? = null,
               list: @Composable ColumnScope.() -> Unit) {
     val wide = !com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings
     state.wide = wide
@@ -204,6 +240,7 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
     if (!wide && state.inside) state.inside = false
     val inside = state.inside
     val shownInfo = LocalPanelHelp.current ?: info
+    val shownOwn = own.takeIf { shownInfo === info }
     // L2 / R2: a screen of rows less one, by the focus system's own moves (all rows are composed: no frame wait).
     // A move that leaves the list (Up from the first row goes to the tabs) is taken back and the paging stops there.
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -255,7 +292,7 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
             Column(Modifier.weight(1f).fillMaxWidth().then(tracked).focusRequester(state.list).focusRestorer().focusGroup()
                 .verticalScroll(listScroll)) { androidx.compose.runtime.CompositionLocalProvider(LocalListPanel provides state) { list() } }
             Spacer(Modifier.height(6.dp))
-            DescriptionLine(shownInfo.title, shownInfo.help)
+            DescriptionLine(shownInfo.title, shownInfo.help, lead = shownOwn?.text)
         }
         return
     }
@@ -271,12 +308,24 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
             .verticalScroll(listScroll)) { androidx.compose.runtime.CompositionLocalProvider(LocalListPanel provides state) { list() } }
         // Its top lines up with the list's first section label, a gap under a chip row above (2026-11-26: on Controls
         // the panel ran up into the Auto map / Touch controls chips).
-        Panel(state, shownInfo, Modifier.weight(0.44f).fillMaxHeight().padding(top = 8.dp, bottom = 6.dp))
+        Panel(state, shownInfo, shownOwn, Modifier.weight(0.44f).fillMaxHeight().padding(top = 8.dp, bottom = 6.dp))
     }
 }
 
+/** The box under the help on Global: "Paper Mario has its own: 16:9". Not a focus stop. */
 @Composable
-private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
+private fun OwnNote(own: com.joeysretro.joey64.launcher.gamesettings.OwnLine) {
+    val c = JoeyTheme.colors
+    Text(androidx.compose.ui.text.buildAnnotatedString {
+        pushStyle(androidx.compose.ui.text.SpanStyle(color = c.value, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)); append(own.lead); pop()
+        append(own.tail)
+    }, style = JoeyTheme.type.note, color = c.text, maxLines = 6, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(horizontal = 6.dp).padding(top = 2.dp, bottom = 6.dp).fillMaxWidth()
+            .joeyFill(c.chip, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp))
+}
+
+@Composable
+private fun Panel(state: ListPanelState, info: PanelInfo, own: com.joeysretro.joey64.launcher.gamesettings.OwnLine?, modifier: Modifier) {
     val c = JoeyTheme.colors
     val inside = state.inside
     val shown = info.choices
@@ -292,6 +341,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
     val reading = inside && !info.pickable
     val scrollStep = with(androidx.compose.ui.platform.LocalDensity.current) { 120.dp.toPx() }
     val panelScope = androidx.compose.runtime.rememberCoroutineScope()
+    val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
     // Going in to read: focus moves to the panel once this composition made it focusable.
     LaunchedEffect(reading) { if (reading && runCatching { state.reader.requestFocus() }.isFailure) state.inside = false }
     // Back at the top for each row's panel, and on coming back out of one.
@@ -313,7 +363,12 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
             val n = e.nativeKeyEvent
             if (!state.inside) return@onPreviewKeyEvent false
             if (n.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || n.keyCode == KeyEvent.KEYCODE_BACK) {
-                if (n.action == KeyEvent.ACTION_DOWN) state.leave()
+                if (n.action == KeyEvent.ACTION_DOWN) {
+                    // Opened by a tap: Back alone doesn't leave touch mode, where the row can't take focus, and the next
+                    // press then went to the first row or the top bar.
+                    if (inputMode.inputMode == InputMode.Touch) inputMode.requestInputMode(InputMode.Keyboard)
+                    state.leave()
+                }
                 true
             } else if (reading && (n.keyCode == KeyEvent.KEYCODE_DPAD_UP || n.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) {
                 if (n.action == KeyEvent.ACTION_DOWN)
@@ -332,6 +387,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, modifier: Modifier) {
             modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH))
         if (info.help.isNotEmpty()) Text(info.help, style = JoeyTheme.type.note, color = c.textDim,
             modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 2.dp, bottom = 8.dp))
+        own?.let { OwnNote(it) }
         val noteAction = info.noteAction.takeIf { info.note != null }
         info.note?.let { n ->
             DeviceNote(n, action = noteAction?.let { (label, act) -> {

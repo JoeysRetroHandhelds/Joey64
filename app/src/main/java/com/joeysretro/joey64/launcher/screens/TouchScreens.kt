@@ -113,6 +113,8 @@ internal fun TouchControlsPage(
     hints: List<Hint>,
     onHints: (List<Hint>) -> Unit,
     modifier: Modifier = Modifier,
+    /** Global: the games with their own setting of the focused row. */
+    own: com.joeysretro.joey64.launcher.gamesettings.OwnLine? = null,
 ) {
     // One list with the panel beside it (approved 2026-11-11): the focused row's help and what it's set to.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
@@ -132,7 +134,7 @@ internal fun TouchControlsPage(
             PageChip(stringResource(R.string.touch_row_edit_layout), com.joeysretro.joey64.R.drawable.ic_hand_click, modifier = Modifier.initialFocus(focused == "tChipEdit"),
                 onFocused = { if (it) onFocused("tChipEdit") }) { onEdit(false) }
         }
-        com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, Modifier.weight(1f).padding(top = 6.dp)) {
+        com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, Modifier.weight(1f).padding(top = 6.dp), own = own) {
             val on = stringResource(R.string.common_on)
             val off = stringResource(R.string.common_off)
             val edit = stringResource(R.string.touch_value_edit) + "  ›"

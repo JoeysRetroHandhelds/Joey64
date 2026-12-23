@@ -35,19 +35,23 @@ object NoSpace {
     /** The popup's text. [slot] names the state ("Slot 3", "Auto"); [own] is the game's own save, which is in [place] always. */
     fun text(words: Words, what: What, slot: String?, place: String, kind: PlaceKind, free: Long, need: Long): String {
         val f = SaveManager.sizeLabel(words, free)
-        // "on the SD card" as drawn, "in internal storage", "on SanDisk SD card" for a named one. [place] is the storage's
-        // name as placeOf / FolderNames give it, [kind] which storage it is.
-        val on = when (kind) {
-            PlaceKind.SdCard -> words.get(R.string.ingame_nospace_on_the, place)
-            PlaceKind.Internal -> words.get(R.string.ingame_nospace_in_internal)
-            PlaceKind.Named -> words.get(R.string.ingame_nospace_on, place)
-        }
+        val on = on(words, place, kind)
         val n = SaveManager.sizeLabel(words, need)
         return when (what) {
             What.State -> words.get(R.string.ingame_nospace_state, slot ?: words.get(R.string.ingame_nospace_the_state), on, f, n)
             What.Screenshot -> words.get(R.string.ingame_nospace_screenshot, on, f, n)
             What.GameSave -> words.get(R.string.ingame_nospace_game_save, place, f, n)
         }
+    }
+
+    /**
+     * "on the SD card" as drawn, "in internal storage", "on SanDisk SD card" for a named one. [place] is the storage's
+     * name as placeOf / FolderNames give it, [kind] which storage it is.
+     */
+    fun on(words: Words, place: String, kind: PlaceKind): String = when (kind) {
+        PlaceKind.SdCard -> words.get(R.string.ingame_nospace_on_the, place)
+        PlaceKind.Internal -> words.get(R.string.ingame_nospace_in_internal)
+        PlaceKind.Named -> words.get(R.string.ingame_nospace_on, place)
     }
 
     /** Joey64's own storage (the app's files), or the volume a picked data folder is on. */

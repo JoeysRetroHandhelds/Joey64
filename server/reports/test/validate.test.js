@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Invalid, MAX_EVENTS, validate } from "../src/validate.js";
+import { Invalid, MAX_EVENTS, PICKED, validate } from "../src/validate.js";
 
 import { good } from "./fixture.js";
 
@@ -178,12 +178,25 @@ test("an import keeps its counts and nothing else; a wrong source, layout or cou
   const imp = (x) => good([{ type: "import", source: "fz", layout: "mixed", games: 3, inLibrary: 2, savesFound: 2, statesFound: 5, ...x }]);
   const e = validate(imp({ folder: "GameData/Kirby64 (U)" })).events[0];
   assert.deepEqual(e, { type: "import", source: "fz", layout: "mixed", games: 3, in_library: 2, saves_found: 2, states_found: 5,
-    saves_copied: null, states_copied: null, already: null, replaced: null, kept: null, failed: null, unmatched: null, failed_why: null });
+    saves_copied: null, states_copied: null, already: null, replaced: null, kept: null, failed: null, unmatched: null, failed_why: null,
+    picked: null, seen_retroarch: null, seen_m64plus: null, seen_gamedata: null, seen_saves: null, seen_states: null,
+    unusable: null, read_failed: null });
   assert.equal(validate(imp({ source: "retroarch", layout: null })).events[0].layout, null);
   assert.equal(validate(imp({ failed: 3, failedWhy: ["state: state not readable x2", "save: write failed"] })).events[0].failed_why,
     "state: state not readable x2; save: write failed");
   for (const x of [{ source: "dolphin" }, { source: undefined }, { layout: "GameData" }, { games: -1 }, { kept: 1.5 }, { failed: "2" },
     { failedWhy: "x" }, { failedWhy: [1] }, { failedWhy: Array(9).fill("x") }, { failedWhy: ["x".repeat(61)] }])
+    assert.throws(() => validate(imp(x)), Invalid);
+});
+
+test("an import's folder: known kinds, depths and counts; any other word or number rejects the report", () => {
+  const imp = (x) => good([{ type: "import", source: "retroarch", games: 0, ...x }]);
+  const e = validate(imp({ picked: "other", seenRetroArch: 2, seenSaves: 3, unusable: 4, readFailed: true })).events[0];
+  assert.equal(e.picked, "other"); assert.equal(e.seen_retroarch, 2); assert.equal(e.seen_saves, 3); assert.equal(e.seen_m64plus, null);
+  assert.equal(e.unusable, 4); assert.equal(e.read_failed, 1);
+  for (const p of PICKED) assert.equal(validate(imp({ picked: p })).events[0].picked, p);
+  for (const x of [{ picked: "My saves" }, { picked: "" }, { picked: 1 }, { seenRetroArch: 0 }, { seenSaves: 10 }, { seenStates: "2" },
+    { seenGameData: 1.5 }, { unusable: -1 }, { unusable: "A.srm" }, { readFailed: "yes" }, { readFailed: 1 }])
     assert.throws(() => validate(imp(x)), Invalid);
 });
 
