@@ -564,6 +564,7 @@ bool AudioOut::stretchJoin() {
 // 1% took ten seconds, with the sound that much late. False once it is done.
 bool AudioOut::drainKeepPitch(const int16_t* frames, size_t frameCount) {
     const size_t f = fill();
+    keepSpeed_ = 1;
     if (!keepDrain_) { keepDrain_ = true; drainLeft_ = 2LL * srcRate_; } // two seconds at most
     if (f <= target_ * 3 / 4 || drainLeft_ <= 0) return false; // the end itself brings some 20 ms
     drainLeft_ -= (long long)frameCount;
@@ -581,7 +582,10 @@ void AudioOut::endKeepPitch() {
     stretchEnd(); // with keepPitch_ still on: push doesn't wait
     if (!stActive_) drcI_ = drc; // no slow stretch before it: the correction is the clocks' own
     keepPitch_ = keepDrain_ = false; gainNow_ = 1.0f;
+    // The last 55 ms stay, all of it played by now: slow motion straight after fast-forward (a frame between them) joins on to it.
+    std::vector<float> last(stIn_.end() - (std::ptrdiff_t)std::min(stIn_.size(), (stSeq_ + stSeek_) * 2), stIn_.end());
     stActive_ = false; stSpeed_ = -1; stretchReset();
+    stIn_ = std::move(last);
 }
 
 void AudioOut::stretchEnd() {
@@ -730,6 +734,9 @@ void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed,
         step_ = baseStep_;
         stIn_.insert(stIn_.end(), frames, frames + frameCount * 2);
         if (!stretchJoin()) return;
+        if (const size_t n = stIn_.size() / 2, need = stSeq_ + stSeek_; speed < 1 && keepSpeed_ >= 1 && n >= need && stPos_ + need > n)
+            stPos_ = n - need; // straight from fast-forward, whose next read place is past the sound there is
+        keepSpeed_ = speed;
         if (speed < 1) {
             // Slow motion brings its sound in pieces further apart (every 67 ms at 50% in a game that gives two frames' sound
             // every other frame), so the ring is held fuller: half as much again at 50%.
