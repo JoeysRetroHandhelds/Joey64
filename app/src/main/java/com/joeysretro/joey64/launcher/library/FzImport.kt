@@ -25,7 +25,7 @@ data class FzGame(val md5: String, val folder: String, val parts: List<FzPart>, 
 }
 
 /**
- * [root]: the folder the game folders were in, inside the picked one (`GameData`, or the picked folder itself).
+ * [root]: the folder the game folders were in, inside the picked one (`GameData`, or the picked folder itself, or one further down).
  * [unmatched]: loose save and state files (FZ's flat layout) no game could be found for, for the log. [loose], [inFolders]:
  * the saves and slot states found loose in GameData and in the games' own folders, for the import record's layout
  * (reports/ImportRecords.fzLayout).
@@ -81,12 +81,24 @@ object FzImport {
      * are read too: a slot state by the ROM MD5 in its header, a save by its name ([looseGame]). [goodNames]: ROM MD5 upper
      * case to the GoodNames FZ names files by ([goodNames] of assets/fznames.tsv). A game with files in both places gets
      * the newest of each part and slot.
+     *
+     * When the picked folder has no games, the same is looked for in a folder named M64Plus or GameData up to two folders
+     * below it ([NamedFolders]). Two such folders with games in both give what the picked folder gave, nothing: which one
+     * is played and which is a copy can't be told. A folder with games is never looked at again, so it gives what it always did.
      */
     fun find(fz: FileSpace, goodNames: Map<String, List<String>> = emptyMap()): FzFound {
         val space = fz as? ReadOnlySpace ?: ReadOnlySpace(fz)
-        val top = space.list(emptyList())
-        val root = top.firstOrNull { it.isDir && it.name.equals(GAME_DATA, ignoreCase = true) }?.let { listOf(it.name) } ?: emptyList()
-        val listed = if (root.isEmpty()) top else space.list(root)
+        val found = findIn(space, emptyList(), goodNames)
+        if (found.games.isNotEmpty()) return found
+        return NamedFolders.below(space, setOf("M64Plus", GAME_DATA)).map { findIn(space, it, goodNames) }
+            .filter { it.games.isNotEmpty() }.singleOrNull() ?: found
+    }
+
+    /** [find] in the folder [base] alone. */
+    private fun findIn(space: FileSpace, base: List<String>, goodNames: Map<String, List<String>>): FzFound {
+        val top = space.list(base)
+        val root = top.firstOrNull { it.isDir && it.name.equals(GAME_DATA, ignoreCase = true) }?.let { base + it.name } ?: base
+        val listed = if (root == base) top else space.list(root)
         val dirs = listed.filter { it.isDir }
         val folders = dirs.mapNotNull { d -> FzSaves.romMd5(d.name)?.let { it to d.name } }.toMap()
         val loose = looseFiles(space, root, listed.filter { !it.isDir }, goodNames, folders)
