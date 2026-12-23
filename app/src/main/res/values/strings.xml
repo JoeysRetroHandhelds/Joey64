@@ -2813,7 +2813,7 @@
     <string name="emu_choice_interpreter_detail">Slower, for a game that crashes or glitches with the recompiler</string>
     <string name="emu_choice_pak_on_detail">The extra 4 MB of memory, as most players had</string>
     <string name="emu_choice_pak_off_detail">Can help speed in a few games. Games that need it won\'t run.</string>
-    <string name="emu_choice_thermal_on_detail">Lowers the fast-forward speed as the device gets hot. Needs Android 11 or later. The same for every game.</string>
+    <string name="emu_choice_thermal_on_detail">Lowers the fast-forward speed as the device gets hot.</string>
     <string name="emu_choice_run_ahead_off_detail">The N64\'s own timing</string>
     <string name="emu_choice_run_ahead_1">1 frame</string>
     <string name="emu_choice_run_ahead_1_detail">About 17 ms less lag</string>

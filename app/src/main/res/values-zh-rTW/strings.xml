@@ -2291,7 +2291,7 @@
     <string name="emu_choice_interpreter_detail">速度較慢，適用於動態重編譯時當機或出現異常的遊戲。</string>
     <string name="emu_choice_pak_on_detail">提供額外的 4 MB 記憶體。</string>
     <string name="emu_choice_pak_off_detail">可能加快少數遊戲，但需要記憶體擴充卡的遊戲將無法執行。</string>
-    <string name="emu_choice_thermal_on_detail">裝置發熱時降低快轉速度。需要 Android 11 或更新版本。所有遊戲共用此設定。</string>
+    <string name="emu_choice_thermal_on_detail">裝置發熱時降低快轉速度。</string>
     <string name="emu_choice_run_ahead_off_detail">使用 N64 實機時序。</string>
     <string name="emu_choice_run_ahead_1">1 幀</string>
     <string name="emu_choice_run_ahead_1_detail">減少約 17 毫秒延遲。</string>
