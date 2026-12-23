@@ -233,6 +233,45 @@ class ReportsTest {
         assertTrue(SessionTracker.keep(5, 59)); assertFalse(SessionTracker.keep(4, 0)); assertFalse(SessionTracker.keep(19, 60))
     }
 
+    @Test fun pickWhereToStartClosedSendsNothing() {
+        val (t, open, pending) = tracker()
+        t.writeOpen()
+        t.tick(false, 0, 0, 0)
+        t.choosing(true, 200)
+        assertFalse(open.exists()) // the process ending now leaves nothing to send
+        t.writeOpen()              // the background, a driver note
+        assertFalse(open.exists())
+        t.tick(true, 0, 0, 178_000)
+        assertEquals(0L, t.seconds)
+        t.finish()
+        assertEquals(0, pending.listFiles()!!.size)
+        assertFalse(open.exists())
+    }
+
+    @Test fun thePlayCountsFromTheStartPicked() {
+        val (t, open, pending) = tracker()
+        t.tick(false, 0, 0, 0)
+        t.choosing(true, 200)
+        t.choosing(false, 60_000)
+        assertTrue(open.exists())
+        t.tick(true, 1800, 1800, 90_000)
+        val e = t.event("quit")
+        assertEquals(30L, e.getLong("seconds"))
+        assertEquals(60.0, e.getDouble("emuFps"), 0.01)
+        t.finish()
+        assertEquals(1, pending.listFiles()!!.size)
+    }
+
+    @Test fun aPickedStartThatDrawsNothingIsStillKept() {
+        val (t, _, pending) = tracker()
+        t.tick(false, 0, 0, 0)
+        t.choosing(true, 200)
+        t.choosing(false, 60_000)
+        t.tick(true, 0, 0, 68_000)
+        t.finish()
+        assertEquals(1, pending.listFiles()!!.size)
+    }
+
     @Test fun hostNumbersGoInTheSessionAndUnknownOnesStayOut() {
         val (t, _, _) = tracker()
         t.tick(false, 0, 0, 0)

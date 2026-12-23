@@ -211,11 +211,24 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
         play.sample(now, frames, underruns, target, hitchMs, compiling)
 
     /**
+     * "Pick where to start" is up: no game runs yet. The wait is no play time, nothing is left for the next start to send
+     * if the process ends in it, and a game screen closed from there sends nothing ([finish]): it went as a play of 178 s
+     * with no frame drawn, a game that didn't boot. Off once a start is picked: the play counts from there.
+     */
+    private var choosing = false
+    @Synchronized fun choosing(on: Boolean, now: Long) {
+        if (done || choosing == on) return
+        choosing = on
+        if (on) openFile.delete()
+        else { if (lastAt >= 0) lastAt = now; writeOpen() }
+    }
+
+    /**
      * Every few seconds, and when play stops or starts: the time since the last call counts when
      * [counting] (playing at normal speed through all of it, as far as the caller knows).
      */
     @Synchronized fun tick(counting: Boolean, framesRun: Int, framesDrawn: Int, now: Long) {
-        if (lastAt >= 0 && counting && now > lastAt) {
+        if (lastAt >= 0 && counting && !choosing && now > lastAt) {
             ms += now - lastAt
             run += (framesRun - lastRun).coerceAtLeast(0)
             drawn += (framesDrawn - lastDrawn).coerceAtLeast(0)
@@ -295,7 +308,7 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
     private var done = false
 
     /** The session so far, for when the process ends without [finish]. Any thread; nothing once finished. */
-    @Synchronized fun writeOpen() { if (!done && allowed()) try {
+    @Synchronized fun writeOpen() { if (!done && !choosing && allowed()) try {
         val o = event("crash").put("observedAt", System.currentTimeMillis())
         if (stuckMs > 0) o.put(OPEN_STUCK_MS, stuckMs)
         if (frozenNow) o.put(OPEN_FROZEN, true)
@@ -310,7 +323,7 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
     @Synchronized fun finish(ended: String = "quit") {
         if (done) return
         done = true
-        if (allowed() && (keep(seconds, allDrawn) || evidence.has("restart") || evidence.has("reason") || ended == "stuck")) {
+        if (allowed() && !choosing && (keep(seconds, allDrawn) || evidence.has("restart") || evidence.has("reason") || ended == "stuck")) {
             val snapshot = event(ended)
             try {
                 ReportFiles.write(File(pendingDir, "${System.currentTimeMillis()}-${openFile.nameWithoutExtension}.json"), snapshot.toString())

@@ -2680,6 +2680,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         val o = overlay ?: com.joeysretro.joey64.GameOverlay(this, pauseActions).also { overlay = it }
                         o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.PickStart(launcherString(EXTRA_TITLE) ?: name!!, states)
                         pickWaiting = this
+                        session?.choosing(true, android.os.SystemClock.elapsedRealtime())
                         return@runOnUiThread
                     }
                 }
@@ -2695,6 +2696,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (pickWaiting === this) pickWaiting = null
         overlay?.screen = null
         if (slot == null) { JLog.i(TAG, "Continue on Play: Pick where to start closed, nothing starts"); pickingStart = false; finish(); return }
+        session?.choosing(false, android.os.SystemClock.elapsedRealtime())
         if (always) {
             val store = com.joeysretro.joey64.saves.SavesStore(this)
             val to = if (slot == com.joeysretro.joey64.launcher.FRESH) com.joeysretro.joey64.saves.ContinueOnPlay.Never else com.joeysretro.joey64.saves.ContinueOnPlay.Always
