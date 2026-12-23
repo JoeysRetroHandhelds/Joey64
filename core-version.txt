@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: combined-1223
-commit: e5d638f77502e2614afda57c2a19a9298f32204b 2026-12-23 02:46:24 -0600 Merge shaderprep-1221: fuller pipeline warm-up, no launch wait before its helper threads
+branch: main
+commit: acf1000d1a0bdd8d3dfb4d7fa4c32c564eeb975b 2026-12-23 06:47:25 -0600 parallel-RDP: the upscaled pass waits for its span setup before binning; N64_BIN_SYNC=0 turns
 uncommitted: none
-built: 2026-12-23 02:46
-md5: 683cd1b75ed7cf5b6f8018dab2d02f1f
+built: 2026-12-23 06:48
+md5: 252a0108a84aff5fbd67e9a5c1a53df3
