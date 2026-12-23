@@ -562,19 +562,22 @@ class TexPackStore(private val context: Context,
     fun isConverted(p: TexPack) = p.kept != null || converted(p)?.let { TexPacks.htsWhole(it) } == true
     /**
      * The copy's entries were written again as LZ4, or that was tried (research idea 2, 2026-12-07): `lz4` in its folder.
-     * Copies made before it get the pass once, in the background, as a conversion step.
+     * Copies made before it get the pass once, in the background, as a conversion step. What the file says: [TexRepack].
      */
-    fun isRepacked(p: TexPack) = File(convDir(p), "lz4").isFile
+    fun isRepacked(p: TexPack) = TexRepack.settled(repackMarker(p))
+    /** The `lz4` file's text, "" when it's there but can't be read, null without one. */
+    fun repackMarker(p: TexPack): String? = File(convDir(p), "lz4").let { f -> if (!f.isFile) null else runCatching { f.readText().trim() }.getOrDefault("") }
     fun markRepacked(p: TexPack, how: String) = try { File(convDir(p), "lz4").writeText(how) } catch (e: Exception) { }
     /**
-     * A pass that never came back (the core crashed in it: the marker still says "trying"): its part-written copy goes
-     * and the pack keeps the file it had, so a crash happens once, not at every start (audit of batch-1207, 2026-12-07).
+     * A pass that never came back (its process is gone and the marker still says "trying"): its part-written copy goes
+     * and the pack keeps the file it had. A crash in the core happens once, not at every start (audit of batch-1207,
+     * 2026-12-07); a pass cut short any other way (Joey64 closed, the device off) is tried again ([TexRepack.TRIES]).
      */
-    fun endCrashedRepack(p: TexPack) {
-        val m = File(convDir(p), "lz4")
-        if (!m.isFile || runCatching { m.readText() }.getOrNull() != "trying") return
+    fun endStoppedRepack(p: TexPack) {
+        val now = TexRepack.after(repackMarker(p), TexRepack::converterRuns) { TexRepack.converterCrashed(context, it) } ?: return
         convDir(p).listFiles { f -> f.name.endsWith(".lz4tmp") }?.forEach { it.delete() }
-        markRepacked(p, "kept: crashed")
+        JLog.i(TAG, "texture packs: the LZ4 pass of ${p.shown} was stopped before its end: $now")
+        markRepacked(p, now)
     }
     /** Made, but its LZ4 pass is still to do. */
     fun needsRepack(p: TexPack) = p.kept == null && p.converts && isConverted(p) && !isRepacked(p)

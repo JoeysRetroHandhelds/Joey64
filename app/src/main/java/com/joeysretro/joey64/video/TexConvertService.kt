@@ -360,7 +360,8 @@ class TexConvertService : Service() {
      * Research idea 2 (2026-12-07): [hts]'s entries written again with LZ4 by the core's joey64_texpack_repack (zlib took
      * 2-5x as long to unpack in play: Odin 3 Portal 1,224 against 5,974 MB/s, worst entry 9.3 against 1.7 ms), into
      * `<name>.lz4tmp` beside it, checked, then renamed over it. Any failure keeps [hts] as it was. Marked `lz4` either way
-     * (with how it went), so each pack gets the pass once. A game playing it meanwhile keeps the file it opened.
+     * (with how it went), so each pack gets the pass once, or again when it was cut short ([TexRepack]).
+     * A game playing it meanwhile keeps the file it opened.
      */
     private fun repack(job: TexJob, after: Int, hts: File) {
         val p = job.pack
@@ -375,8 +376,9 @@ class TexConvertService : Service() {
         if (timedOut) throw TimedOut()
         val core = TexBuild.corePath(applicationContext)
         val t0 = System.currentTimeMillis()
-        // "trying" until it comes back: a crash in the core is ended once at the next start (endCrashedRepack).
-        store.markRepacked(p, "trying")
+        // "trying" until it comes back; one that doesn't is looked at at the next start (endStoppedRepack).
+        val before = store.repackMarker(p)
+        store.markRepacked(p, TexRepack.trying(before, android.os.Process.myPid()))
         building = true
         val n = try {
             TexBuild.repack(core, hts.path, tmp.path) { kb ->
@@ -385,7 +387,11 @@ class TexConvertService : Service() {
             }
         } finally { building = false }
         // Android's time limit: the pass is tried again next time.
-        if (timedOut) { tmp.delete(); File(store.convDir(p), "lz4").delete(); throw TimedOut() }
+        if (timedOut) {
+            tmp.delete()
+            if (before == null) File(store.convDir(p), "lz4").delete() else store.markRepacked(p, before)
+            throw TimedOut()
+        }
         val s = (System.currentTimeMillis() - t0) / 1000
         val how = when {
             n == -1 -> "no call in this core"
