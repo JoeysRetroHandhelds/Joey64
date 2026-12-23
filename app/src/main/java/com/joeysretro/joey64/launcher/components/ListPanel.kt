@@ -292,7 +292,7 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
             Column(Modifier.weight(1f).fillMaxWidth().then(tracked).focusRequester(state.list).focusRestorer().focusGroup()
                 .verticalScroll(listScroll)) { androidx.compose.runtime.CompositionLocalProvider(LocalListPanel provides state) { list() } }
             Spacer(Modifier.height(6.dp))
-            DescriptionLine(shownInfo.title, shownInfo.help)
+            DescriptionLine(shownInfo.title, shownInfo.help, lead = shownOwn?.text)
         }
         return
     }

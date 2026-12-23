@@ -414,11 +414,13 @@ fun InfoRow(
 
 /** The line under a page's rows that says what the focused one does: "**Check for updates** · Also checked when ...". */
 @Composable
-fun DescriptionLine(title: String, text: String, modifier: Modifier = Modifier, /** More lines than the layout's, for a long help text. */ lines: Int? = null) {
+fun DescriptionLine(title: String, text: String, modifier: Modifier = Modifier, /** More lines than the layout's, for a long help text. */ lines: Int? = null,
+                    /** Said before [text], in the value colour (a game with its own setting). */ lead: String? = null) {
     val c = JoeyTheme.colors
     Text(
         androidx.compose.ui.text.buildAnnotatedString {
             withStyle(androidx.compose.ui.text.SpanStyle(color = c.text, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(title) }
+            if (lead != null) { append(" · "); withStyle(androidx.compose.ui.text.SpanStyle(color = c.value)) { append(lead) } }
             if (text.isNotEmpty()) append(" · $text")
         },
         style = JoeyTheme.type.small, color = c.textDim, overflow = TextOverflow.Ellipsis,
