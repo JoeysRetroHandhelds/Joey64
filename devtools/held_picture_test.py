@@ -18,13 +18,13 @@ test = r"""
 #include <string>
 #define LOGI(...) ((void)0)
 constexpr bool t_emu = true;
-constexpr int PACE = 0;
+constexpr int PACE = 0, RUN = 1;
 std::atomic<bool> g_on{true}, g_winSkip{false};
 std::atomic<double> g_frameMs{0}, g_refreshMs{0};
 std::atomic<uint64_t> g_winId{0};
-std::atomic<unsigned> g_stutters{0};
+std::atomic<unsigned> g_stutters{0}, g_readyLate{0};
 unsigned g_slips, g_gameRate, g_dropped;
-struct Win { uint64_t id = ~0ull; double ms = 0, act[1] = {}; };
+struct Win { uint64_t id = ~0ull; double ms = 0, act[2] = {}; };
 Win g_wins[256];
 int64_t monoNs() { return 1; }
 bool allowLine() { return false; }
@@ -45,7 +45,7 @@ int main() {
         for (int mode = 0; mode < 6; ++mode) {
             g_haveLastNew = false;
             g_nCad = g_lastCadence = g_cadAt = g_lastShownId = 0;
-            g_gameRate = g_slips = g_stutters = g_dropped = 0;
+            g_gameRate = g_slips = g_stutters = g_dropped = g_readyLate = 0;
             unsigned id = 0;
             int64_t now = 0;
             auto emit = [&](bool fresh, int extra, int early) {
@@ -72,6 +72,7 @@ int main() {
             fflush(stdout);
             assert(std::abs(recorded - expected) < .001);
             assert((reason.find("compositor") != std::string::npos) == compositor);
+            assert(readyLate() == (compositor ? 0u : 1u));
         }
     }
     puts("12 cases passed");
