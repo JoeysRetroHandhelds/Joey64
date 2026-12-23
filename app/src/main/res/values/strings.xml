@@ -4116,7 +4116,11 @@
     <string name="import_copies_only_ra">Copies only. RetroArch keeps its own files.</string>
     <string name="import_copying">Copying %1$s</string>
     <string name="import_nothing_copied">Nothing copied</string>
-    <string name="import_saves_waiting">Your newest saves aren\'t in your data folder yet. Check the data folder and try again.</string>
+    <string name="import_wait_card">Your SD card isn\'t in, so your newest saves can\'t be copied to your data folder. Put it back in and try again.</string>
+    <string name="import_wait_access">Joey64 can\'t open your data folder anymore. Pick it again in Settings › Saves, then start the import again.</string>
+    <!-- %1$s where the data folder is: ingame_nospace_on_the, _in_internal or _on. -->
+    <string name="import_wait_full">Your data folder %1$s is full, so your newest saves don\'t fit. Free up some space and try again.</string>
+    <string name="import_wait_other">Your newest saves couldn\'t be copied to your data folder. Your saves are safe in Joey64. Try again.</string>
     <string name="import_try_again">Try again</string>
     <string name="import_copied">Copied %1$s</string>
     <plurals name="import_failed_ra">

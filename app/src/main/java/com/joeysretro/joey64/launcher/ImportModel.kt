@@ -30,8 +30,8 @@ sealed interface ImportStep {
     /** "Copy your saves from RetroArch?" */
     data object Offer : ImportStep
     data object Looking : ImportStep
-    /** Nothing was planned or copied: a save is still on its way to the data folder. Try again looks in [tree] again. */
-    data class SavesWaiting(val tree: Uri) : ImportStep
+    /** Nothing was planned or copied: a save is still on its way to the data folder. [hold] says why. Try again looks in [tree] again. */
+    data class SavesWaiting(val tree: Uri, val hold: com.joeysretro.joey64.launcher.storage.ImportHold) : ImportStep
     /**
      * "Found N saves and N states" in [place] › [folders]; [subs]: the folders inside that were
      * read ("saves · states"). [onlyKind]: the folder picked is RetroArch's saves or states folder
@@ -95,7 +95,7 @@ class ImportModel(app: Application) : AndroidViewModel(app) {
                     val found = RetroArchImport.find(ra, threads = THREADS)
                     // Saves still on their way to the data folder go in first, so what's already there is seen whole; one that
                     // can't stops the import here, before anything is planned or copied.
-                    if ((found.saves.isNotEmpty() || found.states.isNotEmpty()) && !com.joeysretro.joey64.launcher.storage.SaveTransfer.readyForImport(app)) return@withContext ImportStep.SavesWaiting(tree)
+                    if ((found.saves.isNotEmpty() || found.states.isNotEmpty())) com.joeysretro.joey64.launcher.storage.SaveTransfer.readyForImport(app)?.let { return@withContext ImportStep.SavesWaiting(tree, it) }
                     val plan = RetroArchImport.plan(ra, found, DataFolder.of(app, dataFolder).space)
                     JLog.i(TAG, "found ${found.saves.size} saves, ${found.states.size} states in ${android.os.SystemClock.elapsedRealtime() - t0} ms; ${plan.toCopy.size} new, " +
                         "${plan.alreadyThere.size} already there, ${plan.clashes.size} clashes, ${found.olderCopies.size} older copies, " +

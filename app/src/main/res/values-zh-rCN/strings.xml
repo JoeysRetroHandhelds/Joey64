@@ -3290,7 +3290,10 @@
     <string name="import_copies_only_ra">仅执行复制，不会修改 RetroArch 的原始文件。</string>
     <string name="import_copying">正在复制 %1$s</string>
     <string name="import_nothing_copied">未复制任何内容</string>
-    <string name="import_saves_waiting">最新的存档尚未写入数据文件夹。请检查数据文件夹后重试。</string>
+    <string name="import_wait_card">SD 卡未插入，最新的存档无法复制到数据文件夹。请重新插入 SD 卡后重试。</string>
+    <string name="import_wait_access">Joey64 无法再打开你的数据文件夹。请在“设置 › 存档”中重新选择，然后再次开始导入。</string>
+    <string name="import_wait_full">你的数据文件夹（%1$s）空间已满，放不下最新的存档。请清理空间后重试。</string>
+    <string name="import_wait_other">最新的存档无法复制到数据文件夹。你的存档仍安全保存在 Joey64 中。请重试。</string>
     <string name="import_try_again">重试</string>
     <string name="import_copied">已复制 %1$s</string>
     <plurals name="import_failed_ra">

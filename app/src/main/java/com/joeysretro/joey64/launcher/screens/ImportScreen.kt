@@ -128,7 +128,7 @@ fun ImportScreen(model: ImportModel, dataFolder: String?, debugOnly: Boolean = f
             ImportStep.Looking -> SetupHeading(stringResource(R.string.import_looking))
             is ImportStep.SavesWaiting -> {
                 SetupHeading(stringResource(R.string.import_nothing_copied))
-                SetupBody(stringResource(R.string.import_saves_waiting))
+                s.hold.text(com.joeysretro.joey64.launcher.text.ContextWords(androidx.compose.ui.platform.LocalContext.current))?.let { SetupBody(it) }
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
                     JoeyButton(stringResource(R.string.import_try_again), primary = true, modifier = Modifier.initialFocus()) { model.look(s.tree, dataFolder) }
                     JoeyButton(stringResource(R.string.import_skip), primary = false, onClick = onDone)

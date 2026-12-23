@@ -869,6 +869,13 @@ class GameStates(
         fun waiting(context: Context): List<String> =
             (QuitStage.waiting(context) + SlotSaves.waitingIn(File(context.filesDir, SlotSaves.DIR))).distinct()
 
+        /** What each of those saves takes in the data folder, without its picture; one that can't be read is left out. */
+        fun waitingSizes(context: Context): List<Long> = waiting(context).flatMap { name ->
+            fun size(what: () -> ByteArray): Long? = try { what().size.toLong() } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
+            QuitStage.all(QuitStage.dirOf(context, name), QuitStage.olderOf(context, name)).mapNotNull { (_, s) -> size { StateFormat.wrap(s.mem(), s.achv(), vru = s.vru()) } } +
+                SlotSaves.allIn(File(File(context.filesDir, SlotSaves.DIR), name)).mapNotNull { s -> size { s.parts().let { StateFormat.wrap(it.mem, it.achv, vru = it.vru) } } }
+        }
+
         /** The numbered slots of every game still on their way, by save name. */
         fun waitingSlots(context: Context): Map<String, Set<Int>> = File(context.filesDir, SlotSaves.DIR).let { root ->
             SlotSaves.waitingIn(root).associateWith { g -> SlotSaves.allIn(File(root, g)).map { it.slot }.toSet() }

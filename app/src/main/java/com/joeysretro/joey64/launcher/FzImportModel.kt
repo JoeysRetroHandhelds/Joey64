@@ -34,8 +34,8 @@ sealed interface FzStep {
     /** "Copy your saves from M64Plus FZ": where FZ keeps its data, Choose FZ folder. */
     data object Offer : FzStep
     data object Looking : FzStep
-    /** Nothing was planned or copied: a save is still on its way to the data folder. Try again looks in [tree] again. */
-    data class SavesWaiting(val tree: Uri) : FzStep
+    /** Nothing was planned or copied: a save is still on its way to the data folder. [hold] says why. Try again looks in [tree] again. */
+    data class SavesWaiting(val tree: Uri, val hold: com.joeysretro.joey64.launcher.storage.ImportHold) : FzStep
     data class Found(val tree: Uri, val place: String, val folders: List<String>, val found: FzFound, val plan: FzPlan) : FzStep
     data class Copying(val saves: Int, val states: Int, val progress: Progress) : FzStep
     /**
@@ -84,7 +84,7 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
                     val md5s = found.games.map { it.md5 }.toSet()
                     // Saves still on their way to the data folder go in first, so what's already there is seen whole; one that
                     // can't stops the import here, before anything is planned or copied.
-                    if (found.games.isNotEmpty() && !com.joeysretro.joey64.launcher.storage.SaveTransfer.readyForImport(app)) return@withContext FzStep.SavesWaiting(tree)
+                    if (found.games.isNotEmpty()) com.joeysretro.joey64.launcher.storage.SaveTransfer.readyForImport(app)?.let { return@withContext FzStep.SavesWaiting(tree, it) }
                     val plan = FzImport.plan(fz, found, saveNames(app, md5s), DataFolder.of(app, dataFolder).space, playSeconds(app, md5s))
                     JLog.i(TAG, "found ${found.games.size} FZ games in ${android.os.SystemClock.elapsedRealtime() - t0} ms (root ${found.root}): " +
                         "${plan.saves} saves, ${plan.states} states for the library; ${plan.toCopy.size} new, ${plan.alreadyThere.size} already there, " +

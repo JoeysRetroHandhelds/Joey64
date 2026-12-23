@@ -103,5 +103,17 @@ class ImportWaitingSavesTest {
         assertEquals(listOf("saves/$game.srm"), files())
     }
 
+    @Test fun theWorkingCopyThatCouldNotGoIsNamed() {
+        val srm = File(work, "$game.srm"); srm.writeBytes(ByteArray(64) { 7 })
+        File(work, "Other.srm").writeBytes(ByteArray(0))
+        writable = false
+        val left = ArrayList<File>()
+        assertFalse(SrmSync.pushAllIn(folder, work, marks, skipEmpty = true, left = left))
+        assertEquals(listOf(srm), left)
+        writable = true; left.clear()
+        assertTrue(SrmSync.pushAllIn(folder, work, marks, skipEmpty = true, left = left))
+        assertTrue(left.isEmpty())
+    }
+
     @Test fun aCheckThatThrowsIsNotReady() = assertFalse(SaveTransfer.checked { throw IOException("gone") })
 }
