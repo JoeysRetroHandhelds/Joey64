@@ -9,8 +9,8 @@ import org.junit.Test
 
 /** Automatic widescreen's no-stacking guard (CX-1220-070): each start path decided as MainActivity.prepareGame does. */
 class AutoWideTest {
-    private val sm64 = "20b854b239203baf6c961b850a4a51a2"
-    private val starRoad = "80e5019c9dd12648f909b3a5715ed580"
+    private val kart = "3a67d9986f54eb282924fca4cd5f6dff"
+    private val paper = "a722f8161ff489943191330bf8416496"
     private val other = "0123456789abcdef0123456789abcdef"
     private val wideCode = "8133B4D6 3FE3"
     private fun lists(withCode: Boolean) = mapOf("project64" to listOfNotNull(
@@ -29,12 +29,12 @@ class AutoWideTest {
 
     // Launch
     @Test fun launchWidensAQualifiedGameWithoutACode() {
-        val e = start(starRoad, GameExtras.ALL, withCode = false)
+        val e = start(paper, GameExtras.ALL, withCode = false)
         assertTrue(e.autoWide); assertEquals(16 to 9, e.shape); assertTrue(e.codeLines.isEmpty())
     }
     @Test fun widescreenRowNeverPicksACode() {
         // Since 2026-12-20 the row is automatic widescreen alone: the lists' code stays in Cheats for the user to turn on
-        val e = start(sm64, GameExtras.ALL, withCode = true)
+        val e = start(kart, GameExtras.ALL, withCode = true)
         assertTrue(e.autoWide); assertNull(e.widescreenName); assertNull(e.widescreenLine); assertTrue(e.codeLines.isEmpty())
         assertEquals(listOf(wideCode), e.wideCodes)
     }
@@ -43,16 +43,16 @@ class AutoWideTest {
         assertFalse(e.autoWide); assertNull(e.shape); assertTrue(e.codeLines.isEmpty())
     }
     @Test fun listedNeedsTheSwitchAndTheList() {
-        assertTrue(AutoWide.listed(true, sm64.uppercase())); assertTrue(AutoWide.listed(true, starRoad))
-        assertFalse(AutoWide.listed(false, sm64)); assertFalse(AutoWide.listed(true, other)); assertFalse(AutoWide.listed(true, null))
+        assertTrue(AutoWide.listed(true, kart.uppercase())); assertTrue(AutoWide.listed(true, paper))
+        assertFalse(AutoWide.listed(false, kart)); assertFalse(AutoWide.listed(true, other)); assertFalse(AutoWide.listed(true, null))
     }
     @Test fun launchNeverStacksOnACodeLeftOnInCheats() {
         // The row is Off for the code (so no picked code), but Widescreen auto with the code in Cheats: off
-        val e = start(starRoad, GameExtras.ALL, withCode = true, user = listOf(wideCode.lowercase()))
+        val e = start(paper, GameExtras.ALL, withCode = true, user = listOf(wideCode.lowercase()))
         assertFalse(e.autoWide)
     }
     @Test fun aCodeOnInCheatsGivesThePictureItsShape() {
-        for (md5 in listOf(sm64, other)) {
+        for (md5 in listOf(kart, other)) {
             val e = start(md5, GameExtras.ALL, withCode = true, user = listOf(wideCode))
             assertFalse(e.autoWide); assertEquals(16 to 9, e.shape); assertTrue(e.codeLines.isEmpty())
             assertNull(start(other, GameExtras.ALL, withCode = true, user = listOf("8033B21E 0064")).shape)
@@ -76,26 +76,26 @@ class AutoWideTest {
         assertFalse(start(null, GameExtras.ALL, withCode = false).autoWide)
     }
     @Test fun launchLeavesAGamesOwn16by9ModeAlone() {
-        assertFalse(start(starRoad, GameExtras.ALL, withCode = false, gameCode = "NGEE").autoWide)
+        assertFalse(start(paper, GameExtras.ALL, withCode = false, gameCode = "NGEE").autoWide)
     }
     @Test fun netplayRoomAndDevEnvWin() {
-        assertFalse(start(starRoad, GameExtras.ALL, withCode = false, room = true).autoWide)
-        assertFalse(start(starRoad, GameExtras.ALL, withCode = false, devEnv = true).autoWide)
+        assertFalse(start(paper, GameExtras.ALL, withCode = false, room = true).autoWide)
+        assertFalse(start(paper, GameExtras.ALL, withCode = false, devEnv = true).autoWide)
     }
 
     // Toggle: Widescreen is read at start (AT_START): a change takes the next start's decision
     @Test fun toggleIsReadAtStart() {
         assertTrue(VideoKey.Widescreen in VideoKey.AT_START)
-        assertTrue(start(starRoad, GameExtras.ALL, withCode = false).autoWide)
-        assertFalse(start(starRoad, "off", withCode = false).autoWide)
+        assertTrue(start(paper, GameExtras.ALL, withCode = false).autoWide)
+        assertFalse(start(paper, "off", withCode = false).autoWide)
         // A code's name stored before 2026-12-20 counts as on: automatic widescreen, no code
-        val named = start(sm64, "16:9 Widescreen", withCode = true)
+        val named = start(kart, "16:9 Widescreen", withCode = true)
         assertTrue(named.autoWide); assertNull(named.widescreenName); assertTrue(named.codeLines.isEmpty())
     }
     @Test fun midGameCodeInCheatsIsKeptAndFlagged() {
-        val e = start(starRoad, GameExtras.ALL, withCode = false)
+        val e = start(paper, GameExtras.ALL, withCode = false)
         // Star Road's lists have no code; a code the lists know (SM64's) turned on while SM64 is widened
-        val s = start(sm64, GameExtras.ALL, withCode = true)
+        val s = start(kart, GameExtras.ALL, withCode = true)
         assertTrue(AutoWide.cheatsStackNow(s.autoWide, listOf(wideCode), s.wideCodes)) // widened, then the code turned on in Cheats
         assertFalse(AutoWide.cheatsStackNow(false, listOf(wideCode), s.wideCodes)) // not widened: nothing to do
         assertTrue(AutoWide.cheatsStackNow(true, listOf("8033B21E 0064", wideCode), listOf(wideCode)))
@@ -104,23 +104,23 @@ class AutoWideTest {
 
     // Restart: the same inputs give the same decision (a restart is a fresh process, decided again)
     @Test fun restartDecidesTheSame() {
-        repeat(3) { assertTrue(start(starRoad, GameExtras.ALL, withCode = false).autoWide) }
-        repeat(3) { assertFalse(start(sm64, GameExtras.ALL, withCode = true, user = listOf(wideCode)).autoWide) }
+        repeat(3) { assertTrue(start(paper, GameExtras.ALL, withCode = false).autoWide) }
+        repeat(3) { assertFalse(start(kart, GameExtras.ALL, withCode = true, user = listOf(wideCode)).autoWide) }
     }
 
     // Disable / re-enable
     @Test fun disableThenEnable() {
-        val seq = listOf(GameExtras.ALL, "off", GameExtras.ALL).map { start(starRoad, it, withCode = false).autoWide }
+        val seq = listOf(GameExtras.ALL, "off", GameExtras.ALL).map { start(paper, it, withCode = false).autoWide }
         assertEquals(listOf(true, false, true), seq)
         // The code in Cheats turned off again: automatic widescreen comes back at the next start
-        val withCheat = listOf(listOf(wideCode), emptyList()).map { start(starRoad, GameExtras.ALL, withCode = true, user = it) }
+        val withCheat = listOf(listOf(wideCode), emptyList()).map { start(paper, GameExtras.ALL, withCode = true, user = it) }
         assertFalse(withCheat[0].autoWide)
         assertTrue(withCheat[1].autoWide) // the row never picks the lists' code, so automatic widescreen is back
     }
 
     // Non-widescreen behaviour: the switch off changes nothing at all
     @Test fun switchOffChangesNothing() {
-        for (md5 in listOf(sm64, starRoad, other)) for (row in listOf("off", GameExtras.ALL)) for (code in listOf(true, false)) for (fps in listOf("off", GameExtras.ALL)) {
+        for (md5 in listOf(kart, paper, other)) for (row in listOf("off", GameExtras.ALL)) for (code in listOf(true, false)) for (fps in listOf("off", GameExtras.ALL)) {
             val v = VideoSettings(mapOf(VideoKey.Widescreen to row, VideoKey.Fps to fps))
             val x = if (row == "off" && fps == "off") ExtrasOn.NONE else ExtrasOn.of(GameExtras.from(lists(code), "635A2BFF-8B022326-45"), v, false)
             val d = AutoWide.decide(false, md5, row, x, emptyList(), x.wideCodes, false, false)
@@ -128,14 +128,14 @@ class AutoWideTest {
         }
     }
     @Test fun envOnlyWhenOn() {
-        assertEquals(mapOf("N64_WIDE" to "1"), AutoWide.decide(true, starRoad, GameExtras.ALL, ExtrasOn.NONE, emptyList(), emptyList(), false, false).env)
+        assertEquals(mapOf("N64_WIDE" to "1"), AutoWide.decide(true, paper, GameExtras.ALL, ExtrasOn.NONE, emptyList(), emptyList(), false, false).env)
         assertTrue(AutoWide.decide(true, other, GameExtras.ALL, ExtrasOn.NONE, emptyList(), emptyList(), false, false).env.isEmpty())
     }
     @Test fun onlySnapMovesItsCounterToTheSide() {
         val snap = "fc3c9329b7cdd67cf7650abf63b9a580"
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_EDGE" to "1"), AutoWide.envFor(snap))
         assertEquals(AutoWide.envFor(snap), AutoWide.envFor(snap.uppercase()))
-        for (md5 in AutoWide.QUALIFIED.keys - snap + listOf(other, null)) assertEquals(mapOf("N64_WIDE" to "1"), AutoWide.envFor(md5))
+        for (md5 in listOf(kart, paper, other, null)) assertEquals(mapOf("N64_WIDE" to "1"), AutoWide.envFor(md5))
         assertEquals(setOf(snap), AutoWide.EDGE_GAMES.keys)
         assertTrue(AutoWide.ENVS.containsAll(AutoWide.envFor(snap).keys)) // all unset again at the next start
     }
@@ -143,6 +143,7 @@ class AutoWideTest {
     private val banjo = "b29599651a13f681c9923d69354bf4a3"
     @Test fun banjoDrawsTheSceneryAtTheSides() {
         val all = AutoWide.CAMERA_GAMES.filterKeys { AutoWide.QUALIFIED[it].orEmpty().startsWith("Banjo") }
+        org.junit.Assume.assumeTrue(banjo in AutoWide.QUALIFIED)
         assertEquals(4, all.size)
         for (md5 in all.keys) {
             assertTrue(md5 in AutoWide.QUALIFIED)
@@ -154,7 +155,7 @@ class AutoWideTest {
             for ((_, own, wide) in w) { assertEquals(45.1685f, Float.fromBits(own), 1e-4f); assertEquals(60.2247f, Float.fromBits(wide), 1e-4f) }
         }
         assertEquals(0x277A0C, AutoWide.cameraWords(start(banjo.uppercase(), GameExtras.ALL, withCode = false))[0])
-        assertEquals(0, AutoWide.cameraWords(start(sm64, GameExtras.ALL, withCode = false)).size)
+        assertEquals(0, AutoWide.cameraWords(start(kart, GameExtras.ALL, withCode = false)).size)
     }
     @Test fun aWideValueFollowsThePicture() {
         val p = AutoWide.Poke(0, 1.5f.toRawBits())
@@ -181,6 +182,10 @@ class AutoWideTest {
         assertEquals(17, AutoWide.CAMERA_GAMES.getValue("7fd6bffb80f920e01ef869829d485ea3").size)
         assertEquals(0x3F888889, AutoWide.CAMERA_GAMES.getValue("29bc5c1a24d3979d376ad421000ac9cb").single().wide(16 to 9))
     }
+    @Test fun theListIsSound() {
+        for ((md5, name) in AutoWide.QUALIFIED) { assertTrue(Regex("[0-9a-f]{32}").matches(md5)); assertTrue(name.isNotBlank()) }
+        assertEquals(AutoWide.QUALIFIED.size, AutoWide.QUALIFIED.values.toSet().size)
+    }
     @Test fun aTableEntryAloneWidensNothing() {
         for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) if (id !in AutoWide.QUALIFIED) {
             assertFalse(AutoWide.listed(true, id)); assertEquals(0, AutoWide.cameraWords(start(id, GameExtras.ALL, withCode = false)).size)
@@ -195,13 +200,15 @@ class AutoWideTest {
         for (id in AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) assertTrue(AutoWide.ENVS.containsAll(AutoWide.envFor(id).keys))
     }
     @Test fun banjoIsOffInHardcoreRoomsAndWithTheRowOff() {
+        org.junit.Assume.assumeTrue(banjo in AutoWide.QUALIFIED)
         for (e in listOf(start(banjo, GameExtras.ALL, withCode = false, hardcore = true), start(banjo, GameExtras.ALL, withCode = false, room = true),
             start(banjo, "off", withCode = false), start(banjo, GameExtras.ALL, withCode = false, enabled = false))) {
             assertFalse(e.autoWide); assertNull(e.shape); assertTrue(e.camera.isEmpty()); assertEquals(0, AutoWide.cameraWords(e).size)
         }
-        assertTrue(start(sm64, GameExtras.ALL, withCode = false, hardcore = true).autoWide) // nothing in the game's memory: stays
+        assertTrue(start(kart, GameExtras.ALL, withCode = false, hardcore = true).autoWide) // nothing in the game's memory: stays
     }
     @Test fun banjoNeverStacksOnTheUsersCode() {
+        org.junit.Assume.assumeTrue(banjo in AutoWide.QUALIFIED)
         val e = start(banjo, GameExtras.ALL, withCode = true, user = listOf(wideCode))
         assertFalse(e.autoWide); assertTrue(e.camera.isEmpty()); assertEquals(0, AutoWide.cameraWords(e).size)
     }

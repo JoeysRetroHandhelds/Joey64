@@ -15,15 +15,8 @@ package com.joeysretro.joey64.video
  * game's widescreen codes, not in a netplay room, and no N64_WIDE from --es env.
  */
 object AutoWide {
-    /** Verified copies (Odin 3 Portal 2026-12-20 panel: 4:3 exact, 3D widened, 2D corrected), by ROM MD5. */
-    val QUALIFIED = mapOf(
-        "20b854b239203baf6c961b850a4a51a2" to "Super Mario 64 (USA)",
-        "80e5019c9dd12648f909b3a5715ed580" to "Super Mario Star Road Final - Deluxe Edition",
-        "b29599651a13f681c9923d69354bf4a3" to "Banjo-Kazooie (USA)",
-        "b11f476d4bc8e039355241e871dc08cf" to "Banjo-Kazooie (USA) (Rev 1)",
-        "06a43bacf5c0687f596df9b018ca6d7f" to "Banjo-Kazooie (Europe) (En,Fr,De)",
-        "3d3855a86fd5a1b4d30beb0f5a4a85af" to "Banjo to Kazooie no Daibouken (Japan)",
-    )
+    /** The games it works in, by ROM MD5. */
+    val QUALIFIED = AutoWideGames.RELEASE
 
     const val ENV = "N64_WIDE"
     const val VALUE = "1" // 4:3 to 16:9
