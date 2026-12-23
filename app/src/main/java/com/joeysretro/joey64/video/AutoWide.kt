@@ -71,6 +71,15 @@ object AutoWide {
     const val INK_ENV = "N64_WIDE_INK"
 
     /**
+     * Games whose own 4:3 camera has a wider shape than its picture, by ROM MD5: that shape (the core's N64_WIDE_OWN). The
+     * core would take it for a widescreen code's and stand down.
+     */
+    val OWN_GAMES = mapOf(
+        "eae7e0ee5328ed9f13b9cf9990189928" to "2.1833", // Tarzan (USA)
+    )
+    const val OWN_ENV = "N64_WIDE_OWN"
+
+    /**
      * One word of the game's memory: where, the game's own value, and [wide]'s. A float by default; [at16x9] is the word
      * for a 16:9 picture where it isn't one (an instruction, half of a double).
      */
@@ -187,7 +196,7 @@ object AutoWide {
         if (!on.autoWide) IntArray(0) else on.camera.flatMap { listOf(it.address, it.own, it.wide(on.shape ?: (16 to 9))) }.toIntArray()
 
     /** Every variable a start may set: unset before each start, so one game's never reaches the next. */
-    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, INK_ENV)
+    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, INK_ENV, OWN_ENV)
 
     /** The process environment of a widened start of this game. */
     fun envFor(md5: String?): Map<String, String> = buildMap {
@@ -197,6 +206,7 @@ object AutoWide {
         if (id in BAR_GAMES) put(BAR_ENV, "1")
         if (id in WALL_GAMES) put(WALL_ENV, "1")
         if (id in INK_GAMES) put(INK_ENV, "1")
+        OWN_GAMES[id]?.let { put(OWN_ENV, it) }
     }
 
     /** Whether Video's Widescreen row can turn it on for this game: the switch is set and the game is on the list. */
