@@ -128,9 +128,11 @@ class TreeSpace(
         val parent = dirId(dir.dropLast(1), create) ?: return null
         val name = dir.last()
         val listing = childrenOrNull(parent) ?: return null
-        val found = listing.firstOrNull { it.entry.isDir && it.entry.name == name }?.docId
-            ?: (if (create || listing.isEmpty()) direct(parent, name)?.takeIf { it.entry.isDir }?.docId else null)
-            ?: if (create) createDocument(parent, Document.MIME_TYPE_DIR, name) else null
+        val listed = listing.filter { it.entry.name == name }.let { l -> l.firstOrNull { it.entry.isDir } ?: l.firstOrNull() }
+            ?: if (create || listing.isEmpty()) direct(parent, name) else null
+        // A plain file has the name: Android would make "states (1)" beside it, which nothing reads, and count the save as in.
+        if (listed != null && !listed.entry.isDir) { if (create) JLog.w(TAG, "$name in $parent is a file, not a folder"); return null }
+        val found = listed?.docId ?: if (create) createFolder(parent, name) else null
         if (found != null) synchronized(lock) { dirIds[dir] = found }
         return found
     }
@@ -213,6 +215,19 @@ class TreeSpace(
 
     /** Whether [direct] found something a listing left out yet (logged once per folder picked). */
     @Volatile private var listingSaidSo = false
+
+    /**
+     * Creates the folder [name]. Another writer can make it between the look and here; the provider then answers with a new
+     * "name (1)", which goes again (when empty), and the folder already there is used.
+     */
+    private fun createFolder(parentId: String, name: String): String? {
+        val id = createDocument(parentId, Document.MIME_TYPE_DIR, name) ?: return null
+        if (!isNumberedCopy(parentId, name, id)) return id
+        if (query(id)?.isEmpty() == true) try { DocumentsContract.deleteDocument(resolver, documentUri(id)) } catch (e: Exception) {
+            JLog.w(TAG, "a second $name stays: $e")
+        } finally { changed(parentId) }
+        return direct(parentId, name)?.takeIf { it.entry.isDir }?.docId
+    }
 
     private fun createDocument(parentId: String, mime: String, name: String): String? = try {
         DocumentsContract.createDocument(resolver, documentUri(parentId), mime, name)
@@ -379,6 +394,13 @@ class TreeSpace(
         dirId(dir, create = false)?.let { id -> childrenOrNull(id)?.map { it.entry } }
 
     internal companion object {
+        /** Whether [id], just created in [parent], is "[name] (n)" and not [name]; false for providers whose ids aren't paths. */
+        internal fun isNumberedCopy(parent: String, name: String, id: String): Boolean {
+            if (':' !in parent) return false
+            val base = if (parent.endsWith(":")) parent + name else "$parent/$name"
+            return id.startsWith("$base (") && id.endsWith(")") && id.substring(base.length + 2, id.length - 1).toIntOrNull() != null
+        }
+
         /** [changeChild]'s rule over one listing [rows] (null: it couldn't be read); [direct] looks a name up by its path. */
         internal fun changeListedChild(rows: List<Child>?, name: String, newName: String?,
                                        direct: (String) -> Child?, action: (Child) -> Boolean): Boolean {
