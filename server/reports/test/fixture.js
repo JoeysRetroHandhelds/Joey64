@@ -20,7 +20,8 @@ export function good(events) {
       { type: "replaced", md5: MD5, cover: "screenscraper:108717:us" },
       { type: "crash", md5: MD5, where: "core", summary: "SIGSEGV in rdp_update\n  at 0x1234" },
       { type: "import", source: "fz", layout: "flat", games: 9, inLibrary: 8, savesFound: 8, statesFound: 13, savesCopied: 8,
-        statesCopied: 13, already: 0, replaced: 0, kept: 0, failed: 0, unmatched: 1 },
+        statesCopied: 13, already: 0, replaced: 0, kept: 0, failed: 0, unmatched: 1,
+        picked: "m64plus", seenGameData: 1, unusable: 0, readFailed: false },
     ],
   };
 }

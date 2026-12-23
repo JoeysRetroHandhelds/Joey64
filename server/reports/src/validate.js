@@ -171,6 +171,12 @@ function event(e) {
         layout: e.layout === undefined || e.layout === null ? null : oneOf(e.layout, "layout", LAYOUTS),
         ...Object.fromEntries(IMPORT_COUNTS.map(([k, col]) => [col, num(e[k], k, 0, 1e6, { int: true })])),
         failed_why: failedWhy(e.failedWhy),
+        // Added 2026-12-23 (migrations/0019-import-folder.sql): what the picked folder looked like, in fixed words and
+        // numbers. Absent: null (apps before it).
+        picked: e.picked === undefined || e.picked === null ? null : oneOf(e.picked, "picked", PICKED),
+        ...Object.fromEntries(IMPORT_SEEN.map(([k, col]) => [col, num(e[k], k, 1, 9, { int: true })])),
+        unusable: num(e.unusable, "unusable", 0, 1e6, { int: true }),
+        read_failed: bool(e.readFailed, "readFailed"),
       };
     case "library":
       // Added 2026-11-30 (migrations/0010-library.sql): the library scan's counts and the names of the files and folders
@@ -253,6 +259,15 @@ const IMPORT_COUNTS = [
   ["games", "games"], ["inLibrary", "in_library"], ["savesFound", "saves_found"], ["statesFound", "states_found"],
   ["savesCopied", "saves_copied"], ["statesCopied", "states_copied"], ["already", "already"], ["replaced", "replaced"],
   ["kept", "kept"], ["failed", "failed"], ["unmatched", "unmatched"],
+];
+
+/** The kind of folder an import was given: the app's FolderLook.Picked. "other": any folder of no known kind. */
+export const PICKED = ["storage", "retroarch", "m64plus", "gamedata", "saves", "states", "game", "other"];
+
+/** How far below the picked folder the nearest folder of each known name was: the app's name, the column's. */
+const IMPORT_SEEN = [
+  ["seenRetroArch", "seen_retroarch"], ["seenM64Plus", "seen_m64plus"], ["seenGameData", "seen_gamedata"],
+  ["seenSaves", "seen_saves"], ["seenStates", "seen_states"],
 ];
 
 /**

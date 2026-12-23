@@ -115,7 +115,16 @@ CREATE TABLE IF NOT EXISTS imports (
   kept          INTEGER,        -- clashes that kept Joey64's file
   failed        INTEGER,
   unmatched     INTEGER,        -- loose files no game was found for (FZ), or games not in the library (RetroArch)
-  failed_why    TEXT            -- why the failed ones failed, "; "-joined: "state: state not readable x2" (0012, 2026-12-05)
+  failed_why    TEXT,           -- why the failed ones failed, "; "-joined: "state: state not readable x2" (0012, 2026-12-05)
+  -- What the picked folder looked like (0019, 2026-12-23), fixed words and numbers; NULL from apps before it.
+  picked        TEXT,           -- the kind of folder picked: storage (a whole storage), retroarch, m64plus, gamedata, saves, states, game (one M64Plus FZ game's), other
+  seen_retroarch INTEGER,       -- folders below the picked one to the nearest RetroArch folder seen, 1: right in it; null: none seen
+  seen_m64plus  INTEGER,        -- the same for M64Plus
+  seen_gamedata INTEGER,        -- the same for GameData
+  seen_saves    INTEGER,        -- the same for saves
+  seen_states   INTEGER,        -- the same for states
+  unusable      INTEGER,        -- saves seen of a format or size the import can't use (RetroArch: other systems' .srm too)
+  read_failed   INTEGER         -- 1: the picked folder, or one looked at in it, couldn't be read
 );
 
 -- The day's totals (code audit 3, M23): rows written, kept under D1's free plan (store.js DAY_ROWS), bytes posted, and
