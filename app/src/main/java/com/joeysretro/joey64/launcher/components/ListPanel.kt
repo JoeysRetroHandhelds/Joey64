@@ -166,6 +166,18 @@ class RowSeek {
     /** Seeks the row named [label], or one of [also]. */
     fun seek(label: String, also: List<String> = emptyList()) { this.also = also; this.label = label }
 
+    /** Only the row that actually got focus consumes the request. A popup may
+     * still own focus or a sibling matching an alternate label may land first. */
+    internal fun tryFocus(name: String, request: () -> Boolean): Boolean {
+        val target = label ?: return false
+        if (!wants(name)) return false
+        val accepted = try { request() } catch (_: IllegalStateException) { false }
+        if (!accepted || label != target || !wants(name)) return false
+        label = null
+        lit = name
+        return true
+    }
+
     /** A row named [name] is the one sought. */
     fun wants(name: String): Boolean { val l = label ?: return false; return name == l || name in also }
 }

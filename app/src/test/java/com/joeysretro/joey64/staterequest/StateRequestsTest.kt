@@ -6,12 +6,37 @@ import com.joeysretro.joey64.staterequest.StateRequests.Ring
 import com.joeysretro.joey64.staterequest.StateRequests.RingEntry
 import com.joeysretro.joey64.staterequest.StateUpload.Result
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StateRequestsTest {
+    @Test fun delayedAnswerRequiresTheSameEndedPlayAndEntry() {
+        val state = e(0, quit - 600_000, true)
+        val ring = Ring(900, quit, listOf(state))
+        val ask = StateRequests.decide(md5a, StateRequests.parseWanted(wantedJson),
+            Prefs(false, emptySet(), emptySet()), ring)!!
+        assertTrue(StateRequests.currentRequest(ask, ring.copy()))
+        assertFalse(StateRequests.currentRequest(ask, null))
+        assertFalse(StateRequests.currentRequest(ask, ring.copy(quitAt = 0)))
+        assertFalse(StateRequests.currentRequest(ask, ring.copy(quitAt = quit + 1)))
+        assertFalse(StateRequests.currentRequest(ask, ring.copy(entries = listOf(state.copy(takenAt = state.takenAt + 1)))))
+        assertFalse(StateRequests.currentRequest(ask.copy(state = state.copy(path = "other.raw")), ring))
+        assertFalse(StateRequests.currentRequest(ask.copy(source = null), ring))
+    }
+
+    @Test fun missingOrRunningRingDoesNotAuthorizeCleanup() {
+        val running = Ring(5, 0, emptyList())
+        val ended = running.copy(quitAt = quit)
+        assertFalse(StateRequests.sameEndedPlay(null, null))
+        assertFalse(StateRequests.sameEndedPlay(running, running))
+        assertFalse(StateRequests.sameEndedPlay(ended, running))
+        assertFalse(StateRequests.sameEndedPlay(ended, ended.copy(quitAt = quit + 1)))
+        assertTrue(StateRequests.sameEndedPlay(ended, ended.copy()))
+    }
+
     private val md5a = "0123456789abcdef0123456789abcdef"
     private val md5b = "fedcba9876543210fedcba9876543210"
     private val wantedJson = """{"version":1,"games":[

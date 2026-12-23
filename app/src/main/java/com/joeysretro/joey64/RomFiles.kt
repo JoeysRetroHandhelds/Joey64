@@ -161,6 +161,11 @@ object RomFiles {
         try {
             tmp.outputStream().use { Capped.copy(input, it, MAX_FILE, "The game file") }
         } catch (e: java.io.IOException) { tmp.delete(); throw e }
-        if (!tmp.renameTo(out)) { out.delete(); tmp.renameTo(out) }
+        try {
+            java.nio.file.Files.move(tmp.toPath(), out.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            tmp.delete()
+        }
     }
 }

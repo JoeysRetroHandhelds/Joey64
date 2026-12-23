@@ -73,6 +73,29 @@ class RetroArchImportTest {
     private fun DirSpace.put(path: String, bytes: ByteArray, modified: Long = 1_000_000) =
         File(root, path).apply { parentFile?.mkdirs(); writeBytes(bytes); setLastModified(modified) }
     private fun srm(seed: Int) = ByteArray(RetroArchImport.N64_SRM_SIZE.toInt()) { (it + seed).toByte() }
+    @Test fun onlyAddressableSlotsAreImportedIncludingIncrementedSlots() {
+        val ra = dir("RetroArch")
+        val valid = listOf("X.state", "X.state.auto", "X.state10", "X.state999998", "X.state.demo.state1")
+        val bad = listOf("X.state0", "X.state01", "X.state999999", "X.state123456789012")
+        for (name in valid + bad) ra.put("states/$name", n64State)
+        assertEquals(valid.sorted(), RetroArchImport.find(ra).states.map { it.name }.sorted())
+    }
+
+    @Test fun failedReplacementIsNotCountedAsCopied() {
+        val ra = dir("RetroArch")
+        val joey = dir("Joey64")
+        ra.put("states/A.state", n64State)
+        ra.put("states/B.state", n64State)
+        joey.put("states/A.state", byteArrayOf(7))
+        joey.put("states/B.state", byteArrayOf(8))
+        val files = RetroArchImport.find(ra).states
+        assertTrue(File(ra.root, "states/B.state").delete())
+        val result = RetroArchImport.copy(ra, joey, files, replace = true)
+        assertEquals(1, result.copied)
+        assertEquals(1, result.failed.size)
+        assertArrayEquals(byteArrayOf(8), File(joey.root, "states/B.state").readBytes())
+    }
+
     private val n64State = rzip(rastate("MEM " to coreData()))
     private val snesState = rzip(rastate("MEM " to coreData("#!s9xsnp")))
 
@@ -182,6 +205,25 @@ class RetroArchImportTest {
         RetroArchImport.copy(ra, joey, plan.clashes.map { it.file }, replace = true)
         assertArrayEquals(n64State, File(joey.root, "states/A.state").readBytes())
         assertArrayEquals(byteArrayOf(9, 9), File(joey.root, "states/A.state.png").readBytes())
+        val kept = File(joey.root, "backups").listFiles { it.name.endsWith(" A.state") }!!.single()
+        assertArrayEquals(n64State + byteArrayOf(1), kept.readBytes())
+        assertArrayEquals(byteArrayOf(5), File(kept.path + ".png").readBytes())
+    }
+
+    @Test fun unreadableOldPictureBlocksReplacement() {
+        val ra = dir("RetroArch")
+        val joey = dir("Joey64")
+        ra.put("states/A.state", n64State)
+        joey.put("states/A.state", byteArrayOf(4))
+        joey.put("states/A.state.png", byteArrayOf(5))
+        val blind = object : com.joeysretro.joey64.launcher.storage.FileSpace by joey {
+            override fun openRead(path: List<String>) = if (path.last().endsWith(".png")) null else joey.openRead(path)
+        }
+        val result = RetroArchImport.copy(ra, blind, RetroArchImport.find(ra).states, replace = true)
+        assertEquals(0, result.copied)
+        assertEquals(1, result.failed.size)
+        assertArrayEquals(byteArrayOf(4), File(joey.root, "states/A.state").readBytes())
+        assertArrayEquals(byteArrayOf(5), File(joey.root, "states/A.state.png").readBytes())
     }
 
     @Test fun retroArchsFolderCantBeWritten() {

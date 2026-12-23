@@ -24,7 +24,8 @@ import com.joeysretro.joey64.launcher.text.Words
  * going missing from search.
  */
 class SearchRow(
-    val tab: SettingsTab,
+    /** Null routes to the player page in Controls, outside the Settings tabs. */
+    val tab: SettingsTab?,
     /** The section's and the row's names as the tab writes them (0: above any section). */
     @StringRes val sectionRes: Int,
     @StringRes val labelRes: Int,
@@ -56,7 +57,7 @@ object SettingsSearch {
     fun rows(words: Words): List<SearchRow> {
         fun t(@StringRes id: Int) = words.get(id)
         val onOff = listOf(t(R.string.common_on), t(R.string.common_off))
-        fun row(tab: SettingsTab, section: Int, label: Int, choices: List<String> = emptyList(), perGame: Boolean = false,
+        fun row(tab: SettingsTab?, section: Int, label: Int, choices: List<String> = emptyList(), perGame: Boolean = false,
                       video: ((VideoSettings) -> String)? = null, emu: ((EmuSettings) -> String)? = null, audio: ((AudioSettings) -> String)? = null,
                       also: List<String> = emptyList()) =
             SearchRow(tab, section, label, if (section == 0) "" else t(section), t(label), choices, perGame, video, emu, audio, also)
@@ -153,6 +154,7 @@ object SettingsSearch {
             r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_import_fz),
             r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_data_folder),
             r(SettingsTab.Saves, R.string.saves_section_advanced, R.string.saves_row_recovery),
+            r(SettingsTab.Saves, R.string.saves_section_advanced, R.string.saves_row_timed),
 
             r(SettingsTab.Library, R.string.library_tab_section_show, R.string.library_tab_row_sort, listOf(t(R.string.library_sort_name), t(R.string.library_sort_recently_played), t(R.string.library_sort_most_played), t(R.string.library_sort_recently_added), t(R.string.library_tab_favourites_first))),
             r(SettingsTab.Library, R.string.library_tab_section_show, R.string.library_tab_row_regions, listOf(t(R.string.settings_search_choice_usa), t(R.string.settings_search_choice_europe), t(R.string.settings_search_choice_japan), t(R.string.library_tab_one_version), t(R.string.library_tab_betas))),
@@ -199,6 +201,19 @@ object SettingsSearch {
             r(SettingsTab.About, R.string.about_section_licence, R.string.about_row_source),
             r(SettingsTab.About, R.string.about_section_credits, R.string.about_row_oss),
 
+            row(null, R.string.controls_section_controller, R.string.controls_row_controller, perGame = true),
+            row(null, R.string.controls_section_dpad_c, R.string.controls_group_dpad, perGame = true),
+            row(null, R.string.controls_section_dpad_c, R.string.controls_row_c_buttons, perGame = true),
+            row(null, R.string.controls_section_stick, R.string.controls_row_stick, perGame = true),
+            row(null, R.string.controls_section_stick, R.string.controls_row_dead_zone, perGame = true),
+            row(null, R.string.controls_section_stick, R.string.controls_row_stick_feel, perGame = true),
+            row(null, R.string.controls_section_pak, R.string.controls_row_pak, perGame = true),
+            row(null, R.string.controls_section_pak, R.string.controls_row_rumble_on, perGame = true),
+            row(null, R.string.controls_section_pak, R.string.controls_row_rumble_strength, perGame = true),
+            row(null, R.string.controls_section_extras, R.string.controls_row_tap, perGame = true),
+            row(null, R.string.controls_section_extras, R.string.controls_row_turbo, perGame = true),
+            row(null, R.string.controls_section_extras, R.string.controls_row_macros, perGame = true),
+
         )
     }
 
@@ -206,8 +221,8 @@ object SettingsSearch {
     val GAME_TABS = setOf(SettingsTab.Video, SettingsTab.Emulation, SettingsTab.Audio)
 
     /** "Video › Look", or the tab alone for rows above any section. */
-    fun place(words: Words, row: SearchRow) = if (row.section.isEmpty()) words.get(row.tab.label)
-        else words.get(R.string.settings_search_place, words.get(row.tab.label), row.section)
+    fun place(words: Words, row: SearchRow) = if (row.section.isEmpty()) words.get(row.tab?.label ?: R.string.rail_controls)
+        else words.get(R.string.settings_search_place, words.get(row.tab?.label ?: R.string.rail_controls), row.section)
 
     /**
      * The rows whose name, or one of whose choices, holds [query] (any case, spaces at the ends dropped), in tab order (as
@@ -225,7 +240,7 @@ object SettingsSearch {
             val at = row.label.indexOf(q, ignoreCase = true)
             if (at >= 0) {
                 val rank = when { at == 0 -> 0; row.label[at - 1] == ' ' -> 1; else -> 2 }
-                hits.add(SearchHit(row, at until at + q.length, null, null, row.tab.ordinal * 100_000 + rank * 1000 + i))
+                hits.add(SearchHit(row, at until at + q.length, null, null, (row.tab?.ordinal ?: SettingsTab.entries.size) * 100_000 + rank * 1000 + i))
                 continue
             }
             var best: SearchHit? = null
@@ -234,7 +249,7 @@ object SettingsSearch {
                 val c = name.indexOf(q, ignoreCase = true)
                 if (c < 0) continue
                 val rank = if (c == 0 || name[c - 1] == ' ') 1 else 2
-                val score = row.tab.ordinal * 100_000 + rank * 1000 + i
+                val score = (row.tab?.ordinal ?: SettingsTab.entries.size) * 100_000 + rank * 1000 + i
                 if (best == null || score < best.rank) best = SearchHit(row, null, name, c until c + q.length, score)
             }
             if (best != null) { hits.add(best); continue }
@@ -242,7 +257,7 @@ object SettingsSearch {
                 val c = ch.indexOf(q, ignoreCase = true)
                 if (c < 0) continue
                 val rank = if (c == 0 || ch[c - 1] == ' ') 3 else 4
-                val score = row.tab.ordinal * 100_000 + rank * 1000 + i
+                val score = (row.tab?.ordinal ?: SettingsTab.entries.size) * 100_000 + rank * 1000 + i
                 if (best == null || score < best.rank) best = SearchHit(row, null, ch, c until c + q.length, score)
             }
             best?.let(hits::add)

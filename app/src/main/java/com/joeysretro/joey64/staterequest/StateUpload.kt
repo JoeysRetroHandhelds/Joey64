@@ -33,6 +33,8 @@ object StateUpload {
 
     /** Copies [ask]'s state and the game's save into the outbox. False when the state is gone or can't be copied. */
     fun queue(ctx: Context, ask: StateRequests.Ask, saveName: String?): Boolean {
+        fun current() = StateRequests.currentRequest(ask, StateRequests.ringOf(ctx, ask.wanted.md5))
+        if (!current()) return false
         val state = File(ask.state.path)
         if (!state.isFile || !state.canonicalPath.startsWith(ctx.filesDir.canonicalPath + File.separator)) {
             JLog.w(TAG, "state request: ${ask.state.path} is gone"); return false
@@ -48,6 +50,8 @@ object StateUpload {
             if (save != null && save.isFile) GZIPOutputStream(File(part, "save.gz").outputStream()).use { out -> save.inputStream().use { it.copyTo(out) } }
             File(part, "item.json").writeText(JSONObject().put("md5", ask.wanted.md5).put("kind", ask.wanted.kind.name.lowercase())
                 .put("app", AppUpdates.installedVersion(ctx)).put("tries", 0).put("next", 0L).toString())
+            // Compression can overlap a quick restart. Discard the staged copy if the play changed.
+            if (!current()) throw IOException("state request expired during copy")
             if (!part.renameTo(item)) throw IOException("can't keep ${item.name}")
             // The oldest go past MAX_WAITING ([waiting] is newest first: `dropLast` deleted the newest, the Yes just
             // queued among them; code audit 4, C-M3).

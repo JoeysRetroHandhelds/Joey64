@@ -53,7 +53,7 @@ object ReportPrefs {
      * One report with Send reports off (the driver trial's end card, "Send what happened, then start"; approved gputry
      * mockup 2026-11-15, screen 3c): the game screen records that play and the library sends it once, sessions only.
      */
-    private val processToken = UUID.randomUUID().toString()
+    private val processToken by lazy { UUID.randomUUID().toString() }
     fun once(ctx: Context) = p(ctx).getBoolean("once", false)
     fun setOnce(ctx: Context, once: Boolean) {
         p(ctx).edit().putBoolean("once", once).remove("once_pid").putString("once_token", if (once) processToken else null).apply()
@@ -425,34 +425,53 @@ object ReportJson {
      */
     val ENDED = listOf("quit", "next", "stuck", "crash", "anr", "killed", "closed", "signal", "gone")
 
-    /** Endings that send the log excerpt with the session. */
-    val PROBLEM_ENDED = setOf("stuck", "crash", "anr", "killed", "signal", "gone")
+    // Startup rotation needs this policy without initializing the report serializer and all its field tables.
+    internal object Eligibility {
+        /** Endings that send the log excerpt with the session. */
+        val PROBLEM_ENDED = setOf("stuck", "crash", "anr", "killed", "signal", "gone")
 
-    /** Endings Android gives a process it ends; one a minute or more into the background isn't a problem in play. */
-    val BACKGROUND_ENDED = setOf("killed", "signal", "gone")
-    const val BACKGROUND_S = 60L
+        /** Endings Android gives a process it ends; one a minute or more into the background isn't a problem in play. */
+        val BACKGROUND_ENDED = setOf("killed", "signal", "gone")
+        const val BACKGROUND_S = 60L
 
-    /** Android ended it in the background, [BACKGROUND_S] or more after the game screen left the front. */
-    fun endedInBackground(o: JSONObject): Boolean = o.optString("ended") in BACKGROUND_ENDED && o.optLong("bgSeconds", -1) >= BACKGROUND_S
+        /** Android ended it in the background, [BACKGROUND_S] or more after the game screen left the front. */
+        fun endedInBackground(o: JSONObject): Boolean = o.optString("ended") in BACKGROUND_ENDED && o.optLong("bgSeconds", -1) >= BACKGROUND_S
 
-    /** Slow frames (over 33 ms, libretro_host noteFrameTime) that make a session one with dips: it sends the log excerpt. */
-    const val DIP_FRAMES = 10L
+        /** Slow frames (over 33 ms, libretro_host noteFrameTime) that make a session one with dips: it sends the log excerpt. */
+        const val DIP_FRAMES = 10L
 
-    /**
-     * A session that sends its log excerpt: a problem ending, a netplay room, dips, a game that didn't boot (kept by
-     * [SessionTracker.keep] for its few frames: player report 185, 2026-11-30, Paper Mario drew 12 frames in 10 s and
-     * came with nothing to read), or any session in a testing build.
-     */
-    fun wantsLog(o: JSONObject, testing: Boolean): Boolean =
-        wantsFullLog(o, testing) || eligiblePlay(o)
+        /**
+         * A session that sends its log excerpt: a problem ending, a netplay room, dips, a game that didn't boot (kept by
+         * [SessionTracker.keep] for its few frames: player report 185, 2026-11-30, Paper Mario drew 12 frames in 10 s and
+         * came with nothing to read), or any session in a testing build.
+         */
+        fun wantsLog(o: JSONObject, testing: Boolean): Boolean =
+            wantsFullLog(o, testing) || eligiblePlay(o)
 
-    private fun eligiblePlay(o: JSONObject): Boolean {
-        val diag = o.optJSONObject("diagnostics")
-        if (o.optString("ended") != "quit" || diag?.optString("exit") == "planned" ||
-            diag?.optBoolean("background") == true || diag?.has("restart") == true) return false
-        return (o.optBoolean("steadyPlayIssue") && o.optLong("seconds") >= 60) ||
-            (o.optBoolean("startupPlayIssue") && o.optLong("seconds") >= SessionTracker.MIN_SECONDS)
+        fun eligiblePlay(o: JSONObject): Boolean {
+            val diag = o.optJSONObject("diagnostics")
+            if (o.optString("ended") != "quit" || diag?.optString("exit") == "planned" ||
+                diag?.optBoolean("background") == true || diag?.has("restart") == true) return false
+            return (o.optBoolean("steadyPlayIssue") && o.optLong("seconds") >= 60) ||
+                (o.optBoolean("startupPlayIssue") && o.optLong("seconds") >= SessionTracker.MIN_SECONDS)
+        }
+
+        internal fun wantsFullLog(o: JSONObject, testing: Boolean): Boolean {
+            if (testing || o.has("netplay")) return true
+            if (o.optJSONObject("diagnostics")?.optString("exit") == "planned") return false
+            return (o.optString("ended") in PROBLEM_ENDED && !endedInBackground(o)) ||
+                o.optLong("slowFrames", 0) >= DIP_FRAMES || (o.has("frames") && o.optLong("frames") < SessionTracker.BOOT_FRAMES)
+        }
     }
+
+    val PROBLEM_ENDED get() = Eligibility.PROBLEM_ENDED
+    val BACKGROUND_ENDED get() = Eligibility.BACKGROUND_ENDED
+    const val BACKGROUND_S = Eligibility.BACKGROUND_S
+    const val DIP_FRAMES = Eligibility.DIP_FRAMES
+    fun endedInBackground(o: JSONObject) = Eligibility.endedInBackground(o)
+    fun wantsLog(o: JSONObject, testing: Boolean) = Eligibility.wantsLog(o, testing)
+    private fun eligiblePlay(o: JSONObject) = Eligibility.eligiblePlay(o)
+    internal fun wantsFullLog(o: JSONObject, testing: Boolean) = Eligibility.wantsFullLog(o, testing)
 
     /** Additional steady-play cases get at most one existing masked excerpt per pending batch. */
     internal fun excerptTargets(sessions: List<JSONObject>, testing: Boolean): List<JSONObject> {
@@ -465,13 +484,6 @@ object ReportJson {
                 else -> { extra = true; true }
             }
         }
-    }
-
-    internal fun wantsFullLog(o: JSONObject, testing: Boolean): Boolean {
-        if (testing || o.has("netplay")) return true
-        if (o.optJSONObject("diagnostics")?.optString("exit") == "planned") return false
-        return (o.optString("ended") in PROBLEM_ENDED && !endedInBackground(o)) ||
-            o.optLong("slowFrames", 0) >= DIP_FRAMES || (o.has("frames") && o.optLong("frames") < SessionTracker.BOOT_FRAMES)
     }
 
     /** The log field's most characters as the server takes it (validate.js: 16,000). */

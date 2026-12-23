@@ -56,6 +56,8 @@ data class SavesOptions(
     val increment: Boolean = false,
     /** Save states to keep with [increment]: 0-999, 0 keeps every one; past it the oldest slot is deleted. */
     val incrementKeep: Int = 0,
+    /** Visible periodic Auto saves. Independent of hidden recovery and save on quit. */
+    val timedMinutes: Int = 0,
 ) {
     /**
      * Play's "Always do this" (Pick where to start's Y): Start fresh sets Never, Auto save state sets Always from the auto save
@@ -70,12 +72,14 @@ data class SavesOptions(
         put("saveOnQuit", saveOnQuit); put("continueOnPlay", continueOnPlay.name); put("continueFrom", continueFrom.name); put("quitSaves", quitSaves)
         put("backups", backups.name); put("backupsKeep", backupsKeep); put("recoveryMinutes", recoveryMinutes)
         put("increment", increment); put("incrementKeep", incrementKeep)
+        put("timedMinutes", timedMinutes)
     }
 
     companion object {
         val QUIT_SAVES = listOf(1, 3, 5, 10)
         val BACKUPS_KEEP = listOf(3, 5, 10, 20)
         val RECOVERY_MINUTES = listOf(0, 1, 2, 5)
+        val TIMED_MINUTES = listOf(0, 1, 2, 5, 10)
         const val INCREMENT_KEEP_MAX = 999
 
         fun fromJson(o: JSONObject): SavesOptions {
@@ -90,6 +94,7 @@ data class SavesOptions(
                 backups = pick(BackupWhen.entries, "backups", d.backups),
                 backupsKeep = num("backupsKeep", BACKUPS_KEEP, d.backupsKeep),
                 recoveryMinutes = num("recoveryMinutes", RECOVERY_MINUTES, d.recoveryMinutes),
+                timedMinutes = (o.opt("timedMinutes") as? Int)?.takeIf { it in TIMED_MINUTES } ?: d.timedMinutes,
                 increment = o.optBoolean("increment", d.increment),
                 incrementKeep = o.optInt("incrementKeep", d.incrementKeep).coerceIn(0, INCREMENT_KEEP_MAX),
             )

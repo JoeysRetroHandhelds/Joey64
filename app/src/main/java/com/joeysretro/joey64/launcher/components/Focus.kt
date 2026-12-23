@@ -114,6 +114,12 @@ class FocusLanding(armed: Boolean = true) {
     internal var target: FocusRequester? = null
     /** Land again, on the next marked element that is attached (at once if one already is). */
     fun arm() { armedAt = maxOf(armedAt, landedAt) + 1 }
+    /**
+     * Focus was placed on purpose (a searched-for row, [RowSeek]): drop a landing still waiting for the window. A page
+     * opened from a popup takes the row's focus while the popup still closes; the landing came after it and moved
+     * focus to the page's first row, off screen.
+     */
+    fun settle() { landedAt = armedAt }
 }
 
 /** The landing a popup or page provides for its content ([initialFocus]). */

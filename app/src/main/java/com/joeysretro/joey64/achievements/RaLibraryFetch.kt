@@ -50,8 +50,9 @@ object RaLibraryFetch {
             var done = 0
             for (md5 in todo) {
                 if (RaBridge.account.value == null) break
-                val (game, list) = fetchOne(md5, kept.user, kept.token, userAgent) ?: continue
-                if (db.saveFetchedAchievements(md5, game, list)) done++
+                fetchOne(md5, kept.user, kept.token, userAgent)?.let { (game, list) ->
+                    if (db.saveFetchedAchievements(md5, game, list)) done++
+                }
                 kotlinx.coroutines.delay(200)
             }
             JLog.i(TAG, "library achievements: $done of ${todo.size} kept")
@@ -67,12 +68,25 @@ object RaLibraryFetch {
         if (!sets.optBoolean("Success", false)) return null
         val gameId = sets.optInt("GameId")
         if (gameId <= 0) return null
-        fun ids(h: Int) = post("r=unlocks&$base&g=$gameId&h=$h", agent)
-            ?.takeIf { it.optBoolean("Success", false) }?.optJSONArray("UserUnlocks")
-            ?.let { a -> (0 until a.length()).mapTo(HashSet()) { a.optInt(it) } }
+        return fetched(md5, sets) { h -> post("r=unlocks&$base&g=$gameId&h=$h", agent) }
+    }
+
+    internal fun fetched(md5: String, sets: JSONObject, request: (Int) -> JSONObject?): Pair<JSONObject, String>? {
+        fun ids(h: Int): Set<Int>? {
+            val response = request(h)?.takeIf { it.optBoolean("Success", false) } ?: return null
+            val rows = response.optJSONArray("UserUnlocks") ?: return null
+            val result = HashSet<Int>()
+            for (i in 0 until rows.length()) {
+                val id = rows.opt(i)?.toString()?.toIntOrNull() ?: return null
+                if (id <= 0) return null
+                result.add(id)
+            }
+            return result
+        }
         val unlocks = ids(0) ?: return null
-        // Hardcore unlocks too, so they show as Hardcore (h=0 alone marked every unlock Casual); none on a failure.
-        val hard = if (unlocks.isEmpty()) emptySet() else ids(1) ?: emptySet()
+        // A failed request does not establish that all unlocks are Casual.
+        // Leave cached results intact and retry on the next scan.
+        val hard = if (unlocks.isEmpty()) emptySet() else ids(1) ?: return null
         return build(md5, sets, unlocks, hard)
     }
 

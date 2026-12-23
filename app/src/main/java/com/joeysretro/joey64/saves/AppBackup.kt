@@ -342,7 +342,9 @@ object AppBackup {
                 // Language and Netplay › Your name (L1b); an older copy without them leaves this device's as they are.
                 val c = carried(l)
                 c.netName?.let { n ->
-                    context.getSharedPreferences(NETPLAY_PREFS, Context.MODE_PRIVATE).edit().apply { if (n.isBlank()) remove(NETPLAY_NAME) else putString(NETPLAY_NAME, n.take(16)) }.commit()
+                    val editor = context.getSharedPreferences(NETPLAY_PREFS, Context.MODE_PRIVATE).edit()
+                    if (n.isBlank()) editor.remove(NETPLAY_NAME) else editor.putString(NETPLAY_NAME, n.take(16))
+                    if (!editor.commit()) throw IOException("Cannot restore netplay name")
                 }
                 c.language?.let { com.joeysretro.joey64.launcher.text.AppLanguage.restore(context, it) }
             }
@@ -408,19 +410,26 @@ object AppBackup {
         }
     }
 
-    private fun jsonToPrefs(o: JSONObject, prefs: android.content.SharedPreferences) {
+    internal fun jsonToPrefs(o: JSONObject, prefs: android.content.SharedPreferences) {
+        // clear() is staged. Never commit a partially understood preferences file.
+        fun invalid(): Nothing = throw IOException("Invalid backup preference")
         val ed = prefs.edit().clear()
         for (k in o.keys()) {
-            val e = o.optJSONObject(k) ?: continue
+            val e = o.optJSONObject(k) ?: invalid()
+            val v = e.opt("v")
             when (e.optString("t")) {
-                "b" -> ed.putBoolean(k, e.optBoolean("v"))
-                "i" -> ed.putInt(k, e.optInt("v"))
-                "l" -> ed.putLong(k, e.optLong("v"))
-                "f" -> ed.putFloat(k, e.optDouble("v").toFloat())
-                "s" -> ed.putString(k, e.optString("v"))
-                "ss" -> ed.putStringSet(k, e.optJSONArray("v")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet())
+                "b" -> ed.putBoolean(k, v as? Boolean ?: invalid())
+                "i" -> ed.putInt(k, (v as? Number)?.toString()?.toIntOrNull() ?: invalid())
+                "l" -> ed.putLong(k, (v as? Number)?.toString()?.toLongOrNull() ?: invalid())
+                "f" -> ed.putFloat(k, (v as? Number)?.toFloat()?.takeIf { it.isFinite() } ?: invalid())
+                "s" -> ed.putString(k, v as? String ?: invalid())
+                "ss" -> {
+                    val a = v as? JSONArray ?: invalid()
+                    ed.putStringSet(k, (0 until a.length()).map { a.opt(it) as? String ?: invalid() }.toSet())
+                }
+                else -> invalid()
             }
         }
-        ed.commit()
+        if (!ed.commit()) throw IOException("Cannot restore preferences")
     }
 }

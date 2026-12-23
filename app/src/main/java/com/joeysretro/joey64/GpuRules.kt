@@ -548,8 +548,9 @@ object GpuRules {
         // command processing." in every single-threaded run: 613 OoT +4.5% (frames over 33 ms 63-85 -> 0-1), GoldenEye +0.7%,
         // Perfect Dark +1%, Conker and Mario Tennis the same; 610 OoT +3.8%, the rest within 1%; none slower. The 11-22 mixed
         // result on the 613 (above) was before our Turnip, so the Qualcomm driver keeps the ring.
-        if (adreno && (f.model == 610 || f.model == 613) && f.name.contains("Turnip"))
-            add(Setting("PARALLEL_RDP_SINGLE_THREADED_COMMAND", "1", false, "Adreno 610/613 on Turnip: single-threaded RDP commands"))
+        // Extend only the Turnip path to 618-644. This range has no lab device.
+        if (adreno && (f.model == 610 || f.model == 613 || f.model in 618..644) && f.name.contains("Turnip"))
+            add(Setting("PARALLEL_RDP_SINGLE_THREADED_COMMAND", "1", false, "Adreno 610/613 or 618-644 on Turnip: single-threaded RDP commands"))
         // One frame in flight on the Adreno 613 on Turnip (host N64_FRAMES_IN_FLIGHT=1, 2026-12-15): the frame waits before
         // pacing and the input poll until the last one is done on the GPU, so the CPU no longer runs ahead of a GPU-bound
         // 613 and queues pictures. RG 55G1, capped New Tetris 1x, rotated rounds without the USB dialog: 44.9 -> 40.3 fps

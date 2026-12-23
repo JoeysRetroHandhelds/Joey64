@@ -559,7 +559,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                 !s.setupDone && !s.dataAsked -> com.joeysretro.joey64.launcher.screens.DataFolderStep(current = s.dataFolder, onBack = { backToRoms = true }) { scope.launch { store.setDataAsked() } }
                                 // One page offers RetroArch and M64Plus FZ (approved FZ import mockup 2026-11-13); each Done offers the other.
                                 !s.setupDone && !s.importAsked && fzFirst -> com.joeysretro.joey64.launcher.screens.FzImportScreen(fzModel, s.dataFolder, firstRun = true,
-                                    onBack = { fzFirst = false; fromFz = true }, onRetroArch = { importModel.restart(); fzFirst = false; fromFz = false }) { scope.launch { store.setImportAsked() } }
+                                    onBack = { fzFirst = false; fromFz = true }, onRetroArch = { importModel.restart(openPicker = true); fzFirst = false; fromFz = false }) { scope.launch { store.setImportAsked() } }
                                 !s.setupDone && !s.importAsked -> ImportScreen(importModel, s.dataFolder, firstRun = true, onFz = { fzModel.restart(); fzFirst = true }, fromFz = fromFz, onBack = { scope.launch { store.clearDataAsked() } }) { scope.launch { store.setImportAsked() } }
                                 // Last, Sign in to RetroAchievements (approved D3 2026-11-11, rasetup1_mock.png); signed in already, it goes straight on.
                                 !s.setupDone -> com.joeysretro.joey64.launcher.screens.RaSetupStep { scope.launch { store.setSetupDone() } }
@@ -608,8 +608,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                     if (place != RailPlace.Settings) settingsTab = com.joeysretro.joey64.launcher.screens.SettingsTab.entries.first()
                                 } } }
                                 place == RailPlace.Controls -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) { ControlsScreen(onHints = { settingsHints = it }, onSearchPick = { row ->
-                                    com.joeysretro.joey64.JLog.i("Joey64Settings", "search from Controls: to ${row.tab.name} › ${row.label}")
-                                    settingsTab = row.tab; settingsSeek = row.label; place = RailPlace.Settings; settingsFromControls = true
+                                    com.joeysretro.joey64.JLog.i("Joey64Settings", "search from Controls: to ${row.tab?.name} › ${row.label}")
+                                    settingsTab = requireNotNull(row.tab); settingsSeek = row.label; place = RailPlace.Settings; settingsFromControls = true
                                 }, back = controlsBack) { backFromPage() } }
                                 // Search is part of the Library (2026-11-12, not on the bar): B goes back to what opened
                                 // it, the Search chip or the tile Y was pressed on (A8).

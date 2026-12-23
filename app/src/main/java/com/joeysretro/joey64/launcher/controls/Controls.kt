@@ -121,16 +121,9 @@ object ControlBus {
     private var repeatFn: ((Control) -> Unit)? = null
     fun setRepeat(owner: (Control) -> Boolean, fn: (Control) -> Unit) { repeatOwner = owner; repeatFn = fn }
     fun clearRepeat(owner: (Control) -> Boolean) { if (repeatOwner === owner) { repeatOwner = null; repeatFn = null } }
-    /** True when a repeat was taken. */
-    fun repeat(control: Control): Boolean {
-        val owner = repeatOwner ?: return false
-        if (handlers.lastOrNull() !== owner) return false
-        repeatFn?.invoke(control) ?: return false
-        return true
-    }
-
-    /** Offers an intent to the handler in charge. True when it was consumed. */
-    fun dispatch(control: Control): Boolean {
+    /** Only the handler accepting this press may start a hold. Neither a pager nor
+     * a dismissed popup can transfer a held trigger to the library underneath it. */
+    fun dispatch(control: Control, onHold: ((() -> Boolean) -> Unit)? = null): Boolean {
         if ((control == Control.TabPrev || control == Control.TabNext) && bar?.invoke(control) == true) return true
         if ((control == Control.PagePrev || control == Control.PageNext) && pagers.asReversed().any { it(control) }) return true
         val handler = handlers.lastOrNull()
@@ -138,7 +131,16 @@ object ControlBus {
             if (!loggedNoHandler) { loggedNoHandler = true; JLog.w(TAG, "$control pressed but nothing is handling buttons") }
             return false
         }
-        return handler(control)
+        val repeat = repeatFn
+        val eligible = handler === repeatOwner && (control == Control.PagePrev || control == Control.PageNext)
+        val handled = handler(control)
+        if (handled && eligible && repeat != null && onHold != null) {
+            onHold {
+                if (handlers.lastOrNull() !== handler || handler !== repeatOwner || repeatFn !== repeat) false
+                else { repeat(control); true }
+            }
+        }
+        return handled
     }
 
     private const val TAG = "Joey64Controls"
@@ -170,11 +172,11 @@ class KeyNormaliser(private val tv: () -> Boolean = { false }, private val leave
     private var holdKey = 0
     private var holdTick: Runnable? = null
     private fun stopHold() { holdTick?.let { holdHandler.removeCallbacks(it) }; holdTick = null; holdKey = 0 }
-    private fun startHold(keyCode: Int, control: Control) {
+    private fun startHold(keyCode: Int, repeat: () -> Boolean) {
         stopHold()
         holdKey = keyCode
         val tick = object : Runnable {
-            override fun run() { if (ControlBus.repeat(control)) holdHandler.postDelayed(this, HOLD_EVERY_MS) else stopHold() }
+            override fun run() { if (repeat() && holdTick === this) holdHandler.postDelayed(this, HOLD_EVERY_MS) else stopHold() }
         }
         holdTick = tick
         holdHandler.postDelayed(tick, HOLD_START_MS)
@@ -211,8 +213,7 @@ class KeyNormaliser(private val tv: () -> Boolean = { false }, private val leave
         if (event.action == KeyEvent.ACTION_UP && event.keyCode == holdKey) stopHold()
         Controls.intentFor(event.keyCode)?.let { control ->
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                ControlBus.dispatch(control)
-                if (control == Control.PagePrev || control == Control.PageNext) startHold(event.keyCode, control)
+                ControlBus.dispatch(control) { repeat -> startHold(event.keyCode, repeat) }
             }
             return true
         }

@@ -15,6 +15,7 @@ object FileLaunch {
 
     /** The external storage document id of [path], or null for a path outside shared storage. */
     fun docIdOf(path: String): String? {
+        if (path.split('/').any { it == "." || it == ".." || '\u0000' in it }) return null
         val p = path.replace(Regex("/+"), "/").trimEnd('/')
         for (prefix in listOf("/storage/emulated/0/", "/sdcard/", "/storage/self/primary/", "/mnt/sdcard/"))
             if (p.startsWith(prefix)) return "primary:" + p.removePrefix(prefix)
@@ -45,6 +46,18 @@ object FileLaunch {
             if (covers(treeId, doc)) return DocumentsContract.buildDocumentUriUsingTree(t, doc)
         }
         return null
+    }
+
+    /** A restart loses transient grants. Never take a grant for the wrong folder or revoke an existing one. */
+    internal fun retainRead(matches: Boolean, held: () -> Boolean, take: () -> Unit): Boolean {
+        if (!matches) return false
+        return try {
+            if (held()) return true
+            take()
+            held()
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** Where the folder picker opens for [path]: its folder, or null when the path isn't in shared storage. */

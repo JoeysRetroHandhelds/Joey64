@@ -187,6 +187,41 @@ class SpeechModelsTest {
         } finally { root.deleteRecursively() }
     }
 
+    private fun failedSwap(oldPath: String, failMoves: Set<Int>, attempts: Int, staged: Boolean = true) {
+        val root = Files.createTempDirectory("vru-swap").toFile()
+        try {
+            val previous = File(root, oldPath)
+            previous.mkdirs()
+            File(previous, ".ok").writeText("original")
+            File(previous, "payload").writeText("usable")
+            val fresh = File(root, "fresh/en")
+            fresh.mkdirs()
+            if (staged) File(fresh, ".ok").writeText("replacement")
+            var step = 0
+            try {
+                SpeechModels.swapFresh(root, model()) { from, to ->
+                    step++
+                    step !in failMoves && from.renameTo(to)
+                }
+                fail("failed model replacement must not report success")
+            } catch (_: SpeechModels.Failed) {}
+            assertEquals(attempts, step)
+            val saved = if (oldPath == "en.old" || 3 in failMoves) "en.old" else "en"
+            assertEquals("original", File(root, "$saved/.ok").readText())
+            assertEquals("usable", File(root, "$saved/payload").readText())
+            SpeechModels.restoreOld(root, model())
+            assertEquals("original", File(root, "en/.ok").readText())
+            assertEquals("usable", File(root, "en/payload").readText())
+            assertFalse(File(root, "en.old").exists())
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test fun backupFailurePreservesInstalledModel() = failedSwap("en", setOf(1), 1)
+    @Test fun restoreFailureKeepsOnlyRecoverableCopy() = failedSwap("en.old", setOf(1), 1)
+    @Test fun installationFailureRollsBack() = failedSwap("en", setOf(2), 3)
+    @Test fun failedRollbackCanBeRecoveredOnNextRead() = failedSwap("en", setOf(2, 3), 3)
+    @Test fun missingReadyMarkerLeavesLiveModelUntouched() = failedSwap("en", emptySet(), 0, false)
+
     /** 0.2.13 audit M8: a swap cut off between its two renames left only `en.old`; it goes back, ready, not deleted. */
     @Test
     fun aCutOffSwapPutsTheOldOneBack() {
