@@ -72,6 +72,10 @@ object AutoWide {
         "aee981977d8f069003574cd10a268d47" to "Buck Bumble (Japan)",
         "b8085c2edb1c6d23e52ed8c06d92b4f8" to "Army Men - Sarge's Heroes (USA)",
         "53e2872612760133ab7b2cc2e22b847c" to "Army Men - Sarge's Heroes (Europe)",
+        "31bb57c1fad0d47dc2353c1950b11886" to "Carmageddon 64 (USA)",
+        "c2907eb2f9a350793317ece878a3b8e3" to "Rocket - Robot on Wheels (USA)",
+        "af5be0adff51a8e9c6d771282c295810" to "San Francisco Rush 2049 (USA)",
+        "d3929aadf7640f8c5b4ce8321ad4393a" to "Zelda no Densetsu - Mujura no Kamen (Japan) (GameCube)",
     )
     const val INK_ENV = "N64_WIDE_INK"
 
