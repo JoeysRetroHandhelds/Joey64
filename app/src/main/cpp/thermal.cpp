@@ -1,5 +1,6 @@
 #include "joeylog.h"
 #include "thermal.h"
+#include "thermal_rule.h"
 
 #include <android/log.h>
 #include <atomic>
@@ -17,8 +18,6 @@ using AcquireFn = AThermalManager* (*)();
 using StatusFn = int (*)(AThermalManager*);
 using HeadroomFn = float (*)(AThermalManager*, int);
 
-constexpr int kMaxSpeed = 4;
-
 struct State {
     bool tried = false;
     AThermalManager* mgr = nullptr;
@@ -28,7 +27,8 @@ struct State {
     float lastHeadroom = NAN;
     std::chrono::steady_clock::time_point lastRead{};
     bool governor = false;
-    std::atomic<int> speed{kMaxSpeed};
+    thermalrule::Rule rule;
+    std::atomic<int> speed{thermalrule::kMaxSpeed};
     int drops = 0;
 };
 State s;
@@ -46,12 +46,6 @@ void init() {
     LOGI("thermal: status %s, headroom %s, governor %s", s.status ? "yes" : "no", s.headroom ? "yes" : "no",
          s.governor ? "on" : "off");
 }
-
-int targetSpeed(int status, float headroom) {
-    if (status >= 2 || (!std::isnan(headroom) && headroom >= 0.9f)) return 2;
-    if (!std::isnan(headroom) && headroom >= 0.8f) return 3;
-    return kMaxSpeed;
-}
 } // namespace
 
 namespace Thermal {
@@ -64,11 +58,9 @@ void update() {
     s.lastStatus = s.status(s.mgr);
     s.lastHeadroom = s.headroom ? s.headroom(s.mgr, 10) : NAN;
     if (!s.governor) return;
-    int cur = s.speed.load(), want = targetSpeed(s.lastStatus, s.lastHeadroom);
-    int next = cur;
-    if (want < cur) next = want; // heating: drop straight to the level asked for
-    else if (want > cur && s.lastStatus < 2 && !std::isnan(s.lastHeadroom) && s.lastHeadroom < 0.7f)
-        next = cur + 1;          // cooled well below the thresholds: one step back up
+    const int cur = s.speed.load();
+    const int64_t ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
+    const int next = s.rule.read(ms, s.lastStatus, s.lastHeadroom);
     if (next != cur) {
         s.speed = next;
         if (next < cur) ++s.drops;

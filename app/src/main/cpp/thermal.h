@@ -9,7 +9,8 @@
 // Governor (dev, N64_THERMAL_GOV=1, off by default): fast-forward is the only extra load the app adds by itself
 // (upscaling is the user's choice), so the governor lowers the fast-forward speed as the device heats up:
 // 4x below headroom 0.8, 3x from 0.8, 2x from 0.9 or at moderate status and above; it steps back up one level
-// only when headroom has fallen below 0.7 (and status below moderate), so it doesn't flap. Checked every 5 s.
+// only when headroom has fallen below 0.7 (and status below moderate), so it doesn't flap. A device that never gives a
+// headroom reading steps up one level after a minute below moderate status instead (thermal_rule.h). Checked every 5 s.
 namespace Thermal {
 // Reads status and headroom (at most once a second, the platform's limit) and updates the governor.
 void update();
