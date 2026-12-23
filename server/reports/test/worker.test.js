@@ -24,7 +24,7 @@ function fakeDb({ failBatch = false } = {}) {
         t.reports.push({ id, install: a[0], day: a[1] });
         return { id };
       }
-      if (sql.startsWith("SELECT written, bytes, salt FROM days")) return t.days[a[0]] ? { ...t.days[a[0]] } : null;
+      if (sql.startsWith("SELECT written, bytes, salt, logs FROM days")) return t.days[a[0]] ? { ...t.days[a[0]] } : null;
       if (sql.startsWith("SELECT written, bytes FROM posters")) return t.posters[a[0] + " " + a[1]] ?? null;
       throw new Error("unexpected " + sql);
     },

@@ -49,9 +49,14 @@ read: signal, fault address, abort message, the crashing thread's frames (librar
 `src/validate.js` checks every field and rejects the whole report on anything unexpected. Answers:
 204 stored, 400 bad report, 413 too big, 429 too many (10 posts a minute per IP address, an IPv6 address by
 its /64; 6 reports a day per install; 3,000 rows written or 1 MB posted a day per address block, an IPv4 /24
-or an IPv6 /64; 80,000 rows written a day in all, under D1's free 100,000), 404/405 anything else.
+or an IPv6 /64; 80,000 rows written a day in all, under D1's free 100,000), 404/405 anything else, 503 when D1 refuses.
 `GET /health` says `ok`. The daily caps came with code audit 3 (M23): before them one address could post about
 250 full reports in 25 minutes, use up D1's day, and every real report failed until 00:00 UTC.
+
+When D1 refuses a read or a write (its free plan's day is used up, or it is overloaded or unreachable), reports, logs
+and states get a 503 with Retry-After: to 00:00 UTC for the day's limit, else 10 minutes (`src/refused.js`). Every app
+since 0.2.16 keeps what it was sending on a 503. The text must not end in "today": on a 429 that means our own day's limit
+to the app. A wrong statement stays an uncaught error, so it shows in the Worker's errors.
 
 ## States (POST /v1/state)
 
@@ -81,7 +86,7 @@ big, 429 with Retry-After (the rate limiter 60 s; 10 a day an address block, 200
 A daily cron trigger (`[triggers]` in wrangler.toml, 04:17 UTC; `scheduled` in src/index.js, `src/cleanup.js`) deletes
 what is past the privacy policy's periods (2026-12-07): reports and every row of theirs after 2 years, whole
 session logs after 90 days (the R2 objects of older report days, and the sessions' `log_key` / `log_bytes`, which frees
-the log storage cap), sent save states after 1 year (R2 objects and rows). Its log line: `cleanup: N reports, N logs,
+the log storage cap; the running total of their sizes is set to the real sum in the same step), sent save states after 1 year (R2 objects and rows). Its log line: `cleanup: N reports, N logs,
 N states deleted` (`npx wrangler tail`). test/cleanup.test.js runs it on a real SQLite with schema.sql.
 Deployed 2026-12-07 (version 531cb591, schedule 17 4 * * *; local run first: a planted 2023
 report deleted, the six new ones kept; live /health ok, oldest report then 2026-11-08).
@@ -92,15 +97,16 @@ report deleted, the six new ones kept; live /health ok, oldest report then 2026-
   new database gets them.
 - `migrations/`: changes for a database made before them, each run once (`0002-session-details.sql`: the
   session details, 2026-11-08; `0003-screen.sql`: the screen size, 2026-11-08; `0004-gpu-rules.sql`: Auto's driver and
-  renderer rules, the start-up trial's level and who picked, 2026-11-09, read by `queries/rules.sql`; `0005-states.sql`: players' states, 2026-11-12; `0006-netplay-log.sql`: netplay figures and log excerpts, 2026-11-14). Run a migration before deploying the Worker that writes its columns.
+  renderer rules, the start-up trial's level and who picked, 2026-11-09, read by `queries/rules.sql`; `0005-states.sql`: players' states, 2026-11-12; `0006-netplay-log.sql`: netplay figures and log excerpts, 2026-11-14; `0020-read-costs.sql`: fewer rows read, 2026-12-23). Run a migration before deploying the Worker that writes its columns.
 - `src/index.js`: the Worker (handlers only: a Worker's main module may export nothing else).
 - `src/validate.js`, `src/store.js`: checking and storing; `src/address.js`: address blocks and their hashes;
   `src/state.js`: POST /v1/state.
 - `queries/`: `missing-covers.sql` (covers to make for joey64-data), `replaced-covers.sql` (wrong
   downloads, for the app's `fixes.tsv`), `drivers.sql` (fps, underruns and crashes per GPU, driver,
-  game and renderer, 3 sessions or more), `failed-boots.sql`, `crashes.sql`.
+  game and renderer, 3 sessions or more), `failed-boots.sql`, `crashes.sql`; `recount-logs.sql` sets the kept log counts right (Deploy, below).
 - `test/`: `npm test` (node --test, a fake D1), and `sh test/local-run.sh` (wrangler dev with a local
-  D1: posts samples, prints what was stored).
+  D1: posts samples, prints what was stored); `sh test/local-reads.sh` (about 2 minutes: D1's own rows read and written
+  for a day of made-up traffic, this Worker beside an older commit's, and the rollout order of 0020).
 
 ## Wrangler login
 
@@ -142,6 +148,8 @@ Delete each listed log (`wrangler r2 object delete joey64-logs/<log_key> --remot
 wrangler d1 execute joey64-reports --remote --command "DELETE FROM sessions WHERE report IN (SELECT id FROM reports WHERE install LIKE 'ID%'); DELETE FROM covers WHERE report IN (SELECT id FROM reports WHERE install LIKE 'ID%'); DELETE FROM crashes WHERE report IN (SELECT id FROM reports WHERE install LIKE 'ID%'); DELETE FROM imports WHERE report IN (SELECT id FROM reports WHERE install LIKE 'ID%'); DELETE FROM library_scans WHERE report IN (SELECT id FROM reports WHERE install LIKE 'ID%'); DELETE FROM start_failures WHERE report IN (SELECT id FROM reports WHERE install LIKE 'ID%'); DELETE FROM reports WHERE install LIKE 'ID%'"
 ```
 
+The kept total of log sizes (`totals`) is right again after the next daily cleanup.
+
 Sent save states carry no Report ID (only the game and the day), so they can't be found this way; the daily cleanup
 deletes them after a year.
 
@@ -161,18 +169,30 @@ States: deployed 2026-11-12 (version e4cb97c3, the bucket in Western North Ameri
 Whole session logs: deployed 2026-11-24 (version df1e5820, bucket joey64-logs, no public URL; live checks: an unknown id 404, a bad id 400, GET 405). For a new account: `wrangler r2 bucket create joey64-logs`,
 `wrangler d1 execute joey64-reports --remote --file migrations/0008-session-logs.sql`, then `wrangler deploy`.
 
+Read costs (0020, not deployed yet), in this order:
+
+1. `wrangler d1 execute joey64-reports --remote --file migrations/0020-read-costs.sql` (about 21,000 rows read and 7,000
+   written). The Worker before it works on with the new schema.
+2. `wrangler deploy`. Never before step 1: without the `logs` column every report fails.
+3. `wrangler d1 execute joey64-reports --remote --file queries/recount-logs.sql` (about 7,400 rows read). Logs the old
+   Worker took between 1 and 2 aren't in the kept counts; this adds them. Without it the next daily cleanup puts the
+   total right, and the day's count starts over at 00:00 UTC.
+
+Back: `wrangler rollback <version before>` alone; the schema stays. After going forward again, step 3 again. To take
+the schema out too, with the old Worker live: `DROP INDEX sessions_report; DROP TABLE totals; ALTER TABLE days DROP COLUMN logs`.
+
 ## Free plan limits (checked 2026-11-08, Cloudflare's pages of 2026-10-29/30)
 
 | Limit (free) | What one report uses | Room |
 |---|---|---|
 | Workers: 100,000 requests a day (reset 00:00 UTC; over it, error 1027) | 1 request | 100,000 reports a day; an install sends 1 a day (3 at most) |
 | Workers: 10 ms CPU a request | parsing and checking: a 263 KB report (4x the 64 KB cap) took 1.7 ms in node on JoeyPC | a full report is well inside it |
-| D1: 100,000 rows written a day | 2 for the report (row + index), 2 a session or cover (md5 index), 1 a crash, 2 for the day's counts (`rowsOf`) | the Worker stops at 80,000 (about 10,000 reports a day at 2 sessions each); a first report with 150 covers writes about 300 once |
-| D1: 5 million rows read a day | the per-install count uses its index: a few rows | not a concern |
+| D1: 100,000 rows written a day | each row and one more per index of its table (`rowsOf`): 2 for the report, 5 a session, 3 a crash, 2 a cover or start failure, 1 an import or library scan, 2 for the day's counts; a log 5 | 2026-12-23's traffic (380 reports, 330 logs) writes about 7,000, 10 times that 63,000; the Worker stops reports at 80,000 |
+| D1: 5 million rows read a day | about 7 a report and 12 a log, the daily cleanup about 20,000 (`test/local-reads.sh`; before 0020 a log read every session, about 7,700) | that day reads about 27,000, 10 times it 89,000; what's left is for our own queries, which read whole tables: check `rows_read` |
 | D1: 500 MB a database | about 450 bytes a report with one session (measured: 20,000 in SQLite, schema of 2026-11-08) | about 1.1 million sessions |
 | D1: 50 queries a request | 3 (the count, the report row, one batch) | fine |
 
 Database size is the limit that comes first: at 1,000 installs reporting 2 sessions a day it fills in
 about 1.5 years, at 10,000 in about 2 months. Before that, roll old sessions up into per-game, GPU and
 driver totals and delete the rows, or move to the paid plan. Over a daily limit, the Worker or D1 fails,
-the app gets no 204 and sends the same reports the next day, so nothing is lost but a day.
+the app gets no 204 and sends the same reports later, so nothing is lost but a day.

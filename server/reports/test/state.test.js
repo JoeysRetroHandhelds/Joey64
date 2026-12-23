@@ -21,7 +21,7 @@ function fakeDb() {
       else if (sql.startsWith("SELECT coalesce")) v = { b: t.states.reduce((x, s) => x + s.state_bytes + s.save_bytes, 0) };
       else if (sql.startsWith("SELECT count(*) AS n FROM states WHERE day = ? AND who")) v = { n: t.states.filter((s) => s.day === a[0] && s.who === a[1]).length };
       else if (sql.startsWith("SELECT count(*) AS n FROM states WHERE day")) v = { n: t.states.filter((s) => s.day === a[0]).length };
-      else if (sql.startsWith("SELECT written, bytes, salt FROM days")) v = t.days[a[0]] ? { ...t.days[a[0]] } : null;
+      else if (sql.startsWith("SELECT written, bytes, salt, logs FROM days")) v = t.days[a[0]] ? { ...t.days[a[0]] } : null;
       else throw new Error("unexpected " + sql);
       return col ? v[col] : v;
     },
@@ -168,4 +168,22 @@ test("an unreachable wanted list answers 503, not a store", async () => {
 test("reports still work beside it", async () => {
   const res = await worker.fetch(new Request("https://x/health"), env());
   assert.equal(await res.text(), "ok");
+});
+
+test("D1's daily limit: a state gets a 503 until 00:00 UTC, no file stays, and the app keeps it", async () => {
+  for (const what of ["read", "write"]) {
+    const e = env();
+    const prepare = e.DB.prepare;
+    e.DB.prepare = (sql) => {
+      if (what === "read" || sql.startsWith("INSERT INTO states")) throw new Error(`D1_ERROR: Your account has exceeded D1's free tier daily row ${what} limit.`);
+      return prepare(sql);
+    };
+    const res = await worker.fetch(post(good()), e);
+    assert.equal(res.status, 503, what);
+    assert.ok(Number(res.headers.get("retry-after")) >= 60);
+    assert.ok(!(await res.text()).trim().endsWith("today"));
+    assert.equal(e.STATES.files.size, 0);
+    e.DB.prepare = prepare;
+    assert.equal((await worker.fetch(post(good()), e)).status, 204);
+  }
 });

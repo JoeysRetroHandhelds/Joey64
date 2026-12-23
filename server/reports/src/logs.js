@@ -6,9 +6,10 @@
 //
 // Body: the gzipped log (application/gzip). Answers: 204 stored; 400 a bad id or not gzip; 404 no session has that id
 // (the app drops it); 409 that session's log is here already (dropped); 410 the session is too old (dropped); 413 too
-// big (dropped); 429 with Retry-After when a limit is reached (sent again later).
+// big (dropped); 429 with Retry-After when a limit is reached, 503 with Retry-After when D1 refuses (sent again later).
 import { blockOf, limiterKeyOf, scramble } from "./address.js";
 import { today } from "./store.js";
+import { secondsToMidnight } from "./refused.js";
 
 /** One log, gzipped. An hour's log is about 1.5 MB raw, 150 KB gzipped; the app keeps at most 32 MB raw. */
 export const MAX_LOG_GZ = 4 << 20;
@@ -17,21 +18,30 @@ export const LOG_DAYS = 7;
 /** Logs one /24 or /64 can send in a day, and the whole server. */
 export const BLOCK_DAY_LOGS = 60;
 export const DAY_LOGS = 3000;
+/** Rows one log writes: the session, logs_sent and its index entry, the day's counts and the total. */
+export const LOG_ROWS = 5;
 /** All logs kept: R2's free 10 GB is shared with the states (state.js keeps those under 8 GB). */
 export const MAX_TOTAL_LOG_BYTES = 1536 << 20;
 
 const GZIP = [0x1f, 0x8b, 0x08];
 
-function secondsToMidnight() {
-  const now = new Date();
-  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-  return Math.max(60, Math.ceil((next - now.getTime()) / 1000));
-}
-
 function daysBefore(day, n) {
   const d = new Date(day + "T00:00:00Z");
   d.setUTCDate(d.getUTCDate() - n);
   return d.toISOString().slice(0, 10);
+}
+
+/** Sets the running total of log_bytes to the real sum: once a day by the cleanup, and when the row isn't there. */
+export function recountLogs(db) {
+  return db.prepare("INSERT INTO totals (name, value) SELECT 'log_bytes', coalesce(sum(log_bytes), 0) FROM sessions WHERE log_bytes IS NOT NULL ON CONFLICT (name) DO UPDATE SET value = excluded.value");
+}
+
+/** The running total of log_bytes, one row (adding them up read every session at every log: 1.8 million rows a day). */
+async function logTotal(db) {
+  const read = () => db.prepare("SELECT value FROM totals WHERE name = 'log_bytes'").first();
+  let row = await read();
+  if (!row) { await recountLogs(db).run(); row = await read(); }
+  return row.value;
 }
 
 export async function handleLog(request, env, text) {
@@ -58,11 +68,10 @@ export async function handleLog(request, env, text) {
   const head = new Uint8Array(body, 0, Math.min(3, body.byteLength));
   if (body.byteLength < 20 || GZIP.some((b, i) => head[i] !== b)) return text(400, "not gzip");
 
-  const total = await env.DB.prepare("SELECT coalesce(sum(log_bytes), 0) AS b FROM sessions WHERE log_bytes IS NOT NULL").first("b");
+  const total = await logTotal(env.DB);
   if (total + body.byteLength > MAX_TOTAL_LOG_BYTES) return text(429, "storage full", { "retry-after": "86400" });
   const t = await today(env.DB, day);
-  const dayCount = await env.DB.prepare("SELECT count(*) AS n FROM logs_sent WHERE day = ?").bind(day).first("n");
-  if (dayCount >= DAY_LOGS) return text(429, "full for today", { "retry-after": String(secondsToMidnight()) });
+  if (t.logs >= DAY_LOGS) return text(429, "full for today", { "retry-after": String(secondsToMidnight()) });
   const who = await scramble(t.salt, blockOf(ip));
   const mine = await env.DB.prepare("SELECT count(*) AS n FROM logs_sent WHERE day = ? AND who = ?").bind(day, who).first("n");
   if (mine >= BLOCK_DAY_LOGS) return text(429, "enough from this address today", { "retry-after": String(secondsToMidnight()) });
@@ -71,12 +80,15 @@ export async function handleLog(request, env, text) {
   await env.LOGS.put(key, body, { httpMetadata: { contentType: "application/gzip" } });
   try {
     await env.DB.batch([
+      // First, and by the rows the next statement fills: none if another upload of this log got here before, and as
+      // many as share the id (one process's sessions), as the sum counts them.
+      env.DB.prepare("UPDATE totals SET value = value + ? * (SELECT count(*) FROM sessions WHERE log_id = ? AND log_bytes IS NULL) WHERE name = 'log_bytes'").bind(body.byteLength, id),
       env.DB.prepare("UPDATE sessions SET log_bytes = ?, log_key = ? WHERE log_id = ? AND log_bytes IS NULL").bind(body.byteLength, key, id),
       // The day's count of logs, by address block's hash: only for today's limits (the salt goes with the day, and so do
       // these rows: store.js today() deletes days before).
       env.DB.prepare("INSERT INTO logs_sent (day, who) VALUES (?, ?)").bind(day, who),
       env.DB.prepare("DELETE FROM logs_sent WHERE day < ?").bind(day),
-      env.DB.prepare("UPDATE days SET written = written + 3 WHERE day = ?").bind(day),
+      env.DB.prepare("UPDATE days SET written = written + ?, logs = logs + 1 WHERE day = ?").bind(LOG_ROWS, day),
     ]);
   } catch (e) {
     await env.LOGS.delete(key);

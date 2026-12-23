@@ -4,6 +4,7 @@ import { blockOf, limiterKeyOf, scramble } from "./address.js";
 import { handleState } from "./state.js";
 import { handleLog } from "./logs.js";
 import { cleanup } from "./cleanup.js";
+import { refusedFor } from "./refused.js";
 
 /**
  * Joey64's report server (2026-11-07: "a server collecting reports, so that we can get information on
@@ -25,52 +26,64 @@ export default {
     console.log(`cleanup: ${out.reports} reports, ${out.logs} logs, ${out.states} states deleted`);
   },
   async fetch(request, env) {
-    const url = new URL(request.url);
-    if (url.pathname === "/health") return text(200, "ok");
-    if (url.pathname === "/v1/state") return handleState(request, env, text);
-    if (url.pathname === "/v1/log") return handleLog(request, env, text);
-    if (url.pathname !== "/v1/report") return text(404, "not found");
-    if (request.method !== "POST") return text(405, "POST only");
-
-    const ip = request.headers.get("cf-connecting-ip") || "unknown";
-    if (env.PER_IP) {
-      const { success } = await env.PER_IP.limit({ key: limiterKeyOf(ip) });
-      if (!success) return text(429, "slow down");
-    }
-
-    const length = Number(request.headers.get("content-length") || "0");
-    if (length > MAX_BYTES) return text(413, "too big");
-    const raw = await request.text();
-    if (raw.length > MAX_BYTES) return text(413, "too big");
-
-    let report;
     try {
-      report = validate(JSON.parse(raw));
+      return await handle(request, env);
     } catch (e) {
-      if (e instanceof SyntaxError) return text(400, "not JSON");
-      if (e instanceof Invalid) return text(400, e.message);
-      throw e;
+      const wait = refusedFor(e);
+      if (wait === null) throw e;
+      console.error(`D1 refused: ${e.message}`);
+      // The app keeps the report, log or state on a 503. Not a 429, and no "today" at the end: that is our own day's limit to it.
+      return text(503, "database unavailable, send again later", { "retry-after": String(wait) });
     }
-
-    const day = new Date().toISOString().slice(0, 10);
-    const sent = await env.DB.prepare("SELECT count(*) AS n FROM reports WHERE install = ? AND day = ?")
-      .bind(report.install, day).first("n");
-    if (sent >= PER_INSTALL_DAY) return text(429, "enough for today");
-
-    // The day's writes, then this address block's share of them: over either, the app sends it again tomorrow.
-    const count = { rows: rowsOf(report), bytes: new TextEncoder().encode(raw).length };
-    const t = await today(env.DB, day);
-    if (t.written + count.rows > DAY_ROWS) return text(429, "full for today");
-    count.who = await scramble(t.salt, blockOf(ip));
-    const mine = await env.DB.prepare("SELECT written, bytes FROM posters WHERE day = ? AND who = ?").bind(day, count.who).first();
-    if ((mine?.written ?? 0) + count.rows > BLOCK_DAY_ROWS || (mine?.bytes ?? 0) + count.bytes > BLOCK_DAY_BYTES) {
-      return text(429, "enough from this address today");
-    }
-
-    await store(env.DB, report, day, count);
-    return text(204, null);
   },
 };
+
+async function handle(request, env) {
+  const url = new URL(request.url);
+  if (url.pathname === "/health") return text(200, "ok");
+  if (url.pathname === "/v1/state") return handleState(request, env, text);
+  if (url.pathname === "/v1/log") return handleLog(request, env, text);
+  if (url.pathname !== "/v1/report") return text(404, "not found");
+  if (request.method !== "POST") return text(405, "POST only");
+
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  if (env.PER_IP) {
+    const { success } = await env.PER_IP.limit({ key: limiterKeyOf(ip) });
+    if (!success) return text(429, "slow down");
+  }
+
+  const length = Number(request.headers.get("content-length") || "0");
+  if (length > MAX_BYTES) return text(413, "too big");
+  const raw = await request.text();
+  if (raw.length > MAX_BYTES) return text(413, "too big");
+
+  let report;
+  try {
+    report = validate(JSON.parse(raw));
+  } catch (e) {
+    if (e instanceof SyntaxError) return text(400, "not JSON");
+    if (e instanceof Invalid) return text(400, e.message);
+    throw e;
+  }
+
+  const day = new Date().toISOString().slice(0, 10);
+  const sent = await env.DB.prepare("SELECT count(*) AS n FROM reports WHERE install = ? AND day = ?")
+    .bind(report.install, day).first("n");
+  if (sent >= PER_INSTALL_DAY) return text(429, "enough for today");
+
+  // The day's writes, then this address block's share of them: over either, the app sends it again tomorrow.
+  const count = { rows: rowsOf(report), bytes: new TextEncoder().encode(raw).length };
+  const t = await today(env.DB, day);
+  if (t.written + count.rows > DAY_ROWS) return text(429, "full for today");
+  count.who = await scramble(t.salt, blockOf(ip));
+  const mine = await env.DB.prepare("SELECT written, bytes FROM posters WHERE day = ? AND who = ?").bind(day, count.who).first();
+  if ((mine?.written ?? 0) + count.rows > BLOCK_DAY_ROWS || (mine?.bytes ?? 0) + count.bytes > BLOCK_DAY_BYTES) {
+    return text(429, "enough from this address today");
+  }
+
+  await store(env.DB, report, day, count);
+  return text(204, null);
+}
 
 function text(status, body, extra = {}) {
   return new Response(body, { status, headers: { "content-type": "text/plain; charset=utf-8", ...extra } });
