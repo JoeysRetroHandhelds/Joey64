@@ -1019,7 +1019,7 @@
     <string name="audio_mute_help">关闭声音，游戏仍以原速度运行。</string>
     <string name="audio_mono_help">左右声道播放相同的声音，适用于只戴一只耳机或使用单声道扬声器。</string>
     <string name="audio_apps_help">游戏运行时允许其他应用继续播放声音。下次启动游戏时生效。</string>
-    <string name="audio_ff_sound_help">选择游戏快进时播放的声音。</string>
+    <string name="audio_ff_sound_help">选择快进和慢动作时播放的声音。</string>
     <string name="audio_keep_pitch_help">游戏加速或减速时，人声和音乐保持原来的音调。需要将快进声音设为“降低音量”或“完整”。</string>
     <string name="audio_latency_help">设置声音相对于画面的延迟。低延迟为实验选项，下次启动游戏时生效。</string>
     <string name="onscreen_lines_custom_only_help">在“统计信息”中选择“自定义”即可自选显示行。</string>
@@ -1148,7 +1148,7 @@
     <string name="saves_continue_help">当游戏存在自动即时存档时，点击“游玩”的行为：从头开始、询问，或直接继续。</string>
     <string name="saves_keep_help">保留多份时，“读取即时存档”会在槽位后显示“自动即时存档 2、3…”。“继续”始终读取最新的一份。</string>
     <string name="saves_back_up_saves_help">将每款游戏的游戏内存档备份到 saves/ 同级的 backups/ 目录中。每款游戏保留最新的 %1$d 份。</string>
-    <string name="saves_back_up_joey64_help">在所选文件夹中生成一个包含存档、即时存档、截图和设置的 .zip 压缩包。不包含 ROM 和封面图。</string>
+    <string name="saves_back_up_joey64_help">在所选文件夹中生成一个包含存档、即时存档、存档备份、BIOS 文件、截图和设置的 .zip 压缩包。不包含 ROM 和封面图。</string>
     <string name="saves_restore_help">还原 Joey64 备份。同名文件将被替换，其余文件保留。</string>
     <string name="saves_import_ra_help">将 RetroArch 的 N64 存档和即时存档复制到 Joey64，不会修改 RetroArch 的原有文件。</string>
     <string name="saves_import_fz_help">从 M64Plus FZ 的游戏数据文件夹或导出副本中复制 N64 存档和即时存档到 Joey64，不会修改 M64Plus FZ 的原有文件。</string>
@@ -1174,7 +1174,7 @@
     <string name="saves_restore_saves_only">仅存档</string>
     <string name="saves_restore_settings_only">仅设置</string>
     <string name="saves_restore_warn">同名存档和设置将被备份中的文件替换，其余保留不变。</string>
-    <string name="saves_folder_popup_note">包含存档、即时存档、截图、金手指、存档备份、BIOS 文件及设置副本。移动时会先全部复制，再删除旧文件。</string>
+    <string name="saves_folder_popup_note">包含存档、即时存档、截图、金手指、存档备份、BIOS 文件、材质包及设置副本。移动时会先全部复制，再删除旧文件。</string>
     <string name="saves_app_storage_detail">应用内部存储。卸载 Joey64 时会被删除</string>
     <string name="saves_pick_a_folder">选择文件夹</string>
     <string name="saves_pick_a_folder_detail">例如保存在 SD 卡中。卸载 Joey64 后仍会保留</string>
@@ -2325,11 +2325,11 @@
     <string name="audio_choice_apps_off_detail">游戏运行时暂停其他应用的声音。</string>
     <string name="audio_choice_apps_on_detail">其他应用会继续播放声音，并与游戏声音混合。</string>
     <string name="audio_choice_ff_mute">静音</string>
-    <string name="audio_choice_ff_mute_detail">快进时静音</string>
+    <string name="audio_choice_ff_mute_detail">快进和慢动作时静音</string>
     <string name="audio_choice_ff_quieter">降低音量</string>
-    <string name="audio_choice_ff_quieter_detail">快进时以一半音量播放</string>
+    <string name="audio_choice_ff_quieter_detail">一半音量</string>
     <string name="audio_choice_ff_full">完整</string>
-    <string name="audio_choice_ff_full_detail">快进时按原音量播放</string>
+    <string name="audio_choice_ff_full_detail">原音量</string>
     <string name="audio_choice_keep_pitch_off_detail">音调随游戏速度变化。</string>
     <string name="audio_choice_keep_pitch_on_detail">尽量让人声和音乐保持原来的音调。</string>
     <string name="audio_choice_latency_auto">自动</string>
@@ -2505,9 +2505,9 @@
     <string name="saves_choice_backups_daily_detail">每款游戏每天最多备份一次</string>
     <string name="saves_choice_backups_off_detail"></string>
     <string name="saves_choice_backup_everything">全部内容</string>
-    <string name="saves_choice_backup_everything_detail">存档、即时存档、截图、设置、游戏库列表</string>
+    <string name="saves_choice_backup_everything_detail">存档、即时存档、存档备份、BIOS 文件、截图、设置、游戏库列表</string>
     <string name="saves_choice_backup_saves_only">仅存档</string>
-    <string name="saves_choice_backup_saves_only_detail">游戏内存档与即时存档</string>
+    <string name="saves_choice_backup_saves_only_detail">游戏内存档、即时存档、存档备份和 BIOS 文件</string>
     <string name="saves_choice_backup_settings_only">仅设置</string>
     <string name="saves_choice_backup_settings_only_detail">设置、收藏、合集、游玩时长</string>
     <string name="appearance_choice_theme_dark">深色</string>

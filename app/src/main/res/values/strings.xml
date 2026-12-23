@@ -1258,7 +1258,7 @@
     <string name="audio_mute_help">No sound. The game still runs at its own speed.</string>
     <string name="audio_mono_help">The same sound from both sides, for one earbud or a mono speaker.</string>
     <string name="audio_apps_help">Keep music from other apps playing during a game. Applies when the game next starts.</string>
-    <string name="audio_ff_sound_help">What you hear while the game runs faster.</string>
+    <string name="audio_ff_sound_help">What you hear in fast-forward and slow motion.</string>
     <string name="audio_keep_pitch_help">Voices and music keep their usual pitch while the game runs faster or slower. Needs Fast-forward sound on Quieter or Full.</string>
     <string name="audio_latency_help">How far the sound runs behind the picture. Low is experimental. Applies when the game next starts.</string>
 
@@ -1401,7 +1401,7 @@
     <string name="saves_keep_help">More than one: Load state has Auto save state 2, 3 ... after the slots. Continue loads the newest.</string>
     <!-- %1$d how many copies are kept per game. -->
     <string name="saves_back_up_saves_help">Copies of each game\'s in-game save in backups/, next to saves/. The newest %1$d per game are kept.</string>
-    <string name="saves_back_up_joey64_help">One .zip of your saves, save states, screenshots and settings, in a folder you pick. ROMs and box art aren\'t in it.</string>
+    <string name="saves_back_up_joey64_help">One .zip of your saves, save states, save backups, BIOS files, screenshots and settings, in a folder you pick. ROMs and box art aren\'t in it.</string>
     <string name="saves_restore_help">Brings back a Joey64 backup. Files with the same name are replaced; the rest stay.</string>
     <string name="saves_import_ra_help">Copies RetroArch\'s N64 saves and save states into Joey64. RetroArch\'s own files aren\'t changed.</string>
     <string name="saves_import_fz_help">Copies M64Plus FZ\'s N64 saves and save states into Joey64, from its game data folder or an exported copy. M64Plus FZ\'s own files aren\'t changed.</string>
@@ -1431,7 +1431,7 @@
     <string name="saves_restore_saves_only">Saves only</string>
     <string name="saves_restore_settings_only">Settings only</string>
     <string name="saves_restore_warn">Saves and settings with the same name are replaced by the backup\'s. The rest stay.</string>
-    <string name="saves_folder_popup_note">Saves, save states, screenshots, cheats, save backups, BIOS files and a copy of your settings. Moving copies them all, then removes the old ones.</string>
+    <string name="saves_folder_popup_note">Saves, save states, screenshots, cheats, save backups, BIOS files, texture packs and a copy of your settings. Moving copies them all, then removes the old ones.</string>
     <string name="saves_app_storage_detail">Internal storage. Deleted if Joey64 is uninstalled</string>
     <string name="saves_pick_a_folder">Pick a folder</string>
     <string name="saves_pick_a_folder_detail">For example on the SD card. Kept if Joey64 is uninstalled</string>
@@ -2851,11 +2851,11 @@
     <string name="audio_choice_apps_off_detail">A game pauses other apps\' sound.</string>
     <string name="audio_choice_apps_on_detail">Other apps keep playing, mixed with the game.</string>
     <string name="audio_choice_ff_mute">Mute</string>
-    <string name="audio_choice_ff_mute_detail">Silent while fast-forwarding</string>
+    <string name="audio_choice_ff_mute_detail">Silent in fast-forward and slow motion</string>
     <string name="audio_choice_ff_quieter">Quieter</string>
-    <string name="audio_choice_ff_quieter_detail">Half volume, sped up</string>
+    <string name="audio_choice_ff_quieter_detail">Half volume</string>
     <string name="audio_choice_ff_full">Full</string>
-    <string name="audio_choice_ff_full_detail">Full volume, sped up</string>
+    <string name="audio_choice_ff_full_detail">Full volume</string>
     <string name="audio_choice_keep_pitch_off_detail">Pitch follows the game speed.</string>
     <string name="audio_choice_keep_pitch_on_detail">Try to keep voices and music at their usual pitch.</string>
     <string name="audio_choice_latency_auto">Auto</string>
@@ -3088,9 +3088,9 @@
 
     <!-- Settings › Saves › Back up Joey64 (BackupChoice). -->
     <string name="saves_choice_backup_everything">Everything</string>
-    <string name="saves_choice_backup_everything_detail">Saves, save states, screenshots, settings, library lists</string>
+    <string name="saves_choice_backup_everything_detail">Saves, save states, save backups, BIOS files, screenshots, settings, library lists</string>
     <string name="saves_choice_backup_saves_only">Saves only</string>
-    <string name="saves_choice_backup_saves_only_detail">In-game saves and save states</string>
+    <string name="saves_choice_backup_saves_only_detail">In-game saves, save states, save backups and BIOS files</string>
     <string name="saves_choice_backup_settings_only">Settings only</string>
     <string name="saves_choice_backup_settings_only_detail">Settings, favourites, collections, play time</string>
 
