@@ -156,4 +156,17 @@ internal object AutoWideGames {
         "aab9c595a91b9f26e12cae2ff2649881" to "Whack 'n' Roll (USA) (Proto)",
         "1878c3d3cc1bfb7a40fcdbaf4f1b1db5" to "X'treme Roller (USA) (Proto)",
     )
+
+    /** Right but for a few thin letters at Native (a pause menu, the title logo's small lines); right at 2x and up. */
+    val THIN_TEXT = mapOf(
+        "2a0a8acb61538235bc1094d297fb6556" to "Legend of Zelda, The - Majora's Mask (USA)",
+        "5bd1fe107bf8106b2ab6650abecd54d6" to "Legend of Zelda, The - Ocarina of Time (USA)",
+        "da35577fe54579f6a266931cc75f512d" to "Legend of Zelda, The - Ocarina of Time - Master Quest (USA) (GameCube)",
+        "20b854b239203baf6c961b850a4a51a2" to "Super Mario 64 (USA)",
+        "80e5019c9dd12648f909b3a5715ed580" to "Super Mario Star Road Final - Deluxe Edition",
+        "d3929aadf7640f8c5b4ce8321ad4393a" to "Zelda no Densetsu - Mujura no Kamen (Japan) (GameCube)",
+        "1bf5f42b98c3e97948f01155f12e2d88" to "Zelda no Densetsu - Toki no Ocarina (Japan) (Rev 1)",
+        "33fb7852c180b18ea0b9620b630f413f" to "Zelda no Densetsu - Toki no Ocarina GC (Japan) (GameCube)",
+        "69895c5c78442260f6eafb2506dc482a" to "Zelda no Densetsu - Toki no Ocarina GC Ura (Japan) (GameCube)",
+    )
 }
