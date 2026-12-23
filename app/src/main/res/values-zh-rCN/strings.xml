@@ -835,7 +835,7 @@
     <string name="picture_your_own_named">自定义：%1$s</string>
     <string name="picture_your_own_preset">自定义 RetroArch 预设</string>
     <string name="picture_advanced">高级</string>
-    <string name="picture_auto_text">根据屏幕自动选择。游戏按原生（1 倍）分辨率渲染，且屏幕高度并非游戏画面高度的整数倍时，使用清晰像素；其他情况不使用着色器。%1$s。</string>
+    <string name="picture_auto_text">游戏按原生（1 倍）分辨率渲染时使用清晰像素；其他情况不使用着色器。%1$s。</string>
     <string name="picture_none_text">将画面平滑缩放到屏幕，保留原有色彩和效果。</string>
     <string name="picture_preset_text">%1$s，使用你的自定义设置。按 Start 重命名或删除。</string>
     <string name="picture_own_text">RetroArch 预设。按 X 查看预设自带设置，按 A 选择其他预设。</string>

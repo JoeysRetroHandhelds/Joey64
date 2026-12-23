@@ -1033,7 +1033,7 @@
     <string name="picture_your_own_preset">Your own RetroArch preset</string>
     <string name="picture_advanced">Advanced</string>
     <!-- %1$s: what Auto gives on this screen ("Sharp pixels on this screen"). -->
-    <string name="picture_auto_text">Picks by screen: Sharp pixels when the game is drawn at Native (1x) and the screen isn\'t a whole number of times taller, None otherwise. %1$s.</string>
+    <string name="picture_auto_text">Sharp pixels when the game is drawn at Native (1x), None otherwise. %1$s.</string>
     <string name="picture_none_text">The picture scaled smoothly to the screen, with nothing added.</string>
     <string name="picture_preset_text">%1$s, with your settings. Start: Rename or Delete.</string>
     <string name="picture_own_text">RetroArch preset. X shows its own settings, A picks another.</string>
