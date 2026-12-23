@@ -164,6 +164,66 @@ class NetReportsTest {
         assertEquals("closed", ReportSender.endedOf(android.app.ApplicationExitInfo.REASON_USER_REQUESTED))
         assertEquals("signal", ReportSender.endedOf(android.app.ApplicationExitInfo.REASON_SIGNALED))
         assertEquals("gone", ReportSender.endedOf(android.app.ApplicationExitInfo.REASON_UNKNOWN))
-        for (e in listOf("crash", "anr", "killed", "closed", "signal", "gone")) assertTrue(e in ReportJson.ENDED)
+        // 2026-12-09: REASON_PACKAGE_UPDATED read gone
+        assertEquals("closed", ReportSender.endedOf(16))
+        for (e in listOf("crash", "anr", "killed", "closed", "signal", "gone", "frozen", "gpu")) assertTrue(e in ReportJson.ENDED)
+    }
+
+    @Test fun anEndNobodySawKeepsWhatTheLastOpenWriteSaid() {
+        // A crash or ANR is what Android recorded, whatever the play said.
+        assertEquals("crash", ReportSender.sweptEnded("crash", 5000, true, true))
+        assertEquals("anr", ReportSender.sweptEnded("anr", 0, true, false))
+        // Swiped away (closed) or killed while the GPU was lost, the core stuck or the game frozen: that, not the swipe.
+        assertEquals("gpu", ReportSender.sweptEnded("closed", 5000, true, true))
+        assertEquals("stuck", ReportSender.sweptEnded("closed", 2500, true, false))
+        assertEquals("frozen", ReportSender.sweptEnded("closed", 0, true, false))
+        assertEquals("frozen", ReportSender.sweptEnded("gone", 0, true, false))
+        // Stuck only past 2 s (a slow frame isn't stuck).
+        assertEquals("killed", ReportSender.sweptEnded("killed", 1500, false, false))
+        assertEquals("gone", ReportSender.sweptEnded("gone", 0, false, false))
+        // The sweep: Android's ending first, then the live fields decide and never leave the device.
+        val o = org.json.JSONObject().put(SessionTracker.OPEN_STUCK_MS, 0).put(SessionTracker.OPEN_FROZEN, true).put("diagnostics", org.json.JSONObject())
+        CrashEvidence.resolve(o, null); ReportSender.sweptLive(o)
+        assertEquals("frozen", o.getString("ended"))
+        for (k in listOf(SessionTracker.OPEN_STUCK_MS, SessionTracker.OPEN_FROZEN, SessionTracker.OPEN_GPU_LOST)) assertFalse(o.has(k))
+    }
+
+    @Test fun otherReasonsAreToldApartByTheirDescription() {
+        val other = android.app.ApplicationExitInfo.REASON_OTHER
+        for (d in listOf("SwipeUpClean", "[FORCE STOP] stop com.joeysretro.joey64 due to SwipeUpClean")) {
+            assertEquals("closed", ReportSender.endedOf(other, d)); assertEquals("closed", ReportSender.category(other, d))
+        }
+        // A user's swipe on some ColorOS devices, the system stopping the app on others.
+        for (d in listOf("too many empty procs", "too many empty", "empty for too long", "empty for 1800s")) assertEquals("killed", ReportSender.endedOf(other, d))
+        for (d in listOf("[UNKNOWN] stop com.joeysretro.joey64 due to o-stop(40)", "SwipeUpCleaner", "", null)) {
+            assertEquals("gone", ReportSender.endedOf(other, d)); assertEquals("unknown", ReportSender.category(other, d))
+        }
+        // A known reason keeps its ending whatever the description says.
+        for (r in 0..16) if (r != other) assertEquals(ReportSender.endedOf(r), ReportSender.endedOf(r, "SwipeUpClean"))
+    }
+
+    @Test fun exitDetailIsShortAndHasNothingPersonal() {
+        val app = "com.joeysretro.joey64"
+        fun said(d: String?, names: List<String> = emptyList()) = ReportSender.exitDetail(13, d, app, names)
+        assertEquals("reason 13: [UNKNOWN] stop com.joeysretro.joey64 due to o-stop(40)", said("[UNKNOWN] stop $app due to o-stop(40)"))
+        assertEquals("reason 13", said(null)); assertEquals("reason 13", said(" \n "))
+        assertEquals("reason 13: stop <removed> from <removed>", said("stop com.bank.app from user@mail.example"))
+        assertEquals("reason 13: <player> reading <path>", said("RAUser reading /storage/emulated/0/John Smith/Zelda.z64\nsecond line", listOf("RAUser")))
+        assertEquals("reason 13: open <removed>", said("open roms/Zelda.z64"))
+        assertTrue(said("x".repeat(900)).length <= 111)
+    }
+
+    @Test fun exitDetailTravelsInTheExcerptOnly() {
+        val md5 = "9feee5da895fb2e115bb15d1c4a9f906"
+        fun sent(log: String?, ended: String, detail: String?) = org.json.JSONObject().put("md5", md5).also { o ->
+            log?.let { o.put("log", it) }; ReportSender.recordEnd(o, ended, 5000L, detail) }.let { ReportJson.session(it, null)!! }
+        val x = sent("last line", "gone", "reason 13: o-stop(40)")
+        assertFalse(x.has("exitDetail"))
+        assertEquals("[Android exit history: unclassified exit, last recorded in background: no]\n[Android's exit record: reason 13: o-stop(40)]\nlast line",
+            ReportJson.unpackLog(x.getString("log")))
+        assertTrue(ReportJson.unpackLog(sent(null, "gone", "reason 13: o-stop(40)").getString("log")).contains("o-stop(40)"))
+        assertFalse(sent(null, "gone", null).has("log"))
+        assertFalse(sent(null, "closed", null).has("log"))
+        assertEquals(ReportJson.MAX_RAW_LOG, ReportJson.unpackLog(sent("x".repeat(ReportJson.MAX_RAW_LOG), "gone", "reason 13: y").getString("log")).length)
     }
 }

@@ -252,9 +252,19 @@ object NativeBridge {
      * 7 CPU core interpreter 1 / dynarec 0, 8 ms from loading to the first frame (-1 none yet), 9 frames timed,
      * 10 95th and 11 99th percentile frame time in whole ms (-1 none), 12 frames over 33 ms,
      * 13 average GPU draw ms per frame in the last stats window (-1 unavailable),
-     * 14 raw audio underruns (process total), 15 longest frame over 33 ms since this call last ran (0 if none).
+     * 14 raw audio underruns (process total), 15 longest frame over 33 ms since this call last ran (0 if none),
+     * 16 hangs (frames of 500 ms or more, the hang monitor), 17 the longest of them in ms (an open one as long as it has lasted).
      */
     external fun sessionStats(out: DoubleArray): Int
+
+    /**
+     * The freeze check's numbers since the last call (reports/FreezeCheck.sample reads them) into [out] (43 fit them all);
+     * returns how many. 0 frames at normal speed, 1 frames at another speed, 2 new pictures, 3 frames in which the game read
+     * a controller, 4 the player's presses, 5 state loads / resets / cheat changes, 6 PC samples (0: a core without
+     * joey64_cpu_probe), 7 frames ending with a VI interrupt waiting while the CPU takes none, 8 audio frames, 9 PC samples
+     * past the lines kept, 10 how many lines follow, then each 64-byte line's address and its samples.
+     */
+    external fun freezeProbe(out: LongArray): Int
 
     /** Which players' Rumble Pak motors are on: bit p for player p+1. */
     external fun rumble(): Int

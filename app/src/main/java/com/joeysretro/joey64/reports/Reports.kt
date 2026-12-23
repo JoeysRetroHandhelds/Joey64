@@ -241,6 +241,28 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
     @Synchronized fun background(now: Long) { bgSince = now; note("lifecycle", "background") }
     @Synchronized fun foreground() { bgSince = 0L; note("lifecycle", "foreground") }
 
+    /*
+     * How the play stands now, for an end nobody saw (crash capture audit 2026-12-09, gaps 1, 5 and 6): written into the
+     * open file with every [writeOpen], so a process swiped away or killed while the core was stuck in a frame, the game
+     * frozen or the GPU lost is still sent as stuck, frozen or gpu ([ReportSender] sweep, [sweptEnded]). And the
+     * session's freeze numbers: the longest still stretch (FreezeCheck), the longest frozen one, the longest the core was
+     * seen in one frame.
+     */
+    private var stuckMs = 0L
+    private var stuckMaxMs = 0L
+    private var frozenNow = false
+    private var gpuLost = false
+    private var stillMaxMs = 0L
+    private var frozenMaxMs = 0L
+    @Synchronized fun live(stuckMs: Long, frozenNow: Boolean, stillMaxMs: Long, frozenMaxMs: Long) {
+        this.stuckMs = stuckMs.coerceAtLeast(0)
+        stuckMaxMs = maxOf(stuckMaxMs, this.stuckMs)
+        this.frozenNow = frozenNow
+        this.stillMaxMs = maxOf(this.stillMaxMs, stillMaxMs)
+        this.frozenMaxMs = maxOf(this.frozenMaxMs, frozenMaxMs)
+    }
+    @Synchronized fun gpuLost() { gpuLost = true }
+
     /** The session as sent, ended by "quit" or "crash"; the gpu and driver stay in it for the sender. */
     @Synchronized fun event(ended: String): JSONObject = JSONObject(base.toString()).apply {
         put("type", "session")
@@ -255,6 +277,12 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
         }
         put("frames", allDrawn)
         stats?.let { putNative(this, it) }
+        // The longest hang: the monitor's, or longer when the core was seen stuck in one frame (the monitor doesn't count
+        // the first 180 frames, where the stuck sessions so far all were).
+        if (stuckMaxMs >= HANG_MS) put("hangMaxMs", maxOf(optLong("hangMaxMs", 0), stuckMaxMs))
+        if (stuckMaxMs >= HANG_MS && optLong("hangs", 0) == 0L) put("hangs", 1)
+        put("stillMaxSeconds", stillMaxMs / 1000)
+        if (frozenMaxMs > 0) put("frozenSeconds", frozenMaxMs / 1000)
         put("ended", ended)
         put("diagnostics", JSONObject(evidence.toString()).apply {
             put("background", bgSince > 0)
@@ -268,7 +296,11 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
 
     /** The session so far, for when the process ends without [finish]. Any thread; nothing once finished. */
     @Synchronized fun writeOpen() { if (!done && allowed()) try {
-        ReportFiles.write(openFile, event("crash").put("observedAt", System.currentTimeMillis()).toString())
+        val o = event("crash").put("observedAt", System.currentTimeMillis())
+        if (stuckMs > 0) o.put(OPEN_STUCK_MS, stuckMs)
+        if (frozenNow) o.put(OPEN_FROZEN, true)
+        if (gpuLost) o.put(OPEN_GPU_LOST, true)
+        ReportFiles.write(openFile, o.toString())
     } catch (_: java.io.IOException) { /* Retry at the next mark, leaving the previous snapshot intact. */ } }
 
     /**
@@ -299,6 +331,15 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
 
         fun keep(seconds: Long, frames: Long) = seconds >= MIN_SECONDS || (seconds >= BOOT_SECONDS && frames < BOOT_FRAMES)
 
+        /** A frame open this long is a hang (hitch_monitor's 500 ms). */
+        const val HANG_MS = 500L
+        /** The core in one frame longer than this is stuck (MainActivity's STUCK_MS): no quit save, ended "stuck". */
+        const val STUCK_MS = 2000L
+        /** The open file's live fields ([live]): the sweep reads them and takes them out. */
+        const val OPEN_STUCK_MS = "stuckMs"
+        const val OPEN_FROZEN = "frozenNow"
+        const val OPEN_GPU_LOST = "gpuLost"
+
         /** NativeBridge.sessionStats' order; -1 (or a missing value) means not known, left out. */
         fun putNative(o: JSONObject, v: DoubleArray) {
             fun at(i: Int) = v.getOrNull(i)?.takeIf { it >= 0 && !it.isNaN() }
@@ -311,6 +352,9 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
             at(6)?.let { o.put("rdpSync", it >= 1) }
             at(7)?.let { o.put("cpuCore", if (it >= 1) "interpreter" else "dynarec") }
             at(8)?.let { o.put("firstFrameMs", it.toLong()) }
+            // Added 2026-12-09 (server migrations/0018-session-freezes.sql): hangs and the longest.
+            at(16)?.let { o.put("hangs", it.toLong()) }
+            at(17)?.takeIf { it > 0 }?.let { o.put("hangMaxMs", it.toLong()) }
             val timed = at(9) ?: 0.0
             if (timed > 0) {
                 at(10)?.let { o.put("p95Ms", it.toInt()) }
@@ -399,12 +443,15 @@ object ReportJson {
             put("ended", stored.optString("ended").takeIf { it in ENDED } ?: "quit")
             // Added 2026-11-14 (server migrations/0006-netplay-log.sql): the room's figures and the log excerpt.
             stored.optJSONObject("netplay")?.let { n -> netplay(n)?.let { put("netplay", it) } }
-            stored.optString("log").takeIf { it.isNotEmpty() }?.let { log ->
+            // An end Android described but no reason covers is said even when the session has no excerpt (one in the background).
+            val exitDetail = if (stored.optString("ended") == "gone") stored.optString("exitDetail") else ""
+            stored.optString("log").takeIf { it.isNotEmpty() || exitDetail.isNotEmpty() }?.let { log ->
                 // Only annotate existing excerpts. Keep the final process line intact and the local flags off the wire.
                 val note = if (stored.has("exitMatched") && stored.optString("ended") == "gone") {
                     val exit = if (stored.optBoolean("exitMatched")) "unclassified exit" else "no matching exit"
                     val background = if (stored.optBoolean("lastBackground")) "yes" else "no"
-                    "[Android exit history: $exit, last recorded in background: $background]\n"
+                    "[Android exit history: $exit, last recorded in background: $background]\n" +
+                        (if (exitDetail.isEmpty()) "" else "[Android's exit record: $exitDetail]\n")
                 } else ""
                 val phases = if (eligiblePlay(stored)) SteadyPlay.describe(stored.optJSONObject("playPhases")) else ""
                 put("log", packLog(note + logText(log).takeLast(MAX_RAW_LOG - note.length - phases.length) + phases))
@@ -421,17 +468,21 @@ object ReportJson {
      * How a session ended (2026-11-14): quit; next (Joey64 restarted the process for another game or settings);
      * stuck (the core hung in a frame); and from Android's record of a process that ended without the game screen
      * closing: crash, anr (not responding), killed (Android ended it for memory or resources), closed (swiped away or
-     * force stopped), signal (killed by a signal), gone (no record of why).
+     * force stopped), signal (killed by a signal), gone (no record of why). Since 2026-12-09 (server migrations/0018):
+     * frozen (FreezeCheck was sure the game had locked up) and gpu (the GPU stopped answering, the game screen closed).
      */
-    val ENDED = listOf("quit", "next", "stuck", "crash", "anr", "killed", "closed", "signal", "gone")
+    val ENDED = listOf("quit", "next", "stuck", "crash", "anr", "killed", "closed", "signal", "gone", "frozen", "gpu")
 
     // Startup rotation needs this policy without initializing the report serializer and all its field tables.
     internal object Eligibility {
-        /** Endings that send the log excerpt with the session. */
-        val PROBLEM_ENDED = setOf("stuck", "crash", "anr", "killed", "signal", "gone")
+        /**
+         * Endings that send the log excerpt with the session. closed since 2026-12-09 (crash capture audit, gap 2): swiping
+         * the game away is how players end a freeze; one closed a minute or more into the background is left out as below.
+         */
+        val PROBLEM_ENDED = setOf("stuck", "crash", "anr", "killed", "signal", "gone", "closed", "frozen", "gpu")
 
         /** Endings Android gives a process it ends; one a minute or more into the background isn't a problem in play. */
-        val BACKGROUND_ENDED = setOf("killed", "signal", "gone")
+        val BACKGROUND_ENDED = setOf("killed", "signal", "gone", "closed")
         const val BACKGROUND_S = 60L
 
         /** Android ended it in the background, [BACKGROUND_S] or more after the game screen left the front. */
@@ -460,7 +511,9 @@ object ReportJson {
             if (testing || o.has("netplay")) return true
             if (o.optJSONObject("diagnostics")?.optString("exit") == "planned") return false
             return (o.optString("ended") in PROBLEM_ENDED && !endedInBackground(o)) ||
-                o.optLong("slowFrames", 0) >= DIP_FRAMES || (o.has("frames") && o.optLong("frames") < SessionTracker.BOOT_FRAMES)
+                o.optLong("slowFrames", 0) >= DIP_FRAMES || (o.has("frames") && o.optLong("frames") < SessionTracker.BOOT_FRAMES) ||
+                // A suspected freeze (2026-12-09): the same picture for FreezeCheck.STILL_S at speed, sure or not.
+                o.optLong("stillMaxSeconds", 0) >= FreezeCheck.STILL_S
         }
     }
 
@@ -541,8 +594,11 @@ object ReportJson {
 
     private val NUMBERS = listOf("frames" to 1e9, "framesTimed" to 1e9, "firstFrameMs" to 600_000.0, "p95Ms" to 100.0, "p99Ms" to 100.0,
         "slowFrames" to 1e9, "underruns" to 100_000.0, "lagMs" to 1000.0, "lagMaxMs" to 1000.0, "thermalMax" to 6.0, "headroomMax" to 10.0,
-        "thermalDrops" to 1e6, "refreshHz" to 500.0, "cheats" to 1000.0, "workMs" to 200.0)
-    private val WHOLE = setOf("frames", "framesTimed", "firstFrameMs", "p95Ms", "p99Ms", "slowFrames", "underruns", "thermalMax", "thermalDrops", "refreshHz", "cheats")
+        "thermalDrops" to 1e6, "refreshHz" to 500.0, "cheats" to 1000.0, "workMs" to 200.0,
+        // Added 2026-12-09 (server migrations/0018-session-freezes.sql).
+        "hangs" to 1e6, "hangMaxMs" to 7 * 24 * 3600 * 1000.0, "stillMaxSeconds" to 7 * 24 * 3600.0, "frozenSeconds" to 7 * 24 * 3600.0)
+    private val WHOLE = setOf("frames", "framesTimed", "firstFrameMs", "p95Ms", "p99Ms", "slowFrames", "underruns", "thermalMax", "thermalDrops", "refreshHz", "cheats",
+        "hangs", "hangMaxMs", "stillMaxSeconds", "frozenSeconds")
 
     /** At most 60 settings, names up to 48 characters, string values up to 64. */
     fun settings(o: JSONObject): JSONObject = JSONObject().apply {

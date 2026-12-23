@@ -1991,7 +1991,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // Always saved, Save on quit or not: the restart loads it straight back. As the recovery state, so the quit
             // saves stay as they were (code audit 3, M1: each restart pushed the oldest kept one out); the restarted
             // game replaces or clears it as any play does.
-            val saved = !fresh && !startLoadFailed && !roomPlay && stateAction("recovery") { st.saveRecovery("restart") }
+            val saved = !fresh && !startLoadFailed && !roomPlay && freezeCheck?.frozen != true && stateAction("recovery") { st.saveRecovery("restart") }
             if (saved) keepRecovery = true
             JLog.i(TAG, "game settings: restarting for the new settings, ${if (fresh) "fresh (no state)" else "its state ${if (saved) "kept as the recovery state" else "not written"}"}")
             runOnUiThread {
@@ -3176,6 +3176,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // Android's compositor deadline: logged every game, used by the dev switch N64_PACE_DEADLINE=1 (video/PaceDeadline).
             paceDeadline.start()
             voteFrameRate() // the game's own rate now that the core has said it
+            startFreezeCheck(disk = RomFiles.isDiskName(rom))
             fpsHandler.postDelayed(shutdownWatch, SHUTDOWN_POLL_MS)
             fpsHandler.postDelayed(saveRamWatch, SAVE_RAM_POLL_MS)
             if (android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null)
@@ -3224,6 +3225,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 // state stays, so the library offers to carry on from it.
                 JLog.e(TAG, "the GPU stopped answering: closing the game screen")
                 keepRecovery = true
+                // Its own ending, with its log (crash capture audit 2026-12-09, gap 6; it was a plain quit).
+                sessionEnd = "gpu"
+                session?.let { s -> s.gpuLost(); stateHandler.post { s.writeOpen() } }
                 pop("gpu", InGamePopup.Kind.Problem, getString(R.string.ingame_gpu_lost_label), getString(R.string.ingame_gpu_lost), getString(R.string.ingame_gpu_lost_line))
                 fpsHandler.postDelayed({ if (!destroyed && !isFinishing) finish() }, GPU_LOST_CLOSE_MS)
                 return
@@ -3354,8 +3358,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 fun playing() = resumed && !menuOpen && !hotkeyPaused && !rewindHeld
                 override fun run() {
                     if (!mine || quitting || states !== st) return
-                    timer.tick(android.os.SystemClock.elapsedRealtime(), playing(), allowed(), recoverySpacing.near(android.os.SystemClock.elapsedRealtime())) {
-                        allowed() && playing() && NativeBridge.coreStuckMs() <= STUCK_MS
+                    timer.tick(android.os.SystemClock.elapsedRealtime(), playing(), allowed(),
+                        recoverySpacing.near(android.os.SystemClock.elapsedRealtime()) || freezeHoldsRecovery()) {
+                        allowed() && playing() && NativeBridge.coreStuckMs() <= STUCK_MS && !freezeHoldsRecovery()
                     }
                     if (mine && !quitting) stateHandler.postDelayed(this, 1000L)
                 }
@@ -3406,7 +3411,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var sessionEnd = "quit"
     /** The most cheat codes on at once this session (reports: a game that misbehaves with cheats on). */
     private var cheatsMost = 0
-    private val sessionStats = DoubleArray(16)
+    private val sessionStats = DoubleArray(18)
 
     private val paceDeadline by lazy { com.joeysretro.joey64.video.PaceDeadline(this) }
 
@@ -3543,6 +3548,49 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (normal) NativeBridge.contentFps() else 0.0,
             if (normal && n >= 16) sessionStats[15] else 0.0,
             if (normal) NativeBridge.coreCompiling() else -1L)
+        val fc = freezeCheck
+        s.live(if (gameLoaded) NativeBridge.coreStuckMs() else 0L, fc?.frozen == true, fc?.stillMaxMs ?: 0L, fc?.frozenMaxMs ?: 0L)
+    }
+
+    // ---- freeze check (crash capture audit 2026-12-09, gap 1; reports/FreezeCheck.kt) ---------------------------------
+    // Once a second the host's counts go to FreezeCheck, which logs FREEZE? (the same picture for 20 s at speed) and
+    // FROZEN (sure: no controller read, the CPU in one loop, presses ignored). A frozen play quits with no Auto save state
+    // (the last good one and the recovery state from before stay) and ends "frozen"; the session carries the numbers.
+    private var freezeCheck: com.joeysretro.joey64.reports.FreezeCheck? = null
+    private val freezeBuf = LongArray(48)
+    private var freezeLastAt = 0L
+
+    private fun startFreezeCheck(disk: Boolean) {
+        if (android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null) return
+        if (android.system.Os.getenv("N64_FREEZE_CHECK") == "0") { JLog.i(TAG, "freeze check: off (N64_FREEZE_CHECK=0)"); return }
+        val fps = NativeBridge.contentFps().takeIf { it > 1.0 } ?: 60.0
+        freezeCheck = com.joeysretro.joey64.reports.FreezeCheck(fps, certainAllowed = !disk)
+        NativeBridge.freezeProbe(freezeBuf) // counts from here
+        freezeLastAt = android.os.SystemClock.elapsedRealtime()
+        fpsHandler.postDelayed(freezeTick, FREEZE_POLL_MS)
+    }
+
+    private val freezeTick = object : Runnable {
+        override fun run() {
+            val fc = freezeCheck ?: return
+            if (destroyed) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            val n = NativeBridge.freezeProbe(freezeBuf)
+            val wasFrozen = fc.frozen
+            fc.feed(com.joeysretro.joey64.reports.FreezeCheck.sample(freezeBuf, n), now - freezeLastAt, sessionCounting && !slowMotion && !rewindHeld)?.let { e ->
+                if (e is com.joeysretro.joey64.reports.FreezeCheck.Event.Frozen) JLog.e(TAG, e.line) else JLog.w(TAG, e.line)
+            }
+            freezeLastAt = now
+            // Frozen or back: written at once, so a swipe straight after still reads it (ReportSender's sweep).
+            if (fc.frozen != wasFrozen) session?.let { s -> sessionMark(); stateHandler.post { s.writeOpen() } }
+            fpsHandler.postDelayed(this, FREEZE_POLL_MS)
+        }
+    }
+
+    /** No recovery state now: the picture has been still with no controller read for a while (it may be a freeze). */
+    private fun freezeHoldsRecovery(): Boolean {
+        val fc = freezeCheck ?: return false
+        return fc.frozen || fc.quietNowMs >= FREEZE_RECOVERY_HOLD_MS
     }
 
     private val sessionTick = object : Runnable {
@@ -3567,6 +3615,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun run() {
             val st = states ?: return
             if (resumed && !quitting && !menuOpen && !hotkeyPaused) {
+                if (freezeHoldsRecovery()) {
+                    // A still picture with no controller read may be a freeze: not written over the last good one; tried again soon.
+                    JLog.i(TAG, "recovery state: not written, the picture has been still with no controller read (freeze check)")
+                    recoverySpacing.next(android.os.SystemClock.elapsedRealtime() + FREEZE_RECOVERY_RETRY_MS)
+                    stateHandler.postDelayed(this, FREEZE_RECOVERY_RETRY_MS)
+                    return
+                }
                 stateAction("recovery") { st.saveRecovery("periodic") }
                 recoverySpacing.done(android.os.SystemClock.elapsedRealtime())
             }
@@ -4594,6 +4649,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     keepRecovery = true
                     JLog.e(TAG, "states: the core has been in one frame for $stuckMs ms: no quit save, the recovery state is kept")
                 }
+                else if (freezeCheck?.frozen == true) null.also {
+                    // Sure the game locked up (FROZEN in the log): Continue would resume into the freeze. The Auto save
+                    // states stay as they were and the recovery state from before the freeze is kept, so the library offers it.
+                    keepRecovery = true
+                    JLog.e(TAG, "states: the game is frozen (FROZEN above): no quit save, the Auto save states and the recovery state are kept")
+                }
                 else if (startLoadFailed) null.also { JLog.e(TAG, "states: the state asked for at start didn't load, so the auto slot is kept as it was") }
                 else if (!savesOpts.saveOnQuit) null.also { JLog.i(TAG, "states: Save on quit is off, no quit save written") }
                 else st.takeQuit()
@@ -4604,7 +4665,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 keepRecovery = true
                 val keep = savesOpts.quitSaves
                 GameStates.writeLater(st.saveName) { if (st.writeQuit(shot, keep)) st.clearRecovery() }
-            } else if (stuckMs <= STUCK_MS && !roomPlay) st.clearRecovery()
+            } else if (stuckMs <= STUCK_MS && !roomPlay && freezeCheck?.frozen != true) st.clearRecovery()
             recent?.let { RecentlyPlayed.record(this, it.copy(lastPlayed = System.currentTimeMillis())) }
             // Quit to: the library (or the frontend that started the game), or out of Joey64 altogether:
             // every screen of ours in this task closes, so Android shows the frontend or home screen.
@@ -5788,7 +5849,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!mine || isFinishing || quitting || !started) return
         session?.let { s -> s.background(System.currentTimeMillis()); s.action("background"); s.writeOpen() }
         val st = states ?: return
-        if (recoveryEveryMs > 0 && !startLoadFailed && !roomPlay) stateHandler.post {
+        if (recoveryEveryMs > 0 && !startLoadFailed && !roomPlay && !freezeHoldsRecovery()) stateHandler.post {
             if (stateAction("recovery") { st.saveRecovery("background") }) JLog.i(TAG, "recovery state: written on going to the background")
             recoverySpacing.done(android.os.SystemClock.elapsedRealtime())
         }
@@ -5869,8 +5930,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val wf = speedBuf[1] - workBase[1]
             if (gameLoaded && wf > 0) s.put("workMs", Math.round((speedBuf[0] - workBase[0]) / wf * 100) / 100.0)
             // A core stuck in a frame (endStuckProcess follows): its own ending, not a quit. A host alone in its room
-            // is waiting for the other players, not stuck (report 3037).
-            if (gameLoaded && NativeBridge.coreStuckMs() > STUCK_MS && !netStats.hostAlone) sessionEnd = "stuck"
+            // is waiting for the other players, not stuck (report 3037). The GPU lost keeps its own.
+            if (sessionEnd != "gpu" && gameLoaded && NativeBridge.coreStuckMs() > STUCK_MS && !netStats.hostAlone) sessionEnd = "stuck"
+            // A quit while the freeze check is sure the game locked up (FROZEN in the log).
+            else if (sessionEnd == "quit" && freezeCheck?.frozen == true) sessionEnd = "frozen"
+            sessionMark()
             s.finish(sessionEnd)
         }
         session = null
@@ -6182,6 +6246,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         /** Where the host keeps a game's state ring (EXTRA_STATE_RING). */
         fun stateRingDir(ctx: android.content.Context, md5: String): File = File(ctx.filesDir, "states/ring/$md5")
         private const val SESSION_TICK_MS = 5_000L
+        private const val FREEZE_POLL_MS = 1_000L
+        /** A still picture with no controller read this long holds the recovery state back (FreezeCheck); tried again after RETRY. */
+        private const val FREEZE_RECOVERY_HOLD_MS = 2_000L
+        private const val FREEZE_RECOVERY_RETRY_MS = 10_000L
         /** A 64DD disk's cartridge, as a content URI (F-Zero X Expansion Kit: F-Zero X (Japan)); without it a disk boots alone. */
         const val EXTRA_DD_CART = "com.joeysretro.joey64.DD_CART"
         /** Play together: host a room, "port:players:auto" (N64_NETPLAY_SERVE); with [EXTRA_NETPLAY_JOIN] "127.0.0.1:port:own player". */

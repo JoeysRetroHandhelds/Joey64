@@ -149,6 +149,10 @@ const uint64_t kWarmFrames = 180;
 std::mutex g_lm;
 char g_lastStutter[256] = "", g_lastHang[256] = "";
 double g_lastStutterMs = 0, g_lastHangMs = 0;
+// The session's hangs for reports: the count when it began, and the longest hang since (closed, or open as long as it is).
+std::atomic<unsigned> g_hangsAtSession{0};
+std::atomic<double> g_hangMaxSession{0};
+void noteHangMs(double ms) { if (ms > g_hangMaxSession.load(std::memory_order_relaxed)) g_hangMaxSession.store(ms, std::memory_order_relaxed); }
 int64_t g_lastStutterAt = 0, g_lastHangAt = 0;
 double g_worstMs = 0;
 
@@ -481,6 +485,7 @@ void watchdog() {
                     snprintf(g_lastHang, sizeof g_lastHang, "%s", s.nTop ? s.top[0].key : kActName[std::min<uint32_t>(g_emu.act.load(), ACT_N - 1)]);
                     g_lastHangAt = now;
                 }
+                noteHangMs(el);
                 LOGI("HANG %s: frame open %.0f ms, in %s, CPU %.0f ms of it; %d samples, %d asleep:%s", first ? "started" : "ongoing", el,
                      kActName[std::min<uint32_t>(g_emu.act.load(), ACT_N - 1)], cpuMs, s.total, s.asleep, top);
                 if (first) logOtherThreads();
@@ -510,6 +515,7 @@ void closeWindow(uint64_t id, const Snap& a, const Snap& b, const Samples& smp) 
     w.smp = smp;
     if (w.ms >= g_hangMs) {
         if (!g_hangOpen.exchange(false)) ++g_hangs;
+        noteHangMs(w.ms);
         const std::string why = explain(w);
         {
             std::lock_guard<std::mutex> lk(g_lm);
@@ -760,4 +766,15 @@ void logStatus() {
     s0 = s; h0 = h; d0 = d; l0 = l; g0 = g;
 }
 
+} // namespace hitch
+
+namespace hitch {
+void sessionHangs(unsigned& count, double& maxMs) {
+    count = g_hangs.load() - g_hangsAtSession.load();
+    maxMs = g_hangMaxSession.load();
+}
+void sessionReset() {
+    g_hangsAtSession = g_hangs.load();
+    g_hangMaxSession = 0;
+}
 } // namespace hitch
