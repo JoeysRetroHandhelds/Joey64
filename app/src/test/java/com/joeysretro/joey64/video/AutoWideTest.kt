@@ -170,12 +170,14 @@ class AutoWideTest {
         for ((md5, words) in AutoWide.CAMERA_GAMES) {
             assertTrue(Regex("[0-9a-f]{32}").matches(md5))
             assertEquals(words.size, words.map { it.address }.toSet().size)
-            for (w in words) { assertEquals(0, w.address and 3); assertTrue(w.address in 0 until 0x800000); assertTrue(w.wide(16 to 9) != w.own) }
+            for (w in words) { assertEquals(0, w.address and 3); assertTrue(w.address in 0 until 0x800000); assertTrue(w.wide(16 to 9) != w.own || w.own != 0) }
+            assertTrue(words.any { it.wide(16 to 9) != it.own }); assertTrue(words.any { it.own != 0 }) // (empty memory never matches)
         }
         val us = AutoWide.CAMERA_GAMES.getValue("b8085c2edb1c6d23e52ed8c06d92b4f8").associate { it.address to it.wide(16 to 9) }
         assertEquals(0xC4461E14.toInt(), us[0x00707C]); assertEquals(0x08002828, us[0x00A0C4]); assertEquals(0x08002833, us[0x00A0AC])
         val eu = AutoWide.CAMERA_GAMES.getValue("53e2872612760133ab7b2cc2e22b847c").associate { it.address to it.wide(16 to 9) }
         assertEquals(0xC4466844.toInt(), eu[0x00734C]); assertEquals(0x080028DC, eu[0x00A394]); assertEquals(0x080028E7, eu[0x00A37C])
+        assertEquals(listOf(0x44800000, 0x3C013F40, 0x4602003C, 0x44810000, 0x46001082), AutoWide.CAMERA_GAMES.getValue("759358fad1ed5ae31dcb2001a07f2fe5").map { it.wide(16 to 9) })
         assertEquals(17, AutoWide.CAMERA_GAMES.getValue("7fd6bffb80f920e01ef869829d485ea3").size)
         assertEquals(0x3F888889, AutoWide.CAMERA_GAMES.getValue("29bc5c1a24d3979d376ad421000ac9cb").single().wide(16 to 9))
     }

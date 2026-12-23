@@ -114,6 +114,9 @@ object AutoWide {
      * block of the level is tested against (800E0DB4, 800DE7E4). It widens top and bottom too: a little more is drawn.
      * Mystical Ninja Starring Goemon: the size of the waving cloth behind the pause screen, which ends short of the wide
      * picture's left side (a constant of the pause screen's own code, read when it opens).
+     * Mario Tennis: the test of a thing's sphere against the view's sides (800346A0), which left out the net's far post:
+     * the distance to the side is made 3/4 in three idle instructions. The two compares beside them stay as they are and
+     * only show that the code is there.
      * A Bug's Life: each corner's X on the screen is worked out by the CPU and a polygon with all of them past 0 or 320 is
      * dropped, in about 20 places; X is made 3/4 as far from the middle where it is worked out (80063064 on).
      * Army Men - Sarge's Heroes: the view's width over its height where the side planes are made, for the level (80007060)
@@ -135,6 +138,9 @@ object AutoWide {
         "643cce1ab06f97e9590241d27e5c2363" to goemonPause(0x217948), // Mystical Ninja Starring Goemon (USA)
         "698930c7ccd844673d77ffeccb3dd66e" to goemonPause(0x218658), // Europe
         "9b929e0bf8d63e62820f2fa6257cc5cf" to goemonPause(0x21C690), // Ganbare Goemon - Neo Momoyama Bakufu no Odori (Japan)
+        "759358fad1ed5ae31dcb2001a07f2fe5" to marioTennis(0x03471C), // Mario Tennis (USA)
+        "fff9b3e22abb9b60215dafb13ad5a4de" to marioTennis(0x0347D0), // Europe
+        "8eb1c2443d0b2e6eda52a4eea66d6c35" to marioTennis(0x02D31C), // Mario Tennis 64 (Japan)
         "7fd6bffb80f920e01ef869829d485ea3" to bugsLife(0), // A Bug's Life (USA)
         "ed3e962653a1cd56aab175deee6ee52a" to bugsLife(0xA40), // Europe
         "d2860d4fbd0ec4b2711a6ef8d78f9866" to bugsLife(0xCA0), // France
@@ -157,6 +163,14 @@ object AutoWide {
 
     /** 0.2 to 0.234: the cloth's left side stays past the wide picture's at the deepest point of its wave. */
     private fun goemonPause(at: Int) = listOf(Poke(at, 0x3E4CCCCD, 0x3E700000))
+
+    private fun marioTennis(at: Int) = listOf(
+        Poke(at - 4, 0x44800000, 0x44800000), // mtc1 zero,f0
+        Poke(at, 0, 0x3C013F40), // lui at,0x3f40 (0.75)
+        Poke(at + 4, 0x4602003C, 0x4602003C), // c.lt.s f0,f2
+        Poke(at + 8, 0, 0x44810000), // mtc1 at,f0
+        Poke(at + 12, 0, 0x46001082), // mul.s f2,f2,f0
+    )
 
     /** [by]: how far this version's code lies past the USA one's. The first seven have two idle instructions after the multiply. */
     private fun bugsLife(by: Int) = listOf(0x063064, 0x0631A0, 0x0632DC, 0x0634B0, 0x0635D0, 0x0636F0, 0x063810).flatMap {
