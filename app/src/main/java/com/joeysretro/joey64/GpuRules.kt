@@ -683,6 +683,11 @@ object GpuRules {
         // -> 3.92-3.98 W (+0.1-0.2 W), no GPU or battery temperature difference, 6,002-7,600 -> 0 frames over 33 ms.
         // Odin 3 4x and Duo 2x: no change either way (their GPU already runs at full clock). KGSL only, so Adreno only.
         if (adreno) add(Setting("N64_GPU_TURBO", "3", false, "Adreno: GPU clock held while the game waits on it"))
+        // The test that lets the held clock go ends at its second long frame, and the next one waits longer (host
+        // N64_PIN_CHECK=1). Adreno 650 at 2x, 2026-12-22, eight games, two 60 s plays each: stutters 130 -> 90 (Retroid
+        // Pocket 5) and 252 -> 98 (Mangmi AIR X Pro), uncapped speed and RAM equal, the clock no higher in games that run
+        // at the low one. Level on the 613, 722, 735, 740 and 830, which hold the clock longer with it: not there.
+        if (adreno && f.model == 650) add(Setting("N64_PIN_CHECK", "1", false, "Adreno 650: short GPU clock tests"))
     }
 
     /**
