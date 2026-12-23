@@ -350,7 +350,7 @@ private:
     VkFormat cropFormat_ = VK_FORMAT_UNDEFINED;
     bool ensureCropImage(uint32_t w, uint32_t h, VkFormat format);
     void destroyCropImage();
-    // DEV N64_CLEAR_BARS=1 (azahar-rf deep dive idea 7, part 2): an 8x8 black image blitted into the bars around the
+    // N64_CLEAR_BARS (on; 0 = off): an 8x8 black image blitted into the bars around the
     // picture, instead of clearing the whole swapchain image before every picture.
     VkImage barsImage_ = VK_NULL_HANDLE;
     VkDeviceMemory barsMem_ = VK_NULL_HANDLE;

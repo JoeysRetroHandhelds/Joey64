@@ -1276,9 +1276,9 @@ void VkContext::present(bool newImage) {
 
     imageBarrier(cmd, dst, kColorRange, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                  0, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
-    // DEV N64_CLEAR_BARS=1: with a picture to draw, the whole-image clear is left out; the bars are filled below
-    // (or nothing, when the Picture pass copies the whole window in).
-    static const bool barsOnly = [] { const char* e = getenv("N64_CLEAR_BARS"); return e && e[0] == '1'; }();
+    // With a picture to draw, the whole-image clear is left out; the bars are filled below (or nothing, when the
+    // Picture pass copies the whole window in). N64_CLEAR_BARS=0 clears the whole image every time.
+    static const bool barsOnly = [] { const char* e = getenv("N64_CLEAR_BARS"); return !(e && e[0] == '0'); }();
     const bool clearBarsOnly = barsOnly && haveImage_ && imageW_ && imageH_ && !black_ && ensureBarsImage();
     VkClearColorValue black{};
     const bool picture = haveImage_ && imageW_ && imageH_ && !black_;
