@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: speed-1223c
-commit: 9a0ad7475afb4d9e58d5b23f92fb83d3e43913f6 2026-12-23 13:55:10 -0600 parallel-RDP: faster shaders for GPUs without 8/16-bit storage buffers (off by default)
+branch: claude/wide-1224-main
+commit: 99333e500a9ff40b3477af17f73d1848d9036845 2026-12-24 04:50:46 -0600 N64_WIDE: letters of two triangles whose strokes all slant, and dashes in a line of such lett
 uncommitted: none
-built: 2026-12-23 13:56
-md5: bc54b26d376768c5409167135c13ccf6
+built: 2026-12-24 04:52
+md5: 1f6af99e91f2867dd594b4da4e45ab98
