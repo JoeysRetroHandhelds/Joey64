@@ -440,6 +440,39 @@ class GpuRulesTest {
         assertEquals(1, t().decide(memoryKillAt = Long.MAX_VALUE, killedPid = 100).level)
     }
 
+    /** Left before a picture, then the driver crashes as the game closes (PowerVR BXM-8-256, reports 4116 and 4117). */
+    @Test fun aStartLeftBeforeItsPictureCountsOnlyWhenClosingItCrashed() {
+        fun trial(st: MapStore, game: String) = GpuTrial(st, "1", "PowerVR B-Series BXM-8-256", 1, game).apply { pid = { 100 }; clock = { 5_000L } }
+        val crash = { p: Int, since: Long -> p == 100 && since <= 6_000L }
+
+        val st = MapStore()
+        assertEquals(0, trial(st, "aa").decide().level); trial(st, "aa").begin(); trial(st, "aa").leave() // crashes in stop()
+        val p = trial(st, "aa").decide(crashed = crash)
+        assertEquals(1, p.level)                                    // GLideN64 for this game
+        assertEquals(listOf(0 to GpuTrial.STOPPED), p.history)
+        assertEquals(0, trial(st, "bb").decide(crashed = crash).level); trial(st, "bb").begin(); trial(st, "bb").leave()
+        assertEquals(1, trial(st, "bb").decide(crashed = crash).level)
+        assertEquals(1, trial(st, "cc").decide(crashed = crash).level) // a second game: every game
+
+        val closed = MapStore()                                     // closed cleanly: never counted, whatever crashes later
+        trial(closed, "aa").decide(); trial(closed, "aa").begin(); trial(closed, "aa").leave(); trial(closed, "aa").cancel()
+        assertEquals(0, trial(closed, "aa").decide(crashed = crash).level)
+
+        val killed = MapStore()                                     // swiped away while closing: no crash on record
+        trial(killed, "aa").decide(); trial(killed, "aa").begin(); trial(killed, "aa").leave()
+        assertEquals(0, trial(killed, "aa").decide().level)
+        trial(killed, "aa").begin()                                 // the next start isn't a left one: its death counts
+        assertEquals(1, trial(killed, "aa").decide().level)
+    }
+
+    /** A start left before begin() (or already drawn) has nothing to count. */
+    @Test fun leavingAStartThatIsntCountedDoesNothing() {
+        val st = MapStore()
+        fun t() = GpuTrial(st, "1", "Mali-G52 MC2", 3)
+        t().decide(); t().begin(); t().drew(); t().leave()
+        assertEquals(0, t().decide(crashed = { _, _ -> true }).level)
+    }
+
     @Test fun aLowMemoryEndFromBeforeTheStartCounts() {
         val st = MapStore()
         fun t() = GpuTrial(st, "1", "Mali-G52 MC2", 3)

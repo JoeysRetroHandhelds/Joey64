@@ -793,6 +793,8 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
     private val pendAtKey = "gpendat|$install|$systemGpu"
     /** The process [begin] ran in: only that process's own low-memory end lets the start off (0.2.16 audit). */
     private val pendPidKey = "gpendpid|$install|$systemGpu"
+    /** The start was left before its picture ([leave]) and the game is being closed. */
+    private val quitKey = "gpquit|$install|$systemGpu"
     /** Wall clock for [begin]; a fixed one in the tests. */
     var clock: () -> Long = { System.currentTimeMillis() }
     /** This process's id for [begin]; 0 in the tests unless set. */
@@ -866,18 +868,22 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
      * cut off before a picture after that start began isn't counted (the RG353P at 4x, 2026-12-12: each kill stepped Auto
      * down a driver, to GLideN64 for every game after two), once: a second in a row at the same level counts, as the
      * level itself may be what runs out of memory (rc4 audit).
+     * [crashed]: whether Android recorded a crash of a process (its id) since a time. A start left before its picture
+     * ([leave]) counts only then: the driver crashed while the game was closing.
      */
-    fun decide(memoryKillAt: Long? = null, killedPid: Int? = null): Pick {
+    fun decide(memoryKillAt: Long? = null, killedPid: Int? = null, crashed: (pid: Int, since: Long) -> Boolean = { _, _ -> false }): Pick {
         // Records of earlier installs or system drivers never apply again (the key changed): drop them.
         for (k in store.keys()) {
             val old = (k.startsWith("trial|") && k != key) || (k.startsWith("hist|") && k != histKey) ||
                 (k.startsWith("gpend|") && k != pendKey) || (k.startsWith("gpendat|") && k != pendAtKey) || (k.startsWith("gpendpid|") && k != pendPidKey) ||
-                (k.startsWith("gmem|") && k != memKey) || (k.startsWith("gsus|") && k != susKey) ||
+                (k.startsWith("gpquit|") && k != quitKey) || (k.startsWith("gmem|") && k != memKey) || (k.startsWith("gsus|") && k != susKey) ||
                 (k.startsWith("gtrial|") && !k.startsWith(gamePrefix))
             if (old) store.put(k, null)
         }
         var stepped = false
         var memoryKill = false
+        val left = store.get(quitKey) != null
+        if (left) store.put(quitKey, null)
         store.get(pendKey)?.let { p ->
             store.put(pendKey, null)
             val i = p.indexOf(':')
@@ -888,6 +894,8 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
             // background for memory, let the crash off before (0.2.16 audit, low).
             val startPid = store.get(pendPidKey)?.toIntOrNull()
             store.put(pendPidKey, null)
+            // Left by the player and no crash on record: Android ended the closing game, not the driver's doing.
+            if (left && (at == null || startPid == null || !crashed(startPid, at))) return@let
             val samePid = killedPid == null || startPid == null || startPid == killedPid
             val forgive = lv != null && memoryKillAt != null && at != null && memoryKillAt >= at && samePid && store.get(memKey) != lv.toString()
             store.put(memKey, if (forgive) lv.toString() else null)
@@ -916,11 +924,19 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
         val s = read()
         if (store.get(key) == null) write(s) // this install's record, from its first start ([carry] reads it)
         val a = at(s)
+        store.put(quitKey, null)
         if (!a.good) { store.put(pendAtKey, clock().toString()); store.put(pendPidKey, pid().toString()); store.put(pendKey, "${a.level}:${game.orEmpty()}") }
     }
 
     /** The game didn't load (no ROM, the core refused it): not the GPU's doing, so the start doesn't count. */
-    fun cancel() { store.put(pendKey, null) }
+    fun cancel() { store.put(pendKey, null); store.put(quitKey, null) }
+
+    /**
+     * The player left before a picture: the start doesn't count, unless closing the game crashes ([decide]). [cancel]
+     * once it's closed. Before (reports 4103, 4116 and 4117, a PowerVR BXM-8-256) such a start was let off before the
+     * core was closed, so a driver that crashes there was never counted and ran again at every start.
+     */
+    fun leave() { if (store.get(pendKey) != null) store.put(quitKey, "1") }
 
     /** A picture showed: this level is good on this GPU from now on (or for this game, on its own level). */
     fun drew() {
