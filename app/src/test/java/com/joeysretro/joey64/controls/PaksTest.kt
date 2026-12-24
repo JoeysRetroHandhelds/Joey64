@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Paks (approved paks mockup 2026-11-08, scratchpad build_paks2.py): Rumble on, Rumble strength, Transfer Pak. */
+/** Paks (paks mockup 2026-11-08, scratchpad build_paks2.py): Rumble on, Rumble strength, Transfer Pak. */
 class PaksTest {
     private val gold = GameBoyFiles.Found("content://x/gb/Pokemon%20Gold.gbc", "Pokémon Gold (USA).gbc")
 
@@ -53,7 +53,7 @@ class PaksTest {
         assertTrue(GameBoyFiles.isGameBoyFolder("GBC")); assertTrue(GameBoyFiles.isGameBoyFolder("Game Boy")); assertFalse(GameBoyFiles.isGameBoyFolder("n64"))
     }
 
-    /** Approved Game Boy folder mockup 2026-11-08 (build_gbfolder.py): which folders are read, and the saves named like a game. */
+    /** Game Boy folder mockup 2026-11-08 (build_gbfolder.py): which folders are read, and the saves named like a game. */
     @Test fun gameBoyFoldersToRead() {
         // ROMs picked (as a ROM folder or a Game Boy folder): its gb and gbc folders.
         assertEquals(listOf("gb", "gbc"), GameBoyFiles.foldersToRead("ROMs", listOf("gb", "gbc", "n64", "snes"), gbFolder = true))

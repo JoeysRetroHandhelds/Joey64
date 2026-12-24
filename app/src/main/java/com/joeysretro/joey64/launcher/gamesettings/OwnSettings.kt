@@ -51,7 +51,7 @@ data class OwnSetting(val game: String, val value: String)
 data class OwnFile(val fileName: String, val title: String, val headerId: String?, val md5: String?)
 
 /**
- * Which games have their own setting of each row, for Global's panels (approved mockup own-setting-1222): "Paper Mario has
+ * Which games have their own setting of each row, for Global's panels (mockup own-setting-1222): "Paper Mario has
  * its own: 16:9", or "5 games have their own: A, B, C and 2 more". Row ids are the pages' own focus ids. Read off the main
  * thread; a page asks for its own part only.
  */

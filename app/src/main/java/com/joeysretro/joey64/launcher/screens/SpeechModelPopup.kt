@@ -33,7 +33,7 @@ private fun shortDate(ms: Long): String {
 }
 
 /**
- * Options › Speech model (approved spoff mockup 2026-12-06, shots 2-4), in the options' place like Paks; B comes back to
+ * Options › Speech model (spoff mockup 2026-12-06, shots 2-4), in the options' place like Paks; B comes back to
  * the row. Downloaded: "English · 41 MB · downloaded Dec 1", Download again (a fresh copy replaces it once whole) and
  * Remove, which asks first with Keep it focused. Not downloaded: one row, Download, which shows today's download card
  * (the bar, Cancel; a failed one says why, Try again). Done or removed, the card goes back to the options, whose row

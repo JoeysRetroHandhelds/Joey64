@@ -31,7 +31,7 @@ import java.io.File
 enum class GamePart(@StringRes val label: Int) { Video(R.string.settings_tab_video), Emulation(R.string.settings_tab_emulation), Audio(R.string.settings_tab_audio), Controls(R.string.rail_controls) }
 
 /**
- * One row a game changed (Game settings' right column, approved mockup 2026-11-07): [row] is where
+ * One row a game changed (Game settings' right column, mockup 2026-11-07): [row] is where
  * A takes you: a Video tab row id ("res", "col", "adv:renderer", "filters:look"), an [EmuKey]'s or
  * [AudioKey]'s name, or "p<player>" for Controls.
  */
@@ -47,12 +47,12 @@ data class GameSummary(val changes: List<GameChange>, private val words: Words) 
 }
 
 /**
- * Game settings (approved mockup 2026-11-07: scratchpad build_gameset.py): what a game has of its own
+ * Game settings (mockup 2026-11-07: scratchpad build_gameset.py): what a game has of its own
  * in Video, Audio and Controls, Reset to All games, Copy to another game. Pure over the three
  * stores, so it's tested on the JVM. Cheats, saves and states are never touched.
  */
 class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore, private val audio: AudioStore, private val controls: ControlsStore,
-                        /** Touch controls are part of Controls (approved touch controls mockup 2026-11-09). */
+                        /** Touch controls are part of Controls (touch controls mockup 2026-11-09). */
                         private val touch: com.joeysretro.joey64.touch.TouchStore,
                         /** The words the change list is written in. */
                         private val words: Words) {
@@ -125,7 +125,7 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
         one(VideoKey.Renderer, R.string.video_row_renderer, "adv:renderer")
         one(VideoKey.Driver, R.string.video_row_driver, "adv:driver")
         one(VideoKey.Pacing, R.string.video_row_pacing, "adv:pacing")
-        // Look is one row, though it sets several filters (approved mockup screen 2).
+        // Look is one row, though it sets several filters (mockup screen 2).
         if (VideoKey.LOOK_KEYS.any { it in own }) out += GameChange(GamePart.Video, words.get(R.string.video_look), look(g), look(all), "filters:look")
         one(VideoKey.Deinterlace, R.string.video_filter_di, "filters:di")
         one(VideoKey.Supersample, R.string.video_filter_ss, "filters:ss")

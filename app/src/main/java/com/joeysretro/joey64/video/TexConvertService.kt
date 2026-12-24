@@ -70,7 +70,7 @@ data class TexConvStatus(
 }
 
 /**
- * Converts PNG packs in the background (2026-11-15, approved mockup texpacks4): copies a pack's PNGs into Joey64's
+ * Converts PNG packs in the background (2026-11-15, mockup texpacks4): copies a pack's PNGs into Joey64's
  * storage (picking up where it left off), then has the core make the .hts from them (TexBuild), one pack at a time,
  * outside play. A foreground service in its own process (:texconv), so it goes on after the user leaves Joey64 and a
  * crash in it never takes a game down; its notification shows how far it is. While a game is played (the game screen

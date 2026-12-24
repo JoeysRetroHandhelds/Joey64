@@ -23,7 +23,7 @@ import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 
 /*
- * Reports (approved reports mockup, version A, 2026-11-08): Settings › About › Send reports
+ * Reports (reports mockup, version A, 2026-11-08): Settings › About › Send reports
  * (screens 1, 2 and 4) and the question asked once over the library (screen 5).
  */
 
@@ -55,7 +55,7 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
                 trailing = if (!on) { _ -> PickerTick() } else null) { onSet(false) }
             JoeyRow(stringResource(R.string.common_on), Modifier.initialFocus(!fromSent && on), detail = stringResource(R.string.reports_on_detail),
                 trailing = if (on) { _ -> PickerTick() } else null) { onSet(true) }
-            // Send now (approved feedback1 screen 7): what's waiting goes at once, even if a report already went today.
+            // Send now (feedback1 screen 7): what's waiting goes at once, even if a report already went today.
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             var result by remember { mutableStateOf<String?>(null) }
@@ -94,7 +94,7 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
             }
             PopupDivider()
             JoeyOption(stringResource(R.string.reports_whats_sent_title), Modifier.initialFocus(fromSent), value = "›") { whatsSent = true }
-            // Report ID (approved reportid mockup 2026-12-07): the ID itself, A copies it
+            // Report ID (reportid mockup 2026-12-07): the ID itself, A copies it
             // ("Copied" for 3 s, as About's Copy device info); Make a new ID is the old Reset.
             var shown by remember { mutableStateOf(com.joeysretro.joey64.reports.ReportPrefs.shownId(ctx)) }
             var copied by remember { mutableStateOf(false) }

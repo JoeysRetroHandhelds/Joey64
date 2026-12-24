@@ -24,7 +24,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-/** What a backup holds, or what a restore brings back (approved Saves mockup 2026-11-07, screens 7 and 8). */
+/** What a backup holds, or what a restore brings back (Saves mockup 2026-11-07, screens 7 and 8). */
 enum class BackupPart { Saves, Screenshots, Settings }
 
 /** Back up Joey64's popup: Everything, Saves only, Settings only. */

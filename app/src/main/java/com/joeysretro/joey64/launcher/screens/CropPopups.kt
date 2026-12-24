@@ -59,9 +59,9 @@ import com.joeysretro.joey64.video.VideoSettings
 import com.joeysretro.joey64.video.VideoStore
 
 /*
- * Crop edges (approved mockup 2026-11-09, scratchpad build_crop.py): Settings › Video's popup with the two pictures,
+ * Crop edges (mockup 2026-11-09, scratchpad build_crop.py): Settings › Video's popup with the two pictures,
  * and in game the live panel down the right. The amount is lines of the N64's 240 off every edge (Exact: 1% of the
- * picture); How (approved zoom mockup 2026-12-11, issue 25) adds Zoom, the picture made bigger with only what runs off
+ * picture); How (zoom mockup 2026-12-11, issue 25) adds Zoom, the picture made bigger with only what runs off
  * the screen cut. The present passes cut it (display_opts.h cutOf, zoomCut), so it works on both renderers, paused too.
  */
 
@@ -123,7 +123,7 @@ private fun cropText(words: com.joeysretro.joey64.launcher.text.Words, f: CropFo
     }
 }
 
-/** Crop edges › How (approved zoom mockup 2026-12-11): Crop or Zoom, the one in use ticked. */
+/** Crop edges › How (zoom mockup 2026-12-11): Crop or Zoom, the one in use ticked. */
 @Composable
 private fun HowRows(zoom: Boolean, short: Boolean, onFocus: (Boolean) -> Unit, onPick: (Boolean) -> Unit) {
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
@@ -281,7 +281,7 @@ private fun screenShape(): Float {
 }
 
 /**
- * Settings › Video's Crop edges popup (mockup screen 2; How and Zoom, approved zoom mockup 2026-12-11): the choices,
+ * Settings › Video's Crop edges popup (mockup screen 2; How and Zoom, zoom mockup 2026-12-11): the choices,
  * the two pictures following the focus. [value]: the crop amount in use ("8", "8%"); [zoomOn] / [zoom]: How and Zoom's size.
  */
 @Composable

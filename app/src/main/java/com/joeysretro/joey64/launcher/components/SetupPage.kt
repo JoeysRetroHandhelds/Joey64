@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
- * A first-run page (approved first run, 2026-11-05): the wordmark, then a heading, a line of text,
+ * A first-run page (first run, 2026-11-05): the wordmark, then a heading, a line of text,
  * a row of buttons and sometimes a small grey line, all centred. Every first-run and Import from
  * RetroArch screen is one of these, with different contents.
  *

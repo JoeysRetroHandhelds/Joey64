@@ -20,7 +20,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyColors
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
- * The approved selection rules (light mode approved 2026-11-04), in one place so no screen draws
+ * The selection rules (light mode 2026-11-04), in one place so no screen draws
  * its own:
  *  - **Rows, options, tabs** (anything with text): dark mode fills #1A2448 with a 2 dp yellow
  *    outline inside the row; light mode fills yellow with navy text and a 2 dp navy outline (review sheet M34,

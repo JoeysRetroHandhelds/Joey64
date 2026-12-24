@@ -18,7 +18,7 @@ import java.io.File
  * - A GPU in the middle tier: an Adreno 730-749 (8 Gen 1, 8 Gen 2, 2026-11-17: 2x with Sharp looks
  *   as good as 4x where 4x runs slow; Thor reports 53-57 4x: Mario Tennis
  *   51.3 fps with 320 slow frames in 72 s, Smash 50.8): [GPU4X], with "Use 2x and the Sharp look" in the box
- *   (approved resnote2 mockup A). The 750 isn't measured, so it has none. The Duo's Adreno 722 too since 2026-12-09
+ *   (resnote2 mockup A). The 750 isn't measured, so it has none. The Duo's Adreno 722 too since 2026-12-09
  *   (it was in the lower tier: GoldenEye's mission folder 53.8 fps at 2x; now 2x holds full speed in 22 of the 23
  *   short-list games, only The New Tetris misses, and 4x on the system driver in 13 of 23). Run-ahead's note stays on
  *   it ([runAhead]: 4 frames 54-65 fps).
@@ -53,7 +53,7 @@ object ResNote {
     val GPU8X_HEAVIER = R.string.resnote_gpu8x_heavier
     val SHARP_LINK = R.string.resnote_sharp_link
     /**
-     * Settings › Emulation › Run-ahead's note (approved runahead mockup screen 2, 2026-11-17): the
+     * Settings › Emulation › Run-ahead's note (runahead mockup screen 2, 2026-11-17): the
      * same lower tier as [GPU] and [RAM] (Flip 2 frames 27-34 fps uncapped), and the Duo's Adreno 722 (4 frames 54-65),
      * which left that tier for [GPU4X]; not the rest of the middle tier.
      */

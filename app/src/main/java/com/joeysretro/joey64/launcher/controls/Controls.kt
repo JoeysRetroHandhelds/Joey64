@@ -188,7 +188,7 @@ class KeyNormaliser(private val tv: () -> Boolean = { false }, private val leave
         val isTv = tv()
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && KeyEvent.isGamepadButton(event.keyCode)) leaveTouchMode()
         com.joeysretro.joey64.launcher.layout.RemoteKeys.note(event, isTv)
-        // A TV remote's OK (approved Android TV mockup 2026-11-09, screen 4): a press on release, Hold OK is Start.
+        // A TV remote's OK (Android TV mockup 2026-11-09, screen 4): a press on release, Hold OK is Start.
         if (isTv && okHold.handle(event, click = {
                 superDispatch(com.joeysretro.joey64.launcher.layout.RemoteKeys.synth(KeyEvent.ACTION_DOWN))
                 superDispatch(com.joeysretro.joey64.launcher.layout.RemoteKeys.synth(KeyEvent.ACTION_UP))

@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The Saves and Screenshots pages' pure parts (approved mockup 2026-11-08). */
+/** The Saves and Screenshots pages' pure parts (mockup 2026-11-08). */
 class SaveManagerTest {
     private val W = com.joeysretro.joey64.TestWords
 

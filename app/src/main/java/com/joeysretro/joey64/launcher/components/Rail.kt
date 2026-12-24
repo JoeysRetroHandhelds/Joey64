@@ -35,9 +35,9 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 enum class RailPlace(@DrawableRes val icon: Int, @StringRes val label: Int, /** The panel's help while its tab on the bar has focus (F5). */ @StringRes val help: Int) {
     Library(R.drawable.ic_rail_library, R.string.rail_library, R.string.rail_library_help),
     Search(R.drawable.ic_rail_search, R.string.rail_search, R.string.rail_search_help),
-    /** Every open Netplay room (approved netplay6 mockup 2026-11-10). */
+    /** Every open Netplay room (netplay6 mockup 2026-11-10). */
     Netplay(R.drawable.ic_rail_netplay, R.string.rail_netplay, R.string.rail_netplay_help),
-    /** Only while signed in to RetroAchievements (approved: no signed-out state). */
+    /** Only while signed in to RetroAchievements (no signed-out state). */
     Achievements(R.drawable.ic_trophy, R.string.rail_achievements, R.string.rail_achievements_help),
     Controls(R.drawable.ic_rail_controls, R.string.rail_controls, R.string.rail_controls_help),
     Settings(R.drawable.ic_rail_settings, R.string.rail_settings, R.string.rail_settings_help),
@@ -68,7 +68,7 @@ class BarFocus {
 }
 
 /**
- * The bar of places (approved top bar, 2026-11-11): J64 at the start (not a stop), then each place as a pill with
+ * The bar of places (top bar, 2026-11-11): J64 at the start (not a stop), then each place as a pill with
  * its icon and name; the place you're on is filled yellow. On a narrow screen the bar scrolls sideways to the focused
  * one (4:3, topbar2 screen 6). [bottom]: the portrait bar, icons with names under them, Search left out.
  * Every way into the bar lands on the place you're on (JoeyOS's dock rule).

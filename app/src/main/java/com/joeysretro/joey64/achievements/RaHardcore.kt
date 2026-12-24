@@ -10,7 +10,7 @@ import java.io.File
  * compliance requirements): loading states (slots, undo), rewind, slow motion, frame advance, cheats, macros and the
  * GameShark button, and Settings › Video's 60 fps codes. Widescreen codes stay (2026-11-16, option A).
  *
- * Part B (approved mockup 2026-11-16, scratchpad build_hcb.py, "Approve, A and A"): Settings › RetroAchievements'
+ * Part B (mockup 2026-11-16, scratchpad build_hcb.py, options A and A): Settings › RetroAchievements'
  * Hardcore row ([RaOptions.hardcore], On for a new sign-in), the pause menu's Hardcore row (this play only), the start
  * banner, Continue starting fresh, "Play from this state?" for a picked state, and the pop-ups.
  *
@@ -52,7 +52,7 @@ object RaHardcore {
     }
 
     /**
-     * Mid-game (the pause menu's Hardcore row, approved option A; or the debug broadcast). On restarts the game, as
+     * Mid-game (the pause menu's Hardcore row, option A; or the debug broadcast). On restarts the game, as
      * RetroAchievements requires: the host resets the core at its next frame (rcheevos' reset event) and drops cheats
      * but widescreen. Off goes on at once, for the rest of this play.
      */

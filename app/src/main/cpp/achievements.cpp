@@ -127,7 +127,7 @@ std::string achievementJson(const rc_client_achievement_t* a) {
 }
 
 // The game's sets when it has more than one (main set first, then the subsets), each with the
-// user's progress in it: the set tabs (approved mockup 2026-11-08, subsets_mock.png). "" for one set.
+// user's progress in it: the set tabs (mockup 2026-11-08, subsets_mock.png). "" for one set.
 std::string setsJson() {
     rc_client_subset_list_t* list = rc_client_create_subset_list(g_client);
     std::string out;
@@ -822,7 +822,7 @@ JNIEXPORT jstring JNICALL RAJNI(awardRequest)(JNIEnv* env, jclass, jint id, jstr
     return jstr(env, out.c_str());
 }
 
-// The loaded game's leaderboards (approved Leaderboards tab, 2026-11-04): id, title, description, the live value while
+// The loaded game's leaderboards (Leaderboards tab, 2026-11-04): id, title, description, the live value while
 // it's tracking, state (rc_client's: 0 inactive, 1 active, 2 tracking, 3 disabled), format and lowerIsBetter.
 JNIEXPORT jstring JNICALL RAJNI(leaderboardList)(JNIEnv* env, jclass) {
     std::string out = "[";

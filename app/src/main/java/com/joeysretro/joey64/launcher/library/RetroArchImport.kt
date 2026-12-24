@@ -33,7 +33,7 @@ data class RaImportPlan(val toCopy: List<RaFile>, val alreadyThere: List<RaFile>
 data class RaImportResult(val copied: Int, val failed: List<String>)
 
 /**
- * Import from RetroArch (plan, Phase 1, approved 2026-11-05). Copies only: RetroArch's folder is
+ * Import from RetroArch (plan, Phase 1, 2026-11-05). Copies only: RetroArch's folder is
  * opened through [ReadOnlySpace], so it is read and never changed, moved or deleted. Every N64
  * save and state is copied, not only the games in the ROM folders, so a game added later already
  * has its save. Names stay as they are (RetroArch names them after the ROM file, as Joey64 does).

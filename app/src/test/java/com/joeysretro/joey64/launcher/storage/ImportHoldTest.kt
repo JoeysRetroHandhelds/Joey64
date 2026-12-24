@@ -49,7 +49,7 @@ class ImportHoldTest {
         assertFalse(out("1A2B-3C4D", null, "com.example.cloud"))
     }
 
-    @Test fun textsAsApproved() {
+    @Test fun textsAsDrawn() {
         fun text(why: Why, name: String = "SD card", kind: PlaceKind = PlaceKind.SdCard) = ImportHold(why, NoSpace.Place(name, 0, kind)).text(TestWords)
         assertEquals("Your SD card isn't in, so your newest saves can't be copied to your data folder. Put it back in and try again.", text(Why.CardOut))
         assertEquals("Joey64 can't open your data folder anymore. Pick it again in Settings › Saves, then start the import again.", text(Why.AccessLost))

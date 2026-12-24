@@ -6,7 +6,7 @@ import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 
 /**
- * What the Controls page shows for a button or stick direction (approved mockups: "A (bottom)",
+ * What the Controls page shows for a button or stick direction (mockups: "A (bottom)",
  * "X (left)", "L2", "Right stick", "R stick ←"). The face buttons say where they sit when the
  * pad's face codes are known ([face] non-null); for N64-style pads the plain name is clearer.
  */
@@ -88,8 +88,8 @@ object InputNames {
     }
 
     /**
-     * Everything that presses one N64 button, as its row says it: "A", "A or R2", "A, R2 or Y", "A or 3 more" (approved
-     * multimap mockup; "or", 2026-11-17 is a hotkey's or Hold for C buttons' press-together).
+     * Everything that presses one N64 button, as its row says it: "A", "A or R2", "A, R2 or Y", "A or 3 more" (multimap
+     * mockup; "or", 2026-11-17 is a hotkey's or Hold for C buttons' press-together).
      */
     fun list(words: Words, inputs: List<PadInput>, face: AutoMap.FaceCodes?, c: Map<PadInput, N64Button>? = null, xbox: Boolean = false): String {
         val n = inputs.map { of(words, it, face, c, xbox) }

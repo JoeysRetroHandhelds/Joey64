@@ -39,7 +39,7 @@ object ReportSender {
 
     fun today(): String = LocalDate.now(ZoneOffset.UTC).toString()
 
-    /** What Send now says after a press (approved feedback1 screen 7). */
+    /** What Send now says after a press (feedback1 screen 7). */
     /** DayLimit: the server took its day's share (429 "enough for today", "full for today", "enough from this address
      *  today"); the rest wait for the next UTC day. Send now said "no internet" for it (Thor 2026-11-17, report 57). */
     /** SlowDown: the server's per-address limit (429 "slow down", 10 posts a minute, wrangler.toml PER_IP). */

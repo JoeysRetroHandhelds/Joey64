@@ -11,7 +11,7 @@ import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 
 /**
- * Save badges for offline, for every library game (approved 2026-12-23): after the achievement look-up the earned
+ * Save badges for offline, for every library game (2026-12-23): after the achievement look-up the earned
  * version of each game's main set is fetched in the background, two at a time; a locked one is drawn from it
  * ([BadgeFiles.grey]). Only on an unmetered connection, never while a game runs, and never into the storage's last free
  * space. The files are the progress: a stop, or the app closing, leaves off at a file and goes on from there.

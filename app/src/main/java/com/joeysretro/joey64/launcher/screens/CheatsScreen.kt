@@ -73,7 +73,7 @@ import kotlinx.coroutines.withContext
 data class CheatsGame(val title: String, val saveName: String, val keys: List<String>)
 
 /**
- * Cheats (plan, Phase 6; approved mockups, 2026-11-06, scratchpad build_p6show.py): the game's
+ * Cheats (plan, Phase 6; mockups, 2026-11-06, scratchpad build_p6show.py): the game's
  * cheats as folders ("Infinite Items  6 cheats ›"), plain ones On / Off, ones with choices showing
  * the one picked (A opens [OptionPopup]). Y adds a code ([AddCodePopup]); the user's own codes come
  * first, Start on one gives Edit / Delete. The chip at the top names the game and how many are on.
@@ -103,7 +103,7 @@ fun CheatsScreen(game: CheatsGame, onHints: (List<Hint>) -> Unit, onClose: () ->
     CheatsContent(game, sink, onHints)
 }
 
-/** The in-game page's first row (approved 2026-11-07): presses the GameShark's button. [keys]: its hotkey, "Select + L3". */
+/** The in-game page's first row (2026-11-07): presses the GameShark's button. [keys]: its hotkey, "Select + L3". */
 class GameSharkRow(val keys: String?, val press: () -> Unit)
 
 /** Cheats over the paused game: the same page without the rail, and the GameShark button row. B goes back to the pause menu. */
@@ -360,7 +360,7 @@ private fun EmptyLine(text: String) {
         modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, top = 12.dp, bottom = 12.dp))
 }
 
-/** A cheat with choices (approved mockup b): Off, then each choice, a tick on the one in use. A sets it and closes. */
+/** A cheat with choices (mockup b): Off, then each choice, a tick on the one in use. A sets it and closes. */
 @Composable
 private fun OptionPopup(cheat: Cheat, current: String?, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
     val c = JoeyTheme.colors
@@ -383,7 +383,7 @@ private fun OptionPopup(cheat: Cheat, current: String?, onDismiss: () -> Unit, o
 }
 
 /**
- * Add code (approved mockup d), and Edit for one of the user's codes: a name, then the GameShark
+ * Add code (mockup d), and Edit for one of the user's codes: a name, then the GameShark
  * codes, one per line, then Save. Codes that don't read as codes say so instead of saving.
  */
 @Composable

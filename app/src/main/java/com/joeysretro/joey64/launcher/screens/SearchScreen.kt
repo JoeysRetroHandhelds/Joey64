@@ -29,7 +29,7 @@ import com.joeysretro.joey64.launcher.library.LibraryViews
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
- * Search (approved 2026-11-04, remaining_l.html): a full-width field at the top with a live
+ * Search (2026-11-04, remaining_l.html): a full-width field at the top with a live
  * "N games" count; it opens typing, the Android keyboard over the bottom. The results are a games
  * grid like the library's. After typing: A Play, Start Options, Y Edit search, B Clear (B with
  * nothing typed goes back to the library, [onClose]). Every game is searched, whatever the

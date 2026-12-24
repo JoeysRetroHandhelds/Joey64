@@ -62,7 +62,7 @@ private sealed interface PaksCard {
 }
 
 /**
- * Paks (approved paksmenu mockup 2026-11-17, joey64-notes docs/img/paksmenu.png, "Approve as drawn"; screens 3, 4 and 6):
+ * Paks (paksmenu mockup 2026-11-17, joey64-notes docs/img/paksmenu.png; screens 3, 4 and 6):
  * from a game's options in the library and the pause menu. One row per player: who holds that controller and the pak,
  * players with no controller greyed. A opens today's pak choices for that player in the card's place (one card at a
  * time), Transfer Pak goes on to today's Transfer Pak setup; B from them comes back to the player's row. Y on a row with
@@ -154,7 +154,7 @@ fun PaksPopup(saveName: String, gameTitle: String, onDismiss: () -> Unit) {
         val landing = LocalFocusLanding.current
         LaunchedEffect(Unit) { landing?.arm() }
         Column {
-            // In a Transfer Pak game the card also says a player with no controller can still get one (approved 2026-12-12).
+            // In a Transfer Pak game the card also says a player with no controller can still get one (2026-12-12).
             val tpakGame = f?.tpakGroup != null
             PopupTitle(words.get(R.string.paks_title),
                 if (tpakGame) words.get(R.string.paks_sub) + " " + words.get(R.string.paks_sub_tpak) else words.get(R.string.paks_sub))

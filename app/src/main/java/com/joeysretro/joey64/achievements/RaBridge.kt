@@ -58,7 +58,7 @@ object RaBridge {
     sealed interface SignInState {
         data object Idle : SignInState
         data object Busy : SignInState
-        /** "Wrong username or password" under the password (approved sign-in screen d). */
+        /** "Wrong username or password" under the password (sign-in screen d). */
         data object Wrong : SignInState
         data class Failed(val message: String) : SignInState
     }
@@ -235,7 +235,7 @@ object RaBridge {
 
     /**
      * Offline unlocks: the route from the choice and RAOfflineProxy's address, given to rc_client. Only
-     * while no game runs, so a change applies from the next game (approved mockup 2026-11-08).
+     * while no game runs, so a change applies from the next game (mockup 2026-11-08).
      */
     private fun applyRoute(o: RaOptions, proxyHost: String? = _proxyHost.value) {
         val next = OfflineRoute.of(o.offlineBy, proxyHost)
@@ -634,7 +634,7 @@ object RaBridge {
             _expired.value = false
             refreshConnection()
             _signIn.value = SignInState.Idle
-            // Hardcore On for a new sign-in (approved part B mockup 2026-11-16, screen 1).
+            // Hardcore On for a new sign-in (part B mockup 2026-11-16, screen 1).
             if (kind == Login.Password && ctx != null) RaSettings.newSignIn(ctx)
             sendLater(0)
             JLog.i(TAG, "signed in: ${user.optInt("score")} points, ${user.optInt("softcore")} softcore points")

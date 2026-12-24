@@ -1,5 +1,5 @@
-// Settings › Video › Shader, Sides of the picture, Overlay and Colour's colour-blind help (approved
-// Picture mockup 2026-11-08, scratchpad build_picture2.py): the window's last pass on both renderers.
+// Settings › Video › Shader, Sides of the picture, Overlay and Colour's colour-blind help (Picture
+// mockup 2026-11-08, scratchpad build_picture2.py): the window's last pass on both renderers.
 // Every pixel of the window: inside the picture, the picture through the shader stack and the
 // colour-blind step; outside it, the sides; then the overlay image over all of it.
 // Written for Joey64 (GPL-3.0-or-later); no RetroArch shader code.
@@ -203,7 +203,7 @@ vec3 lookPixel(ivec2 p) {
         float g = ghosting();
         if (g > 0.0) c = mix(c, previousAt(p), g);
     } else c = sides(p);
-    // A RetroArch overlay (approved mockup 2026-11-08): drawn over everything, as RetroArch does, so the game
+    // A RetroArch overlay (mockup 2026-11-08): drawn over everything, as RetroArch does, so the game
     // shows through its see-through hole along with any glass or glare painted there.
     if (L_MODE.x == 4u) {
         vec4 b = sidesAt(coverUv((vec2(p) + 0.5) / L_SRC.zw, vec2(sidesSize())));

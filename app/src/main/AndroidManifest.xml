@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
-    <!-- Android TV (approved mockup 2026-11-09): no touchscreen needed, and offered on TVs -->
+    <!-- Android TV (mockup 2026-11-09): no touchscreen needed, and offered on TVs -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <!-- Google Play reads these from the Wi-Fi permissions and the landscape activities and would require them (2026-12-07,
@@ -29,7 +29,7 @@
     <!-- the low-latency Wi-Fi lock while in a netplay room (MainActivity.netWifiLock) -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Texture packs (approved mockup texpacks4, 2026-11-15): PNG packs are converted in the background, outside
+    <!-- Texture packs (mockup texpacks4, 2026-11-15): PNG packs are converted in the background, outside
          play, with a notification showing how far (TexConvertService); notifications are asked for once. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />

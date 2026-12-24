@@ -4,7 +4,7 @@ import android.content.Context
 import com.joeysretro.joey64.launcher.data.GameCollection
 import com.joeysretro.joey64.launcher.data.LibraryGame
 
-/** The filters that fill themselves (approved Show popup, 2026-11-04). */
+/** The filters that fill themselves (Show popup, 2026-11-04). */
 enum class AutoFilter(@androidx.annotation.StringRes val label: Int) {
     /** Games that take four players or more, from libretro-database's player counts. */
     FourPlayers(com.joeysretro.joey64.R.string.library_filter_four_players),
@@ -14,7 +14,7 @@ enum class AutoFilter(@androidx.annotation.StringRes val label: Int) {
     /** Games with a RetroAchievements set ([com.joeysretro.joey64.achievements.RaGameList]); listed while signed in. */
     HasAchievements(com.joeysretro.joey64.R.string.library_filter_has_achievements),
     /** A widescreen code in the game's cheat lists (the kept index's flags), or a 16:9 mode of its own
-     *  ([com.joeysretro.joey64.video.OwnWidescreen]). Queue 5aa, approved mockup widescreen5aa.png. */
+     *  ([com.joeysretro.joey64.video.OwnWidescreen]). Queue 5aa, mockup widescreen5aa.png. */
     HasWidescreen(com.joeysretro.joey64.R.string.library_filter_has_widescreen),
     /** A 60 fps code in the game's cheat lists. */
     HasFps(com.joeysretro.joey64.R.string.library_filter_has_fps),
@@ -26,7 +26,7 @@ sealed interface LibraryView {
     data object Favourites : LibraryView
     data class Collection(val id: Long, val name: String) : LibraryView
     data class Filter(val filter: AutoFilter) : LibraryView
-    /** The hidden games (approved D7 2026-11-11, hidden_mock.png): the Show popup's last filter while one is hidden. */
+    /** The hidden games (D7 2026-11-11, hidden_mock.png): the Show popup's last filter while one is hidden. */
     data object Hidden : LibraryView
 }
 
@@ -110,7 +110,7 @@ object LibraryViews {
     }
 
     /**
-     * Search (approved 2026-11-04): every word typed appears in the title, any case, accents ignored ("pokemon" finds Pokémon Snap).
+     * Search (2026-11-04): every word typed appears in the title, any case, accents ignored ("pokemon" finds Pokémon Snap).
      * Punctuation is ignored and a word may run over the title's spaces: "conkers" finds Conker's Bad Fur Day,
      * "majoras" Majora's Mask, "fzero" and "f-zero" F-Zero X, "starfox" Star Fox 64, "dr mario" Dr. Mario 64.
      */

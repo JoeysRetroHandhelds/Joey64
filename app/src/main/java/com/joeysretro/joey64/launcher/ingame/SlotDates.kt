@@ -8,7 +8,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * When a state slot was saved, as the approved slot picker writes it: "Today 9:12 pm", "Yesterday",
+ * When a state slot was saved, as the slot picker writes it: "Today 9:12 pm", "Yesterday",
  * "Oct 30", and the year added once it isn't this year's ("Oct 30, 2025"). The words come from [Words]
  * (slot_date_*); the month names and am / pm from [locale] (US English, as before).
  */
@@ -45,7 +45,7 @@ object SlotDates {
         }
 
     /**
-     * The same with the time always there, as the Saves page writes it (approved mockup 2026-11-08):
+     * The same with the time always there, as the Saves page writes it (mockup 2026-11-08):
      * "Today, 9:12 pm", "Yesterday, 8:40 pm", "Nov 2, 7:05 pm". Two backups of one day stay told apart.
      */
     fun withTime(words: Words, savedAt: Long, now: Long, zone: TimeZone = TimeZone.getDefault(), locale: Locale = Locale.US): String {

@@ -9,10 +9,10 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Settings › Video's Picture rows (approved mockup 2026-11-08, scratchpad build_picture2.py, "Approve as
- * drawn"): Shader, Sides of the picture, Overlay, and Colour's colour-blind help. The host draws them
- * (display_opts.h, shaders/look.glsl, `NativeBridge.setLook`); this file holds the choices, the values
- * as they're stored in [VideoKey]s, the presets and what a game gets from them. Pure, so it's tested.
+ * Settings › Video's Picture rows (mockup 2026-11-08, scratchpad build_picture2.py): Shader,
+ * Sides of the picture, Overlay, and Colour's colour-blind help. The host draws them (display_opts.h,
+ * shaders/look.glsl, `NativeBridge.setLook`); this file holds the choices, the values as they're
+ * stored in [VideoKey]s, the presets and what a game gets from them. Pure, so it's tested.
  */
 
 /**

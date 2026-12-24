@@ -126,7 +126,7 @@ class SavesTest {
         org.junit.Assert.assertEquals(ContinueFrom.Manual, fresh.continueFrom)
     }
 
-    /** Increment save state automatically (approved slotinc mockup 2026-12-14): slots past 10 and the two settings. */
+    /** Increment save state automatically (slotinc mockup 2026-12-14): slots past 10 and the two settings. */
     @Test fun incrementSlots() {
         assertEquals("Mario.state10", StateSlots.fileName("Mario", 11))
         assertEquals("Mario.state998", StateSlots.fileName("Mario", 999))

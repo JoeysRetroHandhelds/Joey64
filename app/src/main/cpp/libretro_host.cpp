@@ -252,7 +252,7 @@ static uint64_t (*g_rdpGpuNs)() = nullptr;
 // core), for the GPU trial: no picture while the driver still compiles isn't a failed driver (2026-12-01).
 static uint64_t (*g_rdpCompiling)() = nullptr;
 // The core's Preparing graphics wait (joey64_rdp_prepare: done, total, state; joey64_rdp_prepare_skip; null on an older
-// core), for the window over the game's first start after a shader-changing update (approved prepgfx mockup 2026-12-07).
+// core), for the window over the game's first start after a shader-changing update (prepgfx mockup 2026-12-07).
 static uint64_t (*g_rdpPrepare)() = nullptr;
 static void (*g_rdpPrepareSkip)() = nullptr;
 // Thread item 1 (2026-12-11): the core's GPU-wait spin, set while running (N64_SPIN_SHORT); null in an older core.
@@ -402,7 +402,7 @@ std::atomic<int> g_ffSound{0};
 std::atomic<bool> g_keepPitch{false}; // Settings › Audio › Keep pitch: that sound keeps its pitch
 // The speed fast-forward runs at now (speed setting under the thermal cap), for its sound.
 std::atomic<double> g_ffSpeedNow{1.0};
-// Slow motion (approved Slow motion and Rewind mockup, 2026-11-08): percent of full speed, 0 = off. Its sound
+// Slow motion (Slow motion and Rewind mockup, 2026-11-08): percent of full speed, 0 = off. Its sound
 // goes through writeFast at that speed (slower and lower), as Settings › Audio's Fast-forward sound says.
 std::atomic<int> g_slowPct{0};
 // The speed slow motion runs at this frame (0: not slowed), for the audio callbacks.
@@ -581,7 +581,7 @@ std::atomic<int> g_buttons[kPorts] = {};
 std::atomic<int> g_tapped[kPorts] = {}; // presses not yet seen by a poll, so sub-frame taps still register
 int g_polledButtons[kPorts] = {};       // emulation thread only
 std::atomic<int> g_analog[kPorts][2][2] = {};
-// Controls extras' macros (approved mockup 2026-11-08): a run of presses per port, one step held for
+// Controls extras' macros (mockup 2026-11-08): a run of presses per port, one step held for
 // its frames, counted in polls (sampleButtons). Its buttons are added to the player's; a step with a
 // stick direction takes over the N64 stick for its frames. Started and stopped from the UI thread.
 struct MacroStepN { int mask; int sx, sy; int frames; };
@@ -597,7 +597,7 @@ std::atomic<bool> g_macroAny{false};
 bool g_macroStickOn[kPorts] = {};        // emulation thread only
 int g_macroStick[kPorts][2] = {};
 bool g_macroStickAny = false;
-// Turbo (approved mockup 2026-11-08): per port, these bits repeat while held, so many presses a second
+// Turbo (mockup 2026-11-08): per port, these bits repeat while held, so many presses a second
 // (counted in polls, 60 a second); the Turbo hotkey turns it off for every port. Set from the UI thread.
 std::atomic<int> g_turboMask[kPorts] = {};
 std::atomic<int> g_turboSpeed[kPorts] = {};
@@ -727,7 +727,7 @@ struct SlowFrame { float at, ms; };
 SlowFrame g_slowList[kSlowList];
 int g_slowListCount = 0;
 
-// Auto's speed check (approved drvspeed mockup 2026-11-15): every frame's work in this process, fast-forward left out
+// Auto's speed check (drvspeed mockup 2026-11-15): every frame's work in this process, fast-forward left out
 // (it runs at another resolution), read as totals by workTotals; the app takes the differences over stretches of play.
 std::atomic<double> g_workSum{0};
 std::atomic<uint32_t> g_workFrames{0};
@@ -1591,7 +1591,7 @@ static uint64_t savePrint(const uint8_t* p, size_t n) {
     return (h ^ (uint64_t)n) * 1099511628211ull;
 }
 // The size of the save RAM the last write couldn't put on disk, 0 once one is written (MainActivity polls it: Not enough
-// space to save, approved problem screens 2026-11-08). A failed write is tried again at the next check, as before.
+// space to save, problem screens 2026-11-08). A failed write is tried again at the next check, as before.
 std::atomic<int64_t> g_saveFailedBytes{0};
 // A netplay joiner plays on the room's save (audit 4 H1): the core's open_*_file calls netplay_read_storage, which on
 // every player but player 1 fills save RAM with the save player 1 sends. Writing that back would replace this
@@ -3986,7 +3986,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
       const char* last = g_netplay ? strrchr(np, ':') : nullptr;
       g_npRoomSave = g_netplay && !(last && atoi(last + 1) == 1); }
     // Frame skip (Settings › Emulation, N64_FRAMESKIP 1 every other frame / 2 when behind; parallel-RDP reads it as the
-    // game loads): never in a netplay room, where every player must draw the same frames (approved frameskip mockup).
+    // game loads): never in a netplay room, where every player must draw the same frames (frameskip mockup).
     // Nor in a game that builds its picture from the last frame through the CPU: Resident Evil 2's warning screen (and its
     // fades) reads the previous frame back, and with every other frame left undrawn that is a buffer the RDP never drew,
     // so the screen went black but for the text (RG353P 2026-11-23, fskre-*: black in 3 of 3 runs with draws left out,

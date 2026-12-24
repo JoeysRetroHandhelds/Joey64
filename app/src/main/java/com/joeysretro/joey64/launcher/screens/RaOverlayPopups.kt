@@ -57,10 +57,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Sides of the picture › RetroArch overlay (approved mockup 2026-11-08, scratchpad build_ovpack_mock.py, "Approve as
- * drawn"): the overlays list (screen 2: the picked folder's overlay .cfg files by subfolder, Recent at the top, touch
- * gamepads greyed, Pick a folder at the end) and Match each game with Games without one (screen 3). The copy, the
- * parsing and the hole are video/RaOverlay.kt.
+ * Sides of the picture › RetroArch overlay (mockup 2026-11-08, scratchpad
+ * build_ovpack_mock.py): the overlays list (screen 2: the picked folder's overlay .cfg files by
+ * subfolder, Recent at the top, touch gamepads greyed, Pick a folder at the end) and Match each game
+ * with Games without one (screen 3). The copy, the parsing and the hole are video/RaOverlay.kt.
  */
 
 private sealed class OvRow {

@@ -92,7 +92,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /*
- * Touch controls (approved mockup 2026-11-09, scratchpad build_touch3.py / touch3_mock.png, "Approve as drawn"):
+ * Touch controls (mockup 2026-11-09, scratchpad build_touch3.py / touch3_mock.png):
  * the Controls › Touch controls page (screen 8), its popups (screen 9), and the layout editor (screens 3-6).
  */
 
@@ -116,7 +116,7 @@ internal fun TouchControlsPage(
     /** Global: the games with their own setting of the focused row. */
     own: com.joeysretro.joey64.launcher.gamesettings.OwnLine? = null,
 ) {
-    // One list with the panel beside it (approved 2026-11-11): the focused row's help and what it's set to.
+    // One list with the panel beside it (2026-11-11): the focused row's help and what it's set to.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val words = rememberWords()
     val (title, help) = touchRowHelp(words, focused)
@@ -169,7 +169,7 @@ internal fun TouchControlsPage(
     }
 }
 
-/** The touch page's panel title and help (approved list + panel, 2026-11-11). */
+/** The touch page's panel title and help (list + panel, 2026-11-11). */
 private fun touchRowHelp(words: Words, row: String): Pair<String, String> = when (row) {
     TouchSettings.ROW_SHOW -> R.string.touch_row_show to R.string.touch_help_show
     TouchSettings.ROW_OPACITY -> R.string.touch_row_opacity to R.string.touch_help_opacity

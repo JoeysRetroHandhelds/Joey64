@@ -13,7 +13,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * The words on each achievement pop-up (approved 2026-11-04: toast.html, toast2.html, ach3.html
+ * The words on each achievement pop-up (2026-11-04: toast.html, toast2.html, ach3.html
  * "Challenge failed"). Plain functions of rcheevos' event JSON, so they're tested without a device.
  * Casual (RetroAchievements renamed Softcore, docs #394) until RetroAchievements approves Joey64 (then "Hardcore" where it applies).
  */
@@ -42,7 +42,7 @@ object RaPopupText {
         words.get(R.string.ra_pop_challenge_failed), a.optString("title"), "", badge = badge, compact = true, stayMs = SHORT_MS)
 
     /**
-     * When a game starts (Settings › Game start summary; approved as built, 2026-11-07):
+     * When a game starts (Settings › Game start summary; as built, 2026-11-07):
      * the game's icon, "RetroAchievements · Casual", its name, and how
      * much of the set is unlocked.
      */
@@ -60,7 +60,7 @@ object RaPopupText {
     }
 
     /**
-     * Leaderboard pop-ups (approved 2026-11-04, toast2.html: the small card, top left with the unlocks). Started: the
+     * Leaderboard pop-ups (2026-11-04, toast2.html: the small card, top left with the unlocks). Started: the
      * flag, "Leaderboard started" and its name. Keyed by board ("lb-<id>"), so a failure or result replaces the start notice.
      */
     fun lbFailed(words: Words, lb: JSONObject, enabled: Boolean): InGamePopup? =
@@ -89,7 +89,7 @@ object RaPopupText {
             words.get(R.string.ra_pop_lb_result, lb.optString("title"), score), line, "", compact = true)
     }
 
-    /** The play's mode: the start banner has Hardcore in yellow (approved part B mockup 2026-11-16, screen 4), these in words. */
+    /** The play's mode: the start banner has Hardcore in yellow (part B mockup 2026-11-16, screen 4), these in words. */
     fun mode(words: Words, hardcore: Boolean = RaHardcore.on()) = words.get(if (hardcore) R.string.ra_pop_mode_hardcore else R.string.ra_pop_mode_casual)
 
     /** "*Beaten* · Casual / Mario Tennis / Finished the game · 26 of 40 achievements" (after the unlock that beats it). */
@@ -117,7 +117,7 @@ object RaPopupText {
  * The game screen's achievement pop-ups: rcheevos' events (on the emulation thread or an HTTP
  * thread) are handled one at a time on a thread of their own, which waits a moment for a badge
  * picture that isn't kept yet, then hands the pop-up to [show]. Challenge badges and the leaderboard timers go to
- * [badges] (the bottom-right stack: badges above the timer, approved 2026-11-04). Every callback is called on that thread: the caller posts to the main
+ * [badges] (the bottom-right stack: badges above the timer, 2026-11-04). Every callback is called on that thread: the caller posts to the main
  * thread. Settings › RetroAchievements is read at each event, so a change applies at once.
  */
 class RaPopups(
@@ -165,14 +165,14 @@ class RaPopups(
                     RaBadges.fetchSet(app, urls)
                     JLog.i(TAG, "badges for offline: ${urls.size} asked for")
                 }
-                // Hardcore is shown at every Hardcore start (RetroAchievements' compliance rules; approved part B mockup
+                // Hardcore is shown at every Hardcore start (RetroAchievements' compliance rules; part B mockup
                 // 2026-11-16, screen 4): with Game start summary off, only the first line and the name.
                 val hc = RaHardcore.on()
                 if (o.popSummary || hc) show(RaPopupText.summary(words, game, badge(game.optString("badge")), hc, full = o.popSummary))
             }
             "unlocked" -> {
                 if (a == null) return
-                // Unknown emulator warning Off (approved rawarn mockup 2026-12-14): no pop-up, sound or screenshot.
+                // Unknown emulator warning Off (rawarn mockup 2026-12-14): no pop-up, sound or screenshot.
                 if (a.optInt("id") == RaAchievement.WARNING_ID && !o.popWarning) { JLog.i(TAG, "unknown emulator warning: not shown (Settings)"); return }
                 unlocked += a.optInt("id")
                 if (o.screenshotOnUnlock) screenshot()
@@ -200,7 +200,7 @@ class RaPopups(
                     if (id !in unlocked && RaSettings.current(app).popChallenges) show(RaPopupText.challengeFailed(words, a, RaBadges.kept(app, a.optString("badge"))))
                 }, FAILED_WAIT_MS, TimeUnit.MILLISECONDS)
             }
-            // Leaderboards (approved 2026-11-04): only Hardcore plays have them, rcheevos runs them only then.
+            // Leaderboards (2026-11-04): only Hardcore plays have them, rcheevos runs them only then.
             "leaderboardStarted" -> ev.optJSONObject("leaderboard")?.let { if (o.popLeaderboards) show(RaPopupText.lbStarted(words, it)) }
             "leaderboardSubmitted" -> ev.optJSONObject("leaderboard")?.let { lb ->
                 val score = lb.optString("value")
@@ -211,7 +211,7 @@ class RaPopups(
                 val (lb, score) = sent.remove(b.optInt("id")) ?: (ev.optJSONObject("leaderboard") ?: return) to b.optString("submitted")
                 if (o.popLeaderboards) show(RaPopupText.lbResult(words, lb, b.optString("submitted").ifEmpty { score }, b, offline))
             }
-            // A failed attempt has no pop-up of its own in the approved drawing: its timer goes.
+            // A failed attempt has no pop-up of its own in the drawing: its timer goes.
             "leaderboardFailed" -> ev.optJSONObject("leaderboard")?.let { lb ->
                 JLog.i(TAG, "leaderboard failed: ${lb.optString("title")}")
                 RaPopupText.lbFailed(words, lb, o.popLeaderboards)?.let { show(it) }

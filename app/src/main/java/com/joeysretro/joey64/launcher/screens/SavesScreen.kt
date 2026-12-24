@@ -84,10 +84,10 @@ private sealed interface SvPopup {
     /** [fromDelete]: back from Delete's question (B or Keep it), focus on Delete (A8 2026-11-12). */
     data class StateOptions(val state: SaveManager.State, val fromDelete: Boolean = false) : SvPopup
     data class DeleteState(val state: SaveManager.State) : SvPopup
-    /** A replaced save state's popup (approved replaced-states mockup A 2026-12-22, screen 2); [fromDelete] as above. */
+    /** A replaced save state's popup (replaced-states mockup A 2026-12-22, screen 2); [fromDelete] as above. */
     data class ReplacedOptions(val state: ReplacedStates.Kept, val fromDelete: Boolean = false) : SvPopup
     data class DeleteReplaced(val state: ReplacedStates.Kept) : SvPopup
-    /** Play from here with Hardcore wanted: "Play from this state?" (approved part B mockup 2026-11-16, screen 5). */
+    /** Play from here with Hardcore wanted: "Play from this state?" (part B mockup 2026-11-16, screen 5). */
     data class HardcoreState(val state: SaveManager.State) : SvPopup
 }
 
@@ -102,17 +102,17 @@ private fun shortName(t: String) = t.substringBefore(" (").ifBlank { t }
 
 /**
  * Saves, one page per game, opened from the library (a game's options › Saves; not from the pause menu, 2026-11-08).
- * Approved mockups 2026-11-08: build_savemgr.py, then build_savemgr2.py ("Approve as drawn"), which folds the in-game save
+ * Mockups 2026-11-08: build_savemgr.py, then build_savemgr2.py, which folds the in-game save
  * into its actions, as it's one file. Left: In-game save (Back up now, Restore a backup with the count, Delete save; grey
  * when there's nothing to act on), then the states that are there (Auto and the older quit saves, Recovery when it's this
  * game's, the slots) with the empty slots in one line. Right: the save's size, date and last backup, or the focused state's
  * picture, size and date. A on a state: Play from here, Delete (asks). States have no Rename (the drawing has none).
- * Below the slots, only when there are any: Replaced save states (approved replaced-states mockup A, 2026-12-22), the ones an
+ * Below the slots, only when there are any: Replaced save states (replaced-states mockup A, 2026-12-22), the ones an
  * import or another app put another in the place of; A puts one back (the two swap) or in the first empty slot, or deletes it.
  */
 @Composable
 fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: String?, casual: Boolean) -> Unit,
-                /** The Saves | Screenshots tab row under the header (approved paksmenu mockup 2026-11-17, screen 2). */
+                /** The Saves | Screenshots tab row under the header (paksmenu mockup 2026-11-17, screen 2). */
                 tabs: (@Composable () -> Unit)? = null, onClose: () -> Unit) {
     val context = LocalContext.current
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
@@ -123,7 +123,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
     var version by remember { mutableIntStateOf(0) }
     var popup by remember { mutableStateOf<SvPopup?>(null) }
     var focused by remember { mutableStateOf("bu") }
-    // Back up now's pop-up (approved mockup 2026-11-08, build_backupmsg.py): (made a new one, the time it names); 3 s like Profiles loaded.
+    // Back up now's pop-up (mockup 2026-11-08, build_backupmsg.py): (made a new one, the time it names); 3 s like Profiles loaded.
     var restored by remember { mutableStateOf<Pair<String, Long>?>(null) }
     LaunchedEffect(restored) { if (restored != null) { kotlinx.coroutines.delay(3_000L); restored = null } }
     // Put back's pop-up: (the slot, whether the state that was there is in the list now, its title).

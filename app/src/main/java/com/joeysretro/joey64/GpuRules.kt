@@ -107,7 +107,7 @@ object GpuRules {
     }
 
     /**
-     * Drivers picked in Settings › Video › GPU driver that didn't work on this device (approved drvnote mockup
+     * Drivers picked in Settings › Video › GPU driver that didn't work on this device (drvnote mockup
      * 2026-11-15): the `device` pref "driver_failed", "<install>|<id>:<why>,<id>:<why>", [LOAD] it didn't load, [PRDP]
      * it loaded without what parallel-RDP needs. Only this install's count, so an update tries them again.
      */
@@ -331,7 +331,7 @@ object GpuRules {
      * driver, and it stays unless a game is broken): Auto's pick there is our measured best, so the speed
      * check and the reports' list leave them alone; a broken game gets a [gameDriver] rule. Thor and Odin 2
      * Portal (Adreno 740), Duo (722), Odin 3 and Odin 3 Portal (830), Retroid Pocket 5 (650), RG 55G1 (613;
-     * both since 2026-11-30, ), RG477M (Mali-G615), Flip and Pocket Block (Mali-G52). The trial still steps
+     * both since 2026-11-30), RG477M (Mali-G615), Flip and Pocket Block (Mali-G52). The trial still steps
      * down from a driver that doesn't load. A new test device's GPU joins once measured. Not the A32 (AYANEO
      * Pocket S, Snapdragon G3x Gen 2): a 740 by its family, but none of ours ([UNTESTED_MARKETING]).
      */
@@ -507,7 +507,7 @@ object GpuRules {
     fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1, equalCores: Boolean = false): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
         val adreno = f.vendor == Vendor.ADRENO
-        // Preparing graphics (approved prepgfx mockup 2026-12-07): the first frame waits for the
+        // Preparing graphics (prepgfx mockup 2026-12-07): the first frame waits for the
         // game's whole pre-build list, with the window and Skip while a real compile runs (the first start after a
         // shader-changing update), so that start plays at full speed. Only on CPUs with only little cores ():
         // Conker after a cache wipe, the RG353P (4x A55) ran 4-45 fps for ~50 s with 7.5 s of stalls without
@@ -760,7 +760,7 @@ object GpuRules {
 
 /**
  * The start-up trial (README item 38 b; one try per driver since 2026-11-15
- * and say on screen what happens: approved gputry mockup).
+ * and say on screen what happens: gputry mockup).
  * Auto's drivers for a GPU ([GpuRules.chain]) are a trial until a game has shown a picture with one. Level n is the
  * chain's n-th driver with parallel-RDP; level [top] (the chain's length) is GLideN64 on the system driver. A level
  * fails when its driver can't load or lacks what parallel-RDP needs ([fail], before the game loads), when no picture

@@ -43,7 +43,7 @@ data class FzItem(val game: FzGame, val saveName: String, val kind: DataKind, va
 /**
  * [playedSeconds]: how long the game has been played in Joey64. The popup starts on FZ's file when it is the newer one, or
  * when Joey64's comes from a short play (under [FzImport.LITTLE_PLAY_S]): a test play's file is always the newer one
- * (approved fzclash mockup 2026-11-30, a Retroid Duo player whose import kept those). No play at all (a file from
+ * (fzclash mockup 2026-11-30, a Retroid Duo player whose import kept those). No play at all (a file from
  * RetroArch's import, say) keeps the newer-file rule.
  */
 data class FzClash(val item: FzItem, val ours: SpaceEntry, val playedSeconds: Long = 0) {
@@ -58,7 +58,7 @@ data class FzPlan(val toCopy: List<FzItem>, val alreadyThere: List<FzItem>, val 
 }
 
 /**
- * Import from M64Plus FZ (approved mockup 2026-11-13, scratchpad build_fzimport.py / fzimport_all.png). Reads FZ's game
+ * Import from M64Plus FZ (mockup 2026-11-13, scratchpad build_fzimport.py / fzimport_all.png). Reads FZ's game
  * data folder: the one set in FZ's Settings › Data › External game data location, or a copy made with Tools › Import/
  * Export Data › Export Game Data (FZ's CopyToSdService copies its GameData folder, as a folder, into the one picked).
  * Either the GameData folder or the one holding it can be picked. Games are matched to the library by the MD5 in each

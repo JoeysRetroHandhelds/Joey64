@@ -17,7 +17,7 @@ class OnScreenTest {
         battery = 78, heatC = 36.2, ramUsedGb = 2.14, ramTotalGb = 11.6, device = "AYN Thor · SM8550 · Adreno 740",
         driver = "Turnip Gen8 V38", renderer = "parallel-RDP 2x", app = "Joey64 0.1 (c7b494b)")
 
-    @Test fun defaultsAsApproved() {
+    @Test fun defaultsAsDrawn() {
         val o = OnScreen()
         assertEquals(StatsMode.Off, o.stats)
         assertEquals(StatsCorner.TopRight, o.corner)

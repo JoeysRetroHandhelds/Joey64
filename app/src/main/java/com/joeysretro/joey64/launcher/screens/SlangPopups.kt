@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Your own RetroArch preset (approved mockup 2026-11-08, scratchpad build_libra_mock.py, "Approve as drawn"):
+ * Your own RetroArch preset (mockup 2026-11-08, scratchpad build_libra_mock.py):
  * the RetroArch presets list (screens 1 and 5: the picked folder's .slangp presets by subfolder, Recent at the
  * top, Pick a folder at the end, a preview drawn by librashader, and why one didn't load) and its settings
  * (screen 3). The copy and the parsing are video/Slang.kt.

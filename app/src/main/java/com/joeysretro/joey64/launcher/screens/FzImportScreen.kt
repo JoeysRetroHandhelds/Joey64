@@ -65,10 +65,10 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import java.time.ZoneId
 
 /**
- * Import from M64Plus FZ (approved mockup 2026-11-13, scratchpad build_fzimport.py / fzimport_all.png, "Approve as
- * drawn"): 2. where FZ keeps its data and Choose FZ folder; 3. Found, by game; 4. the clash popup with M64Plus FZ's;
- * 5. Done; 6. Nothing found. The mockup's Choose exported file isn't here: FZ's Export Game Data writes a folder
- * (its CopyToSdService copies GameData into the folder picked), so Choose FZ folder covers it.
+ * Import from M64Plus FZ (mockup 2026-11-13, scratchpad build_fzimport.py / fzimport_all.png): 2.
+ * where FZ keeps its data and Choose FZ folder; 3. Found, by game; 4. the clash popup with M64Plus FZ's;
+ * 5. Done; 6. Nothing found. The mockup's Choose exported file isn't here: FZ's Export Game Data writes a
+ * folder (its CopyToSdService copies GameData into the folder picked), so Choose FZ folder covers it.
  *
  * [firstRun]: Done says Next (on to RetroAchievements) and offers [onRetroArch] (Also from RetroArch); [onBack]: B or
  * Back on page 2. [onDone]: Next, or Done from Settings.
@@ -88,7 +88,7 @@ fun FzImportScreen(model: FzImportModel, dataFolder: String?, firstRun: Boolean,
         if (step !is FzStep.Copying) model.restart()
     }
 
-    // From the import-again card (approved fzagain mockup 2026-11-30): its Choose FZ folder opens the picker at once; a
+    // From the import-again card (fzagain mockup 2026-11-30): its Choose FZ folder opens the picker at once; a
     // cancelled pick leaves this page's first step up.
     LaunchedEffect(Unit) { if (pickAtOnce && step is FzStep.Offer) choose() }
     var asking by remember(step) { mutableStateOf<FzAsking?>(null) }
@@ -125,7 +125,7 @@ fun FzImportScreen(model: FzImportModel, dataFolder: String?, firstRun: Boolean,
                     JoeyButton(stringResource(R.string.fzimport_back), primary = false) { model.back() }
                 }
             } else {
-                // What isn't in Joey64 yet; what an earlier import already copied gets one grey line (approved fzagain
+                // What isn't in Joey64 yet; what an earlier import already copied gets one grey line (fzagain
                 // mockup 2026-11-30, screen 2). Everything there already: the whole list, as before.
                 val fresh = s.plan.toCopy + s.plan.clashes.map { it.item }
                 val listed = fresh.ifEmpty { s.plan.all }
@@ -219,7 +219,7 @@ private fun GameLines(plan: FzPlan, items: List<FzItem>, already: List<FzItem>) 
 
 private const val MAX_LINES = 6
 
-/** The Done page's box (approved fzclash mockup 2026-11-30, screen 6): each game that kept Joey64's own, and how to get FZ's. */
+/** The Done page's box (fzclash mockup 2026-11-30, screen 6): each game that kept Joey64's own, and how to get FZ's. */
 @Composable
 private fun KeptBox(items: List<FzItem>, modifier: Modifier = Modifier) {
     val c = JoeyTheme.colors

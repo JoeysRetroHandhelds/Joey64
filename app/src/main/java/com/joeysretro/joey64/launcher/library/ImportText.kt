@@ -9,8 +9,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * The words on the Import from RetroArch screens and its clash popup (mockups approved
- * 2026-11-05, scratchpad `build_first3.py`), apart from Android so they're unit tested.
+ * The words on the Import from RetroArch screens and its clash popup (mockups 2026-11-05,
+ * scratchpad `build_first3.py`), apart from Android so they're unit tested.
  * The English is in res/values/strings.xml (import_...); [Words] reads it.
  */
 object ImportText {
@@ -53,17 +53,17 @@ object ImportText {
     fun useTheirs(words: Words, kind: DataKind) = words.get(if (kind == DataKind.States) R.string.import_use_ra_state else R.string.import_use_ra_save)
     fun doTheSame(words: Words, others: Int) = words.plural(R.plurals.import_do_the_same, others, others)
 
-    /** The import-again card's text (approved fzagain mockup 2026-11-30): [lastImport] the last import's day, "Nov 28". */
+    /** The import-again card's text (fzagain mockup 2026-11-30): [lastImport] the last import's day, "Nov 28". */
     fun fzAgain(words: Words, lastImport: String) = words.get(R.string.import_fz_again, lastImport)
 
-    /** The Found page's grey line (approved fzagain mockup 2026-11-30): "Already in Joey64: 3 save states from your last import". */
+    /** The Found page's grey line (fzagain mockup 2026-11-30): "Already in Joey64: 3 save states from your last import". */
     fun alreadyIn(words: Words, saves: Int, states: Int) = words.get(R.string.import_already_in, counts(words, saves, states))
 
     /** A day as the card says it: "Nov 28". */
     fun day(millis: Long, zone: java.time.ZoneId, locale: java.util.Locale = java.util.Locale.getDefault()): String =
         java.time.format.DateTimeFormatter.ofPattern("MMM d", locale).format(java.time.Instant.ofEpochMilli(millis).atZone(zone)).replace(' ', ' ')
 
-    /** The game's play time in Joey64 on the FZ clash popup (approved fzclash mockup 2026-11-30): "2 min played", "3 h 20 min played". */
+    /** The game's play time in Joey64 on the FZ clash popup (fzclash mockup 2026-11-30): "2 min played", "3 h 20 min played". */
     fun played(words: Words, seconds: Long): String {
         val m = (seconds / 60).toInt()
         return when {

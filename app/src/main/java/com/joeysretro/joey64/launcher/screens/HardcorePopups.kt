@@ -16,7 +16,7 @@ import com.joeysretro.joey64.launcher.components.initialFocus
 enum class HardcoreStart { Casual, Fresh }
 
 /**
- * "Play from this state?" (approved part B mockup 2026-11-16, screen 5): Hardcore is wanted and the user picked a state to
+ * "Play from this state?" (part B mockup 2026-11-16, screen 5): Hardcore is wanted and the user picked a state to
  * start from (Saves › Play from here, or a slot in Play's "Pick where to start"). Hardcore doesn't load states, so it
  * asks: Play from here in Casual (focused; this play only), Start fresh in Hardcore, Cancel (null, B too).
  * [state]: "Slot 3 · Today, 2:02 pm". It takes the place of the popup it came from.

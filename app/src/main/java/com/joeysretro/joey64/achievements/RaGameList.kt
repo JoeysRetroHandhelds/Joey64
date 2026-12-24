@@ -9,7 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Which N64 games have achievements, for the library's Has achievements filter (approved Show popup,
+ * Which N64 games have achievements, for the library's Has achievements filter (Show popup,
  * 2026-11-04; built 2026-11-07). RetroAchievements' `systemgames` request (rcheevos'
  * rc_api_init_fetch_games_list_request, unauthenticated: nothing about the account is sent) lists
  * every N64 game with its achievement count and supported hashes. The hashes of games with at least one

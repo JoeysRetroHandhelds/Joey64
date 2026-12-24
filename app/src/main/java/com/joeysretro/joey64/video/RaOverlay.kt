@@ -12,12 +12,12 @@ import java.io.File
 import java.util.Locale
 
 /**
- * RetroArch overlay packs (approved mockup 2026-11-08, scratchpad build_ovpack_mock.py / ovpack_mock.png, "Approve as
- * drawn"): Sides of the picture › RetroArch overlay. A pack's overlay is a .cfg ("overlays = 1", "overlay0_overlay =
- * bezel.png", "overlay0_full_screen = true", "overlay0_descs = 0") naming a screen-sized image with a see-through hole
- * for the game. Joey64 shows only the image: .cfg files with touch buttons (descs, RetroArch's on-screen gamepads) are
- * listed greyed. The host draws the image over the game (look.glsl sides mode 4), the game in the hole Joey64 finds in
- * the image ([hole]) or where Place the game puts it.
+ * RetroArch overlay packs (mockup 2026-11-08, scratchpad build_ovpack_mock.py / ovpack_mock.png):
+ * Sides of the picture › RetroArch overlay. A pack's overlay is a .cfg ("overlays = 1", "overlay0_overlay
+ * = bezel.png", "overlay0_full_screen = true", "overlay0_descs = 0") naming a screen-sized image with a
+ * see-through hole for the game. Joey64 shows only the image: .cfg files with touch buttons (descs,
+ * RetroArch's on-screen gamepads) are listed greyed. The host draws the image over the game (look.glsl
+ * sides mode 4), the game in the hole Joey64 finds in the image ([hole]) or where Place the game puts it.
  *
  * Stored: Sides = "retroarch", [VideoKey.SidesRa] = "raov:<folder name>/<path>.cfg", or "match:<folder name>" (Match each
  * game: each game the overlay named after it, No-Intro style), [VideoKey.SidesRaOther] what games without one get

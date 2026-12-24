@@ -1,5 +1,5 @@
 #pragma once
-// Settings › Video's Picture rows on Vulkan (approved mockup 2026-11-08): the shader stack, Sides of the
+// Settings › Video's Picture rows on Vulkan (mockup 2026-11-08): the shader stack, Sides of the
 // picture, Overlay and colour-blind help as one compute pass (shaders/post_look.comp, look.glsl) that
 // writes the whole window into an image VkContext then copies to the swapchain. Two window images take
 // turns, so LCD grid's ghosting can read the last frame. Made on first use: nothing runs while every

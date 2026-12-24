@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
- * A page's button chip (approved Controls mockups: "All games ›", "Hotkeys", "Auto map", "View
+ * A page's button chip (Controls mockups: "All games ›", "Hotkeys", "Auto map", "View
  * controller"): an icon and a label on a chip. [on] is the blue one (a game's own controls chosen);
  * focused, it's blue with the yellow outline, as a button is.
  */
@@ -129,7 +129,7 @@ fun Modifier.tabScroll(state: androidx.compose.foundation.ScrollState): Modifier
     .padding(horizontal = 10.dp)
 
 /**
- * A chip that's read, not pressed, never a focus stop: Game settings' game name (approved mockup
+ * A chip that's read, not pressed, never a focus stop: Game settings' game name (mockup
  * 2026-11-07), plain on its own page, blue ([on]) over the Video and Audio tabs set to that game.
  */
 @Composable
@@ -151,7 +151,7 @@ fun InfoChip(text: String, @DrawableRes icon: Int?, on: Boolean = false) {
  * on the narrowest screens (under 520 dp) the chips go on their own line under it. Chips beside the title get the room
  * the title leaves, a long game name ending in "...".
  * [title] null: a page that is a place on the top bar (Settings, Controls), which has no title (the bar says where you
- * are, approved top bar 2026-11-11); its chips are the first thing under the bar, at the start of the page
+ * are, top bar 2026-11-11); its chips are the first thing under the bar, at the start of the page
  * never alone in the top-right corner (TV guidance: a clear path to each stop).
  */
 @Composable
@@ -168,7 +168,7 @@ fun PageHeader(title: String?, sub: String? = null, chips: @Composable androidx.
         Text(title, style = JoeyTheme.type.pageTitle, color = c.text, maxLines = 1, softWrap = false,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(end = if (sub == null) 12.dp else 8.dp)
                 .semantics { heading() })
-        // A page inside a page: "Controls › Touch controls" (approved touch controls mockup 2026-11-09, screen 8).
+        // A page inside a page: "Controls › Touch controls" (touch controls mockup 2026-11-09, screen 8).
         if (sub != null) Text(sub, style = JoeyTheme.type.heading, color = c.textDim, maxLines = 1, softWrap = false,
             modifier = Modifier.padding(end = 12.dp))
         if (!below) androidx.compose.foundation.layout.Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {

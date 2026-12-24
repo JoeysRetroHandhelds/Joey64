@@ -16,10 +16,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Settings › Appearance › Theme (approved 2026-11-04): Dark is the default. */
+/** Settings › Appearance › Theme (2026-11-04): Dark is the default. */
 enum class ThemeChoice(@StringRes val label: Int) { Dark(R.string.appearance_choice_theme_dark), Oled(R.string.appearance_choice_theme_oled), Light(R.string.appearance_choice_theme_light), MatchSystem(R.string.appearance_choice_theme_match_system) }
 
-/** Settings › Appearance › Pop-ups (approved appearance.html, 2026-11-05): the pop-ups over a game. Dark as the mockup shows. */
+/** Settings › Appearance › Pop-ups (appearance.html, 2026-11-05): the pop-ups over a game. Dark as the mockup shows. */
 enum class PopupTheme(@StringRes val label: Int) {
     MatchTheme(R.string.appearance_choice_popups_match_theme), Dark(R.string.appearance_choice_popups_dark), Light(R.string.appearance_choice_popups_light);
 
@@ -78,8 +78,8 @@ fun isDark(choice: ThemeChoice): Boolean = when (choice) {
 
 /**
  * The launcher theme. Material 3 is underneath (its components and text fields read its colour
- * scheme, mapped from ours), but screens style themselves from [JoeyTheme], since the approved
- * look is the mockups', not Material's defaults.
+ * scheme, mapped from ours), but screens style themselves from [JoeyTheme], since the look
+ * is the mockups', not Material's defaults.
  */
 @Composable
 fun JoeyTheme(choice: ThemeChoice = ThemeChoice.Dark, console: ConsoleColour = ConsoleColour.Joey64, content: @Composable () -> Unit) {

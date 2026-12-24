@@ -76,7 +76,7 @@ class RaListsTest {
         assertEquals(emptyList<RaAchievement>(), RaAchievement.parseList("not json"))
     }
 
-    // Set tabs (approved mockup 2026-11-08, subsets_mock.png).
+    // Set tabs (mockup 2026-11-08, subsets_mock.png).
     @Test fun setsParseOnlyWhenThereIsMoreThanOne() {
         val two = org.json.JSONObject("""{"id":10003,"achievements":115,"sets":[{"id":4189,"title":"Super Mario 64","achievements":115,"unlocked":13,"points":1000,"pointsUnlocked":130},{"id":4782,"title":"Super Mario 64 [Subset - Bonus]","achievements":48,"unlocked":1,"points":240,"pointsUnlocked":1}]}""")
         val g = RaGame.parse(1, two, 0)
@@ -141,7 +141,7 @@ class RaListsTest {
         assertEquals(listOf("RetroAchievements order", "Most points", "Recently unlocked", "Rarest first"), AchSort.entries.map { TestWords.get(it.label) })
     }
 
-    /** Approved rawarn mockup 2026-12-14: the setting's default is On, kept across a save and read. */
+    /** Rawarn mockup 2026-12-14: the setting's default is On, kept across a save and read. */
     @Test fun warningSettingDefaultsOn() {
         assertTrue(com.joeysretro.joey64.achievements.RaOptions().popWarning)
     }

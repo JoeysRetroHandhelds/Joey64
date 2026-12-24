@@ -70,10 +70,10 @@ import java.io.File
 import kotlin.math.pow
 
 /**
- * Settings › Video (approved mockup, 2026-11-07: scratchpad build_video.py). Left, Picture:
- * Resolution, Aspect ratio, Crop edges (approved mockup 2026-11-09, CropPopups.kt), Widescreen, 60 fps (approved version A, 2026-11-08: build_enh.py), Integer scaling,
+ * Settings › Video (mockup, 2026-11-07: scratchpad build_video.py). Left, Picture:
+ * Resolution, Aspect ratio, Crop edges (mockup 2026-11-09, CropPopups.kt), Widescreen, 60 fps (version A, 2026-11-08: build_enh.py), Integer scaling,
  * Screen orientation, Fill the camera cutout. Right,
- * Look: Colour (popup with a preview), Sharpening, Shader, Sides of the picture, Overlay (approved Picture mockup
+ * Look: Colour (popup with a preview), Sharpening, Shader, Sides of the picture, Overlay (Picture mockup
  * 2026-11-08, PicturePopups.kt), Black frame insertion; Advanced: Renderer, GPU driver, Frame pacing (on the tab since
  * 2026-11-13, a popup before) and N64 video filters (its popup; Thermal fallback moved to Emulation 2026-11-08). For All games or one game
  * ([target], the chip in Settings' header): a game keeps only the rows changed for it, each with
@@ -206,7 +206,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         }
     }
 
-    // Texture packs (approved mockup 2026-11-15; TexPackScreens.kt): folders and packs read off the main thread, again after a folder changes.
+    // Texture packs (mockup 2026-11-15; TexPackScreens.kt): folders and packs read off the main thread, again after a folder changes.
     // The last scan shows at once; the folders are then looked through again, so packs put in a folder later are found.
     var texVersion by remember { mutableIntStateOf(0) }
     // A conversion that ends while shown: its pack is read again (no rescan), so its line says Converted (Duo 2026-11-16:
@@ -230,18 +230,18 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     // Older folders asked about in this look (Not now leaves their packs read in place until the next one).
     val texOldAsked = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     var texPopup by remember { mutableStateOf(false) }
-    // Global's Texture packs popup (approved texpopup mockup 2026-11-29): open while a card or picker over it runs, so it comes back.
+    // Global's Texture packs popup (texpopup mockup 2026-11-29): open while a card or picker over it runs, so it comes back.
     var texAll by remember { mutableStateOf(false) }
     // The panel choice a card was opened from: closing the popup lands back on it (queue 5ac;
     // a pick leaves the panel, so B went to the list's Texture packs row). Cleared once focus leaves the panel again.
     var texBack by remember { mutableStateOf<Int?>(null) }
-    // GPU driver › Add a driver… (queue 5k, approved mockup drivers5k): the zip is checked and copied in, then the new
+    // GPU driver › Add a driver… (queue 5k, mockup drivers5k): the zip is checked and copied in, then the new
     // driver is focused in the panel; A on an added one opens its card, a zip that isn't a driver gets the card that says why.
     var drvVersion by remember { mutableIntStateOf(0) }
     val userDrivers = remember(drvVersion) { com.joeysretro.joey64.video.UserDrivers.load(context) }
     val drvAdreno = remember { com.joeysretro.joey64.video.UserDrivers.adreno(context) }
     var drvCard by remember { mutableStateOf<com.joeysretro.joey64.video.UserDriver?>(null) }
-    // A driver other than Auto, or GLideN64, waiting on its confirm popup (approved drvconfirm mockup 2026-12-06): the
+    // A driver other than Auto, or GLideN64, waiting on its confirm popup (drvconfirm mockup 2026-12-06): the
     // key, the value and what follows the pick (the choices popup closing).
     var confirmPick by remember { mutableStateOf<Triple<VideoKey, String, () -> Unit>?>(null) }
     /** A pick from a list: a driver other than Auto, or GLideN64, asks first (DriverConfirm); [after] runs once it's set. */
@@ -273,7 +273,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val texFilePicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) texLookAt(uri, true)
     }
-    // PNG packs converting in the background (approved mockup texpacks4): their bars move while shown, and the first time
+    // PNG packs converting in the background (mockup texpacks4): their bars move while shown, and the first time
     // one starts, notifications are asked for once (screen 1).
     val texConverting = tex.index.filter { tex.converting(it) }
     TexConvPoll(texConverting.isNotEmpty())
@@ -311,7 +311,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val hints = listOfNotNull(Hint("A", stringResource(R.string.hint_change)).takeIf { !greyed },
         Hint("Y", stringResource(if (target == null) R.string.hint_reset_to_default else R.string.hint_use_global)), Hint("B", stringResource(R.string.hint_back)))
 
-    // One list with the panel beside it (approved 2026-11-11, setlist_mock.png): Picture, then Look, then Advanced.
+    // One list with the panel beside it (2026-11-11, setlist_mock.png): Picture, then Look, then Advanced.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val texCard = texPackOpen != null || texLook != null
     // A driver just added (or one already there): the panel opens on it.
@@ -339,7 +339,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val playsParallel = when (v[VideoKey.Renderer]) { "parallel" -> true; "gliden64" -> false; else -> lastPick(context, "auto_renderer") != "gliden64" }
     val slangWantsNative = remember(slangName) { com.joeysretro.joey64.video.SlangStore(context).wantsNative(slangName) }
     val slangNative = playsParallel && slangWantsNative
-    // 8 Gen 2's note: "Use 2x and the Sharp look" sets both (approved resnote2 A, 2026-11-17), hidden once they're set.
+    // 8 Gen 2's note: "Use 2x and the Sharp look" sets both (resnote2 A, 2026-11-17), hidden once they're set.
     val sharpLink = if (com.joeysretro.joey64.video.ResNote.sharpLink(resNoteId, v[VideoKey.Resolution], v.look))
         stringResource(com.joeysretro.joey64.video.ResNote.SHARP_LINK) to { set(mapOf(VideoKey.Resolution to "2") + VideoSettings.LOOKS.getValue("sharp")) } else null
     val speedTried = remember { speedTried(context) }
@@ -460,7 +460,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             val colourDefault = COLOUR_ROW_KEYS.all { v[it] == it.default }
             JoeyRow(stringResource(R.string.video_row_colour), Modifier.initialFocus(startRow == "col"), value = stringResource(if (colourDefault) R.string.video_colour_default else R.string.video_colour_changed) + "  ›", sideways = true, dot = dot(*COLOUR_ROW_KEYS.toTypedArray()),
                 onFocused = { if (it) focused = "col" }) { popup = VPopup.Colour }
-            // Approved RetroArch preset mockup, screen 4: Sharpening is off while a RetroArch preset is used.
+            // RetroArch preset mockup, screen 4: Sharpening is off while a RetroArch preset is used.
             val slangOn = com.joeysretro.joey64.video.Slang.isSlang(v[VideoKey.Shader])
             JoeyRow(stringResource(R.string.video_row_sharpening), Modifier.initialFocus(startRow == "shp"), value = if (slangOn) stringResource(R.string.video_off_with_preset) else sharpenValue(words, v),
                 enabled = !slangOn, sideways = true, dot = dot(VideoKey.Sharpen, VideoKey.SharpenStrength),
@@ -681,7 +681,7 @@ private fun title(words: Words, k: VideoKey) = when (k) {
 private val BFI_NEEDS = R.string.video_bfi_needs
 private val FPS_NOTE = R.string.video_fps_note
 
-/** The line under the focused Widescreen / 60 fps row (approved version A, screens 1, 3, 5 and 6). */
+/** The line under the focused Widescreen / 60 fps row (version A, screens 1, 3, 5 and 6). */
 private fun extraText(words: Words, k: ExtraKind, hardcore: Boolean, none: Boolean): String = when {
     hardcore && k == ExtraKind.Fps -> words.get(R.string.video_fps_hardcore)
     none -> words.get(if (k == ExtraKind.Widescreen) R.string.video_no_widescreen_code else R.string.video_no_fps_code)
@@ -692,7 +692,7 @@ private fun extraText(words: Words, k: ExtraKind, hardcore: Boolean, none: Boole
 /** All games' "When a game has one": how many games the downloaded lists have codes for. */
 private fun countsLine(words: Words, c: Pair<Int, Int>?): String? = c?.let { (_, fps) -> words.get(R.string.video_extras_counts, com.joeysretro.joey64.video.AutoWide.QUALIFIED.size, fps) }
 
-/** Where a game's codes came from, in small type (approved version A, screen 2). */
+/** Where a game's codes came from, in small type (version A, screen 2). */
 private fun credit(words: Words, source: String?): String? = when (source) {
     null -> null
     "joey64" -> words.get(R.string.video_codes_joey64)
@@ -726,7 +726,7 @@ private fun ExtraPopup(title: String, subtitle: String?, options: List<ExtraOpti
     }
 }
 
-/** The approved small popup: a title and the choices with their lines, the tick on the one in use. */
+/** The small popup: a title and the choices with their lines, the tick on the one in use. */
 @Composable
 private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteAction: Pair<String, () -> Unit>? = null,
                         onAddDriver: (() -> Unit)? = null, addDriverOff: String? = null, onUserDriver: ((String) -> Unit)? = null,
@@ -921,14 +921,14 @@ private fun SharpenPopup(v: VideoSettings, onDismiss: () -> Unit, onSet: (VideoK
 /** What Auto picked at the last game start (MainActivity writes it). */
 private fun lastPick(context: Context, what: String): String? = context.getSharedPreferences("device", Context.MODE_PRIVATE).getString(what, null)
 
-/** Drivers picked here that didn't work on this device with this install (the game screen notes them; approved drvnote mockup 2026-11-15). */
+/** Drivers picked here that didn't work on this device with this install (the game screen notes them; drvnote mockup 2026-11-15). */
 private fun failedDrivers(context: Context): Map<String, String> = try {
     com.joeysretro.joey64.GpuRules.failedPicks(lastPick(context, "driver_failed"),
         context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString())
 } catch (e: Exception) { emptyMap() }
 
 /**
- * The drivers Auto's speed check tried on this device (approved drvspeed mockup 2026-11-15, screen 5): driver id to its
+ * The drivers Auto's speed check tried on this device (drvspeed mockup 2026-11-15, screen 5): driver id to its
  * work a frame (ms), or null for one that didn't start; the one in use first. MainActivity writes "speed_note".
  */
 private fun speedTried(context: Context): List<Pair<String, Double?>> = lastPick(context, "speed_note").orEmpty().split(',').mapNotNull { e ->

@@ -9,7 +9,7 @@ import java.io.File
  * Where Controls lives: Joey64's own `files/controls/` (both the launcher and the game screen read
  * it; the game screen runs while the launcher is paused, so they never write at once).
  *  - `all.json`: All games, the four players.
- *  - `games/<save name>.json`: a game's own controls (approved mockups 8 and 9): a whole set, and in "own" each
+ *  - `games/<save name>.json`: a game's own controls (mockups 8 and 9): a whole set, and in "own" each
  *    player's rows the game changed. Only those are the game's; every other row is All games' as it is now, so a
  * change on All games reaches every game (2026-11-17: it was a whole copy, and a game kept All games' old
  *    values as changes). A file from before has no "own": its own rows are the ones that differ from All games and
@@ -160,7 +160,7 @@ class ControlsStore(private val dir: File) {
         return true
     }
 
-    /** Controls › Connecting (approved newpad3 mockup 2026-11-17): `connecting.json`, the same for every game. */
+    /** Controls › Connecting (newpad3 mockup 2026-11-17): `connecting.json`, the same for every game. */
     private val connectingFile = File(dir, "connecting.json")
     fun connecting(): ConnectSettings = read(connectingFile)?.let { ConnectSettings.fromJson(it) } ?: ConnectSettings()
     fun saveConnecting(c: ConnectSettings) = write(connectingFile, c.toJson())

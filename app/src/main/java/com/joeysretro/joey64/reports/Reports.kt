@@ -7,7 +7,7 @@ import java.io.File
 import java.util.UUID
 
 /*
- * Reports (2026-11-08: approved reports mockup, version A, asked once over the library): when the
+ * Reports (2026-11-08: reports mockup, version A, asked once over the library): when the
  * user turns Send reports on, Joey64 sends at most once a day how games ran on this device, games with
  * no cover or a cover the user replaced, and crashes, to the report server (server/reports, a Cloudflare
  * Worker). Off sends nothing and keeps nothing: sessions aren't even recorded. Testing builds start On
@@ -50,7 +50,7 @@ object ReportPrefs {
     }
 
     /**
-     * One report with Send reports off (the driver trial's end card, "Send what happened, then start"; approved gputry
+     * One report with Send reports off (the driver trial's end card, "Send what happened, then start"; gputry
      * mockup 2026-11-15, screen 3c): the game screen records that play and the library sends it once, sessions only.
      */
     private val processToken by lazy { UUID.randomUUID().toString() }
@@ -85,7 +85,7 @@ object ReportPrefs {
     fun install(ctx: Context): String = p(ctx).getString("install", null) ?: newId(ctx)
 
     /**
-     * The Report ID as Settings shows it (approved reportid mockup 2026-12-07): the UUID's first 8 hex characters, enough
+     * The Report ID as Settings shows it (reportid mockup 2026-12-07): the UUID's first 8 hex characters, enough
      * to find a player's reports when they ask for them to be deleted (the privacy policy; server README).
      */
     fun shownId(ctx: Context): String = install(ctx).take(8)

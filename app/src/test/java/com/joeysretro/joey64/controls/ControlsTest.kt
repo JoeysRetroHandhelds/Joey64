@@ -188,7 +188,7 @@ class ControlsTest {
     }
 
     @Test fun slowMotionAndRewindDefaultsAndSettings() {
-        // Approved mockup 2026-11-08: Slow motion not set, Rewind hotkey button + L2, recording Off, 1 min, every 2 frames.
+        // Mockup 2026-11-08: Slow motion not set, Rewind hotkey button + L2, recording Off, 1 min, every 2 frames.
         val d = Hotkeys()
         assertNull(d.keys[HotkeyAction.SlowMotion])
         assertEquals(KeyEvent.KEYCODE_BUTTON_L2, d.keys[HotkeyAction.Rewind])
@@ -457,7 +457,7 @@ class ControlsTest {
         assertNull(InputNames.group(TestWords, ControlsSet.defaults().players[0].with(N64Button.CUp, PadInput.Key(KeyEvent.KEYCODE_BUTTON_Y)), N64Button.C))
     }
 
-    // Approved stickless mockup 2026-11-13 (KONKR Pocket Block).
+    // Stickless mockup 2026-11-13 (KONKR Pocket Block).
     private fun bit(b: N64Button) = 1 shl b.retroBit
 
     @Test fun sticklessMapPutsTheStickOnTheDPadAndCOnR2PlusTheFaceButtons() {

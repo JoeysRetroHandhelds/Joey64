@@ -13,8 +13,8 @@ import com.joeysretro.joey64.launcher.storage.FolderNames
 import com.joeysretro.joey64.launcher.storage.PlaceKind
 
 /**
- * Not enough space to save (approved problem screens, scratchpad build_problems2.py / problems2_mock.png, "Approve as
- * drawn" 2026-11-08, screen 5): a state, a screenshot or the game's own save that couldn't be written because the
+ * Not enough space to save (problem screens, scratchpad build_problems2.py / problems2_mock.png,
+ * 2026-11-08, screen 5): a state, a screenshot or the game's own save that couldn't be written because the
  * storage is full says why, over the paused game, instead of "wasn't saved · The log has the details".
  */
 object NoSpace {

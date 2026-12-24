@@ -176,7 +176,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
 
     /** What a tap opens (plan: tap to open). */
     sealed interface Tap { data class Popup(val popup: InGamePopup) : Tap; data class Badges(val newest: Int?) : Tap
-        /** The leaderboard timer: the Leaderboards tab (approved tap-to-open, 2026-11-04). */
+        /** The leaderboard timer: the Leaderboards tab (tap-to-open, 2026-11-04). */
         data object Timer : Tap }
 
     /** The pop-up or the badge box under a tap at screen [x], [y], or null. Main thread. */
@@ -328,7 +328,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = gravityOf(spot)   // top left for pop-ups and bottom right for badges by default (approved)
+            gravity = gravityOf(spot)   // top left for pop-ups and bottom right for badges by default
             token = activity.window.decorView.windowToken
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }

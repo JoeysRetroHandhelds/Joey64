@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Not enough space to save (approved problem screens 2026-11-08, screen 5). */
+/** Not enough space to save (problem screens 2026-11-08, screen 5). */
 class NoSpaceTest {
     @Test fun fullOnlyWhenTheWriteCantFit() {
         assertTrue(NoSpace.isFull(1024L * 1024, 4L * 1024 * 1024))

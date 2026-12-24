@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The line under look-alike copies (approved mockup A, 2026-11-11). Names from the Odin 3's 1,231-game test library. */
+/** The line under look-alike copies (mockup A, 2026-11-11). Names from the Odin 3's 1,231-game test library. */
 class CopyLabelsTest {
     private fun g(id: Long, title: String, region: Char? = 'E') = LibraryGame(id, title, id.toString().padStart(32, '0'), region = region)
 

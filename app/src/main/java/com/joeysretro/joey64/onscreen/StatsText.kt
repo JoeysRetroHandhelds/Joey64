@@ -30,7 +30,7 @@ data class GameSetting(val name: String, val value: String, val key: String = na
 
 /**
  * A line of text, dim for the quieter lines (as the mockup's grey ones), or the graph's place. Down the side
- * (approved stats mockup 2): [value] is the number on the right of the name, [heading] the small THIS GAME
+ * (stats mockup 2): [value] is the number on the right of the name, [heading] the small THIS GAME
  * line, [gap] the space before a group.
  */
 data class StatsRow(val text: String, val dim: Boolean = false, val graph: Boolean = false, val value: String? = null,
@@ -45,7 +45,7 @@ object StatsText {
     private fun padded(text: String, digits: Int) = text.padStart(digits, FIGURE_SPACE)
     private fun f1(v: Double) = String.format(Locale.US, "%.1f", v)
 
-    /** The overlay's rows for [lines], top to bottom, as the approved Full screen shows them. */
+    /** The overlay's rows for [lines], top to bottom, as the Full screen shows them. */
     fun rows(w: Words, s: StatsSample, lines: Set<StatsLine>): List<StatsRow> {
         val out = ArrayList<StatsRow>()
         val dot = w.get(R.string.common_separator)
@@ -83,7 +83,7 @@ object StatsText {
     }
 
     /**
-     * Down the side (approved stats mockup 2, screen 1): one stat a line, name left and number right; the graph;
+     * Down the side (stats mockup 2, screen 1): one stat a line, name left and number right; the graph;
      * THIS GAME; then device, driver and renderer one a line, dimmer, without the build in brackets.
      */
     fun sideRows(w: Words, s: StatsSample, lines: Set<StatsLine>): List<StatsRow> {

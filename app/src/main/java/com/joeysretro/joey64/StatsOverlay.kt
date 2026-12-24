@@ -31,11 +31,11 @@ import java.io.File
 import java.io.RandomAccessFile
 
 /**
- * Settings › On screen › Stats over the game (approved Stats overlay mockup, 2026-11-07): a
+ * Settings › On screen › Stats over the game (Stats overlay mockup, 2026-11-07): a
  * non-focusable, non-touchable panel window in the chosen corner, updated twice a second. Off
  * shows nothing, unless `--es env N64_BENCH=1`, which keeps the old dev counter for benchmarks.
  * [device], [driver], [renderer] are what MainActivity knows about how the game runs.
- * Stats mockup 2 (approved 2026-11-10, scratchpad build_stats2.py): a slight dark panel behind the stats, Layout
+ * Stats mockup 2 (2026-11-10, scratchpad build_stats2.py): a slight dark panel behind the stats, Layout
  * (down the black bar beside the picture, one stat a line, or the corner), the line graph, and THIS GAME from [game].
  * [sideBar]: the width in px of the black bar each side of the picture (0: the picture fills the width).
  */
@@ -154,7 +154,7 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
             game = if (StatsLine.Game in lines) game() else emptyList())
         val words = com.joeysretro.joey64.launcher.text.ContextWords(activity)
         val sideRows = StatsText.sideRows(words, s, lines)
-        // Always one stat a line (approved statsbg mockup 2026-12-14: no Layout row). With a black bar the text is made
+        // Always one stat a line (statsbg mockup 2026-12-14: no Layout row). With a black bar the text is made
         // smaller to fit it and its gap to the edge (the window sits 4 dp in), down to Small's; without one the rows sit
         // over the picture at Position's corner. AMOLED black: no panel while they fit in the bar.
         val bar = sideBar()

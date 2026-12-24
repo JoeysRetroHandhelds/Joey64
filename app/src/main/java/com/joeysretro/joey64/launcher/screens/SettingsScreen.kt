@@ -83,7 +83,7 @@ import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 
-/** The Settings tabs built so far, in the approved order (General, Audio and Library come with their pages). */
+/** The Settings tabs built so far, in the order (General, Audio and Library come with their pages). */
 enum class SettingsTab(@StringRes val label: Int, /** The panel's help while the tab row has focus (2026-11-12, F5). */ @StringRes val help: Int) {
     Appearance(R.string.settings_tab_appearance, R.string.settings_tab_appearance_help),
     Video(R.string.settings_tab_video, R.string.settings_tab_video_help),
@@ -102,8 +102,8 @@ internal val TAB_ROW_HELP = R.string.settings_tab_row_help
 internal val CHIP_HELP = R.string.settings_chip_help
 
 /**
- * Settings (approved Settings mockups, 2026-11-05). The tabs that are built, L1/R1 (or a tap)
- * between them: Appearance ([AppearanceTab]), Video ([VideoTab], approved 2026-11-07),
+ * Settings (Settings mockups, 2026-11-05). The tabs that are built, L1/R1 (or a tap)
+ * between them: Appearance ([AppearanceTab]), Video ([VideoTab], 2026-11-07),
  * RetroAchievements ([RaTab]) and About. On Video the header has the All games chip (a game's
  * own settings), opening the same popups as Controls'.
  */
@@ -114,7 +114,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                    /** A row to land on and light, as a search result does: Controls' Search settings (queue 39). */
                    startSeek: String? = null, onClose: () -> Unit) {
     var tab by remember { mutableStateOf(startTab) }
-    // Settings search (approved setsearch mockup 2026-12-06): Y opens it on every tab,
+    // Settings search (setsearch mockup 2026-12-06): Y opens it on every tab,
     // and the tabs' Reset to default / Use global moved to X. A result opens its tab with focus on the row ([seek]);
     // B there goes back to the tab searched from ([cameFrom]), as the mockup's last screen says.
     var searching by remember { mutableStateOf(false) }
@@ -164,7 +164,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     val audioStore = remember { com.joeysretro.joey64.audio.AudioStore(context) }
     val emuStore = remember { com.joeysretro.joey64.emulation.EmuStore(context) }
     val perGame = tab == SettingsTab.Video || tab == SettingsTab.Emulation || tab == SettingsTab.Audio
-    // Start: Reset tab (approved mockup B, 2026-11-07). Library, RetroAchievements and About have nothing to reset.
+    // Start: Reset tab (mockup B, 2026-11-07). Library, RetroAchievements and About have nothing to reset.
     // Not while Saves runs a backup, restore or move: the tab is built again after a reset, which would stop it.
     var savesBusy by remember { mutableStateOf(false) }
     val resettable = tab in RESETTABLE && !(tab == SettingsTab.Saves && savesBusy)
@@ -214,7 +214,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     // The tab row first under the bar: 2 dp + the row's own 6 (room for the focus outline), 8 dp in all (2026-11-12;
     // it was 20). With the All games chip first (Video, Emulation, Audio) the chip keeps the pages' 14.
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = if (perGame) 14.dp else 2.dp, bottom = 8.dp)) {
-        // No title under the top bar; the game chip is the first thing on the page (approved top bar, 2026-11-11).
+        // No title under the top bar; the game chip is the first thing on the page (top bar, 2026-11-11).
         val tabsEntry = remember { androidx.compose.ui.focus.FocusRequester() }
         if (perGame) com.joeysretro.joey64.launcher.components.PageHeader(null) {
             PageChip((targetTitle?.let { com.joeysretro.joey64.launcher.components.gameName(it) } ?: stringResource(R.string.settings_global)) + "  ›", R.drawable.ic_sliders, Modifier.focusProperties { down = tabsEntry },
@@ -340,7 +340,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
 }
 
 /**
- * The page's hints with Settings search's (approved setsearch mockup screen 1): a row's Reset to default / Use global is
+ * The page's hints with Settings search's (setsearch mockup screen 1): a row's Reset to default / Use global is
  * on X now, and Y Search settings comes after the first hint. Not while inside a row's choices (its own hints).
  */
 internal fun withSearchHint(words: Words, hints: List<Hint>): List<Hint> {
@@ -358,7 +358,7 @@ internal fun insideChoices(words: Words, hints: List<Hint>): Boolean {
     return hints.any { it.action == toList }
 }
 
-/** The tabs Start resets (approved mockup B): the ones with settings of their own. */
+/** The tabs Start resets (mockup B): the ones with settings of their own. */
 private val RESETTABLE = setOf(SettingsTab.Appearance, SettingsTab.Video, SettingsTab.Emulation, SettingsTab.Audio, SettingsTab.OnScreen, SettingsTab.Saves)
 
 /**
@@ -421,7 +421,7 @@ internal fun SettingsTabs(
 }
 
 /**
- * About (approved About mockup, 2026-11-05: scratchpad build_about.py and build_update.py).
+ * About (About mockup, 2026-11-05: scratchpad build_about.py and build_update.py).
  * Left column: the app, Version (touch only: seven taps switch testing builds), Check for
  * updates, Core, Renderer, Device, Copy device info. Right column: the licence, and what's new in
  * this version when it came through the updater (the Updated toast points here). The Open-source
@@ -478,7 +478,7 @@ private fun AboutTab(updates: UpdateModel, onHints: (List<Hint>) -> Unit, modifi
         "logs" -> stringResource(R.string.about_row_share_logs) to stringResource(R.string.about_share_logs_text)
         else -> stringResource(R.string.about_row_copy) to stringResource(R.string.about_copy_text)
     }
-    // One list with the panel beside it (approved 2026-11-11).
+    // One list with the panel beside it (2026-11-11).
     val aboutPanel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     com.joeysretro.joey64.launcher.components.ListPanel(aboutPanel,
         com.joeysretro.joey64.launcher.components.PanelInfo(aboutTitle, aboutText), aboutHints, onHints, modifier) {
@@ -507,10 +507,10 @@ private fun AboutTab(updates: UpdateModel, onHints: (List<Hint>) -> Unit, modifi
             // Share logs (2026-11-10: in Settings › About): the kept sessions' logs in one zip, through Android's share sheet.
             JoeyRow(stringResource(R.string.about_row_share_logs), value = pluralStringResource(R.plurals.about_log_sessions, logSessions, logSessions), sideways = true,
                 onFocused = { if (it) focused = "logs" }) { shareLogs(context, scope, words) }
-            // Reports (approved reports mockup 2026-11-08, screen 1): at the top of the right column.
+            // Reports (reports mockup 2026-11-08, screen 1): at the top of the right column.
             SectionLabel(stringResource(R.string.about_section_reports))
             JoeyRow(stringResource(R.string.about_row_send_reports), value = stringResource(if (reportsOn) R.string.common_on else R.string.common_off) + " ›", sideways = true, onFocused = { if (it) focused = "rep" }) { open = "reports" }
-            // State requests' way back from Don't ask again (approved mockup 2026-11-12, screen 4): A switches it.
+            // State requests' way back from Don't ask again (mockup 2026-11-12, screen 4): A switches it.
             JoeyRow(stringResource(R.string.about_row_ask_states), value = stringResource(if (askStates) R.string.common_on else R.string.common_off), sideways = true, onFocused = { if (it) focused = "ask" }) {
                 askStates = !askStates
                 com.joeysretro.joey64.staterequest.StateRequests.setAsking(context, askStates)

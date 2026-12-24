@@ -79,9 +79,9 @@ fun JoeyRow(
     lock: Boolean = false,
     /** The gold Experimental tag after the label (2026-11-08): a setting or choice that may misbehave. */
     experimental: Boolean = false,
-    /** The detail line in gold: a warning about the row ("Didn't load", approved RetroArch preset mockup screen 5). */
+    /** The detail line in gold: a warning about the row ("Didn't load", RetroArch preset mockup screen 5). */
     detailWarn: Boolean = false,
-    /** Gold words that start the detail line, after [detailLeadIcon] (Versions' "Has achievements", approved vertrophy
+    /** Gold words that start the detail line, after [detailLeadIcon] (Versions' "Has achievements", vertrophy
      *  mockup C, 2026-12-10); [detail] follows them after " · ". */
     detailLead: String? = null,
     detailLeadIcon: Int? = null,
@@ -95,7 +95,7 @@ fun JoeyRow(
     detailMaxLines: Int = 2,
     /** The popup already shows this label as its title. Reserve both chips before measuring the value. */
     centeredStepper: Boolean = false,
-    /** The gold New tag after the label (approved triggers mockup 2026-12-22): a choice an update added. */
+    /** The gold New tag after the label (triggers mockup 2026-12-22): a choice an update added. */
     isNew: Boolean = false,
     onClick: () -> Unit = {},
 ) {
@@ -116,7 +116,7 @@ fun JoeyRow(
     ReportFocusedRow(focused, label, self, tap)
     // In a ListPanel's list: ◀ / B from the panel come back to this row.
     if (panel != null && focused) androidx.compose.runtime.SideEffect { panel.lastRow = self }
-    // Settings search (approved setsearch mockup screen 5): the row it went to takes focus after the tab's own landing
+    // Settings search (setsearch mockup screen 5): the row it went to takes focus after the tab's own landing
     // (two frames), then is lit for a second.
     val seek = LocalRowSeek.current
     val hostView = androidx.compose.ui.platform.LocalView.current
@@ -226,7 +226,7 @@ internal object SteppedValue {
 }
 
 /**
- * A ◀ or ▶ in a value (review sheet M29, approved 2026-11-11): a small chip that steps the row as Left / Right would.
+ * A ◀ or ▶ in a value (review sheet M29, 2026-11-11): a small chip that steps the row as Left / Right would.
  * A tap is one step; held, it repeats (after 400 ms, then every 90 ms). It focuses its row first, then sends the row
  * the key, so every row keeps its one Left / Right handler. Touch only: the D-pad changes the value as before.
  */
@@ -377,7 +377,7 @@ fun InfoRow(
     value: String,
     modifier: Modifier = Modifier,
     valueColor: androidx.compose.ui.graphics.Color? = null,
-    /** Details: grey labels with plain values, as the approved Details popup draws them. */
+    /** Details: grey labels with plain values, as the Details popup draws them. */
     labelColor: androidx.compose.ui.graphics.Color? = null,
     valueStyle: androidx.compose.ui.text.TextStyle? = null,
     /** More than 1: a long value wraps onto up to that many lines, the label at the top (code audit 4, E1-M4). */
@@ -434,7 +434,7 @@ fun DescriptionLine(title: String, text: String, modifier: Modifier = Modifier, 
 }
 
 /**
- * A page's two columns (the approved Settings layout), or one when the screen is narrow
+ * A page's two columns (the Settings layout), or one when the screen is narrow
  * ([com.joeysretro.joey64.launcher.layout.ScreenLayout.singleColumnSettings]): [left]'s rows,
  * then [right]'s. Each column scrolls (one column scrolls as a whole) and follows the focus.
  * Popups with two columns pass [gap] 18 and [scroll] false.
@@ -461,7 +461,7 @@ fun TwoColumns(
 }
 
 /**
- * The achievements row (approved template, 2026-11-04; ach3.html):
+ * The achievements row (template, 2026-11-04; ach3.html):
  * a 40 dp picture | bold title (a tag after it), a grey line, an optional thin bar | one or two
  * lines on the right. One focus target. Game rows and achievement rows are both this.
  */
@@ -541,7 +541,7 @@ fun NewTag(enabled: Boolean = true) = Box(Modifier.graphicsLayer(alpha = if (ena
     RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_new), JoeyTheme.colors.page, JoeyTheme.colors.gold)
 }
 
-/** A small tag after an achievement's name (approved ach3.html): "Missable" orange with a warning sign. */
+/** A small tag after an achievement's name (ach3.html): "Missable" orange with a warning sign. */
 @Composable
 fun RowTag(text: String, color: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color, @androidx.annotation.DrawableRes icon: Int? = null) {
     Row(

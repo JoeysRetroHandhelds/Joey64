@@ -13,7 +13,7 @@ import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 /**
- * GPU drivers added by the user (queue 5k, approved mockup drivers5k 2026-11-28): a zip in the AdrenoTools format
+ * GPU drivers added by the user (queue 5k, mockup drivers5k 2026-11-28): a zip in the AdrenoTools format
  * (meta.json + the driver's .so) picked with Android's file picker, checked, and copied into
  * `files/gpu_driver/user/<key>/` with an `info.json` (where it came from, when, the .so's md5). Settings › Video ›
  * GPU driver stores one as "user:<key>"; the game screen loads it like a bundled driver, with the same check that
@@ -99,7 +99,7 @@ object UserDrivers {
         35 -> "15"; 36 -> "16"; else -> "${api - 20}"
     }
 
-    /** Why a zip wasn't taken: the card's line (approved words, mockup screens 4-5). */
+    /** Why a zip wasn't taken: the card's line (words, mockup screens 4-5). */
     sealed class Result {
         data class Added(val d: UserDriver) : Result()
         data class Already(val d: UserDriver) : Result()

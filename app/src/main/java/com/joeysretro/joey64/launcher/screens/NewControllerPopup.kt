@@ -36,7 +36,7 @@ import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
- * The new controller card (approved newpad3 mockup 2026-11-17, joey64-notes docs/img/newpad3.png, "Approve as drawn"),
+ * The new controller card (newpad3 mockup 2026-11-17, joey64-notes docs/img/newpad3.png),
  * in the launcher and over the paused game: Players 1-4 with who has each and what a pick does, the focused one first,
  * Not now, and Controls › Connecting's two rows at the foot, changed with ◀ ▶ (saved for the device at once; the rows
  * above follow). B is Not now.
@@ -81,7 +81,7 @@ private fun CycleRow(label: String, detail: String?, value: String, onStep: (Int
 }
 
 /**
- * The launcher's side (approved newpad3 mockup, screens 3, 5 and 6): a controller that connects while the launcher is up,
+ * The launcher's side (newpad3 mockup, screens 3, 5 and 6): a controller that connects while the launcher is up,
  * or one never seen that was already connected when it opened, gets the card, one at a time, once no other card is open.
  * Not while [enabled] is false (first run, the Controls page or Game settings: their editor holds All games and would
  * write over the answer).

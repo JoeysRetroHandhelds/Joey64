@@ -21,7 +21,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import java.time.ZoneId
 
 /**
- * The import-again card (approved fzagain mockup 2026-11-30, joey64-notes docs/img/fzagain.png, "approve as drawn"):
+ * The import-again card (fzagain mockup 2026-11-30, joey64-notes docs/img/fzagain.png):
  * once, over the library, for an install whose last M64Plus FZ import ran before the import read FZ's flat layout
  * ([com.joeysretro.joey64.launcher.FzImportModel.askAgainAt]). [lastImport]: when that import ran. [onAnswer] true:
  * Choose FZ folder (the picker, then the import's pages); false: Not now or B. Either answer is the last time it shows.

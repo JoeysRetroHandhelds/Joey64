@@ -4,7 +4,7 @@ import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.Words
 
 /**
- * The Paks row's value in a game's options and the pause menu (approved paksmenu mockup 2026-11-17, joey64-notes
+ * The Paks row's value in a game's options and the pause menu (paksmenu mockup 2026-11-17, joey64-notes
  * docs/img/paksmenu.png): the pak player 1 gets ("Rumble Pak"), or each player's when the
  * players with a controller differ ("P1 Rumble · P2 Transfer").
  */

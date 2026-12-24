@@ -159,7 +159,7 @@ class LauncherActivity : ComponentActivity() {
         com.joeysretro.joey64.video.DriverMirror.syncSoon(this)
     }
 
-    // Texture packs (approved mockup texpacks4): with the launcher up no game is played, so a conversion waiting on one
+    // Texture packs (mockup texpacks4): with the launcher up no game is played, so a conversion waiting on one
     // goes on, and PNG packs still to convert start (a pack that waited for room is tried again).
     /** Screen orientation's Use it for (orient mockup 2026-12-07): the library held one way, or turning with the device. */
     fun applyTurn() {
@@ -398,7 +398,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             var onRail by remember { mutableStateOf(false) }
             // Settings › Saves › Import from RetroArch: the first-run import pages again, then back to that tab.
             var importAgain by remember { mutableStateOf(false) }
-            // Settings › Saves › Import from M64Plus FZ (approved mockup 2026-11-13 screen 7), and the first run's FZ pages.
+            // Settings › Saves › Import from M64Plus FZ (mockup 2026-11-13 screen 7), and the first run's FZ pages.
             var fzAgain by remember { mutableStateOf(false) }
             var fzPickNow by remember { mutableStateOf(false) }
             var fzFirst by remember { mutableStateOf(false) }
@@ -416,7 +416,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             val achievementsBack = remember { com.joeysretro.joey64.launcher.screens.AchievementsBack() }
             LaunchedEffect(place) { if (place != RailPlace.Settings) { settingsSeek = null; settingsFromControls = false } }
             LaunchedEffect(place) { if (webKey) { webKey = false; achievementsBack.drop() } }
-            // A texture pack notification tapped (approved mockup texpacks4): its game's Texture pack row in Settings › Video.
+            // A texture pack notification tapped (mockup texpacks4): its game's Texture pack row in Settings › Video.
             val texOpen by com.joeysretro.joey64.video.TexConvert.openPanel
             var texGame by remember { mutableStateOf<Pair<String, String>?>(null) }
             LaunchedEffect(texOpen) {
@@ -437,7 +437,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             LaunchedEffect(raAccount == null) { if (raAccount == null && place == RailPlace.Achievements) place = RailPlace.Library }
             // Signed in: the Has achievements filter's list, fetched again when a day old.
             LaunchedEffect(raAccount != null) { if (raAccount != null) model.refreshSetList() }
-            // The top bar's tabs (approved Back order, 2026-11-11): B on a page's content focuses its tab, B on a
+            // The top bar's tabs (Back order, 2026-11-11): B on a page's content focuses its tab, B on a
             // tab other than Library opens the Library with focus still on the bar, B on Library leaves Joey64.
             val bar = remember { com.joeysretro.joey64.launcher.components.BarFocus() }
             val barFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -565,11 +565,11 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                 }
                                 // Then where saves go (screens 3-4), then Import from RetroArch, offered once; Skip or Continue finishes first run.
                                 !s.setupDone && !s.dataAsked -> com.joeysretro.joey64.launcher.screens.DataFolderStep(current = s.dataFolder, onBack = { backToRoms = true }) { scope.launch { store.setDataAsked() } }
-                                // One page offers RetroArch and M64Plus FZ (approved FZ import mockup 2026-11-13); each Done offers the other.
+                                // One page offers RetroArch and M64Plus FZ (FZ import mockup 2026-11-13); each Done offers the other.
                                 !s.setupDone && !s.importAsked && fzFirst -> com.joeysretro.joey64.launcher.screens.FzImportScreen(fzModel, s.dataFolder, firstRun = true,
                                     onBack = { fzFirst = false; fromFz = true }, onRetroArch = { importModel.restart(openPicker = true); fzFirst = false; fromFz = false }) { scope.launch { store.setImportAsked() } }
                                 !s.setupDone && !s.importAsked -> ImportScreen(importModel, s.dataFolder, firstRun = true, onFz = { fzModel.restart(); fzFirst = true }, fromFz = fromFz, onBack = { scope.launch { store.clearDataAsked() } }) { scope.launch { store.setImportAsked() } }
-                                // Last, Sign in to RetroAchievements (approved D3 2026-11-11, rasetup1_mock.png); signed in already, it goes straight on.
+                                // Last, Sign in to RetroAchievements (D3 2026-11-11, rasetup1_mock.png); signed in already, it goes straight on.
                                 !s.setupDone -> com.joeysretro.joey64.launcher.screens.RaSetupStep { scope.launch { store.setSetupDone() } }
                                 fzAgain -> {
                                     androidx.activity.compose.BackHandler { fzAgain = false }
@@ -589,7 +589,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                         com.joeysretro.joey64.launcher.screens.GameSettingsScreen(gameSettingsFor!!, onHints = { settingsHints = it }) { backFromGamePage { model.closeGameSettings(back = true) } }
                                     }
                                 }
-                                // Saves | Screenshots, one page with two tabs (approved paksmenu mockup 2026-11-17, screen 2).
+                                // Saves | Screenshots, one page with two tabs (paksmenu mockup 2026-11-17, screen 2).
                                 savesFor != null -> androidx.compose.runtime.key(savesFor) {
                                     com.joeysretro.joey64.launcher.screens.SavesTabsHost(savesFor!!, 0, { model.savesTab(it) }, { settingsHints = it }) { hints, tabs ->
                                         com.joeysretro.joey64.launcher.screens.SavesScreen(savesFor!!, onHints = hints,
@@ -639,7 +639,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                         // On the page colour: the place area draws none of its own (the column under it does).
                         heldPage?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize().background(JoeyTheme.colors.page),
                             contentScale = androidx.compose.ui.layout.ContentScale.FillBounds) }
-                        // "<game> is back in the library" (approved D7 2026-11-11, screen 4): at the bottom for 3 s.
+                        // "<game> is back in the library" (D7 2026-11-11, screen 4): at the bottom for 3 s.
                         model.libraryNote.collectAsStateWithLifecycle().value?.let { note ->
                             LaunchedEffect(note) { kotlinx.coroutines.delay(3_000L); model.libraryNoteSeen() }
                             com.joeysretro.joey64.launcher.components.JoeyToast(com.joeysretro.joey64.R.drawable.ic_circle_check, note.label, note.text, "",
@@ -649,7 +649,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             }
             val onPage = place == RailPlace.Settings || place == RailPlace.Controls || place == RailPlace.Search || place == RailPlace.Achievements ||
                 place == RailPlace.Netplay || cheatsFor != null || achievementsFor != null || gameSettingsFor != null || savesFor != null || screenshotsFor != null
-            // On the library's grid: what the focused tile plays, when it stands for several copies (approved mockup 2A).
+            // On the library's grid: what the focused tile plays, when it stands for several copies (mockup 2A).
             val tileEnd by model.tileEnd.collectAsStateWithLifecycle()
             val libraryChip by model.chipFocused.collectAsStateWithLifecycle()
             val searchChip by model.searchChipFocused.collectAsStateWithLifecycle()
@@ -657,7 +657,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             // The debug setup pages get the first run's row, not the library's under them.
             val setupShown by model.debugSetup.collectAsStateWithLifecycle()
             // First run after the ROMs step: Back goes to the previous page (2026-11-29), so the row says so
-            //; not while saves are copying (Back waits) or on Sign in, where B is Skip (approved D3).
+            //; not while saves are copying (Back waits) or on Sign in, where B is Skip (D3).
             val importStep by importModel.step.collectAsStateWithLifecycle()
             val fzStep by fzModel.step.collectAsStateWithLifecycle()
             val setupBack = setupShown == null && !s.setupDone && folders.isNotEmpty() && !backToRoms && when {
@@ -666,7 +666,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                 !s.importAsked -> (importStep !is ImportStep.Copying)
                 else -> false
             }
-            // Sign in to RetroAchievements: B is Skip (approved D3), and the row says so (2026-11-29).
+            // Sign in to RetroAchievements: B is Skip (D3), and the row says so (2026-11-29).
             val setupSkip = setupShown == null && !s.setupDone && folders.isNotEmpty() && !backToRoms && s.dataAsked && s.importAsked
             val hSelect = androidx.compose.ui.res.stringResource(R.string.hint_select)
             val hSearch = androidx.compose.ui.res.stringResource(R.string.hint_search)
@@ -689,7 +689,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             }, end = tileEnd.takeIf { home && setupShown == null && !importAgain && !fzAgain && !onRail && !onPage && heldPage == null })
             if (home) updates.prompt.collectAsStateWithLifecycle().value?.let { UpdatePopup(it, updates) }
             com.joeysretro.joey64.launcher.screens.NeedsControllerPopup(model)
-            // A controller that connects: which player it is (approved newpad3 mockup 2026-11-17).
+            // A controller that connects: which player it is (newpad3 mockup 2026-11-17).
             com.joeysretro.joey64.launcher.screens.NewControllerHost(enabled = home && s?.setupDone == true && place != RailPlace.Controls && gameSettingsFor == null)
             // Netplay: a game's options › Netplay, and the room screens wherever a room was opened or joined.
             if (home) com.joeysretro.joey64.launcher.screens.NetplayGamePopup(model)

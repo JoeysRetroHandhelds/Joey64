@@ -12,7 +12,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 /**
- * Every library game's achievements before it's played (approved D3 2026-11-11: fetched when the ROMs
+ * Every library game's achievements before it's played (D3 2026-11-11: fetched when the ROMs
  * folder is scanned, once signed in; the look-up joins the library's scan, no progress page of its
  * own). For each game RetroAchievements has a set for ([RaGameList]) and the progress cache has
  * nothing yet, rcheevos' two read-only requests: `achievementsets` by the ROM's hash (the sets and

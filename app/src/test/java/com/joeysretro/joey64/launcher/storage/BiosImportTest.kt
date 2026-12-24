@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 
-/** The 64DD BIOS import's rules and disk reading (Settings › Library › 64DD BIOS, approved 2026-11-07). */
+/** The 64DD BIOS import's rules and disk reading (Settings › Library › 64DD BIOS, 2026-11-07). */
 class BiosImportTest {
     private val z64 = byteArrayOf(0x80.toByte(), 0x27, 0x07, 0x40, 1, 2, 3, 4)
 

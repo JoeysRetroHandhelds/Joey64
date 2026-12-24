@@ -7,7 +7,7 @@ import com.joeysretro.joey64.JLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Where an over-the-game pop-up sits (approved Pop-up place picker, 2026-11-05). */
+/** Where an over-the-game pop-up sits (Pop-up place picker, 2026-11-05). */
 enum class PopupSpot(@StringRes val label: Int) {
     TopLeft(R.string.ra_choice_spot_top_left), TopMiddle(R.string.ra_choice_spot_top_middle), TopRight(R.string.ra_choice_spot_top_right),
     BottomLeft(R.string.ra_choice_spot_bottom_left), BottomMiddle(R.string.ra_choice_spot_bottom_middle), BottomRight(R.string.ra_choice_spot_bottom_right);
@@ -18,10 +18,10 @@ enum class PopupSpot(@StringRes val label: Int) {
 }
 
 /**
- * Settings › RetroAchievements (approved tab, 2026-11-05: scratchpad build_ratab.py and
- * build_rapop.py). Defaults as approved. [hardcore] is the Hardcore row's (part B, 2026-11-16): On for a new
+ * Settings › RetroAchievements (tab, 2026-11-05: scratchpad build_ratab.py and
+ * build_rapop.py). Defaults as drawn. [hardcore] is the Hardcore row's (part B, 2026-11-16): On for a new
  * sign-in, the row locked until RetroAchievements approves Joey64 (`RaHardcore.APPROVED`). [popLeaderboards]: the
- * leaderboard pop-ups and timer (approved 2026-11-04, built 2026-11-16), locked with Hardcore.
+ * leaderboard pop-ups and timer (2026-11-04, built 2026-11-16), locked with Hardcore.
  */
 data class RaOptions(
     val achievements: Boolean = true,
@@ -34,7 +34,7 @@ data class RaOptions(
     /** Leaderboard started / result pop-ups and the live timer at Badge place (only Hardcore plays have leaderboards). */
     val popLeaderboards: Boolean = true,
     val popSummary: Boolean = true,
-    /** RetroAchievements' "Warning: Unknown Emulator" as a game starts (approved rawarn mockup 2026-12-14); Off: no pop-up, sound or screenshot. */
+    /** RetroAchievements' "Warning: Unknown Emulator" as a game starts (rawarn mockup 2026-12-14); Off: no pop-up, sound or screenshot. */
     val popWarning: Boolean = true,
     val popPlace: PopupSpot = PopupSpot.TopLeft,
     val badgePlace: PopupSpot = PopupSpot.BottomRight,
@@ -44,10 +44,10 @@ data class RaOptions(
     val richPresence: Boolean = true,
     val unlockSound: UnlockSoundChoice = UnlockSoundChoice.Chime,
     val soundVolume: Int = 70,
-    /** Offline unlocks (approved mockup 2026-11-08): Joey64's own queue or RAOfflineProxy, one at a time. */
+    /** Offline unlocks (mockup 2026-11-08): Joey64's own queue or RAOfflineProxy, one at a time. */
     val offlineBy: OfflineBy = OfflineBy.Joey64,
     /**
-     * Hardcore (approved part B mockup 2026-11-16, screen 1): On for a new sign-in ([RaSettings.newSignIn]), so a
+     * Hardcore (part B mockup 2026-11-16, screen 1): On for a new sign-in ([RaSettings.newSignIn]), so a
      * sign-in from before keeps Off until changed. Only used once [RaHardcore.available].
      */
     val hardcore: Boolean = false,

@@ -25,7 +25,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 /**
  * A button on a page (first run: "Choose ROMs folder", "Use this folder" / "Choose another
  * folder"). [primary] is the blue one; the other is a chip. Selected like a cover: the yellow
- * outline outside it (approved first-run mockups).
+ * outline outside it (first-run mockups).
  */
 @Composable
 fun JoeyButton(text: String, primary: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {

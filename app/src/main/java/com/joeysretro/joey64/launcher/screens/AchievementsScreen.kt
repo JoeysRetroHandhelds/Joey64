@@ -95,7 +95,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Achievements (plan, Phase 7; approved mockups ach_dp.html, ach2.html filters, ach3.html rows,
+ * Achievements (plan, Phase 7; mockups ach_dp.html, ach2.html filters, ach3.html rows,
  * 2026-11-04): the rail's page lists the games with achievements, a game's page lists its
  * achievements. Both share one header (picture, title, the line under it, the Show chip) and one
  * row ([IconRow]). Outside a game they read the progress cache ([com.joeysretro.joey64.achievements.RaCache]):
@@ -225,7 +225,7 @@ fun InGameAchievements(title: String, focusId: Int? = null, focusBoard: Int? = n
     val back = backLabel ?: stringResource(R.string.pause_ach_back_to_menu)
     var hints by remember { mutableStateOf(emptyList<Hint>()) }
     var showing by remember { mutableStateOf(false) }
-    // The Leaderboards tab (approved 2026-11-04, after the sets): only Hardcore plays have leaderboards (made-up ones
+    // The Leaderboards tab (2026-11-04, after the sets): only Hardcore plays have leaderboards (made-up ones
     // with RA_FAKE). A on a board opens its Top scores in the panel's place; B comes back to that board.
     val boards = remember { if (com.joeysretro.joey64.achievements.RaHardcore.on() || RaBridge.debugCache != null)
         com.joeysretro.joey64.achievements.RaLeaderboards.list() else emptyList() }
@@ -278,7 +278,7 @@ fun InGameAchievements(title: String, focusId: Int? = null, focusBoard: Int? = n
 
 internal data class GameData(val game: RaGame?, val list: List<RaAchievement>, val keptAt: Long)
 
-/** L1/R1 from the page or the panel, to the set tabs (approved mockup 2026-11-08, subsets_mock.png); L2/R2 a page of the list. */
+/** L1/R1 from the page or the panel, to the set tabs (mockup 2026-11-08, subsets_mock.png); L2/R2 a page of the list. */
 private class SetTabStep {
     var onStep: ((Int) -> Unit)? = null
     var onPage: ((Int) -> Unit)? = null
@@ -403,11 +403,11 @@ private fun GameAchievementsContent(
     var onChip by remember { mutableStateOf(false) }
     var onSortChip by remember { mutableStateOf(false) }
     var sorting by remember { mutableStateOf(false) }
-    // The set tabs (approved mockup 2026-11-08): only for a game with more than one set. The filter
+    // The set tabs (mockup 2026-11-08): only for a game with more than one set. The filter
     // and sort stay when the tab changes; in game, the panel opens on the tab of [focusId]'s set.
     val sets = data?.game?.sets.orEmpty()
     val tabbed = sets.size > 1
-    // Leaderboards is the last tab (approved 2026-11-04); a game with one set then gets an Achievements tab before it.
+    // Leaderboards is the last tab (2026-11-04); a game with one set then gets an Achievements tab before it.
     val lbTab = boards.isNotEmpty()
     val tabCount = (if (tabbed) sets.size else 1) + (if (lbTab) 1 else 0)
     val showTabs = tabCount > 1
@@ -560,7 +560,7 @@ internal fun unlockLine(words: Words, a: RaAchievement, now: Long): AnnotatedStr
     }
 }
 
-/** One achievement (approved ach3.html): badge or padlock, name and Missable tag, description, progress bar; the right side says when, or how far, and how rare. */
+/** One achievement (ach3.html): badge or padlock, name and Missable tag, description, progress bar; the right side says when, or how far, and how rare. */
 @Composable
 private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier: Modifier, open: () -> Unit) {
     val c = JoeyTheme.colors
@@ -577,7 +577,7 @@ private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier:
         }) else null)
 }
 
-/** The shared header (approved template): picture, the title in the page type, the line under it, the Show chip at the right. */
+/** The shared header (template): picture, the title in the page type, the line under it, the Show chip at the right. */
 @Composable
 private fun Header(title: String?, ready: Boolean = false, line: String, picture: @Composable () -> Unit, chip: String, chipOn: Boolean, onChip: () -> Unit, chipShown: Boolean = true,
                    onChipFocused: (Boolean) -> Unit = {}, chipFirst: Boolean = false,
@@ -590,7 +590,7 @@ private fun Header(title: String?, ready: Boolean = false, line: String, picture
     // the nearest element that way; Restore focus page: focusRestorer with a fallback). Thor 2026-11-12.
     val firstChip = remember { FocusRequester() }
     val group = (if (chipsEntry != null) Modifier.focusRequester(chipsEntry) else Modifier).focusRestorer(firstChip).focusGroup()
-    // Sort, its own chip by the filter (approved as drawn 2026-11-12, sortchip_mock.png).
+    // Sort, its own chip by the filter (as drawn 2026-11-12, sortchip_mock.png).
     @Composable fun sortChipView(m: Modifier = Modifier) { if (sortChip != null && chipShown) PageChip(sortChip, R.drawable.ic_sort, m, onFocused = onSortFocused, onClick = onSort) }
     @Composable fun gameChips() {
         // [chipFirst]: the list is empty, so focus lands on the chip (else it falls to the rail).
@@ -745,7 +745,7 @@ private fun Empty(text: String, holdFocus: Boolean = false) {
 
 /**
  * Show (the filters, with their counts) or Sort, each one list with the one in use ticked: the Filter and Sort
- * columns of ach2.html, split into two chips (approved as drawn 2026-11-12, sortchip_mock.png). A picks and closes.
+ * columns of ach2.html, split into two chips (as drawn 2026-11-12, sortchip_mock.png). A picks and closes.
  */
 @Composable
 private fun AchPickPopup(title: String, labels: List<String>, counts: List<Int?>?, picked: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
@@ -760,7 +760,7 @@ private fun AchPickPopup(title: String, labels: List<String>, counts: List<Int?>
     }
 }
 
-// --- Leaderboards (approved 2026-11-04: ach3.html's Leaderboards tab, build_ach3.py s6 the detail) ------------------
+// --- Leaderboards (2026-11-04: ach3.html's Leaderboards tab, build_ach3.py s6 the detail) ------------------
 
 /** The Leaderboards tab's line: "4 leaderboards · 1 running". */
 private fun lbSummary(words: Words, boards: List<com.joeysretro.joey64.achievements.RaBoard>): String {
@@ -820,7 +820,7 @@ private fun BoardTile(running: Boolean) {
 }
 
 /**
- * A board's Top scores (approved 2026-11-04, build_ach3.py s6): the board's name, "<game> · Lowest time wins · 340 entries"
+ * A board's Top scores (2026-11-04, build_ach3.py s6): the board's name, "<game> · Lowest time wins · 340 entries"
  * and a Running chip while it runs; left the Top 10 (rank, picture, name, score), right Around you (your row marked) and
  * Your entry (best, Hardcore, when). Needs a connection: offline it says so.
  */

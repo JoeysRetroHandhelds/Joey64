@@ -11,7 +11,7 @@ import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 /**
- * Settings › Library › 64DD BIOS (approved 2026-11-07): the files the user picks (plain, or inside a .zip or .7z, any
+ * Settings › Library › 64DD BIOS (2026-11-07): the files the user picks (plain, or inside a .zip or .7z, any
  * of the three byte orders) are matched by the MD5 of their big-endian bytes and the ones Joey64 knows are saved in
  * the data folder's `bios/` under the names the core looks for ([BiosSync], which copies them where the core reads
  * them before a disk starts). Anything else (the Drive Controller .bin files, font.ttf) is left out.

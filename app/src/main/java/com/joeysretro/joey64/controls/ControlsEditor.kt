@@ -1,7 +1,7 @@
 package com.joeysretro.joey64.controls
 
 /**
- * What the Controls page edits (approved mockups 1-11): All games, or one game's own controls.
+ * What the Controls page edits (mockups 1-11): All games, or one game's own controls.
  * Pure, over a [ControlsStore], so the rules are tested on the JVM.
  *
  *  - A game's page shows its own controls, or All games' until the first change, which saves a whole
@@ -120,17 +120,17 @@ class ControlsEditor(
     /** Puts every row of [player]'s buttons on what Auto map gives (the Auto map button), stick/dead zone/pak kept. */
     fun autoMap(player: Int, mapped: PlayerSetup) {
         val cur = shown.players[player]
-        // A stickless pad's map has the stick on the D-pad and Hold for C buttons (approved stickless mockup 2026-11-13).
+        // A stickless pad's map has the stick on the D-pad and Hold for C buttons (stickless mockup 2026-11-13).
         set(player, cur.copy(buttons = mapped.buttons, cHold = mapped.cHold, stick = if (mapped.cHold != null) mapped.stick else cur.stick))
     }
 
     /**
-     * Start: Reset tab for [player] (approved mockup B, 2026-11-07): on All games every row goes back to what Auto
+     * Start: Reset tab for [player] (mockup B, 2026-11-07): on All games every row goes back to what Auto
      * map gives the player's controller; on a game the player uses All games' again (the game's file goes once no
      * player differs). The controller stays. Hotkeys aren't a player's.
      */
     fun resetPlayer(player: Int) {
-        // Tap to hold and macros stay: the approved popup names the rows it resets, and they aren't among them.
+        // Tap to hold and macros stay: the popup names the rows it resets, and they aren't among them.
         if (game == null) { val cur = all.players[player]; set(player, defaultsFor(cur).copy(latch = cur.latch, macros = cur.macros, turbo = cur.turbo, turboSpeed = cur.turboSpeed)); return }
         val o = own ?: return
         val next = o.with(player, all.players[player])

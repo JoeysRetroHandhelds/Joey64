@@ -45,7 +45,7 @@ import com.joeysretro.joey64.launcher.storage.RomFolders
 import kotlinx.coroutines.launch
 
 /**
- * First run (Play-safe first run, approved by 2026-11-05, screens 1 and 2):
+ * First run (Play-safe first run, 2026-11-05, screens 1 and 2):
  *  1. "Choose your ROMs folder": Android's folder picker, opened at the N64 folder in ROMs when
  *     there is one, else at ROMs.
  * 2. "Found N N64 games" in that folder. The folders are a list (2026-11-06): each with its

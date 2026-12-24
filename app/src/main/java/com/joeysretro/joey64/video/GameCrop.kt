@@ -252,7 +252,7 @@ object GameCrop {
     fun keyOf(gameCode: String?, md5: String?): String? =
         md5?.lowercase()?.takeIf { it in BY_MD5 }?.let { MD5 + it } ?: gameCode
 
-    /** Whether [v] picks the crop itself: an amount, or Zoom (approved zoom mockup 2026-12-11), so no game default applies. */
+    /** Whether [v] picks the crop itself: an amount, or Zoom (zoom mockup 2026-12-11), so no game default applies. */
     private fun userSet(v: VideoSettings) = VideoKey.Crop in v.values || zoomed(v)
 
     /** Crop edges › How is Zoom. */
@@ -311,7 +311,7 @@ object GameCrop {
             ?: lines(gameCode, v)?.let { words.get(R.string.crop_choice_game_default, VideoChoices.label(words, VideoKey.Crop, it.toString())) }
             ?: VideoChoices.label(words, VideoKey.Crop, v[VideoKey.Crop])
 
-    /** The row's word for [EDGES] (UI words wait on approval). */
+    /** The row's word for [EDGES]. */
     val EDGES_LABEL = R.string.crop_choice_each_edge
 
     /** The game's [keyOf] key for [saveName] from the library, off the main thread; null when it isn't there. */

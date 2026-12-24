@@ -89,7 +89,7 @@ import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 
 /*
- * Netplay (the old Play together; 2026-11-10). Approved: the v2 screens (2026-11-06,
+ * Netplay (the old Play together; 2026-11-10). Mockups: the v2 screens (2026-11-06,
  * build_netplay2.py), the netplay5 mockup (2026-11-10: 8-character code, router lines, X moves a player, a mistyped
  * code, the joiner's room, the host closed the room) and the netplay6 mockup (2026-11-10: the Netplay page on the rail,
  * public rooms, Who can join, Host a room's game picker). Later the same day: no Private rooms section anywhere
@@ -105,11 +105,11 @@ private fun pingText(words: Words, ms: Int) = words.get(R.string.netplay_ping, m
 private fun shortGame(title: String) = LibraryArrange.shortTitle(title)
 
 /**
- * The Netplay page as rows (approved netrows_mock.png, 2026-11-11; Google TV's "categories on the vertical axis,
+ * The Netplay page as rows (netrows_mock.png, 2026-11-11; Google TV's "categories on the vertical axis,
  * items on the horizontal"): the actions (Host a room, Join by code, Your name), then the rooms on this Wi-Fi (private
  * ones only here, with a lock), then the public rooms with All games / Games I have in the row's heading line. Up and
  * Down move between rows, Left and Right along one. Focus opens on Host a room. B from any row: the page goes back to
- * the top and focus moves onto Netplay on the bar (the approved Back order).
+ * the top and focus moves onto Netplay on the bar (the Back order).
  */
 /**
  * Android 17 (SDK 37) and up: asks once per install for ACCESS_LOCAL_NETWORK, which rooms On this Wi-Fi need there
@@ -316,7 +316,7 @@ private fun RoomCard(model: LibraryModel, game: LibraryGame?, md5: String, gameT
 }
 
 /**
- * Your name (approved feedback1 screens 8-9): the name other players see in your room and on the rooms list. The text
+ * Your name (feedback1 screens 8-9): the name other players see in your room and on the rooms list. The text
  * field popup Search uses (highlight first, A to type), up to 16 letters; "Use my RetroAchievements name" (or the
  * device's name when not signed in) puts the default back.
  */
@@ -377,7 +377,7 @@ private fun RoomRow(model: LibraryModel, game: LibraryGame?, md5: String, gameTi
         }, onClick = onClick)
 }
 
-/** Host a room's game picker (approved netplay6 screen 3): recently played first, then A to Z; Y searches. */
+/** Host a room's game picker (netplay6 screen 3): recently played first, then A to Z; Y searches. */
 @Composable
 private fun HostPickPopup(model: LibraryModel, onDismiss: () -> Unit, onPick: (LibraryGame) -> Unit) {
     // The games the library shows: one per game when One version per game is on, in the ticked Regions. Every copy
@@ -487,7 +487,7 @@ private fun PickTile(model: LibraryModel, game: LibraryGame, modifier: Modifier,
 }
 
 /**
- * A game's options › Netplay (approved v2 screen a, renamed; netplay6 screen 8): Host a room, this Wi-Fi's rooms, the
+ * A game's options › Netplay (v2 screen a, renamed; netplay6 screen 8): Host a room, this Wi-Fi's rooms, the
  * public rooms for this game, Join by code. Servers (Advanced) isn't built yet.
  */
 @Composable
@@ -552,7 +552,7 @@ private fun NetOption(label: String, modifier: Modifier = Modifier, detail: Stri
         trailing = { _ -> pingMs?.let { Text(stringResource(R.string.netplay_ping, it), style = JoeyTheme.type.small,
             color = if (it >= com.joeysretro.joey64.netplay.NetPlayers.SLOW_MS) JoeyTheme.colors.warn else JoeyTheme.colors.good) } })
 
-/** Join by code (approved v2 screen d with 8 boxes, netplay5 screens 4-5): A types, X deletes, Start joins. */
+/** Join by code (v2 screen d with 8 boxes, netplay5 screens 4-5): A types, X deletes, Start joins. */
 @Composable
 fun JoinByCodePopup(model: LibraryModel, title: String, subtitle: String, onDismiss: () -> Unit) {
     var code by remember { mutableStateOf("") }
@@ -614,7 +614,7 @@ private fun KeyCap(label: String, modifier: Modifier, word: Boolean = false, onC
 }
 
 /**
- * The room screens, wherever Netplay was opened: Your room (approved v2 b/c, netplay5 1-3, netplay6 5-7), the joiner's
+ * The room screens, wherever Netplay was opened: Your room (v2 b/c, netplay5 1-3, netplay6 5-7), the joiner's
  * room (netplay5 6) and "<host> closed the room" (netplay5 7). The host's go starts this device's game.
  */
 @Composable
@@ -689,7 +689,7 @@ private fun YourRoom(model: LibraryModel, s: PlayTogether.Hosting) {
     LaunchedEffect(followTo, s.players) {
         if (followTo in 1..s.game.places) { try { slotFocus[followTo].requestFocus() } catch (e: IllegalStateException) { }; followTo = 0 }
     }
-    // B asks first, Cancel focused, since closing ends the room for everyone (A9, approved 2026-11-11); a tap outside
+    // B asks first, Cancel focused, since closing ends the room for everyone (A9, 2026-11-11); a tap outside
     // does nothing (code audit 3, M31).
     // X only on a player's row, where it works (a long press offers it there too: review sheet M30).
     var askClose by remember { mutableStateOf(false) }

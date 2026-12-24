@@ -98,18 +98,18 @@ import com.joeysretro.joey64.launcher.layout.LocalScreenLayout
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
- * The library grid (approved library design, 2026-11-04): every game in the picked ROM folders,
+ * The library grid (library design, 2026-11-04): every game in the picked ROM folders,
  * box-art tiles in as many columns as the screen shape gives (4 at 16:9). A game without a cover
  * (none found, or not downloaded yet) shows its name on a plain tile, as the mockups draw it. A plays.
  * Focus starts on the first game and comes back to the one you played.
  *
  * Start (or a long-press) opens the focused game's options ([GamePopups]: Play, Details, Add to
- * collection). Above the grid, the Filter button (Phase 5, approved 2026-11-04) names what's shown
+ * collection). Above the grid, the Filter button (Phase 5, 2026-11-04) names what's shown
  * and is blue when it isn't All games; A opens [ShowPopup]. Y opens Search ([onSearch]).
  */
 @Composable
 fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain: () -> Unit = {}, onSearch: () -> Unit) {
-    // Settings › Library's order, regions and one version per game (approved 2026-11-08); hidden games left out.
+    // Settings › Library's order, regions and one version per game (2026-11-08); hidden games left out.
     val games by model.shown.collectAsStateWithLifecycle()
     val reading by model.reading.collectAsStateWithLifecycle()
     val art by model.artProgress.collectAsStateWithLifecycle()
@@ -150,17 +150,17 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
             model.hardcoreStateAnswered(how) { context.startActivity(it) }
         }
     }
-    // Reports, asked once (approved reports mockup 2026-11-08, screen 5) when the library first shows (2026-11-11);
+    // Reports, asked once (reports mockup 2026-11-08, screen 5) when the library first shows (2026-11-11);
     // never over another question: it waits for the updater, the offline note, a lost folder, recovery and Continue.
     val askingSomething = model.recovery.collectAsStateWithLifecycle().value != null || model.askContinue.collectAsStateWithLifecycle().value != null ||
         model.askHardcoreState.collectAsStateWithLifecycle().value != null ||
         updateAsking || model.offline.collectAsStateWithLifecycle().value || model.lostFolder.collectAsStateWithLifecycle().value != null
     if (model.askReports.collectAsStateWithLifecycle().value && !askingSomething) AskReportsPopup(model::reportsAnswered)
-    // A save state of a game on the wanted list (approved mockup 2026-11-12): after reports' question, never over another.
+    // A save state of a game on the wanted list (mockup 2026-11-12): after reports' question, never over another.
     val askState = model.askState.collectAsStateWithLifecycle().value
     if (askState != null && !askingSomething && !model.askReports.collectAsStateWithLifecycle().value)
         StateRequestPopup(askState, model, model::stateAnswered)
-    // Once, for an install whose last FZ import ran before FZ's flat layout was read (approved fzagain mockup 2026-11-30):
+    // Once, for an install whose last FZ import ran before FZ's flat layout was read (fzagain mockup 2026-11-30):
     // after reports' question and the state request, never over another.
     var fzAgainAt by remember { mutableStateOf(com.joeysretro.joey64.launcher.FzImportModel.askAgainAt(context)) }
     fzAgainAt?.let { at ->
@@ -229,7 +229,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
             com.joeysretro.joey64.launcher.components.PageChip(viewLabel(view), com.joeysretro.joey64.R.drawable.ic_filter,
                 on = view != com.joeysretro.joey64.launcher.library.LibraryView.All,
                 onFocused = { model.chipFocused.value = it }) { showing = true }
-            // Sort, its own chip by the filter (approved as drawn 2026-11-12, sortchip_mock.png): what the library is
+            // Sort, its own chip by the filter (as drawn 2026-11-12, sortchip_mock.png): what the library is
             // sorted by; A opens Settings › Library's Sort by popup (one setting, both places).
             com.joeysretro.joey64.launcher.components.PageChip(stringResource(sortLabel(sortBy ?: com.joeysretro.joey64.launcher.library.SortBy.Name)),
                 com.joeysretro.joey64.R.drawable.ic_sort, modifier = Modifier.padding(start = 8.dp),
@@ -270,7 +270,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
         if (list.isEmpty()) Text(stringResource(R.string.library_empty_view), style = JoeyTheme.type.note, color = c.textDim,
             modifier = Modifier.padding(start = JoeyTheme.spacing.margin, top = 20.dp))
         // A new view starts at its first game.
-        // The hint row says what the focused tile plays (approved mockup 2A, 2026-11-11).
+        // The hint row says what the focused tile plays (mockup 2A, 2026-11-11).
         androidx.compose.runtime.key(view) {
             GamesGrid(list, model, { model.searchFromChip = searchChipFocused; onSearch() }, land = !chipBack, keepPlace = true, onFocusGame = { if (!it) model.focusedTile.value = null },
                 firstTile = gridTop, firstTileInView = true,
@@ -307,7 +307,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
     /** A game's tile took focus, or was tapped or long-pressed. */
     onFocused: (Long) -> Unit = {}) {
     val context = LocalContext.current
-    // Settings › Library › Covers (approved mockup 2026-11-08): cover size and names.
+    // Settings › Library › Covers (mockup 2026-11-08): cover size and names.
     val store = remember { com.joeysretro.joey64.launcher.settings.SettingsStore(context) }
     val look = store.settings.collectAsStateWithLifecycle(initialValue = null).value
     val size = look?.coverSize ?: com.joeysretro.joey64.launcher.library.CoverSize.Medium
@@ -315,7 +315,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
     val style = look?.nameStyle ?: com.joeysretro.joey64.launcher.library.NameStyle.Short
     val tidy = look?.tidyNames ?: true
     val greyed by model.greyed.collectAsStateWithLifecycle()
-    // Copies that would look alike here get a line under the name: "USA", "USA · v2 · Beta" (approved mockup A, 2026-11-11).
+    // Copies that would look alike here get a line under the name: "USA", "USA · v2 · Beta" (mockup A, 2026-11-11).
     val copyWords = com.joeysretro.joey64.launcher.text.rememberWords()
     val copyLines = remember(list, copyWords) { com.joeysretro.joey64.launcher.library.CopyLabels.of(copyWords, list) }
     // keepPlace: the game focus lands on, read as the grid is made (null: the first game, as before).
@@ -386,7 +386,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
     }
     run {
         // Focus moving to a row half off screen scrolls it fully in with a row gap to spare, so the
-        // selected tile and its outline are never the cut-off ones (approved grid, 2026-11-04).
+        // selected tile and its outline are never the cut-off ones (grid, 2026-11-04).
         // Compose's default stops with the tile flush against the hint row, outline cut.
         val gap = with(LocalDensity.current) { 16.dp.toPx() }
         val cols = com.joeysretro.joey64.launcher.library.LibraryArrange.columns(LocalScreenLayout.current.boxArtColumns, size)
@@ -426,7 +426,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
                 }
             }
         }
-        // B on the grid: back to the top as focus goes to the Library's tab on the bar (approved Back order).
+        // B on the grid: back to the top as focus goes to the Library's tab on the bar (Back order).
         val toTop by model.toTop.collectAsStateWithLifecycle()
         LaunchedEffect(toTop) { if (toTop > 0) gridState.scrollToItem(0) }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -467,7 +467,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         }
         /** Puts [index]'s row at the top; the first row scrolls the grid right back to its start. */
         suspend fun showRow(index: Int) = gridState.scrollToItem(if (index < cols) 0 else index - index % cols)
-        // Library rail (approved liblett mockup, then libletall 2026-12-06):
+        // Library rail (liblett mockup, then libletall 2026-12-06):
         // the library's own grid, whenever it doesn't fit on one screen, in every sort.
         val plan = remember(list, look?.sortBy, look?.favouritesFirst) {
             LibraryLetters.plan(list, look?.sortBy ?: com.joeysretro.joey64.launcher.library.SortBy.Name, look?.favouritesFirst == true) }
@@ -646,10 +646,10 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
 /**
  * A game's tile: its cover, filling the tile (libretro's are ~1.43:1, the tile 1.45:1, so a sliver
  * is cropped), or without one a plain tile the size and shape of a cover. While a cover loads the
- * tile is plain, so a name doesn't flash up first. Settings › Library › Names (approved 2026-11-08):
+ * tile is plain, so a name doesn't flash up first. Settings › Library › Names (2026-11-08):
  * Only without box art puts [name] on a plain tile, Under the cover puts it under every tile, Off never.
  * [copyLine]: with names under the covers, a game that another tile here shares its name with says which copy it is
- * on a grey line under the name ([com.joeysretro.joey64.launcher.library.CopyLabels], approved mockup A, 2026-11-11).
+ * on a grey line under the name ([com.joeysretro.joey64.launcher.library.CopyLabels], mockup A, 2026-11-11).
  */
 @Composable
 private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey64.launcher.library.NamesMode, name: String,
@@ -678,7 +678,7 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
     ) {
         val p = picture
         when {
-            // Greyed while its ROMs folder can't be reached (approved problem screens 2026-11-08, screen 3).
+            // Greyed while its ROMs folder can't be reached (problem screens 2026-11-08, screen 3).
             p != null -> Image(p, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(shape),
                 alpha = if (greyed) 0.35f else 1f,
                 colorFilter = if (greyed) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null)
@@ -706,9 +706,9 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
 }
 
 /**
- * No connection when covers were due (approved 2026-11-05, scratchpad build_offline.py): once per
+ * No connection when covers were due (2026-11-05, scratchpad build_offline.py): once per
  * scan that finds new games and can't connect. Covers then fill in by themselves once online.
- * The approved text also names cheats; they say so once cheats download (Phase 6).
+ * The text also names cheats; they say so once cheats download (Phase 6).
  */
 @Composable
 private fun OfflinePopup(onOk: () -> Unit) {
@@ -722,8 +722,8 @@ private fun OfflinePopup(onOk: () -> Unit) {
 }
 
 /**
- * Play on a game with states, Continue on Play on Ask (approved E4 2026-11-11, scratchpad build_contplay.py /
- * contplay_mock.png, "approved as drawn"): Where you quit (focused), OLDER QUIT SAVES, SLOTS, each with its
+ * Play on a game with states, Continue on Play on Ask (E4 2026-11-11, scratchpad build_contplay.py /
+ * contplay_mock.png): Where you quit (focused), OLDER QUIT SAVES, SLOTS, each with its
  * picture and date, then Start fresh (the cover). The big picture follows focus. A plays, B closes and nothing
  * starts; Y (Always do this, only on Where you quit and Start fresh) sets Continue on Play and starts.
  * [onAnswer]: (slot or [FRESH], always), or (null, false) for B.
@@ -837,7 +837,7 @@ internal fun quitAgo(at: Long, now: Long, w: com.joeysretro.joey64.launcher.text
 internal fun sortLabel(s: com.joeysretro.joey64.launcher.library.SortBy): Int = s.label
 
 /**
- * After a game closed without quitting (approved problem screens, 2026-11-05): carry on from the
+ * After a game closed without quitting (problem screens, 2026-11-05): carry on from the
  * recovery state, or drop it. [onAnswer] true = Continue, false = Delete it (the state is deleted),
  * null = B Later: only closed, the state stays, and the popup comes back when the launcher is in front again.
  * (Review sheet p2 L5, 2026-11-11: "Not now" deleted the state, which the words didn't say; B said nothing.)

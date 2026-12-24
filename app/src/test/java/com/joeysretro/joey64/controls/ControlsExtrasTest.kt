@@ -10,7 +10,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Controls extras (approved mockup 2026-11-08): tap to hold, macros, profiles. */
+/** Controls extras (mockup 2026-11-08): tap to hold, macros, profiles. */
 class ControlsExtrasTest {
     @get:Rule val tmp = TemporaryFolder()
 
@@ -142,7 +142,7 @@ class ControlsExtrasTest {
         assertEquals(setOf("Tap"), g.changed(0))
     }
 
-    // ---- Turbo (approved mockup 2026-11-08) ----
+    // ---- Turbo (mockup 2026-11-08) ----
 
     @Test fun turboLabelsMaskAndNames() {
         assertEquals("Off", turboLabel(W, emptySet()))

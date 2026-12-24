@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * The updater's state for the launcher (plan, Phase 0b; screens approved 2026-11-05): the popup in
+ * The updater's state for the launcher (plan, Phase 0b; screens 2026-11-05): the popup in
  * the library, the Check for updates row in Settings › About, and the Updated toast.
  */
 class UpdateModel(app: Application) : AndroidViewModel(app) {

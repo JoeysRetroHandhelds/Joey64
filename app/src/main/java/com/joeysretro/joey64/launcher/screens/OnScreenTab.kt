@@ -51,12 +51,12 @@ import com.joeysretro.joey64.onscreen.StatsMode
 import com.joeysretro.joey64.onscreen.StatsSize
 
 /**
- * Settings › On screen (approved Stats overlay mockup, 2026-11-07: scratchpad build_stats.py): what
+ * Settings › On screen (Stats overlay mockup, 2026-11-07: scratchpad build_stats.py): what
  * shows over the game, the same for every game. Left, Stats overlay: Stats, Layout, Graph (Left / Right),
- * Position, Size (Left / Right), What it shows (Custom only); Layout and Graph from stats mockup 2 (approved
- * 2026-11-10, scratchpad build_stats2.py). Right, Pop-ups by type; the three achievement rows are
- * Settings › RetroAchievements' own (the same setting on both tabs). Y puts the focused row back. Queue 5m (approved
- * mockup popups5m 2026-11-28): Speed, Controller connected, Start-up notes and GPU driver notes switches, each panel
+ * Position, Size (Left / Right), What it shows (Custom only); Layout and Graph from stats mockup 2 (2026-11-10,
+ * scratchpad build_stats2.py). Right, Pop-ups by type; the three achievement rows are
+ * Settings › RetroAchievements' own (the same setting on both tabs). Y puts the focused row back. Queue 5m (mockup
+ * popups5m 2026-11-28): Speed, Controller connected, Start-up notes and GPU driver notes switches, each panel
  * listing what it covers and what always shows, and an Always shown row whose panel is the list of kinds with no switch.
  */
 @Composable
@@ -111,7 +111,7 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
         focused in TOGGLES -> listOf(Hint("A", stringResource(R.string.hint_on_off)), y, Hint("B", hBack))
         else -> listOf(Hint("A", hChange), y, Hint("B", hBack))
     }
-    // One list with the panel beside it (approved 2026-11-11).
+    // One list with the panel beside it (2026-11-11).
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val (title, text) = describe(words, focused)
     val help = if (focused == "what" && !custom) stringResource(R.string.onscreen_lines_custom_only_help) else text
@@ -147,7 +147,7 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
             val sizes = StatsSize.entries
             StepRow(stringResource(R.string.onscreen_row_size), words.get(o.size.label), sizes.indices.toList(), o.size.ordinal, focused == "size", first = false,
                 onFocused = { if (it) focused = "size" }) { set(o.copy(size = sizes[it])) }
-            // Approved statsbg mockup 2026-12-14.
+            // Statsbg mockup 2026-12-14.
             val bgs = StatsBackground.entries
             StepRow(stringResource(R.string.onscreen_row_background), words.get(o.background.label), bgs.indices.toList(), o.background.ordinal, focused == "bg", first = false,
                 onFocused = { if (it) focused = "bg" }) { set(o.copy(background = bgs[it])) }
@@ -208,7 +208,7 @@ private fun describe(words: Words, row: String): Pair<String, String> = when (ro
 /** The pop-up switches (A flips them). */
 private val TOGGLES = setOf("st", "sh", "rs", "hk", "sp", "pc", "su", "gd", "ach", "pr", "gm")
 
-/** What a pop-up switch covers, with an example of each, and what shows even with it off (approved mockup popups5m, screens 1-5). */
+/** What a pop-up switch covers, with an example of each, and what shows even with it off (mockup popups5m, screens 1-5). */
 private fun covers(words: Words, row: String): Pair<List<Pair<String, String>>, String?> {
     fun w(k: Int, v: Int) = words.get(k) to words.get(v)
     return when (row) {
@@ -255,7 +255,7 @@ private fun SwitchCovers(items: List<Pair<String, String>>, always: String?, hea
     }
 }
 
-/** The approved small popup: a title and the choices with their lines, the tick on the one in use. */
+/** The small popup: a title and the choices with their lines, the tick on the one in use. */
 @Composable
 internal fun ChoiceList(title: String, choices: List<Triple<String, String?, Boolean>>, onDismiss: () -> Unit, sub: String? = null, onPick: (Int) -> Unit) {
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {

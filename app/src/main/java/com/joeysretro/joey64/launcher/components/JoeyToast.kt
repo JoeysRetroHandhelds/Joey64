@@ -47,7 +47,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * The one toast, with nothing to press: the achievement pop-up's shape (approved 2026-11-04/05,
+ * The one toast, with nothing to press: the achievement pop-up's shape (2026-11-04/05,
  * toast.html and toast2.html), also used for "Updated, Joey64 is now 0.3.0" and the in-game
  * pop-ups ("Slot 3 saved"). A badge, a small grey label, a name and a line. The caller decides
  * how long it stays and where.
@@ -56,9 +56,9 @@ import java.io.File
  *  - [compact]: 30 dp badge, label and name only (progress, challenge failed).
  *  - [framed]: the yellow border and larger italic name of Beaten and Mastered.
  *  - [extra]: one more grey line with the offline mark ("Offline · sends when you're back online").
- *  - [chip]: the small chip of fast-forward, rewind and slow motion (approved ffchip mockup A, 2026-11-14): the icon
+ *  - [chip]: the small chip of fast-forward, rewind and slow motion (ffchip mockup A, 2026-11-14): the icon
  *    and [name] on one line ("4x", "3 s"), [bar] as a thin line under them, [warn] draws the name in orange.
- *    On a full card [warn] draws the label in orange (a driver that didn't work, approved drvnote mockup 2026-11-15).
+ *    On a full card [warn] draws the label in orange (a driver that didn't work, drvnote mockup 2026-11-15).
  */
 @Composable
 fun JoeyToast(
@@ -73,7 +73,7 @@ fun JoeyToast(
     compact: Boolean = false,
     framed: Boolean = false,
     extra: String? = null,
-    /** 0 to 1: a bar under the lines (the volume pop-up, approved hotkeys mockup 2026-11-07). */
+    /** 0 to 1: a bar under the lines (the volume pop-up, hotkeys mockup 2026-11-07). */
     bar: Float? = null,
     chip: Boolean = false,
     warn: Boolean = false,

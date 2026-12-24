@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * Whether a pad's triggers can be pressed part way, for the Stick choice "Left stick and triggers" (approved triggers
+ * Whether a pad's triggers can be pressed part way, for the Stick choice "Left stick and triggers" (triggers
  * mockup 2026-12-22, screen 3). A pad with no trigger axis only clicks. Some that only click report an axis all the same
  * (it goes from 0 straight to 1), or have one that never moves (a handheld's trigger setting on Digital), so every window
  * that sees the pad notes its triggers here: [CLICKS] presses with nothing between, and it counts as clicking only.

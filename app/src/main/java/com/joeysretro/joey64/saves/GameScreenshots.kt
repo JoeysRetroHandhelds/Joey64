@@ -15,7 +15,7 @@ import java.util.Locale
 
 /**
  * One game's screenshots in the data folder's screenshots/ (GameStates.screenshot names them "<save name>-yyMMdd-HHmmss.png",
- * "-N" added when two land in one second), for its Screenshots page (approved mockup 2026-11-08). Blocking: call off the main thread.
+ * "-N" added when two land in one second), for its Screenshots page (mockup 2026-11-08). Blocking: call off the main thread.
  */
 class GameScreenshots(private val context: Context, val saveName: String) {
     private val folder = DataFolders.current(context)

@@ -134,7 +134,7 @@ class PlayerInput(setup: PlayerSetup) {
     private fun rawButtons(): Int {
         var mask = touchBits
         val dpadOnStick = stickOnDPad
-        // Hold for C buttons (approved stickless mockup 2026-11-13): the C buttons press only while it's held, and their
+        // Hold for C buttons (stickless mockup 2026-11-13): the C buttons press only while it's held, and their
         // keys press nothing else then; a key on C buttons only presses them without the hold too ([PlayerSetup.cAloneKeys]).
         val hold = setup.cHold
         // On a trigger that moves the stick there's no hold button, so C buttons that share a key don't press.

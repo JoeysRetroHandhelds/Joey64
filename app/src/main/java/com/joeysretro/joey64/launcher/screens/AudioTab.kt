@@ -40,7 +40,7 @@ import com.joeysretro.joey64.launcher.text.rememberWords
 import androidx.compose.ui.res.stringResource
 
 /**
- * Settings › Audio (approved mockup, 2026-11-07: scratchpad build_audio.py). Left, Sound: Volume
+ * Settings › Audio (mockup, 2026-11-07: scratchpad build_audio.py). Left, Sound: Volume
  * (Left / Right on the row), Mute, Mono, Play alongside other apps. Right, Fast-forward: Fast-forward
  * sound; Advanced: Latency. For one game ([target], the header chip) only Volume and Latency can
  * differ; the other rows are greyed, being the same for every game. Y puts the focused row back.
@@ -89,7 +89,7 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         focused == AudioKey.Volume -> listOf(Hint("◀▶", hChange), y, Hint("B", hBack))
         else -> listOf(Hint("A", hChange), y, Hint("B", hBack))
     }
-    // One list with the panel beside it (approved 2026-11-11): the focused row's help and choices.
+    // One list with the panel beside it (2026-11-11): the focused row's help and choices.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val (title, text) = describe(words, focused)
     val help = when {
@@ -150,7 +150,7 @@ private fun title(words: Words, k: AudioKey) = words.get(when (k) {
     AudioKey.Latency -> R.string.audio_row_latency
 })
 
-/** The approved small popup (as Video's): a title and the choices with their lines, the tick on the one in use. */
+/** The small popup (as Video's): a title and the choices with their lines, the tick on the one in use. */
 @Composable
 private fun AudioChoicePopup(k: AudioKey, current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val words = rememberWords()

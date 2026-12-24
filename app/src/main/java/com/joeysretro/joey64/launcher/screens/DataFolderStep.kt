@@ -37,7 +37,7 @@ import com.joeysretro.joey64.launcher.storage.FolderNames
 import androidx.core.net.toUri
 
 /**
- * First run, screens 3-4 (Play-safe first run, approved by 2026-11-05: scratchpad build_first2.py;
+ * First run, screens 3-4 (Play-safe first run, 2026-11-05: scratchpad build_first2.py;
  * built 2026-11-07), between the ROMs folder and Import from RetroArch:
  *  3. "Where should Joey64 keep saves, states and screenshots?": Choose folder (Android's picker) or
  *     Use app storage.

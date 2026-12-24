@@ -13,7 +13,7 @@ import java.io.File
 import java.util.Locale
 
 /**
- * Your own RetroArch preset (approved mockup 2026-11-08, scratchpad build_libra_mock.py, "Approve as drawn"):
+ * Your own RetroArch preset (mockup 2026-11-08, scratchpad build_libra_mock.py):
  * the .slangp presets in a folder the user picks (Android's folder picker; only read, RetroArch's folder is never
  * changed), each copied with only the files it uses into `files/video/slang/<folder name>/` when it's used or
  * previewed, so it keeps working if that folder moves. The host draws it through librashader (libra.h).
@@ -259,7 +259,7 @@ object Slang {
     fun paramsString(m: Map<String, Float>): String = m.entries.sortedBy { it.key }.joinToString(";") { (k, v) -> "$k=${num(v)}" }
 
     /**
-     * A value as the settings list shows it (approved mockup screen 3: 2.40, 1.00, 0.030, 1000): two decimals,
+     * A value as the settings list shows it (mockup screen 3: 2.40, 1.00, 0.030, 1000): two decimals,
      * three for a step finer than 0.01, none for a step of 10 or more.
      */
     fun format(v: Float, step: Float): String {

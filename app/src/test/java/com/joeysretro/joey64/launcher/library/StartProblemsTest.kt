@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The approved problem screens' rules: when a file "looks damaged", and where it is. */
+/** The problem screens' rules: when a file "looks damaged", and where it is. */
 class StartProblemsTest {
     private val md5s = setOf("a".repeat(32))
     private val names = setOf("Body Harvest (USA)")

@@ -10,7 +10,7 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Controls › Stick feel's Response curve (approved mockup 2026-11-07, screen 3). */
+/** Controls › Stick feel's Response curve (mockup 2026-11-07, screen 3). */
 enum class StickCurve(@StringRes val label: Int, @StringRes val detail: Int, val power: Float) {
     Linear(R.string.stickfeel_curve_linear, R.string.stickfeel_curve_linear_detail, 1f),
     Precise(R.string.stickfeel_curve_precise, R.string.stickfeel_curve_precise_detail, 1.8f),
@@ -26,7 +26,7 @@ enum class StickInvert(@StringRes val label: Int, @StringRes val detail: Int?, v
 }
 
 /**
- * One player's stick feel (Controls › Stick feel, approved mockup 2026-11-07: scratchpad build_stick.py).
+ * One player's stick feel (Controls › Stick feel, mockup 2026-11-07: scratchpad build_stick.py).
  * [apply] turns the stick's axes (calibrated, -1..1) into the N64 stick, where 1 is a real N64 stick's
  * full tilt (80); with Range above 100% or the octagon gate it can reach [MAX]. Defaults are what
  * Joey64 did before: the round dead zone, linear, full tilt 80, triggers count from halfway.

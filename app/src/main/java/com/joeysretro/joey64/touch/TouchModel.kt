@@ -14,11 +14,11 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Touch controls (approved mockup 2026-11-09, scratchpad build_touch3.py / touch3_mock.png, "Approve as drawn";
+ * Touch controls (mockup 2026-11-09, scratchpad build_touch3.py / touch3_mock.png;
  * the 2026-11-05 design redrawn): what is on the screen, where, and how it behaves. Player 1's.
  *
- * Places are in units: a 374th of the screen's height in landscape, of its width in portrait (the approved
- * drawings were 832x374 units for a phone). A control keeps its distance from the edge it's nearest, so
+ * Places are in units: a 374th of the screen's height in landscape, of its width in portrait (the drawings
+ * were 832x374 units for a phone). A control keeps its distance from the edge it's nearest, so
  * the same layout fits a 20:9 phone and a 16:9 handheld (on 16:9 the right side moves in, mockup screen 2),
  * and in portrait the controls keep their place above the bottom edge.
  */
@@ -104,8 +104,8 @@ object TouchLayouts {
     private fun r(kind: TouchKind, x: Float, y: Float, w: Float, h: Float) = TouchControl(kind, 832f - x, y, w, h, fromRight = true)
 
     /**
-     * The approved landscape layout (mockup screen 1, in the 832x374 drawing's units; centres). The D-pad is in it since
-     * 2026-11-30 (approved touch-dpad mockup, joey64-notes docs/img/touch-dpad.png): Pokemon
+     * The landscape layout (mockup screen 1, in the 832x374 drawing's units; centres). The D-pad is in it since
+     * 2026-11-30 (touch-dpad mockup, joey64-notes docs/img/touch-dpad.png): Pokemon
      * Stadium's menus take the D-pad only, and a player on touch controls couldn't move them (report 223). A layout never
      * edited is the default, so it gets the D-pad; a saved one keeps its own until Reset layouts.
      */
@@ -312,7 +312,7 @@ enum class TouchStick(@StringRes val label: Int, @StringRes val detail: Int) {
     LeftHalf(R.string.touch_stick_left_half, R.string.touch_stick_left_half_detail),
 }
 
-/** Settings › Controls › Touch controls (mockup screen 8), All games or one game. Null layouts: the approved ones. */
+/** Settings › Controls › Touch controls (mockup screen 8), All games or one game. Null layouts: the ones. */
 data class TouchSettings(
     val show: TouchShow = TouchShow.NoController,
     val opacity: Int = 60,

@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Settings › Video › Texture packs (approved mockup 2026-11-15, scratchpad build_texpacks3.py, "Approve as drawn"; the data
+ * Settings › Video › Texture packs (mockup 2026-11-15, scratchpad build_texpacks3.py; the data
  * side is video/TexturePacks.kt). All games (queue 5ad, mockup teximport5ad, 2026-11-28, the
  * Add rows above the list): On / Off, Add packs from a folder, Add a pack file, YOUR PACKS; card 2 before adding, card 3
  * on a pack, card 4 when the room isn't there. One game: Auto (the pack found for it), each of its packs when it has more than one, None, with the two
@@ -93,7 +93,7 @@ fun readTexState(context: Context, target: String?, rescan: Boolean): TexState {
     val library = try { db.libraryGames().filter { !it.packName.isNullOrEmpty() } } catch (e: Exception) { emptyList() }
     val games = library.groupBy({ it.packName!!.uppercase() }, { it.title })
     val name = target?.let { t -> try { db.gameWithFile(t, com.joeysretro.joey64.states.GameStates::saveNameOf)?.packName } catch (e: Exception) { null } }
-    // PNG packs for library games are converted in the background (approved mockup texpacks4).
+    // PNG packs for library games are converted in the background (mockup texpacks4).
     TexConvert.kick(context)
     TexConvert.refresh(context)
     val conv = index.filter { it.converts }.associate { p ->
@@ -197,7 +197,7 @@ private fun fileLine(words: Words, s: TexState, p: TexPack): String {
 }
 
 /**
- * Under a PNG pack's details while it converts (approved mockup texpacks4, screens 2 and 3): the step and how far, a bar,
+ * Under a PNG pack's details while it converts (mockup texpacks4, screens 2 and 3): the step and how far, a bar,
  * what it's doing, and that it stops while you play (or the game it waits for); no room, in orange.
  */
 @Composable
@@ -420,7 +420,7 @@ fun TexPackPopup(s: TexState, p: TexPack, onDismiss: () -> Unit, onRemove: () ->
         Column {
             PopupTitle(p.shown, stringResource(if (p.converts) R.string.texpack_card_stored else R.string.texpack_card_read, game, size, addedFrom(s, p)))
             if (s.converting(p)) TexConvBar(s, p)
-            // Cancel first and focused, B the same (approved texcancel mockup 2026-11-29, "Approve as drawn"; TV audit).
+            // Cancel first and focused, B the same (texcancel mockup 2026-11-29; TV audit).
             JoeyRow(stringResource(R.string.texpack_cancel), Modifier.initialFocus(true)) { onDismiss() }
             JoeyRow(stringResource(R.string.texpack_remove), detail = if (p.converts)
                 stringResource(R.string.texpack_remove_copy_detail, size, p.source)
@@ -462,8 +462,8 @@ fun TexInfoPopup(info: PanelInfo, onDismiss: () -> Unit) {
 }
 
 /**
- * Global's Texture packs as a popup (2026-11-29; approved mockup joey64-notes
- * docs/img/texpopup.png, "Approve as drawn"): the Shader popup's frame, [info] from [texAllPanel]. Left: On, Off, a divider,
+ * Global's Texture packs as a popup (2026-11-29; mockup joey64-notes
+ * docs/img/texpopup.png): the Shader popup's frame, [info] from [texAllPanel]. Left: On, Off, a divider,
  * Add packs from a folder, Add a pack file; right: YOUR PACKS · total and each pack (A opens card 3); the panel's help
  * under both, after the choice in use. Focus lands on [info]'s landAt (the row a card was opened from), else the ticked choice.
  */

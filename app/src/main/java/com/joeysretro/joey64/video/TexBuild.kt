@@ -4,7 +4,7 @@ import android.content.Context
 import java.io.File
 
 /**
- * The core's `joey64_texpack_build` (texture packs, approved mockup texpacks4): a PNG pack made into its .hts with no game
+ * The core's `joey64_texpack_build` (texture packs, mockup texpacks4): a PNG pack made into its .hts with no game
  * loaded. Only TexConvertService calls it, in its own process (:texconv), so the core is never opened twice in one
  * process with a game. The host side is cpp/texpack_build.cpp.
  */

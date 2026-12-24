@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Where Import from M64Plus FZ is (approved mockup 2026-11-13, pages 2-6). */
+/** Where Import from M64Plus FZ is (mockup 2026-11-13, pages 2-6). */
 sealed interface FzStep {
     /** "Copy your saves from M64Plus FZ": where FZ keeps its data, Choose FZ folder. */
     data object Offer : FzStep
@@ -210,7 +210,7 @@ class FzImportModel(app: Application) : AndroidViewModel(app) {
 
         /**
          * When the last import ran, if it ran before the import read FZ's flat layout and the import-again card hasn't been
-         * answered (approved fzagain mockup 2026-11-30, joey64-notes docs/img/fzagain.png); else null.
+         * answered (fzagain mockup 2026-11-30, joey64-notes docs/img/fzagain.png); else null.
          */
         fun askAgainAt(context: android.content.Context): Long? {
             val p = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)

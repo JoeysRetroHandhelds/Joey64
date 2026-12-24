@@ -274,7 +274,7 @@ class FzImportTest {
         assertArrayEquals(ours, kept.readBytes())
     }
 
-    /** Approved fzclash mockup 2026-11-30: a test play's newer file doesn't win the popup's focus. */
+    /** Fzclash mockup 2026-11-30: a test play's newer file doesn't win the popup's focus. */
     @Test fun aClashStartsOnFzsFileAfterALittlePlayHere() {
         val fz = DirSpace(fzFolder())
         val joeyDir = tmp.newFolder("joey")

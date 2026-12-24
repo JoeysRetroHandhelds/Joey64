@@ -10,7 +10,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Controls › Stick's "Left stick and triggers" (approved triggers mockup 2026-12-22). */
+/** Controls › Stick's "Left stick and triggers" (triggers mockup 2026-12-22). */
 class StickTriggersTest {
     @get:Rule val tmp = TemporaryFolder()
     private val L2 = PadInput.Key(KeyEvent.KEYCODE_BUTTON_L2)

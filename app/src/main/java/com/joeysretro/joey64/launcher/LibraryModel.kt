@@ -115,7 +115,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** Every game in the ROM folders, hidden ones too, by title; null until the database has been read once. */
     private val _all = MutableStateFlow<List<LibraryGame>?>(null)
     /**
-     * The games without hidden ones, in Settings › Library's Sort by order (approved mockup 2026-11-08):
+     * The games without hidden ones, in Settings › Library's Sort by order (mockup 2026-11-08):
      * what Search, the options and the Show popup's collections read. Null until the database has been read once.
      */
     val games: StateFlow<List<LibraryGame>?> = combine(_all, settings.settings, _playing) { all, s, play ->
@@ -158,7 +158,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
      * lands back on the chip, else on the tile (2026-11-12: Search off the bar, a chip by All games).
      */
     var searchFromChip = false
-    /** B on the grid (approved Back order): the grid goes back to the top as focus moves to the bar. */
+    /** B on the grid (Back order): the grid goes back to the top as focus moves to the bar. */
     private val _toTop = kotlinx.coroutines.flow.MutableStateFlow(0)
     val toTop: kotlinx.coroutines.flow.StateFlow<Int> = _toTop
     /** The sort the grid was last laid out in: a new one starts it at the top (LibraryScreen). */
@@ -252,8 +252,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     val facts: StateFlow<com.joeysretro.joey64.launcher.library.LibraryFacts?> = _facts
 
     /**
-     * [games] in the ticked Regions, one version per game when that's on (Settings › Library, approved 2026-11-08),
-     * with the betas as Regions › Betas and demos says, and each folded game's copies (Versions, approved mockup 3,
+     * [games] in the ticked Regions, one version per game when that's on (Settings › Library, 2026-11-08),
+     * with the betas as Regions › Betas and demos says, and each folded game's copies (Versions, mockup 3,
      * 2026-11-11). Signed in to RetroAchievements, a copy with achievements plays first (the set list in [facts]).
      */
     val arranged: StateFlow<LibraryArrange.Arranged?> = combine(games, settings.settings, _facts, _saveCounts,
@@ -272,21 +272,21 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** UI words from the resources, read each time (they follow the locale). */
     private fun words() = com.joeysretro.joey64.launcher.text.ContextWords(getApplication<Application>())
 
-    /** The library grid's focused tile, for the hint row's line (approved mockup 2A); null while focus is elsewhere. */
+    /** The library grid's focused tile, for the hint row's line (mockup 2A); null while focus is elsewhere. */
     val focusedTile = MutableStateFlow<Long?>(null)
     /** The library's filter chip has focus: the hint row says what A does there. */
     val chipFocused = MutableStateFlow(false)
     /** The Library's Search chip has focus: the hint row says A Search. */
     val searchChipFocused = MutableStateFlow(false)
-    /** The rail beside the grid has focus (approved liblett / libletall mockups): its ▲▼ word's string ("Letter", "Month") for the hint row, else null. */
+    /** The rail beside the grid has focus (liblett / libletall mockups): its ▲▼ word's string ("Letter", "Month") for the hint row, else null. */
     val letterRailFocused = MutableStateFlow<Int?>(null)
 
-    /** The focused tile's game and what it has (queue 5aa, approved mockup widescreen5aa.png): "Widescreen code", "Own
+    /** The focused tile's game and what it has (queue 5aa, mockup widescreen5aa.png): "Widescreen code", "Own
      *  16:9 mode", "60 fps code", "(WIP)" after a code whose versions are all marked WIP; the 60 fps filter puts its own first. */
     private val tileExtras = MutableStateFlow<Pair<Long, String?>?>(null)
 
-    /** The hint row's right end on a tile: what it has (5aa), then for one that stands for several copies (approved
-     *  mockup 2A) "Plays USA · 4 versions". */
+    /** The hint row's right end on a tile: what it has (5aa), then for one that stands for several copies (mockup
+     * 2A) "Plays USA · 4 versions". */
     val tileEnd: StateFlow<String?> = combine(focusedTile, arranged, tileExtras) { id, a, ex ->
         val extras = ex?.takeIf { it.first == id }?.second
         val v = id?.let { a?.versions?.get(it) }?.takeIf { it.plays.id == id }
@@ -337,7 +337,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /**
      * A game's options › Hide game, or Show again (its options in the Hidden view, or Settings › Library › Hidden games).
      * Its saves, play time and collections stay. Shown again: "<game> is back in the library", and the last hidden one
-     * takes the library back to All games (approved D7 2026-11-11).
+     * takes the library back to All games (D7 2026-11-11).
      */
     fun setHidden(game: LibraryGame, hide: Boolean, onDone: () -> Unit = {}) {
         // Focus lands where it was (Thor 2026-11-12: it went to the first game both ways): a hidden game's place goes to
@@ -390,7 +390,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /**
-     * Signed in: every library game's achievements before it's played (approved D3 2026-11-11), after the set list
+     * Signed in: every library game's achievements before it's played (D3 2026-11-11), after the set list
      * and after each scan, with the box art. The Achievements pages read them from the progress cache.
      */
     fun fetchAchievements(afterScan: Boolean = false) {
@@ -641,7 +641,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun offlineSeen() { _offline.value = false }
 
     private val _art = MutableStateFlow<Progress?>(null)
-    /** Covers downloading (approved 2026-11-07: "Getting box art" over the grid), null when not. */
+    /** Covers downloading (2026-11-07: "Getting box art" over the grid), null when not. */
     val artProgress: StateFlow<Progress?> = _art
     private val _artPaused = MutableStateFlow(false)
     /** ScreenScraper stopped answering (busy, closed or today's limit): "Box art paused" until the next run. */
@@ -749,7 +749,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** A recovery state left by a game that didn't quit cleanly, and how long before the close it was written. */
     data class RecoveryOffer(val game: LibraryGame, val minutesBefore: Int, val saveName: String = "")
     private val _recovery = MutableStateFlow<RecoveryOffer?>(null)
-    /** "Joey64 closed while you were playing" (approved problem screen, 2026-11-05). */
+    /** "Joey64 closed while you were playing" (problem screen, 2026-11-05). */
     val recovery: StateFlow<RecoveryOffer?> = _recovery
 
     /** Looks again for a recovery state; each time the launcher comes to the front. */
@@ -810,7 +810,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /** Settings › Saves › Continue on Play is Ask, and [game] has a quit save from [quitAt]. */
     /**
-     * Play's "Pick where to start" (approved E4 2026-11-11, contplay_mock.png): the game's states, Where you quit
+     * Play's "Pick where to start" (E4 2026-11-11, contplay_mock.png): the game's states, Where you quit
      * (Auto) first, then the older quit saves, then the slots, each with its picture.
      */
     data class AskContinue(val game: LibraryGame, val states: List<com.joeysretro.joey64.states.GameStates.SlotFile>,
@@ -842,14 +842,14 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         viewModelScope.launch(Dispatchers.IO) {
             val saveName = _all.value?.firstOrNull { it.md5.equals(ask.wanted.md5, ignoreCase = true) }?.let { launcher.saveNameFor(it) }
             if (com.joeysretro.joey64.staterequest.StateRequests.answer(app, ask, answer, saveName)) {
-                // "Thanks! The save state is on its way." at the bottom for 3 s (approved mockup 2026-11-12, screen 6).
+                // "Thanks! The save state is on its way." at the bottom for 3 s (mockup 2026-11-12, screen 6).
                 _libraryNote.value = words().let { w -> LibraryNote(w.get(com.joeysretro.joey64.R.string.library_note_save_state), w.get(com.joeysretro.joey64.R.string.library_note_state_thanks)) }
                 com.joeysretro.joey64.staterequest.StateUpload.maybeSend(app)
             }
         }
     }
 
-    /** "You quit this game 2 hours ago. Go on from there?" (approved Saves mockup 2026-11-07, screen 4). */
+    /** "You quit this game 2 hours ago. Go on from there?" (Saves mockup 2026-11-07, screen 4). */
     val askContinue: StateFlow<AskContinue?> = _askContinue
 
     /**
@@ -866,7 +866,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             val states = if (how == com.joeysretro.joey64.saves.ContinueOnPlay.Never) emptyList()
                 else withContext(Dispatchers.IO) { launcher.saveNameFor(game)?.let { carryOnStates(GameStates(app, it).slotFiles()) }.orEmpty() }
             when {
-                // No states at all: Play starts at once (approved E4 screen 4).
+                // No states at all: Play starts at once (E4 screen 4).
                 states.isEmpty() -> play(game, null, start)
                 how == com.joeysretro.joey64.saves.ContinueOnPlay.Always -> {
                     val slot = alwaysSlot(states, opts.continueFrom)
@@ -906,8 +906,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             StateSlots.AUTO -> com.joeysretro.joey64.MainActivity.STATE_AUTO
             else -> com.joeysretro.joey64.MainActivity.STATE_SLOT + slot
         }
-        // A slot with Hardcore wanted: "Play from this state?" takes the popup's place (approved part B mockup 2026-11-16,
-        // screen 5). The auto save state is Continue, which starts fresh in Hardcore without asking (approved 2026-11-04).
+        // A slot with Hardcore wanted: "Play from this state?" takes the popup's place (part B mockup 2026-11-16,
+        // screen 5). The auto save state is Continue, which starts fresh in Hardcore without asking (2026-11-04).
         if (slot != FRESH && slot != StateSlots.AUTO && com.joeysretro.joey64.achievements.RaHardcore.wanted(app)) {
             _askHardcoreState.value = AskHardcoreState(ask, slot, note)
             return
@@ -935,7 +935,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
-    // ---- reports (approved reports mockup, version A, 2026-11-08) ---------------------------------
+    // ---- reports (reports mockup, version A, 2026-11-08) ---------------------------------
 
     private val _askReports = MutableStateFlow(false)
     /** "Help make Joey64 better?": once, when the library first shows (2026-11-11; it was the first time a game
@@ -968,7 +968,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             if (playedMd5 != null) _askState.value = com.joeysretro.joey64.staterequest.StateRequests.check(app, playedMd5)
             // Rings no ask will use (answered, off the list, a session that crashed): ~84 MB each (code audit 4, C-M1).
             com.joeysretro.joey64.staterequest.StateRequests.sweep(app)
-            // The players' reports' fastest drivers per GPU, looked at again every 15 minutes (DataFeed) (approved drvspeed mockup 2026-11-15, screen 4)
+            // The players' reports' fastest drivers per GPU, looked at again every 15 minutes (DataFeed) (drvspeed mockup 2026-11-15, screen 4)
             com.joeysretro.joey64.GpuOrder.refresh(app)
             // Per-GPU switch changes from joey64-data (GpuSwitches), on the same 15-minute look
             com.joeysretro.joey64.GpuSwitches.refresh(app)
@@ -1212,7 +1212,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun closeGameSettings(back: Boolean = false) { _gameSettingsFor.value = null; pageClosed(back) }
 
     private val _savesFor = MutableStateFlow<com.joeysretro.joey64.launcher.screens.SavesGame?>(null)
-    /** The game whose Saves page is open in the library's place (a game's options › Saves, approved mockup 2026-11-08), or null. */
+    /** The game whose Saves page is open in the library's place (a game's options › Saves, mockup 2026-11-08), or null. */
     val savesFor: StateFlow<com.joeysretro.joey64.launcher.screens.SavesGame?> = _savesFor
     private val _screenshotsFor = MutableStateFlow<com.joeysretro.joey64.launcher.screens.SavesGame?>(null)
     /** The game whose Screenshots page is open in the library's place (a game's options › Screenshots), or null. */
@@ -1234,7 +1234,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun closeSaves(back: Boolean = false) { _savesFor.value = null; pageClosed(back) }
     fun openScreenshots(game: LibraryGame, failed: () -> Unit = {}) = openWithSaveName(game, "screenshots", _screenshotsFor, failed)
     fun closeScreenshots(back: Boolean = false) { _screenshotsFor.value = null; pageClosed(back) }
-    /** Saves' tab row (approved paksmenu mockup 2026-11-17, screen 2): 0 Saves, 1 Screenshots, the same game. */
+    /** Saves' tab row (paksmenu mockup 2026-11-17, screen 2): 0 Saves, 1 Screenshots, the same game. */
     fun savesTab(tab: Int) {
         val g = _savesFor.value ?: _screenshotsFor.value ?: return
         if (tab == 1) { _savesFor.value = null; _screenshotsFor.value = g } else { _screenshotsFor.value = null; _savesFor.value = g }
@@ -1268,7 +1268,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun closeAchievements(back: Boolean = false) { _achievementsFor.value = null; pageClosed(back) }
 
     /**
-     * A 64DD disk's Play with no 64DD BIOS in the data folder's bios/ (approved 2026-11-07); [missed]: the last pick had none.
+     * A 64DD disk's Play with no 64DD BIOS in the data folder's bios/ (2026-11-07); [missed]: the last pick had none.
      * [failedStart]: the disk was started and the core shut down (its region's IPL wasn't there, code audit 2): a pick then
      * counts only when bios/ has the Japan IPL every retail disk starts from; with [development] (a development disk,
      * Mario Artist Paint Studio's 1999 beta) only when it has IPL_DEV.n64 or IPL.n64, and the popup says so (2026-12-08).
@@ -1314,7 +1314,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /**
-     * Hey You, Pikachu! with no speech model downloaded yet (approved vrudl mockup 2026-12-01):
+     * Hey You, Pikachu! with no speech model downloaded yet (vrudl mockup 2026-12-01):
      * card 1 ([Phase.Ask]: Download and play, Play without voice), 2 ([Phase.Downloading], [done] bytes so far) and 5
      * ([Phase.Failed], [why]).
      */
@@ -1391,7 +1391,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /**
-     * Options › Speech model's download (approved spoff mockup 2026-12-06, shots 2 and 4): today's download card, in the
+     * Options › Speech model's download (spoff mockup 2026-12-06, shots 2 and 4): today's download card, in the
      * options' place, for [model]; [fresh] = Download again (the old copy stays until the new one is whole). No game
      * starts: done, the card goes back to the options.
      */
@@ -1459,7 +1459,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         } else { InputTrace.beforeStart(game.title); started(game); start(intent) }
     }
 
-    /** Android TV (approved mockup 2026-11-09, screen 6): Play on a TV with only the remote. */
+    /** Android TV (mockup 2026-11-09, screen 6): Play on a TV with only the remote. */
     data class NeedsController(val game: LibraryGame, val intent: Intent)
     private val _needsController = MutableStateFlow<NeedsController?>(null)
     val needsController: StateFlow<NeedsController?> = _needsController
@@ -1541,7 +1541,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
-    // ---- Problem screens (approved 2026-11-08, scratchpad build_problems2.py / problems2_mock.png) ----------------
+    // ---- Problem screens (2026-11-08, scratchpad build_problems2.py / problems2_mock.png) ----------------
 
     /**
      * Screens 1-2, "<game> won't start" and its Details: [damaged] when the file has a No-Intro name but not that copy's
@@ -1571,7 +1571,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /**
-     * Netplay's library popups (approved: room lost 2026-11-10, OK only; Couldn't reach the room and Your copy doesn't
+     * Netplay's library popups (room lost 2026-11-10, OK only; Couldn't reach the room and Your copy doesn't
      * match the host's in Play together v2, 2026-11-06). [file]: this player's copy, for the mismatch's Details.
      */
     /**
@@ -1597,7 +1597,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         startNow(game, intent, start)
     }
 
-    // ---- Netplay (approved v2 2026-11-06; netplay5 and netplay6 mockups 2026-11-10) ----
+    // ---- Netplay (v2 2026-11-06; netplay5 and netplay6 mockups 2026-11-10) ----
 
     private val _netplayFor = MutableStateFlow<LibraryGame?>(null)
     /** The game whose Netplay popup is open (a game's options › Netplay), or null. */
@@ -1643,7 +1643,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun optionsAgainSeen() { _optionsAgain.value = null }
 
     /**
-     * This player in a room: the name set in Netplay › Your name (approved feedback1 screens 8-9), else the
+     * This player in a room: the name set in Netplay › Your name (feedback1 screens 8-9), else the
      * RetroAchievements name when signed in, else the device's own name; the model under it.
      */
     fun netplayMe(): com.joeysretro.joey64.netplay.PlayTogether.Me {
@@ -1762,7 +1762,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
-    /** "<game> won't start" (approved problem screens 1-2) for a netplay start whose file couldn't be read. */
+    /** "<game> won't start" (problem screens 1-2) for a netplay start whose file couldn't be read. */
     private suspend fun netStartFailed(game: LibraryGame) {
         val f = withContext(Dispatchers.IO) {
             startFailedOf(game, GameStartFailed.Failed(GameStartFailed.Need.Rom, Intent(), GameStartFailed.Why.Unreadable))
@@ -1959,7 +1959,7 @@ private val NET_ENDS = setOf(GameStartFailed.Need.NetLost, GameStartFailed.Need.
 /** Start fresh in Play's popup ([LibraryModel.continueAnswered]). */
 const val FRESH = -1
 
-/** The popup's order (approved E4): Where you quit (Auto), the older quit saves (newest first), then the slots; empty ones left out. */
+/** The popup's order (E4): Where you quit (Auto), the older quit saves (newest first), then the slots; empty ones left out. */
 /**
  * Continue on Play = Always: the slot Settings › Saves › Continue from picks among [states], or null (start fresh).
  * Auto: the auto save state. Manual: the newest state the player saved, never an auto save state.

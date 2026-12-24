@@ -1,4 +1,4 @@
-// Texture packs: a PNG pack made into a .hts outside play (approved mockup texpacks4, 2026-11-15). The core's
+// Texture packs: a PNG pack made into a .hts outside play (mockup texpacks4, 2026-11-15). The core's
 // joey64_texpack_build runs GLideN64's own loader on it; this opens the core for just that, in the conversion process
 // (TexConvertService runs in :texconv, so no game shares it), and passes the per-texture count to the Kotlin side,
 // which may hold the call there while a game is played.

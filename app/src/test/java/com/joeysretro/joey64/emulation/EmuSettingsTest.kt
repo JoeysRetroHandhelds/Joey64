@@ -27,7 +27,7 @@ class EmuSettingsTest {
         assertTrue(EmuApply.of(EmuSettings(emptyMap()), false, gameCode = "NBQE").coreOptions.isEmpty())
     }
 
-    // Hardcore plays run at Normal (approved hardcore-overclock A and A, 2026-11-17): 2x and 4x are set aside, Auto stays Auto.
+    // Hardcore plays run at Normal (hardcore-overclock A and A, 2026-11-17): 2x and 4x are set aside, Auto stays Auto.
     @Test fun hardcoreLocksOnlyTheTwoForcedTimingRowsWithoutLosingCasualValues() {
         assertEquals(setOf(EmuKey.Overclock, EmuKey.ViRefresh), EmuKey.entries.filter { it.fixedByHardcore(true) }.toSet())
         assertTrue(EmuKey.entries.none { it.fixedByHardcore(false) })
@@ -87,7 +87,7 @@ class EmuSettingsTest {
         assertTrue(apply(EmuKey.Thermal to "off").env.isEmpty())
     }
 
-    // Run-ahead (approved runahead mockup 2026-11-17): Off by default, 1-4 frames to the host's N64_RUNAHEAD, Hardcore too.
+    // Run-ahead (runahead mockup 2026-11-17): Off by default, 1-4 frames to the host's N64_RUNAHEAD, Hardcore too.
     @Test fun runAheadGoesToTheEnvironment() {
         assertEquals("off", EmuKey.RunAhead.default)
         assertNull(apply().env["N64_RUNAHEAD"])
@@ -100,7 +100,7 @@ class EmuSettingsTest {
         assertTrue(EmuKey.RunAhead in EmuKey.AT_START)
     }
 
-    // Frame skip (approved frameskip mockup 2026-11-21): Off by default, the core's N64_FRAMESKIP 2 = when behind,
+    // Frame skip (frameskip mockup 2026-11-21): Off by default, the core's N64_FRAMESKIP 2 = when behind,
     // 1 = every other frame, Hardcore too.
     @Test fun frameSkipGoesToTheEnvironment() {
         assertEquals("off", EmuKey.FrameSkip.default)

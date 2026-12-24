@@ -42,7 +42,7 @@ import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
- * View controller (approved Controls mockup): an N64 controller drawn flat, each button with what
+ * View controller (Controls mockup): an N64 controller drawn flat, each button with what
  * it's mapped to under it in yellow. L, Z (on the back, dashed) and R along the top; the D-pad on
  * the left, Start in the middle, the stick below it; B, A and the four C buttons on the right.
  */

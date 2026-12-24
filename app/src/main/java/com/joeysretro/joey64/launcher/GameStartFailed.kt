@@ -14,13 +14,13 @@ import kotlinx.coroutines.flow.StateFlow
 object GameStartFailed {
     /**
      * What the disk needed: its region's IPL BIOS, or its cartridge (EXTRA_DD_CART didn't unpack, code audit 2 finding 4);
-     * or [Rom]: any other game that didn't start, which the library says with "<game> won't start" (approved problem
+     * or [Rom]: any other game that didn't start, which the library says with "<game> won't start" (problem
      * screens 2026-11-08, screens 1-2) and [why].
      */
     enum class Need { Bios, Cart, Rom,
-        /** Netplay (approved screens): the room was lost mid-game, couldn't be reached, or has another copy of the game. */
+        /** Netplay (screens): the room was lost mid-game, couldn't be reached, or has another copy of the game. */
         NetLost, NetUnreachable, NetMismatch,
-        /** The room turned the player down: full, or the player asked for is taken (approved mockup B 2026-11-10, with Try again). */
+        /** The room turned the player down: full, or the player asked for is taken (mockup B 2026-11-10, with Try again). */
         NetTurnedDown,
         /** The host closed the room mid-game (2026-11-12, not "lost the connection"). */
         NetHostClosed }

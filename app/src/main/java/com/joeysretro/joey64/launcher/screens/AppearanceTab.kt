@@ -44,10 +44,10 @@ import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
 
 /**
- * Settings › Appearance (plan, Phase 8; approved appearance.html, 2026-11-05). Left: Theme (Dark,
+ * Settings › Appearance (plan, Phase 8; appearance.html, 2026-11-05). Left: Theme (Dark,
  * Light, Match system) for the launcher and the pause menu. Right, During play: Pop-ups (Match
  * theme, Dark, Light) for the achievement, leaderboard and cheat pop-ups over a game. Each opens a
- * small popup with the tick on the one in use; it applies at once. Language on top (approved langrow mockup
+ * small popup with the tick on the one in use; it applies at once. Language on top (langrow mockup
  * 2026-12-07): Match system, English and each translation in itself; a pick restarts the launcher in it (AppLanguage).
  */
 @Composable
@@ -58,7 +58,7 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
     val scope = rememberCoroutineScope()
     var focused by remember { mutableStateOf("lang") }
     var picker by remember { mutableStateOf<String?>(null) }
-    // One list with the panel beside it (approved 2026-11-11).
+    // One list with the panel beside it (2026-11-11).
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val colourTitle = stringResource(R.string.appearance_row_colours)
@@ -79,7 +79,7 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
     val popupsTitle = stringResource(R.string.appearance_row_popups)
     val themeText = stringResource(R.string.appearance_theme_text)
     val popupsText = stringResource(R.string.appearance_popups_text)
-    // Language (approved langrow mockup 2026-12-07): Match system, English, then each translation, each in itself.
+    // Language (langrow mockup 2026-12-07): Match system, English, then each translation, each in itself.
     val langTitle = stringResource(R.string.appearance_row_language)
     val langText = stringResource(R.string.appearance_language_text)
     val langSystem = stringResource(R.string.appearance_choice_language_system)
@@ -155,7 +155,7 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
     }
 }
 
-/** The approved small popup: a title and the choices, the tick on the one in use. */
+/** The small popup: a title and the choices, the tick on the one in use. */
 @Composable
 private fun <T> ChoicePicker(title: String, choices: List<T>, current: T, label: (T) -> String, sub: String? = null,
                              onDismiss: () -> Unit, onPick: (T) -> Unit) {

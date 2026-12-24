@@ -4,7 +4,7 @@ import com.joeysretro.joey64.TestWords
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The Paks row's value and the Transfer Pak's start key (approved paksmenu mockup 2026-11-17). */
+/** The Paks row's value and the Transfer Pak's start key (paksmenu mockup 2026-11-17). */
 class PakSummaryTest {
     @Test fun onePakForEveryoneIsItsName() {
         assertEquals("Rumble Pak", PakSummary.label(TestWords, listOf(Pak.Rumble, null, null, null)))

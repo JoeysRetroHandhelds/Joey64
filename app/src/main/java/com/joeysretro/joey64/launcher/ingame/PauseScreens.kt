@@ -66,7 +66,7 @@ sealed interface PauseScreen {
     data class Menu(val from: MenuRow = MenuRow.Resume) : PauseScreen
     /**
      * The slot picker, for Save state ([save]) or Load state, over [slots] (Auto first, then Slots 1-10). [undo]: the undo
-     * row's value under the slots (approved undomenu2 mockup 2026-11-23), null with nothing to undo (no row).
+     * row's value under the slots (undomenu2 mockup 2026-11-23), null with nothing to undo (no row).
      */
     data class Picker(val save: Boolean, val slots: List<SlotView>, val focus: Int, val undo: String? = null, val undoSlot: Int? = null) : PauseScreen {
         companion object {
@@ -74,7 +74,7 @@ sealed interface PauseScreen {
             const val UNDO_ROW = -2
         }
     }
-    /** Paks over the paused game (approved paksmenu mockup 2026-11-17, screen 6), set to [saveName]. B goes back to the menu. */
+    /** Paks over the paused game (paksmenu mockup 2026-11-17, screen 6), set to [saveName]. B goes back to the menu. */
     data class Paks(val saveName: String) : PauseScreen
     /** Cheats over the paused game (Phase 6) for [game]. B goes back to the menu; the game takes the changes on resume. */
     /** The game's achievements over the paused game (Phase 7), on the row with [focusId] when a tap opened it. B goes back to the menu. */
@@ -82,7 +82,7 @@ sealed interface PauseScreen {
     /** [board]: opened on the Leaderboards tab at that board ([RUNNING_BOARD]: the one running), from a leaderboard pop-up or the timer. */
     data class Achievements(val focusId: Int? = null, val toGame: Boolean = false, val board: Int? = null) : PauseScreen
     data class Cheats(val game: com.joeysretro.joey64.launcher.screens.CheatsGame, /** "Select + L3", or null with no hotkey for it. */ val gameSharkKeys: String? = null) : PauseScreen
-    /** Game settings over the paused game (approved mockup 2026-11-07, screen 9) for [saveName]. B goes back to the menu. */
+    /** Game settings over the paused game (mockup 2026-11-07, screen 9) for [saveName]. B goes back to the menu. */
     data class GameSettings(val saveName: String) : PauseScreen
     /** Resuming after a row read only at start changed (screen 10): Restart now or Later. [subtitle] names the rows. */
     data class Restart(val subtitle: String,
@@ -91,13 +91,13 @@ sealed interface PauseScreen {
     /** RetroAchievements' sign-in, from a tap on the Sign-in expired pop-up; closes back to the game. */
     data object SignIn : PauseScreen
     /**
-     * Controller disconnected (approved problem screens 2026-11-08, screen 4): [name]'s controller, [player]'s (0-3), went
+     * Controller disconnected (problem screens 2026-11-08, screen 4): [name]'s controller, [player]'s (0-3), went
      * and the game is paused until it comes back. [builtIn]: this device has built-in controls to play on instead.
      */
     data class Disconnected(val player: Int, val name: String, val builtIn: Boolean, /** No built-in controls: Use touch controls (player 1). */ val touch: Boolean = false,
-        /** The controller wasn't there when the game started (approved newpad3 mockup 2026-11-17, screen 8): "<name> isn't connected". */
+        /** The controller wasn't there when the game started (newpad3 mockup 2026-11-17, screen 8): "<name> isn't connected". */
         val atStart: Boolean = false) : PauseScreen
-    /** A controller connected (approved newpad3 mockup 2026-11-17, screens 2-5): which player it is. */
+    /** A controller connected (newpad3 mockup 2026-11-17, screens 2-5): which player it is. */
     data class NewPad(val card: com.joeysretro.joey64.controls.NewPadCard) : PauseScreen
     /** Not enough space to save (screen 5): [text] says what wasn't saved and how much room there is. OK goes back to the game. */
     data class NoSpace(val text: String) : PauseScreen
@@ -105,45 +105,45 @@ sealed interface PauseScreen {
     data object OwnWide : PauseScreen
     /**
      * Continue on Play's Ask for a start from another launcher (2026-11-30):
-     * the library's "Pick where to start" (approved E4) over the game screen before the game starts. [cover] is the game's
+     * the library's "Pick where to start" (E4) over the game screen before the game starts. [cover] is the game's
      * box art when Joey64 has it.
      */
     data class PickStart(val gameTitle: String, val states: List<com.joeysretro.joey64.states.GameStates.SlotFile>,
                          val cover: java.io.File? = null) : PauseScreen
     /**
-     * Netplay (approved mockup 2026-11-10, screen 1): [player]'s pause menu has the game stopped for everyone. No buttons;
+     * Netplay (mockup 2026-11-10, screen 1): [player]'s pause menu has the game stopped for everyone. No buttons;
      * it goes by itself when they're back. B opens this player's own menu.
      */
     data class NetPaused(val player: Int, /** From the room's list, null before it arrives. */ val name: String? = null) : PauseScreen
     /** Netplay screen 5: the games no longer match. Keep playing, or Leave the room ([host]: End for everyone). */
     data class NetOutOfStep(val host: Boolean) : PauseScreen
-    /** Netplay, the host: [player] left (player-left popup, approved 2026-11-05). The game is paused for everyone while it's up. */
+    /** Netplay, the host: [player] left (player-left popup, 2026-11-05). The game is paused for everyone while it's up. */
     data class NetLeft(val player: Int, val name: String? = null) : PauseScreen
     /**
-     * Auto's driver trial (approved gputry mockup 2026-11-15, screens 1-2): [failed] didn't start parallel-RDP and the game
+     * Auto's driver trial (gputry mockup 2026-11-15, screens 1-2): [failed] didn't start parallel-RDP and the game
      * screen restarts with [next]. Over the (black) game, which keeps running; no rows, B quits to the library.
-     * [speed]: a faster driver's try didn't start, and [next] is the one in use (approved drvspeed mockup, screen 3).
+     * [speed]: a faster driver's try didn't start, and [next] is the one in use (drvspeed mockup, screen 3).
      */
     data class GpuTry(val failed: String, val next: String, val either: Boolean, val steps: List<GpuStep>, val progress: Float,
                       val speed: Boolean = false) : PauseScreen
     /** No driver worked (screens 3b-3c): starts with GLideN64, the game paused until answered. [reportsOn]: Send reports is on. */
     data class GpuNone(val steps: List<GpuStep>, val reportsOn: Boolean) : PauseScreen
     /**
-     * Preparing graphics (approved prepgfx mockup 2026-12-07): over the black screen before the first frame, while the core
+     * Preparing graphics (prepgfx mockup 2026-12-07): over the black screen before the first frame, while the core
      * builds this game's saved pipeline list with real compiles (the first start after a shader-changing update). [left]:
      * seconds left, null before there's a rate; [done] == [total] says Starting.
      */
     /** [importWait]: the launch handoff's wait for the import warm-up (its own text); false: the update wait's text. */
     data class Preparing(val game: String, val done: Int, val total: Int, val left: Long?, val hotkeyButton: Int = android.view.KeyEvent.KEYCODE_BUTTON_SELECT,
                          val importWait: Boolean = false) : PauseScreen
-    /** The pause menu's Hardcore row, Off to On (approved part B mockup 2026-11-16, screen 2): "Turn on Hardcore?", Cancel focused. */
+    /** The pause menu's Hardcore row, Off to On (part B mockup 2026-11-16, screen 2): "Turn on Hardcore?", Cancel focused. */
     data object HardcoreOn : PauseScreen
 }
 
 /** One line of the driver trial's list: ✕ failed with its reason, ▶ starting now, · later, ✓ what runs. */
 data class GpuStep(val mark: Mark, val text: String) { enum class Mark { Failed, Now, Later, Good } }
 
-/** The driver trial cards' words and lists (approved gputry mockup 2026-11-15), from the chain's names and the trial's history. */
+/** The driver trial cards' words and lists (gputry mockup 2026-11-15), from the chain's names and the trial's history. */
 object GpuTrialCard {
     /** The renderer's name (not translated). */
     const val GLIDE = "GLideN64"
@@ -233,7 +233,7 @@ interface PauseActions {
     /** Restart fresh: no state written or loaded (the Expansion Pak turned off). */
     fun restartFresh() {}
     fun restartLater()
-    /** Paks (approved paksmenu mockup 2026-11-17, screens 5-6): the card over the paused game. */
+    /** Paks (paksmenu mockup 2026-11-17, screens 5-6): the card over the paused game. */
     fun openPaks() {}
     /** Back from Paks to the menu; Controller, Rumble Pak and None take effect when the game resumes. */
     fun closePaks() {}
@@ -280,9 +280,9 @@ interface PauseActions {
     /** The Quit row's name, from Controls > Hotkeys > Quit game ("Quit to library" or "Quit and exit Joey64"). */
     val quitLabel: String get() = "Quit to library"
     /**
-     * RetroAchievements Hardcore for this play (approved part B mockup 2026-11-16, option A): null when the menu has no
+     * RetroAchievements Hardcore for this play (part B mockup 2026-11-16, option A): null when the menu has no
      * Hardcore row (not available, not signed in, a netplay room), else whether it's on. On, Load state and Cheats are
-     * locked and the hint row says why (approved 2026-11-04).
+     * locked and the hint row says why (2026-11-04).
      */
     val hardcore: Boolean? get() = null
     /** The Hardcore row: On goes Off at once (back to the game with a pop-up), Off asks first ([PauseScreen.HardcoreOn]). */
@@ -299,10 +299,10 @@ interface PauseActions {
 /**
  * The pause menu on Back and the slot picker it opens, in one popup window whose contents change
  * (the game's popups' lesson: a window closed for the next one let the undimmed screen flash through).
- *  - **Menu** (approved mockup, 2026-11-05): the game's name, Resume, Save state with the slot it
+ *  - **Menu** (mockup, 2026-11-05): the game's name, Resume, Save state with the slot it
  *    saves to, Load state, then Reset and Quit to library. Game settings, Controls, Cheats and
  *    Achievements join it as they're built. B and Back resume.
- *  - **Slot picker** (approved mockup): Auto then Slots 1-10 (then Auto 2 ..., Settings › Saves), four to a row as 100 x 75 dp pictures,
+ *  - **Slot picker** (mockup): Auto then Slots 1-10 (then Auto 2 ..., Settings › Saves), four to a row as 100 x 75 dp pictures,
  *    the selected slot's name and date at the right of the title. Saving can't go to Auto (dimmed:
  *    quitting writes it). A on an empty slot when loading does nothing. B goes back to the menu.
  */
@@ -405,7 +405,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
         // Five slot pictures to a row once older quit saves make it longer than three rows of four.
         width = when { restart != null -> 470.dp; picker == null -> 300.dp; picker.slots.size > 12 -> 564.dp; else -> 454.dp },
         wrap = screen is PauseScreen.Menu,
-        // Hardcore on: the hint row says why Load state and Cheats are locked (approved 2026-11-04).
+        // Hardcore on: the hint row says why Load state and Cheats are locked (2026-11-04).
         hintEnd = if (screen is PauseScreen.Menu && hardcore == true) hardcoreHint else null,
     ) {
         val landing = LocalFocusLanding.current
@@ -414,7 +414,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
             is PauseScreen.Menu -> Column {
                 if (hardcore == null) PopupTitle(com.joeysretro.joey64.launcher.components.gameName(title))
                 else Row(verticalAlignment = Alignment.Top) {
-                    // The play's mode at the title's right (approved 2026-11-04; part B mockup 2026-11-16, screens 2 and 6).
+                    // The play's mode at the title's right (2026-11-04; part B mockup 2026-11-16, screens 2 and 6).
                     Column(Modifier.weight(1f)) { PopupTitle(com.joeysretro.joey64.launcher.components.gameName(title)) }
                     Text(stringResource(if (hardcore) R.string.pause_tag_hardcore else R.string.pause_tag_casual), style = JoeyTheme.type.note,
                         color = if (hardcore) JoeyTheme.colors.gold else JoeyTheme.colors.textDim,
@@ -446,7 +446,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 JoeyOption(stringResource(R.string.pause_game_settings), Modifier.initialFocus(screen.from == MenuRow.GameSettings),
                     value = androidx.compose.runtime.remember(screen) { actions.gameSettingsLabel } + "  ›") { actions.openGameSettings() }
                 // No Controls row of its own (2026-11-27, 5o): Game settings › Controls.
-                // Approved paksmenu mockup 2026-11-17, screen 5: Paks came after Controls; nothing else moves.
+                // Paksmenu mockup 2026-11-17, screen 5: Paks came after Controls; nothing else moves.
                 JoeyOption(stringResource(R.string.pause_paks), Modifier.initialFocus(screen.from == MenuRow.Paks),
                     value = androidx.compose.runtime.remember(screen) { actions.paksLabel } + "  ›") { actions.openPaks() }
                 if (room) NetBlockedRow(cheats)
@@ -470,7 +470,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
             }
             is PauseScreen.Picker -> SlotGrid(screen, now, onFocus = { pickerAt = it }, onUndo = { actions.undo(screen.save) }) {
                 actions.pick(screen.save, it) }
-            // In Hardcore (approved mockup A 2026-11-16, joey64-notes hardcore-restart.png): the line says a restart goes
+            // In Hardcore (mockup A 2026-11-16, joey64-notes hardcore-restart.png): the line says a restart goes
             // Casual, Later is focused and keeps the change for the next start.
             // The Expansion Pak turned off (E1, 2026-12-10): a fresh restart, nothing loaded, so Hardcore isn't touched.
             is PauseScreen.Restart -> if (screen.fresh) Column {
@@ -550,7 +550,7 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
             }
         }
         }
-        // Approved undomenu2 mockup 2026-11-23: the window's undo, under the slots, only with something to undo (Down from
+        // Undomenu2 mockup 2026-11-23: the window's undo, under the slots, only with something to undo (Down from
         // the bottom row reaches it). Its value: the save it puts back, or the slot it goes back to before.
         if (picker.undo != null) {
             PopupDivider()
@@ -613,7 +613,7 @@ private fun SlotCell(s: SlotView, off: Boolean, now: Long, initial: Boolean, onF
 }
 
 /**
- * Controller disconnected (approved problem screens, scratchpad build_problems2.py, "Approve as drawn" 2026-11-08): the
+ * Controller disconnected (problem screens, scratchpad build_problems2.py, 2026-11-08): the
  * game is paused and carries on by itself when the controller comes back (MainActivity closes this then). Use built-in
  * controls when the device has them, else Use touch controls for player 1 (the touch controls show for now), Carry on without them for
  * players 2-4, Quit to library. B does nothing: the game waits.
@@ -628,7 +628,7 @@ private fun DisconnectedPopup(screen: PauseScreen.Disconnected, actions: PauseAc
             val touch = stringResource(R.string.pause_disc_touch)
             val without = stringResource(R.string.pause_disc_without)
             if (screen.atStart) {
-                // Approved newpad3 mockup 2026-11-17, screen 8: the same card when the controller wasn't there at the start.
+                // Newpad3 mockup 2026-11-17, screen 8: the same card when the controller wasn't there at the start.
                 PopupTitle(stringResource(R.string.pause_disc_not_connected, screen.name), stringResource(R.string.pause_disc_not_connected_line, screen.player + 1))
                 if (screen.builtIn) com.joeysretro.joey64.launcher.components.JoeyRow(builtIn, firstFocus(),
                     detail = stringResource(R.string.pause_disc_plays_on, screen.player + 1)) { actions.disconnectChoice(DisconnectChoice.BuiltIn) }
@@ -656,13 +656,13 @@ private fun DisconnectedPopup(screen: PauseScreen.Disconnected, actions: PauseAc
     }
 }
 
-/** A pause menu row that does nothing in a netplay room (approved netplay mockup 2026-11-10, screen 6): greyed, with the pop-up's words. */
+/** A pause menu row that does nothing in a netplay room (netplay mockup 2026-11-10, screen 6): greyed, with the pop-up's words. */
 @Composable
 private fun NetBlockedRow(label: String) =
     com.joeysretro.joey64.launcher.components.JoeyRow(label, enabled = false, detail = com.joeysretro.joey64.netplay.NetplayWords.blocked(com.joeysretro.joey64.launcher.text.rememberWords())) {}
 
 /**
- * Auto's driver trial, said on screen (approved gputry mockup 2026-11-15, scratchpad build_gputry.py, "Approve as drawn"):
+ * Auto's driver trial, said on screen (gputry mockup 2026-11-15, scratchpad build_gputry.py):
  *  - **Getting parallel-RDP going on this device** (screens 1-2): which driver didn't start and which one the game screen
  *    restarts with, the list with each driver's result, and a bar. Nothing to press; B quits to the library.
  *  - **parallel-RDP can't run on this device yet** (3b-3c): every driver failed, so GLideN64; Start with GLideN64, and with
@@ -763,11 +763,11 @@ private fun GpuSteps(steps: List<GpuStep>) {
 }
 
 /**
- * The in-game netplay popups (approved mockup 2026-11-10, scratchpad build_netplay3.py, "Approve as drawn"):
+ * The in-game netplay popups (mockup 2026-11-10, scratchpad build_netplay3.py):
  *  - **Player N paused the game** (screen 1), on every other screen while that player's menu is open: no rows, B opens this
  *    player's own menu; MainActivity takes it away when they're back.
  *  - **The games are out of step** (screen 5), over the paused game: Keep playing, Leave the room (the host: End for everyone).
- *  - **Player N left the game** (the host; the player-left popup approved 2026-11-05): Carry on without them, Leave the room.
+ *  - **Player N left the game** (the host; the player-left popup 2026-11-05): Carry on without them, Leave the room.
  * Its Wait row waits for rejoin (after the first testing build, 2026-11-10).
  */
 @Composable

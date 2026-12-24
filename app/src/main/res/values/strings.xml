@@ -357,7 +357,7 @@
     <string name="saves_row_timed">Timed save state</string>
     <string name="saves_timed_help">Save while you play. Timed saves share Auto slots with quit saves and replace the oldest when full: with 1 kept, the first timed save replaces your last quit save. Recovery stays separate.</string>
     <string name="saves_row_recovery">Recovery state</string>
-    <!-- Approved slotinc mockup 2026-12-14. -->
+    <!-- Slotinc mockup 2026-12-14. -->
     <string name="saves_section_states">Save states</string>
     <string name="saves_row_increment">Increment save state automatically</string>
     <string name="saves_row_increment_keep">Save states to keep</string>
@@ -424,7 +424,7 @@
     <string name="ra_row_challenge">Challenge badges</string>
     <string name="ra_row_leaderboards">Leaderboards</string>
     <string name="ra_row_start_summary">Game start summary</string>
-    <!-- Approved rawarn mockup 2026-12-14. -->
+    <!-- Rawarn mockup 2026-12-14. -->
     <string name="ra_row_warning">Unknown emulator warning</string>
     <string name="ra_help_warning_on">RetroAchievements adds it while it doesn\'t know Joey64. On: it pops up as a game starts. Off: no pop-up or sound.</string>
     <string name="ra_help_warning_off">Off: the warning doesn\'t pop up when a game starts, and the Achievements pages leave it out.</string>
@@ -1685,7 +1685,7 @@
     <string name="reports_already_sending">Already sending</string>
     <string name="reports_report_id">Report ID</string>
     <string name="reports_new_id_made">New ID made</string>
-    <!-- Report ID's line (approved reportid mockup 2026-12-07): the ID is how a player asks for their reports to be deleted. -->
+    <!-- Report ID's line (reportid mockup 2026-12-07): the ID is how a player asks for their reports to be deleted. -->
     <string name="reports_id_line">To have your reports deleted, give us this ID · A copies it</string>
     <string name="reports_make_new_id">Make a new ID</string>
     <string name="reports_make_new_id_line">Reports after this can\'t be linked to the ones before</string>
@@ -1946,7 +1946,7 @@
     <!-- %1$s the button held for the C buttons: "Hold R2". -->
     <string name="controls_hold_key">Hold %1$s</string>
     <string name="controls_split">Split</string>
-    <!-- The C buttons row's choices (approved csticks mockup 2026-12-14, screens 1-2). -->
+    <!-- The C buttons row's choices (csticks mockup 2026-12-14, screens 1-2). -->
     <string name="controls_c_title">C buttons</string>
     <string name="controls_c_sub">What presses C-up, C-down, C-left and C-right.</string>
     <string name="controls_c_right_detail">The default: its four directions press them</string>
@@ -4296,7 +4296,7 @@
     <string name="staterq_help_with">Help Joey64 with %1$s</string>
 
 
-    <!-- A TV remote's keys in the hint row (approved Android TV mockup, screen 4). -->
+    <!-- A TV remote's keys in the hint row (Android TV mockup, screen 4). -->
     <string name="remote_key_ok">OK</string>
     <!-- A long press of OK. -->
     <string name="remote_key_hold_ok">Hold OK</string>
@@ -4529,7 +4529,7 @@
 
     <string name="prepgfx_title">Preparing graphics</string>
     <string name="prepgfx_text">Joey64 was updated, so this game\'s graphics are built again. This happens once per update; the next start skips it.</string>
-    <!-- The Preparing graphics card while a game start waits for the import warm-up (launch handoff; approved wording, Codex CX-1219-031) -->
+    <!-- The Preparing graphics card while a game start waits for the import warm-up (launch handoff; wording, Codex CX-1219-031) -->
     <string name="prepgfx_import">Preparing shaders for this game.</string>
     <string name="prepgfx_count">%1$d of %2$d</string>
     <string name="prepgfx_left">About %1$d s left</string>

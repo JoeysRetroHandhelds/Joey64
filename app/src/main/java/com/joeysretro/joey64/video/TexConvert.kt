@@ -10,7 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import com.joeysretro.joey64.JLog
 
 /**
- * PNG packs' background conversion, from Joey64's own process (approved mockup texpacks4): which packs wait
+ * PNG packs' background conversion, from Joey64's own process (mockup texpacks4): which packs wait
  * ([pending]), starting TexConvertService for them ([kick]: when Joey64 opens, a folder is added, the Video tab is
  * read, a game starts with a pack not ready), and the service's status for the screens ([status], read by [refresh]).
  */

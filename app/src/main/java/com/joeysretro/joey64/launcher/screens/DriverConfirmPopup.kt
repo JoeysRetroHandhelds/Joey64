@@ -23,7 +23,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.video.VideoKey
 
 /**
- * Confirm before leaving Auto's driver or parallel-RDP (approved drvconfirm mockup 2026-12-06, joey64-notes
+ * Confirm before leaving Auto's driver or parallel-RDP (drvconfirm mockup 2026-12-06, joey64-notes
  * docs/img/drvconfirm.png). It asks every time the pick is made; focus starts on keeping Auto / parallel-RDP, and B keeps it too.
  */
 object DriverConfirm {

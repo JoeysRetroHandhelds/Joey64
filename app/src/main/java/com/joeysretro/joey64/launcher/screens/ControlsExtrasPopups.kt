@@ -55,7 +55,7 @@ import com.joeysretro.joey64.launcher.controls.CaptureInput
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /*
- * Controls extras' popups (approved mockup, 2026-11-08; scratchpad
+ * Controls extras' popups (mockup, 2026-11-08; scratchpad
  * build_ctlextras.py / ctlextras_mock.png): Tap to hold (screen 2), Macros (4-6) and Profiles (7-9).
  * Each is opened from the Controls page and keeps its own steps; B steps back.
  */
@@ -100,7 +100,7 @@ internal fun TapToHoldPopup(player: Int, latch: Set<N64Button>, onSet: (Set<N64B
     }
 }
 
-// ---- Turbo (approved mockup 2026-11-08, scratchpad build_turbo.py, screen 2) ----
+// ---- Turbo (mockup 2026-11-08, scratchpad build_turbo.py, screen 2) ----
 
 @Composable
 internal fun TurboPopup(player: Int, turbo: Set<N64Button>, speed: Int, latch: Set<N64Button>,

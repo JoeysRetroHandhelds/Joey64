@@ -5,7 +5,7 @@ import java.io.File
 import java.io.IOException
 
 /**
- * The players' reports' fastest drivers per GPU (approved drvspeed mockup 2026-11-15, screen 4): joey64-data's
+ * The players' reports' fastest drivers per GPU (drvspeed mockup 2026-11-15, screen 4): joey64-data's
  * `drivers/order.json` on release, made by devtools/driver-order.py from the reports server's sessions (each driver's
  * work a frame on the games played on more than one driver). {"version":1,"gpus":{"adreno 750":["joey64","turnip"]}},
  * GPU names as [key] makes them, driver ids as [GpuRules.Driver]. The launcher looks at it again when the kept one is

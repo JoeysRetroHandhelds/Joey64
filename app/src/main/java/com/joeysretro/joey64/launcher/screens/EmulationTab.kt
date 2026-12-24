@@ -43,7 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Settings › Emulation (approved mockup, 2026-11-08: scratchpad build_emu.py). Left, Console: the
+ * Settings › Emulation (mockup, 2026-11-08: scratchpad build_emu.py). Left, Console: the
  * Expansion Pak, set for one game only (greyed on All games, and for a game that needs it). Right,
  * Advanced: Overclock, CPU core, Thermal fallback. For one game ([target]) a row set for it has the
  * dot and Y puts it back. Performance mode was dropped (2026-11-08: measured, no difference on the Thor).
@@ -66,7 +66,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     var focused by remember { mutableStateOf(start?.name ?: EmuKey.ExpansionPak.name) }
     var popup by remember { mutableStateOf<EmuKey?>(null) }
     var speedPopup by remember { mutableStateOf<String?>(null) }
-    // The Speed group (approved emuspeed_mock.png, 2026-11-11): the same settings as Controls › Hotkeys'
+    // The Speed group (emuspeed_mock.png, 2026-11-11): the same settings as Controls › Hotkeys'
     // Fast-forward, Slow motion and Rewind popups, in hotkeys.json; the same for every game.
     val controls = remember { com.joeysretro.joey64.controls.ControlsStore(context) }
     var hk by remember { mutableStateOf(controls.hotkeys()) }
@@ -87,7 +87,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     }
     val code = looked.first
     val savePick = looked.second
-    // Automatic's line (approved savetype mockup): the type and where it comes from.
+    // Automatic's line (savetype mockup): the type and where it comes from.
     val saveAutoLine = savePick?.let { p ->
         val type = EmuChoices.saveTypeLabel(words, p.type)
         when (p.how) {
@@ -114,7 +114,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     // Greyed: the Expansion Pak on All games, or for a game that needs it.
     // Thermal fallback, now in Speed, is the same for every game like the rest of the group (emuspeed_mock screen 4).
     // Overclock while Hardcore is on (this play's, or Settings › RetroAchievements' for the next): greyed, "Normal in
-    // Hardcore", as Video's 60 fps row (approved mockup hardcore-overclock, Settings row A, 2026-11-17).
+    // Hardcore", as Video's 60 fps row (mockup hardcore-overclock, Settings row A, 2026-11-17).
     val hardcore = remember { com.joeysretro.joey64.achievements.RaHardcore.on() || com.joeysretro.joey64.achievements.RaHardcore.wanted(context) }
     fun fixed(k: EmuKey) = (k == EmuKey.ExpansionPak && (!game || needsPak)) || (k == EmuKey.Thermal && game) || (k == EmuKey.SaveType && !game) ||
         k.fixedByHardcore(hardcore)
@@ -153,12 +153,12 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         else -> listOf(Hint("A", hChange), y, Hint("B", hBack))
     }
 
-    // One list with the panel beside it (approved 2026-11-11).
+    // One list with the panel beside it (2026-11-11).
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val allE = EmuSettings.resolve(all, null)
     val fk = keyOf(focused)
     val sameForAll = stringResource(R.string.emulation_same_for_all_help)
-    // Run-ahead's device note (approved runahead mockup screen 2): the Resolution note's lower tier.
+    // Run-ahead's device note (runahead mockup screen 2): the Resolution note's lower tier.
     val runAheadNote = remember { com.joeysretro.joey64.video.ResNote.runAhead(context) }?.let { stringResource(it) }
     val info = if (fk != null) {
         val help = when {
@@ -202,7 +202,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
             needsPak -> stringResource(R.string.emulation_pak_needed)
             else -> EmuChoices.label(words, EmuKey.ExpansionPak, e[EmuKey.ExpansionPak])
         })
-        // Save type (approved savetype mockup 2026-12-11): one game only; Automatic says what it gives.
+        // Save type (savetype mockup 2026-12-11): one game only; Automatic says what it gives.
         row(EmuKey.SaveType, stringResource(R.string.emulation_row_save_type), when {
             !game -> stringResource(R.string.emulation_set_per_game)
             e[EmuKey.SaveType] != "auto" -> EmuChoices.label(words, EmuKey.SaveType, e[EmuKey.SaveType])
@@ -328,7 +328,7 @@ private fun describeBody(words: Words, k: EmuKey): String = words.get(when (k) {
 
 private fun describe(words: Words, k: EmuKey): String = words.get(R.string.emulation_help_and_applies, describeBody(words, k), words.get(R.string.emulation_applies_next_start))
 
-/** The approved popup (mockup screens 3 to 5): the choices with their lines, the tick on the one in use, "Auto gives ..." under the title. */
+/** The popup (mockup screens 3 to 5): the choices with their lines, the tick on the one in use, "Auto gives ..." under the title. */
 @Composable
 private fun EmuChoicePopup(k: EmuKey, current: String, autoGives: String?, note: String?, saveAutoLine: String?, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val words = rememberWords()

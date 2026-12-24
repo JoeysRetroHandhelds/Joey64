@@ -6,7 +6,7 @@ import com.joeysretro.joey64.launcher.text.Words
 import org.json.JSONObject
 
 /**
- * Controls › Connecting (approved newpad3 mockup 2026-11-17, joey64-notes docs/img/newpad3.png, "Approve as drawn"): what
+ * Controls › Connecting (newpad3 mockup 2026-11-17, joey64-notes docs/img/newpad3.png): what
  * happens when a controller connects, the same for every game on this device, in `files/controls/connecting.json`. The
  * same two rows are at the foot of the new controller card ([NewPadCard]).
  */

@@ -13,7 +13,7 @@ import java.io.File
 import java.io.IOException
 
 /**
- * One game's Saves page (approved mockup 2026-11-08, scratchpad build_savemgr.py / savemgr_mock.png, "Approve as drawn"):
+ * One game's Saves page (mockup 2026-11-08, scratchpad build_savemgr.py / savemgr_mock.png):
  * its in-game saves (save RAM, a 64DD disk save), its states and its save backups, in the data folder. Every call
  * blocks: call it off the main thread.
  *
@@ -54,7 +54,7 @@ class SaveManager(private val context: Context, val saveName: String) {
             State(RECOVERY, it.savedAt, it.size, null)
         }
         val autos = files.filter { StateSlots.isAuto(it.slot) }.sortedBy { StateSlots.autoNumber(it.slot) }
-        // With Increment save state automatically on, newest first (approved slotinc mockup 2026-12-14).
+        // With Increment save state automatically on, newest first (slotinc mockup 2026-12-14).
         val numbered = files.filter { !StateSlots.isAuto(it.slot) }.sortedBy { it.slot }
         return autos + listOfNotNull(rec) + if (com.joeysretro.joey64.saves.SavesStore(context).read().increment) numbered.reversed() else numbered
     }

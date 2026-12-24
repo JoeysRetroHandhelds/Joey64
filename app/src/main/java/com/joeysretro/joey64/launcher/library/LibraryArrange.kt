@@ -5,9 +5,9 @@ import androidx.annotation.StringRes
 import com.joeysretro.joey64.launcher.data.LibraryGame
 
 /*
- * Settings › Library's Show and Covers rows (approved mockup 2026-11-08, scratchpad build_libtab.py,
- * "Approve as drawn"): the library's order, which regions it shows, one version per game, cover size
- * and names. Pure, so LibraryArrangeTest checks them.
+ * Settings › Library's Show and Covers rows (mockup 2026-11-08,
+ * scratchpad build_libtab.py): the library's order, which regions it shows, one
+ * version per game, cover size and names. Pure, so LibraryArrangeTest checks them.
  */
 
 /** Sort by: Name (A to Z), Recently played (the default, 2026-11-11; never-played games after, A to Z), Most played (play time), Recently added. */
@@ -44,7 +44,7 @@ enum class NamesMode(@StringRes val label: Int, @StringRes val detail: Int) {
 enum class NameStyle(@StringRes val label: Int) { Short(R.string.library_choice_name_style_short), Full(R.string.library_choice_name_style_full) }
 
 /**
- * Betas and demos, under One version per game (approved mockup 1A, 2026-11-11; scratchpad
+ * Betas and demos, under One version per game (mockup 1A, 2026-11-11; scratchpad
  * regional/build_versions.py): betas, protos, demos, kiosk and sample copies go in their game's Versions (With the
  * game, the default), get a tile each (On their own), or are left out of the library (Hidden: Search still has them).
  */
@@ -117,7 +117,7 @@ object LibraryArrange {
 
     /**
      * The grid's tiles ([shown], in [games]' order) and, for each tile that stands for several copies, those copies
-     * ([versions], every copy's id to its game's; the Versions popup, approved mockup 3, 2026-11-11).
+     * ([versions], every copy's id to its game's; the Versions popup, mockup 3, 2026-11-11).
      */
     class Arranged(val shown: List<LibraryGame>, val versions: Map<Long, Versions>)
 

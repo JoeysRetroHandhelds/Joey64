@@ -58,7 +58,7 @@ sealed interface ImportStep {
 }
 
 /**
- * Import from RetroArch (plan, Phase 1; approved 2026-11-05). Copies only: RetroArch's folder is
+ * Import from RetroArch (plan, Phase 1; 2026-11-05). Copies only: RetroArch's folder is
  * read through [RetroArchImport], which can't write there. The copies go into Joey64's data folder
  * (its own storage until a data folder is picked), where the emulator reads its saves.
  */

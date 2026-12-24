@@ -1,4 +1,4 @@
-// Rewind (approved Slow motion and Rewind mockup, 2026-11-08; Controls › Hotkeys › Rewind).
+// Rewind (Slow motion and Rewind mockup, 2026-11-08; Controls › Hotkeys › Rewind).
 // While on, the emulation thread takes the core's state every [every] frames (3 ms on the Thor since core
 // state-return 92e7fba) and hands it to a worker, which keeps the newest state whole ("base") and, for each
 // older moment, the difference to the next one: the XOR of the two, as runs of equal 8-byte words and the

@@ -84,7 +84,7 @@ class ResNoteTest {
         assertFalse(ResNote.sharpLink(null, "4", "original"))
     }
 
-    // Run-ahead's note: the lower tier and 2 GB only (approved runahead mockup screen 2).
+    // Run-ahead's note: the lower tier and 2 GB only (runahead mockup screen 2).
     @Test fun runAheadNote() {
         assertEquals(ResNote.RUN_AHEAD, ResNote.runAhead(ResNote.GPU))
         assertEquals(ResNote.RUN_AHEAD, ResNote.runAhead(ResNote.RAM))

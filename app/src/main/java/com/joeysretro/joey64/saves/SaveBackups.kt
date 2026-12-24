@@ -16,7 +16,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /**
- * Save RAM backups (decided 2026-11-06; approved Saves mockup 2026-11-07, screen 6): copies of a
+ * Save RAM backups (decided 2026-11-06; Saves mockup 2026-11-07, screen 6): copies of a
  * game's `saves/<save name>.srm` into `backups/` next to it, named "<save name> <yyyy-MM-dd HHmm>.srm",
  * with `.nomedia`. Taken when a game starts, before the core can write it, and only when it differs
  * from the newest copy; Daily also waits for a new day. The newest [SavesOptions.backupsKeep] are kept.

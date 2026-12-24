@@ -284,7 +284,7 @@ object StateRequests {
         return queued
     }
 
-    /** Settings › About › Ask for save states (approved mockup 2026-11-12, screen 4): Off is Don't ask again's answer. */
+    /** Settings › About › Ask for save states (mockup 2026-11-12, screen 4): Off is Don't ask again's answer. */
     fun asking(ctx: Context) = !prefs(ctx).getBoolean("never", false)
     fun setAsking(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("never", !on).apply() }
 

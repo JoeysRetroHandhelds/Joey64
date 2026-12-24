@@ -44,7 +44,7 @@ object PadDevices {
     fun builtIn(): InputDevice? = pads().firstOrNull { isBuiltIn(it) }
 
     /**
-     * A built-in pad with no stick buttons (no L3 / R3) has no sticks (approved stickless mockup 2026-11-13). The axes it
+     * A built-in pad with no stick buttons (no L3 / R3) has no sticks (stickless mockup 2026-11-13). The axes it
      * reports can't tell: the KONKR Pocket Block's "AYANEO Controller" reports two sticks that never move.
      */
     fun noSticks(d: InputDevice?): Boolean = d != null && isBuiltIn(d) &&

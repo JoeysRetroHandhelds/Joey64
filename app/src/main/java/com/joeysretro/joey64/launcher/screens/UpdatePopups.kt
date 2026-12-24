@@ -28,7 +28,7 @@ import com.joeysretro.joey64.launcher.update.UpdateModel
 import com.joeysretro.joey64.launcher.update.UpdateModel.Prompt
 
 /**
- * The updater's popups over the library (approved 2026-11-05, scratchpad build_update.py):
+ * The updater's popups over the library (2026-11-05, scratchpad build_update.py):
  *  - Update available (a testing build carries the "Testing build" tag): Update or Later. It must
  *    be answered: B, Back and a tap outside do nothing.
  *  - Updating Joey64: the download with Cancel.

@@ -27,7 +27,7 @@ object NetPlayers {
 }
 
 /**
- * The players chip (approved netplay mockups, 2026-11-05 and 2026-11-10): "P1 18 ms  P2 24 ms  P3 140 ms" in a small dark
+ * The players chip (netplay mockups, 2026-11-05 and 2026-11-10): "P1 18 ms  P2 24 ms  P3 140 ms" in a small dark
  * panel top right over the game while it's in a room, pings green, orange from [NetPlayers.SLOW_MS]. A non-focusable,
  * non-touchable panel window like the stats overlay; at the bottom right when the stats are top right. With Theme on OLED
  * black the panel is solid black with the theme's thin grey outline.

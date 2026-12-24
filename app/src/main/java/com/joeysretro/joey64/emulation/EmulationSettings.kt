@@ -10,7 +10,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Settings › Emulation (approved mockup, 2026-11-08: scratchpad build_emu.py, with these answers:
+ * Settings › Emulation (mockup, 2026-11-08: scratchpad build_emu.py, with these answers:
  * Thermal fallback moves here from Video, Overclock is Auto / Normal / 2x / 4x, the Expansion Pak
  * greys out for games that need it; Performance mode measured and dropped, 2026-11-08). Like Video: every
  * setting is a key with a string value; a game stores only the keys changed for it (the yellow
@@ -22,13 +22,13 @@ enum class EmuKey(val key: String, val default: String) {
     ExpansionPak("expansion_pak", "on"),
     Thermal("thermal", "off"),
     /**
-     * Run-ahead (approved runahead mockup 2026-11-17, allowed in Hardcore, with the
+     * Run-ahead (runahead mockup 2026-11-17, allowed in Hardcore, with the
      * device note): Off, or 1-4 frames, the host's N64_RUNAHEAD. Off by default on every
      * device; nothing turns it on but the user. The host leaves it off in a netplay room.
      */
     RunAhead("run_ahead", "off"),
     /**
-     * Frame skip (approved frameskip mockup 2026-11-22, joey64-notes docs/img/frameskip.png; all three choices,
+     * Frame skip (frameskip mockup 2026-11-22, joey64-notes docs/img/frameskip.png; all three choices,
      * allowed in Hardcore, the run-ahead box shown): Off, When behind (the host's N64_FRAMESKIP=2: a frame is left
      * undrawn only while the audio runs low, never two in a row) or Every other frame (N64_FRAMESKIP=1). Off by default
      * on every device; parallel-RDP only; the host leaves it off in a netplay room.
@@ -41,7 +41,7 @@ enum class EmuKey(val key: String, val default: String) {
      */
     ViRefresh("vi_refresh", "auto"),
     /**
-     * Save type (approved savetype mockup 2026-12-11): the save chip the core gives the game, for one game only.
+     * Save type (savetype mockup 2026-12-11): the save chip the core gives the game, for one game only.
      * Automatic is the core's own pick ([SaveTypes]); a pick is the core's N64_SAVE_TYPE. Allowed in Hardcore. The save
      * file holds every chip's part, so switching never loses a save.
      */
@@ -213,7 +213,7 @@ data class EmuApply(val coreOptions: Map<String, String>, val env: Map<String, S
 
     companion object {
         /**
-         * RetroAchievements Hardcore runs every game at Normal speed (2026-11-16; approved mockup
+         * RetroAchievements Hardcore runs every game at Normal speed (2026-11-16; mockup
          * hardcore-overclock A and A, 2026-11-17): an Overclock of 2x or 4x is set aside for the play. Auto and
          * Normal already are the real N64's speed.
          */
@@ -241,7 +241,7 @@ data class EmuApply(val coreOptions: Map<String, String>, val env: Map<String, S
             e[EmuKey.ViRefresh].toIntOrNull()?.takeIf { !hardcore && !room }?.let { opts["mupen64plus-virefresh"] = "$it" }
             if (e[EmuKey.ExpansionPak] == "off" && !needsPak) opts["mupen64plus-ForceDisableExtraMem"] = "True"
             val env = LinkedHashMap<String, String>()
-            // Save type: allowed in Hardcore (it changes no game rules, approved savetype mockup); not in a netplay room, where
+            // Save type: allowed in Hardcore (it changes no game rules, savetype mockup); not in a netplay room, where
             // each player's own pick would give the cartridges different save chips (release audit 0.2.16: the room's players desync).
             SaveTypes.coreType(e[EmuKey.SaveType])?.takeIf { !room }?.let { env["N64_SAVE_TYPE"] = "$it" }
             if (e[EmuKey.Thermal] == "on") env["N64_THERMAL_GOV"] = "1"

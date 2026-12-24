@@ -94,10 +94,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Settings › Video's Picture popups (approved mockup 2026-11-08, scratchpad build_picture2.py, "Approve as
- * drawn"): Shader (a list and a live preview), Adjust, Advanced (stack and scale), Save as preset and the
- * presets' Rename / Delete, Sides of the picture, Place the game, Overlay; and the in-game Picture panel
- * (approved 2026-11-05 layout) over the paused game. The preview is [LookPreview], the host's own sums.
+ * Settings › Video's Picture popups (mockup 2026-11-08, scratchpad build_picture2.py): Shader
+ * (a list and a live preview), Adjust, Advanced (stack and scale), Save as preset and the presets'
+ * Rename / Delete, Sides of the picture, Place the game, Overlay; and the in-game Picture panel
+ * (2026-11-05 layout) over the paused game. The preview is [LookPreview], the host's own sums.
  */
 internal class PictureCtx(
     /** The settings for the chip's target (All games, or the game over All games). */
@@ -145,7 +145,7 @@ internal sealed class PicPage {
     data class SlangAdjust(val value: String) : PicPage()
 }
 
-/** The Shader list's entries, in the approved order. */
+/** The Shader list's entries, in the order. */
 private sealed class ShEntry(val key: String) {
     data object Auto : ShEntry("auto")
     data object None : ShEntry("none")
@@ -650,7 +650,7 @@ private fun AdvancedShaderPopup(ctx: PictureCtx, rows: MutableMap<PicPage, Strin
     }
 }
 
-/** Advanced with a RetroArch preset: Stack greyed (approved screen 2: a preset is its own stack), and Shader scale (the preset sets its own). */
+/** Advanced with a RetroArch preset: Stack greyed (screen 2: a preset is its own stack), and Shader scale (the preset sets its own). */
 @Composable
 private fun AdvancedSlangPopup(ctx: PictureCtx, onDone: () -> Unit) {
     var row by remember { mutableIntStateOf(0) }
@@ -971,7 +971,7 @@ private fun OverlayPopup(ctx: PictureCtx, onDone: () -> Unit) {
     }
 }
 
-// ---- In game: the Picture panel (screen 11; approved 2026-11-05 layout) ----
+// ---- In game: the Picture panel (screen 11; 2026-11-05 layout) ----
 
 /**
  * Game settings › Video's Shader, Sides of the picture and Overlay rows in game: this panel down the right,
@@ -1057,7 +1057,7 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
             SectionLabel(stringResource(R.string.video_row_shader))
             for (e in list) {
                 val on = isOn(e, v)
-                // Approved screen 6: the Shader section ends with Your own, the preset's name beside it.
+                // Screen 6: the Shader section ends with Your own, the preset's name beside it.
                 JoeyRow(if (e == ShEntry.Own) stringResource(R.string.picture_your_own) else entryLabel(e), Modifier.initialFocus(if (backTo != null) backTo == "sh:" + e.key else row == "sh" && on),
                     detail = when (e) { ShEntry.Auto -> Picture.autoGives(rememberWords(), autoSharp); is ShEntry.Preset -> stringResource(R.string.picture_preset); else -> null },
                     value = if (e == ShEntry.Own) (v[VideoKey.Shader].takeIf { Slang.isSlang(it) }?.let { Slang.name(it) + "  ›" } ?: "›") else null,

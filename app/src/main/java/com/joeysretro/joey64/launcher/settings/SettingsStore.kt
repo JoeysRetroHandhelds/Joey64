@@ -30,7 +30,7 @@ data class LauncherSettings(
     val popupTheme: PopupTheme = PopupTheme.Dark,
     /** Tree URIs of the picked ROM folders. */
     val romFolders: Set<String> = emptySet(),
-    /** Tree URIs of the Game Boy folders, read only (Transfer Pak; approved Game Boy folder mockup 2026-11-08). */
+    /** Tree URIs of the Game Boy folders, read only (Transfer Pak; Game Boy folder mockup 2026-11-08). */
     val gbFolders: Set<String> = emptySet(),
     /** Tree URI of the picked data folder; null = Joey64's own storage. */
     val dataFolder: String? = null,
@@ -43,15 +43,15 @@ data class LauncherSettings(
     val setupDone: Boolean = false,
     /** First run's "Where should Joey64 keep saves, states and screenshots?" was answered (screens 3-4, built 2026-11-07). */
     val dataAsked: Boolean = false,
-    /** First run's Import from RetroArch was answered; Sign in to RetroAchievements comes next (approved D3, 2026-11-11). */
+    /** First run's Import from RetroArch was answered; Sign in to RetroAchievements comes next (D3, 2026-11-11). */
     val importAsked: Boolean = false,
-    // Settings › Library (approved mockup 2026-11-08): Show, Covers, Look for new games.
+    // Settings › Library (mockup 2026-11-08): Show, Covers, Look for new games.
     // Recently played by default (2026-11-11; it was Name). A sort someone picked is kept.
     val sortBy: SortBy = SortBy.RecentlyPlayed,
     val favouritesFirst: Boolean = false,
     val regions: Set<RegionGroup> = RegionGroup.entries.toSet(),
     val oneVersion: Boolean = true,
-    /** Regions › Betas and demos (approved mockup 1A, 2026-11-11), under One version per game. */
+    /** Regions › Betas and demos (mockup 1A, 2026-11-11), under One version per game. */
     val betas: BetaMode = BetaMode.WithGame,
     val coverSize: CoverSize = CoverSize.Medium,
     val names: NamesMode = NamesMode.DEFAULT,

@@ -1,7 +1,7 @@
 #pragma once
 // RetroArch shader presets (.slangp) through librashader (MPL-2.0, its own .so loaded at run time, built by
 // devtools/build-librashader.sh; the header is MIT). Settings › Video › Shader › Your own RetroArch preset
-// (approved mockup 2026-11-08, scratchpad build_libra_mock.py): NativeBridge.setSlang picks the preset and
+// (mockup 2026-11-08, scratchpad build_libra_mock.py): NativeBridge.setSlang picks the preset and
 // its settings; the dev switch `--es env N64_SLANGP=<path>` still wins over it. While one is on, the
 // renderers draw Colour first, then the preset, then Sides of the picture and Overlay (Sharpening is off).
 #include <vulkan/vulkan.h>

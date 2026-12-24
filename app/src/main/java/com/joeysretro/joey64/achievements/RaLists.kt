@@ -42,7 +42,7 @@ data class RaAchievement(
      * achievements): the Show counts and "N of M" match the header's.
      */
     val isWarning get() = id == WARNING_ID
-    /** The approved "Almost there": a tracked one at 80% or more (rcheevos' own line). */
+    /** The "Almost there": a tracked one at 80% or more (rcheevos' own line). */
     val almostThere get() = !isUnlocked && progress.isNotEmpty() && percent >= 80f
 
     companion object {
@@ -109,7 +109,7 @@ data class RaGame(
 }
 
 /**
- * One of a game's sets (approved set tabs mockup 2026-11-08, subsets_mock.png): the main set or a
+ * One of a game's sets (set tabs mockup 2026-11-08, subsets_mock.png): the main set or a
  * subset, with the user's progress in it. RetroAchievements counts each set on its own.
  */
 data class RaSet(val id: Int, val title: String, val achievements: Int, val unlocked: Int, val points: Int, val pointsUnlocked: Int) {
@@ -121,7 +121,7 @@ data class RaSet(val id: Int, val title: String, val achievements: Int, val unlo
     }
 }
 
-/** The games page's Show popup (approved ach2.html): one filter and one sort. [label]: its name in strings.xml. */
+/** The games page's Show popup (ach2.html): one filter and one sort. [label]: its name in strings.xml. */
 enum class GameFilter(@StringRes val label: Int) {
     All(R.string.ach_filter_all_games), InProgress(R.string.ach_filter_in_progress), Beaten(R.string.ach_filter_beaten),
     Mastered(R.string.ach_filter_mastered), NotStarted(R.string.ach_filter_not_started)
@@ -129,7 +129,7 @@ enum class GameFilter(@StringRes val label: Int) {
 enum class GameSort(@StringRes val label: Int) {
     RecentlyPlayed(R.string.ach_sort_recently_played), Name(R.string.ach_sort_name), MostComplete(R.string.ach_sort_most_complete)
 }
-/** One game's Show popup (approved ach2.html, Rarest first from ach3.html). */
+/** One game's Show popup (ach2.html, Rarest first from ach3.html). */
 enum class AchFilter(@StringRes val label: Int) {
     All(R.string.ach_filter_all), Unlocked(R.string.ach_filter_unlocked), Locked(R.string.ach_filter_locked),
     Missable(R.string.ach_filter_missable), AlmostThere(R.string.ach_filter_almost_there)
@@ -275,6 +275,6 @@ object RaLists {
         return if (nowMs - at in 0 until 60_000) words.get(R.string.ach_just_now) else SlotDates.label(words, at, nowMs)
     }
 
-    /** The unlocked row's mode word (approved ach3): Hardcore (in yellow) or Casual (RetroAchievements' word since docs #394). */
+    /** The unlocked row's mode word (ach3): Hardcore (in yellow) or Casual (RetroAchievements' word since docs #394). */
     fun mode(words: Words, a: RaAchievement) = words.get(if (a.unlocked and 2 != 0) R.string.ach_mode_hardcore else R.string.ach_mode_casual)
 }

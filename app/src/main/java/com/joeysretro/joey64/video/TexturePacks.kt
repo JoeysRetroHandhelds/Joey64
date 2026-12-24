@@ -13,7 +13,7 @@ import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.DataKind
 
 /**
- * Texture packs (approved mockup 2026-11-15, scratchpad build_texpacks3.py, "Approve as drawn"): GLideN64 packs in folders
+ * Texture packs (mockup 2026-11-15, scratchpad build_texpacks3.py): GLideN64 packs in folders
  * the user picks with Android's folder picker, read in place, each found by the game's header name (RomHeader.packName),
  * as GLideN64 files them. parallel-RDP reads them (core `N64_RDP_TEXPACK=<dir>`: `<name>_HIRESTEXTURES.hts`, or a
  * `<name>/` folder of PNGs).

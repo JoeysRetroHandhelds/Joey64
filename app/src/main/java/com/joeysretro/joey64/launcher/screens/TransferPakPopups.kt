@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Transfer Pak setup (approved paks mockup 2026-11-08, scratchpad build_paks2.py / paks2_mock.png, "Approve as drawn",
+ * Transfer Pak setup (paks mockup 2026-11-08, scratchpad build_paks2.py / paks2_mock.png,
  * screen 4): the Game Boy game and its save for one game. B is Done.
  */
 @Composable
@@ -75,7 +75,7 @@ internal fun TransferSetupPopup(gameTitle: String, setup: PlayerSetup, row: Stri
  * game) and Game Boy folders ([onFolders]). [onPick] gets the pick and, for a game, the save that goes with it by default
  * (same name, .sav first); null is None.
  *
- * Approved Game Boy folder mockup 2026-11-08 (scratchpad build_gbfolder.py / gbfolder_mock.png, "Approve as drawn"):
+ * Game Boy folder mockup 2026-11-08 (scratchpad build_gbfolder.py / gbfolder_mock.png):
  * with nothing found, the first row is Choose your Game Boy folder (the picker opens at the folder above the ROM folder)
  * or Choose your saves folder (it opens at RetroArch's saves folder); after a pick the lists fill and the folder row moves
  * to the end as Game Boy folders. A game's save list shows only the saves named like the game, with where each one is.
@@ -164,7 +164,7 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
 }
 
 /**
- * Game Boy folders (approved Game Boy folder mockup 2026-11-08, screen 5): the folders picked for Game Boy games and saves,
+ * Game Boy folders (Game Boy folder mockup 2026-11-08, screen 5): the folders picked for Game Boy games and saves,
  * and Add a folder. A on one asks to remove it: only Joey64's permission goes, nothing in it is deleted.
  */
 @Composable

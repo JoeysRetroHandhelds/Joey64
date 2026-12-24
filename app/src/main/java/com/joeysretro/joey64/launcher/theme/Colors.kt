@@ -5,7 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
- * The launcher's colours, taken from the approved mockups (dark) and the approved light mode
+ * The launcher's colours, taken from the mockups (dark) and the light mode
  * (scratchpad build_light.py, 2026-11-04). Every screen reads these through [JoeyTheme.colors];
  * nothing hardcodes a hex.
  */
@@ -46,12 +46,12 @@ data class JoeyColors(
     /** The main button on a page ("Choose ROMs folder", "Use this folder"): blue, white text, in both themes. */
     val buttonPrimary: Color,
     val onButtonPrimary: Color,
-    /** The small tags after an achievement's name (approved ach3.html): orange "Missable", blue "Challenge active". */
+    /** The small tags after an achievement's name (ach3.html): orange "Missable", blue "Challenge active". */
     val tagMissable: Color,
     val tagMissableBg: Color,
     val tagChallenge: Color,
     val tagChallengeBg: Color,
-    /** A popup's warning box (approved hotkeys mockup 2026-11-07: "L2 is Z for Player 1 ..."). */
+    /** A popup's warning box (hotkeys mockup 2026-11-07: "L2 is Z for Player 1 ..."). */
     val warn: Color,
     val warnBg: Color,
     val choicePanel: Color = surface,
@@ -141,7 +141,7 @@ val LocalJoeyColors = staticCompositionLocalOf { DarkColors }
 
 /**
  * Colours that draw a picture rather than the UI, the same in dark and light: the RetroAchievements
- * account's stand-in picture, and the Pop-up place preview's game and badges (approved mockups).
+ * account's stand-in picture, and the Pop-up place preview's game and badges (mockups).
  */
 object PictureColors {
     val avatarFrom = Color(0xFF3A6FE0)

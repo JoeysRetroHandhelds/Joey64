@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Auto's speed check (approved drvspeed mockup 2026-11-15) and the reports' driver list. */
+/** Auto's speed check (drvspeed mockup 2026-11-15) and the reports' driver list. */
 class GpuSpeedTest {
     private class MapStore : GpuTrial.Store {
         val m = HashMap<String, String>()

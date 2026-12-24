@@ -9,7 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Several controls on one N64 button (approved multimap mockup A, 2026-11-17). */
+/** Several controls on one N64 button (multimap mockup A, 2026-11-17). */
 class ControlsMultiTest {
     private val a = PadInput.Key(KeyEvent.KEYCODE_BUTTON_A)
     private val l3 = PadInput.Key(KeyEvent.KEYCODE_BUTTON_THUMBL)

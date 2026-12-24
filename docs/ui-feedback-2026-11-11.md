@@ -60,23 +60,23 @@ Controls, then Settings tabs, then popups.
 ## D. Decisions and mockups
 
 - [x] D1 (removed ffc61e7) The rail's first (play) icon is Continue: it resumes the last game (Mario Kart 64 here), by the
-      approved launcher design. It was expected to open the library. Decide: drop it from the rail, give it
+      launcher design. It was expected to open the library. Decide: drop it from the rail, give it
       a different icon, or something else.
 - [x] D2 (built f817b7c with the top bar) (decided 2026-11-11 with the top bar: every filter and game chip is the first thing under the bar; see the TV audit doc) Top-right corner items are hard to reach: lay out per Android TV guidance ().
       Mockup of the new layout first.
-- [x] D3 (built 1379db5; real first run on the Odin 3 Portal 2026-11-12, uninstalled and installed fresh: ROMs folder picker, saves folder, Import, sign-in page, reports question over the library, box art downloaded. Found: the sign-in page came up with nothing highlighted; fixed 1096174, it lands on Username (also seen on the Odin 2 Portal). The look-up after the scan, checked 2026-11-12 with a real sign-in on the same fresh install: the 4 games with a set got theirs with the account's unlocks, the 2 whose copies aren't in RetroAchievements' list got none; page 4; RaLibraryFetch looks up achievementsets + unlocks for each game with a set after each scan, kept in ra_sets as "fetched", again after a week; a played game keeps rc_client's own) (approved as drawn 2026-11-11: rasetup1_mock.png, one setup page with Username, Password, Sign in, Skip; no
+- [x] D3 (built 1379db5; real first run on the Odin 3 Portal 2026-11-12, uninstalled and installed fresh: ROMs folder picker, saves folder, Import, sign-in page, reports question over the library, box art downloaded. Found: the sign-in page came up with nothing highlighted; fixed 1096174, it lands on Username (also seen on the Odin 2 Portal). The look-up after the scan, checked 2026-11-12 with a real sign-in on the same fresh install: the 4 games with a set got theirs with the account's unlocks, the 2 whose copies aren't in RetroAchievements' list got none; page 4; RaLibraryFetch looks up achievementsets + unlocks for each game with a set after each scan, kept in ra_sets as "fetched", again after a week; a played game keeps rc_client's own) (as drawn 2026-11-11: rasetup1_mock.png, one setup page with Username, Password, Sign in, Skip; no
       progress page, the look-up joins the library's box art and cheats scan; wrong password shown on the same page) Achievements without playing first: fetch every library game's achievements when the ROMs folder
       is scanned (with the covers and game list), once signed in to RetroAchievements.
-- [x] D4 (built c58abd9; Send now pressed once on the Thor 2026-11-12: Sending…, then Sent, the line "Last sent today, 10:55 am", server 204 for 16 sessions) (approved as drawn 2026-11-11, feedback1_mock.png screen 7) Send reports popup: a Send now row (mockup).
-- [x] D5 (built 46e905e, device-checked on the Thor 2026-11-12) (approved 2026-11-11: Your name as an action in the Netplay rows, netrows_mock.png; its popup as drawn in feedback1_mock.png screen 9) Netplay: set your own name (now: the RetroAchievements username, else the device name). Mockup.
-- [x] D6 (built b8b3783, device-checked on the Thor 2026-11-12) Fast-forward speed, approved 2026-11-11 (scratchpad build_emuspeed.py / emuspeed_mock.png):
+- [x] D4 (built c58abd9; Send now pressed once on the Thor 2026-11-12: Sending…, then Sent, the line "Last sent today, 10:55 am", server 204 for 16 sessions) (as drawn 2026-11-11, feedback1_mock.png screen 7) Send reports popup: a Send now row (mockup).
+- [x] D5 (built 46e905e, device-checked on the Thor 2026-11-12) (2026-11-11: Your name as an action in the Netplay rows, netrows_mock.png; its popup as drawn in feedback1_mock.png screen 9) Netplay: set your own name (now: the RetroAchievements username, else the device name). Mockup.
+- [x] D6 (built b8b3783, device-checked on the Thor 2026-11-12) Fast-forward speed, 2026-11-11 (scratchpad build_emuspeed.py / emuspeed_mock.png):
       Settings › Emulation gets a Speed group, the same settings as Controls › Hotkeys' popups (one setting, two
       places): Fast-forward speed (◀▶) and mode, Slow motion speed (◀▶) and mode, Rewind, Rewind: how far back;
       Thermal fallback moves from Advanced into Speed. Same for every game: greyed "Same for every game" with a
       game picked. Hotkeys' panel shows each hotkey's button, mode and speed too. To build.
       Expansion Pak under All games: the greyed row reads On, and the panel says "On for every
       game. To turn it off for one game, pick that game in the chip above." (was "Set for one game"). To build.
-- [x] D7 (built 6153885 + 9a95aa8, device-checked on the Thor 2026-11-12) Unhiding a game, approved as drawn 2026-11-11 (scratchpad build_hidden.py /
+- [x] D7 (built 6153885 + 9a95aa8, device-checked on the Thor 2026-11-12) Unhiding a game, as drawn 2026-11-11 (scratchpad build_hidden.py /
       hidden_mock.png): the Show popup gets Hidden as the last filter with its count, only while a game is hidden;
       the Hidden view's options have Show again where Hide game is; a line "<game> is back in the library"; the
       last one shown goes back to All games. Settings › Library › Hidden games stays. To build.
@@ -92,7 +92,7 @@ Controls, then Settings tabs, then popups.
 - [x] E3 (built f817b7c, device-checked on the Thor 2026-11-12) The rail as a row across the top in landscape: toprail_mock.png,
       version A icons only, version B icons with names. Decided: the top bar with names (topbar2_mock.png),
       with the rest of the decisions in docs/tv-guidelines-audit-2026-11-11.md. To build.
-- [x] E4 (built f34cf1b, device-checked on the Thor 2026-11-12; the "Play will always ..." line is the in-game pop-up (shared JoeyToast at the pop-up place), not a bottom line of its own) Carry on from a state. Approved as drawn 2026-11-11 (scratchpad build_contplay.py / contplay_mock.png):
+- [x] E4 (built f34cf1b, device-checked on the Thor 2026-11-12; the "Play will always ..." line is the in-game pop-up (shared JoeyToast at the pop-up place), not a bottom line of its own) Carry on from a state. As drawn 2026-11-11 (scratchpad build_contplay.py / contplay_mock.png):
       Settings › Saves › Continue on Play defaults to Ask. Play on a game with states opens a list + picture popup:
       Where you quit (focused), OLDER QUIT SAVES, SLOTS, each with its picture, then Start fresh (the cover); the
       big picture follows focus; A plays, B closes. No states: Play starts at once. Y, Always do this (only on
@@ -108,7 +108,7 @@ not a new feature, so all of it is built before the first test build.
 
 ## Waiting for a device (2026-11-12, overnight)
 
-Nothing below is checked on a device; the Thor waits for approval. APK joey64-db20e54-3d2f0234.apk (debug, core rel2).
+Nothing below is checked on a device yet. APK joey64-db20e54-3d2f0234.apk (debug, core rel2).
 
 - Every item marked "not device-checked" above.
 - A8 (B back to where you were): found case by case on a device.
@@ -241,7 +241,7 @@ switch removed after, nothing started):
   turns to OK Play / Hold OK Options after a remote press; Hold OK opens the game's options (OK Select / Back
   Close, mockup screen 5); with no controller ("nopad"), Play asks Connect a controller (mockup screen 6) and Not
   now lands back on the game, nothing started. The bar doesn't fit the safe area's 864 dp (Settings cut off): it
-  scrolls as focus moves along it, the logo going off the left, which is the approved "the bar scrolls" case.
+  scrolls as focus moves along it, the logo going off the left, which is the "the bar scrolls" case.
 - Found: on a TV the Play popup's big picture pushed its date and Start fresh's two lines below the popup. The
   picture now gets the height they leave, still 4:3 (1a5a03f); checked on Majora's Mask as a TV, and as a handheld
   (unchanged: the column's width).
@@ -286,7 +286,7 @@ Answers to the morning report (2026-11-12, asked one by one):
   steps, each Thor-checked.
   2026-11-12 (after asking if it's a guideline: it isn't; Material Design 2 lets other dialogs appear only over
   full-screen dialogs): shared window for swaps + an audit of every card opened over another card, each with a
-  proposed fix (a swap or a full-screen page) for approval before any is changed.
+  proposed fix (a swap or a full-screen page) before any is changed.
   Step 1 built (04105f5): launcher cards share one window; Thor 2026-11-12: Options -> Details -> back (one dim, right
   width in the first frame), the recovery popup's Later, Continue and Delete it. Found on the way: each game's close
   time is kept under its own key now (f609325; OoT read 139 minutes after another game's crash). Next: the audit, then
@@ -437,7 +437,7 @@ Seen:
 
 ## Sort chips round (2026-11-12 afternoon, Thor, APKs p25 to p31-ae47cc28)
 
-sortchip_mock.png and showlist_mock.png approved as drawn. Built and seen on the Thor:
+sortchip_mock.png and showlist_mock.png as drawn. Built and seen on the Thor:
 
 - Library chips [All games] [Sort] [Search]. Sort opens Settings › Library's own Sort by popup (`LibrarySortPopup`,
   one setting in both places): its title is "Sort by" and each sort has its line under it, so it differs a little from

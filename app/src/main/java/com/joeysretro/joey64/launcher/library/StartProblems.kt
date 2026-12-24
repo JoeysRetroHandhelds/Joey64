@@ -1,8 +1,8 @@
 package com.joeysretro.joey64.launcher.library
 
 /**
- * The rules behind the library's problem popups (approved problem screens, scratchpad build_problems2.py / problems2_mock.png,
- * "Approve as drawn" 2026-11-08). Plain functions, so they're unit-tested.
+ * The rules behind the library's problem popups (problem screens, scratchpad
+ * build_problems2.py / problems2_mock.png, 2026-11-08). Plain functions, so they're unit-tested.
  */
 object StartProblems {
     private val EXTENSIONS = setOf("z64", "n64", "v64", "zip", "7z", "ndd", "d64")

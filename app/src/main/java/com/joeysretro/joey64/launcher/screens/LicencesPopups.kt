@@ -46,8 +46,8 @@ import com.joeysretro.joey64.R
 import kotlinx.coroutines.launch
 
 /**
- * One project Joey64 ships or uses, as Settings › About › Open-source licences lists it (approved
- * About mockup). [files] are in `assets/licenses/`, shown one after the other: the project's own
+ * One project Joey64 ships or uses, as Settings › About › Open-source licences lists it (About
+ * mockup). [files] are in `assets/licenses/`, shown one after the other: the project's own
  * notice first, then the shared licence text it points at (gpl-2.0.txt, apache-2.0.txt, ...).
  */
 data class OssEntry(
@@ -180,7 +180,7 @@ fun OssListPopup(onDismiss: () -> Unit) {
     }
 }
 
-/** One licence: the notice and licence text in a box the D-pad scrolls (approved mockup). */
+/** One licence: the notice and licence text in a box the D-pad scrolls (mockup). */
 @Composable
 fun LicenceTextPopup(entry: OssEntry, onDismiss: () -> Unit) {
     val context = LocalContext.current

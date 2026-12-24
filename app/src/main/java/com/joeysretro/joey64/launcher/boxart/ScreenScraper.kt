@@ -11,7 +11,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 /**
- * ScreenScraper's API (api.screenscraper.fr/api2, decided by 2026-11-07: the only box-art
+ * ScreenScraper's API (api.screenscraper.fr/api2, 2026-11-07: the only box-art
  * source). the project's developer login comes from local.properties at build time, scrambled as ES-DE
  * does its own; no user account is needed. Its rules: free apps only; without a user account one
  * request at a time, 10,000 a day, and the API can close to accountless callers when the server is

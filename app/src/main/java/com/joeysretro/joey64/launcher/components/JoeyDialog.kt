@@ -73,7 +73,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
  * and Chameleon's windows rewrite (launcher/docs/windows-rewrite.md: the in-composition overlay
  * was a dead end; a real window contains focus, answers Back and restores focus on close).
  *
- * Joey64's approved layout adds one thing: the hint row stays lit under a popup and shows the
+ * Joey64's layout adds one thing: the hint row stays lit under a popup and shows the
  * popup's hints, while the dim and blur cover everything else. So the dialog window fills the
  * screen, draws its own dim above the hint row (the window's own dim is off), its own [HintRow]
  * at the bottom, and the popup card in the middle. The blur is the window's background blur
@@ -117,7 +117,7 @@ fun JoeyDialog(
     /** The card's width; most popups are a fixed width, a picker with a preview is wider. */
     width: Dp = 360.dp,
     /**
-     * A whole page over the paused game (Controls in game, approved mockup 11): no card, the page
+     * A whole page over the paused game (Controls in game, mockup 11): no card, the page
      * fills the window above the hint row, on the page colour.
      */
     fullScreen: Boolean = false,
@@ -126,7 +126,7 @@ fun JoeyDialog(
     /** Centred, and near the top while the keyboard is up (Sign in to RetroAchievements). */
     riseWithKeyboard: Boolean = false,
     /**
-     * A panel down the right side over the running picture (the in-game Picture panel, approved 2026-11-05):
+     * A panel down the right side over the running picture (the in-game Picture panel, 2026-11-05):
      * no dim and no blur, so changes show on the game as they're made; [width] wide, the window's height.
      */
     sidePanel: Boolean = false,
@@ -134,7 +134,7 @@ fun JoeyDialog(
     hintEnd: String? = null,
     /**
      * The whole window is the content's, with nothing of the popup's own: no dim, blur, card or hint row
-     * (the touch controls' layout editor, approved mockup 2026-11-09 screen 3, draws its own over the game).
+     * (the touch controls' layout editor, mockup 2026-11-09 screen 3, draws its own over the game).
      */
     bare: Boolean = false,
     /**
@@ -624,7 +624,7 @@ private class OpeningScrollSpec(private val base: androidx.compose.foundation.ge
 }
 
 /**
- * A full-screen popup's way back by touch (review sheet L2, approved 2026-11-11): it fills the screen, so there's no
+ * A full-screen popup's way back by touch (review sheet L2, 2026-11-11): it fills the screen, so there's no
  * outside to tap. [PageHeader] draws [PopupBackButton] before the title when this is set; a full-screen popup without
  * a title (the screenshot viewer, Place the game) draws it in its top-left corner. A tap does what B does.
  */
@@ -687,7 +687,7 @@ internal class DialogIme {
 }
 
 /**
- * The top of a prompt popup (the updater's, approved 2026-11-05): an icon over the title, and an
+ * The top of a prompt popup (the updater's, 2026-11-05): an icon over the title, and an
  * optional tag beside the title ("Testing build").
  */
 @Composable
@@ -728,12 +728,12 @@ fun PopupInfoNote(text: String) {
 }
 
 /**
- * What this device makes of a choice, in a box with the alert circle (Settings › Video › Resolution, approved resnote
+ * What this device makes of a choice, in a box with the alert circle (Settings › Video › Resolution, resnote
  * mockup A 2026-11-16): the same box in the settings panel and in the choice popup.
  */
 @Composable
 fun DeviceNote(text: String, modifier: Modifier = Modifier,
-               /** One row inside the box under the text (8 Gen 2's "Use 2x and the Sharp look", approved resnote2 A 2026-11-17). */
+               /** One row inside the box under the text (8 Gen 2's "Use 2x and the Sharp look", resnote2 A 2026-11-17). */
                action: (@Composable () -> Unit)? = null) {
     val c = JoeyTheme.colors
     androidx.compose.foundation.layout.Row(

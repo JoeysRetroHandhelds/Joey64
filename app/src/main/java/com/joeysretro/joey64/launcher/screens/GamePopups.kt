@@ -67,15 +67,15 @@ enum class GamePopup { Options, Details, Collections, Versions }
 /**
  * A game's popups over the library, in one window whose contents change (as the update popups:
  * closing one window to open the next let the undimmed library flash through).
- *  - **Options** (Start, or a long-press): the approved list (2026-11-04, details2.html) shows only
+ *  - **Options** (Start, or a long-press): the list (2026-11-04, details2.html) shows only
  *    what's built: Play, Details, Cheats (Phase 6, opens [CheatsScreen] in the library's place) and
  *    Add to collection (Phase 5). States, Game settings, Controls and Achievements come with their phases.
- *  - **Collections** (Add to collection, approved 2026-11-04, coll.html): see [AddToCollectionBody].
+ *  - **Collections** (Add to collection, 2026-11-04, coll.html): see [AddToCollectionBody].
  *    B goes back to Options.
- * - **Versions** (Options › Version, approved mockup 3, 2026-11-11; scratchpad
+ * - **Versions** (Options › Version, mockup 3, 2026-11-11; scratchpad
  *    regional/build_versions.py): a tile that stands for several copies lists them; the ticked one is what the tile
  *    plays, A picks another ([LibraryModel.useVersion]) and Options goes on with that copy. B goes back to Options.
- *  - **Details** (approved 2026-11-04, details2.html): the cover, then Last played, Play time,
+ *  - **Details** (2026-11-04, details2.html): the cover, then Last played, Play time,
  *    File, Revision, Region, Size and RA hash. The RetroAchievements row comes with Phase 7. The
  *    cover is the one thing to press: A opens Box art. B goes back to Options.
  */
@@ -95,7 +95,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
     var from by remember { mutableStateOf<GamePopup?>(null) }
     // Read again after a Box art choice, so the popup shows the new cover.
     var version by remember { mutableIntStateOf(0) }
-    // Paks (approved paksmenu mockup 2026-11-17, screens 1 and 3): its card takes this one's place, B comes back to the row.
+    // Paks (paksmenu mockup 2026-11-17, screens 1 and 3): its card takes this one's place, B comes back to the row.
     val context = androidx.compose.ui.platform.LocalContext.current
     var paksOpen by remember(game.id) { mutableStateOf(false) }
     var paksBack by remember(game.id) { mutableStateOf(false) }
@@ -103,7 +103,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
     val paksValue by produceState<String?>(null, game.id, saveName, paksOpen) {
         value = saveName?.let { n -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { paksLabel(context, n) } }
     }
-    // Speech model (approved spoff mockup 2026-12-06, shots 1-4): only in a game that listens, after Paks.
+    // Speech model (spoff mockup 2026-12-06, shots 1-4): only in a game that listens, after Paks.
     val speech = remember(game.id) { com.joeysretro.joey64.voice.SpeechModels.forCode(game.headerId)?.takeIf { it.md5 != null } }
     var speechOpen by remember(game.id) { mutableStateOf(false) }
     var speechBack by remember(game.id) { mutableStateOf(false) }
@@ -117,7 +117,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
         it.libraryId == game.id && it.hash.equals(game.md5,true) &&
             it.user.equals(activeProfile,true)
     }
-    // Achievements only while signed in to RetroAchievements (approved: no signed-out state).
+    // Achievements only while signed in to RetroAchievements (no signed-out state).
     val signedIn = activeProfile != null
     val localRevision = com.joeysretro.joey64.achievements.RaBridge.localRevision.collectAsState().value
     LaunchedEffect(activeProfile,game.id,localRevision) {
@@ -125,7 +125,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
             com.joeysretro.joey64.achievements.RaBridge.refreshReadiness(game.id)
         }
     }
-    // Game settings' value (approved mockup 2026-11-07): "3 changed" or "Global".
+    // Game settings' value (mockup 2026-11-07): "3 changed" or "Global".
     // Opened again after a page (A8), they start with the values they last had, so the row focus goes back to is there.
     val kept = model.optionsLabels?.takeIf { it.first == game.id }
     // Their rows are there from the first frame, values filled in once read (2026-11-13: the card opened, then
@@ -133,13 +133,13 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
     var settingsRead by remember(game.id) { mutableStateOf(kept != null) }
     var countsRead by remember(game.id) { mutableStateOf(kept != null) }
     val gameSettings by produceState(kept?.second, game.id) { value = model.gameSettingsLabel(game); settingsRead = true }
-    // Saves' and Screenshots' values (approved mockup 2026-11-08, screen 1): "3 states", "8".
+    // Saves' and Screenshots' values (mockup 2026-11-08, screen 1): "3 states", "8".
     val counts by produceState(kept?.third, game.id) { value = model.savesCounts(game); countsRead = true }
     LaunchedEffect(game.id, gameSettings, counts) { model.optionsLabels = Triple(game.id, gameSettings, counts) }
     // A row picked in this popup (Details, Version, Add to collection) wins over the row a page was opened from.
     val back = backRow.takeIf { from == null }
     fun at(row: String) = Modifier.initialFocus(back == row)
-    // The copies its tile stands for, when more than one (approved mockup 3); null for a game on its own.
+    // The copies its tile stands for, when more than one (mockup 3); null for a game on its own.
     val versions = model.arranged.collectAsState().value?.versions?.get(game.id)
     // New collection and Change box art take this card's place, and B comes back to it (F2 audit 4-5,
     // 2026-11-12): one card at a time. Back on Add to collection focus lands on New collection…; on Details, the cover.
@@ -192,7 +192,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
             when (popup) {
                 GamePopup.Options -> {
                     JoeyOption(stringResource(R.string.game_options_play), modifier = Modifier.initialFocus(from == null && back == null && !paksBack && !speechBack)) { onPopup(null); onPlay() }
-                    // Approved mockup 3: which copy this is, and the game's other copies.
+                    // Mockup 3: which copy this is, and the game's other copies.
                     versions?.let { v ->
                         val label = model.versionLabels(v).getOrNull(v.copies.indexOfFirst { it.id == game.id })?.ifEmpty { null }
                         JoeyOption(stringResource(R.string.game_options_version), modifier = Modifier.initialFocus(from == GamePopup.Versions),
@@ -200,7 +200,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
                             from = GamePopup.Versions; onPopup(GamePopup.Versions)
                         }
                     }
-                    // Approved netplay6 screen 8 (the v2 Play together, renamed Netplay).
+                    // Netplay6 screen 8 (the v2 Play together, renamed Netplay).
                     // A 1-player game can't be hosted (2026-11-10): greyed "1 player only".
                     if (model.onePlayerOnly(game)) JoeyOption(stringResource(R.string.game_options_netplay), value = stringResource(R.string.game_options_one_player_only), enabled = false) {}
                     else JoeyOption(stringResource(R.string.game_options_netplay), modifier = at("netplay"), value = "›") { onPopup(null); model.openNetplay(game, fromOptions = true) }
@@ -209,7 +209,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
                     if (gameSettings != null || !settingsRead) JoeyOption(stringResource(R.string.game_options_game_settings), modifier = at("settings"),
                         value = gameSettings?.let { "$it  ›" } ?: "›") {
                         model.openGameSettings(game) { onPopup(null) }; model.openedFromOptions(game.id, "settings") }
-                    // Approved paksmenu mockup 2026-11-17, screen 1: under Game settings; only once the game's file is known.
+                    // Paksmenu mockup 2026-11-17, screen 1: under Game settings; only once the game's file is known.
                     if (saveName != null) JoeyOption(stringResource(R.string.game_options_paks), modifier = Modifier.initialFocus(paksBack && from == null),
                         value = (paksValue ?: "") + "  ›") { paksOpen = true; speechBack = false }
                     if (speech != null) JoeyOption(stringResource(R.string.game_options_speech_model), modifier = Modifier.initialFocus(speechBack && from == null),
@@ -225,8 +225,8 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
                     if (signedIn) JoeyOption(stringResource(R.string.game_options_achievements), modifier = at("achievements"),
                         value = if (offline == null) "›" else stringResource(R.string.ra_ready_count,offline.earned,offline.total)) {
                         model.openAchievements(game); model.openedFromOptions(game.id, "achievements") }
-                    // Saves always opens (on the empty save when there's none). Screenshots is its second tab (approved
-                    // paksmenu mockup 2026-11-17, screens 1-2): the row says both counts.
+                    // Saves always opens (on the empty save when there's none). Screenshots is its second tab (paksmenu
+                    // mockup 2026-11-17, screens 1-2): the row says both counts.
                     if (counts != null || !countsRead) JoeyOption(stringResource(R.string.game_options_saves), modifier = at("saves").then(at("screenshots")),
                         value = (counts?.let { "${savesLabel(it)}  ›" } ?: "›")) {
                         model.openSaves(game) { onPopup(null) }; model.openedFromOptions(game.id, "saves") }
@@ -234,10 +234,10 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
                     JoeyOption(stringResource(R.string.game_options_add_to_collection), modifier = Modifier.initialFocus(from == GamePopup.Collections), value = "›") {
                         from = GamePopup.Collections; onPopup(GamePopup.Collections)
                     }
-                    // Settings › Library (approved mockup 2026-11-08, screen 8): the game leaves the library,
+                    // Settings › Library (mockup 2026-11-08, screen 8): the game leaves the library,
                     // Search and the filters; Settings › Library › Hidden games shows it again. Its tile goes,
                     // so focus lands on the grid's first game rather than the rail.
-                    // A hidden game (the Hidden view, approved D7 2026-11-11): Show again where Hide game is.
+                    // A hidden game (the Hidden view, D7 2026-11-11): Show again where Hide game is.
                     if (game.hiddenAt != null) JoeyOption(stringResource(R.string.game_options_show_again)) { onPopup(null); model.setHidden(game, false) { gridLanding?.arm() } }
                     else JoeyOption(stringResource(R.string.game_options_hide)) { onPopup(null); model.setHidden(game, true) { gridLanding?.arm() } }
                 }
@@ -254,7 +254,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
 }
 
 /**
- * The Versions rows (approved mockup 3): each copy's line ("USA", "USA · Rev 2", "Japan"), under it the copy's own
+ * The Versions rows (mockup 3): each copy's line ("USA", "USA · Rev 2", "Japan"), under it the copy's own
  * name when it isn't the tile's ("Zelda no Densetsu - Toki no Ocarina"), its play time and states; the tick on the
  * copy the tile plays, where focus starts.
  */
@@ -274,7 +274,7 @@ private fun VersionsBody(v: com.joeysretro.joey64.launcher.library.LibraryArrang
             states?.takeIf { it > 0 }?.let { w.plural(R.plurals.game_options_save_states, it, it) },
         ).joinToString(stringResource(R.string.common_separator)).ifEmpty { null }
         val plays = copy.id == v.plays.id
-        // Signed in, a copy with achievements says so in gold (approved vertrophy mockup C, 2026-12-10); it's also
+        // Signed in, a copy with achievements says so in gold (vertrophy mockup C, 2026-12-10); it's also
         // the one the tile plays first (LibraryArrange.order).
         val hasSet = signedIn && copy.md5.lowercase() in withSets
         JoeyRow(labels.getOrNull(i)?.ifEmpty { null } ?: copy.title, Modifier.initialFocus(plays), detail = detail,
@@ -344,7 +344,7 @@ private fun DetailsBody(game: LibraryGame, d: GameDetails, model: LibraryModel, 
     }
 }
 
-/** The options' Saves row: "No save states", "1 save state · 2 screenshots" (approved paksmenu mockup 2026-11-17, screen 1). */
+/** The options' Saves row: "No save states", "1 save state · 2 screenshots" (paksmenu mockup 2026-11-17, screen 1). */
 @Composable
 private fun savesLabel(c: LibraryModel.SavesCounts): String {
     val states = if (c.states == 0) stringResource(R.string.game_options_no_save_states)
@@ -361,7 +361,7 @@ private fun DetailRow(label: String, value: String, code: Boolean = false) {
 }
 
 /**
- * Change box art (approved 2026-11-04, details2.html): Choose image... (Android's picker),
+ * Change box art (2026-11-04, details2.html): Choose image... (Android's picker),
  * Downloaded art (only when one was downloaded), No box art. A tick marks the one in use.
  * [onDone] true when the cover changed.
  */

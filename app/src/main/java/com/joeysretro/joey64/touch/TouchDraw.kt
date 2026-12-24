@@ -28,7 +28,7 @@ data class TouchDrawState(
 data class TouchEditMarks(val selected: Int = -1, val grid: Boolean = true)
 
 /**
- * Draws touch controls as the approved mockup does (see-through, the N64's colours: A blue, B green, C yellow,
+ * Draws touch controls as the mockup does (see-through, the N64's colours: A blue, B green, C yellow,
  * Start red, macros light blue; an octagon-gated stick). Shared by the game screen's layer and the layout editor.
  * At the page's default Opacity (60%) the colours are the mockup's; other opacities scale them.
  */

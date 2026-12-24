@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Up and down arrows, on the library's and achievements' Sort chip (approved sortchip_mock.png, 2026-11-12). A line icon drawn here; tinted by the theme. -->
+<!-- Up and down arrows, on the library's and achievements' Sort chip (sortchip_mock.png, 2026-11-12). A line icon drawn here; tinted by the theme. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">

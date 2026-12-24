@@ -91,7 +91,7 @@ object LobbyLines {
         return Beacon(port, f[3].ifEmpty { "Someone" }, f[4], f[5], md5, f[7].toIntOrNull()?.coerceIn(1, 4) ?: 1, f[8])
     }
 
-    /** The next number for X (approved mockup 2026-11-10 screen 3): 1 -> 2 -> 3 -> 4 -> 1. */
+    /** The next number for X (mockup 2026-11-10 screen 3): 1 -> 2 -> 3 -> 4 -> 1. */
     /** The next player number in a room of [places] (the game's most players, 2-4), round to 1 after the last. */
     fun nextSlot(slot: Int, places: Int = 4) = slot % places.coerceIn(1, 4) + 1
 

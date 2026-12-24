@@ -333,7 +333,7 @@ object NativeBridge {
     /** Fast-forward's speed in percent of normal (100 to 400; the thermal cap still applies). Any thread. */
     external fun setFastForwardSpeed(percent: Int)
 
-    /** Slow motion (approved 2026-11-08): percent of full speed (10-99), 0 = off. Its sound follows setAudio's
+    /** Slow motion (2026-11-08): percent of full speed (10-99), 0 = off. Its sound follows setAudio's
      *  fast-forward sound, slower and lower. Fast-forward wins while both are on. Any thread. */
     external fun setSlowMotion(percent: Int)
 
@@ -367,7 +367,7 @@ object NativeBridge {
     /** Stops [port]'s macro: [now] at once, else a repeating one after its pass. */
     external fun stopMacro(port: Int, now: Boolean)
 
-    /** Turbo (approved mockup 2026-11-08): [port]'s RetroPad bits in [mask] repeat while held, [perSecond] presses a second. Any thread. */
+    /** Turbo (mockup 2026-11-08): [port]'s RetroPad bits in [mask] repeat while held, [perSecond] presses a second. Any thread. */
     external fun setTurbo(port: Int, mask: Int, perSecond: Int)
 
     /** The Turbo hotkey: every player's turbo off for this play, or on again. Any thread. */

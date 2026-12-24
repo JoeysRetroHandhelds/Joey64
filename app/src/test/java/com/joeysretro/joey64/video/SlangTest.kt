@@ -143,7 +143,7 @@ class SlangTest {
     }
 
     @Test fun formatFollowsTheStep() {
-        // As the approved mockup draws crt-geom's.
+        // As the mockup draws crt-geom's.
         assertEquals("2.40", Slang.format(2.4f, 0.1f))
         assertEquals("1.00", Slang.format(1f, 1f))
         assertEquals("0.030", Slang.format(0.03f, 0.005f))

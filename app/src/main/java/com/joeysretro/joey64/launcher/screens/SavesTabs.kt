@@ -14,7 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Saves | Screenshots (approved paksmenu mockup 2026-11-17, screen 2, "Approve as drawn"): a game's Saves page has a tab
+ * Saves | Screenshots (paksmenu mockup 2026-11-17, screen 2): a game's Saves page has a tab
  * row, and Screenshots, which was its own row in the game's options, is the second tab. Both pages are as they were.
  * L2 / R2 or the tab row change the tab, as on Settings; a game with no screenshots has the tab greyed "None" (it
  * doesn't open). [content] gets the hints to report (the page's own with L2 R2 Tab before B) and the tab row to draw.

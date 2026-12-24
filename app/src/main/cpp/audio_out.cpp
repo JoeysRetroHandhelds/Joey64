@@ -751,7 +751,7 @@ void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed,
     const size_t f = fill();
     fillSum_ += f; ++fillCount_; // the stats line's fill, as waitForRoom keeps it outside fast-forward
     double err = std::max(-1.0, std::min(1.0, ((double)f - (double)target_) / (double)target_));
-    // Below 1: slow motion (approved 2026-11-08), its sound slower and lower.
+    // Below 1: slow motion (2026-11-08), its sound slower and lower.
     if (keepPitch) {
         // Keep pitch: the time stretch at the game's speed, steered by the fill the same way. The sound just played is
         // still in stIn_ (write keeps it), so it joins on without a gap.

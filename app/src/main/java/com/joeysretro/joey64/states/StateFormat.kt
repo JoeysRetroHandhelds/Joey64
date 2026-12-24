@@ -260,7 +260,7 @@ object StateSlots {
     /** The auto slot: written on Quit to library, used by Continue. */
     const val AUTO = 0
     /**
-     * The older quit saves (Settings › Saves › Quit saves to keep, approved Saves mockup 2026-11-07):
+     * The older quit saves (Settings › Saves › Quit saves to keep, Saves mockup 2026-11-07):
      * Auto 2 is slot [AUTO_OLDER], up to Auto 10, as `.state.auto2` ... `.state.auto10` (RetroArch has
      * no such files). Each quit moves Auto to Auto 2, Auto 2 to Auto 3, and so on.
      */

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds app/src/main/assets/savetypes.tsv: the save type the core gives each game when Settings › Emulation › Save type
-is Automatic, so the row can say what Automatic picks and why (approved savetype mockup, 2026-12-11).
+is Automatic, so the row can say what Automatic picks and why (savetype mockup, 2026-12-11).
 
 It mirrors the core's choice (mupen64plus-core/src/main/rom.c, open_rom): the ROM list by MD5, then by the header's
 CRC pair (the last entry with that pair, as the core's prepended lists find it); an entry with no SaveType takes its

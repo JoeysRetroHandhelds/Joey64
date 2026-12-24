@@ -9,7 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Phase 4 Controls (approved mockups, 2026-11-06): what each player plays with and which
+ * Phase 4 Controls (mockups, 2026-11-06): what each player plays with and which
  * button does what. Plain data, shared by the launcher's Controls page and the game screen.
  *
  * The core runs with its "independent C buttons" mapping (`mupen64plus-alt-map`), so every N64
@@ -61,7 +61,7 @@ sealed interface PadInput {
             N64Button.CUp to Axis(MotionEvent.AXIS_RZ, false), N64Button.CDown to Axis(MotionEvent.AXIS_RZ, true),
             N64Button.CLeft to Axis(MotionEvent.AXIS_Z, false), N64Button.CRight to Axis(MotionEvent.AXIS_Z, true),
         )
-        /** The C buttons on the left stick (approved csticks mockup 2026-12-14), the N64 stick then on the right. */
+        /** The C buttons on the left stick (csticks mockup 2026-12-14), the N64 stick then on the right. */
         val LEFT_STICK = mapOf(
             N64Button.CUp to Axis(MotionEvent.AXIS_Y, false), N64Button.CDown to Axis(MotionEvent.AXIS_Y, true),
             N64Button.CLeft to Axis(MotionEvent.AXIS_X, false), N64Button.CRight to Axis(MotionEvent.AXIS_X, true),
@@ -79,7 +79,7 @@ sealed interface PadInput {
 enum class StickSource(@StringRes val label: Int, @StringRes val detail: Int? = null, val usesDPad: Boolean = false,
                        /** L2 and R2 move the stick, so they press no N64 button. */ val usesTriggers: Boolean = false) {
     LeftStick(R.string.controls_stick_left), RightStick(R.string.controls_stick_right),
-    /** Analog throttle and brake (approved triggers mockup 2026-12-22): R2 is stick up, L2 stick down, the left stick steers. */
+    /** Analog throttle and brake (triggers mockup 2026-12-22): R2 is stick up, L2 stick down, the left stick steers. */
     LeftStickTriggers(R.string.controls_stick_left_triggers, R.string.controls_stick_left_triggers_detail, usesTriggers = true),
     DPad(R.string.controls_stick_dpad, R.string.controls_stick_dpad_detail, usesDPad = true),
     /** Stick feel mockup screen 8 (2026-11-07): both move it, the D-pad at full tilt while held. */
@@ -87,16 +87,16 @@ enum class StickSource(@StringRes val label: Int, @StringRes val detail: Int? = 
 }
 
 /**
- * The pak in the back of the controller (approved paks mockup). [Auto] picks per game from the
+ * The pak in the back of the controller (paks mockup). [Auto] picks per game from the
  * core's game list (PakDb). [Transfer] is set for one game only and reads the Game Boy game picked for it
- * (PlayerSetup.gbGame; approved paks mockup 2026-11-08, scratchpad build_paks2.py).
+ * (PlayerSetup.gbGame; paks mockup 2026-11-08, scratchpad build_paks2.py).
  */
 enum class Pak(@StringRes val label: Int, val core: String?) {
     Auto(R.string.paks_auto, null), Controller(R.string.paks_controller, "memory"), Rumble(R.string.paks_rumble, "rumble"),
     Transfer(R.string.paks_transfer, "transfer"), None(R.string.paks_none, "none")
 }
 
-/** Where a player's Rumble Pak shakes (approved paks mockup 2026-11-08, screen 3). */
+/** Where a player's Rumble Pak shakes (paks mockup 2026-11-08, screen 3). */
 enum class RumbleOn(@StringRes val label: Int, @StringRes val detail: Int) {
     Controller(R.string.controls_rumble_controller, R.string.controls_rumble_controller_detail),
     Device(R.string.controls_rumble_device, R.string.controls_rumble_device_detail),
@@ -127,14 +127,14 @@ data class PlayerSetup(
     val latch: Set<N64Button> = emptySet(),
     /** Macros (Controls extras), up to [Macro.MAX]. */
     val macros: List<Macro> = emptyList(),
-    /** Turbo (approved mockup 2026-11-08): these repeat while held, [turboSpeed] presses a second. */
+    /** Turbo (mockup 2026-11-08): these repeat while held, [turboSpeed] presses a second. */
     val turbo: Set<N64Button> = emptySet(),
     val turboSpeed: Int = DEFAULT_TURBO_SPEED,
-    /** Rumble on and Rumble strength (approved paks mockup 2026-11-08): where it shakes, 10-100%. */
+    /** Rumble on and Rumble strength (paks mockup 2026-11-08): where it shakes, 10-100%. */
     val rumbleOn: RumbleOn = RumbleOn.Controller,
     val rumbleStrength: Int = 100,
     /**
-     * Hold for C buttons (approved stickless mockup 2026-11-13): while this key is held the C buttons' keys press the C
+     * Hold for C buttons (stickless mockup 2026-11-13): while this key is held the C buttons' keys press the C
      * buttons and not their own; when it isn't, the C buttons don't press. Null: each C button is its own input.
      */
     val cHold: PadInput.Key? = null,
@@ -142,7 +142,7 @@ data class PlayerSetup(
     val gbGame: com.joeysretro.joey64.controls.GameBoyFiles.Found? = null,
     val gbSave: com.joeysretro.joey64.controls.GameBoyFiles.Found? = null,
     /**
-     * More inputs that also press an N64 button, after [buttons]' own (several controls on one button, approved multimap
+     * More inputs that also press an N64 button, after [buttons]' own (several controls on one button, multimap
      * mockup A, 2026-11-17): up to [MAX_INPUTS] in all. Any of them presses it ("A or R2").
      */
     val extra: Map<N64Button, List<PadInput>> = emptyMap(),
@@ -258,7 +258,7 @@ data class PlayerSetup(
 
     companion object {
         const val DEFAULT_DEAD_ZONE = 10
-        /** What can press one N64 button: its own input and up to three more (approved multimap mockup A4). */
+        /** What can press one N64 button: its own input and up to three more (multimap mockup A4). */
         const val MAX_INPUTS = 4
         /** Rumble strength's steps (◀ ▶ like Dead zone). */
         val RUMBLE_STRENGTHS = (10..100 step 10).toList()
@@ -338,7 +338,7 @@ data class ControlsSet(val players: List<PlayerSetup>) {
     }
 }
 
-/** What a hotkey does (approved Hotkeys page; seven more in the approved hotkeys mockup, 2026-11-07). */
+/** What a hotkey does (Hotkeys page; seven more in the hotkeys mockup, 2026-11-07). */
 enum class HotkeyAction(@StringRes val label: Int, /** null: not set until the user picks a button. */ val default: Int?, /** Pressed on its own by default, without the hotkey button ([Hotkeys.alone] has the user's choice). */ val aloneByDefault: Boolean = false) {
     Save(R.string.hotkeys_action_save, KeyEvent.KEYCODE_BUTTON_R1),
     Load(R.string.hotkeys_action_load, KeyEvent.KEYCODE_BUTTON_L1),
@@ -352,7 +352,7 @@ enum class HotkeyAction(@StringRes val label: Int, /** null: not set until the u
     /** Resolution one step up or down for this play only, parallel-RDP only. */
     UpscaleUp(R.string.hotkeys_action_upscale_up, null),
     UpscaleDown(R.string.hotkeys_action_upscale_down, null),
-    /** Steps through the shaders and presets for this play (approved Picture mockup 2026-11-08). Not set by default. */
+    /** Steps through the shaders and presets for this play (Picture mockup 2026-11-08). Not set by default. */
     NextShader(R.string.hotkeys_action_next_shader, null),
     /** The shader off for this play, and on again. Not set by default. */
     ShaderToggle(R.string.hotkeys_action_shader_toggle, null),
@@ -363,17 +363,17 @@ enum class HotkeyAction(@StringRes val label: Int, /** null: not set until the u
     FrameAdvance(R.string.hotkeys_action_frame_advance, null),
     /** Hotkey button + R2 (2026-11-07; was R3 on its own). */
     FastForward(R.string.hotkeys_action_fast_forward, KeyEvent.KEYCODE_BUTTON_R2),
-    /** Slows the game to [Hotkeys.slowSpeed] (approved Slow motion and Rewind mockup, 2026-11-08). Not set by default. */
+    /** Slows the game to [Hotkeys.slowSpeed] (Slow motion and Rewind mockup, 2026-11-08). Not set by default. */
     SlowMotion(R.string.hotkeys_action_slow_motion, null),
     /** Held: the game goes back in time while [Hotkeys.rewindOn] records (same mockup). Hotkey button + L2, the mirror of Fast-forward. */
     Rewind(R.string.hotkeys_action_rewind, KeyEvent.KEYCODE_BUTTON_L2),
     /** Not set by default (2026-11-13; was hotkey button + Y). */
     Screenshot(R.string.hotkeys_action_screenshot, null),
-    /** Steps Settings › On screen › Stats: Off, Simple, Full, Custom (approved Stats overlay mockup, 2026-11-07). */
+    /** Steps Settings › On screen › Stats: Off, Simple, Full, Custom (Stats overlay mockup, 2026-11-07). */
     Stats(R.string.hotkeys_action_stats, KeyEvent.KEYCODE_BUTTON_X),
     /** Opens the pause menu's Achievements page; B goes back to the game. */
     Achievements(R.string.hotkeys_action_achievements, null),
-    /** Approved turbo and undo mockups (2026-11-08): all Not set. */
+    /** Turbo and undo mockups (2026-11-08): all Not set. */
     UndoLoad(R.string.hotkeys_action_undo_load, null),
     UndoSave(R.string.hotkeys_action_undo_save, null),
     Turbo(R.string.hotkeys_action_turbo, null),
@@ -382,7 +382,7 @@ enum class HotkeyAction(@StringRes val label: Int, /** null: not set until the u
      * works as the N64 D-pad until pressed again, for this play only. Not set by default.
      */
     DPadSwap(R.string.hotkeys_action_d_pad_swap, null),
-    /** Held for as long as the buttons are (approved 2026-11-07). Not set by default (2026-11-13; was hotkey button + L3). */
+    /** Held for as long as the buttons are (2026-11-07). Not set by default (2026-11-13; was hotkey button + L3). */
     GameShark(R.string.hotkeys_action_game_shark, null),
     /** Not set by default (2026-11-07). */
     Reset(R.string.hotkeys_action_reset, null),
@@ -390,20 +390,20 @@ enum class HotkeyAction(@StringRes val label: Int, /** null: not set until the u
     Quit(R.string.hotkeys_action_quit, KeyEvent.KEYCODE_BUTTON_START),
 }
 
-/** How the fast-forward hotkey works (approved fast-forward popup, 2026-11-07). */
+/** How the fast-forward hotkey works (fast-forward popup, 2026-11-07). */
 enum class FastForwardMode(@StringRes val label: Int, @StringRes val detail: Int, val experimental: Boolean = false) {
     Toggle(R.string.hotkeys_mode_toggle, R.string.hotkeys_mode_toggle_detail),
     Hold(R.string.hotkeys_mode_hold, R.string.hotkeys_mode_hold_detail),
     Adaptive(R.string.hotkeys_mode_adaptive, R.string.hotkeys_mode_adaptive_detail, experimental = true),
 }
 
-/** How the slow motion hotkey works (approved Slow motion and Rewind mockup, 2026-11-08): no Adaptive. */
+/** How the slow motion hotkey works (Slow motion and Rewind mockup, 2026-11-08): no Adaptive. */
 enum class SlowMode(@StringRes val label: Int, @StringRes val detail: Int) {
     Toggle(R.string.hotkeys_mode_toggle, R.string.hotkeys_mode_toggle_detail),
     Hold(R.string.hotkeys_mode_hold, R.string.hotkeys_mode_hold_detail),
 }
 
-/** Where Quit game goes after the auto slot is written (approved Quit game popup, 2026-11-07). */
+/** Where Quit game goes after the auto slot is written (Quit game popup, 2026-11-07). */
 enum class QuitTo(@StringRes val label: Int, @StringRes val detail: Int, @StringRes val menuRow: Int) {
     Library(R.string.hotkeys_quit_to_library, R.string.hotkeys_quit_to_library_detail, R.string.hotkeys_quit_to_library_row),
     Exit(R.string.hotkeys_quit_to_exit, R.string.hotkeys_quit_to_exit_detail, R.string.hotkeys_quit_to_exit_row),

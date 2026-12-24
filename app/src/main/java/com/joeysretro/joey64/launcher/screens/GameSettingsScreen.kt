@@ -53,13 +53,13 @@ import com.joeysretro.joey64.launcher.gamesettings.GameSummary
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
- * Game settings (approved mockup 2026-11-07: scratchpad build_gameset.py), one page per game.
+ * Game settings (mockup 2026-11-07: scratchpad build_gameset.py), one page per game.
  * Left, This game: Video, Audio and Controls with how many rows the game has of its own; All of it:
  * Reset to All games, Copy to another game. Right: every row it changed, with what All games uses;
  * A opens that row. Video and Audio open Settings' tabs set to the game (only those two tabs), Controls
  * the Controls page; B comes back here. Opened from the library (a game's options, [GameSettingsScreen])
- * and from the pause menu ([InGameGameSettings]). The Picture and Texture pack panels (approved
- * 2026-11-05) join This game when they're built.
+ * and from the pause menu ([InGameGameSettings]). The Picture and Texture pack panels (2026-11-05)
+ * join This game when they're built.
  */
 @Composable
 fun GameSettingsScreen(game: GameRef, onHints: (List<Hint>) -> Unit, onClose: () -> Unit) {
@@ -131,7 +131,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
     var focused by remember { mutableStateOf(GamePart.Video.name) }
     val inner = remember(view) { ControlsSink() }
     var tabControl by remember { mutableStateOf<((Control) -> Boolean)?>(null) }
-    // Settings search on a game's tabs (approved setsearch mockup 2026-12-06): Y searches the rows a game can have its own
+    // Settings search on a game's tabs (setsearch mockup 2026-12-06): Y searches the rows a game can have its own
     // of, Use global is on X; a result opens its tab with focus on the row.
     var searching by remember { mutableStateOf(false) }
     // Focus is inside a tab row's choices, where the hints have no Y: Y doesn't search there (release audit 0.2.13, M4).
@@ -300,7 +300,7 @@ private fun GamePage(game: GameRef, summary: GameSummary, inGame: Boolean, focus
             it.name to stringResource(R.string.game_settings_change_help, it.value, it.allGames)
         } ?: ("" to "")
     }
-    // One list with the panel beside it (approved 2026-11-11): a part's row shows what's changed in it.
+    // One list with the panel beside it (2026-11-11): a part's row shows what's changed in it.
     val globalLine = stringResource(R.string.game_settings_value_global)
     val info = com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
         lines = focusedPart?.let { p -> summary.changes.filter { it.part == p }.map { it.name to String.format(globalLine, it.value, it.allGames) } } ?: emptyList())

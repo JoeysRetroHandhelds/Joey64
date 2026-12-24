@@ -27,7 +27,7 @@ import com.joeysretro.joey64.launcher.library.DetailsText
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
- * Screens 1-2 of the approved problem screens (scratchpad build_problems2.py / problems2_mock.png, "Approve as drawn"
+ * Screens 1-2 of the problem screens (scratchpad build_problems2.py / problems2_mock.png,
  * 2026-11-08): a game the library started that didn't start. "<game> won't start" with OK and Details; the text says
  * the file looks damaged only when it has a No-Intro name but not that copy's MD5 ([LibraryModel.StartFailed.damaged]),
  * else "Joey64 couldn't start it". Details: File, Folder, Size, MD5, What happened, then OK; B goes back.
@@ -80,9 +80,9 @@ internal fun StartFailedPopup(model: LibraryModel) {
 }
 
 /**
- * Netplay's library popups. The room is lost (approved netplay mockup 2026-11-10, screen 4, OK only: "The netplay game
- * ended"); Couldn't reach the room and Your copy doesn't match the host's (Play together v2, approved 2026-11-06), the
- * joiner's side of a join that failed; Couldn't join the room (the room is full or the place is taken: approved mockup B
+ * Netplay's library popups. The room is lost (netplay mockup 2026-11-10, screen 4, OK only: "The netplay game
+ * ended"); Couldn't reach the room and Your copy doesn't match the host's (Play together v2, 2026-11-06), the
+ * joiner's side of a join that failed; Couldn't join the room (the room is full or the place is taken: mockup B
  * 2026-11-10, scratchpad build_netplay4.py, Try again starts the same join again). The host's name and copy aren't sent by
  * the room yet, so they read "the host".
  * Details (mismatch): this player's file and MD5.
@@ -147,7 +147,7 @@ internal fun NetEndedPopup(model: LibraryModel) {
                 }
                 else -> {
                     PopupTitle(w(R.string.netplay_ended_mismatch_title))
-                    // As approved (v2 screen f): "The host has <theirs>; yours is <mine>." once the room says its copy.
+                    // As drawn (v2 screen f): "The host has <theirs>; yours is <mine>." once the room says its copy.
                     val named = com.joeysretro.joey64.launcher.components.gameName(n.hostGame ?: n.game?.title ?: "")
                     val short = com.joeysretro.joey64.launcher.library.LibraryArrange.shortTitle(named)
                     PromptText(com.joeysretro.joey64.launcher.ingame.boldParts(when {

@@ -49,7 +49,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Library rail (approved liblett mockup 2026-12-06, then libletall 2026-12-06, joey64-notes docs/img/libletall.png).
+ * Library rail (liblett mockup 2026-12-06, then libletall 2026-12-06, joey64-notes docs/img/libletall.png).
  * Every library view longer than one screen gets a rail down the grid's right side, whatever the sort:
  * Name the letters # to Z; Recently played a clock for the played part, then # to Z for the never-played rest (Most played
  * the same with an hourglass); Recently added the months there are (older than a year by year), from the top; Favourites

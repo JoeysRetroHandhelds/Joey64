@@ -1,4 +1,4 @@
-"""Android TV banner, version A (approved Android TV mockup 2026-11-09, "Approve, banner A"): the icon's yellow with the
+"""Android TV banner, version A (Android TV mockup 2026-11-09): the icon's yellow with the
 J64 icon and the JOEY64 wordmark beside it, as the mockup draws it in a 320 x 180 tile (icon 112, gap 16, wordmark 150
 wide, centred). Built from out/joey64-icon-512.png and out/joey64-wordmark.png at 4x, then scaled down.
 Run: python build_tv_banner.py  (needs Pillow). Writes out/joey64-tv-banner.png and the app's drawable-xhdpi/tv_banner.png."""

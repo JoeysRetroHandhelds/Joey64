@@ -80,14 +80,14 @@ private sealed interface ShotPopup {
 }
 
 /**
- * Screenshots (approved mockup 2026-11-08, scratchpad build_savemgr.py screens 8-10), one page per game, opened from the
+ * Screenshots (mockup 2026-11-08, scratchpad build_savemgr.py screens 8-10), one page per game, opened from the
  * library (a game's options › Screenshots): newest first, as many across as fit, the date under each; the focused one's
  * date, size in pixels and file size below. A views it full screen (◀ ▶ previous and next). Start, here or in the viewer:
  * Share (Android's share sheet) and Delete (asks, Keep it focused).
  */
 @Composable
 fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
-                      /** The Saves | Screenshots tab row under the header (approved paksmenu mockup 2026-11-17, screen 2). */
+                      /** The Saves | Screenshots tab row under the header (paksmenu mockup 2026-11-17, screen 2). */
                       tabs: (@Composable () -> Unit)? = null,
                       /** The last one deleted: with the tabs, back to Saves rather than the library. */
                       onEmpty: (() -> Unit)? = null, onClose: () -> Unit) {

@@ -52,7 +52,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import java.time.ZoneId
 
 /**
- * Import from RetroArch (first-run screens 5-7 and the clash popups, approved 2026-11-05):
+ * Import from RetroArch (first-run screens 5-7 and the clash popups, 2026-11-05):
  *  5. "Copy your saves from RetroArch?": Choose RetroArch folder (the picker opens at RetroArch's
  *     folder) or Skip.
  *  6. "Found N saves and N states" in that folder: Copy to Joey64, or Choose another folder.
@@ -64,7 +64,7 @@ import java.time.ZoneId
  * [firstRun]: the first screen's "You can do this later in Settings › Saves." (the mockup said Settings ›
  * Library; Import from RetroArch is in Saves). Not when it was opened from there.
  *
- * [onFz] (first run only, approved FZ import mockup 2026-11-13 screen 1): the first page offers both emulators, "Copy your
+ * [onFz] (first run only, FZ import mockup 2026-11-13 screen 1): the first page offers both emulators, "Copy your
  * saves from another emulator?" with From RetroArch (the folder picker, as Choose RetroArch folder did), From M64Plus FZ
  * and Skip; Done adds Also from M64Plus FZ.
  */

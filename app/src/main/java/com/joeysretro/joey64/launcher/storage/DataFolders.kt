@@ -6,7 +6,7 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Which data folder is in use (Settings › Saves › Data folder, approved Saves mockup 2026-11-07,
+ * Which data folder is in use (Settings › Saves › Data folder, Saves mockup 2026-11-07,
  * screen 10), read without waiting, so the game screen and the launcher see the same one. The
  * launcher's DataStore keeps a copy ([com.joeysretro.joey64.launcher.settings.LauncherSettings.dataFolder]).
  *

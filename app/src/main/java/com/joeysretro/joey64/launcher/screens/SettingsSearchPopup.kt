@@ -31,7 +31,7 @@ import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.text.rememberWords
 
 /**
- * Search settings (approved setsearch mockup 2026-12-06, screens 2-4): Y on a Settings tab opens it typing at once.
+ * Search settings (setsearch mockup 2026-12-06, screens 2-4): Y on a Settings tab opens it typing at once.
  * Results as you type, each with its tab and section and its value now, the matched words lit; a match in a choice's
  * name shows that choice. Down (or the keyboard's Done) moves into the results, Up from the first is the field again;
  * on a result A goes there ([onPick]), Y is back to typing, B closes.

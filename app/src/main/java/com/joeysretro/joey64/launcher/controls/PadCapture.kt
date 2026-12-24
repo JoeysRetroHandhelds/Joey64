@@ -13,7 +13,7 @@ import com.joeysretro.joey64.controls.AxisPicker
 import com.joeysretro.joey64.controls.PadInput
 
 /**
- * The remap popup's "press a button" (approved mockup 5: any button counts, even B): while a capture
+ * The remap popup's "press a button" (mockup 5: any button counts, even B): while a capture
  * is on, the next button, D-pad direction, trigger or stick push is taken raw, before the launcher's
  * A / B / Start handling turns it into a press, Back or Options.
  *

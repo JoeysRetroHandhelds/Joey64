@@ -172,7 +172,7 @@ object CheatLogic {
     }
 
     /**
-     * The grey line under a cheat's name (approved 2026-11-07): its list's note ("Press L to stop"),
+     * The grey line under a cheat's name (2026-11-07): its list's note ("Press L to stop"),
      * after "Needs the GameShark button" for codes that do, and "Takes effect after a reset" for boot codes.
      */
     fun noteLine(words: com.joeysretro.joey64.launcher.text.Words, c: Cheat): String? {

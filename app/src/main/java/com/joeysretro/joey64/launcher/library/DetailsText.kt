@@ -7,7 +7,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** The Details popup's values (approved mockup, details2.html), pure so they're tested (DetailsTextTest). */
+/** The Details popup's values (mockup, details2.html), pure so they're tested (DetailsTextTest). */
 object DetailsText {
 
     /** "Never", "Today", "Yesterday", "Oct 12", or "Oct 12, 2025" for another year. */

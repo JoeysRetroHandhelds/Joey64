@@ -7,7 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /*
- * Controls extras (approved mockup, 2026-11-08; scratchpad build_ctlextras.py):
+ * Controls extras (mockup, 2026-11-08; scratchpad build_ctlextras.py):
  * tap to hold, macros and profiles. Plain data, tested on the JVM.
  */
 
@@ -17,7 +17,7 @@ val LATCHABLE: List<N64Button> = listOf(
     N64Button.R, N64Button.CUp, N64Button.CDown, N64Button.CLeft, N64Button.CRight,
 )
 
-/** Turbo (approved mockup 2026-11-08, scratchpad build_turbo.py): the buttons it can tick, no Start (two columns). */
+/** Turbo (mockup 2026-11-08, scratchpad build_turbo.py): the buttons it can tick, no Start (two columns). */
 val TURBO_BUTTONS: List<N64Button> = listOf(
     N64Button.A, N64Button.B, N64Button.Z, N64Button.L, N64Button.R,
     N64Button.CUp, N64Button.CDown, N64Button.CLeft, N64Button.CRight,

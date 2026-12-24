@@ -162,7 +162,7 @@ object LibrarySchema {
     )
 
     /**
-     * Version 6 (Settings › Library, approved mockup 2026-11-08): Hidden games. A game's options › Hide game
+     * Version 6 (Settings › Library, mockup 2026-11-08): Hidden games. A game's options › Hide game
      * sets when; the game leaves the library, Search and the filters, and its saves stay.
      */
     val V6 = listOf(
@@ -170,7 +170,7 @@ object LibrarySchema {
     )
 
     /**
-     * Version 7 (Versions, approved mockup 3, 2026-11-11): when a copy was picked in its game's Versions. A tile that
+     * Version 7 (Versions, mockup 3, 2026-11-11): when a copy was picked in its game's Versions. A tile that
      * stands for several copies plays the one played or picked last.
      */
     val V7 = listOf(
@@ -178,7 +178,7 @@ object LibrarySchema {
     )
 
     /**
-     * Version 8 (texture packs, approved mockup 2026-11-15): the header name a pack is filed under (RomHeader.packName).
+     * Version 8 (texture packs, mockup 2026-11-15): the header name a pack is filed under (RomHeader.packName).
      * Set by every read; the upgrade has the files read again, as V3's did.
      */
     val V8 = listOf(
@@ -256,7 +256,7 @@ data class LibraryGame(
     val headerKey: String? = null,
     /** The header's 4-character game code ("NALE"); hacks keep the original's, so the player counts fall back to it. */
     val headerId: String? = null,
-    /** Settings › Library's sorts and regions (approved mockup 2026-11-08). */
+    /** Settings › Library's sorts and regions (mockup 2026-11-08). */
     val lastPlayedAt: Long? = null,
     val playSeconds: Long = 0,
     val addedAt: Long = 0,
@@ -413,7 +413,7 @@ class LibraryDb private constructor(context: Context) :
     }
 
     /**
-     * The library's lists for Settings › Saves › Back up Joey64 (approved Saves mockup 2026-11-07): every
+     * The library's lists for Settings › Saves › Back up Joey64 (Saves mockup 2026-11-07): every
      * game by MD5 with its favourite mark and play times, and the collections by name. ROM files and box
      * art aren't in it: the scan finds them again.
      */
@@ -627,7 +627,7 @@ class LibraryDb private constructor(context: Context) :
             if (c.moveToFirst()) c.getInt(0) else 0
         }
 
-    /** Games whose every file is in one of [trees]: greyed while those folders can't be reached (approved problem screens 2026-11-08). */
+    /** Games whose every file is in one of [trees]: greyed while those folders can't be reached (problem screens 2026-11-08). */
     fun gamesOnlyInAny(trees: Set<String>): Set<Long> {
         if (trees.isEmpty()) return emptySet()
         val marks = trees.joinToString(",") { "?" }

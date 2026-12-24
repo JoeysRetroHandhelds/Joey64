@@ -104,7 +104,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Controls (plan, Phase 4; approved mockups 1-11, 2026-11-06). One page whose rows follow the
+ * Controls (plan, Phase 4; mockups 1-11, 2026-11-06). One page whose rows follow the
  * player picked with L / R: the Controller row first, then the N64 buttons, the D-pad and C button
  * groups (one row each, A opens the four directions: "Split" when they're not one thing), the stick,
  * its dead zone and the pak. The chips at the top: All games or one game, Hotkeys, Auto map, View
@@ -177,51 +177,51 @@ private sealed interface Popup {
     data class OnePress(val layouts: List<AutoMap.Layout>) : Popup
     /** [back]: the popup to return to once a button is picked (Fast-forward's and Quit game's Button). */
     data class Remap(val target: Target, val back: Popup? = null) : Popup
-    /** What presses one N64 button, on a narrow screen (no panel there; approved multimap mockup B1's card). */
+    /** What presses one N64 button, on a narrow screen (no panel there; multimap mockup B1's card). */
     data class Inputs(val b: N64Button) : Popup
-    /** The Hotkeys page's Fast-forward and Quit game rows (approved popups, 2026-11-07); [row] has focus on return. */
+    /** The Hotkeys page's Fast-forward and Quit game rows (popups, 2026-11-07); [row] has focus on return. */
     data class FastForward(val row: String = "button") : Popup
     data object FfMode : Popup
-    /** Slow motion and Rewind (approved Slow motion and Rewind mockup, 2026-11-08), Fast-forward's shape. */
+    /** Slow motion and Rewind (Slow motion and Rewind mockup, 2026-11-08), Fast-forward's shape. */
     data class SlowMotion(val row: String = "button") : Popup
     data object SlowModeChoice : Popup
     data class Rewind(val row: String = "button") : Popup
     data object RewindBack : Popup
     data object RewindSteps : Popup
     data class QuitGame(val row: String = "button") : Popup
-    /** Any other hotkey row (approved hotkeys mockup 2026-11-07): Button and Needs the hotkey button. */
+    /** Any other hotkey row (hotkeys mockup 2026-11-07): Button and Needs the hotkey button. */
     data class Hotkey(val action: HotkeyAction, val row: String = "button") : Popup
     data object QuitTo : Popup
     data object Stick : Popup
-    /** Stick feel (approved mockup 2026-11-07); [row] has focus on return from a row's choices. */
+    /** Stick feel (mockup 2026-11-07); [row] has focus on return from a row's choices. */
     data class StickFeel(val row: String = com.joeysretro.joey64.controls.StickFeel.RANGE) : Popup
     data class FeelChoice(val row: String) : Popup
     data object PakChoice : Popup
-    /** Approved paks mockup 2026-11-08 (scratchpad build_paks2.py): Rumble on, the Transfer Pak setup and its lists. */
+    /** Paks mockup 2026-11-08 (scratchpad build_paks2.py): Rumble on, the Transfer Pak setup and its lists. */
     data object RumbleOnChoice : Popup
     data class TransferSetup(val row: String = "game") : Popup
     data object GbGame : Popup
     data object GbSave : Popup
-    /** Game Boy folders (approved Game Boy folder mockup 2026-11-08); B goes back to the list it came from. */
+    /** Game Boy folders (Game Boy folder mockup 2026-11-08); B goes back to the list it came from. */
     data class GbFolders(val games: Boolean) : Popup
     data object Games : Popup
     data object PickGame : Popup
     data object Diagram : Popup
-    /** Hold for C buttons' choices (approved stickless mockup 2026-11-13, screen 4). */
+    /** Hold for C buttons' choices (stickless mockup 2026-11-13, screen 4). */
     data object CHold : Popup
     /** The C buttons row's choices on a narrow screen, and the question when the N64 stick is on the left stick
-     *  (approved csticks mockup 2026-12-14, screens 1-2). */
+     *  (csticks mockup 2026-12-14, screens 1-2). */
     data object CGroup : Popup
     data object CLeftAsk : Popup
-    /** Start: Reset tab for the player on screen (approved mockup B, 2026-11-07). */
+    /** Start: Reset tab for the player on screen (mockup B, 2026-11-07). */
     data object ResetPlayer : Popup
-    /** Controls extras (approved mockup 2026-11-08): Tap to hold, Macros, Profiles. */
+    /** Controls extras (mockup 2026-11-08): Tap to hold, Macros, Profiles. */
     data object Tap : Popup
-    /** Turbo (approved mockup 2026-11-08, scratchpad build_turbo.py). */
+    /** Turbo (mockup 2026-11-08, scratchpad build_turbo.py). */
     data object Turbo : Popup
     data object Macros : Popup
     data object Profiles : Popup
-    /** Touch controls (approved mockup 2026-11-09): a row's choices (Show, Hide when not touched, Stick), the resets, All games ›. */
+    /** Touch controls (mockup 2026-11-09): a row's choices (Show, Hide when not touched, Stick), the resets, All games ›. */
     data class TouchChoice(val row: String) : Popup
     data object TouchResetLayouts : Popup
     data object TouchResetPage : Popup
@@ -288,11 +288,11 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     fun edit(block: () -> Unit) { block(); version++ }
     var player by remember { mutableIntStateOf(returning?.tab?.takeIf { it < HOTKEYS_TAB } ?: startPlayer) }
     var hotkeysOpen by remember { mutableStateOf(returning?.tab == HOTKEYS_TAB) }
-    // Connecting, the tab after Hotkeys (approved newpad3 mockup 2026-11-17): the same for every game and player.
+    // Connecting, the tab after Hotkeys (newpad3 mockup 2026-11-17): the same for every game and player.
     var connectingOpen by remember { mutableStateOf(returning?.tab == CONNECTING_TAB) }
     /** The tab in use: Player 1-4, Hotkeys, Connecting. */
     fun tabNow() = if (connectingOpen) CONNECTING_TAB else if (hotkeysOpen) HOTKEYS_TAB else player
-    // Controls › Touch controls (approved mockup 2026-11-09): a page of its own from Player 1's chip, and its layout editor.
+    // Controls › Touch controls (mockup 2026-11-09): a page of its own from Player 1's chip, and its layout editor.
     var touchOpen by remember { mutableStateOf(returning?.touch == true) }
     var touchEdit by remember { mutableStateOf<Boolean?>(null) }
     val touchStore = remember { com.joeysretro.joey64.touch.TouchStore(context) }
@@ -328,7 +328,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     val setup = shown.players[player]
     val dev = remember(setup.device, pads) { PadDevices.deviceFor(setup.device) }
     val face = remember(dev) { faceFor(dev) }
-    // The C buttons row's choices (approved csticks mockup 2026-12-14): 0 Right stick, 1 Left stick, 2 Split (opens the
+    // The C buttons row's choices (csticks mockup 2026-12-14): 0 Right stick, 1 Left stick, 2 Split (opens the
     // four rows). Left stick while the N64 stick is on the left stick asks first (screen 2).
     // Search from Touch, Hotkeys or Connecting returns to the current player's list.
     val pending = com.joeysretro.joey64.launcher.components.LocalRowSeek.current?.label
@@ -356,7 +356,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     val xbox = com.joeysretro.joey64.Controllers.xboxLetters(dev)
     // N64-shaped pads: their C buttons read "C ↑", not "R stick ↑" (5g option A, 2026-11-28).
     val cn = remember(dev) { dev?.let { InputNames.cNames(PadDevices.layouts(it).firstOrNull()) } }
-    // No sticks on this device's own pad (approved stickless mockup 2026-11-13).
+    // No sticks on this device's own pad (stickless mockup 2026-11-13).
     val stickless = remember(dev) { PadDevices.noSticks(dev) }
     val off = setup.device == DeviceChoice.None
     val changed = editor.changed(player)
@@ -483,7 +483,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             focused == "DeadZone" || (focused == "RumbleStrength" && !off) -> listOf(Hint("◀▶", hChange), Hint("X", resetLabel),
                 Hint("B", backLabel))
             focused == "Controller" -> listOf(Hint("A", hChange), Hint("B", backLabel))
-            // Pak and Rumble on: nothing for X to clear (approved paks mockup screen 1's hints).
+            // Pak and Rumble on: nothing for X to clear (paks mockup screen 1's hints).
             (focused == "Pak" && pakOpen(setup, tpakGroup, target)) || (focused == "RumbleOn" && !off) -> listOf(Hint("A", hChange),
                 Hint("X", resetLabel), Hint("B", backLabel))
             focused == "StickFeel" && !off -> listOf(Hint("A", hOpen), Hint("X", resetLabel),
@@ -524,8 +524,8 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     androidx.compose.ui.Modifier.focusProperties { down = tabsEntry }, on = target != null,
                     onFocused = { if (it) focused = "chipGame" }) { popup = Popup.Games }
             }
-            // No title under the top bar; the chips are the first thing on the page (approved top bar, 2026-11-11).
-            // Connecting is for the device, every game alike: no All games chip (approved newpad3 mockup, screen 1).
+            // No title under the top bar; the chips are the first thing on the page (top bar, 2026-11-11).
+            // Connecting is for the device, every game alike: no All games chip (newpad3 mockup, screen 1).
             if (!connectingOpen) com.joeysretro.joey64.launcher.components.PageHeader(null) { headerChips() }
             if (trainGame && !connectingOpen) TrainNote(com.joeysretro.joey64.controls.TrainController.available(shown))
             // Scrolls sideways on a narrow screen rather than wrapping "Player 4".
@@ -551,13 +551,13 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 PageChip(stringResource(R.string.controls_chip_auto_map), R.drawable.ic_wand, Modifier.focusRequester(firstChip), onFocused = { if (it) focused = "chipAuto" }) { if (!off) popup = Popup.AutoConfirm }
                 PageChip(stringResource(R.string.controls_chip_view), R.drawable.ic_eye, onFocused = { if (it) focused = "chipView" }) { popup = Popup.Diagram }
                 PageChip(stringResource(R.string.controls_chip_profiles), R.drawable.ic_bookmark, onFocused = { if (it) focused = "chipProfiles" }) { if (!off) popup = Popup.Profiles }
-                // Touch controls are Player 1's (approved mockup 2026-11-09, screen 7).
+                // Touch controls are Player 1's (mockup 2026-11-09, screen 7).
                 if (player == 0 && remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(context) }) PageChip(stringResource(R.string.controls_chip_touch), R.drawable.ic_hand_click, modifier = Modifier.initialFocus(focused == "chipTouch"),
                     onFocused = { if (it) focused = "chipTouch" }) { touchOpen = true; focused = com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW }
               }
             }
             }
-            // One list with the panel beside it (approved 2026-11-11): the focused row's help, and the choices of
+            // One list with the panel beside it (2026-11-11): the focused row's help, and the choices of
             // Stick, Pak and Rumble on.
             // The panel's X words follow the hint bar's: clears at the default, else resets / uses global (RP5 check 2026-12-06).
             val xLine = words.get(if (focused !in CLEARABLE_ROWS || rowAtDefault(editor, player, focused)) R.string.controls_x_clears
@@ -582,7 +582,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     // X works inside too: on a game it's Use global (screen 1's hints).
                     insideHints = if (target == null) null else { _ -> listOf(Hint("A", words.get(R.string.hint_pick)), Hint("\u25C0", words.get(R.string.hint_back_to_the_list)),
                         Hint("X", hUseGlobal), Hint("B", backLabel)) },
-                    // Under the help, so it can't be missed after picking (approved triggers mockup 2026-12-22, screen 2).
+                    // Under the help, so it can't be missed after picking (triggers mockup 2026-12-22, screen 2).
                     top = triggersTaken?.let { t -> { TakenByStickNote(t) } }) { i ->
                     edit { editor.set(player, setup.copy(stick = StickSource.entries[i])) } }
                 focused == "RumbleOn" -> {
@@ -610,7 +610,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 for (b in N64Button.BUTTONS) BindingRow(b, b.label, played, face, cn, xbox, off, b.name in changed, { focused = it }, taken = setup.inputs(b) != played.inputs(b)) { onButton(b) }
                 SectionLabel(stringResource(R.string.controls_section_dpad_c))
                 for ((key, label, dirs) in listOf(Triple(DPAD, words.get(R.string.controls_group_dpad), N64Button.DPAD), Triple(CGROUP, words.get(R.string.controls_row_c_buttons), N64Button.C))) {
-                    // The D-pad moves the stick: its row is greyed (approved stickless mockup 2026-11-13, screen 2).
+                    // The D-pad moves the stick: its row is greyed (stickless mockup 2026-11-13, screen 2).
                     val dpadIsStick = key == DPAD && setup.stick.usesDPad
                     val expanded = key in open && !dpadIsStick
                     val hold = setup.cHold?.takeIf { key == CGROUP }
@@ -623,7 +623,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     JoeyRow(label, value = value + if (expanded) "  ∨" else "  ›", enabled = !off && !dpadIsStick, sideways = true,
                         dot = dirs.any { it.name in changed } || (key == CGROUP && "CHold" in changed),
                         onFocused = { if (it) focused = key }) {
-                        // C buttons (approved csticks mockup 2026-12-14): A opens Right stick / Left stick / Split, Split
+                        // C buttons (csticks mockup 2026-12-14): A opens Right stick / Left stick / Split, Split
                         // opens the four rows; open, A closes them. With Hold for C buttons it opens as before.
                         if (dpadIsStick) Unit
                         else if (key == CGROUP && !expanded && hold == null) { if (!enterFrom(CGROUP)) popup = Popup.CGroup }
@@ -664,7 +664,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     // A opens the pak popup at once, never the panel's column first (2026-11-17: the column, then a
                     // popup for the Transfer Pak, was two steps for one choice).
                     onFocused = { if (it) focused = "Pak" }) { popup = Popup.PakChoice }
-                // Greyed when the pak can't be a Rumble Pak (approved paks mockup 2026-11-08, screens 1 and 4a).
+                // Greyed when the pak can't be a Rumble Pak (paks mockup 2026-11-08, screens 1 and 4a).
                 val rumble = !off && when (setup.pak) { Pak.Rumble -> !cpOnly; Pak.Auto -> autoPak == null || autoPak == Pak.Rumble; else -> false }
                 JoeyRow(stringResource(R.string.controls_row_rumble_on), value = stringResource(setup.rumbleOn.label) + "  ›", enabled = rumble, sideways = true,
                     dot = "RumbleOn" in changed,
@@ -915,7 +915,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         }
     }
 
-    // The layout editor (approved mockup screens 3-6), over the paused game or, in the launcher, a screenshot.
+    // The layout editor (mockup screens 3-6), over the paused game or, in the launcher, a screenshot.
     touchEdit?.let { portrait ->
         val p1 = editor.shown.players[0]
         TouchEditor(portrait, touchNow, touchBase, touchNow.opacity, p1.macros, inGame,
@@ -944,7 +944,7 @@ private val EXTRA_ROWS = setOf("Tap", "Turbo", "Macros")
 /** The Macros row's value: "None", "1 macro", "2 macros". */
 private fun macrosValue(words: Words, n: Int) = if (n == 0) words.get(R.string.controls_none) else words.plural(R.plurals.controls_macros_count, n, n)
 
-/** The player page's panel title and help for the focused row (approved list + panel, 2026-11-11). */
+/** The player page's panel title and help for the focused row (list + panel, 2026-11-11). */
 /**
  * The Pak row can be opened: a player with a controller, or one without whose Transfer Pak plugs them in, or (on a game
  * that uses the Transfer Pak) one who could set one up (the Paks card's rule, PaksPopup).
@@ -998,7 +998,7 @@ private fun BindingRow(b: N64Button, label: String, setup: PlayerSetup, face: Au
 }
 
 /**
- * A button row's panel (approved multimap mockup A1/A2): what presses it, each one A to change and X to remove, then
+ * A button row's panel (multimap mockup A1/A2): what presses it, each one A to change and X to remove, then
  * Add a button (greyed at [PlayerSetup.MAX_INPUTS]). ▶ goes in, landing on Add a button.
  */
 private fun inputsInfo(words: Words, b: N64Button, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, title: String, help: String,
@@ -1012,7 +1012,7 @@ private fun inputsInfo(words: Words, b: N64Button, setup: PlayerSetup, face: Aut
         insideHints = { i -> inputHints(words, ins.size, i, "\u25C0") }) { i -> onSlot(if (i in ins.indices) i else ADD) }
 }
 
-/** Narrow screens: a button's list as a card (approved multimap mockup B1). */
+/** Narrow screens: a button's list as a card (multimap mockup B1). */
 @Composable
 private fun InputsPopup(b: N64Button, setup: PlayerSetup, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, onDismiss: () -> Unit, onPick: (Int) -> Unit,
                         onRemove: (Int) -> Unit) {
@@ -1063,11 +1063,11 @@ private fun holdSummary(words: Words, setup: PlayerSetup, xbox: Boolean): String
     return (setup.cHoldPlayed()?.let { words.get(R.string.controls_hold_key, InputNames.key(words, it.code, null, xbox)) } ?: words.get(R.string.controls_none)) + (names?.let { " + $it" } ?: "")
 }
 
-/** Hold for C buttons' choices, in order: R2, L2, Press a button…, None (approved stickless mockup 2026-11-13, screen 4). */
+/** Hold for C buttons' choices, in order: R2, L2, Press a button…, None (stickless mockup 2026-11-13, screen 4). */
 private val HOLD_KEYS = listOf(KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_L2, null, null)
 private const val HOLD_PRESS = 2
 
-/** The C buttons row's choices (approved csticks mockup 2026-12-14, screen 1); Split is ticked when neither stick has them. */
+/** The C buttons row's choices (csticks mockup 2026-12-14, screen 1); Split is ticked when neither stick has them. */
 private fun cChoices(words: Words, setup: PlayerSetup): List<Choice> {
     val v = N64Button.C.map { setup.buttons[it] }
     val right = setup.cHold == null && N64Button.C.all { setup.extra[it].orEmpty().isEmpty() } && v == N64Button.C.map { PadInput.RIGHT_STICK[it] }
@@ -1116,7 +1116,7 @@ private fun withHold(setup: PlayerSetup, code: Int?, face: AutoMap.FaceCodes?): 
 
 internal fun pakValue(words: Words, p: Pak, auto: Pak?, setup: PlayerSetup? = null) = when {
     p == Pak.Auto && auto != null -> words.get(R.string.paks_auto_value, words.get(auto.label))
-    // "Transfer Pak · Pokémon Gold (USA)" on the page (approved paks mockup screen 4a).
+    // "Transfer Pak · Pokémon Gold (USA)" on the page (paks mockup screen 4a).
     p == Pak.Transfer && setup != null -> words.get(R.string.paks_transfer_value, setup.gbGame?.let { GameBoyFiles.title(it.name) } ?: words.get(R.string.paks_no_game))
     else -> words.get(p.label)
 }
@@ -1225,13 +1225,13 @@ fun hotkeyKey(words: Words, code: Int, xbox: Boolean = builtInXbox()) = when (co
 /** The device's built-in pad is in its Xbox position (the toggle is cached 500 ms, so this is cheap to call often). */
 fun builtInXbox(): Boolean = com.joeysretro.joey64.Controllers.xboxLetters(PadDevices.builtIn())
 
-/** The Controls tab row's Hotkeys tab (after Player 1-4), and Connecting after it (approved newpad3 mockup 2026-11-17). */
+/** The Controls tab row's Hotkeys tab (after Player 1-4), and Connecting after it (newpad3 mockup 2026-11-17). */
 private const val HOTKEYS_TAB = 4
 private const val CONNECTING_TAB = 5
 private const val TAB_COUNT = 6
 
 /**
- * Controls › Connecting (approved newpad3 mockup 2026-11-17, screens 1-2): what happens when a controller connects, the same
+ * Controls › Connecting (newpad3 mockup 2026-11-17, screens 1-2): what happens when a controller connects, the same
  * for every game and player, one list with the panel. The new controller card has the same two rows at its foot.
  */
 @Composable
@@ -1290,7 +1290,7 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, focused: String, h
         onOpen(popupRows[a] ?: Popup.Hotkey(a))
     }
     Column(Modifier.fillMaxSize()) {
-    // One list with the panel beside it (approved 2026-11-11, Hotkeys included).
+    // One list with the panel beside it (2026-11-11, Hotkeys included).
     val hkPanel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val hkInfo = if (focused == "hkButton") com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.hotkeys_button_title),
             words.get(R.string.hotkeys_button_help),
@@ -1299,7 +1299,7 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, focused: String, h
             val mode = words.get(R.string.hotkeys_mode); val speed = words.get(R.string.hotkeys_speed)
             com.joeysretro.joey64.launcher.components.PanelInfo(words.get(a.label), hotkeyDescription(a)?.let { words.get(it) } ?: "",
                 lines = listOf(words.get(R.string.hotkeys_line_button) to hotkeyValue(words, h, a)) + when (a) {
-                // D6 (approved 2026-11-11): the panel shows each speed hotkey's mode and speed too.
+                // D6 (2026-11-11): the panel shows each speed hotkey's mode and speed too.
                 HotkeyAction.FastForward -> listOf(mode to words.get(h.ffMode.label), speed to "${h.ffSpeed}%")
                 HotkeyAction.SlowMotion -> listOf(mode to words.get(h.slowMode.label), speed to "${h.slowSpeed}%")
                 HotkeyAction.Rewind -> listOf(words.get(R.string.hotkeys_action_rewind) to words.get(if (h.rewindOn) R.string.common_on else R.string.common_off),
@@ -1334,7 +1334,7 @@ internal fun hotkeyValue(words: Words, h: Hotkeys, a: HotkeyAction): String {
     return if (h.isAlone(a)) hotkeyKey(words, k) else hotkeyKey(words, h.button) + " + " + hotkeyKey(words, k)
 }
 
-/** The page's line for a focused hotkey (approved hotkeys mockup 2026-11-07 for Volume up and Upscale up). */
+/** The page's line for a focused hotkey (hotkeys mockup 2026-11-07 for Volume up and Upscale up). */
 private fun hotkeyDescription(a: HotkeyAction): Int? = when (a) {
     HotkeyAction.FastForward -> R.string.hotkeys_desc_fast_forward
     HotkeyAction.Quit -> R.string.hotkeys_desc_quit
@@ -1386,7 +1386,7 @@ private fun hotkeyPopupLine(a: HotkeyAction): Int? = when (a) {
     HotkeyAction.FastForward, HotkeyAction.SlowMotion, HotkeyAction.Rewind, HotkeyAction.Quit -> null
 }
 
-/** "Needs the hotkey button" (approved hotkeys mockup 2026-11-07): A turns it On or Off. */
+/** "Needs the hotkey button" (hotkeys mockup 2026-11-07): A turns it On or Off. */
 @Composable
 private fun NeedsHotkeyRow(h: Hotkeys, a: HotkeyAction, start: Boolean, onRow: () -> Unit, onSet: (Hotkeys) -> Unit) {
     val alone = h.isAlone(a)
@@ -1411,7 +1411,7 @@ private fun TakenFromPlayer1(h: Hotkeys, a: HotkeyAction, player1: PlayerSetup) 
     PopupWarnNote(words.get(R.string.hotkeys_taken_warn, hotkeyKey(words, k), name, words.get(a.label)))
 }
 
-/** Approved hotkeys mockup (2026-11-07): a hotkey's Button and whether it needs the hotkey button. */
+/** Hotkeys mockup (2026-11-07): a hotkey's Button and whether it needs the hotkey button. */
 @Composable
 private fun HotkeyPopup(a: HotkeyAction, editor: ControlsEditor, version: Int, startRow: String, onDismiss: () -> Unit,
                         player1: PlayerSetup, onButton: () -> Unit, onSet: (Hotkeys) -> Unit) {
@@ -1430,7 +1430,7 @@ private fun HotkeyPopup(a: HotkeyAction, editor: ControlsEditor, version: Int, s
     }
 }
 
-/** Approved fast-forward popup (2026-11-07): Button (set like the other hotkeys), Mode, Speed (Left / Right). */
+/** Fast-forward popup (2026-11-07): Button (set like the other hotkeys), Mode, Speed (Left / Right). */
 @Composable
 private fun FastForwardPopup(editor: ControlsEditor, version: Int, startRow: String, onDismiss: () -> Unit, player1: PlayerSetup,
                              onButton: () -> Unit, onMode: () -> Unit, onSet: (Hotkeys) -> Unit) {
@@ -1486,7 +1486,7 @@ private fun buttonHints(words: Words, row: String, extra: List<Hint> = emptyList
 private fun buttonLine(words: Words, h: Hotkeys, a: HotkeyAction) =
     if (h.isAlone(a)) words.get(R.string.hotkeys_button_alone_desc) else words.get(R.string.hotkeys_button_held_desc, hotkeyKey(words, h.button))
 
-/** Approved Slow motion popup (2026-11-08): Button, Needs the hotkey button, Mode (Toggle or Hold), Speed 20-90%. */
+/** Slow motion popup (2026-11-08): Button, Needs the hotkey button, Mode (Toggle or Hold), Speed 20-90%. */
 @Composable
 private fun SlowMotionPopup(editor: ControlsEditor, version: Int, startRow: String, onDismiss: () -> Unit, player1: PlayerSetup,
                             onButton: () -> Unit, onMode: () -> Unit, onSet: (Hotkeys) -> Unit) {
@@ -1526,7 +1526,7 @@ private fun SlowMotionPopup(editor: ControlsEditor, version: Int, startRow: Stri
     }
 }
 
-/** Approved Rewind popup (2026-11-08): Button, Needs the hotkey button, Rewind (records while playing), How far back, Steps, and what it costs. */
+/** Rewind popup (2026-11-08): Button, Needs the hotkey button, Rewind (records while playing), How far back, Steps, and what it costs. */
 @Composable
 private fun RewindPopup(editor: ControlsEditor, version: Int, startRow: String, onDismiss: () -> Unit, player1: PlayerSetup,
                         onButton: () -> Unit, onBack: () -> Unit, onSteps: () -> Unit, onSet: (Hotkeys) -> Unit) {
@@ -1563,7 +1563,7 @@ private fun RewindPopup(editor: ControlsEditor, version: Int, startRow: String, 
     }
 }
 
-/** Approved Quit game popup (2026-11-07): Button, and Quit to (the library, or out of Joey64). */
+/** Quit game popup (2026-11-07): Button, and Quit to (the library, or out of Joey64). */
 @Composable
 private fun QuitGamePopup(editor: ControlsEditor, version: Int, startRow: String, onDismiss: () -> Unit, player1: PlayerSetup,
                           onButton: () -> Unit, onQuitTo: () -> Unit, onSet: (Hotkeys) -> Unit) {
@@ -1599,7 +1599,7 @@ internal data class Choice(val label: String, val detail: String?, val on: Boole
                             val isNew: Boolean = false, val detailMaxLines: Int = 2)
 
 /**
- * The Stick row's choices. "Left stick and triggers" (approved triggers mockup 2026-12-22) needs triggers that go down part
+ * The Stick row's choices. "Left stick and triggers" (triggers mockup 2026-12-22) needs triggers that go down part
  * way: greyed, with the reason, on a pad whose triggers only click ([dev], null when it isn't connected).
  */
 private fun stickChoices(words: Words, setup: PlayerSetup, dev: android.view.InputDevice?): List<Choice> = StickSource.entries.map {
@@ -1623,7 +1623,7 @@ private fun takenByStick(words: Words, setup: PlayerSetup): Pair<String, String>
     })
 }
 
-/** The note over the Stick choices (approved triggers mockup 2026-12-22, screen 2): the gold part first. */
+/** The note over the Stick choices (triggers mockup 2026-12-22, screen 2): the gold part first. */
 @Composable
 private fun TakenByStickNote(t: Pair<String, String>) {
     val c = JoeyTheme.colors
@@ -1761,7 +1761,7 @@ private fun RemapPopup(target: Target, setup: PlayerSetup, editor: ControlsEdito
             val ins = setup.inputs(target.b)
             val names = ins.map { InputNames.of(words, it, face, cn, xbox) }
             when (val slot = target.slot) {
-                // Add a button (approved multimap mockup 3): "Adds it: A and R2 stay".
+                // Add a button (multimap mockup 3): "Adds it: A and R2 stay".
                 ADD -> Triple(name, t(R.string.controls_press_another), when (names.size) {
                     0 -> t(R.string.controls_stays_not_set)
                     1 -> t(R.string.controls_adds_one, names[0])

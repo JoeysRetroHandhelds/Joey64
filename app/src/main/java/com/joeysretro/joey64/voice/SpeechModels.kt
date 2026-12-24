@@ -11,7 +11,7 @@ import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 /**
- * Hey You, Pikachu!'s speech models (approved vrudl mockup 2026-12-01): vosk's small models,
+ * Hey You, Pikachu!'s speech models (vrudl mockup 2026-12-01): vosk's small models,
  * downloaded once from our copy on joey64-data's release (`vru/`) and unpacked to `files/system/vru/<lang>/`, where the
  * host's VRU reads the one the game needs (N64_VRU_MODEL, vru.cpp). The US and European game get English, Japan's
  * Pikachu Genki Dechu Japanese. A download is kept as `<lang>.zip.part` until it's whole, so a cancelled or broken one
@@ -88,7 +88,7 @@ object SpeechModels {
     private val oneAtATime = Any()
 
     /**
-     * Options › Speech model › Download again (approved spoff mockup 2026-12-06, shot 2): a fresh copy of [m], downloaded
+     * Options › Speech model › Download again (spoff mockup 2026-12-06, shot 2): a fresh copy of [m], downloaded
      * beside the one there (`fresh/`, kept as a part when cancelled) and swapped in once whole and checked; until then the
      * game keeps the old one. Blocking, one at a time with [download].
      */
@@ -139,7 +139,7 @@ object SpeechModels {
         if (!dst.exists() && old.isDirectory && old.renameTo(dst)) JLog.i(TAG, "${m.name} speech model: the old copy put back after a cut-off swap")
     }
 
-    /** Options › Speech model › Remove (approved spoff mockup 2026-12-06, shot 3): [m] and any kept part of it go. */
+    /** Options › Speech model › Remove (spoff mockup 2026-12-06, shot 3): [m] and any kept part of it go. */
     fun remove(context: Context, m: Model) = synchronized(oneAtATime) {
         removeFrom(root(context), m)
         JLog.i(TAG, "${m.name} speech model: removed")

@@ -1,7 +1,7 @@
 package com.joeysretro.joey64.achievements
 
 /**
- * Settings › RetroAchievements › Offline unlocks (approved mockup 2026-11-08, scratchpad build_proxy2.py /
+ * Settings › RetroAchievements › Offline unlocks (mockup 2026-11-08, scratchpad build_proxy2.py /
  * proxy2_mock.png): who keeps the unlocks earned offline. One at a time, never both.
  */
 enum class OfflineBy(val label: String) {

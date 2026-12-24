@@ -7,7 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Settings › Library's Show and Covers rows (approved mockup 2026-11-08). */
+/** Settings › Library's Show and Covers rows (mockup 2026-11-08). */
 class LibraryArrangeTest {
     private fun g(id: Long, title: String, region: Char? = 'E', code: String? = null, rev: Int? = 0, listed: Boolean = true,
                   fav: Boolean = false, last: Long? = null, secs: Long = 0, added: Long = 0) =
@@ -62,7 +62,7 @@ class LibraryArrangeTest {
         assertEquals(ids(all), ids(LibraryArrange.visible(all, every, true, emptySet())))
     }
 
-    // The rule measured on the Odin 3's 1,231-game library (approved Versions mockup, 2026-11-11).
+    // The rule measured on the Odin 3's 1,231-game library (Versions mockup, 2026-11-11).
     private fun arrange(vararg gs: LibraryGame, regions: Set<RegionGroup> = every, betas: BetaMode = BetaMode.WithGame) =
         LibraryArrange.arrange(gs.toList(), regions, true, gs.filter { it.md5.startsWith("l") }.map { it.md5 }.toSet(), betas)
 

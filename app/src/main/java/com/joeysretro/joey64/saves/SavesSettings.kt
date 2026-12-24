@@ -7,7 +7,7 @@ import com.joeysretro.joey64.JLog
 import org.json.JSONObject
 import java.io.File
 
-/** Settings › Saves › Continue on Play (approved Saves mockup, 2026-11-07: scratchpad build_saves.py). */
+/** Settings › Saves › Continue on Play (Saves mockup, 2026-11-07: scratchpad build_saves.py). */
 enum class ContinueOnPlay(@StringRes val label: Int, @StringRes val detail: Int) {
     Never(R.string.saves_choice_continue_never, R.string.saves_choice_continue_never_detail),
     Ask(R.string.saves_choice_continue_ask, R.string.saves_choice_continue_ask_detail),
@@ -15,7 +15,7 @@ enum class ContinueOnPlay(@StringRes val label: Int, @StringRes val detail: Int)
 }
 
 /**
- * Settings › Saves › Continue from (2026-12-08, approved mockup mock_continuefrom_b.png): which state
+ * Settings › Saves › Continue from (2026-12-08, mockup mock_continuefrom_b.png): which state
  * Continue on Play = Always goes on from. Manual skips the auto save state (written on every exit) and goes on from the
  * newest state the player saved; with none, the game starts fresh.
  */
@@ -38,7 +38,7 @@ enum class BackupWhen(@StringRes val label: Int, @StringRes val detail: Int) {
 data class SavesOptions(
     /** Quit to library writes the auto slot (Continue's). Off: quitting writes no state. */
     val saveOnQuit: Boolean = true,
-    /** Ask by default (approved E4 2026-11-11, contplay_mock.png; it was Never). */
+    /** Ask by default (E4 2026-11-11, contplay_mock.png; it was Never). */
     val continueOnPlay: ContinueOnPlay = ContinueOnPlay.Ask,
     /** How many quit saves each game keeps: Auto, Auto 2, ... ([QUIT_SAVES]). */
     val quitSaves: Int = 1,
@@ -50,7 +50,7 @@ data class SavesOptions(
     /** Which state Always goes on from ([ContinueFrom]); Auto by default (2026-12-08; last, so positional calls keep their meaning). */
     val continueFrom: ContinueFrom = ContinueFrom.Auto,
     /**
-     * Increment save state automatically (approved slotinc mockup 2026-12-14): each save state goes to a new slot after the
+     * Increment save state automatically (slotinc mockup 2026-12-14): each save state goes to a new slot after the
      * newest, counting up past 10 as RetroArch's do. Off by default.
      */
     val increment: Boolean = false,

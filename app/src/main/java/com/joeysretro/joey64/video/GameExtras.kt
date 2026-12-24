@@ -7,7 +7,7 @@ import com.joeysretro.joey64.cheats.Cheat
 import com.joeysretro.joey64.cheats.CheatLogic
 
 /**
- * Widescreen and 60 fps (approved mockup version A, 2026-11-08: two rows in Settings › Video › Picture). Their
+ * Widescreen and 60 fps (mockup version A, 2026-11-08: two rows in Settings › Video › Picture). Their
  * codes are in the game's cheat lists, flagged `widescreen` / `60fps` (joey64-data), and kept off the Cheats page.
  */
 enum class ExtraKind(val flag: String) { Widescreen("widescreen"), Fps("60fps") }

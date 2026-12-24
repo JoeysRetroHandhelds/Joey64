@@ -12,7 +12,7 @@ import java.util.Locale
 
 /**
  * The save states another one replaced (an import, or a file another app put in the slot), which [ImportStateBackup] keeps
- * in backups/: the Saves page's Replaced save states (approved replaced-states mockup A, 2026-12-22). Putting one back
+ * in backups/: the Saves page's Replaced save states (replaced-states mockup A, 2026-12-22). Putting one back
  * keeps the state that is in the slot first, and the kept copy goes only once the slot has it, so a cut-off run leaves
  * both. The caller holds the game's locks.
  */

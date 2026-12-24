@@ -66,10 +66,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Settings › Saves (approved Saves mockup, 2026-11-07: scratchpad build_saves.py), the same for every
+ * Settings › Saves (Saves mockup, 2026-11-07: scratchpad build_saves.py), the same for every
  * game. Left: Save on quit, Continue on Play, Quit saves to keep; Back up saves (save RAM copies in
  * `backups/`). Right: Back up Joey64 and Restore a backup (a .zip, [AppBackup]), Import from RetroArch
- * (the first-run pages again, [onImport]), Import from M64Plus FZ ([onFzImport], approved mockup 2026-11-13), Data folder ([DataFolders]); Advanced: Recovery state.
+ * (the first-run pages again, [onImport]), Import from M64Plus FZ ([onFzImport], mockup 2026-11-13), Data folder ([DataFolders]); Advanced: Recovery state.
  * A row that's working shows how far it is as its value, then what came of it.
  */
 @Composable
@@ -145,7 +145,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     LaunchedEffect(busy) { onBusy(busy) }
     val hBack = stringResource(R.string.hint_back)
     val hints = if (busy && status?.first == focused) listOf(Hint("B", hBack)) else listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", hBack))
-    // One list with the panel beside it (approved 2026-11-11).
+    // One list with the panel beside it (2026-11-11).
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val (title, text) = describe(words, focused, o).let { d -> folderNote?.takeIf { focused == "folder" }?.let { d.first to it } ?: d }
     fun <T> pick(all: List<T>, cur: T, label: (T) -> String, detail: (T) -> String?, set: (T) -> Unit) =
@@ -175,11 +175,11 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             SectionLabel(stringResource(R.string.saves_section_quit))
             row("quit", stringResource(R.string.saves_row_auto_state), if (o.saveOnQuit) stringResource(R.string.common_on) else stringResource(R.string.common_off)) { set(o.copy(saveOnQuit = !o.saveOnQuit)) }
             row("cont", stringResource(R.string.saves_row_continue), more(words.get(o.continueOnPlay.label))) { if (!panel.enter()) popup = "cont" }
-            // Only with Always (approved mockup mock_continuefrom_a.png).
+            // Only with Always (mockup mock_continuefrom_a.png).
             if (o.continueOnPlay == ContinueOnPlay.Always)
                 row("cfrom", stringResource(R.string.saves_row_continue_from), more(words.get(o.continueFrom.label))) { if (!panel.enter()) popup = "cfrom" }
             row("keep", stringResource(R.string.saves_row_keep), more("${o.quitSaves}")) { if (!panel.enter()) popup = "keep" }
-            // Approved slotinc mockup 2026-12-14: A turns it on and off; Save states to keep greyed while it's off.
+            // Slotinc mockup 2026-12-14: A turns it on and off; Save states to keep greyed while it's off.
             SectionLabel(stringResource(R.string.saves_section_states))
             row("inc", stringResource(R.string.saves_row_increment), if (o.increment) stringResource(R.string.common_on) else stringResource(R.string.common_off)) { set(o.copy(increment = !o.increment)) }
             JoeyRow(stringResource(R.string.saves_row_increment_keep), Modifier.initialFocus(focused == "inckeep").padding(start = 16.dp),
@@ -302,7 +302,7 @@ private fun describe(words: Words, row: String, o: SavesOptions): Pair<String, S
     else -> words.get(R.string.saves_row_recovery) to words.get(R.string.saves_recovery_help)
 }
 
-/** The FZ import panel's lines (approved mockup 2026-11-13 screen 7): when the last one was and what it copied; none before one. */
+/** The FZ import panel's lines (mockup 2026-11-13 screen 7): when the last one was and what it copied; none before one. */
 private fun fzLastImport(context: android.content.Context, words: Words): List<Pair<String, String>> {
     val last = com.joeysretro.joey64.launcher.FzImportModel.lastImport(context) ?: return emptyList()
     val when_ = com.joeysretro.joey64.launcher.library.ImportText.date(words, last.at, System.currentTimeMillis(), java.time.ZoneId.systemDefault(),
@@ -370,7 +370,7 @@ private fun FolderPopup(own: Boolean, onDismiss: () -> Unit, onPick: (Boolean) -
 private fun incKeepLabel(words: Words, n: Int) = if (n == 0) words.get(R.string.saves_increment_unlimited) else "$n"
 
 /**
- * Save states to keep's picker (approved slotinc mockup 2026-12-14, screen 3): 0-999, ◀ ▶ by 1, L1 / R1 by 10 (held keeps
+ * Save states to keep's picker (slotinc mockup 2026-12-14, screen 3): 0-999, ◀ ▶ by 1, L1 / R1 by 10 (held keeps
  * going: key repeats), A done. Each step is saved as it changes.
  */
 @Composable

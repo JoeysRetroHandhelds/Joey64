@@ -61,7 +61,7 @@ internal fun GroupLabel(text: String) {
 }
 
 /**
- * Show (approved 2026-11-04, coll.html; one list since 2026-11-12, showlist_mock.png): All games with a tick and
+ * Show (2026-11-04, coll.html; one list since 2026-11-12, showlist_mock.png): All games with a tick and
  * the total, then Collections (Favourites first, New collection… last) and Filters, each with its count. A shows
  * one. Start on a collection of the user's (not Favourites) opens Rename / Delete.
  */
@@ -104,7 +104,7 @@ fun ShowPopup(model: LibraryModel, onDismiss: () -> Unit) {
             PopupTitle(stringResource(R.string.collection_show_title))
             JoeyRow(viewLabel(LibraryView.All), land(LibraryView.All, null),
                 trailing = { f -> TickCount(view == LibraryView.All, counts[LibraryView.All], f) }) { pick(LibraryView.All) }
-            // One list, Down through every row (approved as drawn 2026-11-12, showlist_mock.png; it was two columns).
+            // One list, Down through every row (as drawn 2026-11-12, showlist_mock.png; it was two columns).
             androidx.compose.foundation.layout.Column(Modifier.weight(1f, fill = false).fillMaxWidth()
                 .focusRestorer().focusGroup().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 GroupLabel(stringResource(R.string.collection_group_collections))
@@ -124,7 +124,7 @@ fun ShowPopup(model: LibraryModel, onDismiss: () -> Unit) {
                     JoeyRow(viewLabel(v), land(v, null),
                         trailing = { fo -> TickCount(view == v, counts[v], fo) }) { pick(v) }
                 }
-                // Hidden, last, only while a game is hidden (approved D7 2026-11-11, hidden_mock.png screen 1).
+                // Hidden, last, only while a game is hidden (D7 2026-11-11, hidden_mock.png screen 1).
                 if (hidden.isNotEmpty() || view == LibraryView.Hidden) JoeyRow(viewLabel(LibraryView.Hidden), land(LibraryView.Hidden, null),
                     trailing = { fo -> TickCount(view == LibraryView.Hidden, hidden.size, fo) }) { pick(LibraryView.Hidden) }
             }
@@ -132,7 +132,7 @@ fun ShowPopup(model: LibraryModel, onDismiss: () -> Unit) {
     }
 }
 
-/** Start on a collection in Show (approved): Rename, Delete ("Deleting keeps the games"). No "are you sure" (project rule). */
+/** Start on a collection in Show: Rename, Delete ("Deleting keeps the games"). No "are you sure" (project rule). */
 @Composable
 private fun CollectionOptionsPopup(col: GameCollection, model: LibraryModel, onDismiss: () -> Unit) {
     var renaming by remember { mutableStateOf(false) }
@@ -151,7 +151,7 @@ private fun CollectionOptionsPopup(col: GameCollection, model: LibraryModel, onD
 }
 
 /**
- * Add to collection (approved, coll.html), from a game's options: every collection with its game
+ * Add to collection (coll.html), from a game's options: every collection with its game
  * count, a tick where this game is in it; A puts it in or takes it out. New collection… at the
  * bottom, and the game goes into the new one. Shown inside [GamePopups]' window.
  */
@@ -180,7 +180,7 @@ fun AddToCollectionBody(game: LibraryGame, model: LibraryModel, landOnNew: Boole
 }
 
 /**
- * New collection / Rename (approved, coll.html): a name field near the top, the keyboard up below
+ * New collection / Rename (coll.html): a name field near the top, the keyboard up below
  * it; Enter makes it. [note] is the grey line ("GoldenEye 007 goes in it"). A name already in use,
  * or Favourites, says so instead of closing. [onSave] false = not saved.
  */

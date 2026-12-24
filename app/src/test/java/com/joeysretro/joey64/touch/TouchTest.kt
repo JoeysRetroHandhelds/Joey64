@@ -134,7 +134,7 @@ class TouchTest {
             assertTrue("marks right at $size%", p.cx + p.w / 2 + TouchLayouts.MARK * u <= w + 0.01f)
             assertTrue("marks bottom at $size%", p.cy + p.h / 2 + TouchLayouts.MARK * u <= h + 0.01f)
         }
-        // At 100% nothing moves from the approved layout.
+        // At 100% nothing moves from the layout.
         near(TouchLayouts.place(TouchLayouts.LANDSCAPE.first { it.kind == TouchKind.A }, w, h, false).cx, w - (832f - 774f) * u, 0.5f)
     }
 
@@ -228,7 +228,7 @@ class TouchTest {
         assertNull(t.stick())
     }
 
-    /** The D-pad in the default layouts (approved touch-dpad mockup 2026-11-30): where it's drawn, and it presses the N64 D-pad. */
+    /** The D-pad in the default layouts (touch-dpad mockup 2026-11-30): where it's drawn, and it presses the N64 D-pad. */
     @Test fun defaultDPad() {
         val d = placedOf(TouchKind.DPad, 832f, 374f); near(d.cx, 100f); near(d.cy, 142f); near(d.w, 84f)
         val u = 1080f / 374f

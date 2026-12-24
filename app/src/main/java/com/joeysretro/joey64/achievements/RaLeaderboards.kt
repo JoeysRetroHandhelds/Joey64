@@ -21,7 +21,7 @@ data class RaBoard(
     val set: Int,
 ) {
     val running get() = state == TRACKING
-    /** "Lowest time wins", "Highest score wins" (the detail screen's line, approved s6 2026-11-04). */
+    /** "Lowest time wins", "Highest score wins" (the detail screen's line, s6 2026-11-04). */
     fun rule(words: com.joeysretro.joey64.launcher.text.Words): String = words.get(
         if (format == FORMAT_TIME) (if (lowerIsBetter) com.joeysretro.joey64.R.string.ach_lb_rule_lowest_time else com.joeysretro.joey64.R.string.ach_lb_rule_highest_time)
         else (if (lowerIsBetter) com.joeysretro.joey64.R.string.ach_lb_rule_lowest_score else com.joeysretro.joey64.R.string.ach_lb_rule_highest_score))
@@ -58,7 +58,7 @@ data class RaEntries(val total: Int, val userIndex: Int, val entries: List<RaEnt
 }
 
 /**
- * The Leaderboards tab and its detail screen (approved 2026-11-04, ach3.html / build_ach3.py s6): the running game's
+ * The Leaderboards tab and its detail screen (2026-11-04, ach3.html / build_ach3.py s6): the running game's
  * boards from rc_client, and their entries from the server (top 10, around you), one request at a time per board and
  * kind, answered through RaBridge's "lbEntries" event. Only Hardcore plays have leaderboards (rcheevos runs them only
  * in hardcore). With the made-up account (RA_FAKE) the boards and entries are made up too.

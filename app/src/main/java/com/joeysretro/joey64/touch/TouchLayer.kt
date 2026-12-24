@@ -17,7 +17,7 @@ import android.view.WindowManager
 import com.joeysretro.joey64.JLog
 
 /**
- * The touch controls over the game (approved mockup 2026-11-09). The game draws straight into the activity's
+ * The touch controls over the game (mockup 2026-11-09). The game draws straight into the activity's
  * window, so the controls are a panel window of their own over it that takes touches but never focus (the pad
  * still goes to the game). While they're hidden (a controller was used, or Hide when not touched) the window is
  * removed, and the next touch on the game's window ([touchedWhileHidden]) brings them back without pressing.

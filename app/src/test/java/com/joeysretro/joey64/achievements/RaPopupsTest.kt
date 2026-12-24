@@ -28,7 +28,7 @@ class RaPopupsTest {
         assertNull(RaPopupText.lbFailed(TestWords, JSONObject().put("id", 17), enabled = false))
     }
 
-    @Test fun unlockAsApproved() {
+    @Test fun unlockAsDrawn() {
         val p = RaPopupText.unlock(TestWords, ach, game, offline = false, badge = null)
         assertEquals("Achievement unlocked · *10 points* · 19 of 40", p.label)
         assertEquals("Time Trialist", p.name)
@@ -63,7 +63,7 @@ class RaPopupsTest {
         assertEquals("No achievements for this game yet", RaPopupText.summary(TestWords, game, null).line)
     }
 
-    // Approved part B mockup 2026-11-16, screen 4: Hardcore in yellow; with Game start summary off, the name alone.
+    // Part B mockup 2026-11-16, screen 4: Hardcore in yellow; with Game start summary off, the name alone.
     @Test fun summarySaysTheMode() {
         assertEquals("*RetroAchievements* · Casual", RaPopupText.summary(TestWords, game, null).label)
         val hc = RaPopupText.summary(TestWords, game, null, hardcore = true)

@@ -1,4 +1,4 @@
-"""Ranks the GPU drivers per GPU from the reports' sessions, for joey64-data's drivers/order.json (approved drvspeed
+"""Ranks the GPU drivers per GPU from the reports' sessions, for joey64-data's drivers/order.json (drvspeed
 mockup 2026-11-15, screen 4: "Joey64 downloads a weekly list of the fastest drivers for each GPU, made from reports").
 
 Only parallel-RDP sessions of a minute or more with a work time and a driver id count (app sessions from 2026-11-15

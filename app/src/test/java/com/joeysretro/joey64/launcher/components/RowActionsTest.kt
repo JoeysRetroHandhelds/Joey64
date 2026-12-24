@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Review sheet M29 and M30 (approved 2026-11-11): the ◀ ▶ values and a long press's key-only actions. */
+/** Review sheet M29 and M30 (2026-11-11): the ◀ ▶ values and a long press's key-only actions. */
 class RowActionsTest {
     @Test fun aLongPressOffersOnlyTheKeysATouchCantPress() {
         val hints = listOf(Hint("A", "Change"), Hint("Y", "Reset to default"), Hint("Start", "Reset tab"), Hint("L/R", "Tab"), Hint("B", "Back"))

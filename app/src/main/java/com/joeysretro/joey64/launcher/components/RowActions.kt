@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 
 /**
  * A long press on a row (Hold OK on a TV remote) opens a small popup with that row's key-only actions, each with its key
- * on the right (review sheet M30, approved 2026-11-11): with no controller, or on a remote, X, Y and Start can't be
+ * on the right (review sheet M30, 2026-11-11): with no controller, or on a remote, X, Y and Start can't be
  * pressed, so "Reset to default", "Clear", "Remove" and the rest couldn't be done at all. The actions are the screen's
  * own hints for the focused row, so the popup always says what the keys say, and picking one does exactly what its key
  * does. With none, a long press does what a tap does (as before).

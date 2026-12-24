@@ -23,7 +23,7 @@ import com.joeysretro.joey64.launcher.components.Hint
 import java.io.File
 
 /**
- * Android TV (approved mockup 2026-11-09, scratchpad build_tv.py / tv_mock.png, "Approve, banner A"): whether this is a
+ * Android TV (mockup 2026-11-09, scratchpad build_tv.py / tv_mock.png, banner A): whether this is a
  * TV, and what a TV lacks. Debug builds can pretend: `files/dev_tv` makes any device a TV (no touchscreen, no motor),
  * for checking the TV screens on a handheld; with "nopad" in it, no controller counts as connected either (Connect a
  * controller).

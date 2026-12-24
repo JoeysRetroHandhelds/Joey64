@@ -46,34 +46,34 @@ import kotlinx.coroutines.launch
 /** One choice in the panel: as a choice popup's row (its grey line, the tick on the one in use). */
 class PanelChoice(val label: String, val detail: String? = null, val on: Boolean = false, val experimental: Boolean = false,
                   val enabled: Boolean = true,
-                  /** The detail line in gold (a driver that didn't load, approved drvnote mockup 2026-11-15). */
+                  /** The detail line in gold (a driver that didn't load, drvnote mockup 2026-11-15). */
                   val detailWarn: Boolean = false,
-                  /** A group heading drawn above this choice (texture packs' PACK FOLDERS, approved mockup 2026-11-15). */
+                  /** A group heading drawn above this choice (texture packs' PACK FOLDERS, mockup 2026-11-15). */
                   val section: String? = null,
                   /** Shown at the row's end when it isn't the one in use ("›" for a choice that opens a popup). */
                   val value: String? = null,
-                  /** A padlock after the label (Add a driver… on a GPU that can't take one, approved drivers5k screen 6). */
+                  /** A padlock after the label (Add a driver… on a GPU that can't take one, drivers5k screen 6). */
                   val lock: Boolean = false,
                   val swatch: com.joeysretro.joey64.launcher.theme.ConsoleColour? = null,
                   val detailMaxLines: Int = 2,
-                  /** The New tag after the label (approved triggers mockup 2026-12-22). */
+                  /** The New tag after the label (triggers mockup 2026-12-22). */
                   val isNew: Boolean = false)
 
 /**
- * What the panel shows for the focused row (approved list + panel, 2026-11-11, scratchpad setlist_mock.png): its
+ * What the panel shows for the focused row (list + panel, 2026-11-11, scratchpad setlist_mock.png): its
  * name, its help, and either its [choices] (a row with a short list: A or ▶ goes into them, mockup screen 4) or the
  * [lines] set inside it (a row that opens a page of its own: Colour's four values, screen 5; A opens it as before).
  */
 class PanelInfo(val title: String, val help: String, val choices: List<PanelChoice> = emptyList(), val lines: List<Pair<String, String>> = emptyList(),
                 /** A [DeviceNote] under the help: what this device makes of these choices (Resolution's note). */
                 val note: String? = null,
-                /** Drawn under the help, before the choices (texture packs' two pictures, approved mockup 2026-11-15 screen 3). */
+                /** Drawn under the help, before the choices (texture packs' two pictures, mockup 2026-11-15 screen 3). */
                 val top: (@Composable () -> Unit)? = null,
-                /** Drawn after the lines (a texture pack's conversion bar, approved mockup texpacks4 screen 2). */
+                /** Drawn after the lines (a texture pack's conversion bar, mockup texpacks4 screen 2). */
                 val bottom: (@Composable () -> Unit)? = null,
                 /** A row inside the [note]'s box, above the choices (8 Gen 2's "Use 2x and the Sharp look", resnote2 A). */
                 val noteAction: Pair<String, () -> Unit>? = null,
-                /** The row's "▶ ..." hint (null: "Choices"; a button's "Add more", approved multimap mockup A1). */
+                /** The row's "▶ ..." hint (null: "Choices"; a button's "Add more", multimap mockup A1). */
                 val enterLabel: String? = null,
                 /** The hints while inside, by the focused choice (a button's inputs: A Change, X Remove, ◀ Back). */
                 val insideHints: ((Int) -> List<Hint>)? = null,
@@ -186,7 +186,7 @@ fun rememberListPanel() = remember { ListPanelState() }
 val LocalPanelHelp = androidx.compose.runtime.compositionLocalOf<PanelInfo?> { null }
 
 /**
- * Settings search's way to a row (approved setsearch mockup 2026-12-06, screen 5): the row named [label] in a ListPanel's
+ * Settings search's way to a row (setsearch mockup 2026-12-06, screen 5): the row named [label] in a ListPanel's
  * list takes focus once it's composed, then is [lit] for a second (the page clears it) so the eye finds it.
  */
 @Stable
@@ -223,7 +223,7 @@ val LocalRowSeek = androidx.compose.runtime.staticCompositionLocalOf<RowSeek?> {
 val LocalListPanel = androidx.compose.runtime.compositionLocalOf<ListPanelState?> { null }
 
 /**
- * A Settings-type page as one list with a panel beside it (approved 2026-11-11: every Settings tab, Game settings,
+ * A Settings-type page as one list with a panel beside it (2026-11-11: every Settings tab, Game settings,
  * Controls with Hotkeys, Touch controls; Google TV's own settings pattern): the rows in one column, Down goes through
  * all of them; the panel on the right follows the focus at once with the row's help and its choices, the one in use
  * ticked. Inside the panel Up / Down move, A picks (and goes back to the row), ◀ or B goes back to the row.
@@ -233,7 +233,7 @@ val LocalListPanel = androidx.compose.runtime.compositionLocalOf<ListPanelState?
  */
 @Composable
 fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier,
-              /** Global: the games that have their own setting of the focused row (approved mockup own-setting-1222). */
+              /** Global: the games that have their own setting of the focused row (mockup own-setting-1222). */
               own: com.joeysretro.joey64.launcher.gamesettings.OwnLine? = null,
               list: @Composable ColumnScope.() -> Unit) {
     val wide = !com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings

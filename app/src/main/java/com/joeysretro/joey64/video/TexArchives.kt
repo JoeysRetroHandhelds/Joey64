@@ -11,7 +11,7 @@ import java.io.InputStream
 import java.nio.channels.SeekableByteChannel
 
 /**
- * Texture packs inside a .zip or .7z (queue 5t, approved mockup texzip5t.png 2026-11-28, "Approve as drawn"). Archives are
+ * Texture packs inside a .zip or .7z (queue 5t, mockup texzip5t.png 2026-11-28). Archives are
  * read through their document's descriptor as a seekable channel, so listing one reads only its directory (a zip's
  * central directory, a 7z's header at the end), however big it is: Apache Commons Compress, as ArchiveReader reads ROMs.
  * Nothing is unpacked to look: a pack in one is taken out by TexConvertService ([extract]).

@@ -4,7 +4,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 
 /**
- * Auto map (approved mockup, screen 4): a player's buttons set by where they sit on the
+ * Auto map (mockup, screen 4): a player's buttons set by where they sit on the
  * controller. N64-style pads and adapters are known by vendor and product ID (docs/n64-controllers.md);
  * everything else gets the position rule: A on the bottom face button, B on the left one, Z on L2,
  * L / R on L1 / R1, the C buttons on the right stick, the stick on the left stick.
@@ -43,7 +43,7 @@ object AutoMap {
     }
 
     /**
-     * A built-in pad with no sticks (approved stickless mockup 2026-11-13, the KONKR Pocket Block): buttons by position,
+     * A built-in pad with no sticks (stickless mockup 2026-11-13, the KONKR Pocket Block): buttons by position,
      * the D-pad moves the stick, and R2 held turns the face buttons into the C buttons ([faceC]).
      */
     fun stickless(device: DeviceChoice, face: FaceCodes): PlayerSetup {

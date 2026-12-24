@@ -4,7 +4,7 @@ import android.content.Context
 import com.joeysretro.joey64.JLog
 
 /**
- * What Settings › Emulation › Save type's Automatic gives a game (approved savetype mockup 2026-12-11): the save chip
+ * What Settings › Emulation › Save type's Automatic gives a game (savetype mockup 2026-12-11): the save chip
  * the core picks when nothing is forced, so the row can say "Automatic · EEPROM 16 Kbit" and why. It mirrors the
  * core's order (rom.c open_rom): its built-in ROM list by MD5, then by the header's CRC pair; a ROM the list doesn't know
  * takes the homebrew header's type (cartridge ID "ED"), else its game ID's (rom_savetype_from_game_id, with its

@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * "<What> for" (approved Controls mockup 8, also Settings › Video): All games, the games with
+ * "<What> for" (Controls mockup 8, also Settings › Video): All games, the games with
  * their own settings (X removes them, after asking: review sheet M28), and Pick a game. One popup
  * for every page with per-game settings; [what] names them in the question ("audio", "touch controls").
  */
@@ -83,7 +83,7 @@ fun GamesForPopup(
     }
     val chosen = { g: String -> g == target || (target != null && g == com.joeysretro.joey64.controls.ControlsStore.safe(target)) }
     var focusedGame by remember { mutableStateOf<String?>(null) }
-    // X asks first (review sheet M28, approved 2026-11-11): it took all of a game's own settings at once, no undo.
+    // X asks first (review sheet M28, 2026-11-11): it took all of a game's own settings at once, no undo.
     var asking by remember { mutableStateOf<String?>(null) }
     // The question takes the list's place, and Keep them / Remove come back to it (F2 audit 6, 2026-11-12): on the
     // game's row, or after Remove on All games (the row is gone).

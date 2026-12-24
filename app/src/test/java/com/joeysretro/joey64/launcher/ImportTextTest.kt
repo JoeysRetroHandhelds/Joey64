@@ -50,7 +50,7 @@ class ImportTextTest {
         assertEquals("Today, 2:02 PM", ImportText.date(TestWords, at(2026, 11, 6, 14, 2), now, zone, false, false, Locale.US))
     }
 
-    /** The import-again card (approved fzagain mockup 2026-11-30). */
+    /** The import-again card (fzagain mockup 2026-11-30). */
     @Test fun fzAgainCard() {
         val zone = java.time.ZoneId.of("America/Denver")
         val nov28 = java.time.ZonedDateTime.of(2026, 11, 28, 23, 30, 0, 0, zone).toInstant().toEpochMilli()

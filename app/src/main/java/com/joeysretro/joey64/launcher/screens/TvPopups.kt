@@ -26,7 +26,7 @@ import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
 
 /**
- * Play on a TV with only the remote (approved Android TV mockup 2026-11-09, scratchpad build_tv.py / tv_mock.png,
+ * Play on a TV with only the remote (Android TV mockup 2026-11-09, scratchpad build_tv.py / tv_mock.png,
  * screen 6): "Connect a controller", Bluetooth settings (the TV's own pairing page) or Not now. A controller that
  * connects while it's up starts the game; one paired in the TV's settings starts it when Joey64 is back in front
  * (Android doesn't let an app start a screen from behind another app's).

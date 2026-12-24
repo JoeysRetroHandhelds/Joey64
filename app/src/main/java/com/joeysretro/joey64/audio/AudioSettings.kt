@@ -10,7 +10,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Settings › Audio (approved mockup, 2026-11-07: scratchpad build_audio.py). Like Video: every
+ * Settings › Audio (mockup, 2026-11-07: scratchpad build_audio.py). Like Video: every
  * setting is a key with a string value; All games keeps them all, a game only Volume and Latency
  * (per-game pick), each with the yellow dot, and Y removes one.
  */

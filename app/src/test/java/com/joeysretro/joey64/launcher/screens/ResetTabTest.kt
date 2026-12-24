@@ -6,7 +6,7 @@ import com.joeysretro.joey64.launcher.components.Hint
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Start: Reset tab's hint (approved mockup B, 2026-11-07): before L/R, else before the last hint. */
+/** Start: Reset tab's hint (mockup B, 2026-11-07): before L/R, else before the last hint. */
 class ResetTabTest {
     private val start = Hint("Start", TestWords.get(R.string.hint_reset_tab))
 

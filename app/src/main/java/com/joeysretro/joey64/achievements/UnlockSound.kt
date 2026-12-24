@@ -10,7 +10,7 @@ import com.joeysretro.joey64.R
 import java.io.File
 
 /**
- * Settings › RetroAchievements › Unlock sound (approved mockup 2026-11-05, build_rapop.py): None,
+ * Settings › RetroAchievements › Unlock sound (mockup 2026-11-05, build_rapop.py): None,
  * Joey64's three (made by devtools/make-sounds.py, ours under the app's licence) or the user's own
  * file, which Joey64 copies to `files/sounds/` (a Settings folder, so backups carry it).
  */

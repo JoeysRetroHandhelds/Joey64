@@ -94,7 +94,7 @@ import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 
 /**
- * Settings › RetroAchievements (approved 2026-11-05: sign-in, scratchpad build_signin.py; the tab,
+ * Settings › RetroAchievements (2026-11-05: sign-in, scratchpad build_signin.py; the tab,
  * build_ratab.py; the pop-up rows and pickers, build_rapop.py).
  *
  * Signed out: a trophy, "Sign in to RetroAchievements", a line on what it does, [Sign in], which
@@ -372,7 +372,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
         while (true) { RaBridge.recheckProxy(); value = RaBridge.unsentCount(); kotlinx.coroutines.delay(2_000L) }
     }
 
-    // Hardcore (approved part B mockup 2026-11-16, screen 1): a choice once RetroAchievements approves Joey64 (until
+    // Hardcore (part B mockup 2026-11-16, screen 1): a choice once RetroAchievements approves Joey64 (until
     // then debug builds with files/dev_hardcore), else locked "Not approved yet" as before.
     val hcAvailable = remember { com.joeysretro.joey64.achievements.RaHardcore.available(context) }
     val backHints = tabHints()
@@ -394,7 +394,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
             modifier = if (first) Modifier.initialFocus() else Modifier,
             onFocused = { if (it) focused = key }) { set { change(it, !on) } }
 
-    // One list with the panel beside it (approved 2026-11-11). The pickers here (places, how long, sounds, offline
+    // One list with the panel beside it (2026-11-11). The pickers here (places, how long, sounds, offline
     // unlocks) have pictures or previews of their own, so A opens them; the panel shows what's set.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val (title, text) = if (focused == "off") stringResource(R.string.ra_row_offline) to OfflineRoute.describe(o.offlineBy, proxyRunning, waiting)
@@ -484,7 +484,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
 }
 
 /**
- * Offline unlocks (approved mockup 2026-11-08, scratchpad build_proxy2.py): Joey64 or RAOfflineProxy, one at
+ * Offline unlocks (mockup 2026-11-08, scratchpad build_proxy2.py): Joey64 or RAOfflineProxy, one at
  * a time; RAOfflineProxy's line says whether it's running right now. Applies from the next game.
  */
 @Composable

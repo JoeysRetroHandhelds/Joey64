@@ -16,7 +16,7 @@ class ConsoleColourTest {
         ConsoleColour.entries.forEach { assertSame(it, ConsoleColour.read(it.name)) }
     }
 
-    @Test fun approvedFinishes() {
+    @Test fun finishesAsDrawn() {
         assertEquals(0x981018, ConsoleColour.Watermelon.palette(true).page.toArgb() and 0xffffff)
         assertEquals(0xad181e, ConsoleColour.RedWhite.palette(true).page.toArgb() and 0xffffff)
         assertEquals(ConsoleColour.Clear.top, ConsoleColour.RedWhite.base)

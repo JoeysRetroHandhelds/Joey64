@@ -1,5 +1,5 @@
 #pragma once
-// Settings › Video's picture options (approved 2026-11-07), shared by the Vulkan and GLES presents.
+// Settings › Video's picture options (2026-11-07), shared by the Vulkan and GLES presents.
 // Set from the UI thread (NativeBridge.setDisplay / setColour / setSharpen), read at each present.
 #include <atomic>
 #include <algorithm>
@@ -33,7 +33,7 @@ struct Opts {
     bool colourOn() const { return brightness || contrast || saturation || gamma != 10; }
     bool postOn() const { return colourOn() || sharpen != 0; }
 
-    // Settings › Video's Picture rows (approved mockup 2026-11-08; shaders/look.glsl): the shader stack
+    // Settings › Video's Picture rows (mockup 2026-11-08; shaders/look.glsl): the shader stack
     // (ids, 0 = none; each shader's settings as bytes: 0..3 in pa, 4..7 in pb), Shader scale (0 Auto,
     // 1 the game's size, 2 2x, 3 3x, 4 the screen's), Sides of the picture (0 none, 1 blurred game,
     // 2 Joey64 frame, 3 your image), colour-blind help (0 off, 1 red-, 2 green-, 3 blue-weak), the
@@ -51,17 +51,17 @@ struct Opts {
     std::atomic<int> safe[4] = {}, safeRefW{0}, safeRefH{0};
     // Crop edges › Trim the game's border (2026-11-12: a setting, on by default): off shows the game's border.
     std::atomic<bool> trim{true};
-    // Crop edges (approved mockup 2026-11-09): lines of the N64's 240 cut off every edge, the same share of the
+    // Crop edges (mockup 2026-11-09): lines of the N64's 240 cut off every edge, the same share of the
     // width and the height, so the picture keeps its shape (0 = off): cropWord's lines, below.
     // A game's own crop for each edge (2026-11-28, for borders thicker at the top and bottom
     // than at the sides: Wave Race 64, Chameleon Twist 2): left, top, right, bottom in tenths of a line of 240 of the
     // whole picture (a share of the width for the sides, of the height for the top and bottom). Used instead of
     // [crop] while any is set; each edge loses the larger of the game's border (Trim) and its amount, and the kept
     // part is shown at its own shape.
-    // Crop edges › Zoom (approved zoom mockup 2026-12-11, issue 25): the picture made [zoom] percent bigger (100 = off,
+    // Crop edges › Zoom (zoom mockup 2026-12-11, issue 25): the picture made [zoom] percent bigger (100 = off,
     // up to 150), and only what then runs off the window is cut, so on a screen wider than the picture the sides stay
-    // (cutOf with the window's size). Used instead of [crop] and [edges] while over 100. Below 100 (down to 70, approved
-    // zoomout mockup 2026-12-11) the whole picture is shown smaller (fitWhole), nothing cut but the game's border, the
+    // (cutOf with the window's size). Used instead of [crop] and [edges] while over 100. Below 100 (down to 70, zoomout
+    // mockup 2026-12-11) the whole picture is shown smaller (fitWhole), nothing cut but the game's border, the
     // rest a border all round that Sides of the picture fills (else black); [crop] and [edges] are set aside then too.
     // All three (the lines, the edges, the zoom) live in one word (audit 0.2.9 low: read as five atomics, a frame could
     // mix the old and the new crop): bits 0-9 [crop] in tenths of a line (0-640; Exact goes in 1% steps, 2.4 lines),
@@ -359,14 +359,14 @@ inline void fitWhole(int winW, int winH, int imgW, int imgH, int& x, int& y, int
             if (h < winH && winH - h <= winH * 3 / 100) h = winH;
         }
     }
-    // Zoom below 100 (approved zoomout mockup 2026-12-11): the whole picture that much smaller, centred.
+    // Zoom below 100 (zoomout mockup 2026-12-11): the whole picture that much smaller, centred.
     const Opts::Crop cr = o.cropNow();
     if (cr.shrinkOn()) {
         w = std::max(16, (int)std::lround(w * cr.zoom / 100.0)); h = std::max(16, (int)std::lround(h * cr.zoom / 100.0));
     }
     x = (availW - w) / 2; y = (winH - h) / 2;
     if (panel > 0) return;
-    // Touch controls in portrait (approved mockup 2026-11-09, screen 6): the game on top, the controls below.
+    // Touch controls in portrait (mockup 2026-11-09, screen 6): the game on top, the controls below.
     int top = o.portraitTop;
     if (top >= 0 && winH > winW) y = std::min(y, (int)((long long)winH * top / 1000));
 }

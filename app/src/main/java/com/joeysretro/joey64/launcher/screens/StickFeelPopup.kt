@@ -97,7 +97,7 @@ internal fun feelChoices(words: Words, f: StickFeel, row: String): List<Pair<Cho
 private val STEP_ROWS = setOf(StickFeel.RANGE, StickFeel.ANTI, StickFeel.TRIGGER)
 
 /**
- * Controls › Stick feel (approved mockup 2026-11-07, screens 2-7 and 9): the rows on the left, a live
+ * Controls › Stick feel (mockup 2026-11-07, screens 2-7 and 9): the rows on the left, a live
  * preview on the right. Range and the Advanced rows change with Left / Right, the others open
  * their choices ([onChoice]). In the popup the stick only moves the preview; the D-pad moves
  * between rows. [changed]: the rows a game has of its own (dots); [allGames]: what All games uses.

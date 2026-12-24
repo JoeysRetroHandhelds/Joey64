@@ -1,7 +1,7 @@
 package com.joeysretro.joey64
 
 /**
- * Auto looks for a faster driver (approved drvspeed mockup 2026-11-15, scratchpad build_drvspeed.py, "Approve as drawn";
+ * Auto looks for a faster driver (drvspeed mockup 2026-11-15, scratchpad build_drvspeed.py;
  * ). Works on [GpuTrial]'s chain
  * levels once the trial has a good one, per install and system GPU like the trial:
  *  - a game that ran below full speed, or with its frames' work over 90% of the frame, for [PLAY_MS] of play on the

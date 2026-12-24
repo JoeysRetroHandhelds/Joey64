@@ -54,7 +54,7 @@ class RaBridgeTest {
         assertEquals(RaBridge.SignInState.Idle, RaBridge.signInResult(0))
     }
 
-    @Test fun defaultsAreTheApprovedOnes() {
+    @Test fun defaultsAsDrawn() {
         val o = RaOptions()
         assertTrue(o.achievements && o.popUnlocks && o.popProgress && o.popChallenges && o.popSummary && o.saveBadges && o.richPresence)
         assertFalse(o.encore || o.spectator || o.unofficial || o.screenshotOnUnlock)

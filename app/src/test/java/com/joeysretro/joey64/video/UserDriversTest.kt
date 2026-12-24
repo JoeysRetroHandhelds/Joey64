@@ -10,7 +10,7 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** Queue 5k: the checks a picked driver zip goes through, with the approved words (mockup drivers5k screens 4-5). */
+/** Queue 5k: the checks a picked driver zip goes through, with the words (mockup drivers5k screens 4-5). */
 class UserDriversTest {
     @get:Rule val tmp = TemporaryFolder()
 

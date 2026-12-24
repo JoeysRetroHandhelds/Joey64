@@ -7,8 +7,8 @@ import com.joeysretro.joey64.launcher.text.Words
 
 /**
  * What the game screen reads from the netplay room four times a second ([com.joeysretro.joey64.NativeBridge.netplayInfo]),
- * for the in-game netplay screens (approved mockup 2026-11-10, scratchpad build_netplay3.py / netplay3_mock.png,
- * "Approve as drawn"; room lost: OK only).
+ * for the in-game netplay screens (mockup 2026-11-10,
+ * scratchpad build_netplay3.py / netplay3_mock.png; room lost: OK only).
  */
 data class NetInfo(
     val inRoom: Boolean,
@@ -95,7 +95,7 @@ object NetplayWords {
     /** The host's Out of step choice in place of Leave the room (the room closes with the host). */
     fun endForEveryone(words: Words) = words.get(R.string.netplay_end_for_everyone)
 
-    /** Player-left popup (approved 2026-11-05, unchanged in v2) without its Wait row: rejoin isn't built (2026-11-10: after the first testing build). */
+    /** Player-left popup (2026-11-05, unchanged in v2) without its Wait row: rejoin isn't built (2026-11-10: after the first testing build). */
     fun leftTitle(words: Words, player: Int, name: String? = null) = words.get(R.string.netplay_left_title, name ?: words.get(R.string.netplay_player, player))
     fun leftText(words: Words, player: Int) = words.get(R.string.netplay_left_text, player)
 

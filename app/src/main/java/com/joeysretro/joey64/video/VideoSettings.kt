@@ -10,27 +10,27 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Settings › Video (approved mockup, 2026-11-07: scratchpad build_video.py). Every setting is a
+ * Settings › Video (mockup, 2026-11-07: scratchpad build_video.py). Every setting is a
  * key with a string value, so All games and a game's own settings are the same kind of map: a
  * game stores only the keys changed for it (the yellow dot), and Y removes one ("Use All games").
  */
 enum class VideoKey(val key: String, private val base: String) {
     Resolution("resolution", "1"),
     Aspect("aspect", "auto"),
-    /** Crop edges (approved mockup 2026-11-09): lines of the N64's 240 off every edge, "0" off (display_opts.h cutOf);
+    /** Crop edges (mockup 2026-11-09): lines of the N64's 240 off every edge, "0" off (display_opts.h cutOf);
      *  Exact since the zoom mockup (2026-12-11) a share of the picture, "8%" (GameCrop.tenthsOf). */
     Crop("crop", "0"),
     /** Crop edges › Trim the game's border (2026-11-12, on by default): the black a game leaves round its picture (display_opts.h cutOf). */
     Trim("trim_border", "on"),
-    /** Crop edges › How (approved zoom mockup 2026-12-11, issue 25): "crop" ([Crop]'s amount off every edge) or "zoom" ([Zoom]). */
+    /** Crop edges › How (zoom mockup 2026-12-11, issue 25): "crop" ([Crop]'s amount off every edge) or "zoom" ([Zoom]). */
     CropHow("crop_how", "crop"),
     /** Crop edges › Zoom's size, percent, 70 to 150, 100 off: over 100 the picture bigger, only what runs off the screen cut
-     *  (display_opts.h zoomCut); below it smaller with a border all round (fitWhole; approved zoomout mockup 2026-12-11). */
+     *  (display_opts.h zoomCut); below it smaller with a border all round (fitWhole; zoomout mockup 2026-12-11). */
     Zoom("zoom", "100"),
     /** Integer scaling: off, "on" (Fit; what On was before Fill and Smart), "fill" or "smart" (display_opts.h). */
     Integer("integer", "off"),
     Orientation("orientation", "landscape"),
-    /** Screen orientation › Use it for (approved orient mockup 2026-12-07; video/ScreenTurn.kt): games, both, library. All games only. */
+    /** Screen orientation › Use it for (orient mockup 2026-12-07; video/ScreenTurn.kt): games, both, library. All games only. */
     OrientationUse("orientation_use", "games"),
     Cutout("cutout", "off"),
     Brightness("brightness", "0"),
@@ -40,7 +40,7 @@ enum class VideoKey(val key: String, private val base: String) {
     Sharpen("sharpen", "off"),
     SharpenStrength("sharpen_strength", "50"),
     /**
-     * Picture rows (approved mockup 2026-11-08; video/Picture.kt): auto, none, a stack "ntsc+crt_heavy", "preset:<name>",
+     * Picture rows (mockup 2026-11-08; video/Picture.kt): auto, none, a stack "ntsc+crt_heavy", "preset:<name>",
      * or "slang:<folder name>/<path>.slangp" (Your own RetroArch preset, video/Slang.kt).
      */
     Shader("shader", "auto"),
@@ -66,7 +66,7 @@ enum class VideoKey(val key: String, private val base: String) {
     Bfi("bfi", "off"),
     Renderer("renderer", "auto"),
     Driver("driver", "auto"),
-    /** "auto" (queue 5l, approved mockup pacingauto 2026-11-28): [VideoKey.pacingAuto] at each game start. */
+    /** "auto" (queue 5l, mockup pacingauto 2026-11-28): [VideoKey.pacingAuto] at each game start. */
     Pacing("pacing", "auto"),
     // Keep Auto distinct from an explicit Sharp pick in saved settings.
     ViAa("vi_aa", "auto"),
@@ -84,7 +84,7 @@ enum class VideoKey(val key: String, private val base: String) {
     Widescreen("widescreen", "off"),
     /** 60 fps code, stored as [Widescreen]. */
     Fps("fps60", "off"),
-    /** Texture packs (approved mockup 2026-11-15; TexturePacks.kt): All games "on" / "off"; a game "on" (Auto), "off" (None) or "pack:<id>". */
+    /** Texture packs (mockup 2026-11-15; TexturePacks.kt): All games "on" / "off"; a game "on" (Auto), "off" (None) or "pack:<id>". */
     TexPack("texpack", "on");
 
     /**
@@ -155,7 +155,7 @@ object VideoChoices {
         VideoChoice("16:9", R.string.video_choice_16_9, R.string.video_choice_aspect_16_9_detail),
         VideoChoice("stretch", R.string.video_choice_stretch, R.string.video_choice_stretch_detail))
     val onOff = listOf(VideoChoice("off", R.string.common_off), VideoChoice("on", R.string.common_on))
-    /** The approved options drawing's names and lines (2026-12-18); Fit keeps the value On had. */
+    /** The options drawing's names and lines (2026-12-18); Fit keeps the value On had. */
     val integer = listOf(
         VideoChoice("off", R.string.common_off, R.string.video_choice_integer_off_detail),
         VideoChoice("on", R.string.video_choice_integer_fit, R.string.video_choice_integer_fit_detail),
@@ -242,7 +242,7 @@ object VideoChoices {
         VideoChoice("8", R.string.crop_choice_normal, R.string.crop_choice_normal_detail),
         VideoChoice("12", R.string.crop_choice_wide, R.string.crop_choice_wide_detail),
         VideoChoice("16", R.string.crop_choice_widest, R.string.crop_choice_widest_detail))
-    /** Crop edges › Exact: percent of the picture off each edge, 1% steps (approved zoom mockup 2026-12-11). */
+    /** Crop edges › Exact: percent of the picture off each edge, 1% steps (zoom mockup 2026-12-11). */
     val CROP_STEPS: List<Int> = (0..15).toList()
     /** Crop edges › Zoom's named sizes, percent; Exact is any of [ZOOM_STEPS]. */
     val zoom = listOf(

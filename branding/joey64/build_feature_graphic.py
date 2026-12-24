@@ -1,4 +1,4 @@
-"""Google Play feature graphic (1024 x 500): the approved TV banner A layout (icon yellow, J64 letters with the icon's
+"""Google Play feature graphic (1024 x 500): the TV banner A layout (icon yellow, J64 letters with the icon's
 navy shadow, JOEY64 wordmark beside it) drawn larger and centred, so Play's crops keep it whole.
 Run: python build_feature_graphic.py  (needs Pillow). Writes out/joey64-feature-graphic.png."""
 from pathlib import Path

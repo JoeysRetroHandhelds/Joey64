@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The state request popup's panel lines by the wanted list's why (approved mockup 2026-11-12; compat: 2026-11-12). */
+/** The state request popup's panel lines by the wanted list's why (mockup 2026-11-12; compat: 2026-11-12). */
 class StateRequestLinesTest {
     @Test fun unknownTimeDoesNotInventAMinuteForProblemStates() {
         org.junit.Assert.assertNull(fromLine(TestWords, ask(StateRequests.Kind.Problem, "compat", playAt = 0)))

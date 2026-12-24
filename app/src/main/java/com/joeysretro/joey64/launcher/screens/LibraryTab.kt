@@ -66,21 +66,21 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The Library tab's popups (approved mockup 2026-11-08, screens 2-10). */
+/** The Library tab's popups (mockup 2026-11-08, screens 2-10). */
 private enum class LibPopup { Sort, Regions, Betas, Hidden, Size, Names, Style, Folders, Look }
 
 /**
- * Settings › Library (approved mockup 2026-11-08, scratchpad build_libtab.py / libtab_mock.png, "Approve as
- * drawn"); the same for every game, so no "for" chip. Left: Show (Sort by, Regions, Hidden games) and Covers
- * (Cover size, Names, Name style, greyed while Names is Off). Right: Games (ROM folders, a popup with each
- * folder and its games, A removes it after a question, and Add a folder; Look for new games; Look now), BIOS
- * and Downloads. Every row applies to the library at once.
+ * Settings › Library (mockup 2026-11-08, scratchpad build_libtab.py / libtab_mock.png);
+ * the same for every game, so no "for" chip. Left: Show (Sort by, Regions, Hidden games) and
+ * Covers (Cover size, Names, Name style, greyed while Names is Off). Right: Games (ROM folders,
+ * a popup with each folder and its games, A removes it after a question, and Add a folder; Look
+ * for new games; Look now), BIOS and Downloads. Every row applies to the library at once.
  *
  * A removed folder's files leave the library; its games' play time, favourites, collections, saves and states
  * stay, and come back with the folder. The last folder can't be removed (the library would go back to first run).
  */
 /**
- * The library's Sort by (Settings › Library's row, and the Library's Sort chip by the filter: approved as drawn
+ * The library's Sort by (Settings › Library's row, and the Library's Sort chip by the filter: as drawn
  * 2026-11-12, scratchpad build_sortchip.py / sortchip_mock.png, one setting in both places): the four sorts, the
  * one in use ticked (A picks it and closes), then Favourites first (A switches it).
  */
@@ -131,7 +131,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
     var removing by remember { mutableStateOf<String?>(null) }
     // Add a folder's outcome ("Added · 82 games"), or "Looking…" while it reads.
     var addStatus by remember { mutableStateOf<String?>(null) }
-    // 64DD BIOS (approved 2026-11-07): what bios/ holds, read again after a pick; the pick's outcome popup.
+    // 64DD BIOS (2026-11-07): what bios/ holds, read again after a pick; the pick's outcome popup.
     var biosHave by remember { mutableStateOf<Map<String, BiosImport.Ipl?>?>(null) }
     var biosLooking by remember { mutableStateOf(false) }
     // The search's count (read, of) while it looks: a 5,353-file folder took 94 s with only Looking… on the row (2026-12-09).
@@ -194,7 +194,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
     val on = stringResource(R.string.common_on)
     val off = stringResource(R.string.common_off)
     fun more(v: String) = words.get(R.string.library_tab_value_more, v)
-    // One list with the panel beside it (approved 2026-11-11).
+    // One list with the panel beside it (2026-11-11).
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val base = LocalScreenLayout.current.boxArtColumns
     val (title, text) = describe(words, focused)
@@ -265,7 +265,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                 PopupDivider()
                 JoeyRow(stringResource(R.string.library_tab_one_version), detail = stringResource(R.string.library_tab_one_version_detail), value = if (s.oneVersion) on else off,
                     sideways = true) { set { setOneVersion(!s.oneVersion) } }
-                // Approved mockup 1A (2026-11-11): what One version per game does with betas and demos; with it Off,
+                // Mockup 1A (2026-11-11): what One version per game does with betas and demos; with it Off,
                 // every copy has its own tile, so the row is grey.
                 JoeyRow(stringResource(R.string.library_tab_betas), Modifier.initialFocus(backFromBetas),
                     detail = if (s.oneVersion) stringResource(R.string.library_tab_betas_detail) else stringResource(R.string.library_tab_betas_needs_one),

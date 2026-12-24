@@ -12,7 +12,7 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
 
-/** Queue 5t: texture packs in a .zip or .7z (approved mockup texzip5t.png). */
+/** Queue 5t: texture packs in a .zip or .7z (mockup texzip5t.png). */
 class TexArchivesTest {
     private val tmp: File = Files.createTempDirectory("texzip").toFile()
 

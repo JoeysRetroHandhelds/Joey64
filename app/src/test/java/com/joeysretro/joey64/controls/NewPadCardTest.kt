@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The new controller card's rows and picks (approved newpad3 mockup 2026-11-17). */
+/** The new controller card's rows and picks (newpad3 mockup 2026-11-17). */
 class NewPadCardTest {
     private val pad = DeviceChoice.Pad("desc-8bitdo", "8BitDo 64 BT")
     private val xbox = DeviceChoice.Pad("desc-xbox", "Xbox Wireless Controller")

@@ -34,7 +34,7 @@ internal object RaFake {
         .put(ach(8, "Shortcut Scholar", "Use every shortcut on one track", 10, unlockedAgo = 8L * 86_400, rarity = 15.0, hard = true, section = RaAchievement.UNLOCKED))
         .also { a -> for (i in 0 until a.length()) a.getJSONObject(i).put("set", if (a.getJSONObject(i).getInt("id") in setOf(1, 3)) 2001 else 1001) }
 
-    /** Mario Kart 64's made-up sets, so the set tabs (approved subsets mockup 2026-11-08) show without signing in. */
+    /** Mario Kart 64's made-up sets, so the set tabs (subsets mockup 2026-11-08) show without signing in. */
     private fun mk64Sets() = JSONArray()
         .put(JSONObject().put("id", 1001).put("title", "Mario Kart 64").put("achievements", 6).put("unlocked", 3).put("points", 125).put("pointsUnlocked", 40))
         .put(JSONObject().put("id", 2001).put("title", "Mario Kart 64 [Subset - Time Trials]").put("achievements", 2).put("unlocked", 0).put("points", 35).put("pointsUnlocked", 0))

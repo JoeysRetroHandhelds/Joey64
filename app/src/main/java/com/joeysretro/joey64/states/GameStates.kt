@@ -97,7 +97,7 @@ class GameStates(
     private fun shownFrom(slot: Int, st: List<Pair<File, QuitStage.Staged>>): Int =
         if (st.isEmpty()) slot else folderSlotWhileStaged(slot, st[0].second.keep, st.size)
 
-    // ---- Undo load state / Undo save state (approved mockup 2026-11-08, scratchpad build_undo.py) ----
+    // ---- Undo load state / Undo save state (mockup 2026-11-08, scratchpad build_undo.py) ----
     // One of each, in memory, until the game closes. Undo load: where the game was just before the last
     // load by hand. Undo save: the slot's file, picture and date just before the last save wrote over it.
 
@@ -108,7 +108,7 @@ class GameStates(
     /** What Undo save state put back: the slot, and when its old save was from (null: the slot was empty). */
     class UndoneSave(val slot: Int, val savedAt: Long?)
 
-    // The Save state / Load state windows' undo rows (approved undomenu2 mockup 2026-11-23): shown only with something to undo.
+    // The Save state / Load state windows' undo rows (undomenu2 mockup 2026-11-23): shown only with something to undo.
     /** The slot Undo load state goes back to before, or null with nothing to undo. */
     fun undoLoadSlot(): Int? = undoLoad?.slot
     /** What Undo save state would put back (the slot, its old save's date or null when it was empty), or null with nothing to undo. */
@@ -490,7 +490,7 @@ class GameStates(
     }
 
     /**
-     * Increment save state automatically (approved slotinc mockup 2026-12-14): the slot after the newest numbered one
+     * Increment save state automatically (slotinc mockup 2026-12-14): the slot after the newest numbered one
      * (Slot 1 when there's none), counting up past 10 as RetroArch's do.
      */
     private fun incrementSlot(): Int? {
@@ -622,7 +622,7 @@ class GameStates(
         }
     }
 
-    // ---- recovery state (approved 2026-11-05) ----------------------------------------------------
+    // ---- recovery state (2026-11-05) ----------------------------------------------------
     // Written every few minutes while playing, apart from the slots and the auto slot, in Joey64's own
     // storage (it isn't the user's data). Quitting cleanly deletes it, so one still there on the next
     // start means Joey64 closed while a game was being played: the launcher offers to carry on.

@@ -24,7 +24,7 @@ import java.net.ServerSocket
 import java.net.Socket
 
 /**
- * Play together's rooms before the game starts (approved v2 screens 2026-11-06, netplay5 mockup 2026-11-10): hosting a
+ * Play together's rooms before the game starts (v2 screens 2026-11-06, netplay5 mockup 2026-11-10): hosting a
  * room (its code, the router line, the players, X moves one, Start the game), finding rooms on this Wi-Fi, and joining
  * one (by the list or a code) until the host starts. Then each device starts its game with the room's netplay extras
  * ([com.joeysretro.joey64.MainActivity.EXTRA_NETPLAY_HOST] / [com.joeysretro.joey64.MainActivity.EXTRA_NETPLAY_JOIN]):
@@ -61,7 +61,7 @@ object PlayTogether {
     sealed interface State
     data object Idle : State
     /**
-     * [public]: on the worldwide list too (approved netplay6 mockup: rooms start Private). Every room shows on this Wi-Fi's
+     * [public]: on the worldwide list too (netplay6 mockup: rooms start Private). Every room shows on this Wi-Fi's
      * lists (2026-11-10); a private one is never on the worldwide list.
      */
     data class Hosting(val game: Game, val code: String?, val reach: Reach, val players: List<Player>, val public: Boolean) : State
@@ -422,14 +422,14 @@ object PlayTogether {
             players.size, outsideCode ?: "") else null)
     }
 
-    /** Who can join (approved mockup screens 5-7): Private (the code, and this Wi-Fi) or Public (the worldwide list too). */
+    /** Who can join (mockup screens 5-7): Private (the code, and this Wi-Fi) or Public (the worldwide list too). */
     fun setPublic(on: Boolean) {
         public = on
         JLog.i(TAG, "the room is now " + if (on) "public" else "private")
         publishHost()
     }
 
-    /** X on a player (approved mockup screen 3): to the next number, swapping with whoever has it. */
+    /** X on a player (mockup screen 3): to the next number, swapping with whoever has it. */
     /** X on a player: they move to the next number (swapping); false when [slot] is empty. */
     fun movePlayer(slot: Int): Boolean {
         val places = hostGame?.places ?: 4

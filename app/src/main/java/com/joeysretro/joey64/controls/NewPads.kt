@@ -3,7 +3,7 @@ package com.joeysretro.joey64.controls
 import android.view.InputDevice
 
 /**
- * When the new controller card shows, and what its answer saves (approved newpad3 mockup 2026-11-17). Shared by the launcher
+ * When the new controller card shows, and what its answer saves (newpad3 mockup 2026-11-17). Shared by the launcher
  * ([com.joeysretro.joey64.launcher.screens.NewControllerHost]) and the game screen (MainActivity), which both read and
  * write `files/controls/` ([ControlsStore]).
  */

@@ -15,7 +15,7 @@ import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** The speech model card's game codes and the model zip's unpacking (approved vrudl mockup 2026-12-01). */
+/** The speech model card's game codes and the model zip's unpacking (vrudl mockup 2026-12-01). */
 class SpeechModelsTest {
     @Test
     fun modelByGameCode() {

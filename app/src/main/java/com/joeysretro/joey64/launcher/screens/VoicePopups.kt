@@ -28,7 +28,7 @@ import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
- * Hey You, Pikachu!'s speech model (approved vrudl mockup 2026-12-01), over the library and
+ * Hey You, Pikachu!'s speech model (vrudl mockup 2026-12-01), over the library and
  * Search like the BIOS and cartridge cards: 1 "Talk to Pikachu" (Download and play · 40 MB, Play without voice; B back to
  * the library), 2 the download (a bar, "18 of 40 MB", Cancel or B; what came is kept), 5 "Couldn't download the speech
  * model" (Try again carries on, Play without voice). Card 3 is Android's own microphone question, card 4 the in-game

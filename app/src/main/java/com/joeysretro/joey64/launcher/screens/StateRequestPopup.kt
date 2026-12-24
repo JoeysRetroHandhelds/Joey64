@@ -42,8 +42,8 @@ import com.joeysretro.joey64.staterequest.StateRequests
 import com.joeysretro.joey64.staterequest.StateRequests.Answer
 
 /**
- * Asks for a save state of a game on the wanted list (approved mockup 2026-11-12, scratchpad build_staterq.py /
- * staterq_mock.png, "Approve as drawn"), over the library after a play that [StateRequests.decide] picked a state from.
+ * Asks for a save state of a game on the wanted list (mockup 2026-11-12, scratchpad build_staterq.py /
+ * staterq_mock.png), over the library after a play that [StateRequests.decide] picked a state from.
  * One list with the panel at the right: Yes, send it (focused), Not now (B too), Don't ask for this game, Don't ask
  * again. The panel says why we want it and what's sent, or what the focused answer does.
  */

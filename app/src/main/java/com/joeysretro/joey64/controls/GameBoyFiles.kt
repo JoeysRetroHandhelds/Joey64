@@ -12,9 +12,9 @@ import java.io.File
 import java.util.zip.ZipInputStream
 
 /**
- * Transfer Pak (approved paks mockup 2026-11-08, scratchpad build_paks2.py / paks2_mock.png, screens 4-5): the Game Boy
+ * Transfer Pak (paks mockup 2026-11-08, scratchpad build_paks2.py / paks2_mock.png, screens 4-5): the Game Boy
  * games and saves Joey64 offers. They come from the ROM folders' gb and gbc folders (a picked ROMs folder's children,
- * or a picked folder that is itself one of them), the Game Boy folders picked for them (approved Game Boy folder
+ * or a picked folder that is itself one of them), the Game Boy folders picked for them (Game Boy folder
  * mockup 2026-11-08, build_gbfolder.py: a ROMs folder, a gb folder, or a saves folder like RetroArch's), or a file
  * picked with Android's picker. At game start the game is
  * copied (unzipped) to cache and the save to Joey64's own folder (files/transferpak/), so the original isn't changed.
@@ -52,7 +52,7 @@ object GameBoyFiles {
     /**
      * Which folders of a picked folder are read for Game Boy files, by name ("" is the picked folder itself): itself when
      * it's a gb or gbc folder; else its gb and gbc folders. A Game Boy folder ([gbFolder]: picked for Game Boy games or
-     * saves, approved Game Boy folder mockup 2026-11-08, scratchpad build_gbfolder.py) with neither, like RetroArch's
+     * saves, Game Boy folder mockup 2026-11-08, scratchpad build_gbfolder.py) with neither, like RetroArch's
      * saves folder: itself and its Game Boy cores' folders (RetroArch sorts saves by core: saves/Gambatte). Other cores'
      * folders are left out: their games can share a Game Boy game's name (Mario Golf (USA) on the N64, Thor 2026-11-08).
      */

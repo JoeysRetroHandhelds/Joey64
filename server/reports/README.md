@@ -7,7 +7,7 @@ covers to make, and see crashes we never meet ourselves.
 
 Live since 2026-11-08 at https://joey64-reports.joeysretrohandhelds.workers.dev, in the Joey64
 Cloudflare account (JoeysRetroHandhelds, its own account, not a personal one; `account_id` in
-`wrangler.toml` keeps deploys there). The app side (built 2026-11-08, approved mockup version A):
+`wrangler.toml` keeps deploys there). The app side (built 2026-11-08, mockup version A):
 Settings › About › Send reports, Off by default, asked once over the library; see the app's
 `reports/` package and `docs/launcher-build-plan.md` › Reports.
 Crash `where`: core (native crash), host (Java crash or ANR while a game ran), launcher (otherwise).
@@ -133,7 +133,7 @@ report holds several; `python -I devtools/report-log.py` (`--last N`, `--md5`, `
 
 ## Delete a player's reports (a privacy request)
 
-Settings › About › Send reports shows the Report ID as the first 8 characters of `reports.install` (approved reportid
+Settings › About › Send reports shows the Report ID as the first 8 characters of `reports.install` (reportid
 mockup 2026-12-07); a player gives it in a GitHub issue. With `ID` the 8 characters they gave (hex only: check it
 before pasting it in):
 

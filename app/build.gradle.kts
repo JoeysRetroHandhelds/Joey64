@@ -222,7 +222,7 @@ dependencies {
 
 dependencies {
     // .7z ROMs (RomFiles): Apache Commons Compress (Apache-2.0; pulls commons-io and commons-lang3, Apache-2.0) and
-    // XZ for Java (public domain, 0BSD) for its LZMA/LZMA2 decoders. Approved 2026-11-06.
+    // XZ for Java (public domain, 0BSD) for its LZMA/LZMA2 decoders. 2026-11-06.
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("org.tukaani:xz:1.10")
 }
