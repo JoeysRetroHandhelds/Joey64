@@ -806,12 +806,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (!GpuRules.tested(systemFamily)) GpuRules.carryOver(GpuRules.Driver.byId(devicePrefs.getString("driver", null)), devicePrefs.getString("driver_first", null), systemFamily)
                 ?.let { d -> carry(chain.value.indexOf(d)) }
         }.also { it.pid = { android.os.Process.myPid() } }
-        val trialPick = if (autoOnly) trialNow().also { trial = it }.decide(lastMemoryKillAt, lastMemoryKillPid) else null
+        val trialPick = if (autoOnly) trialNow().also { trial = it }.decide(lastMemoryKillAt, lastMemoryKillPid, ::crashedSince) else null
         // Only the renderer was picked (Driver on Auto): the driver is still Auto's, so it is the one the trial settled on,
         // not the chain's first, which may have failed here. The start isn't judged: the renderer is the user's.
         val driverAuto = dev == null && devString("driver") == null && videoDriver == null && devString("renderer") == null
         val glPicked = driverAuto && video[com.joeysretro.joey64.video.VideoKey.Renderer] == "gliden64"
-        val rendererLevel = if (driverAuto && !autoOnly && !glPicked) trialNow().decide(lastMemoryKillAt, lastMemoryKillPid).level else null
+        val rendererLevel = if (driverAuto && !autoOnly && !glPicked) trialNow().decide(lastMemoryKillAt, lastMemoryKillPid, ::crashedSince).level else null
         val level = trialPick?.level ?: GpuRules.pickedRendererLevel(rendererLevel, chain.value.size)
         trialChain = chain.value
         trialInfo = trialPick
@@ -1018,7 +1018,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var trial: GpuTrial? = null
     /** Whether the trial's start was taken back: once only (code audit 3, p1 L7). */
     private var trialCancelled = false
-    private fun cancelTrial() { if (!trialCancelled) { trialCancelled = true; trial?.cancel(); if (speedTry != null) speed?.cancel() } }
+    private fun cancelTrial() { if (!trialCancelled) { trialCancelled = true; trialLeft = trial; trial?.leave(); if (speedTry != null) speed?.cancel() } }
+    /** The trial whose start was taken back, until the game is closed: a driver that crashes while closing still counts. */
+    private var trialLeft: GpuTrial? = null
+    private fun trialClosed() { trialLeft?.cancel(); trialLeft = null }
     /** The drivers Auto tries on this GPU (GpuRules.chain) and this start's place in the trial, from [setupGpu]. */
     private var trialChain: List<GpuRules.Driver> = emptyList()
     private var trialInfo: GpuTrial.Pick? = null
@@ -1269,6 +1272,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (lmk) x else null
         } catch (e: Exception) { null }
     }
+    /** Whether Android recorded a crash of this app's process [pid] since [since] (a driver that crashed while a left start was closing). */
+    private fun crashedSince(pid: Int, since: Long): Boolean = Build.VERSION.SDK_INT >= 30 && try {
+        getSystemService(android.app.ActivityManager::class.java).getHistoricalProcessExitReasons(packageName, pid, 0)
+            .any { it.timestamp >= since && it.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE }
+    } catch (e: Exception) { false }
+
     private val lastMemoryKillAt: Long? get() = if (Build.VERSION.SDK_INT >= 30) lastMemoryKill?.timestamp else null
     private val lastMemoryKillPid: Int? get() = if (Build.VERSION.SDK_INT >= 30) lastMemoryKill?.pid else null
 
@@ -4912,7 +4921,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val closing = owner?.states?.saveName ?: owner?.startSave
         // The process is ended for the new game before the old screen's onDestroy runs: a start that hadn't shown a
         // picture yet is let off here (it was counted as one that died, and the trial stepped down).
-        owner?.let { it.sessionEnd = "next"; it.cancelTrial(); it.endSession(); NativeBridge.stop(); it.finish() }
+        owner?.let { it.sessionEnd = "next"; it.cancelTrial(); it.endSession(); NativeBridge.stop(); it.trialClosed(); it.finish() }
         owner = null
         // Unpacking the new ROM (up to 64 MB, or a zip / 7z) runs on gameIo, as prepareGame does for the first game: on
         // the main thread it risked an ANR, and a missing file or a full disk crashed the app (code audit 3, H2).
@@ -6157,6 +6166,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // 2026-11-15 night, Odin 2 Portal, a start ended 1 s in (frames drawn, not yet lit) moved ARMSX2 to Gen8.
         if (isFinishing && gameLoaded && trial != null) cancelTrial()
         val stopped = if (owner === this) NativeBridge.stop().also { owner = null } else if (owner == null && !switching) NativeBridge.stop() else true
+        trialClosed()
         if (owner == null && !switching) {
             com.joeysretro.joey64.achievements.RaHardcore.gameEnded()
             if (stopped) com.joeysretro.joey64.achievements.RaBridge.localGameEnded()
