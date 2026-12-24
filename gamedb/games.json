@@ -558,11 +558,13 @@
     {
       "id": "NGX", "title": "Gauntlet Legends",
       "settings": [
-        {"what": "cxd4 RSP with parallel-RDP (GLideN64 keeps HLE)", "where": "libretro_host.cpp kCxd4RspGames", "why": "parallel-RSP draws nothing: black screen, 0 frames presented"},
-        {"what": "Gauntlet Legends (Japan) has its own code NGD: on the cxd4 list too", "where": "libretro_host.cpp kCxd4RspGames", "why": "it missed the NGX rule: black screen on parallel-RSP; with it 60 fps and a picture (Odin 2 Portal, run cfx-rc-o2p 2026-12-16)"}
+        {"what": "parallel-RSP waits for the CPU to resume yielded tasks (NGX, and Japan's own code NGD)", "where": "rsp_core.c rsp_interrupt_event", "why": "run on, its RDRAM differs from cxd4's"},
+        {"what": "its audio tasks run on the RSP, not in the HLE plugin (NGX, NGD)", "where": "mupen64plus-rsp-paraLLEl parallel.cpp game_keeps_lle_audio", "why": "mixed by the HLE plugin its RDRAM differs from cxd4's from the first task"}
       ],
       "fixed": [
-        {"what": "black screen on parallel-RDP (parallel-RSP)", "fix": "cxd4 RSP for this game (2026-11-14)", "evidence": "Snapdragon 8 Gen 3 tester reports 2026-11-14 (Gauntlet Legends: 10 frames in 22-34 s, plays on GLideN64); Odin 2 Portal p2-gl / p2-boss: black on parallel-RSP, 60 fps on cxd4"}
+        {"what": "black screen on parallel-RDP (parallel-RSP)", "fix": "cxd4 RSP for this game (2026-11-14)", "evidence": "Snapdragon 8 Gen 3 tester reports 2026-11-14 (Gauntlet Legends: 10 frames in 22-34 s, plays on GLideN64); Odin 2 Portal p2-gl / p2-boss: black on parallel-RSP, 60 fps on cxd4"},
+        {"what": "slow on the cxd4 RSP", "fix": "parallel-RSP again (2026-12-24): core rsp_interrupt_event and game_keeps_lle_audio", "evidence": "RDRAM (USA, from a state) and pictures (USA and Japan, from boot) equal to cxd4's on Adreno 610, 613, 650, 710, 722, 735, 740, 830, Mali G52, G57, G615. 1x, normal play: Retroid Pocket Flip 27-35 to 60 fps, RG 476H 44 to 60, RG 47G1 29-34 to 35-41; without a limit Retroid Pocket Duo 63 to 127, Odin 2 Portal 104 to 256"},
+        {"what": "floor glow in the opening too bright at times (Japan, Turnip on Adreno 613, 650 and 740)", "fix": "RDRAM is copied for the GPU instead of imported for NGX and NGD (core rdp.cpp host_import_wanted, 2026-12-24)", "evidence": "the game writes over a texture before the GPU has read it; right in every play with the copy on Adreno 610, 613, 650, 722 and 740"}
       ]
     },
     {

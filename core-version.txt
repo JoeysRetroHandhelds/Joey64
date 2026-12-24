@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: speed-1223c
-commit: 9a0ad7475afb4d9e58d5b23f92fb83d3e43913f6 2026-12-23 13:55:10 -0600 parallel-RDP: faster shaders for GPUs without 8/16-bit storage buffers (off by default)
+branch: claude/gauntlet-rsp-1224
+commit: 71b7eb7c59252d201d51b7b7c2faad2031f1adfd 2026-12-24 03:29:45 -0600 Gauntlet Legends: RDRAM is copied for the GPU, not imported, so its textures stay as the RDP saw them
 uncommitted: none
-built: 2026-12-23 13:56
-md5: bc54b26d376768c5409167135c13ccf6
+built: 2026-12-24 03:51
+md5: e868264d992f674bc7b5e57e7eb645de
