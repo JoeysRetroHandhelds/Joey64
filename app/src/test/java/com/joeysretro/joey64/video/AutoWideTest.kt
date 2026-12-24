@@ -200,6 +200,10 @@ class AutoWideTest {
             "9b2ffe72080b03a5f92eb87ea849cac4", // Turok - Rage Wars (USA) (Rev 1)
         )) assertFalse(id, AutoWide.listed(true, id))
     }
+    @Test fun undecidedGamesStayOff() {
+        assertEquals(24, AutoWide.UNDECIDED.size)
+        for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(true, id))
+    }
     @Test fun aTableEntryAloneWidensNothing() {
         for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) if (id !in AutoWide.QUALIFIED) {
             assertFalse(AutoWide.listed(true, id)); assertEquals(0, AutoWide.cameraWords(start(id, GameExtras.ALL, withCode = false)).size)
