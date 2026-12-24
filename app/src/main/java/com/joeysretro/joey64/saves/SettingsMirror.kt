@@ -115,11 +115,13 @@ object SettingsMirror {
      * Settings files to remove here when a copy comes in: those the last copy seen had and the new one hasn't (removed
      * on the other device: a game's own settings reset, a profile or preset deleted). A file made here since then was
      * in neither, so it stays; device-only files ([DEVICE_ONLY]) always stay. [before] null (nothing noted yet: the
-     * first copy after an update or a folder move) removes nothing.
+     * first copy after an update or a folder move) removes nothing. Copies of RetroArch presets and overlays stay too: a
+     * copy holds only the ones in use where it was made ([com.joeysretro.joey64.video.PickedCopies]).
      */
     internal fun removedSince(before: Set<String>?, now: Set<String>): List<String> =
         if (before == null) emptyList()
-        else (before - now).filter { mirrorEntry(it) && it.substringAfterLast('/') !in DEVICE_ONLY }.sorted()
+        else (before - now).filter { mirrorEntry(it) && it.substringAfterLast('/') !in DEVICE_ONLY &&
+            !com.joeysretro.joey64.video.PickedCopies.isCopy(it.removePrefix("files/")) }.sorted()
 
     // An absent controls file cannot be merged slot by slot. A reset on another
     // model must not erase the handheld's built-in settings along with it.
