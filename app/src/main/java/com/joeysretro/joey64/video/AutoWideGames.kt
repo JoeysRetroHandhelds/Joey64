@@ -170,6 +170,38 @@ internal object AutoWideGames {
         "69895c5c78442260f6eafb2506dc482a" to "Zelda no Densetsu - Toki no Ocarina GC Ura (Japan) (GameCube)",
     )
 
+    /**
+     * Right in play, menus and pause at 2x and up; at Native small text is rough all through (strokes missing or uneven,
+     * a digit can read as another). Those the letters drawn by column help are in [AutoWide.INK_GAMES] too.
+     */
+    val ROUGH_TEXT = mapOf(
+        "05056045447bf1fba8f9878a7f6009f3" to "AeroGauge (Europe) (En,Fr,De)",
+        "1cc5cf3b4d29d8c3ade957648b529dc1" to "Castlevania (USA)",
+        "06b58673f7d31c56f8fe8186e86f6bd6" to "Castlevania (USA) (Rev 2)",
+        "25258460f98f567497b24844abe3a05b" to "Castlevania - Legacy of Darkness (USA)",
+        "aada4cbd938e58a447b399a1d46f03e6" to "Cruis'n World (USA)",
+        "923d65e69f51858c697e0e5759cd038b" to "Dual Heroes (USA)",
+        "9b456acb96291fc8b55232a08ae03346" to "Eltale Monsters (Japan)",
+        "753437d0d8ada1d12f3f9cf0f0a5171f" to "F-Zero X (USA)",
+        "fe81aa381719fada693d803bae7d5eb9" to "GT 64 - Championship Edition (USA)",
+        "1280c78f286fc1c437a4905ee42c47f1" to "Hey You, Pikachu! (USA)",
+        "80cc112f62e9a8581a1bb6a1d1e1488b" to "Holy Magic Century (Europe)",
+        "92a6ffa1c8d537c7a97c5c613cae05c6" to "Ide Yosuke no Mahjong Juku (Japan)",
+        "5b4c268422469f50b94779e655f2b798" to "John Romero's Daikatana (USA)",
+        "d51506edb0a941a00eb45850703b32cb" to "Monopoly (USA)",
+        "ed1378bc12115f71209a77844965ba50" to "Pokemon Stadium (USA)",
+        "1561c75d11cedf356a8ddb1a4a5f9d5d" to "Pokemon Stadium 2 (USA)",
+        "ea552e33973468233a0712c251abdb6b" to "Quest 64 (USA)",
+        "a42f6f14f7ea10abeb3b55ffd42eb572" to "Ready 2 Rumble Boxing (USA)",
+        "407a1a18bd7dbe0485329296c3f84eb8" to "Shadowgate 64 - Trials of the Four Towers (USA) (En,Es)",
+        "1c494719032ff99382b167c43fb11762" to "South Park Rally (USA)",
+        "cecab8df02c02f38c9cf1bdd57b1da00" to "Tamiya Racing 64 (USA) (Proto)",
+        "a0657bc99e169153fd46aeccfde748f3" to "Tsumi to Batsu - Hoshi no Keishousha (Japan)",
+        "1e9fead701fe5aaaa248d4713891775d" to "WCW Nitro (USA)",
+        "431de8f6611a8131b536f0ede1f330d9" to "World Driver Championship (Europe) (En,Fr,De,Es,It)",
+        "7c567a5bb1ad4cbe414fb6bbff66e336" to "World Driver Championship (USA)",
+    )
+
     /** Right in play; a short scene or title change isn't. */
     val BRIEF = mapOf(
         "3d3855a86fd5a1b4d30beb0f5a4a85af" to "Banjo to Kazooie no Daibouken (Japan)",

@@ -19,6 +19,7 @@ object AutoWide {
     val QUALIFIED = AutoWideGames.RELEASE +
         AutoWideGames.UNOFFICIAL +
         AutoWideGames.THIN_TEXT +
+        AutoWideGames.ROUGH_TEXT +
         AutoWideGames.BRIEF
 
     const val ENV = "N64_WIDE"
@@ -72,6 +73,17 @@ object AutoWide {
         "c2907eb2f9a350793317ece878a3b8e3" to "Rocket - Robot on Wheels (USA)",
         "af5be0adff51a8e9c6d771282c295810" to "San Francisco Rush 2049 (USA)",
         "d3929aadf7640f8c5b4ce8321ad4393a" to "Zelda no Densetsu - Mujura no Kamen (Japan) (GameCube)",
+        "25258460f98f567497b24844abe3a05b" to "Castlevania - Legacy of Darkness (USA)",
+        "aada4cbd938e58a447b399a1d46f03e6" to "Cruis'n World (USA)",
+        "923d65e69f51858c697e0e5759cd038b" to "Dual Heroes (USA)",
+        "5b4c268422469f50b94779e655f2b798" to "John Romero's Daikatana (USA)",
+        "d51506edb0a941a00eb45850703b32cb" to "Monopoly (USA)",
+        "ed1378bc12115f71209a77844965ba50" to "Pokemon Stadium (USA)",
+        "cecab8df02c02f38c9cf1bdd57b1da00" to "Tamiya Racing 64 (USA) (Proto)",
+        "a0657bc99e169153fd46aeccfde748f3" to "Tsumi to Batsu - Hoshi no Keishousha (Japan)",
+        "1e9fead701fe5aaaa248d4713891775d" to "WCW Nitro (USA)",
+        "431de8f6611a8131b536f0ede1f330d9" to "World Driver Championship (Europe) (En,Fr,De,Es,It)",
+        "7c567a5bb1ad4cbe414fb6bbff66e336" to "World Driver Championship (USA)",
     )
     const val INK_ENV = "N64_WIDE_INK"
 
