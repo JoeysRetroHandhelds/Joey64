@@ -30,6 +30,11 @@ internal object OfflineGame {
      * RetroAchievements hasn't answered on either (some networks never pass Android's check and still work). */
     fun disconnected(internet: Boolean, checked: Boolean, signedIn: Boolean) = !internet || (!checked && !signedIn)
 
+    /** Whether RetroAchievements gave no answer it could be asked about: none at all, a server error, too many requests,
+     * or a page in place of its own answer (Cloudflare's, or a Wi-Fi sign-in page). A refusal is an answer. */
+    fun noAnswer(status: Int, body: ByteArray?): Boolean = status < 0 || status == 429 || status >= 500 ||
+        body?.firstOrNull { !it.toInt().toChar().isWhitespace() } != '{'.code.toByte()
+
     data class Badge(val user: String, val libraryId: Long, val gameId: Int, val hash: String,
                      val earned: Int, val total: Int, val pending: Int)
     data class Prepared(val generation: Int, val badge: Badge, val session: OfflineCasualSession, val options: RaOptions)
