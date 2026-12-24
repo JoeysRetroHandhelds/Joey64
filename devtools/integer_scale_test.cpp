@@ -40,6 +40,13 @@ int main() {
     r = run(3, 640, 336, 320, 240); assert(none(r.c) && r.h == 336);
     // Upright: the width runs over, the sides go.
     r = run(2, 1080, 2400, 320, 240); assert(r.c.t == 0 && r.c.l > 20 && r.h == 960 && r.w == 1080 && r.step == 4);
+    // Upright with room for the touch controls: as tall as the 4:3 picture at most, at the same step, at every Resolution.
+    opts().portraitTop = 48;
+    for (int m = 2; m <= 3; ++m) for (int up : {1, 2, 4}) {
+        r = run(m, 1080, 1920, 320 * up, 240 * up, up); assert(r.c.t > 0 && r.c.l > 0 && r.h <= 811 && r.h >= 806 && r.w == 1080 && r.y == 92 && std::fabs(r.step - 4) < 0.02);
+    }
+    r = run(1, 1080, 1920, 320, 240); assert(none(r.c) && r.h == 720 && r.y == 92);
+    opts().portraitTop = -1;
     // Stretch keeps the whole width.
     r = run(2, 1920, 1080, 320, 240, 1, 0, 0); assert(r.c.t == 12 && r.c.l == 0 && r.w == 1920 && r.h == 1080);
     // GLideN64's native size: 480 rows of 240 lines, 474 with the border off; PAL's 576 of 288.

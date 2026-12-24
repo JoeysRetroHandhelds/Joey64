@@ -272,7 +272,9 @@ inline void fillCut(int w, int h, int winW, int winH, Cut& c) {
     const int step = (int)std::ceil(s - 0.03);
     if (std::floor(s) >= 1 && std::floor(s) >= s * 0.97) return; // bars under 3% are left, not a whole step cut for them
     if (step < 1 || step <= s || s * 2 <= step || (o.integer == 3 && s / step < 0.8)) return;
-    const int keepH = std::min(kh, (int)(winH / (double)step * rows + 1e-6));
+    // Upright, with room kept for the touch controls: no taller than the 4:3 picture they are placed under (TouchLayouts.fit).
+    const int roomH = shaped && o.portraitTop >= 0 && winH > winW ? std::min(winH, winW * 3 / 4) : winH;
+    const int keepH = std::min(kh, (int)(roomH / (double)step * rows + 1e-6));
     int keepW = kw;
     if (shaped) keepW = std::min(kw, (int)std::lround(kw * std::min(1.0, winW / (lines * step * ratio))));
     const int cx = kw - keepW, cy = kh - keepH;
