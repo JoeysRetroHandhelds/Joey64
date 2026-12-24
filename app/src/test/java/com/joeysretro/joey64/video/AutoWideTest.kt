@@ -222,6 +222,11 @@ class AutoWideTest {
         assertEquals(18, AutoWide.UNDECIDED.size); assertEquals(160, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
+    @Test fun offWithGLideN64() {
+        fun with(parallel: Boolean) = AutoWide.decide(kart, GameExtras.ALL, ExtrasOn.NONE, emptyList(), emptyList(), false, false, parallel = parallel)
+        assertTrue(with(true).on)
+        assertFalse(with(false).on); assertTrue(with(false).env.isEmpty()); assertNull(AutoWide.shaped(ExtrasOn.NONE, with(false)).shape)
+    }
     @Test fun aTableEntryAloneWidensNothing() {
         for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) if (id !in AutoWide.QUALIFIED) {
             assertFalse(AutoWide.listed(id)); assertEquals(0, AutoWide.cameraWords(start(id, GameExtras.ALL, withCode = false)).size)

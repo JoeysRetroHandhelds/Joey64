@@ -10,7 +10,8 @@ package com.joeysretro.joey64.video
  *
  * On only when all hold: a game on the working list ([QUALIFIED], by ROM MD5: checked on a device, 4:3 unchanged and the 2D in
  * proportion), the Widescreen row not Off, no 16:9 mode of the game's own, none of the user's cheats is one of the
- * game's widescreen codes, not in a netplay room, and no N64_WIDE from --es env.
+ * game's widescreen codes, not in a netplay room, parallel-RDP the renderer (GLideN64 runs the HLE RSP, which widens
+ * nothing: a 4:3 picture would be stretched), and no N64_WIDE from --es env.
  */
 object AutoWide {
     /** The games it works in, by ROM MD5. */
@@ -276,11 +277,13 @@ object AutoWide {
     }
 
     fun decide(md5: String?, widescreenRow: String, extras: ExtrasOn, userLines: List<String>,
-               wideCodes: List<String>, room: Boolean, devEnvWide: Boolean, hardcore: Boolean = false): Decision = when {
+               wideCodes: List<String>, room: Boolean, devEnvWide: Boolean, hardcore: Boolean = false,
+               parallel: Boolean = true): Decision = when {
         devEnvWide -> Decision(false, "off (--es env sets N64_WIDE)")
         md5 == null || md5.lowercase() !in QUALIFIED -> Decision(false, "off (not a qualified game)")
         room -> Decision(false, "off in a netplay room")
         rowOff(widescreenRow) -> Decision(false, "off (Widescreen is off)")
+        !parallel -> Decision(false, "off (GLideN64 is the renderer)")
         hardcore && cameraOf(md5) != null -> Decision(false, "off in Hardcore (this game's sides are changed in its memory)")
         extras.shape != null -> Decision(false, "off (the game's own 16:9 mode)")
         userHasWideCode(userLines, wideCodes) -> Decision(false, "off (a widescreen code is on in Cheats: no stacking)")

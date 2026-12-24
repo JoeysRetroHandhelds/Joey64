@@ -2779,7 +2779,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Automatic widescreen: never on top of a widescreen code, the game's own 16:9 mode or a code in Cheats.
         val wide = com.joeysretro.joey64.video.AutoWide.decide(if (disk) null else md5,
             videoAtStart[com.joeysretro.joey64.video.VideoKey.Widescreen], extras0, cheats, extras0.wideCodes, roomPlay,
-            devString("env")?.contains("N64_WIDE=") == true, com.joeysretro.joey64.achievements.RaHardcore.on())
+            devString("env")?.contains("N64_WIDE=") == true, com.joeysretro.joey64.achievements.RaHardcore.on(), parallel)
         val extras = com.joeysretro.joey64.video.ExtrasOn.withUserCode(com.joeysretro.joey64.video.AutoWide.shaped(extras0, wide), cheats)
         return Prepared(rom, saveName, ddCart, opts, extras, if (disk) null else transferPak(saveName), md5, cheats)
     }
