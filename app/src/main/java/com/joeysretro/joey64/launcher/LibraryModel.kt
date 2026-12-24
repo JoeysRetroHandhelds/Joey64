@@ -501,6 +501,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                         failed.intent.getStringExtra(com.joeysretro.joey64.MainActivity.EXTRA_SOURCE_NAME) ?: game.title, failed.intent)
                 } else if (failed.need == GameStartFailed.Need.Rom) {
                     _startFailed.value = withContext(Dispatchers.IO) { startFailedOf(game, failed) }
+                    GameStartFailed.showing = failed
                     JLog.i(TAG, "${game.title} didn't start (${failed.why?.name}): saying so" + if (_startFailed.value?.damaged == true) ", the file looks damaged" else "")
                 }
             }
@@ -1525,7 +1526,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     private val _startFailed = MutableStateFlow<StartFailed?>(null)
     val startFailed: StateFlow<StartFailed?> = _startFailed
-    fun startFailedSeen() { _startFailed.value = null }
+    fun startFailedSeen() { _startFailed.value = null; GameStartFailed.showing = null }
 
     private fun startFailedOf(game: LibraryGame, failed: GameStartFailed.Failed): StartFailed {
         val app = getApplication<Application>()

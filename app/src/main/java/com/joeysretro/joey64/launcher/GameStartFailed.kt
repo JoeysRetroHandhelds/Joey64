@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.launcher
 
 import android.content.Intent
+import com.joeysretro.joey64.MainActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -56,4 +57,27 @@ object GameStartFailed {
 
     /** The library took it. */
     fun take() { _failed.value = null }
+
+    /** The "<game> won't start" the library has up now; null once it was closed. */
+    @Volatile var showing: Failed? = null
+
+    private const val CARRY = "com.joeysretro.joey64.START_FAILED_"
+    /** What the library's popup reads of the game's start. */
+    private val CARRIED get() = listOf(MainActivity.EXTRA_MD5, MainActivity.EXTRA_SOURCE_URI, MainActivity.EXTRA_SOURCE_NAME)
+
+    /** The process ends for a stuck game while the popup is still up: [library], the fresh library's start, takes it along. */
+    fun carry(library: Intent) {
+        val f = showing?.takeIf { it.need == Need.Rom } ?: return
+        library.putExtra(CARRY + "why", (f.why ?: Why.Refused).name)
+        for (k in CARRIED) f.intent.getStringExtra(k)?.let { library.putExtra(CARRY + k, it) }
+    }
+
+    /** The fresh library's start: says again what [carry] brought, once. */
+    fun carried(library: Intent?) {
+        val why = library?.getStringExtra(CARRY + "why") ?: return
+        val game = Intent()
+        for (k in CARRIED) { library.getStringExtra(CARRY + k)?.let { game.putExtra(k, it) }; library.removeExtra(CARRY + k) }
+        library.removeExtra(CARRY + "why")
+        romFailed(game, Why.entries.firstOrNull { it.name == why } ?: Why.Refused)
+    }
 }
