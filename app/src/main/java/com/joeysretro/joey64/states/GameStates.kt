@@ -101,7 +101,7 @@ class GameStates(
     // One of each, in memory, until the game closes. Undo load: where the game was just before the last
     // load by hand. Undo save: the slot's file, picture and date just before the last save wrote over it.
 
-    private class UndoLoad(val slot: Int, val mem: ByteArray, val achv: ByteArray?, val vru: ByteArray?)
+    private class UndoLoad(val slot: Int, val mem: ByteArray, val achv: ByteArray?, val vru: ByteArray?, val wide: ByteArray?)
     internal class UndoSave(val slot: Int, val state: ByteArray?, val picture: ByteArray?, val savedAt: Long?)
     @Volatile private var undoLoad: UndoLoad? = null
 
@@ -118,7 +118,7 @@ class GameStates(
     fun undoLoad(): Int? {
         val u = undoLoad ?: return null
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) { JLog.w(TAG, "undo load: refused, Hardcore"); return null }
-        val ok = NativeBridge.loadState(u.mem, u.achv, u.vru, TIMEOUT_MS)
+        val ok = NativeBridge.loadState(u.mem, u.achv, u.vru, u.wide, TIMEOUT_MS)
         if (!ok) { JLog.e(TAG, "undo load: FAILED"); return null }
         undoLoad = null
         JLog.i(TAG, "undo load: back to before ${StateSlots.logName(u.slot)} was loaded")
@@ -150,7 +150,7 @@ class GameStates(
         val shot = take(slot) ?: return false
         taken()
         val t1 = SystemClock.elapsedRealtime()
-        if (!StateSlots.isAuto(slot) && slots.stage(slot, shot.data, shot.achv, shot.vru, shot.capture, System.currentTimeMillis(), shot.trim)) {
+        if (!StateSlots.isAuto(slot) && slots.stage(slot, shot.data, shot.achv, shot.vru, shot.capture, System.currentTimeMillis(), shot.trim, shot.wide)) {
             JLog.i(TAG, "${StateSlots.logName(slot)} saved: ${shot.data.size} bytes, taking it ${shot.tookMs} ms, keeping it ${SystemClock.elapsedRealtime() - t1} ms, all ${SystemClock.elapsedRealtime() - t0} ms")
             commitLater(appContext, saveName)
             return true
@@ -163,7 +163,7 @@ class GameStates(
      * picture as the core drew it (made a PNG while the state is written, [write]).
      */
     class Shot internal constructor(internal val data: ByteArray, internal val achv: ByteArray?, internal val capture: ByteArray?,
-        internal val tookMs: Long, internal val vru: ByteArray? = null, internal val trim: IntArray? = null)
+        internal val tookMs: Long, internal val vru: ByteArray? = null, internal val trim: IntArray? = null, internal val wide: ByteArray? = null)
 
     // Only what must be the same moment happens here: the state and the frame it holds (~25 ms on the Thor). Undo's
     // copy of the slot and the picture's PNG moved to [write] (2026-11-14, : with
@@ -173,9 +173,10 @@ class GameStates(
         val data = NativeBridge.saveState(TIMEOUT_MS) ?: return null.also { JLog.e(TAG, "slot $slot: the core gave no state") }
         val achv = NativeBridge.stateProgress()
         val vru = NativeBridge.stateVru()
+        val wide = NativeBridge.stateWide()
         // The same moment's picture (the game is paused or between frames, so it's the frame the state holds).
         val capture = NativeBridge.captureFrame(2000)
-        return Shot(data, achv, capture, SystemClock.elapsedRealtime() - t0, vru, FramePicture.trimNow())
+        return Shot(data, achv, capture, SystemClock.elapsedRealtime() - t0, vru, FramePicture.trimNow(), wide)
     }
 
     /**
@@ -208,7 +209,7 @@ class GameStates(
         var pictureMs = 0L
         val pictureJob = Thread({
             val p0 = SystemClock.elapsedRealtime()
-            png = shot.capture?.let { FramePicture.encodePng(it, PICTURE_MAX_WIDTH) }
+            png = shot.capture?.let { FramePicture.encodePng(it, PICTURE_MAX_WIDTH, shot.trim, shot.wide) }
             png?.let { bytes ->
                 pictureWritten = try { space.openWrite(path(thumb + NEXT)).use { it.write(bytes) }; true } catch (e: IOException) {
                     JLog.e(TAG, "slot $slot: can't write its picture: $e"); false
@@ -217,7 +218,7 @@ class GameStates(
             pictureMs = SystemClock.elapsedRealtime() - p0
         }, "joey64-statepicture").apply { start() }
         return try {
-            val file = StateFormat.wrap(shot.data, shot.achv, vru = shot.vru)
+            val file = StateFormat.wrap(shot.data, shot.achv, vru = shot.vru, wide = shot.wide)
             val packMs = SystemClock.elapsedRealtime() - t1 - readMs
             failedNeed = file.size.toLong() + (shot.capture?.size ?: 0) / 8
             writeWhole(name, file)
@@ -334,10 +335,10 @@ class GameStates(
             // (the data folder out of reach) stays staged behind this one, not written over (review 2026-11-15).
             earlierLeft = staged().isNotEmpty() && !commitStaged()
             // Staged as the core gave it: packing (deflate, 0.6-0.9 s on the Portal) waits for the commit.
-            val png = shot.capture?.let { FramePicture.encodePng(it, PICTURE_MAX_WIDTH) }
+            val png = shot.capture?.let { FramePicture.encodePng(it, PICTURE_MAX_WIDTH, shot.trim, shot.wide) }
             synchronized(viewLock(saveName)) {
                 QuitStage.replace(stagedDir, olderDir, k) { next ->
-                    QuitStage.write(next, shot.data, shot.achv, png, System.currentTimeMillis(), k, shot.vru)
+                    QuitStage.write(next, shot.data, shot.achv, png, System.currentTimeMillis(), k, shot.vru, shot.wide)
                 }
             }.also { if (it) JLog.i(TAG, "quit save of $saveName staged: ${shot.data.size} bytes, picture ${png?.size ?: 0}; " +
                     "taking it ${shot.tookMs} ms, then ${SystemClock.elapsedRealtime() - t0} ms" + if (earlierLeft) "; an earlier one waits behind it" else "") }
@@ -350,7 +351,7 @@ class GameStates(
 
     private fun writeQuitDirect(shot: Shot, k: Int): Boolean {
         if (!write(StateSlots.AUTO, shot, aside = true)) return false
-        val bytes = StateFormat.wrap(shot.data, shot.achv, vru = shot.vru)
+        val bytes = StateFormat.wrap(shot.data, shot.achv, vru = shot.vru, wide = shot.wide)
         return synchronized(viewLock(saveName)) { AutoInstall(space,saveName).install(k,bytes) }
     }
 
@@ -375,7 +376,7 @@ class GameStates(
         val bytes: ByteArray
         val install = AutoInstall(space,saveName,dir)
         try {
-            bytes = StateFormat.wrap(st.mem(), st.achv(), vru = st.vru())
+            bytes = StateFormat.wrap(st.mem(), st.achv(), vru = st.vru(), wide = st.wide())
             synchronized(viewLock(saveName)) {
                 if (stopping) return false
                 when (install.recover(st.keep,bytes)) {
@@ -515,7 +516,7 @@ class GameStates(
         if (!slots.known()) slots.lookAtNumbers()
         val t2 = SystemClock.elapsedRealtime()
         if (slots.nextFree() == null) { JLog.e(TAG, "Cannot confirm a free numbered slot (folder read failed or slot limit reached)"); return NextSave(null, false) }
-        val slot = slots.stageNext(shot.data, shot.achv, shot.vru, shot.capture, System.currentTimeMillis(), shot.trim, kept)
+        val slot = slots.stageNext(shot.data, shot.achv, shot.vru, shot.capture, System.currentTimeMillis(), shot.trim, shot.wide, kept)
         if (slot != null) {
             JLog.i(TAG, "${StateSlots.logName(slot)} saved: ${shot.data.size} bytes, taking it ${shot.tookMs} ms, keeping it ${SystemClock.elapsedRealtime() - t2} ms, all ${SystemClock.elapsedRealtime() - t0} ms (the next slot, ${t2 - t1} ms to know it)")
             commitLater(appContext, saveName)
@@ -571,7 +572,7 @@ class GameStates(
             val byHand = slots.staged(slot)
             when {
                 byHand != null -> { staged = try { byHand.parts() } catch (e: IOException) { null }; null }
-                from <= STAGED -> { staged = try { st[STAGED - from].second.let { StateFormat.Parts(it.mem(), it.achv(), it.vru()) } } catch (e: IOException) { null }; null }
+                from <= STAGED -> { staged = try { st[STAGED - from].second.let { StateFormat.Parts(it.mem(), it.achv(), it.vru(), it.wide()) } } catch (e: IOException) { null }; null }
                 from == NONE -> null
                 else -> try { readWhole(StateSlots.fileName(saveName, from)) } catch (e: IOException) {
                     JLog.e(TAG, "could not read slot $slot: $e")
@@ -580,9 +581,9 @@ class GameStates(
             }
         }
         if (bytes == null && staged == null) return false.also { JLog.e(TAG, "no $name") }
-        val before = if (undoable) NativeBridge.saveState(TIMEOUT_MS)?.let { UndoLoad(slot, it, NativeBridge.stateProgress(), NativeBridge.stateVru()) } else null
+        val before = if (undoable) NativeBridge.saveState(TIMEOUT_MS)?.let { UndoLoad(slot, it, NativeBridge.stateProgress(), NativeBridge.stateVru(), NativeBridge.stateWide()) } else null
         val ok = staged?.let { p ->
-            NativeBridge.loadState(p.mem, p.achv, p.vru, TIMEOUT_MS).also {
+            NativeBridge.loadState(p.mem, p.achv, p.vru, p.wide, TIMEOUT_MS).also {
                 if (it) JLog.i(TAG, "load $name (staged): done (${p.mem.size} bytes)") else JLog.e(TAG, "load $name (staged): FAILED")
             }
         } ?: loadBytes(name, bytes!!)
@@ -593,7 +594,7 @@ class GameStates(
     private fun loadBytes(name: String, bytes: ByteArray): Boolean {
         val parts = StateFormat.read(bytes) ?: return false.also { JLog.e(TAG, "$name isn't a state Joey64 can read (${bytes.size} bytes)") }
         val data = parts.mem
-        val ok = NativeBridge.loadState(data, parts.achv, parts.vru, TIMEOUT_MS)
+        val ok = NativeBridge.loadState(data, parts.achv, parts.vru, parts.wide, TIMEOUT_MS)
         val achv = parts.achv?.let { ", achievements ${it.size} bytes" } ?: ""
         if (ok) JLog.i(TAG, "load $name: done (${data.size} bytes$achv)") else JLog.e(TAG, "load $name: FAILED (${data.size} bytes)")
         return ok
@@ -633,11 +634,12 @@ class GameStates(
         val data = NativeBridge.saveState(TIMEOUT_MS) ?: return false
         val achv = NativeBridge.stateProgress()
         val vru = NativeBridge.stateVru()
+        val wide = NativeBridge.stateWide()
         return try {
-            Recovery.write(recoveryDir, saveName, StateFormat.wrap(data, achv, vru = vru)) {
+            Recovery.write(recoveryDir, saveName, StateFormat.wrap(data, achv, vru = vru, wide = wide)) {
                 NativeBridge.captureFrame(2000)?.let {
                     JLog.i(TAG, "recovery state: encoding picture (${it.size} bytes)")
-                    FramePicture.encodePng(it, PICTURE_MAX_WIDTH)
+                    FramePicture.encodePng(it, PICTURE_MAX_WIDTH, wide = wide)
                 }
             }
             true

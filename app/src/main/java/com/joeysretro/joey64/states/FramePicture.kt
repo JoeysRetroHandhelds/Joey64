@@ -32,7 +32,7 @@ object FramePicture {
      * state holds the game only for the capture (~15 ms) and encodes on its own thread (2026-11-14:
      * on the Thor at 4x the encode was most of the 0.2-0.4 s a save paused).
      */
-    fun encodePng(capture: ByteArray, maxWidth: Int = Int.MAX_VALUE, trim: IntArray? = trimNow()): ByteArray? {
+    fun encodePng(capture: ByteArray, maxWidth: Int = Int.MAX_VALUE, trim: IntArray? = trimNow(), wide: ByteArray? = null): ByteArray? {
         val (w, h) = size(capture) ?: return null
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         // ARGB_8888's memory order is R, G, B, A: the capture's own.
@@ -44,7 +44,7 @@ object FramePicture {
         shown.compress(Bitmap.CompressFormat.PNG, 100, out)
         shown.recycle()
         // The game's border with it, so the picture held over a start from this state is cut as the game will be.
-        return withTrim(out.toByteArray(), trim)
+        return withShape(withTrim(out.toByteArray(), trim), wide)
     }
 
     /** The running game's border now, for a picture made later ([encodePng]). */
@@ -55,8 +55,23 @@ object FramePicture {
 
     /** [png] with the game's border [trim] in a text chunk after its header; as it is when there's no border. */
     fun withTrim(png: ByteArray, trim: IntArray?): ByteArray {
-        if (trim == null || trim.size < 4 || trim.take(4).all { it == 0 } || png.size < 33) return png
-        val data = (TRIM_KEY + "\u0000" + trim.take(4).joinToString(",")).toByteArray(Charsets.ISO_8859_1)
+        if (trim == null || trim.size < 4 || trim.take(4).all { it == 0 }) return png
+        return withText(png, TRIM_KEY, trim.take(4).joinToString(","))
+    }
+
+    /** The keyword for the picture's shape with automatic widescreen ([NativeBridge.stateWide]'s byte: 1 a 4:3 picture, 2 a wide one). */
+    const val SHAPE_KEY = "Joey64 shape"
+
+    /** [png] with the picture's shape [wide] in a text chunk; as it is without one. */
+    fun withShape(png: ByteArray, wide: ByteArray?): ByteArray =
+        if (wide == null || wide.size != 1 || wide[0].toInt() !in 1..2) png else withText(png, SHAPE_KEY, wide[0].toString())
+
+    /** Whether [png] is a 4:3 picture of a game with automatic widescreen on: shown at 4:3 whatever the game's shape. */
+    fun flat(png: ByteArray): Boolean = textOf(png, SHAPE_KEY) == "1"
+
+    private fun withText(png: ByteArray, key: String, value: String): ByteArray {
+        if (png.size < 33) return png
+        val data = (key + "\u0000" + value).toByteArray(Charsets.ISO_8859_1)
         val type = "tEXt".toByteArray(Charsets.ISO_8859_1)
         val crc = java.util.zip.CRC32().apply { update(type); update(data) }.value
         val chunk = ByteBuffer.allocate(12 + data.size).putInt(data.size).put(type).put(data).putInt(crc.toInt()).array()
@@ -66,6 +81,12 @@ object FramePicture {
 
     /** The game's border saved in [png] by [withTrim], or null (none, or a picture from before). */
     fun trimOf(png: ByteArray): IntArray? {
+        val v = (textOf(png, TRIM_KEY) ?: return null).split(',').mapNotNull { it.trim().toIntOrNull() }
+        return if (v.size == 4 && v.all { it in 0..5000 }) v.toIntArray() else null
+    }
+
+    /** The text saved in [png] under [key], or null. */
+    private fun textOf(png: ByteArray, key: String): String? {
         var at = 8
         while (at + 8 <= png.size) {
             val len = ByteBuffer.wrap(png, at, 4).int
@@ -74,10 +95,7 @@ object FramePicture {
             if (type == "IDAT" || type == "IEND") return null
             if (type == "tEXt") {
                 val text = String(png, at + 8, len, Charsets.ISO_8859_1)
-                if (text.startsWith(TRIM_KEY + "\u0000")) {
-                    val v = text.substringAfter('\u0000').split(',').mapNotNull { it.trim().toIntOrNull() }
-                    return if (v.size == 4 && v.all { it in 0..5000 }) v.toIntArray() else null
-                }
+                if (text.startsWith(key + "\u0000")) return text.substringAfter('\u0000')
             }
             at += 12 + len
         }

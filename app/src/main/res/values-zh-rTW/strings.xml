@@ -759,6 +759,7 @@
     <string name="video_help_pacing">自動模式依螢幕更新率選擇。最低延遲會盡快顯示每一幀；穩定模式讓每幀顯示時間一致，延遲略高。將於下次啟動遊戲時生效。</string>
     <string name="video_help_filters">在 parallel-RDP 中使用 N64 原有的畫面濾鏡。</string>
     <string name="video_fps_note">遊戲將以每秒 60 幀而非 30 幀執行。為此 Joey64 也會提高 N64 CPU 的運作速度，效能較弱的裝置可能會掉幀變慢。</string>
+    <string name="video_widescreen_hardcore">寬螢幕會修改此遊戲的記憶體，硬核模式不允許這樣做。硬核模式下以 4:3 顯示。\n\n如需使用，請在「設定 › RetroAchievements」中關閉硬核模式。</string>
     <string name="video_fps_hardcore">開啟 RetroAchievements 硬核模式時將自動關閉。關閉硬核模式後會還原你的選擇。</string>
     <string name="video_no_widescreen_code">此遊戲暫不支援自動寬螢幕。如有寬螢幕金手指代碼，可在金手指中開啟。</string>
     <string name="video_no_fps_code">尚無適用於此遊戲的 60 fps 代碼。</string>

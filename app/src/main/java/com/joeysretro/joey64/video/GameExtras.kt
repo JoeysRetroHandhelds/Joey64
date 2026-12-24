@@ -135,6 +135,8 @@ data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val
                     val wideCodes: List<String> = emptyList(),
                     /** This start widens through the core's N64_WIDE (AutoWide; development switch). */
                     val autoWide: Boolean = false,
+                    /** With [autoWide], for a game that leaves out scenery at the sides: what it changes ([AutoWide.CAMERA_GAMES]). */
+                    val camera: List<AutoWide.Poke> = emptyList(),
                     /** [shape] is for the game's own 16:9 mode ([OwnWidescreen]): stretched until it's on in the game ([OwnWideNote]). */
                     val ownMode: Boolean = false,
                     /** [wideCodes] with the picture's shape each is made for ([withUserCode]). */

@@ -22,6 +22,9 @@ struct Opts {
     // Upscale 0: not known. GLideN64 hands over 480 rows for 240 lines at its own native size, and a held picture is
     // placed before the core has asked.
     std::atomic<int> upscale{0}, downscale{1};
+    // Automatic widescreen: the picture on screen is one the core drew for 4:3 (a title screen, a menu: joey64_wide_shape),
+    // shown at 4:3 with black sides whatever the shape above says. Set with each picture the core gives.
+    std::atomic<bool> flat43{false};
     std::atomic<bool> bfi{false};         // black frame between pictures (screens at twice the game's rate)
     std::atomic<int> brightness{0}, contrast{0}, saturation{0}; // percent, -50..50
     std::atomic<int> gamma{10};           // tenths, 5..20
@@ -219,6 +222,17 @@ inline bool envAspect(int& w, int& h) {
     return a && sscanf(a, "%d:%d", &w, &h) == 2 && w > 0 && h > 0;
 }
 
+// The shape the picture on screen is shown at: Settings › Video's (or N64_ASPECT's), 4:3 for a 4:3 picture of a game
+// with automatic widescreen on.
+// heldFlat(): this thread places another picture than the game's (the state's picture held over a start): 1 a 4:3 one, 0 not, -1 the game's.
+inline int& heldFlat() { static thread_local int v = -1; return v; }
+inline void shapeNow(int& w, int& h) {
+    w = opts().aspW; h = opts().aspH;
+    int ew, eh;
+    if (envAspect(ew, eh)) { w = ew; h = eh; }
+    if ((heldFlat() < 0 ? (bool)opts().flat43 : heldFlat() == 1) && (w <= 0 || h <= 0 || w * 3 > h * 4)) { w = 4; h = 3; }
+}
+
 // Zoom (Opts::cropWord): the kept part (c so far: the game's border) fitted to the window at the picture's shape,
 // made [zoom] percent bigger; whatever then runs past the window (beside the in-game panel: the space left of it) is
 // cut, the same share off both ends. A 4:3 game on a 16:9 screen loses only its top and bottom; on a 4:3 screen every
@@ -226,8 +240,8 @@ inline bool envAspect(int& w, int& h) {
 inline void zoomCut(int w, int h, int winW, int winH, int zoom, Cut& c) {
     if (winW <= 0 || winH <= 0 || zoom <= 100) return;
     const Opts& o = opts();
-    int aw = o.aspW, ah = o.aspH, ew, eh;
-    if (envAspect(ew, eh)) { aw = ew; ah = eh; }
+    int aw, ah;
+    shapeNow(aw, ah);
     const int panel = std::max(0, std::min(800, (int)o.panelRight));
     const double availW = winW - (double)winW * panel / 1000, availH = winH;
     const int kw = w - c.l - c.r, kh = h - c.t - c.b;
@@ -261,8 +275,8 @@ inline double lineScale(int h) {
 inline void fillCut(int w, int h, int winW, int winH, Cut& c) {
     const Opts& o = opts();
     if (winW <= 0 || winH <= 0 || o.panelRight > 0 || ((o.sides == 3 || o.sides == 4) && o.placeW > 0)) return;
-    int aw = o.aspW, ah = o.aspH, ew, eh;
-    if (envAspect(ew, eh)) { aw = ew; ah = eh; }
+    int aw, ah;
+    shapeNow(aw, ah);
     const int kw = w - c.l - c.r, kh = h - c.t - c.b;
     if (kw <= 0 || kh <= 0) return;
     const bool shaped = aw > 0 && ah > 0;
@@ -311,9 +325,8 @@ inline int wholeHeight(int imgH, int h, bool& stepped) {
 // shape: the kept part's shape next to the whole picture's (cutShape), 1 when nothing or only Crop edges went.
 inline void fitWhole(int winW, int winH, int imgW, int imgH, int& x, int& y, int& w, int& h, double shape) {
     const Opts& o = opts();
-    int aw = o.aspW, ah = o.aspH;
-    int ew, eh;
-    if (envAspect(ew, eh)) { aw = ew; ah = eh; }
+    int aw, ah;
+    shapeNow(aw, ah);
     const double ratio = aw > 0 && ah > 0 ? (double)aw / ah * shape : 0.0; // width over height
     // Beside a panel: the picture at its shape in the space left of it (Place the game and portrait's top don't apply).
     int panel = std::max(0, std::min(800, (int)o.panelRight));

@@ -1,39 +1,266 @@
 package com.joeysretro.joey64.video
 
 /**
- * Automatic widescreen (the core's N64_WIDE: a 4:3 perspective widened, the 2D kept in proportion; development prototype,
- * CX-1220-069/070). Never stacked on a widescreen code: the code's picture is the code's alone, and the core stands down
- * by itself on a widescreen projection too (core 569ab4d6). Decided once per start, like Video's Widescreen row (AT_START):
+ * Automatic widescreen (the core's N64_WIDE: a 4:3 perspective widened, the 2D kept in proportion). Never
+ * stacked on a widescreen code: the code's picture is the code's alone, and the core stands down by itself on a widescreen projection too (core 569ab4d6). Decided once per start, like Video's Widescreen row (AT_START):
  * a change to the row, to the game's cheats or a restart gets a fresh decision at the next start.
  *
  * Video's Widescreen row is this alone since 2026-12-20: it never picks a widescreen code (those are on the Cheats page,
  * turned on by hand), and a game not on [QUALIFIED] gets nothing from it.
  *
- * On only when all hold: the development switch ([enabled]: debug builds with files/dev_autowide; never in release
- * until approved), a game on the working list ([QUALIFIED], by ROM MD5: checked on a device, 4:3 unchanged and the 2D in
+ * On only when all hold: a game on the working list ([QUALIFIED], by ROM MD5: checked on a device, 4:3 unchanged and the 2D in
  * proportion), the Widescreen row not Off, no 16:9 mode of the game's own, none of the user's cheats is one of the
  * game's widescreen codes, not in a netplay room, and no N64_WIDE from --es env.
  */
 object AutoWide {
-    /** Verified copies (Odin 3 Portal 2026-12-20 panel: 4:3 exact, 3D widened, 2D corrected), by ROM MD5. */
-    val QUALIFIED = mapOf(
-        "20b854b239203baf6c961b850a4a51a2" to "Super Mario 64 (USA)",
-        "80e5019c9dd12648f909b3a5715ed580" to "Super Mario Star Road Final - Deluxe Edition",
-    )
+    /** The games it works in, by ROM MD5. */
+    val QUALIFIED = AutoWideGames.RELEASE + AutoWideGames.THIN_TEXT + AutoWideGames.ROUGH_TEXT
+
+    /** Checked, but not on until decided: these stay 4:3. */
+    val UNDECIDED = AutoWideGames.UNOFFICIAL + AutoWideGames.BRIEF
 
     const val ENV = "N64_WIDE"
     const val VALUE = "1" // 4:3 to 16:9
 
-    /** Whether Video's Widescreen row can turn it on for this game: the switch is set and the game is on the list. */
-    fun listed(enabled: Boolean, md5: String?): Boolean = enabled && md5 != null && md5.lowercase() in QUALIFIED
+    /**
+     * Games whose items at the picture's side move on to the wide picture's side, by ROM MD5 (the core's N64_WIDE_EDGE).
+     * Per game: in others an item near the side belongs with its neighbours (about 50 of 324 save states come apart).
+     * Pokemon Snap: its film counter runs off the right side, and squeezed with the rest it stops in mid-picture.
+     * Not a list of games that are widened: that is [QUALIFIED] alone.
+     */
+    val EDGE_GAMES = mapOf(
+        "fc3c9329b7cdd67cf7650abf63b9a580" to "Pokemon Snap (USA)",
+    )
+    const val EDGE_ENV = "N64_WIDE_EDGE"
+
+    /** As [EDGE_GAMES], for bars up to two thirds of the picture wide that run past its side (N64_WIDE_EDGE=2). */
+    val LONG_EDGE_GAMES = mapOf(
+        "9d4891bf26881c4541171b0235015fd4" to "Tony Hawk's Pro Skater 3 (USA)",
+    )
+
+    /**
+     * Games whose status bar goes from side to side and moves as one item with what is on it, by ROM MD5 (the core's
+     * N64_WIDE_BAR): in others such a band is part of the background.
+     */
+    val BAR_GAMES = mapOf(
+        "96ca36d474e82c270a129d775c63167a" to "Ganbare Goemon - Dero Dero Douchuu Obake Tenkomori (Japan)",
+        "29bc5c1a24d3979d376ad421000ac9cb" to "Goemon's Great Adventure (USA)",
+        "e6b5c17b7bbbb7c432b3506c085d16c4" to "Mystical Ninja 2 Starring Goemon (Europe)",
+    )
+    const val BAR_ENV = "N64_WIDE_BAR"
+
+    /** Games that hang panels on a wall of 2D tiles behind the scene, by ROM MD5: they go with the wall (the core's N64_WIDE_WALL). */
+    val WALL_GAMES = mapOf(
+        "d61d97a7658c419a25a9bac96b0a3df8" to "Fighters Destiny (USA)",
+        "ef5cb24ce3fe4e0f850901205437b574" to "Fighters Destiny (Europe)",
+        "02689be7b904b76ee083489579e6df89" to "Fighters Destiny (France)",
+        "1cf379aca2397222af9f3dc5d8e3c444" to "Fighters Destiny (Germany)",
+        "722c3a74a90305d6079a37994cebf5b2" to "Fighting Cup (Japan)",
+    )
+    const val WALL_ENV = "N64_WIDE_WALL"
+
+    /** Games with small letters of strokes one pixel wide, by ROM MD5: drawn column by column at Native, so no stroke is lost (the core's N64_WIDE_INK). */
+    val INK_GAMES = WALL_GAMES + mapOf(
+        "41417fce2b37eaae787c5a845a0015c4" to "Buck Bumble (USA)",
+        "a2e4be02876cb0f0d1e925ff95090c96" to "Buck Bumble (Europe)",
+        "aee981977d8f069003574cd10a268d47" to "Buck Bumble (Japan)",
+        "b8085c2edb1c6d23e52ed8c06d92b4f8" to "Army Men - Sarge's Heroes (USA)",
+        "53e2872612760133ab7b2cc2e22b847c" to "Army Men - Sarge's Heroes (Europe)",
+        "31bb57c1fad0d47dc2353c1950b11886" to "Carmageddon 64 (USA)",
+        "c2907eb2f9a350793317ece878a3b8e3" to "Rocket - Robot on Wheels (USA)",
+        "af5be0adff51a8e9c6d771282c295810" to "San Francisco Rush 2049 (USA)",
+        "d3929aadf7640f8c5b4ce8321ad4393a" to "Zelda no Densetsu - Mujura no Kamen (Japan) (GameCube)",
+        "25258460f98f567497b24844abe3a05b" to "Castlevania - Legacy of Darkness (USA)",
+        "aada4cbd938e58a447b399a1d46f03e6" to "Cruis'n World (USA)",
+        "923d65e69f51858c697e0e5759cd038b" to "Dual Heroes (USA)",
+        "5b4c268422469f50b94779e655f2b798" to "John Romero's Daikatana (USA)",
+        "d51506edb0a941a00eb45850703b32cb" to "Monopoly (USA)",
+        "ed1378bc12115f71209a77844965ba50" to "Pokemon Stadium (USA)",
+        "cecab8df02c02f38c9cf1bdd57b1da00" to "Tamiya Racing 64 (USA) (Proto)",
+        "a0657bc99e169153fd46aeccfde748f3" to "Tsumi to Batsu - Hoshi no Keishousha (Japan)",
+        "1e9fead701fe5aaaa248d4713891775d" to "WCW Nitro (USA)",
+        "431de8f6611a8131b536f0ede1f330d9" to "World Driver Championship (Europe) (En,Fr,De,Es,It)",
+        "7c567a5bb1ad4cbe414fb6bbff66e336" to "World Driver Championship (USA)",
+        "ec39579f066a9714ff030d07dec3c9d3" to "Automobili Lamborghini (USA)",
+        "a06d2e83cf2628915e8847f609474661" to "Custom Robo (Japan)",
+        "a45f7200537c0d928a88cbba2dfeb680" to "Jeopardy! (USA)",
+        "fda57f65eb159278223eb9d03267c27f" to "Jikkyou Powerful Pro Yakyuu 4 (Japan)",
+        "dff0efe2b35fcde506d21b0c0bd373a5" to "Kakutou Denshou - F-Cup Maniax (Japan)",
+        "84ff2eb492778fdc3b734ad18bab38c6" to "Pilotwings 64 (USA) (LodgeNet)",
+    )
+    const val INK_ENV = "N64_WIDE_INK"
+
+    /**
+     * Games whose own 4:3 camera has a wider shape than its picture, by ROM MD5: that shape (the core's N64_WIDE_OWN). The
+     * core would take it for a widescreen code's and stand down.
+     */
+    val OWN_GAMES = mapOf(
+        "eae7e0ee5328ed9f13b9cf9990189928" to "2.1833", // Tarzan (USA)
+    )
+    const val OWN_ENV = "N64_WIDE_OWN"
+
+    /**
+     * One word of the game's memory: where, the game's own value, and [wide]'s. A float by default; [at16x9] is the word
+     * for a 16:9 picture where it isn't one (an instruction, half of a double).
+     */
+    data class Poke(val address: Int, val own: Int, val at16x9: Int? = null) {
+        /** The value for a picture of [shape]: the game's own is for 4:3, and grows with the picture's width. */
+        fun wide(shape: Pair<Int, Int>): Int = when {
+            at16x9 == null -> (Float.fromBits(own) * (shape.first * 3f / (shape.second * 4f))).toRawBits()
+            shape.first * 9 == shape.second * 16 -> at16x9
+            else -> own
+        }
+    }
+
+    /**
+     * Games that leave out the scenery past a 4:3 picture's sides, by ROM MD5: the words that say where the sides are. Our
+     * own widescreen, not cheats. The camera itself stays the game's and is widened by the core as in every game. Only for
+     * a game that misses scenery without it, each version checked on a device. The host writes them ([NativeBridge.setWideCamera])
+     * only while the memory holds every one of the game's own values, and a save state gets the game's own back.
+     * They change the game's memory, so these games' widescreen is off in Hardcore, and as every game's in a netplay room.
+     *
+     * Banjo-Kazooie: the forward part (45.1685) of the left and the right side plane's normal (sideways 89.2178), which each
+     * thing's box is tested against before it is drawn (8024CFD4 in the USA version). Found through Project64's
+     * "16:9 Widescreen" enhancement, which writes 180 there; ours is 60.22, the picture's own sides with the game's margin.
+     *
+     * The rest were found in the games' own code (disassembled, and each branch tried on a PC core), no other source:
+     * Buck Bumble: how far to each side the ground's tiles are drawn, 1.15 for each 2.4 forward (two doubles, 80085054).
+     * Goemon's Great Adventure and Ganbare Goemon 2: the half angle of the view (0.8 of the field of view), which each
+     * block of the level is tested against (800E0DB4, 800DE7E4). It widens top and bottom too: a little more is drawn.
+     * Mystical Ninja Starring Goemon: the size of the waving cloth behind the pause screen, which ends short of the wide
+     * picture's left side (a constant of the pause screen's own code, read when it opens).
+     * Mario Tennis: the test of a thing's sphere against the view's sides (800346A0), which left out the net's far post:
+     * the distance to the side is made 3/4 in three idle instructions. The two compares beside them stay as they are and
+     * only show that the code is there.
+     * A Bug's Life: each corner's X on the screen is worked out by the CPU and a polygon with all of them past 0 or 320 is
+     * dropped, in about 20 places; X is made 3/4 as far from the middle where it is worked out (80063064 on).
+     * Army Men - Sarge's Heroes: the view's width over its height where the side planes are made, for the level (80007060)
+     * and for the things in it (8000A0A0).
+     * Perfect Dark leaves no scenery out, but a lamp's glare: the CPU works out where each lamp is in the picture and reads
+     * the depth buffer there to see whether it is in sight. X is made 3/4 as far from the middle in both places.
+     */
+    val CAMERA_GAMES = mapOf(
+        "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C), // USA
+        "b11f476d4bc8e039355241e871dc08cf" to banjo(0x27683C), // USA Rev 1
+        "06a43bacf5c0687f596df9b018ca6d7f" to banjo(0x27773C), // Europe
+        "3d3855a86fd5a1b4d30beb0f5a4a85af" to banjo(0x27683C), // Japan
+        "41417fce2b37eaae787c5a845a0015c4" to buck(0x048258), // Buck Bumble (USA)
+        "a2e4be02876cb0f0d1e925ff95090c96" to buck(0x04A6B8), // Europe
+        "aee981977d8f069003574cd10a268d47" to buck(0x048268), // Japan
+        "96ca36d474e82c270a129d775c63167a" to goemon(0x109304), // Ganbare Goemon 2 (Japan)
+        "29bc5c1a24d3979d376ad421000ac9cb" to goemon(0x10D4B4), // Goemon's Great Adventure (USA)
+        "e6b5c17b7bbbb7c432b3506c085d16c4" to goemon(0x111964), // Mystical Ninja 2 Starring Goemon (Europe)
+        "643cce1ab06f97e9590241d27e5c2363" to goemonPause(0x217948), // Mystical Ninja Starring Goemon (USA)
+        "698930c7ccd844673d77ffeccb3dd66e" to goemonPause(0x218658), // Europe
+        "9b929e0bf8d63e62820f2fa6257cc5cf" to goemonPause(0x21C690), // Ganbare Goemon - Neo Momoyama Bakufu no Odori (Japan)
+        "759358fad1ed5ae31dcb2001a07f2fe5" to marioTennis(0x03471C), // Mario Tennis (USA)
+        "fff9b3e22abb9b60215dafb13ad5a4de" to marioTennis(0x0347D0), // Europe
+        "8eb1c2443d0b2e6eda52a4eea66d6c35" to marioTennis(0x02D31C), // Mario Tennis 64 (Japan)
+        "7fd6bffb80f920e01ef869829d485ea3" to bugsLife(0), // A Bug's Life (USA)
+        "ed3e962653a1cd56aab175deee6ee52a" to bugsLife(0xA40), // Europe
+        "d2860d4fbd0ec4b2711a6ef8d78f9866" to bugsLife(0xCA0), // France
+        "cbef54768670f4b5602ccbc90150007a" to bugsLife(0xCA0), // Germany
+        "e3609fd12369c464e832c6d2a4d20790" to bugsLife(0xCA0), // Italy
+        "b8085c2edb1c6d23e52ed8c06d92b4f8" to armyMen(0, 0x1430, 0x1E14), // Army Men - Sarge's Heroes (USA)
+        "53e2872612760133ab7b2cc2e22b847c" to armyMen(0x2D0, 0x5E60, 0x6844), // Europe
+        "7f4171b0c8d17815be37913f535e4e93" to perfectDark(0x35C9AC, 0x5858), // Perfect Dark (USA)
+        "e03b088b6ac9e0080440efed07c1e40f" to perfectDark(0x35CBDC, 0x59C8), // USA Rev 1
+        "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C, 0x6CE8), // Europe
+        "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC, 0x66A8), // Japan
+    )
+
+    private fun banjo(left: Int) = listOf(Poke(left, 0x4234AC8F), Poke(left + 4, 0x4234AC8F))
+
+    /** 1.15 to 1.5333: the upper halves of two doubles. */
+    private fun buck(left: Int) = listOf(Poke(left, 0x3FF26666, 0x3FF88888), Poke(left + 0x48, 0x3FF26666, 0x3FF88888))
+
+    private fun goemon(at: Int) = listOf(Poke(at, 0x3F4CCCCD))
+
+    /** 0.2 to 0.234: the cloth's left side stays past the wide picture's at the deepest point of its wave. */
+    private fun goemonPause(at: Int) = listOf(Poke(at, 0x3E4CCCCD, 0x3E700000))
+
+    private fun marioTennis(at: Int) = listOf(
+        Poke(at - 4, 0x44800000, 0x44800000), // mtc1 zero,f0
+        Poke(at, 0, 0x3C013F40), // lui at,0x3f40 (0.75)
+        Poke(at + 4, 0x4602003C, 0x4602003C), // c.lt.s f0,f2
+        Poke(at + 8, 0, 0x44810000), // mtc1 at,f0
+        Poke(at + 12, 0, 0x46001082), // mul.s f2,f2,f0
+    )
+
+    /** [by]: how far this version's code lies past the USA one's. The first seven have two idle instructions after the multiply. */
+    private fun bugsLife(by: Int) = listOf(0x063064, 0x0631A0, 0x0632DC, 0x0634B0, 0x0635D0, 0x0636F0, 0x063810).flatMap {
+        listOf(Poke(it + by, 0, 0x0016C883), Poke(it + 4 + by, 0, 0x02D9B023)) // sra t9,s6,2; subu s6,s6,t9
+    } + listOf(
+        Poke(0x063AFC + by, 0x0016B140, 0x0016B0C0), // sll s6,s6,3
+        Poke(0x063B08 + by, 0x00162880, 0x00162900), // sll a1,s6,4
+        Poke(0x063B10 + by, 0x02C5B020, 0x00B6B023), // subu s6,a1,s6
+    )
+
+    /** [by] as above; [low], [aspect]: the low halves of the camera's address and of its aspect's, in this version. */
+    private fun armyMen(by: Int, low: Int, aspect: Int) = listOf(
+        Poke(0x007060 + by, 0x46002287, 0x3C013FAB), // lui at,0x3fab (1.336)
+        Poke(0x007064 + by, 0x46145282, 0x44815000), // mtc1 at,f10
+        Poke(0x007068 + by, 0x3C028010, 0x460A2102), // mul.s f4,f4,f10
+        Poke(0x00706C + by, 0x24420000 or low, 0x46002287), // neg.s f10,f4
+        Poke(0x007074 + by, 0x3C030004, 0x46145282), // mul.s f10,f10,f20
+        Poke(0x007078 + by, 0x00431021, 0x3C028014), // lui v0,0x8014
+        Poke(0x00707C + by, 0xC44609E4.toInt(), 0xC4460000.toInt() or aspect), // lwc1 f6,aspect(v0)
+        Poke(0x00A0C4 + by, 0xC66200C0.toInt(), 0x08002828 + by / 4), // j 8000A0A0: a branch for angles over 2^31, never taken
+        Poke(0x00A0A0 + by, 0x46041001, 0xC66200C0.toInt()), // lwc1 f2,0xc0(s3)
+        Poke(0x00A0A4 + by, 0x3C028000, 0x3C013FAB), // lui at,0x3fab
+        Poke(0x00A0A8 + by, 0x4600040D, 0x44812000), // mtc1 at,f4
+        Poke(0x00A0AC + by, 0x44048000, 0x08002833 + by / 4), // j 8000A0CC
+        Poke(0x00A0B0 + by, 0x00822025, 0x46041082), // mul.s f2,f2,f4
+    )
+
+    /** [at]: the first place, where a lamp near the picture's side fades; the second, the depth test, is 0x56C on. [low]: a constant's address. */
+    private fun perfectDark(at: Int, low: Int) = listOf(
+        Poke(at + 0x14, 0, 0x3C013F40), // lui at,0x3f40 (0.75)
+        Poke(at + 0x1C, 0x461A5180, 0x44818000), // mtc1 at,f16
+        Poke(at + 0x20, 0xC7AA01B8.toInt(), 0x46105282), // mul.s f10,f10,f16
+        Poke(at + 0x24, 0x46043202, 0x46045282), // mul.s f10,f10,f4
+        Poke(at + 0x28, 0x44813000, 0x46045200), // add.s f8,f10,f4
+        Poke(at + 0x2C, 0, 0xC7AA01B8.toInt()), // lwc1 f10,0x1b8(sp)
+        Poke(at + 0x578, 0x44815000, 0x3C013F40), // lui at,0x3f40
+        Poke(at + 0x57C, 0x3C017F1B, 0x44818000), // mtc1 at,f16
+        Poke(at + 0x584, 0xC4240000.toInt() or low, 0x3C017F1B), // lui at,0x7f1b
+        Poke(at + 0x58C, 0x3C017F1B, 0xC4240000.toInt() or low), // lwc1 f4,low(at)
+        Poke(at + 0x590, 0x460A4582, 0x46064582), // mul.s f22,f8,f6
+        Poke(at + 0x5A8, 0x3C017F1B, 0x46100402), // mul.s f16,f0,f16
+        Poke(at + 0x5CC, 0x461A5100, 0x46105102), // mul.s f4,f10,f16
+        Poke(at + 0x5D0, 0x46002182, 0x46002180), // add.s f6,f4,f0
+    )
+
+    fun cameraOf(md5: String?): List<Poke>? = md5?.let { CAMERA_GAMES[it.lowercase()] }
+
+    /** What the host writes in this play: address, the game's own value, the wide one; empty when not widened. */
+    fun cameraWords(on: ExtrasOn): IntArray =
+        if (!on.autoWide) IntArray(0) else on.camera.flatMap { listOf(it.address, it.own, it.wide(on.shape ?: (16 to 9))) }.toIntArray()
+
+    /** Every variable a start may set: unset before each start, so one game's never reaches the next. */
+    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, INK_ENV, OWN_ENV)
+
+    /** The process environment of a widened start of this game. */
+    fun envFor(md5: String?): Map<String, String> = buildMap {
+        put(ENV, VALUE)
+        val id = md5?.lowercase() ?: return@buildMap
+        if (id in EDGE_GAMES) put(EDGE_ENV, "1")
+        if (id in LONG_EDGE_GAMES) put(EDGE_ENV, "2")
+        if (id in BAR_GAMES) put(BAR_ENV, "1")
+        if (id in WALL_GAMES) put(WALL_ENV, "1")
+        if (id in INK_GAMES) put(INK_ENV, "1")
+        OWN_GAMES[id]?.let { put(OWN_ENV, it) }
+    }
+
+    /** Whether Video's Widescreen row can turn it on for this game: it is on the list. */
+    fun listed(md5: String?): Boolean = md5 != null && md5.lowercase() in QUALIFIED
 
     /** The row's stored value is Off. Any other ("auto", or a code's name stored before 2026-12-20) means on. */
     fun rowOff(value: String): Boolean = value == "off" || value.isEmpty()
 
-    /** [quiet]: the development switch is off, so nothing at all changes (not even the log line). */
-    data class Decision(val on: Boolean, val why: String, val quiet: Boolean = false) {
+    data class Decision(val on: Boolean, val why: String, val md5: String? = null) {
         /** The process environment to set for this start (empty when off: the core's default, nothing widened). */
-        val env: Map<String, String> get() = if (on) mapOf(ENV to VALUE) else emptyMap()
+        val env: Map<String, String> get() = if (on) envFor(md5) else emptyMap()
     }
 
     /** A code line as the core reads it, for comparing the user's cheats with the game's widescreen codes. */
@@ -48,23 +275,22 @@ object AutoWide {
         return wide.any { user.containsAll(it) }
     }
 
-    fun decide(enabled: Boolean, md5: String?, widescreenRow: String, extras: ExtrasOn, userLines: List<String>,
-               wideCodes: List<String>, room: Boolean, devEnvWide: Boolean): Decision = when {
-        !enabled -> Decision(false, "off (development switch not set)", quiet = true)
+    fun decide(md5: String?, widescreenRow: String, extras: ExtrasOn, userLines: List<String>,
+               wideCodes: List<String>, room: Boolean, devEnvWide: Boolean, hardcore: Boolean = false): Decision = when {
         devEnvWide -> Decision(false, "off (--es env sets N64_WIDE)")
         md5 == null || md5.lowercase() !in QUALIFIED -> Decision(false, "off (not a qualified game)")
         room -> Decision(false, "off in a netplay room")
         rowOff(widescreenRow) -> Decision(false, "off (Widescreen is off)")
+        hardcore && cameraOf(md5) != null -> Decision(false, "off in Hardcore (this game's sides are changed in its memory)")
         extras.shape != null -> Decision(false, "off (the game's own 16:9 mode)")
         userHasWideCode(userLines, wideCodes) -> Decision(false, "off (a widescreen code is on in Cheats: no stacking)")
-        else -> Decision(true, "on for ${QUALIFIED[md5.lowercase()]} ($ENV=$VALUE)")
+        else -> Decision(true, "on for ${QUALIFIED[md5.lowercase()]} (${envFor(md5).entries.joinToString(",")})", md5 = md5)
     }
 
     /** Aspect ratio's Auto follows the widened picture: 16:9 while on. */
     fun shaped(on: ExtrasOn, d: Decision): ExtrasOn = when {
-        d.quiet -> on
         !d.on -> on.copy(autoWide = false, log = on.log + ", automatic widescreen ${d.why}")
-        else -> on.copy(shape = 16 to 9, autoWide = true, log = on.log + ", automatic widescreen ${d.why}")
+        else -> on.copy(shape = 16 to 9, autoWide = true, camera = cameraOf(d.md5).orEmpty(), log = on.log + ", automatic widescreen ${d.why}")
     }
 
     /**

@@ -338,8 +338,29 @@ static int64_t steadyMs() {
 static void (*rg353pLaunch)(unsigned) = nullptr;
 static std::atomic<bool> rg353pPending{false};
 static bool rg353pExact();
+// Automatic widescreen's changes to the game's memory (setWideCamera, before the game starts): all of them, and only while
+// the memory holds the value each is changed from. [own]: the game's values back. True when they were written.
+struct WideWord { uint32_t addr, own, wide; };
+static std::vector<WideWord> g_wideCamera;
+static void (*g_codeChanged)(uint32_t, unsigned) = nullptr; // the core's joey64_code_changed: instructions among them
+// [quiet]: the game doesn't run before they are changed back, so compiled code stays.
+static bool wideWords(bool own, bool quiet = false) {
+    if (g_wideCamera.empty() || !g_codeChanged) return false;
+    auto* ram = static_cast<uint32_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM)); // words in the host's order
+    const size_t size = core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
+    if (!ram) return false;
+    for (const auto& w : g_wideCamera)
+        if ((w.addr & 3) || w.addr + 4 > size || ram[w.addr >> 2] != (own ? w.wide : w.own)) return false;
+    for (const auto& w : g_wideCamera) {
+        ram[w.addr >> 2] = own ? w.own : w.wide;
+        if (!quiet) g_codeChanged(w.addr, 4);
+    }
+    return true;
+}
 static void runCoreFrame() {
     g_runSince = steadyMs();
+    static bool said = false;
+    if (wideWords(false) && !said) { said = true; LOGI("automatic widescreen: the game's sides are widened, %zu words", g_wideCamera.size()); }
     // Dev: N64_HANG_TEST=<frames> spins in the frame once that many have run, as a stuck core does (the stop time limit's
     // check). Read through DevEnv, so the debug ENV broadcast can start it mid-game in a play that is recorded (an --es env
     // start is a dev start, which records no session): N64_HANG_TEST=1 hangs the next frame.
@@ -992,6 +1013,10 @@ bool environment(unsigned cmd, void* data) {
     }
 }
 
+// Automatic widescreen (N64_WIDE): 0 off, 1 the picture shown is a 4:3 one, 2 a wide one (null on a core without it).
+int (*g_wideShape)() = nullptr;
+void (*g_wideShapeSet)(int) = nullptr; // after a state load: the shape saved with it
+
 void video_refresh(const void* data, unsigned w, unsigned h, size_t) {
     if (g_raHide) { // run-ahead: submitted, not shown
         if (data) { g_raFresh = true; g_lastW = w; g_lastH = h; }
@@ -1004,6 +1029,7 @@ void video_refresh(const void* data, unsigned w, unsigned h, size_t) {
     g_raPrevShown = g_raReplay && data != nullptr;
     g_raFresh = false;
     if (data) readViTrim();
+    if (data) Display::opts().flat43 = g_wideShape && g_wideShape() == 1;
     if (g_vulkan) {
         if (!data) ++g_statDupes;
         else { g_lastW = w; g_lastH = h; ++g_statPresents; noteDrawn(); }
@@ -1769,6 +1795,7 @@ struct StateRequest {
     unsigned w = 0, h = 0;
     std::vector<uint8_t> data;   // filled by a save, read by a load
     std::vector<uint8_t> achv;   // the achievements' progress with it (RetroArch's ACHV block)
+    std::vector<uint8_t> wide;   // automatic widescreen: the shape of the picture on screen with it (Joey64's "WIDE" block, one byte: g_wideShape's 1 or 2; empty with it off)
     std::vector<uint8_t> vru;    // the VRU game's word list with it (Joey64's "VRU " block; empty for other games)
     bool done = false, ok = false;
 };
@@ -1784,6 +1811,15 @@ std::atomic<bool> g_showAgain{false};
 int stateReadyFrames() {
     static const int n = getenv("N64_STATE_READY") && *getenv("N64_STATE_READY") ? atoi(getenv("N64_STATE_READY")) : 1;
     return n;
+}
+
+// A save state gets the game's own values where automatic widescreen changed them, so it loads the same with widescreen
+// off (the wide ones are back before the next frame). Not for rewind, which stays in the same play.
+bool serializeOwn(void* d, size_t n) {
+    const bool wide = wideWords(true, true);
+    const bool ok = core.serialize(d, n);
+    if (wide) wideWords(false, true);
+    return ok;
 }
 
 // Serves a waiting request. [ready]: the core has run long enough. Too early, a request waits for a
@@ -1814,12 +1850,13 @@ void serveStateRequest(bool ready, bool failEarly) {
     } else if (r->save) {
         size_t n = core.serialize_size();
         r->data.resize(n);
-        r->ok = n > 0 && core.serialize(r->data.data(), n);
+        r->ok = n > 0 && serializeOwn(r->data.data(), n);
         if (!r->ok) r->data.clear();
         else {
             Cheevos::captureProgress(r->achv);
             const std::string w = vruStateWords();
             r->vru.assign(w.begin(), w.end());
+            if (const int shape = g_wideShape ? g_wideShape() : 0) r->wide.assign(1, (uint8_t)shape);
         }
     } else if (Cheevos::hardcore()) {
         // RetroAchievements Hardcore: no state loads (the app turns them away first; a start from a state plays Casual).
@@ -1838,6 +1875,7 @@ void serveStateRequest(bool ready, bool failEarly) {
         freeze::disturbed.fetch_add(1, std::memory_order_relaxed);
         // Achievements carry on from the progress saved with the state, or start over without one.
         if (r->ok) Cheevos::stateLoaded(r->achv.data(), r->achv.size());
+        if (r->ok && r->wide.size() == 1 && g_wideShapeSet) g_wideShapeSet(r->wide[0]);
         if (r->ok && !r->vru.empty()) vruStateLoaded(r->vru.data(), r->vru.size());
         if (r->ok) g_rewind.clear(); // rewind starts over from the loaded moment
     }
@@ -3084,7 +3122,7 @@ void runLoop() {
         // State-request ring: normal play only (not fast-forward, rewind, a benchmark, or before a dev state loads).
         { hitch::Span span(hitch::STATE);
         g_stateRing.frame(!rewinding && !ff && !g_bench && !g_paused && stateWait <= 0, g_av.timing.fps,
-                          [] { return core.serialize_size(); }, [](void* d, size_t n) { return core.serialize(d, n); }); }
+                          [] { return core.serialize_size(); }, [](void* d, size_t n) { return serializeOwn(d, n); }); }
         // Not g_paused: a pause (the pause menu, the background) runs no frames, and the frame it lands in ran at normal
         // speed, so the pause neither counts nor breaks the freeze check: a FROZEN play stays frozen through the menu and
         // Recents. A frame advance step does break it.
@@ -3454,6 +3492,10 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_rdpWaitNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_wait_ns"));
     rg353pLaunch = reinterpret_cast<void (*)(unsigned)>(dlsym(core.handle, "joey64_rg353p_launch"));
     g_rdpGpuNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_gpu_ns"));
+    g_wideShape = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_wide_shape"));
+    g_wideShapeSet = reinterpret_cast<void (*)(int)>(dlsym(core.handle, "joey64_wide_shape_set"));
+    g_codeChanged = reinterpret_cast<void (*)(uint32_t, unsigned)>(dlsym(core.handle, "joey64_code_changed"));
+    Display::opts().flat43 = false;
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
     freeze::cpuProbe = reinterpret_cast<int (*)(uint32_t*, int)>(dlsym(core.handle, "joey64_cpu_probe"));
@@ -4154,16 +4196,18 @@ JNIEXPORT void JNICALL JNI(showAgain)(JNIEnv*, jobject) {
 // border and Crop edges, as the presents cut them). [trim]: the game's border saved with the picture (null: none).
 // For the state's picture held over a start (HeldPicture): placed without its border it showed the border and the
 // game grew when it took over (Smash, 2026-11-17).
-JNIEXPORT jintArray JNICALL JNI(pictureRect)(JNIEnv* env, jobject, jint winW, jint winH, jint imgW, jint imgH, jintArray trim) {
+JNIEXPORT jintArray JNICALL JNI(pictureRect)(JNIEnv* env, jobject, jint winW, jint winH, jint imgW, jint imgH, jintArray trim, jboolean flat) {
     int x = 0, y = 0, w = winW, h = winH;
     int given[4] = {0, 0, 0, 0};
     if (trim && env->GetArrayLength(trim) >= 4) env->GetIntArrayRegion(trim, 0, 4, given);
     Display::Cut c;
+    Display::heldFlat() = flat ? 1 : 0;
     if (winW > 0 && winH > 0 && imgW > 0 && imgH > 0) {
         bool crop = Display::cutOf(imgW, imgH, c, given, winW, winH);
         double shape = crop ? Display::cutShape(imgW, imgH, c, given) : 1.0;
         Display::fit(winW, winH, imgW - c.l - c.r, imgH - c.t - c.b, x, y, w, h, shape);
     }
+    Display::heldFlat() = -1;
     jint r[8] = {x, y, w, h, c.l, c.t, c.r, c.b};
     jintArray out = env->NewIntArray(8);
     if (out) env->SetIntArrayRegion(out, 0, 8, r);
@@ -4241,6 +4285,15 @@ JNIEXPORT void JNICALL JNI(setOptionsLive)(JNIEnv* env, jobject, jobjectArray ke
         for (auto& kv : next) g_liveOptions.push_back(std::move(kv));
     }
     g_liveOptionsChanged = true;
+}
+
+// Automatic widescreen's changes to the game's memory (address, the game's own word, the wide one), before loadGame.
+JNIEXPORT void JNICALL JNI(setWideCamera)(JNIEnv* env, jobject, jintArray pokes) {
+    const jsize n = env->GetArrayLength(pokes);
+    std::vector<jint> v((size_t)n);
+    if (n) env->GetIntArrayRegion(pokes, 0, n, v.data());
+    g_wideCamera.clear();
+    for (jsize i = 0; i + 2 < n; i += 3) g_wideCamera.push_back({(uint32_t)v[i], (uint32_t)v[i + 1], (uint32_t)v[i + 2]});
 }
 
 // Replaces every cheat; a running game takes them between frames (a paused one when it resumes).
@@ -4520,6 +4573,8 @@ JNIEXPORT jboolean JNICALL JNI(stop)(JNIEnv*, jobject) {
 thread_local std::vector<uint8_t> t_stateProgress;
 // The VRU game's word list taken with this thread's last saveState (stateVru hands it over).
 thread_local std::vector<uint8_t> t_stateVru;
+// Automatic widescreen: the picture's shape at this thread's last saveState (stateWide hands it over).
+thread_local std::vector<uint8_t> t_stateWide;
 
 // The core's state between frames (paused or not), or null if it couldn't be taken in [timeoutMs].
 JNIEXPORT jbyteArray JNICALL JNI(saveState)(JNIEnv* env, jobject, jint timeoutMs) {
@@ -4527,9 +4582,11 @@ JNIEXPORT jbyteArray JNICALL JNI(saveState)(JNIEnv* env, jobject, jint timeoutMs
     req.save = true;
     t_stateProgress.clear();
     t_stateVru.clear();
+    t_stateWide.clear();
     if (!runStateRequest(req, timeoutMs) || !req.ok) return nullptr;
     t_stateProgress.swap(req.achv);
     t_stateVru.swap(req.vru);
+    t_stateWide.swap(req.wide);
     jbyteArray out = env->NewByteArray((jsize)req.data.size());
     if (out) env->SetByteArrayRegion(out, 0, (jsize)req.data.size(), reinterpret_cast<const jbyte*>(req.data.data()));
     return out;
@@ -4577,7 +4634,15 @@ JNIEXPORT jbyteArray JNICALL JNI(stateVru)(JNIEnv* env, jobject) {
     return out;
 }
 
-JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jbyteArray vru, jint timeoutMs) {
+JNIEXPORT jbyteArray JNICALL JNI(stateWide)(JNIEnv* env, jobject) {
+    if (t_stateWide.empty()) return nullptr;
+    jbyteArray out = env->NewByteArray((jsize)t_stateWide.size());
+    if (out) env->SetByteArrayRegion(out, 0, (jsize)t_stateWide.size(), reinterpret_cast<const jbyte*>(t_stateWide.data()));
+    t_stateWide.clear();
+    return out;
+}
+
+JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jbyteArray vru, jbyteArray wide, jint timeoutMs) {
     if (g_netplay) { LOGI("netplay: state load refused"); return JNI_FALSE; }
     StateRequest req;
     req.save = false;
@@ -4593,6 +4658,10 @@ JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data,
         jsize a = env->GetArrayLength(vru);
         req.vru.resize((size_t)a);
         env->GetByteArrayRegion(vru, 0, a, reinterpret_cast<jbyte*>(req.vru.data()));
+    }
+    if (wide && env->GetArrayLength(wide) == 1) {
+        req.wide.resize(1);
+        env->GetByteArrayRegion(wide, 0, 1, reinterpret_cast<jbyte*>(req.wide.data()));
     }
     return runStateRequest(req, timeoutMs) && req.ok ? JNI_TRUE : JNI_FALSE;
 }

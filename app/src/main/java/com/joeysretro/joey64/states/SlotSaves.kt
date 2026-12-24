@@ -13,7 +13,7 @@ import java.util.Properties
  * it took up to seconds before the player saw Saved; so the state goes as the core gave it into Joey64's own storage
  * first ([stage]), which is when it is saved, and [commit] does the rest on the commit thread.
  *
- * One folder per save, `files/slotsave/<save name>/<id>/`, ids counting up: `mem`, `achv`, `vru`, `capture` (the frame
+ * One folder per save, `files/slotsave/<save name>/<id>/`, ids counting up: `mem`, `achv`, `vru`, `wide`, `capture` (the frame
  * as the core drew it) or `picture.png`, and `info.properties`. It is built as `next-<id>` and renamed, so it is whole or
  * absent; the highest id of a slot is that slot everywhere until it is in the data folder. `undo-<id>` holds the save an
  * uncommitted one replaced, for Undo save state.
@@ -83,9 +83,10 @@ internal class SlotSaves(
     class Staged(val dir: File, val id: Long, val slot: Int, val savedAt: Long, val base: Print?, val trim: IntArray? = null,
         /** Its number was given by [stageNext]: it moves on when the number is taken. */
         val next: Boolean = false) {
-        fun parts() = StateFormat.Parts(File(dir, MEM).readBytes(), bytes(ACHV), bytes(VRU))
+        fun parts() = StateFormat.Parts(File(dir, MEM).readBytes(), bytes(ACHV), bytes(VRU), bytes(WIDE))
         fun capture() = bytes(CAPTURE)
         fun png(): ByteArray? = bytes(PICTURE)
+        fun wide(): ByteArray? = bytes(WIDE)
         private fun bytes(name: String) = File(dir, name).takeIf { it.isFile }?.readBytes()
     }
 
@@ -108,7 +109,7 @@ internal class SlotSaves(
     private fun all(): List<Staged> = allIn(dir)
 
     /** The picture of [s] as PNG, made from its capture when the commit hasn't yet. */
-    fun picture(s: Staged): ByteArray? = try { s.png() ?: s.capture()?.let { encode(it, s.trim) } } catch (e: IOException) { null } catch (e: OutOfMemoryError) { null }
+    fun picture(s: Staged): ByteArray? = try { s.png() ?: s.capture()?.let { encode(it, s.trim) }?.let { FramePicture.withShape(it, s.wide()) } } catch (e: IOException) { null } catch (e: OutOfMemoryError) { null }
 
     // ---- saving ----
 
@@ -116,15 +117,15 @@ internal class SlotSaves(
      * Keeps a save in Joey64's own storage. False when it can't be written whole; the slot is then as it was. From
      * true on it is [slot]'s save.
      */
-    fun stage(slot: Int, mem: ByteArray, achv: ByteArray?, vru: ByteArray?, capture: ByteArray?, now: Long, trim: IntArray? = null): Boolean =
-        keep(slot, mem, achv, vru, capture, now, trim) != null
+    fun stage(slot: Int, mem: ByteArray, achv: ByteArray?, vru: ByteArray?, capture: ByteArray?, now: Long, trim: IntArray? = null, wide: ByteArray? = null): Boolean =
+        keep(slot, mem, achv, vru, capture, now, trim, wide) != null
 
     /**
      * [stage] into the slot after the highest one; that slot, or null when it can't be kept or there's no number. [kept] is
      * told the slot before a commit can move it on, and must not wait for anything.
      */
-    fun stageNext(mem: ByteArray, achv: ByteArray?, vru: ByteArray?, capture: ByteArray?, now: Long, trim: IntArray? = null, kept: (Int) -> Unit = {}): Int? =
-        keep(null, mem, achv, vru, capture, now, trim, kept)
+    fun stageNext(mem: ByteArray, achv: ByteArray?, vru: ByteArray?, capture: ByteArray?, now: Long, trim: IntArray? = null, wide: ByteArray? = null, kept: (Int) -> Unit = {}): Int? =
+        keep(null, mem, achv, vru, capture, now, trim, wide, kept)
 
     /** The number [stageNext] would give now; null when the folder isn't known or the numbers are used up. */
     fun nextFree(): Int? = synchronized(shared.lock) { shared.numbers?.let { StateSlots.nextNumbered(it + staged().keys) } }
@@ -140,7 +141,7 @@ internal class SlotSaves(
 
     fun forgetNumbers() = synchronized(shared.lock) { shared.numbers = null; shared.last = null }
 
-    private fun keep(into: Int?, mem: ByteArray, achv: ByteArray?, vru: ByteArray?, capture: ByteArray?, now: Long, trim: IntArray?, kept: (Int) -> Unit = {}): Int? {
+    private fun keep(into: Int?, mem: ByteArray, achv: ByteArray?, vru: ByteArray?, capture: ByteArray?, now: Long, trim: IntArray?, wide: ByteArray?, kept: (Int) -> Unit = {}): Int? {
         val id = maxOf(now, ((dir.listFiles() ?: emptyArray()).mapNotNull { idOf(it.name) }.maxOrNull() ?: 0L) + 1)
         val next = File(dir, "$NEXT$id")
         try {
@@ -149,6 +150,7 @@ internal class SlotSaves(
             File(next, MEM).writeBytes(mem)
             if (achv != null) File(next, ACHV).writeBytes(achv)
             if (vru != null) File(next, VRU).writeBytes(vru)
+            if (wide != null) File(next, WIDE).writeBytes(wide)
             // The picture is extra: a save goes on without it.
             if (capture != null) try { File(next, CAPTURE).writeBytes(capture) } catch (e: IOException) { File(next, CAPTURE).delete() }
             return synchronized(shared.lock) {
@@ -249,7 +251,7 @@ internal class SlotSaves(
                 File(s.dir, "$PICTURE.part").writeBytes(png)
                 if (File(s.dir, "$PICTURE.part").renameTo(File(s.dir, PICTURE))) File(s.dir, CAPTURE).delete()
             } catch (e: IOException) { }
-            val bytes = s.parts().let { StateFormat.wrap(it.mem, it.achv, vru = it.vru) }
+            val bytes = s.parts().let { StateFormat.wrap(it.mem, it.achv, vru = it.vru, wide = it.wide) }
             val packMs = ms(t0)
             space.invalidateListing(listOf(DataKind.States.dir))
             var in_ = false
@@ -477,6 +479,7 @@ internal class SlotSaves(
         private const val MEM = "mem"
         private const val ACHV = "achv"
         private const val VRU = "vru"
+        private const val WIDE = "wide"
         private const val CAPTURE = "capture"
         private const val PICTURE = "picture.png"
         private const val INFO = "info.properties"

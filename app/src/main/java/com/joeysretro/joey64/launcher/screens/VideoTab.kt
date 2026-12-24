@@ -160,13 +160,16 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     // Widescreen is automatic widescreen alone (2026-12-20): the row turns it on for games on AutoWide's list, and shows a
     // game with a 16:9 mode of its own at 16:9 (OwnWidescreen), so those two kinds have Off and On; any other has none.
     var wideOwn by remember(target) { androidx.compose.runtime.mutableStateOf(false) }
-    val autoWideOn = remember { com.joeysretro.joey64.BuildConfig.DEBUG && java.io.File(context.filesDir, "dev_autowide").exists() }
+    // A game widescreen changes the memory of (AutoWide.CAMERA_GAMES): Hardcore plays go without, this one or the next.
+    var wideCamera by remember(target) { androidx.compose.runtime.mutableStateOf(false) }
+    val hardcoreNext = remember { com.joeysretro.joey64.achievements.RaHardcore.on() || com.joeysretro.joey64.achievements.RaHardcore.wanted(context) }
     val wideListed by androidx.compose.runtime.produceState<Boolean?>(null, target) {
-        value = if (target == null) autoWideOn else withContext(Dispatchers.IO) {
+        value = if (target == null) true else withContext(Dispatchers.IO) {
             try {
                 val game = com.joeysretro.joey64.launcher.data.LibraryDb.get(context).gameWithFile(target, com.joeysretro.joey64.states.GameStates::saveNameOf)
                 wideOwn = com.joeysretro.joey64.video.OwnWidescreen.where(game?.headerId) != null
-                wideOwn || com.joeysretro.joey64.video.AutoWide.listed(autoWideOn, game?.md5)
+                wideCamera = com.joeysretro.joey64.video.AutoWide.cameraOf(game?.md5) != null
+                wideOwn || com.joeysretro.joey64.video.AutoWide.listed(game?.md5)
             } catch (e: Exception) { false }
         }
     }
@@ -195,7 +198,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             k == ExtraKind.Widescreen -> when (wideListed) {
                 null -> "" to false
                 false -> words.get(R.string.video_none_for_game) to false
-                true -> words.get(if (wideCurrent() == "off") R.string.common_off else R.string.common_on) to true
+                true -> if (wideCamera && hardcoreNext) words.get(R.string.video_off_in_hardcore) to false else words.get(if (wideCurrent() == "off") R.string.common_off else R.string.common_on) to true
             }
             x == null -> "" to false
             x.of(k).isEmpty() -> words.get(R.string.video_none_for_game) to false
@@ -342,7 +345,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val speedTried = remember { speedTried(context) }
     val changed = target != null && rowKeys[focused].orEmpty().any { it in own }
     val (title, text) = when (focused) {
-        "ws" -> words.get(R.string.video_row_widescreen) to if (wideOwn) words.get(R.string.video_help_widescreen_own) else extraText(words, ExtraKind.Widescreen, hardcore, target != null && wideListed == false)
+        "ws" -> words.get(R.string.video_row_widescreen) to if (wideCamera && hardcoreNext && wideListed == true) words.get(R.string.video_widescreen_hardcore) else if (wideOwn) words.get(R.string.video_help_widescreen_own) else extraText(words, ExtraKind.Widescreen, hardcore, target != null && wideListed == false)
         "fps" -> fpsTitle to extraText(words, ExtraKind.Fps, hardcore, target != null && extras?.fps?.isEmpty() == true)
         else -> describe(words, focused, v)
     }

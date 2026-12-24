@@ -629,7 +629,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * restarts the game (the host, at its next frame); macros, slow motion and rewind stop. Off: the approved pop-up.
      */
     private fun hardcoreMidGame(on: Boolean) {
-        if (on && overclockedPlay) { restartInHardcore(); return }
+        // Automatic widescreen that changes the game's memory is off in Hardcore, and the core reads its part only when a game starts.
+        if (on && (overclockedPlay || extrasOn.camera.isNotEmpty())) { restartInHardcore(); return }
         com.joeysretro.joey64.achievements.RaHardcore.setMidGame(on)
         if (on) {
             for (p in 0 until 4) NativeBridge.stopMacro(p, true)
@@ -1551,9 +1552,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * On [gameIo]: [rom]'s widescreen and 60 fps versions from its kept cheat lists (the scan downloads them; nothing is
      * fetched here), and the ones Video's rows pick. None while Hardcore is on.
      */
-    /** Automatic widescreen's development switch: debug builds with files/dev_autowide (never in release until approved). */
-    private fun autoWideEnabled(): Boolean = BuildConfig.DEBUG && File(filesDir, "dev_autowide").exists()
-
     private fun gameExtras(rom: String, cheats: List<String>): com.joeysretro.joey64.video.ExtrasOn =
         com.joeysretro.joey64.video.ExtrasOn.withOwnMode(gameExtrasFromLists(rom, cheats), romGameCode(rom), videoAtStart,
             com.joeysretro.joey64.achievements.RaHardcore.on())
@@ -1977,7 +1975,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         sessionMark(); menuOpen = false
         NativeBridge.pause(true)
         stateHandler.removeCallbacks(recoveryTick)
-        JLog.i(TAG, "Hardcore turned on mid-game in an overclocked or own-VI-refresh play: the game starts again at Normal speed, Auto VI refresh")
+        JLog.i(TAG, "Hardcore turned on mid-game in an overclocked or own-VI-refresh play, or in a widescreen that changes the game's memory: the game starts again at Normal speed, Auto VI refresh, 4:3")
         val next = gameStart(this).apply {
             carriedExtras()?.let { putExtras(it) }
             removeExtra("rom")
@@ -2441,6 +2439,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The cheats the user left on for this game ([Prepared.cheats], read in [prepareGame]), given to the core before it loads the game. */
     private fun applyCheats(rom: String, saveName: String, userLines: List<String>) {
         cheatKeys = headerKeys(rom) // "": a 64DD disk with no cartridge, no header
+        NativeBridge.setWideCamera(com.joeysretro.joey64.video.AutoWide.cameraWords(extrasOn))
         if (saveName.isEmpty()) return
         // The codes Hardcore keeps: widescreen codes (2026-11-16, option A), also for Hardcore turned on mid-game. Since
         // 2026-12-20 a widescreen code is one the user turned on in Cheats (Video's Widescreen row picks none).
@@ -2569,9 +2568,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         gameIo.execute {
             var trim: IntArray? = null
+            var flat = false
             val bmp = try {
                 val states = GameStates(this, name)
                 states.startPicture(slot)?.let {
+                    flat = com.joeysretro.joey64.states.FramePicture.flat(it)
                     // Only a picture from before borders were saved borrows one: since then a picture without one is a
                     // game with no border at that moment, and a border borrowed from another slot would cut it.
                     trim = com.joeysretro.joey64.states.FramePicture.trimOf(it)
@@ -2580,7 +2581,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 }
             } catch (e: Exception) { JLog.w(TAG, "held picture: can't read it: $e"); null }
             if (bmp != null) runOnUiThread {
-                if (!destroyed && !started && held == null) held = HeldPicture(this, bmp, trim).takeIf { it.show() }
+                if (!destroyed && !started && held == null) held = HeldPicture(this, bmp, trim) { flat && extrasOn.autoWide }.takeIf { it.show() }
             }
         }
     }
@@ -2775,10 +2776,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val cheats = if (saveName.isEmpty()) emptyList() else try { com.joeysretro.joey64.cheats.GameCheats(this, saveName).read().codeLines() }
             catch (e: Exception) { JLog.e(TAG, "cheats: can't read this game's: $e"); emptyList() }
         val extras0 = gameExtras(if (disk) ddCart ?: "" else rom, cheats)
-        // Automatic widescreen (development switch): never on top of a widescreen code, the game's own 16:9 mode or a code in Cheats.
-        val wide = com.joeysretro.joey64.video.AutoWide.decide(autoWideEnabled(), if (disk) null else md5,
+        // Automatic widescreen: never on top of a widescreen code, the game's own 16:9 mode or a code in Cheats.
+        val wide = com.joeysretro.joey64.video.AutoWide.decide(if (disk) null else md5,
             videoAtStart[com.joeysretro.joey64.video.VideoKey.Widescreen], extras0, cheats, extras0.wideCodes, roomPlay,
-            devString("env")?.contains("N64_WIDE=") == true)
+            devString("env")?.contains("N64_WIDE=") == true, com.joeysretro.joey64.achievements.RaHardcore.on())
         val extras = com.joeysretro.joey64.video.ExtrasOn.withUserCode(com.joeysretro.joey64.video.AutoWide.shaped(extras0, wide), cheats)
         return Prepared(rom, saveName, ddCart, opts, extras, if (disk) null else transferPak(saveName), md5, cheats)
     }
@@ -3116,8 +3117,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Automatic widescreen: the core reads N64_WIDE once, at the game's first frames. Set for this start only (unset again
         // at the next start in the process with the other settings keys); --es env's own N64_WIDE stays as it is.
         if (devString("env")?.contains("N64_WIDE=") != true) {
-            android.system.Os.unsetenv(com.joeysretro.joey64.video.AutoWide.ENV)
-            for ((k, v) in (if (p.extras.autoWide) mapOf(com.joeysretro.joey64.video.AutoWide.ENV to com.joeysretro.joey64.video.AutoWide.VALUE) else emptyMap())) {
+            for (k in com.joeysretro.joey64.video.AutoWide.ENVS) android.system.Os.unsetenv(k)
+            for ((k, v) in (if (p.extras.autoWide) com.joeysretro.joey64.video.AutoWide.envFor(p.md5) else emptyMap())) {
                 android.system.Os.setenv(k, v, true)
                 settingsEnvKeys.add(k)
             }

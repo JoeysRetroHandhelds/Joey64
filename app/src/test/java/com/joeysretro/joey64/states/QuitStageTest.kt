@@ -101,6 +101,17 @@ class QuitStageTest {
         assertNull(QuitStage.read(dir))
     }
 
+    @Test fun theWidePicturesShapeIsKeptAndCheckedAndMayBeUnknown() {
+        val dir = tmp.newFolder("wide")
+        assertTrue(QuitStage.write(dir,byteArrayOf(1),null,null,1,1,null,byteArrayOf(2)))
+        assertArrayEquals(byteArrayOf(2),QuitStage.read(dir)!!.wide())
+        assertTrue(File(dir,"wide").delete()); assertNull(QuitStage.read(dir))
+        assertTrue(QuitStage.write(dir,byteArrayOf(1),null,null,1,1)); assertNull(QuitStage.read(dir)!!.wide())
+        // Staged by a version that had the checks but not the shape.
+        val info = File(dir,"info.properties"); info.writeText(info.readLines().filter { !it.startsWith("wide.") }.joinToString("\n"))
+        assertNull(QuitStage.read(dir)!!.wide()); assertArrayEquals(byteArrayOf(1),QuitStage.read(dir)!!.mem())
+    }
+
     @Test fun noPictureIsFine() {
         val dir = File(tmp.root, "g")
         assertTrue(QuitStage.write(dir, ByteArray(10), null, null, 5L, 1))

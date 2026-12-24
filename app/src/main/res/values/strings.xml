@@ -936,6 +936,7 @@
     <string name="video_help_pacing">Auto picks by this screen\'s refresh rate. Lowest lag shows each frame as soon as it\'s ready. Steady shows each for the same time, with a little more lag. Applies when the game next starts.</string>
     <string name="video_help_filters">The N64\'s own picture filters, for parallel-RDP.</string>
     <string name="video_fps_note">The game runs at 60 frames a second instead of 30. Joey64 also runs the N64\'s CPU faster for it, so a weaker device may slow down.</string>
+    <string name="video_widescreen_hardcore">Widescreen changes this game\'s memory, which Hardcore doesn\'t allow. Hardcore plays are shown at 4:3.\n\nTurn Hardcore off in Settings › RetroAchievements to use it.</string>
     <string name="video_fps_hardcore">Off while RetroAchievements Hardcore is on. Your pick comes back when it\'s off.</string>
     <string name="video_no_widescreen_code">Automatic widescreen isn\'t ready for this game yet. Widescreen cheat codes, where there are any, are in Cheats.</string>
     <string name="video_no_fps_code">There\'s no 60 fps code for this game yet.</string>

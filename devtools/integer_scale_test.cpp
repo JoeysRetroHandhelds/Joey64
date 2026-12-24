@@ -47,6 +47,11 @@ int main() {
     }
     r = run(1, 1080, 1920, 320, 240); assert(none(r.c) && r.h == 720 && r.y == 92);
     opts().portraitTop = -1;
+    // Automatic widescreen: 16:9 fills the width at 5x; a picture drawn for 4:3 (flat43) goes as 4:3 does, its sides uncut.
+    r = run(2, 1920, 1080, 320, 240, 1, 16, 9); assert(r.c.t == 12 && r.c.l == 16 && r.h == 1080 && r.w == 1920 && r.step == 5);
+    opts().flat43 = true;
+    r = run(2, 1920, 1080, 320, 240, 1, 16, 9); assert(r.c.t == 12 && r.c.l == 0 && r.c.r == 0 && r.h == 1080 && r.w == 1600 && r.step == 5);
+    opts().flat43 = false;
     // Stretch keeps the whole width.
     r = run(2, 1920, 1080, 320, 240, 1, 0, 0); assert(r.c.t == 12 && r.c.l == 0 && r.w == 1920 && r.h == 1080);
     // GLideN64's native size: 480 rows of 240 lines, 474 with the border off; PAL's 576 of 288.

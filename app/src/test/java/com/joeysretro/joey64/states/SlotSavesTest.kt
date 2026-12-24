@@ -357,6 +357,18 @@ class SlotSavesTest {
         assertEquals(listOf(listOf(10, 0, 20, 5), null), got)
     }
 
+    @Test fun theWidePicturesShapeGoesIntoTheStateFile() {
+        opened().lookAtNumbers()
+        assertTrue(s.stage(1, mem(1), byteArrayOf(1), null, null, clock, null, byteArrayOf(2)))
+        assertArrayEquals(byteArrayOf(2), s.staged(1)!!.parts().wide)
+        val n = s.stageNext(mem(2), byteArrayOf(2), null, null, clock + 1, null, byteArrayOf(1))!!
+        assertTrue(s.commitAll())
+        assertArrayEquals(byteArrayOf(2), StateFormat.read(file(1).readBytes())!!.wide)
+        assertArrayEquals(byteArrayOf(1), StateFormat.read(file(n).readBytes())!!.wide)
+        assertTrue(s.stage(1, mem(3), byteArrayOf(3), null, null, clock + 2)); assertTrue(s.commitAll())
+        assertNull(StateFormat.read(file(1).readBytes())!!.wide)
+    }
+
     @Test fun manySavesWhileCommitsRunKeepTheLast() {
         val done = java.util.concurrent.atomic.AtomicBoolean(false)
         val errors = java.util.Collections.synchronizedList(ArrayList<Throwable>())
