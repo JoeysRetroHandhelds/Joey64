@@ -202,6 +202,9 @@ class AutoWideTest {
             "25bafc84ba4d87854dc44df3ef8764ea", // Premier Manager 64 (Europe)
             "28c2373f6d831eec81f6146a809e701b", // Road Rash 64 (USA)
             "4ff9589a3224aaa46e9877d6b25e68e3", // Monaco Grand Prix (USA)
+            "aa57d69867f53456f351a289eba08c3d", // Racing Simulation 2 (Germany)
+            "935dd85ad198bbde92161cdce47cbfb3", // Eikou no Saint Andrews (Japan)
+            "c3005d76af42e929e5c67421a19f8235", // Violence Killer - Turok New Generation (Japan)
         )) assertFalse(id, AutoWide.listed(true, id))
     }
     @Test fun undecidedGamesStayOff() {
