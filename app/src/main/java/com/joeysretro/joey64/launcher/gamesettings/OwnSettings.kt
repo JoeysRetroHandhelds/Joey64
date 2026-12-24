@@ -56,7 +56,7 @@ data class OwnFile(val fileName: String, val title: String, val headerId: String
  * thread; a page asks for its own part only.
  */
 class OwnSettings(private val video: VideoStore, private val emu: EmuStore, private val audio: AudioStore, private val controls: ControlsStore,
-                  private val touch: TouchStore, private val words: Words, private val autoWide: Boolean = false, private val library: () -> List<OwnFile>) {
+                  private val touch: TouchStore, private val words: Words, private val library: () -> List<OwnFile>) {
     private val model = GameSettingsModel(video, emu, audio, controls, touch, words)
 
     fun video(): Map<String, List<OwnSetting>> = video.all().let { global -> collect(video.gamesWithOwn()) { save, file ->
@@ -93,7 +93,7 @@ class OwnSettings(private val video: VideoStore, private val emu: EmuStore, priv
         return rows + controls(0).filterKeys { it == "Tap" || it == "Macros" }
     }
 
-    private fun widescreenWorks(f: OwnFile?) = f != null && (OwnWidescreen.where(f.headerId) != null || AutoWide.listed(autoWide, f.md5))
+    private fun widescreenWorks(f: OwnFile?) = f != null && (OwnWidescreen.where(f.headerId) != null || AutoWide.listed(f.md5))
 
     private fun collect(saves: List<String>, rows: (String, OwnFile?) -> Map<String, String>): Map<String, List<OwnSetting>> {
         if (saves.isEmpty()) return emptyMap()
@@ -174,8 +174,7 @@ class OwnSettings(private val video: VideoStore, private val emu: EmuStore, priv
 
         private fun cut(name: String) = if (name.length <= NAME_MAX) name else name.take(NAME_MAX - 1).trimEnd() + "…"
 
-        fun of(context: Context, words: Words) = OwnSettings(VideoStore(context), EmuStore(context), AudioStore(context), ControlsStore(context), TouchStore(context), words,
-            com.joeysretro.joey64.BuildConfig.DEBUG && java.io.File(context.filesDir, "dev_autowide").exists()) { LibraryDb.get(context).ownFiles() }
+        fun of(context: Context, words: Words) = OwnSettings(VideoStore(context), EmuStore(context), AudioStore(context), ControlsStore(context), TouchStore(context), words) { LibraryDb.get(context).ownFiles() }
     }
 }
 

@@ -1551,9 +1551,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * On [gameIo]: [rom]'s widescreen and 60 fps versions from its kept cheat lists (the scan downloads them; nothing is
      * fetched here), and the ones Video's rows pick. None while Hardcore is on.
      */
-    /** Automatic widescreen's development switch: debug builds with files/dev_autowide (never in release until approved). */
-    private fun autoWideEnabled(): Boolean = BuildConfig.DEBUG && File(filesDir, "dev_autowide").exists()
-
     private fun gameExtras(rom: String, cheats: List<String>): com.joeysretro.joey64.video.ExtrasOn =
         com.joeysretro.joey64.video.ExtrasOn.withOwnMode(gameExtrasFromLists(rom, cheats), romGameCode(rom), videoAtStart,
             com.joeysretro.joey64.achievements.RaHardcore.on())
@@ -2778,8 +2775,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val cheats = if (saveName.isEmpty()) emptyList() else try { com.joeysretro.joey64.cheats.GameCheats(this, saveName).read().codeLines() }
             catch (e: Exception) { JLog.e(TAG, "cheats: can't read this game's: $e"); emptyList() }
         val extras0 = gameExtras(if (disk) ddCart ?: "" else rom, cheats)
-        // Automatic widescreen (development switch): never on top of a widescreen code, the game's own 16:9 mode or a code in Cheats.
-        val wide = com.joeysretro.joey64.video.AutoWide.decide(autoWideEnabled(), if (disk) null else md5,
+        // Automatic widescreen: never on top of a widescreen code, the game's own 16:9 mode or a code in Cheats.
+        val wide = com.joeysretro.joey64.video.AutoWide.decide(if (disk) null else md5,
             videoAtStart[com.joeysretro.joey64.video.VideoKey.Widescreen], extras0, cheats, extras0.wideCodes, roomPlay,
             devString("env")?.contains("N64_WIDE=") == true, com.joeysretro.joey64.achievements.RaHardcore.on())
         val extras = com.joeysretro.joey64.video.ExtrasOn.withUserCode(com.joeysretro.joey64.video.AutoWide.shaped(extras0, wide), cheats)

@@ -1,16 +1,14 @@
 package com.joeysretro.joey64.video
 
 /**
- * Automatic widescreen (the core's N64_WIDE: a 4:3 perspective widened, the 2D kept in proportion; development prototype,
- * CX-1220-069/070). Never stacked on a widescreen code: the code's picture is the code's alone, and the core stands down
- * by itself on a widescreen projection too (core 569ab4d6). Decided once per start, like Video's Widescreen row (AT_START):
+ * Automatic widescreen (the core's N64_WIDE: a 4:3 perspective widened, the 2D kept in proportion). Never
+ * stacked on a widescreen code: the code's picture is the code's alone, and the core stands down by itself on a widescreen projection too (core 569ab4d6). Decided once per start, like Video's Widescreen row (AT_START):
  * a change to the row, to the game's cheats or a restart gets a fresh decision at the next start.
  *
  * Video's Widescreen row is this alone since 2026-12-20: it never picks a widescreen code (those are on the Cheats page,
  * turned on by hand), and a game not on [QUALIFIED] gets nothing from it.
  *
- * On only when all hold: the development switch ([enabled]: debug builds with files/dev_autowide; never in release
- * until approved), a game on the working list ([QUALIFIED], by ROM MD5: checked on a device, 4:3 unchanged and the 2D in
+ * On only when all hold: a game on the working list ([QUALIFIED], by ROM MD5: checked on a device, 4:3 unchanged and the 2D in
  * proportion), the Widescreen row not Off, no 16:9 mode of the game's own, none of the user's cheats is one of the
  * game's widescreen codes, not in a netplay room, and no N64_WIDE from --es env.
  */
@@ -254,14 +252,13 @@ object AutoWide {
         OWN_GAMES[id]?.let { put(OWN_ENV, it) }
     }
 
-    /** Whether Video's Widescreen row can turn it on for this game: the switch is set and the game is on the list. */
-    fun listed(enabled: Boolean, md5: String?): Boolean = enabled && md5 != null && md5.lowercase() in QUALIFIED
+    /** Whether Video's Widescreen row can turn it on for this game: it is on the list. */
+    fun listed(md5: String?): Boolean = md5 != null && md5.lowercase() in QUALIFIED
 
     /** The row's stored value is Off. Any other ("auto", or a code's name stored before 2026-12-20) means on. */
     fun rowOff(value: String): Boolean = value == "off" || value.isEmpty()
 
-    /** [quiet]: the development switch is off, so nothing at all changes (not even the log line). */
-    data class Decision(val on: Boolean, val why: String, val quiet: Boolean = false, val md5: String? = null) {
+    data class Decision(val on: Boolean, val why: String, val md5: String? = null) {
         /** The process environment to set for this start (empty when off: the core's default, nothing widened). */
         val env: Map<String, String> get() = if (on) envFor(md5) else emptyMap()
     }
@@ -278,9 +275,8 @@ object AutoWide {
         return wide.any { user.containsAll(it) }
     }
 
-    fun decide(enabled: Boolean, md5: String?, widescreenRow: String, extras: ExtrasOn, userLines: List<String>,
+    fun decide(md5: String?, widescreenRow: String, extras: ExtrasOn, userLines: List<String>,
                wideCodes: List<String>, room: Boolean, devEnvWide: Boolean, hardcore: Boolean = false): Decision = when {
-        !enabled -> Decision(false, "off (development switch not set)", quiet = true)
         devEnvWide -> Decision(false, "off (--es env sets N64_WIDE)")
         md5 == null || md5.lowercase() !in QUALIFIED -> Decision(false, "off (not a qualified game)")
         room -> Decision(false, "off in a netplay room")
@@ -293,7 +289,6 @@ object AutoWide {
 
     /** Aspect ratio's Auto follows the widened picture: 16:9 while on. */
     fun shaped(on: ExtrasOn, d: Decision): ExtrasOn = when {
-        d.quiet -> on
         !d.on -> on.copy(autoWide = false, log = on.log + ", automatic widescreen ${d.why}")
         else -> on.copy(shape = 16 to 9, autoWide = true, camera = cameraOf(d.md5).orEmpty(), log = on.log + ", automatic widescreen ${d.why}")
     }
