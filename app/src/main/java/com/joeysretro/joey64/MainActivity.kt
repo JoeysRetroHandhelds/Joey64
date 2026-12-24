@@ -3287,6 +3287,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null)
                 fpsHandler.postDelayed(netWatch, NET_POLL_MS)
             getSystemService(android.hardware.input.InputManager::class.java)?.registerInputDeviceListener(padListener, fpsHandler)
+            getSystemService(android.media.AudioManager::class.java)?.registerAudioDeviceCallback(soundDevices, fpsHandler)
             fpsHandler.post { connectAtStart() }
             reportGameState(loading = false)
         } else {
@@ -5313,6 +5314,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Of [leftOut], the players whose port this unplugged (only those are plugged back in). */
     private val unplugged = HashSet<Int>()
 
+    /** A headset or speaker connected or gone: a paused game's stream doesn't notice until it starts again. */
+    private val soundDevices = object : android.media.AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>) = changed(added)
+        override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>) = changed(removed)
+        private fun changed(devices: Array<out android.media.AudioDeviceInfo>) {
+            if (devices.any { it.isSink }) NativeBridge.audioDevicesChanged()
+        }
+    }
+
     private val padListener = object : android.hardware.input.InputManager.InputDeviceListener {
         // Settled first, as on the launcher: AYN's short-lived copy of a pad is gone before this runs (2026-11-26).
         override fun onInputDeviceAdded(id: Int) {
@@ -6123,6 +6133,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         fpsHandler.removeCallbacks(saveRamWatch)
         getSystemService(android.hardware.input.InputManager::class.java)?.unregisterInputDeviceListener(padListener)
+        getSystemService(android.media.AudioManager::class.java)?.unregisterAudioDeviceCallback(soundDevices)
         uiScope.cancel()
         debugStick?.let { unregisterReceiver(it) }
         debugButtons?.let { unregisterReceiver(it) }

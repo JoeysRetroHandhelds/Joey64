@@ -2317,7 +2317,7 @@ void runLoop() {
             for (;;) {
                 // Wakes once a second while paused so rc_client can keep the session alive (pings, retries).
                 if (!g_pauseCv.wait_for(lk, std::chrono::seconds(1), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_showAgain || g_surfaceChanged; })) {
-                    lk.unlock(); Cheevos::idle(); lk.lock();
+                    lk.unlock(); Cheevos::idle(); g_audio.whilePaused(); lk.lock();
                     continue;
                 }
                 if (!g_paused || !g_running) break;
@@ -4308,6 +4308,8 @@ JNIEXPORT jintArray JNICALL JNI(rewindInfo)(JNIEnv* env, jobject) {
 
 // Settings › Audio. Volume, mute, mono and fast-forward sound apply at once; latency when the stream
 // next opens (call before loadGame).
+JNIEXPORT void JNICALL JNI(audioDevicesChanged)(JNIEnv*, jobject) { g_audio.devicesChanged(); }
+
 JNIEXPORT void JNICALL JNI(setAudio)(JNIEnv*, jobject, jint volume, jboolean mute, jboolean mono, jint ffSound, jboolean keepPitch, jint latency) {
     g_audio.setMix((int)volume, mute, mono);
     g_audio.setLatencyMode(std::clamp((int)latency, 0, 2));

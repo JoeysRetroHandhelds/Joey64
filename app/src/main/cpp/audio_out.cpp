@@ -1,5 +1,6 @@
 #include "joeylog.h"
 #include "audio_out.h"
+#include "audio_route.h"
 #include "hitch_monitor.h"
 #include "display_opts.h"
 #include <android/log.h>
@@ -12,6 +13,10 @@
 #define LOGE(...) joeyLog(ANDROID_LOG_ERROR, "joey64host", __VA_ARGS__)
 
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
+
+static_assert(audioroute::kOk == AAUDIO_OK && audioroute::kOpen == AAUDIO_STREAM_STATE_OPEN &&
+              audioroute::kStarting == AAUDIO_STREAM_STATE_STARTING && audioroute::kStarted == AAUDIO_STREAM_STATE_STARTED &&
+              audioroute::kDisconnected == AAUDIO_STREAM_STATE_DISCONNECTED, "audio_route.h repeats AAudio's values");
 
 std::atomic<bool> AudioOut::stallTestDone_{false};
 std::atomic<bool> AudioOut::loseTestDone_{false};
@@ -65,7 +70,7 @@ void AudioOut::endStream(bool broken) {
             AAudioStream_waitForStateChange(stream_, AAUDIO_STREAM_STATE_PAUSING, &next, 200000000LL);
         }
         LOGI("audio: a %s stream (state %d) paused before closing, not stopped", broken ? "lost" : "silent", (int)st);
-    } else if (!broken) {
+    } else if (audioroute::stopBeforeClose(broken, (int)st)) {
         AAudioStream_requestStop(stream_);
     }
     AAudioStream_close(stream_);
@@ -89,17 +94,29 @@ void AudioOut::reopenIfLost() {
                  (now - timeoutTimes_[0]) / 1e9);
         }
     }
+    const int64_t t0 = nowNs();
     endStream(true);
-    if (openStream()) {
+    if (openStream(true)) {
         retryNs_ = 0;
-        LOGI("audio: stream reopened");
-        if (paused_) AAudioStream_requestPause(stream_);
+        LOGI("audio: stream reopened%s in %.0f ms", paused_ ? " while paused" : "", (nowNs() - t0) / 1e6);
     } else {
         retryNs_ = nowNs() + 1000000000LL;
     }
 }
 
-bool AudioOut::openStream() {
+void AudioOut::whilePaused() {
+    if (!stream_ || !paused_) return;
+    // A zero wait brings the state up to date with the audio server's; getState alone gives the last one seen here.
+    aaudio_stream_state_t st = AAUDIO_STREAM_STATE_UNKNOWN;
+    AAudioStream_waitForStateChange(stream_, AAUDIO_STREAM_STATE_UNKNOWN, &st, 0);
+    const bool changed = devicesChanged_.exchange(false, std::memory_order_acq_rel);
+    if (!audioroute::reopenWhilePaused(paused_, true, lost_, changed, (int)st, retryNs_)) return;
+    LOGI("audio: the output changed while paused (stream state %d%s), reopening it", (int)st, changed ? ", a sound device came or went" : "");
+    lost_ = true;
+    reopenIfLost();
+}
+
+bool AudioOut::openStream(bool again) {
     const int srcRate = srcRate_;
     AAudioStreamBuilder* b = nullptr;
     AAudio_createStreamBuilder(&b);
@@ -236,7 +253,10 @@ bool AudioOut::openStream() {
     }
     cbNs_.store(0, std::memory_order_relaxed);
     startedNs_ = nowNs();
-    AAudioStream_requestStart(stream_);
+    // Reopened mid-play: the game doesn't wait for the new output to start either (a Bluetooth one can take a while).
+    if (again && resumeDropOn_) resumeDrop_.store(true, std::memory_order_release);
+    // Reopened while paused: left open, the resume starts it.
+    if (!paused_) AAudioStream_requestStart(stream_);
     return true;
 }
 
@@ -250,10 +270,18 @@ void AudioOut::close() {
 void AudioOut::setPaused(bool p) {
     std::lock_guard<std::mutex> lk(streamMutex_);
     paused_ = p;
+    if (p) devicesChanged_.store(false, std::memory_order_release); // while playing, the error callback tells
     if (!stream_) return;
     if (!p && resumeDropOn_) resumeDrop_.store(true, std::memory_order_release);
     if (!p) startedNs_ = nowNs();
-    p ? AAudioStream_requestPause(stream_) : AAudioStream_requestStart(stream_);
+    if (p) { AAudioStream_requestPause(stream_); return; }
+    const aaudio_result_t res = AAudioStream_requestStart(stream_);
+    const aaudio_stream_state_t st = AAudioStream_getState(stream_);
+    if (audioroute::lostAtStart(res, (int)st)) {
+        // The emulation thread reopens it at its next frame; the stall watchdog took 2 s to notice.
+        LOGE("audio: the stream didn't start after the pause (%d, stream state %d), reopening it", res, (int)st);
+        lost_ = true;
+    }
 }
 
 void AudioOut::setPanelRefreshNs(uint64_t ns) {
@@ -290,13 +318,11 @@ void AudioOut::waitForRoom() {
     keepAlive();
     if (!stream_) return;
     if (resumeDrop_.load(std::memory_order_acquire)) {
-        // Resumed, and the callback hasn't run yet: no wait (see resumeDrop_). Half a second without a callback
-        // (a stream that didn't start): back to the normal wait.
+        // Resumed or reopened, and the callback hasn't run yet: no wait, however long it takes (see resumeDrop_). The
+        // speed cap paces, and the stall watchdog reopens a stream that never starts.
         lastW_ = w_.load(std::memory_order_relaxed);
-        if (++resumeFrames_ < 30) return;
-        resumeDrop_.store(false, std::memory_order_relaxed);
+        return;
     }
-    resumeFrames_ = 0;
     ++stFrames_;
     // Waits only above target + one frame of audio: where vsync paces the frames (fill near the
     // target via rate control), audio then never delays a frame past its vsync.
@@ -335,7 +361,7 @@ void AudioOut::waitForRoom() {
     // Sleep for as long as the excess takes to play, then check again (the callback drains in bursts):
     // a few wake-ups per frame. Polling every 250 us was ~47 per frame, ~3.5% of the Duo's CPU samples.
     auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(100); // never deadlock
-    for (size_t f; !stActive_ && !keepDrain_ && (f = fill()) > ceiling && std::chrono::steady_clock::now() < deadline;) {
+    for (size_t f; !stActive_ && !keepDrain_ && (f = fill()) > ceiling && !lost_ && std::chrono::steady_clock::now() < deadline;) {
         long us = (long)((double)(f - ceiling) * 1e6 / (dstRate_ * 2.0));
         std::this_thread::sleep_for(std::chrono::microseconds(std::max(250L, us)));
         waited = true;
@@ -470,6 +496,8 @@ bool AudioOut::push(float left, float right) {
         // Once a wait gave up, drop samples without waiting until the consumer moves again: a stream that stalls
         // without reporting an error cost ~0.5 s on every write, so the game crawled.
         if (keepPitch_) return false; // fast-forward and slow motion never wait for room: what doesn't fit is dropped
+        // Nothing takes sound until the stream has started: a wait here only held the game up (650 ms in one frame).
+        if (resumeDrop_.load(std::memory_order_relaxed)) return false;
         if (lost_ || stalled_ || ++spins > 2000) { stalled_ = true; return false; } // ~give up, avoid deadlock on pause
         hitch::Span span(hitch::AUDIO);
         std::this_thread::sleep_for(std::chrono::microseconds(250));
