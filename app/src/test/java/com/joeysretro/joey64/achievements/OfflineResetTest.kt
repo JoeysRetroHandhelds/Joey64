@@ -170,6 +170,10 @@ class OfflineResetTest {
         assertEquals(2 to 2, now())
         OfflineGame.delivered("Test", 42)
         assertEquals(2 to 1, now())
+        // Sent: its own date in the pause menu, as in the library.
+        val shown = rows(OfflineGame.pauseDisplay(OfflineGame.active.value!!, "Test")!!.second)
+        assertTrue(shown[42]!!.unlockTime > 1_700_000_000L)
+        assertEquals(0L, shown[44]!!.unlockTime)
         OfflineGame.delivered("Test", 43, refused = true)
         assertEquals(1 to 0, now())
         assertTrue(43 in play.session.remaining())

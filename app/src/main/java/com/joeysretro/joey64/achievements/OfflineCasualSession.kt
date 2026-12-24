@@ -15,7 +15,10 @@ internal class OfflineCasualSession private constructor(
     private val hash: String,
     private val queue: RaUnlockQueue,
     private val active: MutableSet<Int>,
+    private val times: MutableMap<Int, Long>,
 ) {
+    /** When the unlocks made here were earned (ms since 1970): this play's, and those waiting as it began. */
+    @Synchronized fun earnedAt(): Map<Int, Long> = times.toMap()
     @Synchronized fun earnedIds(): Set<Int> = eligible - active
     @Synchronized fun remaining(): Set<Int> = active.toSet()
     fun has(id: Int): Boolean = id in eligible
@@ -32,6 +35,7 @@ internal class OfflineCasualSession private constructor(
                 if (id !in active) return false
                 if (queue.add(award, nowMs)) {
                     active.remove(id)
+                    times[id] = nowMs
                     return true
                 }
                 if (attempt == 2) {
@@ -116,7 +120,8 @@ internal class OfflineCasualSession private constructor(
             val hard = progress.hardcore.intersect(progress.earned).intersect(eligible).toMutableSet()
             pending.filter { it.hardcore && it.id in eligible && it.user.equals(user, true) }
                 .forEach { hard.add(it.id) }
-            return OfflineCasualSession(body, total, eligible, waiting, hard, user, hash.lowercase(), queue, ids)
+            return OfflineCasualSession(body, total, eligible, waiting, hard, user, hash.lowercase(), queue, ids,
+                pending.filter { it.user.equals(user, true) && it.id in eligible }.associateTo(HashMap()) { it.id to it.atMs })
         }
     }
 }

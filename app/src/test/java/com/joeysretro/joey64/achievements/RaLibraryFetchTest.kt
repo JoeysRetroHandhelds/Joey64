@@ -36,7 +36,8 @@ class RaLibraryFetchTest {
             val rows = RaAchievement.parseList(OfflineGame.display(OfflineGame.badge.value!!)!!.second)
             assertEquals(mode, rows.single { it.id == 100 }.unlocked)
             assertEquals(local, rows.single { it.id == 101 }.unlocked)
-            assertTrue(rows.all { it.unlockTime == 0L })
+            // Only the time it was recorded at here is known (1234 ms).
+            assertEquals(if (local != 0) mapOf(101 to 1L) else emptyMap<Int, Long>(), rows.filter { it.unlockTime != 0L }.associate { it.id to it.unlockTime })
             assertTrue(OfflineGame.forLaunch(user, RaOptions(), true) == null)
         }
         try {

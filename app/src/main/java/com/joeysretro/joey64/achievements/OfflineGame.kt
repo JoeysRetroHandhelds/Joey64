@@ -187,7 +187,14 @@ internal object OfflineGame {
         for (i in groups.length()-1 downTo 0)
             if (groups.getJSONObject(i).optString("Type")!="core") groups.remove(i)
         val (game,list)=RaLibraryFetch.build(b.hash,root,play.session.earnedIds(),play.session.knownHardcore) ?: return null
-        return game.toString() to list
+        val times=play.session.earnedAt()
+        if (times.isEmpty()) return game.toString() to list
+        val rows=org.json.JSONArray(list)
+        for (i in 0 until rows.length()) rows.getJSONObject(i).let { a ->
+            val at=times[a.optInt("id")]
+            if (at!=null && a.optInt("unlocked")!=0 && a.optLong("unlockTime")==0L) a.put("unlockTime",at/1000)
+        }
+        return game.toString() to rows.toString()
     }
 
     /** JNI calls this on a frame. File I/O and notifications stay on the serial worker. */
