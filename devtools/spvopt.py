@@ -4,7 +4,7 @@
 # a blob that fails to optimize or validate keeps its original SPIR-V (reported).
 import re, subprocess, sys, tempfile, os
 
-NDK_TOOLS = r"C:\Users\Joey\AppData\Local\Android\Sdk\ndk\27.3.13750724\shader-tools\windows-x86_64"
+NDK_TOOLS = os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk\ndk\27.3.13750724\shader-tools\windows-x86_64")
 OPT = os.path.join(NDK_TOOLS, "spirv-opt.exe")
 VAL = os.path.join(NDK_TOOLS, "spirv-val.exe")
 
