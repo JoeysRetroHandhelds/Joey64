@@ -152,7 +152,7 @@ fun JoeyRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val labelColor = when {
-            !enabled -> if (focused && c.isDark) c.textDim else c.textFaint
+            !enabled -> if (!focused) c.textFaint else if (c.isDark) c.textDim else c.greyedFocused
             else -> rowTextColor(c, focused, c.text)
         }
         leading?.invoke(this, focused)
@@ -318,11 +318,11 @@ fun KeyBadge(key: String) {
     val arrows = badgeArrows(key)
     Box(
         modifier = Modifier
-            .joeyFill(c.keyBadge, RoundedCornerShape(50))
+            .joeyFill(c.bars.key, RoundedCornerShape(50))
             .padding(horizontal = 6.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (arrows == null) Text(key, style = JoeyTheme.type.hintKey, color = c.keyBadgeText)
+        if (arrows == null) Text(key, style = JoeyTheme.type.hintKey, color = c.bars.keyText)
         else {
             // ◀ ▶ ▲ ▼ drawn as triangles: Rubik has no such glyphs, so the fallback font's sat off centre in the badge.
             // An invisible letter keeps a letter badge's height; the triangles are centred on the line's middle.
@@ -330,7 +330,7 @@ fun KeyBadge(key: String) {
             val gap = 3.dp
             Text("A", style = JoeyTheme.type.hintKey, color = androidx.compose.ui.graphics.Color.Transparent,
                 modifier = Modifier.widthIn(min = arrowSize * arrows.size + gap * (arrows.size - 1)))
-            val ink = c.keyBadgeText
+            val ink = c.bars.keyText
             androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
                 val s = arrowSize.toPx()
                 val g = gap.toPx()

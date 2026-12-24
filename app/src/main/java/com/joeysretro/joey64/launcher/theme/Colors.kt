@@ -14,7 +14,7 @@ data class JoeyColors(
     val isDark: Boolean,
     /** Page background. */
     val page: Color,
-    /** Rail, hint row and popups. */
+    /** Popups, and the rail and hint row where the shell has no [ownBars]. */
     val surface: Color,
     /** Chips, buttons, tabs, empty tiles, and a focused row's fill in dark mode. */
     val chip: Color,
@@ -59,6 +59,51 @@ data class JoeyColors(
     val track: Color = chip,
     /** Every background is black (Theme › OLED black), so shapes are told apart by a thin [border] outline: see joeyFill. */
     val oled: Boolean = false,
+    /** The bars' own colours: only the shells with two colours have them ([ConsoleColour.twoColour]). */
+    val ownBars: BarColors? = null,
+) {
+    /** The top bar (the bottom one in portrait) and the hint row: [ownBars], else on [surface] as the popups are. */
+    val bars: BarColors = ownBars ?: BarColors(
+        top = surface, text = text, icon = textSecondary,
+        selected = accent, selectedText = navy, selectedRing = if (isDark) text else navy, selectedLabel = accent,
+        focusFill = if (isDark) chip else accent, focusEdge = if (isDark) accent else navy,
+        focusText = if (isDark) accent else navy, focusIcon = if (isDark) textSecondary else navy, pill = surface,
+        hint = surface, hintText = textSecondary, hintEdge = separator, key = keyBadge, keyText = keyBadgeText)
+    /** The highlight as a word on the page: a two-colour shell's light highlight is only a fill there. */
+    val accentText: Color = if (ownBars != null && !isDark) value else accent
+    /** The focused game's name, and a focused badge's outline. */
+    val focusedName: Color = if (ownBars != null) accentText else gold
+    /** On the yellow of [gold]. */
+    val onGold: Color = if (ownBars != null) page else navy
+    /** A greyed row's name while focused in light mode: it stands on the highlight. */
+    val greyedFocused: Color = if (ownBars != null) navy.copy(alpha = .7f) else textFaint
+}
+
+/** What the bar of places and the hint row are drawn in. */
+@Immutable
+data class BarColors(
+    val top: Color,
+    /** A place's name on the top bar, and its icon (in portrait the icon and the name under it). */
+    val text: Color,
+    val icon: Color,
+    /** The place you're on: its fill, what's on it, its ring while focused, and its name under the icon in portrait. */
+    val selected: Color,
+    val selectedText: Color,
+    val selectedRing: Color,
+    val selectedLabel: Color,
+    /** Another place while focused; [focusIcon]: its icon and name in portrait. */
+    val focusFill: Color,
+    val focusEdge: Color,
+    val focusText: Color,
+    val focusIcon: Color,
+    /** Behind a portrait icon that isn't the place you're on. */
+    val pill: Color,
+    val hint: Color,
+    val hintText: Color,
+    /** The hint row's top edge in light mode. */
+    val hintEdge: Color,
+    val key: Color,
+    val keyText: Color,
 )
 
 private val Yellow = Color(0xFFF9D036)

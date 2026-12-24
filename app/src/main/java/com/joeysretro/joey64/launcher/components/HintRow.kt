@@ -59,9 +59,9 @@ fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, end: String? = nul
     fun keyName(k: String) = if (!remote) k else when (k) { "OK" -> remoteOk; "Hold OK" -> remoteHoldOk; "Back" -> remoteBack; else -> k }
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
-    Box(modifier.fillMaxWidth().background(c.surface)) {
+    Box(modifier.fillMaxWidth().background(c.bars.hint)) {
         // Light mode separates the hint row from the page with a 1 dp edge (dark needs none).
-        if (!c.isDark) HorizontalDivider(thickness = 1.dp, color = c.separator)
+        if (!c.isDark) HorizontalDivider(thickness = 1.dp, color = c.bars.hintEdge)
         // One line on any screen: a hint's words never wrap; when they don't all fit, the gaps
         // narrow, then hints go from the middle (the first, A, and the last, usually B Back, stay).
         androidx.compose.ui.layout.Layout(
@@ -70,12 +70,12 @@ fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, end: String? = nul
                 for (hint in hints) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (hint.key.isNotEmpty()) KeyBadge(keyName(hint.key)) // a hint with no key is a line of text ("Any button you press is used")
-                        Text(hint.action, style = JoeyTheme.type.hint, color = c.textSecondary, maxLines = 1, softWrap = false)
+                        Text(hint.action, style = JoeyTheme.type.hint, color = c.bars.hintText, maxLines = 1, softWrap = false)
                     }
                 }
                 // [end]: a line on the right of the bar (the screenshot viewer's "Mario Tennis · Today, 9:14 pm · 1 of 8").
                 if (end != null) Box(Modifier.heightIn(min = s.hintRow), contentAlignment = Alignment.CenterEnd) {
-                    Text(end, style = JoeyTheme.type.hint, color = c.textSecondary, maxLines = 1, softWrap = false,
+                    Text(end, style = JoeyTheme.type.hint, color = c.bars.hintText, maxLines = 1, softWrap = false,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             },

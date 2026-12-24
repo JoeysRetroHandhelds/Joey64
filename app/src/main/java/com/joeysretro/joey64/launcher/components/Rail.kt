@@ -87,7 +87,7 @@ fun LauncherRail(selected: RailPlace, focus: BarFocus, modifier: Modifier = Modi
         .focusGroup()
     if (bottom) {
         androidx.compose.foundation.layout.Row(
-            modifier = modifier.fillMaxWidth().height(64.dp).background(c.surface).padding(horizontal = 4.dp).then(group),
+            modifier = modifier.fillMaxWidth().height(64.dp).background(c.bars.top).padding(horizontal = 4.dp).then(group),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for (place in places) BottomItem(place, place == selected, enabled,
@@ -96,13 +96,17 @@ fun LauncherRail(selected: RailPlace, focus: BarFocus, modifier: Modifier = Modi
         return
     }
     androidx.compose.foundation.layout.Row(
-        modifier = modifier.fillMaxWidth().height(56.dp).background(c.surface)
+        modifier = modifier.fillMaxWidth().height(56.dp).background(c.bars.top)
             .horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 18.dp).then(group),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The tabs' height (2026-11-13; was 32 dp).
-        Image(painterResource(R.drawable.rail_logo), contentDescription = "Joey64", modifier = Modifier.padding(end = 12.dp).size(TOP_ITEM_HEIGHT))
+        val logo = Modifier.padding(end = 12.dp).size(TOP_ITEM_HEIGHT)
+        // A shell with two colours draws it as the place you're on: its fill, the letters in one colour.
+        if (c.ownBars == null) Image(painterResource(R.drawable.rail_logo), contentDescription = "Joey64", modifier = logo)
+        else Icon(painterResource(R.drawable.rail_logo_letters), contentDescription = "Joey64", tint = c.bars.selectedText,
+            modifier = logo.background(c.bars.selected, RoundedCornerShape(TOP_ITEM_HEIGHT * 14 / 60)))
         for (place in places) TopItem(place, place == selected, enabled,
             Modifier.focusRequester(requesters.getValue(place)).onFocusChanged { if (it.isFocused) onPlaceFocused(place) }) { onSelect(place) }
     }
@@ -111,14 +115,22 @@ fun LauncherRail(selected: RailPlace, focus: BarFocus, modifier: Modifier = Modi
 /** A top bar pill's height; the J64 logo before them is the same size. */
 private val TOP_ITEM_HEIGHT = 38.dp
 
+/** A focused place that isn't the one you're on, as [rowSelection] draws a row, in the bar's colours. */
+@Composable
+private fun Modifier.barFocus(focused: Boolean, shape: RoundedCornerShape): Modifier {
+    if (!focused) return this
+    val b = JoeyTheme.colors.bars
+    return background(b.focusFill, shape).border(JoeyTheme.spacing.focusOutline, b.focusEdge, shape)
+}
+
 /** A pill on the top bar: icon and name; filled yellow when it's the place you're on. */
 @Composable
 private fun TopItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val c = JoeyTheme.colors
+    val b = JoeyTheme.colors.bars
     val (source, focused) = rememberFocusState()
     val shape = RoundedCornerShape(8.dp)
-    val look = if (on) Modifier.background(c.accent, shape).then(if (focused) Modifier.border(2.dp, if (c.isDark) c.text else c.navy, shape) else Modifier)
-        else Modifier.rowSelection(focused, shape)
+    val look = if (on) Modifier.background(b.selected, shape).then(if (focused) Modifier.border(2.dp, b.selectedRing, shape) else Modifier)
+        else Modifier.barFocus(focused, shape)
     androidx.compose.foundation.layout.Row(
         modifier = modifier
             .height(TOP_ITEM_HEIGHT)
@@ -129,32 +141,32 @@ private fun TopItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier: M
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val color = if (on) c.navy else rowTextColor(c, focused, if (focused) c.accent else c.textSecondary)
+        val color = if (on) b.selectedText else if (focused) b.focusText else b.icon
         Icon(painterResource(place.icon), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
         androidx.compose.material3.Text(stringResource(place.label), style = JoeyTheme.type.row, maxLines = 1, softWrap = false,
-            color = if (on) c.navy else rowTextColor(c, focused, if (focused) c.accent else c.text))
+            color = if (on) b.selectedText else if (focused) b.focusText else b.text)
     }
 }
 
 /** A place on the portrait bar: the icon in a pill (yellow when it's the place you're on) with its name under it. */
 @Composable
 private fun BottomItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val c = JoeyTheme.colors
+    val b = JoeyTheme.colors.bars
     val (source, focused) = rememberFocusState()
     val shape = RoundedCornerShape(8.dp)
     Column(
-        modifier = modifier.rowSelection(focused, shape).focusProperties { canFocus = enabled }.pressable(source, onClick = onClick)
+        modifier = modifier.barFocus(focused, shape).focusProperties { canFocus = enabled }.pressable(source, onClick = onClick)
             .padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Box(Modifier.size(width = 46.dp, height = 28.dp).background(if (on) c.accent else c.surface, RoundedCornerShape(14.dp)),
+        Box(Modifier.size(width = 46.dp, height = 28.dp).background(if (on) b.selected else b.pill, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center) {
             Icon(painterResource(place.icon), contentDescription = null, modifier = Modifier.size(20.dp),
-                tint = if (on) c.navy else rowTextColor(c, focused, c.textSecondary))
+                tint = if (on) b.selectedText else if (focused) b.focusIcon else b.icon)
         }
         androidx.compose.material3.Text(stringResource(place.label), style = JoeyTheme.type.note, maxLines = 1, softWrap = false,
-            color = rowTextColor(c, focused, if (on) c.accent else c.textSecondary))
+            color = if (on) (if (focused) b.focusText else b.selectedLabel) else if (focused) b.focusIcon else b.icon)
     }
 }
 

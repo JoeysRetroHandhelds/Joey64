@@ -54,7 +54,8 @@ class ConsoleColourTest {
             assertEquals(0f, c.scrim.luminance(), 0f)
             for (line in listOf(c.border, c.separator, c.track)) assertEquals(0x3A3A3A, line.toArgb() and 0xffffff)
             // The accent, the values and the text are the shell's own.
-            assertEquals(listOf(dark.accent, dark.value, dark.text, dark.buttonPrimary), listOf(c.accent, c.value, c.text, c.buttonPrimary))
+            // (A shell with two colours has its second colour as it is on black: TwoColoursTest.)
+            if (!shell.twoColour) assertEquals(listOf(dark.accent, dark.value, dark.text, dark.buttonPrimary), listOf(c.accent, c.value, c.text, c.buttonPrimary))
             for (fg in listOf(c.text, c.textSecondary, c.textDim, c.value, c.good, c.error, c.warn, c.tagMissable, c.tagChallenge))
                 assertTrue("$shell $fg", ratio(fg, Color.Black) >= 4.5f)
             assertTrue("$shell faint", ratio(c.textFaint, Color.Black) >= ratio(dark.textFaint, dark.page).coerceAtMost(3f))

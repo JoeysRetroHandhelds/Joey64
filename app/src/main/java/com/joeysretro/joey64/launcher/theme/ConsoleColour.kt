@@ -18,7 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 // Persist the identifier, never the order or the displayed name.
-enum class ConsoleColour(val title: String, val top: Int, val base: Int = top, val glass: Boolean = false) {
+// [twoColour]: both halves are used (TwoColours.kt). Joey64 has a [base] for its swatch and isn't one of them.
+enum class ConsoleColour(val title: String, val top: Int, val base: Int = top, val glass: Boolean = false, val twoColour: Boolean = false) {
     Joey64("Joey64", 0xf9d036, 0x101834),
     Charcoal("Charcoal", 0x81818d),
     Clear("Clear", 0xc5ccd1, glass = true),
@@ -29,14 +30,14 @@ enum class ConsoleColour(val title: String, val top: Int, val base: Int = top, v
     Smoke("Smoke Black", 0x615460),
     Watermelon("Watermelon Red", 0xc81820),
     Gold("Gold", 0xcaa97e),
-    BlueWhite("Clear Blue / White", 0x056f96, 0xc5ccd1, true),
-    RedWhite("Clear Red / White", 0xc81820, 0xc5ccd1, true),
-    Daiei("Daiei", 0xfe873a, 0x2b2b2b, true),
-    Jusco("JUSCO", 0x5a6374, 0xacafac, true),
-    PikachuDark("Pikachu · Dark blue", 0x2d4e75, 0xfad209),
-    PikachuLight("Pikachu · Light blue", 0x0178ca, 0xfad209),
-    PikachuOrange("Pikachu · Orange", 0xe36b46, 0xfad209),
-    Battle("Battle Set", 0x283e84, 0xfad209);
+    BlueWhite("Clear Blue / White", 0x056f96, 0xc5ccd1, true, true),
+    RedWhite("Clear Red / White", 0xc81820, 0xc5ccd1, true, true),
+    Daiei("Daiei", 0xfe873a, 0x2b2b2b, true, true),
+    Jusco("JUSCO", 0x5a6374, 0xacafac, true, true),
+    PikachuDark("Pikachu · Dark blue", 0x2d4e75, 0xfad209, twoColour = true),
+    PikachuLight("Pikachu · Light blue", 0x0178ca, 0xfad209, twoColour = true),
+    PikachuOrange("Pikachu · Orange", 0xe36b46, 0xfad209, twoColour = true),
+    Battle("Battle Set", 0x283e84, 0xfad209, twoColour = true);
 
     companion object {
         fun read(id: String?) = entries.firstOrNull { it.name == id } ?: Joey64
@@ -44,14 +45,15 @@ enum class ConsoleColour(val title: String, val top: Int, val base: Int = top, v
 }
 
 internal val LocalColourPreview = staticCompositionLocalOf<MutableState<ConsoleColour?>?> { null }
-private fun rgb(n: Int) = Color(n or 0xff000000.toInt())
+internal fun rgb(n: Int) = Color(n or 0xff000000.toInt())
 
 // Blend in display RGB, matching the picker preview.
-private fun Color.mix(to: Color, amount: Float) = Color(
+internal fun Color.mix(to: Color, amount: Float) = Color(
     red + (to.red - red) * amount, green + (to.green - green) * amount, blue + (to.blue - blue) * amount
 )
 
 internal fun ConsoleColour.palette(dark: Boolean, oled: Boolean = false): JoeyColors {
+    if (twoColour) return twoColourPalette(dark, oled)
     if (oled) return palette(true).oledBlack()
     val original = if (dark) DarkColors else LightColors
     if (this == ConsoleColour.Joey64) return original
@@ -63,22 +65,14 @@ internal fun ConsoleColour.palette(dark: Boolean, oled: Boolean = false): JoeyCo
             chip = accent.mix(Color.White, .68f), buttonPrimary = ink, keyBadge = ink,
             textDim = rgb(0x364360))
     }
-    val red = this == ConsoleColour.Watermelon || this == ConsoleColour.RedWhite
-    val page = when (this) {
-        ConsoleColour.Watermelon -> rgb(0x981018)
-        ConsoleColour.RedWhite -> rgb(0xad181e)
-        else -> shell.mix(rgb(0x080b14), if (this == ConsoleColour.Clear) .75f else .66f)
-    }
+    val red = this == ConsoleColour.Watermelon
+    val page = if (red) rgb(0x981018) else shell.mix(rgb(0x080b14), if (this == ConsoleColour.Clear) .75f else .66f)
     val edge = if (red) Color.White else accent
     val chip = if (red) rgb(0xb9141b) else page.mix(edge, .10f)
     val muted = if (red) rgb(0xf5efeb) else rgb(0xcbd4e4)
     val line = if (red) rgb(0xda5953) else page.mix(edge, .35f)
     return original.copy(page = page, surface = if (red) rgb(0x710b11) else page.mix(Color.Black, .32f),
-        choicePanel = when (this) {
-            ConsoleColour.Watermelon -> rgb(0x7d0c13)
-            ConsoleColour.RedWhite -> rgb(0x8c0f15)
-            else -> page.mix(Color.White, .045f)
-        }.copy(alpha = if (glass) .92f else 1f),
+        choicePanel = (if (red) rgb(0x7d0c13) else page.mix(Color.White, .045f)).copy(alpha = if (glass) .92f else 1f),
         chip = chip, separator = line, border = line, accent = edge, value = edge,
         text = Color.White, textSecondary = muted, textDim = muted, textFaint = page.mix(muted, .75f),
         keyBadge = chip, keyBadgeText = Color.White, buttonPrimary = edge, onButtonPrimary = original.navy,

@@ -408,13 +408,15 @@ internal fun SettingsTabs(
                     else if (i == on) Modifier.joeyFill(c.chip, RoundedCornerShape(6.dp)) else Modifier)
                 .padding(horizontal = 12.dp, vertical = 4.dp)) {
                 val count = counts.getOrNull(i)
+                // On a two-colour shell a focused tab's fill is a bright one: the button's text colour on it.
+                val onFill = if (com.joeysretro.joey64.launcher.components.LocalTabFocused.current && c.ownBars != null) c.onButtonPrimary else null
                 val text = if (count == null) androidx.compose.ui.text.AnnotatedString(label) else androidx.compose.ui.text.buildAnnotatedString {
                     append(label)
-                    pushStyle(androidx.compose.ui.text.SpanStyle(color = if (i == on) c.textSecondary else c.textDim, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal))
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = onFill ?: if (i == on) c.textSecondary else c.textDim, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal))
                     append("  $count")
                     pop()
                 }
-                Text(text, style = JoeyTheme.type.tab, color = if (i == on) c.text else c.textSecondary, maxLines = 1, softWrap = false)
+                Text(text, style = JoeyTheme.type.tab, color = onFill ?: if (i == on) c.text else c.textSecondary, maxLines = 1, softWrap = false)
                 if (i in dots) Box(Modifier.padding(start = 6.dp).size(7.dp).background(c.tagChallenge, androidx.compose.foundation.shape.CircleShape))
             }
     }

@@ -215,7 +215,7 @@ private fun TexConvBar(s: TexState, p: TexPack) {
                 Text(androidx.compose.ui.text.buildAnnotatedString {
                     append(words.get(R.string.texpack_bar_prefix, when (cur.step) { 3 -> words.get(R.string.texpack_converting); 4 -> words.get(R.string.texpack_taking_out)
                         5 -> words.get(R.string.texpack_copying); else -> words.get(R.string.texpack_converting_step_lower, cur.step) }))
-                    pushStyle(androidx.compose.ui.text.SpanStyle(color = c.accent)); append(words.get(R.string.texpack_percent, cur.percent)); pop()
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = c.accentText)); append(words.get(R.string.texpack_percent, cur.percent)); pop()
                 }, style = JoeyTheme.type.small, color = c.text, modifier = pad)
                 Box(pad.padding(vertical = 3.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(c.separator)) {
                     Box(Modifier.fillMaxWidth(cur.percent / 100f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(c.accent))
@@ -227,7 +227,7 @@ private fun TexConvBar(s: TexState, p: TexPack) {
                     else if (cur.step == 1) words.get(R.string.texpack_bar_copying_pngs, gb(words, cur.done), gb(words, cur.total))
                     else words.get(R.string.texpack_bar_making_textures, "%,d".format(cur.done), "%,d".format(cur.total)),
                     style = JoeyTheme.type.small, color = c.textDim, modifier = pad)
-                if (cur.playing != null) Text(words.get(R.string.texpack_bar_waiting, cur.playing), style = JoeyTheme.type.small, color = c.accent, modifier = pad)
+                if (cur.playing != null) Text(words.get(R.string.texpack_bar_waiting, cur.playing), style = JoeyTheme.type.small, color = c.accentText, modifier = pad)
                 else Text(words.get(R.string.texpack_bar_stops), style = JoeyTheme.type.small, color = c.textDim, modifier = pad)
             }
             room != null -> Text(words.get(R.string.texpack_bar_room, TexPacks.sizeLabel(room.first), TexPacks.sizeLabel(room.second)),
@@ -395,7 +395,7 @@ fun TexAddPopup(s: TexState, look: TexPackStore.Look, onAdd: (List<TexPack>) -> 
                 val game = s.gameFor(p)
                 JoeyRow(p.shown, detail = addLine(words, p).let { if (fits) it else words.get(R.string.texpack_doesnt_fit, it) }, enabled = fits,
                     trailing = { _ -> Text(game?.let(::shortGame) ?: stringResource(R.string.texpack_no_game), style = JoeyTheme.type.small,
-                        color = if (game != null && fits) c.accent else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }) {}
+                        color = if (game != null && fits) c.accentText else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }) {}
             }
             if (look.leftOut.isNotEmpty()) Text(words.get(R.string.texpack_left_out,
                 look.leftOut.map { words.get(R.string.texpack_left_out_item, it.first, it.second.short(words)) }.reduce { a, b -> join(words, a, b) }),
