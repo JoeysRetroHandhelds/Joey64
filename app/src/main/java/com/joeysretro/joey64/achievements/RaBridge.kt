@@ -295,8 +295,42 @@ object RaBridge {
         localBinding.transition(user, offlineNow())
     }
 
-    /** No connection achievements could use now ([OfflineGame.disconnected]). */
-    private fun offlineNow(): Boolean = try {
+    /** RetroAchievements gave this play no answer: it counts as one without a connection until it answers or the play ends. */
+    @Volatile private var unanswered = false
+    /** The last sign-in or set request got no answer ([OfflineGame.noAnswer]). */
+    @Volatile private var lastUnanswered = false
+    /** Goes up as a game starts and as it ends. */
+    private val plays = java.util.concurrent.atomic.AtomicInteger()
+    private val keptGate = Any()
+
+    /**
+     * The sign-in or the game's set got no answer, though Android says there's a connection (the website is down, or this
+     * network can't reach it): the game plays from its kept set, as without a connection. The emulation thread takes it at
+     * its next frame (achievements.cpp, takeLocal). Not for a refused sign-in, RAOfflineProxy or Hardcore.
+     */
+    private fun keptSetInstead() {
+        val o = opts ?: return
+        if (!lastUnanswered || !o.achievements || o.offlineBy != OfflineBy.Joey64) return
+        val play = plays.get()
+        io.launch {
+            synchronized(keptGate) {
+                val hash = gameWithoutSet()
+                if (hash.isEmpty() || OfflineGame.active.value != null || plays.get() != play) return@launch
+                unanswered = true
+                refreshConnection()
+                JLog.i(TAG, "no answer from RetroAchievements: looking for the game's kept set")
+                val kept = prepareLocalGame(hash)
+                if (kept && plays.get() == play) return@launch
+                // None kept, or the game ended or changed meanwhile.
+                if (kept) { cancelLocalPlay(); OfflineGame.clear() } else JLog.i(TAG, "no kept set for this game")
+                if (plays.get() == play) unanswered = false
+                refreshConnection()
+            }
+        }
+    }
+
+    /** No connection achievements could use now ([OfflineGame.disconnected]), or one RetroAchievements didn't answer on. */
+    private fun offlineNow(): Boolean = unanswered || try {
         val cm = appContext?.getSystemService(android.net.ConnectivityManager::class.java)
         val caps = cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
         cm != null && OfflineGame.disconnected(
@@ -308,6 +342,8 @@ object RaBridge {
     /** MainActivity: the game stopped. The next one looks at the connection again, and what was earned goes. */
     fun localGameEnded() {
         appContext?.let { RaBadgeSaver.gameEnded(it) }
+        plays.incrementAndGet()
+        unanswered = false
         OfflineGame.gameEnded()
         if (!ready) return
         localStartOnly(false)
@@ -325,7 +361,7 @@ object RaBridge {
             .put("game", JSONObject(shown.first)).put("offline", offline).toString())
         try { appContext?.let { com.joeysretro.joey64.launcher.data.LibraryDb.get(it).markEarned(play.badge.libraryId, id, atMs) } }
         catch (e: Exception) { JLog.e(TAG, "progress cache: $e") }
-        if (!offline) sendLater(5_000)
+        if (!offline || unanswered) sendLater(5_000) // no network callback comes when only the website was away
     }
 
     internal val localRevision get() = localBinding.revision
@@ -442,7 +478,7 @@ object RaBridge {
             cancelLocalPlay()
             return false
         }
-        JLog.i(TAG, "no connection: ${play.badge.earned} of ${play.badge.total} unlocked, from the kept set")
+        JLog.i(TAG, "${if (unanswered) "no answer" else "no connection"}: ${play.badge.earned} of ${play.badge.total} unlocked, from the kept set")
         // The start summary, once the game screen listens.
         io.launch {
             kotlinx.coroutines.delay(LOCAL_SUMMARY_MS)
@@ -457,6 +493,8 @@ object RaBridge {
         RaBadgeSaver.gameStarting()
         val o = opts ?: return
         if (!ready) return
+        plays.incrementAndGet()
+        unanswered = false
         gameBegan = localBinding.source?.mark() ?: 0L
         // The last play's panel never shows on this one.
         OfflineGame.clear()
@@ -632,6 +670,7 @@ object RaBridge {
                 ctx?.let { avatarFile(it) }?.takeIf { it.exists() })
             ctx?.let { fetchAvatar(it, user.optString("avatar")) }
             _expired.value = false
+            unanswered = false
             refreshConnection()
             _signIn.value = SignInState.Idle
             // Hardcore On for a new sign-in (part B mockup 2026-11-16, screen 1).
@@ -650,7 +689,7 @@ object RaBridge {
                 RaComments.clear()
                 refreshConnection()
                 if (ctx != null) io.launch { webKeyGate.withLock { SignInStore(ctx).clear() } }
-            } // offline or the server is down: the account stays
+            } else keptSetInstead() // offline or the server is down: the account stays
             else -> {}
         }
     }
@@ -671,6 +710,8 @@ object RaBridge {
     private const val RC_NO_RESPONSE = -32
     private const val RC_INVALID_CREDENTIALS = -34
     private const val RC_EXPIRED_TOKEN = -35
+    /** What a game's set waits for. */
+    private val SET_CALLS = setOf("r=login2", "r=achievementsets", "r=startsession")
 
     // --- called from native -----------------------------------------------------------------------
 
@@ -729,6 +770,7 @@ object RaBridge {
             } catch (e: Throwable) {
                 JLog.e(TAG, "unlock queue: ${e.javaClass.simpleName}: ${e.message}")
             } finally {
+                if (endpoint(url, post) in SET_CALLS) lastUnanswered = OfflineGame.noAnswer(status, body)
                 // rc_client waits for this answer (a sign-in, a game's set): it always gets one (code audit 3, p4 L2).
                 serverResponse(handle, status, body)
             }
@@ -786,6 +828,7 @@ object RaBridge {
                 return
             }
             if (RaUnlockQueue.settled(status, body)) {
+                unanswered = false
                 val took = RaUnlockQueue.earned(body)
                 // Kept as earned first: closed between the two, it's only sent once more.
                 if (took) remember(u.user, u.hash, u.id, u.hardcore, u.atMs) else { no++; refused(u.user, u.hash, u.id, body) }
@@ -848,6 +891,7 @@ object RaBridge {
                 // Only native's own event has a result: a play from the kept set, or a debug one, isn't the account's answer.
                 if (g != null && ev.optInt("result", -1) == 0) keepLoaded(ev.optString("hash"))
                 else JLog.i(TAG, "game not identified (${ev.optString("hash")}): ${ev.optString("error")}")
+                if (g == null && ev.optInt("result", -1) != 0) keptSetInstead()
             }
             "unlocked" -> ev.optJSONObject("achievement")?.let { JLog.i(TAG, "unlocked: ${it.optString("title")} (${it.optInt("points")} points)") }
             "serverError" -> JLog.e(TAG, "server error in ${ev.optString("api")}: ${ev.optString("error")}")
@@ -894,6 +938,7 @@ object RaBridge {
         coreVersionOf(ctx.assets.open("core-version.txt").bufferedReader().readText())
     } catch (e: Exception) { "unknown" }
     @JvmStatic private external fun gameLoaded(): Boolean
+    @JvmStatic private external fun gameWithoutSet(): String
 }
 
 /** One send at a time is due; an earlier time takes the place of a later one, never the other way round. */

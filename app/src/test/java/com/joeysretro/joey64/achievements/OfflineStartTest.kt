@@ -17,6 +17,16 @@ class OfflineStartTest {
         assertFalse(OfflineGame.disconnected(internet = true, checked = true, signedIn = false))
     }
 
+    @Test fun `only no answer counts as RetroAchievements being out of reach, a refusal doesn't`() {
+        fun none(status: Int, s: String?) = OfflineGame.noAnswer(status, s?.toByteArray())
+        assertTrue(none(-2, null)); assertTrue(none(503, "<html>")); assertTrue(none(429, "{}")); assertTrue(none(521, null))
+        assertTrue(none(500, "{\"Success\":false}"))
+        // A Wi-Fi's own sign-in page, or an empty answer.
+        assertTrue(none(200, "<!DOCTYPE html>")); assertTrue(none(200, "")); assertTrue(none(200, null))
+        assertFalse(none(200, "{\"Success\":true}")); assertFalse(none(200, "\r\n {\"Success\":true}"))
+        assertFalse(none(401, "{\"Success\":false,\"Code\":\"expired_token\"}"))
+    }
+
     @Test fun `an unlock shows in the library's kept set once, its counts with it`() {
         val sets = JSONObject("""{"GameId":10,"Title":"Game","Sets":[
             {"GameId":10,"Achievements":[{"ID":1,"Points":5,"Flags":3,"Title":"A"},{"ID":2,"Points":10,"Flags":3,"Title":"B"}]},

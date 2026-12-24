@@ -62,6 +62,9 @@ std::atomic<bool> g_enabled{true};     // Settings › RetroAchievements › Ach
 // works during the game loads it then (the in-game Sign-in expired pop-up's sign-in).
 std::atomic<bool> localOnly{false};
 std::atomic<bool> g_loadAgain{false};
+// Held by whoever starts or drops an online load: a play is either rc_client's or the kept set's, never both.
+std::mutex g_sourceMutex;
+std::atomic<bool> localPending{false}; // a kept set is prepared, for the emulation thread to take
 // The core had no RDRAM yet at retro_load_game (mupen64plus-next allocates it on the first retro_run):
 // the set is loaded once ramReady gives it, else rc_client finds every address unreadable and disables
 // every achievement ("Disabled achievement N. Invalid address ...", found on the Thor 2026-11-08).
@@ -289,7 +292,9 @@ void loginDone(int result, const char* error, rc_client_t*, void*) {
     if (result == RC_OK) j.raw("user", userJson());
     RLOGI("sign-in: %s", result == RC_OK ? "ok" : (error ? error : rc_error_str(result)));
     emit(j.done());
-    if (localOnly || result != RC_OK || !g_loadAgain || !g_enabled || !g_hash[0]) return;
+    std::lock_guard<std::mutex> source(g_sourceMutex);
+    // A kept set that's ready goes first: the emulation thread takes it at its next frame (takeLocal).
+    if (localOnly || localPending || result != RC_OK || !g_loadAgain || !g_enabled || !g_hash[0]) return;
     {
         std::lock_guard<std::mutex> lk(g_ramMutex);
         if (!g_ram) return; // no game running
@@ -366,7 +371,6 @@ struct LocalCasual {
 };
 std::unique_ptr<LocalCasual> pendingCasual, activeCasual;
 std::mutex prepareMutex;
-std::atomic<bool> localPending{false};
 std::atomic<jint> allowedGeneration{0};
 
 uint32_t RC_CCONV localRead(uint32_t address, uint32_t n, void*) {
@@ -390,7 +394,24 @@ bool startCasual() {
     if (!prepared || prepared->hash!=g_hash || !g_enabled || g_hardcore) return false;
     activeCasual=std::move(prepared);
     g_loadAgain=false;
+    // A state loaded while no set was there: its progress goes to this one, as gameDone does.
+    std::vector<uint8_t> p;
+    { std::lock_guard<std::mutex> lk(g_progressMutex); p.swap(g_pendingProgress); }
+    if (!p.empty()) {
+        const int r=rc_runtime_deserialize_progress_sized(&activeCasual->runtime,p.data(),(uint32_t)p.size(),nullptr);
+        if (r!=RC_OK) rc_runtime_reset(&activeCasual->runtime);
+        RLOGI("state: achievement progress %s once the kept set was in (%zu bytes)", r==RC_OK ? "restored" : "not taken", p.size());
+    }
     return true;
+}
+
+// RetroAchievements gave no answer for this game, and RaBridge has its kept set ready: the rest of the play is that set's.
+void takeLocal() {
+    std::lock_guard<std::mutex> source(g_sourceMutex);
+    if (!startCasual()) return;
+    localOnly=true;
+    if (g_client) rc_client_unload_game(g_client);
+    RLOGI("the kept set takes over");
 }
 
 void localFrame() {
@@ -475,6 +496,7 @@ void ramReady(uint8_t* ram, size_t ramSize) {
 
 void gameUnloaded() {
     activeCasual.reset();
+    { std::lock_guard<std::mutex> guard(prepareMutex); pendingCasual.reset(); localPending = false; }
     g_resetAsked = false;
     g_waitRam = false;
     g_loadAgain = false;
@@ -485,6 +507,7 @@ void gameUnloaded() {
 }
 
 void doFrame() {
+    if (localPending && !activeCasual) takeLocal();
     if (activeCasual) localFrame();
     else if (!localOnly && g_client) rc_client_do_frame(g_client);
 }
@@ -879,6 +902,14 @@ JNIEXPORT void JNICALL RAJNI(fetchEntries)(JNIEnv*, jclass, jint id, jboolean ar
     if (!g_client || !rc_client_is_game_loaded(g_client)) { entriesDone(RC_NO_GAME_LOADED, "no game", nullptr, g_client, data); return; }
     if (around) rc_client_begin_fetch_leaderboard_entries_around_user(g_client, (uint32_t)id, (uint32_t)count, entriesDone, data);
     else rc_client_begin_fetch_leaderboard_entries(g_client, (uint32_t)id, (uint32_t)first, (uint32_t)count, entriesDone, data);
+}
+
+// The running game's hash while its set couldn't load online and no kept set plays; "" otherwise.
+JNIEXPORT jstring JNICALL RAJNI(gameWithoutSet)(JNIEnv* env, jclass) {
+    bool running;
+    { std::lock_guard<std::mutex> lk(g_ramMutex); running = g_ram != nullptr; }
+    const bool without = running && g_loadAgain && !localOnly && g_enabled && !g_hardcore && g_client && !rc_client_is_game_loaded(g_client);
+    return jstr(env, without ? g_hash : "");
 }
 
 // Whether rc_client has a game loaded (it then retries its own unlocks).
