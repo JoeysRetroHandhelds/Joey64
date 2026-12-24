@@ -16,8 +16,9 @@ class PipelineWarmupPickTest {
     private val chain830 = GpuRules.chain(a830, 35, 8).value
 
     private fun pick(id: String?, failed: Map<String, String> = emptyMap(), autoRan: String? = null, sdk: Int = 35,
-                     auto: Driver = Driver.SYSTEM, chain: List<Driver> = chain830, tested: Boolean = true) =
-        PipelineWarmup.warmDriver(id, failed, autoRan, auto, chain, tested, true, sdk)
+                     auto: Driver = Driver.SYSTEM, chain: List<Driver> = chain830, tested: Boolean = true,
+                     firstThen: String? = null, family: Family = a830) =
+        PipelineWarmup.warmDriver(id, failed, autoRan, auto, chain, tested, true, sdk, firstThen, family)
 
     // The game screen's rule (MainActivity: autoInstead), to compare against.
     private fun gameRuns(id: String, failed: Map<String, String>, autoRan: String?, auto: Driver): Driver =
@@ -45,11 +46,39 @@ class PipelineWarmupPickTest {
     @Test fun autoIsUnchanged() {
         // Tested GPU: the chain's first, whatever Auto last ran.
         assertEquals(chain830.first(), pick(null, autoRan = "turnip"))
-        // Untested: the driver Auto last ran here when it is in the chain, else the chain's first.
-        assertEquals(Driver.TURNIP, pick(null, autoRan = "turnip", tested = false))
+        // Untested: the driver the trial moved to when it is in the chain, else the chain's first.
+        assertEquals(Driver.TURNIP, pick(null, autoRan = "turnip", tested = false, firstThen = chain830.first().id))
         assertEquals(chain830.first(), pick(null, autoRan = "panvk", tested = false))
         // A failure noted for a pick doesn't touch Auto.
         assertEquals(chain830.first(), pick(null, failed = mapOf("turnip" to "load"), autoRan = "joey64"))
+    }
+
+    /** An update brings a new first pick: the driver that was only the first pick then isn't warmed, as the game drops it. */
+    @Test fun anUpdatesNewFirstPickIsWarmed() {
+        val a710 = Family(Vendor.ADRENO, 710, "Adreno 710")
+        val chain = GpuRules.chain(a710, 34).value
+        assertEquals(Driver.JOEY64, chain.first())
+        fun game(ran: String?, first: String?) =
+            GpuRules.carryOver(Driver.byId(ran), first, a710)?.takeIf { it in chain } ?: chain.first()
+        assertEquals(Driver.JOEY64, pick(null, autoRan = "turnip", chain = chain, tested = false, firstThen = "turnip", family = a710))
+        // The trial had stepped down from that first pick: it stays.
+        assertEquals(Driver.SYSTEM, pick(null, autoRan = "system", chain = chain, tested = false, firstThen = "turnip", family = a710))
+        for (ran in listOf(null, "turnip", "joey64", "system")) for (first in listOf(null, "turnip", "joey64", "system"))
+            assertEquals("ran $ran, first $first", game(ran, first), pick(null, autoRan = ran, chain = chain, tested = false, firstThen = first, family = a710))
+    }
+
+    /** After that update the warm-up runs once: neither the next library visit nor the first game start asks for it again. */
+    @Test fun anUpdatesNewFirstPickIsWarmedOnce() {
+        fun key(driver: String?, first: String?) = "123|auto|auto|2|${PipelineWarmup.ranField(driver, first)}|sys|r|-"
+        val kept = PipelineWarmup.keptKey(key("turnip", "turnip"), tested = false, ran = "joey64")
+        val line = "$kept uuid 0 900 ok"
+        assertEquals(true, PipelineWarmup.doneLine(line, key("turnip", "turnip")) { true })
+        assertEquals(true, PipelineWarmup.doneLine(line, key("joey64", "joey64")) { true })
+        // The trial stepping down from the new first pick is another driver: warmed.
+        assertEquals(false, PipelineWarmup.doneLine(line, key("turnip", "joey64")) { true })
+        assertEquals(false, PipelineWarmup.doneLine(line, key("system", "joey64")) { true })
+        assertEquals("-", PipelineWarmup.ranField(null, null))
+        assertEquals("turnip", PipelineWarmup.ranField("turnip", null))
     }
 
     @Test fun failureChangesTheKey() {

@@ -45,7 +45,7 @@ object PipelineWarmup {
     fun key(ctx: Context): String {
         val v = VideoStore(ctx).forGame(null)
         val install = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
-        val autoRan = ctx.getSharedPreferences("device", Context.MODE_PRIVATE).getString("driver", null) ?: NOT_RUN
+        val autoRan = ctx.getSharedPreferences("device", Context.MODE_PRIVATE).let { ranField(it.getString("driver", null), it.getString("driver_first", null)) }
         val system = Integer.toHexString(Build.FINGERPRINT.hashCode())
         // The picks noted as failed on this install (MainActivity's driver_failed): a pick failing after a warm-up moves
         // the game to Auto's driver, so the warm-up runs again for that one (Mobile 10).
@@ -148,6 +148,12 @@ object PipelineWarmup {
      * there, and what a run before the first game writes there on another GPU: the driver it built for.
      */
     const val AUTO_RAN = 4
+    /**
+     * [key]'s [AUTO_RAN] field. A driver that was only Auto's first pick ([first], the device pref driver_first) reads as
+     * [NOT_RUN]: the run takes the chain's first either way, and after an update that brings a new first pick the first
+     * game start changes both prefs, which would warm the same driver again.
+     */
+    fun ranField(driver: String?, first: String?): String = driver?.takeIf { it != first } ?: NOT_RUN
     const val NOT_RUN = "-"
     const val TESTED = "tested"
     const val FIRST = "first:"
@@ -251,16 +257,17 @@ object PipelineWarmup {
      * The driver the warm-up builds for, as the game screen will pick it. [pickId]: Settings' pick ("bundled" already
      * made Auto's Turnip, else Gen8), null on Auto. A pick noted failed on this install ([failed]) or that this CPU or
      * Android can't run is replaced as MainActivity does: the driver Auto last ran here ([autoRan]) unless it is the
-     * pick, else Auto's. Auto: our pick on the GPUs we test, elsewhere the one Auto last ran (in the chain), else the
-     * chain's first.
+     * pick, else Auto's. Auto: our pick on the GPUs we test, elsewhere the one Auto last ran (in the chain) when the
+     * trial or the speed check moved there, else the chain's first: after an update that brings a new first pick, the
+     * game drops a driver that was only the first pick then ([firstThen], [GpuRules.carryOver]).
      */
     fun warmDriver(pickId: String?, failed: Map<String, String>, autoRan: String?, auto: GpuRules.Driver, chain: List<GpuRules.Driver>,
-                   tested: Boolean, cpuLse: Boolean, sdk: Int): GpuRules.Driver {
+                   tested: Boolean, cpuLse: Boolean, sdk: Int, firstThen: String?, family: GpuRules.Family): GpuRules.Driver {
         val pick = pickId?.let { GpuRules.Driver.byId(it) }
         val pickFailed = pickId != null && (failed[pickId] != null || pick?.let { !GpuRules.runsOnCpu(it, cpuLse) || !GpuRules.runsOnOs(it, sdk) } == true)
         if (pick != null && !pickFailed) return pick
         if (pickFailed) return GpuRules.Driver.byId(autoRan)?.takeIf { it.id != pickId } ?: auto
-        return (if (tested) null else GpuRules.Driver.byId(autoRan)?.takeIf { it in chain }) ?: chain.firstOrNull() ?: GpuRules.Driver.SYSTEM
+        return (if (tested) null else GpuRules.carryOver(GpuRules.Driver.byId(autoRan), firstThen, family)?.takeIf { it in chain }) ?: chain.firstOrNull() ?: GpuRules.Driver.SYSTEM
     }
 
     /** [key]'s last field: this install's failed picks, sorted, or "-". */
@@ -577,7 +584,8 @@ open class PipelineWarmupService : Service() {
             else -> { if (v.startsWith(UserDriver.PREFIX)) return none("a driver added by the user"); v }
         }
         val mainDriver = PipelineWarmup.warmDriver(pickId, GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install),
-            devicePrefs.getString("driver", null), auto, chain, GpuRules.tested(systemFamily), cpuLse, Build.VERSION.SDK_INT)
+            devicePrefs.getString("driver", null), auto, chain, GpuRules.tested(systemFamily), cpuLse, Build.VERSION.SDK_INT,
+            devicePrefs.getString("driver_first", null), systemFamily)
         // The second warm-up: the driver a rule game runs, as MainActivity.setupGpu picks it (Driver and Renderer on Auto,
         // a GPU we test, the rule's driver bundled), when it isn't the main warm-up's.
         val driver = if (!second) mainDriver else {

@@ -156,13 +156,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // would reload the core under the running game and end it with no quit save (code audit 4, A-H1, Thor). This
         // instance closes at once, so the game's own instance comes back to the front, untouched.
         if (owner != null) { JLog.w(TAG, "a start with no ROM while a game runs: ignored"); finish(); return }
-        // A game screen still at Pick where to start from an earlier start (a frontend's Ocarina, Home, then its Paper
-        // Mario): it never started its game, so this start replaces it. Left there, Back on this one's picker showed the
-        // older game's picker under it, and Back again closed Joey64 (2026-12-14). Closed as switchGame closes one:
-        // no core stop from its onDestroy (this start's core is loaded by then), its recovery state kept.
-        if (hasRom(intent)) pickWaiting?.takeIf { it !== this && !it.started }?.let { old ->
-            JLog.i(TAG, "Continue on Play: a new start replaces the game screen still at Pick where to start")
-            old.switching = true; old.keepRecovery = true; old.pickingStart = false; old.finish()
+        // A game screen from an earlier start that hasn't started its game, at Pick where to start, on the Preparing card or
+        // still getting its files (a frontend's Ocarina, Home, then its Paper Mario): this start replaces it. Left there,
+        // Back on this one's picker showed the older game's picker under it, and Back again closed Joey64 (2026-12-14); on
+        // the Preparing card it went on waiting and could load its game in the process this one uses. Closed as switchGame
+        // closes one: no core stop from its onDestroy (this start's core is loaded by then), its recovery state kept.
+        if (hasRom(intent)) {
+            notStartedYet?.takeIf { it !== this && !it.started }?.let { old ->
+                JLog.i(TAG, "a new start replaces the game screen that hasn't started its game yet${if (old.pickingStart) " (at Pick where to start)" else ""}")
+                old.switching = true; old.keepRecovery = true; old.pickingStart = false; old.finish()
+            }
+            notStartedYet = this
         }
         // Quit saves a process ended before they were in the data folder (switchGame) go in now, behind the game.
         GameStates.commitAllLater(this)
@@ -2527,7 +2531,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Not once the screen is closing: a cancelled folder picker (fileFolderPicked) finishes it, but the surface still
         // comes back as the picker goes, and starting again here asked for the folder again, round and round (Duo Lite
         // 2026-12-08, a Nano-style file:// start: Back in the picker reopened it at once).
-        if (preparing || prepared != null || isFinishing) return
+        if (preparing || prepared != null || isFinishing || !startTurn.free(started)) return
         // The touch controls' room in portrait before the held picture is placed: set only when they came up, the held
         // picture went up centred and the game then drew near the top (2026-12-07, Fold 8 cover screen).
         if (com.joeysretro.joey64.launcher.layout.Tv.hasTouch(this))
@@ -2685,7 +2689,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         JLog.i(TAG, "Continue on Play (Ask), start from another app: Pick where to start, ${states.size} states")
                         val o = overlay ?: com.joeysretro.joey64.GameOverlay(this, pauseActions).also { overlay = it }
                         o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.PickStart(launcherString(EXTRA_TITLE) ?: name!!, states)
-                        pickWaiting = this
                         session?.choosing(true, android.os.SystemClock.elapsedRealtime())
                         return@runOnUiThread
                     }
@@ -2699,7 +2702,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The Ask popup's answer for an [outsideStart]: a slot, FRESH, or null (B: the game screen closes, back to that app). */
     private fun outsidePicked(slot: Int?, always: Boolean) {
         if (!pickingStart) return
-        if (pickWaiting === this) pickWaiting = null
         overlay?.screen = null
         if (slot == null) { JLog.i(TAG, "Continue on Play: Pick where to start closed, nothing starts"); pickingStart = false; finish(); return }
         session?.choosing(false, android.os.SystemClock.elapsedRealtime())
@@ -2919,7 +2921,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!menuOpen && (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing))
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
                 launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", 0, main?.queued ?: 0, null, hotkeys.button, importWait = !warmAfterUpdate)
-        fpsHandler.postDelayed({ if (!destroyed && !isFinishing) { if (surfaceUp) launchGame(p) else prepared = p } }, WARM_POLL_MS)
+        launchLater(p) { fpsHandler.postDelayed(it, WARM_POLL_MS) }
         return true
     }
 
@@ -3023,7 +3025,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             warmKickAt = 0L
             return false
         }
-        fpsHandler.postDelayed({ if (!destroyed && !isFinishing) { if (surfaceUp) launchGame(p) else prepared = p } }, WARM_POLL_MS)
+        launchLater(p) { fpsHandler.postDelayed(it, WARM_POLL_MS) }
         return true
     }
 
@@ -3076,7 +3078,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
                 launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", r.built.coerceAtMost(r.queued), r.queued, null, hotkeys.button,
                 importWait = !warmAfterUpdate)
-        fpsHandler.postDelayed({ if (!destroyed && !isFinishing) { if (surfaceUp) launchGame(p) else prepared = p } }, WARM_POLL_MS)
+        launchLater(p) { fpsHandler.postDelayed(it, WARM_POLL_MS) }
         return true
     }
 
@@ -3089,15 +3091,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         com.joeysretro.joey64.video.PipelineWarmup.askStop(this, r.second)
     }
 
+    /** This start goes on by itself when the wait it is in looks again ([launchLater]). */
+    private val startTurn = StartTurn()
+
+    /** [launchGame] again when [post] runs it, or once the surface is back; nothing else starts the game until then. */
+    private fun launchLater(p: Prepared, post: (() -> Unit) -> Unit) =
+        post(startTurn.later { if (!destroyed && !isFinishing) { if (surfaceUp) launchGame(p) else prepared = p } })
+
     private fun launchGame(p: Prepared) {
         prepared = null
+        if (!startTurn.free(started)) { JLog.i(TAG, "a second start of the same game ignored"); return }
         // Back (or Leave the room) while the game was getting ready: nothing loads, and Auto's GPU trial isn't started
         // for a start that never ran (code audit 3, p1 L7).
         if (isFinishing) { JLog.i(TAG, "closed while the game was getting ready: not loaded"); reportGameState(loading = false); return }
         if (warmGate(p)) { warmBoost(true); return }
         warmBoost(false)
         // The state's picture first, on screen before loadGame holds the main thread.
-        held?.let { h -> if (!h.ready) { h.whenDrawn { if (destroyed) return@whenDrawn; if (surfaceUp) launchGame(p) else prepared = p }; return } }
+        held?.let { h -> if (!h.ready) { launchLater(p) { h.whenDrawn(it) }; return } }
         val rom = p.rom; val saveName = p.saveName; val ddCart = p.ddCart
         gameMd5 = p.md5
         beginEvidence(p.md5)
@@ -3266,6 +3276,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (NativeBridge.loadGame(rom, saveName, rg353pEligible.getAndSet(false) && playUpscale == "1x")) {
             drawnAtStart = NativeBridge.framesDrawn()
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
+            if (notStartedYet === this) notStartedYet = null
             // No Vulkan GPU: the reports name the chip by the GL context's renderer (Android 10-11 has no SoC name).
             val gl = if (!parallel && gpuName.isEmpty()) NativeBridge.glInfo().split('|', limit = 2) else emptyList()
             getSharedPreferences("device", MODE_PRIVATE).edit().putString("report_gl", gl.getOrNull(0).orEmpty())
@@ -6109,7 +6120,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         micSilencedCb = null
         // The Hardcore pause-hold thread, if one was made (audit 0.2.10 Low 2: one idle thread per game screen otherwise).
         if (pauseHoldLazy.isInitialized()) pauseHoldThread.shutdownNow()
-        if (pickWaiting === this) pickWaiting = null
+        if (notStartedYet === this) notStartedYet = null
         if (!folderReserved) { uiScope.cancel(); super.onDestroy(); return }
         if (trialRestarting) {
             gameIo.execute { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
@@ -6331,8 +6342,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val gameRunning get() = owner != null
         /** A game was loaded in this process; the core cannot load a second one, so a new ROM restarts the process. */
         private var gameLoaded = false
-        /** The game screen showing Pick where to start for a start from another app, until it's answered or closed. */
-        private var pickWaiting: MainActivity? = null
+        /** The newest game screen given a ROM, until its game starts or it closes: the next start replaces it. */
+        private var notStartedYet: MainActivity? = null
         private const val SHUTDOWN_POLL_MS = 500L
         /** The driver trial's watch (approved gputry mockup 2026-11-15): how often, and how long a start gets. */
         private const val TRIAL_POLL_MS = 500L

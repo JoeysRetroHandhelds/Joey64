@@ -167,7 +167,7 @@ object SrmSync {
                 val n = file.name
                 if (!file.isFile || !(n.endsWith(".srm") ||
                     (prefix.isEmpty() && (n.endsWith(".disk_save") || n.endsWith(".gb.sav"))))) continue
-                if (skipEmpty && file.length() == 0L) continue
+                if (skipEmpty && file.length() == 0L) { JLog.w(TAG, "$prefix$n: empty, not a save: left out"); continue }
                 if (!pushFile(space, work, prefix + n, st, verifyHeld = true)) { ok = false; left?.add(file) }
             }
         }
@@ -286,15 +286,25 @@ object SrmSync {
         val k = key(name)
         val entry = space.entry(path)
         if (entry == null && !space.exists(path)) {
-            if (publishing && name.endsWith(".disk_save") && st.get(k) >= 0)
+            // Deleted outside Joey64: this device's copy goes in as new. Only when a listing that worked says so, with no
+            // copy a cut-off replace set aside (that one goes back first, [oldPutBack]).
+            if (publishing && name.endsWith(".disk_save") && st.get(k) >= 0 &&
+                !(space.knownAbsent(path) && space.knownAbsent(path.dropLast(1) + (path.last() + FileCopy.OLD_SUFFIX))))
                 throw IOException("cannot verify previous disk save")
             return false
         }
         if (entry?.isDir == true || st.get(k) < 0) return true
         val was = st.text("$k|sha")
         if (was == null) {
-            // Size and time cannot authorize overwriting a hashless disk save.
-            if (name.endsWith(".disk_save")) return true
+            // A disk save's stamp from before they held a digest: only a working copy that changed may replace the
+            // folder's, and only while a fresh listing gives that one's size and time as they were then.
+            if (name.endsWith(".disk_save")) {
+                if (f.lastModified() == st.get(k)) return true
+                if (publishing) space.invalidateListing(path.dropLast(1))
+                val now = space.entry(path)
+                return now == null || now.isDir || now.size <= 0 || now.modified <= 0 ||
+                    now.size != st.get("$k|size") || now.modified != st.get("$k|mod")
+            }
             if (entry != null && entry.modified > 0 && entry.modified == st.get("$k|mod") &&
                 entry.size == st.get("$k|size")) return false
             return !sameBytes(space, name, f)
@@ -383,7 +393,8 @@ object SrmSync {
                 // No copy, or the folder can't be read now: told apart in the log; pushFile never writes over a copy
                 // this device didn't pull (code audit 4, B-H1).
                 if (space is TreeSpace && !space.readable()) JLog.w(TAG, "$name: the data folder can't be read now; the game starts without its copy")
-                if (f.isFile) pushFile(space, work, name, st); return
+                // A disk save that was in step and is gone from the folder goes back even when nothing was played since.
+                if (f.isFile) pushFile(space, work, name, st, resend = rec >= 0 && name.endsWith(".disk_save")); return
             }
             // Close the provider before publication. A short or failed read
             // must not replace progress or advance the synchronization stamp.
@@ -442,8 +453,8 @@ object SrmSync {
         }
     }
 
-    /** [name] from [work] to [space]'s saves/, when it changed since it was last in step. */
-    fun pushFile(space: FileSpace, work: File, name: String, st: Stamps, verifyHeld: Boolean = false): Boolean {
+    /** [name] from [work] to [space]'s saves/, when it changed since it was last in step, or with [resend]. */
+    fun pushFile(space: FileSpace, work: File, name: String, st: Stamps, verifyHeld: Boolean = false, resend: Boolean = false): Boolean {
         val f = File(work, name)
         if (!f.isFile) return false
         val at = f.lastModified()
@@ -452,7 +463,7 @@ object SrmSync {
         val size = f.length()
         if (size <= 0L || (name.endsWith(".disk_save") && size > DISK_MAX)) return false
         try {
-            if (!workingChanged(f, name, st)) return true
+            if (!workingChanged(f, name, st) && !resend) return true
         } catch (e: IOException) {
             JLog.e(TAG, "$name: cannot check local progress: $e")
             return false

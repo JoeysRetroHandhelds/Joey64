@@ -40,7 +40,7 @@ class LegacyHtsTest {
         }
     }
 
-    private val reserve = 64L shl 20
+    private val reserve = 1L shl 30
     private fun pack(id: String, size: Long, folder: String = "old") =
         TexPack(id,folder,"Game",id,"$id.HTS",size,false)
     private fun json(vararg packs: TexPack) = JSONObject().put("v",2)
@@ -57,6 +57,15 @@ class LegacyHtsTest {
         assertEquals(7,row.getInt("unknown"))
         assertEquals(folders,plan.transferred)
         assertNull(LegacyHts.plan(plan.index.toString(),folders,Long.MAX_VALUE,null,2))
+    }
+
+    /** The copy that runs by itself leaves 1 GB; the pass on a pack already here keeps its 64 MB. */
+    @Test fun onlyTheAutomaticCopyLeavesAGigabyte() {
+        val size = 300L shl 20
+        assertNull(LegacyHts.plan(json(pack("doc", size)), setOf("old"), (1L shl 30) + size - 1, null, 1))
+        assertNotNull(LegacyHts.plan(json(pack("doc", size)), setOf("old"), (1L shl 30) + size, null, 1))
+        assertTrue(LegacyHts.room(size, size + (64L shl 20)))
+        assertFalse(LegacyHts.room(size, size + (64L shl 20) - 1))
     }
 
     @Test fun shareRoomAcrossFoldersAndRetainAnUnfinishedPick() {

@@ -680,6 +680,79 @@ class SrmSyncTest {
     @Test fun sameTimestampDiskConflictPreservesBothCopies() = diskConflict(false)
     @Test fun oldDiskStampWithoutDigestPreservesBothCopies() = diskConflict(true)
 
+    /** The folder's copy of a disk save deleted outside Joey64 goes back, played since or not; not on a listing that failed. */
+    @Test fun aDiskSaveDeletedFromTheFolderGoesBack() {
+        for (played in listOf(false, true)) for (listing in listOf("works", "fails", "old copy aside")) {
+            val case = "$played $listing"
+            val real = DirSpace(tmp.newFolder("picked $case")); val work = tmp.newFolder("work $case"); val st = MapStamps()
+            val local = File(work, name).apply { writeBytes(disk) }
+            assertTrue(SrmSync.pushFile(real, work, name, st))
+            val remote = File(real.root, "saves/$name")
+            assertTrue(remote.delete())
+            val bytes = if (played) disk.copyOf().apply { this[0] = 17 } else disk
+            if (played) { val at = local.lastModified() + 9000; local.writeBytes(bytes); assertTrue(local.setLastModified(at)) }
+            if (listing == "old copy aside") File(remote.path + FileCopy.OLD_SUFFIX).writeText("older")
+            val space = if (listing != "fails") real else object : FileSpace by real { override fun knownAbsent(path: List<String>) = false }
+            val before = st.get(name)
+            if (listing == "old copy aside") {
+                assertEquals(case, !played, SrmSync.pushFile(space, work, name, st))
+                assertFalse(case, remote.exists())
+                assertEquals(case, before, st.get(name))
+            } else {
+                SrmSync.pullFile(space, work, name, st)
+                if (listing == "works") {
+                    assertArrayEquals(case, bytes, remote.readBytes())
+                    assertEquals(case, local.lastModified(), st.get(name))
+                } else {
+                    assertFalse(case, remote.exists())
+                    assertEquals(case, before, st.get(name))
+                }
+            }
+            assertArrayEquals(case, bytes, local.readBytes())
+        }
+    }
+
+    @Test fun knownAbsentNeedsAListingWithSomethingInIt() {
+        val space = DirSpace(tmp.newFolder("picked"))
+        assertFalse(space.knownAbsent(listOf("saves", "a.srm")))       // no folder to list
+        File(space.root, "saves").mkdirs()
+        assertFalse(space.knownAbsent(listOf("saves", "a.srm")))       // listed as empty
+        File(space.root, "saves/b.srm").writeText("b")
+        assertTrue(space.knownAbsent(listOf("saves", "a.srm")))
+        assertFalse(space.knownAbsent(listOf("saves", "b.srm")))
+    }
+
+    /** A stamp from before disk saves had a digest, the folder's copy as it was then: the disk played since goes out. */
+    @Test fun oldDiskStampWithTheFolderAsItWasTakesTheLocalCopy() {
+        for (atStart in listOf(false, true)) {
+            val space = DirSpace(tmp.newFolder("picked$atStart")); val work = tmp.newFolder("work$atStart"); val st = MapStamps()
+            val local = File(work, name).apply { writeBytes(disk) }
+            SrmSync.pushFile(space, work, name, st)
+            st.putText("$name|sha", null)
+            val played = disk.copyOf().apply { this[0] = 17 }
+            val at = local.lastModified() + 9000
+            local.writeBytes(played); assertTrue(local.setLastModified(at))
+            if (atStart) SrmSync.pullFile(space, work, name, st) else assertTrue(SrmSync.pushFile(space, work, name, st))
+            assertArrayEquals(played, File(space.root, "saves/$name").readBytes())
+            assertArrayEquals(played, local.readBytes())
+            assertFalse(File(space.root, "backups").exists())
+            assertTrue(st.text("$name|sha") != null)
+        }
+    }
+
+    /** The same old stamp, the working copy as it was: nothing says the folder's bytes are older, so they stay. */
+    @Test fun oldDiskStampWithAnUnchangedWorkingCopyLeavesTheFolders() {
+        val space = DirSpace(tmp.newFolder("picked")); val work = tmp.newFolder("work"); val st = MapStamps()
+        File(work, name).writeBytes(disk)
+        SrmSync.pushFile(space, work, name, st)
+        st.putText("$name|sha", null)
+        val remote = File(space.root, "saves/$name"); val at = remote.lastModified()
+        val newer = disk.copyOf().apply { this[0] = 42 }
+        remote.writeBytes(newer); assertTrue(remote.setLastModified(at))
+        SrmSync.pushFile(space, work, name, st)
+        assertArrayEquals(newer, remote.readBytes())
+    }
+
     private fun diskConflict(legacy: Boolean) {
         val space = DirSpace(tmp.newFolder("picked"))
         val work = tmp.newFolder("work")
@@ -692,7 +765,8 @@ class SrmSyncTest {
         val played = disk.copyOf().apply { this[0] = 17 }
         val oldTime = remote.lastModified()
         remote.writeBytes(newer)
-        assertTrue(remote.setLastModified(oldTime))
+        // With a digest the bytes tell; an old stamp has only the folder copy's size and time.
+        assertTrue(remote.setLastModified(oldTime + if (legacy) 5000 else 0))
         local.writeBytes(played)
         assertTrue(local.setLastModified(oldTime + 9000))
         SrmSync.pushFile(space, work, name, st)
@@ -835,6 +909,21 @@ class SrmSyncTest {
         assertFalse(SrmSync.pushAllIn(space, work, st))
         for (path in paths) assertFalse(File(space.root, "saves/$path").exists())
         assertTrue(st.m.isEmpty())
+    }
+
+    /** A move, a backup and a restore: an empty working copy doesn't stop them, a save that can't go still does. */
+    @Test fun anEmptyWorkingFileDoesNotStopATransfer() {
+        val space = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        for (path in listOf("A.srm", "B.ndd.disk_save", "transferpak/D.srm")) File(work, path).apply { parentFile!!.mkdirs(); createNewFile() }
+        File(work, "Real.srm").writeText("progress")
+        assertTrue(SrmSync.pushAllIn(space, work, st, skipEmpty = true))
+        assertEquals("progress", File(space.root, "saves/Real.srm").readText())
+        assertEquals(listOf("Real.srm"), File(space.root, "saves").listFiles()!!.filter { it.isFile && it.name.endsWith("e") || it.name.endsWith(".srm") }.map { it.name })
+        val denied = object : FileSpace by space { override fun openWrite(path: List<String>): java.io.OutputStream = throw java.io.IOException("read only") }
+        File(work, "Other.srm").writeText("more")
+        assertFalse(SrmSync.pushAllIn(denied, work, st, skipEmpty = true))
     }
 
     @Test fun startupRepairsEmptyWorkingFileEvenWithAnUnchangedFolderStamp() {
