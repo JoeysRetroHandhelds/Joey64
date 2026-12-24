@@ -474,6 +474,10 @@ object GpuRules {
      *  (the RG 55G1 61), and the next class up is 90 Hz. */
     const val PACE_LEAD_MAX_HZ = 65f
 
+    /** GPUs whose 60 Hz timed pacing stays on through one slow window (N64_PACE60_SLOW_WINDOWS=2, [settings]): by family number. */
+    val PACE_HOLD_ADRENO = setOf(650)
+    val PACE_HOLD_MALI = setOf(52)
+
     /** [refreshHz]: the screen's fastest rate at its size, as reported (VideoKey.refreshRate from ScreenRefresh). */
     /** Adrenos whose Turnip, and those whose Qualcomm driver, get parallel-RDP's 32-bit storage path at every Resolution. */
     val NO8_TURNIP = setOf(722, 735, 740)
@@ -552,6 +556,13 @@ object GpuRules {
         // Mario Tennis 13.9 vs 10.6, Conker 14.0 vs 7.7 (+1.5 ms); Flip Mario Tennis 3.1 vs 2.0, Conker level; RP5 Mario
         // Tennis 3.5 vs 2.8. Never more stutters than =1.
         add(Setting("N64_PACE_ADAPTIVE", "2", false, "adaptive present lead with the cadence test"))
+        // Timed pacing stays on through one slow 2 s window that was near full speed without its long frames (a load or a scene
+        // change; the second in a row still turns it off, vk_context.cpp). 60 Hz class screens only: it acts nowhere else. Capped
+        // 60 s plays, stutters off -> on: Retroid Pocket 5 2x Tony Hawk 2 238 -> 137 (10 plays); Tony Hawk 2, Jet Force Gemini
+        // and Conker, 12 plays: Pocket Block 173 -> 103, Flip 148 -> 99; sound dropouts no higher, poll->display +1.2 ms at most
+        // (2026-12-23). The Adreno 613 (428 -> 420) and 710 (546 -> 539) were level and other GPUs were not measured, so off there.
+        if (refreshHz < PACE_LEAD_MAX_HZ && ((adreno && f.model in PACE_HOLD_ADRENO) || (mali && f.model in PACE_HOLD_MALI)))
+            add(Setting("N64_PACE60_SLOW_WINDOWS", "2", false, "timed pacing stays on through one slow window"))
         // Single-threaded RDP command processing on Mali (README item 36): Flip +3.7% uncapped, compat 82/82
         // (flip-st). Adreno keeps the ring (Duo mixed: Banjo -6.4%, Paper Mario -5.7%).
         if (mali) add(Setting("PARALLEL_RDP_SINGLE_THREADED_COMMAND", "1", false, "Mali: single-threaded RDP commands"))
