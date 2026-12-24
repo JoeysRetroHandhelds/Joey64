@@ -2528,7 +2528,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Not once the screen is closing: a cancelled folder picker (fileFolderPicked) finishes it, but the surface still
         // comes back as the picker goes, and starting again here asked for the folder again, round and round (Duo Lite
         // 2026-12-08, a Nano-style file:// start: Back in the picker reopened it at once).
-        if (preparing || prepared != null || isFinishing) return
+        if (preparing || prepared != null || isFinishing || !startTurn.free(started)) return
         // The touch controls' room in portrait before the held picture is placed: set only when they came up, the held
         // picture went up centred and the game then drew near the top (2026-12-07, Fold 8 cover screen).
         if (com.joeysretro.joey64.launcher.layout.Tv.hasTouch(this))
@@ -2918,7 +2918,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!menuOpen && (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing))
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
                 launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", 0, main?.queued ?: 0, null, hotkeys.button, importWait = !warmAfterUpdate)
-        fpsHandler.postDelayed({ if (!destroyed && !isFinishing) { if (surfaceUp) launchGame(p) else prepared = p } }, WARM_POLL_MS)
+        launchLater(p) { fpsHandler.postDelayed(it, WARM_POLL_MS) }
         return true
     }
 
@@ -3022,7 +3022,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             warmKickAt = 0L
             return false
         }
-        fpsHandler.postDelayed({ if (!destroyed && !isFinishing) { if (surfaceUp) launchGame(p) else prepared = p } }, WARM_POLL_MS)
+        launchLater(p) { fpsHandler.postDelayed(it, WARM_POLL_MS) }
         return true
     }
 
@@ -3075,7 +3075,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
                 launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", r.built.coerceAtMost(r.queued), r.queued, null, hotkeys.button,
                 importWait = !warmAfterUpdate)
-        fpsHandler.postDelayed({ if (!destroyed && !isFinishing) { if (surfaceUp) launchGame(p) else prepared = p } }, WARM_POLL_MS)
+        launchLater(p) { fpsHandler.postDelayed(it, WARM_POLL_MS) }
         return true
     }
 
@@ -3088,15 +3088,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         com.joeysretro.joey64.video.PipelineWarmup.askStop(this, r.second)
     }
 
+    /** This start goes on by itself when the wait it is in looks again ([launchLater]). */
+    private val startTurn = StartTurn()
+
+    /** [launchGame] again when [post] runs it, or once the surface is back; nothing else starts the game until then. */
+    private fun launchLater(p: Prepared, post: (() -> Unit) -> Unit) =
+        post(startTurn.later { if (!destroyed && !isFinishing) { if (surfaceUp) launchGame(p) else prepared = p } })
+
     private fun launchGame(p: Prepared) {
         prepared = null
+        if (!startTurn.free(started)) { JLog.i(TAG, "a second start of the same game ignored"); return }
         // Back (or Leave the room) while the game was getting ready: nothing loads, and Auto's GPU trial isn't started
         // for a start that never ran (code audit 3, p1 L7).
         if (isFinishing) { JLog.i(TAG, "closed while the game was getting ready: not loaded"); reportGameState(loading = false); return }
         if (warmGate(p)) { warmBoost(true); return }
         warmBoost(false)
         // The state's picture first, on screen before loadGame holds the main thread.
-        held?.let { h -> if (!h.ready) { h.whenDrawn { if (destroyed) return@whenDrawn; if (surfaceUp) launchGame(p) else prepared = p }; return } }
+        held?.let { h -> if (!h.ready) { launchLater(p) { h.whenDrawn(it) }; return } }
         val rom = p.rom; val saveName = p.saveName; val ddCart = p.ddCart
         gameMd5 = p.md5
         beginEvidence(p.md5)
