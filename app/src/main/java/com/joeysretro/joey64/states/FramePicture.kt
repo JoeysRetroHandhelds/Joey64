@@ -66,8 +66,8 @@ object FramePicture {
     fun withShape(png: ByteArray, wide: ByteArray?): ByteArray =
         if (wide == null || wide.size != 1 || wide[0].toInt() !in 1..2) png else withText(png, SHAPE_KEY, wide[0].toString())
 
-    /** Whether [png] is a 4:3 picture of a game with automatic widescreen on: shown at 4:3 whatever the game's shape. */
-    fun flat(png: ByteArray): Boolean = textOf(png, SHAPE_KEY) == "1"
+    /** The shape saved in [png] by [withShape]: 1 a 4:3 picture, 2 a wide one; null when automatic widescreen was off. */
+    fun shapeOf(png: ByteArray): Int? = textOf(png, SHAPE_KEY)?.toIntOrNull()?.takeIf { it in 1..2 }
 
     private fun withText(png: ByteArray, key: String, value: String): ByteArray {
         if (png.size < 33) return png

@@ -35,10 +35,10 @@ class FramePictureTrimTest {
 
     @Test fun theShapeGoesWithTheBorder() {
         val both = FramePicture.withShape(FramePicture.withTrim(png, intArrayOf(125, 41, 109, 83)), byteArrayOf(1))
-        assertEquals(true, FramePicture.flat(both))
+        assertEquals(1, FramePicture.shapeOf(both))
         assertArrayEquals(intArrayOf(125, 41, 109, 83), FramePicture.trimOf(both))
-        assertEquals(false, FramePicture.flat(FramePicture.withShape(png, byteArrayOf(2))))
-        assertEquals(false, FramePicture.flat(png))
+        assertEquals(2, FramePicture.shapeOf(FramePicture.withShape(png, byteArrayOf(2))))
+        assertNull(FramePicture.shapeOf(png))
         assertSame(png, FramePicture.withShape(png, null))
     }
 }

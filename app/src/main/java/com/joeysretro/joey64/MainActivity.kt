@@ -2581,11 +2581,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         gameIo.execute {
             var trim: IntArray? = null
-            var flat = false
+            var mark: Int? = null
             val bmp = try {
                 val states = GameStates(this, name)
                 states.startPicture(slot)?.let {
-                    flat = com.joeysretro.joey64.states.FramePicture.flat(it)
+                    mark = com.joeysretro.joey64.states.FramePicture.shapeOf(it)
                     // Only a picture from before borders were saved borrows one: since then a picture without one is a
                     // game with no border at that moment, and a border borrowed from another slot would cut it.
                     trim = com.joeysretro.joey64.states.FramePicture.trimOf(it)
@@ -2593,10 +2593,38 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     com.joeysretro.joey64.states.GameStates.decodePicture(it)
                 }
             } catch (e: Exception) { JLog.w(TAG, "held picture: can't read it: $e"); null }
-            if (bmp != null) runOnUiThread {
-                if (!destroyed && !started && held == null) held = HeldPicture(this, bmp, trim) { flat && extrasOn.autoWide }.takeIf { it.show() }
+            if (bmp == null) return@execute
+            // The game's shape before the picture goes up: prepareGame's comes after it, and the picture stretched then.
+            val shape = try { heldExtras(name, mark) } catch (e: Exception) { JLog.w(TAG, "held picture: can't tell the game's shape: $e"); null }
+            runOnUiThread {
+                if (destroyed || started || held != null) return@runOnUiThread
+                if (shape != null) { extrasOn = shape; applyVideoDisplay() }
+                held = HeldPicture(this, bmp, trim) { com.joeysretro.joey64.video.HeldShape.flat(extrasOn, mark) }.takeIf { it.show() }
             }
         }
+    }
+
+    /** On [gameIo], ahead of [prepareGame]: the shape it will decide for this start ([com.joeysretro.joey64.video.HeldShape]). */
+    private fun heldExtras(saveName: String, mark: Int?): com.joeysretro.joey64.video.ExtrasOn {
+        val game = com.joeysretro.joey64.video.HeldShape.Game(knownMd5(), launcherString(EXTRA_GAME_CODE)?.ifEmpty { null })
+            .or(com.joeysretro.joey64.video.HeldShape.Game.of(heldGames.getString(saveName, null)))
+        val cheats = com.joeysretro.joey64.cheats.GameCheats(this, saveName).read().codeLines()
+        // The lists are read only with a cheat on: it may be a widescreen code.
+        val lists = if (cheats.isEmpty() || game.headerKey == null) null else kotlinx.coroutines.runBlocking {
+            com.joeysretro.joey64.cheats.CheatLists(this@MainActivity).sourcesForGame(com.joeysretro.joey64.cheats.CheatLogic.keys(game.headerKey), download = false) }
+        return com.joeysretro.joey64.video.HeldShape.extras(videoAtStart, game, mark, cheats,
+            lists?.let { com.joeysretro.joey64.video.GameExtras.from(it, game.headerKey).wideShapes } ?: emptyMap(),
+            roomPlay, devString("env")?.contains("N64_WIDE=") == true, parallel)
+    }
+
+    /** What [heldExtras] needs to know of each game, by save name, as it was at its last play. */
+    private val heldGames by lazy { getSharedPreferences("held_games", MODE_PRIVATE) }
+
+    private fun keepHeldGame(saveName: String, md5: String?, rom: String) {
+        if (saveName.isEmpty()) return
+        val h = romHeader(rom, "held picture")
+        val now = com.joeysretro.joey64.video.HeldShape.Game(md5, h?.gameCode, h?.let { com.joeysretro.joey64.cheats.CheatLogic.keyOf(it) }).text()
+        if (heldGames.getString(saveName, null) != now) heldGames.edit().putString(saveName, now).apply()
     }
 
     /**
@@ -2792,6 +2820,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             videoAtStart[com.joeysretro.joey64.video.VideoKey.Widescreen], extras0, cheats, extras0.wideCodes, roomPlay,
             devString("env")?.contains("N64_WIDE=") == true, com.joeysretro.joey64.achievements.RaHardcore.on(), parallel)
         val extras = com.joeysretro.joey64.video.ExtrasOn.withUserCode(com.joeysretro.joey64.video.AutoWide.shaped(extras0, wide), cheats)
+        try { keepHeldGame(saveName, md5, if (disk) ddCart ?: "" else rom) } catch (e: Exception) { JLog.w(TAG, "held picture: can't keep the game's keys: $e") }
         return Prepared(rom, saveName, ddCart, opts, extras, if (disk) null else transferPak(saveName), md5, cheats)
     }
 
