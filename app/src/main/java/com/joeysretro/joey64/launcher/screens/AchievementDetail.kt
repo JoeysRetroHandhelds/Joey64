@@ -3,11 +3,15 @@ package com.joeysretro.joey64.launcher.screens
 import android.content.Intent
 import android.net.Uri
 import android.view.KeyEvent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,14 +37,44 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+/** Down held in a comment longer than the page: 0.8 of the page in this long, about the pace of a held list. */
+private const val HELD_STEP_MS = 220
+
+/**
+ * L2 / R2 in the comments, a page by what fits: they are of every length, so a page of so many rows ([ListPager.page])
+ * went past a long one, or to a row that never came on screen. One longer than the page is read through first.
+ */
+private suspend fun pageComments(list: LazyListState, pager: ListPager, dir: Int, count: Int) {
+    val from = pager.focused
+    if (from !in 0 until count || pager.landing.pending) return
+    fun start() = list.layoutInfo.viewportStartOffset
+    fun end() = list.layoutInfo.viewportEndOffset
+    val view = end() - start()
+    list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == from && it.size > view }?.let {
+        val rest = if (dir > 0) it.offset + it.size - end() else start() - it.offset
+        if (rest > 1) { list.animateScrollBy(dir * minOf(rest.toFloat(), view * 0.8f)); return }
+    }
+    // The furthest whole one on the page that way.
+    fun whole() = list.layoutInfo.visibleItemsInfo.filter { it.index < count && (it.index - from) * dir > 0 && it.offset >= start() && it.offset + it.size <= end() }
+        .let { v -> if (dir > 0) v.lastOrNull() else v.firstOrNull() }?.index
+    val to = whole() ?: run {
+        if (from + dir !in 0 until count) return
+        if (dir > 0) list.scrollToItem(from + 1) else { list.scrollToItem(from); list.scrollBy(-view.toFloat()) }
+        whole() ?: (from + dir)
+    }
+    pager.land(to)
+}
+
 /**
  * One achievement: across the top as the list's rows show it (picture, title and description, points and unlock at the
- * right), its comments under it in the full width. The comments need the account's own Web API key
- * (Settings › RetroAchievements): without one a row leads there. [onWebKey] goes to that row; null in a game, which has
- * no Settings, so the key's popup opens over this page.
+ * right), its comments under it in the full width. It takes the list's place under the game's header, on the library's
+ * page and in the pause menu's panel ([inPanel]) alike, so it says its hints and hands over its L2 / R2 ([setPager]).
+ * The comments need the account's own Web API key (Settings › RetroAchievements): without one a row leads there.
+ * [onWebKey] goes to that row; null in a game, which has no Settings, so the key's popup opens over this page.
  */
 @Composable
-internal fun AchievementDetail(a: RaAchievement, game: String, now: Long, onWebKey: (() -> Unit)?, close: () -> Unit) {
+internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHints: (List<Hint>) -> Unit, setPager: ((Int) -> Unit) -> Unit,
+                             onWebKey: (() -> Unit)?) {
     val context = LocalContext.current
     val c = JoeyTheme.colors
     val user = RaBridge.account.collectAsState().value?.user.orEmpty()
@@ -81,83 +115,85 @@ internal fun AchievementDetail(a: RaAchievement, game: String, now: Long, onWebK
 
     val list = rememberLazyListState()
     val pager = remember { ListPager() }
+    var reading by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val scope = rememberCoroutineScope()
     val hSelect = stringResource(R.string.hint_select)
-    val hClose = stringResource(R.string.hint_close)
-    JoeyDialog(onDismiss = close, width = 780.dp,
-        hints = if (onComment) listOf(Hint("B", hClose)) else listOf(Hint("A", hSelect), Hint("B", hClose)),
-        onPadButton = { k -> when (k) {
-            KeyEvent.KEYCODE_BUTTON_L2 -> scope.launch { pager.page(list, -1, rows.size) }
-            KeyEvent.KEYCODE_BUTTON_R2 -> scope.launch { pager.page(list, 1, rows.size) }
-        } }) {
-        val landing = LocalFocusLanding.current
-        // The key came or went: focus lands as it does when the page opens.
-        LaunchedEffect(session) { landing?.arm() }
-        // Focus waits on the page's button and goes to the first comment as it comes, unless it was moved since.
-        val firstRow = remember(session) { FocusLanding(armed = session != null) }
-        val lastRow = remember(session) { FocusLanding(armed = false) }
-        var lastAt by remember { mutableIntStateOf(-1) }
-        var onWeb by remember { mutableStateOf(false) }
-        LaunchedEffect(rows.isNotEmpty()) { if (rows.isNotEmpty() && onWeb) firstRow.arm() }
-        // One height while comments come in, so the card doesn't grow under them.
-        Column(Modifier.fillMaxWidth().then(if (session != null) Modifier.height(520.dp) else Modifier.heightIn(max = 520.dp))) {
-            PopupTitle(game)
-            Column(Modifier.fillMaxWidth().padding(horizontal = JoeyTheme.spacing.rowPadH)) {
-                TopRow(a, now, credit, waiting = session != null)
-                FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.ach_detail_comments), style = JoeyTheme.type.heading, color = c.text)
-                        // Only once they're all here: the site's own count has its automatic comments in it.
-                        if (!loading && error == 0 && rows.isNotEmpty()) Text(stringResource(R.string.ach_detail_summary, rows.size),
-                            style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 10.dp))
-                    }
-                    if (a.id > 0) PageChip(stringResource(R.string.ach_detail_web), null,
-                        Modifier.initialFocus(session != null || user.isBlank()), onFocused = { onWeb = it; if (it) onComment = false }) {
-                        browserError = try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://retroachievements.org/achievement/${a.id}"))); false }
-                            catch (_: android.content.ActivityNotFoundException) { true }
-                            catch (_: SecurityException) { true }
-                    }
+    val hBack = stringResource(R.string.hint_back)
+    LaunchedEffect(onComment, hSelect, hBack) { onHints(if (onComment) listOf(Hint("B", hBack)) else listOf(Hint("A", hSelect), Hint("B", hBack))) }
+    setPager { dir -> scope.launch { pageComments(list, pager, dir, rows.size) } }
+    val landing = LocalFocusLanding.current
+    // The key came or went: focus lands as it does when the page opens.
+    LaunchedEffect(session) { landing?.arm() }
+    // Focus waits on the page's button and goes to the first comment as it comes, unless it was moved since.
+    val firstRow = remember(session) { FocusLanding(armed = session != null) }
+    val lastRow = remember(session) { FocusLanding(armed = false) }
+    var lastAt by remember { mutableIntStateOf(-1) }
+    var onWeb by remember { mutableStateOf(false) }
+    LaunchedEffect(rows.isNotEmpty()) { if (rows.isNotEmpty() && onWeb) firstRow.arm() }
+    // One height while comments come in, so the pause menu's card doesn't grow under them.
+    Column(if (inPanel && session == null) Modifier.fillMaxWidth() else Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 6.dp + JoeyTheme.spacing.rowPadV)) {
+            TopRow(a, now, credit, waiting = session != null)
+            FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.ach_detail_comments), style = JoeyTheme.type.heading, color = c.text)
+                    // Only once they're all here: the site's own count has its automatic comments in it.
+                    if (!loading && error == 0 && rows.isNotEmpty()) Text(stringResource(R.string.ach_detail_summary, rows.size),
+                        style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 10.dp))
                 }
-                if (browserError) Text(stringResource(R.string.ach_detail_browser), style = JoeyTheme.type.note, color = c.textSecondary)
-            }
-            val keyRow = @Composable { m: Modifier ->
-                JoeyRow(stringResource(R.string.ra_row_web_key), m, value = stringResource(if (session == null) R.string.ra_web_key_none else R.string.ra_web_key_set) + "  ›",
-                    detail = stringResource(when { session != null -> R.string.ach_detail_key_refused; onWebKey != null -> R.string.ach_detail_key_add; else -> R.string.ach_detail_key_add_game }), onFocused = { if (it) onComment = false }) {
-                    if (onWebKey != null) onWebKey() else askKey = true
+                if (a.id > 0) PageChip(stringResource(R.string.ach_detail_web), null,
+                    Modifier.initialFocus(session != null || user.isBlank()), onFocused = { onWeb = it; if (it) onComment = false }) {
+                    browserError = try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://retroachievements.org/achievement/${a.id}"))); false }
+                        catch (_: android.content.ActivityNotFoundException) { true }
+                        catch (_: SecurityException) { true }
                 }
             }
-            if (session == null) { if (user.isNotBlank() && a.id > 0) keyRow(Modifier.initialFocus()) }
-            else LazyColumn(Modifier.weight(1f).fillMaxWidth().onPreviewKeyEvent { ev ->
-                    // A comment longer than the list scrolls on inside itself before focus leaves it.
-                    val dir = when (ev.nativeKeyEvent.keyCode) { KeyEvent.KEYCODE_DPAD_DOWN -> 1; KeyEvent.KEYCODE_DPAD_UP -> -1; else -> 0 }
-                    val info = list.layoutInfo
-                    val item = if (dir == 0) null else info.visibleItemsInfo.firstOrNull { it.index == pager.focused }
-                    val rest = when { item == null -> 0
-                        dir > 0 -> item.offset + item.size - info.viewportEndOffset
-                        else -> info.viewportStartOffset - item.offset }
-                    if (rest <= 1) false else {
-                        if (ev.type == KeyEventType.KeyDown) {
-                            val view = info.viewportEndOffset - info.viewportStartOffset
-                            scope.launch { list.animateScrollBy(dir * minOf(rest.toFloat(), view * 0.8f)) }
+            if (browserError) Text(stringResource(R.string.ach_detail_browser), style = JoeyTheme.type.note, color = c.textSecondary)
+        }
+        val keyRow = @Composable { m: Modifier ->
+            JoeyRow(stringResource(R.string.ra_row_web_key), m, value = stringResource(if (session == null) R.string.ra_web_key_none else R.string.ra_web_key_set) + "  ›",
+                detail = stringResource(when { session != null -> R.string.ach_detail_key_refused; onWebKey != null -> R.string.ach_detail_key_add; else -> R.string.ach_detail_key_add_game }), onFocused = { if (it) onComment = false }) {
+                if (onWebKey != null) onWebKey() else askKey = true
+            }
+        }
+        if (session == null) { if (user.isNotBlank() && a.id > 0) keyRow(Modifier.initialFocus()) }
+        else LazyColumn(Modifier.weight(1f).fillMaxWidth().onPreviewKeyEvent { ev ->
+                // A comment longer than the list scrolls on inside itself before focus leaves it.
+                val dir = when (ev.nativeKeyEvent.keyCode) { KeyEvent.KEYCODE_DPAD_DOWN -> 1; KeyEvent.KEYCODE_DPAD_UP -> -1; else -> 0 }
+                val info = list.layoutInfo
+                val view = info.viewportEndOffset - info.viewportStartOffset
+                val at = if (dir == 0) null else info.visibleItemsInfo.firstOrNull { it.index == pager.focused }
+                val held = ev.nativeKeyEvent.repeatCount > 0
+                // Held faster than the pages are drawn: focus waits for its comment, or it finds its way back up from there.
+                if (held && dir != 0 && at == null && pager.focused in rows.indices && onComment) return@onPreviewKeyEvent true
+                // Only a longer one: any other is still on its way into view here, and focus goes on as in every list.
+                val item = at?.takeIf { it.size > view }
+                val rest = when { item == null -> 0
+                    dir > 0 -> item.offset + item.size - info.viewportEndOffset
+                    else -> info.viewportStartOffset - item.offset }
+                if (rest <= 1) false else {
+                    // Held, one step runs into the next at an even pace: starting over at every repeat kept it slow.
+                    if (ev.type == KeyEventType.KeyDown && !(held && reading?.isActive == true)) {
+                        val by = dir * minOf(rest.toFloat(), view * 0.8f)
+                        reading = scope.launch { if (held) list.animateScrollBy(by, tween(HELD_STEP_MS, easing = LinearEasing)) else list.animateScrollBy(by) }
+                    }
+                    true
+                }
+            }, state = list) {
+            itemsIndexed(rows) { i, row -> CommentRow(row, Modifier.landFocus(firstRow, i == 0 && onWeb).landFocus(lastRow, i == lastAt).pagedItem(pager, i)) { onComment = true } }
+            item {
+                Column(Modifier.fillMaxWidth()) {
+                    if (loading) Note(R.string.ach_detail_loading)
+                    else if (error == R.string.ach_detail_key_refused) keyRow(Modifier.landFocus(firstRow, rows.isEmpty()))
+                    else if (error != 0) {
+                        Note(error)
+                        JoeyRow(stringResource(R.string.ach_detail_retry), Modifier.landFocus(firstRow, rows.isEmpty()), onFocused = { if (it) onComment = false }) {
+                            // This row goes away: to the last comment, or the page's button until there are any.
+                            if (rows.isEmpty()) landing?.arm() else { lastAt = rows.lastIndex; lastRow.arm() }
+                            tries++
                         }
-                        true
-                    }
-                }, state = list) {
-                itemsIndexed(rows) { i, row -> CommentRow(row, Modifier.landFocus(firstRow, i == 0 && onWeb).landFocus(lastRow, i == lastAt).pagedItem(pager, i)) { onComment = true } }
-                item {
-                    Column(Modifier.fillMaxWidth()) {
-                        if (loading) Note(R.string.ach_detail_loading)
-                        else if (error == R.string.ach_detail_key_refused) keyRow(Modifier.landFocus(firstRow, rows.isEmpty()))
-                        else if (error != 0) {
-                            Note(error)
-                            JoeyRow(stringResource(R.string.ach_detail_retry), Modifier.landFocus(firstRow, rows.isEmpty()), onFocused = { if (it) onComment = false }) {
-                                // This row goes away: to the last comment, or the page's button until there are any.
-                                if (rows.isEmpty()) landing?.arm() else { lastAt = rows.lastIndex; lastRow.arm() }
-                                tries++
-                            }
-                        } else if (rows.isEmpty()) Note(R.string.ach_detail_empty)
-                    }
+                    } else if (rows.isEmpty()) Note(R.string.ach_detail_empty)
                 }
             }
         }
@@ -186,7 +222,7 @@ private fun TopRow(a: RaAchievement, now: Long, credit: RaCredit?, waiting: Bool
         // Too narrow for a right side (portrait, large text): its lines go under the description.
         val wide = maxWidth >= 420.dp * LocalDensity.current.fontScale
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = if (wide) Alignment.CenterVertically else Alignment.Top) {
-            AchievementBadge(a, 56.dp)
+            AchievementBadge(a, 40.dp)
             Column(Modifier.weight(1f)) {
                 FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(a.title, style = JoeyTheme.type.rowBold, color = c.text)

@@ -322,6 +322,9 @@ class ListPager {
     internal val landing = FocusLanding(armed = false)
     internal var target by mutableIntStateOf(-1)
 
+    /** Focus goes to row [index], now or as the list composes it. */
+    internal fun land(index: Int) { target = index; landing.arm() }
+
     /** [dir] -1 a page up, 1 a page down, in a list of [count] rows shown by [state]. False when it didn't move. */
     suspend fun page(state: androidx.compose.foundation.lazy.LazyListState, dir: Int, count: Int): Boolean {
         val from = focused
@@ -329,8 +332,7 @@ class ListPager {
         val per = maxOf(1, state.layoutInfo.visibleItemsInfo.size - 1)
         val to = (from + dir * per).coerceIn(0, count - 1)
         if (to == from) return false
-        target = to
-        landing.arm()
+        land(to)
         if (state.layoutInfo.visibleItemsInfo.none { it.index == to }) state.scrollToItem(if (dir < 0) to else maxOf(0, to - per + 1))
         return true
     }
