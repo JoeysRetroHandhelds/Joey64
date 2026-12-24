@@ -191,6 +191,15 @@ class AutoWideTest {
         for (id in listOf("8bc2712139fbf0c56c8ea835802c52dc", "9773150709bd804b8e57e35f1d6b0eed", "3f556cc3b3a996cd2f471fa0d992d529",
                 "04840612a35ece222afdb2dfbf926409", "f70112b652b0ee4856af83f4e8005c31", "f23e4cd437465f3e725262253cf3ea59")) assertFalse(AutoWide.listed(true, id))
     }
+    /** Right in a demo or title, wrong in real play (menus or HUD). */
+    @Test fun gamesWrongInPlayStayOffTheList() {
+        for (id in listOf(
+            "87bf3784709cd09693cd7bcc08460c63", // WCW Mayhem (USA)
+            "eb98f1b8c6898af7417f6882946da9b3", // Hexen (USA)
+            "dc5f1a814c8423b4b43f71c229d65a84", // NASCAR 99 (USA)
+            "9b2ffe72080b03a5f92eb87ea849cac4", // Turok - Rage Wars (USA) (Rev 1)
+        )) assertFalse(id, AutoWide.listed(true, id))
+    }
     @Test fun aTableEntryAloneWidensNothing() {
         for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) if (id !in AutoWide.QUALIFIED) {
             assertFalse(AutoWide.listed(true, id)); assertEquals(0, AutoWide.cameraWords(start(id, GameExtras.ALL, withCode = false)).size)
