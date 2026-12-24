@@ -20,6 +20,8 @@ interface FileSpace {
     fun exists(path: List<String>): Boolean
     /** Drop a cached listing before verifying external changes. Uncached spaces need no action. */
     fun invalidateListing(dir: List<String>) {}
+    /** Whether a fresh listing that worked shows [path]'s folder without it. False when it can't be told: a failed or empty listing. */
+    fun knownAbsent(path: List<String>): Boolean = false
     /** Metadata for a named file, including providers that cannot enumerate a folder. */
     fun entry(path: List<String>): SpaceEntry? =
         if (path.isEmpty()) null else list(path.dropLast(1)).firstOrNull { it.name == path.last() }
@@ -52,6 +54,11 @@ class DirSpace(val root: File) : FileSpace {
             ?: emptyList()
 
     override fun exists(path: List<String>) = file(path).exists()
+
+    override fun knownAbsent(path: List<String>): Boolean {
+        val names = file(path.dropLast(1)).list() ?: return false
+        return names.isNotEmpty() && path.last() !in names
+    }
 
     override fun entry(path: List<String>): SpaceEntry? =
         file(path).takeIf { it.exists() }?.let { SpaceEntry(it.name, it.isDirectory, if (it.isDirectory) 0 else it.length(), it.lastModified()) }

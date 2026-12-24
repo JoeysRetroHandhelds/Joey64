@@ -680,6 +680,48 @@ class SrmSyncTest {
     @Test fun sameTimestampDiskConflictPreservesBothCopies() = diskConflict(false)
     @Test fun oldDiskStampWithoutDigestPreservesBothCopies() = diskConflict(true)
 
+    /** The folder's copy of a disk save deleted outside Joey64 goes back, played since or not; not on a listing that failed. */
+    @Test fun aDiskSaveDeletedFromTheFolderGoesBack() {
+        for (played in listOf(false, true)) for (listing in listOf("works", "fails", "old copy aside")) {
+            val case = "$played $listing"
+            val real = DirSpace(tmp.newFolder("picked $case")); val work = tmp.newFolder("work $case"); val st = MapStamps()
+            val local = File(work, name).apply { writeBytes(disk) }
+            assertTrue(SrmSync.pushFile(real, work, name, st))
+            val remote = File(real.root, "saves/$name")
+            assertTrue(remote.delete())
+            val bytes = if (played) disk.copyOf().apply { this[0] = 17 } else disk
+            if (played) { val at = local.lastModified() + 9000; local.writeBytes(bytes); assertTrue(local.setLastModified(at)) }
+            if (listing == "old copy aside") File(remote.path + FileCopy.OLD_SUFFIX).writeText("older")
+            val space = if (listing != "fails") real else object : FileSpace by real { override fun knownAbsent(path: List<String>) = false }
+            val before = st.get(name)
+            if (listing == "old copy aside") {
+                assertEquals(case, !played, SrmSync.pushFile(space, work, name, st))
+                assertFalse(case, remote.exists())
+                assertEquals(case, before, st.get(name))
+            } else {
+                SrmSync.pullFile(space, work, name, st)
+                if (listing == "works") {
+                    assertArrayEquals(case, bytes, remote.readBytes())
+                    assertEquals(case, local.lastModified(), st.get(name))
+                } else {
+                    assertFalse(case, remote.exists())
+                    assertEquals(case, before, st.get(name))
+                }
+            }
+            assertArrayEquals(case, bytes, local.readBytes())
+        }
+    }
+
+    @Test fun knownAbsentNeedsAListingWithSomethingInIt() {
+        val space = DirSpace(tmp.newFolder("picked"))
+        assertFalse(space.knownAbsent(listOf("saves", "a.srm")))       // no folder to list
+        File(space.root, "saves").mkdirs()
+        assertFalse(space.knownAbsent(listOf("saves", "a.srm")))       // listed as empty
+        File(space.root, "saves/b.srm").writeText("b")
+        assertTrue(space.knownAbsent(listOf("saves", "a.srm")))
+        assertFalse(space.knownAbsent(listOf("saves", "b.srm")))
+    }
+
     /** A stamp from before disk saves had a digest, the folder's copy as it was then: the disk played since goes out. */
     @Test fun oldDiskStampWithTheFolderAsItWasTakesTheLocalCopy() {
         for (atStart in listOf(false, true)) {

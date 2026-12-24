@@ -271,6 +271,14 @@ class TreeSpace(
         dirId(dir, create = false)?.let { changed(it) }
     }
 
+    override fun knownAbsent(path: List<String>): Boolean {
+        if (path.isEmpty()) return false
+        val parent = dirId(path.dropLast(1), create = false) ?: return false
+        val rows = query(parent, recovering = true) ?: return false
+        // An empty answer isn't taken: some providers list a folder that has files as empty ([direct]).
+        return rows.isNotEmpty() && rows.none { it.entry.name == path.last() } && direct(parent, path.last()) == null
+    }
+
     override fun list(dir: List<String>): List<SpaceEntry> =
         dirId(dir, create = false)?.let { id -> children(id).map { it.entry } } ?: emptyList()
 
