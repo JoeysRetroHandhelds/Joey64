@@ -481,6 +481,12 @@ object GpuRules {
     val NO8_TURNIP_UP = setOf(710)
     /** The same for a Qualcomm driver that names no model: the G2 Gen 2's 735 calls itself "Adreno (TM) 22" (RG DDS). */
     val NO8_SYSTEM_NAMES = setOf("Adreno (TM) 22")
+    /** Environment a custom driver reads once, when it is first opened: set before its probe. Turnip on the Adreno 722
+     *  (2026-12-23): its render passes drawn in tiles hang the GPU within seconds of an uncapped start or of fast-forward,
+     *  the one-pass Sharp pixels draw and RetroArch shader presets alike, with our Turnip 009 and 010; drawn straight to
+     *  memory (TU_DEBUG=sysmem) they never did. parallel-RDP is compute and does not change. [f]: the system driver's family. */
+    fun driverEnv(f: Family): Map<String, String> =
+        if (f.vendor == Vendor.ADRENO && f.model == 722) mapOf("TU_DEBUG" to "sysmem") else emptyMap()
     /** Adrenos whose passes stay at 256 triangles at 4x (the rest take 512). */
     val PRIMS_256_4X = setOf(722, 830)
 

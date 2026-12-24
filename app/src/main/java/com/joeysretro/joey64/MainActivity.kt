@@ -859,6 +859,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (lib != null) {
             val tmp = File(cacheDir, "gpu_tmp").apply { mkdirs() }
             NativeBridge.setVulkanDriver("${lib.parent}/", lib.name, "${applicationInfo.nativeLibraryDir}/", "${tmp.absolutePath}/")
+            for ((k, v) in GpuRules.driverEnv(systemFamily)) if (android.system.Os.getenv(k) == null) {
+                android.system.Os.setenv(k, v, true)
+                JLog.i(TAG, "GPU driver setting $k=$v (Adreno ${systemFamily.model})")
+            }
             custom = parseGpu(NativeBridge.probeVulkan(true))
             if (custom == null) JLog.w(TAG, "Driver ${lib.name} has no usable GPU, using the system driver")
         }
