@@ -315,7 +315,7 @@ class GpuRulesTest {
         val f = GpuRules.family(arm, "Mali-G52 MC2", null)
         assertEquals(GpuRules.Vendor.MALI, f.vendor)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f).value)
-        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "N64_EARLY_ACQUIRE" to "30", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "992", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_RDP_TILE_HIDE" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_RDP_RING_LAZY" to "0",
+        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "N64_PACE60_SLOW_WINDOWS" to "2", "N64_EARLY_ACQUIRE" to "30", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "992", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_RDP_TILE_HIDE" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_RDP_RING_LAZY" to "0",
             "N64_DRC_THREAD" to "1", "N64_DRC_JCACHE" to "0",
             "N64_SYNC_GAMES" to "NPD", "N64_RDP_SMART_COPY_ALIAS" to "1"), env(f))
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f).value)
@@ -705,6 +705,27 @@ class GpuRulesTest {
         assertEquals(null, fast("mt6768", 120f))
         assertEquals(null, fast(null, 120f))
     }
+    // Timed pacing through one slow window: the Adreno 650 and the Mali-G52, on a 60 Hz class screen only.
+    @Test fun pacingHoldOn650AndG52() {
+        val key = "N64_PACE60_SLOW_WINDOWS"
+        fun hold(f: GpuRules.Family, hz: Float = 60f) = GpuRules.settings(f, refreshHz = hz).associate { it.key to it.value }[key]
+        val a650 = GpuRules.family(adreno, "Turnip Adreno (TM) 650", null)
+        val g52 = GpuRules.family(arm, "Mali-G52 MC2", null)
+        for (f in listOf(a650, GpuRules.family(adreno, "Adreno (TM) 650", null), g52, GpuRules.family(arm, "Mali-G52", null))) {
+            assertEquals("2", hold(f))
+            assertEquals("2", hold(f, 61f))
+            assertEquals(null, hold(f, 65f))
+            assertEquals(null, hold(f, 120f))
+        }
+        for (n in listOf(610, 613, 640, 660, 710, 722, 735, 740, 830)) assertEquals(null, hold(GpuRules.family(adreno, "Adreno (TM) $n", null)))
+        for (n in listOf("Mali-G31", "Mali-G51", "Mali-G57", "Mali-G76", "Mali-G615")) assertEquals(null, hold(GpuRules.family(arm, n, null)))
+        // a dev switch that is already set wins, and joey64-data's switches.json can turn it off for a GPU
+        val list = GpuRules.settings(a650)
+        assertTrue(GpuRules.envToSet(list) { false }.any { it.key == key })
+        assertTrue(GpuRules.envToSet(list) { it == key }.none { it.key == key })
+        assertEquals("1", GpuSwitches.apply(list, mapOf("adreno 650" to mapOf(key to "1")), a650).first { it.key == key }.value)
+    }
+
     // The adaptive present lead is on for every GPU; the native side applies it under 65 Hz only.
     @Test fun adaptiveLeadOnEverywhere() {
         fun ad(f: GpuRules.Family, p: String?, hz: Float = 60f) = GpuRules.settings(f, platform = p, refreshHz = hz).associate { it.key to it.value }["N64_PACE_ADAPTIVE"]

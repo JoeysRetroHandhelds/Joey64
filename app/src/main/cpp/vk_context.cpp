@@ -888,7 +888,11 @@ void VkContext::paceFrame() {
     static const bool behindOk = !(getenv("N64_PACE60_BEHIND") && *getenv("N64_PACE60_BEHIND") == '0');
     static const bool comeBack = !(getenv("N64_PACE60_EXCUSE") && *getenv("N64_PACE60_EXCUSE") == '0');
     if (pace60Want_ && behindOk && !unthrottled_ && contentHz_ > 0) {
-        const paceaside::Step s = pace60Rule_.frame(monoNs(), contentHz_, comeBack);
+        // N64_PACE60_SLOW_WINDOWS=2 (by GPU, GpuRules; 1 = off): one slow window is a load or a scene change, not a slow game: pacing stays until
+        // a second one follows it, unless the window was slow without its long frames too (paceaside::kNear).
+        static const int slowWindows = getenv("N64_PACE60_SLOW_WINDOWS") ? std::max(1, std::min(5, atoi(getenv("N64_PACE60_SLOW_WINDOWS")))) : 1;
+        const paceaside::Step s = pace60Rule_.frame(monoNs(), contentHz_, comeBack, slowWindows);
+        if (s.held) LOGI("pacing: one slow window (%.1f%% speed, %.1f%% without %d long frames): 60 Hz timed pacing stays on", s.speed * 100.0, s.rest * 100.0, s.stalls);
         if (s.changed && pace60Rule_.aside())
             LOGI("pacing: 60 Hz timed pacing off while the game runs behind (%.1f%% speed, %.1f%% without %d long frames; counted %d of %d)",
                  s.speed * 100.0, s.rest * 100.0, s.stalls, pace60Rule_.counted(), paceaside::kFree);
