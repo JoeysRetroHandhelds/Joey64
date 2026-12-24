@@ -30,6 +30,7 @@
     <string name="hint_jump">Jump</string>
     <string name="hint_games">Games</string>
     <string name="hint_pick">Pick</string>
+    <string name="hint_choices">Choices</string>
     <string name="hint_cancel">Cancel</string>
     <string name="hint_reset_to_default">Reset to default</string>
     <string name="hint_use_global">Use global</string>
@@ -402,6 +403,14 @@
     <string name="ra_section_sound">Sound</string>
     <string name="ra_row_achievements">Achievements</string>
     <string name="ra_row_offline">Offline unlocks</string>
+    <string name="ra_row_web_key">Web API key</string>
+    <string name="ra_web_key_set">Set</string>
+    <string name="ra_web_key_none">Not set</string>
+    <string name="ra_web_key_field">Type or paste your key</string>
+    <string name="ra_web_key_replace">Saved. Type a new one to replace it.</string>
+    <string name="ra_web_key_show">Show key</string>
+    <string name="ra_web_key_hide">Hide key</string>
+    <string name="ra_web_key_wrong">This isn\'t a Web API key: it has at least 8 letters and digits, and no spaces.</string>
     <string name="ra_row_sign_out">Sign out</string>
     <string name="ra_row_hardcore">Hardcore</string>
     <string name="ra_row_encore">Encore mode</string>
@@ -896,7 +905,7 @@
     <string name="video_help_resolution">Native draws the game at the N64\'s own size, the most accurate and the fastest. Higher is sharper but slower. Applies when the game next starts.</string>
     <string name="video_help_aspect">The shape of the picture. Auto is 4:3, and 16:9 when Widescreen is on.</string>
     <string name="video_help_crop">Trims the black border a game leaves around its picture, and can cut off more. The picture keeps its shape and grows to fill the space.</string>
-    <string name="video_help_integer">Scales by whole numbers only, so every pixel is the same size. Leaves a border.</string>
+    <string name="video_help_integer">Scales the picture by whole numbers, so every pixel is the same size.</string>
     <string name="video_help_orientation">Which way Joey64 is shown, and whether that holds for games, the library, or both. Landscape on handhelds.</string>
     <string name="video_orient_which">Which way</string>
     <string name="video_orient_which_game">Which way · this game</string>
@@ -1563,13 +1572,14 @@
     <string name="ra_hardcore_text">Achievements and leaderboards count fully. While it\'s on: no loading states, rewind, slow motion, frame advance, cheats or macros. Saving states, fast-forward and pausing still work.</string>
     <string name="ra_help_achievements">Off: games start without RetroAchievements. Applies from the next game.</string>
     <!-- %1$s the account's name. -->
+    <string name="ra_help_web_key">Loads the comments on an achievement\'s page. You find it in your settings on retroachievements.org. Opening an achievement sends its number and this key to RetroAchievements. Joey64 keeps the key encrypted on this device, never in a backup or a report, and forgets it when you sign out.</string>
     <string name="ra_help_sign_out">Signs %1$s out of Joey64 on this device. Joey64 forgets its sign-in key.</string>
     <string name="ra_help_hardcore_locked">RetroAchievements hasn\'t approved Joey64 yet, so unlocks count as Casual and leaderboard scores aren\'t saved.</string>
     <string name="ra_help_encore">Achievements you already have can be earned again, with their pop-ups. Applies from the next game.</string>
     <string name="ra_help_spectator">Achievements still show and pop up, but nothing is sent to RetroAchievements.</string>
     <string name="ra_help_unofficial">Also loads achievements still being tested, not yet part of the game\'s set. Applies from the next game.</string>
     <string name="ra_help_screenshot">Saves a screenshot each time you unlock an achievement, with your other screenshots.</string>
-    <string name="ra_help_badges">Downloads a game\'s achievement badges when it starts, so pop-ups and lists show them without a connection.</string>
+    <string name="ra_help_badges">Downloads your games\' achievement badges in the background, so pop-ups and lists show them without a connection.</string>
     <string name="ra_help_rich_presence_hardcore">Shows what you\'re doing in the game on your RetroAchievements profile. RetroAchievements asks for it in Hardcore, so it stays on there; turn Hardcore off to choose.</string>
     <string name="ra_help_rich_presence">Shows what you\'re doing in the game on your RetroAchievements profile.</string>
     <string name="ra_help_unlocks">A pop-up for each achievement you unlock.</string>
@@ -1718,6 +1728,14 @@
     <!-- Controls › Stick: what moves the N64 stick. -->
     <string name="controls_stick_left">Left stick</string>
     <string name="controls_stick_right">Right stick</string>
+    <string name="controls_stick_left_triggers">Left stick and triggers</string>
+    <string name="controls_stick_left_triggers_detail">R2 pushes the stick up, L2 pulls it down, as far as you squeeze. The left stick still steers.</string>
+    <string name="controls_stick_only_click">Needs triggers you can press part way. This controller\'s only click.</string>
+    <string name="controls_trigger_was">%1$s was on %2$s.</string>
+    <string name="controls_trigger_pick_in_buttons">Pick another button for it in Buttons.</string>
+    <string name="controls_trigger_pick">Pick another button for it.</string>
+    <string name="controls_trigger_pick_more">Pick other buttons for them.</string>
+    <string name="controls_trigger_refused">%1$s moves the stick. Press another button.</string>
     <string name="controls_stick_dpad">D-pad · digital</string>
     <string name="controls_stick_dpad_detail">The D-pad moves the stick, full tilt.</string>
     <string name="controls_stick_left_dpad">Left stick and D-pad</string>
@@ -2576,6 +2594,13 @@
     <string name="video_choice_aspect_16_9_detail">For widescreen cheats and hacks</string>
     <string name="video_choice_stretch">Stretch to the screen</string>
     <string name="video_choice_stretch_detail">Fills the screen, the picture is pulled wider.</string>
+    <string name="video_choice_integer_off_detail">Fit the screen using any scale.</string>
+    <string name="video_choice_integer_fit">Fit</string>
+    <string name="video_choice_integer_fit_detail">Use the largest whole step that fits.</string>
+    <string name="video_choice_integer_fill">Fill</string>
+    <string name="video_choice_integer_fill_detail">Use the next whole step and crop the edges.</string>
+    <string name="video_choice_integer_smart">Smart</string>
+    <string name="video_choice_integer_smart_detail">Use a whole step when the picture fits well.</string>
     <string name="video_choice_landscape">Landscape</string>
     <string name="video_choice_landscape_detail">Sideways, either way up</string>
     <string name="video_choice_orient_auto_detail">Turns with the device</string>
@@ -3771,6 +3796,7 @@
     <string name="ach_mode_casual">Casual</string>
     <!-- An unlocked row's right side: %1$s ach_mode_*, shown bold, %2$s when. -->
     <string name="ach_unlocked_when">&lt;b&gt;%1$s&lt;/b&gt; · %2$s</string>
+    <string name="ach_waiting">Waiting to send</string>
     <string name="ach_mastered">Mastered</string>
     <string name="ach_challenge_active">Challenge active</string>
     <string name="ach_missable">Missable</string>
@@ -4489,6 +4515,7 @@
     <string name="row_more">More</string>
     <!-- The tag after an experimental row's name. -->
     <string name="row_experimental">Experimental</string>
+    <string name="row_new">NEW</string>
     <!-- Settings › Library › 64DD BIOS: a BIOS file Joey64 doesn't know is there. -->
     <string name="library_tab_bios_set">Set</string>
 
@@ -4533,4 +4560,9 @@
     <string name="map_right_trigger">Right trigger</string>
     <string name="map_left_click">Left stick click</string>
     <string name="map_right_click">Right stick click</string>
+    <string name="ra_ready_count">%1$d of %2$d · offline ready ›</string>
+    <string name="ra_ready_chip">Offline ready</string>
+    <string name="ra_ready_help">Casual achievements work offline. Unlocks will be sent when you are back online.</string>
+    <string name="ra_ready_one">1 unlock waiting · sends when online</string>
+    <string name="ra_ready_waiting">%1$d unlocks waiting · send when online</string>
 </resources>

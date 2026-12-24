@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -111,8 +112,19 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
     }
     val details by produceState<GameDetails?>(null, game.id, version) { value = model.details(game) }
     val inDetails = popup == GamePopup.Details
+    val activeProfile = com.joeysretro.joey64.achievements.RaBridge.account.collectAsState().value?.user
+    val offline = com.joeysretro.joey64.achievements.OfflineGame.badge.collectAsState().value?.takeIf {
+        it.libraryId == game.id && it.hash.equals(game.md5,true) &&
+            it.user.equals(activeProfile,true)
+    }
     // Achievements only while signed in to RetroAchievements (approved: no signed-out state).
-    val signedIn = com.joeysretro.joey64.achievements.RaBridge.account.collectAsState().value != null
+    val signedIn = activeProfile != null
+    val localRevision = com.joeysretro.joey64.achievements.RaBridge.localRevision.collectAsState().value
+    LaunchedEffect(activeProfile,game.id,localRevision) {
+        if (signedIn) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.joeysretro.joey64.achievements.RaBridge.refreshReadiness(game.id)
+        }
+    }
     // Game settings' value (approved mockup 2026-11-07): "3 changed" or "Global".
     // Opened again after a page (A8), they start with the values they last had, so the row focus goes back to is there.
     val kept = model.optionsLabels?.takeIf { it.first == game.id }
@@ -161,7 +173,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
             GamePopup.Versions -> listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_back)))
         },
         interceptBack = { if (popup != GamePopup.Options) { onPopup(GamePopup.Options); true } else false },
-        width = when (popup) { GamePopup.Details -> 640.dp; GamePopup.Collections -> 420.dp; GamePopup.Options -> 300.dp; GamePopup.Versions -> 470.dp },
+        width = when (popup) { GamePopup.Details -> 640.dp; GamePopup.Collections -> 420.dp; GamePopup.Options -> if (offline != null) 460.dp else 300.dp; GamePopup.Versions -> 470.dp },
     ) {
         val landing = LocalFocusLanding.current
         LaunchedEffect(popup) { landing?.arm() }
@@ -210,7 +222,8 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
                     com.joeysretro.joey64.launcher.components.PopupDivider()
                     JoeyOption(stringResource(R.string.game_options_cheats), modifier = at("cheats"), value = "›") { model.openCheats(game) { onPopup(null) }; model.openedFromOptions(game.id, "cheats") }
                     // no onPopup(null): see openCheats
-                    if (signedIn) JoeyOption(stringResource(R.string.game_options_achievements), modifier = at("achievements"), value = "›") {
+                    if (signedIn) JoeyOption(stringResource(R.string.game_options_achievements), modifier = at("achievements"),
+                        value = if (offline == null) "›" else stringResource(R.string.ra_ready_count,offline.earned,offline.total)) {
                         model.openAchievements(game); model.openedFromOptions(game.id, "achievements") }
                     // Saves always opens (on the empty save when there's none). Screenshots is its second tab (approved
                     // paksmenu mockup 2026-11-17, screens 1-2): the row says both counts.
@@ -297,6 +310,19 @@ private fun DetailsBody(game: LibraryGame, d: GameDetails, model: LibraryModel, 
                 maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp))
         }
     }
+    // Year and developer, the genre in grey under them, in the space under the box art; nothing for a game
+    // ScreenScraper doesn't know.
+    val cover: @Composable () -> Unit = {
+        Column(Modifier.width(190.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            art()
+            d.info?.let { i ->
+                val made = listOfNotNull(i.year, i.developer).joinToString(stringResource(R.string.common_separator))
+                if (made.isNotEmpty()) Text(made, style = JoeyTheme.type.rowBold, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp))
+                i.genre?.let { Text(it, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+        }
+    }
     val info: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
             val now = System.currentTimeMillis()
@@ -313,8 +339,8 @@ private fun DetailsBody(game: LibraryGame, d: GameDetails, model: LibraryModel, 
             DetailRow(stringResource(R.string.game_details_ra_hash), d.md5, code = true)
         }
     }
-    if (stacked) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { art(); info(Modifier.fillMaxWidth()) }
-    else Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { art(); info(Modifier.weight(1f)) }
+    if (stacked) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { cover(); info(Modifier.fillMaxWidth()) }
+    else Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { cover(); info(Modifier.weight(1f)) }
     }
 }
 

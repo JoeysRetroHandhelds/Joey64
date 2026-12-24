@@ -27,6 +27,8 @@ extern "C" {
 #include "rc_api_request.h"
 #include "rhash/md5.h"
 #include "rc_api_runtime.h"
+#include "rc_consoles.h"
+#include "rc_runtime_types.h"
 }
 #include "utf16.h"
 
@@ -58,6 +60,7 @@ std::atomic<bool> g_gameWanted{false};
 std::atomic<bool> g_enabled{true};     // Settings › RetroAchievements › Achievements
 // The running game's set didn't load (signed out, or the kept sign-in was refused): a sign-in that
 // works during the game loads it then (the in-game Sign-in expired pop-up's sign-in).
+std::atomic<bool> localOnly{false};
 std::atomic<bool> g_loadAgain{false};
 // The core had no RDRAM yet at retro_load_game (mupen64plus-next allocates it on the first retro_run):
 // the set is loaded once ramReady gives it, else rc_client finds every address unreadable and disables
@@ -286,7 +289,7 @@ void loginDone(int result, const char* error, rc_client_t*, void*) {
     if (result == RC_OK) j.raw("user", userJson());
     RLOGI("sign-in: %s", result == RC_OK ? "ok" : (error ? error : rc_error_str(result)));
     emit(j.done());
-    if (result != RC_OK || !g_loadAgain || !g_enabled || !g_hash[0]) return;
+    if (localOnly || result != RC_OK || !g_loadAgain || !g_enabled || !g_hash[0]) return;
     {
         std::lock_guard<std::mutex> lk(g_ramMutex);
         if (!g_ram) return; // no game running
@@ -348,10 +351,86 @@ void hashRom(const uint8_t* rom, size_t size, char out[33]) {
 
 } // namespace
 
+#include "rc_runtime.h"
+#include <memory>
+
+namespace {
+// Prepared off the frame path. Only the emulation thread owns the active runtime.
+struct LocalCasual {
+    rc_runtime_t runtime;
+    std::string hash;
+    jint generation;
+    std::vector<uint32_t> earned;
+    LocalCasual() { rc_runtime_init(&runtime); }
+    ~LocalCasual() { rc_runtime_destroy(&runtime); }
+};
+std::unique_ptr<LocalCasual> pendingCasual, activeCasual;
+std::mutex prepareMutex;
+std::atomic<bool> localPending{false};
+std::atomic<jint> allowedGeneration{0};
+
+uint32_t RC_CCONV localRead(uint32_t address, uint32_t n, void*) {
+    uint8_t bytes[4] = {};
+    if (!n || n>4 || readMemory(address,bytes,n,nullptr)!=n) return 0;
+    uint32_t value=0;
+    for (uint32_t i=0;i<n;++i) value |= static_cast<uint32_t>(bytes[i]) << (8*i);
+    return value;
+}
+
+void RC_CCONV localEvent(const rc_runtime_event_t* event) {
+    if (event->type==RC_RUNTIME_EVENT_ACHIEVEMENT_TRIGGERED)
+        activeCasual->earned.push_back(event->id);
+}
+
+bool startCasual() {
+    if (!localPending.load()) return false;
+    std::lock_guard<std::mutex> guard(prepareMutex);
+    auto prepared=std::move(pendingCasual);
+    localPending=false;
+    if (!prepared || prepared->hash!=g_hash || !g_enabled || g_hardcore) return false;
+    activeCasual=std::move(prepared);
+    g_loadAgain=false;
+    return true;
+}
+
+void localFrame() {
+    if (g_hardcore || !g_enabled || activeCasual->generation!=allowedGeneration.load()) return;
+    auto& play=*activeCasual;
+    rc_runtime_do_frame(&play.runtime,localEvent,localRead,nullptr,nullptr);
+    if (play.earned.empty()) return;
+    Env e;
+    if (!e.env || !g_bridge) return;
+    auto fn=e.env->GetStaticMethodID(g_bridge,"localEarned","(II)V");
+    if (!fn) { e.env->ExceptionClear(); return; }
+    for (auto id:play.earned) {
+        e.env->CallStaticVoidMethod(g_bridge,fn,play.generation,static_cast<jint>(id));
+        if (e.env->ExceptionCheck()) { e.env->ExceptionClear(); return; }
+    }
+    play.earned.clear();
+}
+}
+
 namespace Cheevos {
+
+// Started without a connection: asks RaBridge for this game's kept set.
+static bool prepareLocal() {
+    if (!g_enabled || g_hardcore || !g_hash[0] || !g_bridge) return false;
+    Env e;
+    if (!e.env) return false;
+    auto fn = e.env->GetStaticMethodID(g_bridge, "prepareLocalGame", "(Ljava/lang/String;)Z");
+    jstring hash = fn ? e.env->NewStringUTF(g_hash) : nullptr;
+    const bool prepared = hash && e.env->CallStaticBooleanMethod(g_bridge, fn, hash);
+    if (hash) e.env->DeleteLocalRef(hash);
+    if (e.env->ExceptionCheck()) { e.env->ExceptionClear(); return false; }
+    return prepared;
+}
 
 // Identifies the game and loads its set, once the RDRAM is there.
 static void startLoad() {
+    if (localOnly) {
+        if (prepareLocal() && startCasual()) { g_loadAgain = false; return; }
+        localOnly = false; // no kept set: as with a connection, so the set loads once a sign-in works
+    }
     if (!g_client || !g_hash[0]) return;
     if (!g_enabled) { RLOGI("achievements are off in Settings"); return; }
     const rc_client_user_t* u = rc_client_get_user_info(g_client);
@@ -395,6 +474,7 @@ void ramReady(uint8_t* ram, size_t ramSize) {
 }
 
 void gameUnloaded() {
+    activeCasual.reset();
     g_resetAsked = false;
     g_waitRam = false;
     g_loadAgain = false;
@@ -404,11 +484,15 @@ void gameUnloaded() {
     g_ram = nullptr; g_ramSize = 0;
 }
 
-void doFrame() { if (g_client) rc_client_do_frame(g_client); }
-void idle() { if (g_client) rc_client_idle(g_client); }
+void doFrame() {
+    if (activeCasual) localFrame();
+    else if (!localOnly && g_client) rc_client_do_frame(g_client);
+}
+void idle() { if (!localOnly && g_client) rc_client_idle(g_client); }
 void reset() {
     { std::lock_guard<std::mutex> lk(g_progressMutex); g_pendingProgress.clear(); }
-    if (g_client) rc_client_reset(g_client);
+    if (activeCasual) rc_runtime_reset(&activeCasual->runtime);
+    else if (g_client) rc_client_reset(g_client);
 }
 bool hardcore() { return g_hardcore; }
 bool takeReset() { return g_resetAsked.exchange(false); }
@@ -423,6 +507,12 @@ void captureProgress(std::vector<uint8_t>& out) {
             return;
         }
     }
+    if (activeCasual) {
+        // The same bytes rc_client writes, so the state works with a connection too.
+        out.resize(rc_runtime_progress_size(&activeCasual->runtime, nullptr));
+        if (rc_runtime_serialize_progress_sized(out.data(), (uint32_t)out.size(), &activeCasual->runtime, nullptr) != RC_OK) out.clear();
+        return;
+    }
     if (!g_client || !rc_client_is_game_loaded(g_client)) return;
     size_t n = rc_client_progress_size(g_client);
     if (n == 0) return;
@@ -431,6 +521,13 @@ void captureProgress(std::vector<uint8_t>& out) {
 }
 
 void stateLoaded(const uint8_t* progress, size_t size) {
+    if (activeCasual) {
+        // Without a state's own counts, or with ones that don't read, everything starts over: nothing unlocks by the jump.
+        const int r = size ? rc_runtime_deserialize_progress_sized(&activeCasual->runtime, progress, (uint32_t)size, nullptr) : RC_INVALID_STATE;
+        if (r != RC_OK) rc_runtime_reset(&activeCasual->runtime);
+        RLOGI("state: achievement progress %s (%zu bytes, offline)", r == RC_OK ? "restored" : "started over", size);
+        return;
+    }
     {
         std::lock_guard<std::mutex> lk(g_progressMutex);
         g_pendingProgress.clear();
@@ -468,6 +565,101 @@ JNIEXPORT jstring JNICALL RAJNI(userAgentClause)(JNIEnv* env, jclass) {
     char buf[64] = "";
     rc_client_get_user_agent_clause(g_client, buf, sizeof buf);
     return jstr(env, buf);
+}
+
+// Parse a standalone scan response. Do not change the active client or its session.
+JNIEXPORT void JNICALL RAJNI(cancelLocalPlay)(JNIEnv*, jclass) {
+    // The emulator owns the active runtime. Only invalidate its generation on the caller's thread.
+    std::lock_guard<std::mutex> guard(prepareMutex);
+    allowedGeneration=0;
+    localPending=false;
+    pendingCasual.reset();
+}
+JNIEXPORT void JNICALL RAJNI(localStartOnly)(JNIEnv*, jclass, jboolean on) {
+    localOnly=on;
+}
+JNIEXPORT jboolean JNICALL RAJNI(stageCasual)(JNIEnv* env, jclass, jstring hash, jbyteArray bytes, jintArray ids, jint generation) {
+    std::lock_guard<std::mutex> guard(prepareMutex);
+    pendingCasual.reset();
+    localPending=false;
+    if (!hash || !bytes || !ids || g_hardcore || !g_enabled || env->GetStringLength(hash)!=32) return JNI_FALSE;
+    const jsize n=env->GetArrayLength(bytes);
+    if (n<=0 || n>16*1024*1024) return JNI_FALSE;
+    std::vector<jbyte> data(n+1);
+    env->GetByteArrayRegion(bytes,0,n,data.data());
+    std::vector<jint> active(env->GetArrayLength(ids));
+    if (!active.empty()) env->GetIntArrayRegion(ids,0,active.size(),active.data());
+    if (env->ExceptionCheck()) return JNI_FALSE;
+    auto play=std::make_unique<LocalCasual>();
+    auto name=env->GetStringUTFChars(hash,nullptr);
+    if (!name) return JNI_FALSE;
+    play->hash=name;
+    env->ReleaseStringUTFChars(hash,name);
+    play->generation=generation;
+    rc_api_server_response_t r{};
+    r.http_status_code=200;
+    r.body=reinterpret_cast<const char*>(data.data());
+    r.body_length=n;
+    rc_api_fetch_game_sets_response_t parsed{};
+    bool valid=rc_api_process_fetch_game_sets_server_response(&parsed,&r)==RC_OK &&
+        parsed.response.succeeded && parsed.console_id==RC_CONSOLE_NINTENDO_64;
+    std::sort(active.begin(),active.end());
+    size_t count=0;
+    for (uint32_t i=0;valid && i<parsed.num_sets;i++) {
+        const auto& set=parsed.sets[i];
+        if (set.type!=RC_ACHIEVEMENT_SET_TYPE_CORE) continue;
+        for (uint32_t j=0;j<set.num_achievements;j++) {
+            const auto& a=set.achievements[j];
+            if (a.category!=RC_ACHIEVEMENT_CATEGORY_CORE || a.id==101000001 ||
+                !std::binary_search(active.begin(),active.end(),static_cast<jint>(a.id))) continue;
+            if (!a.definition || rc_runtime_activate_achievement(&play->runtime,a.id,a.definition,nullptr,0)!=RC_OK) {
+                valid=false;
+                break;
+            }
+            ++count;
+        }
+    }
+    rc_api_destroy_fetch_game_sets_response(&parsed);
+    if (!valid || count!=active.size()) return JNI_FALSE;
+    allowedGeneration=generation;
+    pendingCasual=std::move(play);
+    localPending=true;
+    return JNI_TRUE;
+}
+
+JNIEXPORT jboolean JNICALL RAJNI(validOfflineSet)(JNIEnv* env, jclass, jbyteArray bytes, jint gameId) {
+    if (!bytes || gameId <= 0) return JNI_FALSE;
+    const auto n = env->GetArrayLength(bytes);
+    if (n <= 0 || n > 16 * 1024 * 1024) return JNI_FALSE;
+    std::vector<jbyte> data(static_cast<size_t>(n) + 1);
+    env->GetByteArrayRegion(bytes, 0, n, data.data());
+    if (env->ExceptionCheck()) return JNI_FALSE;
+    rc_api_server_response_t r{};
+    r.http_status_code = 200;
+    r.body = reinterpret_cast<const char*>(data.data());
+    r.body_length = n;
+    rc_api_fetch_game_sets_response_t sets{};
+    const auto status = rc_api_process_fetch_game_sets_server_response(&sets, &r);
+    bool ok = false;
+    if (status == RC_OK && sets.response.succeeded && sets.id == static_cast<uint32_t>(gameId)
+        && sets.console_id == RC_CONSOLE_NINTENDO_64) {
+        for (uint32_t i = 0; i < sets.num_sets; ++i) {
+            const auto& s = sets.sets[i];
+            if (s.type != RC_ACHIEVEMENT_SET_TYPE_CORE) continue;
+            for (uint32_t j = 0; j < s.num_achievements; ++j) {
+                const auto& a = s.achievements[j];
+                // Exclude the emulator warning, which isn't an earnable achievement.
+                if (a.category != RC_ACHIEVEMENT_CATEGORY_CORE || a.id == 101000001) continue;
+                if (!a.id || !a.definition || !*a.definition || rc_trigger_size(a.definition) <= 0) {
+                    rc_api_destroy_fetch_game_sets_response(&sets);
+                    return JNI_FALSE;
+                }
+                ok = true;
+            }
+        }
+    }
+    rc_api_destroy_fetch_game_sets_response(&sets);
+    return ok;
 }
 
 JNIEXPORT void JNICALL RAJNI(serverResponse)(JNIEnv* env, jclass, jlong handle, jint status, jbyteArray body) {

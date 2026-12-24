@@ -2,6 +2,7 @@ package com.joeysretro.joey64.launcher.boxart
 
 import com.joeysretro.joey64.BuildConfig
 import com.joeysretro.joey64.Capped
+import com.joeysretro.joey64.launcher.data.GameInfo
 import org.json.JSONObject
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -102,7 +103,9 @@ object ScreenScraper {
 /** What a ScreenScraper answer means for a cover. Pure, so it's tested on the JVM (ScreenScraperPickTest). */
 object ScreenScraperPick {
 
-    data class Game(val id: String, val name: String, val covers: List<Pair<String, String>>, val names: List<String> = listOf(name)) {
+    data class Game(val id: String, val name: String, val covers: List<Pair<String, String>>, val names: List<String> = listOf(name),
+                    /** Release dates (region, "1997-08-25"), the developer and the main genre in English. */
+                    val dates: List<Pair<String, String>> = emptyList(), val developer: String? = null, val genre: String? = null) {
         /** One of its names (each region's: Star Fox 64 is also Lylat Wars) [fits] [term]. */
         fun fits(term: String) = names.any { fits(term, it) }
     }
@@ -118,16 +121,49 @@ object ScreenScraperPick {
         val covers = (0 until (medias?.length() ?: 0)).mapNotNull { medias?.optJSONObject(it) }
             .filter { it.optString("type") == "box-2D" && it.optString("url").isNotEmpty() }
             .map { it.optString("region") to it.optString("url") }
-        return Game(jeu.optString("id"), name, covers, all.map { it.optString("text") }.filter { it.isNotEmpty() }.ifEmpty { listOf(name) })
+        return Game(jeu.optString("id"), name, covers, all.map { it.optString("text") }.filter { it.isNotEmpty() }.ifEmpty { listOf(name) },
+            dates = objects(jeu.optJSONArray("dates")).map { it.optString("region") to it.optString("text") },
+            developer = jeu.optJSONObject("developpeur")?.optString("text")?.trim()?.ifEmpty { null },
+            genre = genre(objects(jeu.optJSONArray("genres"))))
+    }
+
+    private fun objects(a: org.json.JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it) }
+
+    /** The English name of the main genre ("principale" 1), else of the first one. */
+    private fun genre(genres: List<JSONObject>): String? {
+        val g = genres.firstOrNull { it.optString("principale") == "1" } ?: genres.firstOrNull() ?: return null
+        return objects(g.optJSONArray("noms")).firstOrNull { it.optString("langue") == "en" }?.optString("text")?.trim()?.ifEmpty { null }
+    }
+
+    /**
+     * What Details shows of [game] for [fileName] (its No-Intro name when there is one): the year is the one of the
+     * file's own region, else the usual order. Null when the game says nothing.
+     */
+    fun info(game: Game, fileName: String): GameInfo? {
+        val years = game.dates.mapNotNull { (r, d) -> Regex("^(19|20)\\d\\d").find(d)?.value?.let { r to it } }
+        val year = order(fileName).firstNotNullOfOrNull { r -> years.firstOrNull { it.first == r } } ?: years.firstOrNull()
+        return GameInfo(year?.second, game.developer, game.genre).takeIf { !it.empty }
+    }
+
+    /**
+     * Whether [game], which the ROM's hash or its cover led to, is the game itself. A No-Intro dump ([noIntro]) is what its
+     * hash says; any other file must have the game's own name, since a hack's hash and cover are often the
+     * original game's ("Mario Kart 64 - Amped Up" isn't Mario Kart 64).
+     */
+    fun isItself(game: Game, noIntro: String?, fileName: String): Boolean {
+        if (noIntro != null && "(Pirate)" !in noIntro) return true
+        val t = words(searchTerm(noIntro ?: fileName))
+        return t.isNotEmpty() && game.names.any { val n = words(it); n == t || (t.size >= 2 && n.containsAll(t)) }
     }
 
     /** The cover for [fileName]'s region ("(USA)" -> us, "(Europe)" -> eu, "(Japan)" -> jp), else the usual order. */
     fun cover(game: Game, fileName: String): Pair<String, String>? {
-        // The No-Intro name's first region: its own cover, then (a European country) Europe's.
-        val want = REGIONS.firstOrNull { (tag, _) -> "($tag" in fileName }?.second.orEmpty()
-        val order = want + listOf("us", "wor", "eu", "ss", "jp")
-        return order.firstNotNullOfOrNull { r -> game.covers.firstOrNull { it.first == r } } ?: game.covers.firstOrNull()
+        return order(fileName).firstNotNullOfOrNull { r -> game.covers.firstOrNull { it.first == r } } ?: game.covers.firstOrNull()
     }
+
+    /** Regions for [fileName], best first: the No-Intro name's first region, then (a European country) Europe, then the usual order. */
+    private fun order(fileName: String) =
+        REGIONS.firstOrNull { (tag, _) -> "($tag" in fileName }?.second.orEmpty() + listOf("us", "wor", "eu", "ss", "jp")
 
     /** No-Intro region tags and ScreenScraper's region names for them, best first. */
     private val REGIONS = listOf(

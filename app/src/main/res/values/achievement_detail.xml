@@ -1,0 +1,16 @@
+<resources>
+    <string name="ach_detail_points">%1$d points</string>
+    <string name="ach_detail_author">Created by %1$s</string>
+    <string name="ach_detail_comments">Comments</string>
+    <string name="ach_detail_web">View on RetroAchievements</string>
+    <string name="ach_detail_empty">No comments yet.</string>
+    <string name="ach_detail_loading">Loading comments…</string>
+    <string name="ach_detail_error">Could not load comments. Check your connection.</string>
+    <string name="ach_detail_limit">RetroAchievements is limiting requests. Try again later.</string>
+    <string name="ach_detail_retry">Retry</string>
+    <string name="ach_detail_browser">No browser available.</string>
+    <string name="ach_detail_summary">%1$d · Newest first</string>
+    <string name="ach_detail_key_add">Add it in Settings › RetroAchievements to see the comments here.</string>
+    <string name="ach_detail_key_add_game">Add it to see the comments here.</string>
+    <string name="ach_detail_key_refused">RetroAchievements didn\'t accept this Web API key.</string>
+</resources>

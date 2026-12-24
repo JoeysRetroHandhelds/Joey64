@@ -179,16 +179,41 @@ object Picture {
         VideoChoice("green", R.string.picture_choice_green_weak), VideoChoice("blue", R.string.picture_choice_blue_weak))
     val OPACITY_STEPS = (0..100 step 10).toList()
 
-    /** True when the picture's shape leaves no sides (Widescreen or Stretch): the Sides row says "None at this shape". */
-    fun noSides(v: VideoSettings, widescreenOn: Boolean): Boolean = when (v[VideoKey.Aspect]) {
-        "stretch", "16:9" -> true
-        "auto" -> widescreenOn
+    /** A 16:9 picture fills a screen of this shape (long side over short), as display_opts.h fitWhole fills a bar under 3%. */
+    private fun wideFills(screen: Float): Boolean {
+        val wide = 16f / 9f
+        return (maxOf(screen, wide) - minOf(screen, wide)) / maxOf(screen, wide) <= 0.03f
+    }
+
+    /**
+     * True when the picture's shape leaves no sides (Widescreen or Stretch on a 16:9 screen): the Sides row says "None at
+     * this shape". Only when that is sure: a 16:9 picture leaves bars on a 4:3 or a longer screen, and Zoom below 100%,
+     * integer scaling and an upright game can leave them at any shape.
+     */
+    fun noSides(v: VideoSettings, widescreenOn: Boolean, screen: Float = VideoKey.screenShape): Boolean {
+        val stretch = v[VideoKey.Aspect] == "stretch"
+        val wide = v[VideoKey.Aspect] == "16:9" || (v[VideoKey.Aspect] == "auto" && widescreenOn)
+        if (v[VideoKey.CropHow] == "zoom" && v.int(VideoKey.Zoom) < 100) return false
+        if (v[VideoKey.Integer] != "off") return false // Fill and Smart too: they leave bars where the next step would cut too much
+        return stretch || (wide && wideFills(screen) && v[VideoKey.Orientation] != "portrait")
+    }
+
+    /**
+     * The picked Sides that the game screen draws whatever [noSides] says: a RetroArch overlay lies over the game at every
+     * shape, and your own image with Place the game keeps its place at every shape but Stretch (display_opts.h fitWhole).
+     */
+    fun sidesAnyway(v: VideoSettings): Boolean = when (v[VideoKey.Sides]) {
+        "retroarch" -> RaOverlay.isOverlay(v[VideoKey.SidesRa]) || RaOverlay.isMatch(v[VideoKey.SidesRa])
+        "image" -> v[VideoKey.SidesImage].isNotEmpty() && place(v) != null && v[VideoKey.Aspect] != "stretch"
         else -> false
     }
 
+    /** What the Sides row and its popup say "None at this shape" by. */
+    fun sidesHidden(v: VideoSettings, widescreenOn: Boolean): Boolean = noSides(v, widescreenOn) && !sidesAnyway(v)
+
     fun sidesLabel(words: Words, v: VideoSettings, widescreenOn: Boolean): String = when {
         v[VideoKey.Sides] == "none" -> words.get(R.string.picture_none)
-        noSides(v, widescreenOn) -> words.get(R.string.picture_choice_none_at_shape)
+        sidesHidden(v, widescreenOn) -> words.get(R.string.picture_choice_none_at_shape)
         v[VideoKey.Sides] == "image" -> v[VideoKey.SidesImage].ifEmpty { words.get(R.string.picture_your_own_image) }
         v[VideoKey.Sides] == "retroarch" -> raLabel(words, v[VideoKey.SidesRa])
         else -> SIDES.firstOrNull { it.value == v[VideoKey.Sides] }?.label(words) ?: words.get(R.string.picture_none)

@@ -23,6 +23,7 @@
     <string name="hint_jump">跳轉</string>
     <string name="hint_games">遊戲</string>
     <string name="hint_pick">選擇</string>
+    <string name="hint_choices">可選項</string>
     <string name="hint_cancel">取消</string>
     <string name="hint_reset_to_default">還原預設值</string>
     <string name="hint_use_global">使用全域設定</string>
@@ -341,6 +342,14 @@
     <string name="ra_section_sound">音效</string>
     <string name="ra_row_achievements">成就</string>
     <string name="ra_row_offline">離線解鎖</string>
+    <string name="ra_row_web_key">Web API 金鑰</string>
+    <string name="ra_web_key_set">已設定</string>
+    <string name="ra_web_key_none">未設定</string>
+    <string name="ra_web_key_field">輸入或貼上你的金鑰</string>
+    <string name="ra_web_key_replace">已儲存。輸入新金鑰即可取代。</string>
+    <string name="ra_web_key_show">顯示金鑰</string>
+    <string name="ra_web_key_hide">隱藏金鑰</string>
+    <string name="ra_web_key_wrong">這不是 Web API 金鑰：金鑰至少有 8 個字母和數字，且不含空格。</string>
     <string name="ra_row_sign_out">登出</string>
     <string name="ra_row_hardcore">硬核模式</string>
     <string name="ra_row_encore">重玩成就模式</string>
@@ -734,7 +743,7 @@
     <string name="video_help_resolution">原生解析度依 N64 的原始尺寸渲染，最準確也最快。較高解析度更清晰，但會降低速度。將於下次啟動遊戲時生效。</string>
     <string name="video_help_aspect">設定畫面比例。自動模式通常使用 4:3，開啟寬螢幕時使用 16:9。</string>
     <string name="video_help_crop">裁掉遊戲畫面周圍的黑邊，也可以繼續向內裁切。畫面會依原比例放大以填滿可用空間。</string>
-    <string name="video_help_integer">僅依整數倍縮放，讓每個像素大小一致。畫面周圍可能會留邊。</string>
+    <string name="video_help_integer">依整數倍縮放畫面，讓每個像素大小一致。</string>
     <string name="video_help_orientation">設定遊戲顯示方向。掌機通常使用橫向顯示。</string>
     <string name="video_help_cutout">使用延展至全螢幕時，允許畫面延伸到相機開孔所在的區域。</string>
     <string name="video_help_colour">調整亮度、對比度、飽和度、Gamma 與色覺輔助。</string>
@@ -1276,13 +1285,14 @@
     <string name="ra_hardcore_off_detail">普通模式：無限制，解鎖成就計為普通模式。</string>
     <string name="ra_hardcore_text">成就與排行榜按硬核模式計分。開啟後無法載入即時存檔、倒帶、慢速、逐幀推進、使用金手指或巨集，仍可建立即時存檔、快轉與暫停。</string>
     <string name="ra_help_achievements">關閉後，下次啟動遊戲時將停用 RetroAchievements。</string>
+    <string name="ra_help_web_key">用於在成就頁面載入留言。你可以在 retroachievements.org 的設定中找到它。開啟成就時，會將成就編號和此金鑰傳送給 RetroAchievements。Joey64 將金鑰加密儲存在本機，不會寫入備份或報告，登出時即清除。</string>
     <string name="ra_help_sign_out">將 %1$s 從本機的 Joey64 登出，並移除該帳號的登入金鑰。</string>
     <string name="ra_help_hardcore_locked">RetroAchievements 尚未認證 Joey64，因此成就解鎖將計為普通模式，且不會儲存排行榜成績。</string>
     <string name="ra_help_encore">可以重新解鎖已獲得的成就並顯示通知。下次啟動遊戲時生效。</string>
     <string name="ra_help_spectator">繼續顯示成就與通知，但不會向 RetroAchievements 提交結果。</string>
     <string name="ra_help_unofficial">同時載入仍在測試、尚未加入正式清單的成就。下次啟動遊戲時生效。</string>
     <string name="ra_help_screenshot">每次解鎖成就時儲存截圖，與其他截圖一同存放。</string>
-    <string name="ra_help_badges">遊戲啟動時下載成就徽章，使彈出視窗和清單在離線時也能顯示徽章。</string>
+    <string name="ra_help_badges">在背景下載遊戲的成就徽章，使彈出視窗和清單在離線時也能顯示徽章。</string>
     <string name="ra_help_rich_presence_hardcore">在你的 RetroAchievements 個人檔案中顯示目前遊玩動態。硬核模式要求開啟此項，關閉硬核模式後才可自由切換。</string>
     <string name="ra_help_rich_presence">在 RetroAchievements 個人檔案中顯示目前遊玩動態。</string>
     <string name="ra_help_unlocks">每次解鎖成就時顯示彈出視窗。</string>
@@ -1400,6 +1410,14 @@
     <string name="games_for_no_games">遊戲庫中還沒有遊戲。</string>
     <string name="controls_stick_left">左搖桿</string>
     <string name="controls_stick_right">右搖桿</string>
+    <string name="controls_stick_left_triggers">左搖桿與扳機鍵</string>
+    <string name="controls_stick_left_triggers_detail">R2 將搖桿向上推，L2 將搖桿向下拉，幅度隨按壓深度變化。左搖桿仍用於轉向。</string>
+    <string name="controls_stick_only_click">需要可以半按的扳機鍵。此控制器的扳機鍵只有按下和放開。</string>
+    <string name="controls_trigger_was">%1$s 原先使用 %2$s。</string>
+    <string name="controls_trigger_pick_in_buttons">請在「按鍵」中為它選擇其他按鍵。</string>
+    <string name="controls_trigger_pick">請為它選擇其他按鍵。</string>
+    <string name="controls_trigger_pick_more">請為它們選擇其他按鍵。</string>
+    <string name="controls_trigger_refused">%1$s 正用於控制搖桿。請按其他按鍵。</string>
     <string name="controls_stick_dpad">方向鍵 · 數位輸入</string>
     <string name="controls_stick_dpad_detail">用十字鍵以最大幅度推動搖桿。</string>
     <string name="controls_stick_left_dpad">左搖桿與方向鍵</string>
@@ -2101,6 +2119,13 @@
     <string name="video_choice_aspect_16_9_detail">適用於寬螢幕金手指與改版遊戲</string>
     <string name="video_choice_stretch">延展至全螢幕</string>
     <string name="video_choice_stretch_detail">將畫面橫向延展以填滿螢幕。</string>
+    <string name="video_choice_integer_off_detail">以任意比例符合螢幕。</string>
+    <string name="video_choice_integer_fit">符合</string>
+    <string name="video_choice_integer_fit_detail">使用能完整顯示的最大整數倍。</string>
+    <string name="video_choice_integer_fill">填滿</string>
+    <string name="video_choice_integer_fill_detail">使用下一個整數倍，並裁切邊緣。</string>
+    <string name="video_choice_integer_smart">智慧</string>
+    <string name="video_choice_integer_smart_detail">畫面合適時使用整數倍。</string>
     <string name="video_choice_landscape">橫向</string>
     <string name="video_choice_portrait">直向</string>
     <string name="video_choice_portrait_detail">適合直握使用手機</string>
@@ -3033,6 +3058,7 @@
     <string name="ach_mode_hardcore">硬核模式</string>
     <string name="ach_mode_casual">一般模式</string>
     <string name="ach_unlocked_when">&lt;b&gt;%1$s&lt;/b&gt; · %2$s</string>
+    <string name="ach_waiting">待提交</string>
     <string name="ach_mastered">已精通</string>
     <string name="ach_challenge_active">挑戰進行中</string>
     <string name="ach_missable">易錯過</string>
@@ -3559,6 +3585,7 @@
     <string name="row_less">收起</string>
     <string name="row_more">更多</string>
     <string name="row_experimental">實驗性功能</string>
+    <string name="row_new">新</string>
     <string name="library_tab_bios_set">已設定</string>
     <string name="field_show_password">顯示密碼</string>
     <string name="field_hide_password">隱藏密碼</string>
@@ -3617,4 +3644,9 @@
     <string name="map_right_trigger">右扳機</string>
     <string name="map_left_click">按下左搖桿</string>
     <string name="map_right_click">按下右搖桿</string>
+    <string name="ra_ready_count">%1$d / %2$d · 可離線使用 ›</string>
+    <string name="ra_ready_chip">可離線使用</string>
+    <string name="ra_ready_help">休閒模式下可離線獲得成就，連線後會自動提交。</string>
+    <string name="ra_ready_one">1 個成就待提交 · 連線後自動提交</string>
+    <string name="ra_ready_waiting">%1$d 個成就待提交 · 連線後自動提交</string>
 </resources>

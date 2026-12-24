@@ -1,0 +1,4 @@
+<resources>
+    <string name="train_layout">Train controls · Choose the train controller in game. Left stick ↑↓ power · Right stick ←→ brake · Centre between steps. A/B/X → A/B/C · Start / Select</string>
+    <string name="train_conflict">Train controls need built-in controls on Player 1 and a free Player 3 with Pak set to Auto or None.</string>
+</resources>

@@ -107,6 +107,12 @@ class SettingsMirrorTest {
         assertEquals(false, SettingsMirror.removedSince(before, emptySet()).contains("files/audio/all.json"))
     }
 
+    /** A copy from another device holds only the presets it uses: this device's own copies stay. */
+    @Test fun presetCopiesTheOtherDeviceLeftOutStayHere() {
+        val before = setOf("files/video/slang/shaders/crt/a.slangp", "files/video/overlays/packs/tv.png", "files/video/games/A.json")
+        assertEquals(listOf("files/video/games/A.json"), SettingsMirror.removedSince(before, emptySet()))
+    }
+
     @org.junit.Test fun onlyWellFormedSettingsNamesCanBeRemoved() {
         val invalid = setOf("video/all.json", "files/video/../unrelated", "files/video/./all.json",
             "files/video//all.json", "files/video/a\\b", "files/video/line\nfiles/audio/all.json",

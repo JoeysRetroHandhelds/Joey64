@@ -107,7 +107,7 @@ fun StickFeelPopup(player: Int, setup: PlayerSetup, changed: Set<String>, allGam
                    onDismiss: () -> Unit, onSet: (StickFeel) -> Unit, onReset: (String) -> Unit, onChoice: (String) -> Unit) {
     val f = setup.feel
     var row by remember { mutableStateOf(startRow) }
-    var axes by remember { mutableStateOf(FloatArray(4)) }
+    var axes by remember { mutableStateOf(FloatArray(6)) }
     val words = rememberWords()
     val y = Hint("Y", stringResource(if (allGames == null) R.string.hint_reset_to_default else R.string.hint_use_global))
     JoeyDialog(onDismiss = onDismiss, width = 700.dp,
@@ -150,8 +150,11 @@ private fun StickPreview(setup: PlayerSetup, axes: FloatArray, modifier: Modifie
     val c = JoeyTheme.colors
     val right = setup.stick == StickSource.RightStick
     val rx = if (right) axes[2] else axes[0]
-    val ry = if (right) axes[3] else axes[1]
-    val (ox, oy) = if (setup.stick == StickSource.DPad) 0f to 0f else setup.feel.apply(rx, ry, setup.deadZone)
+    // With the triggers on the stick, up and down are theirs: R2 up, L2 down.
+    val ry = if (right) axes[3] else if (setup.stick.usesTriggers) axes[4] - axes[5] else axes[1]
+    val (ox, oy) = if (setup.stick == StickSource.DPad) 0f to 0f
+        else if (setup.stick.usesTriggers) setup.feel.applyTriggers(axes[0], axes[1], axes[4], axes[5], setup.deadZone)
+        else setup.feel.apply(rx, ry, setup.deadZone)
     Column(modifier.joeyFill(c.page, RoundedCornerShape(10.dp)).border(1.dp, c.separator, RoundedCornerShape(10.dp)).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(if (setup.stick == StickSource.DPad) R.string.stickfeel_preview_dpad else R.string.stickfeel_preview_try),

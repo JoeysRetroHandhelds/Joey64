@@ -70,12 +70,17 @@ sealed interface PadInput {
             N64Button.DUp to Key(KeyEvent.KEYCODE_DPAD_UP), N64Button.DDown to Key(KeyEvent.KEYCODE_DPAD_DOWN),
             N64Button.DLeft to Key(KeyEvent.KEYCODE_DPAD_LEFT), N64Button.DRight to Key(KeyEvent.KEYCODE_DPAD_RIGHT),
         )
+        /** L2 and R2, which press nothing while they move the stick ([StickSource.usesTriggers]). */
+        val TRIGGERS: Set<PadInput> = setOf(Key(KeyEvent.KEYCODE_BUTTON_L2), Key(KeyEvent.KEYCODE_BUTTON_R2))
     }
 }
 
 /** What moves the N64 stick. With the D-pad on the stick (either D-pad choice) the D-pad no longer presses the N64 D-pad. */
-enum class StickSource(@StringRes val label: Int, @StringRes val detail: Int? = null, val usesDPad: Boolean = false) {
+enum class StickSource(@StringRes val label: Int, @StringRes val detail: Int? = null, val usesDPad: Boolean = false,
+                       /** L2 and R2 move the stick, so they press no N64 button. */ val usesTriggers: Boolean = false) {
     LeftStick(R.string.controls_stick_left), RightStick(R.string.controls_stick_right),
+    /** Analog throttle and brake (approved triggers mockup 2026-12-22): R2 is stick up, L2 stick down, the left stick steers. */
+    LeftStickTriggers(R.string.controls_stick_left_triggers, R.string.controls_stick_left_triggers_detail, usesTriggers = true),
     DPad(R.string.controls_stick_dpad, R.string.controls_stick_dpad_detail, usesDPad = true),
     /** Stick feel mockup screen 8 (2026-11-07): both move it, the D-pad at full tilt while held. */
     LeftStickDPad(R.string.controls_stick_left_dpad, R.string.controls_stick_left_dpad_detail, usesDPad = true),
@@ -150,6 +155,26 @@ data class PlayerSetup(
 
     /** [b] pressed by [input] alone (Change: one button; null clears it). */
     fun with(b: N64Button, input: PadInput?) = copy(buttons = buttons + (b to input), extra = extra - b)
+
+    /**
+     * This setup as it plays: with the triggers on the stick ([StickSource.usesTriggers]) no N64 button has L2 or R2. They
+     * stay saved in [buttons] and [extra], so another Stick choice, or X on the Stick row, gives them back.
+     */
+    fun played(): PlayerSetup {
+        if (!stick.usesTriggers) return this
+        var s = this
+        for (b in N64Button.entries) if (inputs(b).any { it in PadInput.TRIGGERS }) s = s.withInputs(b, inputs(b) - PadInput.TRIGGERS)
+        return s
+    }
+
+    /** What the triggers did before they moved the stick, as (N64 button or null for Hold for C buttons, trigger). */
+    fun takenByStick(): List<Pair<N64Button?, PadInput.Key>> = if (!stick.usesTriggers) emptyList() else buildList {
+        for (b in N64Button.entries) for (i in inputs(b)) if (i is PadInput.Key && i in PadInput.TRIGGERS) add(b to i)
+        cHold?.takeIf { it in PadInput.TRIGGERS }?.let { add(null to it) }
+    }
+
+    /** Hold for C buttons' key, null while that key is a trigger that moves the stick. */
+    fun cHoldPlayed(): PadInput.Key? = cHold?.takeUnless { stick.usesTriggers && it in PadInput.TRIGGERS }
 
     /** Everything that presses [b], its own input first. */
     fun inputs(b: N64Button): List<PadInput> = listOfNotNull(buttons[b]) + extra[b].orEmpty()

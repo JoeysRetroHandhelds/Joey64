@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -94,6 +95,8 @@ fun JoeyRow(
     detailMaxLines: Int = 2,
     /** The popup already shows this label as its title. Reserve both chips before measuring the value. */
     centeredStepper: Boolean = false,
+    /** The gold New tag after the label (approved triggers mockup 2026-12-22): a choice an update added. */
+    isNew: Boolean = false,
     onClick: () -> Unit = {},
 ) {
     val c = JoeyTheme.colors
@@ -166,7 +169,7 @@ fun JoeyRow(
                 modifier = Modifier.weight(1f).semantics { contentDescription = label; stateDescription = centered },
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             StepButton(1, focused, self, fixedGlyph = true)
-        } else if (!lock && !dot && !experimental && detail == null && detailLead == null) Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, modifier = Modifier.weight(1f),
+        } else if (!lock && !dot && !experimental && !isNew && detail == null && detailLead == null) Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, modifier = Modifier.weight(1f),
             maxLines = 2, overflow = TextOverflow.Ellipsis)
         else androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             // The label, then its marks: padlock, Experimental, the yellow dot.
@@ -176,6 +179,7 @@ fun JoeyRow(
                 if (lock) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_lock), contentDescription = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_locked),
                     tint = labelColor, modifier = Modifier.padding(start = 8.dp).size(14.dp))
                 if (experimental) ExperimentalTag()
+                if (isNew) NewTag(enabled)
                 if (dot) Box(Modifier.padding(start = 8.dp).size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
             }
             if (detailLead != null) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -530,6 +534,12 @@ fun ThinBar(fraction: Float, modifier: Modifier = Modifier, height: androidx.com
 /** The Experimental tag (2026-11-08, the WIP tag's look): [JoeyRow]'s `experimental`. */
 @Composable
 fun ExperimentalTag() = RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_experimental), JoeyTheme.colors.gold, JoeyTheme.colors.chip)
+
+/** The New tag: dark on gold, faded with a greyed row. */
+@Composable
+fun NewTag(enabled: Boolean = true) = Box(Modifier.graphicsLayer(alpha = if (enabled) 1f else 0.45f)) {
+    RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_new), JoeyTheme.colors.page, JoeyTheme.colors.gold)
+}
 
 /** A small tag after an achievement's name (approved ach3.html): "Missable" orange with a warning sign. */
 @Composable

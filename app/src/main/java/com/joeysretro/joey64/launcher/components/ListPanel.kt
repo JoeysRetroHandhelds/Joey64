@@ -55,7 +55,9 @@ class PanelChoice(val label: String, val detail: String? = null, val on: Boolean
                   /** A padlock after the label (Add a driver… on a GPU that can't take one, approved drivers5k screen 6). */
                   val lock: Boolean = false,
                   val swatch: com.joeysretro.joey64.launcher.theme.ConsoleColour? = null,
-                  val detailMaxLines: Int = 2)
+                  val detailMaxLines: Int = 2,
+                  /** The New tag after the label (approved triggers mockup 2026-12-22). */
+                  val isNew: Boolean = false)
 
 /**
  * What the panel shows for the focused row (approved list + panel, 2026-11-11, scratchpad setlist_mock.png): its
@@ -71,8 +73,8 @@ class PanelInfo(val title: String, val help: String, val choices: List<PanelChoi
                 val bottom: (@Composable () -> Unit)? = null,
                 /** A row inside the [note]'s box, above the choices (8 Gen 2's "Use 2x and the Sharp look", resnote2 A). */
                 val noteAction: Pair<String, () -> Unit>? = null,
-                /** The row's "▶ ..." hint ("Choices"; a button's "Add more", approved multimap mockup A1). */
-                val enterLabel: String = "Choices",
+                /** The row's "▶ ..." hint (null: "Choices"; a button's "Add more", approved multimap mockup A1). */
+                val enterLabel: String? = null,
                 /** The hints while inside, by the focused choice (a button's inputs: A Change, X Remove, ◀ Back). */
                 val insideHints: ((Int) -> List<Hint>)? = null,
                 /** The choice focus lands on going in, when it's enabled (a button's Add a button); else the ticked one. */
@@ -278,11 +280,12 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
     val hBack = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_back)
     val hPick = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_pick)
     val hMore = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_more)
-    LaunchedEffect(inside, hints, wide, info.pickable, state.focusedChoice, info.insideHints, info.enterLabel, state.overflows, hToList) {
+    val hEnter = info.enterLabel ?: androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.hint_choices)
+    LaunchedEffect(inside, hints, wide, info.pickable, state.focusedChoice, info.insideHints, hEnter, state.overflows, hToList) {
         onHints(when {
             inside && !info.pickable -> listOf(Hint("▲▼", hScroll), Hint("◀", hToList), Hint("B", hBack))
             inside -> info.insideHints?.invoke(state.focusedChoice) ?: listOf(Hint("A", hPick), Hint("◀", hToList), Hint("B", hBack))
-            wide && info.pickable && hints.none { it.key == "◀▶" } -> hints.take(1) + Hint("▶", info.enterLabel) + hints.drop(1)
+            wide && info.pickable && hints.none { it.key == "◀▶" } -> hints.take(1) + Hint("▶", hEnter) + hints.drop(1)
             state.canRead -> (if (hints.firstOrNull()?.key == "A") 1 else 0).let { at -> hints.take(at) + Hint("▶", hMore) + hints.drop(at) }
             else -> hints
         })
@@ -410,7 +413,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, own: com.joeysretro.jo
                         if (i == 0 && noteAction == null) up = FocusRequester.Cancel
                         if (i == shown.lastIndex) down = FocusRequester.Cancel
                     },
-                detail = ch.detail, detailMaxLines = ch.detailMaxLines, detailWarn = ch.detailWarn, enabled = ch.enabled, experimental = ch.experimental, lock = ch.lock,
+                detail = ch.detail, detailMaxLines = ch.detailMaxLines, detailWarn = ch.detailWarn, enabled = ch.enabled, experimental = ch.experimental, lock = ch.lock, isNew = ch.isNew,
                 leading = ch.swatch?.let { shell -> { _ -> com.joeysretro.joey64.launcher.theme.ShellSwatch(shell) } },
                 onFocused = { if (it) state.focusedChoice = i },
                 trailing = if (ch.on) { _ -> com.joeysretro.joey64.launcher.screens.PickerTick() }

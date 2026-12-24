@@ -926,12 +926,17 @@ bool environment(unsigned cmd, void* data) {
             static bool said = false;
             if (!said) { said = true; LOGI("netplay: rendering at 1x in a room"); }
             v->value = !strcmp(v->key, kUpscaleKey) ? "1x" : "1";
+            Display::opts().upscale = g_vulkan ? 1 : 0;
             return true;
         }
         auto it = g_optionOverrides.find(v->key);
-        if (it != g_optionOverrides.end()) { v->value = it->second.c_str(); return true; }
-        auto d = g_options.find(v->key);
-        v->value = d != g_options.end() ? d->second.c_str() : nullptr;
+        auto d = it == g_optionOverrides.end() ? g_options.find(v->key) : g_options.end();
+        v->value = it != g_optionOverrides.end() ? it->second.c_str() : d != g_options.end() ? d->second.c_str() : nullptr;
+        // Integer scaling's Fill and Smart count in the N64's lines (Display::lineScale).
+        if (v->value && !strcmp(v->key, kUpscaleKey))
+            Display::opts().upscale = g_vulkan ? std::max(1, atoi(v->value)) : 0;
+        else if (v->value && !strcmp(v->key, "mupen64plus-parallel-rdp-downscaling"))
+            Display::opts().downscale = !strncmp(v->value, "1/", 2) ? std::max(1, atoi(v->value + 2)) : 1;
         return v->value != nullptr;
     }
     case RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE:
@@ -3556,7 +3561,7 @@ JNIEXPORT jstring JNICALL JNI(glInfo)(JNIEnv* env, jobject) {
 }
 
 // Settings › Video (display_opts.h): the picture's shape (0:0 = stretch), integer scaling, black frames.
-JNIEXPORT void JNICALL JNI(setDisplay)(JNIEnv*, jobject, jint aspW, jint aspH, jboolean integer, jboolean bfi) {
+JNIEXPORT void JNICALL JNI(setDisplay)(JNIEnv*, jobject, jint aspW, jint aspH, jint integer, jboolean bfi) {
     auto& o = Display::opts();
     o.aspW = aspW; o.aspH = aspH; o.integer = integer; o.bfi = bfi;
 }
@@ -4606,6 +4611,13 @@ JNIEXPORT void JNICALL JNI(setButtons)(JNIEnv*, jobject, jint port, jint mask) {
     const int down = mask & ~g_buttons[port].exchange(mask);
     g_tapped[port] |= down;
     if (down) freeze::presses.fetch_add(1, std::memory_order_relaxed);
+}
+
+// The train levers encode levels. Stretching a changed bit would combine two detents.
+// Keep ordinary short-tap handling only for A/B/X/Start/Select.
+JNIEXPORT void JNICALL JNI(setTrainButtons)(JNIEnv*, jobject, jint mask) {
+    constexpr int momentary = 0x200f;
+    g_tapped[2] |= momentary & mask & ~g_buttons[2].exchange(mask);
 }
 
 // Plays a macro on [port] from its next poll: each step's RetroPad bits and stick for its frames.

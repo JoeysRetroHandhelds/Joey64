@@ -12,8 +12,9 @@ import kotlin.math.sqrt
  * so bindings only name keys and stick directions.
  */
 class PlayerInput(setup: PlayerSetup) {
-    var setup: PlayerSetup = setup
-        set(v) { field = v; keyBits = keyBitsFor(v); cKeys = cKeysFor(v); cAlone = v.cAloneKeys(); inputsOf = inputsFor(v); latchMask = maskOf(v.latch); latchedOn = latchedOn and latchMask }
+    /** The controls as they play ([PlayerSetup.played]): L2 and R2 press nothing while they move the stick. */
+    var setup: PlayerSetup = setup.played()
+        set(new) { val v = new.played(); field = v; keyBits = keyBitsFor(v); cKeys = cKeysFor(v); cAlone = v.cAloneKeys(); inputsOf = inputsFor(v); latchMask = maskOf(v.latch); latchedOn = latchedOn and latchMask }
 
     /**
      * The Swap D-pad hotkey (2026-11-13): while true, a D-pad that moves the stick ([StickSource.usesDPad]) is the
@@ -28,14 +29,22 @@ class PlayerInput(setup: PlayerSetup) {
     private val axes = FloatArray(4) // X, Y, Z, RZ
     private var hatKeys = 0          // bits: up, down, left, right
     private var triggerKeys = 0      // bits: L2, R2
-    private var keyBits = keyBitsFor(setup)
+    private var stickL = 0f          // how far L2 and R2 are down, for the stick
+    private var stickR = 0f
+    /**
+     * This pad's triggers come with a depth: their keys (most pads send both) are then no full tilt. A key pressed and
+     * let go with no depth in between turns it off again (a handheld's trigger setting changed to Digital).
+     */
+    private var depthTriggers = false
+    private var depthSinceKey = false
+    private var keyBits = keyBitsFor(this.setup)
     // Hold for C buttons: the keys the C buttons use, which press nothing else while the hold key is down.
-    private var cKeys = cKeysFor(setup)
+    private var cKeys = cKeysFor(this.setup)
     // ...and of those, the keys no other N64 button uses: they press their C buttons without the hold too.
-    private var cAlone = setup.cAloneKeys()
+    private var cAlone = this.setup.cAloneKeys()
     // Each N64 button's inputs (its own and its extras), by ordinal: made once per setup, since [PlayerSetup.inputs]
     // builds new lists and [rawButtons] runs at every input event (release audit 2026-11-22).
-    private var inputsOf = inputsFor(setup)
+    private var inputsOf = inputsFor(this.setup)
     private fun inputsFor(s: PlayerSetup): Array<List<PadInput>> = Array(N64Button.entries.size) { s.inputs(N64Button.entries[it]) }
     // Tap to hold: a ticked button's press toggles it, so it stays held until the next press.
     private var latchMask = maskOf(setup.latch)
@@ -59,9 +68,14 @@ class PlayerInput(setup: PlayerSetup) {
 
     /** Whether this player uses [keyCode] for an N64 button (or, with the stick on the D-pad, for the stick; or to hold for the C buttons). */
     fun uses(keyCode: Int): Boolean = keyCode in keyBits ||
-        (stickOnDPad && keyCode in DPAD_CODES) || keyCode == setup.cHold?.code
+        (stickOnDPad && keyCode in DPAD_CODES) || (setup.stick.usesTriggers && keyCode in TRIGGER_CODES) || keyCode == setup.cHold?.code
 
-    fun key(keyCode: Int, down: Boolean) { if (down) held.add(keyCode) else held.remove(keyCode) }
+    fun key(keyCode: Int, down: Boolean) {
+        if (keyCode in TRIGGER_CODES) {
+            if (down) { if (keyCode !in held) depthSinceKey = stickL > TRIGGER_REST || stickR > TRIGGER_REST } else if (keyCode in held && !depthSinceKey) depthTriggers = false
+        }
+        if (down) held.add(keyCode) else held.remove(keyCode)
+    }
 
     fun setAxes(x: Float, y: Float, z: Float, rz: Float) { axes[0] = x; axes[1] = y; axes[2] = z; axes[3] = rz }
 
@@ -69,14 +83,19 @@ class PlayerInput(setup: PlayerSetup) {
         hatKeys = (if (hy < -0.5f) 1 else 0) or (if (hy > 0.5f) 2 else 0) or (if (hx < -0.5f) 4 else 0) or (if (hx > 0.5f) 8 else 0)
     }
 
-    /** Analog L2 / R2 (0..1): pressed past Stick feel's trigger threshold (halfway by default). */
-    fun setTriggers(l: Float, r: Float) {
+    /**
+     * Analog L2 / R2 (0..1): pressed past Stick feel's trigger threshold (halfway by default). [forStickL], [forStickR]:
+     * what the stick sees of them, 0 for one that's a hotkey now.
+     */
+    fun setTriggers(l: Float, r: Float, forStickL: Float = l, forStickR: Float = r) {
+        stickL = forStickL; stickR = forStickR
+        if (l > TRIGGER_REST || r > TRIGGER_REST) { depthTriggers = true; depthSinceKey = true }
         val t = setup.feel.triggerThreshold / 100f
         triggerKeys = (if (l > t) 1 else 0) or (if (r > t) 2 else 0)
     }
 
     /** Lets go of everything (the pause menu opened, focus lost), buttons held by a tap too. */
-    fun release() { held.clear(); hatKeys = 0; triggerKeys = 0; axes.fill(0f); latchedOn = 0; lastRaw = 0; touchBits = 0; touchStick = null }
+    fun release() { held.clear(); hatKeys = 0; triggerKeys = 0; stickL = 0f; stickR = 0f; axes.fill(0f); latchedOn = 0; lastRaw = 0; touchBits = 0; touchStick = null }
 
     /** Lets go of the buttons Tap to hold keeps held (a save state, quitting); buttons pressed now stay pressed. */
     fun releaseLatches() { latchedOn = 0 }
@@ -118,7 +137,8 @@ class PlayerInput(setup: PlayerSetup) {
         // Hold for C buttons (approved stickless mockup 2026-11-13): the C buttons press only while it's held, and their
         // keys press nothing else then; a key on C buttons only presses them without the hold too ([PlayerSetup.cAloneKeys]).
         val hold = setup.cHold
-        val holding = hold != null && isHeld(hold.code)
+        // On a trigger that moves the stick there's no hold button, so C buttons that share a key don't press.
+        val holding = setup.cHoldPlayed()?.let { isHeld(it.code) } == true
         // Each N64 button's own input and its extras (several controls on one button): any of them presses it.
         for (b in N64Button.entries) {
             val cWithoutHold = hold != null && b in N64Button.C && !holding
@@ -143,6 +163,9 @@ class PlayerInput(setup: PlayerSetup) {
     fun stick(): Pair<Float, Float> = touchStick ?: when (setup.stick) {
         StickSource.LeftStick -> setup.feel.apply(axes[0], axes[1], setup.deadZone)
         StickSource.RightStick -> setup.feel.apply(axes[2], axes[3], setup.deadZone)
+        // A pad whose triggers only click sends only their keys: full tilt while held.
+        StickSource.LeftStickTriggers -> setup.feel.applyTriggers(axes[0], axes[1],
+            if (!depthTriggers && KeyEvent.KEYCODE_BUTTON_L2 in held) 1f else stickL, if (!depthTriggers && KeyEvent.KEYCODE_BUTTON_R2 in held) 1f else stickR, setup.deadZone)
         StickSource.DPad -> if (dpadSwapped) 0f to 0f else dpad()
         StickSource.LeftStickDPad -> dpad().takeIf { !dpadSwapped && (it.first != 0f || it.second != 0f) } ?: setup.feel.apply(axes[0], axes[1], setup.deadZone)
     }
@@ -156,6 +179,10 @@ class PlayerInput(setup: PlayerSetup) {
     companion object {
         private fun maskOf(bs: Set<N64Button>) = bs.fold(0) { m, b -> m or (1 shl b.retroBit) }
         private val DPAD_CODES = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
+
+        /** A trigger axis under this is at rest. */
+        private const val TRIGGER_REST = 0.02f
+        private val TRIGGER_CODES = setOf(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2)
 
         /** A round dead zone: inside [percent] of the reach is still, outside is scaled so full reach stays full. */
         fun deadZone(x: Float, y: Float, percent: Int): Pair<Float, Float> {

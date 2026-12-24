@@ -363,6 +363,8 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     val body = remember { FocusRequester() }
     // Whether focus is somewhere in this card now (read by the open step below, not drawn).
     val bodyHasFocus = remember { BooleanArray(1) }
+    // Another popup was open over this one and has closed (cleared once focus is back in this card).
+    var wasBelow by remember { androidx.compose.runtime.mutableStateOf(false) }
     // A long press on a row: its key-only actions, run as this popup's own keys run them (review sheet M30).
     val latest by rememberUpdatedState(sp)
     val rowActions = rememberRowActionsHost({ latest.hints }) { key ->
@@ -456,7 +458,11 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                         if (!isActive) cancelFocusChange()
                         else {
                             val t = landing.target
-                            if (landing.pending && t != null && t.requestFocus()) landing.landedAt = landing.armedAt
+                            if (landing.pending && t != null && t.requestFocus()) {
+                                // The popup over this one closed: Android's own search for something to focus goes on after
+                                // this and takes focus to the first row, so the step below lands on the marked one again.
+                                if (!wasBelow) landing.landedAt = landing.armedAt
+                            }
                             // A popup window over this one (a tap here opened it): back to the row tapped, not the first.
                             else if (!landing.pending && PressedFocus.popupWindows > 1) PressedFocus.restore(view)
                         }
@@ -563,13 +569,18 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     // In the shared window (F2) a popup under another is on top again once that one closes: focus goes back into it,
     // to the row it was on ([focusRestorer]).
     val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
-    var wasBelow by remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(windowFocused, active) {
         if (!active) { wasBelow = true; return@LaunchedEffect }
         // Not when focus is already in the card (2026-11-13, Your room: B, then Cancel on Close the room?): the
         // marked row had landed and LandAgain armed the landing again, so this sent focus in from the top, Player 1
         // lit for two frames, then the second landing took it back to Who can join. The marked row's own request lands it.
-        if (windowFocused && landing.pending && !bodyHasFocus[0]) body.requestFocus(FocusDirection.Enter)
+        if (windowFocused && landing.pending && wasBelow) {
+            wasBelow = false
+            val marked = landing.target
+            if (marked != null && runCatching { marked.requestFocus(FocusDirection.Enter) }.getOrDefault(false)) landing.landedAt = landing.armedAt
+            else if (!bodyHasFocus[0]) body.requestFocus(FocusDirection.Enter)
+        }
+        else if (windowFocused && landing.pending && !bodyHasFocus[0]) body.requestFocus(FocusDirection.Enter)
         else if (windowFocused && wasBelow) {
             wasBelow = false
             // The popup over this one closed by a key after a tap: leave touch mode, or the row stays unlit ([PressedFocus.keyed]).

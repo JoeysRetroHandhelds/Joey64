@@ -54,6 +54,34 @@ class ScreenScraperPickTest {
         assertEquals("u", ScreenScraperPick.cover(fd, "Fighters Destiny (USA, Europe)")?.second)
     }
 
+    private fun withInfo(name: String) = jeu(name).apply {
+        put("dates", org.json.JSONArray().put(JSONObject().put("region", "us").put("text", "1996-09-26"))
+            .put(JSONObject().put("region", "eu").put("text", "1997-03-01")).put(JSONObject().put("region", "jp").put("text", "")))
+        put("developpeur", JSONObject().put("id", "286").put("text", "Nintendo"))
+        fun genre(main: String, en: String) = JSONObject().put("principale", main).put("noms", org.json.JSONArray()
+            .put(JSONObject().put("langue", "fr").put("text", "x")).put(JSONObject().put("langue", "en").put("text", en)))
+        put("genres", org.json.JSONArray().put(genre("0", "Action / Adventure")).put(genre("1", "Action")))
+    }
+
+    @Test fun infoIsTheRegionsYearDeveloperAndMainGenre() {
+        val g = ScreenScraperPick.game(withInfo("Super Mario 64"))!!
+        assertEquals(com.joeysretro.joey64.launcher.data.GameInfo("1996", "Nintendo", "Action"), ScreenScraperPick.info(g, "Super Mario 64 (USA)"))
+        assertEquals("1997", ScreenScraperPick.info(g, "Super Mario 64 (Europe) (En,Fr,De)")?.year)
+        assertEquals("no Japanese date: the usual order", "1996", ScreenScraperPick.info(g, "Super Mario 64 (Japan)")?.year)
+        assertNull(ScreenScraperPick.info(ScreenScraperPick.game(jeu("Super Mario 64"))!!, "Super Mario 64 (USA)"))
+    }
+
+    @Test fun aHackDoesNotGetTheOriginalsInfo() {
+        val mk = ScreenScraperPick.game(jeu("Mario Kart 64"))!!
+        assertFalse(ScreenScraperPick.isItself(mk, null, "Mario Kart 64 - Amped Up"))
+        assertTrue(ScreenScraperPick.isItself(mk, "Mario Kart 64 (USA)", "anything"))
+        assertTrue(ScreenScraperPick.isItself(mk, null, "Mario Kart 64 (USA)"))
+        val oot = ScreenScraperPick.game(jeu("The Legend of Zelda : Ocarina of Time"))!!
+        assertFalse(ScreenScraperPick.isItself(oot, "Legend of Zelda, The - The Sealed Palace (World) (Pirate)", "x"))
+        assertTrue(ScreenScraperPick.isItself(ScreenScraperPick.game(jeu("Legend Of Zelda - The Sealed Palace"))!!, null, "Sealed Palace (v1.0)"))
+        assertFalse(ScreenScraperPick.isItself(mk, null, "(USA)"))
+    }
+
     @Test fun searchTermsDropTags() {
         assertEquals("Shotgun Mario 64", ScreenScraperPick.searchTerm("Shotgun Mario 64 (v1.0.4)[Dan_GPTV]"))
         assertEquals("Super Mario Land 64", ScreenScraperPick.searchTerm("Super Mario Land 64 v1.1 (Super Mario 64 Hack)"))

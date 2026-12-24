@@ -73,8 +73,8 @@ object NativeBridge {
     /** Sharp display: whole-number nearest prescale, then linear to the screen. Any time. */
     external fun setSharp(on: Boolean)
 
-    /** Settings › Video: the picture's shape W:H (0:0 = stretch), integer scaling, black frame insertion. Before the surface. */
-    external fun setDisplay(aspW: Int, aspH: Int, integer: Boolean, bfi: Boolean)
+    /** Settings › Video: the picture's shape W:H (0:0 = stretch), integer scaling (0 off, 1 Fit, 2 Fill, 3 Smart), black frame insertion. Before the surface. */
+    external fun setDisplay(aspW: Int, aspH: Int, integer: Int, bfi: Boolean)
 
     /** Touch controls in portrait: the picture's top in per mille of the screen's height (-1: centred, as without them). Any time. */
     external fun setPortraitTop(perMille: Int)
@@ -343,6 +343,7 @@ object NativeBridge {
 
     /** RETRO_DEVICE_ID_JOYPAD_* bitmask for N64 [port] 0..3 (Controls, `PlayerInput.buttons`). */
     external fun setButtons(port: Int, mask: Int)
+    external fun setTrainButtons(mask: Int)
 
     /**
      * Controls extras' macro on [port]: step i holds RetroPad bits [masks] and the N64 stick ([sx], [sy], libretro

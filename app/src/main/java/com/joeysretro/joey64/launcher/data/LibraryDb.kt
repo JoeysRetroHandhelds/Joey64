@@ -21,7 +21,7 @@ import com.joeysretro.joey64.launcher.library.RomInfo
  * the file is renamed or moved, or the same ROM sits in two folders.
  */
 object LibrarySchema {
-    const val VERSION = 10
+    const val VERSION = 11
 
     val V1 = listOf(
         // md5: RetroAchievements' N64 hash, the MD5 of the ROM in big-endian (.z64) byte order.
@@ -218,6 +218,22 @@ object LibrarySchema {
     // .zip and .7z names were already read as archives, so only the others (audit 0.2.11: a mixed folder re-read every zip)
     const val REREAD_NOT_ROMS = "UPDATE files SET size = -1 WHERE game_id IS NULL AND name NOT LIKE '%.zip' AND name NOT LIKE '%.7z'"
 
+    /**
+     * Version 11 (Details: year, developer and genre under the box art): what ScreenScraper says about a game, apart
+     * from its cover's row, which is replaced whole. All three null: looked up, nothing to show.
+     */
+    val V11 = listOf(
+        """
+        CREATE TABLE game_info (
+            game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+            year TEXT,
+            developer TEXT,
+            genre TEXT,
+            checked_at INTEGER NOT NULL
+        )
+        """,
+    )
+
     /** The upgrade step for a version that adds a column read from the ROM header (see [V9]). */
     const val REREAD_HEADER = "UPDATE files SET reread = 'header' WHERE game_id IS NOT NULL"
 
@@ -289,7 +305,14 @@ data class GameDetails(
     val art: ArtKind?,
     /** The libretro cover found for it, kept when the user picks another, so Downloaded art can come back. */
     val cover: String?,
+    /** The line under the box art; null when there's nothing to show. */
+    val info: GameInfo? = null,
 )
+
+/** What ScreenScraper says about a game: the year it came out in its region, who made it, its main genre in English. */
+data class GameInfo(val year: String?, val developer: String?, val genre: String?) {
+    val empty get() = year == null && developer == null && genre == null
+}
 
 /** A game whose cover hasn't been looked up against the current listing: its first file's name, without extension. */
 /** A game's box_art row as [LibraryDb.artOfGames] reads it. */
@@ -298,7 +321,7 @@ data class ArtRow(val gameId: Long, val md5: String, val kind: String?, val cove
 /** A cover event for reports: [kind] "none" or "replaced" (with the [cover] it had), [title] the file name without extension. */
 data class CoverReport(val md5: String, val header: String?, val kind: String, val cover: String?, val title: String)
 
-data class ArtLookup(val gameId: Long, val md5: String, val fileName: String, val crc32: String = "", val romSize: Long = 0)
+data class ArtLookup(val gameId: Long, val md5: String, val fileName: String, val crc32: String = "", val romSize: Long = 0, val cover: String? = null)
 
 /** One of a game's files in a picked ROM folder. */
 data class GameFile(val uri: String, val treeUri: String, val name: String)
@@ -317,7 +340,7 @@ class LibraryDb private constructor(context: Context) :
     }
 
     override fun onCreate(db: SQLiteDatabase) {
-        for (sql in LibrarySchema.V1 + LibrarySchema.V2 + LibrarySchema.V3 + LibrarySchema.V4 + LibrarySchema.V5 + LibrarySchema.V6 + LibrarySchema.V7 + LibrarySchema.V8 + LibrarySchema.V9) db.execSQL(sql)
+        for (sql in LibrarySchema.V1 + LibrarySchema.V2 + LibrarySchema.V3 + LibrarySchema.V4 + LibrarySchema.V5 + LibrarySchema.V6 + LibrarySchema.V7 + LibrarySchema.V8 + LibrarySchema.V9 + LibrarySchema.V11) db.execSQL(sql)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -343,6 +366,7 @@ class LibraryDb private constructor(context: Context) :
         }
         if (oldVersion < 9) for (sql in LibrarySchema.V9) LibrarySchema.step(db, sql)
         if (oldVersion < 10) db.execSQL(LibrarySchema.REREAD_NOT_ROMS)
+        if (oldVersion < 11) for (sql in LibrarySchema.V11) LibrarySchema.step(db, sql)
         // A later version that adds a header column: its SQL, then db.execSQL(LibrarySchema.REREAD_HEADER).
         // Every step goes through LibrarySchema.step and only adds, so a database a downgrade left can be upgraded again.
     }
@@ -358,6 +382,17 @@ class LibraryDb private constructor(context: Context) :
     }
 
     /** The library's game id for ROM MD5 [md5] (.z64 order), or null when it isn't a library game. */
+    /** Stable per-copy identity for local Casual starts. Accept exactly one lookup key. */
+    fun offlineIdentity(libraryId: Long?, md5: String?): Triple<Long,String,Int>? {
+        if ((libraryId == null) == (md5 == null)) return null
+        val match = if (libraryId != null) "g.id = ?" else "g.md5 = ?"
+        return readableDatabase.rawQuery(
+            "SELECT g.id,g.md5,s.ra_game_id FROM games g JOIN ra_sets s ON g.id=s.game_id WHERE $match " +
+                "AND s.ra_game_id > 0 AND EXISTS (SELECT 1 FROM files f WHERE f.game_id=g.id)",
+            arrayOf(libraryId?.toString() ?: md5!!.lowercase()),
+        ).use { c -> if (c.moveToFirst()) Triple(c.getLong(0),c.getString(1),c.getInt(2)) else null }
+    }
+
     fun gameIdByMd5(md5: String): Long? =
         readableDatabase.rawQuery("SELECT id FROM games WHERE md5 = ?", arrayOf(md5.lowercase())).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
 
@@ -734,8 +769,8 @@ class LibraryDb private constructor(context: Context) :
     fun details(gameId: Long): GameDetails? =
         readableDatabase.rawQuery(
             "SELECT g.title, g.md5, (SELECT f.name FROM files f WHERE f.game_id = g.id ORDER BY f.seen_at DESC LIMIT 1)," +
-                " g.region, g.revision, g.rom_size, g.last_played_at, g.play_seconds, a.kind, a.cover" +
-                " FROM games g LEFT JOIN box_art a ON a.game_id = g.id WHERE g.id = ?",
+                " g.region, g.revision, g.rom_size, g.last_played_at, g.play_seconds, a.kind, a.cover, i.year, i.developer, i.genre" +
+                " FROM games g LEFT JOIN box_art a ON a.game_id = g.id LEFT JOIN game_info i ON i.game_id = g.id WHERE g.id = ?",
             arrayOf(gameId.toString()),
         ).use { c ->
             if (!c.moveToFirst()) null
@@ -744,8 +779,30 @@ class LibraryDb private constructor(context: Context) :
                 regionCode = if (c.isNull(3)) null else c.getInt(3).toChar(), revision = if (c.isNull(4)) null else c.getInt(4), romSize = if (c.isNull(5)) null else c.getLong(5),
                 lastPlayedAt = if (c.isNull(6)) null else c.getLong(6), playSeconds = c.getLong(7),
                 art = ArtKind.of(c.getString(8)), cover = c.getString(9),
+                info = GameInfo(c.getString(10), c.getString(11), c.getString(12)).takeIf { !it.empty },
             )
         }
+
+    /** Library games with no [GameInfo] looked up yet, or nothing found when checked before [olderThan]. */
+    fun infoToLookUp(olderThan: Long): List<ArtLookup> =
+        readableDatabase.rawQuery(
+            "SELECT g.id, g.md5, (SELECT f.name FROM files f WHERE f.game_id = g.id ORDER BY f.seen_at DESC LIMIT 1) n, g.crc32, g.rom_size, a.cover" +
+                " FROM games g LEFT JOIN box_art a ON a.game_id = g.id LEFT JOIN game_info i ON i.game_id = g.id" +
+                " WHERE n IS NOT NULL AND (i.game_id IS NULL OR (i.year IS NULL AND i.developer IS NULL AND i.genre IS NULL AND i.checked_at < ?))" +
+                " ORDER BY g.last_played_at IS NULL, g.last_played_at DESC, g.title COLLATE NOCASE",
+            arrayOf(olderThan.toString()),
+        ).use { c -> buildList { while (c.moveToNext()) add(ArtLookup(c.getLong(0), c.getString(1), c.getString(2).substringBeforeLast('.'), c.getString(3) ?: "", if (c.isNull(4)) 0 else c.getLong(4), c.getString(5))) } }
+
+    /** Keeps [info] for [gameId]; null: looked up, nothing to show. */
+    fun setInfo(gameId: Long, info: GameInfo?, checkedAt: Long) {
+        writableDatabase.insertWithOnConflict("game_info", null, ContentValues().apply {
+            put("game_id", gameId)
+            put("year", info?.year)
+            put("developer", info?.developer)
+            put("genre", info?.genre)
+            put("checked_at", checkedAt)
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
 
     /** The user's Change box art choice: [kind] Custom, Hidden, or Downloaded again; the downloaded cover's name stays. */
     fun chooseArt(gameId: Long, kind: ArtKind) {
@@ -921,6 +978,13 @@ class LibraryDb private constructor(context: Context) :
             arrayOf("$olderThan"),
         ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0).lowercase()) } }
 
+    /** Includes played games. Refreshing definitions must not replace a player's saved progress. */
+    fun librarySetGames(): Map<String, Int> =
+        readableDatabase.rawQuery(
+            "SELECT g.md5, COALESCE(s.ra_game_id, 0) FROM games g LEFT JOIN ra_sets s ON s.game_id=g.id WHERE g.md5 IS NOT NULL AND EXISTS (SELECT 1 FROM files f WHERE f.game_id = g.id)",
+            null,
+        ).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0).lowercase(), c.getInt(1)) } }
+
     /** A look-up's sets, unless a play kept rc_client's own in the meantime. */
     fun saveFetchedAchievements(md5: String, game: org.json.JSONObject, list: String): Boolean {
         val own = readableDatabase.rawQuery(
@@ -939,6 +1003,44 @@ class LibraryDb private constructor(context: Context) :
     fun achievementsOf(gameId: Long): Triple<String, String, Long>? =
         readableDatabase.rawQuery("SELECT game_json, list_json, fetched_at FROM ra_sets WHERE game_id = ? AND game_json IS NOT NULL", arrayOf("$gameId"))
             .use { c -> if (c.moveToFirst()) Triple(c.getString(0), c.getString(1) ?: "[]", c.getLong(2)) else null }
+
+    /** Achievement [id] of [gameId] was earned with no connection: its kept set shows it. */
+    fun markEarned(gameId: Long, id: Int, atMs: Long) {
+        writableDatabase.transaction { changeSet(gameId) { g, l -> com.joeysretro.joey64.achievements.RaCache.earned(g, l, id, atMs) } }
+    }
+
+    /**
+     * Every kept copy of RetroAchievements' game [raGameId], with [change] made to its summary and list (null: none).
+     * Not a new look-up of the set, so when it was kept stays. Whether any copy changed.
+     */
+    fun changeSets(raGameId: Int, change: (String, String) -> Pair<org.json.JSONObject, String>?): Boolean {
+        var any = false
+        writableDatabase.transaction {
+            val ids = rawQuery("SELECT game_id FROM ra_sets WHERE ra_game_id = ? AND game_json IS NOT NULL", arrayOf("$raGameId"))
+                .use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
+            for (id in ids) if (changeSet(id, change)) any = true
+        }
+        return any
+    }
+
+    private fun changeSet(gameId: Long, change: (String, String) -> Pair<org.json.JSONObject, String>?): Boolean {
+        val (game, list) = achievementsOf(gameId) ?: return false
+        val (g, l) = change(game, list) ?: return false
+        writableDatabase.update("ra_sets", ContentValues().apply { put("earned", g.optInt("unlocked")); put("game_json", g.toString()); put("list_json", l) },
+            "game_id = ?", arrayOf("$gameId"))
+        return true
+    }
+
+    /** A game whose badges can be kept: [stamp] changes when its kept set does. */
+    data class BadgeGame(val gameId: Long, val stamp: Long)
+
+    /** The games with a kept set, for the badge download: recently played and favourites first, then by name. */
+    fun badgeGames(): List<BadgeGame> =
+        readableDatabase.rawQuery(
+            "SELECT s.game_id, s.fetched_at FROM ra_sets s JOIN games g ON g.id = s.game_id WHERE s.game_json IS NOT NULL AND s.achievements > 0" +
+                " AND EXISTS (SELECT 1 FROM files f WHERE f.game_id = g.id)" +
+                " ORDER BY (g.last_played_at IS NOT NULL OR g.favorite != 0) DESC, COALESCE(g.last_played_at, 0) DESC, g.title COLLATE NOCASE", null,
+        ).use { c -> buildList { while (c.moveToNext()) add(BadgeGame(c.getLong(0), c.getLong(1))) } }
 
     /** Sign-out: the cached progress belonged to that account. */
     fun clearAchievementCache() {

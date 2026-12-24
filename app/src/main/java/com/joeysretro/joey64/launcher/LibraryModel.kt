@@ -393,10 +393,11 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
      * Signed in: every library game's achievements before it's played (approved D3 2026-11-11), after the set list
      * and after each scan, with the box art. The Achievements pages read them from the progress cache.
      */
-    fun fetchAchievements() {
+    fun fetchAchievements(afterScan: Boolean = false) {
         if (com.joeysretro.joey64.achievements.RaBridge.account.value == null) return
         viewModelScope.launch(Dispatchers.IO) {
-            com.joeysretro.joey64.achievements.RaLibraryFetch.fetchMissing(getApplication(), com.joeysretro.joey64.achievements.RaBridge.agent)
+            com.joeysretro.joey64.achievements.RaLibraryFetch.fetchMissing(getApplication(), com.joeysretro.joey64.achievements.RaBridge.agent, afterScan)
+            com.joeysretro.joey64.achievements.RaBadgeSaver.wake(getApplication())
         }
     }
 
@@ -501,6 +502,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                         failed.intent.getStringExtra(com.joeysretro.joey64.MainActivity.EXTRA_SOURCE_NAME) ?: game.title, failed.intent)
                 } else if (failed.need == GameStartFailed.Need.Rom) {
                     _startFailed.value = withContext(Dispatchers.IO) { startFailedOf(game, failed) }
+                    GameStartFailed.showing = failed
                     JLog.i(TAG, "${game.title} didn't start (${failed.why?.name}): saying so" + if (_startFailed.value?.damaged == true) ", the file looks damaged" else "")
                 }
             }
@@ -593,6 +595,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
             if (got > 0) com.joeysretro.joey64.launcher.boxart.CoverImages.changed()
             waitingForNetwork = outcome is BoxArt.Outcome.Offline
+            if (outcome !is BoxArt.Outcome.Offline && !_artPaused.value) fetchInfo()
             if (outcome is BoxArt.Outcome.Offline) {
                 val prefs = getApplication<Application>().getSharedPreferences("box_art", android.content.Context.MODE_PRIVATE)
                 if (newGames || !prefs.getBoolean("offline_shown", false)) {
@@ -605,6 +608,32 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             if (artAgain && outcome !is BoxArt.Outcome.Offline && !_artPaused.value) {
                 val self = coroutineContext[Job]
                 viewModelScope.launch { self?.join(); fetchArt(newGames = true) }
+            }
+        }
+    }
+
+    private var infoJob: Job? = null
+
+    /**
+     * Year, developer and genre (Details) for games whose covers were already here, quietly and one at a time: the lock is
+     * let go between games, so covers and room covers never wait for this.
+     */
+    private fun fetchInfo() {
+        if (infoJob?.isActive == true) return
+        infoJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val todo = boxArt.infoToLookUp()
+                var n = 0
+                for (g in todo) {
+                    if (!settings.settings.first().downloadBoxArt) break
+                    if (!screenScraperOne.withLock { boxArt.lookUpInfo(g) }) break
+                    n++
+                }
+                if (todo.isNotEmpty()) JLog.i(TAG, "game info: $n of ${todo.size} games looked up")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                JLog.w(TAG, "game info: the run stopped" + "\n" + Log.getStackTraceString(e))
             }
         }
     }
@@ -1093,7 +1122,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             }
             fetchArt(newGames, automatic)
             fetchCheats()
-            fetchAchievements()
+            fetchAchievements(afterScan = true)
         }
         return true
     }
@@ -1525,7 +1554,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     private val _startFailed = MutableStateFlow<StartFailed?>(null)
     val startFailed: StateFlow<StartFailed?> = _startFailed
-    fun startFailedSeen() { _startFailed.value = null }
+    fun startFailedSeen() { _startFailed.value = null; GameStartFailed.showing = null }
 
     private fun startFailedOf(game: LibraryGame, failed: GameStartFailed.Failed): StartFailed {
         val app = getApplication<Application>()

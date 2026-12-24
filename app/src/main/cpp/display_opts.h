@@ -14,7 +14,14 @@ namespace Display {
 
 struct Opts {
     std::atomic<int> aspW{4}, aspH{3};   // the picture's shape; 0:0 = stretch to the window
-    std::atomic<bool> integer{false};     // whole-number scale of the image's height
+    // Integer scaling: 0 off, 1 Fit (the largest whole step that fits), 2 Fill (the next whole step, what runs off the
+    // window cut), 3 Smart (Fill's step when at least 80% of the picture stays, else Fit's when it covers at least 88%
+    // of the ordinary size, else off).
+    std::atomic<int> integer{0};
+    // What the core draws one N64 line with (Resolution over Supersampling, as it last asked for them): lineScale.
+    // Upscale 0: not known. GLideN64 hands over 480 rows for 240 lines at its own native size, and a held picture is
+    // placed before the core has asked.
+    std::atomic<int> upscale{0}, downscale{1};
     std::atomic<bool> bfi{false};         // black frame between pictures (screens at twice the game's rate)
     std::atomic<int> brightness{0}, contrast{0}, saturation{0}; // percent, -50..50
     std::atomic<int> gamma{10};           // tenths, 5..20
@@ -102,6 +109,7 @@ inline std::atomic<int>* viTrim() { static std::atomic<int> t[4] = {}; return t;
 // than half the picture either way.
 struct Cut { int l = 0, t = 0, r = 0, b = 0; };
 inline void zoomCut(int w, int h, int winW, int winH, int zoom, Cut& c);
+inline void fillCut(int w, int h, int winW, int winH, Cut& c);
 // [given]: a border to use instead of the core's (the state's picture held over a start, saved with that picture).
 // winW x winH: the window the picture goes in, for Zoom (0: none, Zoom does nothing).
 inline bool cutOf(int w, int h, Cut& c, const int* given = nullptr, int winW = 0, int winH = 0) {
@@ -128,6 +136,7 @@ inline bool cutOf(int w, int h, Cut& c, const int* given = nullptr, int winW = 0
         int cx = (int)std::lround(kw * n / 2400.0), cy = (int)std::lround(kh * n / 2400.0);
         c.l += cx; c.r += cx; c.t += cy; c.b += cy;
     }
+    if (opts().integer >= 2 && !cr.shrinkOn()) fillCut(w, h, winW, winH, c);
     if ((c.l + c.r) * 2 >= w || (c.t + c.b) * 2 >= h) { c = {}; return false; }
     return c.l || c.r || c.t || c.b;
 }
@@ -139,7 +148,7 @@ inline double cutShape(int w, int h, const Cut& c, const int* given = nullptr) {
     if (w <= 0 || h <= 0 || (c.l + c.r) * 2 >= w) return 1.0;
     double kw, kh;
     const Opts::Crop cr = opts().cropNow();
-    if (cr.edgesOn() || cr.zoomOn()) { // what cutOf kept: the larger of the border and the amount on each edge, or Zoom's
+    if (cr.edgesOn() || cr.zoomOn() || opts().integer >= 2) { // what cutOf kept: the larger of the border and the amount on each edge, Zoom's or Fill's
         kw = (double)(w - c.l - c.r) / w; kh = (double)(h - c.t - c.b) / h;
     } else {
         if (!opts().trim) return 1.0;
@@ -236,6 +245,42 @@ inline void zoomCut(int w, int h, int winW, int winH, int zoom, Cut& c) {
     c.l += cx; c.r += cx; c.t += cy; c.b += cy;
 }
 
+// The picture's rows for one of the N64's lines. Not known, or a value that can't be it: the nearest whole number of
+// times 240.
+inline double lineScale(int h) {
+    if (opts().upscale <= 0) return std::max(1, (int)std::lround(h / 240.0));
+    const double k = std::max(1.0, (double)opts().upscale / std::max(1, (int)opts().downscale)), lines = h / k;
+    return lines >= 100 && lines <= 620 ? k : (double)std::max(1, (int)std::lround(h / 240.0));
+}
+
+// Fill's and Smart's crop: the kept part (c so far) is made the next whole step of the N64's lines, and what then runs
+// off the window is cut, the same off both ends; nothing when the picture fits a whole step
+// already (bars under 3% count as that: Mario Kart 64's 237 lines on 720), for Smart when
+// under 80% of it would stay, and never half of it. The rows left are a whole number at that step, so fit() finds the
+// same step again.
+inline void fillCut(int w, int h, int winW, int winH, Cut& c) {
+    const Opts& o = opts();
+    if (winW <= 0 || winH <= 0 || o.panelRight > 0 || ((o.sides == 3 || o.sides == 4) && o.placeW > 0)) return;
+    int aw = o.aspW, ah = o.aspH, ew, eh;
+    if (envAspect(ew, eh)) { aw = ew; ah = eh; }
+    const int kw = w - c.l - c.r, kh = h - c.t - c.b;
+    if (kw <= 0 || kh <= 0) return;
+    const bool shaped = aw > 0 && ah > 0;
+    const double ratio = shaped ? (double)aw / ah * ((double)kw / w) / ((double)kh / h) : 0.0;
+    const double fh = shaped ? std::min((double)winH, winW / ratio) : winH; // its height without integer scaling
+    const double rows = lineScale(h), lines = kh / rows, s = fh / lines;
+    const int step = (int)std::ceil(s - 0.03);
+    if (std::floor(s) >= 1 && std::floor(s) >= s * 0.97) return; // bars under 3% are left, not a whole step cut for them
+    if (step < 1 || step <= s || s * 2 <= step || (o.integer == 3 && s / step < 0.8)) return;
+    // Upright, with room kept for the touch controls: no taller than the 4:3 picture they are placed under (TouchLayouts.fit).
+    const int roomH = shaped && o.portraitTop >= 0 && winH > winW ? std::min(winH, winW * 3 / 4) : winH;
+    const int keepH = std::min(kh, (int)(roomH / (double)step * rows + 1e-6));
+    int keepW = kw;
+    if (shaped) keepW = std::min(kw, (int)std::lround(kw * std::min(1.0, winW / (lines * step * ratio))));
+    const int cx = kw - keepW, cy = kh - keepH;
+    c.l += cx / 2; c.r += cx - cx / 2; c.t += cy / 2; c.b += cy - cy / 2;
+}
+
 // Integer scaling's unit: the picture's height, or, when an upscaled picture is taller than [room] (8x = 1920 lines on a
 // 1080 screen, 4x = 960 on 720), that height halved until it fits: a lower upscale's lines (8x drawn at 4x, 2:1), so the
 // picture is still a whole number of the N64's lines (settings audit 2026-12-10, V3; it filled the height at 4.5x before).
@@ -244,6 +289,20 @@ inline int wholeUnit(int imgH, int room) {
     int u = imgH;
     while (u > room && u >= 360) u /= 2;
     return u;
+}
+
+// Integer scaling's height for an imgH-row picture that would be [h] high: Fit's largest step, Fill's after fillCut,
+// or Smart's; [h] as it was when none fits. stepped: a whole step was found (Fit: On, whatever it found, as before).
+inline int wholeHeight(int imgH, int h, bool& stepped) {
+    stepped = opts().integer == 1;
+    const int mode = opts().integer;
+    if (mode <= 0 || imgH <= 0) return h;
+    if (mode == 1) { const int u = wholeUnit(imgH, h); return h >= u ? h / u * u : h; }
+    const double lines = imgH / lineScale(imgH), s = h / lines;
+    const int step = (int)(s + 0.03);
+    if (step < 1 || (mode == 3 && step / s < 0.88)) return h;
+    stepped = true;
+    return std::min(h, (int)std::lround(lines * step));
 }
 
 // Where an imgW x imgH picture goes in a winW x winH window: centred at the chosen shape, or the
@@ -269,19 +328,20 @@ inline void fitWhole(int winW, int winH, int imgW, int imgH, int& x, int& y, int
     }
     if (aw <= 0 || ah <= 0) {
         w = availW; h = winH;
-        if (o.integer && imgH > 0) { const int u = wholeUnit(imgH, winH); if (winH >= u) h = winH / u * u; }
+        bool stepped;
+        h = wholeHeight(imgH, winH, stepped);
     } else {
         h = winH; w = (int)std::lround(winH * ratio);
         if (w > availW) { w = availW; h = (int)std::lround(availW / ratio); }
-        if (o.integer && imgH > 0) {
-            const int u = wholeUnit(imgH, h);
-            int k = h / u;
-            if (k >= 1) { h = u * k; w = (int)std::lround(h * ratio); }
-        }
+        bool stepped;
+        const int whole = wholeHeight(imgH, h, stepped);
+        // A picture Fill cut at the sides fills the width: a rounded column isn't a bar.
+        if (whole != h) { h = whole; w = std::min(availW, (int)std::lround(h * ratio)); }
+        if (stepped && o.integer >= 2 && availW - w <= 4) w = availW;
         // Fill a sliver (2026-11-16): bars under 3% of the screen
         // on one side get filled, a stretch too small to see. Trim the game's border alone leaves ~1% (Paper Mario's
         // VI border is wider than it is tall: 10 + 11 px of 1920 at 16:9). Not with integer scaling.
-        if (!o.integer) {
+        if (!stepped) {
             if (w < availW && availW - w <= availW * 3 / 100) w = availW;
             if (h < winH && winH - h <= winH * 3 / 100) h = winH;
         }

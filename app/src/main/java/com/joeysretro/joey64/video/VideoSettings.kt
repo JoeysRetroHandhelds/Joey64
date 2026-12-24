@@ -27,6 +27,7 @@ enum class VideoKey(val key: String, private val base: String) {
     /** Crop edges › Zoom's size, percent, 70 to 150, 100 off: over 100 the picture bigger, only what runs off the screen cut
      *  (display_opts.h zoomCut); below it smaller with a border all round (fitWhole; approved zoomout mockup 2026-12-11). */
     Zoom("zoom", "100"),
+    /** Integer scaling: off, "on" (Fit; what On was before Fill and Smart), "fill" or "smart" (display_opts.h). */
     Integer("integer", "off"),
     Orientation("orientation", "landscape"),
     /** Screen orientation › Use it for (approved orient mockup 2026-12-07; video/ScreenTurn.kt): games, both, library. All games only. */
@@ -103,6 +104,8 @@ enum class VideoKey(val key: String, private val base: String) {
         @Volatile var refreshHz = 60
         /** The same rate unrounded (GpuRules' 60 Hz class: a "60 Hz" panel can report 60.5-61 Hz). */
         @Volatile var refreshRate = 60f
+        /** The screen's shape, its long side over its short one (Sides of the picture's "None at this shape"). */
+        @Volatile var screenShape = 16f / 9f
         /** Black frame insertion can work here: a screen at a whole multiple of 60 Hz from 120 up (the host shows a black
          * refresh between pictures only then). Off it, the row is greyed "Needs a 120 Hz screen" (2026-11-29). */
         val bfiScreen: Boolean get() = bfiModes
@@ -152,6 +155,12 @@ object VideoChoices {
         VideoChoice("16:9", R.string.video_choice_16_9, R.string.video_choice_aspect_16_9_detail),
         VideoChoice("stretch", R.string.video_choice_stretch, R.string.video_choice_stretch_detail))
     val onOff = listOf(VideoChoice("off", R.string.common_off), VideoChoice("on", R.string.common_on))
+    /** The approved options drawing's names and lines (2026-12-18); Fit keeps the value On had. */
+    val integer = listOf(
+        VideoChoice("off", R.string.common_off, R.string.video_choice_integer_off_detail),
+        VideoChoice("on", R.string.video_choice_integer_fit, R.string.video_choice_integer_fit_detail),
+        VideoChoice("fill", R.string.video_choice_integer_fill, R.string.video_choice_integer_fill_detail),
+        VideoChoice("smart", R.string.video_choice_integer_smart, R.string.video_choice_integer_smart_detail))
     /** Which way, as the orient mockup draws it: Auto, Landscape, Portrait. */
     val orientation = listOf(
         VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_orient_auto_detail),
@@ -252,6 +261,7 @@ object VideoChoices {
     fun of(key: VideoKey): List<VideoChoice> = when (key) {
         VideoKey.Resolution -> resolution
         VideoKey.Aspect -> aspect
+        VideoKey.Integer -> integer
         VideoKey.Orientation -> orientation
         VideoKey.OrientationUse -> orientationUse
         VideoKey.Sharpen -> sharpen
@@ -287,6 +297,9 @@ data class VideoSettings(val values: Map<VideoKey, String>) {
         "sgsr" -> if (parallel && !Slang.isSlang(get(VideoKey.Shader))) 3 else 0
         else -> 0
     }
+
+    /** Integer scaling as display_opts.h counts it. */
+    val integerMode: Int get() = when (get(VideoKey.Integer)) { "on" -> 1; "fill" -> 2; "smart" -> 3; else -> 0 }
 
     fun on(k: VideoKey) = get(k) == "on"
     /** Auto follows Sharp at every resolution, including for individual rows of a custom Look. */

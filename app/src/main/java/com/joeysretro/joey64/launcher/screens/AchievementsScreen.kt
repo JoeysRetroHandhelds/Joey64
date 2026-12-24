@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import com.joeysretro.joey64.achievements.OfflineGame
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,6 +84,7 @@ import com.joeysretro.joey64.launcher.ingame.boldParts
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -106,37 +108,115 @@ data class AchievementsGame(val gameId: Long, val title: String)
 
 /** The rail's Achievements: the games list, and a game's page in its place (B goes back to the list). */
 @Composable
-fun AchievementsScreen(onHints: (List<Hint>) -> Unit, onClose: () -> Unit) {
-    var open by remember { mutableStateOf<AchievementsGame?>(null) }
+fun AchievementsScreen(onHints: (List<Hint>) -> Unit, back: AchievementsBack, onWebKey: () -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val profile = RaBridge.account.collectAsState().value?.user
+    val returning = remember { back.take() }
+    var open by remember { mutableStateOf(returning?.game) }
     var lastOpen by remember { mutableStateOf<Long?>(null) }
+    // The picked game's page takes the list's place once it's read, and the list's own games and scroll stay here, so
+    // neither way shows an empty page in between (0.16 s and 0.07 s on the RG 47G1).
+    var opening by remember { mutableStateOf<AchievementsGame?>(null) }
+    var first by remember { mutableStateOf<GamePage?>(null) }
+    val games = remember(profile) { mutableStateOf<List<RaGame>?>(null) }
+    val gamesState = rememberLazyListState()
+    val landing = LocalFocusLanding.current
+    LaunchedEffect(opening) {
+        val g = opening ?: return@LaunchedEffect
+        first = loadGame(context, g, profile, refresh = true)
+        landing?.arm()
+        open = g
+        opening = null
+    }
     // The games list's Show and Sort, kept here so they outlast a visit to a game's page (Thor 2026-11-12: Name was
     // back to Recently played after B from a game; the list is made again when it comes back).
-    val filter = remember { mutableStateOf(GameFilter.All) }
-    val sort = remember { mutableStateOf(GameSort.RecentlyPlayed) }
+    val filter = remember { mutableStateOf(returning?.gameFilter ?: GameFilter.All) }
+    val sort = remember { mutableStateOf(returning?.gameSort ?: GameSort.RecentlyPlayed) }
     val o = open
     if (o != null) androidx.compose.runtime.key(o) {
-        GameAchievementsScreen(o, onHints) { lastOpen = o.gameId; open = null }
-    } else GamesList(onHints, onClose, focusGame = lastOpen, filterState = filter, sortState = sort) { open = it }
+        GameAchievementsScreen(o, onHints, first = first, start = returning.takeIf { first == null },
+            onWebKey = { spot -> back.keep(spot.copy(game = o, gameFilter = filter.value, gameSort = sort.value)); onWebKey() }) {
+            lastOpen = o.gameId; landing?.arm(); open = null
+        }
+    } else GamesList(onHints, onClose, focusGame = lastOpen, filterState = filter, sortState = sort, gamesIn = games, gamesState = gamesState) { if (opening == null) opening = it }
+}
+
+/** Where Achievements was when its Web API key row opened Settings, so B there comes back to the same achievement. */
+internal data class AchievementsSpot(
+    val game: AchievementsGame?, val id: Int, val filter: AchFilter, val sort: AchSort,
+    val gameFilter: GameFilter = GameFilter.All, val gameSort: GameSort = GameSort.RecentlyPlayed,
+    val page: GamePage? = null,
+)
+
+/** The launcher's: kept while Settings is up, taken once by the page that comes back. */
+class AchievementsBack {
+    private var spot: AchievementsSpot? = null
+    internal fun keep(s: AchievementsSpot) { spot = s }
+    fun drop() { spot = null }
+    internal fun take(): AchievementsSpot? = spot.also { spot = null }
+}
+
+/** A game's list as it's shown, with the Offline ready line that goes with it: both change in one frame. */
+internal data class GamePage(val user: String?, val data: GameData, val offline: OfflineGame.Badge?)
+
+/** [game]'s kept achievements for [user]; [refresh]: whether it's ready for offline is worked out first. */
+private suspend fun loadGame(context: android.content.Context, game: AchievementsGame, user: String?, refresh: Boolean): GamePage = withContext(Dispatchers.IO) {
+    if (refresh && user != null) RaBridge.refreshReadiness(game.gameId)
+    val offline = OfflineGame.badge.value?.takeIf { it.libraryId == game.gameId && it.user.equals(user, true) }
+    val local = offline?.let { OfflineGame.display(it) }
+    val row = local?.let { Triple(it.first, it.second, System.currentTimeMillis()) }
+        ?: RaBridge.debugCache?.get(game.gameId)?.let { Triple(it.first, it.second, System.currentTimeMillis() - 3_600_000) }
+        ?: LibraryDb.get(context).achievementsOf(game.gameId)
+    val shown = row?.let { RaBridge.withWaiting(it.first, it.second) }
+    GamePage(user, if (row == null || shown == null) GameData(null, emptyList(), 0L)
+        else GameData(RaGame.parse(game.gameId, JSONObject(shown.first), 0L),
+            RaAchievement.forSetting(RaAchievement.parseList(shown.second), com.joeysretro.joey64.achievements.RaSettings.current(context).unofficial), row.third), offline)
 }
 
 /** A game's page in the launcher (from the games list, or a game's options › Achievements). */
 @Composable
-fun GameAchievementsScreen(game: AchievementsGame, onHints: (List<Hint>) -> Unit, onClose: () -> Unit) {
+internal fun GameAchievementsScreen(game: AchievementsGame, onHints: (List<Hint>) -> Unit, first: GamePage? = null, start: AchievementsSpot? = null,
+                                    onWebKey: (AchievementsSpot) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
-    var data by remember { mutableStateOf<GameData?>(null) }
-    LaunchedEffect(game) {
-        data = withContext(Dispatchers.IO) {
-            val row = RaBridge.debugCache?.get(game.gameId)?.let { Triple(it.first, it.second, System.currentTimeMillis() - 3_600_000) }
-                ?: LibraryDb.get(context).achievementsOf(game.gameId)
-            if (row == null) GameData(null, emptyList(), 0L)
-            else GameData(RaGame.parse(game.gameId, JSONObject(row.first), 0L),
-                RaAchievement.forSetting(RaAchievement.parseList(row.second), com.joeysretro.joey64.achievements.RaSettings.current(context).unofficial), row.third)
+    val profile = RaBridge.account.collectAsState().value?.user
+    val localRevision = RaBridge.localRevision.collectAsState().value
+    // An unlock sent (or refused), and a look-up's answer: the page takes them while it's open.
+    val sent = com.joeysretro.joey64.achievements.RaUnlockQueue.changes.collectAsState().value
+    val answered = RaBridge.progress.collectAsState().value
+    val offline = com.joeysretro.joey64.achievements.OfflineGame.badge.collectAsState().value?.takeIf {
+        it.libraryId == game.gameId && it.user.equals(profile,true)
+    }
+    // What's up stays until the new list is read: opening the game changes offline a moment later, and an empty page
+    // showed in between.
+    var page by remember(game,profile) { mutableStateOf((first ?: start?.page)?.takeIf { it.user == profile }) }
+    // Read in one go with its Offline ready line; again when that line changed under it.
+    val behind = page != null && page?.offline != offline
+    val one = remember { kotlinx.coroutines.sync.Mutex() } // the later read is the one that stays
+    suspend fun read() = one.withLock { page = loadGame(context, game, profile, refresh = true) }
+    LaunchedEffect(game,profile,localRevision,sent,answered) { read() }
+    LaunchedEffect(behind) { if (behind) read() }
+    LaunchedEffect(game,profile,localRevision,sent) { if (profile != null) RaBridge.lookAgain(game.gameId) }
+    // Save badges for offline: this game's whole set, both versions, and it goes first in the background download.
+    val again = RaBadges.again.collectAsState().value
+    val here = page?.data?.game != null
+    LaunchedEffect(game,profile,here,again) {
+        if (here && profile != null && RaBridge.debugCache == null && com.joeysretro.joey64.achievements.RaSettings.current(context).saveBadges) withContext(Dispatchers.IO) {
+            val d = page?.data ?: return@withContext
+            RaBadges.fetchSet(context, (listOf(d.game?.badge.orEmpty()) + d.list.flatMap { listOf(it.badge, it.badgeLocked) }).filter { it.isNotEmpty() })
+            com.joeysretro.joey64.achievements.RaBadgeSaver.opened(context, game.gameId)
         }
     }
     var showing by remember { mutableStateOf(false) }
     val tabs = remember { SetTabStep() }
     PageShell(onClose = { if (showing) showing = false else onClose() }, onTab = { tabs.step(it) }, onPage = { tabs.page(it) })
-    GameAchievementsContent(com.joeysretro.joey64.launcher.components.gameName(game.title), data, live = false, onHints = onHints, showing = showing, onShow = { showing = it }, tabs = tabs, tabHint = stringResource(R.string.hint_set))
+    GameAchievementsContent(com.joeysretro.joey64.launcher.components.gameName(game.title), page?.data, live = false, offline = page?.offline, onHints = onHints, showing = showing, onShow = { showing = it }, focusId = start?.id, tabs = tabs, tabHint = stringResource(R.string.hint_set),
+        start = start, onWebKey = { onWebKey(it.copy(page = page)) })
+}
+
+@Composable
+internal fun activeCasualGame(): OfflineGame.Active? {
+    val user = RaBridge.account.collectAsState().value?.user
+    return OfflineGame.active.collectAsState().value?.forProfile(user)
 }
 
 /** The pause menu's Achievements: the same page as a panel over the paused game, rc_client's live list. */
@@ -154,11 +234,26 @@ fun InGameAchievements(title: String, focusId: Int? = null, focusBoard: Int? = n
     // The panel's focus landing, armed as the list and Top scores swap, so focus lands on the new content (it was left
     // on nothing, and then L1/R1 went nowhere: Odin 2 Portal 2026-11-16).
     val landing = remember { arrayOfNulls<com.joeysretro.joey64.launcher.components.FocusLanding>(1) }
-    val data = remember {
+    val casual = activeCasualGame()
+    val sent = com.joeysretro.joey64.achievements.RaUnlockQueue.changes.collectAsState().value
+    val data = if (casual != null) {
+        var local by remember(casual.play) { mutableStateOf<GameData?>(null) }
+        LaunchedEffect(casual, sent) {
+            val loaded = withContext(Dispatchers.IO) {
+                val row = OfflineGame.pauseDisplay(casual, RaBridge.account.value?.user)?.let { RaBridge.withWaiting(it.first, it.second) }
+                if (row == null) GameData(null, emptyList(), 0L)
+                else GameData(RaGame.parse(casual.badge.libraryId, JSONObject(row.first), 0L),
+                    RaAchievement.forSetting(RaAchievement.parseList(row.second), false), System.currentTimeMillis())
+            }
+            if (local == null) landing[0]?.arm()
+            local = loaded
+        }
+        local
+    } else remember(sent) {
         val info = RaBridge.gameInfo().takeIf { it != "null" }
         val fake = if (info == null) RaBridge.debugCache?.values?.firstOrNull() else null
-        val g = (info ?: fake?.first)?.let { RaGame.parse(0, JSONObject(it), 0L) }
-        GameData(g, RaAchievement.parseList(if (fake != null) fake.second else RaBridge.achievementList()), System.currentTimeMillis())
+        val row = (info ?: fake?.first)?.let { RaBridge.withWaiting(it, fake?.second ?: RaBridge.achievementList()) }
+        GameData(row?.let { RaGame.parse(0, JSONObject(it.first), 0L) }, RaAchievement.parseList(row?.second), System.currentTimeMillis())
     }
     val tabs = remember { SetTabStep() }
     JoeyDialog(onDismiss = { if (detail != null) { landing[0]?.arm(); detail = null } else onClose() }, hints = hints, width = 780.dp, onPadButton = { key ->
@@ -172,15 +267,16 @@ fun InGameAchievements(title: String, focusId: Int? = null, focusBoard: Int? = n
         Box(Modifier.heightIn(max = 520.dp)) {
             landing[0] = LocalFocusLanding.current
             val d = detail
-            if (d != null) LeaderboardDetail(d, data.game?.title?.ifEmpty { null } ?: title) { hints = it }
-            else GameAchievementsContent(title, data, live = true, onHints = { hints = it.map { h -> if (h.key == "B") Hint("B", back) else h } },
+            if (data == null) Empty(stringResource(R.string.pause_achievements), holdFocus = true)
+            else if (d != null) LeaderboardDetail(d, data.game?.title?.ifEmpty { null } ?: title) { hints = it }
+            else GameAchievementsContent(title, data, live = true, offline = casual?.badge, onHints = { hints = it.map { h -> if (h.key == "B") Hint("B", back) else h } },
                 showing = showing, onShow = { showing = it }, focusId = focusId, inPanel = true, tabs = tabs, tabHint = stringResource(R.string.hint_tab),
                 boards = boards, focusBoard = backTo) { b -> backTo = b.id; landing[0]?.arm(); detail = b }
         }
     }
 }
 
-private data class GameData(val game: RaGame?, val list: List<RaAchievement>, val keptAt: Long)
+internal data class GameData(val game: RaGame?, val list: List<RaAchievement>, val keptAt: Long)
 
 /** L1/R1 from the page or the panel, to the set tabs (approved mockup 2026-11-08, subsets_mock.png); L2/R2 a page of the list. */
 private class SetTabStep {
@@ -216,22 +312,22 @@ private fun PageShell(onClose: () -> Unit, onTab: ((Int) -> Unit)? = null, onPag
 @Composable
 private fun GamesList(onHints: (List<Hint>) -> Unit, onClose: () -> Unit, focusGame: Long?,
                       filterState: androidx.compose.runtime.MutableState<GameFilter>, sortState: androidx.compose.runtime.MutableState<GameSort>,
+                      gamesIn: androidx.compose.runtime.MutableState<List<RaGame>?>, gamesState: androidx.compose.foundation.lazy.LazyListState,
                       onOpen: (AchievementsGame) -> Unit) {
     val context = LocalContext.current
     val c = JoeyTheme.colors
     val account by RaBridge.account.collectAsState()
-    var games by remember { mutableStateOf<List<RaGame>?>(null) }
+    var games by gamesIn
     var filter by filterState
     var sort by sortState
     var showing by remember { mutableStateOf(false) }
     var sorting by remember { mutableStateOf(false) }
     val pager = remember { ListPager() }
-    val gamesState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var count by remember { mutableStateOf(0) }
     val words = rememberWords()
     PageShell(onClose = { if (showing) showing = false else onClose() }, onPage = { dir -> scope.launch { pager.page(gamesState, dir, count) } })
-    LaunchedEffect(Unit) {
+    LaunchedEffect(RaBridge.progress.collectAsState().value, com.joeysretro.joey64.achievements.RaUnlockQueue.changes.collectAsState().value) {
         games = withContext(Dispatchers.IO) {
             val rows = RaBridge.debugCache?.map { (id, p) -> Triple(id, p.first, 0L) } ?: LibraryDb.get(context).achievementGames()
             rows.mapNotNull { (id, json, played) ->
@@ -270,7 +366,7 @@ private fun GamesList(onHints: (List<Hint>) -> Unit, onClose: () -> Unit, focusG
                 val first = if (focusGame != null && shown.any { it.gameId == focusGame }) g.gameId == focusGame else g === shown.first()
                 IconRow(g.title, RaLists.gameLine(words, g), Modifier.upTo(i == 0, chips).initialFocus(first).pagedItem(pager, i), bar = g.fraction,
                     rightText = if (g.mastered) gold(stringResource(R.string.ach_mastered)) else if (g.lastPlayed > 0) AnnotatedString(SlotDates.label(words, g.lastPlayed, now)) else null,
-                    picture = { Picture(badgeFile(g.badge), 40.dp) }) { onOpen(AchievementsGame(g.gameId, g.title)) }
+                    picture = { GameIcon(g.badge, 40.dp) }) { onOpen(AchievementsGame(g.gameId, g.title)) }
             }
         }
     }
@@ -281,9 +377,13 @@ private fun GamesList(onHints: (List<Hint>) -> Unit, onClose: () -> Unit, focusG
 
 @Composable
 private fun GameAchievementsContent(
-    title: String, data: GameData?, live: Boolean, onHints: (List<Hint>) -> Unit,
+    title: String, data: GameData?, live: Boolean, offline: com.joeysretro.joey64.achievements.OfflineGame.Badge? = null, onHints: (List<Hint>) -> Unit,
     showing: Boolean, onShow: (Boolean) -> Unit, focusId: Int? = null, inPanel: Boolean = false,
     tabs: SetTabStep? = null, tabHint: String? = null,
+    /** Back from Settings: the filter, sort and open achievement it left with. */
+    start: AchievementsSpot? = null,
+    /** Opens the Web API key's row in Settings; null in a game, where its popup opens over the page. */
+    onWebKey: ((AchievementsSpot) -> Unit)? = null,
     boards: List<com.joeysretro.joey64.achievements.RaBoard> = emptyList(), focusBoard: Int? = null,
     onBoard: (com.joeysretro.joey64.achievements.RaBoard) -> Unit = {},
 ) {
@@ -295,8 +395,8 @@ private fun GameAchievementsContent(
     val hOpen = stringResource(R.string.hint_open)
     val hTop = stringResource(R.string.hint_top_scores)
     val hBack = stringResource(R.string.hint_back)
-    var filter by remember { mutableStateOf(AchFilter.All) }
-    var sort by remember { mutableStateOf(AchSort.RaOrder) }
+    var filter by remember { mutableStateOf(start?.filter ?: AchFilter.All) }
+    var sort by remember { mutableStateOf(start?.sort ?: AchSort.RaOrder) }
     var onChip by remember { mutableStateOf(false) }
     var onSortChip by remember { mutableStateOf(false) }
     var sorting by remember { mutableStateOf(false) }
@@ -321,7 +421,9 @@ private fun GameAchievementsContent(
     // A new tab: focus lands on its first row, as when the page opens. Armed in the event that changes the tab
     // (JoeyOS docs/input-rewrite.md): it was armed from an effect a frame later, and for that frame the old rows were
     // gone and focus fell out of the page to the rail (2026-11-11).
-    fun pickSet(i: Int) { setPicked = i; if (!onTabs) landing?.arm() }
+    // The achievement opened last: closing its page lands on it, not on the first row.
+    var openedId by remember { mutableStateOf(start?.id) }
+    fun pickSet(i: Int) { setPicked = i; openedId = null; if (!onTabs) landing?.arm() }
     tabs?.onStep = { delta -> if (showTabs) pickSet((tabIdx + delta + tabCount) % tabCount) }
     // L/R changes the set only in game: in the launcher L1/R1 move along the top bar (2026-11-11, option 1),
     // so the hint said "L/R Set" while R1 opened Search (Thor 2026-11-12); the sets are D-pad tabs there.
@@ -335,11 +437,12 @@ private fun GameAchievementsContent(
     LaunchedEffect(hChange, hShow, hOpen, hTop, setWord, hBack) {
         androidx.compose.runtime.snapshotFlow {
             listOfNotNull(if (onSortChip) Hint("A", hChange) else if (onChip) Hint("A", hShow) else if (onTabs) Hint("A", hOpen)
-                else if (onLbNow.value) Hint("A", hTop) else null,
+                else if (onLbNow.value) Hint("A", hTop) else Hint("A", hOpen),
                 if (showTabsNow.value && live) Hint("L/R", setWord) else null, Hint("B", hBack))
         }.collect { hintsTo.value(it) }
     }
     val d = data ?: return
+    var selected by remember(title, live) { mutableStateOf(start?.let { s -> d.list.firstOrNull { it.id == s.id } }) }
     val g = d.game
     val set = sets.getOrNull(setIdx)?.takeIf { tabbed && !onLb }
     // Unknown emulator warning Off takes it off these pages too (Joey 2026-12-14, the approved rawarn mockup's row).
@@ -356,14 +459,22 @@ private fun GameAchievementsContent(
     val setTab = remember { FocusRequester() }
     Column((if (inPanel) Modifier.fillMaxWidth() else Modifier.fillMaxSize().padding(horizontal = JoeyTheme.spacing.margin).padding(top = 14.dp, bottom = 6.dp))) {
         Header(
-            title = g?.title?.ifEmpty { null } ?: title,
+            title = g?.title?.ifEmpty { null } ?: title, ready = offline != null,
             line = if (onLb) lbSummary(words, boards) else g?.let { if (set != null) RaLists.setSummary(words, RaLists.setLabel(words, setIdx, set), set, filter, RaLists.counted(shown)) else RaLists.gameSummary(words, it, filter, RaLists.counted(shown)) } ?: "",
-            picture = { Picture(g?.let { badgeFile(it.badge) }, 34.dp) },
+            picture = { GameIcon(g?.badge.orEmpty(), 34.dp) },
             chip = stringResource(filter.label), chipOn = filter != AchFilter.All, onChip = { onShow(true) }, chipShown = g != null && !onLb, onChipFocused = { onChip = it },
             chipFirst = g != null && !onLb && shown.isEmpty(),
             sortChip = stringResource(sort.label), onSort = { sorting = true }, onSortFocused = { onSortChip = it }, chipsEntry = chips,
         )
         if (g != null && !onLb) ThinBar(set?.fraction ?: g.fraction, Modifier.fillMaxWidth().padding(top = 10.dp))
+        if (offline != null) {
+            val help = when (offline.pending) {
+                0 -> stringResource(R.string.ra_ready_help)
+                1 -> stringResource(R.string.ra_ready_one)
+                else -> stringResource(R.string.ra_ready_waiting,offline.pending)
+            }
+            Text(help, Modifier.padding(vertical=6.dp),color=c.good,style=JoeyTheme.type.small)
+        }
         if (showTabs) SettingsTabs(
             (if (tabbed) sets.mapIndexed { i, s -> RaLists.setLabel(words, i, s) } else listOf(stringResource(R.string.ach_tab_achievements))) + (if (lbTab) listOf(stringResource(R.string.ach_tab_leaderboards)) else emptyList()),
             tabIdx, counts = (if (tabbed) sets.map { it.achievements } else listOf(g?.achievements)) + (if (lbTab) listOf(boards.size) else emptyList()),
@@ -389,44 +500,48 @@ private fun GameAchievementsContent(
         LazyColumn(Modifier.then(if (inPanel) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth()).padding(top = 6.dp)
             .onFocusChanged { if (it.hasFocus) onTabs = false }, state = listState) {
             itemsIndexed(shown, key = { _, a -> a.id }) { i, a ->
-                val first = if (focusId != null && shown.any { it.id == focusId }) a.id == focusId else a === shown.first()
+                val landOn = listOf(openedId, focusId).firstOrNull { id -> id != null && shown.any { it.id == id } }
+                val first = if (landOn != null) a.id == landOn else a === shown.first()
                 AchievementRow(a, now, live, Modifier.upTo(i == 0 && (showTabs || g != null), if (showTabs) setTab else chips)
-                    .initialFocus(first).pagedItem(pager, i))
+                    .initialFocus(first).pagedItem(pager, i)) { openedId = a.id; selected = a }
             }
         }
     }
+    selected?.let { a -> AchievementDetail(a, title, now, onWebKey?.let { go -> { go(AchievementsSpot(null, a.id, filter, sort)) } }) { landing?.arm(); selected = null } }
     if (showing) AchPickPopup(stringResource(R.string.ach_show), AchFilter.entries.map { stringResource(it.label) }, RaLists.achCounts(inSet).let { m -> AchFilter.entries.map { m[it] } },
         filter.ordinal, { filter = AchFilter.entries[it] }) { onShow(false) }
     if (sorting) AchPickPopup(stringResource(R.string.ach_sort), AchSort.entries.map { stringResource(it.label) }, null, sort.ordinal, { sort = AchSort.entries[it] }) { sorting = false }
 }
 
-/** One achievement (approved ach3.html): badge or padlock, name and Missable tag, description, progress bar; the right side says when, or how far, and how rare. */
+/** The right side's first line: "Hardcore · 2 Nov", how far a counted one is, or nothing yet. */
 @Composable
-private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier: Modifier) {
+internal fun unlockLine(words: Words, a: RaAchievement, now: Long): AnnotatedString? {
     val c = JoeyTheme.colors
-    val words = rememberWords()
-    val tracked = !a.isUnlocked && a.progress.isNotEmpty()
-    val right: AnnotatedString? = when {
+    return when {
         a.isUnlocked -> {
-            val hard = a.unlocked and 2 != 0
             val mode = RaLists.mode(words, a)
-            val style = SpanStyle(color = if (hard) c.gold else c.textSecondary, fontWeight = FontWeight.Bold)
-            val date = RaLists.unlockDate(words, a, now)
+            val style = SpanStyle(color = if (a.unlocked and 2 != 0) c.gold else c.textSecondary, fontWeight = FontWeight.Bold)
+            // In the date's place until RetroAchievements has it.
+            val date = if (a.waiting) words.get(R.string.ach_waiting) else RaLists.unlockDate(words, a, now)
             if (date == null) AnnotatedString(mode, listOf(AnnotatedString.Range(style, 0, mode.length)))
             else boldParts(words.get(R.string.ach_unlocked_when, mode, date), style)
         }
-        tracked -> AnnotatedString(RaLists.progress(a))
+        a.progress.isNotEmpty() -> AnnotatedString(RaLists.progress(a))
         else -> null
     }
+}
+
+/** One achievement (approved ach3.html): badge or padlock, name and Missable tag, description, progress bar; the right side says when, or how far, and how rare. */
+@Composable
+private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier: Modifier, open: () -> Unit) {
+    val c = JoeyTheme.colors
+    val words = rememberWords()
+    val tracked = !a.isUnlocked && a.progress.isNotEmpty()
+    val right = unlockLine(words, a, now)
     val challenge = live && a.section == RaAchievement.ACTIVE_CHALLENGE
     IconRow(a.title, a.description, modifier, bar = if (tracked) a.percent / 100f else null, rightText = right, rightNote = RaLists.rarity(words, a),
-        dim = !a.isUnlocked,
-        // Locked: RetroAchievements' grey badge (2026-11-10); the padlock tile only when it has none.
-        picture = { when {
-            a.isUnlocked -> Picture(badgeFile(a.badge), 40.dp)
-            a.badgeLocked.isNotEmpty() -> Picture(badgeFile(a.badgeLocked), 40.dp)
-            else -> LockTile()
-        } },
+        dim = !a.isUnlocked, onClick = open,
+        picture = { AchievementBadge(a, 40.dp) },
         tag = if (challenge || a.missable) ({
             if (challenge) RowTag(stringResource(R.string.ach_challenge_active), c.tagChallenge, c.tagChallengeBg)
             if (a.missable) RowTag(stringResource(R.string.ach_missable), c.tagMissable, c.tagMissableBg, R.drawable.ic_alert_triangle)
@@ -435,7 +550,7 @@ private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier:
 
 /** The shared header (approved template): picture, the title in the page type, the line under it, the Show chip at the right. */
 @Composable
-private fun Header(title: String?, line: String, picture: @Composable () -> Unit, chip: String, chipOn: Boolean, onChip: () -> Unit, chipShown: Boolean = true,
+private fun Header(title: String?, ready: Boolean = false, line: String, picture: @Composable () -> Unit, chip: String, chipOn: Boolean, onChip: () -> Unit, chipShown: Boolean = true,
                    onChipFocused: (Boolean) -> Unit = {}, chipFirst: Boolean = false,
                    sortChip: String? = null, onSort: () -> Unit = {}, onSortFocused: (Boolean) -> Unit = {},
                    chipsEntry: FocusRequester? = null) {
@@ -448,21 +563,7 @@ private fun Header(title: String?, line: String, picture: @Composable () -> Unit
     val group = (if (chipsEntry != null) Modifier.focusRequester(chipsEntry) else Modifier).focusRestorer(firstChip).focusGroup()
     // Sort, its own chip by the filter (approved as drawn 2026-11-12, sortchip_mock.png).
     @Composable fun sortChipView(m: Modifier = Modifier) { if (sortChip != null && chipShown) PageChip(sortChip, R.drawable.ic_sort, m, onFocused = onSortFocused, onClick = onSort) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        // [title] null (the Achievements place, under the top bar): the chips first, at the start of the page.
-        if (title == null && chipShown) Row(group, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PageChip(chip, R.drawable.ic_filter, modifier = Modifier.focusRequester(firstChip).then(if (chipFirst) Modifier.initialFocus() else Modifier),
-                on = chipOn, onFocused = onChipFocused, onClick = onChip)
-            sortChipView()
-        }
-        // The Achievements place: the name and points at the right, the picture just before them (2026-11-12:
-        // "right align the retroachievements username and points").
-        if (title == null) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-        picture()
-        Column(if (title == null) Modifier else Modifier.weight(1f), horizontalAlignment = if (title == null) Alignment.End else Alignment.Start) {
-            if (title != null) Text(title, style = JoeyTheme.type.pageTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (line.isNotEmpty()) Text(line, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+    @Composable fun gameChips() {
         // [chipFirst]: the list is empty, so focus lands on the chip (else it falls to the rail).
         if (title != null && chipShown) Row(group, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             sortChipView(Modifier.focusRequester(firstChip))
@@ -470,6 +571,41 @@ private fun Header(title: String?, line: String, picture: @Composable () -> Unit
                 on = chipOn, onFocused = onChipFocused, onClick = onChip)
         }
     }
+    @Composable fun heading(stacked: Boolean) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // [title] null (the Achievements place, under the top bar): the chips first, at the start of the page.
+            if (title == null && chipShown) Row(group, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PageChip(chip, R.drawable.ic_filter, modifier = Modifier.focusRequester(firstChip).then(if (chipFirst) Modifier.initialFocus() else Modifier),
+                    on = chipOn, onFocused = onChipFocused, onClick = onChip)
+                sortChipView()
+            }
+            // The Achievements place: the name and points at the right, the picture just before them (2026-11-12:
+            // "right align the retroachievements username and points").
+            if (title == null) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            picture()
+            Column(if (title == null) Modifier else Modifier.weight(1f), horizontalAlignment = if (title == null) Alignment.End else Alignment.Start) {
+                if (title != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(title, Modifier.weight(1f, fill=false), style = JoeyTheme.type.pageTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (ready) Text(stringResource(R.string.ra_ready_chip),
+                        Modifier.background(c.good, RoundedCornerShape(5.dp)).padding(horizontal=7.dp,vertical=2.dp),
+                        color=c.page, style=JoeyTheme.type.small)
+                }
+                if (line.isNotEmpty()) Text(line, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (!stacked) gameChips()
+        }
+    }
+    // Keep the offline badge from squeezing the title and points beside the sort controls.
+    if (ready && title != null && chipShown) {
+        androidx.compose.foundation.layout.BoxWithConstraints {
+            if (maxWidth < 640.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    heading(true)
+                    gameChips()
+                }
+            } else heading(false)
+        }
+    } else heading(false)
 }
 
 /**
@@ -492,7 +628,7 @@ private fun Modifier.upTo(on: Boolean, to: FocusRequester): Modifier = if (on) f
 
 /** A badge or game icon, kept in files/ra/badges (fetched now if it isn't); a plain tile until it's here. */
 @Composable
-private fun Picture(file: File?, size: Dp) {
+internal fun Picture(file: File?, size: Dp) {
     val c = JoeyTheme.colors
     val bmp = rememberBadge(file)
     val shape = RoundedCornerShape(6.dp)
@@ -501,21 +637,56 @@ private fun Picture(file: File?, size: Dp) {
     else Box(Modifier.size(size).joeyFill(c.chip, shape).border(1.dp, c.border, shape))
 }
 
+/**
+ * An achievement's badge. Locked: RetroAchievements' own grey one, else the earned one greyed the same way, else the
+ * padlock. Earned: its badge, else the locked one that's kept, else the trophy. Never an empty square.
+ */
 @Composable
-private fun LockTile() {
-    val c = JoeyTheme.colors
-    Box(Modifier.size(40.dp).joeyFill(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.ach_locked), tint = c.textDim, modifier = Modifier.size(16.dp))
+internal fun AchievementBadge(a: RaAchievement, size: Dp) {
+    val context = LocalContext.current
+    if (a.isUnlocked) {
+        val own = badgeFile(a.badge)
+        val bmp = rememberBadge(own ?: remember(a.badgeLocked) { RaBadges.kept(context, a.badgeLocked) })
+        if (bmp != null) BadgeImage(bmp, size) else BadgeTile(R.drawable.ic_trophy, size)
+    } else {
+        // Drawn from the earned one when that's here: nothing to ask for.
+        val earned = remember(a.badge, a.badgeLocked) { if (RaBadges.kept(context, a.badgeLocked) == null) RaBadges.kept(context, a.badge) else null }
+        val bmp = if (earned != null) com.joeysretro.joey64.launcher.components.rememberGreyBadge(earned) else rememberBadge(badgeFile(a.badgeLocked))
+        if (bmp != null) BadgeImage(bmp, size) else BadgeTile(R.drawable.ic_lock, size, stringResource(R.string.ach_locked))
     }
 }
 
-/** The kept badge for [url], fetching it when it isn't kept yet (the row shows it once it lands). */
+/** A game's icon, the trophy until it's here. */
 @Composable
-private fun badgeFile(url: String): File? {
+private fun GameIcon(url: String, size: Dp) {
+    val bmp = rememberBadge(badgeFile(url))
+    if (bmp != null) BadgeImage(bmp, size) else BadgeTile(R.drawable.ic_trophy, size)
+}
+
+@Composable
+private fun BadgeImage(bmp: androidx.compose.ui.graphics.ImageBitmap, size: Dp) =
+    Image(bmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size).clip(RoundedCornerShape(6.dp)))
+
+@Composable
+private fun BadgeTile(icon: Int, size: Dp, words: String? = null) {
+    val c = JoeyTheme.colors
+    Box(Modifier.size(size).joeyFill(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = words, tint = c.textDim, modifier = Modifier.size(size * 0.4f))
+    }
+}
+
+/** The kept badge for [url], fetching it when it isn't kept yet (the row shows it once it lands), again when the connection comes back. */
+@Composable
+internal fun badgeFile(url: String): File? {
     val context = LocalContext.current
     var f by remember(url) { mutableStateOf(if (url.isEmpty()) null else RaBadges.kept(context, url)) }
-    if (f == null && url.isNotEmpty()) LaunchedEffect(url) {
-        f = withContext(badgeWaits) { RaBadges.await(context, url, 30_000) }
+    val again = RaBadges.again.collectAsState().value
+    if (f == null && url.isNotEmpty()) LaunchedEffect(url, again) {
+        for (wait in badgeRetries) {
+            kotlinx.coroutines.delay(wait)
+            f = withContext(badgeWaits) { RaBadges.await(context, url, 30_000) }
+            if (f != null || !RaBadges.canRetry(context, url)) break
+        }
     }
     return f
 }
@@ -526,6 +697,9 @@ private fun badgeFile(url: String): File? {
  */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 private val badgeWaits = Dispatchers.IO.limitedParallelism(4)
+
+/** Before each try for a badge on screen, in ms. */
+private val badgeRetries = longArrayOf(0, 3_000, 15_000, 60_000)
 
 @Composable
 private fun gold(text: String) = buildAnnotatedString {

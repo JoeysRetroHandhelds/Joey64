@@ -98,6 +98,31 @@ class PictureTest {
         assertEquals("Blurred game", Picture.sidesLabel(com.joeysretro.joey64.TestWords, VideoSettings(s.values + (VideoKey.Aspect to "4:3")), true))
     }
 
+    @Test fun sidesRowSaysNoneOnlyWhenNothingIsDrawn() {
+        val w = com.joeysretro.joey64.TestWords
+        fun at(vararg p: Pair<VideoKey, String>) = v(*p)
+        val none = "None at this shape"
+        // A RetroArch overlay lies over the game at every shape.
+        val ra = arrayOf(VideoKey.Sides to "retroarch", VideoKey.SidesRa to "raov:packs/Retro TV.cfg")
+        assertEquals("RetroArch: Retro TV", Picture.sidesLabel(w, at(*ra, VideoKey.Aspect to "stretch"), false))
+        assertEquals("RetroArch: Retro TV", Picture.sidesLabel(w, at(*ra), widescreenOn = true))
+        assertEquals(none, Picture.sidesLabel(w, at(VideoKey.Sides to "retroarch", VideoKey.Aspect to "16:9"), false))
+        // Your own image: drawn round a placed game, except at Stretch.
+        val img = arrayOf(VideoKey.Sides to "image", VideoKey.SidesImage to "bezel.png")
+        assertEquals(none, Picture.sidesLabel(w, at(*img, VideoKey.Aspect to "16:9"), false))
+        assertEquals("bezel.png", Picture.sidesLabel(w, at(*img, VideoKey.SidesPlace to "240,130,520", VideoKey.Aspect to "16:9"), false))
+        assertEquals(none, Picture.sidesLabel(w, at(*img, VideoKey.SidesPlace to "240,130,520", VideoKey.Aspect to "stretch"), false))
+        // Bars at a wide shape: a 4:3 or 20:9 screen, Zoom under 100%, integer scaling, an upright game.
+        val wide = at(VideoKey.Sides to "blur", VideoKey.Aspect to "16:9")
+        assertTrue(Picture.noSides(wide, false, 16f / 9)); assertTrue(Picture.noSides(wide, false, 1.75f))
+        assertFalse(Picture.noSides(wide, false, 4f / 3)); assertFalse(Picture.noSides(wide, false, 20f / 9))
+        assertTrue(Picture.noSides(at(VideoKey.Aspect to "stretch"), false, 4f / 3))
+        assertFalse(Picture.noSides(at(VideoKey.Aspect to "stretch", VideoKey.CropHow to "zoom", VideoKey.Zoom to "90"), false, 16f / 9))
+        assertTrue(Picture.noSides(at(VideoKey.Aspect to "stretch", VideoKey.CropHow to "crop", VideoKey.Zoom to "90"), false, 16f / 9))
+        for (i in listOf("on", "fill", "smart")) assertFalse(i, Picture.noSides(at(VideoKey.Aspect to "16:9", VideoKey.Integer to i), false, 16f / 9))
+        assertFalse(Picture.noSides(at(VideoKey.Aspect to "16:9", VideoKey.Orientation to "portrait"), false, 16f / 9))
+    }
+
     @Test fun presetsSaveRenameAndDelete() {
         val dir = tmp.newFolder()
         val store = PictureStore(dir)

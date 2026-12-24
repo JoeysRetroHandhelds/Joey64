@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.joeysretro.joey64.launcher.ingame.InGamePopup
 import com.joeysretro.joey64.states.GameStates
 import com.joeysretro.joey64.states.StateSlots
+import com.joeysretro.joey64.controls.TrainController
 import com.joeysretro.joey64.controls.ControlsSet
 import com.joeysretro.joey64.controls.ControlsStore
 import com.joeysretro.joey64.controls.DeviceChoice
@@ -2288,7 +2289,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun applyVideoDisplay() {
         val v = video
         val (aw, ah) = com.joeysretro.joey64.video.VideoApply.aspect(v, extrasOn.shape)
-        NativeBridge.setDisplay(aw, ah, v.on(com.joeysretro.joey64.video.VideoKey.Integer), v.on(com.joeysretro.joey64.video.VideoKey.Bfi))
+        NativeBridge.setDisplay(aw, ah, v.integerMode, v.on(com.joeysretro.joey64.video.VideoKey.Bfi))
         com.joeysretro.joey64.video.GameCrop.send(gameCode, v) // a game's default when Crop edges isn't set (OoT; Wave Race's edges)
         NativeBridge.setTrim(v.on(com.joeysretro.joey64.video.VideoKey.Trim))
         NativeBridge.setColour(v.int(com.joeysretro.joey64.video.VideoKey.Brightness), v.int(com.joeysretro.joey64.video.VideoKey.Contrast), v.int(com.joeysretro.joey64.video.VideoKey.Saturation), v.int(com.joeysretro.joey64.video.VideoKey.Gamma))
@@ -2769,7 +2770,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
         } catch (e: Exception) { JLog.e(TAG, "64DD: disk fix failed: $e") }
         // The ROM's MD5 once, here off the main thread, for Auto pak, Controls, reports and the next restart (code audit 3, M18).
-        val md5 = knownMd5() ?: diskMd5 ?: romMd5(rom, disk)
+        val md5 = knownMd5()?.takeUnless { TrainController.matches(it) } ?: diskMd5 ?: romMd5(rom, disk)
         // The cheats left on, here too: a picked data folder's file is a provider query and read (code audit 3, M19).
         val cheats = if (saveName.isEmpty()) emptyList() else try { com.joeysretro.joey64.cheats.GameCheats(this, saveName).read().codeLines() }
             catch (e: Exception) { JLog.e(TAG, "cheats: can't read this game's: $e"); emptyList() }
@@ -4171,6 +4172,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * press it didn't see). The game sees neither edge.
      */
     private fun hotkeyEdge(action: HotkeyAction, event: KeyEvent, down: Boolean) {
+        if (down) train.cancelPrefix()
         val up = event.action == KeyEvent.ACTION_UP
         if (quitting) return
         if ((net.inRoom || roomPlay) && com.joeysretro.joey64.netplay.NetplayWords.blockedLine(action) != null) { if (down) netBlocked(action); return }
@@ -4328,6 +4330,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         hotkeyHatX = x
         val hy = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
         val y = if (hy < -0.5f) -1 else if (hy > 0.5f) 1 else 0
+        if (x != 0 || y != 0) train.cancelPrefix()
         if (y != hotkeyHatY) {
             if (volumeHeld != 0) volumeKey(0, false)
             if (y != 0 && !quitting) hotkeys.actionFor(if (y < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN, alone = false)?.let {
@@ -4431,7 +4434,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun applyTurbo() {
         for (i in 0..3) {
             val s = players[i].setup
-            NativeBridge.setTurbo(i, com.joeysretro.joey64.controls.turboMask(s.turbo, s.latch), s.turboSpeed)
+            NativeBridge.setTurbo(i, if (i == 2 && train.active) 0 else com.joeysretro.joey64.controls.turboMask(s.turbo, s.latch), s.turboSpeed)
         }
         NativeBridge.setTurboOn(turboOn)
     }
@@ -4875,8 +4878,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             GameStates.stopCommits()
             main.post {
                 if (com.joeysretro.joey64.launcher.LauncherActivity.started) afterLauncherSaved {
+                    // CLEAR_TASK: without it Android gave the start to the library screen of the process just killed
+                    // (delivered to top) and then dropped both, which left the home screen.
                     RestartActivity.restart(app, Intent(app, com.joeysretro.joey64.launcher.LauncherActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        .also { com.joeysretro.joey64.launcher.GameStartFailed.carry(it) })
                 } else android.os.Process.killProcess(android.os.Process.myPid())
             }
         }, "joey64-stuck-end").start()
@@ -5010,6 +5016,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val stickCals = HashMap<Int, Controllers.StickCal>()
     private val stickPrefs by lazy { getSharedPreferences("sticks", Context.MODE_PRIVATE) }
     /** Players whose port is plugged in this session (the core's ports are set as the game loads). */
+    private val train = TrainController()
+
+    private fun configureTrain() {
+        val wasActive = train.active
+        train.configure(gameMd5, controls, inNetRoom())
+        if (wasActive != train.active) {
+            NativeBridge.forgetTaps(2, 0xffff)
+            NativeBridge.setAnalog(2, 0, 0, 0)
+            NativeBridge.setAnalog(2, 1, 0, 0)
+            if (train.active) NativeBridge.setTrainButtons(train.mask) else NativeBridge.setButtons(2, 0)
+        }
+    }
+
     private var portsPresent = 1
 
     // ---- Touch controls (approved mockup 2026-11-09, scratchpad build_touch3.py): Player 1's, in a window over the game ----
@@ -5099,12 +5118,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyRewind()
         for (i in 0..3) players[i].setup = controls.players[i]
         turboOn = true
+        // Native button state outlives an Activity. Clear the previous session before assigning port 3.
+        NativeBridge.setButtons(2, 0)
+        NativeBridge.forgetTaps(2, 0xffff)
+        configureTrain()
         applyTurbo()
         dpadSwapped = false
         applyDPadSwap()
         playerOfDevice.clear()
         portsPresent = 1
-        for (i in 1..3) if (controls.players[i].plugged) portsPresent = portsPresent or (1 shl i)
+        for (i in 1..3) if (controls.players[i].plugged || (i == 2 && train.active)) portsPresent = portsPresent or (1 shl i)
         NativeBridge.setPortsPresent(portsPresent)
         NativeBridge.setOption("mupen64plus-alt-map", "True")
         NativeBridge.setOption("mupen64plus-astick-deadzone", "0") // PlayerInput applies the player's own
@@ -5123,7 +5146,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 NativeBridge.setOption("mupen64plus-pak${i + 1}", "bio")
                 continue
             }
-            val pak = PakDb.resolve(p.pak, rumbleGames, transferGames, cpOnlyGames, md5)
+            val pak = if (i == 2 && train.active) Pak.None else PakDb.resolve(p.pak, rumbleGames, transferGames, cpOnlyGames, md5)
             if (p.pak == Pak.Rumble && pak == Pak.Controller)
                 JLog.i(TAG, "P${i + 1}: Rumble Pak picked, this game knows only the Controller Pak: Controller Pak")
             paks[i] = pak
@@ -5202,6 +5225,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         controlsStore.saveAll(all.with(free, setup))
         controls = controls.with(free, if (currentSaveName.isNotEmpty() && controlsStore.game(currentSaveName) != null) controls.players[free].copy(device = choice) else setup)
         players[free].setup = controls.players[free]
+        configureTrain()
         applyTurbo()
         if (portsPresent and (1 shl free) == 0) {
             portsPresent = portsPresent or (1 shl free)
@@ -5232,6 +5256,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             players[i].release()
             push(i)
         }
+        configureTrain()
         applyTurbo()
         playerOfDevice.clear()
         // Rebuild explicit assignments, including a just-answered card before its first press.
@@ -5245,7 +5270,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.controls.NewPads.trackAssigned(
                 controls, dev.id, dev.descriptor, dev.name, playerOfDevice, padNames)
         }
-        val ports = com.joeysretro.joey64.controls.NewPads.reloadedPorts(controls, leftOut)
+        val ports = com.joeysretro.joey64.controls.NewPads.reloadedPorts(controls, leftOut) or (if (train.active) 1 shl 2 else 0)
         if (ports != portsPresent) { portsPresent = ports; NativeBridge.setPortsPresent(ports) }
         val md5 = gameMd5
         val rumbleGames by lazy { PakDb.load(this) }
@@ -5254,7 +5279,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         for (i in 0..3) {
             val p = controls.players[i]
             if (PakDb.bioSensor(i, p.pak, md5)) continue // still the Bio Sensor, set at start
-            val pak = PakDb.resolve(p.pak, rumbleGames, transferGames, cpOnlyGames, md5)
+            val pak = if (i == 2 && train.active) Pak.None else PakDb.resolve(p.pak, rumbleGames, transferGames, cpOnlyGames, md5)
             // Live: the game is loaded, and setOption writes the option table the emulation thread reads unlocked.
             if (pak != paks[i]) { paks[i] = pak; NativeBridge.setOptionsLive(arrayOf("mupen64plus-pak${i + 1}"), arrayOf(pak.core!!)) }
         }
@@ -5580,6 +5605,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun push(p: Int) {
+        if (p == 2 && train.active) {
+            NativeBridge.setTrainButtons(train.mask)
+            return
+        }
         val input = players[p]
         NativeBridge.setButtons(p, input.buttons())
         val (x, y) = input.stick()
@@ -5588,6 +5617,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun releaseAll() {
+        train.release()
         stopMacros()
         for (p in 0..3) { players[p].release(); push(p); NativeBridge.setAnalog(p, 1, 0, 0) }
     }
@@ -5621,6 +5651,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** A macro's button for player [p] ([withHotkey]: the hotkey button is held): it plays, and the game never sees the button. */
     private fun macroKey(p: Int, code: Int, event: KeyEvent, withHotkey: Boolean): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN) return false
+        // Triggers that move the stick play no macro on their own (with the hotkey button they still do).
+        if (!withHotkey && players[p].setup.stick.usesTriggers && com.joeysretro.joey64.controls.PadInput.Key(code) in com.joeysretro.joey64.controls.PadInput.TRIGGERS) return false
         val m = com.joeysretro.joey64.controls.Macro.forKey(players[p].setup.macros, code, withHotkey) ?: return false
         if (event.repeatCount == 0) {
             playMacro(p, m)
@@ -5674,6 +5706,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         Controllers.faceSeenLine(event)?.let { JLog.i(TAG, it) }
         val code = Controllers.faceKey(event.device, event.keyCode)
         val down = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+        if (down) com.joeysretro.joey64.controls.TriggerDepth.ui.key(event.deviceId, code)
         // A pad on Both whose trigger axis came first already pressed this hotkey: the key's press is that same press
         // (its release, as a key, lets the hotkey go).
         if (triggerKeys.key(event.deviceId, code) && axisHotkeys.remove(code) != null && event.action == KeyEvent.ACTION_DOWN) return true
@@ -5686,7 +5719,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A macro's button let go (the hotkey button may already be up).
         if (event.action == KeyEvent.ACTION_UP && macroKeyUp(code)) return true
         // The hotkey button held makes the next button a hotkey.
+        val trainKey = train.active && inGame && event.device?.let { PadDevices.isBuiltIn(it) && playerFor(it, event.deviceId) == 0 } == true
+        if (hotkeyHeld && down && code != hotkeys.button) train.cancelPrefix()
         if (inGame && code == hotkeys.button) {
+            if (trainKey && down) train.beginPrefix(code)
+            if (trainKey && event.action == KeyEvent.ACTION_UP) {
+                val tap = train.finishPrefix()
+                if (!event.isCanceled && tap != 0) {
+                    NativeBridge.setTrainButtons(train.mask or tap)
+                    NativeBridge.setTrainButtons(train.mask)
+                }
+            }
             when (event.action) {
                 KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) { hotkeyHeld = true; hotkeyHatX = 0; hotkeyHatY = 0 }
                 KeyEvent.ACTION_UP -> { hotkeyHeld = false; hotkeyPresses.clear(); gameSharkRelease(); fastForwardRelease(); slowMotionRelease(); rewindRelease(); volumeKey(0, false) }
@@ -5726,8 +5769,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (KeyEvent.isGamepadButton(code) || p >= 0) usePad(event.device, event.deviceId)
         // A hotkey on its own wins over the game's use of the button (the Hotkeys popup says so).
         if (inGame) hotkeys.actionFor(code, alone = true)?.let { action -> hotkeyEdge(action, event, down); return true }
-        // A macro's button wins over the player's use of it.
+        // A macro consumes the release too. Claim its press before mirroring anything to the train.
         if (inGame && p >= 0 && macroKey(p, code, event, withHotkey = false)) return true
+        if (trainKey && TrainController.button(code) != 0) {
+            train.key(code, event.action == KeyEvent.ACTION_DOWN)
+            NativeBridge.setTrainButtons(train.mask)
+        }
         // In game, a pad button no player uses goes nowhere: handed to super, Android's fallback turns an unhandled
         // BUTTON_B into BACK, the pause menu (Xbox-layout pads: Auto map leaves B and Y unused; tester's Mini V2,
         // 2026-11-12). BACK itself isn't a gamepad button, so the menu still opens on Back.
@@ -5771,6 +5818,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val input = players[p]
         val (lx, ly) = cal.apply(0, event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y))
         val (rx, ry) = cal.apply(1, event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ))
+        if (train.active && p == 0 && event.device?.let { PadDevices.isBuiltIn(it) } == true) {
+            train.axes(ly, rx)
+            NativeBridge.setTrainButtons(train.mask)
+        }
         input.setAxes(lx, ly, rx, ry)
         // With the hotkey button held, left / right change the slot and don't reach the game (as the D-pad keys).
         input.setHat(if (hotkeyHeld) 0f else event.getAxisValue(MotionEvent.AXIS_HAT_X), if (hotkeyHeld) 0f else event.getAxisValue(MotionEvent.AXIS_HAT_Y))
@@ -5778,6 +5829,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
         val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
         triggerDepth[0] = lt; triggerDepth[1] = rt
+        com.joeysretro.joey64.controls.TriggerDepth.ui.axes(event)
         // A pad whose triggers come only as axes (AYN and Retroid's trigger setting on Analog; a tester's Nova, 2026-11-30)
         // presses hotkey button + R2 / L2 through them (TriggerKeys); while one is a hotkey the game doesn't see it.
         val inGameNow = states != null && overlay != null && mine
@@ -5803,7 +5855,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val ffAdaptive = ffHeld && hotkeys.ffAdaptive
         if (ffAdaptive) NativeBridge.setFastForwardSpeed(adaptivePercent())
         val lHot = KeyEvent.KEYCODE_BUTTON_L2 in axisHotkeys.keys; val rHot = KeyEvent.KEYCODE_BUTTON_R2 in axisHotkeys.keys
-        input.setTriggers(if (lHot || ffAdaptive && ffTrigger() == 0) 0f else lt, if (rHot || ffAdaptive && ffTrigger() == 1) 0f else rt)
+        val l = if (lHot || ffAdaptive && ffTrigger() == 0) 0f else lt; val r = if (rHot || ffAdaptive && ffTrigger() == 1) 0f else rt
+        // On a pad that sends keys too, a trigger pressed as a hotkey is one by its key: the stick doesn't move with it.
+        fun hot(code: Int) = code in hotkeyPresses || hotkeys.actionFor(code, alone = true) != null
+        input.setTriggers(l, r, if (hot(KeyEvent.KEYCODE_BUTTON_L2)) 0f else l, if (hot(KeyEvent.KEYCODE_BUTTON_R2)) 0f else r)
         push(p)
         return true
     }
@@ -6090,7 +6145,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // 2026-11-15 night, Odin 2 Portal, a start ended 1 s in (frames drawn, not yet lit) moved ARMSX2 to Gen8.
         if (isFinishing && gameLoaded && trial != null) cancelTrial()
         val stopped = if (owner === this) NativeBridge.stop().also { owner = null } else if (owner == null && !switching) NativeBridge.stop() else true
-        if (owner == null && !switching) com.joeysretro.joey64.achievements.RaHardcore.gameEnded()
+        if (owner == null && !switching) {
+            com.joeysretro.joey64.achievements.RaHardcore.gameEnded()
+            if (stopped) com.joeysretro.joey64.achievements.RaBridge.localGameEnded()
+        }
         if (!stopped) endStuckProcess()
         // The save RAM and a 64DD disk save written as the core stopped, into a picked data folder: on [gameIo], after
         // any start still copying and before the next one (a disk save is 64.9 MB; code audit 2, finding 1).
@@ -6180,7 +6238,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     // Black frame insertion turned on / off mid-game, as Game settings › Video does (5j), nothing saved.
                     "bfi-on", "bfi-off" -> {
                         val (aw, ah) = com.joeysretro.joey64.video.VideoApply.aspect(video, extrasOn.shape)
-                        NativeBridge.setDisplay(aw, ah, video.on(com.joeysretro.joey64.video.VideoKey.Integer), i.getStringExtra("what") == "bfi-on")
+                        NativeBridge.setDisplay(aw, ah, video.integerMode, i.getStringExtra("what") == "bfi-on")
                     }
                     // A live pak swap as the Paks card makes one (5a): --ei player 1-4 --es pak memory|rumble|none, nothing saved.
                     "pak" -> NativeBridge.setOptionsLive(arrayOf("mupen64plus-pak${i.getIntExtra("player", 1)}"), arrayOf(i.getStringExtra("pak") ?: "memory"))
