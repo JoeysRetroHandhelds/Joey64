@@ -33,6 +33,11 @@ public:
     // underruns at full speed, as before), 1 Low (10 ms, never grows), 2 Safe (60 ms, grows to 150).
     void setLatencyMode(int mode) { latencyMode_ = mode; }
     void setPaused(bool p);
+    // About once a second while the game is paused (emulation thread): an output that changed meanwhile (a headset gone
+    // or back) is reopened then, so the resume starts a stream that is ready.
+    void whilePaused();
+    // A sound device came or went (Android's AudioDeviceCallback, any thread). Only used while paused.
+    void devicesChanged() { devicesChanged_.store(true, std::memory_order_release); }
     // Milliseconds of sound queued in the ring now (the resume log line).
     double fillMs() const { return dstRate_ ? fill() / 2 * 1000.0 / dstRate_ : 0; }
     // Audio sync, called before each emulated frame: blocks until the ring holds at most the target
@@ -83,7 +88,7 @@ private:
     // only flags it (a stream can't be closed from its own callbacks); the emulation thread reopens
     // on the default device at the next frame, and retries once a second if that fails.
     static void onError(AAudioStream*, void* user, aaudio_result_t error);
-    bool openStream();
+    bool openStream(bool again = false);   // again: a reopen during the play
     void reopenIfLost();
     void endStream(bool broken = false);   // stops and closes stream_ (streamMutex_ held), see audio_out.cpp
     std::mutex streamMutex_;  // stream_ lifetime vs setPaused (UI thread)
@@ -117,6 +122,7 @@ private:
     int silentReopens_ = 0;
     bool watchGaveUp_ = false;
     std::atomic<int64_t> cbNs_{0};
+    std::atomic<bool> devicesChanged_{false}; // devicesChanged, since the pause began
     int64_t startedNs_ = 0;   // the stream's start or resume (the watchdog waits kFirstNs after it)
     bool stallWatch_ = true;
     // N64_AUDIO_STALL_TEST=<s> (dev): the stream's callback stops the stream after <s> s of output, once per process,
@@ -155,13 +161,12 @@ private:
     std::atomic<bool> fed_{false};
     // Resume (queue item "Resume wait"): the ring still holds the sound queued before the pause, and the stream
     // starts some ms after requestStart, so the first frame's audio wait slept until it had played (Odin 2 Portal
-    // OoT: ~74 ms, the first picture ~190 ms after the last). setPaused(false) sets resumeDrop_; while it's set
-    // waitForRoom doesn't wait (the speed cap paces), and the callback's first run drops the oldest samples down
+    // OoT: ~74 ms, the first picture ~190 ms after the last). setPaused(false) and a reopen set resumeDrop_; while it's
+    // set waitForRoom and push don't wait (the speed cap paces, a full ring drops), and the callback's first run drops the oldest samples down
     // to keep_ (the target, kept by the game thread) and clears it. N64_RESUME_DROP=0: the old wait.
     std::atomic<bool> resumeDrop_{false};
     std::atomic<size_t> keep_{0};
     bool resumeDropOn_ = true;
-    int resumeFrames_ = 0;   // frames waitForRoom let through since the resume
     std::atomic<long long> srcFrames_{0}, outFrames_{0}; // takeRates
     std::atomic<long long> srcWin_{0}, outWin_{0}, shortWin_{0};       // the same per takeStats window (source gaps, see takeStats)
     bool sourceGuard_ = true;
