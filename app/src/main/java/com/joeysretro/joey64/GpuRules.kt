@@ -933,7 +933,7 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
 
     /**
      * The player left before a picture: the start doesn't count, unless closing the game crashes ([decide]). [cancel]
-     * once it's closed. Before (reports 4103, 4116 and 4117, a PowerVR BXM-8-256) such a start was let off before the
+     * once it's closed. Before (reports 4116 and 4117, a PowerVR BXM-8-256) such a start was let off before the
      * core was closed, so a driver that crashes there was never counted and ran again at every start.
      */
     fun leave() { if (store.get(pendKey) != null) store.put(quitKey, "1") }
