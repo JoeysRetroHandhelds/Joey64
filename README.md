@@ -135,14 +135,15 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
   inside a .zip or .7z. Joey64 copies each one into its own storage once (converting PNG and .htc packs in the
   background) and matches it to its game, including packs made with GLideN64's strong checksum and packs dumped with Rice Video. They work on GPUs
   without 8-bit storage too (Adreno 650, Adreno 613).
-- Picture shape: Auto, 4:3, 16:9, stretch, integer scaling. Widescreen and 60 fps: switch them on and each game
-  that has a code for it gets one (or pick a game's version yourself); games with their own 16:9 mode get the
-  16:9 picture for it.
+- Picture shape: Auto, 4:3, 16:9, stretch, integer scaling (Fit, Fill or Smart).
+- Automatic widescreen (experimental, off by default) in 174 games: shows more at the sides instead of stretching the picture.
+  Games with their own 16:9 mode get the 16:9 picture for it. Widescreen codes for other games are in Cheats.
+- 60 fps: switch it on and each game that has a code for it gets one, or pick a game's version yourself.
 - Crop edges, or zoom the whole picture bigger or smaller, and trim the game's own black border (one border for the whole play, for the games we have measured).
 - Look: Auto (the N64's filters at native, sharp when upscaled), the N64's filters (VI anti-aliasing, dither
   filter, bilinear) or sharp presets, deinterlacing,
   supersampling.
-- Colour (brightness, contrast, saturation, gamma), sharpening (AMD CAS or FSR 1), colour-blind help, black
+- Colour (brightness, contrast, saturation, gamma), sharpening (AMD CAS, FSR 1 or SGSR 1), colour-blind help, black
   frame insertion on 120 Hz screens.
 - Shaders: sharp pixels, smooth, CRT light and heavy, LCD grid, NTSC composite, up to 4 stacked, each adjustable,
   your own saved presets, and RetroArch .slangp presets.
@@ -161,6 +162,7 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
 - A controller that connects for the first time asks which player it is (once, every time, or never).
 - Stick feel: range, response curve, octagon gate like a real N64 stick, invert, swap, dead zone and
   anti-dead zone, trigger threshold, with a live preview. Analog-only triggers also work as L2 / R2 for hotkeys and menus.
+- Analog triggers can work as the stick, for throttle and brake in racing games. Densha de Go! 64 can use train controls on your sticks.
 - Tap to hold, turbo (5-20 presses a second) and button macros.
 - Paks per player: Controller Pak, Rumble Pak (with strength, on the controller or the device), Transfer Pak,
   chosen automatically for each game (games that only use the Controller Pak never get a Rumble Pak), and
@@ -179,12 +181,12 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
 - Rewind (up to 5 minutes back), fast-forward (125-400%, toggle, hold or by trigger pressure), slow motion, frame
   advance.
 - Cheats: GameShark lists downloaded for each game, with notes, and a GameShark button for codes that need one.
-- RetroAchievements: sign in, unlock pop-ups and sounds, progress, subsets as tabs. Unlocks made offline are
-  sent later, or through RAOfflineProxy. Softcore only for now.
+- RetroAchievements: sign in, unlock pop-ups and sounds, progress, subsets as tabs, and a page for each achievement with its comments. Games marked
+  Offline ready start with their achievements without a connection. Unlocks made offline are sent later, or through RAOfflineProxy. Softcore only for now.
   To hide the startup warning, turn off **Settings › RetroAchievements › Pop-ups › Unknown emulator warning**.
 - Emulation settings per game: overclock, CPU core, Expansion Pak, save type, thermal fallback, run-ahead, frame skip
   (when behind or every other frame, for devices that can't quite keep up).
-- Audio settings: volume, latency, mono, fast-forward sound, playing alongside music from other apps.
+- Audio settings: volume, latency, mono, fast-forward sound (with Keep pitch), playing alongside music from other apps.
 - On-screen stats: frame rate, speed, a frame-time graph, CPU, GPU, battery, temperature, RAM, driver and
   renderer, in a corner or down the side of the picture. Simple shows FPS, VPS and speed. You can choose an extra small font and a dimmed or AMOLED black background.
 - Turn pop-ups for states, screenshots and hotkeys on or off individually.
