@@ -212,6 +212,8 @@ class AutoWideTest {
             "50c10082d0c077fdb5658ef5a6e3f54f", // Nushi Zuri 64 (Japan)
             "c93a17d130b96fba27a0e959cab2a450", // Monaco Grand Prix - Racing Simulation 2 (Europe) (En,Fr,Es,It)
             "7f9cdbbb1aaaaf0983c64988ef9c58be", // Space Dynamites (Japan)
+            "514d61d3b3d5e6326869783eb2e84a00", // Monster Truck Madness 64 (USA)
+            "a2a4a0318dab366a595336b6f80ff3ab", // Deadly Arts (USA)
         )) assertFalse(id, AutoWide.listed(true, id))
     }
     @Test fun undecidedGamesStayOff() {
