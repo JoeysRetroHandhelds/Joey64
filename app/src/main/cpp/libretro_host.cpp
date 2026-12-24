@@ -3912,18 +3912,9 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // Cruis'n USA's own page-level smart sync rule (kPageSmartGames, 2026-11-13) is gone: the core's precise mode no
     // longer opens a page beside drawn bytes for 0.5 ms before the GPU is done (core main, 2026-11-16 "close
     // it"), which was the race its RSP looped forever in.
-    // Gauntlet Legends still needs cxd4. The core now handles the two
-    // racing titles in rsp_interrupt_event without a process-wide override.
-    static const char* const kCxd4RspGames[] = {"NGX", "NGD"};
-    auto rsp = g_optionOverrides.find("mupen64plus-rsp-plugin");
-    // N64_RSP_KEEP_PARALLEL=1 (dev, 2026-12-14): leave parallel-RSP on for these games (it draws them right on Mali, 
-    // 2026-12-09), for A/B runs against cxd4.
-    const char* keepPar = getenv("N64_RSP_KEEP_PARALLEL");
-    if (idIn(kCxd4RspGames) && keepPar && keepPar[0] == '1') LOGI("RSP: parallel-RSP kept (N64_RSP_KEEP_PARALLEL=1)");
-    else if (idIn(kCxd4RspGames) && rsp != g_optionOverrides.end() && rsp->second == "parallel") {
-        rsp->second = "cxd4";
-        LOGI("RSP: cxd4 for this game (parallel-RSP draws nothing)");
-    }
+    // Every game runs on parallel-RSP. World Driver Championship, Stunt Racer 64 and Gauntlet Legends (NGX, NGD) were on
+    // cxd4 for a black picture; the core has their rules now (rsp_core.c rsp_interrupt_event, parallel.cpp). For A/B runs
+    // against cxd4: --es opts "mupen64plus-rsp-plugin=cxd4".
     // CPU core: the dynamic recompiler for every game (Sin and Punishment's English patch, the last game on the cached
     // interpreter, runs on it since core 19eff8c compiles code in cartridge ROM). --es opts wins.
     if (!g_optionOverrides.count("mupen64plus-cpucore"))
