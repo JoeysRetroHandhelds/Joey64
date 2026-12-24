@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: claude/wide-1224-main
-commit: c850c0d009aa0a8652796dcc8c98104ee5ba669a 2026-12-24 09:47:26 -0600 N64_WIDE: a game on another RSP plugin starts it over too; only with it on is a rectangle's b
+branch: claude/rc3-core-1224
+commit: e64f91e496ab468c691227c582acfe5638b4484d 2026-12-24 12:05:20 -0600 new_dynarec: compiling a TLB-mapped block marks a physical page only when it is in the TLB's 
 uncommitted: none
-built: 2026-12-24 09:49
-md5: 482579b48daf3958b964fd2b519e3ff9
+built: 2026-12-24 12:06
+md5: b42381efc4fee838a81dcda7aefa4b1b
