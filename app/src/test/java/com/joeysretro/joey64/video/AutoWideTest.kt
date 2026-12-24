@@ -198,6 +198,10 @@ class AutoWideTest {
             "eb98f1b8c6898af7417f6882946da9b3", // Hexen (USA)
             "dc5f1a814c8423b4b43f71c229d65a84", // NASCAR 99 (USA)
             "9b2ffe72080b03a5f92eb87ea849cac4", // Turok - Rage Wars (USA) (Rev 1)
+            "91d74621ddef6d37fb845b3bc7059a38", // Power Rangers - Lightspeed Rescue (USA)
+            "25bafc84ba4d87854dc44df3ef8764ea", // Premier Manager 64 (Europe)
+            "28c2373f6d831eec81f6146a809e701b", // Road Rash 64 (USA)
+            "4ff9589a3224aaa46e9877d6b25e68e3", // Monaco Grand Prix (USA)
         )) assertFalse(id, AutoWide.listed(true, id))
     }
     @Test fun undecidedGamesStayOff() {
