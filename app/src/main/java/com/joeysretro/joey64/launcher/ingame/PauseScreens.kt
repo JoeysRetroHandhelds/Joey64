@@ -445,7 +445,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 PopupDivider()
                 JoeyOption(stringResource(R.string.pause_game_settings), Modifier.initialFocus(screen.from == MenuRow.GameSettings),
                     value = androidx.compose.runtime.remember(screen) { actions.gameSettingsLabel } + "  ›") { actions.openGameSettings() }
-                // No Controls row of its own (2026-11-27, 5o: "Keep Game settings only"): Game settings › Controls.
+                // No Controls row of its own (2026-11-27, 5o): Game settings › Controls.
                 // Approved paksmenu mockup 2026-11-17, screen 5: Paks came after Controls; nothing else moves.
                 JoeyOption(stringResource(R.string.pause_paks), Modifier.initialFocus(screen.from == MenuRow.Paks),
                     value = androidx.compose.runtime.remember(screen) { actions.paksLabel } + "  ›") { actions.openPaks() }
@@ -472,7 +472,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 actions.pick(screen.save, it) }
             // In Hardcore (approved mockup A 2026-11-16, joey64-notes hardcore-restart.png): the line says a restart goes
             // Casual, Later is focused and keeps the change for the next start.
-            // The Expansion Pak turned off (E1, Joey 2026-12-10): a fresh restart, nothing loaded, so Hardcore isn't touched.
+            // The Expansion Pak turned off (E1, 2026-12-10): a fresh restart, nothing loaded, so Hardcore isn't touched.
             is PauseScreen.Restart -> if (screen.fresh) Column {
                 PopupTitle(stringResource(R.string.pause_restart_title), screen.subtitle)
                 com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.pause_restart_later), Modifier.initialFocus()) { actions.restartLater() }

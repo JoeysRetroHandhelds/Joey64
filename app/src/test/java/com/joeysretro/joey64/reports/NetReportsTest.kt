@@ -20,7 +20,7 @@ class NetReportsTest {
         val host = NetInfo(true, true, 0b01, false, 0, 0, 0, me = 1, delay = 2)
         s.sample(host, listOf(NetPlayer(1, "Me", 0)), 1000)
         assertTrue(s.hostAlone)
-        s.sample(host.copy(joined = 0b11), listOf(NetPlayer(1, "Me", 0), NetPlayer(2, "Joey", 7)), 1250)
+        s.sample(host.copy(joined = 0b11), listOf(NetPlayer(1, "Me", 0), NetPlayer(2, "Player", 7)), 1250)
         assertFalse(s.hostAlone)
         val join = NetStats()
         join.sample(room(), listOf(NetPlayer(2, "Me", 0)), 1000)
@@ -32,11 +32,11 @@ class NetReportsTest {
         assertNull(s.json())
         s.sample(NetInfo.OFF, emptyList(), 0)
         assertNull(s.json())
-        val players = listOf(NetPlayer(1, "Joey", 40), NetPlayer(2, "Me", 0))
+        val players = listOf(NetPlayer(1, "Player", 40), NetPlayer(2, "Me", 0))
         var t = 1000L
         s.sample(room(), players, t)
         repeat(8) { t += 250; s.sample(room(waitingFor = 1), players, t) } // one wait of 2 s
-        t += 250; s.sample(room(delay = 7), listOf(NetPlayer(1, "Joey", 120)), t)
+        t += 250; s.sample(room(delay = 7), listOf(NetPlayer(1, "Player", 120)), t)
         t += 250; s.sample(room(waitingFor = 1, out = true), players, t) // a second wait, out of step once
         t += 250; s.sample(room(out = true, left = 1), players, t)
         s.end = NetStats.endOf(8)
@@ -52,7 +52,7 @@ class NetReportsTest {
         assertEquals(1, j.getInt("left"))
         assertEquals("hostclosed", j.getString("end"))
         // Its own ping and names never go in.
-        assertFalse(j.toString().contains("Joey"))
+        assertFalse(j.toString().contains("Player"))
         assertEquals(46, j.getInt("pingAvg")) // player 1: 40 eleven times and 120 once
     }
 
@@ -61,8 +61,8 @@ class NetReportsTest {
         for (e in ReportJson.ENDED) assertEquals(e, ReportJson.session(JSONObject(base.toString()).put("ended", e), null)!!.getString("ended"))
         assertEquals("quit", ReportJson.session(JSONObject(base.toString()).put("ended", "exploded"), null)!!.getString("ended"))
         val o = JSONObject(base.toString()).put("ended", "crash")
-            .put("netplay", JSONObject().put("role", "host").put("waits", 3).put("waitSeconds", 1.25).put("name", "Joey").put("end", "boom"))
-            .put("maskNames", org.json.JSONArray(listOf("Joey"))).put("log", "a\r\n\u0001b")
+            .put("netplay", JSONObject().put("role", "host").put("waits", 3).put("waitSeconds", 1.25).put("name", "Player").put("end", "boom"))
+            .put("maskNames", org.json.JSONArray(listOf("Player"))).put("log", "a\r\n\u0001b")
         val s = ReportJson.session(o, null)!!
         val n = s.getJSONObject("netplay")
         assertEquals("host", n.getString("role"))
@@ -76,11 +76,11 @@ class NetReportsTest {
     }
 
     @Test fun excerptKeepsTheRoomLinesAndHidesNames() {
-        val lines = (1..600).map { if (it == 10) "I playtogether: Joey Smith (Odin2) joined as player 2" else if (it == 20) "I netplay: connected to 8.8.8.8" else "line $it" } +
-            "E core: crash in /storage/emulated/0/ROMs/Joey Smith/mk.z64"
-        val x = ReportSender.excerpt(lines, listOf("Joey Smith"))
+        val lines = (1..600).map { if (it == 10) "I playtogether: Player One (Odin2) joined as player 2" else if (it == 20) "I netplay: connected to 8.8.8.8" else "line $it" } +
+            "E core: crash in /storage/emulated/0/ROMs/Player One/mk.z64"
+        val x = ReportSender.excerpt(lines, listOf("Player One"))
         assertTrue(x.startsWith("I playtogether: <player> (Odin2) joined as player 2\nI netplay: connected to <public address>\n...\nline 202"))
-        assertFalse(x.contains("Joey Smith"))
+        assertFalse(x.contains("Player One"))
         assertFalse(x.contains("8.8.8.8"))
         assertTrue(x.endsWith("E core: crash in <path>"))
         assertTrue(x.length <= ReportJson.MAX_RAW_LOG)
@@ -147,8 +147,8 @@ class NetReportsTest {
     }
 
     @Test fun excerptHidesWholeNamesOnly() {
-        val x = ReportSender.excerpt(listOf("I Joey64: Joey joined", "I room: Joey's turn, joey64x"), listOf("Joey"))
-        assertEquals("I Joey64: <player> joined\nI room: <player>'s turn, joey64x", x)
+        val x = ReportSender.excerpt(listOf("I Player64: Player joined", "I room: Player's turn, player64x"), listOf("Player"))
+        assertEquals("I Player64: <player> joined\nI room: <player>'s turn, player64x", x)
     }
 
     @Test fun excerptHidesNamesInAnyCase() {

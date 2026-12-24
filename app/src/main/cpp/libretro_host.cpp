@@ -430,12 +430,12 @@ std::atomic<int> g_rewindBackFrames{0};
 // Stats windows in which audio underruns don't grow the latency target: rewind (no sound) and slow motion
 // (resampled) empty the ring, so the window after them starts from nothing (Thor: 8 underruns, target 20 -> 30 ms).
 std::atomic<int> g_audioRefillWindows{0};
-// Run-ahead (dev switch N64_RUNAHEAD=<frames> 1-4, measuring its cost first: 2026-11-09, "strong devices only,
-// measure the cost first"). Each frame: the real frame runs with its sound but not shown, its state is taken, the
-// next frames run with the same buttons (the last one shown, no sound), and the state goes back. The game then
-// answers a press that many frames sooner. g_raReplay: the extra frames read the buttons the real frame sampled
-// (no new sample, so taps, turbo and macros count only real frames); g_raMute drops their sound; g_raHide: the
-// real frame's picture isn't shown.
+// Run-ahead (dev switch N64_RUNAHEAD=<frames> 1-4, measuring its cost first, on strong devices:
+// 2026-11-09). Each frame: the real frame runs with its sound but not shown, its state is taken,
+// the next frames run with the same buttons (the last one shown, no sound), and the state goes
+// back. The game then answers a press that many frames sooner. g_raReplay: the extra frames read
+// the buttons the real frame sampled (no new sample, so taps, turbo and macros count only real
+// frames); g_raMute drops their sound; g_raHide: the real frame's picture isn't shown.
 bool g_raReplay = false, g_raMute = false, g_raHide = false;
 // A frame of this run-ahead step that wasn't shown drew a new picture. If the shown one is then a repeat of it
 // (repeat frames are skipped), that picture is the one to show: else games that draw 20-30 a second froze
@@ -2277,7 +2277,7 @@ void runLoop() {
     const int probeLen = getenv("N64_LAG_PROBE_LEN") ? atoi(getenv("N64_LAG_PROBE_LEN")) : 0;
     auto ffNext = std::chrono::steady_clock::now(), ffLastShown = ffNext, ffFrameAt = ffNext, capNext = ffNext, rewindNext = ffNext;
     bool logResume = false; // set at a resume, logged by the first frame's pacing
-    // Fast-forward's shown frames (2026-11-10, "fast forward stutters and looks choppy"): emulated frames since the
+    // Fast-forward's shown frames (2026-11-10: it stuttered and looked choppy): emulated frames since the
     // last one shown, and per 5 s how many were shown, how many frames each moved on, and how evenly they were spaced.
     int ffSinceShown = 0, ffShown = 0, ffPerMin = 99, ffPerMax = 0;
     // A shown slot whose frame turned out a repeat (the game drew nothing new) stays due for the next frames until
@@ -3952,20 +3952,20 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     g_optionOverrides["mupen64plus-parallel-rdp-synchronous"] = g_rdpSync ? "True" : "False";
     g_optionsDirty = true;
     // Cruis'n USA's own page-level smart sync rule (kPageSmartGames, 2026-11-13) is gone: the core's precise mode no
-    // longer opens a page beside drawn bytes for 0.5 ms before the GPU is done (core main, 2026-11-16 "close
-    // it"), which was the race its RSP looped forever in.
-    // Every game runs on parallel-RSP. World Driver Championship, Stunt Racer 64 and Gauntlet Legends (NGX, NGD) were on
-    // cxd4 for a black picture; the core has their rules now (rsp_core.c rsp_interrupt_event, parallel.cpp). For A/B runs
-    // against cxd4: --es opts "mupen64plus-rsp-plugin=cxd4".
-    // CPU core: the dynamic recompiler for every game (Sin and Punishment's English patch, the last game on the cached
+    // longer opens a page beside drawn bytes for 0.5 ms before the GPU is done (core main,
+    // 2026-11-16), which was the race its RSP looped forever in. Every game runs on parallel-RSP.
+    // World Driver Championship, Stunt Racer 64 and Gauntlet Legends (NGX, NGD) were on cxd4 for a
+    // black picture; the core has their rules now (rsp_core.c rsp_interrupt_event, parallel.cpp).
+    // For A/B runs against cxd4: --es opts "mupen64plus-rsp-plugin=cxd4". CPU core: the dynamic
+    // recompiler for every game (Sin and Punishment's English patch, the last game on the cached
     // interpreter, runs on it since core 19eff8c compiles code in cartridge ROM). --es opts wins.
     if (!g_optionOverrides.count("mupen64plus-cpucore"))
         g_optionOverrides["mupen64plus-cpucore"] = "dynamic_recompiler";
-    // Every game runs at its original frame rate (2026-11-14: "All games should run at original framerate, we can
-    // have a setting for anyone that wants the opposite"): no game gets a faster CPU on its own any more. From
-    // 2026-11-06 GoldenEye, Conker, Mario Kart 64 and Yoshi's Story had CountPerOp=1 on Adreno 730+ (N64_SMOOTHER=1,
-    // still set by GpuRules for the Overclock popup), and GoldenEye drew up to 60 frames a second. Overclock 2x/4x is
-    // the setting for anyone who wants it.
+    // Every game runs at its original frame rate (2026-11-14):
+    // no game gets a faster CPU on its own any more. From 2026-11-06
+    // GoldenEye, Conker, Mario Kart 64 and Yoshi's Story had CountPerOp=1 on Adreno 730+
+    // (N64_SMOOTHER=1, still set by GpuRules for the Overclock popup), and GoldenEye drew up
+    // to 60 frames a second. Overclock 2x/4x is the setting for anyone who wants it.
     g_sessInterpreter = g_optionOverrides["mupen64plus-cpucore"] == "dynamic_recompiler" ? 0 : 1;
     LOGI("game id %s, parallel-RDP %s, %s", id.c_str(), g_rdpSync ? "synchronous" : "async",
          g_optionOverrides["mupen64plus-cpucore"].c_str());

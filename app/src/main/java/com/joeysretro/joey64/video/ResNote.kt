@@ -23,7 +23,7 @@ import java.io.File
  *   short-list games, only The New Tetris misses, and 4x on the system driver in 13 of 23). Run-ahead's note stays on
  *   it ([runAhead]: 4 frames 54-65 fps).
  * - Adreno 830 (Odin 3 and Portal): [GPU8X_HEAVIER]. Both reached 59.5 fps in 21/23 short uncapped 8x tests (2026-12-19).
- * - An Adreno 840 or 850: [GPU8X_HEAVIER] (2026-11-30, then "Yes, that wording": only one game
+ * - An Adreno 840 or 850: [GPU8X_HEAVIER] (2026-11-30: only one game
  *   measured, player report 200, Red Magic NX819J, Adreno 850: GoldenEye at 8x 35-40 fps; 4x not measured on either).
  * - None of these: no note.
  *

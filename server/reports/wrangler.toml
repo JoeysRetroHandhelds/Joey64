@@ -3,7 +3,7 @@ main = "src/index.js"
 compatibility_date = "2026-08-01"
 
 # The Joey64 Cloudflare account (JoeysRetroHandhelds), so a deploy can never land in another account wrangler is logged in to.
-# Log in with XDG_CONFIG_HOME=C:\Users\Joey\.joey64-cloudflare (see README).
+# Log in with XDG_CONFIG_HOME=%USERPROFILE%\.joey64-cloudflare (see README).
 account_id = "f59e0cc0aa0d2f4f5c99f0659d1fb57e"
 
 # Devices reach it at the workers.dev address. Preview URLs stay off: every old version would

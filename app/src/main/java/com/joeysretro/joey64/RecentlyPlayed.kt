@@ -8,13 +8,13 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Joey64's recently played games for JoeyOS's Recently Played (asked for by the JoeyOS session for
- * Joey, 2026-11-06): `Android/data/com.joeysretro.joey64/files/recent.json`, a JSON array, newest
- * first, one entry per game, at most [MAX]:
- * `{"title", "file", "uri", "path", "saveName", "lastPlayed"}`. JoeyOS can't read Joey64's own
- * storage, and a picked data folder can have any name, so this one file is the place it looks.
- * Written whole (`.part`, then renamed), when a game starts (from the library, JoeyOS or a file
- * manager) and again when it's quit. Dev starts (`--es rom`, test.z64) aren't listed.
+ * Joey64's recently played games for JoeyOS's Recently Played (2026-11-06):
+ * `Android/data/com.joeysretro.joey64/files/recent.json`, a JSON array, newest first,
+ * one entry per game, at most [MAX]: `{"title", "file", "uri", "path", "saveName",
+ * "lastPlayed"}`. JoeyOS can't read Joey64's own storage, and a picked data folder
+ * can have any name, so this one file is the place it looks. Written whole (`.part`,
+ * then renamed), when a game starts (from the library, JoeyOS or a file manager) and
+ * again when it's quit. Dev starts (`--es rom`, test.z64) aren't listed.
  */
 object RecentlyPlayed {
     const val FILE = "recent.json"

@@ -39,10 +39,10 @@ class RaBridgeTest {
     }
 
     @Test fun richPresenceOffDropsOnlyThePingsMessage() {
-        assertEquals("r=ping&u=joey&t=abc&g=1234&h=0",
-            RaBridge.withoutRichPresence("r=ping&u=joey&t=abc&g=1234&m=Mario+is+in+Bob-omb+Battlefield&h=0"))
+        assertEquals("r=ping&u=player&t=abc&g=1234&h=0",
+            RaBridge.withoutRichPresence("r=ping&u=player&t=abc&g=1234&m=Mario+is+in+Bob-omb+Battlefield&h=0"))
         // Other requests go as they are, even with an m= field.
-        assertEquals("r=awardachievement&u=joey&a=5&m=abc", RaBridge.withoutRichPresence("r=awardachievement&u=joey&a=5&m=abc"))
+        assertEquals("r=awardachievement&u=player&a=5&m=abc", RaBridge.withoutRichPresence("r=awardachievement&u=player&a=5&m=abc"))
         assertEquals("r=pingx&m=1", RaBridge.withoutRichPresence("r=pingx&m=1"))
     }
 

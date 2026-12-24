@@ -1571,7 +1571,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /**
-     * Netplay's library popups (approved: room lost 2026-11-10 "OK only"; Couldn't reach the room and Your copy doesn't
+     * Netplay's library popups (approved: room lost 2026-11-10, OK only; Couldn't reach the room and Your copy doesn't
      * match the host's in Play together v2, 2026-11-06). [file]: this player's copy, for the mismatch's Details.
      */
     /**

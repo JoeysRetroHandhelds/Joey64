@@ -5,12 +5,12 @@ import com.joeysretro.joey64.JLog
 import java.text.Normalizer
 
 /**
- * Which Game Boy games a Transfer Pak game takes (2026-11-17: the Game Boy game list "should only load the games
- * that are applicable for the game we are in, save with saves"). `assets/tpakdb.tsv` (devtools/make-tpakdb.py, from the
- * core's mupen64plus.ini) gives each N64 ROM MD5 a group; [fits] says whether a Game Boy file belongs to that group, by
- * the words of its file name (No-Intro's names: "Pokemon - Red Version (USA, Europe)", "Pocket Monsters - Aka (Japan)").
- * A game with no group (not a Transfer Pak game we know, or one that takes any Game Boy game) lists everything.
- * The partner games are Wikipedia's Transfer Pak table (read 2026-11-17).
+ * Which Game Boy games a Transfer Pak game takes (2026-11-17: the Game Boy game list shows only the games that
+ * work with the N64 game being played, and so do the saves). `assets/tpakdb.tsv` (devtools/make-tpakdb.py,
+ * from the core's mupen64plus.ini) gives each N64 ROM MD5 a group; [fits] says whether a Game Boy file belongs
+ * to that group, by the words of its file name (No-Intro's names: "Pokemon - Red Version (USA, Europe)",
+ * "Pocket Monsters - Aka (Japan)"). A game with no group (not a Transfer Pak game we know, or one that takes
+ * any Game Boy game) lists everything. The partner games are Wikipedia's Transfer Pak table (read 2026-11-17).
  */
 object TransferPakDb {
     @Volatile private var table: Map<String, String>? = null

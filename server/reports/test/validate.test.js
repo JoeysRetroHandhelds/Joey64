@@ -117,7 +117,7 @@ test("fields a report has no business carrying are dropped", () => {
 
 for (const [name, change] of [
   ["unknown format", (b) => { b.format = 2; }],
-  ["install not a random id", (b) => { b.install = "joey"; }],
+  ["install not a random id", (b) => { b.install = "player"; }],
   ["no events", (b) => { b.events = []; }],
   ["too many events", (b) => { b.events = Array(MAX_EVENTS + 1).fill(b.events[1]); }],
   ["md5 not an MD5", (b) => { b.events[0].md5 = "x"; }],
@@ -148,7 +148,7 @@ for (const [name, change] of [
   ["pickedBy", (b) => { b.events[0].pickedBy = "dev"; }],
   ["netplay not an object", (b) => { b.events[0].netplay = "host"; }],
   ["netplay role", (b) => { b.events[0].netplay = { role: "spectator" }; }],
-  ["netplay unknown key", (b) => { b.events[0].netplay = { role: "host", name: "Joey" }; }],
+  ["netplay unknown key", (b) => { b.events[0].netplay = { role: "host", name: "Player" }; }],
   ["netplay ping out of range", (b) => { b.events[0].netplay = { role: "join", pingMax: 99999 }; }],
   ["netplay end", (b) => { b.events[0].netplay = { role: "join", end: "boom" }; }],
   ["log too long", (b) => { b.events[0].log = "x".repeat(16001); }],

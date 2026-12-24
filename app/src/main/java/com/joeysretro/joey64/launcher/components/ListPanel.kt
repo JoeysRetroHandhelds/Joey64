@@ -86,8 +86,8 @@ class PanelInfo(val title: String, val help: String, val choices: List<PanelChoi
 /** The page's panel: [enter] moves focus into the focused row's choices (A on such a row, or ▶). */
 @Stable
 /**
- * True on pages whose tabs take L2 / R2 (Settings, Controls, Game settings; 2026-11-13: "L2 / R2 move between
- * tabs"): their lists then leave L2 / R2 to the tabs instead of paging (A5's paging stays on other lists).
+ * True on pages whose tabs take L2 / R2 (Settings, Controls, Game settings; 2026-11-13: L2 / R2 move between
+ * tabs): their lists then leave L2 / R2 to the tabs instead of paging (A5's paging stays on other lists).
  */
 val LocalTabsTakePageKeys = androidx.compose.runtime.staticCompositionLocalOf { false }
 

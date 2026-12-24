@@ -7,11 +7,11 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Each M64Plus FZ or RetroArch import, kept for the next report while Send reports is on (2026-11-30: "No report field
- * records FZ imports - why not?", then "just do it"; server migrations/0009-imports.sql). Counts only: where from, the
- * layout, the games and files found, what became of them and what the picked folder looked like ([FolderLook]: fixed words
- * and numbers). No file or folder names. Waits in files/reports/imports/
- * <time>.json and rides with the day's first report, like crashes; Send reports Off deletes them with the rest.
+ * Each M64Plus FZ or RetroArch import, kept for the next report while Send reports is on (2026-11-30: no
+ * report field recorded FZ imports before; server migrations/0009-imports.sql). Counts only: where from, the
+ * layout, the games and files found, what became of them and what the picked folder looked like ([FolderLook]:
+ * fixed words and numbers). No file or folder names. Waits in files/reports/imports/ <time>.json and rides
+ * with the day's first report, like crashes; Send reports Off deletes them with the rest.
  */
 object ImportRecords {
     private const val TAG = "Joey64Reports"

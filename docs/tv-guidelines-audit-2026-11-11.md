@@ -74,7 +74,7 @@ optional icon).
    inside a catch in 5 files (RowActions, NetplayScreens, RaTab, ScreenshotsScreen, ControlsScreen). These
    are JoeyOS's rule breaks, and the likely cause of "finicky", the flashes and focus jumping.
 5. **Popups don't open on their marked row at once** (Player 2 › Controller visibly moves to None; A7).
-6. **B doesn't return to where you were** (on the Thor: "not correct almost every time"; A8). Needs the
+6. **B doesn't return to where you were** (on the Thor, almost every time; A8). Needs the
    Thor to find each case.
 7. **The ‹ back arrow** in full-screen popups shows on TV too. Google: no on-screen back button on TV. It's
    for touch and takes no focus, so hide it when there's no touchscreen (`Tv.hasTouch`). 2026-11-11. To build.

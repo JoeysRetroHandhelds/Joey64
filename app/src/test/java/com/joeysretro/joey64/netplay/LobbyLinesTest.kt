@@ -12,8 +12,8 @@ class LobbyLinesTest {
     private fun input(s: String) = ByteArrayInputStream(s.toByteArray(Charsets.UTF_8))
 
     @Test fun readsLinesAndTheLastOneWithoutAnEnd() {
-        val i = input("ROOM\t2\tJoey\r\nHELLO\t2\tSam é\nlast")
-        assertEquals(listOf("ROOM", "2", "Joey"), LobbyLines.split(LobbyLines.readLine(i)!!))
+        val i = input("ROOM\t2\tPlayer\r\nHELLO\t2\tSam é\nlast")
+        assertEquals(listOf("ROOM", "2", "Player"), LobbyLines.split(LobbyLines.readLine(i)!!))
         assertEquals("HELLO\t2\tSam é", LobbyLines.readLine(i))
         assertEquals("last", LobbyLines.readLine(i))
         assertNull(LobbyLines.readLine(i))

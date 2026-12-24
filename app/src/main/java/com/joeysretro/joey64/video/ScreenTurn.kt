@@ -3,10 +3,10 @@ package com.joeysretro.joey64.video
 import android.content.pm.ActivityInfo
 
 /**
- * Screen orientation's Which way and Use it for (approved orient mockup 2026-12-07, joey64-notes docs/img/orient.png; on a
- * Fold 8: "there's no way to set the UI to landscape"). Which way is [VideoKey.Orientation] (a game may have its own), Use it
- * for is [VideoKey.OrientationUse], All games only: "games" (the default: the library turns with the device, as before),
- * "both", or "library" (the library is held, games turn with the device unless a game has its own Which way).
+ * Screen orientation's Which way and Use it for (approved orient mockup 2026-12-07, joey64-notes docs/img/orient.png;
+ * on a Fold 8 the library couldn't be set to landscape). Which way is [VideoKey.Orientation] (a game may have its own),
+ * Use it for is [VideoKey.OrientationUse], All games only: "games" (the default: the library turns with the device, as
+ * before), "both", or "library" (the library is held, games turn with the device unless a game has its own Which way).
  */
 object ScreenTurn {
     const val GAMES = "games"

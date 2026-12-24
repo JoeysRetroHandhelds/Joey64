@@ -114,7 +114,7 @@ This PC's default wrangler login is another account. Joey64's login lives in its
 for every wrangler command here (Git Bash):
 
 ```
-export XDG_CONFIG_HOME='C:\Users\Joey\.joey64-cloudflare'
+export XDG_CONFIG_HOME="$USERPROFILE\.joey64-cloudflare"
 wrangler whoami   # should say the JoeysRetroHandhelds account
 ```
 

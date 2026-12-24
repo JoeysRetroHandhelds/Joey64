@@ -136,8 +136,8 @@ object LibraryArrange {
      *    beta has Mortal Kombat 4's). Hidden leaves the early copies out; On their own gives each its own tile.
      *  - Everything else (hacks, unlisted homebrew, 64DD disks) has its own tile: hacks keep the original's code.
      * The tile plays the copy played or picked (Versions) last; with none, the copy with the most saves and states
-     * ([saves]: game id to its in-game saves plus states, [saveFileOf]; 2026-11-26/27, queue 5s: "only when no copy
-     * was last played or picked"), a tie or none going to the first in [order]; never played and no saves, the first in [order].
+     * ([saves]: game id to its in-game saves plus states, [saveFileOf]; 2026-11-26/27, queue 5s: only when no copy was last
+     * played or picked), a tie or none going to the first in [order]; never played and no saves, the first in [order].
      * [withSets]: the RetroAchievements hashes (lower case) of games with achievements, while signed in ([order]).
      */
     fun arrange(games: List<LibraryGame>, regions: Set<RegionGroup>, oneVersion: Boolean, listed: Set<String>,
@@ -198,7 +198,7 @@ object LibraryArrange {
 
     /**
      * The Versions popup's order, and which copy a tile plays before any is played: signed in to RetroAchievements, a
-     * copy whose MD5 is in [withSets] (it has achievements; Joey 2026-12-10, top of the order), then releases before early copies,
+     * copy whose MD5 is in [withSets] (it has achievements; top of the order since 2026-12-10), then releases before early copies,
      * then the first ticked region, then the cartridge before a port or special copy (GameCube, Virtual Console, iQue,
      * debug, LodgeNet, aftermarket), then the newest version (the name's "v1.1" or "Rev 2", then the header's
      * revision: GameCube ports say 15), then the older entry.

@@ -94,9 +94,9 @@ object Controllers {
         }
     }
 
-    // For pads not in [KNOWN] yet: what a report needs to add one (2026-11-16, "start logging this for devices we
-    // don't know"). Each face button's first press per pad is logged with its Linux code, and the pad's first use with
-    // the Settings.System values that look like a layout toggle, so both toggle positions can be read from two logs.
+    // For pads not in [KNOWN] yet: what a report needs to add one (2026-11-16). Each face button's first
+    // press per pad is logged with its Linux code, and the pad's first use with the Settings.System
+    // values that look like a layout toggle, so both toggle positions can be read from two logs.
     private val faceSeen = java.util.Collections.synchronizedSet(HashSet<Long>())
     private val TOGGLE_LIKE = Regex("abxy|button_layout|layout_mode|swap|xbox|nintendo|gamepad|joypad", RegexOption.IGNORE_CASE)
     private val KNOWN_TOGGLES = listOf("abxy_mode", "flip_button_layout", "temp_abxy_layout_mode")

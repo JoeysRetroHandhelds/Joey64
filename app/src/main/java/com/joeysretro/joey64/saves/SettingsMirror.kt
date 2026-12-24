@@ -16,11 +16,11 @@ import java.io.InputStream
 import java.security.MessageDigest
 
 /**
- * Settings in a picked data folder (Settings › Saves › Data folder, 2026-11-07: "Move settings
- * too"). Joey64 keeps reading its settings from its own storage, which is read before anything else
- * and is there even when the folder isn't (permission taken back, card out); the folder gets a copy,
- * `settings/Joey64 settings.zip`: the Settings part of a backup ([AppBackup]) without the cheats,
- * which are in the folder already.
+ * Settings in a picked data folder (Settings › Saves › Data folder, 2026-11-07).
+ * Joey64 keeps reading its settings from its own storage, which is read before
+ * anything else and is there even when the folder isn't (permission taken back, card
+ * out); the folder gets a copy, `settings/Joey64 settings.zip`: the Settings part of
+ * a backup ([AppBackup]) without the cheats, which are in the folder already.
  *
  *  - [sync] when the launcher comes up: a copy in the folder that isn't the one Joey64 last wrote or
  *    read (the folder came from another device, or was put back from a copy) is brought in first,

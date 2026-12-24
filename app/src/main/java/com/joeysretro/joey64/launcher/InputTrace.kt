@@ -7,13 +7,13 @@ import android.view.MotionEvent
 import com.joeysretro.joey64.JLog
 
 /**
- * What reached the library before a game started (queue "Thor lid: opening it acts like A on the library", Joey
- * 2026-11-17: hard to make happen on purpose, so the log has to catch it). Every key edge, touch down / up, screen on /
- * off, window focus, resume / pause and controller added / removed / changed goes into a small ring; when a game starts
- * from the library the ring's last [BEFORE_START_MS] are logged ("input before <game>: ..."), so the press that started
- * it is named whichever way it came (a pad's A, a key-up from before the sleep, a pad reconnecting, the lid's screen
- * touched). For [LIVE_MS] after a resume, a window focus or the screen coming on, each entry is also logged as it
- * comes. Nothing else is kept, and nothing leaves the session log.
+ * What reached the library before a game started (queue "Thor lid: opening it acts like A on the library",
+ * 2026-11-17: hard to make happen on purpose, so the log has to catch it). Every key edge, touch down / up,
+ * screen on / off, window focus, resume / pause and controller added / removed / changed goes into a small ring;
+ * when a game starts from the library the ring's last [BEFORE_START_MS] are logged ("input before <game>: ..."),
+ * so the press that started it is named whichever way it came (a pad's A, a key-up from before the sleep, a pad
+ * reconnecting, the lid's screen touched). For [LIVE_MS] after a resume, a window focus or the screen coming on,
+ * each entry is also logged as it comes. Nothing else is kept, and nothing leaves the session log.
  */
 object InputTrace {
     private const val TAG = "Joey64Input"

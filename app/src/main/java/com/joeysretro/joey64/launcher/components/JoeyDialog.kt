@@ -138,8 +138,8 @@ fun JoeyDialog(
      */
     bare: Boolean = false,
     /**
-     * Up on the first item goes to the last, Down on the last to the first (the pause menu, 2026-11-10:
-     * "up from resume should reach quit"). A held key still stops at the end.
+     * Up on the first item goes to the last, Down on the last to the first (the pause
+     * menu, 2026-11-10: Up from Resume reaches Quit). A held key still stops at the end.
      */
     wrap: Boolean = false,
     /** A single focused stepper handles L1/R1 itself, including repeats and release. */

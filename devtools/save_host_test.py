@@ -4,7 +4,7 @@ schedules that race the writer thread, with synthetic 4-byte saves in a temporar
     python3 devtools/save_host_test.py            (from the repository)
     python3 devtools/save_host_test.py --emit t.cpp   (the C++ alone, to build with the NDK and run each case on a device)
 
-Ported from Codex's devtools/rg353-review-saves.py (2026-12-17 review, "App and save writer first"). The host code is
+Ported from Codex's devtools/rg353-review-saves.py (2026-12-17 review). The host code is
 taken whole from "// ---- save RAM" to the end of crashArm(), so nothing here copies it. The writer thread is held at
 SAVE_TEST_HOOK(n) points: 0 before it writes, 1 after its rename and before it publishes what is on disk, 2 after,
 3 (save_writer.h) after the crash gate and before rename(); 9 is the crash flush's own temp file open (test_open).

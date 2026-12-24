@@ -13,7 +13,7 @@ class CarriedSettingsTest {
     }
 
     @Test fun bothRoundTrip() {
-        assertEquals(AppBackup.Carried("zh-CN", "Joey"), roundTrip(AppBackup.Carried("zh-CN", "Joey")))
+        assertEquals(AppBackup.Carried("zh-CN", "Player"), roundTrip(AppBackup.Carried("zh-CN", "Player")))
         // Match system and no name of one's own travel too: they put this device back to them.
         assertEquals(AppBackup.Carried("", ""), roundTrip(AppBackup.Carried("", "")))
     }

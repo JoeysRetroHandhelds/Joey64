@@ -36,7 +36,7 @@ class FolderLookTest {
         assertEquals(Picked.States, FolderLook.pickedKind(listOf("RetroArch", "states")))
         assertEquals(Picked.Game, FolderLook.pickedKind(listOf("GameData", game)))
         // Only the picked folder itself counts, and a name that only starts like a known one is none.
-        for (n in listOf("Joey's things", "saves old", "RetroArch backup", "roms")) assertEquals(n, Picked.Other, FolderLook.pickedKind(listOf("RetroArch", n)))
+        for (n in listOf("Player's things", "saves old", "RetroArch backup", "roms")) assertEquals(n, Picked.Other, FolderLook.pickedKind(listOf("RetroArch", n)))
     }
 
     @Test fun knownNamesAreSeenWithTheNearestDepth() {

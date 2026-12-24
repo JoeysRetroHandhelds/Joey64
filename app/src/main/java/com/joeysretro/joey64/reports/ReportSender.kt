@@ -29,8 +29,8 @@ object ReportSender {
     const val SERVER = "https://joey64-reports.joeysretrohandhelds.workers.dev"
     /**
      * Reports a day the server takes from one install (server/reports/src/store.js, PER_INSTALL_DAY): one send may post
-     * this many, more than one for a GPU and driver when its sessions don't fit in one (2026-11-18, "Yes, build
-     * both": one report a day held about 3 sessions with their logs).
+     * this many, more than one for a GPU and driver when its sessions don't fit in
+     * one (2026-11-18: one report a day held about 3 sessions with their logs).
      */
     internal const val MAX_REPORTS = 6
     private const val MAX_COVERS = 150
@@ -94,8 +94,8 @@ object ReportSender {
     private fun prepareSessions(ctx: Context, once: Boolean): List<Pair<File, JSONObject>> {
         val sessions = CrashEvidence.pending(ReportFiles.pending(ctx)).filter { (_, o) -> !once || o.optBoolean("onceOnly") }
         // A session that ended badly, played in a netplay room or had dips takes its process's log excerpt with it
-        // (2026-11-14, dips 2026-11-15), and in a testing build every session does (2026-11-12 night: "can it be any
-        // session, at least for the beginning?"); read now while LogFiles still has it ("<time>-<pid>.json" names the process).
+        // (2026-11-14, dips 2026-11-15), and in a testing build every session does (2026-11-12 night: any session,
+        // at least for the beginning); read now while LogFiles still has it ("<time>-<pid>.json" names the process).
         for ((f, o) in sessions) CrashEvidence.identify(f, o)
         val testing = com.joeysretro.joey64.launcher.update.Releases.isTesting(com.joeysretro.joey64.BuildConfig.VERSION_NAME)
         val raNames = ReportPrefs.maskNames(ctx)
@@ -460,7 +460,7 @@ object ReportSender {
     /** Names (whole ones only), paths and public addresses out of a part of an excerpt or a whole log (SessionLogs). */
     internal fun cleanText(s: String, names: List<String>): String {
         var text = s
-        // Whole names only (review 2026-11-15: a plain replace made "Joey64" "<player>64" for a player called Joey), in any
+        // Whole names only (review 2026-11-15: a plain replace turned part of a longer word, the app's name too, into "<player>"), in any
         // case (a RetroAchievements display name can differ from the sign-in name's case).
         for (n in names.map { it.trim() }.filter { it.length >= 2 }.distinct().sortedByDescending { it.length })
             text = text.replace(Regex("(?<![\\p{L}\\p{N}_])" + Regex.escape(n) + "(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE), "<player>")

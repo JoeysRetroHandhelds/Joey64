@@ -56,7 +56,7 @@ Remove `files/dev_rooms_base` and the reverse afterwards. Release builds use
 This PC's default wrangler login is another account; Joey64's lives in its own folder (as `server/reports`):
 
 ```
-export XDG_CONFIG_HOME='C:\Users\Joey\.joey64-cloudflare'
+export XDG_CONFIG_HOME="$USERPROFILE\.joey64-cloudflare"
 wrangler whoami   # the Joey64 account, f59e0cc0...
 npm test
 wrangler deploy

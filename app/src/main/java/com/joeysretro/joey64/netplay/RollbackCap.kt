@@ -3,10 +3,10 @@ package com.joeysretro.joey64.netplay
 import java.io.File
 
 /**
- * Automatic rollback (2026-11-24: "No setting. The room uses rollback when every device can afford it, else
- * today's shared delay"). Each game in a room tells the room how many inputs ahead this device can guess
- * (N64_NETPLAY_RB_CAP, read by the core at its registration); the room runs rollback at the smallest of them, or its
- * shared delay when any is 0 or a game is from a build that doesn't say.
+ * Automatic rollback (2026-11-24): no setting; the room uses rollback when every device can afford
+ * it, else the shared delay. Each game in a room tells the room how many inputs ahead this device can
+ * guess (N64_NETPLAY_RB_CAP, read by the core at its registration); the room runs rollback at the
+ * smallest of them, or its shared delay when any is 0 or a game is from a build that doesn't say.
  *
  * Rollback keeps [WINDOW] * 2 + 6 states (about 17 MB each) and, on a wrong guess, runs the frames since it again, each
  * with its state kept, inside one frame: affording it means that fits in a frame. Mario Kart 64 rooms on a 45 ms +-25 ms

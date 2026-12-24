@@ -4,10 +4,10 @@ import android.content.Context
 import java.io.IOException
 
 /**
- * Trim the game's border, one border for the whole play (2026-12-08: "we were just cropping the black border
- * that is consistent throughout the game, not doing it scene by scene"). The core reports the game's VI area as it
- * plays and the border used to follow it: Pokemon Stadium 2 blanks the screen at every screen change, so its picture
- * showed uncut for 20 pictures and then zoomed in each time (player video, 2026-12-08).
+ * Trim the game's border, one border for the whole play (2026-12-08: only the black border that stays
+ * the same throughout the game is cropped, not scene by scene). The core reports the game's VI area as
+ * it plays and the border used to follow it: Pokemon Stadium 2 blanks the screen at every screen change,
+ * so its picture showed uncut for 20 pictures and then zoomed in each time (player video, 2026-12-08).
  *
  * `assets/gametrim.tsv`: each game's border by its full header code (region letter included: PAL copies have their
  * own), left / top / right / bottom in ten thousandths of the picture, the smallest the game showed on each edge over

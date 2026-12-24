@@ -1,7 +1,7 @@
 import { recountLogs } from "./logs.js";
 
 /**
- * How long things are kept (2026-12-07, for the privacy policy: "Yes, those periods"). The daily cron trigger
+ * How long things are kept (2026-12-07, for the privacy policy). The daily cron trigger
  * (wrangler.toml [triggers]) runs [cleanup]; each run deletes what has passed its period, so the policy's periods
  * hold whether or not anything is posted that day.
  */

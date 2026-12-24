@@ -515,7 +515,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             // Down from the chip lands on the player tab in use (A8 2026-11-12: it skipped the tabs to Auto map).
             val tabsEntry = remember { androidx.compose.ui.focus.FocusRequester() }
             // Down from the tabs lands on the chips (it went past them to Controller), Up from the list on Auto map, or
-            // the chip last used (it went to View controller, the chip nearest the list's middle). Joey, 47G1 2026-12-14.
+            // the chip last used (it went to View controller, the chip nearest the list's middle). RG 47G1 2026-12-14.
             val chipsEntry = remember { androidx.compose.ui.focus.FocusRequester() }
             val firstChip = remember { androidx.compose.ui.focus.FocusRequester() }
             @Composable

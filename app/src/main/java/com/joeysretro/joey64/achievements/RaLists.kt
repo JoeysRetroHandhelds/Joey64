@@ -38,8 +38,8 @@ data class RaAchievement(
     val missable get() = type == TYPE_MISSABLE
     /**
      * RetroAchievements' "Warning: Unknown Emulator", which the server adds while it doesn't know the client. Shown
-     * (2026-11-12) but not counted (2026-11-12: "unknown emulator shouldnt count as a
-     * numbered achievement"): the Show counts and "N of M" match the header's.
+     * (2026-11-12) but not counted (it isn't one of the set's numbered
+     * achievements): the Show counts and "N of M" match the header's.
      */
     val isWarning get() = id == WARNING_ID
     /** The approved "Almost there": a tracked one at 80% or more (rcheevos' own line). */

@@ -1,10 +1,10 @@
 package com.joeysretro.joey64
 
 /**
- * The GPU-specific choices in one place (README order item 15, item 38's proposals a, b, c and e; 2026-11-06:
- * "After the work order"): the GPU's family, the driver Auto picks for it, the settings that differ by GPU, and the
- * start-up trial that steps Auto's driver + renderer down on a GPU where they never draw. Pure logic, so GpuRulesTest
- * pins what the four GPUs we run get (Adreno 740 Thor/Portal, 830 Odin 3, 722 Duo, Mali-G52 Flip).
+ * The GPU-specific choices in one place (README order item 15, item 38's proposals a, b, c and e; 2026-11-06):
+ * the GPU's family, the driver Auto picks for it, the settings that differ by GPU, and the start-up trial that
+ * steps Auto's driver + renderer down on a GPU where they never draw. Pure logic, so GpuRulesTest pins what
+ * the four GPUs we run get (Adreno 740 Thor/Portal, 830 Odin 3, 722 Duo, Mali-G52 Flip).
  */
 object GpuRules {
     enum class Vendor { ADRENO, MALI, OTHER }
@@ -163,10 +163,10 @@ object GpuRules {
     data class Pick<T>(val value: T, val rule: String)
 
     /**
-     * The drivers Auto tries on this GPU, best first (2026-11-15: "try as much as possible to avoid a new user with
-     * untested device having to fall back to glide"). The start-up trial ([GpuTrial]) gives each one try with
-     * parallel-RDP; after the last, GLideN64 on the system driver. The first is [autoDriver]'s pick, the fastest measured on that GPU
-     * (2026-11-15). Drivers whose [Driver.minSdk] is above [sdk] are left out.
+     * The drivers Auto tries on this GPU, best first (2026-11-15: a new user on an untested device should
+     * end up on GLideN64 as rarely as possible). The start-up trial ([GpuTrial]) gives each one try with
+     * parallel-RDP; after the last, GLideN64 on the system driver. The first is [autoDriver]'s pick, the
+     * fastest measured on that GPU (2026-11-15). Drivers whose [Driver.minSdk] is above [sdk] are left out.
      */
     /** [pageSize] is the device's memory page size: on 16 KB pages a driver built for 4 KB ones ([Driver.pages4k]) is left out. */
     fun chain(f: Family, sdk: Int, upscale: Int = 1, pageSize: Long = 4096, lse: Boolean = true): Pick<List<Driver>> {
@@ -295,8 +295,8 @@ object GpuRules {
         // Little-core Malis (RK3566: 4x Cortex-A55, 1-core Mali-G52) had GLideN64 from 2026-11-09 to 11-22, when
         // parallel-RDP held full speed in no game there. With the RSP JIT and single-threaded commands it measured level
         // (RG353P capped 1x, 10 games, geomean 0.996: better in OoT, Paper Mario and Conker and none of GLideN64's 0.7-1 s
-        // hitches, a little slower in GoldenEye, Perfect Dark and SM64), so they get parallel-RDP too (2026-11-22,
-        // "Yes, switch to parallel"). littleCoresOnly stays in the signature and the log.
+        // hitches, a little slower in GoldenEye, Perfect Dark and SM64), so they get
+        // parallel-RDP too (2026-11-22). littleCoresOnly stays in the signature and the log.
         f.vendor == Vendor.MALI && littleCoresOnly -> Pick("parallel", "stock Mali, only little CPU cores (A53/A55): parallel-RDP")
         f.vendor == Vendor.MALI -> Pick("parallel", "stock Mali: parallel-RDP")
         // The trial's system-driver step (2026-11-15): parallel-RDP is tried on any stock driver with the features;
@@ -327,13 +327,13 @@ object GpuRules {
         if (f.vendor == Vendor.MALI && f.model in 1 until 600) chain.indices.filter { chain[it] == Driver.MALISX2 }.toSet() else emptySet()
 
     /**
-     * GPUs we run ourselves (2026-11-15 night: "where we have the devices to test on, we choose the best driver
-     * to use and it shouldn't change unless a game is broken"): Auto's pick there is our measured best, so the speed
-     * check and the reports' list leave them alone; a broken game gets a [gameDriver] rule. Thor and Odin 2 Portal
-     * (Adreno 740), Duo (722), Odin 3 and Odin 3 Portal (830), Retroid Pocket 5 (650), RG 55G1 (613; both since 2026-11-30,
-     * ), RG477M (Mali-G615), Flip and Pocket Block (Mali-G52).
-     * The trial still steps down from a driver that doesn't load. A new test device's GPU joins once measured.
-     * Not the A32 (AYANEO Pocket S, Snapdragon G3x Gen 2): a 740 by its family, but none of ours ([UNTESTED_MARKETING]).
+     * GPUs we run ourselves (2026-11-15 night: where we have the device to test on, we choose its best
+     * driver, and it stays unless a game is broken): Auto's pick there is our measured best, so the speed
+     * check and the reports' list leave them alone; a broken game gets a [gameDriver] rule. Thor and Odin 2
+     * Portal (Adreno 740), Duo (722), Odin 3 and Odin 3 Portal (830), Retroid Pocket 5 (650), RG 55G1 (613;
+     * both since 2026-11-30, ), RG477M (Mali-G615), Flip and Pocket Block (Mali-G52). The trial still steps
+     * down from a driver that doesn't load. A new test device's GPU joins once measured. Not the A32 (AYANEO
+     * Pocket S, Snapdragon G3x Gen 2): a 740 by its family, but none of ours ([UNTESTED_MARKETING]).
      */
     fun tested(f: Family): Boolean = when (f.vendor) {
         Vendor.ADRENO -> f.model in setOf(740, 722, 830, 650, 613) && marketingName(f) !in UNTESTED_MARKETING
@@ -356,9 +356,9 @@ object GpuRules {
      * Per-game drivers on a tested GPU (2026-11-15 night: a game broken on the GPU's chosen driver gets the driver
      * that draws it right, the rest keep the best): ROM MD5 to (GPU family key, driver, why). The key is
      * "adreno740", "mali615" and so on; each line goes in with its fix, its evidence and its gamedb entry.
-     * Pokemon Snap on the Mali-G615 gets the system driver (2026-11-30, "Do a temporary override for snap to use
-     * system driver here", when malisx2 0.6.1 became the G615's pick; mxg615a-477m). Temporary: drop it when our own
-     * Mali driver build runs Snap at least as fast (queue: own Mali driver idea).
+     * Pokemon Snap on the Mali-G615 gets the system driver (2026-11-30, a temporary override for
+     * this game, when malisx2 0.6.1 became the G615's pick; mxg615a-477m). Temporary: drop it
+     * when our own Mali driver build runs Snap at least as fast (queue: own Mali driver idea).
      */
     private val snapSystem = Triple("mali615", Driver.SYSTEM, "Pokemon Snap on the Mali-G615: the system driver (malisx2 0.6.1: 88 vs 155 fps uncapped, 22 frames over 33 ms; temporary until our own driver fixes it)")
 

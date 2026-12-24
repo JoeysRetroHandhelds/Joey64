@@ -502,12 +502,12 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
             val i = plan.entries.getOrNull(k)?.start ?: return
             if (i !in listNow.indices) return
             // The row first, then the landing, one after the other: goTo's own scroll (up = true moves a row up when the
-            // target is near) ran beside showRow and the two fought, so H landed on another row's tile (2026-12-06:
-            // "I select H, it just brings me to Earthworm Jim"; Odin 2 Portal, H lit F-Zero X). Once showRow is done the
-            // letter's first game is placed, and only the landing is left.
-            // A first game already laid out (even partly on screen) is only focused, and the landing brings it in:
-            // scrolling its row to the top and the landing pulling it back made the grid bounce at every L2 near the end
-            // of the list (2026-12-11, Odin 3 Portal).
+            // target is near) ran beside showRow and the two fought, so H landed on another row's
+            // tile (2026-12-06: picking H landed on Earthworm Jim; Odin 2 Portal, H lit F-Zero X).
+            // Once showRow is done the letter's first game is placed, and only the landing is left.
+            // A first game already laid out (even partly on screen) is only focused, and the landing
+            // brings it in: scrolling its row to the top and the landing pulling it back made the
+            // grid bounce at every L2 near the end of the list (2026-12-11, Odin 3 Portal).
             if (focus && gridState.layoutInfo.visibleItemsInfo.any { it.index == i }) { moveTo = listNow[i].id; move.arm(); return }
             scope.launch {
                 showRow(i)
@@ -735,9 +735,9 @@ internal fun CarryOnPopup(ask: LibraryModel.AskContinue, model: LibraryModel, on
 }
 
 /**
- * [CarryOnPopup]'s drawing, shared with the game screen (2026-11-30: Continue on Play's Ask "asks in joey64 for all
- * scenarios", a start from another launcher too): [title] the game's, [states] as `carryOnStates` gives them, [focus] the
- * row to land on (null: the first), [cover] for Start fresh (null: an empty box).
+ * [CarryOnPopup]'s drawing, shared with the game screen (2026-11-30: Continue on Play's Ask asks in Joey64 however
+ * the game was started, a start from another launcher too): [title] the game's, [states] as `carryOnStates` gives
+ * them, [focus] the row to land on (null: the first), [cover] for Start fresh (null: an empty box).
  */
 @Composable
 internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey64.states.GameStates.SlotFile>, focus: Int?,

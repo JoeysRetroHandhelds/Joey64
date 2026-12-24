@@ -16,7 +16,7 @@ class PickerStartTest {
     }
 
     @Test fun preservesProviderAndDecodedDocumentId() {
-        for (id in listOf("primary:Joey 64/Saves", "0123-ABCD:", "opaque+%2F?#")) {
+        for (id in listOf("primary:My Games/Saves", "0123-ABCD:", "opaque+%2F?#")) {
             val result = pickerDocument("content", "test.provider", listOf("tree", id)) { a, doc -> a to doc }
             assertEquals("test.provider" to id, result)
         }

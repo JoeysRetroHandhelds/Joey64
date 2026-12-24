@@ -170,7 +170,7 @@ class LibraryArrangeTest {
         assertTrue(a.versions.isEmpty())
     }
 
-    // Signed in to RetroAchievements, a copy with achievements plays first (Joey 2026-12-10), above region and early copies.
+    // Signed in to RetroAchievements, a copy with achievements plays first (2026-12-10), above region and early copies.
     private fun playsWithSets(sets: Set<String>, vararg gs: LibraryGame, last: Map<Long, Int> = emptyMap()) =
         LibraryArrange.arrange(gs.toList(), every, true, gs.filter { it.md5.lowercase().startsWith("l") }.map { it.md5 }.toSet(),
             saves = last, withSets = sets).versions.getValue(gs.first().id).plays.id

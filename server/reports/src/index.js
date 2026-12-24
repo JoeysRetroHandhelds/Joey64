@@ -7,10 +7,10 @@ import { cleanup } from "./cleanup.js";
 import { refusedFor } from "./refused.js";
 
 /**
- * Joey64's report server (2026-11-07: "a server collecting reports, so that we can get information on
- * best drivers to use, settings, box art fixed and more"). Devices whose user turned reports on POST a
- * batch of events to /v1/report; nothing is ever served back. See README.md for what a report holds and
- * what is kept out of it.
+ * Joey64's report server (2026-11-07): it collects reports, for finding the
+ * best drivers and settings, box art to fix and more. Devices whose user turned
+ * reports on POST a batch of events to /v1/report; nothing is ever served back.
+ * See README.md for what a report holds and what is kept out of it.
  *
  * The app is open source, so anyone can find this address and post here. So: every report is checked
  * field by field before anything is stored (validate.js), one IP address gets a few posts a minute (the

@@ -15,16 +15,16 @@ import com.joeysretro.joey64.NativeBridge
 import java.io.File
 
 /**
- * Pipeline warm-up at library import (2026-12-17; Joey: "do it part of the rom import where we grab retroachievements
- * box art etc"). A game's first start with an empty pipeline cache compiles parallel-RDP's pipelines while it plays
- * (Duo 722 and Mangmi 650: about 0.6 s more to the first gameplay picture than a warm start). With the library's box-art
- * and achievements step, [kick] starts [PipelineWarmupService] in its own process (:warm): it loads the driver a game
- * start would use (Auto's pick, or Settings' bundled pick), sets the same GPU switches, and has the core build the known
- * pipelines and a short list of common ones (assets/pipelines/common.bin) into that driver's cache file
- * (files/system/Mupen64plus/parallel-rdp-pipeline-cache-<uuid>.bin), the file a game start loads. Once per install,
- * GPU driver and resolution ([key]): a cache file already there is read and added to, and [done] remembers the run.
- * A pipeline cache only skips compiles, so no game's output changes. No UI. A game start stops a warm-up
- * still running ([stop]): the game builds what it needs itself, as before.
+ * Pipeline warm-up at library import (2026-12-17), part of the ROM import like the box art and achievements. A
+ * game's first start with an empty pipeline cache compiles parallel-RDP's pipelines while it plays (Duo 722
+ * and Mangmi 650: about 0.6 s more to the first gameplay picture than a warm start). With the library's
+ * box-art and achievements step, [kick] starts [PipelineWarmupService] in its own process (:warm): it loads
+ * the driver a game start would use (Auto's pick, or Settings' bundled pick), sets the same GPU switches, and
+ * has the core build the known pipelines and a short list of common ones (assets/pipelines/common.bin) into
+ * that driver's cache file (files/system/Mupen64plus/parallel-rdp-pipeline-cache-<uuid>.bin), the file a game
+ * start loads. Once per install, GPU driver and resolution ([key]): a cache file already there is read and
+ * added to, and [done] remembers the run. A pipeline cache only skips compiles, so no game's output changes.
+ * No UI. A game start stops a warm-up still running ([stop]): the game builds what it needs itself, as before.
  */
 object PipelineWarmup {
     private const val TAG = "Joey64Warm"

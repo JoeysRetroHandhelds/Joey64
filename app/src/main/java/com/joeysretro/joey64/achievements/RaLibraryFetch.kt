@@ -12,15 +12,15 @@ import java.net.URL
 import java.net.URLEncoder
 
 /**
- * Every library game's achievements before it's played (approved D3 2026-11-11: "fetch every library game's
- * achievements when the ROMs folder is scanned, once signed in"; the look-up joins the library's scan, no
- * progress page of its own). For each game RetroAchievements has a set for ([RaGameList]) and the progress
- * cache has nothing yet, rcheevos' two read-only requests: `achievementsets` by the ROM's hash (the sets and
+ * Every library game's achievements before it's played (approved D3 2026-11-11: fetched when the ROMs
+ * folder is scanned, once signed in; the look-up joins the library's scan, no progress page of its
+ * own). For each game RetroAchievements has a set for ([RaGameList]) and the progress cache has
+ * nothing yet, rcheevos' two read-only requests: `achievementsets` by the ROM's hash (the sets and
  * their achievements, rc_api_init_fetch_game_sets_request) and `unlocks` (which ones this account has,
- * softcore, rc_api_init_fetch_user_unlocks_request). The answer goes into `ra_sets` in the same JSON shapes
- * rc_client's progress cache writes ([RaCache]), marked `"fetched":true`; a game that's played replaces it with
- * rc_client's own, and fetched ones are looked up again after a week (unlocks on other devices). One request at
- * a time; the sign-in key is sent only in the POST body, never logged.
+ * softcore, rc_api_init_fetch_user_unlocks_request). The answer goes into `ra_sets` in the same JSON
+ * shapes rc_client's progress cache writes ([RaCache]), marked `"fetched":true`; a game that's played
+ * replaces it with rc_client's own, and fetched ones are looked up again after a week (unlocks on
+ * other devices). One request at a time; the sign-in key is sent only in the POST body, never logged.
  */
 object RaLibraryFetch {
     private const val TAG = "joey64ra"

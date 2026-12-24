@@ -80,10 +80,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val fromJoey64 get() = devBuild || intent?.component?.className == GAME_START
     /** One of the launcher's own extras ([LAUNCHER_EXTRAS]), only from a start [fromJoey64]. */
     /**
-     * This play is in a netplay room (the room's env, set in onCreate before anything reads it). 2026-11-15: "Net
-     * play shouldn't touch save states, nothing created or loaded": no quit save, recovery state, state-request ring or
-     * start load, and an older recovery state of the game is left as it is. The menu, hotkeys and touch buttons refuse
-     * saves and loads already ([netBlocked]); the host refuses loads and rewind.
+     * This play is in a netplay room (the room's env, set in onCreate before anything reads it). 2026-11-15:
+     * netplay doesn't touch save states, nothing created or loaded: no quit save, recovery state, state-request
+     * ring or start load, and an older recovery state of the game is left as it is. The menu, hotkeys and touch
+     * buttons refuse saves and loads already ([netBlocked]); the host refuses loads and rewind.
      */
     private var roomPlay = false
     /** The GPU setupGpu found (GpuRules.familyKey), for the room's rollback ([com.joeysretro.joey64.netplay.RollbackCap]). */
@@ -298,8 +298,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A netplay room renders at 1x whatever is asked (the host answers the core so, 2026-11-10): the stats
         // overlay says 1x there.
         val room1x = android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null
-        // A RetroArch preset whose first pass takes the source size gets the game at native 1x (2026-12-06, "Native
-        // when preset asks"); the Resolution row says so while one is on. Read at start, as Resolution is.
+        // A RetroArch preset whose first pass takes the source size gets the game at native 1x
+        // (2026-12-06); the Resolution row says so while one is on. Read at start, as Resolution is.
         val slangNative = renderer == "parallel" && !room1x && video.int(com.joeysretro.joey64.video.VideoKey.Resolution) > 1 &&
             com.joeysretro.joey64.video.SlangStore(this).wantsNative(video[com.joeysretro.joey64.video.VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(this))
         slangNativeAtStart = slangNative
@@ -2637,10 +2637,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun startLoad(): String? = if (hardcoreFresh || roomPlay) null else askedLoad()
 
     /**
-     * Continue on Play for a start from another app (2026-11-30: "Always - loads a state from joey64 or any frontend,
-     * never - always starts fresh from joey64 or any frontend, ask - asks in joey64 for all scenarios"): a ROM another app
-     * sent (Cocoon, ES-DE, Daijisho...), not through Joey64's own [GAME_START]. The state is always this game's own,
-     * picked here, never one the other app names (its launcher extras are still dropped).
+     * Continue on Play for a start from another app (2026-11-30: Always loads a state from Joey64 or any
+     * frontend, Never always starts fresh from either, Ask asks in Joey64 for every start): a ROM another
+     * app sent (Cocoon, ES-DE, Daijisho...), not through Joey64's own [GAME_START]. The state is always
+     * this game's own, picked here, never one the other app names (its launcher extras are still dropped).
      */
     private val outsideStart: Boolean get() = intent?.getStringExtra(EXTRA_LOAD_STATE) == null &&
         ((intent?.component?.className != GAME_START && intent?.data != null) ||
@@ -3121,8 +3121,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         gameMd5 = p.md5
         beginEvidence(p.md5)
         // A start the library didn't make (a frontend such as ES-DE or Daijisho, a file manager): the library never saw
-        // it start, so this play is recorded here when the game screen ends (2026-12-02: "Frontend launched games
-        // don't show recently played"). Library starts carry EXTRA_MD5 and are recorded by the library (LibraryModel.started).
+        // it start, so this play is recorded here when the game screen ends (2026-12-02: games a frontend started didn't
+        // show in Recently played). Library starts carry EXTRA_MD5 and are recorded by the library (LibraryModel.started).
         if (launcherString(EXTRA_MD5).isNullOrEmpty() && devString("rom") == null && p.md5 != null)
             frontendPlay = FrontendPlay(p.md5, System.currentTimeMillis(), android.os.SystemClock.uptimeMillis())
         startRom = rom; startSave = saveName
@@ -5788,10 +5788,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // Then a macro on hotkey button + this button.
             val hp = playerFor(event.device, event.deviceId)
             if (hp >= 0 && macroKey(hp, code, event, withHotkey = true)) return true
-            // A pad with no Back key: hotkey button + Y opens the pause menu (2026-11-27, queue 5n: "Select + Y";
-            // + X is the stats overlay), while the Pause menu hotkey is still Back on its own and no hotkey has + Y.
-            // It opens on Y's press, as the pause menu hotkey does; nothing waits on Y's release (audit 0.2.9 item 10: a lost
-            // release left Y held in the game and opened the menu on the next Y).
+            // A pad with no Back key: hotkey button + Y opens the pause menu (2026-11-27, queue 5n; + X is
+            // the stats overlay), while the Pause menu hotkey is still Back on its own and no hotkey has +
+            // Y. It opens on Y's press, as the pause menu hotkey does; nothing waits on Y's release (audit
+            // 0.2.9 item 10: a lost release left Y held in the game and opened the menu on the next Y).
             if (code == KeyEvent.KEYCODE_BUTTON_Y && down && pauseByY(event.device)) { if (!quitting && !menuOpen) openMenu(); return true }
         }
         val p = playerFor(event.device, event.deviceId)

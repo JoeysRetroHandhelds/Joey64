@@ -56,9 +56,9 @@ data class TexPack(
     /** When it was added (ms), 0 when unknown. */
     val addedAt: Long = 0,
     /**
-     * Its .hts's name in the data folder's `textures/` (2026-12-07: "textures should go with the chosen folder into
-     * the textures folder, and like box art, get found by new installs"): made or copied in conv/, then moved there, and
-     * played from there. Null while it's still in conv/ (or always, with no data folder picked and nothing moved back).
+     * Its .hts's name in the data folder's `textures/` (2026-12-07: packs go with the chosen folder, into its textures
+     * folder, and like box art are found by new installs): made or copied in conv/, then moved there, and played from
+     * there. Null while it's still in conv/ (or always, with no data folder picked and nothing moved back).
      */
     val kept: String? = null,
 ) {

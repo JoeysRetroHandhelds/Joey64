@@ -93,7 +93,7 @@ import com.joeysretro.joey64.launcher.text.rememberWords
  * build_netplay2.py), the netplay5 mockup (2026-11-10: 8-character code, router lines, X moves a player, a mistyped
  * code, the joiner's room, the host closed the room) and the netplay6 mockup (2026-11-10: the Netplay page on the rail,
  * public rooms, Who can join, Host a room's game picker). Later the same day: no Private rooms section anywhere
- * ("they're private, don't show at all"), this Wi-Fi's rooms as drawn, and a Join by code row on the page.
+ * (private rooms aren't shown at all), this Wi-Fi's rooms as drawn, and a Join by code row on the page.
  */
 
 /** "Mario Kart 64 · 1 of 4 players"; [places] is the game's most players. */
@@ -656,7 +656,7 @@ private fun ReachLine(reach: PlayTogether.Reach) {
         PlayTogether.Reach.Anywhere -> Triple(R.drawable.ic_world_check, c.good, stringResource(R.string.netplay_reach_anywhere))
         PlayTogether.Reach.RouterSaidNo -> Triple(R.drawable.ic_world_off, c.warn, stringResource(R.string.netplay_reach_router_no))
         PlayTogether.Reach.SharedAddress -> Triple(R.drawable.ic_world_off, c.warn, stringResource(R.string.netplay_reach_shared_address))
-        // Not drawn in a mockup; wording approved by 2026-11-10 ("Keep it").
+        // Not drawn in a mockup; wording from 2026-11-10.
         PlayTogether.Reach.AllPortsTaken -> Triple(R.drawable.ic_world_off, c.warn, stringResource(R.string.netplay_reach_ports_taken))
     }
     Row(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {

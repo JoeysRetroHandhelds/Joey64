@@ -158,9 +158,9 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
         landing?.arm()
         uri ?: return@rememberLauncherForActivityResult
         if (uri.toString() in s.romFolders) {
-            // A folder on the list whose permission Android dropped (an uninstall and restore, RG477M 2026-12-01: "it won't
-            // let me"): picking it again is how the player gives it back, so take the grant and read the folders again; the
-            // lost-folder popup and greyed games clear once it reads.
+            // A folder on the list whose permission Android dropped (an uninstall and restore, RG477M
+            // 2026-12-01: it was refused): picking it again is how the player gives it back, so take the
+            // grant and read the folders again; the lost-folder popup and greyed games clear once it reads.
             try { RomFolders.keep(context, uri, write = false) } catch (e: SecurityException) { JLog.w(TAG, "can't keep $uri: $e") }
             val all = folders.map { it.toUri() }
             library.checkFolders(all)

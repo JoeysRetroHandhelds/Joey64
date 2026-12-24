@@ -106,7 +106,7 @@ object ControlBus {
     var bar: ((Control) -> Boolean)? = null
 
     /**
-     * L2 / R2 for the lists that page themselves (a Settings-type page's list, A5: "in every long list"). Offered
+     * L2 / R2 for the lists that page themselves (a Settings-type page's list, A5: in every long list). Offered
      * before the page in charge, newest first; each returns false unless its list has focus.
      */
     private val pagers = ArrayList<(Control) -> Boolean>()
@@ -114,7 +114,7 @@ object ControlBus {
     fun removePager(p: (Control) -> Boolean) { pagers.remove(p) }
 
     /**
-     * L2 / R2 held (2026-12-11, the library's letter jump: "how come holding doesn't work"): [handler]'s repeat, offered
+     * L2 / R2 held (2026-12-11, the library's letter jump: holding did nothing): [handler]'s repeat, offered
      * only while [handler] is the one in charge, so a page or popup over it never gets a burst of tab or page moves.
      */
     private var repeatOwner: ((Control) -> Boolean)? = null

@@ -22,9 +22,9 @@ enum class EmuKey(val key: String, val default: String) {
     ExpansionPak("expansion_pak", "on"),
     Thermal("thermal", "off"),
     /**
-     * Run-ahead (approved runahead mockup 2026-11-17, 
-     * Hardcore "Allowed", the device note "Yes, show it"): Off, or 1-4 frames, the host's N64_RUNAHEAD. Off by
-     * default on every device; nothing turns it on but the user. The host leaves it off in a netplay room.
+     * Run-ahead (approved runahead mockup 2026-11-17, allowed in Hardcore, with the
+     * device note): Off, or 1-4 frames, the host's N64_RUNAHEAD. Off by default on every
+     * device; nothing turns it on but the user. The host leaves it off in a netplay room.
      */
     RunAhead("run_ahead", "off"),
     /**

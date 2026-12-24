@@ -6,12 +6,12 @@ Joey64 has its own release key (2026-11-06), kept outside the repo like JoeyOS's
 and picks the password; it is never typed by anyone else. In PowerShell:
 
 ```
-New-Item -ItemType Directory -Force C:\Users\Joey\keystores
-& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore C:\Users\Joey\keystores\joey64-release.jks -alias joey64 -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=Joey64"
+New-Item -ItemType Directory -Force $env:USERPROFILE\keystores
+& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore $env:USERPROFILE\keystores\joey64-release.jks -alias joey64 -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=Joey64"
 ```
 
 keytool asks for the password twice. Then copy `keystore.properties.example` to
-`C:\Users\Joey\keystores\joey64-release.properties` and fill in both passwords (the same one, unless a
+`%USERPROFILE%\keystores\joey64-release.properties` and fill in both passwords (the same one, unless a
 separate key password was chosen). That is its only copy (2026-11-16: no copy stays in a repo
 folder). A release build copies it into the release worktree's root as `keystore.properties`
 (gitignored) and deletes it after the build.

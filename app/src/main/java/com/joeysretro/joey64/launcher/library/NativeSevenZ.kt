@@ -10,10 +10,10 @@ import java.nio.ByteBuffer
 import java.util.concurrent.Semaphore
 
 /**
- * 7z files read by 7-Zip's own C decoder (`sevenz_jni.c`, LZMA SDK 25.01, public domain; 2026-12-07, "Native
- * reader"): a few times faster than Commons Compress's Java one, and its dictionary and the unpacked ROM stay out of the
- * Java heap, so the 192 MB launcher heap that six Java decodes ran out of (Retroid Pocket 2S, 1356 7z files, "4 hours or
- * more") no longer limits it. [read] says [Outcome.Unavailable] when it can't read a file (no library, encryption, an
+ * 7z files read by 7-Zip's own C decoder (`sevenz_jni.c`, LZMA SDK 25.01, public domain; 2026-12-07): a few times
+ * faster than Commons Compress's Java one, and its dictionary and the unpacked ROM stay out of the Java heap, so
+ * the 192 MB launcher heap that six Java decodes ran out of (Retroid Pocket 2S, 1356 7z files, "4 hours or more")
+ * no longer limits it. [read] says [Outcome.Unavailable] when it can't read a file (no library, encryption, an
  * unknown method, a solid block over 160 MB); the caller then reads it with the Java reader as before.
  */
 object NativeSevenZ {

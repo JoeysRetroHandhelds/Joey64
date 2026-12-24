@@ -48,9 +48,9 @@ class RoomCodeTest {
     @Test fun lobbyLines() {
         assertEquals("a b c", LobbyLines.field("a\tb|c"))
         assertEquals(listOf("HELLO", "1", "Sam", "Odin 3", "ab"), LobbyLines.split(LobbyLines.line("HELLO", 1, "Sam", "Odin 3", "ab") + "\r\n"))
-        val list = listOf(LobbyLines.Entry(2, "Sam", "Retroid Pocket 5", "wifi", 12), LobbyLines.Entry(1, "Joey", "AYN Thor", "host", null))
+        val list = listOf(LobbyLines.Entry(2, "Sam", "Retroid Pocket 5", "wifi", 12), LobbyLines.Entry(1, "Player", "AYN Thor", "host", null))
         assertEquals(list.sortedBy { it.slot }, LobbyLines.parsePlayers(LobbyLines.players(list)))
-        val b = LobbyLines.Beacon(45001, "Joey", "AYN Thor", "Mario Kart 64 (USA)", "0123456789abcdef0123456789abcdef", 2, "K7Q4MD2X")
+        val b = LobbyLines.Beacon(45001, "Player", "AYN Thor", "Mario Kart 64 (USA)", "0123456789abcdef0123456789abcdef", 2, "K7Q4MD2X")
         assertEquals(b, LobbyLines.parseBeacon(LobbyLines.beacon(b)))
         assertNull(LobbyLines.parseBeacon("RMG something else"))
         assertNull(LobbyLines.parseBeacon(LobbyLines.beacon(b.copy(md5 = "nothex"))))

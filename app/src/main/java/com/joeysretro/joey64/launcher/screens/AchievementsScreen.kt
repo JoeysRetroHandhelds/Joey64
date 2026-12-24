@@ -449,7 +449,7 @@ private fun GameAchievementsContent(
     var selected by remember(title, live) { mutableStateOf(start?.let { s -> d.list.firstOrNull { it.id == s.id } }) }
     val g = d.game
     val set = sets.getOrNull(setIdx)?.takeIf { tabbed && !onLb }
-    // Unknown emulator warning Off takes it off these pages too (Joey 2026-12-14, the approved rawarn mockup's row).
+    // Unknown emulator warning Off takes it off these pages too (2026-12-14, the rawarn mockup's row).
     val warningShown = com.joeysretro.joey64.achievements.RaSettings.options(LocalContext.current).collectAsStateWithLifecycle().value?.popWarning ?: true
     val inSet = remember(d, set, warningShown) { RaLists.inSet(d.list, set?.id).let { l -> if (warningShown) l else l.filterNot { it.isWarning } } }
     val shown = remember(inSet, filter, sort) { RaLists.achievements(inSet, filter, sort, live) }
@@ -608,8 +608,8 @@ private fun Header(title: String?, ready: Boolean = false, line: String, picture
                     on = chipOn, onFocused = onChipFocused, onClick = onChip)
                 sortChipView()
             }
-            // The Achievements place: the name and points at the right, the picture just before them (2026-11-12:
-            // "right align the retroachievements username and points").
+            // The Achievements place: the name and points at the
+            // right, the picture just before them (2026-11-12).
             if (title == null) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             picture()
             Column(if (title == null) Modifier else Modifier.weight(1f), horizontalAlignment = if (title == null) Alignment.End else Alignment.Start) {

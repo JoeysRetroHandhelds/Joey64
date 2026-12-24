@@ -12,7 +12,7 @@ import java.io.IOException
  *
  * What moves with it ([KINDS]): saves, states, screenshots, the cheats turned on, save backups, the BIOS files, and
  * a copy of the settings ([com.joeysretro.joey64.saves.SettingsMirror]; Joey64 reads its own, which
- * are read before anything else), and the texture packs Joey64 made or copied (textures/, played from there; Joey
+ * are read before anything else), and the texture packs Joey64 made or copied (textures/, played from there since
  * 2026-12-07). Box art is shown from Joey64's own storage and copied into the folder (boxart/, CoverMirror).
  */
 object DataFolders {

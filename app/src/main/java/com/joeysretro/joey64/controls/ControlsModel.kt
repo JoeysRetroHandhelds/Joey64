@@ -378,7 +378,7 @@ enum class HotkeyAction(@StringRes val label: Int, /** null: not set until the u
     UndoSave(R.string.hotkeys_action_undo_save, null),
     Turbo(R.string.hotkeys_action_turbo, null),
     /**
-     * 2026-11-13 ("add it as a hotkey option", no mockup): for players whose stick is on the D-pad, the D-pad
+     * 2026-11-13 (a hotkey option, no mockup): for players whose stick is on the D-pad, the D-pad
      * works as the N64 D-pad until pressed again, for this play only. Not set by default.
      */
     DPadSwap(R.string.hotkeys_action_d_pad_swap, null),
@@ -450,8 +450,8 @@ data class Hotkeys(
         if (code != null && code == button) this else copy(keys = keys.mapValues { (b, v) -> if (b == a) code else if (code != null && v == code && isAlone(b) == isAlone(a)) null else v })
 
     /**
-     * [code] becomes the hotkey button; a hotkey on that key goes to Not set (2026-11-12: "if gameshark is l3 and
-     * they set hotkey as l3, gameshark should unset and hotkey should become l3").
+     * [code] becomes the hotkey button; a hotkey on that key goes to Not set (2026-11-12: GameShark is on
+     * L3 and L3 is picked as the hotkey button, so GameShark unsets and the hotkey button becomes L3).
      */
     fun withButton(code: Int): Hotkeys = copy(button = code, keys = keys.mapValues { (_, v) -> if (v == code) null else v })
 

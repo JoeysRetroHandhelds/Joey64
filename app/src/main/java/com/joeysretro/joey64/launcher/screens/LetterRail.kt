@@ -154,7 +154,7 @@ data class RailPlan(val entries: List<RailEntry>, val months: Boolean) {
     }
 
     /**
-     * L2 / R2 in the library (2026-12-11, Joey: by letter, not by page): from the game at list index [i], the entry to
+     * L2 / R2 in the library (2026-12-11: by letter, not by page): from the game at list index [i], the entry to
      * jump to in [dir] (±1): forward the next entry with games that starts after [i]; back the one that starts before
      * it (so from inside a letter, L2 goes to that letter's first game first). -1 when there is none.
      */
@@ -284,8 +284,8 @@ internal fun LetterRail(plan: RailPlan, current: Int, centres: SnapshotStateMap<
 internal fun BigLetter(entry: RailEntry, centreY: Float, modifier: Modifier = Modifier) {
     val c = JoeyTheme.colors
     // Kept inside the grid at both ends, 16 dp in from its top and bottom edges (with the caller's 8 dp at the top): at Z it
-    // ran past the bottom and was cut off, and flush with an edge it looked cut too (2026-12-06, Thor: "The popup Z",
-    // "top and bottom popups should have a bit of padding").
+    // ran past the bottom and was cut off, and flush with an edge it looked cut too
+    // (2026-12-06, Thor, Z's tile: the top and bottom ones needed a bit of padding).
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
     val y = with(LocalDensity.current) { (centreY.toDp() + RAIL_INSET - 36.dp).coerceIn(8.dp, (maxHeight - 72.dp - 16.dp).coerceAtLeast(8.dp)) }
     Box(Modifier.offset(y = y).size(72.dp).background(c.accent, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {

@@ -232,8 +232,8 @@ object GameCrop {
         // NBA Live 2000 (Europe) (2026-11-29): PAL bars 13.8 lines top and 12 bottom, no side border
         // (5w regions check), so Normal 8 cut 8 columns of picture at the sides: the bars exactly, sides 0.
         "NNLP" to intArrayOf(0, 138, 0, 120),
-        // From here the standing rule (2026-11-29: "Standing rule that you should cut as long as it doesn't cut real
-        // picture"): each copy's measured border exactly (2026-11-29 recheck, steady shots at 30/60/90 s, Crop edges off, 1x).
+        // From here the standing rule (2026-11-29: cut as long as no real picture is cut): each copy's
+        // measured border exactly (2026-11-29 recheck, steady shots at 30/60/90 s, Crop edges off, 1x).
         "NQBP" to intArrayOf(86, 210, 35, 250), // NFL Quarterback Club 2000 (Europe): NQB's Normal 8 cut ~4.5 columns at the right
         "NDEP" to intArrayOf(0, 188, 0, 190), // Destruction Derby 64 (Europe): PAL bars, no side border; NDE's Thin 4 cut ~4 columns at the sides
         "NQ9P" to intArrayOf(80, 229, 73, 253), // NFL Quarterback Club 99 (Europe), in play (no default before: black until core 20e62ad)

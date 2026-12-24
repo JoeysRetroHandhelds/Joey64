@@ -80,7 +80,7 @@ internal fun StartFailedPopup(model: LibraryModel) {
 }
 
 /**
- * Netplay's library popups. The room is lost (approved netplay mockup 2026-11-10, screen 4, "OK only": "The netplay game
+ * Netplay's library popups. The room is lost (approved netplay mockup 2026-11-10, screen 4, OK only: "The netplay game
  * ended"); Couldn't reach the room and Your copy doesn't match the host's (Play together v2, approved 2026-11-06), the
  * joiner's side of a join that failed; Couldn't join the room (the room is full or the place is taken: approved mockup B
  * 2026-11-10, scratchpad build_netplay4.py, Try again starts the same join again). The host's name and copy aren't sent by

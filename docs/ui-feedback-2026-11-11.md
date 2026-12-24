@@ -102,8 +102,8 @@ Controls, then Settings tabs, then popups.
       setlist_mock.png): every Settings tab, Game settings, Controls, Touch controls. Details
       in docs/tv-guidelines-audit-2026-11-11.md. To build.
 
-Feature freeze (2026-11-11): everything approved in this review is usability, not a new feature ("these are
-necessary for usability"), so all of it is built before the first test build.
+Feature freeze (2026-11-11): everything in this review is usability,
+not a new feature, so all of it is built before the first test build.
 
 
 ## Waiting for a device (2026-11-12, overnight)
@@ -181,7 +181,7 @@ Third round (00:55-01:25 CST, APKs b4-fe7358fa to b5b-7bfb63d3, screen recording
 - Test leftovers put back: F-Zero X's two test plays out of the library database (last played, play time, sessions 34),
   its .srm and two report files; Settings › On screen › Stats back to Off; OoT's recovery state unchanged.
 
-Fourth round (01:30-01:45 CST, APKs c5-27ed2cc4, pic-c48804d5, rec-cbe00c86; F-Zero X, which has no saves of Joey's):
+Fourth round (01:30-01:45 CST, APKs c5-27ed2cc4, pic-c48804d5, rec-cbe00c86; F-Zero X, which has no player saves):
 
 - C5, A to the game (screen recording, Thor, 4x parallel-RDP): A at 0.0 s; Android's slide 0.11-0.54 s, its edge
   showing the game's surface before it had drawn (a strip of noise); black at 0.55; the N64 logo at 0.65. The rest of
@@ -345,13 +345,13 @@ Seventh round (2026-11-12 10:50-12:25 CST, APKs p1-5d0f142a, p2-0ab4f904, p3-b69
   the reports question over the library, box art downloaded. Found and fixed: the sign-in page had no highlight
   (1096174); the whole first run done again with the fix. Not done: signing in (no password typed). Put back after:
   the original build (fb70c6e3), all 110 entries and library.db identical, the external folder, the folder grant.
-- D3 look-up after the scan, Odin 3 Portal, the same fresh first run (p4-6099d01b, Joey64Test › n64, 6 games): Joey
-  signed in on the sign-in page themself; the library came up and within seconds ra_sets had a "fetched" row for
+- D3 look-up after the scan, Odin 3 Portal, the same fresh first run (p4-6099d01b, Joey64Test › n64, 6 games):
+  signed in by hand on the sign-in page; the library came up and within seconds ra_sets had a "fetched" row for
   each game with a set: Super Mario 64 (181 achievements, 16 earned), Mario Kart 64 (129, 4), Pilotwings 64 (51, 1),
   Pokémon Snap (114, 3), each with its list. AeroGauge and Wave Race 64 got none: their copies' MD5s aren't in
   RetroAchievements' N64 hash list (files/ra/n64-sets.json), so that's right. Put back after as above (fb70c6e3, file
   list and library.db identical, external folder).
-- Top bar on the setup pages (then "Yes, hide it"): the bar could
+- Top bar on the setup pages (hidden): the bar could
   take no controller focus there and the setup page always won over a tapped place, so nothing could be skipped, but
   its places looked usable. Now no bar on any first-run page; the pages get the whole screen. The debug setup pages
   (SHOW ra-setup, first-run, data, import) leave it out too and show the first run's "A Select" hint row (they showed
@@ -422,8 +422,8 @@ Seen:
 - A game's achievements Show popup counts more than the header: Mario Kart 64's main set "All 73 · Unlocked 4"
   against "3 of 72". The extra one is RetroAchievements' "Warning: Unknown Emulator" (id 101000000), which the server
   adds when it doesn't know the client, shown as a recent unlock; it means RetroAchievements doesn't know Joey64
-  (Hardcore would be refused). (no change); then (2026-11-12) "unknown emulator shouldnt count
-  as a numbered achievement": it's still shown but the Show counts and a filtered "N of M" leave it out
+  (Hardcore would be refused). (no change); then (2026-11-12) it no longer counts as a numbered
+  achievement: it's still shown but the Show counts and a filtered "N of M" leave it out
   (`RaAchievement.isWarning`, 0f380f1; Thor p30: Banjo-Kazooie All 60, Unlocked 4, "Unlocked · 4 of 60"). The fetched lists also keep Unofficial achievements,
   which All counts and the header doesn't (Yoshi's Story 240 against 121; about 40 of the Thor's games have some).
   : a game's page leaves them out while Settings › Achievements › Unofficial achievements is
@@ -455,7 +455,7 @@ sortchip_mock.png and showlist_mock.png approved as drawn. Built and seen on the
   first). Seen on the games list, Banjo-Kazooie (no tabs) and Mario Kart 64 (tabs).
 - The games list's Show and Sort reset on B from a game (the list is made again): kept one level up now (b011ef5).
 - : the avatar, name and points sit at the right edge
-  of the Achievements page's header ("how come its not fully right": the space was shared with a spacer; fixed).
+  of the Achievements page's header (they weren't fully right: the space was shared with a spacer; fixed).
 - Sands of Time showed Ocarina's cover though joey64-data's release has our own (2589aba): the Thor's list of our
   covers was from 2026-11-07, read again once a week. Read again by hand, the cover came, but the tile kept the old
   picture until a restart (same file path, same game row). Box art runs now bump `CoverImages.version` so covers look

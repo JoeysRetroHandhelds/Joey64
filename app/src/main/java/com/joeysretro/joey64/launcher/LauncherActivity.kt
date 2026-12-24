@@ -697,8 +697,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             // A netplay start that couldn't read its file says so on the Netplay page too (the library and Search draw their own).
             if (home && place != RailPlace.Library && place != RailPlace.Search) com.joeysretro.joey64.launcher.screens.StartFailedPopup(model)
         }
-        // "Updated" in the window's top right corner, over the bar's empty end (2026-11-14: "should be top right
-        // aligned"; it sat below the bar), on the library as before.
+        // "Updated" in the window's top right corner, over the bar's empty
+        // end (2026-11-14; it sat below the bar), on the library as before.
         if (s != null && s.romFolders.isNotEmpty() && s.setupDone) UpdatedToast(updates, Modifier.align(Alignment.TopEnd))
         }
         } } }

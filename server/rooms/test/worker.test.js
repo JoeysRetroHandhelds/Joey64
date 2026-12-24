@@ -22,7 +22,7 @@ function d1() {
 
 const hex = (c) => c.repeat(32);
 const room = (over = {}) => ({
-  id: hex("a"), secret: hex("b"), name: "Joey", device: "AYN Thor", game: "Mario Kart 64 (USA)",
+  id: hex("a"), secret: hex("b"), name: "Player", device: "AYN Thor", game: "Mario Kart 64 (USA)",
   md5: "0123456789ABCDEF0123456789ABCDEF", players: 1, code: encode("203.0.113.7", 45000), ...over,
 });
 const req = (method, path, body, headers = {}) => new Request("https://x" + path, {
@@ -45,10 +45,10 @@ test("the code matches the app's RoomCode", () => {
 test("a posted room is listed without its secret, and refreshed by the same id", async () => {
   const env = { DB: d1() };
   assert.equal((await worker.fetch(req("POST", "/rooms", room()), env)).status, 204);
-  assert.equal((await worker.fetch(req("POST", "/rooms", room({ players: 3, name: " Joey‮\tx " })), env)).status, 204);
+  assert.equal((await worker.fetch(req("POST", "/rooms", room({ players: 3, name: " Player‮\tx " })), env)).status, 204);
   const rooms = await list(env);
   assert.equal(rooms.length, 1);
-  assert.deepEqual(rooms[0], { id: hex("a"), name: "Joey x", device: "AYN Thor", game: "Mario Kart 64 (USA)",
+  assert.deepEqual(rooms[0], { id: hex("a"), name: "Player x", device: "AYN Thor", game: "Mario Kart 64 (USA)",
     md5: "0123456789abcdef0123456789abcdef", players: 3, code: encode("203.0.113.7", 45000) });
 });
 
@@ -96,9 +96,9 @@ test("a room not posted for 75 s leaves the list, and a new room on the same por
   assert.equal((await list(env)).length, 0);
   await worker.fetch(req("POST", "/rooms", room({ id: hex("e"), secret: hex("f") })), env);
   assert.equal(env.DB.raw.prepare("SELECT count(*) AS n FROM rooms").get().n, 1, "the stale row went at the next post");
-  await worker.fetch(req("POST", "/rooms", room({ id: hex("1"), secret: hex("2"), name: "Joey again" })), env);
+  await worker.fetch(req("POST", "/rooms", room({ id: hex("1"), secret: hex("2"), name: "Player again" })), env);
   const rooms = await list(env);
-  assert.deepEqual(rooms.map((r) => r.name), ["Joey again"]);
+  assert.deepEqual(rooms.map((r) => r.name), ["Player again"]);
 });
 
 test("one address gets at most four rooms", async () => {
@@ -125,12 +125,12 @@ test("an IPv6 post never takes a verified room's code, and an IPv4 post from the
   assert.equal((await worker.fetch(req("POST", "/rooms", room()), env)).status, 204);
   const res = await worker.fetch(req("POST", "/rooms", room({ id: hex("e"), secret: hex("f"), name: "Mallory" }), v6("2001:db8::1")), env);
   assert.equal(res.status, 409);
-  assert.deepEqual((await list(env)).map((r) => r.name), ["Joey"]);
+  assert.deepEqual((await list(env)).map((r) => r.name), ["Player"]);
   // Listed from IPv6 while the code is free; the address's own host (over IPv4) then replaces it.
   const other = encode("198.51.100.9", 45001);
   assert.equal((await worker.fetch(req("POST", "/rooms", room({ id: hex("e"), secret: hex("f"), name: "Mallory", code: other }), v6("2001:db8::1")), env)).status, 204);
   assert.equal((await worker.fetch(req("POST", "/rooms", room({ id: hex("1"), secret: hex("2"), name: "Real host", code: other }), v6("198.51.100.9")), env)).status, 204);
-  assert.deepEqual((await list(env)).map((r) => r.name).sort(), ["Joey", "Real host"]);
+  assert.deepEqual((await list(env)).map((r) => r.name).sort(), ["Player", "Real host"]);
 });
 
 test("one room per IPv6 /64, and a few in all", async () => {

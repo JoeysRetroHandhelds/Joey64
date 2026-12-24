@@ -195,14 +195,14 @@ fun Modifier.pressable(
 }
 
 /**
- * Where focus goes in a window under a popup (2026-12-07, Fold 8: "why does Global flash when I open Advanced
- * in the Shader window or when I close the shader window"). A tap puts Android in touch mode, where the tapped row
- * gives up focus; every popup window then asks for keyboard mode ([JoeyDialog]), which reaches the windows under it
- * too, and a window with nothing focused hands focus to its first item: the page's Global chip lit under the dim at
- * each popup open, swap and close, and stayed lit after. Each [pressable] notes itself here when pressed (a tap, A
- * or a long press), per window; while a popup window is up, focus coming into a window ([keepPressedFocus] at the
- * launcher's root, a popup card's onEnter) goes to that window's pressed element instead, as with the D-pad, so B
- * comes back to the row the popup came from.
+ * Where focus goes in a window under a popup (2026-12-07, Fold 8: Global flashed when Advanced was opened
+ * in the Shader window and when the Shader window closed). A tap puts Android in touch mode, where the
+ * tapped row gives up focus; every popup window then asks for keyboard mode ([JoeyDialog]), which reaches
+ * the windows under it too, and a window with nothing focused hands focus to its first item: the page's
+ * Global chip lit under the dim at each popup open, swap and close, and stayed lit after. Each [pressable]
+ * notes itself here when pressed (a tap, A or a long press), per window; while a popup window is up, focus
+ * coming into a window ([keepPressedFocus] at the launcher's root, a popup card's onEnter) goes to that
+ * window's pressed element instead, as with the D-pad, so B comes back to the row the popup came from.
  */
 internal object PressedFocus {
     private val pressed = java.util.WeakHashMap<android.view.View, FocusRequester>()
