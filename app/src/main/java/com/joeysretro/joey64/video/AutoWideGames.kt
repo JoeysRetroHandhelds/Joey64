@@ -96,7 +96,6 @@ internal object AutoWideGames {
         "f7c52568a31aadf26e14dc2b6416b2ed" to "Super Smash Bros. (USA)",
         "46be5d00682fcc1f7fc0fba507e8e5c1" to "Tom and Jerry in Fists of Furry (Europe) (En,Fr,De,Es,It,Nl)",
         "80f3b1abd9fb9ae73997489db185a74d" to "Tom Clancy's Rainbow Six (USA)",
-        "9d4891bf26881c4541171b0235015fd4" to "Tony Hawk's Pro Skater 3 (USA)",
         "c9e9c4a18b1540c6b4111331d7c663b8" to "Tony Hawk's Skateboarding (Europe)",
         "3d22d5bd7997293612ecdd3046beba13" to "Transformers - Beast Wars Metals 64 (Japan)",
         "6f2c37a20e6eccb657fbfc4ba36a34bb" to "Triple Play 2000 (USA)",
@@ -201,5 +200,6 @@ internal object AutoWideGames {
         "b11f476d4bc8e039355241e871dc08cf" to "Banjo-Kazooie (USA) (Rev 1)",
         "1408fcf68b60d845f090107ef355a7e5" to "Daffy Duck Starring as Duck Dodgers (Europe) (En,Fr,De,Es,It,Nl)",
         "02192b4b3797983bbe5e452336584208" to "Duck Dodgers Starring Daffy Duck (USA) (En,Fr,Es)",
+        "9d4891bf26881c4541171b0235015fd4" to "Tony Hawk's Pro Skater 3 (USA)",
     )
 }

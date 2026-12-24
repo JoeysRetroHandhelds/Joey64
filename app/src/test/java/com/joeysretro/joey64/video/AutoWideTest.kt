@@ -218,7 +218,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(true, id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(24, AutoWide.UNDECIDED.size)
+        assertEquals(25, AutoWide.UNDECIDED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(true, id))
     }
     @Test fun aTableEntryAloneWidensNothing() {
