@@ -186,6 +186,11 @@ class AutoWideTest {
         for ((md5, name) in AutoWide.QUALIFIED) { assertTrue(Regex("[0-9a-f]{32}").matches(md5)); assertTrue(name.isNotBlank()) }
         assertEquals(AutoWide.QUALIFIED.size, AutoWide.QUALIFIED.values.toSet().size)
     }
+    /** Off until fixed: the drawn board is stretched under spaces and pieces that are not. */
+    @Test fun marioPartyStaysOffTheList() {
+        for (id in listOf("8bc2712139fbf0c56c8ea835802c52dc", "9773150709bd804b8e57e35f1d6b0eed", "3f556cc3b3a996cd2f471fa0d992d529",
+                "04840612a35ece222afdb2dfbf926409", "f70112b652b0ee4856af83f4e8005c31", "f23e4cd437465f3e725262253cf3ea59")) assertFalse(AutoWide.listed(true, id))
+    }
     @Test fun aTableEntryAloneWidensNothing() {
         for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) if (id !in AutoWide.QUALIFIED) {
             assertFalse(AutoWide.listed(true, id)); assertEquals(0, AutoWide.cameraWords(start(id, GameExtras.ALL, withCode = false)).size)

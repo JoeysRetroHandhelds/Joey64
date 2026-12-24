@@ -62,7 +62,6 @@ internal object AutoWideGames {
         "aee5016e6d60d12ad768e9f6d10adde8" to "Let's Smash (Japan)",
         "cd87ba2998d63c13b4366eb2c54e1eb6" to "Mario Golf 64 (Japan)",
         "3a67d9986f54eb282924fca4cd5f6dff" to "Mario Kart 64 (USA)",
-        "8bc2712139fbf0c56c8ea835802c52dc" to "Mario Party (USA)",
         "2b86775ea4d848202e4f4a39c33571ca" to "Midway's Greatest Arcade Hits - Volume 1 (USA)",
         "4f256146bac4a3dde5ad0d5f9c909251" to "Milo's Astro Lanes (USA)",
         "4ff9589a3224aaa46e9877d6b25e68e3" to "Monaco Grand Prix (USA)",
