@@ -214,6 +214,7 @@ class AutoWideTest {
             "7f9cdbbb1aaaaf0983c64988ef9c58be", // Space Dynamites (Japan)
             "514d61d3b3d5e6326869783eb2e84a00", // Monster Truck Madness 64 (USA)
             "a2a4a0318dab366a595336b6f80ff3ab", // Deadly Arts (USA)
+            "9c99c6d9ea98a960056c531cb78eb35b", // Olympic Hockey 98 (USA)
         )) assertFalse(id, AutoWide.listed(true, id))
     }
     @Test fun undecidedGamesStayOff() {

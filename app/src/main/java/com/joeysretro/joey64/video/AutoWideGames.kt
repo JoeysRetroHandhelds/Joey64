@@ -72,7 +72,6 @@ internal object AutoWideGames {
         "4116cf435db315a2481af8d1e9352feb" to "Nightmare Creatures (USA)",
         "66db457b130d31a286a23d6e4dd9726e" to "Nintendo All-Star! Dairantou Smash Brothers (Japan)",
         "eeb69597e42e2f5d2914070acf161b4f" to "Nushi Zuri 64 - Shiokaze ni Notte (Japan)",
-        "9c99c6d9ea98a960056c531cb78eb35b" to "Olympic Hockey 98 (USA)",
         "a722f8161ff489943191330bf8416496" to "Paper Mario (USA)",
         "c4cbcb54b010a5a71fe5caa391e5c25f" to "Paperboy (USA)",
         "518b14054a667a3b9e0b72d3bf784e41" to "Penny Racers (USA)",
