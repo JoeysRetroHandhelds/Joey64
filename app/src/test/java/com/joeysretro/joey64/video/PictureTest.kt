@@ -119,7 +119,7 @@ class PictureTest {
         assertTrue(Picture.noSides(at(VideoKey.Aspect to "stretch"), false, 4f / 3))
         assertFalse(Picture.noSides(at(VideoKey.Aspect to "stretch", VideoKey.CropHow to "zoom", VideoKey.Zoom to "90"), false, 16f / 9))
         assertTrue(Picture.noSides(at(VideoKey.Aspect to "stretch", VideoKey.CropHow to "crop", VideoKey.Zoom to "90"), false, 16f / 9))
-        assertFalse(Picture.noSides(at(VideoKey.Aspect to "16:9", VideoKey.Integer to "on"), false, 16f / 9))
+        for (i in listOf("on", "fill", "smart")) assertFalse(i, Picture.noSides(at(VideoKey.Aspect to "16:9", VideoKey.Integer to i), false, 16f / 9))
         assertFalse(Picture.noSides(at(VideoKey.Aspect to "16:9", VideoKey.Orientation to "portrait"), false, 16f / 9))
     }
 

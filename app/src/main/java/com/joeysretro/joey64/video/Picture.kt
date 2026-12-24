@@ -194,7 +194,7 @@ object Picture {
         val stretch = v[VideoKey.Aspect] == "stretch"
         val wide = v[VideoKey.Aspect] == "16:9" || (v[VideoKey.Aspect] == "auto" && widescreenOn)
         if (v[VideoKey.CropHow] == "zoom" && v.int(VideoKey.Zoom) < 100) return false
-        if (v[VideoKey.Integer] == "on") return false
+        if (v[VideoKey.Integer] != "off") return false // Fill and Smart too: they leave bars where the next step would cut too much
         return stretch || (wide && wideFills(screen) && v[VideoKey.Orientation] != "portrait")
     }
 
