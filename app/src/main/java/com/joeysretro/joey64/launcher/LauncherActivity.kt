@@ -409,7 +409,11 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             var settingsSeek by remember { mutableStateOf<String?>(null) }
             var settingsFromControls by remember { mutableStateOf(false) }
             val controlsBack = remember { com.joeysretro.joey64.launcher.screens.ControlsBack() }
+            // An achievement's Web API key row: Settings at that row in the achievement's place, and B there goes back to it.
+            var webKey by remember { mutableStateOf(false) }
+            val achievementsBack = remember { com.joeysretro.joey64.launcher.screens.AchievementsBack() }
             LaunchedEffect(place) { if (place != RailPlace.Settings) { settingsSeek = null; settingsFromControls = false } }
+            LaunchedEffect(place) { if (webKey) { webKey = false; achievementsBack.drop() } }
             // A texture pack notification tapped (approved mockup texpacks4): its game's Texture pack row in Settings › Video.
             val texOpen by com.joeysretro.joey64.video.TexConvert.openPanel
             var texGame by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -465,9 +469,9 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                         com.joeysretro.joey64.launcher.controls.Control.TabNext -> 1; else -> 0 }
                     if (step == 0 || !home || importAgain || fzAgain) false else {
                         val list = barNow
-                        val i = list.indexOf(place).takeIf { it >= 0 } ?: 0
+                        val i = list.indexOf(if (webKey) RailPlace.Settings else place).takeIf { it >= 0 } ?: 0
                         val to = list[(i + step + list.size) % list.size]
-                        if (to != place) place = to
+                        if (to != place) place = to else webKey = false
                         true
                     }
                 }
@@ -510,13 +514,14 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                 // No bar during the first run (2026-11-12): its places did nothing there but looked as if they
                 // would, and the setup pages get the whole screen. The debug setup pages leave it out too.
                 val setupDebug by model.debugSetup.collectAsStateWithLifecycle()
-                if (home && setupDebug == null) LauncherRail(if (home && place != RailPlace.Search) place else RailPlace.Library, bar, enabled = home,
+                if (home && setupDebug == null) LauncherRail(if (home && webKey) RailPlace.Settings else if (home && place != RailPlace.Search) place else RailPlace.Library, bar, enabled = home,
                     showAchievements = home && raAccount != null, bottom = bottom, onFocused = { onRail = it; if (!it) barPlace = null },
                     onPlaceFocused = { barPlace = it }) {
                     // A on the tab of the page that's up goes back into it, where it lands (the row you were on), as its
                     // hint "A Open" says (A8 2026-11-12, Thor: after B onto the tab, A did nothing on every page). A page
                     // with nothing marked to land on gets Down's place.
-                    if (it != place) place = it
+                    if (it != place && !(webKey && it == RailPlace.Settings)) place = it
+                    else if (webKey && it == place) webKey = false
                     else {
                         landing.arm()
                         scope.launch {
@@ -573,6 +578,10 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                     androidx.activity.compose.BackHandler { importAgain = false }
                                     ImportScreen(importModel, s.dataFolder) { importAgain = false }
                                 }
+                                webKey -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) {
+                                    SettingsScreen(updates, model, onHints = { settingsHints = it }, startTab = com.joeysretro.joey64.launcher.screens.SettingsTab.RetroAchievements,
+                                        startSeek = androidx.compose.ui.res.stringResource(R.string.ra_row_web_key)) { webKey = false }
+                                }
                                 gameSettingsFor != null -> androidx.compose.runtime.key(gameSettingsFor) {
                                     androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) {
                                         com.joeysretro.joey64.launcher.screens.GameSettingsScreen(gameSettingsFor!!, onHints = { settingsHints = it }) { backFromGamePage { model.closeGameSettings(back = true) } }
@@ -596,9 +605,10 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                     com.joeysretro.joey64.launcher.screens.CheatsScreen(cheatsFor!!, onHints = { settingsHints = it }) { backFromGamePage { model.closeCheats(back = true) } }
                                 }
                                 achievementsFor != null -> androidx.compose.runtime.key(achievementsFor) {
-                                    com.joeysretro.joey64.launcher.screens.GameAchievementsScreen(achievementsFor!!, onHints = { settingsHints = it }) { backFromGamePage { model.closeAchievements(back = true) } }
+                                    com.joeysretro.joey64.launcher.screens.GameAchievementsScreen(achievementsFor!!, onHints = { settingsHints = it }, start = remember { achievementsBack.take() },
+                                        onWebKey = { achievementsBack.keep(it); webKey = true }) { backFromGamePage { model.closeAchievements(back = true) } }
                                 }
-                                place == RailPlace.Achievements -> com.joeysretro.joey64.launcher.screens.AchievementsScreen(onHints = { settingsHints = it }) { backFromPage() }
+                                place == RailPlace.Achievements -> com.joeysretro.joey64.launcher.screens.AchievementsScreen(onHints = { settingsHints = it }, back = achievementsBack, onWebKey = { webKey = true }) { backFromPage() }
                                 place == RailPlace.Settings -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalTabsTakePageKeys provides true) { androidx.compose.runtime.key(texGame, settingsSeek) { SettingsScreen(updates, model, onHints = { settingsHints = it }, startTab = settingsTab, startSeek = settingsSeek,
                                     startRow = if (settingsTab == com.joeysretro.joey64.launcher.screens.SettingsTab.Saves) importRow else if (texGame != null) "tex" else null,
                                     startTarget = texGame,

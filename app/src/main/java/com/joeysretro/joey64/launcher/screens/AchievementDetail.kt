@@ -2,16 +2,25 @@ package com.joeysretro.joey64.launcher.screens
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.background
+import android.view.KeyEvent
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -22,172 +31,195 @@ import com.joeysretro.joey64.launcher.components.*
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
+/**
+ * One achievement: across the top as the list's rows show it (picture, title and description, points and unlock at the
+ * right), its comments under it in the full width. The comments need the account's own Web API key
+ * (Settings › RetroAchievements): without one a row leads there. [onWebKey] goes to that row; null in a game, which has
+ * no Settings, so the key's popup opens over this page.
+ */
 @Composable
-internal fun AchievementDetail(a: RaAchievement, game: String, now: Long, close: () -> Unit) {
-    val account by RaBridge.account.collectAsState()
-    val user = account?.user.orEmpty()
+internal fun AchievementDetail(a: RaAchievement, game: String, now: Long, onWebKey: (() -> Unit)?, close: () -> Unit) {
+    val context = LocalContext.current
     val c = JoeyTheme.colors
-    val words = rememberWords()
-    JoeyDialog(onDismiss = close, width = 780.dp, hints = listOf(
-        Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close)))) {
-        key(user, a.id) {
-            var session by remember { mutableStateOf(RaComments.session(user)) }
-            var credit by remember(session) { mutableStateOf<RaCredit?>(null) }
-            Column(Modifier.heightIn(max = 520.dp)) {
-                PopupTitle(a.title, game)
-                PopupRows {
-                    val info = @Composable {
-                        Column(Modifier.fillMaxWidth().background(c.chip, RoundedCornerShape(12.dp)).padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                val image = if (a.isUnlocked) a.badge else a.badgeLocked
-                                if (image.isBlank()) LockTile() else Picture(badgeFile(image), 72.dp)
-                                Column {
-                                    Text(stringResource(R.string.ach_detail_points, a.points), style = JoeyTheme.type.heading, color = c.gold)
-                                    Text(when {
-                                        a.isUnlocked -> stringResource(R.string.ach_detail_unlock, RaLists.mode(words, a))
-                                        a.progress.isNotEmpty() -> RaLists.progress(a)
-                                        else -> stringResource(R.string.ach_locked)
-                                    }, style = JoeyTheme.type.note, color = c.text)
-                                    RaLists.unlockDate(words, a, now)?.let { Text(it, style = JoeyTheme.type.small, color = c.textSecondary) }
-                                }
-                            }
-                            Text(a.description, style = JoeyTheme.type.row, color = c.text)
-                            if (a.missable) Text(stringResource(R.string.ach_missable), color = c.gold, style = JoeyTheme.type.note)
-                            RaLists.rarity(words, a)?.let { Text(it, color = c.textSecondary, style = JoeyTheme.type.note) }
-                            credit?.let {
-                                if (it.author.isNotBlank()) Text(stringResource(R.string.ach_detail_author, it.author) +
-                                    if (it.created.isBlank()) "" else " · " + it.created, color = c.textSecondary, style = JoeyTheme.type.small)
-                            }
+    val user = RaBridge.account.collectAsState().value?.user.orEmpty()
+    val session = RaComments.state.collectAsState().value?.takeIf { user.isNotBlank() && it.owner == user }
+    var askKey by remember { mutableStateOf(false) }
+    var browserError by remember { mutableStateOf(false) }
+    var onComment by remember { mutableStateOf(false) }
+
+    var credit by remember(session, a.id) { mutableStateOf<RaCredit?>(null) }
+    var rows by remember(session, a.id) { mutableStateOf(emptyList<RaComment>()) }
+    var next by remember(session, a.id) { mutableIntStateOf(0) }
+    var loading by remember(session, a.id) { mutableStateOf(session != null && a.id > 0) }
+    var error by remember(session, a.id) { mutableIntStateOf(0) }
+    var tries by remember(session, a.id) { mutableIntStateOf(0) }
+    LaunchedEffect(session, a.id, tries) {
+        if (session == null || a.id <= 0) return@LaunchedEffect
+        loading = true
+        error = 0
+        try {
+            RaComments.all(session, a.id, next) { page ->
+                rows = (rows + page.comments).distinct()
+                page.next?.let { next = it }
+            }
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
+            error = when ((e as? RaComments.Failure)?.status) {
+                429 -> R.string.ach_detail_limit
+                401, 403 -> R.string.ach_detail_key_refused
+                else -> R.string.ach_detail_error
+            }
+        } finally { loading = false }
+    }
+    // Who made it: optional, so a failure says nothing. After the first comments, which matter more.
+    LaunchedEffect(session, a.id, rows.isNotEmpty() || !loading) {
+        if (session == null || a.id <= 0 || credit != null || (rows.isEmpty() && loading)) return@LaunchedEffect
+        credit = try { RaComments.details(session, a.id) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+    }
+
+    val list = rememberLazyListState()
+    val pager = remember { ListPager() }
+    val scope = rememberCoroutineScope()
+    val hSelect = stringResource(R.string.hint_select)
+    val hClose = stringResource(R.string.hint_close)
+    JoeyDialog(onDismiss = close, width = 780.dp,
+        hints = if (onComment) listOf(Hint("B", hClose)) else listOf(Hint("A", hSelect), Hint("B", hClose)),
+        onPadButton = { k -> when (k) {
+            KeyEvent.KEYCODE_BUTTON_L2 -> scope.launch { pager.page(list, -1, rows.size) }
+            KeyEvent.KEYCODE_BUTTON_R2 -> scope.launch { pager.page(list, 1, rows.size) }
+        } }) {
+        val landing = LocalFocusLanding.current
+        // The key came or went: focus lands as it does when the page opens.
+        LaunchedEffect(session) { landing?.arm() }
+        // Focus waits on the page's button and goes to the first comment as it comes, unless it was moved since.
+        val firstRow = remember(session) { FocusLanding(armed = session != null) }
+        val lastRow = remember(session) { FocusLanding(armed = false) }
+        var lastAt by remember { mutableIntStateOf(-1) }
+        var onWeb by remember { mutableStateOf(false) }
+        LaunchedEffect(rows.isNotEmpty()) { if (rows.isNotEmpty() && onWeb) firstRow.arm() }
+        // One height while comments come in, so the card doesn't grow under them.
+        Column(Modifier.fillMaxWidth().then(if (session != null) Modifier.height(520.dp) else Modifier.heightIn(max = 520.dp))) {
+            PopupTitle(game)
+            Column(Modifier.fillMaxWidth().padding(horizontal = JoeyTheme.spacing.rowPadH)) {
+                TopRow(a, now, credit, waiting = session != null)
+                FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.ach_detail_comments), style = JoeyTheme.type.heading, color = c.text)
+                        // Only once they're all here: the site's own count has its automatic comments in it.
+                        if (!loading && error == 0 && rows.isNotEmpty()) Text(stringResource(R.string.ach_detail_summary, rows.size),
+                            style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 10.dp))
+                    }
+                    if (a.id > 0) PageChip(stringResource(R.string.ach_detail_web), null,
+                        Modifier.initialFocus(session != null || user.isBlank()), onFocused = { onWeb = it; if (it) onComment = false }) {
+                        browserError = try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://retroachievements.org/achievement/${a.id}"))); false }
+                            catch (_: android.content.ActivityNotFoundException) { true }
+                            catch (_: SecurityException) { true }
+                    }
+                }
+                if (browserError) Text(stringResource(R.string.ach_detail_browser), style = JoeyTheme.type.note, color = c.textSecondary)
+            }
+            val keyRow = @Composable { m: Modifier ->
+                JoeyRow(stringResource(R.string.ra_row_web_key), m, value = stringResource(if (session == null) R.string.ra_web_key_none else R.string.ra_web_key_set) + "  ›",
+                    detail = stringResource(when { session != null -> R.string.ach_detail_key_refused; onWebKey != null -> R.string.ach_detail_key_add; else -> R.string.ach_detail_key_add_game }), onFocused = { if (it) onComment = false }) {
+                    if (onWebKey != null) onWebKey() else askKey = true
+                }
+            }
+            if (session == null) { if (user.isNotBlank() && a.id > 0) keyRow(Modifier.initialFocus()) }
+            else LazyColumn(Modifier.weight(1f).fillMaxWidth().onPreviewKeyEvent { ev ->
+                    // A comment longer than the list scrolls on inside itself before focus leaves it.
+                    val dir = when (ev.nativeKeyEvent.keyCode) { KeyEvent.KEYCODE_DPAD_DOWN -> 1; KeyEvent.KEYCODE_DPAD_UP -> -1; else -> 0 }
+                    val info = list.layoutInfo
+                    val item = if (dir == 0) null else info.visibleItemsInfo.firstOrNull { it.index == pager.focused }
+                    val rest = when { item == null -> 0
+                        dir > 0 -> item.offset + item.size - info.viewportEndOffset
+                        else -> info.viewportStartOffset - item.offset }
+                    if (rest <= 1) false else {
+                        if (ev.type == KeyEventType.KeyDown) {
+                            val view = info.viewportEndOffset - info.viewportStartOffset
+                            scope.launch { list.animateScrollBy(dir * minOf(rest.toFloat(), view * 0.8f)) }
                         }
+                        true
                     }
-                    val comments = @Composable {
-                        CommentPanel(a.id, user, session, { session = it }, { credit = it })
-                    }
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        if (maxWidth >= 560.dp) Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Box(Modifier.weight(0.43f)) { info() }
-                            Box(Modifier.weight(0.57f)) { comments() }
-                        } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { info(); comments() }
+                }, state = list) {
+                itemsIndexed(rows) { i, row -> CommentRow(row, Modifier.landFocus(firstRow, i == 0 && onWeb).landFocus(lastRow, i == lastAt).pagedItem(pager, i)) { onComment = true } }
+                item {
+                    Column(Modifier.fillMaxWidth()) {
+                        if (loading) Note(R.string.ach_detail_loading)
+                        else if (error == R.string.ach_detail_key_refused) keyRow(Modifier.landFocus(firstRow, rows.isEmpty()))
+                        else if (error != 0) {
+                            Note(error)
+                            JoeyRow(stringResource(R.string.ach_detail_retry), Modifier.landFocus(firstRow, rows.isEmpty()), onFocused = { if (it) onComment = false }) {
+                                // This row goes away: to the last comment, or the page's button until there are any.
+                                if (rows.isEmpty()) landing?.arm() else { lastAt = rows.lastIndex; lastRow.arm() }
+                                tries++
+                            }
+                        } else if (rows.isEmpty()) Note(R.string.ach_detail_empty)
                     }
                 }
             }
+        }
+    }
+    if (askKey) WebKeyPopup(user) { askKey = false }
+}
+
+@Composable
+private fun Note(text: Int) = Text(stringResource(text), style = JoeyTheme.type.note, color = JoeyTheme.colors.textSecondary,
+    modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 8.dp))
+
+/** The achievement as the list's rows show it ([AchievementRow]), its words in full. [waiting]: room for who made it, which comes later. */
+@Composable
+private fun TopRow(a: RaAchievement, now: Long, credit: RaCredit?, waiting: Boolean) {
+    val c = JoeyTheme.colors
+    val words = rememberWords()
+    val tracked = !a.isUnlocked && a.progress.isNotEmpty()
+    val points = @Composable { Text(stringResource(R.string.ach_detail_points, a.points), style = JoeyTheme.type.rowBold, color = c.gold) }
+    val unlock = @Composable {
+        val line = unlockLine(words, a, now)
+        if (line != null) Text(line, style = JoeyTheme.type.small, color = c.textSecondary)
+        else Text(stringResource(R.string.ach_locked), style = JoeyTheme.type.small, color = c.textSecondary)
+        RaLists.rarity(words, a)?.let { Text(it, style = JoeyTheme.type.small, color = c.textDim) }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Too narrow for a right side (portrait, large text): its lines go under the description.
+        val wide = maxWidth >= 420.dp * LocalDensity.current.fontScale
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = if (wide) Alignment.CenterVertically else Alignment.Top) {
+            val image = if (a.isUnlocked) a.badge else a.badgeLocked
+            if (image.isBlank()) LockTile() else Picture(badgeFile(image), 56.dp)
+            Column(Modifier.weight(1f)) {
+                FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(a.title, style = JoeyTheme.type.rowBold, color = c.text)
+                    if (a.missable) RowTag(stringResource(R.string.ach_missable), c.tagMissable, c.tagMissableBg, R.drawable.ic_alert_triangle)
+                }
+                Text(a.description, style = JoeyTheme.type.small, color = c.textSecondary)
+                if (tracked) ThinBar(a.percent / 100f, Modifier.padding(top = 5.dp).widthIn(max = 320.dp).fillMaxWidth())
+                if (!wide) FlowRow(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) { points(); unlock() }
+                if (waiting || credit != null) Text(credit?.takeIf { it.author.isNotBlank() }?.let {
+                    stringResource(R.string.ach_detail_author, it.author) + if (it.created.isBlank()) "" else " · " + it.created } ?: "",
+                    style = JoeyTheme.type.small, color = c.textDim)
+            }
+            if (wide) Column(horizontalAlignment = Alignment.End) { points(); unlock() }
         }
     }
 }
 
 @Composable
-private fun CommentPanel(id: Int, user: String, session: RaComments.Session?,
-                         change: (RaComments.Session?) -> Unit, credit: (RaCredit) -> Unit) {
+private fun CommentRow(row: RaComment, modifier: Modifier, onFocused: () -> Unit) {
     val c = JoeyTheme.colors
-    val context = LocalContext.current
-    var draft by remember { mutableStateOf("") }
-    var entering by remember { mutableStateOf(false) }
-    var browserError by remember { mutableStateOf(false) }
-    var rows by remember(session) { mutableStateOf(emptyList<RaComment>()) }
-    var offset by remember(session) { mutableIntStateOf(0) }
-    var retry by remember(session) { mutableIntStateOf(0) }
-    var page by remember(session) { mutableStateOf<RaPage?>(null) }
-    var error by remember(session) { mutableIntStateOf(0) }
-    var busy by remember(session) { mutableStateOf(session != null) }
-    // The row pressed goes away while comments load, so focus lands on what the press brought: the first new comment,
-    // else Retry, else the row left. Without it A pressed whatever row Android picked (View on RetroAchievements).
-    val land = remember { FocusLanding(armed = session != null) }
-    var landAt by remember { mutableIntStateOf(0) }
-    fun landOn(comment: Int) { landAt = comment; land.arm() }
-    LaunchedEffect(session, offset, retry) {
-        if (session == null || id <= 0) return@LaunchedEffect
-        busy = true
-        error = 0
-        try {
-            val result = RaComments.page(session, id, offset)
-            rows = (rows + result.comments).distinct()
-            page = result
-        } catch (e: CancellationException) { throw e }
-        catch (e: Exception) {
-            error = if ((e as? RaComments.Failure)?.status == 429) R.string.ach_detail_limit else R.string.ach_detail_error
-        } finally { busy = false }
-        if (error == 0 && offset == 0) {
-            try { credit(RaComments.details(session, id)) }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { /* Credits are optional. Keep comments usable. */ }
+    var focused by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxWidth()
+        .then(if (focused) Modifier.border(2.dp, c.gold, RoundedCornerShape(10.dp)) else Modifier)
+        .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
+        .semantics(mergeDescendants = true) {}
+        .focusable()
+        .padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(row.user, Modifier.weight(1f), color = c.gold, style = JoeyTheme.type.row, fontWeight = FontWeight.Bold)
+            Text(row.date.take(10), color = c.textSecondary, style = JoeyTheme.type.small)
         }
-    }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.ach_detail_comments), style = JoeyTheme.type.heading, color = c.text)
-        if (session == null && user.isNotBlank() && id > 0) {
-            if (!entering) JoeyRow(stringResource(R.string.ach_detail_connect), Modifier.initialFocus().landFocus(land)) { entering = true }
-            else {
-                // First: the on-screen keyboard covers whatever is lower on a 4:3 screen.
-                ControllerTextField(draft, { if (it.length <= 128) draft = it.trim() },
-                    stringResource(R.string.ach_detail_key), Modifier.initialFocus(), isPassword = true, startTyping = true)
-                Text(stringResource(R.string.ach_detail_help), style = JoeyTheme.type.note, color = c.textSecondary)
-                JoeyRow(stringResource(R.string.ach_detail_load), enabled = RaComments.valid(draft)) {
-                    if (RaComments.valid(draft)) {
-                        landOn(0)
-                        change(RaComments.connect(user, draft))
-                        draft = ""
-                        entering = false
-                    }
-                }
-            }
-        }
-        if (session != null) {
-            page?.let { p ->
-                if (p.total == 0) Text(stringResource(R.string.ach_detail_empty), style = JoeyTheme.type.note, color = c.textSecondary)
-                else {
-                    Text(stringResource(R.string.ach_detail_summary, rows.size, p.total), style = JoeyTheme.type.small, color = c.textSecondary)
-                }
-            }
-            rows.forEachIndexed { i, row ->
-                var focused by remember(session, row) { mutableStateOf(false) }
-                val shape = RoundedCornerShape(10.dp)
-                Column(
-                    Modifier.fillMaxWidth()
-                        .then(if (focused) Modifier.border(2.dp, c.gold, shape) else Modifier)
-                        .initialFocus(i == 0)
-                        .landFocus(land, i == landAt)
-                        .onFocusChanged { focused = it.isFocused }
-                        .semantics(mergeDescendants = true) {}
-                        .focusable()
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(row.user, Modifier.weight(1f), color = c.gold, style = JoeyTheme.type.row, fontWeight = FontWeight.Bold)
-                        Text(row.date.take(10), color = c.textSecondary, style = JoeyTheme.type.small)
-                    }
-                    Text(row.body, color = c.text, style = JoeyTheme.type.row)
-                }
-            }
-            if (busy) Text(stringResource(R.string.ach_detail_loading), style = JoeyTheme.type.note, color = c.textSecondary)
-            else if (error != 0) {
-                Text(stringResource(error), style = JoeyTheme.type.note, color = c.textSecondary)
-                JoeyRow(stringResource(R.string.ach_detail_retry), Modifier.initialFocus(rows.isEmpty()).landFocus(land)) {
-                    landOn(rows.size)
-                    busy = true
-                    retry++
-                }
-            } else page?.next?.let { next ->
-                JoeyRow(stringResource(R.string.ach_detail_more)) {
-                    landOn(rows.size)
-                    busy = true
-                    offset = next
-                }
-            }
-            JoeyRow(stringResource(R.string.ach_detail_forget),
-                Modifier.landFocus(land, !busy && error == 0 && landAt >= rows.size)) {
-                landOn(0)
-                RaComments.clear()
-                change(null)
-            }
-        }
-        if (id > 0) JoeyRow(stringResource(R.string.ach_detail_web), Modifier.initialFocus(user.isBlank() || (session != null && !busy && error == 0 && rows.isEmpty()))) {
-            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://retroachievements.org/achievement/$id"))) }
-            catch (_: android.content.ActivityNotFoundException) { browserError = true }
-            catch (_: SecurityException) { browserError = true }
-        }
-        if (browserError) Text(stringResource(R.string.ach_detail_browser), style = JoeyTheme.type.note, color = c.textSecondary)
+        Text(row.body, color = c.text, style = JoeyTheme.type.row)
     }
 }

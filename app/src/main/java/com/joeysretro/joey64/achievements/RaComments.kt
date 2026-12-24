@@ -2,6 +2,8 @@ package com.joeysretro.joey64.achievements
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -11,25 +13,34 @@ import java.net.URLEncoder
 import javax.net.ssl.HttpsURLConnection
 
 internal data class RaComment(val user: String, val date: String, val body: String)
+/** One answer: the comments people wrote ([RaComments.SERVER]'s left out), and where the next one starts. [total] is the server's own count, its automatic comments included. */
 internal data class RaPage(val comments: List<RaComment>, val total: Int, val next: Int?)
 internal data class RaCredit(val author: String, val created: String)
 
 internal object RaComments {
-    private const val SIZE = 10
-    private const val MAX = 512 * 1024
+    /** Comments asked for at once: the API's own default. */
+    internal const val SIZE = 100
+    private const val MAX = 2 * 1024 * 1024
+    /** Kept answers, in characters. */
+    private const val KEPT = 2 * 1024 * 1024
+    /** The account RetroAchievements writes its automatic comments with (an achievement edited, published). */
+    const val SERVER = "Server"
     private val gate = Mutex()
     private var retryAt = 0L
-    @Volatile private var current: Session? = null
+    private val now = MutableStateFlow<Session?>(null)
+    /** The account and Web API key in use; null without one. */
+    val state: StateFlow<Session?> = now
+    private val current get() = now.value
     class Session(val owner: String, val key: String, val open: (URL) -> HttpsURLConnection) {
         // Accessed only inside gate. Dropped with the key on logout.
         val pages = linkedMapOf<String, Pair<Long, String>>()
     }
 
     fun session(user: String) = current?.takeIf { it.owner == user }
-    fun clear() { current = null }
+    fun clear() { now.value = null }
     fun connect(user: String, key: String, open: (URL) -> HttpsURLConnection = { it.openConnection() as HttpsURLConnection }): Session {
         require(user.isNotBlank() && valid(key))
-        return Session(user, key, open).also { current = it }
+        return Session(user, key, open).also { now.value = it }
     }
     fun valid(key: String) = key.length in 8..128 && key.all { it.code in 33..126 }
 
@@ -41,9 +52,9 @@ internal object RaComments {
         val comments = List(rows.length()) { i ->
             val item = rows.getJSONObject(i)
             RaComment(item.getString("User"), item.optString("Submitted"), item.getString("CommentText"))
-        }
+        }.filterNot { it.user.equals(SERVER, ignoreCase = true) }
         val end = Math.addExact(offset, rows.length())
-        return RaPage(comments, total, end.takeIf { comments.isNotEmpty() && it < total })
+        return RaPage(comments, total, end.takeIf { rows.length() > 0 && it < total })
     }
 
     fun credit(json: String, id: Int): RaCredit {
@@ -57,6 +68,21 @@ internal object RaComments {
     suspend fun page(session: Session, id: Int, offset: Int): RaPage {
         require(id > 0 && offset >= 0)
         return fetch(session, "GetComments.php?t=2&i=$id&c=$SIZE&o=$offset&sort=-submitted") { parse(it, offset) }
+    }
+
+    /**
+     * An achievement's comments, page after page until the last one: [got] is given each page as it comes, with the
+     * first [gapMs] after the one before, so a long wall is no burst of requests. Pages come from [offset] on, so
+     * a retry goes on where the last try stopped.
+     */
+    suspend fun all(session: Session, id: Int, offset: Int = 0, gapMs: Long = 1000, got: (RaPage) -> Unit) {
+        var at = offset
+        while (true) {
+            val page = page(session, id, at)
+            got(page)
+            at = page.next ?: return
+            kotlinx.coroutines.delay(gapMs)
+        }
     }
 
     suspend fun details(session: Session, id: Int): RaCredit {
@@ -100,7 +126,8 @@ internal object RaComments {
                     }
                     val result = decode(json)
                     check(current === s)
-                    if (s.pages.size >= 16) s.pages.remove(s.pages.keys.first())
+                    while (s.pages.isNotEmpty() && (s.pages.size >= 16 || s.pages.values.sumOf { it.second.length } + json.length > KEPT))
+                        s.pages.remove(s.pages.keys.first())
                     s.pages[path] = System.nanoTime() to json
                     result
                 } finally { connection.disconnect() }

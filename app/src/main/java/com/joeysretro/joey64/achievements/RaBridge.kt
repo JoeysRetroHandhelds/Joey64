@@ -13,6 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
@@ -143,6 +144,7 @@ object RaBridge {
                     refreshConnection()
                 }
             } finally { keptRead.countDown() } ?: return@launch
+            restoreWebKey(app, kept.user)
             JLog.i(TAG, "signing in (kept account)")
             com.joeysretro.joey64.reports.ReportPrefs.addMaskNames(app, listOf(kept.user))
             login = Login.Token
@@ -174,16 +176,34 @@ object RaBridge {
 
     fun clearSignInError() { if (_signIn.value != SignInState.Busy) _signIn.value = SignInState.Idle }
 
+    /** One write of the Web API key at a time, each of what's in use then, so the last change is the one kept. */
+    private val webKeyGate = kotlinx.coroutines.sync.Mutex()
+
+    /** Settings › RetroAchievements › Web API key: used at once and kept with the sign-in; null takes it away. */
+    fun setWebKey(key: String?) {
+        val user = _account.value?.user ?: return
+        if (key == null) RaComments.clear() else RaComments.connect(user, key)
+        val ctx = appContext ?: return
+        io.launch { webKeyGate.withLock { SignInStore(ctx).saveWebKey(user, RaComments.session(user)?.key) } }
+    }
+
+    private suspend fun restoreWebKey(ctx: Context, user: String) = webKeyGate.withLock {
+        val key = try { SignInStore(ctx).loadWebKey(user) } catch (e: Exception) { null }
+        if (key == null || !RaComments.valid(key) || RaComments.state.value != null || _account.value?.user != user) return@withLock
+        RaComments.connect(user, key)
+        if (_account.value?.user != user) RaComments.clear() // signed out meanwhile
+    }
+
     fun signOut() {
-        RaComments.clear()
         val user = _account.value?.user
         logout()
         _account.value = null
+        RaComments.clear()
         _expired.value = false
         localBinding.signedOut()
         // The progress cache was that account's (LibrarySchema.RA_CACHE).
         appContext?.let { ctx -> io.launch {
-            try { SignInStore(ctx).clear() } catch (e: Exception) { JLog.e(TAG, "sign-in not cleared: $e") }
+            try { webKeyGate.withLock { SignInStore(ctx).clear() } } catch (e: Exception) { JLog.e(TAG, "sign-in not cleared: $e") }
             avatarFile(ctx).delete()
             if (user != null) { queue?.clear(user); localBinding.source?.forget(user) }
             try { com.joeysretro.joey64.launcher.data.LibraryDb.get(ctx).clearAchievementCache() } catch (e: Exception) { JLog.e(TAG, "progress cache not cleared: $e") }
@@ -544,8 +564,9 @@ object RaBridge {
                 // The website no longer takes the kept key: the account goes, and the game says so.
                 _expired.value = true
                 _account.value = null
+                RaComments.clear()
                 refreshConnection()
-                if (ctx != null) io.launch { SignInStore(ctx).clear() }
+                if (ctx != null) io.launch { webKeyGate.withLock { SignInStore(ctx).clear() } }
             } // offline or the server is down: the account stays
             else -> {}
         }

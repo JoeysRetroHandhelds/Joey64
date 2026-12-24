@@ -402,6 +402,14 @@
     <string name="ra_section_sound">Sound</string>
     <string name="ra_row_achievements">Achievements</string>
     <string name="ra_row_offline">Offline unlocks</string>
+    <string name="ra_row_web_key">Web API key</string>
+    <string name="ra_web_key_set">Set</string>
+    <string name="ra_web_key_none">Not set</string>
+    <string name="ra_web_key_field">Type or paste your key</string>
+    <string name="ra_web_key_replace">Saved. Type a new one to replace it.</string>
+    <string name="ra_web_key_show">Show key</string>
+    <string name="ra_web_key_hide">Hide key</string>
+    <string name="ra_web_key_wrong">This isn\'t a Web API key: it has at least 8 letters and digits, and no spaces.</string>
     <string name="ra_row_sign_out">Sign out</string>
     <string name="ra_row_hardcore">Hardcore</string>
     <string name="ra_row_encore">Encore mode</string>
@@ -1563,6 +1571,7 @@
     <string name="ra_hardcore_text">Achievements and leaderboards count fully. While it\'s on: no loading states, rewind, slow motion, frame advance, cheats or macros. Saving states, fast-forward and pausing still work.</string>
     <string name="ra_help_achievements">Off: games start without RetroAchievements. Applies from the next game.</string>
     <!-- %1$s the account's name. -->
+    <string name="ra_help_web_key">Loads the comments on an achievement\'s page. You find it in your settings on retroachievements.org. Opening an achievement sends its number and this key to RetroAchievements. Joey64 keeps the key encrypted on this device, never in a backup or a report, and forgets it when you sign out.</string>
     <string name="ra_help_sign_out">Signs %1$s out of Joey64 on this device. Joey64 forgets its sign-in key.</string>
     <string name="ra_help_hardcore_locked">RetroAchievements hasn\'t approved Joey64 yet, so unlocks count as Casual and leaderboard scores aren\'t saved.</string>
     <string name="ra_help_encore">Achievements you already have can be earned again, with their pop-ups. Applies from the next game.</string>

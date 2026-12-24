@@ -103,14 +103,15 @@ internal object OfflineGame {
                                        user: String, hash: String, libraryId: Long, gameId: Int,
                                        options: RaOptions, current: () -> Boolean): Boolean {
         if (!current() || playing != null || prepared != null) return false
-        _badge.value = null
-        if (libraryId<=0 || !options.achievements || options.hardcore || options.spectator || options.encore ||
-            options.offlineBy!=OfflineBy.Joey64) return false
-        val ready=OfflineCasualSession.readiness(sets,queue,user,hash,gameId,history.read(user,gameId),libraryId)
-            ?: return false
-        if (!current()) return false
-        _badge.value=ready
-        return true
+        // Set once, at the end: null while it's worked out took the badge off an open page and put it back.
+        var ready: Badge? = null
+        try {
+            if (libraryId<=0 || !options.achievements || options.hardcore || options.spectator || options.encore ||
+                options.offlineBy!=OfflineBy.Joey64) return false
+            ready=OfflineCasualSession.readiness(sets,queue,user,hash,gameId,history.read(user,gameId),libraryId)
+                ?.takeIf { current() }
+            return ready!=null
+        } finally { _badge.value=ready }
     }
 
     @Synchronized fun prepare(sets: OfflineSets, history: OfflineProgressStore, queue: RaUnlockQueue,
@@ -118,16 +119,18 @@ internal object OfflineGame {
                               options: RaOptions, disconnected: Boolean, current: () -> Boolean = { true }): Boolean {
         if (!current()) return false
         prepared = null
-        _badge.value = null
-        if (options.spectator || options.encore || libraryId<=0) return false
-        val progress = history.read(user,gameId) ?: return false
-        val session = OfflineCasualSession.start(sets,queue,user,hash,gameId,progress,
-            options.achievements,options.hardcore,options.offlineBy,disconnected) ?: return false
-        val badge = session.badge(user,libraryId,gameId)
-        if (!current()) return false
-        prepared = Prepared(ids.incrementAndGet(),badge,session,options)
-        _badge.value = badge
-        return true
+        var ready: Badge? = null
+        try {
+            if (options.spectator || options.encore || libraryId<=0) return false
+            val progress = history.read(user,gameId) ?: return false
+            val session = OfflineCasualSession.start(sets,queue,user,hash,gameId,progress,
+                options.achievements,options.hardcore,options.offlineBy,disconnected) ?: return false
+            val badge = session.badge(user,libraryId,gameId)
+            if (!current()) return false
+            prepared = Prepared(ids.incrementAndGet(),badge,session,options)
+            ready = badge
+            return true
+        } finally { _badge.value = ready }
     }
 
     fun forLaunch(user: String?, current: RaOptions?, hardcore: Boolean): Prepared? {

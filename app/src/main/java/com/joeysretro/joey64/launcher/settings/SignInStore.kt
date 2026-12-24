@@ -38,6 +38,8 @@ class SignInStore(context: Context) {
     suspend fun save(signIn: SignIn) {
         val sealed = KeystoreBox.seal(signIn.token.toByteArray(Charsets.UTF_8))
         store.edit {
+            // The Web API key is one account's.
+            if (it[USER] != signIn.user) it.remove(WEB_KEY)
             it[USER] = signIn.user
             it[TOKEN] = sealed
         }
@@ -50,11 +52,28 @@ class SignInStore(context: Context) {
         return SignIn(user, String(token, Charsets.UTF_8))
     }
 
+    /** Everything kept for the account, its Web API key included. */
     suspend fun clear() = store.edit { it.clear() }
+
+    /**
+     * The signed-in account's own Web API key, for the comments on its achievements' pages: sealed as the token is, in the
+     * same file, so it's in no backup, settings copy or report either. Null takes it away. Only kept beside [user]'s sign-in.
+     */
+    suspend fun saveWebKey(user: String, key: String?) {
+        val sealed = key?.let { KeystoreBox.seal(it.toByteArray(Charsets.UTF_8)) }
+        store.edit { if (it[USER] == user) { if (sealed == null) it.remove(WEB_KEY) else it[WEB_KEY] = sealed } }
+    }
+
+    suspend fun loadWebKey(user: String): String? {
+        val p = store.data.first()
+        if (p[USER] != user) return null
+        return p[WEB_KEY]?.let(KeystoreBox::open)?.let { String(it, Charsets.UTF_8) }
+    }
 
     private companion object {
         val USER = stringPreferencesKey("user")
         val TOKEN = stringPreferencesKey("token_sealed")
+        val WEB_KEY = stringPreferencesKey("web_key_sealed")
     }
 }
 

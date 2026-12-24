@@ -365,6 +365,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
     var volumeFocused by remember { mutableStateOf(false) }
     fun set(change: (RaOptions) -> RaOptions) = RaSettings.update(context, change)
     // Offline unlocks: RAOfflineProxy running or not, and Joey64's waiting unlocks, kept current while the tab is open.
+    val webKeySet = com.joeysretro.joey64.achievements.RaComments.state.collectAsStateWithLifecycle().value?.owner == account.user
     val proxyRunning = RaBridge.proxyHost.collectAsStateWithLifecycle().value != null
     // The running line is RAOfflineProxy's own provider's answer, asked again every 2 s (a killed proxy says nothing).
     val waiting by produceState(RaBridge.unsentCount()) {
@@ -415,6 +416,8 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
                 Toggle("ach", stringResource(R.string.ra_row_achievements), o.achievements, first = true) { x, v -> x.copy(achievements = v) }
                 JoeyRow(stringResource(R.string.ra_row_offline), sideways = true, value = OfflineRoute.rowValue(o.offlineBy, proxyRunning, waiting) + "  ›",
                     onFocused = { if (it) focused = "off" }) { picker = "off" }
+                JoeyRow(stringResource(R.string.ra_row_web_key), sideways = true, value = stringResource(if (webKeySet) R.string.ra_web_key_set else R.string.ra_web_key_none) + "  ›",
+                    onFocused = { if (it) focused = "web" }) { picker = "web" }
                 JoeyRow(stringResource(R.string.ra_row_sign_out), sideways = true, onFocused = { if (it) focused = "out" }) {
                     if (RaBridge.unsentCount() > 0) picker = "out" else RaBridge.signOut()
                 }
@@ -474,6 +477,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
                 }
             }
         }
+        "web" -> WebKeyPopup(account.user) { picker = null }
         "out" -> SignOutPrompt(RaBridge.unsentCount(), onDismiss = { picker = null }) { picker = null; RaBridge.signOut() }
         "off" -> OfflinePicker(o.offlineBy, proxyRunning, onDismiss = { picker = null }) { by -> set { it.copy(offlineBy = by) }; picker = null }
     }
@@ -523,10 +527,51 @@ private fun SignOutPrompt(count: Int, onDismiss: () -> Unit, onSignOut: () -> Un
     }
 }
 
+/**
+ * The account's own Web API key: type or paste it, Save; Remove when there is one. The key in use is never shown again.
+ * Settings › RetroAchievements opens it, and an achievement's page over a paused game, which has no Settings.
+ */
+@Composable
+internal fun WebKeyPopup(user: String, onDismiss: () -> Unit) {
+    val has = com.joeysretro.joey64.achievements.RaComments.state.collectAsStateWithLifecycle().value?.owner == user
+    // The popup keeps the look it opened with: saving and removing both close it.
+    val had = remember { has }
+    var key by remember { mutableStateOf("") }
+    var shown by remember { mutableStateOf(false) }
+    var focus by remember { mutableStateOf("key") }
+    var wrong by remember { mutableStateOf(false) }
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    val keyboardUp = androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible
+    fun save() { if (com.joeysretro.joey64.achievements.RaComments.valid(key)) { RaBridge.setWebKey(key); onDismiss() } else wrong = true }
+    val close = Hint("B", stringResource(R.string.hint_cancel))
+    JoeyDialog(onDismiss = onDismiss, hints = when {
+        focus != "key" -> listOf(Hint("A", stringResource(R.string.hint_select)), close)
+        keyboardUp -> listOf(Hint("⏎", stringResource(R.string.hint_save)), close)
+        else -> listOf(Hint("A", stringResource(R.string.hint_type)), Hint("Y", stringResource(if (shown) R.string.ra_web_key_hide else R.string.ra_web_key_show)), close)
+    }, onPadButton = { k -> if (k == android.view.KeyEvent.KEYCODE_BUTTON_Y && focus == "key" && !keyboardUp) shown = !shown },
+        width = 470.dp, riseWithKeyboard = true) {
+        Column {
+            PopupTitle(stringResource(R.string.ra_row_web_key))
+            Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH)) {
+                ControllerTextField(key, { key = it.trim().take(128); wrong = false }, placeholder = stringResource(if (had) R.string.ra_web_key_replace else R.string.ra_web_key_field),
+                    isPassword = true, showPassword = shown, onToggleShow = { shown = !shown }, onSubmit = ::save,
+                    modifier = Modifier.initialFocus().onFocusChanged { if (it.hasFocus) focus = "key" })
+                if (wrong) Text(stringResource(R.string.ra_web_key_wrong), style = JoeyTheme.type.note, color = JoeyTheme.colors.error, modifier = Modifier.padding(start = 2.dp, top = 8.dp))
+                Text(stringResource(R.string.ra_help_web_key), style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim, modifier = Modifier.padding(start = 2.dp, top = 8.dp))
+                com.joeysretro.joey64.launcher.components.ButtonRow(Modifier.padding(top = 12.dp).onFocusChanged { if (it.hasFocus) focus = "button" }) {
+                    JoeyButton(stringResource(R.string.hint_save), primary = true, onClick = ::save)
+                    if (had) JoeyButton(stringResource(R.string.hint_remove), primary = false) { RaBridge.setWebKey(null); onDismiss() }
+                }
+            }
+        }
+    }
+}
+
 private fun describe(words: Words, key: String, account: RaBridge.Account, lbOpen: Boolean, hardcore: Boolean = false, warningOn: Boolean = true): Pair<String, String> {
     fun w(id: Int) = words.get(id)
     return when (key) {
         "ach" -> w(R.string.ra_row_achievements) to w(R.string.ra_help_achievements)
+        "web" -> w(R.string.ra_row_web_key) to w(R.string.ra_help_web_key)
         "out" -> w(R.string.ra_row_sign_out) to words.get(R.string.ra_help_sign_out, account.display)
         "hc" -> w(R.string.ra_row_hardcore) to w(R.string.ra_help_hardcore_locked)
         "enc" -> w(R.string.ra_row_encore) to w(R.string.ra_help_encore)

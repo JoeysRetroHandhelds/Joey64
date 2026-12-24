@@ -341,6 +341,14 @@
     <string name="ra_section_sound">声音</string>
     <string name="ra_row_achievements">成就</string>
     <string name="ra_row_offline">离线解锁</string>
+    <string name="ra_row_web_key">Web API 密钥</string>
+    <string name="ra_web_key_set">已设置</string>
+    <string name="ra_web_key_none">未设置</string>
+    <string name="ra_web_key_field">输入或粘贴你的密钥</string>
+    <string name="ra_web_key_replace">已保存。输入新密钥即可替换。</string>
+    <string name="ra_web_key_show">显示密钥</string>
+    <string name="ra_web_key_hide">隐藏密钥</string>
+    <string name="ra_web_key_wrong">这不是 Web API 密钥：密钥至少有 8 个字母和数字，且不含空格。</string>
     <string name="ra_row_sign_out">退出登录</string>
     <string name="ra_row_hardcore">硬核模式</string>
     <string name="ra_row_encore">重玩成就模式</string>
@@ -1276,6 +1284,7 @@
     <string name="ra_hardcore_off_detail">普通模式：无限制，解锁成就计为普通模式。</string>
     <string name="ra_hardcore_text">成就和排行榜按硬核模式计分。开启后无法读取即时存档、倒带、慢速、逐帧推进、使用金手指或宏，仍可创建即时存档、快进和暂停。</string>
     <string name="ra_help_achievements">关闭后，下次启动游戏时将停用 RetroAchievements。</string>
+    <string name="ra_help_web_key">用于在成就页面加载评论。你可以在 retroachievements.org 的设置中找到它。打开成就时，会将成就编号和此密钥发送给 RetroAchievements。Joey64 将密钥加密保存在本机，不会写入备份或报告，退出登录时即清除。</string>
     <string name="ra_help_sign_out">将 %1$s 从本机的 Joey64 退出，并移除该账号的登录密钥。</string>
     <string name="ra_help_hardcore_locked">RetroAchievements 尚未认证 Joey64，因此成就解锁将计为普通模式，且不会保存排行榜成绩。</string>
     <string name="ra_help_encore">可以重新解锁已获得的成就并显示通知。下次启动游戏时生效。</string>

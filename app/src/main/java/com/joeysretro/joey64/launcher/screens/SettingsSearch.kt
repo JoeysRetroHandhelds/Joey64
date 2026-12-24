@@ -174,6 +174,7 @@ object SettingsSearch {
 
             r(SettingsTab.RetroAchievements, R.string.ra_section_account, R.string.ra_row_achievements, onOff),
             r(SettingsTab.RetroAchievements, R.string.ra_section_account, R.string.ra_row_offline, listOf("Joey64", "RAOfflineProxy")),
+            r(SettingsTab.RetroAchievements, R.string.ra_section_account, R.string.ra_row_web_key),
             r(SettingsTab.RetroAchievements, R.string.ra_section_account, R.string.ra_row_sign_out),
             r(SettingsTab.RetroAchievements, R.string.ra_section_play, R.string.ra_row_hardcore, onOff),
             r(SettingsTab.RetroAchievements, R.string.ra_section_play, R.string.ra_row_encore, onOff),
