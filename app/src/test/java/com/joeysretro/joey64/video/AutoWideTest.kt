@@ -207,6 +207,11 @@ class AutoWideTest {
             "c3005d76af42e929e5c67421a19f8235", // Violence Killer - Turok New Generation (Japan)
             "166221365db70d446c4206083d422dd1", // Turok 2 - Seeds of Evil (USA) (Rev 1)
             "3b8585ed03e8ddb89d7de456317545e7", // Body Harvest (USA)
+            "ae5107efdd3c210e1edd4acd9b3cac31", // Turok - Dinosaur Hunter (USA)
+            "5e8539e037eea88c5a2746f60e431c8d", // Heiwa Pachinko World 64 (Japan)
+            "50c10082d0c077fdb5658ef5a6e3f54f", // Nushi Zuri 64 (Japan)
+            "c93a17d130b96fba27a0e959cab2a450", // Monaco Grand Prix - Racing Simulation 2 (Europe) (En,Fr,Es,It)
+            "7f9cdbbb1aaaaf0983c64988ef9c58be", // Space Dynamites (Japan)
         )) assertFalse(id, AutoWide.listed(true, id))
     }
     @Test fun undecidedGamesStayOff() {
