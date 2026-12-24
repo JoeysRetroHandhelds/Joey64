@@ -15,10 +15,10 @@ package com.joeysretro.joey64.video
  */
 object AutoWide {
     /** The games it works in, by ROM MD5. */
-    val QUALIFIED = AutoWideGames.RELEASE + AutoWideGames.THIN_TEXT + AutoWideGames.ROUGH_TEXT + AutoWideGames.BRIEF
+    val QUALIFIED = AutoWideGames.RELEASE + AutoWideGames.THIN_TEXT + AutoWideGames.ROUGH_TEXT + AutoWideGames.BRIEF + AutoWideGames.UNOFFICIAL
 
-    /** Checked, but not on until decided: these stay 4:3. */
-    val UNDECIDED = AutoWideGames.UNOFFICIAL
+    /** Checked, and not on: these stay 4:3. */
+    val UNDECIDED = AutoWideGames.STAYS_43
 
     const val ENV = "N64_WIDE"
     const val VALUE = "1" // 4:3 to 16:9
