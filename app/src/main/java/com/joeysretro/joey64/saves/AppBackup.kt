@@ -119,6 +119,18 @@ object AppBackup {
     fun fileName(now: Long = System.currentTimeMillis()) =
         "Joey64 backup " + java.text.SimpleDateFormat("yyyy-MM-dd HHmm", java.util.Locale.US).format(java.util.Date(now)) + ".zip"
 
+    /**
+     * An empty file, which is no save: left out of a backup, where [appendFile] would stop it. Only when the listing, the
+     * file's own [length] and a read all say so: a provider can list 0 for a size it doesn't know, or end a read early,
+     * and such a save still stops the backup instead of missing from it.
+     */
+    internal fun knownEmpty(listed: Long, length: () -> Long?, open: () -> InputStream?): Boolean = listed == 0L &&
+        try { length() == 0L && open()?.use { it.read() == -1 } == true } catch (_: Exception) { false }
+
+    private fun knownEmpty(data: FileSpace, path: List<String>, listed: Long): Boolean =
+        knownEmpty(listed, { data.openFd(path, "r")?.use { it.statSize } }, { data.openRead(path) })
+            .also { if (it) JLog.w(TAG, "${path.joinToString("/")}: empty, left out of the backup") }
+
     internal fun appendFile(zip: ZipOutputStream, file: ZipEntry, input: InputStream?, expected: Long) {
         if (input == null) throw IOException("Missing backup source")
         input.use {
@@ -156,7 +168,9 @@ object AppBackup {
             !it.isDir && it.name != DataKind.NO_MEDIA && !it.name.endsWith(".part") &&
                 !it.name.endsWith(FileCopy.PART_SUFFIX) && !it.name.endsWith(FileCopy.OLD_SUFFIX)
         }
-        val saveFiles = if (BackupPart.Saves in parts) SAVE_KINDS.associateWith { kindFiles(it) } else emptyMap()
+        val saveFiles = if (BackupPart.Saves in parts) SAVE_KINDS.associateWith { k ->
+            kindFiles(k).filterNot { (k == DataKind.Saves || k == DataKind.Backups) && knownEmpty(data, listOf(k.dir, it.name), it.size) }
+        } else emptyMap()
         val shots = if (BackupPart.Screenshots in parts) kindFiles(DataKind.Screenshots) else emptyList()
         val info = BackupInfo(madeAt, parts,
             saves = saveFiles[DataKind.Saves]?.count { it.name.endsWith(".srm") } ?: 0,
@@ -173,7 +187,7 @@ object AppBackup {
             put(MANIFEST, info.toJson().toString(1).toByteArray())
             for ((k, files) in saveFiles) for (f in files) putStream("data/${k.dir}/${f.name}", f.size, data.openRead(listOf(k.dir, f.name)))
             // The Transfer Pak's Game Boy copies, in their own folder in saves/ (GameBoyFiles.COPY_DIR).
-            if (BackupPart.Saves in parts) for ((path, size) in gbEntries(data)) putStream("data/" + path.joinToString("/"), size, data.openRead(path))
+            if (BackupPart.Saves in parts) for ((path, size) in gbEntries(data)) if (!knownEmpty(data, path, size)) putStream("data/" + path.joinToString("/"), size, data.openRead(path))
             for (f in shots) putStream("data/${DataKind.Screenshots.dir}/${f.name}", f.size, data.openRead(listOf(DataKind.Screenshots.dir, f.name)))
             if (BackupPart.Settings in parts) {
                 val used = com.joeysretro.joey64.video.PickedCopies.used(File(context.filesDir, "video"))

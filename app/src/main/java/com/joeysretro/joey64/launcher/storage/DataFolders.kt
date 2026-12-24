@@ -167,7 +167,7 @@ object SrmSync {
                 val n = file.name
                 if (!file.isFile || !(n.endsWith(".srm") ||
                     (prefix.isEmpty() && (n.endsWith(".disk_save") || n.endsWith(".gb.sav"))))) continue
-                if (skipEmpty && file.length() == 0L) continue
+                if (skipEmpty && file.length() == 0L) { JLog.w(TAG, "$prefix$n: empty, not a save: left out"); continue }
                 if (!pushFile(space, work, prefix + n, st, verifyHeld = true)) { ok = false; left?.add(file) }
             }
         }

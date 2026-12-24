@@ -9,9 +9,10 @@ import java.io.File
 internal object SaveTransfer {
     fun awaitWrites() = GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS)
 
+    /** Before a folder move, a backup or a restore. An empty working copy is no save and doesn't stop them ([readyForImport]). */
     fun prepare(context: Context) = settle(
         ::awaitWrites,
-        { SrmSync.pushAll(context) },
+        { SrmSync.pushAll(context, skipEmpty = true) },
         { GameStates.commitAllNow(context) },
         { GameStates.waiting(context).isNotEmpty() },
     )

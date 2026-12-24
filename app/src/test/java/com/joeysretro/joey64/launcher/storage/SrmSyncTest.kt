@@ -837,6 +837,21 @@ class SrmSyncTest {
         assertTrue(st.m.isEmpty())
     }
 
+    /** A move, a backup and a restore: an empty working copy doesn't stop them, a save that can't go still does. */
+    @Test fun anEmptyWorkingFileDoesNotStopATransfer() {
+        val space = DirSpace(tmp.newFolder("picked"))
+        val work = tmp.newFolder("work")
+        val st = MapStamps()
+        for (path in listOf("A.srm", "B.ndd.disk_save", "transferpak/D.srm")) File(work, path).apply { parentFile!!.mkdirs(); createNewFile() }
+        File(work, "Real.srm").writeText("progress")
+        assertTrue(SrmSync.pushAllIn(space, work, st, skipEmpty = true))
+        assertEquals("progress", File(space.root, "saves/Real.srm").readText())
+        assertEquals(listOf("Real.srm"), File(space.root, "saves").listFiles()!!.filter { it.isFile && it.name.endsWith("e") || it.name.endsWith(".srm") }.map { it.name })
+        val denied = object : FileSpace by space { override fun openWrite(path: List<String>): java.io.OutputStream = throw java.io.IOException("read only") }
+        File(work, "Other.srm").writeText("more")
+        assertFalse(SrmSync.pushAllIn(denied, work, st, skipEmpty = true))
+    }
+
     @Test fun startupRepairsEmptyWorkingFileEvenWithAnUnchangedFolderStamp() {
         val space = DirSpace(tmp.newFolder("picked"))
         val work = tmp.newFolder("work")

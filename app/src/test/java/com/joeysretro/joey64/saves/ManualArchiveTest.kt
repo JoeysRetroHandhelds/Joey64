@@ -205,6 +205,19 @@ class ManualArchiveTest {
         assertThrows(IOException::class.java) { append(byteArrayOf().inputStream(), 0) }
     }
 
+    /** Only a file that is empty by its listing, its own length and a read is left out of a backup. */
+    @Test fun onlyAnEmptyFileIsLeftOut() {
+        val none = { byteArrayOf().inputStream() }
+        assertTrue(AppBackup.knownEmpty(0, { 0L }, none))
+        assertFalse(AppBackup.knownEmpty(5, { 0L }, none))                               // listed with a size
+        assertFalse(AppBackup.knownEmpty(0, { 5L }, none))                               // the read ended early
+        assertFalse(AppBackup.knownEmpty(0, { -1L }, none))                              // a length nobody knows
+        assertFalse(AppBackup.knownEmpty(0, { null }, none))
+        assertFalse(AppBackup.knownEmpty(0, { 0L }, { byteArrayOf(1).inputStream() }))   // it has bytes
+        assertFalse(AppBackup.knownEmpty(0, { 0L }, { null }))
+        assertFalse(AppBackup.knownEmpty(0, { throw IOException("gone") }, none))
+    }
+
     @Test fun providerWithoutLengthMayStillWork() {
         append(byteArrayOf(1, 2, 3).inputStream(), 0)
     }
