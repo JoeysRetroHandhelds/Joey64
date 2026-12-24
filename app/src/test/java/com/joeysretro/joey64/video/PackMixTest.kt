@@ -40,7 +40,7 @@ class PackMixTest {
         write(listOf(legacy))
         selected()
         val original = index.readText()
-        val plan = LegacyHts.plan(original, setOf("tree"), 100000000L, null, 17L)!!
+        val plan = LegacyHts.plan(original, setOf("tree"), 2L shl 30, null, 17L)!!
         index.writeText(plan.index.toString())
         val queued = read().single()
         assertTrue(queued.copy)

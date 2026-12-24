@@ -8,8 +8,10 @@ import org.json.JSONObject
  * unrelated field so the game can still read it until the copy is usable. */
 internal object LegacyHts {
     private const val RESERVE = 64L shl 20
+    /** Left free by the copy nobody asked for ([plan]): it must not fill the device's own storage. */
+    const val AUTO_RESERVE = 1L shl 30
 
-    fun room(size: Long, free: Long) = size > 0 && free >= RESERVE && size <= free - RESERVE
+    fun room(size: Long, free: Long, reserve: Long = RESERVE) = size > 0 && free >= reserve && size <= free - reserve
 
     data class Plan(val index: JSONObject, val transferred: Set<String>)
 
@@ -56,7 +58,7 @@ internal object LegacyHts {
         for (i in packs.indices.sortedBy { packs[it].size }) {
             val p = packs[i]
             if (p.folder !in folders || p.folder.isBlank() || p.id.isBlank() || p.converts || p.kept != null ||
-                !p.file.endsWith(".hts", true) || !room(p.size, local) || p.size > remote) continue
+                !p.file.endsWith(".hts", true) || !room(p.size, local, AUTO_RESERVE) || p.size > remote) continue
             val row = rows.getJSONObject(i)
             row.put("copy", true)
             if (p.addedAt == 0L) row.put("addedAt", now)
