@@ -23,9 +23,10 @@ object GpuRules {
      * Snapdragon G3x Gen 2's (SG8275): chip 0x43050a00, Mesa's FDA32 in the 740 family (report 774, AYANEO Pocket S:
      * Pokemon Snap at 59.4 fps on Turnip Gen8, 2026-12-05). The G2 Gen 2's Qualcomm driver says "Adreno (TM) 22"
      * (SG6275P: Retroid Pocket G2, report 924; RG DDS), where Turnip names the same GPU "Adreno 735": a 735, so the
-     * driver choice and the system driver's settings follow the same family as the Turnip run does.
+     * driver choice and the system driver's settings follow the same family as the Turnip run does. The TG4070's
+     * (SG6150) says "Adreno (TM) A21", where Turnip says "Adreno 710" (2026-12-24).
      */
-    private val MARKETING = mapOf("A12" to 613, "A32" to 740, "22" to 735)
+    private val MARKETING = mapOf("A12" to 613, "A32" to 740, "22" to 735, "A21" to 710)
 
     /**
      * Marketing names whose model is a tested one ([tested]) but which no test device of ours has (audit 0.2.13 S3):
@@ -89,7 +90,8 @@ object GpuRules {
         // and Flip 2 testers 2026-11-08); T30 shows none on the 650 (RP Mini V2 log 2026-11-16). 2026-11-16.
         // Mr Purple T19 and TurnipZ taken out 2026-12-10: since 0.2.14 Auto ran neither (our Turnip first on the
         // 610-690, 0 fallbacks); TurnipZ was only ever the fallback when the system driver drew black on a 619/630.
-        // Our own Turnip build (ours009: bmdhacks' armsx2-turnip plus our host memory import, 2026-12-11). Its id was "armsx2"
+        // Our own Turnip build: 010 (bmdhacks' armsx2-turnip axfl3-012, 2026-12-24) where it was measured, 009 (axfl3-007
+        // plus our host memory import, 2026-12-11) on the other GPUs: [asset]. Its id was "armsx2"
         // to 2026-12-15; saved picks, order.json and switches.json may still say so ([LEGACY]).
         JOEY64("joey64", "joey64/libvulkan_freedreno.so", "Joey64 Turnip"),
         MALISX2("malisx2", "malisx2/libvulkan_malisx2.so", "malisx2", mali = true),
@@ -242,12 +244,12 @@ object GpuRules {
         // +15% uncapped; compat duo-armsx2 and o2p-armsx2 82/82; Mario Party 2's text boxes drawn as faux123 draws them),
         // malisx2 on the Mali-G615 (0.6.1 since 2026-11-30, : 1.07x the stock driver over 14 games
         // uncapped, where the 0.5.0 bundled before had fallen to 0.81x, mxg615a-477m; 0.5.0 measured 113% when picked). On the Mali-G52 malisx2 was ~14% slower.
-        // 4x on the Adreno 722 (Duo, 2026-12-09): both drivers draw it right (duo4x2: GoldenEye, SM64, OoT and Conker in
-        // gameplay as at 2x), and Qualcomm's is the faster there (Duo 4x short list 13/23 at full speed against 7/23 on
-        // our Turnip, duoall4x-auto); 1x and 2x keep ARMSX2.
-        f.vendor == Vendor.ADRENO && f.model == 722 && upscale >= 4 -> Pick(Driver.SYSTEM, "Adreno 722 at 4x: system driver (faster at 4x)")
+        // 4x on the Adreno 722 too since Turnip 010 (2026-12-24): +12.4% over 22 games uncapped against Qualcomm's driver,
+        // which was the faster there against 009 (2026-12-09).
         f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(Driver.JOEY64, "Adreno 722: Joey64 Turnip (fastest measured)")
         f.vendor == Vendor.ADRENO && f.model == 740 -> Pick(Driver.JOEY64, "Adreno 740: Joey64 Turnip (fastest measured)")
+        // The 710 since Turnip 010 (2026-12-24): +9.9% over 7 games at 2x uncapped against Turnip Gen8 V38, same pictures.
+        f.vendor == Vendor.ADRENO && f.model == 710 -> Pick(Driver.JOEY64, "Adreno 710: Joey64 Turnip (fastest measured)")
         f.vendor == Vendor.MALI && f.model == 615 -> Pick(Driver.MALISX2, "Mali-G615: malisx2 (fastest measured)")
         // The stock Adreno 740 driver (676.53) fails to compile a parallel-RDP shader; Turnip runs it. Turnip Gen8's
         // device table knows every Adreno 6xx-8xx part (README item 38, offline coverage).
@@ -288,7 +290,7 @@ object GpuRules {
         // The stock driver on Adreno 8xx runs parallel-RDP (Odin 3 / Odin 3 Portal, Adreno 830: 82/82 compat at 4x and 8x), so
         // Auto never gives it GLideN64, at any resolution (2026-11-09).
         f.vendor == Vendor.ADRENO && f.model in 800..899 -> Pick("parallel", "stock Adreno 8xx: parallel-RDP")
-        // The stock driver autoDriver picks for 4x on the Adreno 722 runs parallel-RDP (Duo, 2026-12-09).
+        // The stock driver, picked by hand or by the trial for 4x on the Adreno 722, runs parallel-RDP (Duo, 2026-12-09).
         f.vendor == Vendor.ADRENO && f.model == 722 && upscale >= 4 -> Pick("parallel", "stock Adreno 722 at 4x: parallel-RDP")
         // Little-core Malis (RK3566: 4x Cortex-A55, 1-core Mali-G52) had GLideN64 from 2026-11-09 to 11-22, when
         // parallel-RDP held full speed in no game there. With the RSP JIT and single-threaded commands it measured level
@@ -481,10 +483,18 @@ object GpuRules {
     val NO8_TURNIP_UP = setOf(710)
     /** The same for a Qualcomm driver that names no model: the G2 Gen 2's 735 calls itself "Adreno (TM) 22" (RG DDS). */
     val NO8_SYSTEM_NAMES = setOf("Adreno (TM) 22")
+    /** The Adrenos Joey64 Turnip 010 was measured on: as fast as 009 or faster, same pictures. The 650 lost 3.9% at 1x on
+     *  the release it is built from, and the 610 and the rest were not measured, so they keep 009. */
+    val TURNIP_010 = setOf(613, 710, 722, 740)
+    const val TURNIP_009_ASSET = "joey64-009/libvulkan_freedreno.so"
+    /** The file under assets/drivers that [d] is on the system GPU [f]; null for the phone's own driver. */
+    fun asset(d: Driver, f: Family): String? =
+        if (d == Driver.JOEY64 && !(f.vendor == Vendor.ADRENO && f.model in TURNIP_010)) TURNIP_009_ASSET else d.asset
+
     /** Environment a custom driver reads once, when it is first opened: set before its probe. Turnip on the Adreno 722
      *  (2026-12-23): its render passes drawn in tiles hang the GPU within seconds of an uncapped start or of fast-forward,
      *  the one-pass Sharp pixels draw and RetroArch shader presets alike, with our Turnip 009 and 010; drawn straight to
-     *  memory (TU_DEBUG=sysmem) they never did. parallel-RDP is compute and does not change. [f]: the system driver's family. */
+     *  memory (TU_DEBUG=sysmem) they never did. parallel-RDP's own work is compute; its picture passes change over too. [f]: the system driver's family. */
     fun driverEnv(f: Family): Map<String, String> =
         if (f.vendor == Vendor.ADRENO && f.model == 722) mapOf("TU_DEBUG" to "sysmem") else emptyMap()
     /** Adrenos whose passes stay at 256 triangles at 4x (the rest take 512). */
