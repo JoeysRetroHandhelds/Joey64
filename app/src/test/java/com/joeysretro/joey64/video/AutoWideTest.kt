@@ -205,6 +205,8 @@ class AutoWideTest {
             "aa57d69867f53456f351a289eba08c3d", // Racing Simulation 2 (Germany)
             "935dd85ad198bbde92161cdce47cbfb3", // Eikou no Saint Andrews (Japan)
             "c3005d76af42e929e5c67421a19f8235", // Violence Killer - Turok New Generation (Japan)
+            "166221365db70d446c4206083d422dd1", // Turok 2 - Seeds of Evil (USA) (Rev 1)
+            "3b8585ed03e8ddb89d7de456317545e7", // Body Harvest (USA)
         )) assertFalse(id, AutoWide.listed(true, id))
     }
     @Test fun undecidedGamesStayOff() {
