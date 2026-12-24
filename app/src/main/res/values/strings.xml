@@ -30,6 +30,7 @@
     <string name="hint_jump">Jump</string>
     <string name="hint_games">Games</string>
     <string name="hint_pick">Pick</string>
+    <string name="hint_choices">Choices</string>
     <string name="hint_cancel">Cancel</string>
     <string name="hint_reset_to_default">Reset to default</string>
     <string name="hint_use_global">Use global</string>
