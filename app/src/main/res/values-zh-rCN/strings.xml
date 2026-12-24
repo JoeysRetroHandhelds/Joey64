@@ -23,6 +23,7 @@
     <string name="hint_jump">跳转</string>
     <string name="hint_games">游戏</string>
     <string name="hint_pick">选择</string>
+    <string name="hint_choices">可选项</string>
     <string name="hint_cancel">取消</string>
     <string name="hint_reset_to_default">恢复默认</string>
     <string name="hint_use_global">使用全局设置</string>

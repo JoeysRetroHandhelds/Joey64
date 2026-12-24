@@ -746,7 +746,7 @@ private fun SidesPopup(ctx: PictureCtx, rows: MutableMap<PicPage, String>, onPag
     var focused by remember { mutableStateOf(back ?: v[VideoKey.Sides]) }
     JoeyDialog(onDismiss = { onPage(null) }, hints = listOf(Hint("A", stringResource(R.string.hint_pick)), Hint("B", stringResource(R.string.hint_close))), width = 760.dp) {
         Column {
-            PopupTitle(stringResource(R.string.video_row_sides), if (Picture.noSides(v, ctx.widescreenOn)) stringResource(R.string.picture_sides_none_here, ctx.whoName()) else ctx.whoName())
+            PopupTitle(stringResource(R.string.video_row_sides), if (Picture.sidesHidden(v, ctx.widescreenOn)) stringResource(R.string.picture_sides_none_here, ctx.whoName()) else ctx.whoName())
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     for (ch in Picture.SIDES) {

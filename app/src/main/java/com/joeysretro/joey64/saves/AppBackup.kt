@@ -176,6 +176,7 @@ object AppBackup {
             if (BackupPart.Saves in parts) for ((path, size) in gbEntries(data)) putStream("data/" + path.joinToString("/"), size, data.openRead(path))
             for (f in shots) putStream("data/${DataKind.Screenshots.dir}/${f.name}", f.size, data.openRead(listOf(DataKind.Screenshots.dir, f.name)))
             if (BackupPart.Settings in parts) {
+                val used = com.joeysretro.joey64.video.PickedCopies.used(File(context.filesDir, "video"))
                 for (dir in SETTINGS_DIRS) {
                     val root = File(context.filesDir, dir)
                     // A link is never followed: what it points at isn't a setting (texture packs' run/ links).
@@ -183,6 +184,7 @@ object AppBackup {
                         .onEnter { d -> settingsFile("$dir/" + d.relativeTo(root).invariantSeparatorsPath) || d == root }
                         .filter { it.isFile && !java.nio.file.Files.isSymbolicLink(it.toPath()) &&
                             settingsFile("$dir/" + it.relativeTo(root).invariantSeparatorsPath) }
+                        .filter { com.joeysretro.joey64.video.PickedCopies.keeps("$dir/" + it.relativeTo(root).invariantSeparatorsPath, used) }
                         .forEach { f ->
                             val rel = "$dir/" + f.relativeTo(root).invariantSeparatorsPath
                             // seen.txt whole: restored to the same model, a built-in pad set to None stays seen (left out, its first

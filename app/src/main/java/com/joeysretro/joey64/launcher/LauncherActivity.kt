@@ -249,6 +249,8 @@ class LauncherActivity : ComponentActivity() {
         else registerReceiver(screenEvents, screenFilter)
         getSystemService(android.hardware.input.InputManager::class.java)?.registerInputDeviceListener(padEvents, null)
         texOpen(intent)
+        // Not on a recreated screen: that one said it already.
+        if (savedInstanceState == null) GameStartFailed.carried(intent)
         // Thermal fallback moved from Video to Emulation (2026-11-08): the store moves an older Video file's
         // value over as it opens, before Video can write that file again without it.
         com.joeysretro.joey64.emulation.EmuStore(this)

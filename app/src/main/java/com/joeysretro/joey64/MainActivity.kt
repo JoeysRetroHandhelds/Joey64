@@ -4878,8 +4878,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             GameStates.stopCommits()
             main.post {
                 if (com.joeysretro.joey64.launcher.LauncherActivity.started) afterLauncherSaved {
+                    // CLEAR_TASK: without it Android gave the start to the library screen of the process just killed
+                    // (delivered to top) and then dropped both, which left the home screen.
                     RestartActivity.restart(app, Intent(app, com.joeysretro.joey64.launcher.LauncherActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        .also { com.joeysretro.joey64.launcher.GameStartFailed.carry(it) })
                 } else android.os.Process.killProcess(android.os.Process.myPid())
             }
         }, "joey64-stuck-end").start()
