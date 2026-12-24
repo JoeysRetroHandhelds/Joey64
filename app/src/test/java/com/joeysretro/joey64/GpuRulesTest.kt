@@ -20,6 +20,13 @@ class GpuRulesTest {
             assertNull(n, env(GpuRules.family(adreno, n, null))["N64_RDP_PREBUILD"])
     }
 
+    @Test fun turnipDrawsWithoutTilesOnlyOnThe722() {
+        assertEquals(mapOf("TU_DEBUG" to "sysmem"), GpuRules.driverEnv(GpuRules.family(adreno, "Adreno (TM) 722", null)))
+        for (n in listOf("Adreno (TM) 610", "Adreno (TM) 650", "Adreno (TM) 710", "Adreno (TM) 735", "Adreno (TM) 740", "Adreno (TM) 830"))
+            assertTrue(n, GpuRules.driverEnv(GpuRules.family(adreno, n, null)).isEmpty())
+        assertTrue(GpuRules.driverEnv(GpuRules.family(arm, "Mali-G615", null)).isEmpty())
+    }
+
     @Test fun aSetEnvKeyWinsOverTheDefaults() {
         val f = GpuRules.family(adreno, "Adreno (TM) 740", null)
         val all = GpuRules.settings(f)
