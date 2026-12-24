@@ -84,6 +84,12 @@ object AutoWide {
         "1e9fead701fe5aaaa248d4713891775d" to "WCW Nitro (USA)",
         "431de8f6611a8131b536f0ede1f330d9" to "World Driver Championship (Europe) (En,Fr,De,Es,It)",
         "7c567a5bb1ad4cbe414fb6bbff66e336" to "World Driver Championship (USA)",
+        "ec39579f066a9714ff030d07dec3c9d3" to "Automobili Lamborghini (USA)",
+        "a06d2e83cf2628915e8847f609474661" to "Custom Robo (Japan)",
+        "a45f7200537c0d928a88cbba2dfeb680" to "Jeopardy! (USA)",
+        "fda57f65eb159278223eb9d03267c27f" to "Jikkyou Powerful Pro Yakyuu 4 (Japan)",
+        "dff0efe2b35fcde506d21b0c0bd373a5" to "Kakutou Denshou - F-Cup Maniax (Japan)",
+        "84ff2eb492778fdc3b734ad18bab38c6" to "Pilotwings 64 (USA) (LodgeNet)",
     )
     const val INK_ENV = "N64_WIDE_INK"
 
