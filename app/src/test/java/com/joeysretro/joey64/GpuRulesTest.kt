@@ -371,6 +371,11 @@ class GpuRulesTest {
         // the G2 Gen 2's Qualcomm driver names no model ("22"); Turnip calls it a 735
         assertEquals(735, GpuRules.family(adreno, "Adreno (TM) 22", null).model)
         assertEquals("marketing name", GpuRules.family(adreno, "Adreno (TM) 22", null).source)
+        // the TG4070's Qualcomm driver says "A21"; Turnip calls it a 710, so Auto gives it the 710's driver
+        val a21 = GpuRules.family(adreno, "Adreno (TM) A21", null)
+        assertEquals(710, a21.model)
+        assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(a21, 2).value)
+        assertEquals("joey64/libvulkan_freedreno.so", GpuRules.asset(GpuRules.Driver.JOEY64, a21))
         // kgsl fills in a name without a number; the name's number wins over kgsl's
         assertEquals(650, GpuRules.family(adreno, "Adreno (TM) A1", "Adreno650v2").model)
         assertEquals(740, GpuRules.family(adreno, "Adreno (TM) 740", "Adreno999v1").model)

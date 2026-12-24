@@ -23,9 +23,10 @@ object GpuRules {
      * Snapdragon G3x Gen 2's (SG8275): chip 0x43050a00, Mesa's FDA32 in the 740 family (report 774, AYANEO Pocket S:
      * Pokemon Snap at 59.4 fps on Turnip Gen8, 2026-12-05). The G2 Gen 2's Qualcomm driver says "Adreno (TM) 22"
      * (SG6275P: Retroid Pocket G2, report 924; RG DDS), where Turnip names the same GPU "Adreno 735": a 735, so the
-     * driver choice and the system driver's settings follow the same family as the Turnip run does.
+     * driver choice and the system driver's settings follow the same family as the Turnip run does. The TG4070's
+     * (SG6150) says "Adreno (TM) A21", where Turnip says "Adreno 710" (2026-12-24).
      */
-    private val MARKETING = mapOf("A12" to 613, "A32" to 740, "22" to 735)
+    private val MARKETING = mapOf("A12" to 613, "A32" to 740, "22" to 735, "A21" to 710)
 
     /**
      * Marketing names whose model is a tested one ([tested]) but which no test device of ours has (audit 0.2.13 S3):
