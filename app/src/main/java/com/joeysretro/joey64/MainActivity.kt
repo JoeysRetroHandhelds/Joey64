@@ -836,7 +836,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A rule's driver this build doesn't have is left out (the GPU's pick runs). The trial doesn't judge a start on a
         // game's own driver: a failure there would step the GPU's pick down for every game (review 2026-11-15).
         val gameDrv = (if (autoOnly && runLevel == 0 && GpuRules.tested(systemFamily)) GpuRules.gameDriver(md5Now, systemFamily) else null)
-            ?.takeIf { g -> g.value.asset?.let { bundledDriver(it) != null } ?: true }
+            ?.takeIf { g -> GpuRules.asset(g.value, systemFamily)?.let { bundledDriver(it) != null } ?: true }
         gameDrv?.let { JLog.i(TAG, "GPU: game rule: ${it.value.shown} (${it.rule}); the trial leaves this start out") }
         if (gameDrv != null) { trial = null; trialInfo = null }
         val trialOn = trialPick != null && gameDrv == null
@@ -846,7 +846,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Settings' added driver, unless it failed here before (then Auto's pick runs, as for a bundled one).
         val userDriver = userPick?.takeIf { dev == null && devString("driver") == null && autoInstead == null }
         userDriver?.let { JLog.i(TAG, "GPU: user driver ${it.name} ${it.version} (${it.library}, md5 ${it.md5}, from ${it.from})") }
-        val lib = dev ?: userDriver?.lib ?: stepDriver.asset?.let { bundledDriver(it) }
+        val lib = dev ?: userDriver?.lib ?: GpuRules.asset(stepDriver, systemFamily)?.let { bundledDriver(it) }
         session?.put("gpu", system?.name.orEmpty())
         driverEvidence(if (userDriver != null) "user" else stepDriver.id, lib)
         if (speedTry != null && stepDriver.asset != null && lib == null) { speedFailNow("not in this build"); return "gliden64" }

@@ -197,17 +197,28 @@ class GpuRulesTest {
         assertEquals(4, GpuRules.upscaleTop(GpuRules.family(adreno, "Turnip Adreno (TM) 722", null), customDriver = true).value)
     }
 
+    @Test fun joey64TurnipFileByGpu() {
+        fun at(name: String, d: GpuRules.Driver = GpuRules.Driver.JOEY64) = GpuRules.asset(d, GpuRules.family(adreno, name, null))
+        for (m in listOf(613, 710, 722, 740)) assertEquals("joey64/libvulkan_freedreno.so", at("Adreno (TM) $m"))
+        for (m in listOf(610, 619, 650, 720, 730, 735, 750, 830)) assertEquals("joey64-009/libvulkan_freedreno.so", at("Adreno (TM) $m"))
+        assertEquals("libvulkan_freedreno.so", at("Adreno (TM) 650", GpuRules.Driver.TURNIP))
+        assertEquals(null, at("Adreno (TM) 740", GpuRules.Driver.SYSTEM))
+        // Auto: the 710 moves to it; the 735 stays on Gen8
+        assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 710", null)).value)
+        assertEquals(GpuRules.Driver.TURNIP, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 735", null)).value)
+        // an installed 710 that ran Auto's old first pick moves along
+        assertEquals(null, GpuRules.carryOver(GpuRules.Driver.TURNIP, "turnip", GpuRules.family(adreno, "Adreno (TM) 710", null)))
+    }
+
     @Test fun duo722() {
         val f = GpuRules.family(adreno, "Turnip Adreno (TM) 722", null)
         assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 722", null)).value)
         assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_RDP_TILE_HIDE" to "1", "N64_RDP_SMALL_ARITH" to "1", "N64_RDP_TEXEL_DATA" to "1", "N64_RDP_TEXEL_DATA_UP" to "1", "N64_RDP_NATIVE_BLEND" to "4", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_GPU_TURBO" to "3"), env(f))
-        // Turnip at 1x/2x; 4x (and 8x, capped to 4x by the 128 MB storage range) on the system driver with parallel-RDP
-        assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(f, 2).value)
-        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, 4).value)
-        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, 8).value)
+        // our Turnip at every scale since 010 (8x is capped to 4x by the 128 MB storage range)
+        for (up in listOf(1, 2, 4, 8)) assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(f, up).value)
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f, upscale = 4).value)
         assertEquals("gliden64", GpuRules.autoRenderer(true, true, false, f, upscale = 2).value)
-        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.chain(f, 34, 4).value.first())
+        assertEquals(GpuRules.Driver.JOEY64, GpuRules.chain(f, 34, 4).value.first())
         // no 2x cap on either driver: Turnip stops at 4x, the system driver at the storage range's 4x at start
         assertEquals(4, GpuRules.upscaleTop(f, customDriver = true).value)
         assertEquals(8, GpuRules.upscaleTop(f).value)

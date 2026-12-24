@@ -585,13 +585,14 @@ open class PipelineWarmupService : Service() {
             if (!GpuRules.tested(systemFamily)) return none("no game rules on this GPU")
             val games = PipelineWarmup.ruleGames(ctx)
             val ruled = games.mapNotNull { GpuRules.gameDriver(it, systemFamily)?.value }.distinct()
-                .filter { it != mainDriver && (it.asset == null || BundledDriverFile.get(ctx, it.asset) != null) }
+                .filter { it != mainDriver && (GpuRules.asset(it, systemFamily)?.let { a -> BundledDriverFile.get(ctx, a) != null } ?: true) }
             ruled.firstOrNull()?.also { JLog.i(TAG, "pipeline second-driver warm-up: ${it.id} for ${games.count { m -> GpuRules.gameDriver(m, systemFamily)?.value == it }} rule game(s), the main warm-up's is ${mainDriver.id}") }
                 ?: return none("no rule game needs another driver on ${GpuRules.familyKey(systemFamily)}")
         }
         var custom: Probe? = null
-        if (driver.asset != null) {
-            val lib = BundledDriverFile.get(ctx, driver.asset) ?: return none("driver not bundled")
+        val asset = GpuRules.asset(driver, systemFamily)
+        if (asset != null) {
+            val lib = BundledDriverFile.get(ctx, asset) ?: return none("driver not bundled")
             val tmp = File(ctx.cacheDir, "gpu_tmp_warm").apply { mkdirs() }
             NativeBridge.setVulkanDriver("${lib.parent}/", lib.name, "${ctx.applicationInfo.nativeLibraryDir}/", "${tmp.absolutePath}/")
             custom = parse(NativeBridge.probeVulkan(true)) ?: return none("driver does not load")

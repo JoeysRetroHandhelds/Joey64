@@ -1,6 +1,7 @@
 package com.joeysretro.joey64
 
 import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -19,7 +20,8 @@ class BundledDriversTest {
         }
         // Turnip Gen8 and ARMSX2 (Auto's Adreno picks); faux123 is gone since 2026-12-05.
         assertNotNull(BundledDrivers.shownName(json, "libvulkan_freedreno.so"))
-        assertNotNull(BundledDrivers.shownName(json, "joey64/libvulkan_freedreno.so"))
+        assertEquals("Joey64 Turnip 010", BundledDrivers.shownName(json, "joey64/libvulkan_freedreno.so"))
+        assertEquals("Joey64 Turnip 009", BundledDrivers.shownName(json, GpuRules.TURNIP_009_ASSET))
         assertNull(BundledDrivers.shownName(json, "faux123/libvulkan_freedreno.so"))
     }
 
