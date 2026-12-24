@@ -208,7 +208,7 @@ internal fun GameAchievementsScreen(game: AchievementsGame, onHints: (List<Hint>
     }
     var showing by remember { mutableStateOf(false) }
     val tabs = remember { SetTabStep() }
-    PageShell(onClose = { if (showing) showing = false else onClose() }, onTab = { tabs.step(it) }, onPage = { tabs.page(it) })
+    PageShell(onClose = { if (showing) showing = false else if (!tabs.back()) onClose() }, onTab = { tabs.step(it) }, onPage = { tabs.page(it) })
     GameAchievementsContent(com.joeysretro.joey64.launcher.components.gameName(game.title), page?.data, live = false, offline = page?.offline, onHints = onHints, showing = showing, onShow = { showing = it }, focusId = start?.id, tabs = tabs, tabHint = stringResource(R.string.hint_set),
         start = start, onWebKey = { onWebKey(it.copy(page = page)) })
 }
@@ -256,7 +256,7 @@ fun InGameAchievements(title: String, focusId: Int? = null, focusBoard: Int? = n
         GameData(row?.let { RaGame.parse(0, JSONObject(it.first), 0L) }, RaAchievement.parseList(row?.second), System.currentTimeMillis())
     }
     val tabs = remember { SetTabStep() }
-    JoeyDialog(onDismiss = { if (detail != null) { landing[0]?.arm(); detail = null } else onClose() }, hints = hints, width = 780.dp, onPadButton = { key ->
+    JoeyDialog(onDismiss = { if (detail != null) { landing[0]?.arm(); detail = null } else if (!tabs.back()) onClose() }, hints = hints, width = 780.dp, onPadButton = { key ->
         if (detail == null) when (key) {
             android.view.KeyEvent.KEYCODE_BUTTON_L1 -> tabs.step(-1)
             android.view.KeyEvent.KEYCODE_BUTTON_R1 -> tabs.step(1)
@@ -269,7 +269,7 @@ fun InGameAchievements(title: String, focusId: Int? = null, focusBoard: Int? = n
             val d = detail
             if (data == null) Empty(stringResource(R.string.pause_achievements), holdFocus = true)
             else if (d != null) LeaderboardDetail(d, data.game?.title?.ifEmpty { null } ?: title) { hints = it }
-            else GameAchievementsContent(title, data, live = true, offline = casual?.badge, onHints = { hints = it.map { h -> if (h.key == "B") Hint("B", back) else h } },
+            else GameAchievementsContent(title, data, live = true, offline = casual?.badge, onHints = { hints = if (tabs.onBack != null) it else it.map { h -> if (h.key == "B") Hint("B", back) else h } },
                 showing = showing, onShow = { showing = it }, focusId = focusId, inPanel = true, tabs = tabs, tabHint = stringResource(R.string.hint_tab),
                 boards = boards, focusBoard = backTo) { b -> backTo = b.id; landing[0]?.arm(); detail = b }
         }
@@ -282,6 +282,9 @@ internal data class GameData(val game: RaGame?, val list: List<RaAchievement>, v
 private class SetTabStep {
     var onStep: ((Int) -> Unit)? = null
     var onPage: ((Int) -> Unit)? = null
+    /** Set while an achievement's own page is up in the list's place: B goes back to the list. */
+    var onBack: (() -> Unit)? = null
+    fun back(): Boolean = onBack?.let { it(); true } ?: false
     fun step(delta: Int) { onStep?.invoke(delta) }
     fun page(dir: Int) { onPage?.invoke(dir) }
 }
@@ -434,9 +437,10 @@ private fun GameAchievementsContent(
     val hintsTo = androidx.compose.runtime.rememberUpdatedState(onHints)
     // Keyed on the words: the game screen keeps its activity on a language change (configChanges locale), so a
     // collector started once kept the old language's hints (batch 6 review).
+    var pageHints by remember { mutableStateOf<List<Hint>?>(null) }
     LaunchedEffect(hChange, hShow, hOpen, hTop, setWord, hBack) {
         androidx.compose.runtime.snapshotFlow {
-            listOfNotNull(if (onSortChip) Hint("A", hChange) else if (onChip) Hint("A", hShow) else if (onTabs) Hint("A", hOpen)
+            pageHints ?: listOfNotNull(if (onSortChip) Hint("A", hChange) else if (onChip) Hint("A", hShow) else if (onTabs) Hint("A", hOpen)
                 else if (onLbNow.value) Hint("A", hTop) else Hint("A", hOpen),
                 if (showTabsNow.value && live) Hint("L/R", setWord) else null, Hint("B", hBack))
         }.collect { hintsTo.value(it) }
@@ -454,10 +458,35 @@ private fun GameAchievementsContent(
     ToTopOnChange(listState, filter, sort)
     val pager = remember { ListPager() }
     val scope = rememberCoroutineScope()
-    tabs?.onPage = { dir -> scope.launch { pager.page(listState, dir, shown.size) } }
+    // An open achievement's page has handed over its own.
+    if (selected == null) tabs?.onPage = { dir -> scope.launch { pager.page(listState, dir, shown.size) } }
     val chips = remember { FocusRequester() }
     val setTab = remember { FocusRequester() }
-    Column((if (inPanel) Modifier.fillMaxWidth() else Modifier.fillMaxSize().padding(horizontal = JoeyTheme.spacing.margin).padding(top = 14.dp, bottom = 6.dp))) {
+    val place = if (inPanel) Modifier.fillMaxWidth() else Modifier.fillMaxSize().padding(horizontal = JoeyTheme.spacing.margin).padding(top = 14.dp, bottom = 6.dp)
+    // Not over an open one: the list's own keys come back with the list.
+    androidx.compose.runtime.SideEffect { if (selected == null) tabs?.onBack = null }
+    // An achievement's own page, in the list's place under the same header; B comes back to its row.
+    selected?.let { picked ->
+        val close = {
+            val at = maxOf(0, shown.indexOfFirst { it.id == picked.id })
+            // A look-up may have moved its row since: the list opens where it is now.
+            if (listState.layoutInfo.visibleItemsInfo.none { it.index == at }) listState.requestScrollToItem(maxOf(0, at - 2))
+            landing?.arm(); tabs?.onBack = null; pageHints = null; selected = null
+        }
+        tabs?.onBack = close
+        tabs?.onStep = null
+        Column(place) {
+            Header(title = g?.title?.ifEmpty { null } ?: title, ready = offline != null,
+                line = g?.let { if (set != null) RaLists.setSummary(words, RaLists.setLabel(words, setIdx, set), set, filter, RaLists.counted(shown)) else RaLists.gameSummary(words, it, filter, RaLists.counted(shown)) } ?: "",
+                picture = { GameIcon(g?.badge.orEmpty(), 34.dp) }, chip = "", chipOn = false, onChip = {}, chipShown = false)
+            if (g != null) ThinBar(set?.fraction ?: g.fraction, Modifier.fillMaxWidth().padding(top = 10.dp))
+            // The row as it is now: its unlock may be sent, or reset on the website, while this is open.
+            AchievementPage(d.list.firstOrNull { it.id == picked.id } ?: picked, now, inPanel, onHints = { pageHints = it }, setPager = { tabs?.onPage = it },
+                onWebKey = onWebKey?.let { go -> { go(AchievementsSpot(null, picked.id, filter, sort)) } })
+        }
+        return
+    }
+    Column(place) {
         Header(
             title = g?.title?.ifEmpty { null } ?: title, ready = offline != null,
             line = if (onLb) lbSummary(words, boards) else g?.let { if (set != null) RaLists.setSummary(words, RaLists.setLabel(words, setIdx, set), set, filter, RaLists.counted(shown)) else RaLists.gameSummary(words, it, filter, RaLists.counted(shown)) } ?: "",
@@ -494,7 +523,8 @@ private fun GameAchievementsContent(
                 modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, top = 6.dp))
         if (g != null && shown.isEmpty()) Empty(stringResource(R.string.ach_empty_no_achievements))
         LaunchedEffect(shown, focusId) {
-            val i = focusId?.let { id -> shown.indexOfFirst { it.id == id } } ?: -1
+            // Not once an achievement was opened: the list comes back on that one.
+            val i = focusId?.takeIf { openedId == null }?.let { id -> shown.indexOfFirst { it.id == id } } ?: -1
             if (i > 0) listState.scrollToItem(maxOf(0, i - 2))
         }
         LazyColumn(Modifier.then(if (inPanel) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth()).padding(top = 6.dp)
@@ -503,11 +533,10 @@ private fun GameAchievementsContent(
                 val landOn = listOf(openedId, focusId).firstOrNull { id -> id != null && shown.any { it.id == id } }
                 val first = if (landOn != null) a.id == landOn else a === shown.first()
                 AchievementRow(a, now, live, Modifier.upTo(i == 0 && (showTabs || g != null), if (showTabs) setTab else chips)
-                    .initialFocus(first).pagedItem(pager, i)) { openedId = a.id; selected = a }
+                    .initialFocus(first).pagedItem(pager, i)) { openedId = a.id; landing?.arm(); selected = a }
             }
         }
     }
-    selected?.let { a -> AchievementDetail(a, title, now, onWebKey?.let { go -> { go(AchievementsSpot(null, a.id, filter, sort)) } }) { landing?.arm(); selected = null } }
     if (showing) AchPickPopup(stringResource(R.string.ach_show), AchFilter.entries.map { stringResource(it.label) }, RaLists.achCounts(inSet).let { m -> AchFilter.entries.map { m[it] } },
         filter.ordinal, { filter = AchFilter.entries[it] }) { onShow(false) }
     if (sorting) AchPickPopup(stringResource(R.string.ach_sort), AchSort.entries.map { stringResource(it.label) }, null, sort.ordinal, { sort = AchSort.entries[it] }) { sorting = false }

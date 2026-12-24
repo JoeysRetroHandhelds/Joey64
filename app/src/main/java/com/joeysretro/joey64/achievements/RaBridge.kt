@@ -44,8 +44,8 @@ object RaBridge {
     /** After a start gave up waiting, a late answer doesn't move the route for this long (the game is loading). */
     private const val START_HOLD_MS = 30_000L
     private const val LOCAL_SUMMARY_MS = 1_000L
-    /** How old a game's last whole answer may be when its page is opened online. */
-    private const val ASK_AGAIN_MS = 5 * 60_000L
+    /** From a game's last look-up to the next one its page may ask for ([lookAgain]). RetroAchievements gives no number. */
+    private const val ASK_AGAIN_MS = 30_000L
     private const val KEPT_WAIT_MS = 2_000L
 
     /** Events from rc_client, as it sent them: {"event": "unlocked", "achievement": {...}, "game": {...}}. */
@@ -353,26 +353,39 @@ object RaBridge {
     val progress: StateFlow<Int> = _progress
     internal fun progressChanged() { _progress.value++ }
 
-    private val asking = java.util.Collections.synchronizedSet(HashSet<Int>())
+    private val asks = LookUps(ASK_AGAIN_MS)
 
     /**
-     * A game's page is open while online: its unlocks are asked for again when the last whole answer is over
-     * [ASK_AGAIN_MS] old, so one reset on the website doesn't stay. The page keeps what it shows until the answer.
+     * A game's page is open while online: its unlocks are asked for again on every opening, so one reset on the website
+     * doesn't stay. A page opened within [ASK_AGAIN_MS] of the last look-up waits out the rest and asks then, if it's
+     * still open ([LookUps]). The page keeps what it shows until the answer. Whatever stops a look-up is logged.
      */
-    internal fun lookAgain(id: Long) {
+    internal suspend fun lookAgain(id: Long) {
+        fun skipped(what: String, why: String) { JLog.i(TAG, "unlocks not asked for, $what: $why") }
         val ctx = appContext ?: return
         if (debugCache != null) return
-        val user = _account.value?.user ?: return
-        val lease = localBinding.connected(user) ?: return
-        fun current() = localBinding.connected(_account.value?.user) === lease
-        io.launch {
-            val game = lease.source.gameOf(id) ?: return@launch
-            if (System.currentTimeMillis() - lease.source.answeredAt(user, game) in 0 until ASK_AGAIN_MS || !asking.add(game)) return@launch
-            try {
-                val kept = SignInStore(ctx).load()?.takeIf { it.user.equals(user, true) } ?: return@launch
-                val ok = RaLibraryFetch.lookUp(ctx, kept.user, kept.token, userAgent, game, ::current)
-                JLog.i(TAG, if (ok) "unlocks asked for again" else "unlocks not asked for again: no whole answer")
-            } finally { asking.remove(game) }
+        while (true) {
+            val user = _account.value?.user ?: return skipped("library game $id", "signed out")
+            val lease = localBinding.connected(user) ?: return skipped("library game $id", "no connection")
+            val (game, answered) = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                lease.source.gameOf(id)?.let { it to lease.source.answeredAt(user, it) }
+            } ?: return skipped("library game $id", "no RetroAchievements set kept for it")
+            val wait = asks.wait(user, game, System.currentTimeMillis(), answered)
+            if (wait > 0) {
+                JLog.i(TAG, "unlocks not asked for yet, game $game: looked up less than ${ASK_AGAIN_MS / 1000} s ago, again in ${(wait + 999) / 1000} s if its page is still open")
+                kotlinx.coroutines.delay(wait)
+                continue
+            }
+            if (!asks.begin(user, game, System.currentTimeMillis())) return skipped("game $game", "a look-up is under way")
+            // Goes on when the page closes: the answer is kept for the next time.
+            io.launch {
+                try {
+                    val kept = SignInStore(ctx).load()?.takeIf { it.user.equals(user, true) } ?: return@launch skipped("game $game", "no kept sign-in")
+                    val ok = RaLibraryFetch.lookUp(ctx, kept.user, kept.token, userAgent, game) { localBinding.connected(_account.value?.user) === lease }
+                    JLog.i(TAG, if (ok) "unlocks asked for again, game $game" else "unlocks asked for, game $game: no whole answer, nothing changed")
+                } finally { asks.end(user, game) }
+            }
+            return
         }
     }
 
