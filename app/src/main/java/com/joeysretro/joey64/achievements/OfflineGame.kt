@@ -64,11 +64,39 @@ internal object OfflineGame {
         fun count(user:String) = queue.count(user)
         fun forget(user: String) = history.clear(user)
 
-        /** Only a player whose progress is known already: one unlock says nothing about the rest. */
-        fun remember(user: String, hash: String, id: Int, hardcore: Boolean): Boolean {
-            val game = com.joeysretro.joey64.launcher.data.LibraryDb.get(app).offlineIdentity(null, hash)?.third ?: return false
+        /** An unlock RetroAchievements has. Only for a player whose progress is known already: one unlock says nothing about the rest. */
+        fun remember(user: String, hash: String, id: Int, hardcore: Boolean, atMs: Long): Boolean {
+            val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(app)
+            val game = db.offlineIdentity(null, hash)?.third ?: return false
+            history.note(user, game, id, hardcore)
+            db.changeSets(game) { g, l -> RaCache.taken(g, l, id, hardcore, atMs) }
             if (history.read(user, game) == null) return false
             return history.merge(user, game, setOf(id), hardcore = if (hardcore) setOf(id) else emptySet())
+        }
+
+        /** An unlock RetroAchievements refused: the kept lists show what the account had before it, and the next look at the game asks again. */
+        fun refused(user: String, hash: String, id: Int) {
+            val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(app)
+            val game = db.offlineIdentity(null, hash)?.third ?: return
+            val known = history.read(user, game)
+            val was = if (known == null || id !in known.earned) 0 else if (id in known.hardcore) 3 else 1
+            db.changeSets(game) { g, l -> RaCache.put(g, l, id, was) }
+            history.askAgain(user, game)
+        }
+
+        fun gameOf(id: Long): Int? = com.joeysretro.joey64.launcher.data.LibraryDb.get(app).offlineIdentity(id, null)?.third
+        fun answeredAt(user: String, game: Int): Long = history.answeredAt(user, game)
+        fun mark(): Long = history.mark()
+
+        /** rc_client loaded [game] and has the account's own list: it takes the record's place, and goes into the game's other copies. */
+        fun loaded(user: String, game: Int, earned: Set<Int>, hardcore: Set<Int>, began: Long, current: () -> Boolean): Boolean {
+            if (!history.replace(user, game, earned, hardcore, began, current)) return false
+            val (late, lateHard) = history.since(user, game, began)
+            val waiting = queue.all().filter { it.user.equals(user, true) }
+            com.joeysretro.joey64.launcher.data.LibraryDb.get(app).changeSets(game) { g, l ->
+                RaCache.answered(g, l, earned + late + waiting.map { it.id }, hardcore + lateHard + waiting.filter { it.hardcore }.map { it.id })
+            }
+            return true
         }
 
         fun preview(user: String, options: RaOptions, id: Long, current: () -> Boolean): Boolean {
@@ -181,10 +209,12 @@ internal object OfflineGame {
         }
     }
 
-    /** One of [user]'s waiting unlocks was sent (the pause menu's "waiting" line). */
-    @Synchronized fun delivered(user: String) {
+    /** [user]'s waiting unlock [id] was sent, or [refused] (the pause menu's "waiting" line and rows). */
+    @Synchronized fun delivered(user: String, id: Int, refused: Boolean = false) {
         val now = _active.value?.forProfile(user) ?: return
-        val updated = now.badge.copy(pending = (now.badge.pending - 1).coerceAtLeast(0))
+        if (!now.play.session.has(id)) return // another game's
+        val back = refused && now.play.session.refused(id)
+        val updated = now.badge.copy(pending = (now.badge.pending - 1).coerceAtLeast(0), earned = now.badge.earned - if (back) 1 else 0)
         _active.value = Active(now.play, updated)
         if (prepared === now.play) _badge.value = updated
     }

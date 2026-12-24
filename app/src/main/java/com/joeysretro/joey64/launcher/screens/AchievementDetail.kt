@@ -186,8 +186,7 @@ private fun TopRow(a: RaAchievement, now: Long, credit: RaCredit?, waiting: Bool
         // Too narrow for a right side (portrait, large text): its lines go under the description.
         val wide = maxWidth >= 420.dp * LocalDensity.current.fontScale
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = if (wide) Alignment.CenterVertically else Alignment.Top) {
-            val image = if (a.isUnlocked) a.badge else a.badgeLocked
-            if (image.isBlank()) LockTile() else Picture(badgeFile(image), 56.dp)
+            AchievementBadge(a, 56.dp)
             Column(Modifier.weight(1f)) {
                 FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(a.title, style = JoeyTheme.type.rowBold, color = c.text)

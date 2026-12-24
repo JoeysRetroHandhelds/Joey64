@@ -162,6 +162,24 @@ internal fun rememberBadge(file: File?): ImageBitmap? {
     return bmp
 }
 
+/** An earned badge's file as the locked one looks ([com.joeysretro.joey64.achievements.BadgeFiles.grey]), kept in memory like the others. */
+@Composable
+internal fun rememberGreyBadge(file: File): ImageBitmap? {
+    val first = androidx.compose.runtime.remember(file) {
+        badgeCache.get(file.path + GREY) ?: if (file.length() in 1..BADGE_AT_ONCE_MAX) greyBadge(file) else null
+    }
+    val bmp by produceState(first, file) { value = first ?: withContext(Dispatchers.IO) { greyBadge(file) } }
+    return bmp
+}
+
+private const val GREY = "#grey"
+private fun greyBadge(f: File): ImageBitmap? = runCatching {
+    val b = BitmapFactory.decodeFile(f.path) ?: return@runCatching null
+    val px = IntArray(b.width * b.height)
+    b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+    android.graphics.Bitmap.createBitmap(com.joeysretro.joey64.achievements.BadgeFiles.grey(px, b.width), b.width, b.height, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+}.getOrNull()?.also { badgeCache.put(f.path + GREY, it) }
+
 private const val BADGE_AT_ONCE_MAX = 32L * 1024
 private val badgeCache = android.util.LruCache<String, ImageBitmap>(300)
 private fun decodeBadge(f: File): ImageBitmap? =

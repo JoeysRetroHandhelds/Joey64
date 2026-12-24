@@ -30,8 +30,8 @@ class OfflineCasualSessionTest {
     @Test fun reconnectRequiresMatchingGameAndExistingAccountBeforeAcknowledgement() {
         seed()
         fun history() = OfflineProgressStore(File(folder.root, "history"))
-        assertTrue(history().merge("Other", 14, setOf(43), refreshed = true))
-        assertTrue(history().merge("Test", 15, emptySet(), refreshed = true))
+        assertTrue(history().replace("Other", 14, setOf(43), emptySet(), 0))
+        assertTrue(history().replace("Test", 15, emptySet(), emptySet(), 0))
         assertTrue(start()!!.record(42, 1000L))
         val binding = OfflineBinding<String> {}
         binding.bind("synthetic", "Test", false)
@@ -47,7 +47,7 @@ class OfflineCasualSessionTest {
         assertEquals(0, reconnect(14))
         assertNull(history().read("Test", 14))
         assertEquals(1, queue().count("Test"))
-        assertTrue(history().merge("Test", 14, emptySet(), refreshed = true))
+        assertTrue(history().replace("Test", 14, emptySet(), emptySet(), 0))
         val item = queue().all().single()
         for (wrong in listOf(item.copy(id = 45), item.copy(hardcore = true), item.copy(hash = "b".repeat(32)))) {
             assertFalse(OfflineCasualSession.rememberReceipt(sets(), history(), queue(), wrong) { 14 })
@@ -111,6 +111,7 @@ class OfflineCasualSessionTest {
             binding.transition("Fixture", false)
             val lease = binding.connected("Fixture")!!
             return OfflineCasualReplay(queue()).onReconnect(binding, lease, days * day, { true }, {
+                history().note(it.user, 14, it.id, false)
                 history().merge(it.user, 14, setOf(it.id))
             }) { unlock, seconds ->
                 attempts.add(unlock.id to seconds)
@@ -122,11 +123,12 @@ class OfflineCasualSessionTest {
             assertTrue(restart(0, 0).record(42, day))
             for (i in 2..30) assertFalse(restart(1, 1).record(42, i * day))
             assertTrue(restart(1, 1).record(43, 31 * day))
+            val began = history().mark() // an answer this old can't take back what was sent since
             assertEquals(1, reconnect(90, true))
             assertEquals(listOf(43), queue().all().map { it.id })
             assertFalse(restart(2, 1).record(42, 91 * day))
             assertEquals(1, reconnect(100, false))
-            assertTrue(history().merge("Fixture", 14, emptySet(), refreshed = true))
+            assertTrue(history().replace("Fixture", 14, emptySet(), emptySet(), began))
             val last = restart(2, 0)
             for (id in 42..43) assertFalse(last.record(id, 101 * day))
             assertEquals(0, reconnect(102, false))
@@ -517,7 +519,7 @@ class OfflineCasualSessionTest {
             val mixed = first + separator + latest
             saved.writeText(mixed)
             assertNull(start(progress = store().read("Test", 14)))
-            assertFalse(store().merge("Test", 14, setOf(45), refreshed = true))
+            assertFalse(store().replace("Test", 14, setOf(45), emptySet(), 0))
             assertEquals(mixed, saved.readText())
         }
         saved.writeText(latest + " \r\n")

@@ -1578,7 +1578,7 @@
     <string name="ra_help_spectator">Achievements still show and pop up, but nothing is sent to RetroAchievements.</string>
     <string name="ra_help_unofficial">Also loads achievements still being tested, not yet part of the game\'s set. Applies from the next game.</string>
     <string name="ra_help_screenshot">Saves a screenshot each time you unlock an achievement, with your other screenshots.</string>
-    <string name="ra_help_badges">Downloads a game\'s achievement badges when it starts, so pop-ups and lists show them without a connection.</string>
+    <string name="ra_help_badges">Downloads your games\' achievement badges in the background, so pop-ups and lists show them without a connection.</string>
     <string name="ra_help_rich_presence_hardcore">Shows what you\'re doing in the game on your RetroAchievements profile. RetroAchievements asks for it in Hardcore, so it stays on there; turn Hardcore off to choose.</string>
     <string name="ra_help_rich_presence">Shows what you\'re doing in the game on your RetroAchievements profile.</string>
     <string name="ra_help_unlocks">A pop-up for each achievement you unlock.</string>
@@ -3795,6 +3795,7 @@
     <string name="ach_mode_casual">Casual</string>
     <!-- An unlocked row's right side: %1$s ach_mode_*, shown bold, %2$s when. -->
     <string name="ach_unlocked_when">&lt;b&gt;%1$s&lt;/b&gt; · %2$s</string>
+    <string name="ach_waiting">Waiting to send</string>
     <string name="ach_mastered">Mastered</string>
     <string name="ach_challenge_active">Challenge active</string>
     <string name="ach_missable">Missable</string>

@@ -47,7 +47,7 @@ class RaLibraryFetchTest {
             assertTrue(OfflineGame.forLaunch("Test", RaOptions(), false)!!.session.record(101, 1234L))
             assertTrue(fetch("Second", false) != null)
             cold("Second", 1, 0)
-            assertTrue(history().merge("Test", 10, emptySet(), refreshed = true))
+            assertTrue(history().merge("Test", 10, emptySet()))
             cold("Test", 3, 1)
             assertFalse(queue().all().single().hardcore)
         } finally { OfflineGame.clear() }
@@ -65,8 +65,9 @@ class RaLibraryFetchTest {
         assertTrue(cold("Another") == null)
         assertTrue(fetch("Another", "[]") != null)
         assertEquals(setOf(100,101), cold("Another")!!.remaining())
+        // Reset on the website: it can be earned again.
         assertTrue(fetch("Fixture", "[]") != null)
-        assertEquals(setOf(100), cold("Fixture")!!.remaining())
+        assertEquals(setOf(100,101), cold("Fixture")!!.remaining())
     }
 
     @Test fun changedAccountOrIncompleteAnswersDoNotSeedColdProgress() {
@@ -190,11 +191,11 @@ class RaLibraryFetchTest {
         assertEquals(1, OfflineCasualReplay(queue).replay("Fixture", 9000L, { true },
             { history().merge(it.user, 10, setOf(it.id)) }) { _, _ -> OfflineCasualReplay.Result.Accepted })
         assertEquals(setOf(100), history().read("Fixture",10)!!.earned)
-        scan("[101]")
+        scan("[100,101]")
         assertEquals(listOf("h0","h1"), calls)
         assertEquals(setOf(100,101), history().read("Fixture",10)!!.earned)
-        assertEquals(setOf(101), history().read("Fixture",10)!!.hardcore)
-        scan("[101]")
+        assertEquals(setOf(100,101), history().read("Fixture",10)!!.hardcore)
+        scan("[100,101]")
         assertTrue(calls.isEmpty())
     }
 

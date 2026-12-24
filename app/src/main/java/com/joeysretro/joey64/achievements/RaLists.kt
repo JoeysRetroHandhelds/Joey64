@@ -31,6 +31,8 @@ data class RaAchievement(
     val section: Int,
     /** Its set's id when the game has more than one set ([RaGame.sets]), else 0. */
     val set: Int = 0,
+    /** Earned here and not sent to RetroAchievements yet ([RaCache.withWaiting]). */
+    val waiting: Boolean = false,
 ) {
     val isUnlocked get() = unlocked != 0
     val missable get() = type == TYPE_MISSABLE
@@ -54,7 +56,7 @@ data class RaAchievement(
             o.optInt("id"), o.optString("title"), o.optString("description"), o.optInt("points"),
             o.optString("badge"), o.optString("badgeLocked"), o.optString("progress"), o.optDouble("percent", 0.0).toFloat(),
             o.optDouble("rarity", 0.0).toFloat(), o.optDouble("unlockTime", 0.0).toLong(), o.optInt("unlocked"),
-            o.optInt("type"), o.optInt("sectionType"), o.optInt("set"),
+            o.optInt("type"), o.optInt("sectionType"), o.optInt("set"), o.optBoolean("waiting"),
         )
 
         /**

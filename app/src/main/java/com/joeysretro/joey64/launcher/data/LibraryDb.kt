@@ -1006,13 +1006,41 @@ class LibraryDb private constructor(context: Context) :
 
     /** Achievement [id] of [gameId] was earned with no connection: its kept set shows it. */
     fun markEarned(gameId: Long, id: Int, atMs: Long) {
-        writableDatabase.transaction {
-            val (game, list) = achievementsOf(gameId) ?: return@transaction
-            val (g, l) = com.joeysretro.joey64.achievements.RaCache.earned(game, list, id, atMs) ?: return@transaction
-            update("ra_sets", ContentValues().apply { put("earned", g.optInt("unlocked")); put("game_json", g.toString()); put("list_json", l) },
-                "game_id = ?", arrayOf("$gameId"))
-        }
+        writableDatabase.transaction { changeSet(gameId) { g, l -> com.joeysretro.joey64.achievements.RaCache.earned(g, l, id, atMs) } }
     }
+
+    /**
+     * Every kept copy of RetroAchievements' game [raGameId], with [change] made to its summary and list (null: none).
+     * Not a new look-up of the set, so when it was kept stays. Whether any copy changed.
+     */
+    fun changeSets(raGameId: Int, change: (String, String) -> Pair<org.json.JSONObject, String>?): Boolean {
+        var any = false
+        writableDatabase.transaction {
+            val ids = rawQuery("SELECT game_id FROM ra_sets WHERE ra_game_id = ? AND game_json IS NOT NULL", arrayOf("$raGameId"))
+                .use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
+            for (id in ids) if (changeSet(id, change)) any = true
+        }
+        return any
+    }
+
+    private fun changeSet(gameId: Long, change: (String, String) -> Pair<org.json.JSONObject, String>?): Boolean {
+        val (game, list) = achievementsOf(gameId) ?: return false
+        val (g, l) = change(game, list) ?: return false
+        writableDatabase.update("ra_sets", ContentValues().apply { put("earned", g.optInt("unlocked")); put("game_json", g.toString()); put("list_json", l) },
+            "game_id = ?", arrayOf("$gameId"))
+        return true
+    }
+
+    /** A game whose badges can be kept: [stamp] changes when its kept set does. */
+    data class BadgeGame(val gameId: Long, val stamp: Long)
+
+    /** The games with a kept set, for the badge download: recently played and favourites first, then by name. */
+    fun badgeGames(): List<BadgeGame> =
+        readableDatabase.rawQuery(
+            "SELECT s.game_id, s.fetched_at FROM ra_sets s JOIN games g ON g.id = s.game_id WHERE s.game_json IS NOT NULL AND s.achievements > 0" +
+                " AND EXISTS (SELECT 1 FROM files f WHERE f.game_id = g.id)" +
+                " ORDER BY (g.last_played_at IS NOT NULL OR g.favorite != 0) DESC, COALESCE(g.last_played_at, 0) DESC, g.title COLLATE NOCASE", null,
+        ).use { c -> buildList { while (c.moveToNext()) add(BadgeGame(c.getLong(0), c.getLong(1))) } }
 
     /** Sign-out: the cached progress belonged to that account. */
     fun clearAchievementCache() {

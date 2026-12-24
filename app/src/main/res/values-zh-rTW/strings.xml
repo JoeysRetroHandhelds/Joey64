@@ -1291,7 +1291,7 @@
     <string name="ra_help_spectator">繼續顯示成就與通知，但不會向 RetroAchievements 提交結果。</string>
     <string name="ra_help_unofficial">同時載入仍在測試、尚未加入正式清單的成就。下次啟動遊戲時生效。</string>
     <string name="ra_help_screenshot">每次解鎖成就時儲存截圖，與其他截圖一同存放。</string>
-    <string name="ra_help_badges">遊戲啟動時下載成就徽章，使彈出視窗和清單在離線時也能顯示徽章。</string>
+    <string name="ra_help_badges">在背景下載遊戲的成就徽章，使彈出視窗和清單在離線時也能顯示徽章。</string>
     <string name="ra_help_rich_presence_hardcore">在你的 RetroAchievements 個人檔案中顯示目前遊玩動態。硬核模式要求開啟此項，關閉硬核模式後才可自由切換。</string>
     <string name="ra_help_rich_presence">在 RetroAchievements 個人檔案中顯示目前遊玩動態。</string>
     <string name="ra_help_unlocks">每次解鎖成就時顯示彈出視窗。</string>
@@ -3057,6 +3057,7 @@
     <string name="ach_mode_hardcore">硬核模式</string>
     <string name="ach_mode_casual">一般模式</string>
     <string name="ach_unlocked_when">&lt;b&gt;%1$s&lt;/b&gt; · %2$s</string>
+    <string name="ach_waiting">待提交</string>
     <string name="ach_mastered">已精通</string>
     <string name="ach_challenge_active">挑戰進行中</string>
     <string name="ach_missable">易錯過</string>

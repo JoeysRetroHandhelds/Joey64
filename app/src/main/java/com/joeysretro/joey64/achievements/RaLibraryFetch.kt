@@ -53,10 +53,11 @@ object RaLibraryFetch {
             JLog.i(TAG, "library achievements: looking up ${todo.size} games")
             val offline = OfflineSets(java.io.File(app.noBackupFilesDir, "ra/sets"), RaBridge::validOfflineSet)
             val history = OfflineProgressStore(java.io.File(app.noBackupFilesDir, "ra/progress"))
+            val shown = shown(app, kept.user)
             var done = 0
             for (md5 in todo) {
                 if (!active()) return done
-                fetchOne(md5, kept.user, kept.token, userAgent, offline, history, ::active)?.let { (game, list) ->
+                fetchOne(md5, kept.user, kept.token, userAgent, offline, history, ::active, shown)?.let { (game, list) ->
                     if (db.saveFetchedAchievements(md5, game, list)) done++
                 }
                 kotlinx.coroutines.delay(200)
@@ -69,7 +70,7 @@ object RaLibraryFetch {
                 backfill(games, sets, todo.toSet(), cutoff, kept.user, offline, history, ::active,
                     { hash -> post("r=achievementsets&$base&m=$hash", userAgent) },
                     { game, mode -> post("r=unlocks&$base&g=$game&h=$mode", userAgent) },
-                    { kotlinx.coroutines.delay(200) })
+                    { kotlinx.coroutines.delay(200) }, shown)
             }
             JLog.i(TAG, "library achievements: $done of ${todo.size} kept")
             return done
@@ -78,12 +79,44 @@ object RaLibraryFetch {
         }
     }
 
-    /** No shared display writes. Share progress by game, but validate definitions per hash.
+    /** The kept lists take the account's answer too, its unlocks still waiting to be sent on top. */
+    private fun shown(app: Context, user: String): (Int, Set<Int>, Set<Int>) -> Unit = { game, earned, hard ->
+        val waiting = RaUnlockQueue.of(app).all().filter { it.user.equals(user, true) }
+        val all = earned + waiting.map { it.id }
+        val allHard = hard + waiting.filter { it.hardcore }.map { it.id }
+        if (LibraryDb.get(app).changeSets(game) { g, l -> RaCache.answered(g, l, all, allHard) }) RaBridge.progressChanged()
+    }
+
+    /**
+     * One game's unlocks again, for its page (a week is long after a reset on the website): the account's whole answer
+     * replaces the offline record and the kept lists. False with no whole answer, which changes nothing.
+     */
+    internal fun lookUp(context: Context, user: String, token: String, agent: String, gameId: Int, current: () -> Boolean): Boolean {
+        val app = context.applicationContext
+        val base = "u=" + enc(user) + "&t=" + enc(token)
+        return keepAnswer(OfflineProgressStore(java.io.File(app.noBackupFilesDir, "ra/progress")), user, gameId, current, shown(app, user)) { mode ->
+            post("r=unlocks&$base&g=$gameId&h=$mode", agent)
+        }
+    }
+
+    internal fun keepAnswer(history: OfflineProgressStore, user: String, gameId: Int, current: () -> Boolean,
+                            shown: (Int, Set<Int>, Set<Int>) -> Unit, request: (Int) -> JSONObject?): Boolean {
+        val began = history.mark()
+        val (earned, hard) = unlocks { mode -> if (current()) request(mode) else null } ?: return false
+        if (!current()) return false
+        history.replace(user, gameId, earned, hard, began, current)
+        val (late, lateHard) = history.since(user, gameId, began)
+        if (current()) shown(gameId, earned + late, hard + lateHard)
+        return true
+    }
+
+    /** No shared display writes but [shown]. Share progress by game, but validate definitions per hash.
      * Cancellation cannot recall an in-flight request. Stop before using its result or starting another. */
     internal suspend fun backfill(games: Map<String, Int>, supported: Set<String>, ordinary: Set<String>,
                                   cutoff: Long, user: String, offline: OfflineSets, history: OfflineProgressStore,
                                   active: () -> Boolean, definitions: (String) -> JSONObject?,
-                                  unlocks: (Int, Int) -> JSONObject?, pace: suspend () -> Unit) {
+                                  unlocks: (Int, Int) -> JSONObject?, pace: suspend () -> Unit,
+                                  shown: (Int, Set<Int>, Set<Int>) -> Unit = { _, _, _ -> }) {
         val job = kotlinx.coroutines.currentCoroutineContext()
         fun current() = job.isActive && active()
         if (!current() || user.isBlank()) return
@@ -122,12 +155,15 @@ object RaLibraryFetch {
             if (id !in saved) {
                 var earned = emptySet<Int>()
                 var hard = emptySet<Int>()
+                val began = history.mark()
                 fetched(hash, sets, { ids, modes -> earned = ids; hard = modes }) { mode ->
                     if (current()) unlocks(id, mode) else null
                 } ?: break
                 if (!current()) break
                 if (publish != null && !publish()) break
-                if (!current() || !history.merge(user, id, earned, refreshed = true, hardcore = hard)) break
+                if (!current() || !history.replace(user, id, earned, hard, began, ::current)) break
+                val (late, lateHard) = history.since(user, id, began)
+                shown(id, earned + late, hard + lateHard)
                 saved.add(id)
             } else if (publish != null && !publish()) break
             pace()
@@ -135,10 +171,11 @@ object RaLibraryFetch {
     }
 
     private fun fetchOne(md5: String, user: String, token: String, agent: String, offline: OfflineSets,
-                         history: OfflineProgressStore, active: () -> Boolean): Pair<JSONObject, String>? {
+                         history: OfflineProgressStore, active: () -> Boolean,
+                         shown: (Int, Set<Int>, Set<Int>) -> Unit): Pair<JSONObject, String>? {
         val base = "u=" + enc(user) + "&t=" + enc(token)
         val sets = post("r=achievementsets&$base&m=$md5", agent) ?: return null
-        return forProfile(md5, user, sets, offline, history, { user.takeIf { active() } }) { h ->
+        return forProfile(md5, user, sets, offline, history, { user.takeIf { active() } }, shown) { h ->
             post("r=unlocks&$base&g=${sets.optInt("GameId")}&h=$h", agent)
         }
     }
@@ -147,18 +184,29 @@ object RaLibraryFetch {
      * must never be interpreted as evidence that the player has earned nothing. */
     internal fun forProfile(md5: String, user: String, sets: JSONObject, offline: OfflineSets,
                             history: OfflineProgressStore, activeUser: () -> String?,
+                            request: (Int) -> JSONObject?): Pair<JSONObject, String>? =
+        forProfile(md5, user, sets, offline, history, activeUser, { _, _, _ -> }, request)
+
+    internal fun forProfile(md5: String, user: String, sets: JSONObject, offline: OfflineSets,
+                            history: OfflineProgressStore, activeUser: () -> String?,
+                            shown: (Int, Set<Int>, Set<Int>) -> Unit,
                             request: (Int) -> JSONObject?): Pair<JSONObject, String>? {
         val gameId = sets.optInt("GameId")
         fun current() = user.isNotBlank() && user.equals(activeUser(), ignoreCase = true)
         if (gameId <= 0 || !sets.optBoolean("Success", false) || !current()) return null
         var earned = emptySet<Int>()
         var hard = emptySet<Int>()
+        val began = history.mark()
         val display = fetched(md5, sets, { ids, modes -> earned = ids; hard = modes }) { mode ->
             if (current()) request(mode) else null
         } ?: return null
         if (!current()) return null
-        if (keepDefinitions(offline, md5, sets) && current()) history.merge(user, gameId, earned, refreshed = true, hardcore = hard)
-        return display.takeIf { current() }
+        if (keepDefinitions(offline, md5, sets) && current()) history.replace(user, gameId, earned, hard, began, ::current)
+        // Copies of the game a play kept: this answer goes into their lists too.
+        val (late, lateHard) = history.since(user, gameId, began)
+        if (current()) shown(gameId, earned + late, hard + lateHard)
+        if (late.isEmpty()) return display.takeIf { current() }
+        return (build(md5, sets, earned + late, hard + lateHard) ?: display).takeIf { current() }
     }
 
     private fun keepDefinitions(offline: OfflineSets, md5: String, sets: JSONObject): Boolean {
@@ -174,6 +222,12 @@ object RaLibraryFetch {
 
     internal fun fetched(md5: String, sets: JSONObject, onSuccess: (Set<Int>, Set<Int>) -> Unit = { _, _ -> },
                          request: (Int) -> JSONObject?): Pair<JSONObject, String>? {
+        val (all, hard) = unlocks(request) ?: return null
+        return build(md5, sets, all, hard)?.also { onSuccess(all, hard) }
+    }
+
+    /** Every unlock the account has in a game and which are Hardcore; null unless both answers came whole. */
+    private fun unlocks(request: (Int) -> JSONObject?): Pair<Set<Int>, Set<Int>>? {
         fun ids(h: Int): Set<Int>? {
             val response = request(h)?.takeIf { it.optBoolean("Success", false) } ?: return null
             val rows = response.optJSONArray("UserUnlocks") ?: return null
@@ -189,7 +243,7 @@ object RaLibraryFetch {
         // A failed request does not establish that all unlocks are Casual.
         // Leave cached results intact and retry on the next scan.
         val hard = if (unlocks.isEmpty()) emptySet() else ids(1) ?: return null
-        return build(md5, sets, unlocks, hard)?.also { onSuccess(unlocks + hard, hard) }
+        return unlocks + hard to hard
     }
 
     /** `achievementsets` + the unlocked ids as rc_client's gameJson / achievementList would give them. Kept apart for tests. */

@@ -18,6 +18,9 @@ internal class OfflineCasualSession private constructor(
 ) {
     @Synchronized fun earnedIds(): Set<Int> = eligible - active
     @Synchronized fun remaining(): Set<Int> = active.toSet()
+    fun has(id: Int): Boolean = id in eligible
+    /** RetroAchievements refused [id]: it's locked again here too. */
+    @Synchronized fun refused(id: Int): Boolean = id in eligible && active.add(id)
 
     /** A native trigger fires once. Retry short storage failures on the serial worker only,
      * keeping the original account and time. Never wait with a session or file lock held. */

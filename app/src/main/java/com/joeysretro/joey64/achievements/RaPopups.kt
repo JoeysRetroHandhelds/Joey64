@@ -148,6 +148,9 @@ class RaPopups(
 
     private fun badge(url: String?): File? = url?.takeIf { it.isNotEmpty() }?.let { RaBadges.await(app, it, BADGE_WAIT_MS) }
 
+    /** An achievement's badge: the earned one, else the locked one that's kept (no connection), else the pop-up's own icon. */
+    private fun badgeOf(a: JSONObject): File? = badge(a.optString("badge")) ?: RaBadges.kept(app, a.optString("badgeLocked"))
+
     private fun handle(ev: JSONObject) {
         val o = RaSettings.current(app)
         val a = ev.optJSONObject("achievement")
@@ -159,7 +162,7 @@ class RaPopups(
                 if (o.saveBadges) worker.execute {
                     val list = try { JSONArray(RaBridge.achievementList()) } catch (e: Exception) { JSONArray() }
                     val urls = RaPopupText.badgeUrls(list) + listOfNotNull(game.optString("badge").takeIf { it.isNotEmpty() })
-                    for (u in urls) RaBadges.fetch(app, u)
+                    RaBadges.fetchSet(app, urls)
                     JLog.i(TAG, "badges for offline: ${urls.size} asked for")
                 }
                 // Hardcore is shown at every Hardcore start (RetroAchievements' compliance rules; approved part B mockup
@@ -174,17 +177,17 @@ class RaPopups(
                 unlocked += a.optInt("id")
                 if (o.screenshotOnUnlock) screenshot()
                 UnlockSound.play(app, o.unlockSound, o.soundVolume)
-                if (o.popUnlocks) show(RaPopupText.unlock(words, a, game, ev.optBoolean("offline", offline), badge(a.optString("badge"))))
+                if (o.popUnlocks) show(RaPopupText.unlock(words, a, game, ev.optBoolean("offline", offline), badgeOf(a)))
                 // The unlock that beats the game (a progression or win one): the Beaten card after it.
                 val nowBeaten = game != null && game.optDouble("beaten", 0.0) > 0
                 if (nowBeaten && !beaten && o.popUnlocks) show(RaPopupText.beaten(words, game!!, badge(game.optString("badge"))))
                 if (nowBeaten) beaten = true
             }
             "gameCompleted" -> if (game != null && o.popUnlocks) show(RaPopupText.mastered(words, game, badge(game.optString("badge"))))
-            "progressShow", "progressUpdate" -> if (a != null && o.popProgress) show(RaPopupText.progress(a, badge(a.optString("badge"))))
+            "progressShow", "progressUpdate" -> if (a != null && o.popProgress) show(RaPopupText.progress(a, badgeOf(a)))
             "progressHide" -> hide("progress")
             "challengeShow" -> if (a != null) {
-                challenges[a.optInt("id")] = badge(a.optString("badge"))
+                challenges[a.optInt("id")] = badgeOf(a)
                 stack(o)
             }
             "challengeHide" -> if (a != null) {

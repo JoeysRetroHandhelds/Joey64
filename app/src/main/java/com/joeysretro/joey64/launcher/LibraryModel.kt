@@ -397,6 +397,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         if (com.joeysretro.joey64.achievements.RaBridge.account.value == null) return
         viewModelScope.launch(Dispatchers.IO) {
             com.joeysretro.joey64.achievements.RaLibraryFetch.fetchMissing(getApplication(), com.joeysretro.joey64.achievements.RaBridge.agent, afterScan)
+            com.joeysretro.joey64.achievements.RaBadgeSaver.wake(getApplication())
         }
     }
 

@@ -152,6 +152,7 @@ class RaUnlockQueue(private val file: File, private val log: (String) -> Unit = 
         try {
             tmp.outputStream().use { it.write(a.toString().toByteArray()); it.fd.sync() }
             Files.move(tmp.toPath(), target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            _changes.value++
             true
         } finally { tmp.delete() }
     } catch (e: Exception) {
@@ -162,6 +163,9 @@ class RaUnlockQueue(private val file: File, private val log: (String) -> Unit = 
     companion object {
         // Different handles in the app process share the same read-modify-write transaction.
         private val storage = Any()
+        private val _changes = kotlinx.coroutines.flow.MutableStateFlow(0)
+        /** Goes up each time an unlock is kept or leaves the queue: open pages read what's waiting again. */
+        val changes: kotlinx.coroutines.flow.StateFlow<Int> = _changes
         private val recoveryHash = Regex("[A-Fa-f0-9]{32}")
         private const val TAG = "joey64ra"
 

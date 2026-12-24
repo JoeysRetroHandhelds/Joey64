@@ -84,6 +84,7 @@ import com.joeysretro.joey64.launcher.ingame.boldParts
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -166,9 +167,10 @@ private suspend fun loadGame(context: android.content.Context, game: Achievement
     val row = local?.let { Triple(it.first, it.second, System.currentTimeMillis()) }
         ?: RaBridge.debugCache?.get(game.gameId)?.let { Triple(it.first, it.second, System.currentTimeMillis() - 3_600_000) }
         ?: LibraryDb.get(context).achievementsOf(game.gameId)
-    GamePage(user, if (row == null) GameData(null, emptyList(), 0L)
-        else GameData(RaGame.parse(game.gameId, JSONObject(row.first), 0L),
-            RaAchievement.forSetting(RaAchievement.parseList(row.second), com.joeysretro.joey64.achievements.RaSettings.current(context).unofficial), row.third), offline)
+    val shown = row?.let { RaBridge.withWaiting(it.first, it.second) }
+    GamePage(user, if (row == null || shown == null) GameData(null, emptyList(), 0L)
+        else GameData(RaGame.parse(game.gameId, JSONObject(shown.first), 0L),
+            RaAchievement.forSetting(RaAchievement.parseList(shown.second), com.joeysretro.joey64.achievements.RaSettings.current(context).unofficial), row.third), offline)
 }
 
 /** A game's page in the launcher (from the games list, or a game's options › Achievements). */
@@ -178,16 +180,32 @@ internal fun GameAchievementsScreen(game: AchievementsGame, onHints: (List<Hint>
     val context = LocalContext.current
     val profile = RaBridge.account.collectAsState().value?.user
     val localRevision = RaBridge.localRevision.collectAsState().value
-    LaunchedEffect(profile,game.gameId,localRevision) {
-        if (profile!=null) withContext(Dispatchers.IO) { RaBridge.refreshReadiness(game.gameId) }
-    }
+    // An unlock sent (or refused), and a look-up's answer: the page takes them while it's open.
+    val sent = com.joeysretro.joey64.achievements.RaUnlockQueue.changes.collectAsState().value
+    val answered = RaBridge.progress.collectAsState().value
     val offline = com.joeysretro.joey64.achievements.OfflineGame.badge.collectAsState().value?.takeIf {
         it.libraryId == game.gameId && it.user.equals(profile,true)
     }
     // What's up stays until the new list is read: opening the game changes offline a moment later, and an empty page
     // showed in between.
     var page by remember(game,profile) { mutableStateOf((first ?: start?.page)?.takeIf { it.user == profile }) }
-    LaunchedEffect(game,profile,offline,localRevision) { page = loadGame(context, game, profile, refresh = page == null) }
+    // Read in one go with its Offline ready line; again when that line changed under it.
+    val behind = page != null && page?.offline != offline
+    val one = remember { kotlinx.coroutines.sync.Mutex() } // the later read is the one that stays
+    suspend fun read() = one.withLock { page = loadGame(context, game, profile, refresh = true) }
+    LaunchedEffect(game,profile,localRevision,sent,answered) { read() }
+    LaunchedEffect(behind) { if (behind) read() }
+    LaunchedEffect(game,profile,localRevision,sent) { if (profile != null) RaBridge.lookAgain(game.gameId) }
+    // Save badges for offline: this game's whole set, both versions, and it goes first in the background download.
+    val again = RaBadges.again.collectAsState().value
+    val here = page?.data?.game != null
+    LaunchedEffect(game,profile,here,again) {
+        if (here && profile != null && RaBridge.debugCache == null && com.joeysretro.joey64.achievements.RaSettings.current(context).saveBadges) withContext(Dispatchers.IO) {
+            val d = page?.data ?: return@withContext
+            RaBadges.fetchSet(context, (listOf(d.game?.badge.orEmpty()) + d.list.flatMap { listOf(it.badge, it.badgeLocked) }).filter { it.isNotEmpty() })
+            com.joeysretro.joey64.achievements.RaBadgeSaver.opened(context, game.gameId)
+        }
+    }
     var showing by remember { mutableStateOf(false) }
     val tabs = remember { SetTabStep() }
     PageShell(onClose = { if (showing) showing = false else onClose() }, onTab = { tabs.step(it) }, onPage = { tabs.page(it) })
@@ -217,11 +235,12 @@ fun InGameAchievements(title: String, focusId: Int? = null, focusBoard: Int? = n
     // on nothing, and then L1/R1 went nowhere: Odin 2 Portal 2026-11-16).
     val landing = remember { arrayOfNulls<com.joeysretro.joey64.launcher.components.FocusLanding>(1) }
     val casual = activeCasualGame()
+    val sent = com.joeysretro.joey64.achievements.RaUnlockQueue.changes.collectAsState().value
     val data = if (casual != null) {
         var local by remember(casual.play) { mutableStateOf<GameData?>(null) }
-        LaunchedEffect(casual) {
-            val loaded = withContext(Dispatchers.Default) {
-                val row = OfflineGame.pauseDisplay(casual, RaBridge.account.value?.user)
+        LaunchedEffect(casual, sent) {
+            val loaded = withContext(Dispatchers.IO) {
+                val row = OfflineGame.pauseDisplay(casual, RaBridge.account.value?.user)?.let { RaBridge.withWaiting(it.first, it.second) }
                 if (row == null) GameData(null, emptyList(), 0L)
                 else GameData(RaGame.parse(casual.badge.libraryId, JSONObject(row.first), 0L),
                     RaAchievement.forSetting(RaAchievement.parseList(row.second), false), System.currentTimeMillis())
@@ -230,11 +249,11 @@ fun InGameAchievements(title: String, focusId: Int? = null, focusBoard: Int? = n
             local = loaded
         }
         local
-    } else remember {
+    } else remember(sent) {
         val info = RaBridge.gameInfo().takeIf { it != "null" }
         val fake = if (info == null) RaBridge.debugCache?.values?.firstOrNull() else null
-        val g = (info ?: fake?.first)?.let { RaGame.parse(0, JSONObject(it), 0L) }
-        GameData(g, RaAchievement.parseList(if (fake != null) fake.second else RaBridge.achievementList()), System.currentTimeMillis())
+        val row = (info ?: fake?.first)?.let { RaBridge.withWaiting(it, fake?.second ?: RaBridge.achievementList()) }
+        GameData(row?.let { RaGame.parse(0, JSONObject(it.first), 0L) }, RaAchievement.parseList(row?.second), System.currentTimeMillis())
     }
     val tabs = remember { SetTabStep() }
     JoeyDialog(onDismiss = { if (detail != null) { landing[0]?.arm(); detail = null } else onClose() }, hints = hints, width = 780.dp, onPadButton = { key ->
@@ -308,7 +327,7 @@ private fun GamesList(onHints: (List<Hint>) -> Unit, onClose: () -> Unit, focusG
     var count by remember { mutableStateOf(0) }
     val words = rememberWords()
     PageShell(onClose = { if (showing) showing = false else onClose() }, onPage = { dir -> scope.launch { pager.page(gamesState, dir, count) } })
-    LaunchedEffect(Unit) {
+    LaunchedEffect(RaBridge.progress.collectAsState().value, com.joeysretro.joey64.achievements.RaUnlockQueue.changes.collectAsState().value) {
         games = withContext(Dispatchers.IO) {
             val rows = RaBridge.debugCache?.map { (id, p) -> Triple(id, p.first, 0L) } ?: LibraryDb.get(context).achievementGames()
             rows.mapNotNull { (id, json, played) ->
@@ -347,7 +366,7 @@ private fun GamesList(onHints: (List<Hint>) -> Unit, onClose: () -> Unit, focusG
                 val first = if (focusGame != null && shown.any { it.gameId == focusGame }) g.gameId == focusGame else g === shown.first()
                 IconRow(g.title, RaLists.gameLine(words, g), Modifier.upTo(i == 0, chips).initialFocus(first).pagedItem(pager, i), bar = g.fraction,
                     rightText = if (g.mastered) gold(stringResource(R.string.ach_mastered)) else if (g.lastPlayed > 0) AnnotatedString(SlotDates.label(words, g.lastPlayed, now)) else null,
-                    picture = { Picture(badgeFile(g.badge), 40.dp) }) { onOpen(AchievementsGame(g.gameId, g.title)) }
+                    picture = { GameIcon(g.badge, 40.dp) }) { onOpen(AchievementsGame(g.gameId, g.title)) }
             }
         }
     }
@@ -442,7 +461,7 @@ private fun GameAchievementsContent(
         Header(
             title = g?.title?.ifEmpty { null } ?: title, ready = offline != null,
             line = if (onLb) lbSummary(words, boards) else g?.let { if (set != null) RaLists.setSummary(words, RaLists.setLabel(words, setIdx, set), set, filter, RaLists.counted(shown)) else RaLists.gameSummary(words, it, filter, RaLists.counted(shown)) } ?: "",
-            picture = { Picture(g?.let { badgeFile(it.badge) }, 34.dp) },
+            picture = { GameIcon(g?.badge.orEmpty(), 34.dp) },
             chip = stringResource(filter.label), chipOn = filter != AchFilter.All, onChip = { onShow(true) }, chipShown = g != null && !onLb, onChipFocused = { onChip = it },
             chipFirst = g != null && !onLb && shown.isEmpty(),
             sortChip = stringResource(sort.label), onSort = { sorting = true }, onSortFocused = { onSortChip = it }, chipsEntry = chips,
@@ -502,7 +521,8 @@ internal fun unlockLine(words: Words, a: RaAchievement, now: Long): AnnotatedStr
         a.isUnlocked -> {
             val mode = RaLists.mode(words, a)
             val style = SpanStyle(color = if (a.unlocked and 2 != 0) c.gold else c.textSecondary, fontWeight = FontWeight.Bold)
-            val date = RaLists.unlockDate(words, a, now)
+            // In the date's place until RetroAchievements has it.
+            val date = if (a.waiting) words.get(R.string.ach_waiting) else RaLists.unlockDate(words, a, now)
             if (date == null) AnnotatedString(mode, listOf(AnnotatedString.Range(style, 0, mode.length)))
             else boldParts(words.get(R.string.ach_unlocked_when, mode, date), style)
         }
@@ -521,12 +541,7 @@ private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier:
     val challenge = live && a.section == RaAchievement.ACTIVE_CHALLENGE
     IconRow(a.title, a.description, modifier, bar = if (tracked) a.percent / 100f else null, rightText = right, rightNote = RaLists.rarity(words, a),
         dim = !a.isUnlocked, onClick = open,
-        // Locked: RetroAchievements' grey badge (2026-11-10); the padlock tile only when it has none.
-        picture = { when {
-            a.isUnlocked -> Picture(badgeFile(a.badge), 40.dp)
-            a.badgeLocked.isNotEmpty() -> Picture(badgeFile(a.badgeLocked), 40.dp)
-            else -> LockTile()
-        } },
+        picture = { AchievementBadge(a, 40.dp) },
         tag = if (challenge || a.missable) ({
             if (challenge) RowTag(stringResource(R.string.ach_challenge_active), c.tagChallenge, c.tagChallengeBg)
             if (a.missable) RowTag(stringResource(R.string.ach_missable), c.tagMissable, c.tagMissableBg, R.drawable.ic_alert_triangle)
@@ -622,21 +637,56 @@ internal fun Picture(file: File?, size: Dp) {
     else Box(Modifier.size(size).joeyFill(c.chip, shape).border(1.dp, c.border, shape))
 }
 
+/**
+ * An achievement's badge. Locked: RetroAchievements' own grey one, else the earned one greyed the same way, else the
+ * padlock. Earned: its badge, else the locked one that's kept, else the trophy. Never an empty square.
+ */
 @Composable
-internal fun LockTile() {
-    val c = JoeyTheme.colors
-    Box(Modifier.size(40.dp).joeyFill(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.ach_locked), tint = c.textDim, modifier = Modifier.size(16.dp))
+internal fun AchievementBadge(a: RaAchievement, size: Dp) {
+    val context = LocalContext.current
+    if (a.isUnlocked) {
+        val own = badgeFile(a.badge)
+        val bmp = rememberBadge(own ?: remember(a.badgeLocked) { RaBadges.kept(context, a.badgeLocked) })
+        if (bmp != null) BadgeImage(bmp, size) else BadgeTile(R.drawable.ic_trophy, size)
+    } else {
+        // Drawn from the earned one when that's here: nothing to ask for.
+        val earned = remember(a.badge, a.badgeLocked) { if (RaBadges.kept(context, a.badgeLocked) == null) RaBadges.kept(context, a.badge) else null }
+        val bmp = if (earned != null) com.joeysretro.joey64.launcher.components.rememberGreyBadge(earned) else rememberBadge(badgeFile(a.badgeLocked))
+        if (bmp != null) BadgeImage(bmp, size) else BadgeTile(R.drawable.ic_lock, size, stringResource(R.string.ach_locked))
     }
 }
 
-/** The kept badge for [url], fetching it when it isn't kept yet (the row shows it once it lands). */
+/** A game's icon, the trophy until it's here. */
+@Composable
+private fun GameIcon(url: String, size: Dp) {
+    val bmp = rememberBadge(badgeFile(url))
+    if (bmp != null) BadgeImage(bmp, size) else BadgeTile(R.drawable.ic_trophy, size)
+}
+
+@Composable
+private fun BadgeImage(bmp: androidx.compose.ui.graphics.ImageBitmap, size: Dp) =
+    Image(bmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size).clip(RoundedCornerShape(6.dp)))
+
+@Composable
+private fun BadgeTile(icon: Int, size: Dp, words: String? = null) {
+    val c = JoeyTheme.colors
+    Box(Modifier.size(size).joeyFill(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = words, tint = c.textDim, modifier = Modifier.size(size * 0.4f))
+    }
+}
+
+/** The kept badge for [url], fetching it when it isn't kept yet (the row shows it once it lands), again when the connection comes back. */
 @Composable
 internal fun badgeFile(url: String): File? {
     val context = LocalContext.current
     var f by remember(url) { mutableStateOf(if (url.isEmpty()) null else RaBadges.kept(context, url)) }
-    if (f == null && url.isNotEmpty()) LaunchedEffect(url) {
-        f = withContext(badgeWaits) { RaBadges.await(context, url, 30_000) }
+    val again = RaBadges.again.collectAsState().value
+    if (f == null && url.isNotEmpty()) LaunchedEffect(url, again) {
+        for (wait in badgeRetries) {
+            kotlinx.coroutines.delay(wait)
+            f = withContext(badgeWaits) { RaBadges.await(context, url, 30_000) }
+            if (f != null || !RaBadges.canRetry(context, url)) break
+        }
     }
     return f
 }
@@ -647,6 +697,9 @@ internal fun badgeFile(url: String): File? {
  */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 private val badgeWaits = Dispatchers.IO.limitedParallelism(4)
+
+/** Before each try for a badge on screen, in ms. */
+private val badgeRetries = longArrayOf(0, 3_000, 15_000, 60_000)
 
 @Composable
 private fun gold(text: String) = buildAnnotatedString {
