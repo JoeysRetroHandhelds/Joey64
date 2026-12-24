@@ -11,10 +11,12 @@
 
 # Kotlin functions that only native code calls (looked up by name with GetStaticMethodID): R8 sees no caller and
 # removes them, so the release build crashed at start (2026-11-10). Any new env->Get*MethodID / Get*FieldID on our
-# own classes needs a line here.
+# own classes needs a line here; NativeKeepRulesTest checks it.
 -keepclassmembers class com.joeysretro.joey64.achievements.RaBridge {
     public static void serverCall(java.lang.String, java.lang.String, long);
     public static void onEvent(java.lang.String);
+    public static void localEarned(int, int);
+    public static boolean prepareLocalGame(java.lang.String);
 }
 # Texture packs' build progress (cpp/texpack_build.cpp: GetMethodID "onTexture" on the listener).
 -keepclassmembers class * implements com.joeysretro.joey64.video.TexBuild$Listener {
