@@ -680,6 +680,37 @@ class SrmSyncTest {
     @Test fun sameTimestampDiskConflictPreservesBothCopies() = diskConflict(false)
     @Test fun oldDiskStampWithoutDigestPreservesBothCopies() = diskConflict(true)
 
+    /** A stamp from before disk saves had a digest, the folder's copy as it was then: the disk played since goes out. */
+    @Test fun oldDiskStampWithTheFolderAsItWasTakesTheLocalCopy() {
+        for (atStart in listOf(false, true)) {
+            val space = DirSpace(tmp.newFolder("picked$atStart")); val work = tmp.newFolder("work$atStart"); val st = MapStamps()
+            val local = File(work, name).apply { writeBytes(disk) }
+            SrmSync.pushFile(space, work, name, st)
+            st.putText("$name|sha", null)
+            val played = disk.copyOf().apply { this[0] = 17 }
+            val at = local.lastModified() + 9000
+            local.writeBytes(played); assertTrue(local.setLastModified(at))
+            if (atStart) SrmSync.pullFile(space, work, name, st) else assertTrue(SrmSync.pushFile(space, work, name, st))
+            assertArrayEquals(played, File(space.root, "saves/$name").readBytes())
+            assertArrayEquals(played, local.readBytes())
+            assertFalse(File(space.root, "backups").exists())
+            assertTrue(st.text("$name|sha") != null)
+        }
+    }
+
+    /** The same old stamp, the working copy as it was: nothing says the folder's bytes are older, so they stay. */
+    @Test fun oldDiskStampWithAnUnchangedWorkingCopyLeavesTheFolders() {
+        val space = DirSpace(tmp.newFolder("picked")); val work = tmp.newFolder("work"); val st = MapStamps()
+        File(work, name).writeBytes(disk)
+        SrmSync.pushFile(space, work, name, st)
+        st.putText("$name|sha", null)
+        val remote = File(space.root, "saves/$name"); val at = remote.lastModified()
+        val newer = disk.copyOf().apply { this[0] = 42 }
+        remote.writeBytes(newer); assertTrue(remote.setLastModified(at))
+        SrmSync.pushFile(space, work, name, st)
+        assertArrayEquals(newer, remote.readBytes())
+    }
+
     private fun diskConflict(legacy: Boolean) {
         val space = DirSpace(tmp.newFolder("picked"))
         val work = tmp.newFolder("work")
@@ -692,7 +723,8 @@ class SrmSyncTest {
         val played = disk.copyOf().apply { this[0] = 17 }
         val oldTime = remote.lastModified()
         remote.writeBytes(newer)
-        assertTrue(remote.setLastModified(oldTime))
+        // With a digest the bytes tell; an old stamp has only the folder copy's size and time.
+        assertTrue(remote.setLastModified(oldTime + if (legacy) 5000 else 0))
         local.writeBytes(played)
         assertTrue(local.setLastModified(oldTime + 9000))
         SrmSync.pushFile(space, work, name, st)

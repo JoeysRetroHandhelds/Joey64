@@ -293,8 +293,15 @@ object SrmSync {
         if (entry?.isDir == true || st.get(k) < 0) return true
         val was = st.text("$k|sha")
         if (was == null) {
-            // Size and time cannot authorize overwriting a hashless disk save.
-            if (name.endsWith(".disk_save")) return true
+            // A disk save's stamp from before they held a digest: only a working copy that changed may replace the
+            // folder's, and only while a fresh listing gives that one's size and time as they were then.
+            if (name.endsWith(".disk_save")) {
+                if (f.lastModified() == st.get(k)) return true
+                if (publishing) space.invalidateListing(path.dropLast(1))
+                val now = space.entry(path)
+                return now == null || now.isDir || now.size <= 0 || now.modified <= 0 ||
+                    now.size != st.get("$k|size") || now.modified != st.get("$k|mod")
+            }
             if (entry != null && entry.modified > 0 && entry.modified == st.get("$k|mod") &&
                 entry.size == st.get("$k|size")) return false
             return !sameBytes(space, name, f)
