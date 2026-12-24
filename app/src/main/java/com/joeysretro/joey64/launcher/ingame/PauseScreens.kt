@@ -753,7 +753,7 @@ private fun GpuSteps(steps: List<GpuStep>) {
         for (s in steps) {
             val (mark, colour) = when (s.mark) {
                 GpuStep.Mark.Failed -> "✕" to c.error
-                GpuStep.Mark.Now -> "▶" to c.accent
+                GpuStep.Mark.Now -> "▶" to c.accentText
                 GpuStep.Mark.Later -> "·" to c.textFaint
                 GpuStep.Mark.Good -> "✓" to c.textSecondary
             }

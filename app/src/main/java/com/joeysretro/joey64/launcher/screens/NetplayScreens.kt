@@ -301,7 +301,7 @@ private fun RoomCard(model: LibraryModel, game: LibraryGame?, md5: String, gameT
                 alpha = if (game == null) 0.45f else 1f)
             else Icon(painterResource(R.drawable.ic_rail_controls), null, tint = c.textDim, modifier = Modifier.size(24.dp))
         }
-        Text(title, style = JoeyTheme.type.small, color = if (focused) c.gold else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(title, style = JoeyTheme.type.small, color = if (focused) c.focusedName else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = JoeyTheme.spacing.coverNameGap))
         Text(shortGame(gameTitle), style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(androidx.compose.ui.text.buildAnnotatedString {
@@ -476,7 +476,7 @@ private fun PickTile(model: LibraryModel, game: LibraryGame, modifier: Modifier,
             else Text(shortGame(com.joeysretro.joey64.launcher.components.gameName(game.title)), style = JoeyTheme.type.small, color = c.textSecondary, modifier = Modifier.padding(6.dp))
         }
         // Like the library's tiles (2026-11-10): the focused game's name is gold and scrolls when it doesn't fit.
-        Text(shortGame(com.joeysretro.joey64.launcher.components.gameName(game.title)), style = JoeyTheme.type.small, color = if (focused) c.gold else c.textSecondary, maxLines = 1,
+        Text(shortGame(com.joeysretro.joey64.launcher.components.gameName(game.title)), style = JoeyTheme.type.small, color = if (focused) c.focusedName else c.textSecondary, maxLines = 1,
             overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
             // Clear of the focus ring, which ran through the name's top at 3 (Thor 2026-11-12), and of light mode's ring.
             modifier = Modifier.padding(top = JoeyTheme.spacing.coverNameGap)
@@ -672,7 +672,7 @@ private fun PlayerRow(n: Int, p: PlayTogether.Player?, line: String?, modifier: 
     JoeyRow(p?.name ?: stringResource(R.string.netplay_player_waiting), modifier, detail = line, enabled = true, sideways = true, onFocused = onFocused,
         leading = { _ ->
             Box(Modifier.size(24.dp).joeyFill(if (p != null) c.gold else c.chip, CircleShape), contentAlignment = Alignment.Center) {
-                Text("$n", style = JoeyTheme.type.playerNumber, color = if (p != null) c.navy else c.textDim)
+                Text("$n", style = JoeyTheme.type.playerNumber, color = if (p != null) c.onGold else c.textDim)
             }
         },
         trailing = { _ -> p?.pingMs?.let { Text(stringResource(R.string.netplay_ping, it), style = JoeyTheme.type.small, color = if (it >= com.joeysretro.joey64.netplay.NetPlayers.SLOW_MS) c.warn else c.good) } })

@@ -690,7 +690,7 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
     if (names == com.joeysretro.joey64.launcher.library.NamesMode.Under) {
         // The focused game's name scrolls when it doesn't fit (2026-11-10);
         // the others end in "...".
-        Text(name, style = JoeyTheme.type.note, color = if (focused) c.gold else if (greyed) c.textFaint else c.textSecondary, maxLines = 1,
+        Text(name, style = JoeyTheme.type.note, color = if (focused) c.focusedName else if (greyed) c.textFaint else c.textSecondary, maxLines = 1,
             overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = JoeyTheme.spacing.coverNameGap, start = 2.dp, end = 2.dp).clearAndSetSemantics { }
                 .then(if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE, animationMode = MarqueeAnimationMode.Immediately,

@@ -245,7 +245,7 @@ private fun CommentRow(row: RaComment, modifier: Modifier, onFocused: () -> Unit
     val c = JoeyTheme.colors
     var focused by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()
-        .then(if (focused) Modifier.border(2.dp, c.gold, RoundedCornerShape(10.dp)) else Modifier)
+        .then(if (focused) Modifier.border(2.dp, c.focusedName, RoundedCornerShape(10.dp)) else Modifier)
         .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
         .semantics(mergeDescendants = true) {}
         .focusable()

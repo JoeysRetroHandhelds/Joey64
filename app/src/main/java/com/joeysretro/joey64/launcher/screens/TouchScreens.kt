@@ -397,7 +397,7 @@ private fun BarButton(text: String, primary: Boolean = false, on: Boolean = fals
     val (source, focused) = rememberFocusState()
     Box(modifier.coverSelection(focused, corner = 9.dp).joeyFill(if (primary) c.accent else c.chip, RoundedCornerShape(9.dp))
         .pressable(source, onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp)) {
-        Text(text, style = JoeyTheme.type.rowValue, color = when { primary -> c.navy; on -> c.accent; else -> c.text })
+        Text(text, style = JoeyTheme.type.rowValue, color = when { primary -> c.navy; on -> c.accentText; else -> c.text })
     }
 }
 
