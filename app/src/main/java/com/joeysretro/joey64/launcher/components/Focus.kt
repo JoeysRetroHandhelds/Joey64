@@ -128,6 +128,26 @@ class FocusLanding(armed: Boolean = true) {
 val LocalFocusLanding = staticCompositionLocalOf<FocusLanding?> { null }
 
 /**
+ * Leaves touch mode, once, as soon as this window has focus: a window opened by a tap is in touch mode, where Compose
+ * won't focus a clickable. Not before that: Android sends the change to every window on the screen at once, each with its
+ * own time limit to answer, and a window still being set up can have none yet. Android 17 on two phones then said
+ * "not responding, waited 0 ms for TouchModeEvent" as the pause menu opened, the main thread idle. A
+ * window only gets focus once it is set up. Landings ([landFocus]) wait for the window's focus as well, so nothing lights
+ * later; call it ahead of the content, so its effect runs before theirs.
+ */
+@Composable
+fun KeyboardModeOnceFocused() {
+    val inputMode = LocalInputModeManager.current
+    val focused = LocalWindowInfo.current.isWindowFocused
+    val asked = remember { booleanArrayOf(false) }
+    LaunchedEffect(focused) {
+        if (!focused || asked[0]) return@LaunchedEffect
+        asked[0] = true
+        inputMode.requestInputMode(InputMode.Keyboard)
+    }
+}
+
+/**
  * Marks where focus lands for [landing]. [enabled] picks which of several candidates is the
  * target (the row you came from, the current choice). Works in lazy lists: an item that isn't
  * composed yet takes focus when the list composes it.

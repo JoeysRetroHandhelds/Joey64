@@ -41,9 +41,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -367,8 +365,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
     com.joeysretro.joey64.launcher.components.ProvidePageRowActions {
         val landing = remember { FocusLanding() }
         // A controller screen first: focus shows at once, even after a tap opened the app.
-        val inputMode = LocalInputModeManager.current
-        LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard) }
+        com.joeysretro.joey64.launcher.components.KeyboardModeOnceFocused()
 
         // The whole window's shape decides the layout (one column, the bottom bar); debug builds can set another size.
         com.joeysretro.joey64.launcher.layout.DevFrame { com.joeysretro.joey64.launcher.layout.TvSafeArea(JoeyTheme.colors.page) { ProvideScreenLayout(Modifier.fillMaxSize()) {
