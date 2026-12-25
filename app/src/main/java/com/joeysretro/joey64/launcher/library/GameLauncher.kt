@@ -49,6 +49,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
             val uri = try {
                 val k = kindOf(f)
                 when {
+                    com.joeysretro.joey64.patch.RomPatch.kindOf(f.name) != null -> patched(game, f, read)
                     k == ArchiveReader.Kind.PLAIN -> { if (check(f.uri, read)) game = db.gameOfFile(f.uri) ?: picked; f.uri.toUri() }
                     unchecked(f.uri) -> firstUnpack(picked, f, k, read)?.let { (g, uri) -> game = g; uri }
                     else -> unpacked(game, f, k, read)
@@ -136,6 +137,26 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
         val game = db.gameOfFile(f.uri) ?: return picked to uri
         val to = File(File(root, game.md5).apply { mkdirs() }, file.name)
         return game to if (file.renameTo(to)) uriOf(to) else uri
+    }
+
+    /**
+     * The ROM the patch [f] makes, in `cache/launch/<md5>/` under the patch's name, as an unpacked archive's. Null when it
+     * can't be made, or isn't the game the library has (its ROM was replaced by another): the next scan looks again.
+     */
+    private fun patched(game: LibraryGame, f: GameFile, read: GameRead?): Uri? {
+        val root = File(context.cacheDir, LAUNCH_DIR)
+        val dir = File(root, game.md5).apply { mkdirs() }
+        val target = File(dir, ScanPlanner.titleOf(f.name) + ".z64")
+        if (target.isFile) { dir.setLastModified(System.currentTimeMillis()); return uriOf(target) }
+        val part = File(dir, target.name + PART)
+        try {
+            if (!com.joeysretro.joey64.patch.RomPatches(context).make(f.uri, f.name, part, read)) return null
+            val md5 = part.inputStream().buffered(256 * 1024).use { RomReader.read(it) }?.md5
+            if (md5 != game.md5) { JLog.w(TAG, "${f.name}: makes another ROM now, MD5 $md5"); return null }
+            if (!part.renameTo(target)) throw IOException("can't write ${target.name}")
+        } finally { part.delete(); dir.delete() }   // the folder only goes when it is empty
+        trim(root)
+        return uriOf(target)
     }
 
     /** The ROM inside [f] (a zip or 7z), unpacked to `cache/launch/<md5>/` under the archive's name: reused only for the same ROM under the same name. */

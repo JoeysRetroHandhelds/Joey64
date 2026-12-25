@@ -189,7 +189,8 @@ object RomFolders {
         }
     }
 
-    fun scan(resolver: ContentResolver, treeUri: Uri, keepUnder: MutableSet<String>? = null, skips: Skips? = null): List<RomFile> {
+    /** [patches]: gets the ROM patches (.bps, .ips, .xdelta), which aren't ROMs and count as skipped files without it. */
+    fun scan(resolver: ContentResolver, treeUri: Uri, keepUnder: MutableSet<String>? = null, skips: Skips? = null, patches: MutableList<RomFile>? = null): List<RomFile> {
         val tree = TreeSpace(resolver, treeUri, scanningRoms = true)
         val pickedName = DocumentsContract.getTreeDocumentId(treeUri).substringAfterLast(':').substringAfterLast('/')
         val dirs = (tree.listOrNull(emptyList()) ?: throw java.io.IOException("the picked folder couldn't be listed"))
@@ -214,7 +215,9 @@ object RomFolders {
             }
             (walked ?: throw java.io.IOException("a folder in $where couldn't be listed")).mapNotNull { (path, doc) ->
                 val (docId, entry) = doc
-                if (!RomFolderRules.isRomName(entry.name)) { if (skips != null && !entry.name.startsWith(".")) skips.files += entry.name; null }
+                if (patches != null && com.joeysretro.joey64.patch.RomPatch.kindOf(entry.name) != null) {
+                    patches += RomFile(tree.documentUri(docId), treeUri, path, entry.size, entry.modified); null
+                } else if (!RomFolderRules.isRomName(entry.name)) { if (skips != null && !entry.name.startsWith(".")) skips.files += entry.name; null }
                 else RomFile(tree.documentUri(docId), treeUri, path, entry.size, entry.modified)
             }
         }

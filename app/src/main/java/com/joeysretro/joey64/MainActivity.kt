@@ -2416,7 +2416,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         fileNeedsFolder = path; return null
                     }
             }
-            val shown = displayName(uri)
+            // A patch the library knows (a frontend or a recent game hands over the file itself) goes by its name there
+            val shown = patchRow(uri)?.name ?: displayName(uri)
             val inner = copyToCache(uri, shown) ?: run { JLog.e(TAG, "No N64 ROM in $uri"); return null }
             if (inner.isNotEmpty()) JLog.i(TAG, "ROM $inner from archive $uri")
             val save = saveName(shown ?: inner)
@@ -2531,6 +2532,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }.onFailure { JLog.w(TAG, "display name: ${it.javaClass.simpleName}: ${it.message?.take(120)}") }.getOrNull()
             ?: uri.lastPathSegment?.substringAfterLast('/')
 
+    private fun patchRow(uri: Uri) = try {
+        if (com.joeysretro.joey64.patch.RomPatch.kindOf(uri.lastPathSegment.orEmpty().substringAfterLast('/')) == null) null
+        else com.joeysretro.joey64.launcher.data.LibraryDb.get(this).fileRow(uri.toString())
+    } catch (e: Exception) { JLog.w(TAG, "patch: $e"); null }
+
     private val romCache get() = File(cacheDir, "current.rom")
 
     /**
@@ -2544,7 +2550,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         try {
             val cart = launcherString(EXTRA_DD_CART)?.let { GameRead.sizeOf(contentResolver, Uri.parse(it)) } ?: 0L
             startRead.begin(GameRead.sizeOf(contentResolver, uri).let { if (it > 0) it + cart else 0L }, timed = !GameRead.is7z(name))
-            RomFiles.extract({ contentResolver.openInputStream(uri)?.let(startRead::counted) }, romCache, name) { contentResolver.openChannel(uri) }
+            if (com.joeysretro.joey64.patch.RomPatch.kindOf(name.orEmpty()) != null)
+                "".takeIf { com.joeysretro.joey64.patch.RomPatches(this).make(uri.toString(), name!!, romCache, startRead) }
+            else RomFiles.extract({ contentResolver.openInputStream(uri)?.let(startRead::counted) }, romCache, name) { contentResolver.openChannel(uri) }
         }
         catch (e: Exception) { JLog.e(TAG, "ROM $uri can't be read: ${e.javaClass.simpleName}: ${e.message?.take(120)}"); null }
 
