@@ -97,6 +97,8 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
             catch (_: android.content.ActivityNotFoundException) { true }
             catch (_: SecurityException) { true }
     }
+    // The comment a pop-up was opened from: focus goes back there (over a game it went to the first one).
+    var from by remember { mutableIntStateOf(-1) }
     // A video opens at once; strangers write these, so any other address is shown whole first.
     fun open(link: CommentLink) = if (link.video) browse(link.url) else asking = link.url
 
@@ -198,7 +200,7 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
                 }
             }, state = list) {
             itemsIndexed(rows) { i, row -> CommentRow(row, Modifier.landFocus(firstRow, i == 0 && onWeb).landFocus(lastRow, i == lastAt).pagedItem(pager, i),
-                onFocused = { onComment = true; links = it }, onLink = { open(it) }, onOpen = { if (it.size == 1) open(it[0]) else picking = it }) }
+                onFocused = { onComment = true; links = it }, onLink = { from = i; open(it) }, onOpen = { from = i; if (it.size == 1) open(it[0]) else picking = it }) }
             item {
                 Column(Modifier.fillMaxWidth()) {
                     if (loading) Note(R.string.ach_detail_loading)
@@ -216,8 +218,9 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
         }
     }
     if (askKey) WebKeyPopup(user) { askKey = false }
-    picking?.let { l -> LinksPopup(l, onClose = { picking = null }) { picking = null; open(it) } }
-    asking?.let { url -> LinkPopup(url, onClose = { asking = null }) { asking = null; browse(url) } }
+    val back = { if (from in rows.indices) pager.land(from) }
+    picking?.let { l -> LinksPopup(l, onClose = { picking = null; back() }) { picking = null; if (it.video) back(); open(it) } }
+    asking?.let { url -> LinkPopup(url, onClose = { asking = null; back() }) { asking = null; back(); browse(url) } }
 }
 
 private fun allVideos(links: List<CommentLink>) = links.all { it.video }
