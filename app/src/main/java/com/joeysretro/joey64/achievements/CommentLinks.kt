@@ -69,19 +69,19 @@ internal object CommentLinks {
         val rest = raw.substring(scheme?.value?.length ?: 0)
         val cut = rest.indexOfAny(charArrayOf('/', '?', '#')).let { if (it < 0) rest.length else it }
         val authority = rest.substring(0, cut)
-        val user = authority.substringBeforeLast('@', "")
         val hostPort = authority.substringAfterLast('@')
         val port = hostPort.substringAfter(':', "")
         if (':' in hostPort && (port.toIntOrNull() !in 1..65535 || port.any { it !in '0'..'9' })) return null
         val host = try { IDN.toASCII(hostPort.substringBefore(':')) } catch (_: IllegalArgumentException) { return null }.lowercase(java.util.Locale.ROOT).removeSuffix(".")
         if (!HOST.matches(host)) return null
         val path = ascii(rest.substring(cut))
-        val plain = user.isEmpty() && '@' !in authority && port.isEmpty()
+        val plain = '@' !in authority && port.isEmpty()
         // youtube.com/redirect only leads somewhere else.
         val video = plain && (under(host, "youtube.com") || host == "youtu.be" || under(host, "twitch.tv")) &&
             !path.substringBefore('?').substringBefore('#').trimEnd('/').equals("/redirect", ignoreCase = true)
         val to = if (video) "https" else scheme?.groupValues?.get(1)?.lowercase(java.util.Locale.ROOT) ?: "https"
-        return "$to://${if ('@' in authority) ascii(user) + "@" else ""}$host${if (port.isEmpty()) "" else ":$port"}$path" to video
+        // What stands before an @ (youtube.com@example.org) is a user name, not the site: neither shown nor sent.
+        return "$to://$host${if (port.isEmpty()) "" else ":$port"}$path" to video
     }
 
     private fun under(host: String, site: String) = host == site || host.endsWith(".$site")

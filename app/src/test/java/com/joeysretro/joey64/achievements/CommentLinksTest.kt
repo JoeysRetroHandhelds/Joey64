@@ -28,7 +28,9 @@ class CommentLinksTest {
             "https://youtube.com:8080/x", "https://example.org#youtu.be", "https://example.org?youtube.com", "https://user@youtube.com/x", "https://@youtube.com/x",
             "https://www.youtube.com/redirect?q=https%3A%2F%2Fexample.org", "https://foo.youtu.be/x", "www.youtube.com.example.org/x"))
             assertEquals(s, listOf(false), CommentLinks.find(s).map { it.video })
-        assertEquals("L https://youtube.com@example.org/x", one("https://youtube.com@example.org/x"))
+        assertEquals("L https://example.org/x", one("https://youtube.com@example.org/x"))   // the part before the @ is a user name
+        assertEquals("L http://example.org:81/x", one("http://a:b@youtube.com@example.org:81/x"))
+        assertEquals("L https://example.org/@you", one("https://example.org/@you"))
         assertEquals("L https://youtube.com.example.org/x", one("youtube.com.example.org/x"))
     }
 
