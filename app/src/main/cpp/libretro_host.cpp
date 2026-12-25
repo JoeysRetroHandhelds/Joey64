@@ -1020,6 +1020,22 @@ bool environment(unsigned cmd, void* data) {
 // Automatic widescreen (N64_WIDE): 0 off, 1 the picture shown is a 4:3 one, 2 a wide one (null on a core without it).
 int (*g_wideShape)() = nullptr;
 void (*g_wideShapeSet)(int) = nullptr; // after a state load: the shape saved with it
+// The words of game memory that cheats changed and what the game had there (core cheat.c), so a cheat turned off is
+// undone. The core's state doesn't hold that table: it goes with each state and comes back at the load, or a cheat
+// turned off after the load would put back what another moment had there.
+size_t (*g_cheatOriginals)(void*, size_t) = nullptr;
+void (*g_cheatOriginalsSet)(const void*, size_t, int) = nullptr;
+// Emulation thread, between frames, right after a state was taken.
+void takeCheatOriginals(std::vector<uint8_t>& out) {
+    out.resize(g_cheatOriginals ? g_cheatOriginals(nullptr, 0) : 0);
+    if (!out.empty() && g_cheatOriginals(out.data(), out.size()) != out.size()) out.clear();
+}
+// ... and right after one was loaded. What cheats that are off now had changed goes back then, except back from a
+// run-ahead frame, where everything is to be as it was.
+enum CheatLoad { RunAheadLoad = 0, PlayerLoad = 1, RewindLoad = 2 /* not logged: 30 a second */ };
+void giveCheatOriginals(const std::vector<uint8_t>& d, CheatLoad how) {
+    if (g_cheatOriginalsSet) g_cheatOriginalsSet(d.empty() ? nullptr : d.data(), d.size(), how);
+}
 
 void video_refresh(const void* data, unsigned w, unsigned h, size_t) {
     if (g_raHide) { // run-ahead: submitted, not shown
@@ -1795,6 +1811,7 @@ struct StateRequest {
     std::vector<uint8_t> achv;   // the achievements' progress with it (RetroArch's ACHV block)
     std::vector<uint8_t> wide;   // automatic widescreen: the shape of the picture on screen with it (Joey64's "WIDE" block, one byte: g_wideShape's 1 or 2; empty with it off)
     std::vector<uint8_t> vru;    // the VRU game's word list with it (Joey64's "VRU " block; empty for other games)
+    std::vector<uint8_t> cheats; // what the game had where cheats changed its memory (Joey64's "CHTO" block; empty when they changed nothing)
     bool done = false, ok = false;
 };
 std::mutex g_stateMutex;
@@ -1855,6 +1872,7 @@ void serveStateRequest(bool ready, bool failEarly) {
             const std::string w = vruStateWords();
             r->vru.assign(w.begin(), w.end());
             if (const int shape = g_wideShape ? g_wideShape() : 0) r->wide.assign(1, (uint8_t)shape);
+            takeCheatOriginals(r->cheats);
         }
     } else if (Cheevos::hardcore()) {
         // RetroAchievements Hardcore: no state loads (the app turns them away first; a start from a state plays Casual).
@@ -1875,6 +1893,7 @@ void serveStateRequest(bool ready, bool failEarly) {
         if (r->ok) Cheevos::stateLoaded(r->achv.data(), r->achv.size());
         if (r->ok && r->wide.size() == 1 && g_wideShapeSet) g_wideShapeSet(r->wide[0]);
         if (r->ok && !r->vru.empty()) vruStateLoaded(r->vru.data(), r->vru.size());
+        if (r->ok) giveCheatOriginals(r->cheats, PlayerLoad);
         if (r->ok) g_rewind.clear(); // rewind starts over from the loaded moment
     }
     if (ready)
@@ -2229,7 +2248,7 @@ void runLoop() {
     if (runAhead) LOGI("run-ahead: %d frame%s", runAhead, runAhead > 1 ? "s" : "");
     else if (runAheadAsked) LOGI("run-ahead: off in a netplay room");
     std::vector<uint8_t> raState;
-    double raSaveMs = 0, raLoadMs = 0, raExtraMs = 0; int raFrames = 0, raRefused = 0, raSaveRamPutBack = 0; std::vector<uint8_t> raSaveRam;
+    double raSaveMs = 0, raLoadMs = 0, raExtraMs = 0; int raFrames = 0, raRefused = 0, raSaveRamPutBack = 0; std::vector<uint8_t> raSaveRam, raCheats;
     // Netplay rollback prototype (dev N64_NETPLAY_ROLLBACK=<inputs> in a room, 2026-11-24): the
     // core guesses inputs not here yet (its l_hist). Each frame's state is kept here with the core's input counts; when
     // the core says a guess was wrong, the newest state from before that input goes back and the frames since run
@@ -2423,7 +2442,9 @@ void runLoop() {
             bool step = ++rewindTick >= g_rewind.every();
             if (step) {
                 rewindTick = 0;
-                step = g_rewind.stepBack([](const uint8_t* d, size_t n, const uint8_t*, size_t) { core.unserialize(d, n); });
+                step = g_rewind.stepBack([](const uint8_t* d, size_t n, const std::vector<uint8_t>& cheats) {
+                    if (core.unserialize(d, n)) giveCheatOriginals(cheats, RewindLoad);
+                });
                 if (step) { rewindStepped = true; g_rewindBackFrames += g_rewind.every(); g_rewindAtOldest = false; }
                 else g_rewindAtOldest = true;
             }
@@ -3028,6 +3049,7 @@ void runLoop() {
             g_raState = true;
             bool saved = n > 0 && core.serialize(raState.data(), n);
             g_raState = false;
+            if (saved) takeCheatOriginals(raCheats);
             // The cartridge's save memory (EEPROM, SRAM, FlashRAM, Controller Pak) isn't in the core's state: what the
             // extra frames write there would stay. Kept with the state and put back (a guard: none of the games tested
             // has written it in an extra frame yet). N64_RA_SAVERAM=0 leaves it out.
@@ -3063,6 +3085,7 @@ void runLoop() {
                 g_raState = true;
                 core.unserialize(raState.data(), raState.size());
                 g_raState = false;
+                giveCheatOriginals(raCheats, RunAheadLoad);
                 if (keepSaveRam && sram && raSaveRam.size() == sramSize && memcmp(sram, raSaveRam.data(), sramSize) != 0) {
                     memcpy(sram, raSaveRam.data(), sramSize);
                     ++raSaveRamPutBack;
@@ -3114,7 +3137,7 @@ void runLoop() {
             if (g_framesRun > 60) {
                 hitch::Span span(hitch::STATE);
                 g_rewind.record([] { return core.serialize_size(); }, [](void* d, size_t n) { return core.serialize(d, n); },
-                                [](std::vector<uint8_t>& p) { Cheevos::captureProgress(p); });
+                                [](std::vector<uint8_t>& p, std::vector<uint8_t>& cheats) { Cheevos::captureProgress(p); takeCheatOriginals(cheats); });
             }
         }
         // State-request ring: normal play only (not fast-forward, rewind, a benchmark, or before a dev state loads).
@@ -3134,6 +3157,7 @@ void runLoop() {
                 s.resize(fread(s.data(), 1, s.size(), f)); fclose(f);
             }
             bool ok = !s.empty() && core.unserialize(s.data(), s.size());
+            if (ok) giveCheatOriginals({}, PlayerLoad);
             freeze::disturbed.fetch_add(1, std::memory_order_relaxed);
             LOGI("state %s: %s (%zu bytes)", statePath, ok ? "loaded" : "FAILED", s.size());
             if (probeAt >= 0) probeFrame = 0;
@@ -3493,6 +3517,8 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_wideShape = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_wide_shape"));
     g_wideShapeSet = reinterpret_cast<void (*)(int)>(dlsym(core.handle, "joey64_wide_shape_set"));
     g_codeChanged = reinterpret_cast<void (*)(uint32_t, unsigned)>(dlsym(core.handle, "joey64_code_changed"));
+    g_cheatOriginals = reinterpret_cast<size_t (*)(void*, size_t)>(dlsym(core.handle, "joey64_cheat_originals"));
+    g_cheatOriginalsSet = reinterpret_cast<void (*)(const void*, size_t, int)>(dlsym(core.handle, "joey64_cheat_originals_set"));
     Display::opts().flat43 = false;
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
@@ -4585,6 +4611,8 @@ thread_local std::vector<uint8_t> t_stateProgress;
 thread_local std::vector<uint8_t> t_stateVru;
 // Automatic widescreen: the picture's shape at this thread's last saveState (stateWide hands it over).
 thread_local std::vector<uint8_t> t_stateWide;
+// What the game had where cheats changed its memory, at this thread's last saveState (stateCheats hands it over).
+thread_local std::vector<uint8_t> t_stateCheats;
 
 // The core's state between frames (paused or not), or null if it couldn't be taken in [timeoutMs].
 JNIEXPORT jbyteArray JNICALL JNI(saveState)(JNIEnv* env, jobject, jint timeoutMs) {
@@ -4593,10 +4621,12 @@ JNIEXPORT jbyteArray JNICALL JNI(saveState)(JNIEnv* env, jobject, jint timeoutMs
     t_stateProgress.clear();
     t_stateVru.clear();
     t_stateWide.clear();
+    t_stateCheats.clear();
     if (!runStateRequest(req, timeoutMs) || !req.ok) return nullptr;
     t_stateProgress.swap(req.achv);
     t_stateVru.swap(req.vru);
     t_stateWide.swap(req.wide);
+    t_stateCheats.swap(req.cheats);
     jbyteArray out = env->NewByteArray((jsize)req.data.size());
     if (out) env->SetByteArrayRegion(out, 0, (jsize)req.data.size(), reinterpret_cast<const jbyte*>(req.data.data()));
     return out;
@@ -4652,7 +4682,15 @@ JNIEXPORT jbyteArray JNICALL JNI(stateWide)(JNIEnv* env, jobject) {
     return out;
 }
 
-JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jbyteArray vru, jbyteArray wide, jint timeoutMs) {
+JNIEXPORT jbyteArray JNICALL JNI(stateCheats)(JNIEnv* env, jobject) {
+    if (t_stateCheats.empty()) return nullptr;
+    jbyteArray out = env->NewByteArray((jsize)t_stateCheats.size());
+    if (out) env->SetByteArrayRegion(out, 0, (jsize)t_stateCheats.size(), reinterpret_cast<const jbyte*>(t_stateCheats.data()));
+    t_stateCheats.clear();
+    return out;
+}
+
+JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jbyteArray vru, jbyteArray wide, jbyteArray cheats, jint timeoutMs) {
     if (g_netplay) { LOGI("netplay: state load refused"); return JNI_FALSE; }
     StateRequest req;
     req.save = false;
@@ -4672,6 +4710,11 @@ JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data,
     if (wide && env->GetArrayLength(wide) == 1) {
         req.wide.resize(1);
         env->GetByteArrayRegion(wide, 0, 1, reinterpret_cast<jbyte*>(req.wide.data()));
+    }
+    if (cheats) {
+        jsize a = env->GetArrayLength(cheats);
+        req.cheats.resize((size_t)a);
+        env->GetByteArrayRegion(cheats, 0, a, reinterpret_cast<jbyte*>(req.cheats.data()));
     }
     return runStateRequest(req, timeoutMs) && req.ok ? JNI_TRUE : JNI_FALSE;
 }

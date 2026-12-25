@@ -101,6 +101,16 @@ class QuitStageTest {
         assertNull(QuitStage.read(dir))
     }
 
+    @Test fun whatTheGameHadWhereCheatsWroteIsKeptAndCheckedAndMayBeUnknown() {
+        val dir = tmp.newFolder("cheats")
+        assertTrue(QuitStage.write(dir,byteArrayOf(1),null,null,1,1,null,null,byteArrayOf(7,8)))
+        assertArrayEquals(byteArrayOf(7,8),QuitStage.read(dir)!!.cheats())
+        assertTrue(File(dir,"cheats").delete()); assertNull(QuitStage.read(dir))
+        assertTrue(QuitStage.write(dir,byteArrayOf(1),null,null,1,1)); assertNull(QuitStage.read(dir)!!.cheats())
+        val info = File(dir,"info.properties"); info.writeText(info.readLines().filter { !it.startsWith("cheats.") }.joinToString("\n"))
+        assertNull(QuitStage.read(dir)!!.cheats()); assertArrayEquals(byteArrayOf(1),QuitStage.read(dir)!!.mem())
+    }
+
     @Test fun theWidePicturesShapeIsKeptAndCheckedAndMayBeUnknown() {
         val dir = tmp.newFolder("wide")
         assertTrue(QuitStage.write(dir,byteArrayOf(1),null,null,1,1,null,byteArrayOf(2)))

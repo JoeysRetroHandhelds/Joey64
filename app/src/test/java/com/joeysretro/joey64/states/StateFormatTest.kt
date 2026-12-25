@@ -90,6 +90,28 @@ class StateFormatTest {
         assertArrayEquals(StateFormat.wrap(data, achv, compress = false), StateFormat.wrap(data, achv, compress = false, vru = ByteArray(0)))
     }
 
+    @Test fun whatTheGameHadWhereCheatsWroteGoesInItsOwnBlock() {
+        val data = coreData(1234)
+        val cheats = ByteArray(52) { (it * 5).toByte() }
+        for (compress in listOf(true, false)) {
+            val parts = StateFormat.read(StateFormat.wrap(data, null, compress, null, byteArrayOf(2), cheats))!!
+            assertArrayEquals(data, parts.mem)
+            assertArrayEquals(byteArrayOf(2), parts.wide)
+            assertArrayEquals(cheats, parts.cheats)
+        }
+        // After every block older versions know, so they find theirs where they were and skip this one.
+        val with = StateFormat.wrap(data, ByteArray(11), false, null, byteArrayOf(2), cheats)
+        val without = StateFormat.wrap(data, ByteArray(11), false, null, byteArrayOf(2))
+        assertArrayEquals(without.copyOf(without.size - 8), with.copyOf(without.size - 8))
+        assertEquals("CHTO", String(with, without.size - 8, 4, Charsets.ISO_8859_1))
+        // No cheat changed anything: the file is what it was.
+        assertArrayEquals(without, StateFormat.wrap(data, ByteArray(11), false, null, byteArrayOf(2), ByteArray(0)))
+        assertNull(StateFormat.read(without)!!.cheats)
+        // A block that says it is longer than the file isn't read; the state still is.
+        val cut = with.copyOf(); cut[without.size - 8 + 5] = 0x7f
+        assertNull(StateFormat.read(cut)!!.cheats); assertArrayEquals(data, StateFormat.read(cut)!!.mem)
+    }
+
     @Test fun thePicturesShapeGoesLastInItsOwnBlock() {
         val data = coreData(1234)
         val vru = "VRU1\n1\nhi\n".toByteArray()

@@ -28,26 +28,30 @@ object StateFormat {
     private const val MAX_STATE = 64L * 1024 * 1024
     private const val VRU = "VRU "
     private const val WIDE = "WIDE"
+    private const val CHEATS = "CHTO"
 
     /**
-     * A state file's parts: the core's data, the achievements' progress, a Voice Recognition Unit game's word list and
-     * the picture's shape with automatic widescreen (each null when it has none).
+     * A state file's parts: the core's data, the achievements' progress, a Voice Recognition Unit game's word list,
+     * the picture's shape with automatic widescreen and what the game had where cheats changed its memory (each null
+     * when it has none).
      */
-    class Parts(val mem: ByteArray, val achv: ByteArray?, val vru: ByteArray? = null, val wide: ByteArray? = null)
+    class Parts(val mem: ByteArray, val achv: ByteArray?, val vru: ByteArray? = null, val wide: ByteArray? = null, val cheats: ByteArray? = null)
 
     /**
      * The core's [data] as a RetroArch state file: RASTATE with a MEM block, then an ACHV block when
      * [achv] has any, then a "VRU " block when [vru] has any (Joey64's own, 2026-12-06: the words a Voice Recognition
      * Unit game sent, which the core's state doesn't hold; RetroArch skips blocks it doesn't know), then a "WIDE" block
-     * when [wide] has any (Joey64's own: the picture's shape with automatic widescreen, one byte), RZIP-compressed
-     * when [compress].
+     * when [wide] has any (Joey64's own: the picture's shape with automatic widescreen, one byte), then a "CHTO"
+     * block when [cheats] has any (Joey64's own: the game's own values where cheats changed its memory, the core's
+     * joey64_cheat_originals), RZIP-compressed when [compress].
      */
-    fun wrap(data: ByteArray, achv: ByteArray? = null, compress: Boolean = true, vru: ByteArray? = null, wide: ByteArray? = null): ByteArray {
+    fun wrap(data: ByteArray, achv: ByteArray? = null, compress: Boolean = true, vru: ByteArray? = null, wide: ByteArray? = null, cheats: ByteArray? = null): ByteArray {
         val aligned = (data.size + 7) and 7.inv()
         val achvAligned = achv?.takeIf { it.isNotEmpty() }?.let { 8 + ((it.size + 7) and 7.inv()) } ?: 0
         val vruAligned = vru?.takeIf { it.isNotEmpty() }?.let { 8 + ((it.size + 7) and 7.inv()) } ?: 0
         val wideAligned = wide?.takeIf { it.isNotEmpty() }?.let { 8 + ((it.size + 7) and 7.inv()) } ?: 0
-        val out = ByteArray(8 + 8 + aligned + achvAligned + vruAligned + wideAligned + 8)
+        val cheatsAligned = cheats?.takeIf { it.isNotEmpty() }?.let { 8 + ((it.size + 7) and 7.inv()) } ?: 0
+        val out = ByteArray(8 + 8 + aligned + achvAligned + vruAligned + wideAligned + cheatsAligned + 8)
         RASTATE.toByteArray(Charsets.ISO_8859_1).copyInto(out, 0)
         out[7] = RASTATE_VERSION.toByte()
         block(out, 8, "MEM ", data.size)   // the exact size: some cores need it, RetroArch notes
@@ -67,6 +71,11 @@ object StateFormat {
             block(out, at, WIDE, wide!!.size)
             wide.copyInto(out, at + 8)
             at += wideAligned
+        }
+        if (cheatsAligned > 0) {
+            block(out, at, CHEATS, cheats!!.size)
+            cheats.copyInto(out, at + 8)
+            at += cheatsAligned
         }
         block(out, at, "END ", 0)
         return if (compress) rzip(out) else out
@@ -153,6 +162,7 @@ object StateFormat {
         var achv: ByteArray? = null
         var vru: ByteArray? = null
         var wide: ByteArray? = null
+        var cheats: ByteArray? = null
         var at = 8
         while (at + 8 <= plain.size) {
             val tag = String(plain, at, 4, Charsets.ISO_8859_1)
@@ -163,11 +173,12 @@ object StateFormat {
                 "ACHV" -> achv = plain.copyOfRange(at + 8, at + 8 + size.toInt()).takeIf { it.isNotEmpty() }
                 VRU -> vru = plain.copyOfRange(at + 8, at + 8 + size.toInt()).takeIf { it.isNotEmpty() }
                 WIDE -> wide = plain.copyOfRange(at + 8, at + 8 + size.toInt()).takeIf { it.isNotEmpty() }
+                CHEATS -> cheats = plain.copyOfRange(at + 8, at + 8 + size.toInt()).takeIf { it.isNotEmpty() }
                 "END " -> break
             }
             at += 8 + ((size.toInt() + 7) and 7.inv())
         }
-        return mem?.let { Parts(it, achv, vru, wide) }
+        return mem?.let { Parts(it, achv, vru, wide, cheats) }
     }
 
     private fun block(out: ByteArray, at: Int, tag: String, size: Int) {

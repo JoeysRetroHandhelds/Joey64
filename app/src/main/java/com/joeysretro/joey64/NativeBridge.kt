@@ -310,6 +310,12 @@ object NativeBridge {
     external fun stateWide(): ByteArray?
 
     /**
+     * What the game had where cheats changed its memory, as the core keeps it, at this thread's last [saveState]
+     * (Joey64's "CHTO" block in the state file), once; null when they changed nothing.
+     */
+    external fun stateCheats(): ByteArray?
+
+    /**
      * The last frame the core drew, between frames (also while paused): 8 bytes of width and height
      * (little-endian u32), then top-down RGBA8 rows (Screenshots). Null if there's none yet.
      */
@@ -322,10 +328,11 @@ object NativeBridge {
      * Puts a state taken by [saveState] (or unwrapped from a RetroArch state) back, between frames,
      * with the achievements' progress saved with it ([achv]; null: they start over) and a VRU game's word list
      * ([vru]; null: the list stays as it is) and the picture's shape with automatic widescreen ([wide]; null: the core
-     * works it out from the game).
+     * works it out from the game) and what the game had where cheats changed its memory ([cheats]; null: not known, so
+     * a cheat turned off leaves what the state holds).
      * Right after [start] it waits until the core can take it (about half a second of boot).
      */
-    external fun loadState(data: ByteArray, achv: ByteArray?, vru: ByteArray?, wide: ByteArray?, timeoutMs: Int): Boolean
+    external fun loadState(data: ByteArray, achv: ByteArray?, vru: ByteArray?, wide: ByteArray?, cheats: ByteArray?, timeoutMs: Int): Boolean
 
     /** Fast-forward: no vsync, capped at 4x; its sound follows setAudio (muted by default). */
     external fun setFastForward(on: Boolean)

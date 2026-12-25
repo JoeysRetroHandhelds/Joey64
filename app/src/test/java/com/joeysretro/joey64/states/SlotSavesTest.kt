@@ -369,6 +369,18 @@ class SlotSavesTest {
         assertNull(StateFormat.read(file(1).readBytes())!!.wide)
     }
 
+    @Test fun whatTheGameHadWhereCheatsWroteGoesIntoTheStateFile() {
+        opened().lookAtNumbers()
+        assertTrue(s.stage(1, mem(1), byteArrayOf(1), null, null, clock, null, null, byteArrayOf(5, 6)))
+        assertArrayEquals(byteArrayOf(5, 6), s.staged(1)!!.parts().cheats)
+        val n = s.stageNext(mem(2), byteArrayOf(2), null, null, clock + 1, null, null, byteArrayOf(7))!!
+        assertTrue(s.commitAll())
+        assertArrayEquals(byteArrayOf(5, 6), StateFormat.read(file(1).readBytes())!!.cheats)
+        assertArrayEquals(byteArrayOf(7), StateFormat.read(file(n).readBytes())!!.cheats)
+        assertTrue(s.stage(1, mem(3), byteArrayOf(3), null, null, clock + 2)); assertTrue(s.commitAll())
+        assertNull(StateFormat.read(file(1).readBytes())!!.cheats)
+    }
+
     @Test fun manySavesWhileCommitsRunKeepTheLast() {
         val done = java.util.concurrent.atomic.AtomicBoolean(false)
         val errors = java.util.Collections.synchronizedList(ArrayList<Throwable>())

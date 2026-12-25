@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: queue-core-1224
-commit: 99435aa008a1e69dfda25134f486d68d1374a49a 2026-12-24 20:12:33 -0600 Cheats: a code turned off mid-game puts the memory back
+commit: 5830dc8cfcf7ea49a92a58cc62218f8162bf3417 2026-12-24 20:30:56 -0600 Cheats: a cheat turned off after a state load no longer puts back what another moment had the
 uncommitted: none
-built: 2026-12-24 20:12
-md5: 9a208fc9985f0125054d4be67355d104
+built: 2026-12-24 20:31
+md5: 7bbc4c54e4cd9949f13fcab20f5d5a47

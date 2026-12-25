@@ -26,6 +26,7 @@ internal object QuitStage {
     private const val ACHV = "achv"
     private const val VRU = "vru"
     private const val WIDE = "wide"
+    private const val CHEATS = "cheats"
     private const val PICTURE = "picture.png"
     private const val INFO = "info.properties"
     private const val DAMAGED = "damaged"
@@ -61,6 +62,7 @@ internal object QuitStage {
         fun vru(): ByteArray? = payload(VRU)
         /** Null too for one staged before Joey64 kept it. */
         fun wide(): ByteArray? = if (info.containsKey("$WIDE.size")) payload(WIDE) else null
+        fun cheats(): ByteArray? = if (info.containsKey("$CHEATS.size")) payload(CHEATS) else null
         fun picture(): ByteArray? = try { File(dir, PICTURE).takeIf { it.isFile }?.readBytes() } catch (e: IOException) { null } catch (e: OutOfMemoryError) { null } // report 1385: shown without its picture
     }
 
@@ -140,8 +142,8 @@ internal object QuitStage {
         // listing, then verify checksums when loading or committing the bytes.
         if (p.containsKey("format")) {
             if (p.getProperty("format") != "2") return null
-            for (name in listOf(STATE, ACHV, VRU, WIDE)) {
-                if (name == WIDE && !p.containsKey("$name.size")) continue // staged before Joey64 kept it
+            for (name in listOf(STATE, ACHV, VRU, WIDE, CHEATS)) {
+                if ((name == WIDE || name == CHEATS) && !p.containsKey("$name.size")) continue // staged before Joey64 kept it
                 val size = p.getProperty("$name.size")?.toLongOrNull() ?: return null
                 if (size == -1L && name != STATE) continue
                 val file = File(dir, name)
@@ -153,24 +155,26 @@ internal object QuitStage {
         return Staged(dir, at, keep, p)
     }
 
-    /** Stages [mem] (and [achv], [picture], [vru], [wide]) in [dir], replacing what's there; false when it couldn't be written. */
-    fun write(dir: File, mem: ByteArray, achv: ByteArray?, picture: ByteArray?, savedAt: Long, keep: Int, vru: ByteArray? = null, wide: ByteArray? = null): Boolean =
-        if (mem.isEmpty() || keep !in 1..StateSlots.AUTO_MAX) false else writeStage(dir, mem, achv, picture, savedAt, keep, vru, wide)
+    /** Stages [mem] (and [achv], [picture], [vru], [wide], [cheats]) in [dir], replacing what's there; false when it couldn't be written. */
+    fun write(dir: File, mem: ByteArray, achv: ByteArray?, picture: ByteArray?, savedAt: Long, keep: Int, vru: ByteArray? = null, wide: ByteArray? = null,
+              cheats: ByteArray? = null): Boolean =
+        if (mem.isEmpty() || keep !in 1..StateSlots.AUTO_MAX) false else writeStage(dir, mem, achv, picture, savedAt, keep, vru, wide, cheats)
 
     private fun writeStage(dir: File, mem: ByteArray, achv: ByteArray?, picture: ByteArray?, savedAt: Long,
-                           keep: Int, vru: ByteArray?, wide: ByteArray?): Boolean = try {
+                           keep: Int, vru: ByteArray?, wide: ByteArray?, cheats: ByteArray?): Boolean = try {
         clear(dir)
         dir.mkdirs()
         put(dir, STATE, mem)
         if (achv != null) put(dir, ACHV, achv)
         if (vru != null) put(dir, VRU, vru)
         if (wide != null) put(dir, WIDE, wide)
+        if (cheats != null) put(dir, CHEATS, cheats)
         if (picture != null) put(dir, PICTURE, picture)
         val p = Properties().apply {
             setProperty("format", "2")
             setProperty("saved_at", savedAt.toString())
             setProperty("keep", keep.toString())
-            for ((name, bytes) in listOf(STATE to mem, ACHV to achv, VRU to vru, WIDE to wide)) {
+            for ((name, bytes) in listOf(STATE to mem, ACHV to achv, VRU to vru, WIDE to wide, CHEATS to cheats)) {
                 setProperty("$name.size", (bytes?.size ?: -1).toString())
                 if (bytes != null) setProperty("$name.crc", checksum(bytes).toString())
             }
