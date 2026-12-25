@@ -286,6 +286,23 @@ object PipelineWarmup {
     fun askStop(ctx: Context, second: Boolean = false) { try { stopFile(ctx, second).writeText("${System.currentTimeMillis()}\n") } catch (_: Exception) {} }
     /** The core's result for a warm-up stopped early: built pipelines saved, not done (the next kick builds the rest). */
     const val RC_STOPPED = 3
+    /** How long a waiting game start gives the library's lists to finish downloading ([listsWait]). */
+    const val LISTS_GAME_MS = 1_500L
+
+    /**
+     * Waits for the download of the library's lists while [running] (which naps); behind the library for as long as it
+     * takes. Once a game start waits ([gameWaits]) for [LISTS_GAME_MS] at most: nothing builds meanwhile, so its card
+     * can't show and a slow server would hold the start. False: given up, the lists aren't all here.
+     */
+    fun listsWait(running: () -> Boolean, gameWaits: () -> Boolean, now: () -> Long): Boolean {
+        var since = -1L
+        while (running()) {
+            if (!gameWaits()) { since = -1L; continue }
+            val t = now()
+            if (since < 0) since = t else if (t - since >= LISTS_GAME_MS) return false
+        }
+        return true
+    }
     const val PROGRESS_MS = 100L
     /** No new line for this long, or its process gone: the warm-up isn't running. */
     const val STALE_MS = 3000L
@@ -426,6 +443,8 @@ open class PipelineWarmupService : Service() {
     /** What the warm-up builds for, for the progress line ("-" until [warm] knows). */
     @Volatile private var warmDriver = "-"
     @Volatile private var warmScale = 0
+    /** A game start didn't wait for every list ([PipelineWarmup.listsWait]): this run isn't done, the next kick gets the rest. */
+    private var listsLeft = false
 
     /** A game start waits for this warm-up (MainActivity.warmBoost binds while its card is up): build at normal priority. */
     @Volatile private var boosted = false
@@ -534,6 +553,7 @@ open class PipelineWarmupService : Service() {
         // Stopped early for a game start: what was built is in the cache file, but the run isn't done, so no result
         // line (the next library kick runs it again and builds the rest; the cache it reads keeps what is there).
         if (result.rc == PipelineWarmup.RC_STOPPED) JLog.i(TAG, "pipeline warm-up: stopped early for a game, built pipelines saved; the next kick finishes it")
+        else if (listsLeft && result.rc >= 0) JLog.i(TAG, "pipeline warm-up: built without every list; the next kick gets the rest")
         else try {
             val file = PipelineWarmup.doneFile(ctx, second)
             val kept = PipelineWarmup.keptKey(key, result.tested, result.mainDriver)
@@ -627,7 +647,9 @@ open class PipelineWarmupService : Service() {
         // games are fetched here, where the driver, GPU and scale are known; a failed fetch warms with what is kept.
         val active = GpuRules.effectiveUpscale(upscale, family, custom != null, driver, gpu.rangeMb)
         val cls = PipelineRecords.gpuClass(driver.id, family, active)
-        try { PipelineRecords.fetchFor(ctx, cls) } catch (e: Exception) { JLog.w(TAG, "pipeline records: $e") }
+        val fetch = Thread({ try { PipelineRecords.fetchFor(ctx, cls) } catch (e: Exception) { JLog.w(TAG, "pipeline records: $e") } }, "j64-lists").apply { isDaemon = true; start() }
+        listsLeft = !PipelineWarmup.listsWait({ fetch.join(50); fetch.isAlive }, { boosted }, android.os.SystemClock::elapsedRealtime)
+        if (listsLeft) JLog.i(TAG, "pipeline records: still downloading after ${PipelineWarmup.LISTS_GAME_MS} ms of a game start's wait; going on without the rest")
         val games = PipelineRecords.listsFor(ctx, cls)
         val listPath = (listOfNotNull(common) + games.map { it.absolutePath }).joinToString(":").ifEmpty { null }
         warmDriver = driver.id; warmScale = active
