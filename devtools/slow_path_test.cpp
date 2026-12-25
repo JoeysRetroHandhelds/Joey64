@@ -57,8 +57,8 @@ int main() {
             for (auto& [left, ok] : w) { t = std::min(60, std::max(floor, t + r.step(left, ok, stay))); if (stay) floor = std::max(floor, t); }
             return t; };
         int f;
-        check(play({{0, false}, {14.9, true}, {12.4, true}, {13.2, true}, {10.2, true}, {11, true}, {15, true}}, 60, f) == 50 && f == 50, "Stunt Racer: stays at 50");
-        check(play({{0, false}, {13.2, true}, {16.3, true}, {15.4, true}, {12.3, true}, {5.2, true}, {12.8, true}}, 60, f) == 50 && f == 50, "too little left: 5 ms back up, and no lower again");
+        check(play({{0, false}, {14.9, true}, {12.4, true}, {13.2, true}, {10.2, true}, {6.6, true}, {5.2, true}, {15, true}}, 60, f) == 45 && f == 45, "Stunt Racer: stays at 45");
+        check(play({{0, false}, {13.2, true}, {16.3, true}, {15.4, true}, {12.3, true}, {5.2, true}, {12.8, true}}, 60, f) == 40 && f == kShortMs, "one window with little left only waits");
         check(play({{0, false}, {24.8, true}, {27.3, true}, {22.5, true}, {14.9, true}, {13, true}, {8.7, true}, {10.4, true}, {12, true}}, 60, f) == 40, "Cruis'n USA: all the way down");
         check(play({{0, false}, {0, false}, {6.4, true}, {24.7, true}, {19.3, true}}, 60, f) == 50 && f == kShortMs, "the window after a gap isn't looked at");
         Room r; bool stay; r.step(20, true, stay); check(r.step(20, true, stay) == -5, "down"); check(r.step(3, false, stay) == 0 && !stay, "a window with a gap isn't either");

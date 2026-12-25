@@ -48,19 +48,19 @@ struct Floor {
 };
 
 // Looks before each step down: the least sound left in the queue after any callback of the window. Pocket Block at 45 ms: the
-// games that later ran short at 40 had 5 to 11 ms left, the ones that held it 15 to 19.
+// games that later ran short at 40 had 5 to 11 ms left, the ones that held it 15 to 19. The RG DDS gets down to 3 to 5 ms without
+// ever running short, so little left only stops the way down; only a gap (Floor) brings the queue back up.
 struct Room {
-    static constexpr double kPlenty = 12, kLittle = 6;
+    static constexpr double kEnough = 8;
     int low = 0;
     bool clean = false;     // the window before had no gap, of any cause: the queue takes seconds to fill up again after one
-    // What to do after a window: -5, 0 or +5 ms on the target; [stay]: and no lower than that for the rest of the play.
+    // What to do after a window: -5 or 0 ms on the target; [stay]: twice too little there, no lower for the rest of the play.
     int step(double leftMs, bool cleanNow, bool& stay) {
         stay = false;
         const bool both = clean && cleanNow;
         clean = cleanNow;
         if (!both) { low = 0; return 0; }
-        if (leftMs >= kPlenty) { low = 0; return -5; }
-        if (leftMs < kLittle) { low = 0; stay = true; return 5; }
+        if (leftMs >= kEnough) { low = 0; return -5; }
         if (++low == 2) stay = true;
         return 0;
     }
