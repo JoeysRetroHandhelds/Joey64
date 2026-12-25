@@ -49,11 +49,15 @@ struct Floor {
 struct Buffer {
     static constexpr int kSteady = 3;   // xruns between two looks (83 ms, about four bursts): short every time, not once
     int halves = 2, wait = 0;
+    bool settling = false;             // it just grew: the next look only takes the count, the change needs a few bursts
     // Before each frame: true when the count should be read now.
     bool due() { if (halves >= 4) return false; if (wait > 0) { --wait; return false; } wait = 4; return true; }
-    // [xruns] since the last look: more of it is needed. One alone in the silence before the first sound isn't heard.
-    static bool enough(int xruns, bool heard) { return xruns < (heard ? 1 : kSteady); }
-    // It ran short: half a burst more. The next look waits longer, since the change takes a few bursts.
-    void ranShort() { halves = std::min(4, halves + 1); wait = 10; }
+    // [xruns] since the last look: false when more of it is needed. One alone in the silence before the first sound isn't heard.
+    bool enough(int xruns, bool heard) {
+        if (settling) { settling = false; return true; }
+        return xruns < (heard ? 1 : kSteady);
+    }
+    // It ran short: half a burst more.
+    void ranShort() { halves = std::min(4, halves + 1); settling = true; }
 };
 }

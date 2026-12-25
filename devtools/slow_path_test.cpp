@@ -49,11 +49,11 @@ int main() {
     f = {};
     check(f.gaps(2, 1, 40, 57) == 50 && f.gaps(2, 1, 50, 57) == 57, "up to a shorter burst's length");
     Buffer b; int looks = 0;
-    check(Buffer::enough(1, false) && Buffer::enough(2, false) && !Buffer::enough(3, false), "one or two xruns before the first sound: no change");
-    check(Buffer::enough(0, true) && !Buffer::enough(1, true), "any xrun once there is sound: more");
+    check(b.enough(1, false) && b.enough(2, false) && !b.enough(3, false), "one or two xruns before the first sound: no change");
+    check(b.enough(0, true) && !b.enough(1, true), "any xrun once there is sound: more");
     for (int i = 0; i < 50; ++i) looks += b.due();
     check(b.halves == 2 && looks == 10, "looks every fifth frame");
-    b.ranShort(); check(b.halves == 3 && !b.due(), "half a burst more, then a longer wait");
+    b.ranShort(); check(b.halves == 3 && b.enough(9, true) && !b.enough(1, true), "half a burst more; the first look after it only takes the count");
     b.ranShort(); b.ranShort(); check(b.halves == 4, "two bursts at most");
     for (looks = 0; b.halves == 4 && looks < 50; ++looks) check(!b.due(), "no more looks then");
     for (double start : {40.0, 55.0, 65.0}) {

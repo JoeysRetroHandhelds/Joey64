@@ -330,7 +330,6 @@ void AudioOut::keepAlive() {
 void AudioOut::slowBuffer() {
     if (!slowBuf_.due()) return;
     const int x = AAudioStream_getXRunCount(stream_);
-    if (x <= xruns_) return;
     if (slowBuf_.enough(x - xruns_, fed_.load(std::memory_order_relaxed))) { xruns_ = x; return; }
     slowBuf_.ranShort();
     const int size = AAudioStream_setBufferSizeInFrames(stream_, slowBuf_.halves * AAudioStream_getFramesPerBurst(stream_) / 2);
