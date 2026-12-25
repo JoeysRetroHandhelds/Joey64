@@ -5,8 +5,8 @@
 // own sound settings) or when other programs hold every fast slot of the output: perf mode NONE, 20 ms bursts. Measured
 // through speaker and microphone: 104 ms there, 42 ms on the fast path. The stream keeps the effect and plays on that path;
 // only what is queued in front of it gets shorter: one burst in AAudio's buffer instead of two, and a queue that starts at its
-// usual 60 ms and comes down to 40 over the first half minute, 5 ms a quiet stats window (a start or a state load leaves the
-// queue low for a few seconds, and only the longer one covers that).
+// usual 60 ms and comes down to 40 over the first half minute, 5 ms a stats window, while enough is left in it (a start or a
+// state load leaves the queue low for a few seconds, and only the longer one covers that).
 // Other outputs (Bluetooth, a cable), longer bursts, the Low and Safe latency settings and netplay rooms stay as they were.
 // The rules are here so they run on a PC (devtools/slow_path_test.cpp).
 namespace slowpath {
@@ -44,6 +44,25 @@ struct Floor {
     int gaps(int n, double shortMs, double targetMs, int longMs) {
         if (n <= 0 || targetMs >= longMs || shortMs >= 10.0 * n) return 0;
         return ms = std::min(longMs, std::max(ms, (int)(targetMs + 0.5)) + 10);
+    }
+};
+
+// Looks before each step down: the least sound left in the queue after any callback of the window. Pocket Block at 45 ms: the
+// games that later ran short at 40 had 5 to 11 ms left, the ones that held it 15 to 19.
+struct Room {
+    static constexpr double kPlenty = 12, kLittle = 6;
+    int low = 0;
+    bool clean = false;     // the window before had no gap, of any cause: the queue takes seconds to fill up again after one
+    // What to do after a window: -5, 0 or +5 ms on the target; [stay]: and no lower than that for the rest of the play.
+    int step(double leftMs, bool cleanNow, bool& stay) {
+        stay = false;
+        const bool both = clean && cleanNow;
+        clean = cleanNow;
+        if (!both) { low = 0; return 0; }
+        if (leftMs >= kPlenty) { low = 0; return -5; }
+        if (leftMs < kLittle) { low = 0; stay = true; return 5; }
+        if (++low == 2) stay = true;
+        return 0;
     }
 };
 

@@ -43,7 +43,7 @@ bool AudioOut::open(int srcRate) {
     paused_ = false;
     lost_ = false;
     retryNs_ = 0;
-    slowFloor_ = {}; slowBuf_ = {};
+    slowFloor_ = {}; slowBuf_ = {}; slowRoom_ = {};
     return openStream();
 }
 
@@ -346,7 +346,7 @@ void AudioOut::waitForRoom() {
         // Resumed or reopened, and the callback hasn't run yet: no wait, however long it takes (see resumeDrop_). The
         // speed cap paces, and the stall watchdog reopens a stream that never starts.
         lastW_ = w_.load(std::memory_order_relaxed);
-        slowFill_.reset(); slowBuf_.settling = true; // the xruns of a pause and a start aren't the buffer's
+        slowFill_.reset(); slowBuf_.settling = true; slowRoom_.clean = false; // the xruns of a pause and a start aren't the buffer's
         return;
     }
     ++stFrames_;
@@ -498,7 +498,18 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
         growOnceDone_ = true;
         LOGI("audio: target grown to %.0f ms for the test (N64_AUDIO_GROW_ONCE)", ms((double)target_));
     }
-    if (shrinkOn_) {
+    const int left = slowPath_ ? slowLeft_.exchange(INT_MAX) : INT_MAX;
+    if (shrinkOn_ && slowPath_ && (int)(ms((double)target_) + 0.5) <= slowLongMs_) {
+        bool stay;
+        const int step5 = slowRoom_.step(ms(left), !underruns && keepingUp && left != INT_MAX, stay);
+        const int now = (int)(ms((double)target_) + 0.5), next = std::min(slowLongMs_, std::max(slowFloor_.ms, now + step5));
+        if (next != now) target_ = (size_t)dstRate_ * next / 1000 * 2;
+        if (stay && next > slowFloor_.ms) {
+            slowFloor_.ms = next; startTarget_ = target_;
+            LOGI("audio: shorter queue: only %.1f ms left with %d ms, now at least %d ms for this play", ms(left), now, next);
+        } else if (next < now) LOGI("audio: shorter queue: down to %d ms (%.1f ms left with %d)", next, ms(left), now);
+        quietWindows_ = 0;
+    } else if (shrinkOn_) {
         // N64_AUDIO_SHRINK: two quiet windows (10 s), then 5 ms back a window, never below where it started.
         quietWindows_ = hostUnderruns ? 0 : quietWindows_ + 1;
         if (quietWindows_ >= 2 && target_ > startTarget_) {
@@ -957,6 +968,10 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
             if (self->histN_ < self->hist_.size()) ++self->histN_;
         }
         self->r_.store((r + 1) % self->cap_, std::memory_order_release);
+    }
+    if (self->slowPath_ && self->fed_.load(std::memory_order_relaxed)) {
+        const int left = (int)((self->w_.load(std::memory_order_acquire) + self->cap_ - self->r_.load(std::memory_order_relaxed)) % self->cap_);
+        if (left < self->slowLeft_.load(std::memory_order_relaxed)) self->slowLeft_.store(left, std::memory_order_relaxed);
     }
     const float g = self->gain_.load(std::memory_order_relaxed);
     if (self->mono_.load(std::memory_order_relaxed)) {

@@ -2,6 +2,7 @@
 #include <aaudio/AAudio.h>
 #include <algorithm>
 #include <atomic>
+#include <climits>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -232,6 +233,8 @@ private:
     void slowBuffer();                 // more of it once it ran short
     slowpath::SteadyFill slowFill_;    // its rate control's
     slowpath::Floor slowFloor_;        // for the whole play
+    slowpath::Room slowRoom_;
+    std::atomic<int> slowLeft_{INT_MAX}; // least sound left in the ring after a callback this stats window (stereo samples)
     int quietWindows_ = 0;
     // Keep pitch (Settings › Audio): fast-forward's and slow motion's sound goes through the time stretch below at the
     // game's speed instead of being resampled, so it is shorter or longer but not higher or lower.

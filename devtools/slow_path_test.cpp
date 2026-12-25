@@ -1,5 +1,7 @@
 // Checks app/src/main/cpp/slow_path.h (the shorter queue on Android's ordinary mixer path). Runs on a PC:
 //   g++ -std=c++17 -O1 -I app/src/main/cpp devtools/slow_path_test.cpp -o slow_path_test && ./slow_path_test
+#include <initializer_list>
+#include <utility>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -49,6 +51,18 @@ int main() {
     f = {};
     check(f.gaps(2, 1, 40, 57) == 50 && f.gaps(2, 1, 50, 57) == 57, "up to a shorter burst's length");
     check(windowEdge(441, 48000) && windowEdge(-900, 48000) && !windowEdge(2400, 48000), "10 ms short of the game's time is the window's edge, 50 ms is the game");
+    {   // Windows as measured on the Pocket Block: {least left, clean}. The last pair must not go lower.
+        auto play = [](std::initializer_list<std::pair<double, bool>> w, int from, int& floor) {
+            Room r; int t = from; floor = kShortMs; bool stay;
+            for (auto& [left, ok] : w) { t = std::min(60, std::max(floor, t + r.step(left, ok, stay))); if (stay) floor = std::max(floor, t); }
+            return t; };
+        int f;
+        check(play({{0, false}, {14.9, true}, {12.4, true}, {13.2, true}, {10.2, true}, {11, true}, {15, true}}, 60, f) == 50 && f == 50, "Stunt Racer: stays at 50");
+        check(play({{0, false}, {13.2, true}, {16.3, true}, {15.4, true}, {12.3, true}, {5.2, true}, {12.8, true}}, 60, f) == 50 && f == 50, "too little left: 5 ms back up, and no lower again");
+        check(play({{0, false}, {24.8, true}, {27.3, true}, {22.5, true}, {14.9, true}, {13, true}, {8.7, true}, {10.4, true}, {12, true}}, 60, f) == 40, "Cruis'n USA: all the way down");
+        check(play({{0, false}, {0, false}, {6.4, true}, {24.7, true}, {19.3, true}}, 60, f) == 50 && f == kShortMs, "the window after a gap isn't looked at");
+        Room r; bool stay; r.step(20, true, stay); check(r.step(20, true, stay) == -5, "down"); check(r.step(3, false, stay) == 0 && !stay, "a window with a gap isn't either");
+    }
     Buffer b; int looks = 0;
     check(b.enough(1, false) && b.enough(2, false) && !b.enough(3, false), "one or two xruns before the first sound: no change");
     check(b.enough(0, true) && !b.enough(1, true), "any xrun once there is sound: more");
