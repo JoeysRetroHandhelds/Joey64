@@ -265,6 +265,10 @@ static void (*g_rdpSetSpin)(unsigned) = nullptr;
 // Whether the core gave up on the GPU: 0 no, 1 a submit was refused, 2 a wait ran out (joey64_rdp_gpu_lost; null in an
 // older core, whose wait then has no end).
 static int (*g_rdpGpuLost)() = nullptr;
+// The record of the last GPU work for the log when the GPU is lost (joey64_gpu_note_*; null in an older core): the frame
+// about to run, and the text (length written; the last argument: Vulkan itself said the device was lost).
+static void (*g_gpuNoteFrame)(uint32_t) = nullptr;
+static int (*g_gpuNoteWrite)(char*, int, int) = nullptr;
 // Dev: the core's joey64_rdp_settle (waits until RDRAM holds everything the RDP drew), for N64_HASH_RAM.
 static void (*g_rdpSettle)() = nullptr;
 // One border for the whole play, the same in every scene (2026-12-08): a game we measured gets its border from
@@ -382,6 +386,7 @@ static void runCoreFrame() {
     // ad57eebf opens parallelRomOpen on the first retro_run coroutine switch.
     const bool rg353p = rg353pPending.load() && rg353pPending.exchange(false) && rg353pLaunch && rg353pExact();
     if (rg353p) rg353pLaunch(1);
+    if (g_gpuNoteFrame) g_gpuNoteFrame((uint32_t)frames);
     core.run();
     if (rg353p) rg353pLaunch(0);
     g_runSince = 0;
@@ -1348,6 +1353,42 @@ void retrySwapchainIfDue() {
     next = now + std::chrono::milliseconds(250);
     if (g_vk.surfaceLost()) { std::lock_guard<std::mutex> lk(g_surfaceMutex); g_vk.attachWindow(g_pendingWindow); }
     else g_vk.retrySwapchain();
+}
+
+// The GPU was lost: one short block in the log, before the save is written (a few ms: counters already gathered, one read of
+// /proc/meminfo, and the driver's own report where it offers one). No file names: a switch whose value is a path is left out.
+void logLostGpu(int runAhead) {
+    const auto option = [](const char* key) -> std::string {
+        auto it = g_optionOverrides.find(key);
+        if (it != g_optionOverrides.end()) return it->second;
+        auto d = g_options.find(key);
+        return d == g_options.end() ? "?" : d->second;
+    };
+    LOGE("lost GPU: %s (%d) on %s", g_vk.lostWhat(), g_vk.lostResult(), g_vk.driverText().c_str());
+    std::string switches;
+    for (char** e = environ; e && *e; ++e) {
+        if (strncmp(*e, "N64_", 4) || strchr(*e, '/') || !strncmp(*e, "N64_RDP_TEXPACK", 15)) continue;
+        if (switches.size() + strlen(*e) > 700) { switches += " ..."; break; }
+        switches += ' '; switches += *e + 4;
+    }
+    LOGE("lost GPU: resolution %s, widescreen %s, run-ahead %d, black frames %s, texture pack %s; switches:%s", option(kUpscaleKey).c_str(),
+         (g_wideShape && g_wideShape()) || !g_wideCamera.empty() ? "automatic" : "off", runAhead, Display::opts().bfi ? "on" : "off", getenv("N64_RDP_TEXPACK") ? "yes" : "no",
+         switches.empty() ? " none" : switches.c_str());
+    long freeMb = -1;
+    if (FILE* f = fopen("/proc/meminfo", "re")) {
+        char line[128]; long kb;
+        while (fgets(line, sizeof line, f)) if (sscanf(line, "MemAvailable: %ld", &kb) == 1) { freeMb = kb / 1024; break; }
+        fclose(f);
+    }
+    const int us = g_sessionGpuUs.load();
+    char drew[48] = "unknown";
+    if (us >= 0) snprintf(drew, sizeof drew, "%.2f ms a frame", us / 1000.0);
+    LOGE("lost GPU: the GPU drew %s, free memory %ld MB%s", drew, freeMb, Thermal::text().c_str());
+    if (!g_gpuNoteWrite) return;
+    static char text[6000];
+    const int n = g_gpuNoteWrite(text, sizeof text, g_vk.lostResult() == VK_ERROR_DEVICE_LOST);
+    text[std::clamp(n, 0, (int)sizeof text - 1)] = 0;
+    for (char *save = nullptr, *line = strtok_r(text, "\n", &save); line; line = strtok_r(nullptr, "\n", &save)) LOGE("lost GPU: %s", line);
 }
 
 std::string gpuClockText();
@@ -2413,7 +2454,7 @@ void runLoop() {
         if (g_vulkan && g_rdpGpuLost && !g_vk.lost())
             if (const int why = g_rdpGpuLost()) g_vk.coreLost(why);
         if (g_vulkan && g_vk.lost()) {
-            if (!g_gpuLost.exchange(true)) { flushSave(); g_coreShutDown = true; LOGE("the GPU stopped answering: save RAM written, the game stops"); }
+            if (!g_gpuLost.exchange(true)) { logLostGpu(runAhead); flushSave(); g_coreShutDown = true; LOGE("the GPU stopped answering: save RAM written, the game stops"); }
             serveStateRequest(false, true);
             // Waiting isn't a frame (audit 0.2.13 M5: the start-up window stayed open here and logged a false "HANG
             // while starting" every 5 s); the same in the two waits below.
@@ -3612,6 +3653,9 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     Display::opts().flat43 = false;
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
     g_rdpGpuLost = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_rdp_gpu_lost"));
+    g_gpuNoteFrame = reinterpret_cast<void (*)(uint32_t)>(dlsym(core.handle, "joey64_gpu_note_frame"));
+    g_gpuNoteWrite = reinterpret_cast<int (*)(char*, int, int)>(dlsym(core.handle, "joey64_gpu_note_write"));
+    g_vk.noteSubmit = reinterpret_cast<void (*)(char, int)>(dlsym(core.handle, "joey64_gpu_note_submit"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
     freeze::cpuProbe = reinterpret_cast<int (*)(uint32_t*, int)>(dlsym(core.handle, "joey64_cpu_probe"));
     g_rdpPrepare = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_prepare"));

@@ -98,6 +98,12 @@ public:
     // beginFrame then refuses every frame; the host stops the game.
     bool lost() const { return lost_; }
     // The core gave up on the GPU in one of its own waits or submits (joey64_rdp_gpu_lost): the same end.
+    // For the note about a lost GPU: every submit of ours ('p' a picture to the screen, 's' a frame that isn't shown) told to
+    // the core's ring (joey64_gpu_note_submit; null in an older core), what gave the GPU up, and the driver's name.
+    void (*noteSubmit)(char kind, int result) = nullptr;
+    const char* lostWhat() const { return lostWhat_; }
+    int lostResult() const { return lostResult_; }
+    const std::string& driverText() const { return driverText_; }
     void coreLost(int why) { markLost(why == 1 ? "the core's submit was refused" : "the core's GPU work wasn't done in 5 s", VK_ERROR_DEVICE_LOST); }
     // The game's frame rate (60, or 50 for PAL), for the swap interval on fast screens.
     void setContentRate(double fps) { contentHz_ = fps; }
@@ -145,6 +151,9 @@ public:
 
 private:
     void markLost(const char* what, VkResult r);
+    const char* lostWhat_ = "";
+    int lostResult_ = 0;
+    std::string driverText_;
     bool waitFrameFence(uint32_t i);
     std::atomic<bool> lost_{false};
     std::atomic<uint64_t> fenceWaitNs_{0};
