@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: main
-commit: 68ea28e7ee3cfa4102691a7a080fd54e6b2302b0 2026-12-25 16:19:42 -0600 Adreno 722: a compute dispatch waits for one that may still be running with other push consta
+branch: claude/scales-main-1225
+commit: 0459ef70a82fc82f177fc8b109e357900c590a56 2026-12-25 17:49:25 -0600 Merge main (68ea28e7) into the resolution steps
 uncommitted: none
-built: 2026-12-25 16:21
-md5: 5c79dcee246ff9f18b4a72b46c438d93
+built: 2026-12-25 17:49
+md5: 0dab1c39f886773d5f11035cee170f00
