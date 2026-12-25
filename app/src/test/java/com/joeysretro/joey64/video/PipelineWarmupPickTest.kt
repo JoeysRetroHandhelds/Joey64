@@ -92,7 +92,7 @@ class PipelineWarmupPickTest {
     @Test fun scaleIsWhatGameplayRuns() {
         // requested, family, custom, driver, range MB -> scale (MainActivity.capUpscaling's cap before the patch)
         fun old(req: Int, f: Family, custom: Boolean, d: Driver?, range: Int): Int {
-            var top = GpuRules.upscaleTop(f, custom, d).value
+            var top = minOf(8, GpuRules.upscaleTop(f, custom, d).value) // 8x was the top then
             if (range > 0) while (top > 1 && 8 * top * top > range) top /= 2
             return minOf(req, top)
         }
@@ -105,7 +105,7 @@ class PipelineWarmupPickTest {
         for ((r, want8) in rows) {
             val (f, cd, range) = r
             for (req in listOf(1, 2, 4, 8)) {
-                val got = GpuRules.effectiveUpscale(req, f, cd.first, cd.second, range)
+                val got = GpuRules.effectiveUpscale(ResStep.of("$req")!!, f, cd.first, cd.second, range).whole
                 assertEquals("$f $cd $range ${req}x", old(req, f, cd.first, cd.second, range), got)
                 if (req == 8) assertEquals("$f $cd $range", want8, got)
             }

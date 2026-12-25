@@ -27,6 +27,19 @@ int main() {
     for (int m = 2; m <= 3; ++m) { r = run(m, 1920, 1080, 320, 240); assert(r.c.t == 12 && r.c.b == 12 && r.c.l == 0 && r.h == 1080 && r.w == 1600 && r.step == 5); }
     // The same steps at every Resolution.
     for (int up : {2, 4, 8}) { r = run(2, 1920, 1080, 320 * up, 240 * up, up); assert(r.c.t == 12 * up && r.h == 1080 && r.w == 1600 && std::fabs(r.step - 5) < 1e-9); }
+    for (int up : {3, 5, 6, 9}) { r = run(2, 1920, 1080, 320 * up, 240 * up, up); assert(r.c.t == 12 * up && r.h == 1080 && r.w == 1600 && std::fabs(r.step - 5) < 1e-9); }
+    // Fit at the steps between: a picture that fits goes up by whole times, a taller one takes the most whole lines that fit.
+    r = run(1, 1920, 1080, 960, 720, 3); assert(r.h == 720 && r.w == 960);
+    for (int up : {4, 5, 6, 8, 9}) { r = run(1, 1920, 1080, 320 * up, 240 * up, up); assert(r.h == 960 && r.w == 1280); }
+    r = run(1, 1280, 720, 1600, 1200, 5); assert(r.h == 720 && r.w == 960);
+    r = run(1, 1920, 1080, 3200, 2400, 5); assert(r.h == 960); // 480 lines of its own
+    // Half steps: 1.5x is 320x480, 2.5x 640x720, 3.5x 960x960.
+    r = run(1, 1920, 1080, 320, 480, 2); assert(r.h == 960 && r.w == 1280);
+    r = run(1, 1920, 1080, 640, 720, 3); assert(r.h == 720 && r.w == 960);
+    r = run(1, 640, 480, 960, 960, 4); assert(r.h == 480 && r.w == 640);
+    r = run(2, 1920, 1080, 320, 480, 2); assert(r.c.t == 24 && r.h == 1080 && r.w == 1600 && r.step == 5);
+    // Supersampled: 6x averaged to 3x.
+    opts().downscale = 2; r = run(1, 1280, 600, 960, 720, 6); assert(r.h == 480); opts().downscale = 1;
     // A game's own 480 lines: 1.5x on 720. Fill 2x (a quarter goes), Smart neither (75%, 67%).
     r = run(2, 1280, 720, 640, 480); assert(r.c.t == 60 && r.c.b == 60 && r.h == 720 && r.w == 1280 && r.step == 2);
     r = run(3, 1280, 720, 640, 480); assert(none(r.c) && r.h == 720 && r.w == 960);

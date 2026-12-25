@@ -20,6 +20,11 @@ class FramePictureTest {
         assertEquals(640 to 480, FramePicture.shownSize(640, 240))
         assertEquals(320 to 240, FramePicture.shownSize(320, 240))
         assertEquals(640 to 480, FramePicture.shownSize(640, 480))
+        // Half Resolution steps keep every line: 1.5x, 2.5x, 3.5x.
+        assertEquals(640 to 480, FramePicture.shownSize(320, 480))
+        assertEquals(960 to 720, FramePicture.shownSize(640, 720))
+        assertEquals(1280 to 960, FramePicture.shownSize(960, 960))
+        assertEquals(320 to 240, FramePicture.shownSize(320, 288)) // PAL as before
     }
 
     @Test fun rejectsWrongLengths() {

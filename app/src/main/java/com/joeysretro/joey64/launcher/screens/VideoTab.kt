@@ -138,7 +138,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val pictures = remember { com.joeysretro.joey64.video.PictureStore(context) }
     var presetsVersion by remember { mutableIntStateOf(0) }
     val presets = remember(presetsVersion) { pictures.presets() }
-    val autoSharp = com.joeysretro.joey64.video.Picture.autoSharp(v.int(VideoKey.Resolution))
+    val autoSharp = com.joeysretro.joey64.video.Picture.autoSharp(v.step)
     val widescreenOn = target != null && v[VideoKey.Widescreen] != "off"
     val picCtx = PictureCtx(v, target, autoSharp, widescreenOn, pictures, presets, set = { set(it) }, presetsChanged = { presetsVersion++; version++ })
 
@@ -971,7 +971,7 @@ private fun FiltersPopup(v: VideoSettings, startRow: String, own: (VideoKey) -> 
                          onChoice: (VideoKey, String) -> Unit, onToggle: (VideoKey) -> Unit) {
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     var row by remember { mutableStateOf(startRow) }
-    val native = v.int(VideoKey.Resolution) == 1
+    val native = v.step.native
     val look = v.lookLabel(words)
     @Composable
     fun toggle(id: String, label: String, k: VideoKey) {

@@ -104,10 +104,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** The parallel-RDP Resolution this start asks for (dev `--es opts` upscaling, else Settings › Video), for Auto's driver. */
-    private fun wantedUpscale(): Int =
+    private fun wantedStep(): com.joeysretro.joey64.video.ResStep =
         devString("opts")?.split(',')?.map { it.split('=', limit = 2) }?.firstOrNull { it.size == 2 && it[0].trim() == UPSCALE_KEY }
-            ?.get(1)?.trim()?.removeSuffix("x")?.toIntOrNull()
-            ?: video.int(com.joeysretro.joey64.video.VideoKey.Resolution)
+            ?.let { com.joeysretro.joey64.video.ResStep.of(it[1]) }
+            ?: video.step
     private fun devFlag(name: String): Boolean = devBuild && intent?.getBooleanExtra(name, false) == true
 
     /** A save name as a file name only: a "/" or ".." in one handed over put the save outside saves/. */
@@ -293,7 +293,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // joey64-data's switches.json can change a switch here for this GPU without a release (GpuSwitches).
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (e: Exception) { null }
         applyGpuSettings(GpuSwitches.apply(GpuRules.settings(gpuFamily, GpuRules.littleCoresOnly(cpuinfo),
-            GammaOsNano.prop("ro.board.platform"), com.joeysretro.joey64.video.VideoKey.refreshRate, wantedUpscale(),
+            GammaOsNano.prop("ro.board.platform"), com.joeysretro.joey64.video.VideoKey.refreshRate, wantedStep().whole,
             GpuRules.equalCores(cpuinfo)), GpuSwitches.cached(this), gpuFamily))
         // Settings › Emulation's Overclock popup says what Auto gives here: smoother timing on this device or not.
         getSharedPreferences("device", MODE_PRIVATE).edit().putBoolean("smoother", android.system.Os.getenv("N64_SMOOTHER") == "1").apply()
@@ -304,7 +304,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val room1x = android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null
         // A RetroArch preset whose first pass takes the source size gets the game at native 1x
         // (2026-12-06); the Resolution row says so while one is on. Read at start, as Resolution is.
-        val slangNative = renderer == "parallel" && !room1x && video.int(com.joeysretro.joey64.video.VideoKey.Resolution) > 1 &&
+        val slangNative = renderer == "parallel" && !room1x && !video.step.native &&
             com.joeysretro.joey64.video.SlangStore(this).wantsNative(video[com.joeysretro.joey64.video.VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(this))
         slangNativeAtStart = slangNative
         if (slangNative) JLog.i(TAG, "shader: ${video[com.joeysretro.joey64.video.VideoKey.Shader]} takes the source size, so the game draws at native 1x for it")
@@ -312,8 +312,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val vApply = com.joeysretro.joey64.video.VideoApply.of(video, renderer == "parallel")
         for ((k, v) in vApply.coreOptions) NativeBridge.setOption(k, if (slangNative && k == UPSCALE_KEY) "1x" else capUpscaling(k, v))
         // The stats overlay's "parallel-RDP 2x" (after the Duo's cap; a dev --es opts upscale isn't shown).
-        statsRenderer = if (renderer == "parallel") "parallel-RDP " + (if (native1x) "1x" else capUpscaling("mupen64plus-parallel-rdp-upscaling",
-            vApply.coreOptions["mupen64plus-parallel-rdp-upscaling"] ?: "1x")) else "GLideN64 " + (if (room1x) "1" else vApply.coreOptions["mupen64plus-EnableNativeResFactor"] ?: "1") + "x"
+        statsRenderer = if (renderer == "parallel") "parallel-RDP " + (if (native1x) "1x" else upscaleLabel(capUpscaling("mupen64plus-parallel-rdp-upscaling",
+            vApply.coreOptions["mupen64plus-parallel-rdp-upscaling"] ?: "1x"))) else "GLideN64 " + (if (room1x) "1" else vApply.coreOptions["mupen64plus-EnableNativeResFactor"] ?: "1") + "x"
         if (renderer == "parallel") playUpscale = if (native1x) "1x" else capUpscaling(UPSCALE_KEY, vApply.coreOptions[UPSCALE_KEY] ?: "1x")
         // The game's own Crop edges (Smash 4 lines) from the library's header code, so the held picture goes up cut as the
         // game will be: it came from the ROM in launchGame, after the picture was placed, and Continue zoomed in a little
@@ -341,7 +341,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // The overlay says the resolution this start runs at, not the saved one (it said 1x on 2x bench starts).
             if (k.trim() == UPSCALE_KEY && parallel && !room1x) {
                 val up = capUpscaling(UPSCALE_KEY, v.trim())
-                statsRenderer = "parallel-RDP $up"; playUpscale = up
+                statsRenderer = "parallel-RDP ${upscaleLabel(up)}"; playUpscale = up
             }
         }
         rg353pEligible.set(rg353pRenderer.eligible(firstLaunch,
@@ -427,9 +427,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val w = com.joeysretro.joey64.launcher.text.ContextWords(this)
         fun add(name: Int, value: String) { out += com.joeysretro.joey64.onscreen.GameSetting(w.get(name), value, key = w.get(name)) }
         val inRoom = android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null
-        val res = if (inRoom) 1 else if (parallel) playUpscale?.removeSuffix("x")?.toIntOrNull() ?: 1
-            else video.int(com.joeysretro.joey64.video.VideoKey.Resolution)
-        if (res > 1) out += com.joeysretro.joey64.onscreen.GameSetting(w.get(R.string.stats_game_resolution), "${res}x", key = com.joeysretro.joey64.onscreen.GameSetting.RESOLUTION)
+        val res = if (inRoom) "1x" else if (parallel) upscaleLabel(playUpscale ?: "1x") else "${video.step.whole}x"
+        if (res != "1x") out += com.joeysretro.joey64.onscreen.GameSetting(w.get(R.string.stats_game_resolution), res, key = com.joeysretro.joey64.onscreen.GameSetting.RESOLUTION)
         // Run-ahead: Settings › Emulation's, or --es env N64_RUNAHEAD (libretro_host.cpp: 1-4, off in a netplay room).
         val ahead = android.system.Os.getenv("N64_RUNAHEAD")?.toIntOrNull()?.coerceIn(0, 4) ?: 0
         if (ahead > 0 && !inRoom) add(R.string.stats_game_run_ahead, "$ahead")
@@ -763,7 +762,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // For Settings › Video › Resolution's note (the launcher doesn't open Vulkan).
         if (systemFamily.vendor != GpuRules.Vendor.OTHER) com.joeysretro.joey64.video.ResNote.remember(this, GpuRules.familyKey(systemFamily))
         gpuFamilyKey = if (systemFamily.vendor != GpuRules.Vendor.OTHER) GpuRules.familyKey(systemFamily) else null
-        val upscale = wantedUpscale()
+        val upscale = wantedStep().whole
         val auto = GpuRules.autoDriver(systemFamily, upscale)
         // Every driver Auto tries on this GPU, best first (GpuRules.chain; 2026-11-15)
         val cpuLse = CpuFeatures.lse()
@@ -828,7 +827,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Not on the GPUs we test ourselves: Auto runs our pick there (GpuRules.tested, 2026-11-15 night)
         if (trialPick != null && trialPick.good && level < chain.value.size && md5Now != null && !GpuRules.tested(systemFamily) && (devString("env") == null || devString("env")!!.matches(Regex("N64_TRIAL_BLACK=[0-9:]+"))) &&
             devString("opts") == null && GpuRules.gameRenderer(md5Now) == null) {
-            val sp = GpuSpeed(trialStore(), install, trialGpuName, chain.value.size, upscale).also { it.pid = { android.os.Process.myPid() } }
+            val sp = GpuSpeed(trialStore(), install, trialGpuName, chain.value.size, wantedStep().packed).also { it.pid = { android.os.Process.myPid() } }
             val listLevel = GpuOrder.pick(GpuOrder.cached(this, trialGpuName), chain.value, level)
             when (val st = sp.start(md5Now, level, listLevel, lastMemoryKillAt, lastMemoryKillPid)) {
                 is GpuSpeed.Start.Run -> speedTry = st.t
@@ -1908,7 +1907,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Shader applies live, but a change into or out of a RetroArch preset that takes the source size changes the
         // resolution the game draws at, which is set only at start (settings audit 2026-12-10, P6): the card asks then.
         // (A Resolution change is its own row.)
-        if (parallel && !roomPlay && v.int(com.joeysretro.joey64.video.VideoKey.Resolution) > 1 &&
+        if (parallel && !roomPlay && !v.step.native &&
             v[com.joeysretro.joey64.video.VideoKey.Resolution] == videoAtStart[com.joeysretro.joey64.video.VideoKey.Resolution] &&
             com.joeysretro.joey64.video.SlangStore(this).wantsNative(v[com.joeysretro.joey64.video.VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(this)) != slangNativeAtStart)
             out += Triple("v:Shader", getString(R.string.video_row_shader),
@@ -2136,8 +2135,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** What Auto gives here: the resolution this play draws at (Upscale hotkeys included). */
     internal fun autoSharp(v: com.joeysretro.joey64.video.VideoSettings): Boolean {
-        val res = if (parallel) playUpscale?.removeSuffix("x")?.toIntOrNull() ?: v.int(com.joeysretro.joey64.video.VideoKey.Resolution)
-            else v.int(com.joeysretro.joey64.video.VideoKey.Resolution)
+        val res = (if (parallel) com.joeysretro.joey64.video.ResStep.of(playUpscale) else null) ?: v.step
         return com.joeysretro.joey64.video.Picture.autoSharp(res)
     }
 
@@ -2350,14 +2348,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // so 4x (128 MB) is its top and 8x (512 MB) was a black screen at 19-35 fps.
     private fun capUpscaling(key: String, value: String): String {
         if (key != UPSCALE_KEY) return value
-        val f = value.removeSuffix("x").toIntOrNull() ?: return value
+        val f = com.joeysretro.joey64.video.ResStep.of(value) ?: return value
         // Dev: --ez nocap true lifts the caps, to try other drivers
         if (devFlag("nocap")) return value
         val top = GpuRules.effectiveUpscale(f, gpuFamily, customDriverInUse, bundledDriverInUse, storageRangeMb)
-        if (f <= top) return value
-        JLog.w(TAG, "parallel-RDP upscaling $value capped at ${top}x on $gpuName (storage buffer range $storageRangeMb MB)")
-        return "${top}x"
+        if (f == top) return value
+        JLog.w(TAG, "parallel-RDP upscaling ${f.label} capped at ${top.label} on $gpuName (storage buffer range $storageRangeMb MB)")
+        return top.option
     }
+
+    /** The steps this GPU runs as they are, for the Upscale hotkeys. */
+    private fun upscaleSteps() = com.joeysretro.joey64.video.ResStep.ALL.filter { devFlag("nocap") || GpuRules.effectiveUpscale(it, gpuFamily, customDriverInUse, bundledDriverInUse, storageRangeMb) == it }
+
+    /** A core option's step as it is shown: "1x2" is 1.5x. */
+    private fun upscaleLabel(option: String) = com.joeysretro.joey64.video.ResStep.of(option)?.label ?: option
 
     private val gpuDriverDir get() = File(filesDir, "gpu_driver").apply { mkdirs() }
 
@@ -3774,7 +3778,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (extrasOn.autoWide) settings.put("on.widescreen", "automatic")
         extrasOn.fpsName?.let { settings.put("on.fps", it) }
         for ((k, v) in modes) settings.put("device.$k", v)
-        val scale = if (parallel) (playUpscale ?: "1x").removeSuffix("x").toIntOrNull() ?: 1
+        val scale: Number = if (parallel) com.joeysretro.joey64.video.ResStep.of(playUpscale)?.number ?: 1
             else statsRenderer.substringAfter("GLideN64 ").removeSuffix("x").trim().toIntOrNull() ?: 1
         val base = org.json.JSONObject().apply {
             put("md5", md5.lowercase())
@@ -4435,19 +4439,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             pop("upscale", InGamePopup.Kind.Problem, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_cant_change), getString(R.string.ingame_resolution_gliden64))
             return
         }
-        val top = UPSCALES.indexOf(capUpscaling(UPSCALE_KEY, UPSCALES.last()))
-        val i = UPSCALES.indexOf(now).coerceAtLeast(0) + step
-        if (i > top) { pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_highest), ""); return }
+        val steps = upscaleSteps()
+        val at = com.joeysretro.joey64.video.ResStep.of(now) ?: com.joeysretro.joey64.video.ResStep.NATIVE
+        // From a step that isn't in the list (a dev start's), the next one in the pressed direction.
+        val i = if (step > 0) steps.indexOfFirst { it.samples > at.samples }.let { if (it < 0) steps.size else it } else steps.indexOfLast { it.samples < at.samples }
+        if (i > steps.lastIndex) { pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_highest), ""); return }
         if (i < 0) { pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_lowest), ""); return }
-        val next = UPSCALES[i]
-        playUpscale = next
-        NativeBridge.setOptionsLive(arrayOf(UPSCALE_KEY), arrayOf(next))
+        val next = steps[i].label
+        playUpscale = steps[i].option
+        NativeBridge.setOptionsLive(arrayOf(UPSCALE_KEY), arrayOf(steps[i].option))
         applyPicture() // Auto follows the resolution
         statsRenderer = "parallel-RDP $next"
         stats?.renderer = statsRenderer
         val kept = com.joeysretro.joey64.video.VideoChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), com.joeysretro.joey64.video.VideoKey.Resolution,
             videoAtStart[com.joeysretro.joey64.video.VideoKey.Resolution])
-        JLog.i(TAG, "upscale hotkey: $now -> $next for this play")
+        JLog.i(TAG, "upscale hotkey: ${at.label} -> $next for this play")
         pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), if (i == 0) getString(R.string.ingame_resolution_native) else next,
             getString(R.string.ingame_resolution_this_play, kept))
     }
@@ -6657,8 +6663,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         /** A touch fast-forward held this long is "while held"; shorter is a tap. */
         private const val TOUCH_HOLD_MS = 400L
         private const val UPSCALE_KEY = "mupen64plus-parallel-rdp-upscaling"
-        /** parallel-RDP's Resolution steps for the Upscale hotkeys (the Duo stops at 2x, [capUpscaling]). */
-        private val UPSCALES = listOf("1x", "2x", "4x", "8x")
         private const val VOLUME_FIRST_REPEAT_MS = 400L
         private const val VOLUME_REPEAT_MS = 150L
         private const val STATE_TIMEOUT_MS = 10_000

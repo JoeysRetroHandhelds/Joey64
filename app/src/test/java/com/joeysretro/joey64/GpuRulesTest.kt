@@ -156,7 +156,7 @@ class GpuRulesTest {
         // with Turnip loaded the name is Turnip's
         val t = GpuRules.family(adreno, "Turnip Adreno (TM) 740", null)
         assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_RDP_TILE_HIDE" to "1", "N64_RDP_SMALL_ARITH" to "1", "N64_RDP_TEXEL_DATA" to "1", "N64_RDP_TEXEL_DATA_UP" to "1", "N64_RDP_NATIVE_BLEND" to "4", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_SMOOTHER" to "1", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_GPU_TURBO" to "3"), env(t))
-        assertEquals(8, GpuRules.upscaleTop(t).value)
+        assertEquals(9, GpuRules.upscaleTop(t).value)
         assertEquals("parallel", GpuRules.autoRenderer(true, true, true, t).value)
         assertEquals("gliden64", GpuRules.autoRenderer(true, true, false, f).value)
     }
@@ -184,7 +184,7 @@ class GpuRulesTest {
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f).value)
         // Turnip (custom driver) on Adreno tops out at 4x; stock stays 8x
         assertEquals(4, GpuRules.upscaleTop(f, customDriver = true).value)
-        assertEquals(8, GpuRules.upscaleTop(f).value)
+        assertEquals(9, GpuRules.upscaleTop(f).value)
         // ARMSX2's Turnip draws 8x on the 830 (2026-12-12): selectable there; other Turnips and Auto unchanged
         assertEquals(8, GpuRules.upscaleTop(f, customDriver = true, driver = GpuRules.Driver.JOEY64).value)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, 4).value)
@@ -221,7 +221,7 @@ class GpuRulesTest {
         assertEquals(GpuRules.Driver.JOEY64, GpuRules.chain(f, 34, 4).value.first())
         // no 2x cap on either driver: Turnip stops at 4x, the system driver at the storage range's 4x at start
         assertEquals(4, GpuRules.upscaleTop(f, customDriver = true).value)
-        assertEquals(8, GpuRules.upscaleTop(f).value)
+        assertEquals(9, GpuRules.upscaleTop(f).value)
     }
 
     @Test fun trianglesAPass() {
@@ -330,7 +330,7 @@ class GpuRulesTest {
             "N64_DRC_THREAD" to "1", "N64_DRC_JCACHE" to "0",
             "N64_SYNC_GAMES" to "NPD", "N64_RDP_SMART_COPY_ALIAS" to "1"), env(f))
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f).value)
-        assertEquals(8, GpuRules.upscaleTop(f).value)
+        assertEquals(9, GpuRules.upscaleTop(f).value)
     }
 
     @Test fun rk3566LittleCoresGetParallel() {

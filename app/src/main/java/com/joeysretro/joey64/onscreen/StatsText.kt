@@ -115,7 +115,7 @@ object StatsText {
         if (StatsLine.Driver in lines && s.driver.isNotEmpty()) quiet += s.driver
         if (StatsLine.Renderer in lines && s.renderer.isNotEmpty())
             // "parallel-RDP 2x": the 2x is THIS GAME's Resolution line when that shows.
-            quiet += if (game.any { it.key == GameSetting.RESOLUTION }) s.renderer.replace(Regex(" \\d+x$"), "") else s.renderer
+            quiet += if (game.any { it.key == GameSetting.RESOLUTION }) s.renderer.replace(Regex(" [\\d.]+x$"), "") else s.renderer
         if (StatsLine.Driver in lines && s.app.isNotEmpty()) quiet += s.app.substringBefore(" (")
         if (quiet.isNotEmpty()) {
             if (out.isNotEmpty()) out += StatsRow("", gap = true)

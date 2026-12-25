@@ -747,14 +747,18 @@ object GpuRules {
         // Other Turnip builds on Adreno drew nothing past a 128 MB upscaled RDRAM buffer, whatever they report (Adreno 830:
         // 2047 MB, black at 8x, odin3-t8-*, 2026-11-09), so 4x there.
         f.vendor == Vendor.ADRENO && customDriver -> Pick(4, "Turnip on Adreno: 4x")
-        else -> Pick(8, "8x")
+        else -> Pick(9, "9x")
     }
 
     /** Resolve after probing the selected driver. Driver selection still uses the requested scale. */
-    fun effectiveUpscale(requested: Int, f: Family, custom: Boolean, driver: Driver?, storageRangeMb: Int): Int {
-        var top = upscaleTop(f, custom, driver).value
-        if (storageRangeMb > 0) while (top > 1 && 8 * top * top > storageRangeMb) top /= 2
-        return minOf(requested, top)
+    fun effectiveUpscale(requested: com.joeysretro.joey64.video.ResStep, f: Family, custom: Boolean, driver: Driver?,
+                         storageRangeMb: Int): com.joeysretro.joey64.video.ResStep {
+        val top = upscaleTop(f, custom, driver).value
+        // The upscaled RDRAM is 8 MB for each sample of an N64 pixel. A step that doesn't fit goes to 8x, 4x, 2x or 1x, so
+        // a saved 8x plays at what it did before the steps between them.
+        fun fits(s: com.joeysretro.joey64.video.ResStep) = s.whole <= top && (storageRangeMb <= 0 || 8 * s.samples <= storageRangeMb)
+        if (requested.native || fits(requested)) return requested
+        return com.joeysretro.joey64.video.ResStep.FALLBACK.firstOrNull { it.samples < requested.samples && fits(it) } ?: com.joeysretro.joey64.video.ResStep.NATIVE
     }
 }
 

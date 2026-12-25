@@ -483,10 +483,27 @@ std::mutex g_liveOptionsMutex;
 std::atomic<bool> g_liveOptionsChanged{false};
 // Upscaling costs the GPU most of the fast-forward headroom (Odin 3 at 4x: Peach's Fury 1.5x, GoldenEye 1.03x).
 // Fast-forward used to drop straight to 1x, which was jarring (2026-11-14). Now it keeps the resolution and
-// steps down one level at a time (8x, 4x, 2x, 1x) only while the game can't hold the chosen speed (ffStepDown, in
+// steps down one level at a time (to 4x, 2x, 1x) only while the game can't hold the chosen speed (ffStepDown, in
 // the pacing below); a game that holds it never changes. N64_FF_UPSCALE=drop gives the old 1x at once,
 // N64_FF_KEEP_UPSCALE=1 never steps down. The setting in use before is restored after ("" = none was overridden).
 constexpr const char* kUpscaleKey = "mupen64plus-parallel-rdp-upscaling";
+// The option's samples across and down: "4x" is 4 and 4, "1x2" is 1 and 2.
+struct UpscaleStep { int across = 1, down = 1; int samples() const { return across * down; } };
+static UpscaleStep upscaleStep(const char* v) {
+    UpscaleStep s;
+    if (!v || *v < '1' || *v > '9') return s;
+    s.across = s.down = *v - '0';
+    if (v[1] == 'x' && v[2] >= '1' && v[2] <= '9') s.down = v[2] - '0';
+    return s;
+}
+// Picture rows for each N64 line, and how far Supersampling averages them: it only halves a factor that is even both ways.
+static std::atomic<int> g_superSteps{0};
+static void noteUpscale(UpscaleStep s) {
+    int halves = 0;
+    while (halves < g_superSteps && s.across % (2 << halves) == 0 && s.down % (2 << halves) == 0) halves++;
+    Display::opts().upscale = s.down;
+    Display::opts().downscale = 1 << halves;
+}
 static bool rg353pRead, rg353pInvalid;
 static bool rg353pExact() {
     const auto it = g_optionOverrides.find(kUpscaleKey);
@@ -547,7 +564,9 @@ static bool ffStepDown() {
     if (keep || !g_vulkan) return false;
     auto it = g_optionOverrides.find(kUpscaleKey);
     const std::string now = it != g_optionOverrides.end() ? it->second : "1x";
-    const char* next = now == "8x" ? "4x" : now == "4x" ? "2x" : now == "2x" ? "1x" : nullptr;
+    // To 4x, 2x, then 1x from any step: the ones between them would change too little to judge, each with its own shaders.
+    const int samples = upscaleStep(now.c_str()).samples();
+    const char* next = samples > 16 ? "4x" : samples > 4 ? "2x" : samples > 1 ? "1x" : nullptr;
     if (!next) return false;
     if (!g_upscaleFfApplied) {
         g_upscaleBeforeFf = it != g_optionOverrides.end() ? it->second : "";
@@ -565,9 +584,11 @@ static void ffStepUp() {
     if (!g_upscaleFfApplied) return;
     auto it = g_optionOverrides.find(kUpscaleKey);
     const std::string now = it != g_optionOverrides.end() ? it->second : "1x";
-    const char* up = now == "1x" ? "2x" : now == "2x" ? "4x" : now == "4x" ? "8x" : nullptr;
     const std::string chosen = g_upscaleBeforeFf.empty() ? "1x" : g_upscaleBeforeFf;
-    if (!up || now == chosen) return;
+    if (now == chosen) return;
+    // 1x to 2x to 4x, never past the chosen one, and from 4x straight to it.
+    const char* up = now == "1x" ? "2x" : now == "2x" ? "4x" : chosen.c_str();
+    if (upscaleStep(up).samples() >= upscaleStep(chosen.c_str()).samples()) up = chosen.c_str();
     if (chosen == up) {
         if (g_upscaleBeforeFf.empty()) g_optionOverrides.erase(kUpscaleKey);
         else g_optionOverrides[kUpscaleKey] = g_upscaleBeforeFf;
@@ -964,9 +985,17 @@ bool environment(unsigned cmd, void* data) {
         v->value = it != g_optionOverrides.end() ? it->second.c_str() : d != g_options.end() ? d->second.c_str() : nullptr;
         // Integer scaling's Fill and Smart count in the N64's lines (Display::lineScale).
         if (v->value && !strcmp(v->key, kUpscaleKey))
-            Display::opts().upscale = g_vulkan ? std::max(1, atoi(v->value)) : 0;
+        {
+            if (g_vulkan) noteUpscale(upscaleStep(v->value));
+            else Display::opts().upscale = 0;
+        }
         else if (v->value && !strcmp(v->key, "mupen64plus-parallel-rdp-downscaling"))
-            Display::opts().downscale = !strncmp(v->value, "1/", 2) ? std::max(1, atoi(v->value + 2)) : 1;
+        {
+            const int of = !strncmp(v->value, "1/", 2) ? atoi(v->value + 2) : 1;
+            g_superSteps = of >= 8 ? 3 : of >= 4 ? 2 : of >= 2 ? 1 : 0;
+            auto up = g_optionOverrides.find(kUpscaleKey);
+            if (g_vulkan) noteUpscale(g_netplay ? UpscaleStep{} : upscaleStep(up != g_optionOverrides.end() ? up->second.c_str() : "1x"));
+        }
         return v->value != nullptr;
     }
     case RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE:
