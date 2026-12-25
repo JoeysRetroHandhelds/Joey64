@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: queue-core-1224
-commit: 0040daefaaaa3672ce39a1053611b0ffef461ec0 2026-12-24 21:53:00 -0600 A state load drops what the running game had under way outside the state: an RSP task in part
+branch: queue-core-1224b
+commit: 59b28637aa4c3b38e3e0705d263bd2fbb0a8b6d4 2026-12-25 00:17:36 -0600 Savestates and a hard reset wait for the RDP's drawing first
 uncommitted: none
-built: 2026-12-24 21:53
-md5: 08df4da4348f4feda9cb85539861907f
+built: 2026-12-24 23:55
+md5: 8dc94276709d5bffbf26dcaa08f276b4
