@@ -167,7 +167,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                     if (!whole && meter.slow) {
                         val told = readQuick(f, meter)
                         if (told == null) { unknown += f; return@submit }
-                        synchronized(db) { db.saveRead(f, told.info, ScanPlanner.titleOf(f.name), now, unchecked = !told.fromZip) }
+                        synchronized(db) { db.saveRead(f, told.info, ScanPlanner.titleOf(f.name), now, unchecked = if (told.fromZip) LibraryDb.Unchecked.Play else LibraryDb.Unchecked.Later) }
                         quick.incrementAndGet(); read.incrementAndGet()
                         step(done.incrementAndGet())
                         return@submit
@@ -415,7 +415,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
     /** Read time in milliseconds: uptime, less what a game was in front for since [played] (see [scan]). */
     private fun meter(played: Long) = ReadMeter(devReadLimit()) { SystemClock.uptimeMillis() - (GameInFront.millis() - played) }
 
-    /** A game told without reading its whole file. [fromZip]: by the CRC-32 of all of it, so it needs no check later. */
+    /** A game told without reading its whole file. [fromZip]: by the CRC-32 its directory gives; only a damaged zip isn't that ROM. */
     private class Told(val info: RomInfo, val fromZip: Boolean)
 
     /** [f] when it is a known ROM ([RomPrints]), from a small part of it; null when it has to be read whole. */
@@ -470,8 +470,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
     }
 
     /**
-     * Before a play of the file [uri]: one told from pieces of it is read whole first, so a changed copy never plays as
-     * the ROM it looks like (its MD5 decides per-game fixes, widescreen and the reports). The start then finds the file
+     * Before a play of the file [uri]: one told from pieces of it is read whole first, so a changed copy (or a damaged
+     * zip) never plays as the ROM it looks like (its MD5 decides per-game fixes, widescreen and the reports). The start then finds the file
      * in the system's cache. True when it has another game now.
      */
     fun checkBeforePlay(uri: String): Boolean {

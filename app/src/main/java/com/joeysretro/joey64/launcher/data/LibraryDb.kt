@@ -591,7 +591,7 @@ class LibraryDb private constructor(context: Context) :
      * [info] null = not an N64 ROM: the file is still recorded, so it isn't read again until it
      * changes. Returns the game's id. (No UPSERT: Android 10 ships SQLite 3.22.)
      */
-    fun saveRead(file: FoundRom, info: RomInfo?, title: String, now: Long, unchecked: Boolean = false): Long? {
+    fun saveRead(file: FoundRom, info: RomInfo?, title: String, now: Long, unchecked: Unchecked? = null): Long? {
         var gameId: Long? = null
         var added = false
         writableDatabase.transaction {
@@ -623,17 +623,20 @@ class LibraryDb private constructor(context: Context) :
                 put("modified", file.modified)
                 put("game_id", gameId)
                 put("seen_at", now)
-                if (unchecked) put("reread", if (added) "whole-own" else "whole") else putNull("reread")   // a whole read fills every column
+                if (unchecked != null) put("reread", unchecked.mark + if (added) "-own" else "") else putNull("reread")   // a whole read fills every column
             }
             if (update("files", row, "uri = ?", arrayOf(file.uri)) == 0) insertOrThrow("files", null, row)
         }
         return gameId
     }
 
-    /** The files whose game was told from pieces of them on slow storage ([saveRead] unchecked), each with that game's MD5; only [uri]'s when given. */
+    /** How a file told without reading all of it ([saveRead]) is still to be read whole: [Later] by itself too, [Play] (a zip) only before its first play. */
+    enum class Unchecked(val mark: String) { Later("whole"), Play("whole-play") }
+
+    /** The files whose game was told without reading all of them, to be read later, each with that game's MD5; [uri]: that file, a zip too. */
     fun uncheckedFiles(uri: String? = null): List<Pair<FoundRom, String>> =
         readableDatabase.rawQuery("SELECT f.uri, f.tree_uri, f.name, f.size, f.modified, g.md5 FROM files f JOIN games g ON g.id = f.game_id WHERE f.reread LIKE 'whole%'" +
-            (if (uri != null) " AND f.uri = ?" else "") + " ORDER BY f.name", uri?.let { arrayOf(it) }).use { c ->
+            (if (uri != null) " AND f.uri = ?" else " AND f.reread NOT LIKE '${Unchecked.Play.mark}%'") + " ORDER BY f.name", uri?.let { arrayOf(it) }).use { c ->
             buildList { while (c.moveToNext()) add(FoundRom(c.getString(0), c.getString(1), c.getString(2), c.getLong(3), c.getLong(4)) to c.getString(5)) }
         }
 
@@ -656,7 +659,7 @@ class LibraryDb private constructor(context: Context) :
                 return@transaction
             }
             val alone = rawQuery("SELECT 1 FROM files WHERE game_id = ? AND uri != ?", arrayOf(was.toString(), file.uri)).use { !it.moveToFirst() }
-            if (info != null && row.second == "whole-own" && alone) {
+            if (info != null && row.second.endsWith("-own") && alone) {
                 val there = rawQuery("SELECT id FROM games WHERE md5 = ?", arrayOf(info.md5)).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
                 for (sql in LibrarySchema.becomes(there != null))
                     execSQL(sql.sql, sql.args.map { when (it) { 'w' -> was; 't' -> there!!; 'm' -> info.md5; else -> info.crc32 } }.toTypedArray<Any>())
