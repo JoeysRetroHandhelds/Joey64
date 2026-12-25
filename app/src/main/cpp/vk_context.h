@@ -87,7 +87,7 @@ public:
     void showPaused(); // with black frame insertion on: the picture again, with no black frame after it
     // Fast-forward: present without vsync. Applied (swapchain rebuilt) at the next beginFrame.
     void setUnthrottled(bool on) { wantUnthrottled_ = on; }
-    // Netplay catch-up without a swapchain rebuild (dev N64_CATCHUP_KEEPSWAP=1, Run 3 row 35): timed pacing steps aside,
+    // Netplay catch-up without a swapchain rebuild (N64_CATCHUP_KEEPSWAP=0: rebuild it): timed pacing steps aside,
     // the present mode stays FIFO, so the speed cap alone sets the pace.
     void setPaceOff(bool on) { paceOff_ = on; }
     // Rebuilds for setUnthrottled since the last call and what they took (the idle wait, the old one's end, the new one).

@@ -2587,13 +2587,14 @@ void runLoop() {
         if (g_vulkan) g_vk.setSlowed(slow || devSlow || (rewinding && !eBfiRewind.is('0')));
         const bool catchUp = g_netplay && g_catchUpAsked && !ff && !slow && !rewinding && !g_bench && !g_paused;
         g_catchUpNow = catchUp ? kCatchUpSpeed : 0.0;
-        static const int catchUpKeep = getenv("N64_CATCHUP_KEEPSWAP") ? atoi(getenv("N64_CATCHUP_KEEPSWAP")) : 0;
+        static const int catchUpKeep = getenv("N64_CATCHUP_KEEPSWAP") ? atoi(getenv("N64_CATCHUP_KEEPSWAP")) : 1;
         if (catchUp != catchUpApplied) {
             catchUpApplied = catchUp;
-            // N64_CATCHUP_KEEPSWAP=1 (dev, Run 3 row 35, the 0.2.8 leftover (3)): catch up on the speed cap alone, the
-            // swapchain kept (unthrottling rebuilds it on every catch-up, a stall each way). 2: kept too, and where the
-            // screen is no faster than the game's own rate every 16th picture stays off it (below): vsync would hold
-            // 105% down to the screen's rate, so a 60 fps game on a 60 Hz screen could never catch up.
+            // Catches up on the speed cap alone and keeps the swapchain (default since 2026-12-25). Unthrottling rebuilt it
+            // at the start and end of every catch-up: about 1000 times in a two-minute room for a joiner near its GPU's
+            // limit, 7.7 s of waiting and 1600 pictures dropped; kept, none of either and no longer behind. Dev
+            // N64_CATCHUP_KEEPSWAP: 0 = rebuild as before; 2 = kept, and where the screen is no faster than the game every
+            // 16th picture stays off it (below).
             if (g_vulkan && catchUpKeep) g_vk.setPaceOff(catchUp);
             else if (g_vulkan) g_vk.setUnthrottled(catchUp);
             else g_egl.setSwapInterval(catchUp ? 0 : 1);
