@@ -49,7 +49,9 @@ read: signal, fault address, abort message, the crashing thread's frames (librar
 `sound` (added 2026-12-25) says how late the play's sound ran: `{ "start": 60, "high": 60, "low": 40, "end": 40, "raisedSlow": 0,
 "raisedNear": 0, "raisedFull": 0, "device": 87, "deviceMax": 90, "mode": 10, "burstMs": 20, "exclusive": false, "out": "speaker",
 "changes": 0 }`. `src/validate.js` (SOUND) explains each. It is stored inside `sessions.diagnostics` (`$.sound`), so it has no
-column; a Worker from before it drops it and takes the rest of the report. Read by `queries/sound.sql`.
+column; a Worker from before it drops it and takes the rest of the report. Read by `queries/sound.sql`. `device` is Android's own figure and
+some devices give a wrong one on the slow path (the RG DDS and RG 47G1 say about 570 ms, a microphone hears 100 to 150 in all):
+compare `device` between plays of one model only, never between models.
 
 `src/validate.js` checks every field and rejects the whole report on anything unexpected. Answers:
 204 stored, 400 bad report, 413 too big, 429 too many (10 posts a minute per IP address, an IPv6 address by
