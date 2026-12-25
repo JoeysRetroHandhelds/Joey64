@@ -124,15 +124,19 @@ class ReadMeter(private val limit: Long = 0, private val now: () -> Long) {
     /** "12.3 MB in 4.1 s". */
     fun label(): String = "%.1f MB in %.1f s".format(java.util.Locale.ROOT, bytes.get() / 1048576.0, (now() - maxOf(0, start.get())) / 1000.0)
 
-    /** [input] counted; with [giveUp], a read throws [SlowRead] once the storage is found slow. */
-    fun counted(input: InputStream, giveUp: () -> Boolean = { false }): InputStream = object : java.io.FilterInputStream(input) {
-        override fun read(): Int = super.read().also { if (it >= 0) got(1) }
-        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) got(it.toLong()) }
+    /** [input] counted; with [giveUp], a read throws [SlowRead] once the storage is found slow, and with [stop] [Stopped] before it reads. */
+    fun counted(input: InputStream, stop: (() -> Boolean)? = null, giveUp: () -> Boolean = { false }): InputStream = object : java.io.FilterInputStream(input) {
+        override fun read(): Int { check(); return super.read().also { if (it >= 0) got(1) } }
+        override fun read(b: ByteArray, off: Int, len: Int): Int { check(); return super.read(b, off, len).also { if (it > 0) got(it.toLong()) } }
+        private fun check() { if (stop?.invoke() == true) throw Stopped() }
         private fun got(n: Long) { add(n); if (slow && giveUp()) throw SlowRead() }
     }
 
     /** A whole read given up: the storage is slow and the file may be known from its pieces ([RomPrints]). */
     class SlowRead : IOException("slow storage")
+
+    /** A read stopped for something that needs the storage more. */
+    class Stopped : IOException("stopped")
 
     companion object {
         const val AFTER_MS = 3_000L

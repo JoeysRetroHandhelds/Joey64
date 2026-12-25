@@ -70,6 +70,15 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         CoverMirror(context, dir).drop(md5, custom = true)
     }
 
+    /** The picture chosen for a game whose MD5 was [from] is [to]'s. */
+    fun moveCustom(from: String, to: String) {
+        val old = customFile(from)
+        if (!old.isFile) return
+        val new = customFile(to)
+        if (new.isFile || !old.renameTo(new)) return
+        CoverMirror(context, dir).run { put(new, custom = true); drop(from, custom = true) }
+    }
+
     /**
      * Keeps the picked image [uri] as [md5]'s own cover: decoded at most [CUSTOM_WIDTH] wide (a
      * phone photo is far bigger than any tile), as a JPEG, written whole or not at all.

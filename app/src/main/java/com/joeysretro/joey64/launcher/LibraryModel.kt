@@ -74,7 +74,7 @@ object LibraryReads {
 class LibraryModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     private val db = LibraryDb.get(app)
     private val scanner = LibraryScanner(app, db)
-    private val launcher = GameLauncher(app, db)
+    private val launcher = GameLauncher(app, db, scanner::checkBeforePlay)
     private val boxArt = BoxArt(app, db)
     /** ScreenScraper takes one request at a time from an app without a user account: the box-art run and room covers. */
     private val screenScraperOne = kotlinx.coroutines.sync.Mutex()
@@ -1139,7 +1139,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         if (checking?.isActive == true) return
         checking = viewModelScope.launch {
             try {
-                if (scanner.checkQuick() > 0) { _all.value = withContext(Dispatchers.IO) { db.libraryGames() }; fetchArt(newGames = true) }
+                if (scanner.checkQuick { starting } > 0) { _all.value = withContext(Dispatchers.IO) { db.libraryGames() }; fetchArt(newGames = true) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1555,11 +1555,25 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                     !withContext(Dispatchers.IO) { com.joeysretro.joey64.launcher.storage.BiosImport.ready(app) }) {
                     JLog.i(TAG, "${game.title} is a 64DD disk and there's no 64DD BIOS: asking for it")
                     _needsBios.value = NeedsBios(game, intent)
-                } else if (intent != null) go(game, intent, start) else JLog.w(TAG, "no readable file for ${game.title}")
+                } else if (intent != null) go(startedAs(game, intent), intent, start)
+                else {
+                    // Said (a damaged zip known by its directory's checksum is in the library, and only unpacking finds out)
+                    JLog.w(TAG, "no readable file for ${game.title}")
+                    netStartFailed(game)
+                }
             } finally {
                 starting = false
             }
         }
+    }
+
+    /** The game [intent] starts: [game], unless its file turned out to be another ROM (LibraryScanner.checkBeforePlay), whose play it is. */
+    private suspend fun startedAs(game: LibraryGame, intent: Intent): LibraryGame {
+        val md5 = intent.getStringExtra(com.joeysretro.joey64.MainActivity.EXTRA_MD5) ?: return game
+        if (md5.equals(game.md5, ignoreCase = true)) return game
+        val games = withContext(Dispatchers.IO) { db.libraryGames() }
+        _all.value = games
+        return games.firstOrNull { it.md5.equals(md5, ignoreCase = true) } ?: game
     }
 
     // ---- Problem screens (2026-11-08, scratchpad build_problems2.py / problems2_mock.png) ----------------
@@ -1772,6 +1786,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 JLog.w(TAG, "no readable file for ${game.title}: the room stays open")
                 netStartFailed(game); return@launch
             }
+            if (otherRom(game, intent)) return@launch
             val hs = com.joeysretro.joey64.netplay.PlayTogether.startGame() ?: return@launch
             _netplayFor.value = null
             intent.putExtra(com.joeysretro.joey64.MainActivity.EXTRA_NETPLAY_HOST, hs.serve)
@@ -1783,7 +1798,16 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
-    /** "<game> won't start" (problem screens 1-2) for a netplay start whose file couldn't be read. */
+    /** The room's [game] turned out to be another ROM on this device ([startedAs]): it can't play with the others' copies. */
+    private suspend fun otherRom(game: LibraryGame, intent: Intent): Boolean {
+        val now = startedAs(game, intent)
+        if (now.md5.equals(game.md5, ignoreCase = true)) return false
+        JLog.w(TAG, "${game.title}: this copy is another ROM than the room's (${now.md5}, not ${game.md5}): not starting")
+        netStartFailed(now)
+        return true
+    }
+
+    /** "<game> won't start" (problem screens 1-2) for a start whose file couldn't be read. */
     private suspend fun netStartFailed(game: LibraryGame) {
         val f = withContext(Dispatchers.IO) {
             startFailedOf(game, GameStartFailed.Failed(GameStartFailed.Need.Rom, Intent(), GameStartFailed.Why.Unreadable))
@@ -1803,6 +1827,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 JLog.w(TAG, "no readable file for ${game.title}: not joining")
                 netStartFailed(game); return@launch
             }
+            if (otherRom(game, intent)) return@launch
             intent.putExtra(com.joeysretro.joey64.MainActivity.EXTRA_NETPLAY_JOIN, go.join)
                 .putExtra(com.joeysretro.joey64.MainActivity.EXTRA_NETPLAY_NAME, go.name)
             go.key?.let { intent.putExtra(com.joeysretro.joey64.MainActivity.EXTRA_NETPLAY_KEY, it) }

@@ -235,7 +235,30 @@ object LibrarySchema {
     )
 
     /** The upgrade step for a version that adds a column read from the ROM header (see [V9]). */
-    const val REREAD_HEADER = "UPDATE files SET reread = 'header' WHERE game_id IS NOT NULL AND (reread IS NULL OR reread != 'whole')"
+    const val REREAD_HEADER = "UPDATE files SET reread = 'header' WHERE game_id IS NOT NULL AND (reread IS NULL OR reread NOT LIKE 'whole%')"
+
+    /** One statement of [becomes], its arguments by letter: w the game as it was taken for, t the one already there, m and c the ROM's MD5 and CRC-32. */
+    class Move(val sql: String, val args: String)
+
+    /**
+     * A game told from pieces of its file ([LibraryDb.checked]) turns out to be another ROM. Its row becomes that ROM's,
+     * without what was looked up for the ROM it was taken for (what the user chose stays); [there]: the library knows
+     * the ROM already, so what the user did to the row since goes to that game's.
+     */
+    fun becomes(there: Boolean): List<Move> = if (!there) listOf(
+        Move("UPDATE games SET md5 = ?, crc32 = ? WHERE id = ?", "mcw"),
+        Move("DELETE FROM box_art WHERE game_id = ? AND kind NOT IN ('custom', 'hidden')", "w"),
+        Move("DELETE FROM ra_sets WHERE game_id = ?", "w"),
+        Move("DELETE FROM game_info WHERE game_id = ?", "w"),
+    ) else listOf(
+        Move("UPDATE games SET favorite = MAX(favorite, (SELECT favorite FROM games WHERE id = ?))," +
+            " hidden_at = COALESCE(hidden_at, (SELECT hidden_at FROM games WHERE id = ?))," +
+            " play_seconds = play_seconds + (SELECT play_seconds FROM games WHERE id = ?)," +
+            " last_played_at = NULLIF(MAX(COALESCE(last_played_at, 0), COALESCE((SELECT last_played_at FROM games WHERE id = ?), 0)), 0) WHERE id = ?", "wwwwt"),
+        Move("UPDATE play_sessions SET game_id = ? WHERE game_id = ?", "tw"),
+        Move("INSERT OR IGNORE INTO collection_games (collection_id, game_id, position) SELECT collection_id, ?, position FROM collection_games WHERE game_id = ?", "tw"),
+        Move("DELETE FROM games WHERE id = ?", "w"),
+    )
 
     /** Tables the cache owns; emptied on sign-out. */
     val RA_CACHE = listOf("ra_achievements", "ra_sets")
@@ -570,15 +593,16 @@ class LibraryDb private constructor(context: Context) :
      */
     fun saveRead(file: FoundRom, info: RomInfo?, title: String, now: Long, unchecked: Boolean = false): Long? {
         var gameId: Long? = null
+        var added = false
         writableDatabase.transaction {
             if (info != null) {
-                insertWithOnConflict("games", null, ContentValues().apply {
+                added = insertWithOnConflict("games", null, ContentValues().apply {
                     put("md5", info.md5)
                     put("crc32", info.crc32)
                     put("header_id", info.header.gameCode)
                     put("title", title)
                     put("added_at", now)
-                }, SQLiteDatabase.CONFLICT_IGNORE)
+                }, SQLiteDatabase.CONFLICT_IGNORE) != -1L
                 gameId = rawQuery("SELECT id FROM games WHERE md5 = ?", arrayOf(info.md5)).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
                 update("games", ContentValues().apply {
                     put("header_id", info.header.gameCode)
@@ -599,24 +623,54 @@ class LibraryDb private constructor(context: Context) :
                 put("modified", file.modified)
                 put("game_id", gameId)
                 put("seen_at", now)
-                if (unchecked) put("reread", "whole") else putNull("reread")   // a whole read fills every column
+                if (unchecked) put("reread", if (added) "whole-own" else "whole") else putNull("reread")   // a whole read fills every column
             }
             if (update("files", row, "uri = ?", arrayOf(file.uri)) == 0) insertOrThrow("files", null, row)
         }
         return gameId
     }
 
-    /** The files whose game was told from pieces of them on slow storage ([saveRead] unchecked), each with that game's MD5. */
-    fun uncheckedFiles(): List<Pair<FoundRom, String>> =
-        readableDatabase.rawQuery("SELECT f.uri, f.tree_uri, f.name, f.size, f.modified, g.md5 FROM files f JOIN games g ON g.id = f.game_id WHERE f.reread = 'whole' ORDER BY f.name", null).use { c ->
+    /** The files whose game was told from pieces of them on slow storage ([saveRead] unchecked), each with that game's MD5; only [uri]'s when given. */
+    fun uncheckedFiles(uri: String? = null): List<Pair<FoundRom, String>> =
+        readableDatabase.rawQuery("SELECT f.uri, f.tree_uri, f.name, f.size, f.modified, g.md5 FROM files f JOIN games g ON g.id = f.game_id WHERE f.reread LIKE 'whole%'" +
+            (if (uri != null) " AND f.uri = ?" else "") + " ORDER BY f.name", uri?.let { arrayOf(it) }).use { c ->
             buildList { while (c.moveToNext()) add(FoundRom(c.getString(0), c.getString(1), c.getString(2), c.getLong(3), c.getLong(4)) to c.getString(5)) }
         }
 
-    /** [file] was read whole and is the game it was taken for; false when the library has it no more, or as another file. */
-    fun checked(file: FoundRom): Boolean =
-        writableDatabase.compileStatement("UPDATE files SET reread = NULL WHERE uri = ? AND size = ? AND modified = ? AND reread = 'whole'").use {
-            it.bindString(1, file.uri); it.bindLong(2, file.size); it.bindLong(3, file.modified)
-            it.executeUpdateDelete() > 0
+    /**
+     * [file], taken for the game with the MD5 [takenFor], was read whole: [info]. True when it is another ROM and has its
+     * own game now, false when it is that game, null when the library has the file no more, or changed. A game that is in
+     * the library only through this file becomes the ROM's own as it is, so its favourite, collections, hiding and play
+     * time stay with what the user sees; a game of other files, or one known from before, keeps what it has.
+     */
+    fun checked(file: FoundRom, takenFor: String, info: RomInfo?, title: String, now: Long): Boolean? {
+        var other: Boolean? = null
+        writableDatabase.transaction {
+            val row = rawQuery("SELECT game_id, reread FROM files WHERE uri = ? AND size = ? AND modified = ? AND reread LIKE 'whole%'",
+                arrayOf(file.uri, file.size.toString(), file.modified.toString())).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) to c.getString(1) else null }
+                ?: return@transaction
+            val was = row.first
+            if (info?.md5 == takenFor) {
+                execSQL("UPDATE files SET reread = NULL WHERE uri = ?", arrayOf<Any>(file.uri))
+                other = false
+                return@transaction
+            }
+            val alone = rawQuery("SELECT 1 FROM files WHERE game_id = ? AND uri != ?", arrayOf(was.toString(), file.uri)).use { !it.moveToFirst() }
+            if (info != null && row.second == "whole-own" && alone) {
+                val there = rawQuery("SELECT id FROM games WHERE md5 = ?", arrayOf(info.md5)).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+                for (sql in LibrarySchema.becomes(there != null))
+                    execSQL(sql.sql, sql.args.map { when (it) { 'w' -> was; 't' -> there!!; 'm' -> info.md5; else -> info.crc32 } }.toTypedArray<Any>())
+            }
+            saveRead(file, info, title, now)
+            other = true
+        }
+        return other
+    }
+
+    /** The game of the file [uri], as [gamesWithCode] gives them. */
+    fun gameOfFile(uri: String): LibraryGame? =
+        readableDatabase.rawQuery("SELECT g.id, g.title, g.md5, g.header_id FROM files f JOIN games g ON g.id = f.game_id WHERE f.uri = ?", arrayOf(uri)).use { c ->
+            if (c.moveToFirst()) LibraryGame(c.getLong(0), c.getString(1), c.getString(2), headerId = c.getString(3)) else null
         }
 
     fun markSeen(uris: Collection<String>, now: Long) {
@@ -816,6 +870,10 @@ class LibraryDb private constructor(context: Context) :
             put("checked_at", checkedAt)
         }, SQLiteDatabase.CONFLICT_REPLACE)
     }
+
+    /** [gameId] shows a picture the user chose. */
+    fun hasCustomArt(gameId: Long): Boolean =
+        readableDatabase.rawQuery("SELECT 1 FROM box_art WHERE game_id = ? AND kind = ?", arrayOf(gameId.toString(), ArtKind.Custom.db)).use { it.moveToFirst() }
 
     /** The user's Change box art choice: [kind] Custom, Hidden, or Downloaded again; the downloaded cover's name stays. */
     fun chooseArt(gameId: Long, kind: ArtKind) {

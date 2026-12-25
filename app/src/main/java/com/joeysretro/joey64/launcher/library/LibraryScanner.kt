@@ -440,40 +440,71 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
     /**
      * Reads the files whose game was told from pieces of them whole, one at a time and never while a game is in front,
      * and gives a file that turns out to be another ROM its own game (a changed copy with the same pieces). A file that
-     * can't be read now is tried again after the next scan. Returns how many games changed. Cancellable between files.
+     * can't be read now is tried again after the next scan. While a game is in front or [starting] says one is being
+     * started, a read stops where it is and the file is read from its start again after the game. Returns how many
+     * games changed. Cancellable between files.
      */
-    suspend fun checkQuick(): Int = withContext(Dispatchers.IO) {
+    suspend fun checkQuick(starting: () -> Boolean = { false }): Int = withContext(Dispatchers.IO) {
         val files = db.uncheckedFiles()
         if (files.isEmpty()) return@withContext 0
         val t0 = SystemClock.uptimeMillis()
         val meter = meter(GameInFront.millis())
-        var changed = 0; var same = 0
+        var changed = 0; var same = 0; var stopped = 0
         val job = coroutineContext[Job]
+        val busy = { GameInFront.playing || starting() || checkingForPlay || job?.isActive == false }
         for ((f, md5) in files) {
-            GameInFront.waitWhilePlaying { job?.isActive != false }
-            coroutineContext.ensureActive()
-            meter.begin()
-            val info = try { readFile(f, meter) } catch (e: Exception) { JLog.w(TAG, "can't check ${f.name}: $e"); continue }
-            coroutineContext.ensureActive()
-            synchronized(db) {
-                // Not when a scan since then dropped the file or read it again
-                if (db.checked(f)) {
-                    if (info?.md5 == md5) same++
-                    else { db.saveRead(f, info, ScanPlanner.titleOf(f.name), System.currentTimeMillis()); changed++; JLog.i(TAG, "${f.name}: not the ROM its pieces look like, MD5 ${info?.md5}") }
-                }
+            var info: RomInfo?
+            while (true) {
+                while (busy()) { coroutineContext.ensureActive(); Thread.sleep(500) }
+                meter.begin()
+                try { info = readFile(f, meter, stop = busy) }
+                catch (e: ReadMeter.Stopped) { stopped++; JLog.i(TAG, "${f.name}: a game starts, checked after it"); continue }
+                catch (e: Exception) { JLog.w(TAG, "can't check ${f.name}: $e"); info = null; break }
+                when (settle(f, md5, info)) { true -> changed++; false -> same++; null -> {} }
+                break
             }
         }
-        JLog.i(TAG, "checked: $same of ${files.size} files are the games they were told to be, $changed another, ${meter.label()}, ${SystemClock.uptimeMillis() - t0} ms")
+        JLog.i(TAG, "checked: $same of ${files.size} files are the games they were told to be, $changed another, ${meter.label()}, ${SystemClock.uptimeMillis() - t0} ms" +
+            if (stopped > 0) ", stopped $stopped times for a game" else "")
         changed
     }
 
+    /**
+     * Before a play of the file [uri]: one told from pieces of it is read whole first, so a changed copy never plays as
+     * the ROM it looks like (its MD5 decides per-game fixes, widescreen and the reports). The start then finds the file
+     * in the system's cache. True when it has another game now.
+     */
+    fun checkBeforePlay(uri: String): Boolean {
+        val (f, md5) = synchronized(db) { db.uncheckedFiles(uri) }.firstOrNull() ?: return false
+        val t0 = SystemClock.uptimeMillis()
+        checkingForPlay = true
+        val info = try { readFile(f, ReadMeter(devReadLimit()) { SystemClock.uptimeMillis() }.also { it.begin() }) }
+            catch (e: Exception) { JLog.w(TAG, "can't check ${f.name} before it plays: $e"); return false }   // the start says what's wrong
+            finally { checkingForPlay = false }
+        return (settle(f, md5, info) == true).also { JLog.i(TAG, "${f.name}: checked before its first play in ${SystemClock.uptimeMillis() - t0} ms") }
+    }
+
+    /** A start is reading its file ([checkBeforePlay]): [checkQuick] keeps off the storage. */
+    @Volatile private var checkingForPlay = false
+
+    /** [f], told to be [md5], was read whole ([LibraryDb.checked]); a picture chosen for it goes along when its game's MD5 changes. */
+    private fun settle(f: FoundRom, md5: String, info: RomInfo?): Boolean? {
+        val other = synchronized(db) { db.checked(f, md5, info, ScanPlanner.titleOf(f.name), System.currentTimeMillis()) }
+        if (other == true) {
+            JLog.i(TAG, "${f.name}: not the ROM its pieces look like, MD5 ${info?.md5}")
+            if (info != null && db.gameOfFile(f.uri)?.id?.let { db.hasCustomArt(it) } == true) com.joeysretro.joey64.launcher.boxart.BoxArt(context, db).moveCustom(md5, info.md5)
+        }
+        return other
+    }
+
     /** Null = not an N64 ROM (recorded so it isn't read again). Throws when the file can't be opened or read; with
-     * [giveUp], [ReadMeter.SlowRead] for a plain file once the storage is found slow. */
-    private fun readFile(f: FoundRom, meter: ReadMeter, giveUp: Boolean = false): RomInfo? {
+     * [giveUp], [ReadMeter.SlowRead] for a plain file once the storage is found slow; [ReadMeter.Stopped] at the next
+     * read once [stop] says so (not for a 7z). */
+    private fun readFile(f: FoundRom, meter: ReadMeter, giveUp: Boolean = false, stop: (() -> Boolean)? = null): RomInfo? {
         if (ArchiveReader.is7z(f.name)) return sevenZ(f, { n, s -> RomReader.read(n, s) }) { ArchiveReader.read7z(it)?.info }.also { meter.add(f.size) }
         val input = context.contentResolver.openInputStream(f.uri.toUri()) ?: throw IOException("no stream")
         var plain = false
-        val seven = meter.counted(input) { giveUp && plain }.buffered(256 * 1024).use { s ->
+        val seven = meter.counted(input, stop) { giveUp && plain }.buffered(256 * 1024).use { s ->
             when (ArchiveReader.kindOf(f.name, s)) {
                 ArchiveReader.Kind.ZIP -> return zipOrCompat(f, { ArchiveReader.readZip(s) }, ArchiveReader::readZipCompat)?.info
                 ArchiveReader.Kind.SEVEN_Z -> true   // a 7z under a ROM's name: read through a channel below

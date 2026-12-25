@@ -113,6 +113,19 @@ class RomPrintsTest {
         assertThrows(ReadMeter.SlowRead::class.java) { m.counted(ByteArrayInputStream(ByteArray(100))) { true }.read(ByteArray(50)) }
     }
 
+    @Test fun aStoppedReadEndsAtTheNextPiece() {
+        var stop = false; var read = 0L
+        val meter = ReadMeter { 0 }.also { it.begin() }
+        val input = meter.counted(java.io.ByteArrayInputStream(rom(4 shl 20, 9)), { stop })
+        val buf = ByteArray(64 * 1024)
+        try {
+            while (true) { val n = input.read(buf); if (n < 0) break; read += n; if (read >= 1 shl 20) stop = true }
+            org.junit.Assert.fail("read on")
+        } catch (e: ReadMeter.Stopped) { }
+        assertEquals(1L shl 20, read)
+        assertTrue(!meter.slow)
+    }
+
     /** The real dumps (JOEY64_TESTDATA, its BigEndian folder): each listed one told right from its zip and from its pieces, in one of the byte orders. */
     @Test fun realDumps() {
         val dir = System.getenv("JOEY64_TESTDATA")?.let { File(it, "BigEndian") }

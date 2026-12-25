@@ -27,15 +27,19 @@ import java.io.IOException
  * zip as RetroArch does, so its save gets the same name; the last [KEEP] unpacked games stay, so
  * playing one again starts at once.
  */
-class GameLauncher(private val context: Context, private val db: LibraryDb) {
+class GameLauncher(private val context: Context, private val db: LibraryDb,
+                   /** Before a file plays: true when the library has it as another game now ([LibraryScanner.checkBeforePlay]). */
+                   private val check: (String) -> Boolean = { false }) {
 
     /**
-     * The intent that starts [game], or null when none of its files could be opened. Runs off the
+     * The intent that starts [picked], or null when none of its files could be opened. Runs off the
      * main thread (unpacking reads the whole zip); the screen starts it from its activity.
      */
-    fun intentFor(game: LibraryGame, loadState: String? = null): Intent? {
-        val files = readableFiles(game)
+    fun intentFor(picked: LibraryGame, loadState: String? = null): Intent? {
+        val files = readableFiles(picked)
         for (f in files) {
+            // A file taken for this game that turns out to be another ROM plays as itself ([EXTRA_MD5] says which)
+            val game = if (check(f.uri)) db.gameOfFile(f.uri) ?: picked else picked
             val uri = try {
                 kindOf(f).let { k -> if (k != ArchiveReader.Kind.PLAIN) unpacked(game, f, k) else f.uri.toUri() }
             } catch (e: IOException) {
