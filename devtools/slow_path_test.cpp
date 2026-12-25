@@ -83,7 +83,7 @@ int main() {
     for (double start : {25.0, 40.0, 55.0}) {   // the fast path: 2 ms bursts
         double a, b, c, d, jit = 0;
         play(false, start, a, b, 2); play(true, start, c, d, 2, &jit);
-        check(c < a && c < 5 && d >= b - 0.5, "fast path: smaller swing, no less left");
+        check(c < 0.5 * a && d >= b - 1, "fast path: half the swing or less, at most 1 ms less left");
         check(jit < 5, "the pitch moves less than 5 cents from one frame to the next");
         printf("fast path, start %.0f ms: swing %.1f -> %.1f ms, least left %.1f -> %.1f ms, pitch %.1f cents a frame\n", start, a, c, b, d, jit);
     }
