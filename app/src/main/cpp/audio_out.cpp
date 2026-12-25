@@ -14,6 +14,7 @@
 
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
 
+static_assert(slowpath::kPerfNone == AAUDIO_PERFORMANCE_MODE_NONE, "slow_path.h");
 static_assert(audioroute::kOk == AAUDIO_OK && audioroute::kOpen == AAUDIO_STREAM_STATE_OPEN &&
               audioroute::kStarting == AAUDIO_STREAM_STATE_STARTING && audioroute::kStarted == AAUDIO_STREAM_STATE_STARTED &&
               audioroute::kDisconnected == AAUDIO_STREAM_STATE_DISCONNECTED, "audio_route.h repeats AAudio's values");
@@ -42,6 +43,7 @@ bool AudioOut::open(int srcRate) {
     paused_ = false;
     lost_ = false;
     retryNs_ = 0;
+    slowFall_ = {}; slowBursts_ = 1;
     return openStream();
 }
 
@@ -189,7 +191,16 @@ bool AudioOut::openStream(bool again) {
     // At most 60 ms (Odin 3 Portal, plain stream with 40 ms bursts, run-ahead 1: three bursts started at 123 ms; 60 ms
     // underran 6-10 times in the first 5 s and never after, 40 ms 10-34, audab2-o3p).
     const int autoStartB = burstStart ? std::max(autoStart, std::min(3 * burstMs, 60)) : autoStart;
-    const int startMs = mode == 1 ? lowMs : mode == 2 ? std::max(60, autoStartB) : autoStartB;
+    // Android's ordinary mixer path on the built-in speaker (an equalizer on all sound, or no fast slot left): a shorter queue
+    // and buffer, slow_path.h. Not with a start set by hand (N64_AUDIO_START_MS).
+    const char* sl = getenv("N64_AUDIO_SLOW");
+    const int outId = AAudioStream_getDeviceId(stream_);
+    const bool speaker = outId > 0 && (outId == speakers_[0] || outId == speakers_[1]);
+    slowPath_ = !(sl && *sl == '0') && !(sm && atoi(sm) > 0) && autoStartB > slowpath::kStartMs &&
+                slowpath::applies(!plain_, AAudioStream_getPerformanceMode(stream_), speaker, mode == 0, netplay, burstMs);
+    slowLongMs_ = autoStartB;
+    const int startMs = mode == 1 ? lowMs : mode == 2 ? std::max(60, autoStartB)
+                        : slowPath_ && !slowFall_.keepLong() ? slowpath::kStartMs : autoStartB;
     grow_ = mode != 1;
     target_ = (size_t)dstRate * startMs / 1000 * 2;
     startTarget_ = target_; quietWindows_ = 0;
@@ -240,12 +251,15 @@ bool AudioOut::openStream(bool again) {
     if (smoothMode_ >= 0) LOGI("audio: smoothed audio wait forced %s (N64_AUDIO_SMOOTH)", smooth_ ? "on" : "off");
     // AAudio defaults the buffer to its whole capacity (8 bursts on the Flip and the Portal: 43 and
     // 32 ms of extra latency). Start at 2 bursts; takeStats adds a burst per xrun.
-    AAudioStream_setBufferSizeInFrames(stream_, 2 * AAudioStream_getFramesPerBurst(stream_));
+    AAudioStream_setBufferSizeInFrames(stream_, (slowPath_ ? slowBursts_ : 2) * AAudioStream_getFramesPerBurst(stream_));
     xruns_ = 0;
     LOGI("audio: core %d Hz -> device %d Hz, perf mode %d, sharing %d, burst %d, buffer %d of %d, latency %s (target %d ms)", srcRate, dstRate,
          AAudioStream_getPerformanceMode(stream_), AAudioStream_getSharingMode(stream_), AAudioStream_getFramesPerBurst(stream_),
          AAudioStream_getBufferSizeInFrames(stream_), AAudioStream_getBufferCapacityInFrames(stream_),
          mode == 1 ? "low" : mode == 2 ? "safe" : "auto", startMs);
+    if (slowPath_)
+        LOGI("audio: ordinary mixer path on the speaker, shorter queue: %d ms (was %d), %d burst%s in the buffer (N64_AUDIO_SLOW=0 off)",
+             startMs, slowLongMs_, slowBursts_, slowBursts_ == 1 ? "" : "s");
     {
         const char* sw = getenv("N64_AUDIO_STALL_WATCH"); stallWatch_ = !(sw && *sw == '0');
         const char* st = getenv("N64_AUDIO_STALL_TEST"); stallTestS_ = st ? atof(st) : 0;
@@ -417,6 +431,7 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
             if (size <= AAudioStream_getBufferCapacityInFrames(stream_)) {
                 AAudioStream_setBufferSizeInFrames(stream_, size);
                 LOGI("audio: %d xruns, buffer now %d frames", x - xruns_, size);
+                if (slowPath_) slowBursts_ = 2;
             }
             xruns_ = x;
         }
@@ -453,7 +468,15 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
              deficit, emulatedSecs >= 0 ? "emulated time" : "played time", sourceGap ? "source gaps, target kept" : "not a source gap");
     const int hostUnderruns = sourceGap ? 0 : underruns;
     size_t step = (size_t)dstRate_ / 100 * 2; // 10 ms
-    if (grow_ && hostUnderruns && keepingUp && frames_ > 600 && ms((double)(target_ + step)) <= kMaxTargetMs)
+    const double before = ms((double)target_);
+    // Not in the first window (450 frames): every start has gaps there, whatever is queued.
+    const int longMs = slowPath_ && hostUnderruns && keepingUp && frames_ > 450 ? slowFall_.gaps(before, slowLongMs_) : 0;
+    if (longMs) {
+        target_ = (size_t)dstRate_ * longMs / 1000 * 2;
+        if (slowFall_.keepLong()) startTarget_ = target_;
+        LOGI("audio: shorter queue: %d gaps with %.0f ms, back to %d ms, time %d: %s", hostUnderruns, before, longMs, slowFall_.falls,
+             slowFall_.keepLong() ? "kept for this play" : "tried again after 10 s without one");
+    } else if (grow_ && hostUnderruns && keepingUp && frames_ > 600 && ms((double)(target_ + step)) <= kMaxTargetMs)
         target_ += step;
     if (growOnceMs_ > 0 && !growOnceDone_ && keepingUp && frames_ > 600) {
         size_t add = (size_t)dstRate_ * growOnceMs_ / 1000 * 2;

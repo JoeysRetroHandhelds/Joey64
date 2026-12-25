@@ -6,6 +6,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include "slow_path.h"
 #include "sound_silence.h"
 
 // AAudio low-latency output fed by a lock-free SPSC ring buffer of interleaved stereo float
@@ -38,6 +39,9 @@ public:
     void whilePaused();
     // A sound device came or went (Android's AudioDeviceCallback, any thread). Only used while paused.
     void devicesChanged() { devicesChanged_.store(true, std::memory_order_release); }
+    // The device ids of the built-in speaker (AudioDeviceInfo), before open() and when a device comes or goes, any thread;
+    // unknown (0): the shorter queue of slow_path.h isn't used.
+    void setSpeakers(int a, int b) { speakers_[0] = a; speakers_[1] = b; }
     // Milliseconds of sound queued in the ring now (the resume log line).
     double fillMs() const { return dstRate_ ? fill() / 2 * 1000.0 / dstRate_ : 0; }
     // Audio sync, called before each emulated frame: blocks until the ring holds at most the target
@@ -220,6 +224,12 @@ private:
     int growOnceMs_ = 0;               // N64_AUDIO_GROW_ONCE (test only)
     bool growOnceDone_ = false;
     size_t startTarget_ = 0;
+    // Android's ordinary mixer path on the speaker (slow_path.h). N64_AUDIO_SLOW=0: the queue and buffer as before.
+    std::atomic<int> speakers_[2] = {0, 0};
+    bool slowPath_ = false;            // this stream is on it, with the shorter queue
+    int slowLongMs_ = 0;               // where the target starts without it
+    int slowBursts_ = 1;               // AAudio's buffer there: 1, 2 once it ran short (kept when the stream reopens)
+    slowpath::Fallback slowFall_;      // for the whole play, reopened streams included
     int quietWindows_ = 0;
     // Keep pitch (Settings › Audio): fast-forward's and slow motion's sound goes through the time stretch below at the
     // game's speed instead of being resampled, so it is shorter or longer but not higher or lower.

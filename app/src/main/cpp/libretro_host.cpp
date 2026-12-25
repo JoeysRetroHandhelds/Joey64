@@ -4554,6 +4554,7 @@ JNIEXPORT jintArray JNICALL JNI(rewindInfo)(JNIEnv* env, jobject) {
 // Settings › Audio. Volume, mute, mono and fast-forward sound apply at once; latency when the stream
 // next opens (call before loadGame).
 JNIEXPORT void JNICALL JNI(audioDevicesChanged)(JNIEnv*, jobject) { g_audio.devicesChanged(); }
+JNIEXPORT void JNICALL JNI(setSpeakers)(JNIEnv*, jobject, jint a, jint b) { g_audio.setSpeakers((int)a, (int)b); }
 
 JNIEXPORT void JNICALL JNI(setAudio)(JNIEnv*, jobject, jint volume, jboolean mute, jboolean mono, jint ffSound, jboolean keepPitch, jint latency) {
     g_audio.setMix((int)volume, mute, mono);
