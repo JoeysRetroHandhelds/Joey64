@@ -35,6 +35,9 @@
 #include <sys/resource.h>
 #include <dirent.h>
 #include <csignal>
+#include <sys/prctl.h>
+#include <sys/uio.h>
+#include <ucontext.h>
 #include <fcntl.h>
 #include <GLES3/gl3.h>
 #include <mutex>
@@ -1775,8 +1778,62 @@ static void crashWriteSave(int sig) {
     crashLine("crash flush: save RAM written, ", (long)size, " bytes");
 }
 
+// Where a crash was: the thread, and the code with its callers (library and offset), from the frame pointers. Android's own
+// trace often stops at the first line, as in a Vulkan loader a custom driver brought (a copy without a file). Only system
+// calls: the stack is read with process_vm_readv, which fails where a plain read would crash again.
+static void crashWhere(const char* what, uint64_t pc) {
+    // "start-end perms offset dev inode  path"
+    char line[320], buf[4096]; size_t n = 0; uint64_t start = 0, off = 0; bool hit = false;
+    const int fd = open("/proc/self/maps", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return;
+    for (ssize_t got; !hit && (got = read(fd, buf, sizeof buf)) > 0;)
+        for (ssize_t i = 0; i < got && !hit; ++i) {
+            if (buf[i] != '\n') { if (n < sizeof line - 1) line[n++] = buf[i]; continue; }
+            line[n] = 0; n = 0;
+            const char* c = line;
+            auto hex = [&] { uint64_t v = 0; for (;; ++c) { if (*c >= '0' && *c <= '9') v = v * 16 + (*c - '0'); else if (*c >= 'a' && *c <= 'f') v = v * 16 + (*c - 'a' + 10); else return v; } };
+            start = hex(); if (*c == '-') ++c;
+            const uint64_t end = hex();
+            hit = pc >= start && pc < end;
+            if (hit) { c += 6; off = hex(); }
+        }
+    close(fd);
+    const char* name = "no map";
+    if (hit) { name = line; for (const char* c = line; *c; ++c) if (*c == '/' || *c == '[') name = *c == '/' ? c + 1 : c; }
+    char out[420]; size_t o = 0;
+    auto put = [&](const char* s) { while (*s && o < sizeof out - 24) out[o++] = *s++; };
+    put("crash flush: "); put(what); put(name); put(hit ? "+0x" : " 0x");
+    { const uint64_t v = hit ? pc - start + off : pc; char d[17]; int k = 0; uint64_t x = v; do { d[k++] = "0123456789abcdef"[x & 15]; x >>= 4; } while (x); while (k) out[o++] = d[--k]; }
+    out[o++] = '\n'; out[o] = 0;
+    joeyLogRaw(out);
+}
+static void crashTrace(void* uc) {
+#if defined(__aarch64__)
+    static std::atomic_flag once = ATOMIC_FLAG_INIT;
+    if (!uc || once.test_and_set()) return;
+    char name[17] = {}; prctl(PR_GET_NAME, name);
+    crashLine("crash flush: thread ", (long)gettid(), "");
+    crashLine("crash flush: named ", -1, name);
+    const auto& m = static_cast<ucontext_t*>(uc)->uc_mcontext;
+    crashWhere("at ", m.pc);
+    if (const uint64_t lr = m.regs[30] & 0x0000ffffffffffffull) crashWhere("returns to ", lr - 4);
+    uint64_t fp = m.regs[29];
+    for (int i = 0; i < 12 && fp && !(fp & 7); ++i) {
+        uint64_t f[2] = {};
+        iovec to{f, sizeof f}, from{reinterpret_cast<void*>(fp), sizeof f};
+        if (process_vm_readv(getpid(), &to, 1, &from, 1, 0) != (ssize_t)sizeof f || !f[1]) break;
+        crashWhere("called from ", (f[1] & 0x0000ffffffffffffull) - 4);
+        if (f[0] <= fp) break;
+        fp = f[0];
+    }
+#else
+    (void)uc;
+#endif
+}
+
 static void crashHandler(int sig, siginfo_t* info, void* uc) {
     crashWriteSave(sig);
+    crashTrace(uc);
     const struct sigaction& o = g_crashOld[sig];
     if (o.sa_flags & SA_SIGINFO) { if (o.sa_sigaction) { o.sa_sigaction(sig, info, uc); return; } }
     else if (o.sa_handler != SIG_DFL && o.sa_handler != SIG_IGN) { o.sa_handler(sig); return; }
