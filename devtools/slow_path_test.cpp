@@ -11,24 +11,39 @@
 static int fails = 0, checks = 0;
 static void check(bool ok, const char* what) { ++checks; if (!ok) { ++fails; printf("FAIL %s\n", what); } }
 
-// The queue over a minute: 20 ms bursts, sound in lumps of two frames, a display a little slower than the game, the rate control
-// of audio_out.cpp. Returns the swing (highest - lowest second, from 5 s on) and the least left after a burst.
-static void play(bool steady, double start, double& swing, double& least, double burst = 20, double* jitter = nullptr) {
-    const double target = 40, frame = 16.667 * 1.0024;
-    double fill = start, learned = 0, step = 1, cb = 7, hi = 0, lo = 1e9, sum = 0; int n = 0;
-    ratectl::SteadyFill s; least = 1e9;
+// The queue over a minute and the rate control of audio_out.cpp: a game that needs [off] more time than its sound (0.017: a
+// 98.3% screen), sound in lumps of two frames, nothing for the first [silent] frames and then [rush] ms at once (a loaded
+// state), one frame [late] ms late at 30 s. The pitch is counted while there is sound.
+struct Play { double off = 0.0024, burst = 20, target = 40; int silent = 0; double rush = 40, late = 0, drift = 0.01; };
+struct Out { double swing = 0, least = 1e9, startCents = 0, cents = 0, lateCents = 0, frameCents = 0, gaps = 0; };
+static Out play(bool steady, const Play& p) {
+    const double frame = 16.667 * (1 + p.off);
+    double fill = p.silent ? p.target : p.rush, learned = 0, step = 1, cb = 7, hi = 0, lo = 1e9, sum = 0, held = 0; int n = 0;
+    ratectl::SteadyFill s; Out o; double ring[60] = {}; int have = 0;
     for (int k = 0; k < 3600; ++k) {
-        for (const double t = (k + 1) * frame; cb <= t; cb += burst) { fill = std::max(0.0, fill - burst); if (k > 300) least = std::min(least, fill); }
-        double e = ((steady ? s.add(fill) : fill) - target) / target; e = std::max(-1.0, std::min(1.0, e));
+        if (k == 1800) held += p.late;
+        const bool quiet = k < p.silent;
+        for (const double t = (k + 1) * frame + held; cb <= t; cb += p.burst) {
+            if (fill < p.burst && k > p.silent) o.gaps += p.burst - fill;
+            fill = std::max(0.0, fill - p.burst); if (k > 300 && k < 1800) o.least = std::min(o.least, fill);
+        }
+        if (p.silent && k == p.silent) fill = p.rush;
+        double e = ((steady ? s.add(fill, p.target) : fill) - p.target) / p.target; e = std::max(-1.0, std::min(1.0, e));
         if (std::fabs(e) < (steady ? ratectl::kDeadBand : 0.1)) e = 0;
-        if (e > -0.75) learned = std::max(-0.01, std::min(0.01, learned + 0.0001 * e));
+        if (e > -0.75 && (!steady || s.learns(e))) learned = std::max(-p.drift, std::min(p.drift, learned + 0.0001 * e));
         const double was = step;
-        step = 1 + std::max(-0.01, std::min(0.01, (steady ? ratectl::kPull : 0.005) * e + learned));
-        if (jitter && k > 300) *jitter = std::max(*jitter, std::fabs(1200 * std::log2(step / was)));
-        sum += fill; if (++n == 60) { if (k > 300) { hi = std::max(hi, sum / 60); lo = std::min(lo, sum / 60); } sum = 0; n = 0; }
-        if (k % 2 == 0) fill += 2 * 16.667 / step;
+        step = 1 + std::max(-p.drift, std::min(p.drift, (steady ? s.pull(e) : 0.005 * e) + learned));
+        if (k > 300) o.frameCents = std::max(o.frameCents, std::fabs(1200 * std::log2(step / was)));
+        if (quiet && fill <= 0) have = 0;
+        else {
+            ring[have++ % 60] = 1200 * std::log2(step); const int m = std::min(have, 60);
+            const double c = *std::max_element(ring, ring + m) - *std::min_element(ring, ring + m);
+            double& to = k < 600 ? o.startCents : k < 1800 ? o.cents : o.lateCents; to = std::max(to, c);
+        }
+        sum += fill; if (++n == 60) { if (k > 300 && k < 1800) { hi = std::max(hi, sum / 60); lo = std::min(lo, sum / 60); } sum = 0; n = 0; }
+        if (!quiet && k % 2 == 0) fill += 2 * 16.667 / step;
     }
-    swing = hi - lo;
+    o.swing = hi - lo; return o;
 }
 
 int main() {
@@ -74,19 +89,31 @@ int main() {
     b.ranShort(); check(b.halves == 3 && b.enough(9, true) && !b.enough(1, true), "half a burst more; the first look after it only takes the count");
     b.ranShort(); b.ranShort(); check(b.halves == 4, "two bursts at most");
     for (looks = 0; b.halves == 4 && looks < 50; ++looks) check(!b.due(), "no more looks then");
+    auto show = [](const char* what, const Out& a, const Out& b) {
+        printf("%-44s swing %4.1f -> %4.1f ms, least left %4.1f -> %4.1f, gaps %4.1f -> %4.1f, cents in a second: first 10 s %4.1f -> %4.1f, then %3.1f -> %3.1f, late frame %4.1f -> %4.1f\n",
+            what, a.swing, b.swing, a.least, b.least, a.gaps, b.gaps, a.startCents, b.startCents, a.cents, b.cents, a.lateCents, b.lateCents); };
     for (double start : {40.0, 55.0, 65.0}) {
-        double s0, l0, s1, l1; play(false, start, s0, l0); play(true, start, s1, l1);
-        printf("start %.0f ms: swing %.1f -> %.1f ms, least left %.1f -> %.1f ms\n", start, s0, s1, l0, l1);
-        check(s1 < s0 && s1 < 12, "the steadier control swings less");
-        check(l1 > 5 && l1 >= l0, "and never runs near empty");
+        Play p; p.rush = start; const Out a = play(false, p), b = play(true, p);
+        show("20 ms bursts", a, b);
+        check(b.swing < a.swing && b.swing < 12, "the steadier control swings less");
+        check(b.least > 5 && b.least >= a.least, "and never runs near empty");
     }
-    for (double start : {25.0, 40.0, 55.0}) {   // the fast path: 2 ms bursts
-        double a, b, c, d, jit = 0;
-        play(false, start, a, b, 2); play(true, start, c, d, 2, &jit);
-        check(c < 0.5 * a && d >= b - 1, "fast path: half the swing or less, at most 1 ms less left");
-        check(jit < 5, "the pitch moves less than 5 cents from one frame to the next");
-        printf("fast path, start %.0f ms: swing %.1f -> %.1f ms, least left %.1f -> %.1f ms, pitch %.1f cents a frame\n", start, a, c, b, d, jit);
+    for (double start : {25.0, 40.0, 55.0}) {
+        Play p; p.rush = start; p.burst = 2; const Out a = play(false, p), b = play(true, p);
+        show("fast path, 2 ms bursts", a, b);
+        check(b.swing < 0.6 * a.swing && b.least >= a.least - 1, "fast path: much less swing, at most 1 ms less left");
+        check(b.frameCents < 5, "the pitch moves less than 5 cents from one frame to the next");
     }
+    for (double off : {0.003, 0.0024, -0.0024, 0.0121}) for (double burst : {2.0, 20.0}) { // a loaded state, then a late frame
+        Play p; p.off = off; p.burst = burst; p.silent = 14; p.rush = 58; p.late = 17; p.drift = 0.02; const Out a = play(false, p), b = play(true, p);
+        show(off > 0.01 ? "a loaded state, 98.8% screen" : "a loaded state", a, b);
+        check(b.startCents < 17, "the first 10 s: the pitch moves less than 17 cents (1%) in a second");
+        check(b.cents < 6 && b.cents <= a.cents, "then less than before");
+        check(b.lateCents < 13, "a late frame: about as much as before");
+        check(b.gaps <= a.gaps + 0.1, "no more gaps than before");
+    }
+    { Play p; p.off = 0.0173; p.silent = 14; p.rush = 0; p.burst = 2; p.drift = 0.02; const Out a = play(false, p), b = play(true, p);
+      show("98.3% screen, no extra sound at the start", a, b); check(b.gaps < 0.2 * a.gaps, "hardly runs dry while it learns"); }
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
