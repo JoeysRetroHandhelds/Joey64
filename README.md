@@ -24,10 +24,9 @@ be used with a gamepad (touch and TV remotes work too).
 | | Google Play | APK from GitHub |
 |---|---|---|
 | Updates | Through Google Play | In the app (Settings › About), or with Obtainium |
-| GPU drivers | Included, picked for your device | Included, picked for your device |
-| Add another Vulkan driver yourself | No | Yes |
+| GPU drivers | Included, best one picked for your device | Included, best one picked for your device |
 
-**Most players never need to add a driver.** Both versions already include the Vulkan drivers that ran fastest in our tests, and Joey64 picks the best one for your device by itself, or keeps the device's own driver where that works best.
+**The best GPU drivers are built in.** Both versions include the Vulkan drivers that ran fastest in our tests, and Joey64 picks the right one for your device by itself, or keeps the device's own driver where that works best. Most players never need to add one. If you like to experiment with other drivers, the GitHub version also lets you add your own.
 
 **[What's new in 0.2.19](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.2.19)** · Faster games, most of all on weaker devices and when upscaling, automatic widescreen in 174 games (experimental, off by default), an OLED black theme, timed save states and much faster saving of states.
 
