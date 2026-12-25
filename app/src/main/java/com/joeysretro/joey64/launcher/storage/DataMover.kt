@@ -158,6 +158,9 @@ object DataMover {
 
         for (kind in kinds) {
             val root = listOf(kind.dir)
+            // A pack list or pack a cut-off replace set aside in the new place goes back under its name first: the moved
+            // list is joined with it (without it the source's list took its place and its packs lost their names).
+            if (kind == DataKind.Textures) try { FileCopy.settleSwaps(to, root) } catch (_: Exception) { }
             val hadEntries = walk(root)
             if (kind == DataKind.Textures) {
                 val file = PackMetadata.path.joinToString("/")
