@@ -804,7 +804,8 @@ bool setRumble(unsigned port, retro_rumble_effect effect, uint16_t strength) {
     int now = rumbleMask();
     if (now != was) {
         LOGI("rumble player %u %s", port + 1, (now >> port) & 1 ? "on" : "off");
-        { std::lock_guard<std::mutex> lock(g_rumbleMutex); g_rumbleHold.set((int)port, (now >> port) & 1); }
+        { std::lock_guard<std::mutex> lock(g_rumbleMutex); g_rumbleHold.set((int)port, (now >> port) & 1,
+              std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()); }
         g_rumbleChanged.notify_all();
     }
     return true;

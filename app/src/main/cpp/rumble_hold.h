@@ -12,11 +12,16 @@ public:
     // One frame: a pulse a frame long with a frame's rest after it keeps its rest, and nothing the game holds longer changes.
     static constexpr int64_t kHoldUs = 16000;
 
-    // The game switched [port]'s motor.
-    void set(int port, bool on) {
+    // A switch-on this soon after the switch-off goes on with the same pulse: no motor rests in that time, and a new hold
+    // from it would run over the rest that follows (Resident Evil 2 switches off, on and off again within a millisecond).
+    static constexpr int64_t kSameUs = 4000;
+
+    // The game switched [port]'s motor at [t].
+    void set(int port, bool on, int64_t t) {
         if (port < 0 || port >= kPorts) return;
         const int bit = 1 << port;
-        if (on && !(now_ & bit)) started_ |= bit;
+        if (on && !(now_ & bit)) { started_ |= bit; if (t - ended_[port] >= kSameUs) fresh_ |= bit; }
+        else if (!on && (now_ & bit)) ended_[port] = t;
         if (on) now_ |= bit; else now_ &= ~bit;
     }
     // How the motors are to the game.
@@ -26,9 +31,9 @@ public:
         const int want = wanted(t);
         for (int p = 0; p < kPorts; ++p) {
             const int bit = 1 << p;
-            if ((want & bit) && (started_ & bit)) until_[p] = t + kHoldUs;
+            if ((want & bit) && (started_ & bit) && ((fresh_ & bit) || !(told_ & bit))) until_[p] = t + kHoldUs;
         }
-        started_ = 0;
+        started_ = fresh_ = 0;
         return told_ = want;
     }
     // What it was told last (a new game screen's thread starts from none).
@@ -49,6 +54,6 @@ private:
         for (int p = 0; p < kPorts; ++p) if ((told_ & (1 << p)) && t < until_[p]) m |= 1 << p;
         return m;
     }
-    int now_ = 0, started_ = 0, told_ = 0;
-    int64_t until_[kPorts] = {};
+    int now_ = 0, started_ = 0, fresh_ = 0, told_ = 0;
+    int64_t until_[kPorts] = {}, ended_[kPorts] = {-kSameUs, -kSameUs, -kSameUs, -kSameUs};
 };
