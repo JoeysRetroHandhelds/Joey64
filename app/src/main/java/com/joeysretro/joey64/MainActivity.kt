@@ -5035,6 +5035,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The game before is closed on purpose: nothing to recover of that play (only its own; another game's stays, F3).
         val closing = owner?.states?.saveName ?: owner?.startSave
         val closingStates = owner?.states
+        // The same game again from another app (left with Home, then its tile in a frontend): the state from when it was left
+        // stays, and this start asks about it, as after Android closed it there.
+        val again = fromOutside && closing != null && earlySaveName() == closing
+        if (again) { JLog.i(TAG, "the same game again from another app: its recovery state stays"); owner?.keepRecovery = true }
         // The process is ended for the new game before the old screen's onDestroy runs: a start that hadn't shown a
         // picture yet is let off here (it was counted as one that died, and the trial stepped down).
         owner?.let { it.sessionEnd = "next"; it.cancelTrial(); it.endSession(); NativeBridge.stop(); it.trialClosed(); it.finish() }
@@ -5052,7 +5056,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val got = try { resolveRom() } catch (e: Exception) { JLog.e(TAG, "can't get the new game ready: $e"); null }
             // Only once the new game is there (code audit 4, A-M1): a file that won't open keeps the closed game's
             // recovery state, so its play isn't lost with it.
-            if (got != null) closingStates?.endRecovery()
+            if (got != null && !again) closingStates?.endRecovery()
             // Its MD5 here too, so the next process's onCreate doesn't hash it (code audit 3, M18).
             val md5 = got?.let { knownMd5() ?: romMd5(it.first) }
             runOnUiThread {
