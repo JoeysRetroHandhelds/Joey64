@@ -60,6 +60,28 @@ object AutoWide {
     )
     const val WALL_ENV = "N64_WIDE_WALL"
 
+    /**
+     * Games with painted boards the camera moves over, by ROM MD5: the core draws the painting on at the sides (its
+     * N64_WIDE_BOARD). Unpack routine, painting, unpacked tiles, how many; where the painting ends it goes on mirrored. Mario Party 3 has two paintings.
+     */
+    val BOARD_GAMES = mapOf(
+        "8bc2712139fbf0c56c8ea835802c52dc" to "8007f54c/800d6728/800d6740/28", // Mario Party (USA)
+        "9773150709bd804b8e57e35f1d6b0eed" to "80082d3c/800de0e8/800de100/28", // Mario Party (Europe)
+        "3f556cc3b3a996cd2f471fa0d992d529" to "8007ecbc/800d5bd8/800d5bf0/28", // Mario Party (Japan)
+        "04840612a35ece222afdb2dfbf926409" to "80096188/800df9b8/800df9d8/32", // Mario Party 2 (USA)
+        "54765a3b1dcc6eb3c29c1891958da5e2" to "80096188/800df9b8/800df9d8/32", // Mario Party 2 (USA) (Wii Virtual Console)
+        "f70112b652b0ee4856af83f4e8005c31" to "80095aa8/800dd7b8/800dd7d8/32", // Mario Party 2 (Europe)
+        "4a834d275abf14a6255aa11be81e339d" to "80095aa8/800dd7b8/800dd7d8/32", // Mario Party 2 (Europe) (Wii Virtual Console)
+        "f23e4cd437465f3e725262253cf3ea59" to "80096268/800dd9a8/800dd9c8/32", // Mario Party 2 (Japan)
+        "9e25ffe8fb0931f67b4e42c5f74ecbc0" to "80096268/800dd9a8/800dd9c8/32", // Mario Party 2 (Japan) (Wii Virtual Console)
+        "76a8bbc81bc2060ec99c9645867237cc" to "800698e8/80102d28/80102d48/32/80102db8/80102dd8/24", // Mario Party 3 (USA)
+        "5f157c80a9a6941a8986ac9e292b01cb" to "80069b48/80102fd8/80102ff8/32/80103068/80103088/24", // Mario Party 3 (USA) (LodgeNet)
+        "f6e3475f64b966b3ff2867ca69dbf759" to "8006a408/80105b78/80105b98/32/80105c08/80105c28/24", // Mario Party 3 (USA) (Beta)
+        "8e62ec6fbe3cc9ff6284191c9c88e68f" to "80069738/80102cf8/80102d18/32/80102c88/80102ca8/24", // Mario Party 3 (Europe)
+        "ed99f330ce7a2638ab13351012eeb86b" to "80069648/800f76d8/800f76f8/32/800f7518/800f7538/24", // Mario Party 3 (Japan)
+    )
+    const val BOARD_ENV = "N64_WIDE_BOARD"
+
     /** Games with small letters of strokes one pixel wide, by ROM MD5: drawn column by column at Native, so no stroke is lost (the core's N64_WIDE_INK). */
     val INK_GAMES = WALL_GAMES + mapOf(
         "41417fce2b37eaae787c5a845a0015c4" to "Buck Bumble (USA)",
@@ -273,7 +295,7 @@ object AutoWide {
         if (!on.autoWide) IntArray(0) else on.camera.flatMap { listOf(it.address, it.own, it.wide(on.shape ?: (16 to 9))) }.toIntArray()
 
     /** Every variable a start may set: unset before each start, so one game's never reaches the next. */
-    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, INK_ENV, OWN_ENV)
+    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, BOARD_ENV, INK_ENV, OWN_ENV)
 
     /** The process environment of a widened start of this game. */
     fun envFor(md5: String?): Map<String, String> = buildMap {
@@ -283,6 +305,7 @@ object AutoWide {
         if (id in LONG_EDGE_GAMES) put(EDGE_ENV, "2")
         if (id in BAR_GAMES) put(BAR_ENV, "1")
         if (id in WALL_GAMES) put(WALL_ENV, "1")
+        BOARD_GAMES[id]?.let { put(BOARD_ENV, it) }
         if (id in INK_GAMES) put(INK_ENV, "1")
         OWN_GAMES[id]?.let { put(OWN_ENV, it) }
     }

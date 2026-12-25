@@ -252,7 +252,7 @@ class AutoWideTest {
         assertFalse(with(false).on); assertTrue(with(false).env.isEmpty()); assertNull(AutoWide.shaped(ExtrasOn.NONE, with(false)).shape)
     }
     @Test fun aTableEntryAloneWidensNothing() {
-        for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) if (id !in AutoWide.QUALIFIED) {
+        for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys + AutoWide.BOARD_GAMES.keys) if (id !in AutoWide.QUALIFIED) {
             assertFalse(AutoWide.listed(id)); assertEquals(0, AutoWide.cameraWords(start(id, GameExtras.ALL, withCode = false)).size)
         }
     }
@@ -262,6 +262,11 @@ class AutoWideTest {
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_EDGE" to "2"), AutoWide.envFor("9d4891bf26881c4541171b0235015fd4"))
         for ((id, own) in AutoWide.OWN_GAMES) assertEquals(own, AutoWide.envFor(id)[AutoWide.OWN_ENV])
         assertTrue(AutoWide.ENVS.contains(AutoWide.OWN_ENV))
+        for ((id, board) in AutoWide.BOARD_GAMES) {
+            assertEquals(board, AutoWide.envFor(id)[AutoWide.BOARD_ENV])
+            assertTrue(board, Regex("80[0-9a-f]{6}/80[0-9a-f]{6}/80[0-9a-f]{6}/(28|32)(/80[0-9a-f]{6}/80[0-9a-f]{6}/24)?").matches(board))
+        }
+        assertTrue(AutoWide.ENVS.contains(AutoWide.BOARD_ENV))
         for (id in AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) assertTrue(AutoWide.ENVS.containsAll(AutoWide.envFor(id).keys))
     }
     @Test fun banjoIsOffInHardcoreRoomsAndWithTheRowOff() {
