@@ -423,6 +423,8 @@ class LibraryDb private constructor(context: Context) :
     fun recordPlay(gameId: Long, startedAt: Long, seconds: Long) {
         if (seconds <= 0) return
         writableDatabase.transaction {
+            // A game that left the library since it was started (its file turned out to be another ROM, [checked]): no play to keep, and no crash
+            if (rawQuery("SELECT 1 FROM games WHERE id = ?", arrayOf(gameId.toString())).use { !it.moveToFirst() }) return@transaction
             insertOrThrow("play_sessions", null, ContentValues().apply {
                 put("game_id", gameId)
                 put("started_at", startedAt)
