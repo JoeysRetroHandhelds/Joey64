@@ -47,6 +47,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val failed: Int,
         /** Unchanged files whose header alone was read again for a library update (LibrarySchema.V9). */
         val headers: Int = 0,
+        /** Games told from pieces of the file or the zip's directory, as the storage is slow ([RomPrints]). */
+        val quick: Int = 0,
         val games: Int,
         val listMillis: Long,
         val readMillis: Long,
@@ -121,6 +123,12 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         // Several files at a time: each is inflated and hashed whole, one core's work, and the
         // picked-folder reads wait on storage (Thor, 82 zips one at a time: 32 s, six at a time: 8.8 s).
         val threads = readThreads()
+        val meter = meter(played1)
+        val quick = AtomicInteger()
+        // On slow storage: files whose whole read was given up (their pieces are looked at next), and files that aren't
+        // known from their pieces (read whole after the rest)
+        val givenUp = java.util.Collections.synchronizedList(ArrayList<FoundRom>())
+        val unknown = java.util.Collections.synchronizedList(ArrayList<FoundRom>())
         val sevenZ = found.count { ArchiveReader.is7z(it.name) }
         // For reports (2026-12-07): a scan still reading after 2 minutes keeps a "running" record every minute, and
         // one that fails a "failed" record, so a scan that never ends shows in the reports (Retroid Pocket 2S).
@@ -145,43 +153,62 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val pool = Executors.newFixedThreadPool(threads) { r ->
             Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "joey64-scan")
         }
-        try {
-            toRead.mapIndexed { i, f ->
-                pool.submit {
-                    GameInFront.waitWhilePlaying { job?.isActive != false }
-                    if (job?.isActive == false) return@submit   // cancelled: the rest wait for the next scan
-                    if (i >= firstRecheck) {
-                        if (!mayHaveMissed(f)) { step(done.incrementAndGet()); return@submit }
-                        rechecked.incrementAndGet()
-                    }
-                    val info = try {
-                        readFile(f)
-                    } catch (e: Exception) {   // IOException, SecurityException (grant gone mid-scan)
-                        JLog.w(TAG, "can't read ${f.name}" + "\n" + Log.getStackTraceString(e))
-                        // Read again once, alone, after the rest (below)
-                        if (ScanPlanner.readAgain(e)) { again += f; return@submit }
-                        failed.incrementAndGet()
-                        // Why, first (FileKind's tag style: a cut-off long name keeps it), for the report's record
-                        failedNames += if (e is ArchiveReader.ZipUnreadable) "[zip: ${e.kind}] ${f.name}" else f.name
-                        // A zip neither reader can read is kept as not a ROM under its size and date, so the next scans
-                        // don't read it whole and count it failed again; a changed file is read again (0.2.13 audit M6).
-                        // Other errors (a card pulled, a grant gone) leave it to be tried again.
-                        if (e is ArchiveReader.ZipUnreadable) synchronized(db) { db.saveRead(f, null, ScanPlanner.titleOf(f.name), now) }
+        /** [whole]: the second round, for files that can only be told by reading all of them. */
+        fun submit(files: List<FoundRom>, whole: Boolean = false) = files.mapIndexed { i, f ->
+            pool.submit {
+                GameInFront.waitWhilePlaying { job?.isActive != false }
+                if (job?.isActive == false) return@submit   // cancelled: the rest wait for the next scan
+                if (!whole && i >= firstRecheck) {
+                    if (!mayHaveMissed(f)) { step(done.incrementAndGet()); return@submit }
+                    rechecked.incrementAndGet()
+                }
+                meter.begin()
+                val info = try {
+                    if (!whole && meter.slow) {
+                        val told = readQuick(f, meter)
+                        if (told == null) { unknown += f; return@submit }
+                        synchronized(db) { db.saveRead(f, told.info, ScanPlanner.titleOf(f.name), now, unchecked = !told.fromZip) }
+                        quick.incrementAndGet(); read.incrementAndGet()
                         step(done.incrementAndGet())
                         return@submit
                     }
-                    synchronized(db) { db.saveRead(f, info, ScanPlanner.titleOf(f.name), now) }
-                    if (info != null) read.incrementAndGet()
-                    else if (!RomFolderRules.sharedExtension(f.name)) notRoms.incrementAndGet()
+                    readFile(f, meter, giveUp = !whole)
+                } catch (e: ReadMeter.SlowRead) {
+                    givenUp += f
+                    return@submit
+                } catch (e: Exception) {   // IOException, SecurityException (grant gone mid-scan)
+                    JLog.w(TAG, "can't read ${f.name}" + "\n" + Log.getStackTraceString(e))
+                    // Read again once, alone, after the rest (below)
+                    if (ScanPlanner.readAgain(e)) { again += f; return@submit }
+                    failed.incrementAndGet()
+                    // Why, first (FileKind's tag style: a cut-off long name keeps it), for the report's record
+                    failedNames += if (e is ArchiveReader.ZipUnreadable) "[zip: ${e.kind}] ${f.name}" else f.name
+                    // A zip neither reader can read is kept as not a ROM under its size and date, so the next scans
+                    // don't read it whole and count it failed again; a changed file is read again (0.2.13 audit M6).
+                    // Other errors (a card pulled, a grant gone) leave it to be tried again.
+                    if (e is ArchiveReader.ZipUnreadable) synchronized(db) { db.saveRead(f, null, ScanPlanner.titleOf(f.name), now) }
                     step(done.incrementAndGet())
+                    return@submit
                 }
-            }.forEach { worker ->
-                if (!reporting) worker.get()
-                else window.await(worker, { SystemClock.uptimeMillis() }, { job?.isActive != false }) {
-                    if (com.joeysretro.joey64.reports.ReportPrefs.on(context))
-                        com.joeysretro.joey64.reports.LibraryRecords.keep(context, scanRecord("running"))
-                }
+                synchronized(db) { db.saveRead(f, info, ScanPlanner.titleOf(f.name), now) }
+                if (info != null) read.incrementAndGet()
+                else if (!RomFolderRules.sharedExtension(f.name)) notRoms.incrementAndGet()
+                step(done.incrementAndGet())
             }
+        }
+        fun finish(workers: List<java.util.concurrent.Future<*>>) = workers.forEach { worker ->
+            if (!reporting) worker.get()
+            else window.await(worker, { SystemClock.uptimeMillis() }, { job?.isActive != false }) {
+                if (com.joeysretro.joey64.reports.ReportPrefs.on(context))
+                    com.joeysretro.joey64.reports.LibraryRecords.keep(context, scanRecord("running"))
+            }
+        }
+        try {
+            finish(submit(toRead))
+            // The storage was found slow while these were being read whole: the meter says so from the start now
+            if (givenUp.isNotEmpty()) finish(submit(ArrayList(givenUp)))
+            if (meter.slow) JLog.i(TAG, "slow storage (${meter.label()}): ${quick.get()} games told from pieces of their files, ${unknown.size} files to read whole")
+            if (unknown.isNotEmpty()) finish(submit(unknown.sortedBy { it.name }, whole = true))
             // Files whose read failed get one more, one at a time, after a short wait (2026-12-10, reports 1414, 768,
             // 1253, 1773: 3 to 47 plain .z64 files failed and the next scan read them all, so the errors don't last).
             if (again.isNotEmpty()) {
@@ -191,7 +218,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 for (f in again.sortedBy { it.name }) {
                     coroutineContext.ensureActive()
                     val info = try {
-                        readFile(f)
+                        readFile(f, meter)
                     } catch (e: Exception) {
                         coroutineContext.ensureActive()
                         JLog.w(TAG, "can't read ${f.name} again" + "\n" + Log.getStackTraceString(e))
@@ -249,7 +276,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         Result(
             folders = treeUris.size, foldersSkipped = skipped, files = found.size, read = read.get(), notRoms = notRoms.get(),
             unchanged = plan.unchanged.size, gone = plan.gone.size, threads = threads,
-            failed = failed.get(), headers = headers, games = db.gameCount(), listMillis = t1 - t0, readMillis = t2 - t1 - (GameInFront.millis() - played1),
+            failed = failed.get(), headers = headers, quick = quick.get(), games = db.gameCount(), listMillis = t1 - t0, readMillis = t2 - t1 - (GameInFront.millis() - played1),
         ).also {
             JLog.i(TAG, "scan: $it")
             // For reports (2026-11-30: a player's Ocarina of Time never showed and no report could say why). With
@@ -322,6 +349,10 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         }
     }
 
+    /** Debug builds: the KB a second in `files/dev_read_kbs` the reads are held to, to measure a slow card; else no limit (0). */
+    private fun devReadLimit(): Long =
+        if (!BuildConfig.DEBUG) 0 else try { File(context.filesDir, "dev_read_kbs").readText().trim().toLong() * 1024 } catch (e: Exception) { 0 }
+
     /** [READ_THREADS]; debug builds: the number in `files/dev_read_threads` when there is one (for measuring). */
     private fun readThreads(): Int {
         if (BuildConfig.DEBUG) {
@@ -381,15 +412,75 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         true
     }
 
-    /** Null = not an N64 ROM (recorded so it isn't read again). Throws when the file can't be opened or read. */
-    private fun readFile(f: FoundRom): RomInfo? {
-        if (ArchiveReader.is7z(f.name)) return sevenZ(f, { n, s -> RomReader.read(n, s) }) { ArchiveReader.read7z(it)?.info }
+    /** Read time in milliseconds: uptime, less what a game was in front for since [played] (see [scan]). */
+    private fun meter(played: Long) = ReadMeter(devReadLimit()) { SystemClock.uptimeMillis() - (GameInFront.millis() - played) }
+
+    /** A game told without reading its whole file. [fromZip]: by the CRC-32 of all of it, so it needs no check later. */
+    private class Told(val info: RomInfo, val fromZip: Boolean)
+
+    /** [f] when it is a known ROM ([RomPrints]), from a small part of it; null when it has to be read whole. */
+    private fun readQuick(f: FoundRom, meter: ReadMeter): Told? {
+        val prints = prints ?: return null
+        if (ArchiveReader.is7z(f.name) || RomFolderRules.sharedExtension(f.name) || RomReader.isDiskName(f.name)) return null
+        return try {
+            context.contentResolver.openChannel(f.uri.toUri())?.use { ch ->
+                if (ArchiveReader.isZip(f.name)) prints.zip(ch)?.let { Told(it, fromZip = true) }
+                else prints.plain(ch)?.let { meter.add(RomPrints.BLOCKS * RomPrints.BLOCK.toLong()); Told(it, fromZip = false) }
+            }
+        } catch (e: Exception) {   // a provider whose files can't seek, a card pulled: the whole read says what it is
+            JLog.w(TAG, "${f.name}: can't look at pieces of it: $e")
+            null
+        }
+    }
+
+    private val prints: RomPrints? by lazy {
+        try { context.assets.open("romprints.bin").use(RomPrints::read) } catch (e: Exception) { JLog.e(TAG, "can't read romprints.bin: $e"); null }
+    }
+
+    /**
+     * Reads the files whose game was told from pieces of them whole, one at a time and never while a game is in front,
+     * and gives a file that turns out to be another ROM its own game (a changed copy with the same pieces). A file that
+     * can't be read now is tried again after the next scan. Returns how many games changed. Cancellable between files.
+     */
+    suspend fun checkQuick(): Int = withContext(Dispatchers.IO) {
+        val files = db.uncheckedFiles()
+        if (files.isEmpty()) return@withContext 0
+        val t0 = SystemClock.uptimeMillis()
+        val meter = meter(GameInFront.millis())
+        var changed = 0; var same = 0
+        val job = coroutineContext[Job]
+        for ((f, md5) in files) {
+            GameInFront.waitWhilePlaying { job?.isActive != false }
+            coroutineContext.ensureActive()
+            meter.begin()
+            val info = try { readFile(f, meter) } catch (e: Exception) { JLog.w(TAG, "can't check ${f.name}: $e"); continue }
+            coroutineContext.ensureActive()
+            synchronized(db) {
+                // Not when a scan since then dropped the file or read it again
+                if (db.checked(f)) {
+                    if (info?.md5 == md5) same++
+                    else { db.saveRead(f, info, ScanPlanner.titleOf(f.name), System.currentTimeMillis()); changed++; JLog.i(TAG, "${f.name}: not the ROM its pieces look like, MD5 ${info?.md5}") }
+                }
+            }
+        }
+        JLog.i(TAG, "checked: $same of ${files.size} files are the games they were told to be, $changed another, ${meter.label()}, ${SystemClock.uptimeMillis() - t0} ms")
+        changed
+    }
+
+    /** Null = not an N64 ROM (recorded so it isn't read again). Throws when the file can't be opened or read; with
+     * [giveUp], [ReadMeter.SlowRead] for a plain file once the storage is found slow. */
+    private fun readFile(f: FoundRom, meter: ReadMeter, giveUp: Boolean = false): RomInfo? {
+        if (ArchiveReader.is7z(f.name)) return sevenZ(f, { n, s -> RomReader.read(n, s) }) { ArchiveReader.read7z(it)?.info }.also { meter.add(f.size) }
         val input = context.contentResolver.openInputStream(f.uri.toUri()) ?: throw IOException("no stream")
-        val seven = input.buffered(256 * 1024).use { s ->
+        var plain = false
+        val seven = meter.counted(input) { giveUp && plain }.buffered(256 * 1024).use { s ->
             when (ArchiveReader.kindOf(f.name, s)) {
                 ArchiveReader.Kind.ZIP -> return zipOrCompat(f, { ArchiveReader.readZip(s) }, ArchiveReader::readZipCompat)?.info
                 ArchiveReader.Kind.SEVEN_Z -> true   // a 7z under a ROM's name: read through a channel below
-                ArchiveReader.Kind.PLAIN -> return RomReader.read(f.name, s)
+                ArchiveReader.Kind.PLAIN -> {
+                    plain = RomPrints.sampled(f.size) && !RomReader.isDiskName(f.name)
+                    return RomReader.read(f.name, s)
+                }
             }
         }
         return if (seven) sevenZ(f, { n, s -> RomReader.read(n, s) }) { ArchiveReader.read7z(it)?.info } else null

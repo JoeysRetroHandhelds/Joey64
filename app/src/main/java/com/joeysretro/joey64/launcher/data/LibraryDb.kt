@@ -235,7 +235,7 @@ object LibrarySchema {
     )
 
     /** The upgrade step for a version that adds a column read from the ROM header (see [V9]). */
-    const val REREAD_HEADER = "UPDATE files SET reread = 'header' WHERE game_id IS NOT NULL"
+    const val REREAD_HEADER = "UPDATE files SET reread = 'header' WHERE game_id IS NOT NULL AND (reread IS NULL OR reread != 'whole')"
 
     /** Tables the cache owns; emptied on sign-out. */
     val RA_CACHE = listOf("ra_achievements", "ra_sets")
@@ -568,7 +568,7 @@ class LibraryDb private constructor(context: Context) :
      * [info] null = not an N64 ROM: the file is still recorded, so it isn't read again until it
      * changes. Returns the game's id. (No UPSERT: Android 10 ships SQLite 3.22.)
      */
-    fun saveRead(file: FoundRom, info: RomInfo?, title: String, now: Long): Long? {
+    fun saveRead(file: FoundRom, info: RomInfo?, title: String, now: Long, unchecked: Boolean = false): Long? {
         var gameId: Long? = null
         writableDatabase.transaction {
             if (info != null) {
@@ -599,12 +599,25 @@ class LibraryDb private constructor(context: Context) :
                 put("modified", file.modified)
                 put("game_id", gameId)
                 put("seen_at", now)
-                putNull("reread")   // a whole read fills every column
+                if (unchecked) put("reread", "whole") else putNull("reread")   // a whole read fills every column
             }
             if (update("files", row, "uri = ?", arrayOf(file.uri)) == 0) insertOrThrow("files", null, row)
         }
         return gameId
     }
+
+    /** The files whose game was told from pieces of them on slow storage ([saveRead] unchecked), each with that game's MD5. */
+    fun uncheckedFiles(): List<Pair<FoundRom, String>> =
+        readableDatabase.rawQuery("SELECT f.uri, f.tree_uri, f.name, f.size, f.modified, g.md5 FROM files f JOIN games g ON g.id = f.game_id WHERE f.reread = 'whole' ORDER BY f.name", null).use { c ->
+            buildList { while (c.moveToNext()) add(FoundRom(c.getString(0), c.getString(1), c.getString(2), c.getLong(3), c.getLong(4)) to c.getString(5)) }
+        }
+
+    /** [file] was read whole and is the game it was taken for; false when the library has it no more, or as another file. */
+    fun checked(file: FoundRom): Boolean =
+        writableDatabase.compileStatement("UPDATE files SET reread = NULL WHERE uri = ? AND size = ? AND modified = ? AND reread = 'whole'").use {
+            it.bindString(1, file.uri); it.bindLong(2, file.size); it.bindLong(3, file.modified)
+            it.executeUpdateDelete() > 0
+        }
 
     fun markSeen(uris: Collection<String>, now: Long) {
         if (uris.isEmpty()) return

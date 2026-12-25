@@ -1123,8 +1123,25 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             fetchArt(newGames, automatic)
             fetchCheats()
             fetchAchievements(afterScan = true)
+            checkQuick()
         }
         return true
+    }
+
+    private var checking: Job? = null
+
+    /** After a scan of slow storage: the games it told from pieces of their files, read whole now (LibraryScanner.checkQuick). */
+    private fun checkQuick() {
+        if (checking?.isActive == true) return
+        checking = viewModelScope.launch {
+            try {
+                if (scanner.checkQuick() > 0) { _all.value = withContext(Dispatchers.IO) { db.libraryGames() }; fetchArt(newGames = true) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                JLog.w(TAG, "library check failed: $e")
+            }
+        }
     }
 
     private val cheatLists = com.joeysretro.joey64.cheats.CheatLists(app)
