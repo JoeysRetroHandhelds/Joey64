@@ -13,4 +13,12 @@
     <string name="ach_detail_key_add">在「設定 › RetroAchievements」中新增後，即可在此檢視留言。</string>
     <string name="ach_detail_key_add_game">新增後即可在此檢視留言。</string>
     <string name="ach_detail_key_refused">RetroAchievements 未接受此 Web API 金鑰。</string>
+    <string name="ach_detail_video">影片</string>
+    <string name="ach_detail_link">連結</string>
+    <string name="ach_detail_open_video">開啟影片</string>
+    <string name="ach_detail_open_link">開啟連結</string>
+    <string name="ach_detail_links_title">開啟哪個連結？</string>
+    <string name="ach_detail_link_title">開啟此連結？</string>
+    <string name="ach_detail_open">開啟</string>
+    <string name="ach_detail_not_now">暫不</string>
 </resources>

@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,11 +22,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,6 +43,8 @@ import kotlinx.coroutines.launch
 
 /** Down held in a comment longer than the page: 0.8 of the page in this long, about the pace of a held list. */
 private const val HELD_STEP_MS = 220
+/** How far past a line's end a tap still counts as on its link, in pixels. */
+private const val LINK_SLOP = 12f
 
 /**
  * L2 / R2 in the comments, a page by what fits: they are of every length, so a page of so many rows ([ListPager.page])
@@ -82,6 +88,17 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
     var askKey by remember { mutableStateOf(false) }
     var browserError by remember { mutableStateOf(false) }
     var onComment by remember { mutableStateOf(false) }
+    // The links of the comment focus is on; its choices while the list of them is up; the address being asked about.
+    var links by remember { mutableStateOf(emptyList<CommentLink>()) }
+    var picking by remember { mutableStateOf<List<CommentLink>?>(null) }
+    var asking by remember { mutableStateOf<String?>(null) }
+    fun browse(url: String) {
+        browserError = try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)); false }
+            catch (_: android.content.ActivityNotFoundException) { true }
+            catch (_: SecurityException) { true }
+    }
+    // A video opens at once; strangers write these, so any other address is shown whole first.
+    fun open(link: CommentLink) = if (link.video) browse(link.url) else asking = link.url
 
     var credit by remember(session, a.id) { mutableStateOf<RaCredit?>(null) }
     var rows by remember(session, a.id) { mutableStateOf(emptyList<RaComment>()) }
@@ -119,7 +136,8 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
     val scope = rememberCoroutineScope()
     val hSelect = stringResource(R.string.hint_select)
     val hBack = stringResource(R.string.hint_back)
-    LaunchedEffect(onComment, hSelect, hBack) { onHints(if (onComment) listOf(Hint("B", hBack)) else listOf(Hint("A", hSelect), Hint("B", hBack))) }
+    val hOpen = links.takeIf { onComment && it.isNotEmpty() }?.let { stringResource(if (allVideos(it)) R.string.ach_detail_open_video else R.string.ach_detail_open_link) }
+    LaunchedEffect(onComment, hOpen, hSelect, hBack) { onHints(if (onComment) listOfNotNull(hOpen?.let { Hint("A", it) }, Hint("B", hBack)) else listOf(Hint("A", hSelect), Hint("B", hBack))) }
     setPager { dir -> scope.launch { pageComments(list, pager, dir, rows.size) } }
     val landing = LocalFocusLanding.current
     // The key came or went: focus lands as it does when the page opens.
@@ -144,9 +162,7 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
                 }
                 if (a.id > 0) PageChip(stringResource(R.string.ach_detail_web), null,
                     Modifier.initialFocus(session != null || user.isBlank()), onFocused = { onWeb = it; if (it) onComment = false }) {
-                    browserError = try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://retroachievements.org/achievement/${a.id}"))); false }
-                        catch (_: android.content.ActivityNotFoundException) { true }
-                        catch (_: SecurityException) { true }
+                    browse("https://retroachievements.org/achievement/${a.id}")
                 }
             }
             if (browserError) Text(stringResource(R.string.ach_detail_browser), style = JoeyTheme.type.note, color = c.textSecondary)
@@ -181,7 +197,8 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
                     true
                 }
             }, state = list) {
-            itemsIndexed(rows) { i, row -> CommentRow(row, Modifier.landFocus(firstRow, i == 0 && onWeb).landFocus(lastRow, i == lastAt).pagedItem(pager, i)) { onComment = true } }
+            itemsIndexed(rows) { i, row -> CommentRow(row, Modifier.landFocus(firstRow, i == 0 && onWeb).landFocus(lastRow, i == lastAt).pagedItem(pager, i),
+                onFocused = { onComment = true; links = it }, onLink = { open(it) }, onOpen = { if (it.size == 1) open(it[0]) else picking = it }) }
             item {
                 Column(Modifier.fillMaxWidth()) {
                     if (loading) Note(R.string.ach_detail_loading)
@@ -199,6 +216,36 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
         }
     }
     if (askKey) WebKeyPopup(user) { askKey = false }
+    picking?.let { l -> LinksPopup(l, onClose = { picking = null }) { picking = null; open(it) } }
+    asking?.let { url -> LinkPopup(url, onClose = { asking = null }) { asking = null; browse(url) } }
+}
+
+private fun allVideos(links: List<CommentLink>) = links.all { it.video }
+
+/** Which of a comment's links to open. */
+@Composable
+private fun LinksPopup(links: List<CommentLink>, onClose: () -> Unit, onPick: (CommentLink) -> Unit) {
+    JoeyDialog(onDismiss = onClose, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 440.dp) {
+        Column {
+            PopupTitle(stringResource(R.string.ach_detail_links_title))
+            links.forEachIndexed { i, l ->
+                JoeyOption(CommentLinks.short(l.url), Modifier.initialFocus(i == 0), value = stringResource(if (l.video) R.string.ach_detail_video else R.string.ach_detail_link)) { onPick(l) }
+            }
+        }
+    }
+}
+
+/** An address that isn't a video site's, whole, before it is opened. */
+@Composable
+private fun LinkPopup(url: String, onClose: () -> Unit, onOpen: () -> Unit) {
+    JoeyDialog(onDismiss = onClose, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.ach_detail_not_now))), width = 440.dp) {
+        Column {
+            PopupTitle(stringResource(R.string.ach_detail_link_title))
+            PromptText(androidx.compose.ui.text.AnnotatedString(url))
+            JoeyOption(stringResource(R.string.ach_detail_open), Modifier.initialFocus()) { onOpen() }
+            JoeyOption(stringResource(R.string.ach_detail_not_now)) { onClose() }
+        }
+    }
 }
 
 @Composable
@@ -241,20 +288,50 @@ private fun TopRow(a: RaAchievement, now: Long, credit: RaCredit?, waiting: Bool
 }
 
 @Composable
-private fun CommentRow(row: RaComment, modifier: Modifier, onFocused: () -> Unit) {
+private fun CommentRow(row: RaComment, modifier: Modifier, onFocused: (List<CommentLink>) -> Unit, onLink: (CommentLink) -> Unit, onOpen: (List<CommentLink>) -> Unit) {
     val c = JoeyTheme.colors
     var focused by remember { mutableStateOf(false) }
+    val links = remember(row.body) { CommentLinks.find(row.body) }
+    val choices = remember(links) { CommentLinks.choices(links) }
+    val openLabel = if (links.isEmpty()) null else stringResource(if (allVideos(choices)) R.string.ach_detail_open_video else R.string.ach_detail_open_link)
+    // A press that began on this comment: the one that opened the page ends here.
+    var pressed by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()
         .then(if (focused) Modifier.border(2.dp, c.focusedName, RoundedCornerShape(10.dp)) else Modifier)
-        .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
-        .semantics(mergeDescendants = true) {}
+        .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused(choices) else pressed = false }
+        .semantics(mergeDescendants = true) { if (openLabel != null) onClick(openLabel) { onOpen(choices); true } }
+        .then(if (links.isEmpty()) Modifier else Modifier.onKeyEvent { ev ->
+            when (ev.nativeKeyEvent.keyCode) {
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    if (ev.type == KeyEventType.KeyDown) { if (ev.nativeKeyEvent.repeatCount == 0) pressed = true }
+                    else if (pressed) { pressed = false; if (!ev.nativeKeyEvent.isCanceled) onOpen(choices) }
+                    true
+                }
+                else -> false
+            }
+        })
         .focusable()
         .padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(row.user, Modifier.weight(1f), color = c.gold, style = JoeyTheme.type.row, fontWeight = FontWeight.Bold)
+            if (links.isNotEmpty()) RowTag(stringResource(if (allVideos(choices)) R.string.ach_detail_video else R.string.ach_detail_link), c.value, c.chip)
             Text(row.date.take(10), color = c.textSecondary, style = JoeyTheme.type.small)
         }
-        Text(row.body, color = c.text, style = JoeyTheme.type.row)
+        if (links.isEmpty()) Text(row.body, color = c.text, style = JoeyTheme.type.row)
+        else {
+            val text = remember(row.body, links, c.value) {
+                androidx.compose.ui.text.buildAnnotatedString { append(row.body); links.forEach { addStyle(androidx.compose.ui.text.SpanStyle(color = c.value), it.start, it.end) } }
+            }
+            var laid by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+            val tapped by rememberUpdatedState(onLink)
+            // A tap on the link itself, not beside it: the rest of the comment stays for scrolling and reading.
+            Text(text, Modifier.pointerInput(links) {
+                detectTapGestures { p ->
+                    val l = laid ?: return@detectTapGestures
+                    links.firstOrNull { k -> l.getLineForVerticalPosition(p.y).let { line -> p.x <= l.getLineRight(line) + LINK_SLOP && l.getOffsetForPosition(p) in k.start..k.end } }?.let { tapped(it) }
+                }
+            }, color = c.text, style = JoeyTheme.type.row, onTextLayout = { laid = it })
+        }
     }
 }

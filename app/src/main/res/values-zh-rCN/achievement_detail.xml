@@ -13,4 +13,12 @@
     <string name="ach_detail_key_add">在“设置 › RetroAchievements”中添加后，即可在此查看评论。</string>
     <string name="ach_detail_key_add_game">添加后即可在此查看评论。</string>
     <string name="ach_detail_key_refused">RetroAchievements 未接受此 Web API 密钥。</string>
+    <string name="ach_detail_video">视频</string>
+    <string name="ach_detail_link">链接</string>
+    <string name="ach_detail_open_video">打开视频</string>
+    <string name="ach_detail_open_link">打开链接</string>
+    <string name="ach_detail_links_title">打开哪个链接？</string>
+    <string name="ach_detail_link_title">打开此链接？</string>
+    <string name="ach_detail_open">打开</string>
+    <string name="ach_detail_not_now">暂不</string>
 </resources>

@@ -13,4 +13,12 @@
     <string name="ach_detail_key_add">Add it in Settings › RetroAchievements to see the comments here.</string>
     <string name="ach_detail_key_add_game">Add it to see the comments here.</string>
     <string name="ach_detail_key_refused">RetroAchievements didn\'t accept this Web API key.</string>
+    <string name="ach_detail_video">Video</string>
+    <string name="ach_detail_link">Link</string>
+    <string name="ach_detail_open_video">Open video</string>
+    <string name="ach_detail_open_link">Open link</string>
+    <string name="ach_detail_links_title">Which link?</string>
+    <string name="ach_detail_link_title">Open this link?</string>
+    <string name="ach_detail_open">Open</string>
+    <string name="ach_detail_not_now">Not now</string>
 </resources>
