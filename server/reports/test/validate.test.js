@@ -29,6 +29,14 @@ test("a good report keeps every event, trimmed to the tables", () => {
   assert.equal(r.events[0].picked_by, "auto");
 });
 
+test("half Resolution steps are taken as they are", () => {
+  for (const scale of [1, 1.5, 2.5, 3.5, 9, null]) {
+    const b = good();
+    b.events[0].scale = scale;
+    assert.equal(validate(b).events[0].scale, scale);
+  }
+});
+
 test("the device's board and hardware, and the GL renderer when there's no Vulkan, are taken", () => {
   const b = good();
   delete b.device.gpu;
@@ -125,7 +133,7 @@ for (const [name, change] of [
   ["unknown event type", (b) => { b.events[0].type = "spam"; }],
   ["ended", (b) => { b.events[0].ended = "maybe"; }],
   ["emuFps out of range", (b) => { b.events[0].emuFps = 1e9; }],
-  ["scale not a whole number", (b) => { b.events[0].scale = 1.5; }],
+  ["scale not a whole or half number", (b) => { b.events[0].scale = 1.25; }],
   ["control characters", (b) => { b.events[1].title = "a\u0000b"; }],
   ["title too long", (b) => { b.events[1].title = "x".repeat(201); }],
   ["setting not a plain value", (b) => { b.events[0].settings = { x: { y: 1 } }; }],

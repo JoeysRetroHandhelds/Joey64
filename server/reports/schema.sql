@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   md5        TEXT NOT NULL,   -- the ROM's MD5 (the library's game key)
   header     TEXT,            -- the ROM header's game code, "NSME"
   renderer   TEXT,            -- "parallel" or "gliden64"
-  scale      INTEGER,         -- internal resolution, 1 = native
+  scale      INTEGER,         -- internal resolution, 1 = native; a half step is kept as 1.5, 2.5 or 3.5
   settings   TEXT,            -- JSON: the settings that differ from the defaults
   seconds    INTEGER,         -- played
   emu_fps    REAL,            -- averages over the session

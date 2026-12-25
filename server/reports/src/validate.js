@@ -45,6 +45,13 @@ function num(v, name, min, max, { int = false } = {}) {
   return v;
 }
 
+// The internal resolution: 1 to 16, half steps (1.5, 2.5, 3.5) included.
+function scale(v) {
+  const n = num(v, "scale", 1, 16);
+  if (n !== null && !Number.isInteger(n * 2)) throw new Invalid("scale not a whole or half number");
+  return n;
+}
+
 function bool(v, name) {
   if (v === undefined || v === null) return null;
   if (typeof v !== "boolean") throw new Invalid(`${name} not true or false`);
@@ -97,7 +104,7 @@ function event(e) {
         md5: md5(e.md5, "md5"),
         header: header(e.header),
         renderer: str(e.renderer, "renderer", 16),
-        scale: num(e.scale, "scale", 1, 16, { int: true }),
+        scale: scale(e.scale),
         settings: settings(e.settings),
         seconds: num(e.seconds, "seconds", 0, 7 * 24 * 3600, { int: true }),
         emu_fps: num(e.emuFps, "emuFps", 0, 1000),
