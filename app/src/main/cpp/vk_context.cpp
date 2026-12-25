@@ -761,7 +761,10 @@ bool VkContext::waitFrameFence(uint32_t i) {
             if (early.fetch_add(1) == 0) LOGI("Vulkan: a fence wait returned early (%.1f s left), waiting again", left / 1e9);
         }
     }
-    fenceWaitNs_.fetch_add(nowNs() - (end - 5000000000ull), std::memory_order_relaxed);
+    const uint64_t waited = nowNs() - (end - 5000000000ull);
+    fenceWaitNs_.fetch_add(waited, std::memory_order_relaxed);
+    static std::atomic<uint64_t> longest{250000000ull}; // how close a healthy game comes to the 5 s
+    if (waited > longest.load()) { longest = waited; LOGI("Vulkan: longest wait for a frame's fence so far: %.0f ms", waited * 1e-6); }
     if (r == VK_SUCCESS) return true;
     markLost(r == VK_TIMEOUT ? "a frame's GPU work wasn't done in 5 s" : "vkWaitForFences", r);
     return false;
