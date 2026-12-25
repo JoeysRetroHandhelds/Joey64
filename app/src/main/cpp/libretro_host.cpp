@@ -54,6 +54,7 @@
 #include "upnp.h"
 #include <sys/system_properties.h>
 #include "hitch_monitor.h"
+#include "tap_hold.h"
 
 // In a netplay room every player's game must take the same inputs at the same input count, so anything that
 // runs, skips or repeats frames on one side only is refused while one is on: loading a state, Reset, rewind,
@@ -578,7 +579,7 @@ std::string g_dumpPath;
 // Per N64 port (Controls, Phase 4: up to four players).
 constexpr int kPorts = 4;
 std::atomic<int> g_buttons[kPorts] = {};
-std::atomic<int> g_tapped[kPorts] = {}; // presses not yet seen by a poll, so sub-frame taps still register
+TapEdges g_tapEdges[kPorts]; // presses not yet seen by a poll, so sub-frame taps still register
 int g_polledButtons[kPorts] = {};       // emulation thread only
 std::atomic<int> g_analog[kPorts][2][2] = {};
 // Controls extras' macros (mockup 2026-11-08): a run of presses per port, one step held for
@@ -1103,14 +1104,12 @@ void traceFrame(double audioWaitMs) {
         a.clear(); w.clear(); s.clear(); u.clear(); n = 0;
     }
 }
-// A tap the poll never saw down (pressed and let go between two polls: adb's key presses, a touch tap) is held for
-// kMinTapPolls polls: some games (Pokemon Snap's tutorial) ignore a press that is visible for a single frame. A press
-// the poll sees down is held for at least g_minPressPolls and then follows the button: a hold of 4 for every press made
-// a quick tap of jump a full hop in Smash Remix (player, 2026-12-05: short hops need jump let go within the jump squat).
-// N64_MIN_PRESS=<polls> sets g_minPressPolls (dev, 1-4; read at game start, readPressScript).
-constexpr int kMinTapPolls = 4;
+// What each poll shows of the presses since the last one (tap_hold.h): short taps held a few polls, fast double taps
+// told apart. N64_MIN_PRESS=<polls> sets g_minPressPolls (dev, 1-4); N64_TAP_AGAIN=0: a second press inside the first
+// one's hold merges with it, as before 2026-12-24. Both read at game start, readPressScript.
 int g_minPressPolls = 2;
-int g_tapHold[kPorts][16] = {};
+bool g_tapAgain = true;
+TapHold g_tapHold[kPorts];
 // Presses taken back (a closing lid's touch, LidTouch): bits whose tap hold ends at the next poll.
 std::atomic<int> g_tapForget[kPorts] = {};
 // Late input: the core polls at vertical blank, at the end of retro_run, but the game reads the
@@ -1136,7 +1135,9 @@ static int g_lastPressLogged = -1;
 static std::vector<std::pair<uint32_t, int>> g_pressScript;
 static void readPressScript() {
     if (const char* m = getenv("N64_MIN_PRESS")) { const int n = atoi(m); if (n >= 1 && n <= 4) g_minPressPolls = n; }
-    LOGI("input: presses held at least %d polls, taps let go before a poll %d", g_minPressPolls, kMinTapPolls);
+    if (const char* m = getenv("N64_TAP_AGAIN")) g_tapAgain = m[0] != '0';
+    LOGI("input: presses held at least %d polls, taps let go before a poll %d%s", g_minPressPolls, TapHold::kMinTapPolls,
+         g_tapAgain ? "" : ", fast double taps merged");
     g_logPresses = getenv("N64_LOG_PRESSES") && getenv("N64_LOG_PRESSES")[0] == '1';
     g_pressScript.clear();
     if (const char* s = getenv("N64_PRESS_SCRIPT")) {
@@ -1203,17 +1204,11 @@ void reset() {
 
 void sampleButtons() {
     for (int p = 0; p < kPorts; ++p) {
-        int taps = g_tapped[p].exchange(0), held = 0;
+        const int taps = g_tapEdges[p].taps.exchange(0), bounced = g_tapEdges[p].bounced.exchange(0);
         const int forget = g_tapForget[p].exchange(0);
         const int down = g_buttons[p].load();
-        for (int i = 0; i < 16; ++i) {
-            // Pressed since the last poll: still down, it shows as long as it's held (at least g_minPressPolls);
-            // already let go, it shows for kMinTapPolls.
-            if (taps & (1 << i)) g_tapHold[p][i] = (down & (1 << i)) ? g_minPressPolls : kMinTapPolls;
-            if (forget & (1 << i)) g_tapHold[p][i] = 0;
-            if (g_tapHold[p][i] > 0) { --g_tapHold[p][i]; held |= 1 << i; }
-        }
-        g_polledButtons[p] = down | held | (p == 0 ? g_probeMask : 0);
+        const int shown = g_tapHold[p].poll(taps, forget, down, bounced, g_minPressPolls, g_tapAgain);
+        g_polledButtons[p] = shown | (p == 0 ? g_probeMask : 0);
         // Turbo: pressed for the first half of each beat, let go for the second (10 a second: 3 polls each).
         const int t = g_turboOn.load() ? g_turboMask[p].load() : 0;
         if (t & g_polledButtons[p]) {
@@ -4668,10 +4663,15 @@ JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data,
     return runStateRequest(req, timeoutMs) && req.ok ? JNI_TRUE : JNI_FALSE;
 }
 
+static int64_t tapClockMs() {
+    timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000LL + ts.tv_nsec / 1000000;
+}
+
 JNIEXPORT void JNICALL JNI(setButtons)(JNIEnv*, jobject, jint port, jint mask) {
     if (port < 0 || port >= kPorts) return;
-    const int down = mask & ~g_buttons[port].exchange(mask);
-    g_tapped[port] |= down;
+    const int was = g_buttons[port].exchange(mask), down = mask & ~was;
+    g_tapEdges[port].change(was, mask, tapClockMs());
     if (down) freeze::presses.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -4679,7 +4679,8 @@ JNIEXPORT void JNICALL JNI(setButtons)(JNIEnv*, jobject, jint port, jint mask) {
 // Keep ordinary short-tap handling only for A/B/X/Start/Select.
 JNIEXPORT void JNICALL JNI(setTrainButtons)(JNIEnv*, jobject, jint mask) {
     constexpr int momentary = 0x200f;
-    g_tapped[2] |= momentary & mask & ~g_buttons[2].exchange(mask);
+    const int was = g_buttons[2].exchange(mask);
+    g_tapEdges[2].change(was & momentary, mask & momentary, tapClockMs());
 }
 
 // Plays a macro on [port] from its next poll: each step's RetroPad bits and stick for its frames.
@@ -4721,7 +4722,7 @@ JNIEXPORT void JNICALL JNI(setTurboOn)(JNIEnv*, jobject, jboolean on) { g_turboO
 // A press taken back (LidTouch): a poll that hasn't seen it never will, and one that has holds it no longer.
 JNIEXPORT void JNICALL JNI(forgetTaps)(JNIEnv*, jobject, jint port, jint mask) {
     if (port < 0 || port >= kPorts) return;
-    g_tapped[port].fetch_and(~mask);
+    g_tapEdges[port].taps.fetch_and(~mask);
     g_tapForget[port] |= mask;
 }
 JNIEXPORT void JNICALL JNI(setDevEnv)(JNIEnv* env, jobject, jstring kvs) {
