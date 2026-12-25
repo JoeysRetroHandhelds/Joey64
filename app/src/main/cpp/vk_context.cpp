@@ -2,6 +2,7 @@
 #include "joeylog.h"
 #include "dev_env.h"
 #include "vk_context.h"
+#include "one_compile.h"
 #include "display_opts.h"
 #include "hitch_monitor.h"
 #include "pace_aside.h"
@@ -295,6 +296,18 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
 #define VK_LOAD(f) f = reinterpret_cast<PFN_##f>(gipa_(instance_, #f));
     VK_FUNCS(VK_LOAD)
 #undef VK_LOAD
+    {
+        uint32_t one = 1;
+        VkPhysicalDevice first = VK_NULL_HANDLE;
+        VkPhysicalDeviceProperties props{};
+        VkResult r = vkEnumeratePhysicalDevices(instance_, &one, &first);
+        if ((r == VK_SUCCESS || r == VK_INCOMPLETE) && first) vkGetPhysicalDeviceProperties(first, &props);
+        if (host_one_compile::wanted(props.vendorID)) {
+            gipa_ = host_one_compile::wrap(gipa_);
+            vkGetDeviceProcAddr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(gipa_(instance_, "vkGetDeviceProcAddr"));
+            LOGI("vulkan: shaders and pipelines are made one at a time on this GPU (vendor 0x%x)", props.vendorID);
+        }
+    }
 
     // Display timing for the latency stats, if the first GPU (the one the core picks) offers it.
     bool displayTiming = false;
