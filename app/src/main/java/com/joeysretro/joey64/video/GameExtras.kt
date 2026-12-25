@@ -140,7 +140,9 @@ data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val
                     /** [shape] is for the game's own 16:9 mode ([OwnWidescreen]): stretched until it's on in the game ([OwnWideNote]). */
                     val ownMode: Boolean = false,
                     /** [wideCodes] with the picture's shape each is made for ([withUserCode]). */
-                    val wideShapes: Map<String, Pair<Int, Int>> = emptyMap()) {
+                    val wideShapes: Map<String, Pair<Int, Int>> = emptyMap(),
+                    /** With [shape] from a code on in Cheats: what it is without that code ([withCheats]). */
+                    val without: ExtrasOn? = null) {
     companion object {
         val NONE = ExtrasOn(emptyList(), null, false, "none")
 
@@ -163,8 +165,15 @@ data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val
          */
         fun withUserCode(on: ExtrasOn, userLines: List<String>): ExtrasOn {
             val shape = on.wideShapes.entries.firstOrNull { AutoWide.userHasWideCode(userLines, listOf(it.key)) }?.value ?: return on
-            return on.copy(shape = shape, ownMode = false, log = on.log + ", a widescreen code on in Cheats: ${shape.first}:${shape.second} picture")
+            return on.copy(shape = shape, ownMode = false, without = on, log = on.log + ", a widescreen code on in Cheats: ${shape.first}:${shape.second} picture")
         }
+
+        /**
+         * After a change on the Cheats page mid-game: the shape for the codes on now ([userLines]). With the last widescreen
+         * code off it is the one the game has without it, as the core puts back what the code changed.
+         */
+        fun withCheats(on: ExtrasOn, userLines: List<String>): ExtrasOn =
+            withUserCode(on.without?.copy(wideCodes = on.wideCodes, wideShapes = on.wideShapes) ?: on, userLines)
 
         /**
          * Widescreen's "When a game has one" for a game with a 16:9 mode of its own ([OwnWidescreen]) and no code picked:

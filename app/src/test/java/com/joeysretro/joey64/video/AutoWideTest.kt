@@ -61,6 +61,28 @@ class AutoWideTest {
         val own = start(other, GameExtras.ALL, withCode = true, user = listOf(wideCode), gameCode = "NGEE")
         assertEquals(16 to 9, own.shape); assertFalse(own.ownMode)
     }
+    @Test fun aCodeTurnedOffMidGameGivesTheShapeBack() {
+        val off = listOf("8033B21E 0064")
+        for (md5 in listOf(kart, other)) for (code in listOf(null, "NGEE")) for (row in listOf(GameExtras.ALL, "off")) {
+            val at = "$md5 $code $row"
+            val plain = start(md5, row, withCode = true, user = off, gameCode = code, fps = "none")
+            // Turned on and off again in a game started without it: as it started
+            var e = ExtrasOn.withCheats(plain, off + wideCode)
+            assertEquals(at, 16 to 9, e.shape); assertFalse(at, e.ownMode)
+            repeat(3) {
+                assertEquals(at, 16 to 9, ExtrasOn.withCheats(e, listOf(wideCode)).shape)   // another cheat off meanwhile
+                e = ExtrasOn.withCheats(e, off); assertEquals(at, plain, e)
+                e = ExtrasOn.withCheats(e, emptyList()); assertEquals(at, plain, e)
+                e = ExtrasOn.withCheats(e, listOf(wideCode))
+            }
+            // Started with it on: automatic widescreen stays off for this play, so without the code a 4:3 picture, or the game's own 16:9 mode's
+            val on = start(md5, row, withCode = true, user = listOf(wideCode), gameCode = code, fps = "none")
+            assertEquals(at, 16 to 9, on.shape)
+            val then = ExtrasOn.withCheats(on, emptyList())
+            assertEquals(at, if (code != null && row != "off") 16 to 9 else null, then.shape)
+            assertEquals(at, code != null && row != "off", then.ownMode); assertFalse(at, then.autoWide)
+        }
+    }
     @Test fun everyListsWidescreenCodesAreKnownWithTheirShapes() {
         fun c(n: String, code: String, src: String) = Cheat(n, listOf(code), emptyList(), null, setOf("widescreen"), src)
         val x = GameExtras.from(mapOf("project64" to listOf(c("16:9 Widescreen", "81000000 0001", "project64"), c("21:9 Widescreen", "81000000 0002", "project64")),

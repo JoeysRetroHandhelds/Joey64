@@ -3915,27 +3915,27 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 JLog.i(TAG, "automatic widescreen: a widescreen code is on in Cheats; the core stands down on its projection (no stacking), off from the next start")
             NativeBridge.setCheats(lines.toTypedArray())
             JLog.i(TAG, "cheats: ${lines.size} on")
-            wideCodeTurnedOn(userLines)
+            wideCodeChanged(userLines)
             if (lines.size > cheatsMost) { cheatsMost = lines.size; session?.put("cheats", cheatsMost) }
         }
     }
 
     /**
-     * A widescreen code turned on in Cheats mid-game: the picture takes its shape at once. One turned off keeps the shape
-     * until the next start (the code's change to the game mostly stays in its memory until then). Off the main thread.
+     * A widescreen code turned on in Cheats mid-game: the picture takes its shape at once, and turned off the one it had
+     * without the code (the core puts the game's memory back). Off the main thread.
      */
-    private fun wideCodeTurnedOn(userLines: List<String>) {
-        if (userLines.isEmpty() || roomPlay) return
+    private fun wideCodeChanged(userLines: List<String>) {
         val was = extrasOn
+        if (userLines.isEmpty() && was.without == null || roomPlay) return
         // Not read at the start when Widescreen, 60 fps and Cheats were all off.
         val shapes = was.wideShapes.ifEmpty {
             if (cheatKeys.isEmpty()) return
             val lists = kotlinx.coroutines.runBlocking { com.joeysretro.joey64.cheats.CheatLists(this@MainActivity).sourcesForGame(cheatKeys, download = false) } ?: return
             com.joeysretro.joey64.video.GameExtras.from(lists, cheatKeys.first()).wideShapes
         }
-        val now = com.joeysretro.joey64.video.ExtrasOn.withUserCode(was.copy(wideShapes = shapes, wideCodes = shapes.keys.toList()), userLines)
+        val now = com.joeysretro.joey64.video.ExtrasOn.withCheats(was.copy(wideShapes = shapes, wideCodes = shapes.keys.toList()), userLines)
         if (now.shape == was.shape) return
-        JLog.i(TAG, "widescreen code on in Cheats: ${now.shape} picture for Aspect ratio's Auto")
+        JLog.i(TAG, "widescreen code ${if (now.without != null) "on" else "off"} in Cheats: ${now.shape} picture for Aspect ratio's Auto")
         runOnUiThread { if (!destroyed) { extrasOn = now; applyVideoDisplay() } }
     }
 
