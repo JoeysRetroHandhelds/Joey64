@@ -39,7 +39,7 @@ int main() {
     check(!applies(true, 10, true, true, false, 10), "short bursts keep theirs");
     check(!applies(true, 10, true, true, false, 41), "long bursts keep theirs");
     Floor f;
-    check(f.ms == kStartMs, "starts short");
+    check(f.ms == kShortMs, "may come all the way down");
     check(f.gaps(2, 0.3, 40, 60) == 50, "short gaps: 10 ms more");
     check(f.gaps(6, 8, 50, 60) == 60 && f.ms == 60, "again: the length without the rule");
     check(f.gaps(6, 8, 60, 60) == 0 && f.gaps(6, 8, 70, 60) == 0 && f.ms == 60, "never longer than that");
@@ -49,6 +49,8 @@ int main() {
     f = {};
     check(f.gaps(2, 1, 40, 57) == 50 && f.gaps(2, 1, 50, 57) == 57, "up to a shorter burst's length");
     Buffer b; int looks = 0;
+    check(Buffer::enough(1, false) && Buffer::enough(2, false) && !Buffer::enough(3, false), "one or two xruns before the first sound: no change");
+    check(Buffer::enough(0, true) && !Buffer::enough(1, true), "any xrun once there is sound: more");
     for (int i = 0; i < 50; ++i) looks += b.due();
     check(b.halves == 2 && looks == 10, "looks every fifth frame");
     b.ranShort(); check(b.halves == 3 && !b.due(), "half a burst more, then a longer wait");

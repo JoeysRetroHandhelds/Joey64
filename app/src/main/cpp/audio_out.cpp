@@ -196,14 +196,13 @@ bool AudioOut::openStream(bool again) {
     const char* sl = getenv("N64_AUDIO_SLOW");
     const int outId = AAudioStream_getDeviceId(stream_);
     const bool speaker = outId > 0 && (outId == speakers_[0] || outId == speakers_[1]);
-    slowPath_ = !(sl && *sl == '0') && !(sm && atoi(sm) > 0) && autoStartB > slowpath::kStartMs &&
+    slowPath_ = !(sl && *sl == '0') && !(sm && atoi(sm) > 0) && autoStartB > slowpath::kShortMs &&
                 slowpath::applies(!plain_, AAudioStream_getPerformanceMode(stream_), speaker, mode == 0, netplay, burstMs);
     slowLongMs_ = autoStartB;
-    const int startMs = mode == 1 ? lowMs : mode == 2 ? std::max(60, autoStartB)
-                        : slowPath_ ? std::min(slowFloor_.ms, autoStartB) : autoStartB;
+    const int startMs = mode == 1 ? lowMs : mode == 2 ? std::max(60, autoStartB) : autoStartB;
     grow_ = mode != 1;
     target_ = (size_t)dstRate * startMs / 1000 * 2;
-    startTarget_ = target_; quietWindows_ = 0;
+    startTarget_ = slowPath_ ? (size_t)dstRate * std::min(slowFloor_.ms, startMs) / 1000 * 2 : target_; quietWindows_ = 0;
     keep_.store(target_, std::memory_order_relaxed);
     {
         const char* fd = getenv("N64_AUDIO_FADE"); fadeOn_ = fd && *fd == '1';
@@ -258,8 +257,8 @@ bool AudioOut::openStream(bool again) {
          AAudioStream_getBufferSizeInFrames(stream_), AAudioStream_getBufferCapacityInFrames(stream_),
          mode == 1 ? "low" : mode == 2 ? "safe" : "auto", startMs);
     if (slowPath_)
-        LOGI("audio: ordinary mixer path on the speaker, shorter queue: %d ms (was %d), %.1f bursts in the buffer (N64_AUDIO_SLOW=0 off)",
-             startMs, slowLongMs_, slowBuf_.halves / 2.0);
+        LOGI("audio: ordinary mixer path on the speaker, shorter queue: %d ms, down to %d while it holds, %.1f bursts in the buffer (N64_AUDIO_SLOW=0 off)",
+             startMs, std::min(slowFloor_.ms, startMs), slowBuf_.halves / 2.0);
     {
         const char* sw = getenv("N64_AUDIO_STALL_WATCH"); stallWatch_ = !(sw && *sw == '0');
         const char* st = getenv("N64_AUDIO_STALL_TEST"); stallTestS_ = st ? atof(st) : 0;
@@ -332,6 +331,7 @@ void AudioOut::slowBuffer() {
     if (!slowBuf_.due()) return;
     const int x = AAudioStream_getXRunCount(stream_);
     if (x <= xruns_) return;
+    if (slowBuf_.enough(x - xruns_, fed_.load(std::memory_order_relaxed))) { xruns_ = x; return; }
     slowBuf_.ranShort();
     const int size = AAudioStream_setBufferSizeInFrames(stream_, slowBuf_.halves * AAudioStream_getFramesPerBurst(stream_) / 2);
     LOGI("audio: shorter queue: %d xruns, buffer now %d frames (%.1f bursts)%s", x - xruns_, size, slowBuf_.halves / 2.0,
@@ -489,7 +489,7 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
     if (floorMs) {
         startTarget_ = (size_t)dstRate_ * floorMs / 1000 * 2;
         target_ = std::max(target_, startTarget_);
-        LOGI("audio: shorter queue: %d gaps (%.1f ms) with %.0f ms, now %d ms for this play", hostUnderruns, shortMs, before, floorMs);
+        LOGI("audio: shorter queue: %d gaps (%.1f ms) with %.0f ms, now at least %d ms for this play", hostUnderruns, shortMs, before, floorMs);
     } else if (grow_ && hostUnderruns && keepingUp && frames_ > 600 && ms((double)(target_ + step)) <= kMaxTargetMs)
         target_ += step;
     if (growOnceMs_ > 0 && !growOnceDone_ && keepingUp && frames_ > 600) {

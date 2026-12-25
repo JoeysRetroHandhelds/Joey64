@@ -4,12 +4,14 @@
 // Android's ordinary mixer path, given to a low-latency stream when an effect sits on all sound (an equalizer app, a maker's
 // own sound settings) or when other programs hold every fast slot of the output: perf mode NONE, 20 ms bursts. Measured
 // through speaker and microphone: 104 ms there, 42 ms on the fast path. The stream keeps the effect and plays on that path;
-// only what is queued in front of it is shorter: 40 ms instead of 60, and one burst in AAudio's buffer instead of two.
+// only what is queued in front of it gets shorter: one burst in AAudio's buffer instead of two, and a queue that starts at its
+// usual 60 ms and comes down to 40 over the first half minute, 5 ms a quiet stats window (a start or a state load leaves the
+// queue low for a few seconds, and only the longer one covers that).
 // Other outputs (Bluetooth, a cable), longer bursts, the Low and Safe latency settings and netplay rooms stay as they were.
 // The rules are here so they run on a PC (devtools/slow_path_test.cpp).
 namespace slowpath {
 constexpr int kPerfNone = 10;     // AAUDIO_PERFORMANCE_MODE_NONE; audio_out.cpp checks it against the header
-constexpr int kStartMs = 40;
+constexpr int kShortMs = 40;
 
 // [asked]: the stream asked for low latency (not the plain stream after timeouts). [speaker]: it plays on the device's own speaker.
 inline bool applies(bool asked, int perfMode, bool speaker, bool autoLatency, bool netplay, int burstMs) {
@@ -27,12 +29,13 @@ struct SteadyFill {
     double add(double f) { return fill = fill < 0 ? f : fill + kSmooth * (f - fill); }
 };
 
-// What the shorter queue does after a stats window with gaps at full speed: 10 ms more, kept for the rest of the play (reopened
-// streams included), up to the length used without this rule. So a game that can't hold it pays with two such windows at most.
+// How far down the queue may come. After a stats window with gaps at full speed on the way down: 10 ms above where it was, kept
+// for the rest of the play (reopened streams included), up to the length used without this rule. So a game that can't hold it
+// pays with two such windows at most.
 // Gaps longer than those 10 ms (a frame that took too long) say nothing about the queue: for them the target grows and
 // shrinks back as anywhere else.
 struct Floor {
-    int ms = kStartMs;
+    int ms = kShortMs;
     // The new floor, or 0: not for this rule. [n] gaps with [shortMs] missing in all, [targetMs] queued, [longMs] the length without it.
     int gaps(int n, double shortMs, double targetMs, int longMs) {
         if (n <= 0 || targetMs >= longMs || shortMs >= 10.0 * n) return 0;
@@ -44,9 +47,12 @@ struct Floor {
 // time (Pocket Block: 50 xruns a second), so the count is read every few frames, not every 5 s; mostly it shows in the
 // silence before the game's first sound.
 struct Buffer {
+    static constexpr int kSteady = 3;   // xruns between two looks (83 ms, about four bursts): short every time, not once
     int halves = 2, wait = 0;
     // Before each frame: true when the count should be read now.
     bool due() { if (halves >= 4) return false; if (wait > 0) { --wait; return false; } wait = 4; return true; }
+    // [xruns] since the last look: more of it is needed. One alone in the silence before the first sound isn't heard.
+    static bool enough(int xruns, bool heard) { return xruns < (heard ? 1 : kSteady); }
     // It ran short: half a burst more. The next look waits longer, since the change takes a few bursts.
     void ranShort() { halves = std::min(4, halves + 1); wait = 10; }
 };
