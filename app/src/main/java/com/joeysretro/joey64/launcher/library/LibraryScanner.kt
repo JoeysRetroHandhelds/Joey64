@@ -484,6 +484,15 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         return (settle(f, md5, info) == true).also { JLog.i(TAG, "${f.name}: checked before its first play in ${SystemClock.uptimeMillis() - t0} ms") }
     }
 
+    /** The game of the file [uri] was told without reading the file whole. */
+    fun unchecked(uri: String): Boolean = synchronized(db) { db.uncheckedFiles(uri) }.isNotEmpty()
+
+    /** [checkBeforePlay] for an archive its start unpacked: [info] is the ROM it held. True when it has another game now. */
+    fun checkedAs(uri: String, info: RomInfo?): Boolean {
+        val (f, md5) = synchronized(db) { db.uncheckedFiles(uri) }.firstOrNull() ?: return false
+        return (settle(f, md5, info) == true).also { JLog.i(TAG, "${f.name}: checked as its first play unpacked it") }
+    }
+
     /** A start is reading its file ([checkBeforePlay]): [checkQuick] keeps off the storage. */
     @Volatile private var checkingForPlay = false
 

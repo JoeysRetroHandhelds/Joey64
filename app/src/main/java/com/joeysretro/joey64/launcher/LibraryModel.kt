@@ -74,7 +74,7 @@ object LibraryReads {
 class LibraryModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     private val db = LibraryDb.get(app)
     private val scanner = LibraryScanner(app, db)
-    private val launcher = GameLauncher(app, db, scanner::checkBeforePlay)
+    private val launcher = GameLauncher(app, db, scanner::checkBeforePlay, scanner::unchecked, scanner::checkedAs)
     private val boxArt = BoxArt(app, db)
     /** ScreenScraper takes one request at a time from an app without a user account: the box-art run and room covers. */
     private val screenScraperOne = kotlinx.coroutines.sync.Mutex()

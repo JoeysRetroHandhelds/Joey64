@@ -29,7 +29,11 @@ import java.io.IOException
  */
 class GameLauncher(private val context: Context, private val db: LibraryDb,
                    /** Before a file plays: true when the library has it as another game now ([LibraryScanner.checkBeforePlay]). */
-                   private val check: (String) -> Boolean = { false }) {
+                   private val check: (String) -> Boolean = { false },
+                   /** The library told this archive's game without reading it whole ([LibraryScanner.unchecked]). */
+                   private val unchecked: (String) -> Boolean = { false },
+                   /** What such an archive held, now that it is unpacked: true when it is another game ([LibraryScanner.checkedAs]). */
+                   private val checkedAs: (String, RomInfo?) -> Boolean = { _, _ -> false }) {
 
     /**
      * The intent that starts [picked], or null when none of its files could be opened. Runs off the
@@ -39,9 +43,14 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
         val files = readableFiles(picked)
         for (f in files) {
             // A file taken for this game that turns out to be another ROM plays as itself ([EXTRA_MD5] says which)
-            val game = if (check(f.uri)) db.gameOfFile(f.uri) ?: picked else picked
+            var game = picked
             val uri = try {
-                kindOf(f).let { k -> if (k != ArchiveReader.Kind.PLAIN) unpacked(game, f, k) else f.uri.toUri() }
+                val k = kindOf(f)
+                when {
+                    k == ArchiveReader.Kind.PLAIN -> { if (check(f.uri)) game = db.gameOfFile(f.uri) ?: picked; f.uri.toUri() }
+                    unchecked(f.uri) -> firstUnpack(picked, f, k)?.let { (g, uri) -> game = g; uri }
+                    else -> unpacked(game, f, k)
+                }
             } catch (e: IOException) {
                 JLog.w(TAG, "can't open ${f.name}" + "\n" + Log.getStackTraceString(e)); null
             } catch (e: SecurityException) {
@@ -107,6 +116,24 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
      */
     fun saveNameFor(game: LibraryGame): String? =
         readableFiles(game).firstOrNull()?.let { com.joeysretro.joey64.states.GameStates.saveNameOf(it.name) }
+
+    /**
+     * The first unpack of an archive whose game was told from its directory: the ROM is hashed from the unpacked copy, so
+     * the archive is read and inflated once. One that holds another ROM moves to that game's own folder.
+     */
+    private fun firstUnpack(picked: LibraryGame, f: GameFile, kind: ArchiveReader.Kind): Pair<LibraryGame, Uri>? {
+        val root = File(context.cacheDir, LAUNCH_DIR)
+        val name = ScanPlanner.titleOf(f.name)
+        // A copy from an earlier play, of the archive as it was then
+        File(root, picked.md5).listFiles()?.filter { it.nameWithoutExtension == name }?.forEach { it.delete() }
+        val uri = unpacked(picked, f, kind) ?: return null
+        val file = File(root, picked.md5).listFiles()?.firstOrNull { it.isFile && it.nameWithoutExtension == name } ?: return picked to uri
+        val info = file.inputStream().buffered(256 * 1024).use { RomReader.read(file.name, it) }
+        if (!checkedAs(f.uri, info)) return picked to uri
+        val game = db.gameOfFile(f.uri) ?: return picked to uri
+        val to = File(File(root, game.md5).apply { mkdirs() }, file.name)
+        return game to if (file.renameTo(to)) uriOf(to) else uri
+    }
 
     /** The ROM inside [f] (a zip or 7z), unpacked to `cache/launch/<md5>/` under the archive's name: reused only for the same ROM under the same name. */
     private fun unpacked(game: LibraryGame, f: GameFile, kind: ArchiveReader.Kind): Uri? {
