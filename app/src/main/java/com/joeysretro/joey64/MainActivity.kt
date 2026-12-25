@@ -3492,7 +3492,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             recent = recentEntry(saveName, title)
             recent?.let { RecentlyPlayed.record(this, it) }
         }
-        when (val which = startLoad()) {
+        val loads = startLoad()
+        if (!roomPlay) stateHandler.post { st.recoveryPlayStarts(loads == STATE_RECOVERY) }
+        when (val which = loads) {
             null -> {}
             STATE_AUTO -> stateHandler.post { startLoadFailed = !stateAction("stateLoad") { st.load(StateSlots.AUTO) } }
             STATE_RECOVERY -> stateHandler.post { startLoadFailed = !stateAction("stateLoad") { st.loadRecovery() } }
@@ -6070,7 +6072,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         session?.let { s -> s.background(System.currentTimeMillis()); s.action("background"); s.writeOpen() }
         val st = states ?: return
         if (recoveryEveryMs > 0 && !startLoadFailed && !roomPlay && !freezeHoldsRecovery()) stateHandler.post {
-            if (stateAction("recovery") { st.saveRecovery("background") }) JLog.i(TAG, "recovery state: written on going to the background")
+            if (stateAction("recovery") { st.saveRecovery(GameStates.Recovery.BACKGROUND) }) JLog.i(TAG, "recovery state: written on going to the background")
             recoverySpacing.done(android.os.SystemClock.elapsedRealtime())
         }
         stateHandler.post { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, st.saveName) }
@@ -6083,6 +6085,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (started) { reportGameState(loading = false); requestAudioFocus() }
         // The folder may have changed meanwhile (a sync, a file manager, another card).
         if (started && savesOpts.increment) states?.lookAgain()
+        // After the write onStop asked for, on the same thread: a crash from here on is one while playing.
+        if (started && !roomPlay) states?.let { st -> stateHandler.post { st.recoveryCameBack() } }
         if (started && speedTry != null && speedDrew) speed?.again()
         // Written now, not at the next tick: an end within 5 s of coming back read the old bgSince and was filed as a
         // background kill with no log excerpt (code review 2026-12-05 of a68a0762).

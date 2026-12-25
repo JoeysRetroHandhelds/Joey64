@@ -636,7 +636,7 @@ class GameStates(
         val vru = NativeBridge.stateVru()
         val wide = NativeBridge.stateWide()
         return try {
-            Recovery.write(recoveryDir, saveName, StateFormat.wrap(data, achv, vru = vru, wide = wide)) {
+            Recovery.write(recoveryDir, saveName, StateFormat.wrap(data, achv, vru = vru, wide = wide), trigger) {
                 NativeBridge.captureFrame(2000)?.let {
                     JLog.i(TAG, "recovery state: encoding picture (${it.size} bytes)")
                     FramePicture.encodePng(it, PICTURE_MAX_WIDTH, wide = wide)
@@ -678,6 +678,11 @@ class GameStates(
     /** The game was quit cleanly: nothing to recover. */
     fun clearRecovery() = Recovery.clear(recoveryDir)
 
+    /** The game is in front again after its state was written on leaving it. */
+    fun recoveryCameBack() = Recovery.cameBack(recoveryDir, System.currentTimeMillis())
+    /** A play starts, from the recovery state ([fromIt]) or not. */
+    fun recoveryPlayStarts(fromIt: Boolean) = Recovery.playStarts(recoveryDir, fromIt, System.currentTimeMillis())
+
     // ---- files -------------------------------------------------------------------------------------
 
     /** Written whole or not at all: to `.part`, then put in place; the old file goes only once the new one is in. */
@@ -687,15 +692,29 @@ class GameStates(
     private fun readWhole(name: String): ByteArray? = StateReader.read(space, name)
 
     /** A recovery state waiting to be offered, for the launcher (crash popup) and the Saves page. */
-    data class Recovery(val saveName: String, val savedAt: Long, val size: Long = 0L) {
+    /**
+     * [trigger] is why it was written (null: before 2026-12-24, or not known any more). [backAt]: since when the game was
+     * played on from it without a newer state (0: it wasn't).
+     */
+    data class Recovery(val saveName: String, val savedAt: Long, val size: Long = 0L, val trigger: String? = null, val backAt: Long = 0L) {
+        /** Written on leaving the game, and the game was never in front again: it closed in the background. */
+        val closedInBackground get() = trigger == BACKGROUND && backAt == 0L && savedAt > 0L
+        /** The play this state doesn't have starts here. */
+        val playedFrom get() = maxOf(savedAt, backAt)
+
         companion object {
+            const val BACKGROUND = "background"
+
+            /** The newest waiting one that Not now ([later]: save name to its savedAt) wasn't the answer to. */
+            fun toOffer(waiting: List<Recovery>, later: Map<String, Long>): Recovery? = waiting.firstOrNull { later[it.saveName] != it.savedAt }
+
+            /** Every game's waiting recovery state, newest first. */
+            fun all(context: Context): List<Recovery> = allIn(rootOf(context))
+
             /** The folder [saveName]'s recovery state lives in. */
             fun dirOf(context: Context, saveName: String) = dirIn(rootOf(context), saveName)
             private fun rootOf(context: Context) = File(context.filesDir, RECOVERY_DIR)
             internal fun dirIn(root: File, saveName: String) = File(File(root, GAMES_DIR), saveName)
-
-            /** The newest waiting recovery state, of any game. */
-            fun find(context: Context): Recovery? = allIn(rootOf(context)).firstOrNull()
 
             /** [saveName]'s waiting recovery state. */
             fun find(context: Context, saveName: String): Recovery? = findIn(rootOf(context), saveName)
@@ -714,7 +733,7 @@ class GameStates(
                 return read(dirIn(root, saveName))?.takeIf { it.saveName == saveName }
             }
 
-            internal fun write(dir: File, saveName: String, packed: ByteArray, picture: () -> ByteArray?) {
+            internal fun write(dir: File, saveName: String, packed: ByteArray, trigger: String? = null, picture: () -> ByteArray?) {
                 dir.mkdirs()
                 val file = File(dir, RECOVERY_STATE)
                 val part = File(dir, "$RECOVERY_STATE.part")
@@ -722,13 +741,7 @@ class GameStates(
                 // An interruption after publishing the state must never leave the last save's preview beside it.
                 File(dir, RECOVERY_PICTURE).delete()
                 if (!part.renameTo(file)) throw IOException("can't rename ${part.name}")
-                val info = Properties().apply {
-                    setProperty("save_name", saveName)
-                    setProperty("saved_at", System.currentTimeMillis().toString())
-                }
-                val infoPart = File(dir, "$RECOVERY_INFO.part")
-                infoPart.outputStream().use { info.store(it, null) }
-                if (!infoPart.renameTo(File(dir, RECOVERY_INFO))) throw IOException("can't rename ${infoPart.name}")
+                writeInfo(dir, saveName, System.currentTimeMillis(), trigger, 0L)
                 JLog.i(TAG, "recovery state: committed (${file.length()} bytes), requesting picture")
                 // Only the preview is optional. Failure here must not cancel a restart from the saved state.
                 val tmp = File(dir, "$RECOVERY_PICTURE.part")
@@ -753,6 +766,37 @@ class GameStates(
                 JLog.i(TAG, "recovery state written (${file.length()} bytes, picture $size)")
             }
 
+            private fun writeInfo(dir: File, saveName: String, savedAt: Long, trigger: String?, backAt: Long) {
+                val info = Properties().apply {
+                    setProperty("save_name", saveName)
+                    setProperty("saved_at", savedAt.toString())
+                    if (trigger != null) setProperty("trigger", trigger)
+                    if (backAt > 0L) setProperty("back_at", backAt.toString())
+                }
+                val infoPart = File(dir, "$RECOVERY_INFO.part")
+                infoPart.outputStream().use { info.store(it, null) }
+                if (!infoPart.renameTo(File(dir, RECOVERY_INFO))) throw IOException("can't rename ${infoPart.name}")
+            }
+
+            /** In front again: a close from here on is one while playing, counted from [now] and not from when it was left. */
+            internal fun cameBack(dir: File, now: Long) {
+                val r = read(dir)?.takeIf { it.closedInBackground } ?: return
+                note(dir, r, r.trigger, now)
+            }
+
+            /**
+             * A play starts with this state waiting. From it: as [cameBack], whatever wrote it. Not from it: it belongs to
+             * an earlier play, so a close now has nothing to do with when that one was left.
+             */
+            internal fun playStarts(dir: File, fromIt: Boolean, now: Long) {
+                val r = read(dir) ?: return
+                if (fromIt) note(dir, r, r.trigger, now) else if (r.trigger != null || r.backAt > 0L) note(dir, r, null, 0L)
+            }
+
+            private fun note(dir: File, r: Recovery, trigger: String?, backAt: Long) = try {
+                writeInfo(dir, r.saveName, r.savedAt, trigger, backAt)
+            } catch (e: IOException) { JLog.w(TAG, "recovery state: can't note the play: $e") }
+
             internal fun clear(dir: File) {
                 File(dir, RECOVERY_STATE).delete()
                 File(dir, RECOVERY_INFO).delete()
@@ -766,7 +810,8 @@ class GameStates(
                 val p = Properties()
                 try { File(dir, RECOVERY_INFO).inputStream().use { p.load(it) } } catch (e: IOException) { return null }
                 val name = p.getProperty("save_name") ?: return null
-                return Recovery(name, p.getProperty("saved_at")?.toLongOrNull() ?: 0L, state.length())
+                return Recovery(name, p.getProperty("saved_at")?.toLongOrNull() ?: 0L, state.length(), p.getProperty("trigger"),
+                    p.getProperty("back_at")?.toLongOrNull() ?: 0L)
             }
 
             /**

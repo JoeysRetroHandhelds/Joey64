@@ -839,8 +839,8 @@ internal fun sortLabel(s: com.joeysretro.joey64.launcher.library.SortBy): Int = 
 /**
  * After a game closed without quitting (problem screens, 2026-11-05): carry on from the
  * recovery state, or drop it. [onAnswer] true = Continue, false = Delete it (the state is deleted),
- * null = B Later: only closed, the state stays, and the popup comes back when the launcher is in front again.
- * (Review sheet p2 L5, 2026-11-11: "Not now" deleted the state, which the words didn't say; B said nothing.)
+ * null = Not now (B and a tap outside too): the state stays and isn't asked about again until Joey64 is opened the next time.
+ * A game Android ended in the background was saved when it was left, so nothing was lost: it says when, not how long before.
  */
 @Composable
 private fun RecoveryPopup(offer: LibraryModel.RecoveryOffer, onAnswer: (Boolean?) -> Unit) {
@@ -851,12 +851,12 @@ private fun RecoveryPopup(offer: LibraryModel.RecoveryOffer, onAnswer: (Boolean?
         in 60 until 48 * 60 -> (m / 60).let { pluralStringResource(R.plurals.library_recovery_hours, it, it) }
         else -> (m / (24 * 60)).let { pluralStringResource(R.plurals.library_recovery_days, it, it) }
     }
-    JoeyDialog(onDismiss = { onAnswer(null) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_later))), width = 440.dp) {
+    JoeyDialog(onDismiss = { onAnswer(null) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.library_recovery_not_now))), width = 440.dp) {
         Column {
-            PopupTitle(stringResource(R.string.library_recovery_title))
-            // The game's name in bold, wherever the sentence puts it.
             val game = com.joeysretro.joey64.launcher.components.gameName(offer.game.title)
-            val text = stringResource(R.string.library_recovery_text, game, ago)
+            PopupTitle(if (offer.leftAt > 0L) stringResource(R.string.library_recovery_background_title, game) else stringResource(R.string.library_recovery_title))
+            // The game's name in bold, wherever the sentence puts it.
+            val text = if (offer.leftAt > 0L) backgroundText(offer.leftAt) else stringResource(R.string.library_recovery_text, game, ago)
             val at = text.indexOf(game)
             val bold = JoeyTheme.colors.text
             PromptText(androidx.compose.ui.text.buildAnnotatedString {
@@ -864,9 +864,20 @@ private fun RecoveryPopup(offer: LibraryModel.RecoveryOffer, onAnswer: (Boolean?
                 if (at >= 0) addStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = bold), at, at + game.length)
             })
             JoeyOption(stringResource(R.string.library_recovery_continue), modifier = Modifier.initialFocus()) { onAnswer(true) }
+            JoeyOption(stringResource(R.string.library_recovery_not_now)) { onAnswer(null) }
             JoeyOption(stringResource(R.string.library_recovery_delete)) { onAnswer(false) }
         }
     }
+}
+
+/** "It was saved when you left it at 4:54 PM. ...", the time as the device writes it, with the date on another day. */
+@Composable
+private fun backgroundText(leftAt: Long): String {
+    val context = LocalContext.current
+    val at = java.util.Date(leftAt)
+    val time = android.text.format.DateFormat.getTimeFormat(context).format(at)
+    return if (android.text.format.DateUtils.isToday(leftAt)) stringResource(R.string.library_recovery_background_text, time)
+        else stringResource(R.string.library_recovery_background_text_date, android.text.format.DateFormat.getMediumDateFormat(context).format(at), time)
 }
 
 /** One line of note text, right-aligned: [full] when it fits the width, else [short] (5e, the box art line). */

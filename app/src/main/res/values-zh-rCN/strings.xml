@@ -112,6 +112,9 @@
     <string name="library_offline_text">无法连接网络。下次联网后会自动下载封面。</string>
     <string name="library_recovery_title">游玩时 Joey64 意外关闭</string>
     <string name="library_recovery_text">%1$s 在关闭前（%2$s）留有恢复存档。要从那里继续吗？</string>
+    <string name="library_recovery_background_title">%1$s 在后台被关闭</string>
+    <string name="library_recovery_background_text">您在 %1$s 离开时已保存。要从那里继续吗？</string>
+    <string name="library_recovery_background_text_date">您在 %1$s %2$s 离开时已保存。要从那里继续吗？</string>
     <string name="library_recovery_less_than_a_minute">不到 1 分钟</string>
     <plurals name="library_recovery_minutes">
         <item quantity="other">%1$d 分钟</item>
@@ -123,6 +126,7 @@
         <item quantity="other">%1$d 天</item>
     </plurals>
     <string name="library_recovery_continue">继续</string>
+    <string name="library_recovery_not_now">暂不</string>
     <string name="library_recovery_delete">删除</string>
     <string name="library_start_note">选择从哪里继续。任何选项都不会影响游戏内存档。</string>
     <string name="library_start_auto">自动即时存档</string>

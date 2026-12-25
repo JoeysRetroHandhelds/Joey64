@@ -746,10 +746,13 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     // ---- Continue and the recovery state (plan, Phase 3) ---------------------------------------------
 
-    /** A recovery state left by a game that didn't quit cleanly, and how long before the close it was written. */
-    data class RecoveryOffer(val game: LibraryGame, val minutesBefore: Int, val saveName: String = "")
+    /**
+     * A recovery state left by a game that didn't quit cleanly, and how long before the close it was written.
+     * [leftAt] > 0: the game was closed in the background, this is when it was left (and saved).
+     */
+    data class RecoveryOffer(val game: LibraryGame, val minutesBefore: Int, val saveName: String = "", val savedAt: Long = 0L, val leftAt: Long = 0L)
     private val _recovery = MutableStateFlow<RecoveryOffer?>(null)
-    /** "Joey64 closed while you were playing" (problem screen, 2026-11-05). */
+    /** "Joey64 closed while you were playing" (problem screen, 2026-11-05), or "<game> was closed in the background". */
     val recovery: StateFlow<RecoveryOffer?> = _recovery
 
     /** Looks again for a recovery state; each time the launcher comes to the front. */
@@ -760,7 +763,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             // A crash can flush SRAM even with recovery states disabled. Check working copies on IO
             // before deciding whether there is a recovery card to show.
             try { com.joeysretro.joey64.launcher.storage.SrmSync.pushAll(app) } catch (e: Exception) { JLog.e(TAG, "recovery: can't push the saves: $e") }
-            val r = GameStates.Recovery.find(app) ?: run { _recovery.value = null; return@launch }
+            val r = GameStates.Recovery.toOffer(GameStates.Recovery.all(app), recoveryLater) ?: run { _recovery.value = null; return@launch }
             val game = db.gameWithFile(r.saveName, GameStates::saveNameOf)
             if (game == null) {
                 // A game a frontend started, or one no longer in the ROM folders: the launcher can't start it.
@@ -769,7 +772,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 checkStates() // another game's may be waiting
                 return@launch
             }
-            _recovery.value = RecoveryOffer(game, minutesBefore(app, r.saveName, r.savedAt), r.saveName)
+            _recovery.value = RecoveryOffer(game, minutesBefore(app, r.saveName, r.playedFrom), r.saveName, r.savedAt,
+                if (r.closedInBackground) r.savedAt else 0L)
             InputTrace.mark("recovery card up for ${game.title} (Continue focused)")
         }
     }
@@ -797,13 +801,13 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /**
-     * The recovery popup's answer: Continue (true) starts the game from the recovery state; Not now
-     * (false) drops it; B (null) only closes the popup, and the next [checkStates] offers it again.
+     * The recovery popup's answer: Continue (true) starts the game from the recovery state; Delete it (false) drops
+     * it; Not now and B (null) keep it and don't ask about it again until Joey64 is opened the next time.
      */
     fun recoveryAnswered(carryOn: Boolean?, start: (Intent) -> Unit) {
         val offer = _recovery.value ?: return
         _recovery.value = null
-        if (carryOn == null) return
+        if (carryOn == null) { recoveryLater[offer.saveName] = offer.savedAt; return }
         if (carryOn) play(offer.game, com.joeysretro.joey64.MainActivity.STATE_RECOVERY, start)
         else viewModelScope.launch(Dispatchers.IO) { GameStates.Recovery.clear(getApplication(), offer.saveName) }
     }
@@ -1958,6 +1962,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     private companion object {
+        /** Recovery states Not now was the answer to (save name to when it was saved), for as long as this process runs. */
+        private val recoveryLater = java.util.concurrent.ConcurrentHashMap<String, Long>()
         const val TAG = "Joey64Library"
         const val READ_FOLDERS = "folders"
         const val KEY_VIEW = "library_view"

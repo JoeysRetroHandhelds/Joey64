@@ -90,4 +90,53 @@ class RecoveryTest {
         assertEquals(300L, r.savedAt)
         assertFalse(File(root, "state").exists())
     }
+
+    private val r get() = GameStates.Recovery
+    private fun left(root: File, name: String = "DKR", trigger: String? = "background"): File =
+        r.dirIn(root, name).also { r.write(it, name, byteArrayOf(1), trigger) { null } }
+
+    @Test fun onlyAGameLeftAndNeverBackClosedInTheBackground() {
+        val root = tmp.newFolder("recovery")
+        val dir = left(root)
+        val at = r.findIn(root, "DKR")!!
+        assertTrue(at.closedInBackground); assertEquals(at.savedAt, at.playedFrom)
+        // In front again, then a crash before the next state: closed while playing, counted from the return
+        r.cameBack(dir, at.savedAt + 3_600_000L)
+        val back = r.findIn(root, "DKR")!!
+        assertFalse(back.closedInBackground); assertEquals(at.savedAt, back.savedAt); assertEquals(at.savedAt + 3_600_000L, back.playedFrom)
+        r.cameBack(dir, at.savedAt + 9_000_000L)   // paused and on again: still counted from the first return
+        assertEquals(back, r.findIn(root, "DKR"))
+        // Left again
+        left(root); assertTrue(r.findIn(root, "DKR")!!.closedInBackground)
+        for (t in listOf("periodic", "restart", null)) {
+            left(root, trigger = t); r.cameBack(dir, Long.MAX_VALUE)
+            r.findIn(root, "DKR")!!.let { assertFalse("$t", it.closedInBackground); assertEquals(t, it.trigger); assertEquals(it.savedAt, it.playedFrom) }
+        }
+    }
+
+    @Test fun aNewPlaysCrashIsNotTheOldPlaysBackgroundClose() {
+        val root = tmp.newFolder("recovery")
+        for (t in listOf("background", "periodic")) {
+            val dir = left(root, trigger = t); val at = r.findIn(root, "DKR")!!.savedAt
+            r.playStarts(dir, true, at + 60_000L)      // Continue: what's lost counts from this start
+            r.findIn(root, "DKR")!!.let { assertFalse(it.closedInBackground); assertEquals(at + 60_000L, it.playedFrom) }
+            left(root, trigger = t); r.playStarts(dir, false, Long.MAX_VALUE)   // Play from the in-game save: the state is an older play's
+            r.findIn(root, "DKR")!!.let { assertFalse(it.closedInBackground); assertEquals(it.savedAt, it.playedFrom) }
+        }
+        r.playStarts(r.dirIn(root, "none"), true, 5L); assertFalse(r.dirIn(root, "none").exists())
+    }
+
+    @Test fun aStateWithoutATriggerKeepsTheOldText() {
+        val root = tmp.newFolder("recovery")
+        write(r.dirIn(root, "OoT"), "OoT", 100L, byteArrayOf(1))
+        r.findIn(root, "OoT")!!.let { assertFalse(it.closedInBackground); assertEquals(100L, it.playedFrom) }
+    }
+
+    @Test fun notNowHoldsForThatStateOnly() {
+        val a = GameStates.Recovery("OoT", 200L); val b = GameStates.Recovery("MK64", 100L)
+        assertEquals(a, r.toOffer(listOf(a, b), emptyMap()))
+        assertEquals(b, r.toOffer(listOf(a, b), mapOf("OoT" to 200L)))
+        assertNull(r.toOffer(listOf(a, b), mapOf("OoT" to 200L, "MK64" to 100L)))
+        assertEquals(a.copy(savedAt = 300L), r.toOffer(listOf(a.copy(savedAt = 300L), b), mapOf("OoT" to 200L, "MK64" to 100L)))
+    }
 }

@@ -129,6 +129,12 @@
     <string name="library_recovery_title">Joey64 closed while you were playing</string>
     <!-- %1$s the game (shown bold), %2$s how long before it closed ("5 minutes"). -->
     <string name="library_recovery_text">%1$s has a recovery state from %2$s before it closed. Carry on from there?</string>
+    <!-- Android ended it while another app was in front. %1$s the game. -->
+    <string name="library_recovery_background_title">%1$s was closed in the background</string>
+    <!-- %1$s the time ("4:54 PM"). -->
+    <string name="library_recovery_background_text">It was saved when you left it at %1$s. Carry on from there?</string>
+    <!-- %1$s the date ("Dec 23, 2026"), %2$s the time. -->
+    <string name="library_recovery_background_text_date">It was saved when you left it on %1$s at %2$s. Carry on from there?</string>
     <string name="library_recovery_less_than_a_minute">less than a minute</string>
     <plurals name="library_recovery_minutes">
         <item quantity="one">%1$d minute</item>
@@ -143,6 +149,7 @@
         <item quantity="other">%1$d days</item>
     </plurals>
     <string name="library_recovery_continue">Continue</string>
+    <string name="library_recovery_not_now">Not now</string>
     <string name="library_recovery_delete">Delete it</string>
 
     <!-- Pick where to start (Continue on Play: Ask). -->
