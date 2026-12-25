@@ -424,7 +424,7 @@ void AudioOut::waitForRoom() {
     static const double drift = getenv("N64_AUDIO_DRIFT") && atof(getenv("N64_AUDIO_DRIFT")) > 0
         ? std::min(0.03, atof(getenv("N64_AUDIO_DRIFT"))) : 0.01;
     if (waited && !displayPaces) { drcI_ *= 0.95; err = std::min(err, 0.0); }
-    else if (err > -0.75 && (err < 0.75 || displayPaces) && (!steady_ || steadyFill_.learns(err))) drcI_ = std::max(-drift, std::min(drift, drcI_ + 0.0001 * err));
+    else if (err > -0.75 && (err < 0.75 || displayPaces)) drcI_ = std::max(-drift, std::min(drift, drcI_ + 0.0001 * (steady_ ? steadyFill_.learn(err) : err)));
     step_ = baseStep_ * (1.0 + std::max(-drift, std::min(drift, (steady_ ? steadyFill_.pull(err) : 0.005 * err) + drcI_)));
 }
 

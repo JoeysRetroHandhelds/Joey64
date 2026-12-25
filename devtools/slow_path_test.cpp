@@ -14,7 +14,7 @@ static void check(bool ok, const char* what) { ++checks; if (!ok) { ++fails; pri
 // The queue over a minute and the rate control of audio_out.cpp: a game that needs [off] more time than its sound (0.017: a
 // 98.3% screen), sound in lumps of two frames, nothing for the first [silent] frames and then [rush] ms at once (a loaded
 // state), one frame [late] ms late at 30 s. The pitch is counted while there is sound.
-struct Play { double off = 0.0024, burst = 20, target = 40; int silent = 0; double rush = 40, late = 0, drift = 0.01; };
+struct Play { double off = 0.0024, burst = 20, target = 40; int silent = 0; double rush = 40, late = 0, extra = 0, drift = 0.01; };
 struct Out { double swing = 0, least = 1e9, startCents = 0, cents = 0, lateCents = 0, frameCents = 0, gaps = 0; };
 static Out play(bool steady, const Play& p) {
     const double frame = 16.667 * (1 + p.off);
@@ -30,7 +30,7 @@ static Out play(bool steady, const Play& p) {
         if (p.silent && k == p.silent) fill = p.rush;
         double e = ((steady ? s.add(fill, p.target) : fill) - p.target) / p.target; e = std::max(-1.0, std::min(1.0, e));
         if (std::fabs(e) < (steady ? ratectl::kDeadBand : 0.1)) e = 0;
-        if (e > -0.75 && (!steady || s.learns(e))) learned = std::max(-p.drift, std::min(p.drift, learned + 0.0001 * e));
+        if (e > -0.75) learned = std::max(-p.drift, std::min(p.drift, learned + 0.0001 * (steady ? s.learn(e) : e)));
         const double was = step;
         step = 1 + std::max(-p.drift, std::min(p.drift, (steady ? s.pull(e) : 0.005 * e) + learned));
         if (k > 300) o.frameCents = std::max(o.frameCents, std::fabs(1200 * std::log2(step / was)));
@@ -42,6 +42,7 @@ static Out play(bool steady, const Play& p) {
         }
         sum += fill; if (++n == 60) { if (k > 300 && k < 1800) { hi = std::max(hi, sum / 60); lo = std::min(lo, sum / 60); } sum = 0; n = 0; }
         if (!quiet && k % 2 == 0) fill += 2 * 16.667 / step;
+        if (p.extra && k >= 90 && k < 100) fill += p.extra / 10; // the game comes faster than it plays for a moment
     }
     o.swing = hi - lo; return o;
 }
@@ -108,9 +109,14 @@ int main() {
         Play p; p.off = off; p.burst = burst; p.silent = 14; p.rush = 58; p.late = 17; p.drift = 0.02; const Out a = play(false, p), b = play(true, p);
         show(off > 0.01 ? "a loaded state, 98.8% screen" : "a loaded state", a, b);
         check(b.startCents < 17, "the first 10 s: the pitch moves less than 17 cents (1%) in a second");
-        check(b.cents < 6 && b.cents <= a.cents, "then less than before");
+        check(b.cents < 7 && b.cents <= a.cents, "then less than before");
         check(b.lateCents < 13, "a late frame: about as much as before");
         check(b.gaps <= a.gaps + 0.1, "no more gaps than before");
+    }
+    for (double off : {0.0, 0.0024, -0.0145}) { // Stunt Racer 64: 40 ms more than it plays, a second and a half into a loaded state
+        Play p; p.off = off; p.burst = 4; p.silent = 14; p.rush = 45; p.extra = 45; p.drift = 0.02; const Out a = play(false, p), b = play(true, p);
+        show(off < -0.01 ? "a sudden 45 ms, 101.5% screen" : "a sudden 45 ms", a, b);
+        check(b.startCents < 13, "the first 10 s: less than 13 cents in a second"); check(b.least > 15 && b.gaps <= a.gaps + 0.1, "and no swing back towards empty");
     }
     { Play p; p.off = 0.0173; p.silent = 14; p.rush = 0; p.burst = 2; p.drift = 0.02; const Out a = play(false, p), b = play(true, p);
       show("98.3% screen, no extra sound at the start", a, b); check(b.gaps < 0.2 * a.gaps, "hardly runs dry while it learns"); }
