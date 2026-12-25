@@ -35,7 +35,7 @@ class TwoColoursTest {
             assertEquals("$shell $theme", colours, colours.split(' ').map { it.substringBefore('=') }.joinToString(" ") { "$it=${values(c)[it]}" })
             // The bars are drawn as they were before they had colours of their own.
             assertNull(c.ownBars)
-            assertEquals(listOf(c.accent, c.navy, c.textFaint, c.gold), listOf(c.accentText, c.onGold, c.greyedFocused, c.focusedName))
+            assertEquals(listOf(c.accent, if (c.isDark) c.navy else c.page, c.textFaint, c.gold), listOf(c.accentText, c.onGold, c.greyedFocused, c.focusedName))
             assertEquals("$shell $theme", BarColors(top = c.surface, text = c.text, icon = c.textSecondary, selected = c.accent,
                 selectedText = c.navy, selectedRing = if (c.isDark) c.text else c.navy, selectedLabel = c.accent,
                 focusFill = if (c.isDark) c.chip else c.accent, focusEdge = if (c.isDark) c.accent else c.navy,
@@ -45,6 +45,17 @@ class TwoColoursTest {
     }
 
     private fun rowTextColor(c: JoeyColors, normal: Color) = com.joeysretro.joey64.launcher.components.rowTextColor(c, true, normal)
+
+    /** A player's number stands on the yellow: 4.5 or more on every console, light, dark and OLED. */
+    @Test fun aPlayersNumberReads() {
+        for (s in ConsoleColour.entries) for ((theme, of) in themes) {
+            val c = of(s)
+            val r = contrast(c.onGold, c.gold)
+            assertTrue("${s.name} $theme %.2f".format(r), r >= 4.5f)
+        }
+        val plain = ConsoleColour.entries.first { !it.twoColour }.palette(false)
+        assertEquals(plain.page, plain.onGold)
+    }
 
     @Test fun everyTextReads() {
         val low = mutableListOf<String>()

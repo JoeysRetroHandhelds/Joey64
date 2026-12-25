@@ -74,7 +74,7 @@ data class JoeyColors(
     /** The focused game's name, and a focused badge's outline. */
     val focusedName: Color = if (ownBars != null) accentText else gold
     /** On the yellow of [gold]. */
-    val onGold: Color = if (ownBars != null) page else navy
+    val onGold: Color = if (ownBars != null || !isDark) page else navy
     /** A greyed row's name while focused in light mode: it stands on the highlight. */
     val greyedFocused: Color = if (ownBars != null) navy.copy(alpha = .7f) else textFaint
 }
