@@ -10,6 +10,7 @@
       "release": "Turnip Gen8 V38 / Turnip v27.0.0-R1",
       "shown": "Turnip Gen8 V38",
       "tag": "v27.0.0-R1",
+      "skip": {"v27-r4": "measured 2026-12-23: slower than what Auto picks on the 722, 740 and 830, behind axfl3-012 on the 710 and 735, hangs the GPU on the 613"},
       "md5": "61baaeaf2e4ed17ff9523da6ab820490",
       "bundled": "2026-11-02"
     },
@@ -22,6 +23,7 @@
       "release": "ours010: armsx2-turnip cc5337883e (their axfl3-012) with no patches of ours: it has its own VK_EXT_external_memory_host on KGSL; NDK r29. Uncapped against the driver before it: 710 at 2x +9.9%, 722 at 4x +12.4%, 613 and 740 level",
       "shown": "Joey64 Turnip 010",
       "tag": "cc5337883e",
+      "skip": {"axfl3-012": "this is its source, built by us"},
       "md5": "75fa64716823db700035e11a94caecf2",
       "bundled": "2026-12-24"
     },
@@ -34,6 +36,7 @@
       "release": "ours009: ours007 (armsx2-turnip e7de771b6a, their axfl3-007) plus our VK_EXT_external_memory_host on KGSL (host pointers imported with KGSL_USER_MEM_TYPE_ADDR, cached IO-coherent memory only; patch c8e90d24237, joey64-notes turnip/patches.md), NDK r29; replaced ours007 (6b8c1e98) 2026-12-11: parallel-RDP imports RDRAM instead of copying it, 1x +4-13% on the 613/650/722/740, pictures identical",
       "shown": "Joey64 Turnip 009",
       "tag": "e7de771b6a+c8e90d24237",
+      "skip": {"axfl3-012": "3.9% slower on the 650 at 1x; the GPUs that gain from it use Joey64 Turnip 010"},
       "md5": "8320c584a786acaf54b61a3e0b5f2ff6",
       "bundled": "2026-12-11"
     },
