@@ -210,7 +210,6 @@ internal object AutoWideGames {
         "76a8bbc81bc2060ec99c9645867237cc" to "Mario Party 3 (USA)",
         "8e62ec6fbe3cc9ff6284191c9c88e68f" to "Mario Party 3 (Europe) (En,Fr,De,Es)",
         "ed99f330ce7a2638ab13351012eeb86b" to "Mario Party 3 (Japan)",
-        "5f157c80a9a6941a8986ac9e292b01cb" to "Mario Party 3 (USA) (LodgeNet)",
         "f6e3475f64b966b3ff2867ca69dbf759" to "Mario Party 3 (USA) (Beta)",
     )
 

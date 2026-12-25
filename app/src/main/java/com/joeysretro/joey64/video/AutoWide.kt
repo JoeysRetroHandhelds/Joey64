@@ -101,7 +101,6 @@ object AutoWide {
         "f23e4cd437465f3e725262253cf3ea59" to "800f841c/$PARTY_2", // Mario Party 2 (Japan)
         "9e25ffe8fb0931f67b4e42c5f74ecbc0" to "800f841c/$PARTY_2", // Mario Party 2 (Japan) (Wii Virtual Console)
         "76a8bbc81bc2060ec99c9645867237cc" to "800ce200/$PARTY_3/113", // Mario Party 3 (USA)
-        "5f157c80a9a6941a8986ac9e292b01cb" to "800ce4b0/$PARTY_3/113", // Mario Party 3 (USA) (LodgeNet)
         "f6e3475f64b966b3ff2867ca69dbf759" to "800d1050/$PARTY_3/113", // Mario Party 3 (USA) (Beta)
         "8e62ec6fbe3cc9ff6284191c9c88e68f" to "800ce080/$PARTY_3/114", // Mario Party 3 (Europe)
         "ed99f330ce7a2638ab13351012eeb86b" to "800c39a0/$PARTY_3/113", // Mario Party 3 (Japan)

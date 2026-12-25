@@ -214,8 +214,9 @@ class AutoWideTest {
     }
     /** Mario Party: the painted boards drawn on, some mini-games at 4:3, and nothing of it in Hardcore (the boards' tiles go in the game's memory). */
     @Test fun marioPartyIsWideButForItsPartsAt43() {
-        assertEquals(14, AutoWideGames.PARTS_43.size)
-        assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.KEEP_GAMES.keys); assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.BOARD_GAMES.keys)
+        assertEquals(13, AutoWideGames.PARTS_43.size)
+        assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.KEEP_GAMES.keys); val hotel = "5f157c80a9a6941a8986ac9e292b01cb" // (Mario Party 3's LodgeNet copy: not seen running, so not on the list)
+        assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.BOARD_GAMES.keys - hotel); assertFalse(AutoWide.listed(hotel))
         fun parts(id: String) = AutoWide.KEEP_GAMES.getValue(id).split("/").drop(1).flatMap { r -> r.split("-").map { it.toInt() }.let { it.first()..it.last() } }
         for ((id, name) in AutoWideGames.PARTS_43) {
             val e = start(id, GameExtras.ALL, withCode = false)
@@ -264,7 +265,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(188, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(187, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {
