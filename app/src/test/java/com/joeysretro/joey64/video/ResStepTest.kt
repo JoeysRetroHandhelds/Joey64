@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.video
 
 import com.joeysretro.joey64.GpuRules
+import com.joeysretro.joey64.TestWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -16,6 +17,12 @@ class ResStepTest {
         assertEquals(ResStep.ALL.map { it.value }, VideoChoices.of(VideoKey.Resolution).map { it.value })
         assertEquals(ResStep.ALL, ResStep.ALL.sortedBy { it.samples })
         assertEquals(ResStep.ALL.size, ResStep.ALL.map { it.packed }.toSet().size)
+    }
+
+    @Test fun linesAreTheSizeAndTheTopStepsNeedAStrongDevice() {
+        assertEquals(listOf("320 × 480", "640 × 480", "640 × 720", "960 × 720", "960 × 960", "1280 × 960", "1600 × 1200", "1920 × 1440",
+            "2560 × 1920 · strong devices only", "2880 × 2160 · strong devices only"),
+            VideoChoices.of(VideoKey.Resolution).drop(1).map { it.detail(TestWords) })
     }
 
     @Test fun savedValuesAndCoreOptionsRead() {

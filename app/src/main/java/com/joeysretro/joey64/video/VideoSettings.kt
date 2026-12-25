@@ -143,15 +143,16 @@ object VideoChoices {
     private val PACING_NAMES = mapOf("lowest" to R.string.video_choice_pacing_lowest, "steady" to R.string.video_choice_pacing_steady,
         "timed" to R.string.video_choice_pacing_timed)
     val resolution = listOf(
-        // Each line names the size most games draw at (320 x 240 at native) and the screen it suits: the biggest scale
-        // that still fits under that screen's height (2026-11-11).
+        // Each line is the size most games draw at (320 x 240 at native).
         VideoChoice("1", R.string.video_choice_res_native, R.string.video_choice_res_native_detail),
-        step("1.5"), step("2", R.string.video_choice_res_2x_detail), step("2.5"), step("3"), step("3.5"),
-        step("4", R.string.video_choice_res_4x_detail), step("5"), step("6"), step("8", R.string.video_choice_res_8x_detail), step("9"))
-    /** [value]'s step by its own name ([ResStep.title]); its line is [detail], else only the size most games draw at. */
-    private fun step(value: String, @StringRes detail: Int? = null): VideoChoice {
+        step("1.5"), step("2"), step("2.5"), step("3"), step("3.5"), step("4"), step("5"), step("6"),
+        step("8", strong = true), step("9", strong = true))
+    /** [value]'s step by its own name ([ResStep.title]); its line is the size, and for the top steps that they need a [strong] device. */
+    private fun step(value: String, strong: Boolean = false): VideoChoice {
         val s = ResStep.of(value)!!
-        return VideoChoice(value, 0, detail, labelText = { s.title }, detailText = if (detail != null) null else ({ "${320 * s.across} × ${240 * s.down}" }))
+        val size = "${320 * s.across} × ${240 * s.down}"
+        return VideoChoice(value, 0, labelText = { s.title },
+            detailText = { words -> if (strong) words.get(R.string.video_choice_res_strong_detail, size) else size })
     }
     val aspect = listOf(
         VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_aspect_auto_detail),

@@ -2592,9 +2592,7 @@
     <string name="video_choice_8x">8x</string>
     <string name="video_choice_res_native">Native (1x)</string>
     <string name="video_choice_res_native_detail">320 × 240 · the N64\'s own size: the most accurate and the fastest</string>
-    <string name="video_choice_res_2x_detail">640 × 480 · best for 720p screens</string>
-    <string name="video_choice_res_4x_detail">1280 × 960 · best for 1080p screens</string>
-    <string name="video_choice_res_8x_detail">2560 × 1920 · best for 4K screens, strong devices only</string>
+    <string name="video_choice_res_strong_detail">%1$s · strong devices only</string>
     <string name="video_choice_aspect_auto_detail">4:3, or 16:9 when Widescreen is on</string>
     <string name="video_choice_4_3">4:3</string>
     <string name="video_choice_aspect_4_3_detail">The N64\'s own shape</string>
