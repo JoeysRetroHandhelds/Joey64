@@ -120,12 +120,27 @@ object PadDevices {
         if (Controllers.profile(d).faceCodes == Controllers.FaceCodes.NINTENDO_LABELS) AutoMap.FaceCodes.NINTENDO_LABELS
         else AutoMap.FaceCodes.POSITION
 
-    fun choiceFor(d: InputDevice): DeviceChoice = if (isBuiltIn(d)) DeviceChoice.BuiltIn else DeviceChoice.Pad(d.descriptor, d.name)
+    /** [names]: the controllers Joey64 knows ([ControlsStore.padNames]). */
+    fun choiceFor(d: InputDevice, names: Map<String, String>): DeviceChoice = if (isBuiltIn(d)) DeviceChoice.BuiltIn else pad(d, names)
+
+    fun pad(d: InputDevice, names: Map<String, String>): DeviceChoice.Pad {
+        val id = PadIds.of(d)
+        return DeviceChoice.Pad(id, PadIds.name(id, d.name ?: "Controller", names))
+    }
+
+    /** Each of [devs] with what it's listed as: two new ones of one name get a number each. */
+    fun choices(devs: List<InputDevice>, names: Map<String, String>): List<Pair<InputDevice, DeviceChoice>> {
+        val known = HashMap(names)
+        return devs.map { d -> d to choiceFor(d, known).also { if (it is DeviceChoice.Pad) known[it.descriptor] = it.name } }
+    }
+
+    /** Whose hotkeys [d] uses: its own, or the built-in controls' for anything that isn't an outside controller. */
+    fun hotkeysId(d: InputDevice?): String = if (d == null || !isPad(d) || isBuiltIn(d)) ControlsStore.BUILT_IN else PadIds.of(d)
 
     fun matches(choice: DeviceChoice, d: InputDevice): Boolean = when (choice) {
         DeviceChoice.BuiltIn -> isBuiltIn(d)
         DeviceChoice.None -> false
-        is DeviceChoice.Pad -> choice.descriptor == d.descriptor
+        is DeviceChoice.Pad -> !isBuiltIn(d) && choice.descriptor == PadIds.of(d)
     }
 
     /** The device [choice] stands for, if it's connected now. */

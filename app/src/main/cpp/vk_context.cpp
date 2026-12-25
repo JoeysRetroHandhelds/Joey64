@@ -29,7 +29,7 @@ int64_t monoNs() {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
 }
-#define VK_FUNCS(X) X(vkAcquireNextImageKHR) X(vkAllocateCommandBuffers) X(vkBeginCommandBuffer) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkCmdPipelineBarrier) X(vkCreateAndroidSurfaceKHR) X(vkCreateCommandPool) X(vkCreateDevice) X(vkCreateFence) X(vkCreateSemaphore) X(vkCreateSwapchainKHR) X(vkDestroyCommandPool) X(vkDestroyDevice) X(vkDestroyFence) X(vkDestroyInstance) X(vkDestroySemaphore) X(vkDestroySurfaceKHR) X(vkDestroySwapchainKHR) X(vkDeviceWaitIdle) X(vkEndCommandBuffer) X(vkEnumerateDeviceExtensionProperties) X(vkEnumeratePhysicalDevices) X(vkFreeCommandBuffers) X(vkGetDeviceQueue) X(vkGetPhysicalDeviceFeatures2) X(vkGetPhysicalDeviceProperties) X(vkGetPhysicalDeviceQueueFamilyProperties) X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) X(vkGetPhysicalDeviceSurfaceFormatsKHR) X(vkGetPhysicalDeviceSurfacePresentModesKHR) X(vkGetPhysicalDeviceSurfaceSupportKHR) X(vkGetSwapchainImagesKHR) X(vkQueuePresentKHR) X(vkQueueSubmit) X(vkResetCommandBuffer) X(vkResetFences) X(vkWaitForFences) X(vkGetFenceStatus) X(vkGetDeviceProcAddr) X(vkCreateImage) X(vkDestroyImage) X(vkGetImageMemoryRequirements) X(vkAllocateMemory) X(vkFreeMemory) X(vkBindImageMemory) X(vkGetPhysicalDeviceMemoryProperties) X(vkQueueWaitIdle) X(vkCreateImageView) X(vkDestroyImageView) X(vkCreateBuffer) X(vkDestroyBuffer) X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkMapMemory) X(vkUnmapMemory) X(vkCmdCopyImageToBuffer) X(vkInvalidateMappedMemoryRanges) X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkCmdResetQueryPool) X(vkCmdWriteTimestamp) X(vkGetQueryPoolResults)
+#define VK_FUNCS(X) X(vkAcquireNextImageKHR) X(vkAllocateCommandBuffers) X(vkBeginCommandBuffer) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkCmdPipelineBarrier) X(vkCreateAndroidSurfaceKHR) X(vkCreateCommandPool) X(vkCreateDevice) X(vkCreateFence) X(vkCreateSemaphore) X(vkCreateSwapchainKHR) X(vkDestroyCommandPool) X(vkDestroyDevice) X(vkDestroyFence) X(vkDestroyInstance) X(vkDestroySemaphore) X(vkDestroySurfaceKHR) X(vkDestroySwapchainKHR) X(vkDeviceWaitIdle) X(vkEndCommandBuffer) X(vkEnumerateDeviceExtensionProperties) X(vkEnumeratePhysicalDevices) X(vkFreeCommandBuffers) X(vkGetDeviceQueue) X(vkGetPhysicalDeviceFeatures2) X(vkGetPhysicalDeviceProperties) X(vkGetPhysicalDeviceProperties2) X(vkGetPhysicalDeviceQueueFamilyProperties) X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) X(vkGetPhysicalDeviceSurfaceFormatsKHR) X(vkGetPhysicalDeviceSurfacePresentModesKHR) X(vkGetPhysicalDeviceSurfaceSupportKHR) X(vkGetSwapchainImagesKHR) X(vkQueuePresentKHR) X(vkQueueSubmit) X(vkResetCommandBuffer) X(vkResetFences) X(vkWaitForFences) X(vkGetFenceStatus) X(vkGetDeviceProcAddr) X(vkCreateImage) X(vkDestroyImage) X(vkGetImageMemoryRequirements) X(vkAllocateMemory) X(vkFreeMemory) X(vkBindImageMemory) X(vkGetPhysicalDeviceMemoryProperties) X(vkQueueWaitIdle) X(vkCreateImageView) X(vkDestroyImageView) X(vkCreateBuffer) X(vkDestroyBuffer) X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkMapMemory) X(vkUnmapMemory) X(vkCmdCopyImageToBuffer) X(vkInvalidateMappedMemoryRanges) X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkCmdResetQueryPool) X(vkCmdWriteTimestamp) X(vkGetQueryPoolResults)
 #define VK_DECLARE(f) PFN_##f f = nullptr;
 VK_FUNCS(VK_DECLARE)
 PFN_vkCreateInstance vkCreateInstance = nullptr;
@@ -400,6 +400,15 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
     LOGI("vulkan: %s, api %u.%u.%u, driver 0x%x", props.deviceName, VK_VERSION_MAJOR(props.apiVersion),
          VK_VERSION_MINOR(props.apiVersion), VK_VERSION_PATCH(props.apiVersion), props.driverVersion);
     {
+        VkPhysicalDeviceDriverProperties dp{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+        VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+        p2.pNext = &dp;
+        if (props.apiVersion >= VK_API_VERSION_1_2) vkGetPhysicalDeviceProperties2(gpu_, &p2);
+        char version[16]; snprintf(version, sizeof version, "0x%x", props.driverVersion);
+        driverText_ = std::string(props.deviceName) + ", driver " + version + (dp.driverName[0] ? std::string(" ") + dp.driverName : "")
+            + (dp.driverInfo[0] ? std::string(", ") + dp.driverInfo : "");
+    }
+    {
         // parallel-RDP's upscaling binds RDRAM x factor^2 as one storage buffer (8x: 512 MB), so these limits matter.
         VkPhysicalDeviceMemoryProperties mem;
         vkGetPhysicalDeviceMemoryProperties(gpu_, &mem);
@@ -728,6 +737,7 @@ void VkContext::destroySwapchain() {
 
 void VkContext::markLost(const char* what, VkResult r) {
     if (lost_.exchange(true)) return;
+    lostWhat_ = what; lostResult_ = (int)r;
     LOGE("Vulkan: %s (%d): the GPU stopped answering, the game stops", what, (int)r);
 }
 
@@ -751,7 +761,10 @@ bool VkContext::waitFrameFence(uint32_t i) {
             if (early.fetch_add(1) == 0) LOGI("Vulkan: a fence wait returned early (%.1f s left), waiting again", left / 1e9);
         }
     }
-    fenceWaitNs_.fetch_add(nowNs() - (end - 5000000000ull), std::memory_order_relaxed);
+    const uint64_t waited = nowNs() - (end - 5000000000ull);
+    fenceWaitNs_.fetch_add(waited, std::memory_order_relaxed);
+    static std::atomic<uint64_t> longest{250000000ull}; // how close a healthy game comes to the 5 s
+    if (waited > longest.load()) { longest = waited; LOGI("Vulkan: longest wait for a frame's fence so far: %.0f ms", waited * 1e-6); }
     if (r == VK_SUCCESS) return true;
     markLost(r == VK_TIMEOUT ? "a frame's GPU work wasn't done in 5 s" : "vkWaitForFences", r);
     return false;
@@ -769,8 +782,11 @@ bool VkContext::beginFrame(bool show) {
         LOGI("vulkan: black frame insertion %s mid-game, repeats %s", b ? "on" : "off", skipDupes_ ? "skipped" : "presented");
     }
     if (wantUnthrottled_ != unthrottled_) { // a failed rebuild leaves no swapchain to acquire from (run loop retries)
+        const int64_t t0 = monoNs();
         waitIdle(); destroySwapchain();
-        if (!createSwapchain()) return false;
+        const bool made = createSwapchain();
+        ++modeRebuilds_; modeRebuildNs_ += monoNs() - t0;
+        if (!made) return false;
     }
     skip_ = !show;
     if (skip_) { // run the core's work without touching the swapchain
@@ -1630,6 +1646,7 @@ void VkContext::present(bool newImage) {
         // A failed submit signals neither the fence nor the semaphore the present would wait for.
         VkResult s = vkQueueSubmit(queue_, 1, &si, frameFences_[sync_]);
         const int64_t p3 = monoNs();
+        if (noteSubmit) noteSubmit('p', (int)s);
         if (s != VK_SUCCESS) { markLost("vkQueueSubmit", s); r = s; }
         else r = vkQueuePresentKHR(queue_, &pi);
         const int64_t p4 = monoNs();
@@ -1953,6 +1970,7 @@ void VkContext::submitSkipped(bool newImage) {
     {
         std::lock_guard<std::mutex> lk(queueMutex_);
         VkResult s = vkQueueSubmit(queue_, 1, &si, frameFences_[sync_]);
+        if (noteSubmit) noteSubmit('s', (int)s);
         if (s != VK_SUCCESS) markLost("vkQueueSubmit (skipped frame)", s);
     }
     waitSems_.clear(); coreCmds_.clear(); signalSem_ = VK_NULL_HANDLE;

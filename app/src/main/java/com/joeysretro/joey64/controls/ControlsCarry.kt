@@ -63,6 +63,21 @@ object ControlsCarry {
     /** seen.txt brought onto another model: this device's and the copy's, together. */
     fun mergeSeen(local: List<String>, incoming: List<String>): List<String> = (local + incoming).filter { it.isNotBlank() }.distinct()
 
+    /** pads.json brought onto another model: the copy's controllers over this device's, the built-in controls this device's own. */
+    fun mergePads(local: JSONObject?, incoming: JSONObject): JSONObject {
+        fun list(o: JSONObject?) = o?.optJSONArray("pads")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
+        val out = LinkedHashMap<String, JSONObject>()
+        for (p in list(local)) out[p.optString("id")] = p
+        for (p in list(incoming)) {
+            val id = p.optString("id")
+            if (id.isEmpty() || id == ControlsStore.BUILT_IN) continue
+            val names = out.mapValues { it.value.optString("name") }
+            val name = p.optString("name").ifEmpty { names[id].orEmpty() }
+            out[id] = JSONObject(p.toString()).put("name", if (name.isEmpty()) "" else PadIds.name(id, name, names))
+        }
+        return JSONObject(incoming.toString()).put("pads", JSONArray().apply { out.values.forEach { put(it) } })
+    }
+
     /** Whether a copy made on [from] is from another model than [here]. An older copy without a model counts as the same, as before. */
     fun otherModel(from: String?, here: String): Boolean = !from.isNullOrEmpty() && from != here
 }

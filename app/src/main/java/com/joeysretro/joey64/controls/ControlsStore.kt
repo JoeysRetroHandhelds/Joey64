@@ -16,7 +16,12 @@ import java.io.File
  * from the default (a row it was copied with that All games changed since was still the default, a Stick
  *    feel Range and Curve).
  *    Which controller each player has is always All games'.
- *  - `hotkeys.json`: the hotkey button and the hotkeys.
+ *  - `hotkeys.json`: the built-in controls' hotkey button and hotkeys, and the speeds and modes every controller shares.
+ *  - `pads.json` (2026-12-25): what belongs to each controller, by [PadIds]' id ([BUILT_IN] for this device's own): its name,
+ *    its buttons and sticks, its hotkeys. A player's controller has in `all.json` what it plays with, and the same is kept
+ *    here, so it has it again after another took its player. The pak stays the player's. An install from before has none:
+ *    each player's buttons go to the controller they have and every controller seen gets the shared hotkeys ([startPads]);
+ *    the files as they were are copied to `before-pads/`.
  * Written whole (`.part`, then renamed). A file that can't be read is logged and the defaults used.
  */
 class ControlsStore(private val dir: File) {
@@ -26,13 +31,118 @@ class ControlsStore(private val dir: File) {
     private val games = File(dir, "games")
     private val hotkeysFile = File(dir, "hotkeys.json")
 
-    fun all(): ControlsSet = read(all)?.let { ControlsSet.fromJson(it) } ?: ControlsSet.defaults()
+    private fun rawAll(): ControlsSet = read(all)?.let { ControlsSet.fromJson(it) } ?: ControlsSet.defaults()
+    /** Its controllers by the names they're listed under ([padNames]). */
+    fun all(): ControlsSet {
+        val a = rawAll()
+        if (a.players.none { it.device is DeviceChoice.Pad }) return a
+        val names = padNames()
+        return ControlsSet(a.players.map { p -> (p.device as? DeviceChoice.Pad)?.let { d ->
+            names[d.descriptor]?.takeIf { it.isNotBlank() && it != d.name }?.let { p.copy(device = d.copy(name = it)) } } ?: p })
+    }
     fun saveAll(set: ControlsSet) {
         // A settings edit can precede the first connection event after upgrading.
         // Capture legacy assignments before None or a replacement overwrites them.
         if (!seenFile.isFile && all.isFile) seenSet()
+        // What the players' controllers have now, before another takes their place (all.json is also written by a restore).
+        val old = if (all.isFile) all() else null
+        openBook()
         write(all, set.toJson())
-        for (p in set.players) (p.device as? DeviceChoice.Pad)?.let { markPadSeen(it.descriptor) }
+        for (p in set.players) (p.device as? DeviceChoice.Pad)?.let { markPadSeen(it.descriptor, it.name) }
+        keepSetups(listOfNotNull(old, set))
+    }
+
+    // ---- What belongs to each controller (pads.json) ----
+    private data class PadEntry(val name: String, val setup: PlayerSetup?, val hotkeys: Hotkeys?)
+    private val padsFile = File(dir, "pads.json")
+    @Volatile private var padsCache: Triple<Long, Long, Map<String, PadEntry>>? = null
+
+    /** The controllers Joey64 knows, in the order it met them. */
+    @Synchronized private fun book(): Map<String, PadEntry> {
+        if (padsFile.isFile) {
+            val t = padsFile.lastModified(); val n = padsFile.length()
+            padsCache?.takeIf { it.first == t && it.second == n }?.let { return it.third }
+            read(padsFile)?.let { o -> return readPads(o).also { padsCache = Triple(t, n, it) } }
+        }
+        return startPads()
+    }
+
+    private fun readPads(o: JSONObject): Map<String, PadEntry> {
+        val out = LinkedHashMap<String, PadEntry>()
+        val a = o.optJSONArray("pads") ?: return out
+        val d = ControlsSet.defaults().players[0]
+        for (i in 0 until a.length()) {
+            val p = a.optJSONObject(i) ?: continue
+            val id = p.optString("id").takeIf { it.isNotEmpty() } ?: continue
+            out[id] = PadEntry(p.optString("name"), p.optJSONObject("setup")?.let { PlayerSetup.fromJson(it, d) }, p.optJSONObject("hotkeys")?.let { Hotkeys.fromJson(it) })
+        }
+        return out
+    }
+
+    private fun writePads(b: Map<String, PadEntry>) {
+        val a = org.json.JSONArray()
+        for ((id, e) in b) a.put(JSONObject().put("id", id).put("name", e.name).apply {
+            e.setup?.let { put("setup", it.toJson()) }; e.hotkeys?.let { put("hotkeys", it.toJson()) } })
+        if (written(padsFile, JSONObject().put("version", 1).put("pads", a))) padsCache = Triple(padsFile.lastModified(), padsFile.length(), b)
+    }
+
+    /** The first start with `pads.json` (see the class's note). Nothing is saved while there are no controls yet. */
+    private fun startPads(): Map<String, PadEntry> {
+        val had = listOf(all, hotkeysFile, seenFile).filter { it.isFile }
+        if (had.isEmpty()) return emptyMap()
+        val keep = File(dir, OLD_DIR)
+        if (!keep.exists()) try { for (f in had) f.copyTo(File(keep, f.name)) } catch (e: Exception) { JLog.e(TAG, "can't copy the controls from before: $e") }
+        val b = LinkedHashMap<String, PadEntry>()
+        val hk = hotkeys()
+        if (all.isFile) for (p in rawAll().players) {
+            val id = idOf(p.device) ?: continue
+            if (id !in b) b[id] = PadEntry(nameIn(b, p.device), p, hk.takeIf { id != BUILT_IN })
+        }
+        // Known by ID only: named, and listed, once they connect again.
+        for (id in seenSet()) if (id !in b) b[id] = PadEntry("", null, hk)
+        writePads(b)
+        JLog.i(TAG, "controls: buttons and hotkeys are each controller's own now, ${b.size} known")
+        return b
+    }
+
+    /** Before the first file is written: a fresh install has no controls from before to take over or copy. */
+    @Synchronized private fun openBook() {
+        if (listOf(padsFile, all, hotkeysFile, seenFile).none { it.isFile }) writePads(emptyMap()) else book()
+    }
+
+    private fun nameIn(b: Map<String, PadEntry>, d: DeviceChoice) = (d as? DeviceChoice.Pad)?.let { PadIds.name(it.descriptor, it.name, b.mapValues { e -> e.value.name }) } ?: ""
+
+    /** The controllers in [sets] have these buttons and sticks, the last set's where two differ. */
+    @Synchronized private fun keepSetups(sets: List<ControlsSet>) {
+        val was = book()
+        val b = LinkedHashMap(was)
+        for (set in sets) for (p in set.players) {
+            val id = idOf(p.device) ?: continue
+            val e = b[id]
+            if (e?.setup != p) b[id] = PadEntry(e?.name?.takeIf { it.isNotBlank() } ?: nameIn(b, p.device), p, e?.hotkeys ?: hotkeys().takeIf { id != BUILT_IN })
+        }
+        if (b != was || !padsFile.isFile) writePads(b)
+    }
+
+    /** The names controllers are listed under, by [PadIds]' id. */
+    fun padNames(): Map<String, String> = book().filterKeys { it != BUILT_IN }.mapValues { it.value.name }
+    fun padName(id: String, raw: String): String = PadIds.name(id, raw, padNames())
+    /** Every controller but this device's own that Joey64 has a name for, in the order it met them. */
+    fun knownPads(): List<DeviceChoice.Pad> = padNames().filterValues { it.isNotBlank() }.map { DeviceChoice.Pad(it.key, it.value) }
+
+    /** The buttons and sticks [choice] had last, or null for a controller that never had a player. */
+    fun ownSetup(choice: DeviceChoice): PlayerSetup? {
+        val id = idOf(choice) ?: return null
+        if (hasAll()) rawAll().players.firstOrNull { it.device == choice }?.let { return it }
+        return book()[id]?.setup
+    }
+
+    /** What [player] plays [saveName] with on [choice], without giving it to them: its own buttons or [auto], the game's rows over them. */
+    fun playing(saveName: String?, player: Int, choice: DeviceChoice, auto: PlayerSetup): PlayerSetup {
+        val a = all()
+        val set = a.with(player, (ownSetup(choice) ?: auto).withPlayersOwn(a.players[player]).copy(device = choice))
+        val g = saveName?.let { read(gameFile(it)) } ?: return set.players[player]
+        return resolve(ControlsSet.fromJson(g), g.optJSONArray("own"), set).players[player].copy(device = choice)
     }
 
     /**
@@ -60,13 +170,20 @@ class ControlsStore(private val dir: File) {
      */
     private fun seedSeen() {
         if (!all.isFile) return
-        val pads = all().players.mapNotNull { (it.device as? DeviceChoice.Pad)?.descriptor?.takeIf { d -> d.isNotEmpty() } }
+        val pads = rawAll().players.mapNotNull { (it.device as? DeviceChoice.Pad)?.descriptor?.takeIf { d -> d.isNotEmpty() } }
         dir.mkdirs(); seenFile.writeText(pads.joinToString("") { it + "\n" })
         JLog.i(TAG, "seen.txt started from Global: ${pads.size} controllers")
     }
     fun padSeen(descriptor: String): Boolean = descriptor in seenSet()
-    fun markPadSeen(descriptor: String) {
-        if (descriptor.isEmpty() || descriptor in seenSet()) return
+    /** [name]: what it's listed under from now on. A controller met now starts with a copy of the built-in controls' hotkeys. */
+    fun markPadSeen(descriptor: String, name: String = "") {
+        if (descriptor.isEmpty()) return
+        synchronized(this) {
+            val b = book(); val e = b[descriptor]
+            if (e == null || (e.name.isBlank() && name.isNotBlank()))
+                writePads(b + (descriptor to PadEntry(if (name.isBlank()) "" else PadIds.name(descriptor, name, b.mapValues { it.value.name }), e?.setup, e?.hotkeys ?: hotkeys())))
+        }
+        if (descriptor in seenSet()) return
         try { dir.mkdirs(); seenFile.appendText(descriptor + "\n") } catch (e: Exception) { JLog.e(TAG, "can't write ${seenFile.name}: $e") }
     }
     /** Whether All games was ever saved (else the first run: [PadDevices.firstSet]). */
@@ -166,7 +283,34 @@ class ControlsStore(private val dir: File) {
     fun saveConnecting(c: ConnectSettings) = write(connectingFile, c.toJson())
 
     fun hotkeys(): Hotkeys = read(hotkeysFile)?.let { Hotkeys.fromJson(it) } ?: Hotkeys()
-    fun saveHotkeys(h: Hotkeys) = write(hotkeysFile, h.toJson())
+    fun saveHotkeys(h: Hotkeys) { openBook(); write(hotkeysFile, h.toJson()) }
+
+    /** Controller [id]'s hotkeys: its own buttons, the speeds and modes they all share. */
+    fun hotkeysFor(id: String): Hotkeys {
+        val h = hotkeys()
+        return if (id == BUILT_IN) h else book()[id]?.hotkeys?.let { h.withButtonsOf(it) } ?: h
+    }
+
+    /** Saves [h] as controller [id]'s; its speeds and modes are every controller's. [name]: for one not met before. */
+    fun saveHotkeysFor(id: String, h: Hotkeys, name: String = "") {
+        if (id == BUILT_IN) { saveHotkeys(h); return }
+        val shared = hotkeys()
+        // Met first: it takes the built-in controls' hotkeys as they are, then its own.
+        markPadSeen(id, name)
+        synchronized(this) {
+            val b = book(); val e = b[id] ?: return
+            if (e.hotkeys?.let { shared.withButtonsOf(it) } != shared.withButtonsOf(h)) writePads(b + (id to e.copy(hotkeys = h)))
+        }
+        val all = h.withButtonsOf(shared)
+        if (all != shared) saveHotkeys(all)
+    }
+
+    /** A settings copy from before `pads.json` came in: its hotkeys were every controller's. */
+    @Synchronized fun hotkeysToAll() {
+        if (!padsFile.isFile) return
+        val h = hotkeys()
+        writePads(book().mapValues { (id, e) -> if (id == BUILT_IN) e else e.copy(hotkeys = h) })
+    }
 
     private fun gameFile(saveName: String) = File(games, safe(saveName) + ".json")
     private val profilesDir = File(dir, "profiles")
@@ -191,6 +335,16 @@ class ControlsStore(private val dir: File) {
     }
 
     companion object {
+        /** This device's own controls in `pads.json`. */
+        const val BUILT_IN = "builtin"
+        /** The controls as they were before `pads.json`. */
+        const val OLD_DIR = "before-pads"
+        fun idOf(d: DeviceChoice): String? = when (d) {
+            DeviceChoice.BuiltIn -> BUILT_IN
+            DeviceChoice.None -> null
+            is DeviceChoice.Pad -> d.descriptor.takeIf { it.isNotEmpty() }
+        }
+
         /** [g]'s players over [all]'s: each takes only its own rows ([own]'s; for a file without it, see the class's note). */
         fun resolve(g: ControlsSet, own: org.json.JSONArray?, all: ControlsSet): ControlsSet = ControlsSet(List(4) { i ->
             val mine = g.players[i]; val base = all.players[i]

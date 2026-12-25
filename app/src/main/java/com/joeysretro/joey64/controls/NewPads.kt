@@ -36,26 +36,24 @@ object NewPads {
         if (!PadDevices.isPad(d) || PadDevices.isBuiltIn(d)) return null
         val s = store.connecting()
         if (s.ask == AskWhen.Never) return null
-        val seen = store.padSeen(d.descriptor)
+        val pad = PadDevices.pad(d, store.padNames())
+        val seen = store.padSeen(pad.descriptor)
         if (seen && !(s.ask == AskWhen.Every && event)) return null
         val all = store.all()
         if (PadDevices.builtIn() == null && all.players.any { it.device == DeviceChoice.BuiltIn }) return null
-        return NewPadCard(all, DeviceChoice.Pad(d.descriptor, d.name ?: "Controller"), seen,
-            PadDevices.layouts(d).firstOrNull()?.name, s)
+        return NewPadCard(all, pad, seen, PadDevices.layouts(d).firstOrNull()?.name, s, own = store.ownSetup(pad) != null)
     }
 
     /**
-     * Saves the card's answer: [player] 0-3 gives it that player (Auto map's setup, the pak kept: a stick setting from the
-     * built-in controls, such as a stickless device's D-pad, isn't the controller's), -1 is Not now (seen, so Ask once
+     * Saves the card's answer: [player] 0-3 gives it that player (its own setup, or Auto map's for a new one: a stick setting
+     * from the built-in controls, such as a stickless device's D-pad, isn't the controller's), -1 is Not now (seen, so Ask once
      * doesn't ask again). Returns All games after a pick, or null.
      */
     fun answer(store: ControlsStore, shown: NewPadCard, d: InputDevice?, player: Int): ControlsSet? {
-        if (player < 0) { store.markPadSeen(shown.pad.descriptor); return null }
+        if (player < 0) { store.markPadSeen(shown.pad.descriptor, shown.pad.name); return null }
         // The rows at the card's foot may have changed while it was up (saved at once): pick by them.
-        val card = NewPadCard(shown.set, shown.pad, shown.seen, shown.layout, store.connecting())
-        val old = card.set.players[player]
-        val fresh = PadDevices.autoSetup(d, card.pad).copy(pak = old.pak, gbGame = old.gbGame, gbSave = old.gbSave)
-        val out = card.pick(player, fresh)
+        val card = NewPadCard(shown.set, shown.pad, shown.seen, shown.layout, store.connecting(), shown.own)
+        val out = card.pick(player, store.ownSetup(card.pad) ?: PadDevices.autoSetup(d, card.pad))
         store.saveAll(out)
         return out
     }

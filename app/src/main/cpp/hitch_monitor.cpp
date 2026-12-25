@@ -113,13 +113,16 @@ bool g_havePrev = false;
 
 // The watchdog's samples of the open window.
 std::mutex g_sm;
+static void logJitCode(uint64_t id);
 uint64_t g_smpId = ~0ull;
 Seen g_seen[24];
 int g_nSeen = 0, g_smpTotal = 0, g_smpAsleep = 0;
+// Where in the recompiled code the window's samples were (g_sm): the lowest and highest address, and the last sample's registers.
+uint64_t g_jitLo = 0, g_jitHi = 0, g_jitRegs[31] = {};
 
 void addSeen(uint64_t id, const char* key, bool asleep) {
     std::lock_guard<std::mutex> lk(g_sm);
-    if (id != g_smpId) { g_smpId = id; g_nSeen = 0; g_smpTotal = 0; g_smpAsleep = 0; }
+    if (id != g_smpId) { g_smpId = id; g_nSeen = 0; g_smpTotal = 0; g_smpAsleep = 0; g_jitLo = g_jitHi = 0; }
     ++g_smpTotal;
     if (asleep) ++g_smpAsleep;
     for (int i = 0; i < g_nSeen; ++i)
@@ -287,7 +290,7 @@ int cadence() {
 }
 
 // The watchdog: samples the emulation thread once a window is overdue, reports hangs.
-volatile uint64_t g_sigPc = 0, g_sigLr = 0;
+volatile uint64_t g_sigPc = 0, g_sigLr = 0, g_sigRegs[31] = {};
 std::atomic<uint32_t> g_sigSeq{0};
 bool g_sigOk = false;
 
@@ -297,6 +300,7 @@ void onProf(int, siginfo_t*, void* ucv) {
 #if defined(__aarch64__)
     g_sigPc = uc->uc_mcontext.pc;
     g_sigLr = uc->uc_mcontext.regs[30];
+    for (int i = 0; i < 31; ++i) g_sigRegs[i] = uc->uc_mcontext.regs[i];
 #endif
     g_sigSeq.fetch_add(1, std::memory_order_release);
 }
@@ -356,6 +360,13 @@ void sampleOnce(uint64_t id) {
         if (!strcmp(a, b)) snprintf(key, sizeof key, "[%s] running in %s", act, a);
         else snprintf(key, sizeof key, "[%s] running in %s from %s", act, a, b);
         addSeen(id, key, false);
+        if (!strcmp(a, "dynarec code")) {
+            std::lock_guard<std::mutex> lk(g_sm);
+            const uint64_t pc = g_sigPc;
+            if (!g_jitLo || pc < g_jitLo) g_jitLo = pc;
+            if (pc > g_jitHi) g_jitHi = pc;
+            for (int i = 0; i < 31; ++i) g_jitRegs[i] = g_sigRegs[i];
+        }
         return;
     }
     char sc[256] = "", wchan[64] = "";
@@ -489,7 +500,7 @@ void watchdog() {
                 noteHangMs(el);
                 LOGI("HANG %s: frame open %.0f ms, in %s, CPU %.0f ms of it; %d samples, %d asleep:%s", first ? "started" : "ongoing", el,
                      kActName[std::min<uint32_t>(g_emu.act.load(), ACT_N - 1)], cpuMs, s.total, s.asleep, top);
-                if (first) logOtherThreads();
+                if (first) { logOtherThreads(); logJitCode(id); }
             }
         }
         // Dev N64_HITCH_SAMPLE_MS=<n> (ten ideas #5, 2026-12-05): sample a slow frame every n ms (1). On a weak device most
@@ -501,6 +512,36 @@ void watchdog() {
         }();
         std::this_thread::sleep_for(std::chrono::milliseconds(sampleMs));
     }
+}
+
+// A hang inside the recompiled code: the host instructions its samples were in and the registers, since "dynarec code"
+// alone doesn't say which loop it was (reports of a game stuck there couldn't be followed up). Only pages a sample was in are read.
+static void logJitCode(uint64_t id) {
+#if defined(__aarch64__)
+    uint64_t lo, hi, regs[31];
+    {
+        std::lock_guard<std::mutex> lk(g_sm);
+        if (id != g_smpId || !g_jitLo) return;
+        lo = g_jitLo; hi = g_jitHi;
+        std::copy(g_jitRegs, g_jitRegs + 31, regs);
+    }
+    LOGI("HANG code: samples between %llx and %llx (%llu instructions)", (unsigned long long)lo, (unsigned long long)hi, (unsigned long long)((hi - lo) / 4 + 1));
+    const auto words = [](uint64_t from, uint64_t to) {
+        for (uint64_t at = from; at < to; at += 64) {
+            char s[160]; int k = 0;
+            for (uint64_t q = at; q < std::min(at + 64, to); q += 4) k += snprintf(s + k, sizeof s - k, " %08x", *(const uint32_t*)q);
+            LOGI("HANG code %llx:%s", (unsigned long long)at, s);
+        }
+    };
+    const uint64_t page = 4096, from = std::max(lo - 64, lo & ~(page - 1)), end = std::min(hi + 64, (hi | (page - 1)) + 1);
+    if (end - from <= 512 && (hi & ~(page - 1)) - (lo & ~(page - 1)) <= page) words(from, end);
+    else { words(from, std::min(from + 192, (lo | (page - 1)) + 1)); words(std::max(hi - 64, hi & ~(page - 1)), end); }
+    char s[700]; int k = 0;
+    for (int i = 0; i < 31; ++i) k += snprintf(s + k, sizeof s - k, " x%d=%llx", i, (unsigned long long)regs[i]);
+    LOGI("HANG registers:%s", s);
+#else
+    (void)id;
+#endif
 }
 
 void closeWindow(uint64_t id, const Snap& a, const Snap& b, const Samples& smp) {

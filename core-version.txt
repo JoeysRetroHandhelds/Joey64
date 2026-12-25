@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: thps2-vi-queue-1225
-commit: fd9211af516b6dbd3de056c08396af0bb458a5eb 2026-12-25 07:17:12 -0600 parallel-RDP VI: N64_VI_ONE_PASS unset is off at 1x, and Bifrost Malis keep the dither filter
+branch: main
+commit: 68ea28e7ee3cfa4102691a7a080fd54e6b2302b0 2026-12-25 16:19:42 -0600 Adreno 722: a compute dispatch waits for one that may still be running with other push consta
 uncommitted: none
-built: 2026-12-25 07:18
-md5: 7972a2f64e6b1ad1cb78939fd97004f0
+built: 2026-12-25 16:21
+md5: 5c79dcee246ff9f18b4a72b46c438d93

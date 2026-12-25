@@ -35,6 +35,9 @@
 #include <sys/resource.h>
 #include <dirent.h>
 #include <csignal>
+#include <sys/prctl.h>
+#include <sys/uio.h>
+#include <ucontext.h>
 #include <fcntl.h>
 #include <GLES3/gl3.h>
 #include <mutex>
@@ -259,6 +262,13 @@ static uint64_t (*g_rdpPrepare)() = nullptr;
 static void (*g_rdpPrepareSkip)() = nullptr;
 // Thread item 1 (2026-12-11): the core's GPU-wait spin, set while running (N64_SPIN_SHORT); null in an older core.
 static void (*g_rdpSetSpin)(unsigned) = nullptr;
+// Whether the core gave up on the GPU: 0 no, 1 a submit was refused, 2 a wait ran out (joey64_rdp_gpu_lost; null in an
+// older core, whose wait then has no end).
+static int (*g_rdpGpuLost)() = nullptr;
+// The record of the last GPU work for the log when the GPU is lost (joey64_gpu_note_*; null in an older core): the frame
+// about to run, and the text (length written; the last argument: Vulkan itself said the device was lost).
+static void (*g_gpuNoteFrame)(uint32_t) = nullptr;
+static int (*g_gpuNoteWrite)(char*, int, int) = nullptr;
 // Dev: the core's joey64_rdp_settle (waits until RDRAM holds everything the RDP drew), for N64_HASH_RAM.
 static void (*g_rdpSettle)() = nullptr;
 // One border for the whole play, the same in every scene (2026-12-08): a game we measured gets its border from
@@ -376,6 +386,7 @@ static void runCoreFrame() {
     // ad57eebf opens parallelRomOpen on the first retro_run coroutine switch.
     const bool rg353p = rg353pPending.load() && rg353pPending.exchange(false) && rg353pLaunch && rg353pExact();
     if (rg353p) rg353pLaunch(1);
+    if (g_gpuNoteFrame) g_gpuNoteFrame((uint32_t)frames);
     core.run();
     if (rg353p) rg353pLaunch(0);
     g_runSince = 0;
@@ -894,8 +905,16 @@ void log_cb(enum retro_log_level level, const char* fmt, ...) {
             if (left == 1) g_netplayHostLeftMs = steadyMs();
         }
         unsigned pp; int ppEnd = 0;
-        if (sscanf(line, "Netplay: player %u paused%n", &pp, &ppEnd) == 1 && ppEnd > 0 && pp >= 1 && pp <= 4) g_netplayPausedBy = (int)pp;
-        if (strstr(line, "Netplay: nobody is paused")) g_netplayPausedBy = 0;
+        if (sscanf(line, "Netplay: player %u paused%n", &pp, &ppEnd) == 1 && ppEnd > 0 && pp >= 1 && pp <= 4) {
+            g_netplayPausedBy = (int)pp;
+            // The core says so from inside the frame that waits for that player: the wait isn't a hang.
+            hitch::unmeasured();
+        }
+        if (strstr(line, "Netplay: nobody is paused")) {
+            g_netplayPausedBy = 0;
+            if (g_runSince) g_runSince = steadyMs(); // the frame that waited is judged from here on
+            hitch::resumed();
+        }
         unsigned wp;
         if (sscanf(line, "Netplay: waiting for player %u", &wp) == 1 && wp >= 1 && wp <= 4) g_netplayWaitingFor = (int)wp;
         if (strstr(line, "Netplay: player ") && strstr(line, " is back after ")) g_netplayWaitingFor = 0;
@@ -1365,6 +1384,42 @@ void retrySwapchainIfDue() {
     else g_vk.retrySwapchain();
 }
 
+// The GPU was lost: one short block in the log, before the save is written (a few ms: counters already gathered, one read of
+// /proc/meminfo, and the driver's own report where it offers one). No file names: a switch whose value is a path is left out.
+void logLostGpu(int runAhead) {
+    const auto option = [](const char* key) -> std::string {
+        auto it = g_optionOverrides.find(key);
+        if (it != g_optionOverrides.end()) return it->second;
+        auto d = g_options.find(key);
+        return d == g_options.end() ? "?" : d->second;
+    };
+    LOGE("lost GPU: %s (%d) on %s", g_vk.lostWhat(), g_vk.lostResult(), g_vk.driverText().c_str());
+    std::string switches;
+    for (char** e = environ; e && *e; ++e) {
+        if (strncmp(*e, "N64_", 4) || strchr(*e, '/') || !strncmp(*e, "N64_RDP_TEXPACK", 15)) continue;
+        if (switches.size() + strlen(*e) > 700) { switches += " ..."; break; }
+        switches += ' '; switches += *e + 4;
+    }
+    LOGE("lost GPU: resolution %s, widescreen %s, run-ahead %d, black frames %s, texture pack %s; switches:%s", option(kUpscaleKey).c_str(),
+         (g_wideShape && g_wideShape()) || !g_wideCamera.empty() ? "automatic" : "off", runAhead, Display::opts().bfi ? "on" : "off", getenv("N64_RDP_TEXPACK") ? "yes" : "no",
+         switches.empty() ? " none" : switches.c_str());
+    long freeMb = -1;
+    if (FILE* f = fopen("/proc/meminfo", "re")) {
+        char line[128]; long kb;
+        while (fgets(line, sizeof line, f)) if (sscanf(line, "MemAvailable: %ld", &kb) == 1) { freeMb = kb / 1024; break; }
+        fclose(f);
+    }
+    const int us = g_sessionGpuUs.load();
+    char drew[48] = "unknown";
+    if (us >= 0) snprintf(drew, sizeof drew, "%.2f ms a frame", us / 1000.0);
+    LOGE("lost GPU: the GPU drew %s, free memory %ld MB%s", drew, freeMb, Thermal::text().c_str());
+    if (!g_gpuNoteWrite) return;
+    static char text[6000];
+    const int n = g_gpuNoteWrite(text, sizeof text, g_vk.lostResult() == VK_ERROR_DEVICE_LOST);
+    text[std::clamp(n, 0, (int)sizeof text - 1)] = 0;
+    for (char *save = nullptr, *line = strtok_r(text, "\n", &save); line; line = strtok_r(nullptr, "\n", &save)) LOGE("lost GPU: %s", line);
+}
+
 std::string gpuClockText();
 std::string clocksText();
 std::string threadsText();
@@ -1793,8 +1848,62 @@ static void crashWriteSave(int sig) {
     crashLine("crash flush: save RAM written, ", (long)size, " bytes");
 }
 
+// Where a crash was: the thread, and the code with its callers (library and offset), from the frame pointers. Android's own
+// trace often stops at the first line, as in a Vulkan loader a custom driver brought (a copy without a file). Only system
+// calls: the stack is read with process_vm_readv, which fails where a plain read would crash again.
+static void crashWhere(const char* what, uint64_t pc) {
+    // "start-end perms offset dev inode  path"
+    char line[320], buf[4096]; size_t n = 0; uint64_t start = 0, off = 0; bool hit = false;
+    const int fd = open("/proc/self/maps", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return;
+    for (ssize_t got; !hit && (got = read(fd, buf, sizeof buf)) > 0;)
+        for (ssize_t i = 0; i < got && !hit; ++i) {
+            if (buf[i] != '\n') { if (n < sizeof line - 1) line[n++] = buf[i]; continue; }
+            line[n] = 0; n = 0;
+            const char* c = line;
+            auto hex = [&] { uint64_t v = 0; for (;; ++c) { if (*c >= '0' && *c <= '9') v = v * 16 + (*c - '0'); else if (*c >= 'a' && *c <= 'f') v = v * 16 + (*c - 'a' + 10); else return v; } };
+            start = hex(); if (*c == '-') ++c;
+            const uint64_t end = hex();
+            hit = pc >= start && pc < end;
+            if (hit) { c += 6; off = hex(); }
+        }
+    close(fd);
+    const char* name = "no map";
+    if (hit) { name = line; for (const char* c = line; *c; ++c) if (*c == '/' || *c == '[') name = *c == '/' ? c + 1 : c; }
+    char out[420]; size_t o = 0;
+    auto put = [&](const char* s) { while (*s && o < sizeof out - 24) out[o++] = *s++; };
+    put("crash flush: "); put(what); put(name); put(hit ? "+0x" : " 0x");
+    { const uint64_t v = hit ? pc - start + off : pc; char d[17]; int k = 0; uint64_t x = v; do { d[k++] = "0123456789abcdef"[x & 15]; x >>= 4; } while (x); while (k) out[o++] = d[--k]; }
+    out[o++] = '\n'; out[o] = 0;
+    joeyLogRaw(out);
+}
+static void crashTrace(void* uc) {
+#if defined(__aarch64__)
+    static std::atomic_flag once = ATOMIC_FLAG_INIT;
+    if (!uc || once.test_and_set()) return;
+    char name[17] = {}; prctl(PR_GET_NAME, name);
+    crashLine("crash flush: thread ", (long)gettid(), "");
+    crashLine("crash flush: named ", -1, name);
+    const auto& m = static_cast<ucontext_t*>(uc)->uc_mcontext;
+    crashWhere("at ", m.pc);
+    if (const uint64_t lr = m.regs[30] & 0x0000ffffffffffffull) crashWhere("returns to ", lr - 4);
+    uint64_t fp = m.regs[29];
+    for (int i = 0; i < 12 && fp && !(fp & 7); ++i) {
+        uint64_t f[2] = {};
+        iovec to{f, sizeof f}, from{reinterpret_cast<void*>(fp), sizeof f};
+        if (process_vm_readv(getpid(), &to, 1, &from, 1, 0) != (ssize_t)sizeof f || !f[1]) break;
+        crashWhere("called from ", (f[1] & 0x0000ffffffffffffull) - 4);
+        if (f[0] <= fp) break;
+        fp = f[0];
+    }
+#else
+    (void)uc;
+#endif
+}
+
 static void crashHandler(int sig, siginfo_t* info, void* uc) {
     crashWriteSave(sig);
+    crashTrace(uc);
     const struct sigaction& o = g_crashOld[sig];
     if (o.sa_flags & SA_SIGINFO) { if (o.sa_sigaction) { o.sa_sigaction(sig, info, uc); return; } }
     else if (o.sa_handler != SIG_DFL && o.sa_handler != SIG_IGN) { o.sa_handler(sig); return; }
@@ -2270,7 +2379,7 @@ void runLoop() {
     int splitIn = 300; // frames: the core's threads exist by then
     int framesSinceSaveCheck = 0;
     bool ffApplied = false, benchApplied = false, catchUpApplied = false;
-    int catchUps = 0, catchUpFrames = 0; // netplay catch-up, logged every 5 s while it happens
+    int catchUps = 0, catchUpFrames = 0, catchUpLeft = 0, catchUpSinceLeft = 0; // netplay catch-up, logged every 5 s while it happens
     auto catchUpLogAt = std::chrono::steady_clock::now();
     // Dev (env N64_STATE=<raw save state file>): load it once the core has run a little (mupen64plus-next
     // can't load before), for repeatable benchmark scenes. RetroArch's RZIP states must be unpacked first.
@@ -2371,8 +2480,10 @@ void runLoop() {
     while (g_running) {
         // The GPU stopped answering: the save RAM is written, the game screen is told (coreShutDown 7) and closes, and this
         // thread fails any state request at once and waits for the stop instead of running frames.
+        if (g_vulkan && g_rdpGpuLost && !g_vk.lost())
+            if (const int why = g_rdpGpuLost()) g_vk.coreLost(why);
         if (g_vulkan && g_vk.lost()) {
-            if (!g_gpuLost.exchange(true)) { flushSave(); g_coreShutDown = true; LOGE("the GPU stopped answering: save RAM written, the game stops"); }
+            if (!g_gpuLost.exchange(true)) { logLostGpu(runAhead); flushSave(); g_coreShutDown = true; LOGE("the GPU stopped answering: save RAM written, the game stops"); }
             serveStateRequest(false, true);
             // Waiting isn't a frame (audit 0.2.13 M5: the start-up window stayed open here and logged a false "HANG
             // while starting" every 5 s); the same in the two waits below.
@@ -2505,12 +2616,15 @@ void runLoop() {
         if (g_vulkan) g_vk.setSlowed(slow || devSlow || (rewinding && !eBfiRewind.is('0')));
         const bool catchUp = g_netplay && g_catchUpAsked && !ff && !slow && !rewinding && !g_bench && !g_paused;
         g_catchUpNow = catchUp ? kCatchUpSpeed : 0.0;
+        static const int catchUpKeep = getenv("N64_CATCHUP_KEEPSWAP") ? atoi(getenv("N64_CATCHUP_KEEPSWAP")) : 1;
         if (catchUp != catchUpApplied) {
             catchUpApplied = catchUp;
-            // N64_CATCHUP_KEEPSWAP=1 (dev, Run 3 row 35, the 0.2.8 leftover (3)): catch up on the speed cap alone, the
-            // swapchain kept (unthrottling rebuilds it on every catch-up, a stall each way).
-            static const bool keepSwap = getenv("N64_CATCHUP_KEEPSWAP") && *getenv("N64_CATCHUP_KEEPSWAP") == '1';
-            if (g_vulkan && keepSwap) g_vk.setPaceOff(catchUp);
+            // Catches up on the speed cap alone and keeps the swapchain (default since 2026-12-25). Unthrottling rebuilt it
+            // at the start and end of every catch-up: about 1000 times in a two-minute room for a joiner near its GPU's
+            // limit, 7.7 s of waiting and 1600 pictures dropped; kept, none of either and no longer behind. Dev
+            // N64_CATCHUP_KEEPSWAP: 0 = rebuild as before; 2 = kept, and where the screen is no faster than the game every
+            // 16th picture stays off it (below).
+            if (g_vulkan && catchUpKeep) g_vk.setPaceOff(catchUp);
             else if (g_vulkan) g_vk.setUnthrottled(catchUp);
             else g_egl.setSwapInterval(catchUp ? 0 : 1);
             if (catchUp) ++catchUps;
@@ -2518,8 +2632,11 @@ void runLoop() {
         if (catchUp) ++catchUpFrames;
         if (g_netplay && catchUps && std::chrono::steady_clock::now() - catchUpLogAt > std::chrono::seconds(5)) {
             catchUpLogAt = std::chrono::steady_clock::now();
-            LOGI("netplay: caught up %d times, %d frames at %d%% in the last 5 s", catchUps, catchUpFrames, (int)(kCatchUpSpeed * 100 + 0.5));
-            catchUps = catchUpFrames = 0;
+            double rebuildMs = 0;
+            const int rebuilds = g_vulkan ? g_vk.takeModeRebuilds(&rebuildMs) : 0;
+            LOGI("netplay: caught up %d times, %d frames at %d%% in the last 5 s; %d pictures left out, %d swapchain rebuilds took %.1f ms",
+                 catchUps, catchUpFrames, (int)(kCatchUpSpeed * 100 + 0.5), catchUpLeft, rebuilds, rebuildMs);
+            catchUps = catchUpFrames = catchUpLeft = 0;
         }
         if (slow || rewinding || ff) g_audioRefillWindows = 2; // and fast-forward: its end refills the emptied ring (Duo 2026-11-10: 257 underruns, target 20 -> 30 ms)
         if (ff != ffApplied) {
@@ -2639,6 +2756,12 @@ void runLoop() {
         }
         // Fast-forward shows at most ~60 frames a second so presenting doesn't cap the speed.
         bool show = true;
+        if (catchUp && g_vulkan && catchUpKeep == 2 && g_vk.refreshNs() * g_av.timing.fps * kCatchUpSpeed > 1e9 &&
+            ++catchUpSinceLeft >= 16) {
+            show = false;
+            catchUpSinceLeft = 0;
+            ++catchUpLeft;
+        }
         if (ff) {
             auto now = std::chrono::steady_clock::now();
             // A frame is shown once 16 ms have passed since the last one shown. Dev (2026-11-10): N64_FF_SHOWK=1
@@ -2677,7 +2800,7 @@ void runLoop() {
         // The monitor's frame window: from here (pacing) to the next frame's pacing. Not measured: fast-forward, a
         // benchmark, paused (a frame advance step), rewind, slow motion.
         hitch::rates(g_av.timing.fps);
-        hitch::frame(ff || g_bench || g_paused || rewinding || slow || catchUp);
+        hitch::frame(ff || g_bench || g_paused || rewinding || slow || catchUp || (g_netplay && g_netplayPausedBy));
         // Dev (2026-11-22, moving benches): a benchmark logs the time at every 600th frame, so a fixed frame range (the same game
         // frames every run from a state with scripted input) can be timed.
         if (g_bench) {
@@ -3559,6 +3682,10 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_cheatOriginalsSet = reinterpret_cast<void (*)(const void*, size_t, int)>(dlsym(core.handle, "joey64_cheat_originals_set"));
     Display::opts().flat43 = false;
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
+    g_rdpGpuLost = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_rdp_gpu_lost"));
+    g_gpuNoteFrame = reinterpret_cast<void (*)(uint32_t)>(dlsym(core.handle, "joey64_gpu_note_frame"));
+    g_gpuNoteWrite = reinterpret_cast<int (*)(char*, int, int)>(dlsym(core.handle, "joey64_gpu_note_write"));
+    g_vk.noteSubmit = reinterpret_cast<void (*)(char, int)>(dlsym(core.handle, "joey64_gpu_note_submit"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
     freeze::cpuProbe = reinterpret_cast<int (*)(uint32_t*, int)>(dlsym(core.handle, "joey64_cpu_probe"));
     g_rdpPrepare = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_prepare"));
@@ -4219,6 +4346,9 @@ JNIEXPORT void JNICALL JNI(start)(JNIEnv* env, jobject) {
 
 // How long the core has been in the frame it's running now (0: between frames). A few seconds means it's stuck.
 JNIEXPORT jlong JNICALL JNI(coreStuckMs)(JNIEnv*, jobject) {
+    // A paused room holds every other player's frame open until the pause ends (reports 4855, 4857, 4860: joiners who
+    // left meanwhile were filed as stuck).
+    if (g_netplay && g_netplayPausedBy) return 0;
     const int64_t since = g_runSince;
     return since ? (jlong)(steadyMs() - since) : 0;
 }

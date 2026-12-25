@@ -86,7 +86,7 @@ object SettingsMirror {
     private const val FILES_KEY = "files"
 
     /** Files only this device's state: never removed because another device's copy lacks them. */
-    private val DEVICE_ONLY = setOf("seen.txt", "toggleface.done", "failed.json", "holes.json")
+    private val DEVICE_ONLY = setOf("seen.txt", "pads.json", "toggleface.done", "failed.json", "holes.json")
 
     // Mirror history is persisted one path per line. Validate both incoming archive
     // entries and previously saved names before they can authorize a removal.
