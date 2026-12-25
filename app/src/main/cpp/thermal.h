@@ -11,6 +11,9 @@
 // 4x below headroom 0.8, 3x from 0.8, 2x from 0.9 or at moderate status and above; it steps back up one level
 // only when headroom has fallen below 0.7 (and status below moderate), so it doesn't flap. A device that never gives a
 // headroom reading steps up one level after a minute below moderate status instead (thermal_rule.h). Checked every 5 s.
+//
+// A device whose reading says nothing (headroom NaN and status 0 all along) goes by the kernel's own throttling instead
+// (kernel_thermal.h), as a status, for the governor and the stats line alike. Once Android's has said something, it wins.
 namespace Thermal {
 // Reads status and headroom (at most once a second, the platform's limit) and updates the governor.
 void update();
@@ -18,7 +21,7 @@ void update();
 std::string text();
 // Fast-forward speed to use now: 4 unless the governor has lowered it.
 int fastForwardSpeed();
-// The last readings (-1 / NaN when unknown) and how many times the governor lowered the speed (Send reports).
+// The last readings, status the kernel's where Android's says nothing (-1 / NaN when unknown), and how many times the governor lowered the speed (Send reports).
 int status();
 float headroom();
 int governorDrops();

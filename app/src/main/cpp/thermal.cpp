@@ -1,6 +1,7 @@
 #include "joeylog.h"
 #include "thermal.h"
 #include "thermal_rule.h"
+#include "kernel_thermal.h"
 
 #include <android/log.h>
 #include <atomic>
@@ -30,6 +31,11 @@ struct State {
     thermalrule::Rule rule;
     std::atomic<int> speed{thermalrule::kMaxSpeed};
     int drops = 0;
+    // Android's reading said something this run (a headroom, or a status above 0): it is the one to go by.
+    bool androidReports = false;
+    bool kernelTried = false;
+    std::vector<kernelthermal::Device> kernel;
+    int kernelStatus = -1; // the kernel's own throttling, read only while Android's says nothing; -1 unknown
 };
 State s;
 
@@ -46,6 +52,29 @@ void init() {
     LOGI("thermal: status %s, headroom %s, governor %s", s.status ? "yes" : "no", s.headroom ? "yes" : "no",
          s.governor ? "on" : "off");
 }
+
+/** The kernel's throttling as a status, while Android's reading says nothing. */
+void readKernel() {
+    if (s.androidReports) { s.kernelStatus = -1; return; }
+    if (!s.kernelTried) {
+        s.kernelTried = true;
+        // A test folder in place of the kernel's: cooling_device<n>/type, max_state, cur_state.
+        const char* root = getenv("N64_THERMAL_ROOT");
+        s.kernel = kernelthermal::find(root && *root ? root : "/sys/class/thermal");
+        std::string list;
+        for (const auto& d : s.kernel) list += (list.empty() ? "" : ", ") + d.type + " " + std::to_string(d.cur) + "/" + std::to_string(d.max);
+        LOGI("thermal: Android's reading says nothing so far; the kernel's cooling devices: %s", list.empty() ? "none readable" : list.c_str());
+    }
+    const auto t0 = std::chrono::steady_clock::now();
+    const int was = s.kernelStatus;
+    s.kernelStatus = kernelthermal::read(s.kernel);
+    if (s.kernelStatus != was) {
+        std::string busy;
+        for (const auto& d : s.kernel) if (d.cur > 0) busy += " " + d.type + " " + std::to_string(d.cur) + "/" + std::to_string(d.max);
+        LOGI("thermal: the kernel's throttling %d -> %d%s (read in %.2f ms)", was, s.kernelStatus, busy.c_str(),
+             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    }
+}
 } // namespace
 
 namespace Thermal {
@@ -57,29 +86,31 @@ void update() {
     s.lastRead = now;
     s.lastStatus = s.status(s.mgr);
     s.lastHeadroom = s.headroom ? s.headroom(s.mgr, 10) : NAN;
+    if (s.lastStatus > 0 || !std::isnan(s.lastHeadroom)) s.androidReports = true;
+    readKernel();
     if (!s.governor) return;
     const int cur = s.speed.load();
     const int64_t ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
-    const int next = s.rule.read(ms, s.lastStatus, s.lastHeadroom);
+    const int next = s.rule.read(ms, status(), s.lastHeadroom);
     if (next != cur) {
         s.speed = next;
         if (next < cur) ++s.drops;
-        LOGI("thermal governor: fast-forward %dx -> %dx (status %d, headroom %.2f)", cur, next, s.lastStatus,
-             s.lastHeadroom);
+        LOGI("thermal governor: fast-forward %dx -> %dx (status %d%s, headroom %.2f)", cur, next, status(),
+             s.kernelStatus >= 0 ? " from the kernel" : "", s.lastHeadroom);
     }
 }
 
 std::string text() {
     if (!s.status) return "";
     char buf[80];
-    int n = snprintf(buf, sizeof buf, ", thermal %d", s.lastStatus);
+    int n = snprintf(buf, sizeof buf, ", thermal %d%s", status(), s.kernelStatus >= 0 ? " (kernel)" : "");
     if (s.headroom) n += snprintf(buf + n, sizeof buf - n, ", headroom %.2f", s.lastHeadroom);
     if (s.governor) snprintf(buf + n, sizeof buf - n, ", ff %dx", s.speed.load());
     return buf;
 }
 
 int fastForwardSpeed() { return s.speed.load(); }
-int status() { return s.status ? s.lastStatus : -1; }
+int status() { return !s.status ? -1 : s.kernelStatus >= 0 ? s.kernelStatus : s.lastStatus; }
 float headroom() { return s.headroom ? s.lastHeadroom : NAN; }
 int governorDrops() { return s.drops; }
 } // namespace Thermal
