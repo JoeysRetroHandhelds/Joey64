@@ -46,6 +46,11 @@ The session fields from `frames` on came with the 2026-11-08 app (`schema.sql` e
 may be missing. `underruns` is a count for the session. A crash `summary` for where `core` is the tombstone
 read: signal, fault address, abort message, the crashing thread's frames (library names, offsets, functions).
 
+`sound` (added 2026-12-25) says how late the play's sound ran: `{ "start": 60, "high": 60, "low": 40, "end": 40, "raisedSlow": 0,
+"raisedNear": 0, "raisedFull": 0, "device": 87, "deviceMax": 90, "mode": 10, "burstMs": 20, "exclusive": false, "out": "speaker",
+"changes": 0 }`. `src/validate.js` (SOUND) explains each. It is stored inside `sessions.diagnostics` (`$.sound`), so it has no
+column; a Worker from before it drops it and takes the rest of the report. Read by `queries/sound.sql`.
+
 `src/validate.js` checks every field and rejects the whole report on anything unexpected. Answers:
 204 stored, 400 bad report, 413 too big, 429 too many (10 posts a minute per IP address, an IPv6 address by
 its /64; 6 reports a day per install; 3,000 rows written or 1 MB posted a day per address block, an IPv4 /24
@@ -103,7 +108,7 @@ report deleted, the six new ones kept; live /health ok, oldest report then 2026-
   `src/state.js`: POST /v1/state.
 - `queries/`: `missing-covers.sql` (covers to make for joey64-data), `replaced-covers.sql` (wrong
   downloads, for the app's `fixes.tsv`), `drivers.sql` (fps, underruns and crashes per GPU, driver,
-  game and renderer, 3 sessions or more), `failed-boots.sql`, `crashes.sql`; `recount-logs.sql` sets the kept log counts right (Deploy, below).
+  game and renderer, 3 sessions or more), `failed-boots.sql`, `crashes.sql`, `sound.sql` (the sound's delay per device and path, newest 1,000 sessions); `recount-logs.sql` sets the kept log counts right (Deploy, below).
 - `test/`: `npm test` (node --test, a fake D1), and `sh test/local-run.sh` (wrangler dev with a local
   D1: posts samples, prints what was stored); `sh test/local-reads.sh` (about 2 minutes: D1's own rows read and written
   for a day of made-up traffic, this Worker beside an older commit's, and the rollout order of 0020).

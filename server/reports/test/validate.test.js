@@ -158,6 +158,12 @@ for (const [name, change] of [
   ["netplay role", (b) => { b.events[0].netplay = { role: "spectator" }; }],
   ["netplay unknown key", (b) => { b.events[0].netplay = { role: "host", name: "Player" }; }],
   ["netplay ping out of range", (b) => { b.events[0].netplay = { role: "join", pingMax: 99999 }; }],
+  ["sound not an object", (b) => { b.events[0].sound = 60; }],
+  ["sound unknown key", (b) => { b.events[0].sound = { start: 40, name: "My headset" }; }],
+  ["sound out", (b) => { b.events[0].sound = { out: "My headset" }; }],
+  ["sound out of range", (b) => { b.events[0].sound = { device: 5001 }; }],
+  ["sound a part of a millisecond", (b) => { b.events[0].sound = { start: 40.5 }; }],
+  ["sound inside diagnostics", (b) => { b.events[0].diagnostics = { sound: { start: 40 } }; }],
   ["netplay end", (b) => { b.events[0].netplay = { role: "join", end: "boom" }; }],
   ["log too long", (b) => { b.events[0].log = "x".repeat(16001); }],
   ["log control characters", (b) => { b.events[0].log = "a\u0001b"; }],
@@ -180,6 +186,52 @@ test("new endings, netplay figures and a log excerpt are kept", () => {
   assert.deepEqual(JSON.parse(e.netplay), b.events[0].netplay);
   assert.equal(e.log, "line 1\n\tline 2");
   assert.equal(validate(good()).events[0].netplay, null);
+});
+
+test("the sound's numbers are kept in the diagnostics text; a report without them stays as it was", () => {
+  const sound = { start: 60, high: 60, low: 40, end: 45, raisedSlow: 0, raisedNear: 0, raisedFull: 2, mode: 10, burstMs: 20.1, exclusive: false, out: "speaker", changes: 0 };
+  const b = good(); b.events[0].sound = sound;
+  assert.deepEqual(JSON.parse(validate(b).events[0].diagnostics), { sound });
+  b.events[0].diagnostics = { exit: "quit" };
+  assert.deepEqual(JSON.parse(validate(b).events[0].diagnostics), { exit: "quit", sound });
+  b.events[0].sound = { start: 60, device: null };                                    // unknown: missing, never 0
+  assert.deepEqual(JSON.parse(validate(b).events[0].diagnostics).sound, { start: 60 });
+  b.events[0].sound = {};
+  assert.deepEqual(JSON.parse(validate(b).events[0].diagnostics), { exit: "quit" });
+  assert.equal(validate(good()).events[0].diagnostics, undefined);
+});
+
+test("the sound's numbers: an unknown field, a wrong value or an output that is not one of the four words rejects the report", () => {
+  for (const sound of [{ start: 60, name: "My earbuds" }, { address: "00:11:22:33:44:55" }, { out: "JBL Flip 5" }, { out: "Speaker" }, { out: "other" }, { out: 1 },
+    { start: -1 }, { start: 1001 }, { start: 60.5 }, { start: "60" }, { device: 5001 }, { burstMs: NaN }, { exclusive: 1 }, { raisedFull: 1e7 },
+    "x", 60, [60], { start: { ms: 60 } }]) {
+    const b = good(); b.events[0].sound = sound;
+    assert.throws(() => validate(b), Invalid, JSON.stringify(sound));
+  }
+  for (const out of ["speaker", "wired", "bluetooth", "usb"]) {
+    const b = good(); b.events[0].sound = { out }; assert.deepEqual(JSON.parse(validate(b).events[0].diagnostics).sound, { out });
+  }
+});
+
+test("the sound's numbers fit under the diagnostics limit next to the fullest evidence a play can carry", () => {
+  const n = 0.12345678901234567;                                                  // as long as a number gets here
+  const sound = { start: 1000, high: 1000, low: 1000, end: 1000, raisedSlow: 1e6, raisedNear: 1e6, raisedFull: 1e6, device: 5000, deviceMax: 5000,
+    mode: 100, burstMs: 999.1234567890123, exclusive: false, out: "bluetooth", changes: 1e6 };
+  const row = Object.fromEntries(["seconds", "frameMs", "gpuMs", "rssMb", "trim", "underruns", "p95Ms", "frames"].map(k => [k, 1e-5 * n]));
+  const d = { frames: Array(16).fill({ module: "a".repeat(92) + ".so", buildId: "ab".repeat(64), pc: "f".repeat(16) }), history: Array(6).fill(row),
+    exit: "planned", restart: "swapWatch", reason: "unsupported", action: "background", lifecycle: "background", driverId: "a".repeat(16),
+    driverHash: "a".repeat(32), core: "a".repeat(64), appVersion: "1".repeat(32), appBuild: "a".repeat(40), kind: "native",
+    background: false, exitMatched: false, status: 255 };
+  const b = good(); b.events[0].diagnostics = d; b.events[0].sound = sound;
+  const text = validate(b).events[0].diagnostics;
+  assert.ok(text.length < 8192, `${text.length}`);
+  assert.deepEqual(JSON.parse(text), { ...d, sound });
+});
+
+test("a field this server does not know at the top of a play is ignored, so a newer app's report still arrives", () => {
+  const plain = validate(good()).events[0];
+  const b = good(); b.events[0].addedLater = { start: 60 };
+  assert.deepEqual(validate(b).events[0], plain);
 });
 
 test("an import keeps its counts and nothing else; a wrong source, layout or count rejects the report", () => {
