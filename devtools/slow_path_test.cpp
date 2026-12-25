@@ -14,7 +14,7 @@ static void check(bool ok, const char* what) { ++checks; if (!ok) { ++fails; pri
 // The queue over a minute and the rate control of audio_out.cpp: a game that needs [off] more time than its sound (0.017: a
 // 98.3% screen), sound in lumps of two frames, nothing for the first [silent] frames and then [rush] ms at once (a loaded
 // state), one frame [late] ms late at 30 s. The pitch is counted while there is sound.
-struct Play { double off = 0.0024, burst = 20, target = 40; int silent = 0; double rush = 40, late = 0, extra = 0, drift = 0.01; };
+struct Play { double off = 0.0024, burst = 20, target = 40; int silent = 0; double rush = 40, late = 0, extra = 0, drift = 0.01; int extraAt = 90, extraFor = 10; };
 struct Out { double swing = 0, least = 1e9, startCents = 0, cents = 0, lateCents = 0, frameCents = 0, gaps = 0; };
 static Out play(bool steady, const Play& p) {
     const double frame = 16.667 * (1 + p.off);
@@ -42,7 +42,7 @@ static Out play(bool steady, const Play& p) {
         }
         sum += fill; if (++n == 60) { if (k > 300 && k < 1800) { hi = std::max(hi, sum / 60); lo = std::min(lo, sum / 60); } sum = 0; n = 0; }
         if (!quiet && k % 2 == 0) fill += 2 * 16.667 / step;
-        if (p.extra && k >= 90 && k < 100) fill += p.extra / 10; // the game comes faster than it plays for a moment
+        if (p.extra && k >= p.extraAt && k < p.extraAt + p.extraFor) fill += p.extra / p.extraFor; // the game comes faster than it plays for a moment
     }
     o.swing = hi - lo; return o;
 }
@@ -127,6 +127,11 @@ int main() {
         Play p; p.off = off; p.burst = 4; p.silent = 14; p.rush = 45; p.extra = 45; p.drift = 0.02; const Out a = play(false, p), b = play(true, p);
         show(off < -0.01 ? "a sudden 45 ms, 101.5% screen" : "a sudden 45 ms", a, b);
         check(b.startCents < 13, "the first 10 s: less than 13 cents in a second"); check(b.least > 15 && b.gaps <= a.gaps + 0.1, "and no swing back towards empty");
+    }
+    for (double burst : {2.0, 20.0}) { // Perfect Dark and Conker: no sound for half a second after a loaded state, then it takes 6 frames to the target
+        Play p; p.burst = burst; p.silent = 32; p.rush = 5; p.extra = 45; p.extraAt = 32; p.extraFor = 6; p.drift = 0.02; const Out a = play(false, p), b = play(true, p);
+        show("sound after half a second without", a, b);
+        check(b.startCents < 17, "the first sound isn't slowed down by 2% for a moment"); check(b.gaps <= a.gaps + 2, "for at most 2 ms more missing");
     }
     { Play p; p.off = 0.0173; p.silent = 14; p.rush = 0; p.burst = 2; p.drift = 0.02; const Out a = play(false, p), b = play(true, p);
       show("98.3% screen, no extra sound at the start", a, b); check(b.gaps < 0.2 * a.gaps, "hardly runs dry while it learns"); }
