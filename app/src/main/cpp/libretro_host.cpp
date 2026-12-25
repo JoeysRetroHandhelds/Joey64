@@ -873,8 +873,16 @@ void log_cb(enum retro_log_level level, const char* fmt, ...) {
             if (left == 1) g_netplayHostLeftMs = steadyMs();
         }
         unsigned pp; int ppEnd = 0;
-        if (sscanf(line, "Netplay: player %u paused%n", &pp, &ppEnd) == 1 && ppEnd > 0 && pp >= 1 && pp <= 4) g_netplayPausedBy = (int)pp;
-        if (strstr(line, "Netplay: nobody is paused")) g_netplayPausedBy = 0;
+        if (sscanf(line, "Netplay: player %u paused%n", &pp, &ppEnd) == 1 && ppEnd > 0 && pp >= 1 && pp <= 4) {
+            g_netplayPausedBy = (int)pp;
+            // The core says so from inside the frame that waits for that player: the wait isn't a hang.
+            hitch::unmeasured();
+        }
+        if (strstr(line, "Netplay: nobody is paused")) {
+            g_netplayPausedBy = 0;
+            if (g_runSince) g_runSince = steadyMs(); // the frame that waited is judged from here on
+            hitch::resumed();
+        }
         unsigned wp;
         if (sscanf(line, "Netplay: waiting for player %u", &wp) == 1 && wp >= 1 && wp <= 4) g_netplayWaitingFor = (int)wp;
         if (strstr(line, "Netplay: player ") && strstr(line, " is back after ")) g_netplayWaitingFor = 0;
@@ -2648,7 +2656,7 @@ void runLoop() {
         // The monitor's frame window: from here (pacing) to the next frame's pacing. Not measured: fast-forward, a
         // benchmark, paused (a frame advance step), rewind, slow motion.
         hitch::rates(g_av.timing.fps);
-        hitch::frame(ff || g_bench || g_paused || rewinding || slow || catchUp);
+        hitch::frame(ff || g_bench || g_paused || rewinding || slow || catchUp || (g_netplay && g_netplayPausedBy));
         // Dev (2026-11-22, moving benches): a benchmark logs the time at every 600th frame, so a fixed frame range (the same game
         // frames every run from a state with scripted input) can be timed.
         if (g_bench) {
@@ -4190,6 +4198,9 @@ JNIEXPORT void JNICALL JNI(start)(JNIEnv* env, jobject) {
 
 // How long the core has been in the frame it's running now (0: between frames). A few seconds means it's stuck.
 JNIEXPORT jlong JNICALL JNI(coreStuckMs)(JNIEnv*, jobject) {
+    // A paused room holds every other player's frame open until the pause ends (reports 4855, 4857, 4860: joiners who
+    // left meanwhile were filed as stuck).
+    if (g_netplay && g_netplayPausedBy) return 0;
     const int64_t since = g_runSince;
     return since ? (jlong)(steadyMs() - since) : 0;
 }
