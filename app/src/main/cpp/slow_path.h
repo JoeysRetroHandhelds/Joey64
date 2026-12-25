@@ -71,5 +71,16 @@ struct Buffer {
     }
     // It ran short: half a burst more.
     void ranShort() { halves = std::min(4, halves + 1); settling = true; }
+    // After a stats window of play at normal speed settings: true when the game has been too slow for its own sound in two
+    // windows running. The same sound is missing whatever is queued then, but one burst in the buffer cuts it into more gaps
+    // (Smash Bros. on an RG 47G1 at 57 fps: 730 in a play against 440), so the lengths used without all this come back.
+    static constexpr int kMany = 10;    // gaps a window
+    int slowRun = 0;
+    bool gameSlow = false;              // it did, for the rest of the play
+    bool gameTooSlow(bool tooSlow, int gaps) {
+        slowRun = tooSlow && gaps >= kMany ? slowRun + 1 : 0;
+        if (gameSlow || slowRun < 2) return false;
+        halves = 4; return gameSlow = true;
+    }
 };
 }

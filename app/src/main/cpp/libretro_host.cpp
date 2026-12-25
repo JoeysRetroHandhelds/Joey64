@@ -1442,8 +1442,9 @@ void logStats() {
     if (refill > 0) g_audioRefillWindows = refill - 1;
     // Full speed is 97.5% of the game's own rate (2026-11-11: it was a fixed 58.5 fps, so a PAL game at 50 never
     // counted as keeping up and its underruns never raised the target).
-    g_audio.takeStats(!g_fastForward && !g_bench && refill == 0 && g_statRuns / secs >= 0.975 * g_av.timing.fps, fillMs, targetMs, underruns,
-                     g_av.timing.fps > 0 ? g_statRuns / g_av.timing.fps : -1.0);
+    const bool normalPlay = !g_fastForward && !g_bench && refill == 0, fullSpeed = g_statRuns / secs >= 0.975 * g_av.timing.fps;
+    g_audio.takeStats(normalPlay && fullSpeed, fillMs, targetMs, underruns,
+                     g_av.timing.fps > 0 ? g_statRuns / g_av.timing.fps : -1.0, normalPlay && !fullSpeed);
     const int silent = std::min(g_audio.takeSilentUnderruns(), underruns);
     Thermal::update();
     // Reports: underruns and lag from the third window on. The first 10 s are the boot and the audio buffer

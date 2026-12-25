@@ -64,7 +64,7 @@ public:
     // Stats since the last call: mean ring fill and target in ms, underrun callbacks. keepingUp =
     // the emulation ran at full speed meanwhile: underruns then raise the target by 10 ms (devices
     // whose frames sometimes miss a vsync need more queued), up to kMaxTargetMs.
-    void takeStats(bool keepingUp, double& fillMs, double& targetMs, int& underruns, double emulatedSecs = -1.0);
+    void takeStats(bool keepingUp, double& fillMs, double& targetMs, int& underruns, double emulatedSecs = -1.0, bool tooSlow = false);
     // A frame has run (each one, at any speed): underruns while nothing is handed over are the game's own silence, or a
     // muted fast-forward (sound_silence.h).
     void frameRan() { silent_.store(silence_.frame(), std::memory_order_relaxed); }

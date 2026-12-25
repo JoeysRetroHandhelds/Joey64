@@ -439,7 +439,7 @@ double AudioOut::outputLatencyMs() {
     return (AAudioStream_getFramesWritten(stream_) - playedNow) * 1000.0 / dstRate_;
 }
 
-void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& underruns, double emulatedSecs) {
+void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& underruns, double emulatedSecs, bool tooSlow) {
     if (stream_ && !(slowPath_ && slowBuf_.halves < 4)) { // slowBuffer reads the count until then
         int x = AAudioStream_getXRunCount(stream_);
         if (x > xruns_) {
@@ -494,6 +494,13 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
         LOGI("audio: shorter queue: %d gaps (%.1f ms) with %.0f ms, now at least %d ms for this play", hostUnderruns, shortMs, before, floorMs);
     } else if (grow_ && hostUnderruns && keepingUp && frames_ > 600 && ms((double)(target_ + step)) <= kMaxTargetMs)
         target_ += step;
+    if (slowPath_ && slowBuf_.gameTooSlow(tooSlow && frames_ > 450, hostUnderruns)) {
+        slowFloor_.ms = slowLongMs_; startTarget_ = (size_t)dstRate_ * slowLongMs_ / 1000 * 2;
+        target_ = std::max(target_, startTarget_);
+        const int size = AAudioStream_setBufferSizeInFrames(stream_, slowBuf_.halves * AAudioStream_getFramesPerBurst(stream_) / 2);
+        LOGI("audio: shorter queue: the game is too slow for its sound (%d gaps, %.1f ms), back to %d ms and a buffer of %d frames for this play",
+             hostUnderruns, shortMs, slowLongMs_, size);
+    }
     if (growOnceMs_ > 0 && !growOnceDone_ && keepingUp && frames_ > 600) {
         size_t add = (size_t)dstRate_ * growOnceMs_ / 1000 * 2;
         if (ms((double)(target_ + add)) <= kMaxTargetMs) target_ += add;
