@@ -54,7 +54,7 @@ fun NewControllerCard(card: NewPadCard, onSettings: (ConnectSettings) -> Unit, i
             val c = JoeyTheme.colors
             view.rows(cardWords).forEachIndexed { i, r ->
                 JoeyRow(r.label, if (i == 0) Modifier.initialFocus() else Modifier, detail = r.detail,
-                    trailing = { _ -> Text(r.who, style = JoeyTheme.type.note, color = c.textDim) }) { onPick(r.player) }
+                    trailing = { f -> Text(r.who, style = JoeyTheme.type.note, color = com.joeysretro.joey64.launcher.components.rowTextColor(c, f, c.textDim)) }) { onPick(r.player) }
             }
             JoeyRow(stringResource(R.string.newpad_not_now), detail = view.notNowDetail(cardWords, inGame)) { onPick(-1) }
             SectionLabel(stringResource(R.string.newpad_section_every))
