@@ -8,6 +8,7 @@
 <p align="center">
   <a href="https://joeysrh.link/discord"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the Discord"></a>
   <a href="https://ko-fi.com/joeysretrohandhelds"><img src="https://img.shields.io/badge/Ko--fi-Support%20me-C73646?style=for-the-badge&logo=kofi&logoColor=white" alt="Support me on Ko-fi"></a>
+  <a href="https://play.google.com/store/apps/details?id=com.joeysretro.joey64"><img src="https://img.shields.io/badge/Google%20Play-Get%20Joey64-01875F?style=for-the-badge&logo=googleplay&logoColor=white" alt="Get Joey64 on Google Play"></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/JoeysRetroHandhelds/joey64"><img src="https://img.shields.io/badge/Obtainium-Add%20Joey64-7C4DFF?style=for-the-badge&logo=android&logoColor=white" alt="Add to Obtainium"></a>
 </p>
 
@@ -18,27 +19,21 @@ be used with a gamepad (touch and TV remotes work too).
 
 **AI disclosure:** I used AI throughout development of the app. I use Anthropic's Claude Code and OpenAI Codex to write code for the app and core and to run device tests. I decide what goes in, design the screens and play on real handhelds.
 
-**[Download the latest APK](https://github.com/JoeysRetroHandhelds/Joey64/releases/latest)** · Android 10 or newer on 64-bit ARM. Joey64 checks for updates in Settings › About.
+**[Get it on Google Play](https://play.google.com/store/apps/details?id=com.joeysretro.joey64)** or **[download the latest APK](https://github.com/JoeysRetroHandhelds/Joey64/releases/latest)** · Android 10 or newer on 64-bit ARM.
 
-**[What's new in 0.2.18](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.2.18)** · Faster native rendering and upscaling, shader preparation during library import, safer saves and backups, and a fix for Snatcher64 v1.1.
+| | Google Play | APK from GitHub |
+|---|---|---|
+| Updates | Through Google Play | In the app (Settings › About), or with Obtainium |
+| Bundled GPU drivers | Yes | Yes |
+| Add your own Vulkan driver | No | Yes |
 
-I'm still working on performance, especially on lower-end handhelds and at higher resolutions. The next update may take a little longer than usual while I test those changes across devices.
+**[What's new in 0.2.19](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.2.19)** · Faster games, most of all on weaker devices and when upscaling, automatic widescreen in 174 games (experimental, off by default), an OLED black theme, timed save states and much faster saving of states.
 
 ## Video guide
 
 A walkthrough of the app and how to set it up: [youtu.be/C5irosIq14s](https://youtu.be/C5irosIq14s)
 
 <a href="https://youtu.be/C5irosIq14s"><img src="https://img.youtube.com/vi/C5irosIq14s/hqdefault.jpg" alt="Joey64 walkthrough and setup guide on YouTube" width="480"></a>
-
-## Help test the Play Store release
-
-Joey64 is getting ready for the Google Play Store, and Google wants testers first: people who install the Play
-Store build and actually play with it (Google checks that it's used).
-
-1. Join the testers group: [groups.google.com/g/joey64-testers](https://groups.google.com/g/joey64-testers)
-2. Then get the app here: [play.google.com/apps/testing/com.joeysretro.joey64](https://play.google.com/apps/testing/com.joeysretro.joey64)
-
-At least 12 people need to stay opted in for 14 days in a row, so please stay in for the whole time. The Play Store build updates through Google Play. Both builds include the bundled GPU drivers. To add your own Vulkan driver, use the GitHub build.
 
 ## What's special
 

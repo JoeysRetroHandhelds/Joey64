@@ -37,6 +37,7 @@ Checked 2026-11-06 on the Thor (a copy signed with the debug key): the library s
 - Version: `versionName` in `app/build.gradle.kts`. Public builds have three numbers ("0.2.0"),
   testing builds a fourth ("0.2.0.1"), published as a GitHub pre-release. `versionCode` goes up by one
   every release.
-- The in-app updater reads the joey64 repo's GitHub releases, so the repo has to be public first
-  (the maintainer's step; 2026-11-06: not yet).
+- The in-app updater reads this repo's GitHub releases.
+- Google Play gets the same version: `./gradlew bundlePlay` makes the `.aab` (build type `play`: no GitHub updater, no
+  drivers added by the player). Play never takes a `versionCode` twice, so a rebuild for Play needs a higher one too.
 - A release is made on GitHub only on the maintainer's go for that build.
