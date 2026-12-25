@@ -212,10 +212,30 @@ class AutoWideTest {
         for ((md5, name) in AutoWide.QUALIFIED) { assertTrue(Regex("[0-9a-f]{32}").matches(md5)); assertTrue(name.isNotBlank()) }
         assertEquals(AutoWide.QUALIFIED.size, AutoWide.QUALIFIED.values.toSet().size)
     }
-    /** Off until fixed: the drawn board is stretched under spaces and pieces that are not. */
-    @Test fun marioPartyStaysOffTheList() {
-        for (id in listOf("8bc2712139fbf0c56c8ea835802c52dc", "9773150709bd804b8e57e35f1d6b0eed", "3f556cc3b3a996cd2f471fa0d992d529",
-                "04840612a35ece222afdb2dfbf926409", "f70112b652b0ee4856af83f4e8005c31", "f23e4cd437465f3e725262253cf3ea59")) assertFalse(AutoWide.listed(id))
+    /** Mario Party: the painted boards drawn on, some mini-games at 4:3, and nothing of it in Hardcore (the boards' tiles go in the game's memory). */
+    @Test fun marioPartyIsWideButForItsPartsAt43() {
+        assertEquals(14, AutoWideGames.PARTS_43.size)
+        assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.KEEP_GAMES.keys); assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.BOARD_GAMES.keys)
+        fun parts(id: String) = AutoWide.KEEP_GAMES.getValue(id).split("/").drop(1).flatMap { r -> r.split("-").map { it.toInt() }.let { it.first()..it.last() } }
+        for ((id, name) in AutoWideGames.PARTS_43) {
+            val e = start(id, GameExtras.ALL, withCode = false)
+            assertTrue(name, e.autoWide); assertTrue(name, e.casualOnly); assertEquals(16 to 9, e.shape)
+            assertEquals(AutoWide.KEEP_GAMES[id], AutoWide.envFor(id)[AutoWide.KEEP_ENV])
+            assertTrue(name, Regex("80[0-9a-f]{6}(/\\d+(-\\d+)?)+").matches(AutoWide.KEEP_GAMES.getValue(id)))
+            assertTrue(name, AutoWide.KEEP_GAMES.getValue(id).count { it == '/' } <= 32) // the core's limit
+            val p = parts(id); assertEquals(name, p.sorted().distinct(), p)
+            val hard = start(id, GameExtras.ALL, withCode = false, hardcore = true)
+            assertFalse(name, hard.autoWide); assertFalse(name, hard.casualOnly); assertNull(hard.shape)
+        }
+        // the parts with the boards are never among them; the results page of Mario Party 3 is one further on in the European copy
+        for ((id, name) in AutoWideGames.PARTS_43) for (board in if ("3" in name.take(13)) listOf(71, 72) else if ("2" in name.take(13)) listOf(61, 65, 76) else listOf(53, 54)) assertFalse(name, board in parts(id))
+        assertEquals(114, parts("8e62ec6fbe3cc9ff6284191c9c88e68f").last()); assertEquals(113, parts("76a8bbc81bc2060ec99c9645867237cc").last())
+        assertTrue(AutoWide.ENVS.contains(AutoWide.KEEP_ENV))
+    }
+    @Test fun onlyGamesWhoseMemoryIsWrittenAreOffInHardcore() {
+        assertFalse(AutoWide.offInHardcore(kart)); assertFalse(AutoWide.offInHardcore(null))
+        assertFalse(start(kart, GameExtras.ALL, withCode = false).casualOnly)
+        for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BOARD_GAMES.keys) assertTrue(AutoWide.offInHardcore(id.uppercase()))
     }
     /** Right in a demo or title, wrong in real play (menus or HUD). */
     @Test fun gamesWrongInPlayStayOffTheList() {
@@ -244,7 +264,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(174, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(188, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {

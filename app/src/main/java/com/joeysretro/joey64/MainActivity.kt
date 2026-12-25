@@ -640,7 +640,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun hardcoreMidGame(on: Boolean) {
         // Automatic widescreen that changes the game's memory is off in Hardcore, and the core reads its part only when a game starts.
-        if (on && (overclockedPlay || extrasOn.camera.isNotEmpty())) { restartInHardcore(); return }
+        if (on && (overclockedPlay || extrasOn.casualOnly)) { restartInHardcore(); return }
         com.joeysretro.joey64.achievements.RaHardcore.setMidGame(on)
         if (on) {
             for (p in 0 until 4) NativeBridge.stopMacro(p, true)

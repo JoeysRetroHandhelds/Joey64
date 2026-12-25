@@ -15,7 +15,7 @@ package com.joeysretro.joey64.video
  */
 object AutoWide {
     /** The games it works in, by ROM MD5. */
-    val QUALIFIED = AutoWideGames.RELEASE + AutoWideGames.THIN_TEXT + AutoWideGames.ROUGH_TEXT + AutoWideGames.BRIEF + AutoWideGames.UNOFFICIAL
+    val QUALIFIED = AutoWideGames.RELEASE + AutoWideGames.THIN_TEXT + AutoWideGames.ROUGH_TEXT + AutoWideGames.BRIEF + AutoWideGames.PARTS_43 + AutoWideGames.UNOFFICIAL
 
     /** Checked, and not on: these stay 4:3. */
     val UNDECIDED = AutoWideGames.STAYS_43
@@ -81,6 +81,32 @@ object AutoWide {
         "ed99f330ce7a2638ab13351012eeb86b" to "80069648/800f76d8/800f76f8/32/800f7518/800f7538/24", // Mario Party 3 (Japan)
     )
     const val BOARD_ENV = "N64_WIDE_BOARD"
+
+    private const val PARTY_1 = "1/3/6-10/14/16/19-21/26/28-29/35/38-39/42/44/47/52"
+    private const val PARTY_2 = "1/5/8/10/18/25-27/30-31/33-34/37/41/44/46/49-50/54-57/60"
+    private const val PARTY_3 = "2/6/9-21/23-25/34/36-38/40/42-43/45-46/51-53/55-56/58/63"
+
+    /**
+     * Games with parts that stay at 4:3, by ROM MD5 (the core's N64_WIDE_KEEP): where the game keeps the number of the part it has loaded, then those
+     * parts. Mario Party's mini-games whose scene ends at the 4:3 picture's sides, those not seen in play, and Mario Party 3's results page.
+     */
+    val KEEP_GAMES = mapOf(
+        "8bc2712139fbf0c56c8ea835802c52dc" to "800f09f4/$PARTY_1", // Mario Party (USA)
+        "9773150709bd804b8e57e35f1d6b0eed" to "800fd1e4/$PARTY_1", // Mario Party (Europe)
+        "3f556cc3b3a996cd2f471fa0d992d529" to "800efe54/$PARTY_1", // Mario Party (Japan)
+        "04840612a35ece222afdb2dfbf926409" to "800fa63c/$PARTY_2", // Mario Party 2 (USA)
+        "54765a3b1dcc6eb3c29c1891958da5e2" to "800fa63c/$PARTY_2", // Mario Party 2 (USA) (Wii Virtual Console)
+        "f70112b652b0ee4856af83f4e8005c31" to "800f843c/$PARTY_2", // Mario Party 2 (Europe)
+        "4a834d275abf14a6255aa11be81e339d" to "800f843c/$PARTY_2", // Mario Party 2 (Europe) (Wii Virtual Console)
+        "f23e4cd437465f3e725262253cf3ea59" to "800f841c/$PARTY_2", // Mario Party 2 (Japan)
+        "9e25ffe8fb0931f67b4e42c5f74ecbc0" to "800f841c/$PARTY_2", // Mario Party 2 (Japan) (Wii Virtual Console)
+        "76a8bbc81bc2060ec99c9645867237cc" to "800ce200/$PARTY_3/113", // Mario Party 3 (USA)
+        "5f157c80a9a6941a8986ac9e292b01cb" to "800ce4b0/$PARTY_3/113", // Mario Party 3 (USA) (LodgeNet)
+        "f6e3475f64b966b3ff2867ca69dbf759" to "800d1050/$PARTY_3/113", // Mario Party 3 (USA) (Beta)
+        "8e62ec6fbe3cc9ff6284191c9c88e68f" to "800ce080/$PARTY_3/114", // Mario Party 3 (Europe)
+        "ed99f330ce7a2638ab13351012eeb86b" to "800c39a0/$PARTY_3/113", // Mario Party 3 (Japan)
+    )
+    const val KEEP_ENV = "N64_WIDE_KEEP"
 
     /** Games with small letters of strokes one pixel wide, by ROM MD5: drawn column by column at Native, so no stroke is lost (the core's N64_WIDE_INK). */
     val INK_GAMES = WALL_GAMES + mapOf(
@@ -297,12 +323,15 @@ object AutoWide {
 
     fun cameraOf(md5: String?): List<Poke>? = md5?.let { CAMERA_GAMES[it.lowercase()] }
 
+    /** Widening writes the game's memory (its own values, or a board's tiles in the memory it doesn't use): off in Hardcore. */
+    fun offInHardcore(md5: String?): Boolean = cameraOf(md5) != null || md5?.lowercase() in BOARD_GAMES
+
     /** What the host writes in this play: address, the game's own value, the wide one; empty when not widened. */
     fun cameraWords(on: ExtrasOn): IntArray =
         if (!on.autoWide) IntArray(0) else on.camera.flatMap { listOf(it.address, it.own, it.wide(on.shape ?: (16 to 9))) }.toIntArray()
 
     /** Every variable a start may set: unset before each start, so one game's never reaches the next. */
-    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, BOARD_ENV, INK_ENV, OWN_ENV)
+    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, BOARD_ENV, KEEP_ENV, INK_ENV, OWN_ENV)
 
     /** The process environment of a widened start of this game. */
     fun envFor(md5: String?): Map<String, String> = buildMap {
@@ -313,6 +342,7 @@ object AutoWide {
         if (id in BAR_GAMES) put(BAR_ENV, "1")
         if (id in WALL_GAMES) put(WALL_ENV, "1")
         BOARD_GAMES[id]?.let { put(BOARD_ENV, it) }
+        KEEP_GAMES[id]?.let { put(KEEP_ENV, it) }
         if (id in INK_GAMES) put(INK_ENV, "1")
         OWN_GAMES[id]?.let { put(OWN_ENV, it) }
     }
@@ -348,7 +378,7 @@ object AutoWide {
         room -> Decision(false, "off in a netplay room")
         rowOff(widescreenRow) -> Decision(false, "off (Widescreen is off)")
         !parallel -> Decision(false, "off (GLideN64 is the renderer)")
-        hardcore && cameraOf(md5) != null -> Decision(false, "off in Hardcore (this game's sides are changed in its memory)")
+        hardcore && offInHardcore(md5) -> Decision(false, "off in Hardcore (this game's sides are changed in its memory)")
         extras.shape != null -> Decision(false, "off (the game's own 16:9 mode)")
         userHasWideCode(userLines, wideCodes) -> Decision(false, "off (a widescreen code is on in Cheats: no stacking)")
         else -> Decision(true, "on for ${QUALIFIED[md5.lowercase()]} (${envFor(md5).entries.joinToString(",")})", md5 = md5)
@@ -356,8 +386,8 @@ object AutoWide {
 
     /** Aspect ratio's Auto follows the widened picture: 16:9 while on. */
     fun shaped(on: ExtrasOn, d: Decision): ExtrasOn = when {
-        !d.on -> on.copy(autoWide = false, log = on.log + ", automatic widescreen ${d.why}")
-        else -> on.copy(shape = 16 to 9, autoWide = true, camera = cameraOf(d.md5).orEmpty(), log = on.log + ", automatic widescreen ${d.why}")
+        !d.on -> on.copy(autoWide = false, casualOnly = false, log = on.log + ", automatic widescreen ${d.why}")
+        else -> on.copy(shape = 16 to 9, autoWide = true, camera = cameraOf(d.md5).orEmpty(), casualOnly = offInHardcore(d.md5), log = on.log + ", automatic widescreen ${d.why}")
     }
 
     /**
