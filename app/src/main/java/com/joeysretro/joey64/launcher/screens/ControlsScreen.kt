@@ -1319,7 +1319,7 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, pads: List<android
                     for (d in hkOf) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(deviceName(words, d), Modifier.weight(1f), style = JoeyTheme.type.note, color = c.text)
                         Text(hotkeyKey(words, editor.hotkeysFor(d).button, xboxFor(d, pads)), Modifier.padding(start = 12.dp), style = JoeyTheme.type.note,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = c.gold)
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = c.value)
                     }
                     Text(words.get(R.string.hotkeys_for_speeds), Modifier.padding(top = 10.dp), style = JoeyTheme.type.note, color = c.textDim)
                 }
