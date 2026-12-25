@@ -98,7 +98,8 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
         for (cart in db.gamesWithCode(code)) {
             for (f in readableFiles(cart)) {
                 val uri = try {
-                    kindOf(f).let { k -> if (k != ArchiveReader.Kind.PLAIN) unpacked(cart, f, k) else f.uri.toUri() }
+                    if (com.joeysretro.joey64.patch.RomPatch.kindOf(f.name) != null) patched(cart, f, null)
+                    else kindOf(f).let { k -> if (k != ArchiveReader.Kind.PLAIN) unpacked(cart, f, k) else f.uri.toUri() }
                 } catch (e: Exception) { JLog.w(TAG, "can't open ${f.name}: $e"); null } ?: continue
                 JLog.i(TAG, "64DD: ${disk.title} plays with ${cart.title}")
                 return uri
