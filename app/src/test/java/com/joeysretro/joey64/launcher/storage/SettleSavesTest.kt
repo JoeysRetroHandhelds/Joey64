@@ -26,6 +26,34 @@ class SettleSavesTest {
     private fun DirSpace.read(path: String) = File(root, path).takeIf { it.exists() }?.readText()
     private fun DirSpace.backups() = File(root, "backups").list().orEmpty().filter { it != ".nomedia" }.sorted()
 
+    @Test fun anEmptySaveNeverTakesARealOnesPlace() {
+        val from = space("internal")
+        val to = space("picked")
+        from.put("saves/Zelda.srm", "")
+        from.put("saves/Mario.srm", "mine")
+        to.put("saves/Zelda.srm", "progress")
+        to.put("saves/Mario.srm", "")
+        val moved = DataMover.move(from, to)
+        val r = DataMover.settleSaves(from, to, moved, fromIsWorkingCopy = true, now = now)
+        assertTrue(r.conflicts.isEmpty())
+        assertEquals("progress", to.read("saves/Zelda.srm"))
+        assertEquals("mine", to.read("saves/Mario.srm"))
+        assertFalse(to.backups().any { it.startsWith("Zelda") })
+        assertNull(from.read("saves/Zelda.srm"))
+        assertNull(from.read("saves/Mario.srm"))
+    }
+
+    @Test fun anEmptySaveLeavesOneThatCantBeRead() {
+        val from = space("internal")
+        val to = space("picked")
+        from.put("saves/Zelda.srm", "")
+        to.put("saves/Zelda.srm", "progress")
+        val moved = DataMover.move(from, to)
+        val unreadable = object : FileSpace by to { override fun openRead(path: List<String>) = if (path.last() == "Zelda.srm") null else to.openRead(path) }
+        DataMover.settleSaves(from, unreadable, moved, fromIsWorkingCopy = false, now = now)
+        assertEquals("progress", to.read("saves/Zelda.srm"))
+    }
+
     @Test fun aTransferPakCopyIsSettledApartFromTheN64Game() {
         val from = space("internal")
         val to = space("picked")
