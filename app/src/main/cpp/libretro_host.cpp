@@ -2249,7 +2249,7 @@ void runLoop() {
     int splitIn = 300; // frames: the core's threads exist by then
     int framesSinceSaveCheck = 0;
     bool ffApplied = false, benchApplied = false, catchUpApplied = false;
-    int catchUps = 0, catchUpFrames = 0; // netplay catch-up, logged every 5 s while it happens
+    int catchUps = 0, catchUpFrames = 0, catchUpLeft = 0, catchUpSinceLeft = 0; // netplay catch-up, logged every 5 s while it happens
     auto catchUpLogAt = std::chrono::steady_clock::now();
     // Dev (env N64_STATE=<raw save state file>): load it once the core has run a little (mupen64plus-next
     // can't load before), for repeatable benchmark scenes. RetroArch's RZIP states must be unpacked first.
@@ -2484,12 +2484,14 @@ void runLoop() {
         if (g_vulkan) g_vk.setSlowed(slow || devSlow || (rewinding && !eBfiRewind.is('0')));
         const bool catchUp = g_netplay && g_catchUpAsked && !ff && !slow && !rewinding && !g_bench && !g_paused;
         g_catchUpNow = catchUp ? kCatchUpSpeed : 0.0;
+        static const int catchUpKeep = getenv("N64_CATCHUP_KEEPSWAP") ? atoi(getenv("N64_CATCHUP_KEEPSWAP")) : 0;
         if (catchUp != catchUpApplied) {
             catchUpApplied = catchUp;
             // N64_CATCHUP_KEEPSWAP=1 (dev, Run 3 row 35, the 0.2.8 leftover (3)): catch up on the speed cap alone, the
-            // swapchain kept (unthrottling rebuilds it on every catch-up, a stall each way).
-            static const bool keepSwap = getenv("N64_CATCHUP_KEEPSWAP") && *getenv("N64_CATCHUP_KEEPSWAP") == '1';
-            if (g_vulkan && keepSwap) g_vk.setPaceOff(catchUp);
+            // swapchain kept (unthrottling rebuilds it on every catch-up, a stall each way). 2: kept too, and where the
+            // screen is no faster than the game's own rate every 16th picture stays off it (below): vsync would hold
+            // 105% down to the screen's rate, so a 60 fps game on a 60 Hz screen could never catch up.
+            if (g_vulkan && catchUpKeep) g_vk.setPaceOff(catchUp);
             else if (g_vulkan) g_vk.setUnthrottled(catchUp);
             else g_egl.setSwapInterval(catchUp ? 0 : 1);
             if (catchUp) ++catchUps;
@@ -2497,8 +2499,11 @@ void runLoop() {
         if (catchUp) ++catchUpFrames;
         if (g_netplay && catchUps && std::chrono::steady_clock::now() - catchUpLogAt > std::chrono::seconds(5)) {
             catchUpLogAt = std::chrono::steady_clock::now();
-            LOGI("netplay: caught up %d times, %d frames at %d%% in the last 5 s", catchUps, catchUpFrames, (int)(kCatchUpSpeed * 100 + 0.5));
-            catchUps = catchUpFrames = 0;
+            double rebuildMs = 0;
+            const int rebuilds = g_vulkan ? g_vk.takeModeRebuilds(&rebuildMs) : 0;
+            LOGI("netplay: caught up %d times, %d frames at %d%% in the last 5 s; %d pictures left out, %d swapchain rebuilds took %.1f ms",
+                 catchUps, catchUpFrames, (int)(kCatchUpSpeed * 100 + 0.5), catchUpLeft, rebuilds, rebuildMs);
+            catchUps = catchUpFrames = catchUpLeft = 0;
         }
         if (slow || rewinding || ff) g_audioRefillWindows = 2; // and fast-forward: its end refills the emptied ring (Duo 2026-11-10: 257 underruns, target 20 -> 30 ms)
         if (ff != ffApplied) {
@@ -2618,6 +2623,12 @@ void runLoop() {
         }
         // Fast-forward shows at most ~60 frames a second so presenting doesn't cap the speed.
         bool show = true;
+        if (catchUp && g_vulkan && catchUpKeep == 2 && g_vk.refreshNs() * g_av.timing.fps * kCatchUpSpeed > 1e9 &&
+            ++catchUpSinceLeft >= 16) {
+            show = false;
+            catchUpSinceLeft = 0;
+            ++catchUpLeft;
+        }
         if (ff) {
             auto now = std::chrono::steady_clock::now();
             // A frame is shown once 16 ms have passed since the last one shown. Dev (2026-11-10): N64_FF_SHOWK=1

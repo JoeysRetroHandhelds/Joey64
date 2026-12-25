@@ -769,8 +769,11 @@ bool VkContext::beginFrame(bool show) {
         LOGI("vulkan: black frame insertion %s mid-game, repeats %s", b ? "on" : "off", skipDupes_ ? "skipped" : "presented");
     }
     if (wantUnthrottled_ != unthrottled_) { // a failed rebuild leaves no swapchain to acquire from (run loop retries)
+        const int64_t t0 = monoNs();
         waitIdle(); destroySwapchain();
-        if (!createSwapchain()) return false;
+        const bool made = createSwapchain();
+        ++modeRebuilds_; modeRebuildNs_ += monoNs() - t0;
+        if (!made) return false;
     }
     skip_ = !show;
     if (skip_) { // run the core's work without touching the swapchain

@@ -90,6 +90,8 @@ public:
     // Netplay catch-up without a swapchain rebuild (dev N64_CATCHUP_KEEPSWAP=1, Run 3 row 35): timed pacing steps aside,
     // the present mode stays FIFO, so the speed cap alone sets the pace.
     void setPaceOff(bool on) { paceOff_ = on; }
+    // Rebuilds for setUnthrottled since the last call and what they took (the idle wait, the old one's end, the new one).
+    int takeModeRebuilds(double* ms) { *ms = modeRebuildNs_ / 1e6; const int n = modeRebuilds_; modeRebuilds_ = 0; modeRebuildNs_ = 0; return n; }
     void setSlowed(bool on) { slowed_ = on; } // slow motion: no black frame insertion (endFrame)
     // The GPU stopped answering: a submit failed, VK_ERROR_DEVICE_LOST, or a frame's work wasn't done in 5 s (code audit
     // 3, M12: the next frame waited for its fence for good, then the main thread's stop for the emulation thread).
@@ -238,6 +240,8 @@ private:
     // N64_PACE_FRAC=1 (dev, Run 3 row 3): timed pacing on a screen that isn't a whole multiple of the game's rate (PAL 50 fps
     // on 120 Hz): each frame aims at the refresh nearest an ideal clock of the game's frame period (2,2,3,2,3 at 120 Hz).
     bool fracTimed_ = false;
+    int modeRebuilds_ = 0;
+    int64_t modeRebuildNs_ = 0;
     bool paceOff_ = false;
     uint64_t fracIdealNs_ = 0;
     uint32_t swapInterval_ = 1;
