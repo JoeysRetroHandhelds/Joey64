@@ -114,6 +114,7 @@ void GpuClockPin::close() {
 
 bool GpuClockPin::start() {
     if (running_.load()) return true;
+    if (thread_.joinable()) stop(); // it ended by itself: a wait or a submit failed
     if (!open() || !submit()) { if (fd_ >= 0 && context_) LOGI("GPU clock pin: first submit failed (%s)", strerror(errno)); close(); return false; }
     running_ = true;
     thread_ = std::thread([this] { keepAlive(); });

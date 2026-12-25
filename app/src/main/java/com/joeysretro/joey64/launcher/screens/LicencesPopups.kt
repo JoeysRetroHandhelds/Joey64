@@ -127,6 +127,10 @@ val OSS_ENTRIES = listOf(
         listOf("amd-fidelityfx.txt"), R.string.licences_note_fidelityfx),
     OssEntry("App", "Snapdragon Game Super Resolution 1", "BSD + GPL", "BSD 3-Clause and GPL 3.0+",
         "github.com/SnapdragonStudios/snapdragon-gsr", listOf("sgsr.txt", "gpl-3.0.txt"), R.string.licences_note_fidelityfx),
+    OssEntry("App", "DroidDeck frame generation", "GPL 3.0", "GPL 3.0", "github.com/Droid-Deck/DroidDeck",
+        listOf("droiddeck-framegen.txt", "gpl-3.0.txt"), R.string.licences_note_framegen),
+    OssEntry("App", "DXVK DXBC", "zlib + MIT", "zlib and MIT", "github.com/doitsujin/dxvk",
+        listOf("dxvk-dxbc.txt"), R.string.licences_note_framegen),
     // Its own .so, built from v0.12.1 (CLAUDE.md, "librashader"); the notice lists every Rust crate built into it.
     OssEntry("App", "librashader", "MPL 2.0", "Mozilla Public License 2.0", "github.com/SnowflakePowered/librashader",
         listOf("librashader.txt", "mpl-2.0.txt", "apache-2.0.txt"), R.string.licences_note_librashader),

@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.launcher.components
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -173,12 +174,21 @@ fun JoeyRow(
             maxLines = 2, overflow = TextOverflow.Ellipsis)
         else androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             // The label, then its marks: padlock, Experimental, the yellow dot.
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Experimental goes under a name it doesn't fit beside (a long value at a large text size): the badge is
+            // measured before a weighted name, which left the name no room at all.
+            if (experimental) androidx.compose.foundation.layout.FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (lock) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_lock), contentDescription = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_locked),
+                    tint = labelColor, modifier = Modifier.padding(start = 8.dp).size(14.dp))
+                ExperimentalTag()
+                if (isNew) NewTag(enabled)
+                if (dot) Box(Modifier.padding(start = 8.dp).size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
+            }
+            else Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
                 if (lock) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_lock), contentDescription = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_locked),
                     tint = labelColor, modifier = Modifier.padding(start = 8.dp).size(14.dp))
-                if (experimental) ExperimentalTag()
                 if (isNew) NewTag(enabled)
                 if (dot) Box(Modifier.padding(start = 8.dp).size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
             }
@@ -200,7 +210,7 @@ fun JoeyRow(
             val valueColor = if (!enabled) rowTextColor(c, focused, c.textDim) else rowValueColor(c, focused)
             val stepped = SteppedValue.parse(value)
             if (stepped == null) Text(value, style = JoeyTheme.type.rowValue, color = valueColor,
-                modifier = Modifier.widthIn(max = 220.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                modifier = (if (experimental) Modifier.leaveRoomFor(label) else Modifier).widthIn(max = 220.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             // A value that steps with Left / Right: ◀ and ▶ are buttons of their own (review sheet M29); a greyed row
             // can't step, so it shows the value alone.
             else if (!enabled) Text(stepped, style = JoeyTheme.type.rowValue, color = valueColor,
@@ -214,6 +224,29 @@ fun JoeyRow(
         }
         trailing?.invoke(this, focused)
     }
+}
+
+/**
+ * A row measures its value before its weighted name, so a long value at a large text size cut the name. The value gives
+ * up that room instead, down to [MIN_VALUE]: a greyed row's reason is in the panel or its help too, the name isn't.
+ */
+@Composable
+private fun Modifier.leaveRoomFor(name: String): Modifier {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = JoeyTheme.type.row
+    return layout { value, limits ->
+        val wanted = measurer.measure(name, style, maxLines = 1, softWrap = false).size.width + 12.dp.roundToPx()
+        val room = if (limits.hasBoundedWidth) RowRoom.value(limits.maxWidth, wanted, MIN_VALUE.roundToPx()) else limits.maxWidth
+        val placed = value.measure(limits.copy(minWidth = 0, maxWidth = room))
+        layout(placed.width, placed.height) { placed.placeRelative(0, 0) }
+    }
+}
+
+private val MIN_VALUE = 48.dp
+
+internal object RowRoom {
+    /** The widest a value may be in [row] once the name and its gap ([name]) are in, never under [least] (or the row). */
+    fun value(row: Int, name: Int, least: Int): Int = (row - name).coerceAtLeast(least).coerceAtMost(row)
 }
 
 /** A value written "◀ x ▶" (the rows Left / Right change): x, or null for any other value. */

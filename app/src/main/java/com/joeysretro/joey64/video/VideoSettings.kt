@@ -84,6 +84,10 @@ enum class VideoKey(val key: String, private val base: String) {
     Widescreen("widescreen", "off"),
     /** 60 fps code, stored as [Widescreen]. */
     Fps("fps60", "off"),
+    /** Extra pictures between the game's own ([Interpolation]): off, own (Joey64's), ls (Lossless Scaling, the player's file). */
+    Interp("interp", "off"),
+    /** The pictures a second [Interp] aims for: 60 or 120. */
+    InterpTo("interp_to", "60"),
     /** Texture packs (mockup 2026-11-15; TexturePacks.kt): All games "on" / "off"; a game "on" (Auto), "off" (None) or "pack:<id>". */
     TexPack("texpack", "on");
 
@@ -112,6 +116,9 @@ enum class VideoKey(val key: String, private val base: String) {
         /** Some mode of the screen at its size is a BFI rate (set by [ScreenRefresh.update] from every mode, so a 60/120 Hz
          *  switch set to 60, or a 144 Hz screen that also has 120, keeps the row). */
         @Volatile var bfiModes = false
+        /** The screen has a 120 Hz mode at its size, and whether games run at it as it is set now (Interpolate to › 120). */
+        @Volatile var screen120 = false
+        @Volatile var screenAt120 = false
         /** A rate black frame insertion works at: a whole multiple of 60 Hz from 120 up. */
         fun bfiRate(hz: Float): Boolean = Math.round(hz).let { it >= 118 && (it % 60).let { r -> r <= 2 || r >= 58 } }
         /** What Frame pacing's Auto plays with on this screen: Steady, less lag at 100 Hz and up, else Lowest lag. */
@@ -124,7 +131,7 @@ enum class VideoKey(val key: String, private val base: String) {
         /** Rows that only do something when the game is drawn above Native (1x). */
         val UPSCALE_ONLY = setOf(Supersample, NativeTexLod, NativeTexRect)
         /** Rows read when the game starts, not while it runs. */
-        val AT_START = setOf(Resolution, Renderer, Driver, Pacing, Supersample, NativeTexLod, NativeTexRect, Widescreen, Fps, TexPack)
+        val AT_START = setOf(Resolution, Renderer, Driver, Pacing, Supersample, NativeTexLod, NativeTexRect, Widescreen, Fps, Interp, InterpTo, TexPack)
     }
 }
 
@@ -235,6 +242,10 @@ object VideoChoices {
     /** All games' Widescreen and 60 fps (a game's own popup lists its versions instead). */
     val extrasAll = listOf(VideoChoice("off", R.string.common_off, R.string.video_choice_extras_off_detail),
         VideoChoice("auto", R.string.video_choice_extras_auto))
+    val interp = listOf(VideoChoice("off", R.string.common_off),
+        VideoChoice(Interpolation.OWN, R.string.video_choice_interp_own, R.string.video_choice_interp_own_detail),
+        VideoChoice(Interpolation.LS, R.string.video_choice_interp_ls, R.string.video_choice_interp_ls_detail))
+    val interpTo = listOf(named("60", "60", R.string.video_choice_interp_60_detail), named("120", "120", R.string.video_choice_interp_120_detail))
     /** Crop edges' named amounts (lines of 240); Exact is a share of the picture, 0-15% ([CROP_STEPS]). */
     val crop = listOf(
         VideoChoice("0", R.string.common_off, R.string.crop_choice_off_detail),
@@ -271,6 +282,8 @@ object VideoChoices {
         VideoKey.Deinterlace -> deinterlace
         VideoKey.Supersample -> supersample
         VideoKey.Widescreen, VideoKey.Fps -> extrasAll
+        VideoKey.Interp -> interp
+        VideoKey.InterpTo -> interpTo
         VideoKey.Crop -> crop
         VideoKey.CropHow -> cropHow
         VideoKey.Zoom -> zoom

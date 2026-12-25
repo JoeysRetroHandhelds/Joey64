@@ -296,7 +296,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         "res" to listOf(VideoKey.Resolution), "asp" to listOf(VideoKey.Aspect), "crop" to listOf(VideoKey.Crop, VideoKey.Trim, VideoKey.CropHow, VideoKey.Zoom), "int" to listOf(VideoKey.Integer),
         "ori" to listOf(VideoKey.Orientation, VideoKey.OrientationUse), "cut" to listOf(VideoKey.Cutout), "col" to COLOUR_ROW_KEYS,
         "sh" to SHADER_KEYS, "sd" to SIDES_KEYS, "ov" to OVERLAY_KEYS,
-        "ws" to listOf(VideoKey.Widescreen), "fps" to listOf(VideoKey.Fps),
+        "ws" to listOf(VideoKey.Widescreen), "fps" to listOf(VideoKey.Fps), "interp" to listOf(VideoKey.Interp), "interpto" to listOf(VideoKey.InterpTo),
         "shp" to listOf(VideoKey.Sharpen, VideoKey.SharpenStrength), "bfi" to listOf(VideoKey.Bfi),
         "rend" to listOf(VideoKey.Renderer), "drv" to listOf(VideoKey.Driver), "pace" to listOf(VideoKey.Pacing), "filt" to FILTER_KEYS,
         "tex" to listOf(VideoKey.TexPack))
@@ -308,11 +308,45 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     }
     // A greyed row (a focus stop where A does nothing) has no "A Change": BFI with no 120 Hz mode, Sharpening under a RetroArch preset.
     val greyed = (focused == "bfi" && !VideoKey.bfiScreen) || (focused == "shp" && com.joeysretro.joey64.video.Slang.isSlang(v[VideoKey.Shader]))
-    val hints = listOfNotNull(Hint("A", stringResource(R.string.hint_change)).takeIf { !greyed },
-        Hint("Y", stringResource(if (target == null) R.string.hint_reset_to_default else R.string.hint_use_global)), Hint("B", stringResource(R.string.hint_back)))
+    // Interpolation, Interpolate to and Lossless Scaling file (InterpolationPanel): one state for the three rows.
+    val lossless = remember { com.joeysretro.joey64.video.LosslessFile(context) }
+    var lsVersion by remember { mutableIntStateOf(0) }
+    var lsBad by remember { mutableStateOf(false) }
+    var lsPicked by remember { mutableIntStateOf(0) }
+    val lsAddedAt = remember(lsVersion) { if (lossless.added) lossless.addedAt else 0L }
+    val lsPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) texScope.launch {
+            lsBad = !withContext(Dispatchers.IO) { com.joeysretro.joey64.video.LosslessFile.pick(context, uri) }
+            lsVersion++; lsPicked++
+        }
+    }
+    val interpNotHere by androidx.compose.runtime.produceState(emptySet<String>(), target) {
+        value = if (target == null) emptySet() else withContext(Dispatchers.IO) {
+            try {
+                com.joeysretro.joey64.video.InterpList.of(context, com.joeysretro.joey64.launcher.data.LibraryDb.get(context)
+                    .gameWithFile(target, com.joeysretro.joey64.states.GameStates::saveNameOf)?.md5)
+            } catch (e: Exception) { emptySet() }
+        }
+    }
+    val emu = remember(target, version) { com.joeysretro.joey64.emulation.EmuStore(context).forGame(target) }
+    val interp = InterpolationPanel(words, v, com.joeysretro.joey64.video.Interpolation.of(v,
+        parallel = when (v[VideoKey.Renderer]) { "parallel" -> true; "gliden64" -> false; else -> lastPick(context, "auto_renderer") != "gliden64" },
+        room = com.joeysretro.joey64.MainActivity.playingInRoom,
+        runAhead = emu[com.joeysretro.joey64.emulation.EmuKey.RunAhead] != "off", frameSkip = emu[com.joeysretro.joey64.emulation.EmuKey.FrameSkip] != "off",
+        fps = target != null && !hardcore && extras?.pick(ExtraKind.Fps, v[VideoKey.Fps]) != null,
+        pal = gameCode?.getOrNull(3)?.let { com.joeysretro.joey64.launcher.library.RomRegion.of(it).pal } == true,
+        lsRuns = remember(v[VideoKey.Driver]) { com.joeysretro.joey64.video.InterpGpu.lsRuns(context, v[VideoKey.Driver]) },
+        lsFile = lsAddedAt != 0L, notHere = interpNotHere), fpsTitle, lsAddedAt, lsBad)
+    val onInterp = focused in InterpolationPanel.ROWS
+    LaunchedEffect(focused) { if (focused != "lsfile") lsBad = false }
+
+    val hints = listOfNotNull((if (onInterp) interp.hint(focused) else R.string.hint_change.takeIf { !greyed })?.let { Hint("A", stringResource(it)) },
+        if (focused == "lsfile") null else Hint("Y", stringResource(if (target == null) R.string.hint_reset_to_default else R.string.hint_use_global)), Hint("B", stringResource(R.string.hint_back)))
 
     // One list with the panel beside it (2026-11-11, setlist_mock.png): Picture, then Look, then Advanced.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
+    // A narrow screen has no panel to say what became of the picked file: its popup comes back up.
+    LaunchedEffect(lsPicked) { if (lsPicked > 0 && !panel.isWide) popup = VPopup.Interp("lsfile") }
     val texCard = texPackOpen != null || texLook != null
     // A driver just added (or one already there): the panel opens on it.
     androidx.compose.runtime.LaunchedEffect(drvVersion, drvLand) {
@@ -347,6 +381,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val (title, text) = when (focused) {
         "ws" -> words.get(R.string.video_row_widescreen) to if (wideCamera && hardcoreNext && wideListed == true) words.get(R.string.video_widescreen_hardcore) else if (wideOwn) words.get(R.string.video_help_widescreen_own) else extraText(words, ExtraKind.Widescreen, hardcore, target != null && wideListed == false)
         "fps" -> fpsTitle to extraText(words, ExtraKind.Fps, hardcore, target != null && extras?.fps?.isEmpty() == true)
+        "interp" -> words.get(R.string.video_row_interp) to interp.help(focused)
+        "interpto" -> words.get(R.string.video_row_interp_to) to interp.help(focused)
+        "lsfile" -> words.get(R.string.video_row_ls_file) to interp.help(focused)
         else -> describe(words, focused, v)
     }
     val help = if (changed) words.get(R.string.video_changed_for_game, allGamesNote(words, focused, VideoSettings.resolve(all, null), gameCode)) else text
@@ -356,7 +393,11 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val choiceKey = mapOf("res" to VideoKey.Resolution, "asp" to VideoKey.Aspect, "int" to VideoKey.Integer, "ori" to VideoKey.Orientation,
         "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "rend" to VideoKey.Renderer, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
         ?.takeIf { it != VideoKey.Bfi || VideoKey.bfiScreen } // greyed on a 60 Hz screen: its help only, no choices
+    fun interpInfo(row: String, title: String, help: String) = interp.panel(row, title, help, onSet = { k, value -> set(k, value) },
+        onChoose = { lsBad = false; lsPicker.launch(arrayOf("*/*")) },
+        onRemove = { lsBad = false; com.joeysretro.joey64.video.LosslessFile.remove(context); lsVersion++; version++ })
     val info = when {
+        onInterp -> interpInfo(focused, title, help)
         choiceKey == VideoKey.Driver -> {
             @Suppress("UNUSED_EXPRESSION") userDrivers
             val chs = VideoChoices.of(VideoKey.Driver)
@@ -447,6 +488,13 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 val (value, enabled) = extraValue(k)
                 JoeyRow(if (k == ExtraKind.Widescreen) stringResource(R.string.video_row_widescreen) else fpsTitle, Modifier.initialFocus(startRow == id), value = value,
                     enabled = enabled, sideways = true, dot = dot(key), experimental = true, onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Extra(k) }
+            }
+            for ((id, label) in listOf("interp" to stringResource(R.string.video_row_interp), "interpto" to stringResource(R.string.video_row_interp_to),
+                    "lsfile" to stringResource(R.string.video_row_ls_file))) {
+                val on = interp.enabled(id)
+                JoeyRow(label, Modifier.initialFocus(startRow == id), value = interp.value(id), enabled = on, sideways = true,
+                    dot = dot(*rowKeys[id].orEmpty().toTypedArray()), experimental = id == "interp",
+                    onFocused = { if (it) focused = id }) { if (on && !panel.enter()) popup = VPopup.Interp(id) }
             }
             row("int", stringResource(R.string.video_row_integer), VideoKey.Integer)
             // A TV is always landscape and has no camera hole (Android TV mockup 2026-11-09, screen 7).
@@ -593,6 +641,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 onDismiss = { popup = null }) { set(key, it); popup = null }
             // Still loading the game's lists: the popup opens once they're read.
         }
+        is VPopup.Interp -> InterpolationPopup(interpInfo(p.row, words.get(when (p.row) {
+            "interp" -> R.string.video_row_interp; "interpto" -> R.string.video_row_interp_to; else -> R.string.video_row_ls_file }), interp.help(p.row))) { popup = null }
         VPopup.Look -> LookPopup(v.look, onDismiss = { popup = VPopup.Filters("look") }) { set(VideoSettings.LOOKS.getValue(it)); popup = VPopup.Filters("look") }
     }
 }
@@ -612,6 +662,7 @@ private sealed class VPopup {
     object Sharpen : VPopup()
     data class Filters(val row: String) : VPopup()
     data class Extra(val kind: ExtraKind) : VPopup()
+    data class Interp(val row: String) : VPopup()
     object Look : VPopup()
     data class Picture(val page: PicPage) : VPopup()
 }
@@ -645,6 +696,8 @@ private fun allGamesNote(words: Words, row: String, all: VideoSettings, gameCode
         "res" -> g(VideoChoices.label(words, VideoKey.Resolution, all[VideoKey.Resolution]))
         "ws" -> g(VideoChoices.label(words, VideoKey.Widescreen, all[VideoKey.Widescreen]))
         "fps" -> g(VideoChoices.label(words, VideoKey.Fps, all[VideoKey.Fps]))
+        "interp" -> g(VideoChoices.label(words, VideoKey.Interp, all[VideoKey.Interp]))
+        "interpto" -> g(VideoChoices.label(words, VideoKey.InterpTo, all[VideoKey.InterpTo]))
         "asp" -> g(VideoChoices.label(words, VideoKey.Aspect, all[VideoKey.Aspect]))
         // A game with its own default (GameCrop) gets that while All games leaves Crop edges unset (code audit 4, D-M1).
         "crop" -> words.get(R.string.video_global_is_trim, com.joeysretro.joey64.video.GameCrop.label(words, gameCode, all),

@@ -105,6 +105,8 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
         one(VideoKey.Zoom, R.string.crop_how_zoom, "crop")
         one(VideoKey.Widescreen, R.string.video_row_widescreen, "ws")
         one(VideoKey.Fps, R.string.video_row_60fps, "fps")
+        one(VideoKey.Interp, R.string.video_row_interp, "interp")
+        one(VideoKey.InterpTo, R.string.video_row_interp_to, "interpto")
         one(VideoKey.Integer, R.string.video_row_integer, "int")
         one(VideoKey.Orientation, R.string.video_row_orientation, "ori")
         one(VideoKey.Cutout, R.string.video_row_cutout, "cut")

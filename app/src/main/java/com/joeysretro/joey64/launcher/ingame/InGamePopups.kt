@@ -90,6 +90,8 @@ data class InGamePopup(
         GpuOk,
         /** A driver picked in Settings that didn't work here: Auto's pick runs (drvnote mockup 2026-11-15). */
         GpuNote,
+        /** Interpolation turned itself off in this game. */
+        InterpOff,
         /** Auto tries a faster driver (drvspeed mockup 2026-11-15, screens 1, 4). */
         GpuFaster,
         /** Texture packs (mockup 2026-11-15, screen 5): the pack a game starts with, and its folder that can't be reached (orange). */
@@ -186,6 +188,7 @@ fun InGamePopupCard(p: InGamePopup) {
         InGamePopup.Kind.PadConnected -> R.drawable.ic_rail_controls
         InGamePopup.Kind.GpuOk -> R.drawable.ic_circle_check
         InGamePopup.Kind.GpuNote -> R.drawable.ic_alert
+        InGamePopup.Kind.InterpOff -> R.drawable.ic_info
         InGamePopup.Kind.GpuFaster -> R.drawable.ic_bolt
         InGamePopup.Kind.GpuBack -> R.drawable.ic_arrow_back_up
         InGamePopup.Kind.TexPack -> R.drawable.ic_hd
@@ -205,7 +208,7 @@ fun InGamePopupCard(p: InGamePopup) {
         InGamePopup.Kind.NetWait, InGamePopup.Kind.GpuNote, InGamePopup.Kind.TexPackNote -> JoeyTheme.colors.tagMissable
         InGamePopup.Kind.TexPack -> JoeyTheme.colors.accent
         InGamePopup.Kind.GpuOk -> JoeyTheme.colors.good
-        InGamePopup.Kind.GpuBack, InGamePopup.Kind.HardcoreOff -> JoeyTheme.colors.textDim
+        InGamePopup.Kind.GpuBack, InGamePopup.Kind.HardcoreOff, InGamePopup.Kind.InterpOff -> JoeyTheme.colors.textDim
         else -> null
     }, badge = p.badge, compact = p.compact, framed = p.framed, extra = p.extra, bar = p.bar, chip = p.chip, warn = p.warn)
 }

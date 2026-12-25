@@ -951,6 +951,52 @@
     <string name="video_help_widescreen">Experimental. Automatic widescreen shows more of the game at the sides and switches the picture to 16:9, with the HUD kept in shape. Only for games we\'ve checked. Widescreen cheat codes are in Cheats. Applies when the game next starts.</string>
     <!-- %1$s video_fps_note. -->
     <string name="video_help_fps">Experimental: some games glitch with it. %1$s Applies when the game next starts.</string>
+    <string name="video_row_interp">Interpolation</string>
+    <string name="video_row_interp_to">Interpolate to</string>
+    <string name="video_row_ls_file">Lossless Scaling file</string>
+    <!-- %1$s video_interp_delay. -->
+    <string name="video_help_interp">Draws extra pictures between the game\'s own, so motion looks smoother. Game speed doesn\'t change. Picture faults can happen. %1$s</string>
+    <string name="video_interp_delay">Some games respond later with it on. If the controls feel slow, use 60 or turn it off.</string>
+    <string name="video_choice_interp_own">Joey64\'s own</string>
+    <string name="video_choice_interp_own_detail">Free and sharp. Best for 60. At 120 it needs a fast device. Some games can\'t use it.</string>
+    <string name="video_choice_interp_ls">Lossless Scaling</string>
+    <string name="video_choice_interp_ls_detail">Runs lighter at 120 and works in more games. Fast edges can smear. Needs your own Lossless.dll, from a paid Windows program.</string>
+    <string name="video_interp_ls_no_file">Lossless · no file</string>
+    <string name="video_interp_ls_driver">This GPU driver can\'t run it</string>
+    <string name="video_interp_not_here">%1$s · not in this game</string>
+    <string name="video_interp_not_here_why">Can\'t draw enough extra pictures in this game</string>
+    <string name="video_help_interp_to">How many pictures a second to aim for. Applies when the game next starts.</string>
+    <string name="video_choice_interp_60_detail">For games that draw 20 or 30 pictures a second. Adds nothing to games already at 60.</string>
+    <string name="video_choice_interp_120_detail">Smoother still. Needs a fast device and a 120 Hz screen, and can respond later than 60. Some games use 60 by themselves.</string>
+    <string name="video_interp_120_set">Set your screen to 120 Hz first</string>
+    <string name="video_interp_120_pal">Not for 50 Hz (PAL) games</string>
+    <string name="video_interp_off_renderer">Needs parallel-RDP</string>
+    <string name="video_interp_off_renderer_help">Interpolation only works with the parallel-RDP renderer. Choose it under Renderer to use Interpolation.</string>
+    <string name="video_interp_off_room">Off in a netplay room</string>
+    <string name="video_interp_off_room_help">Interpolation doesn\'t run in a netplay room.</string>
+    <string name="video_interp_off_bfi">Off with Black frame insertion</string>
+    <string name="video_interp_off_bfi_help">Black frame insertion is on and uses the same spare refreshes. Turn it off to use Interpolation instead.</string>
+    <string name="video_interp_off_run_ahead">Off with Run-ahead</string>
+    <string name="video_interp_off_run_ahead_help">Run-ahead is on, and the two don\'t work together yet. Turn Run-ahead off in Emulation to use Interpolation instead.</string>
+    <string name="video_interp_off_frame_skip">Off with Frame skip</string>
+    <string name="video_interp_off_frame_skip_help">Frame skip is on, and the two don\'t work together yet. Turn Frame skip off in Emulation to use Interpolation instead.</string>
+    <!-- %1$s video_row_60fps, or video_row_50fps for a PAL game. -->
+    <string name="video_interp_off_fps">Off with %1$s</string>
+    <string name="video_interp_off_fps_help">%1$s is on for this game, and it already draws more pictures. Turn %1$s off to use Interpolation instead.</string>
+    <string name="video_interp_note_fps">60 fps is on for this game. Adding Joey64\'s interpolation can slow down busy scenes and make the sound crackle.</string>
+    <string name="video_help_ls_file">Lossless Scaling is a paid Windows program. If you own it, choose Lossless.dll from its folder. Joey64 keeps its own copy on this device and never puts it in a backup or a report.</string>
+    <string name="video_ls_file_none">None</string>
+    <string name="video_ls_file_choose">Choose</string>
+    <string name="video_ls_file_added">Added</string>
+    <string name="video_ls_file_choose_long">Choose Lossless.dll</string>
+    <string name="video_ls_file_another">Choose another</string>
+    <string name="video_ls_file_remove">Remove</string>
+    <string name="video_ls_file_remove_detail">Interpolation goes back to Off</string>
+    <string name="video_ls_file_bad">That isn\'t a Lossless.dll Joey64 can use</string>
+    <!-- %1$s video_ls_file_today, or a date. -->
+    <string name="video_ls_file_line">Lossless.dll · added %1$s</string>
+    <string name="video_ls_file_today">today</string>
+    <string name="video_hint_choose">Choose</string>
     <!-- Global's "When a game has one": %1$d games with a widescreen code, %2$d with a 60 fps code. -->
     <string name="video_extras_counts">Automatic widescreen works in %1$d games, %2$d have 60 fps.</string>
     <string name="video_codes_joey64">Codes from Joey64\'s own list.</string>
@@ -1368,6 +1414,7 @@
     <string name="onscreen_cover_driver_pack_eg">your driver failed, pack missing</string>
     <string name="onscreen_cover_microphone">Microphone</string>
     <string name="onscreen_cover_microphone_eg">Pikachu can\'t hear you, microphone off</string>
+    <string name="onscreen_cover_interp_eg">Interpolation is off in this game</string>
     <string name="onscreen_lines_popup_note">The lines of the stats overlay, top to bottom.</string>
 
     <!-- Settings › Saves. A working row's text ends with "…" (the tab reads that as busy): keep it last in *_busy. -->
@@ -1661,6 +1708,7 @@
     <string name="licences_note_malisx2">Vulkan driver for Mali</string>
     <string name="licences_note_adrenotools">loads the driver</string>
     <string name="licences_note_fidelityfx">Sharpening</string>
+    <string name="licences_note_framegen">Interpolation</string>
     <string name="licences_note_librashader">RetroArch presets</string>
     <string name="licences_note_libcxx">for librashader</string>
     <string name="licences_note_libretro_database">game names, players</string>
@@ -3267,6 +3315,11 @@
     <string name="ingame_restart_row_native_tex_rect">Native 2D (TEX_RECT)</string>
     <string name="ingame_restart_row_apps">Play alongside other apps</string>
     <string name="ingame_restart_row_fps">60 fps</string>
+    <string name="ingame_restart_row_interp">Interpolation</string>
+    <string name="ingame_restart_row_interp_to">Interpolate to</string>
+    <string name="ingame_interp_off">Interpolation is off in this game</string>
+    <string name="ingame_interp_off_line">It couldn\'t draw enough extra pictures here</string>
+    <string name="ingame_interp_off_behind">The game ran slower with it on</string>
     <string name="ingame_restart_row_cpu_core">CPU core</string>
     <string name="ingame_restart_row_expansion_pak">Expansion Pak</string>
     <string name="ingame_restart_row_run_ahead">Run-ahead</string>

@@ -1,6 +1,7 @@
 #pragma once
 #define VK_USE_PLATFORM_ANDROID_KHR
 #define VK_NO_PROTOTYPES // all calls go through pointers from the loaded driver (system or Turnip)
+#include "framegen_hold.h"
 #include "pace_aside.h"
 #include "pace_lead.h"
 #include <vulkan/vulkan.h>
@@ -23,6 +24,7 @@
 // Owns the instance, surface and swapchain; the device comes from the core's negotiation
 // interface when it offers one. Each frame the core's image is blitted (4:3 letterbox) into
 // the acquired swapchain image. All calls except setWindow happen on the emulation thread.
+namespace lsfg { class Session; }
 class VkContext {
 public:
     // Optional custom driver (e.g. Turnip) loaded through libadrenotools. Call before init.
@@ -64,6 +66,16 @@ public:
     void retrySwapchain();
     void waitIdle();                       // vkDeviceWaitIdle under queueMutex_ (never call holding it)
     uint64_t refreshNs() const { return refreshNs_; } // panel refresh period (display timing), 0 = unknown
+#ifdef JOEY64_LS_PILOT
+    unsigned beginInterpolation(bool show);
+    using LsFeatures = int (*)(VkDevice, int);
+    void setLsFeatures(LsFeatures query) { lsFeatures_ = query; }
+    void invalidateGeneration() { lsReset_.store(true); }
+    void stageInterpolation(const retro_vulkan_image* extra, unsigned mask);
+    // N64_INTERP_NOHOLD=1: the next picture as soon as the game has drawn it, so the real ones are never held back.
+    bool wantsNextPicture() const;
+    void offerNextPicture(const retro_vulkan_image* next, unsigned state);
+#endif
     // Timed pacing pacing frames: the display grid paces them, not audio. paceFrame's own test: at one refresh a frame
     // (a 60 Hz panel, PAL on 60/120 Hz) or uncapped it returns at once and audio paces (release audit 0.2.7: the drain
     // then ran the game and its sound 1% fast for the rest of the play)
@@ -110,7 +122,7 @@ public:
     void setPaceDeadlineUs(int us) { paceDeadlineUs_ = us; }
     // The last picture the core handed over, at its own size, as top-down RGBA8 (screenshots, state
     // pictures). Between frames on the emulation thread only; waits for the GPU. False if there's none.
-    bool capture(std::vector<uint8_t>& rgba, unsigned& w, unsigned& h);
+    bool capture(std::vector<uint8_t>& rgba, unsigned& w, unsigned& h, VkImage generated = VK_NULL_HANDLE);
 
     // Latency (VK_GOOGLE_display_timing, when the driver has it): notePoll() at each input poll;
     // takeLatency() returns the mean and max ms from the last poll before a present to that image
@@ -126,6 +138,18 @@ public:
     // All the time spent in waitFrameFence (our frame fences: the core's wait_sync_index and beginFrame), in ns;
     // the core's joey64_rdp_wait_ns doesn't count these, so the stats line adds it to "GPU".
     uint64_t fenceWaitNs() const { return fenceWaitNs_.load(std::memory_order_relaxed); }
+    /** Interpolation in this play, for the game screen: bits 0-1 why it is off (0 on, 1 refreshes not filled, 2 the game fell behind, 3 the GPU can't run it),
+     *  bits 4-5 why 120 became 60 (FramegenFill::Why), bit 8 it has run at 120,
+     *  bit 9 the GPU was too busy for every picture at some time. */
+    unsigned interpolationState() const { return interpState_.load(std::memory_order_relaxed); }
+    // Game thread: generated pictures are wanted for this frame at normal speed; and what was seen of the game's speed so far doesn't count.
+    bool framegenOn() const { return (interpEnabled_ || lsRequested_) && !unthrottled_ && !slowed_; }
+    void framegenFresh() { fill_.late = fill_.frames = 0; fill_.last = 0; }
+    void interpolationGpuFull() { gpuFull_ = true; }
+    /** What the core runs at of the rate it was given: 60 of 120 in a game whose real pictures wait. */
+    void interpolationRate(unsigned asked, unsigned used);
+    /** maxComputeWorkGroupInvocations as the last probe of the system or the custom driver reported it (0: none). */
+    static uint32_t computeGroupLimit(bool custom);
     /** Failed swapchain creates in a row, 0 once one is made. */
     uint32_t swapchainFails() const { return swapFails_.load(std::memory_order_relaxed); }
     // All the time in present()'s submit + vkQueuePresentKHR, in ns. The core presents from inside retro_run
@@ -195,6 +219,9 @@ private:
     // mailbox, which can return a different image count) must not change it.
     static constexpr uint32_t kSyncFrames = 3;
     VkCommandBuffer frameCmds_[kSyncFrames] = {};
+#ifdef JOEY64_LS_PILOT
+    VkCommandBuffer lsCmds_[kSyncFrames] = {};   // the next generated picture, submitted after the frame's own work
+#endif
     VkFence frameFences_[kSyncFrames] = {};
     uint32_t sync_ = 0;
     int prevPresentSync_ = -1; // the sync index present() last submitted (N64_PRESENT_PREWAIT)
@@ -297,6 +324,7 @@ private:
     int64_t presentCallNs_[kTimingRing] = {};
     uint8_t aimOdd_[kTimingRing] = {}; // 0 unknown, 1 aimed even, 2 aimed odd
     uint8_t bfiPicAt_[kTimingRing] = {}; uint32_t lastSeenId_ = 0; // black frame insertion: timed pictures, the last present reported
+    bool genLead() const;                       // generated pictures: every refresh has its own, so each missed one counts
     uint8_t behindAt_[kTimingRing] = {}; bool behind_ = false; // catch-up: the frame started behind its slot (no lead for its lateness)
     uint32_t presentId_ = 0, leadHoldId_ = 0; // leadHoldId_: late reports up to this present add no more lead
     double latSumMs_ = 0, latMaxMs_ = 0;
@@ -359,6 +387,39 @@ private:
 
     // State handed over by the core for the next video_refresh.
     retro_vulkan_image image_{};
+#ifdef JOEY64_LS_PILOT
+    retro_vulkan_image interpExtra_{};
+    retro_vulkan_image lsNext_{};
+    bool lsNextStaged_ = false, lsNextIn_ = false, lsNextKnown_ = false, lsNextNew_ = false;
+    unsigned lsNextVi_ = 0, lsNextHold_ = 0, lsNextN_ = 0, lsNextSlots_ = 0;
+    FramegenHold holdChoice_;
+    FramegenFill fill_;
+    std::atomic<unsigned> interpState_{0};
+    bool ran120_ = false, gpuFull_ = false;
+    bool prepareLs();
+    lsfg::Session* ls_ = nullptr;
+    lsfg::Session* lsOther_[2] = {};            // at the picture sizes used before
+    std::thread lsMaker_;                       // makes lsNew_, then sets lsMade_
+    std::atomic<bool> lsMade_{false};
+    lsfg::Session* lsNew_ = nullptr;
+    VkExtent2D lsWant_{};
+    unsigned lsWantN_ = 0;
+    LsFeatures lsFeatures_ = nullptr;
+    std::atomic<bool> lsReset_{false};
+    unsigned lsPending_=0, lsIndex_=0, lsGap_=0;
+    int64_t lsSourcePoll_=0, lsRealPoll_[kTimingRing]={}, lsFirstPoll_[kTimingRing]={};
+    int64_t lsRealSum_=0, lsFirstSum_=0;
+    int64_t p2SourcePoll_=0, realQueueSum_=0, realWorkSum_=0;
+    unsigned realParts_=0;
+    uint64_t fgLastTime_=0;
+    uint32_t fgLastId_=0, fgIntervals_=0, fgOne_=0, fgTwo_=0, fgLong_=0, fgMissing_=0;
+    unsigned lsRealN_=0, lsFirstN_=0;
+    unsigned lsVideoN_=0;
+    bool lsFailed_=false, lsRequested_=false, lsDouble_=false;
+    bool interpTimedPair_ = false;
+    unsigned interpMask_ = 0, interpReal_ = 0, interpGenerated_ = 0, interpRepeat_ = 0;
+    bool interpPair_ = false, interpEnabled_ = false, interpSecond_ = false, interpDouble_ = false;
+#endif
     bool haveImage_ = false;
     unsigned imageW_ = 0, imageH_ = 0;
     uint32_t srcQueueFamily_ = VK_QUEUE_FAMILY_IGNORED;

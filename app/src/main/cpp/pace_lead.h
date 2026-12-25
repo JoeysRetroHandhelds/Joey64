@@ -54,12 +54,16 @@ struct Adaptive {
         ++grows;
     }
     // A frame on time: held for holdFrames after a grow, then decays toward 0 (the lead toward the floor).
-    void onTime(const Tuning& t) {
-        if (sinceGrow < t.holdFrames) { ++sinceGrow; return; }
-        if (extraNs <= 0) return;
-        extraNs *= t.decay;
-        if (extraNs < 1000.0) extraNs = 0; // under 1 us: back on the floor
-        ++decays;
+    // steps: how many frame times the picture stayed up. 1 counts pictures; a 20 fps game's picture counted as 3 holds and
+    // decays in the same time as a 60 fps game's (N64_PACE_ADAPTIVE_TIME=1).
+    void onTime(const Tuning& t, int steps = 1) {
+        for (; steps > 0; --steps) {
+            if (sinceGrow < t.holdFrames) { ++sinceGrow; continue; }
+            if (extraNs <= 0) return;
+            extraNs *= t.decay;
+            if (extraNs < 1000.0) extraNs = 0; // under 1 us: back on the floor
+            ++decays;
+        }
     }
     void reset() { extraNs = 0; sinceGrow = 1 << 30; grows = decays = 0; }
 };
