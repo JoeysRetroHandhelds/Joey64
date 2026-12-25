@@ -1314,8 +1314,16 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, pads: List<android
     val hkPanel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val hkOf = remember(version, pads) { hotkeysForList(editor, pads).map { it.first } }
     val hkInfo = if (focused == "hkFor") com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.hotkeys_for), words.get(R.string.hotkeys_for_help),
-            lines = hkOf.map { deviceName(words, it) to hotkeyKey(words, editor.hotkeysFor(it).button, xboxFor(it, pads)) },
-            bottom = { Text(words.get(R.string.hotkeys_for_speeds), Modifier.padding(horizontal = 6.dp, vertical = 8.dp), style = JoeyTheme.type.note, color = c.textDim) })
+            bottom = {
+                Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH)) {
+                    for (d in hkOf) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(deviceName(words, d), Modifier.weight(1f), style = JoeyTheme.type.note, color = c.text)
+                        Text(hotkeyKey(words, editor.hotkeysFor(d).button, xboxFor(d, pads)), Modifier.padding(start = 12.dp), style = JoeyTheme.type.note,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = c.gold)
+                    }
+                    Text(words.get(R.string.hotkeys_for_speeds), Modifier.padding(top = 10.dp), style = JoeyTheme.type.note, color = c.textDim)
+                }
+            })
         else if (focused == "hkButton") com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.hotkeys_button_title),
             words.get(R.string.hotkeys_button_help),
             lines = listOf(words.get(R.string.hotkeys_line_now) to hotkeyKey(words, h.button, x)))
@@ -1333,7 +1341,7 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, pads: List<android
         } ?: if (focused == "tabs") com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.controls_players), words.get(TABS_HELP))
         else com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.controls_tab_hotkeys), "")
     com.joeysretro.joey64.launcher.components.ListPanel(hkPanel, hkInfo, hints, onHints, Modifier.weight(1f)) {
-            SectionLabel(stringResource(R.string.controls_row_controller))
+            SectionLabel(stringResource(R.string.hotkeys_section_controller))
             JoeyRow(stringResource(R.string.hotkeys_for), Modifier.initialFocus(), value = deviceName(words, hkOf.firstOrNull { ControlsStore.idOf(it) == editor.hotkeysOf } ?: DeviceChoice.BuiltIn) + "  ›", sideways = true,
                 onFocused = { if (it) onFocused("hkFor") }) { onOpen(Popup.HotkeysFor) }
             SectionLabel(stringResource(R.string.hotkeys_button_title))

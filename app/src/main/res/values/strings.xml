@@ -2135,6 +2135,7 @@
     <string name="hotkeys_section_sound">Sound</string>
     <string name="hotkeys_section_picture">Picture</string>
     <string name="hotkeys_section_game">Game</string>
+    <string name="hotkeys_section_controller">Controller</string>
     <string name="hotkeys_for">Hotkeys for</string>
     <string name="hotkeys_for_sub">Every controller has its own hotkeys.</string>
     <string name="hotkeys_for_help">Every controller has its own hotkeys. Opens on the one you hold.</string>

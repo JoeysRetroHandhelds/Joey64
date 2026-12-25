@@ -1738,6 +1738,7 @@
     <string name="hotkeys_section_sound">聲音</string>
     <string name="hotkeys_section_picture">畫面</string>
     <string name="hotkeys_section_game">遊戲</string>
+    <string name="hotkeys_section_controller">手把</string>
     <string name="hotkeys_for">快捷鍵所屬手把</string>
     <string name="hotkeys_for_sub">每個手把都有自己的快捷鍵。</string>
     <string name="hotkeys_for_help">每個手把都有自己的快捷鍵。開啟時顯示您正在使用的手把。</string>

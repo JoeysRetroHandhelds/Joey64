@@ -5560,6 +5560,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun padGone(id: Int) {
         hotkeyPadOf.remove(id)?.let { hotkeyPads[it] }?.let { h -> h.held = false; h.presses.clear(); h.axis.clear() }
+        hotkeyPadOf.clear()  // an identical one may have a lower number now, if it had only just connected
         newPadQueue.removeAll { it.first == id }
         if (newPadShown?.first == id) {
             JLog.i(TAG, "controls: ${newPadShown?.second?.pad?.name} went while its card was up")
