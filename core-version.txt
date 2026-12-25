@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: queue-core-1224b
-commit: 5b565c0fb776985959b60c3e19a9bd096bb625f2 2026-12-25 00:35:24 -0600 Savestates and a hard reset wait for the RDP's drawing first
+branch: thps2-vi-queue-1225
+commit: fd9211af516b6dbd3de056c08396af0bb458a5eb 2026-12-25 07:17:12 -0600 parallel-RDP VI: N64_VI_ONE_PASS unset is off at 1x, and Bifrost Malis keep the dither filter
 uncommitted: none
-built: 2026-12-25 00:35
-md5: 0c99e8818a0fd816d5618803d4f76d5b
+built: 2026-12-25 07:18
+md5: 7972a2f64e6b1ad1cb78939fd97004f0
