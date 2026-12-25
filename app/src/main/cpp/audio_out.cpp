@@ -346,7 +346,7 @@ void AudioOut::waitForRoom() {
         // Resumed or reopened, and the callback hasn't run yet: no wait, however long it takes (see resumeDrop_). The
         // speed cap paces, and the stall watchdog reopens a stream that never starts.
         lastW_ = w_.load(std::memory_order_relaxed);
-        slowFill_.reset();
+        slowFill_.reset(); slowBuf_.settling = true; // the xruns of a pause and a start aren't the buffer's
         return;
     }
     ++stFrames_;
@@ -475,7 +475,8 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
     const long long srcW = srcWin_.exchange(0), outW = outWin_.exchange(0), shortW = shortWin_.exchange(0);
     const double wanted = emulatedSecs >= 0 ? emulatedSecs * dstRate_ : (double)outW;
     const double deficit = srcRate_ > 0 ? wanted - (double)srcW * dstRate_ / srcRate_ : 0.0;
-    const bool sourceGap = sourceGuard_ && underruns && shortW > 0 && deficit >= 0.5 * (double)shortW;
+    const bool sourceGap = sourceGuard_ && underruns && shortW > 0 && deficit >= 0.5 * (double)shortW &&
+                           !(slowPath_ && slowpath::windowEdge(deficit, dstRate_));
     if (sourceGap)
         LOGI("audio: %d underruns, %lld frames short, the game %.0f frames short of its %s: %s", underruns, shortW,
              deficit, emulatedSecs >= 0 ? "emulated time" : "played time", sourceGap ? "source gaps, target kept" : "not a source gap");

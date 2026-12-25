@@ -29,6 +29,10 @@ struct SteadyFill {
     double add(double f) { return fill = fill < 0 ? f : fill + kSmooth * (f - fill); }
 };
 
+// Gaps the game itself causes (it hands over less sound than it should) don't count against a queue. With this short one a
+// few real gaps can look like that when the window ends between two of the game's pieces: up to 25 ms short is no sign of it.
+inline bool windowEdge(double deficitFrames, int rate) { return deficitFrames < rate * 0.025; }
+
 // How far down the queue may come. After a stats window with gaps at full speed on the way down: 10 ms above where it was, kept
 // for the rest of the play (reopened streams included), up to the length used without this rule. So a game that can't hold it
 // pays with two such windows at most.

@@ -48,6 +48,7 @@ int main() {
     check(f.gaps(2, 1, 50, 60) == 60, "short gaps with the target grown already: 10 ms over that");
     f = {};
     check(f.gaps(2, 1, 40, 57) == 50 && f.gaps(2, 1, 50, 57) == 57, "up to a shorter burst's length");
+    check(windowEdge(441, 48000) && windowEdge(-900, 48000) && !windowEdge(2400, 48000), "10 ms short of the game's time is the window's edge, 50 ms is the game");
     Buffer b; int looks = 0;
     check(b.enough(1, false) && b.enough(2, false) && !b.enough(3, false), "one or two xruns before the first sound: no change");
     check(b.enough(0, true) && !b.enough(1, true), "any xrun once there is sound: more");
