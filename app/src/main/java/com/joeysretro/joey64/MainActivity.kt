@@ -2603,7 +2603,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val startRead = GameRead()
     private val loadingTick = object : Runnable {
         override fun run() {
-            if (destroyed || isFinishing || started || !preparing) return
+            if (destroyed || isFinishing || started || !(preparing || switching)) return
             val o = overlay
             val up = o?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading
             if (up || (startRead.slow() && held?.showing != true && o?.screen == null)) {
@@ -5087,6 +5087,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // picture yet is let off here (it was counted as one that died, and the trial stepped down).
         owner?.let { it.sessionEnd = "next"; it.cancelTrial(); it.endSession(); NativeBridge.stop(); it.trialClosed(); it.finish() }
         owner = null
+        // From a slow card the file's read here is all of the wait: the next process finds the ROM in the cache.
+        fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
         // Unpacking the new ROM (up to 64 MB, or a zip / 7z) runs on gameIo, as prepareGame does for the first game: on
         // the main thread it risked an ANR, and a missing file or a full disk crashed the app (code audit 3, H2).
         gameIo.execute {
@@ -5104,7 +5106,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // Its MD5 here too, so the next process's onCreate doesn't hash it (code audit 3, M18).
             val md5 = got?.let { knownMd5() ?: romMd5(it.first) }
             runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
+                if (isDestroyed || startRead.cancelled) return@runOnUiThread
                 val (rom, saveName) = got ?: run {
                     JLog.e(TAG, "No N64 ROM in the new intent")
                     // Started from the library: it says "<game> won't start", as for a first game.
