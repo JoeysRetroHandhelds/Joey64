@@ -151,6 +151,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(this)
         // GammaOS Nano still holds the screens: nothing drawn here would show (2026-12-06).
         if (GammaOsNano.holdsScreens()) { JLog.w(TAG, GammaOsNano.WHY); finish(); return }
+        if (savedInstanceState != null && closedUnderLibrary()) {
+            JLog.i(TAG, "closed in the background: back to the library, which asks about the state from then")
+            finish(); return
+        }
         if (gameLoaded && hasRom(intent)) { switching = true; afterLauncherSaved { if (!isDestroyed) switchGame() }; return }
         // A start with no ROM while a game is up (another app starting this exported screen bare): the setup below
         // would reload the core under the running game and end it with no quit save (code audit 4, A-H1, Thor). This
@@ -2058,6 +2062,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 RestartActivity.restart(this, next)
             }
         }
+    }
+
+    /**
+     * Android ended the process while this game was in the background and now builds its screen again (the app icon, the
+     * recent apps): the game would start from its beginning, or from the state its first start loaded, over the place the
+     * player left. With the library under it and a state from that moment, the library asks instead ("was closed in the
+     * background"). A game screen a frontend started has no library under it and starts as before.
+     */
+    private fun closedUnderLibrary(): Boolean {
+        if (gameLoaded || owner != null) return false
+        val task = try { getSystemService(android.app.ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.taskId == taskId }?.taskInfo } catch (_: RuntimeException) { null }
+        if (task?.baseActivity?.className != com.joeysretro.joey64.launcher.LauncherActivity::class.java.name) return false
+        val name = earlySaveName() ?: return false
+        return GameStates.Recovery.find(this, name)?.closedInBackground == true
     }
 
     /** The save name the launcher gave, or the one the ROM's file name makes, before the ROM is read (null: the dev path). */
