@@ -11,6 +11,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -86,12 +87,16 @@ fun LauncherRail(selected: RailPlace, focus: BarFocus, modifier: Modifier = Modi
         .focusProperties { onEnter = { requesters.getValue(if (selected in places) selected else places.first()).requestFocus() } }
         .focusGroup()
     if (bottom) {
-        androidx.compose.foundation.layout.Row(
-            modifier = modifier.fillMaxWidth().height(64.dp).background(c.bars.top).padding(horizontal = 4.dp).then(group),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            for (place in places) BottomItem(place, place == selected, enabled,
-                Modifier.weight(1f).focusRequester(requesters.getValue(place)).onFocusChanged { if (it.isFocused) onPlaceFocused(place) }) { onSelect(place) }
+        // Places as wide as each other, but one whose name needs more gets it ("Achievements" at 1080 wide lost its s).
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val pad = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.toPx() }
+        val names = places.map { measurer.measure(stringResource(it.label), JoeyTheme.type.note, maxLines = 1, softWrap = false).size.width + pad }
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().height(64.dp).background(c.bars.top).padding(horizontal = 4.dp).then(group)) {
+          val widths = barWidths(names, constraints.maxWidth.toFloat())
+          androidx.compose.foundation.layout.Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            for ((i, place) in places.withIndex()) BottomItem(place, place == selected, enabled,
+                Modifier.weight(widths[i]).focusRequester(requesters.getValue(place)).onFocusChanged { if (it.isFocused) onPlaceFocused(place) }) { onSelect(place) }
+          }
         }
         return
     }
@@ -145,6 +150,18 @@ private fun TopItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier: M
         Icon(painterResource(place.icon), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
         androidx.compose.material3.Text(stringResource(place.label), style = JoeyTheme.type.row, maxLines = 1, softWrap = false,
             color = if (on) b.selectedText else if (focused) b.focusText else b.text)
+    }
+}
+
+/** The portrait bar's places in [total]: the same width each, more for one that [needs] it, by need when they don't all fit. */
+internal fun barWidths(needs: List<Float>, total: Float): List<Float> {
+    if (needs.sum() >= total) return needs
+    var share = total / needs.size
+    while (true) {
+        val wide = needs.filter { it > share }
+        val next = if (wide.size == needs.size) share else (total - wide.sum()) / (needs.size - wide.size)
+        if (next >= share) return needs.map { maxOf(it, share) }
+        share = next
     }
 }
 

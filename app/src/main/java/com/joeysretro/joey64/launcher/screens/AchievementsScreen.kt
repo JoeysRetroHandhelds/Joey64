@@ -74,6 +74,7 @@ import com.joeysretro.joey64.launcher.components.PageChip
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.RowTag
 import com.joeysretro.joey64.launcher.components.ThinBar
+import com.joeysretro.joey64.launcher.components.heldWaits
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.components.rememberBadge
 import com.joeysretro.joey64.launcher.controls.Control
@@ -364,7 +365,7 @@ private fun GamesList(onHints: (List<Hint>) -> Unit, onClose: () -> Unit, focusG
         )
         if (all.isEmpty()) Empty(stringResource(R.string.ach_empty_games), holdFocus = true)
         else if (shown.isEmpty()) Empty(stringResource(R.string.ach_empty_no_games))
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp), state = gamesState) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp).heldWaits(pager, gamesState), state = gamesState) {
             itemsIndexed(shown, key = { _, g -> g.gameId }) { i, g ->
                 val first = if (focusGame != null && shown.any { it.gameId == focusGame }) g.gameId == focusGame else g === shown.first()
                 IconRow(g.title, RaLists.gameLine(words, g), Modifier.upTo(i == 0, chips).initialFocus(first).pagedItem(pager, i), bar = g.fraction,
@@ -528,7 +529,7 @@ private fun GameAchievementsContent(
             if (i > 0) listState.scrollToItem(maxOf(0, i - 2))
         }
         LazyColumn(Modifier.then(if (inPanel) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth()).padding(top = 6.dp)
-            .onFocusChanged { if (it.hasFocus) onTabs = false }, state = listState) {
+            .onFocusChanged { if (it.hasFocus) onTabs = false }.heldWaits(pager, listState), state = listState) {
             itemsIndexed(shown, key = { _, a -> a.id }) { i, a ->
                 val landOn = listOf(openedId, focusId).firstOrNull { id -> id != null && shown.any { it.id == id } }
                 val first = if (landOn != null) a.id == landOn else a === shown.first()

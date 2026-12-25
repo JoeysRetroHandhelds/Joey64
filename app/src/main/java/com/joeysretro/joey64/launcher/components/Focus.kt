@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import kotlinx.coroutines.launch
@@ -336,6 +337,16 @@ class ListPager {
         if (state.layoutInfo.visibleItemsInfo.none { it.index == to }) state.scrollToItem(if (dir < 0) to else maxOf(0, to - per + 1))
         return true
     }
+}
+
+/**
+ * On a [ListPager]'s list: Up or Down held faster than the list draws waits for the focused row to be on screen. Without
+ * it focus looked for the next row from one that was gone, and came back a row or went to the header's chips.
+ */
+fun Modifier.heldWaits(pager: ListPager, state: androidx.compose.foundation.lazy.LazyListState): Modifier = onPreviewKeyEvent { ev ->
+    val key = ev.nativeKeyEvent
+    key.repeatCount > 0 && (key.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN || key.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP) &&
+        pager.focused in 0 until state.layoutInfo.totalItemsCount && state.layoutInfo.visibleItemsInfo.none { it.index == pager.focused }
 }
 
 /** A row of a [ListPager]'s list: [index] is its place in the list. */
