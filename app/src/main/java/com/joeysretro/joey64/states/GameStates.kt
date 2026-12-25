@@ -626,8 +626,9 @@ class GameStates(
 
     // ---- recovery state (2026-11-05) ----------------------------------------------------
     // Written every few minutes while playing, apart from the slots and the auto slot, in Joey64's own
-    // storage (it isn't the user's data). Quitting cleanly deletes it, so one still there on the next
-    // start means Joey64 closed while a game was being played: the launcher offers to carry on.
+    // storage (it isn't the user's data). Quitting cleanly deletes the one that play wrote, so one still there on
+    // the next start means Joey64 closed while a game was being played: the launcher offers to carry on. Not now is
+    // the answer for that state for good (kept in its info): it stays on the Saves page until a newer one is written.
     // Each game has its own (2026-11-12, F3): `files/recovery/games/<save name>/`, so quitting one
     // game cleanly, or playing another, never takes away a game's state still waiting to be offered.
 
@@ -645,6 +646,7 @@ class GameStates(
                     FramePicture.encodePng(it, PICTURE_MAX_WIDTH, wide = wide)
                 }
             }
+            recoveryOwn = true
             true
         } catch (e: IOException) {
             JLog.e(TAG, "can't write the recovery state" + "\n" + Log.getStackTraceString(e)); false
@@ -678,13 +680,25 @@ class GameStates(
         }
     } catch (e: IOException) { null }
 
-    /** The game was quit cleanly: nothing to recover. */
-    fun clearRecovery() = Recovery.clear(recoveryDir)
+    /** This play wrote the waiting recovery state (or is the restart that state was written for). */
+    @Volatile private var recoveryOwn = false
+    /** This play was started with Continue on the waiting recovery state. */
+    @Volatile private var recoveryFrom = false
+
+    /**
+     * The game was quit cleanly: nothing to recover of this play, so its own recovery state goes. An earlier play's stays
+     * until a newer one is written; one this play started from isn't asked about again.
+     */
+    fun endRecovery() { if (recoveryOwn) Recovery.clear(recoveryDir) else if (recoveryFrom) Recovery.answered(recoveryDir) }
 
     /** The game is in front again after its state was written on leaving it. */
     fun recoveryCameBack() = Recovery.cameBack(recoveryDir, System.currentTimeMillis())
-    /** A play starts, from the recovery state ([fromIt]) or not. */
-    fun recoveryPlayStarts(fromIt: Boolean) = Recovery.playStarts(recoveryDir, fromIt, System.currentTimeMillis())
+    /** A play starts, from the recovery state ([fromIt]) or not. [asked]: it was to, but Hardcore started the game fresh. */
+    fun recoveryPlayStarts(fromIt: Boolean, asked: Boolean) {
+        recoveryFrom = asked
+        recoveryOwn = fromIt && Recovery.triggerOf(recoveryDir) == Recovery.RESTART
+        Recovery.playStarts(recoveryDir, fromIt, System.currentTimeMillis())
+    }
 
     // ---- files -------------------------------------------------------------------------------------
 
@@ -697,9 +711,10 @@ class GameStates(
     /** A recovery state waiting to be offered, for the launcher (crash popup) and the Saves page. */
     /**
      * [trigger] is why it was written (null: before 2026-12-24, or not known any more). [backAt]: since when the game was
-     * played on from it without a newer state (0: it wasn't).
+     * played on from it without a newer state (0: it wasn't). [answered]: the question about it was answered with Not now.
      */
-    data class Recovery(val saveName: String, val savedAt: Long, val size: Long = 0L, val trigger: String? = null, val backAt: Long = 0L) {
+    data class Recovery(val saveName: String, val savedAt: Long, val size: Long = 0L, val trigger: String? = null, val backAt: Long = 0L,
+                        val answered: Boolean = false) {
         /** Written on leaving the game, and the game was never in front again: it closed in the background. */
         val closedInBackground get() = trigger == BACKGROUND && backAt == 0L && savedAt > 0L
         /** The play this state doesn't have starts here. */
@@ -707,10 +722,11 @@ class GameStates(
 
         companion object {
             const val BACKGROUND = "background"
+            const val RESTART = "restart"
 
-            /** The newest waiting one that Not now ([later]: save name to its savedAt) wasn't the answer to, of a game [gameOf] knows. */
-            fun <G : Any> toOffer(waiting: List<Recovery>, later: Map<String, Long>, gameOf: (String) -> G?): Pair<Recovery, G>? =
-                waiting.asSequence().filter { later[it.saveName] != it.savedAt }.firstNotNullOfOrNull { r -> gameOf(r.saveName)?.let { r to it } }
+            /** The newest waiting one not answered yet, of a game [gameOf] knows. */
+            fun <G : Any> toOffer(waiting: List<Recovery>, gameOf: (String) -> G?): Pair<Recovery, G>? =
+                waiting.asSequence().filter { !it.answered }.firstNotNullOfOrNull { r -> gameOf(r.saveName)?.let { r to it } }
 
             /** Every game's waiting recovery state, newest first. */
             fun all(context: Context): List<Recovery> = allIn(rootOf(context))
@@ -725,6 +741,9 @@ class GameStates(
 
             /** Deletes [saveName]'s recovery state only. */
             fun clear(context: Context, saveName: String) = clear(dirOf(context, saveName))
+
+            /** Not now for [saveName]'s recovery state from [savedAt]: it stays, and isn't asked about again. */
+            fun notNow(context: Context, saveName: String, savedAt: Long) = answered(dirOf(context, saveName), savedAt)
 
             /** Every game's waiting recovery state under [root], newest first. */
             internal fun allIn(root: File): List<Recovery> {
@@ -745,7 +764,7 @@ class GameStates(
                 // An interruption after publishing the state must never leave the last save's preview beside it.
                 File(dir, RECOVERY_PICTURE).delete()
                 if (!part.renameTo(file)) throw IOException("can't rename ${part.name}")
-                writeInfo(dir, saveName, System.currentTimeMillis(), trigger, 0L)
+                writeInfo(dir, Recovery(saveName, System.currentTimeMillis(), trigger = trigger))
                 JLog.i(TAG, "recovery state: committed (${file.length()} bytes), requesting picture")
                 // Only the preview is optional. Failure here must not cancel a restart from the saved state.
                 val tmp = File(dir, "$RECOVERY_PICTURE.part")
@@ -770,12 +789,13 @@ class GameStates(
                 JLog.i(TAG, "recovery state written (${file.length()} bytes, picture $size)")
             }
 
-            private fun writeInfo(dir: File, saveName: String, savedAt: Long, trigger: String?, backAt: Long) {
+            private fun writeInfo(dir: File, r: Recovery) {
                 val info = Properties().apply {
-                    setProperty("save_name", saveName)
-                    setProperty("saved_at", savedAt.toString())
-                    if (trigger != null) setProperty("trigger", trigger)
-                    if (backAt > 0L) setProperty("back_at", backAt.toString())
+                    setProperty("save_name", r.saveName)
+                    setProperty("saved_at", r.savedAt.toString())
+                    if (r.trigger != null) setProperty("trigger", r.trigger)
+                    if (r.backAt > 0L) setProperty("back_at", r.backAt.toString())
+                    if (r.answered) setProperty("answered", "true")
                 }
                 val infoPart = File(dir, "$RECOVERY_INFO.part")
                 infoPart.outputStream().use { info.store(it, null) }
@@ -785,7 +805,7 @@ class GameStates(
             /** In front again: a close from here on is one while playing, counted from [now] and not from when it was left. */
             internal fun cameBack(dir: File, now: Long) {
                 val r = read(dir)?.takeIf { it.closedInBackground } ?: return
-                note(dir, r, r.trigger, now)
+                note(dir, r.copy(backAt = now))
             }
 
             /**
@@ -794,11 +814,19 @@ class GameStates(
              */
             internal fun playStarts(dir: File, fromIt: Boolean, now: Long) {
                 val r = read(dir) ?: return
-                if (fromIt) note(dir, r, r.trigger, now) else if (r.trigger != null || r.backAt > 0L) note(dir, r, null, 0L)
+                if (fromIt) note(dir, r.copy(backAt = now)) else if (r.trigger != null || r.backAt > 0L) note(dir, r.copy(trigger = null, backAt = 0L))
             }
 
-            private fun note(dir: File, r: Recovery, trigger: String?, backAt: Long) = try {
-                writeInfo(dir, r.saveName, r.savedAt, trigger, backAt)
+            /** The question about the state in [dir] is answered; not when it's another one than [savedAt]'s by now. */
+            internal fun answered(dir: File, savedAt: Long? = null) {
+                val r = read(dir) ?: return
+                if (!r.answered && (savedAt == null || savedAt == r.savedAt)) note(dir, r.copy(answered = true))
+            }
+
+            internal fun triggerOf(dir: File) = read(dir)?.trigger
+
+            private fun note(dir: File, r: Recovery) = try {
+                writeInfo(dir, r)
             } catch (e: IOException) { JLog.w(TAG, "recovery state: can't note the play: $e") }
 
             internal fun clear(dir: File) {
@@ -815,7 +843,7 @@ class GameStates(
                 try { File(dir, RECOVERY_INFO).inputStream().use { p.load(it) } } catch (e: IOException) { return null }
                 val name = p.getProperty("save_name") ?: return null
                 return Recovery(name, p.getProperty("saved_at")?.toLongOrNull() ?: 0L, state.length(), p.getProperty("trigger"),
-                    p.getProperty("back_at")?.toLongOrNull() ?: 0L)
+                    p.getProperty("back_at")?.toLongOrNull() ?: 0L, p.getProperty("answered") == "true")
             }
 
             /**

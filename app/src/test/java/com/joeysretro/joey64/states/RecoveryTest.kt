@@ -133,18 +133,27 @@ class RecoveryTest {
     }
 
     @Test fun notNowHoldsForThatStateOnly() {
-        val a = GameStates.Recovery("OoT", 200L); val b = GameStates.Recovery("MK64", 100L)
-        fun offer(waiting: List<GameStates.Recovery>, later: Map<String, Long>) = r.toOffer(waiting, later) { it }?.first
-        assertEquals(a, offer(listOf(a, b), emptyMap()))
-        assertEquals(b, offer(listOf(a, b), mapOf("OoT" to 200L)))
-        assertNull(offer(listOf(a, b), mapOf("OoT" to 200L, "MK64" to 100L)))
-        assertEquals(a.copy(savedAt = 300L), offer(listOf(a.copy(savedAt = 300L), b), mapOf("OoT" to 200L, "MK64" to 100L)))
+        val root = tmp.newFolder("recovery")
+        fun offer() = r.toOffer(r.allIn(root)) { it }?.first?.saveName
+        val oot = left(root, "OoT"); val mk = r.dirIn(root, "MK64"); write(mk, "MK64", 100L, byteArrayOf(2))
+        val at = r.findIn(root, "OoT")!!.savedAt
+        assertEquals("OoT", offer())
+        r.answered(oot, at - 1); assertEquals("OoT", offer())        // the question was about an older one
+        r.answered(oot, at); assertEquals("MK64", offer())
+        r.answered(mk, 100L); assertNull(offer())
+        // Kept as it was, on the Saves page and through the next plays
+        for (fromIt in listOf(false, true)) {
+            r.playStarts(oot, fromIt, at + 5L); r.cameBack(oot, at + 9L)
+            r.findIn(root, "OoT")!!.let { assertTrue(it.answered); assertEquals(at, it.savedAt); assertEquals(1L, it.size) }
+            assertNull(offer())
+        }
+        left(root, "OoT"); assertEquals("OoT", offer())              // a newer one is a new question
     }
 
     @Test fun aGameNotInTheLibraryWaitsAndDoesntHideAnother() {
         val outside = GameStates.Recovery("From a frontend", 300L); val b = GameStates.Recovery("MK64", 100L)
         val library = mapOf("MK64" to 7)
-        assertEquals(b to 7, r.toOffer(listOf(outside, b), emptyMap(), library::get))
-        assertNull(r.toOffer(listOf(outside), emptyMap(), library::get))
+        assertEquals(b to 7, r.toOffer(listOf(outside, b), library::get))
+        assertNull(r.toOffer(listOf(outside), library::get))
     }
 }

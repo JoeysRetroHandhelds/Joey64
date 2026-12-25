@@ -1197,12 +1197,24 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun keepOutsideAnswer(i: Intent) {
         i.removeExtra(EXTRA_TRIAL_TOKEN)
-        if (outsideStart && outsideChecked && !pickingStart) {
-            val tok = java.util.UUID.randomUUID().toString()
-            getSharedPreferences(TRIAL_RESTART_PREFS, MODE_PRIVATE).edit()
-                .putString("token", tok).putString("load", outsideLoad ?: "").commit()
-            i.putExtra(EXTRA_TRIAL_TOKEN, tok)
-        }
+        if (outsideStart && outsideChecked && !pickingStart) outsideAnswer(i, outsideLoad)
+    }
+
+    private fun outsideAnswer(i: Intent, load: String?) {
+        val tok = java.util.UUID.randomUUID().toString()
+        getSharedPreferences(TRIAL_RESTART_PREFS, MODE_PRIVATE).edit()
+            .putString("token", tok).putString("load", load ?: "").commit()
+        i.putExtra(EXTRA_TRIAL_TOKEN, tok)
+    }
+
+    /**
+     * The state a restart of this play loads ([load], null: none). A start from another app stays one, with nothing asked
+     * this once: when Android builds that screen again after a close in the background, it asks as any start of its kind.
+     */
+    private fun restartFrom(i: Intent, load: String?) {
+        i.removeExtra(EXTRA_LOAD_STATE); i.removeExtra(EXTRA_TRIAL_TOKEN)
+        if (outsideStart) { i.putExtra(EXTRA_OUTSIDE_START, true); outsideAnswer(i, load) }
+        else { i.removeExtra(EXTRA_OUTSIDE_START); if (load != null) i.putExtra(EXTRA_LOAD_STATE, load) }
     }
 
     /**
@@ -2003,7 +2015,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             putExtra(EXTRA_ROM_PATH, rom)
             putExtra(EXTRA_SAVE_NAME, startSave ?: st.saveName)
             gameMd5?.let { putExtra(EXTRA_KNOWN_MD5, it) } ?: removeExtra(EXTRA_KNOWN_MD5)
-            removeExtra(EXTRA_LOAD_STATE); removeExtra(EXTRA_PLAY_NOTE)
+            restartFrom(this, null); removeExtra(EXTRA_PLAY_NOTE)
             putExtra(EXTRA_CASUAL_STATE, false)
             putExtra(EXTRA_WAS_HARDCORE, false)
             putExtra(EXTRA_HARDCORE_PLAY, true)
@@ -2033,7 +2045,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // Always saved, Save on quit or not: the restart loads it straight back. As the recovery state, so the quit
             // saves stay as they were (code audit 3, M1: each restart pushed the oldest kept one out); the restarted
             // game replaces or clears it as any play does.
-            val saved = !fresh && !startLoadFailed && !roomPlay && freezeCheck?.frozen != true && stateAction("recovery") { st.saveRecovery("restart") }
+            val saved = !fresh && !startLoadFailed && !roomPlay && freezeCheck?.frozen != true && stateAction("recovery") { st.saveRecovery(GameStates.Recovery.RESTART) }
             if (saved) keepRecovery = true
             JLog.i(TAG, "game settings: restarting for the new settings, ${if (fresh) "fresh (no state)" else "its state ${if (saved) "kept as the recovery state" else "not written"}"}")
             runOnUiThread {
@@ -2047,9 +2059,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     putExtra(EXTRA_ROM_PATH, rom)
                     putExtra(EXTRA_SAVE_NAME, startSave ?: st.saveName)
                     gameMd5?.let { putExtra(EXTRA_KNOWN_MD5, it) } ?: removeExtra(EXTRA_KNOWN_MD5)
-                    if (saved) putExtra(EXTRA_LOAD_STATE, STATE_RECOVERY) else removeExtra(EXTRA_LOAD_STATE)
-                    // A fresh restart of a start from another app: not Continue on Play's question (or its Always) again.
-                    if (fresh) removeExtra(EXTRA_OUTSIDE_START)
+                    restartFrom(this, if (saved) STATE_RECOVERY else null)
                     // Coming back from a state is a state load, so the restarted play is Casual; a Hardcore play says so
                     // with the Hardcore off pop-up (part B mockup 2026-11-16, screen 3).
                     putExtra(EXTRA_CASUAL_STATE, saved)
@@ -2075,7 +2085,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val task = try { getSystemService(android.app.ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.taskId == taskId }?.taskInfo } catch (_: RuntimeException) { null }
         if (task?.baseActivity?.className != com.joeysretro.joey64.launcher.LauncherActivity::class.java.name) return false
         val name = earlySaveName() ?: return false
-        return GameStates.Recovery.find(this, name)?.closedInBackground == true
+        if (GameStates.Recovery.find(this, name)?.let { it.closedInBackground && !it.answered } != true) return false
+        // One the library doesn't know: it can't ask, so this screen does ([checkOutsideStart]).
+        return try { com.joeysretro.joey64.launcher.data.LibraryDb.get(this).gameWithFile(name, GameStates::saveNameOf) != null }
+            catch (e: Exception) { JLog.w(TAG, "recovery: can't read the library: $e"); false }
     }
 
     /** The save name the launcher gave, or the one the ROM's file name makes, before the ROM is read (null: the dev path). */
@@ -2708,7 +2721,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun checkOutsideStart() {
         outsideChecked = true
-        // A driver-trial restart of this same start (0.2.11 audit): the answer given before the restart, not the popup
+        // A driver-trial or settings restart of this same start (0.2.11 audit): the answer given before the restart, not the popup
         // again. Kept in prefs under a one-time token, so another app can't name a state through an extra.
         val tok = intent?.getStringExtra(EXTRA_TRIAL_TOKEN)
         if (tok != null) {
@@ -2718,7 +2731,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             p.edit().clear().commit()
             if (ok) {
                 outsideLoad = load?.ifEmpty { null }
-                JLog.i(TAG, "Continue on Play: driver-trial restart keeps ${outsideLoad ?: "start fresh"}")
+                JLog.i(TAG, "Continue on Play: the restart keeps ${outsideLoad ?: "start fresh"}")
                 beginStart()
                 return
             }
@@ -2727,7 +2740,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (com.joeysretro.joey64.achievements.RaHardcore.wanted(this)) { continueOnPlay(); return } // no state loads in Hardcore
         gameIo.execute {
             val name = earlySaveName()?.takeIf { it.isNotEmpty() }
-            val r = name?.let { GameStates.Recovery.find(this, it) }
+            val r = name?.let { GameStates.Recovery.find(this, it) }?.takeIf { !it.answered }
             val title = if (r == null) null else launcherString(EXTRA_TITLE) ?: try {
                 com.joeysretro.joey64.launcher.data.LibraryDb.get(this).gameWithFile(name, GameStates::saveNameOf)?.title
             } catch (e: Exception) { JLog.w(TAG, "recovery: can't read the library: $e"); null } ?: name
@@ -2736,6 +2749,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (destroyed || !pickingStart) return@runOnUiThread
                 if (r == null) { continueOnPlay(); return@runOnUiThread }
                 JLog.i(TAG, "recovery state, start from another app: asking (${if (r.closedInBackground) "closed in the background" else "$before min before it closed"})")
+                recoverAsked = r
                 val o = overlay ?: GameOverlay(this, pauseActions).also { overlay = it }
                 o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Recover(title!!, before, if (r.closedInBackground) r.savedAt else 0L)
                 session?.choosing(true, android.os.SystemClock.elapsedRealtime())
@@ -2743,23 +2757,32 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
     }
 
+    /** The recovery state the question is up about. */
+    private var recoverAsked: GameStates.Recovery? = null
+
     /**
      * The recovery question's answer for an [outsideStart], as the library's: Continue (true) starts from the state, Delete it
-     * (false) drops it, Not now (null) leaves it; without it the start goes on to Continue on Play.
+     * (false) drops it, Not now (null) leaves it and isn't asked again; without it the start goes on to Continue on Play.
      */
     private fun recoverAnswered(carryOn: Boolean?) {
         if (!pickingStart || overlay?.screen !is com.joeysretro.joey64.launcher.ingame.PauseScreen.Recover) return
         overlay?.screen = null
         session?.choosing(false, android.os.SystemClock.elapsedRealtime())
         JLog.i(TAG, "recovery state: " + when (carryOn) { true -> "Continue"; false -> "Delete it"; null -> "Not now" })
-        if (carryOn == true) {
-            outsideLoad = STATE_RECOVERY
-            pickingStart = false
-            if (surfaceUp && !started) beginStart()
-            return
+        val r = recoverAsked ?: return continueOnPlay()
+        gameIo.execute {
+            if (carryOn == null) GameStates.Recovery.notNow(this, r.saveName, r.savedAt)
+            else if (!carryOn) GameStates.Recovery.clear(this, r.saveName)
+            // Deleted meanwhile (the library's Saves page): the start goes on without it.
+            val there = carryOn == true && GameStates.Recovery.find(this, r.saveName) != null
+            runOnUiThread {
+                if (destroyed || !pickingStart) return@runOnUiThread
+                if (!there) { continueOnPlay(); return@runOnUiThread }
+                outsideLoad = STATE_RECOVERY
+                pickingStart = false
+                if (surfaceUp && !started) beginStart()
+            }
         }
-        if (carryOn == false) gameIo.execute { earlySaveName()?.let { GameStates.Recovery.clear(this, it) } }
-        continueOnPlay()
     }
 
     /** [checkOutsideStart]'s second step: Settings › Saves › Continue on Play. */
@@ -3554,7 +3577,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             recent?.let { RecentlyPlayed.record(this, it) }
         }
         val loads = startLoad()
-        if (!roomPlay) stateHandler.post { st.recoveryPlayStarts(loads == STATE_RECOVERY) }
+        if (!roomPlay) stateHandler.post { st.recoveryPlayStarts(loads == STATE_RECOVERY, askedLoad() == STATE_RECOVERY) }
         when (val which = loads) {
             null -> {}
             STATE_AUTO -> stateHandler.post { startLoadFailed = !stateAction("stateLoad") { st.load(StateSlots.AUTO) } }
@@ -3585,10 +3608,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 }
             })
         }
-        // Settings › Saves › Recovery state Off: none is written, so none is offered after a crash.
-        if (roomPlay) {}
-        else if (recoveryEveryMs > 0) scheduleRecovery()
-        else stateHandler.post { st.clearRecovery() }
+        // Settings › Saves › Recovery state Off: none is written; one from an earlier play stays on the Saves page.
+        if (!roomPlay && recoveryEveryMs > 0) scheduleRecovery()
         // Dev (--es env N64_POPUP_TEST=1): a pop-up kept on screen the whole time, renewed every 4 s,
         // to measure what one costs (plan, Phase 3: the measure).
         if (android.system.Os.getenv("N64_POPUP_TEST") == "1") fpsHandler.post(popupTest)
@@ -4886,8 +4907,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 // quit save is in, so a write that doesn't finish loses nothing; the next game's start waits for it.
                 keepRecovery = true
                 val keep = savesOpts.quitSaves
-                GameStates.writeLater(st.saveName) { if (st.writeQuit(shot, keep)) st.clearRecovery() }
-            } else if (stuckMs <= STUCK_MS && !roomPlay && freezeCheck?.frozen != true) st.clearRecovery()
+                GameStates.writeLater(st.saveName) { if (st.writeQuit(shot, keep)) st.endRecovery() }
+            } else if (stuckMs <= STUCK_MS && !roomPlay && freezeCheck?.frozen != true) st.endRecovery()
             recent?.let { RecentlyPlayed.record(this, it.copy(lastPlayed = System.currentTimeMillis())) }
             // Quit to: the library (or the frontend that started the game), or out of Joey64 altogether:
             // every screen of ours in this task closes, so Android shows the frontend or home screen.
@@ -5011,8 +5032,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val clearTask = owner != null
         // A start from another app stays one through the relaunch, so Continue on Play is looked at there.
         val fromOutside = outsideStart
-        // The game before is closed on purpose: nothing to recover for it (only its own; another game's stays, F3).
+        // The game before is closed on purpose: nothing to recover of that play (only its own; another game's stays, F3).
         val closing = owner?.states?.saveName ?: owner?.startSave
+        val closingStates = owner?.states
         // The process is ended for the new game before the old screen's onDestroy runs: a start that hadn't shown a
         // picture yet is let off here (it was counted as one that died, and the trial stepped down).
         owner?.let { it.sessionEnd = "next"; it.cancelTrial(); it.endSession(); NativeBridge.stop(); it.trialClosed(); it.finish() }
@@ -5030,7 +5052,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val got = try { resolveRom() } catch (e: Exception) { JLog.e(TAG, "can't get the new game ready: $e"); null }
             // Only once the new game is there (code audit 4, A-M1): a file that won't open keeps the closed game's
             // recovery state, so its play isn't lost with it.
-            if (got != null) closing?.let { GameStates.Recovery.clear(this, it) }
+            if (got != null) closingStates?.endRecovery()
             // Its MD5 here too, so the next process's onCreate doesn't hash it (code audit 3, M18).
             val md5 = got?.let { knownMd5() ?: romMd5(it.first) }
             runOnUiThread {
@@ -6282,7 +6304,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // any start still copying and before the next one (a disk save is 64.9 MB; code audit 2, finding 1).
         startSave?.let { save -> val app = applicationContext; gameIo.execute { com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save) } }
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
-        if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.clearRecovery() }
+        if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.endRecovery() }
         if (saveWaits != null && GameStates.onSaveWaits === saveWaits) GameStates.onSaveWaits = null
         if (saveMoved != null && GameStates.onSaveMoved === saveMoved) GameStates.onSaveMoved = null
         if (states != null) { val st = states; stateHandler.post { st?.closed() }; stateThread.quitSafely() }

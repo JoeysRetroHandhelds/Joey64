@@ -766,7 +766,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             try { com.joeysretro.joey64.launcher.storage.SrmSync.pushAll(app) } catch (e: Exception) { JLog.e(TAG, "recovery: can't push the saves: $e") }
             // One of a game that isn't in the library (a frontend started it, or its folder was removed) can't be started from
             // here: it waits for the next start from outside, which asks (MainActivity.checkOutsideStart).
-            val (r, game) = GameStates.Recovery.toOffer(GameStates.Recovery.all(app), recoveryLater) { db.gameWithFile(it, GameStates::saveNameOf) }
+            val (r, game) = GameStates.Recovery.toOffer(GameStates.Recovery.all(app)) { db.gameWithFile(it, GameStates::saveNameOf) }
                 ?: run { _recovery.value = null; return@launch }
             _recovery.value = RecoveryOffer(game, RecoveryClose.minutesBefore(app, r.saveName, r.playedFrom), r.saveName, r.savedAt,
                 if (r.closedInBackground) r.savedAt else 0L)
@@ -776,14 +776,16 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /**
      * The recovery popup's answer: Continue (true) starts the game from the recovery state; Delete it (false) drops
-     * it; Not now and B (null) keep it and don't ask about it again until Joey64 is opened the next time.
+     * it; Not now and B (null) keep it on the Saves page and don't ask about that one again.
      */
     fun recoveryAnswered(carryOn: Boolean?, start: (Intent) -> Unit) {
         val offer = _recovery.value ?: return
         _recovery.value = null
-        if (carryOn == null) { recoveryLater[offer.saveName] = offer.savedAt; return }
-        if (carryOn) play(offer.game, com.joeysretro.joey64.MainActivity.STATE_RECOVERY, start)
-        else viewModelScope.launch(Dispatchers.IO) { GameStates.Recovery.clear(getApplication(), offer.saveName) }
+        if (carryOn == true) { play(offer.game, com.joeysretro.joey64.MainActivity.STATE_RECOVERY, start); return }
+        viewModelScope.launch(Dispatchers.IO) {
+            if (carryOn == null) GameStates.Recovery.notNow(getApplication(), offer.saveName, offer.savedAt)
+            else GameStates.Recovery.clear(getApplication(), offer.saveName)
+        }
     }
 
     /** Settings › Saves › Continue on Play is Ask, and [game] has a quit save from [quitAt]. */
@@ -1961,8 +1963,6 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     private companion object {
-        /** Recovery states Not now was the answer to (save name to when it was saved), for as long as this process runs. */
-        private val recoveryLater = java.util.concurrent.ConcurrentHashMap<String, Long>()
         const val TAG = "Joey64Library"
         const val READ_FOLDERS = "folders"
         const val KEY_VIEW = "library_view"
