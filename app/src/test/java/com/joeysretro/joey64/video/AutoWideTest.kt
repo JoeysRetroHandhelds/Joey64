@@ -203,6 +203,8 @@ class AutoWideTest {
         assertEquals(0xC4466844.toInt(), eu[0x00734C]); assertEquals(0x080028DC, eu[0x00A394]); assertEquals(0x080028E7, eu[0x00A37C])
         assertEquals(listOf(0x44800000, 0x3C013F40, 0x4602003C, 0x44810000, 0x46001082), AutoWide.CAMERA_GAMES.getValue("759358fad1ed5ae31dcb2001a07f2fe5").map { it.wide(16 to 9) })
         assertEquals(17, AutoWide.CAMERA_GAMES.getValue("7fd6bffb80f920e01ef869829d485ea3").size)
+        val doom = AutoWide.CAMERA_GAMES.getValue("b67748b64a2cc7efd2f3ad4504561e0e")
+        assertTrue("Doom 64: no jump or branch added or moved", doom.none { p -> listOf(p.own, p.wide(16 to 9)).any { it ushr 26 in 1..7 } })
         assertEquals(0x3F888889, AutoWide.CAMERA_GAMES.getValue("29bc5c1a24d3979d376ad421000ac9cb").single().wide(16 to 9))
     }
     @Test fun theListIsSound() {

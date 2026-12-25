@@ -139,6 +139,9 @@ object AutoWide {
      * and for the things in it (8000A0A0).
      * Perfect Dark leaves no scenery out, but a lamp's glare: the CPU works out where each lamp is in the picture and reads
      * the depth buffer there to see whether it is in sight. X is made 3/4 as far from the middle in both places.
+     * Doom 64: a wall, and the box around each part of the level, is left out past 45 degrees to either side (80024170,
+     * 80024604). Each corner's sideways distance is made 3/4 where it is worked out, in the place of values loaded twice;
+     * no jump is added, so a save state taken anywhere in between plays on with either version.
      */
     val CAMERA_GAMES = mapOf(
         "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C), // USA
@@ -165,6 +168,7 @@ object AutoWide {
         "b8085c2edb1c6d23e52ed8c06d92b4f8" to armyMen(0, 0x1430, 0x1E14), // Army Men - Sarge's Heroes (USA)
         "53e2872612760133ab7b2cc2e22b847c" to armyMen(0x2D0, 0x5E60, 0x6844), // Europe
         "7f4171b0c8d17815be37913f535e4e93" to perfectDark(0x35C9AC, 0x5858), // Perfect Dark (USA)
+        "b67748b64a2cc7efd2f3ad4504561e0e" to doom64(), // Doom 64 (USA)
         "e03b088b6ac9e0080440efed07c1e40f" to perfectDark(0x35CBDC, 0x59C8), // USA Rev 1
         "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C, 0x6CE8), // Europe
         "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC, 0x66A8), // Japan
@@ -230,6 +234,36 @@ object AutoWide {
         Poke(at + 0x5A8, 0x3C017F1B, 0x46100402), // mul.s f16,f0,f16
         Poke(at + 0x5CC, 0x461A5100, 0x46105102), // mul.s f4,f10,f16
         Poke(at + 0x5D0, 0x46002182, 0x46002180), // add.s f6,f4,f0
+    )
+
+    private fun doom64() = listOf(
+        Poke(0x024284, 0x02026823, 0x02024023), // subu t0,s0,v0: a box's first corner
+        Poke(0x024288, 0x8FA40068.toInt(), 0x00080883), // sra at,t0,2
+        Poke(0x024294, 0xAFAD0054.toInt(), 0x01014023), // subu t0,t0,at
+        Poke(0x0242DC, 0x8FA4006C.toInt(), 0xAFA80054.toInt()), // sw t0,0x54(sp)
+        Poke(0x02430C, 0x8FA40068.toInt(), 0x00070883), // sra at,a3,2: its second
+        Poke(0x024318, 0xAFA7004C.toInt(), 0x00E13823), // subu a3,a3,at
+        Poke(0x024338, 0x8FA7004C.toInt(), 0xAFA7004C.toInt()), // sw a3,0x4c(sp)
+        Poke(0x024680, 0xAFA20018.toInt(), 0x00403021), // move a2,v0: a wall's first corner
+        Poke(0x024684, 0x8FA60018.toInt(), 0x8FA30020.toInt()), // lw v1,0x20(sp)
+        Poke(0x024688, 0x8FA30020.toInt(), 0x00C23823), // subu a3,a2,v0
+        Poke(0x02468C, 0x00C23823, 0x00070883), // sra at,a3,2
+        Poke(0x024690, 0xAFA70044.toInt(), 0x00E13823), // subu a3,a3,at
+        Poke(0x024694, 0xAC670008.toInt(), 0xAFA70044.toInt()), // sw a3,0x44(sp)
+        Poke(0x024698, 0x3C04800A, 0xAC670008.toInt()), // sw a3,8(v1)
+        Poke(0x02469C, 0x8C8468A0.toInt(), 0x3C04800A), // lui a0,0x800a
+        Poke(0x0246A0, 0x8FA5004C.toInt(), 0x8C8468A0.toInt()), // lw a0,0x68a0(a0)
+        Poke(0x0246A8, 0, 0x8FA5004C.toInt()), // lw a1,0x4c(sp)
+        Poke(0x02475C, 0xAFA20018.toInt(), 0x00403021), // move a2,v0: its second
+        Poke(0x024760, 0x8FA60018.toInt(), 0x8FAF001C.toInt()), // lw t7,0x1c(sp)
+        Poke(0x024764, 0x8FAF001C.toInt(), 0x00C23823), // subu a3,a2,v0
+        Poke(0x024768, 0x00C23823, 0x00070883), // sra at,a3,2
+        Poke(0x02476C, 0xAFA70040.toInt(), 0x00E13823), // subu a3,a3,at
+        Poke(0x024770, 0xADE70008.toInt(), 0xAFA70040.toInt()), // sw a3,0x40(sp)
+        Poke(0x024774, 0x3C04800A, 0xADE70008.toInt()), // sw a3,8(t7)
+        Poke(0x024778, 0x8C8468A0.toInt(), 0x3C04800A), // lui a0,0x800a
+        Poke(0x02477C, 0x8FA5004C.toInt(), 0x8C8468A0.toInt()), // lw a0,0x68a0(a0)
+        Poke(0x024784, 0, 0x8FA5004C.toInt()), // lw a1,0x4c(sp)
     )
 
     fun cameraOf(md5: String?): List<Poke>? = md5?.let { CAMERA_GAMES[it.lowercase()] }
