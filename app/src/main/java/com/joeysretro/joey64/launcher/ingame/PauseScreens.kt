@@ -104,6 +104,11 @@ sealed interface PauseScreen {
     /** At game start, Widescreen stretching a game with a widescreen option of its own (2026-12-21): OK, or not again for this game. */
     data object OwnWide : PauseScreen
     /**
+     * The library's question about a recovery state, before a start from outside Joey64: [minutesBefore] the game closed
+     * it was written, or [leftAt] > 0 when it was closed in the background.
+     */
+    data class Recover(val gameTitle: String, val minutesBefore: Int, val leftAt: Long) : PauseScreen
+    /**
      * Continue on Play's Ask for a start from another launcher (2026-11-30):
      * the library's "Pick where to start" (E4) over the game screen before the game starts. [cover] is the game's
      * box art when Joey64 has it.
@@ -219,6 +224,8 @@ data class SlotView(val slot: Int, val name: String, val savedAt: Long?, val pic
 interface PauseActions {
     /** [PauseScreen.PickStart]'s answer: a slot, FRESH, or null (B: nothing starts); [always] = Y, Always do this. */
     fun pickStartAnswered(slot: Int?, always: Boolean) {}
+    /** [PauseScreen.Recover]'s answer: true = Continue, false = Delete it, null = Not now (B too). */
+    fun recoverAnswered(carryOn: Boolean?) {}
     fun resume()
     fun openSave()
     fun openLoad()
@@ -351,6 +358,10 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.pause_hardcore_on_restart)) { actions.hardcoreOn(true) }
             }
         }
+        return
+    }
+    if (screen is PauseScreen.Recover) {
+        com.joeysretro.joey64.launcher.screens.RecoveryPopup(screen.gameTitle, screen.minutesBefore, screen.leftAt) { actions.recoverAnswered(it) }
         return
     }
     if (screen is PauseScreen.PickStart) {
@@ -498,7 +509,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
             }
             is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn,
             is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, PauseScreen.OwnWide, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
-            is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart, is PauseScreen.Preparing -> {}
+            is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart, is PauseScreen.Recover, is PauseScreen.Preparing -> {}
         }
     }
 }

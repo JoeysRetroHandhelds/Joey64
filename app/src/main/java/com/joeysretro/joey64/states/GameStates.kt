@@ -708,8 +708,9 @@ class GameStates(
         companion object {
             const val BACKGROUND = "background"
 
-            /** The newest waiting one that Not now ([later]: save name to its savedAt) wasn't the answer to. */
-            fun toOffer(waiting: List<Recovery>, later: Map<String, Long>): Recovery? = waiting.firstOrNull { later[it.saveName] != it.savedAt }
+            /** The newest waiting one that Not now ([later]: save name to its savedAt) wasn't the answer to, of a game [gameOf] knows. */
+            fun <G : Any> toOffer(waiting: List<Recovery>, later: Map<String, Long>, gameOf: (String) -> G?): Pair<Recovery, G>? =
+                waiting.asSequence().filter { later[it.saveName] != it.savedAt }.firstNotNullOfOrNull { r -> gameOf(r.saveName)?.let { r to it } }
 
             /** Every game's waiting recovery state, newest first. */
             fun all(context: Context): List<Recovery> = allIn(rootOf(context))

@@ -134,9 +134,17 @@ class RecoveryTest {
 
     @Test fun notNowHoldsForThatStateOnly() {
         val a = GameStates.Recovery("OoT", 200L); val b = GameStates.Recovery("MK64", 100L)
-        assertEquals(a, r.toOffer(listOf(a, b), emptyMap()))
-        assertEquals(b, r.toOffer(listOf(a, b), mapOf("OoT" to 200L)))
-        assertNull(r.toOffer(listOf(a, b), mapOf("OoT" to 200L, "MK64" to 100L)))
-        assertEquals(a.copy(savedAt = 300L), r.toOffer(listOf(a.copy(savedAt = 300L), b), mapOf("OoT" to 200L, "MK64" to 100L)))
+        fun offer(waiting: List<GameStates.Recovery>, later: Map<String, Long>) = r.toOffer(waiting, later) { it }?.first
+        assertEquals(a, offer(listOf(a, b), emptyMap()))
+        assertEquals(b, offer(listOf(a, b), mapOf("OoT" to 200L)))
+        assertNull(offer(listOf(a, b), mapOf("OoT" to 200L, "MK64" to 100L)))
+        assertEquals(a.copy(savedAt = 300L), offer(listOf(a.copy(savedAt = 300L), b), mapOf("OoT" to 200L, "MK64" to 100L)))
+    }
+
+    @Test fun aGameNotInTheLibraryWaitsAndDoesntHideAnother() {
+        val outside = GameStates.Recovery("From a frontend", 300L); val b = GameStates.Recovery("MK64", 100L)
+        val library = mapOf("MK64" to 7)
+        assertEquals(b to 7, r.toOffer(listOf(outside, b), emptyMap(), library::get))
+        assertNull(r.toOffer(listOf(outside), emptyMap(), library::get))
     }
 }

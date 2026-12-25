@@ -2068,7 +2068,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * Android ended the process while this game was in the background and now builds its screen again (the app icon, the
      * recent apps): the game would start from its beginning, or from the state its first start loaded, over the place the
      * player left. With the library under it and a state from that moment, the library asks instead ("was closed in the
-     * background"). A game screen a frontend started has no library under it and starts as before.
+     * background"). A game screen a frontend started has no library under it: it asks itself ([checkOutsideStart]).
      */
     private fun closedUnderLibrary(): Boolean {
         if (gameLoaded || owner != null) return false
@@ -2702,7 +2702,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The Ask popup is up: the game waits for its answer. */
     private var pickingStart = false
 
-    /** On an [outsideStart]: Settings › Saves › Continue on Play, as the library's Play does (LibraryModel.playAsked). */
+    /**
+     * On an [outsideStart]: the question about a recovery state this game left (the library's), then Settings › Saves ›
+     * Continue on Play, as the library's Play does (LibraryModel.playAsked).
+     */
     private fun checkOutsideStart() {
         outsideChecked = true
         // A driver-trial restart of this same start (0.2.11 audit): the answer given before the restart, not the popup
@@ -2721,6 +2724,46 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
         }
         pickingStart = true
+        if (com.joeysretro.joey64.achievements.RaHardcore.wanted(this)) { continueOnPlay(); return } // no state loads in Hardcore
+        gameIo.execute {
+            val name = earlySaveName()?.takeIf { it.isNotEmpty() }
+            val r = name?.let { GameStates.Recovery.find(this, it) }
+            val title = if (r == null) null else launcherString(EXTRA_TITLE) ?: try {
+                com.joeysretro.joey64.launcher.data.LibraryDb.get(this).gameWithFile(name, GameStates::saveNameOf)?.title
+            } catch (e: Exception) { JLog.w(TAG, "recovery: can't read the library: $e"); null } ?: name
+            val before = r?.let { com.joeysretro.joey64.launcher.RecoveryClose.minutesBefore(this, it.saveName, it.playedFrom) } ?: 0
+            runOnUiThread {
+                if (destroyed || !pickingStart) return@runOnUiThread
+                if (r == null) { continueOnPlay(); return@runOnUiThread }
+                JLog.i(TAG, "recovery state, start from another app: asking (${if (r.closedInBackground) "closed in the background" else "$before min before it closed"})")
+                val o = overlay ?: GameOverlay(this, pauseActions).also { overlay = it }
+                o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Recover(title!!, before, if (r.closedInBackground) r.savedAt else 0L)
+                session?.choosing(true, android.os.SystemClock.elapsedRealtime())
+            }
+        }
+    }
+
+    /**
+     * The recovery question's answer for an [outsideStart], as the library's: Continue (true) starts from the state, Delete it
+     * (false) drops it, Not now (null) leaves it; without it the start goes on to Continue on Play.
+     */
+    private fun recoverAnswered(carryOn: Boolean?) {
+        if (!pickingStart || overlay?.screen !is com.joeysretro.joey64.launcher.ingame.PauseScreen.Recover) return
+        overlay?.screen = null
+        session?.choosing(false, android.os.SystemClock.elapsedRealtime())
+        JLog.i(TAG, "recovery state: " + when (carryOn) { true -> "Continue"; false -> "Delete it"; null -> "Not now" })
+        if (carryOn == true) {
+            outsideLoad = STATE_RECOVERY
+            pickingStart = false
+            if (surfaceUp && !started) beginStart()
+            return
+        }
+        if (carryOn == false) gameIo.execute { earlySaveName()?.let { GameStates.Recovery.clear(this, it) } }
+        continueOnPlay()
+    }
+
+    /** [checkOutsideStart]'s second step: Settings › Saves › Continue on Play. */
+    private fun continueOnPlay() {
         gameIo.execute {
             val opts = com.joeysretro.joey64.saves.SavesStore(this).read()
             val how = opts.continueOnPlay
@@ -4008,6 +4051,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private val pauseActions = object : com.joeysretro.joey64.launcher.ingame.PauseActions {
         override fun pickStartAnswered(slot: Int?, always: Boolean) = outsidePicked(slot, always)
+        override fun recoverAnswered(carryOn: Boolean?) = this@MainActivity.recoverAnswered(carryOn)
         override fun resume() { if (!askRestart()) closeMenu() }
         override fun openGameSettings() {
             val st = states ?: return

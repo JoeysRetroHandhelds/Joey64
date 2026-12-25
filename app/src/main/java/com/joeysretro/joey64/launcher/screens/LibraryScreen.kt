@@ -138,7 +138,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     }
     if (offline && offlineUp) OfflinePopup(model::offlineSeen)
     model.recovery.collectAsStateWithLifecycle().value?.let { offer ->
-        RecoveryPopup(offer) { carryOn -> model.recoveryAnswered(carryOn) { context.startActivity(it) } }
+        RecoveryPopup(offer.game.title, offer.minutesBefore, offer.leftAt) { carryOn -> model.recoveryAnswered(carryOn) { context.startActivity(it) } }
     }
     model.askContinue.collectAsStateWithLifecycle().value?.let { ask ->
         CarryOnPopup(ask, model) { slot, always -> model.continueAnswered(slot, always) { context.startActivity(it) } }
@@ -840,12 +840,13 @@ internal fun sortLabel(s: com.joeysretro.joey64.launcher.library.SortBy): Int = 
  * After a game closed without quitting (problem screens, 2026-11-05): carry on from the
  * recovery state, or drop it. [onAnswer] true = Continue, false = Delete it (the state is deleted),
  * null = Not now (B and a tap outside too): the state stays and isn't asked about again until Joey64 is opened the next time.
+ * Over the game screen too, before a start from outside Joey64, where Not now starts the game as if there were no such state.
  * A game Android ended in the background was saved when it was left, so nothing was lost: it says when, not how long before.
  */
 @Composable
-private fun RecoveryPopup(offer: LibraryModel.RecoveryOffer, onAnswer: (Boolean?) -> Unit) {
+internal fun RecoveryPopup(gameTitle: String, minutesBefore: Int, leftAt: Long, onAnswer: (Boolean?) -> Unit) {
     // Hours from an hour, days from two days (a Flip's state, 2026-12-07, read "7585 minutes before it closed").
-    val ago = when (val m = offer.minutesBefore) {
+    val ago = when (val m = minutesBefore) {
         0 -> stringResource(R.string.library_recovery_less_than_a_minute)
         in 1 until 60 -> pluralStringResource(R.plurals.library_recovery_minutes, m, m)
         in 60 until 48 * 60 -> (m / 60).let { pluralStringResource(R.plurals.library_recovery_hours, it, it) }
@@ -853,10 +854,10 @@ private fun RecoveryPopup(offer: LibraryModel.RecoveryOffer, onAnswer: (Boolean?
     }
     JoeyDialog(onDismiss = { onAnswer(null) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.library_recovery_not_now))), width = 440.dp) {
         Column {
-            val game = com.joeysretro.joey64.launcher.components.gameName(offer.game.title)
-            PopupTitle(if (offer.leftAt > 0L) stringResource(R.string.library_recovery_background_title, game) else stringResource(R.string.library_recovery_title))
+            val game = com.joeysretro.joey64.launcher.components.gameName(gameTitle)
+            PopupTitle(if (leftAt > 0L) stringResource(R.string.library_recovery_background_title, game) else stringResource(R.string.library_recovery_title))
             // The game's name in bold, wherever the sentence puts it.
-            val text = if (offer.leftAt > 0L) backgroundText(offer.leftAt) else stringResource(R.string.library_recovery_text, game, ago)
+            val text = if (leftAt > 0L) backgroundText(leftAt) else stringResource(R.string.library_recovery_text, game, ago)
             val at = text.indexOf(game)
             val bold = JoeyTheme.colors.text
             PromptText(androidx.compose.ui.text.buildAnnotatedString {
