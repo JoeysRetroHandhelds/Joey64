@@ -6,6 +6,7 @@
 #include "perf_hint.h"
 #include "gpu_clock_pin.h"
 #include "gpu_counters.h"
+#include "rumble_hold.h"
 #include "thermal.h"
 #include "display_opts.h"
 #include "libra.h"
@@ -788,6 +789,8 @@ std::atomic<int> g_netplayJoinFailed{0}; // the core's "Netplay: can't join (N)"
 std::atomic<uint16_t> g_rumbleWeak[4], g_rumbleStrong[4];   // static storage: start at 0
 std::mutex g_rumbleMutex;
 std::condition_variable g_rumbleChanged;
+// What waitRumble tells: no pulse lost, however short (rumble_hold.h). Under g_rumbleMutex.
+RumbleHold g_rumbleHold;
 // Bit p set: player p+1's motor is on.
 int rumbleMask() {
     int m = 0;
@@ -801,7 +804,7 @@ bool setRumble(unsigned port, retro_rumble_effect effect, uint16_t strength) {
     int now = rumbleMask();
     if (now != was) {
         LOGI("rumble player %u %s", port + 1, (now >> port) & 1 ? "on" : "off");
-        { std::lock_guard<std::mutex> lock(g_rumbleMutex); }
+        { std::lock_guard<std::mutex> lock(g_rumbleMutex); g_rumbleHold.set((int)port, (now >> port) & 1); }
         g_rumbleChanged.notify_all();
     }
     return true;
@@ -4380,8 +4383,18 @@ JNIEXPORT jint JNICALL JNI(rumble)(JNIEnv*, jobject) {
 
 JNIEXPORT jint JNICALL JNI(waitRumble)(JNIEnv*, jobject, jint wasMask, jint timeoutMs) {
     std::unique_lock<std::mutex> lock(g_rumbleMutex);
-    g_rumbleChanged.wait_for(lock, std::chrono::milliseconds(timeoutMs), [&] { return rumbleMask() != (int)wasMask; });
-    return (jint)rumbleMask();
+    using namespace std::chrono;
+    const auto us = [] { return duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count(); };
+    const int64_t end = us() + timeoutMs * 1000LL;
+    for (;;) {
+        const int64_t t = us();
+        if (g_rumbleHold.news(t)) g_rumbleHold.tell(t);
+        if (g_rumbleHold.told() != (int)wasMask) return (jint)g_rumbleHold.told();
+        const int64_t held = g_rumbleHold.next();
+        const int64_t until = held && held < end ? held : end;
+        if (t >= end) return (jint)wasMask;
+        if (until > t) g_rumbleChanged.wait_for(lock, microseconds(until - t));
+    }
 }
 
 // 0 running, 1 the core shut down, 2 it shut down after it could not load the 64DD IPL; netplay 3 the connection was

@@ -272,7 +272,7 @@ object NativeBridge {
     /** Which players' Rumble Pak motors are on: bit p for player p+1. */
     external fun rumble(): Int
 
-    /** Blocks until the motors on ([rumble]'s bits) are no longer [wasMask], or [timeoutMs] passes; returns them. */
+    /** Blocks until the motors on ([rumble]'s bits) are no longer [wasMask], or [timeoutMs] passes; returns them. No switch-on is missed: one too short to be seen is held for a frame. */
     external fun waitRumble(wasMask: Int, timeoutMs: Int): Int
 
     /** HostEvents kinds (host_events.h): the host counts each; the app waits for a count instead of polling. */
