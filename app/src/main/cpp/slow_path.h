@@ -16,17 +16,38 @@ inline bool applies(bool asked, int perfMode, bool speaker, bool autoLatency, bo
     return asked && perfMode == kPerfNone && speaker && autoLatency && !netplay && burstMs >= 15 && burstMs <= 25;
 }
 
-// What the shorter queue does after a stats window with gaps at full speed: back to the length used without this rule, at
-// once. The first time it may shrink again after quiet windows, as any grown target; the second time the longer one stays
-// for the rest of the play, reopened streams included.
-struct Fallback {
-    int falls = 0;
-    bool keepLong() const { return falls >= 2; }
-    // The new target in ms, or 0: nothing to do here (the ordinary growth applies).
-    int gaps(double targetMs, int longMs) {
-        if (targetMs >= longMs) return 0;
-        ++falls;
-        return longMs;
+// The rate control there. The ordinary one swings (its pull towards the target is weak against what it has learned): 48 ms
+// of fill fell to 36 and ran dry in a game whose frames were all on time. A stronger pull damps that; it goes by the fill
+// smoothed over about a third of a second, since the 20 ms bursts and the game's own lumps move the plain fill by 20 ms.
+// The limit of 1% faster or slower stays.
+constexpr double kPull = 0.03, kDeadBand = 0.05, kSmooth = 0.05;
+struct SteadyFill {
+    double fill = -1;
+    void reset() { fill = -1; }
+    double add(double f) { return fill = fill < 0 ? f : fill + kSmooth * (f - fill); }
+};
+
+// What the shorter queue does after a stats window with gaps at full speed: 10 ms more, kept for the rest of the play (reopened
+// streams included), up to the length used without this rule. So a game that can't hold it pays with two such windows at most.
+// Gaps longer than those 10 ms (a frame that took too long) say nothing about the queue: for them the target grows and
+// shrinks back as anywhere else.
+struct Floor {
+    int ms = kStartMs;
+    // The new floor, or 0: not for this rule. [n] gaps with [shortMs] missing in all, [targetMs] queued, [longMs] the length without it.
+    int gaps(int n, double shortMs, double targetMs, int longMs) {
+        if (n <= 0 || targetMs >= longMs || shortMs >= 10.0 * n) return 0;
+        return ms = std::min(longMs, std::max(ms, (int)(targetMs + 0.5)) + 10);
     }
+};
+
+// AAudio's buffer there, in half bursts: 2 (one burst) to start. On some devices the mixer finds one burst too little every
+// time (Pocket Block: 50 xruns a second), so the count is read every few frames, not every 5 s; mostly it shows in the
+// silence before the game's first sound.
+struct Buffer {
+    int halves = 2, wait = 0;
+    // Before each frame: true when the count should be read now.
+    bool due() { if (halves >= 4) return false; if (wait > 0) { --wait; return false; } wait = 4; return true; }
+    // It ran short: half a burst more. The next look waits longer, since the change takes a few bursts.
+    void ranShort() { halves = std::min(4, halves + 1); wait = 10; }
 };
 }

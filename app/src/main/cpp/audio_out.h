@@ -228,8 +228,10 @@ private:
     std::atomic<int> speakers_[2] = {0, 0};
     bool slowPath_ = false;            // this stream is on it, with the shorter queue
     int slowLongMs_ = 0;               // where the target starts without it
-    int slowBursts_ = 1;               // AAudio's buffer there: 1, 2 once it ran short (kept when the stream reopens)
-    slowpath::Fallback slowFall_;      // for the whole play, reopened streams included
+    slowpath::Buffer slowBuf_;         // kept when the stream reopens, as the floor
+    void slowBuffer();                 // more of it once it ran short
+    slowpath::SteadyFill slowFill_;    // its rate control's
+    slowpath::Floor slowFloor_;        // for the whole play
     int quietWindows_ = 0;
     // Keep pitch (Settings › Audio): fast-forward's and slow motion's sound goes through the time stretch below at the
     // game's speed instead of being resampled, so it is shorter or longer but not higher or lower.
