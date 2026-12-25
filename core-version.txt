@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: claude/rc3-core-1224
-commit: e64f91e496ab468c691227c582acfe5638b4484d 2026-12-24 12:05:20 -0600 new_dynarec: compiling a TLB-mapped block marks a physical page only when it is in the TLB's 
+branch: queue-core-1224
+commit: 99435aa008a1e69dfda25134f486d68d1374a49a 2026-12-24 20:12:33 -0600 Cheats: a code turned off mid-game puts the memory back
 uncommitted: none
-built: 2026-12-24 12:06
-md5: b42381efc4fee838a81dcda7aefa4b1b
+built: 2026-12-24 20:12
+md5: 9a208fc9985f0125054d4be67355d104
