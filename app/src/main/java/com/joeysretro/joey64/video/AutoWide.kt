@@ -89,6 +89,7 @@ object AutoWide {
     /**
      * Games with parts that stay at 4:3, by ROM MD5 (the core's N64_WIDE_KEEP): where the game keeps the number of the part it has loaded, then those
      * parts. Mario Party's mini-games whose scene ends at the 4:3 picture's sides, those not seen in play, and Mario Party 3's results page.
+     * Duke Nukem 64 with three or four players: the four small views would stand apart with the health cut off.
      */
     val KEEP_GAMES = mapOf(
         "8bc2712139fbf0c56c8ea835802c52dc" to "800f09f4/$PARTY_1", // Mario Party (USA)
@@ -104,6 +105,7 @@ object AutoWide {
         "f6e3475f64b966b3ff2867ca69dbf759" to "800d1050/$PARTY_3/113", // Mario Party 3 (USA) (Beta)
         "8e62ec6fbe3cc9ff6284191c9c88e68f" to "800ce080/$PARTY_3/114", // Mario Party 3 (Europe)
         "ed99f330ce7a2638ab13351012eeb86b" to "800c39a0/$PARTY_3/113", // Mario Party 3 (Japan)
+        "c7f1a43764a26da2e43f2a36a5f76e4c" to "802aabf4/3-4", // Duke Nukem 64 (USA): the number of players
     )
     const val KEEP_ENV = "N64_WIDE_KEEP"
 
