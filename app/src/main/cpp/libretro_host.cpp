@@ -452,6 +452,10 @@ bool g_raPrevShown = false;
 bool g_raState = false;
 // g_rbState: netplay rollback is taking or putting back one of its states (GET_SAVESTATE_CONTEXT answers ROLLBACK_NETPLAY).
 bool g_rbState = false;
+// g_rewindSave: the rewind recording is taking a moment. The core asks at each save (a call of our own with it): that one
+// doesn't wait for the GPU, being taken every few frames and never written to a file. Every other save does.
+bool g_rewindSave = false;
+constexpr unsigned JOEY64_ENVIRONMENT_GET_REWIND_SAVE = RETRO_ENVIRONMENT_PRIVATE | 0x64;
 // Dev lag probe (N64_LAG_PROBE=<frame>[/0]): presses N64 A for 20 frames from that many frames after N64_STATE
 // loads (/0: no press, the baseline) and logs a hash of each shown frame around it, to count frames to a response.
 int g_probeMask = 0;
@@ -972,6 +976,9 @@ bool environment(unsigned cmd, void* data) {
         // (netplay rollback's states: many kept, any of them put back, so the core keeps none of them itself)
         if (data) *static_cast<int*>(data) = g_rbState ? RETRO_SAVESTATE_CONTEXT_ROLLBACK_NETPLAY
                                            : g_raState ? RETRO_SAVESTATE_CONTEXT_RUNAHEAD_SAME_INSTANCE : RETRO_SAVESTATE_CONTEXT_NORMAL;
+        return true;
+    case JOEY64_ENVIRONMENT_GET_REWIND_SAVE:
+        if (data) *static_cast<int*>(data) = g_rewindSave;
         return true;
     case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
         // bit 0 video, bit 1 audio, bit 3 (hard disable audio): run-ahead's extra frames, which are rolled back
@@ -3137,7 +3144,8 @@ void runLoop() {
             }
             if (g_framesRun > 60) {
                 hitch::Span span(hitch::STATE);
-                g_rewind.record([] { return core.serialize_size(); }, [](void* d, size_t n) { return core.serialize(d, n); },
+                g_rewind.record([] { return core.serialize_size(); },
+                                [](void* d, size_t n) { g_rewindSave = true; const bool ok = core.serialize(d, n); g_rewindSave = false; return ok; },
                                 [](std::vector<uint8_t>& p, std::vector<uint8_t>& cheats) { Cheevos::captureProgress(p); takeCheatOriginals(cheats); });
             }
         }

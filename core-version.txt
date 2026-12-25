@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: queue-core-1224b
-commit: 59b28637aa4c3b38e3e0705d263bd2fbb0a8b6d4 2026-12-25 00:17:36 -0600 Savestates and a hard reset wait for the RDP's drawing first
+commit: 5b565c0fb776985959b60c3e19a9bd096bb625f2 2026-12-25 00:35:24 -0600 Savestates and a hard reset wait for the RDP's drawing first
 uncommitted: none
-built: 2026-12-24 23:55
-md5: 8dc94276709d5bffbf26dcaa08f276b4
+built: 2026-12-25 00:35
+md5: 0c99e8818a0fd816d5618803d4f76d5b
