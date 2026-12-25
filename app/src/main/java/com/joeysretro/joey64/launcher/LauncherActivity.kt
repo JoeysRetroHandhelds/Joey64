@@ -206,6 +206,7 @@ class LauncherActivity : ComponentActivity() {
         com.joeysretro.joey64.saves.SettingsMirror.pushSoon(this)
         // A game it started covers it now: the game takes its new place in the list while hidden, from Search too.
         model.hiddenBehindGame()
+        model.loadingCovered()
         super.onStop()
         started = false
     }
@@ -704,6 +705,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
         } } }
     }
     com.joeysretro.joey64.launcher.components.PopupHostWindow(popupHost)
+    val loading by model.loading.collectAsStateWithLifecycle()
+    loading?.let { com.joeysretro.joey64.launcher.components.LoadingGame(it.title, it.progress) { model.loadingBack() } }
     }
     }
 }

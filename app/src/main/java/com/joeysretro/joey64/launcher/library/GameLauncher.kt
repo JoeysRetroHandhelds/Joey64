@@ -9,6 +9,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import com.joeysretro.joey64.GameRead
 import com.joeysretro.joey64.MainActivity
 import com.joeysretro.joey64.ZipNames
 import com.joeysretro.joey64.launcher.data.GameFile
@@ -29,7 +30,7 @@ import java.io.IOException
  */
 class GameLauncher(private val context: Context, private val db: LibraryDb,
                    /** Before a file plays: true when the library has it as another game now ([LibraryScanner.checkBeforePlay]). */
-                   private val check: (String) -> Boolean = { false },
+                   private val check: (String, GameRead?) -> Boolean = { _, _ -> false },
                    /** The library told this archive's game without reading it whole ([LibraryScanner.unchecked]). */
                    private val unchecked: (String) -> Boolean = { false },
                    /** What such an archive held, now that it is unpacked: true when it is another game ([LibraryScanner.checkedAs]). */
@@ -37,9 +38,10 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
 
     /**
      * The intent that starts [picked], or null when none of its files could be opened. Runs off the
-     * main thread (unpacking reads the whole zip); the screen starts it from its activity.
+     * main thread (unpacking reads the whole zip); the screen starts it from its activity. [read]: how far it is, for the
+     * loading screen; given up there, this throws [GameRead.Cancelled].
      */
-    fun intentFor(picked: LibraryGame, loadState: String? = null): Intent? {
+    fun intentFor(picked: LibraryGame, loadState: String? = null, read: GameRead? = null): Intent? {
         val files = readableFiles(picked)
         for (f in files) {
             // A file taken for this game that turns out to be another ROM plays as itself ([EXTRA_MD5] says which)
@@ -47,15 +49,16 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
             val uri = try {
                 val k = kindOf(f)
                 when {
-                    k == ArchiveReader.Kind.PLAIN -> { if (check(f.uri)) game = db.gameOfFile(f.uri) ?: picked; f.uri.toUri() }
-                    unchecked(f.uri) -> firstUnpack(picked, f, k)?.let { (g, uri) -> game = g; uri }
-                    else -> unpacked(game, f, k)
+                    k == ArchiveReader.Kind.PLAIN -> { if (check(f.uri, read)) game = db.gameOfFile(f.uri) ?: picked; f.uri.toUri() }
+                    unchecked(f.uri) -> firstUnpack(picked, f, k, read)?.let { (g, uri) -> game = g; uri }
+                    else -> unpacked(game, f, k, read)
                 }
             } catch (e: IOException) {
+                read?.check()
                 JLog.w(TAG, "can't open ${f.name}" + "\n" + Log.getStackTraceString(e)); null
             } catch (e: SecurityException) {
                 JLog.w(TAG, "can't open ${f.name}" + "\n" + Log.getStackTraceString(e)); null
-            } ?: continue
+            }.also { read?.check() } ?: continue
             val intent = MainActivity.gameStart(context)
                 .setAction(Intent.ACTION_VIEW)
                 .setDataAndType(uri, "application/octet-stream")
@@ -121,12 +124,12 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
      * The first unpack of an archive whose game was told from its directory: the ROM is hashed from the unpacked copy, so
      * the archive is read and inflated once. One that holds another ROM moves to that game's own folder.
      */
-    private fun firstUnpack(picked: LibraryGame, f: GameFile, kind: ArchiveReader.Kind): Pair<LibraryGame, Uri>? {
+    private fun firstUnpack(picked: LibraryGame, f: GameFile, kind: ArchiveReader.Kind, read: GameRead?): Pair<LibraryGame, Uri>? {
         val root = File(context.cacheDir, LAUNCH_DIR)
         val name = ScanPlanner.titleOf(f.name)
         // A copy from an earlier play, of the archive as it was then
         File(root, picked.md5).listFiles()?.filter { it.nameWithoutExtension == name }?.forEach { it.delete() }
-        val uri = unpacked(picked, f, kind) ?: return null
+        val uri = unpacked(picked, f, kind, read) ?: return null
         val file = File(root, picked.md5).listFiles()?.firstOrNull { it.isFile && it.nameWithoutExtension == name } ?: return picked to uri
         val info = file.inputStream().buffered(256 * 1024).use { RomReader.read(file.name, it) }
         if (!checkedAs(f.uri, info)) return picked to uri
@@ -136,7 +139,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
     }
 
     /** The ROM inside [f] (a zip or 7z), unpacked to `cache/launch/<md5>/` under the archive's name: reused only for the same ROM under the same name. */
-    private fun unpacked(game: LibraryGame, f: GameFile, kind: ArchiveReader.Kind): Uri? {
+    private fun unpacked(game: LibraryGame, f: GameFile, kind: ArchiveReader.Kind, read: GameRead? = null): Uri? {
         val root = File(context.cacheDir, LAUNCH_DIR)
         val dir = File(root, game.md5)
         // Reused only under this archive's name: the same ROM in two archives named apart has two saves.
@@ -146,12 +149,17 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
             return uriOf(done)
         }
         // The first entry that starts like an N64 ROM, as the scan's ArchiveReader picks it.
-        val done = if (kind == ArchiveReader.Kind.SEVEN_Z) {
+        read?.begin(GameRead.sizeOf(context.contentResolver, f.uri.toUri()), timed = kind != ArchiveReader.Kind.SEVEN_Z)
+        val local = if (kind == ArchiveReader.Kind.SEVEN_Z && read != null) copyOfSlow(f, root, read) else null
+        val done: File = (if (local != null) {
+            try { local.inputStream().use { i -> ArchiveReader.firstIn7z(i.channel) { name, input -> unpackEntry(name, input, dir, f) } } }
+            finally { local.delete() }
+        } else if (kind == ArchiveReader.Kind.SEVEN_Z) {
             context.contentResolver.withChannel(f.uri.toUri()) { ch ->
                 ArchiveReader.firstIn7z(ch) { name, input -> unpackEntry(name, input, dir, f) }
             }
         } else {
-            val input = context.contentResolver.openInputStream(f.uri.toUri()) ?: return null
+            val input = (context.contentResolver.openInputStream(f.uri.toUri()) ?: return null).let { read?.counted(it) ?: it }
             var out: File? = null
             try {
                 input.buffered(256 * 1024).use { source ->
@@ -175,9 +183,47 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
                 }
             }
             out
-        } ?: return null
+        }) ?: return null
         trim(root)
         return uriOf(done)
+    }
+
+    /**
+     * A 7z is read out of order inside the reader, which says nothing of how far it is and can't be stopped. From slow
+     * storage it's copied to the cache first, so the loading screen can show that. Null: the storage is fast (the first
+     * [PROBE] bytes came at 20 MB/s or more) or there's no room, and it is read where it is.
+     */
+    private fun copyOfSlow(f: GameFile, root: File, read: GameRead): File? {
+        root.mkdirs()
+        val copy = File(root, "slow.7z$PART")
+        var whole = false
+        try {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            read.counted(context.contentResolver.openInputStream(f.uri.toUri()) ?: return null).use { i ->
+                copy.outputStream().use { o ->
+                    val buf = ByteArray(256 * 1024)
+                    var n = 0L
+                    var probed = false
+                    while (true) {
+                        val r = i.read(buf)
+                        if (r < 0) break
+                        o.write(buf, 0, r); n += r
+                        if (!probed && n >= PROBE) {
+                            probed = true
+                            if (android.os.SystemClock.elapsedRealtime() - t0 < PROBE / (20 * 1024 * 1024 / 1000)) { read.begin(0, timed = false); return null }
+                        }
+                    }
+                }
+            }
+            whole = true
+            return copy
+        } catch (e: GameRead.Cancelled) {
+            throw e
+        } catch (e: IOException) {
+            JLog.w(TAG, "${f.name}: not copied to the cache first ($e)")
+            read.begin(0, timed = false)
+            return null
+        } finally { if (!whole) copy.delete() }
     }
 
     /**
@@ -193,7 +239,8 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
         val ext = entry.substringAfterLast('.', "z64").lowercase()
         val target = File(dir, ScanPlanner.titleOf(f.name) + "." + ext)
         val part = File(dir, target.name + PART)
-        part.outputStream().use { o -> o.write(head, 0, n.coerceAtLeast(0)); input.copyTo(o, 256 * 1024) }
+        try { part.outputStream().use { o -> o.write(head, 0, n.coerceAtLeast(0)); input.copyTo(o, 256 * 1024) } }
+        catch (e: GameRead.Cancelled) { part.delete(); throw e }
         if (!part.renameTo(target)) { part.delete(); throw IOException("can't unpack ${f.name}") }
         return target
     }
@@ -232,6 +279,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
         fun cartCode(disk: LibraryGame): String? =
             DD_CARTS[disk.md5] ?: DD_CART_TITLES.entries.firstOrNull { disk.title.startsWith(it.key) }?.value
         private const val PART = ".part"
+        private const val PROBE = 4L * 1024 * 1024
         private const val TAG = "Joey64Launch"
     }
 }

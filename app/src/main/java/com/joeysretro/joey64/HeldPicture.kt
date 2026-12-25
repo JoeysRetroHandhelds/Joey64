@@ -85,6 +85,9 @@ class HeldPicture(private val activity: Activity, private val picture: Bitmap,
         }
     }
 
+    /** Its window is up. */
+    val showing get() = added && !gone
+
     /** Nothing to wait for: the picture is on screen, gone, or never got its window. */
     val ready get() = drawn || gone || !added
 

@@ -936,6 +936,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /** The launcher is in front again: a game it started has ended. Reports: today's goes now, if it hasn't. */
     fun resumed() {
+        loadingCovered()
         val app = getApplication<Application>()
         viewModelScope.launch { com.joeysretro.joey64.reports.ReportSender.maybeSend(app) }
         // State requests: what players said Yes to goes now; a game just played may have something to ask.
@@ -1453,7 +1454,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         if (com.joeysretro.joey64.launcher.layout.Tv.isTv(app) && !com.joeysretro.joey64.launcher.layout.Tv.controllerConnected(app)) {
             JLog.i(TAG, "${game.title}: a TV with no controller connected, asking for one")
             _needsController.value = NeedsController(game, intent)
-        } else { InputTrace.beforeStart(game.title); started(game); start(intent) }
+        } else { InputTrace.beforeStart(game.title); started(game); leaving = true; start(intent) }
     }
 
     /** Android TV (mockup 2026-11-09, screen 6): Play on a TV with only the remote. */
@@ -1518,13 +1519,57 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** [casual]: a state the user chose to play in Casual with Hardcore wanted ("Play from this state?"). */
     fun play(game: LibraryGame, loadState: String? = null, start: (Intent) -> Unit) = playWith(game, loadState, false, start)
 
+    /** The loading screen over the library ([com.joeysretro.joey64.launcher.components.LoadingGame]): a start's file is read here from slow storage. */
+    data class Loading(val title: String, val progress: com.joeysretro.joey64.launcher.library.Progress?)
+    private val _loading = MutableStateFlow<Loading?>(null)
+    val loading: StateFlow<Loading?> = _loading
+    private var startRead: com.joeysretro.joey64.GameRead? = null
+    /** The game's screen is on its way: the loading screen stays until it covers the library. */
+    private var leaving = false
+
+    /** Back on the loading screen: the start is given up, the library is there at once. */
+    fun loadingBack() {
+        startRead?.let { it.cancel(); JLog.i(TAG, "loading screen: Back, the start is given up") }
+        _loading.value = null
+    }
+
+    /** [GameLauncher.intentFor] off the main thread, with the loading screen when it takes long. Throws [com.joeysretro.joey64.GameRead.Cancelled] after Back. */
+    private suspend fun readIntent(game: LibraryGame, loadState: String? = null): Intent? {
+        val read = com.joeysretro.joey64.GameRead()
+        startRead = read; leaving = false
+        val watch = viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(250)
+                if (read.slow() || (_loading.value != null && !read.cancelled)) {
+                    if (_loading.value == null) JLog.i(TAG, "loading screen: up for ${game.title}")
+                    _loading.value = Loading(game.title, read.progress())
+                }
+            }
+        }
+        try {
+            return withContext(Dispatchers.IO) { launcher.intentFor(game, loadState, read).also { read.check() } }
+        } finally {
+            watch.cancel()
+            startRead = null
+        }
+    }
+
+    /** After a start that had [readIntent]: the loading screen goes, at once when nothing started, else as the library is covered ([loadingCovered]). */
+    private fun loadingOver() {
+        val up = _loading.value ?: return
+        if (!leaving) { _loading.value = null; return }
+        viewModelScope.launch { kotlinx.coroutines.delay(3_000); _loading.compareAndSet(up, null) }
+    }
+
+    fun loadingCovered() { if (startRead == null) _loading.value = null }
+
     fun playWith(game: LibraryGame, loadState: String?, casual: Boolean, start: (Intent) -> Unit) {
         if (game.id in _greyed.value) { askAboutFolderOf(game); return }
         if (starting) return
         starting = true
         viewModelScope.launch {
             try {
-                val intent = withContext(Dispatchers.IO) { launcher.intentFor(game, loadState) }
+                val intent = readIntent(game, loadState)
                     ?.apply { if (casual) putExtra(com.joeysretro.joey64.MainActivity.EXTRA_CASUAL_STATE, true) }
                 val app = getApplication<Application>()
                 if (intent != null && intent.getBooleanExtra(GameLauncher.EXTRA_IS_DISK, false) &&
@@ -1537,8 +1582,11 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                     JLog.w(TAG, "no readable file for ${game.title}")
                     netStartFailed(game)
                 }
+            } catch (e: com.joeysretro.joey64.GameRead.Cancelled) {
+                JLog.i(TAG, "${game.title}: not started")
             } finally {
                 starting = false
+                loadingOver()
             }
         }
     }
@@ -1758,10 +1806,12 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         viewModelScope.launch {
             // The file first, before the joiners are told (code audit 4, E2-M2: the room closed, nothing was said and the
             // joiners waited 30 s): one that can't be read keeps the room open under "<game> won't start".
-            val intent = withContext(Dispatchers.IO) { launcher.intentFor(game) } ?: run {
+            val intent = try { readIntent(game) } catch (e: com.joeysretro.joey64.GameRead.Cancelled) { return@launch } ?: run {
+                loadingOver()
                 JLog.w(TAG, "no readable file for ${game.title}: the room stays open")
                 netStartFailed(game); return@launch
             }
+            loadingOver() // the room's own popup carries on
             if (otherRom(game, intent)) return@launch
             val hs = com.joeysretro.joey64.netplay.PlayTogether.startGame() ?: return@launch
             _netplayFor.value = null
@@ -1799,10 +1849,12 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         viewModelScope.launch {
             // Said, not dropped (code audit 4, E2-M2). The host's game still waits for this player: the room has no
             // "not coming" message yet.
-            val intent = withContext(Dispatchers.IO) { launcher.intentFor(game) } ?: run {
+            val intent = try { readIntent(game) } catch (e: com.joeysretro.joey64.GameRead.Cancelled) { return@launch } ?: run {
+                loadingOver()
                 JLog.w(TAG, "no readable file for ${game.title}: not joining")
                 netStartFailed(game); return@launch
             }
+            loadingOver()
             if (otherRom(game, intent)) return@launch
             intent.putExtra(com.joeysretro.joey64.MainActivity.EXTRA_NETPLAY_JOIN, go.join)
                 .putExtra(com.joeysretro.joey64.MainActivity.EXTRA_NETPLAY_NAME, go.name)

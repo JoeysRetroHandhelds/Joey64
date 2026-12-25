@@ -1498,7 +1498,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 return
             }
             if (state == 2 && !prepSkipped && now - prepSeenAt >= PREP_SHOW_AFTER_MS && o != null && !menuOpen &&
-                (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing)) {
+                (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading)) {
                 if (prepShownAt == 0L) {
                     prepShownAt = now
                     JLog.i(TAG, "Preparing graphics: window up, $done of $total built")
@@ -2468,7 +2468,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val out = File(cacheDir, "dd-cart.rom")
         val given = launcherString(EXTRA_DD_CART)
         val inner = when {
-            given != null -> try { Uri.parse(given).let { u -> RomFiles.extract({ contentResolver.openInputStream(u) }, out) { contentResolver.openChannel(u) } } } catch (e: Exception) { JLog.e(TAG, "64DD cartridge $given: $e"); null }
+            given != null -> try { Uri.parse(given).let { u -> RomFiles.extract({ contentResolver.openInputStream(u)?.let(startRead::counted) }, out) { contentResolver.openChannel(u) } } } catch (e: Exception) { JLog.e(TAG, "64DD cartridge $given: $e"); null }
             else -> devString("ddcart")?.let { name ->
                 listOfNotNull(getExternalFilesDir(null), filesDir).map { File(it, "roms/$name") }.firstOrNull { it.exists() }
                     ?.let { f -> RomFiles.extract(f, out) }
@@ -2538,7 +2538,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * ROM, or null when it holds no N64 ROM.
      */
     private fun copyToCache(uri: Uri, name: String?): String? =
-        try { RomFiles.extract({ contentResolver.openInputStream(uri) }, romCache, name) { contentResolver.openChannel(uri) } }
+        try {
+            val cart = launcherString(EXTRA_DD_CART)?.let { GameRead.sizeOf(contentResolver, Uri.parse(it)) } ?: 0L
+            startRead.begin(GameRead.sizeOf(contentResolver, uri).let { if (it > 0) it + cart else 0L }, timed = !GameRead.is7z(name))
+            RomFiles.extract({ contentResolver.openInputStream(uri)?.let(startRead::counted) }, romCache, name) { contentResolver.openChannel(uri) }
+        }
         catch (e: Exception) { JLog.e(TAG, "ROM $uri can't be read: ${e.javaClass.simpleName}: ${e.message?.take(120)}"); null }
 
     /** What [prepareGame] got ready off the main thread: the ROM, its save name, a 64DD disk's cartridge, Settings › Saves. */
@@ -2580,18 +2584,49 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The file work before a game loads (unpacking the ROM, the 64DD BIOS, a picked data folder's saves, the
         // save backups: a 64DD disk save is 64.9 MB) runs off the main thread (code audit 2, finding 1).
         preparing = true
+        fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
         reportGameState(loading = true)
         gameIo.execute {
             val p = try { prepareGame() } catch (e: Exception) { JLog.e(TAG, "can't get the game ready: $e"); null }
             runOnUiThread {
                 preparing = false
-                if (destroyed) return@runOnUiThread
+                if (destroyed || startRead.cancelled) return@runOnUiThread
                 if (p == null && fileNeedsFolder != null) { askFileFolder(fileNeedsFolder!!); return@runOnUiThread }
                 if (p == null) { reportGameState(loading = false); notStarted(cart = cartFailed, why = com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable); return@runOnUiThread }
                 prepared = p
                 if (surfaceUp) launchGame(p)
             }
         }
+    }
+
+    /** How far this start's file has been read, and the loading screen's watch: up when it takes long, unless the state's picture is. */
+    private val startRead = GameRead()
+    private val loadingTick = object : Runnable {
+        override fun run() {
+            if (destroyed || isFinishing || started || !preparing) return
+            val o = overlay
+            val up = o?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading
+            if (up || (startRead.slow() && held?.showing != true && o?.screen == null)) {
+                if (!up) JLog.i(TAG, "loading screen: up")
+                (o ?: GameOverlay(this@MainActivity, pauseActions).also { overlay = it }).screen =
+                    com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading(launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", startRead.progress())
+            }
+            fpsHandler.postDelayed(this, 250)
+        }
+    }
+
+    /** Takes the loading screen down: once the game has drawn, or at once. */
+    private fun loadingDown(afterFrames: Boolean) {
+        fun up() = overlay?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading
+        if (!up()) return
+        if (!afterFrames) { overlay?.screen = null; return }
+        val until = NativeBridge.framesDrawn() + 1
+        fpsHandler.post(object : Runnable {
+            override fun run() {
+                if (destroyed || !up()) return
+                if (NativeBridge.framesDrawn() >= until) { overlay?.screen = null; JLog.i(TAG, "loading screen: gone, the game is up") } else fpsHandler.postDelayed(this, 16)
+            }
+        })
     }
 
     /** The state's picture held over a start from a state ([HeldPicture]); null when this start has none. */
@@ -3040,7 +3075,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             return giveUp("the $rule warm-up ended before it was seen")
         } else if (kickFailed(now - warmSecondKickAt, second = true)) return giveUp("the $rule warm-up didn't start in ${now - warmSecondKickAt} ms")
         val o = overlay ?: GameOverlay(this, pauseActions).also { overlay = it }
-        if (!menuOpen && (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing))
+        if (!menuOpen && (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading))
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
                 launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", 0, main?.queued ?: 0, null, hotkeys.button, importWait = !warmAfterUpdate)
         launchLater(p) { fpsHandler.postDelayed(it, WARM_POLL_MS) }
@@ -3196,7 +3231,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             return false
         }
         val o = overlay ?: GameOverlay(this, pauseActions).also { overlay = it }
-        if (r.queued > 0 && !menuOpen && (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing))
+        if (r.queued > 0 && !menuOpen && (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading))
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
                 launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", r.built.coerceAtMost(r.queued), r.queued, null, hotkeys.button,
                 importWait = !warmAfterUpdate)
@@ -3435,7 +3470,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun notStarted(cart: Boolean, why: com.joeysretro.joey64.launcher.GameStartFailed.Why) {
         session?.note("reason", "refused")
         JLog.e(TAG, "the game didn't start (${why.name}), closing the game screen")
-        held?.hide()
+        held?.hide(); loadingDown(afterFrames = false)
         if (cart) intent?.let { com.joeysretro.joey64.launcher.GameStartFailed.diskNeedsCart(it) }
         // Started from the library (it passes the MD5): it says "<game> won't start" (problem screens 2026-11-08).
         else intent?.takeIf { launcherString(EXTRA_MD5) != null }?.let { com.joeysretro.joey64.launcher.GameStartFailed.romFailed(it, why) }
@@ -3587,6 +3622,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 ?.let { n -> stateHandler.post { startLoadFailed = !stateAction("stateLoad") { st.load(n) } } }
                 ?: JLog.e(TAG, "states: unknown state to load: $which")
         }
+        loadingDown(afterFrames = true)
         // The held picture goes once the loaded state's own frames are drawn (after the load on the same thread), or
         // at once if the load failed.
         held?.let { h -> stateHandler.post { val ok = !startLoadFailed; runOnUiThread { if (ok) h.hideAfterFrames() else h.hide() } } }
@@ -4178,6 +4214,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The trial card's B: the start doesn't count against the driver (it wasn't given its time).
         override fun gpuQuit() { cancelTrial(); trial = null; quit() }
         override fun prepareQuit() = quitWhilePreparing()
+        override fun loadingBack() {
+            // The game already runs, its first picture just isn't there yet: quit as Preparing graphics does.
+            if (started) { quitWhilePreparing(); return }
+            JLog.i(TAG, "loading screen: Back, the start is given up")
+            startRead.cancel()
+            loadingDown(afterFrames = false)
+            finish()
+        }
         override fun gpuStart(send: Boolean) {
             GpuTrial(trialStore(), packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString(), trialGpuName, trialChain.size).told()
             if (send) {
@@ -6253,6 +6297,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     override fun onDestroy() {
+        startRead.cancel() // a start left while its file is read: the next one doesn't wait for the rest of it
         warmBoost(false)
         rg353pEligible.set(false)
         paceDeadline.stop()

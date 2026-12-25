@@ -474,11 +474,12 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
      * zip) never plays as the ROM it looks like (its MD5 decides per-game fixes, widescreen and the reports). The start then finds the file
      * in the system's cache. True when it has another game now.
      */
-    fun checkBeforePlay(uri: String): Boolean {
+    fun checkBeforePlay(uri: String, read: com.joeysretro.joey64.GameRead? = null): Boolean {
         val (f, md5) = synchronized(db) { db.uncheckedFiles(uri) }.firstOrNull() ?: return false
         val t0 = SystemClock.uptimeMillis()
         checkingForPlay = true
-        val info = try { readFile(f, ReadMeter(devReadLimit()) { SystemClock.uptimeMillis() }.also { it.begin() }) }
+        val info = try { read?.begin(f.size, timed = true); readFile(f, ReadMeter(devReadLimit()) { SystemClock.uptimeMillis() }.also { it.begin() }, read = read) }
+            catch (e: com.joeysretro.joey64.GameRead.Cancelled) { throw e }
             catch (e: Exception) { JLog.w(TAG, "can't check ${f.name} before it plays: $e"); return false }   // the start says what's wrong
             finally { checkingForPlay = false }
         return (settle(f, md5, info) == true).also { JLog.i(TAG, "${f.name}: checked before its first play in ${SystemClock.uptimeMillis() - t0} ms") }
@@ -509,9 +510,10 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
     /** Null = not an N64 ROM (recorded so it isn't read again). Throws when the file can't be opened or read; with
      * [giveUp], [ReadMeter.SlowRead] for a plain file once the storage is found slow; [ReadMeter.Stopped] at the next
      * read once [stop] says so (not for a 7z). */
-    private fun readFile(f: FoundRom, meter: ReadMeter, giveUp: Boolean = false, stop: (() -> Boolean)? = null): RomInfo? {
+    private fun readFile(f: FoundRom, meter: ReadMeter, giveUp: Boolean = false, stop: (() -> Boolean)? = null,
+                         read: com.joeysretro.joey64.GameRead? = null): RomInfo? {
         if (ArchiveReader.is7z(f.name)) return sevenZ(f, { n, s -> RomReader.read(n, s) }) { ArchiveReader.read7z(it)?.info }.also { meter.add(f.size) }
-        val input = context.contentResolver.openInputStream(f.uri.toUri()) ?: throw IOException("no stream")
+        val input = (context.contentResolver.openInputStream(f.uri.toUri()) ?: throw IOException("no stream")).let { read?.counted(it) ?: it }
         var plain = false
         val seven = meter.counted(input, stop) { giveUp && plain }.buffered(256 * 1024).use { s ->
             when (ArchiveReader.kindOf(f.name, s)) {

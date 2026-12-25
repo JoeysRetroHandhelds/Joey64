@@ -141,6 +141,8 @@ sealed interface PauseScreen {
     /** [importWait]: the launch handoff's wait for the import warm-up (its own text); false: the update wait's text. */
     data class Preparing(val game: String, val done: Int, val total: Int, val left: Long?, val hotkeyButton: Int = android.view.KeyEvent.KEYCODE_BUTTON_SELECT,
                          val importWait: Boolean = false) : PauseScreen
+    /** The game's file is still being read from slow storage, before anything runs (LoadingGame, 2026-12-25). */
+    data class Loading(val game: String, val progress: com.joeysretro.joey64.launcher.library.Progress?) : PauseScreen
     /** The pause menu's Hardcore row, Off to On (part B mockup 2026-11-16, screen 2): "Turn on Hardcore?", Cancel focused. */
     data object HardcoreOn : PauseScreen
 }
@@ -278,6 +280,8 @@ interface PauseActions {
     /** [PauseScreen.Preparing]'s B: start the game now. */
     /** [PauseScreen.Preparing]'s Quit: stop and go back, nothing saved (the game hasn't run). */
     fun prepareQuit() {}
+    /** Back on the loading screen ([PauseScreen.Loading]): the start is given up. */
+    fun loadingBack() {}
     /** The end card's rows: Start with GLideN64, or ([send]) send what happened first (Send reports off). */
     fun gpuStart(send: Boolean) {}
     /** Cheats' "Press GameShark button": back to the game with the button held for a second. */
@@ -347,6 +351,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
     if (screen is PauseScreen.NetPaused || screen is PauseScreen.NetOutOfStep || screen is PauseScreen.NetLeft) { NetplayPopup(screen, actions); return }
     if (screen is PauseScreen.GpuTry || screen is PauseScreen.GpuNone) { GpuTrialPopup(screen, actions); return }
     if (screen is PauseScreen.Preparing) { PreparingPopup(screen, actions); return }
+    if (screen is PauseScreen.Loading) { com.joeysretro.joey64.launcher.components.LoadingGame(screen.game, screen.progress) { actions.loadingBack() }; return }
     if (screen is PauseScreen.HardcoreOn) {
         // Takes the menu's place (one card at a time); Cancel and B go back to the menu's Hardcore row.
         JoeyDialog(onDismiss = { actions.hardcoreOn(false) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_cancel))), width = 470.dp) {
@@ -509,7 +514,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
             }
             is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn,
             is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, PauseScreen.OwnWide, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
-            is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart, is PauseScreen.Recover, is PauseScreen.Preparing -> {}
+            is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart, is PauseScreen.Recover, is PauseScreen.Preparing, is PauseScreen.Loading -> {}
         }
     }
 }
