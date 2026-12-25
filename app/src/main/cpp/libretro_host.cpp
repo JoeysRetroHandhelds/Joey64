@@ -259,6 +259,9 @@ static uint64_t (*g_rdpPrepare)() = nullptr;
 static void (*g_rdpPrepareSkip)() = nullptr;
 // Thread item 1 (2026-12-11): the core's GPU-wait spin, set while running (N64_SPIN_SHORT); null in an older core.
 static void (*g_rdpSetSpin)(unsigned) = nullptr;
+// Whether the core gave up on the GPU: 0 no, 1 a submit was refused, 2 a wait ran out (joey64_rdp_gpu_lost; null in an
+// older core, whose wait then has no end).
+static int (*g_rdpGpuLost)() = nullptr;
 // Dev: the core's joey64_rdp_settle (waits until RDRAM holds everything the RDP drew), for N64_HASH_RAM.
 static void (*g_rdpSettle)() = nullptr;
 // One border for the whole play, the same in every scene (2026-12-08): a game we measured gets its border from
@@ -2350,6 +2353,8 @@ void runLoop() {
     while (g_running) {
         // The GPU stopped answering: the save RAM is written, the game screen is told (coreShutDown 7) and closes, and this
         // thread fails any state request at once and waits for the stop instead of running frames.
+        if (g_vulkan && g_rdpGpuLost && !g_vk.lost())
+            if (const int why = g_rdpGpuLost()) g_vk.coreLost(why);
         if (g_vulkan && g_vk.lost()) {
             if (!g_gpuLost.exchange(true)) { flushSave(); g_coreShutDown = true; LOGE("the GPU stopped answering: save RAM written, the game stops"); }
             serveStateRequest(false, true);
@@ -3549,6 +3554,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_cheatOriginalsSet = reinterpret_cast<void (*)(const void*, size_t, int)>(dlsym(core.handle, "joey64_cheat_originals_set"));
     Display::opts().flat43 = false;
     g_rdpSettle = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_settle"));
+    g_rdpGpuLost = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_rdp_gpu_lost"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
     freeze::cpuProbe = reinterpret_cast<int (*)(uint32_t*, int)>(dlsym(core.handle, "joey64_cpu_probe"));
     g_rdpPrepare = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_prepare"));

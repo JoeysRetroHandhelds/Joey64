@@ -97,6 +97,8 @@ public:
     // 3, M12: the next frame waited for its fence for good, then the main thread's stop for the emulation thread).
     // beginFrame then refuses every frame; the host stops the game.
     bool lost() const { return lost_; }
+    // The core gave up on the GPU in one of its own waits or submits (joey64_rdp_gpu_lost): the same end.
+    void coreLost(int why) { markLost(why == 1 ? "the core's submit was refused" : "the core's GPU work wasn't done in 5 s", VK_ERROR_DEVICE_LOST); }
     // The game's frame rate (60, or 50 for PAL), for the swap interval on fast screens.
     void setContentRate(double fps) { contentHz_ = fps; }
     // Sharp display: scale the core's image up by whole numbers with nearest filtering first, then
