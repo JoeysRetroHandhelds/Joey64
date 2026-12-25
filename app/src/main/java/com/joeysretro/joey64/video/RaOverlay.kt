@@ -357,8 +357,7 @@ class RaOverlayStore(private val context: Context) {
 internal fun <T> temporaryOverlay(cache: File, rel: String, text: String,
                                  copy: (String, File) -> Boolean, draw: (File) -> T): T? {
     val path = RaOverlay.pick(RaOverlay.parse(text, rel), false)?.path ?: return null
-    val dir = File(cache, "overlay-" + java.util.UUID.randomUUID())
-    if (!dir.mkdir()) return null
+    val dir = PreviewFolders.app.new(cache, "overlay") ?: return null
     return try {
         val image = File(dir, "image")
         if (copy(path, image) && image.isFile) draw(image) else null

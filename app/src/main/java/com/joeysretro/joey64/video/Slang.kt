@@ -564,13 +564,35 @@ internal class TreeReader(private val context: Context, private val tree: Uri) {
     fun walk(onFile: (String) -> Unit) = walkPicked(rootId, ::list, onFile)
 }
 
+/**
+ * The folders in the cache a preset or overlay is only looked at in: one for each look, gone when it ends. One left by a
+ * process that ended meanwhile goes once in the next ([clear]: at the launcher's start, else before the first look).
+ */
+internal class PreviewFolders {
+    private var cleared = false
+
+    @Synchronized fun clear(cache: File) {
+        if (cleared) return
+        cleared = true
+        cache.listFiles { f -> f.isDirectory && NAME.matches(f.name) }?.forEach { it.deleteRecursively() }
+    }
+
+    fun new(cache: File, kind: String): File? {
+        clear(cache)
+        return File(cache, "$kind-" + java.util.UUID.randomUUID()).takeIf { it.mkdir() }
+    }
+
+    companion object {
+        private val NAME = Regex("(preset|overlay)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+        val app = PreviewFolders()
+    }
+}
 
 // Each call owns its directory until the synchronous renderer has returned, including on cancellation.
 internal fun <T> previewPreset(cache: File, saved: File, stage: (File) -> Pair<File?, String?>?,
                               draw: (File) -> T, error: (String) -> T): T {
     if (saved.isFile) return draw(saved)
-    val dir = File(cache, "preset-" + java.util.UUID.randomUUID())
-    if (!dir.mkdir()) return error("can't create preview folder")
+    val dir = PreviewFolders.app.new(cache, "preset") ?: return error("can't create preview folder")
     return try {
         val (file, problem) = stage(dir) ?: return error("the folder it was in isn't picked any more")
         if (file == null || !file.isFile) error(problem ?: "can't read preview") else draw(file)

@@ -141,6 +141,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     val view: StateFlow<com.joeysretro.joey64.launcher.library.LibraryView> = _view
 
     init {
+        viewModelScope.launch(Dispatchers.IO) { com.joeysretro.joey64.video.PreviewFolders.app.clear(app.cacheDir) }
         // Kept as it changes (reloadCollections renames a collection's view, or drops it, off the main thread).
         viewModelScope.launch { _view.collect { saved[KEY_VIEW] = com.joeysretro.joey64.launcher.library.LibraryViews.key(it) } }
     }

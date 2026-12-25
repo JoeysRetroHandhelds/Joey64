@@ -45,6 +45,36 @@ class PreviewPresetTest {
         assertEquals(listOf(other), temp.root.listFiles()!!.toList())
     }
 
+    @Test fun aFolderLeftByAnEndedProcessGoesOnce() {
+        val cache = temp.newFolder("cache")
+        val left = cache.resolve("preset-0b2b5f3e-1111-4222-8333-444455556666/shaders").apply { mkdirs() }
+        left.resolve("a.slang").writeText("x")
+        cache.resolve("overlay-0b2b5f3e-1111-4222-8333-444455556667").mkdir()
+        val others = listOf("preset-mine", "share", "dd").onEach { cache.resolve(it).mkdir() }
+        val folders = PreviewFolders()
+        folders.clear(cache)
+        assertEquals(others.sorted(), cache.list()!!.sorted())
+        // A look going on when the launcher starts again in the same process keeps its folder
+        val now = folders.new(cache, "preset")!!
+        folders.clear(cache)
+        assertTrue(now.isDirectory)
+    }
+
+    /** The one chosen has its own copies: a preview of another preset that uses the same shader goes without them. */
+    @Test fun theChosenPresetKeepsFilesAPreviewSharedWithIt() {
+        val cache = temp.newFolder("cache")
+        val folder = temp.root.resolve("files/video/slang/set").apply { mkdirs() }
+        val chosen = folder.resolve("a.slangp").apply { writeText("shader0 = shared.slang") }
+        val shared = folder.resolve("shared.slang").apply { writeText("shared") }
+        previewPreset(cache, folder.resolve("b.slangp"), { dir ->
+            dir.resolve("shared.slang").writeText("shared")
+            dir.resolve("b.slangp").apply { writeText("shader0 = shared.slang") } to null
+        }, { assertEquals("shared", File(it.parentFile, "shared.slang").readText()) }, { error(it) })
+        assertTrue(chosen.isFile && shared.isFile)
+        assertEquals(listOf("a.slangp", "shared.slang"), folder.list()!!.sorted())
+        assertTrue(cache.list()!!.isEmpty())
+    }
+
     @Test fun overlayDrawConsumesOnlyTheSelectedImageBeforeCleanup() {
         val cfg = "overlays = 2\noverlay0_name = portrait\noverlay0_overlay = p.png\n" +
             "overlay1_name = landscape\noverlay1_overlay = ../images/wide.png"
