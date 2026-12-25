@@ -4,6 +4,7 @@
 #include <android/log.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
@@ -31,7 +32,7 @@ void VkLook::setDevice(VkDevice device, const VkPhysicalDeviceMemoryProperties& 
 }
 
 bool VkLook::ensurePipeline() {
-    if (pipe_) return true;
+    if (ready_) return true;
     if (failed_ || !device_) return false;
     failed_ = true; // until everything below is made
 
@@ -70,19 +71,33 @@ bool VkLook::ensurePipeline() {
     VkShaderModuleCreateInfo mi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
     mi.codeSize = sizeof(k_post_look_spv); mi.pCode = k_post_look_spv;
     if (vkCreateShaderModule(device_, &mi, nullptr, &module_) != VK_SUCCESS) return false;
+    if (!makeImage(1, 1, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, dummy_)) return false;
+    failed_ = false;
+    ready_ = true;
+    LOGI("vulkan: picture pass (shader, sides, overlay) ready");
+    return true;
+}
+
+VkPipeline VkLook::pipeline(const Key& key) {
+    for (const auto& p : pipes_) if (p.first == key) return p.second;
+    VkSpecializationMapEntry e[7];
+    for (uint32_t i = 0; i < 7; ++i) e[i] = {i, i * 4, 4};
+    const VkSpecializationInfo spec{7, e, sizeof(Key), key.data()};
     VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
     ci.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
     ci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT; ci.stage.module = module_; ci.stage.pName = "main";
+    ci.stage.pSpecializationInfo = &spec;
     ci.layout = layout_;
-    if (vkCreateComputePipelines(device_, VK_NULL_HANDLE, 1, &ci, nullptr, &pipe_) != VK_SUCCESS) {
+    VkPipeline pipe = VK_NULL_HANDLE;
+    const auto t0 = std::chrono::steady_clock::now();
+    if (vkCreateComputePipelines(device_, VK_NULL_HANDLE, 1, &ci, nullptr, &pipe) != VK_SUCCESS) {
         LOGE("vulkan: picture pass shader failed");
-        pipe_ = VK_NULL_HANDLE;
-        return false;
+        pipe = VK_NULL_HANDLE; // kept as such: not tried again every frame
     }
-    if (!makeImage(1, 1, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, dummy_)) return false;
-    failed_ = false;
-    LOGI("vulkan: picture pass (shader, sides, overlay) ready");
-    return true;
+    pipes_.emplace_back(key, pipe);
+    LOGI("vulkan: picture pass built for shaders %u %u %u %u, sides %u, colour-blind %u, overlay %u in %.1f ms", key[0], key[1], key[2], key[3],
+         key[4], key[5], key[6], std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    return pipe;
 }
 
 bool VkLook::makeImage(uint32_t w, uint32_t h, VkImageUsageFlags usage, Img& img) {
@@ -223,10 +238,12 @@ void VkLook::record(VkCommandBuffer cmd, uint32_t frame, VkImageView picture, Vk
     }
     vkUpdateDescriptorSets(device_, 5, w, 0, nullptr);
 
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipe_);
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, layout_, 0, 1, &sets_[frame], 0, nullptr);
-    vkCmdPushConstants(cmd, layout_, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(push), &push);
-    vkCmdDispatch(cmd, (w_ + 7) / 8, (h_ + 7) / 8, 1);
+    if (const VkPipeline pipe = pipeline(keyOf(push))) { // without one the window keeps its last picture
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, layout_, 0, 1, &sets_[frame], 0, nullptr);
+        vkCmdPushConstants(cmd, layout_, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(push), &push);
+        vkCmdDispatch(cmd, (w_ + 7) / 8, (h_ + 7) / 8, 1);
+    }
     barrier(vkCmdPipelineBarrier, cmd, dst.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_ACCESS_SHADER_WRITE_BIT,
             VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_SHADER_READ_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
             VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
@@ -239,13 +256,14 @@ void VkLook::destroy() {
     freeImage(out_[0]); freeImage(out_[1]); freeImage(dummy_); freeImage(sides_); freeImage(overlay_);
     for (VkBuffer* b : {&sidesStaging_, &overlayStaging_}) if (*b) { vkDestroyBuffer(device_, *b, nullptr); *b = VK_NULL_HANDLE; }
     for (VkDeviceMemory* m : {&sidesStagingMem_, &overlayStagingMem_}) if (*m) { vkFreeMemory(device_, *m, nullptr); *m = VK_NULL_HANDLE; }
-    if (pipe_) vkDestroyPipeline(device_, pipe_, nullptr);
+    for (const auto& p : pipes_) if (p.second) vkDestroyPipeline(device_, p.second, nullptr);
+    pipes_.clear(); ready_ = false;
     if (module_) vkDestroyShaderModule(device_, module_, nullptr);
     if (pool_) vkDestroyDescriptorPool(device_, pool_, nullptr);
     if (layout_) vkDestroyPipelineLayout(device_, layout_, nullptr);
     if (setLayout_) vkDestroyDescriptorSetLayout(device_, setLayout_, nullptr);
     if (sampler_) vkDestroySampler(device_, sampler_, nullptr);
-    pipe_ = VK_NULL_HANDLE; module_ = VK_NULL_HANDLE; pool_ = VK_NULL_HANDLE; layout_ = VK_NULL_HANDLE;
+    module_ = VK_NULL_HANDLE; pool_ = VK_NULL_HANDLE; layout_ = VK_NULL_HANDLE;
     setLayout_ = VK_NULL_HANDLE; sampler_ = VK_NULL_HANDLE;
     outReady_ = dummyReady_ = false; w_ = h_ = 0; cur_ = 0;
     sidesSeen_ = overlaySeen_ = 0; // a new device uploads the images again
