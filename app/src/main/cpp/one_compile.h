@@ -91,7 +91,7 @@ inline VKAPI_ATTR VkResult VKAPI_CALL create_module(VkDevice d, const VkShaderMo
                                                     const VkAllocationCallbacks *a, VkShaderModule *o)
 {
 	std::lock_guard<Line> holder{line()};
-	return real().module(d, i, a, o);
+	return real().module.load()(d, i, a, o);
 }
 
 // Asked only for what needs no compile (the caller goes on without it otherwise): "it would" rather than a wait.
@@ -141,13 +141,13 @@ inline VKAPI_ATTR VkResult VKAPI_CALL create_cache(VkDevice d, const VkPipelineC
                                                    const VkAllocationCallbacks *a, VkPipelineCache *o)
 {
 	std::lock_guard<Line> holder{line()};
-	return real().cache(d, i, a, o);
+	return real().cache.load()(d, i, a, o);
 }
 
 inline VKAPI_ATTR VkResult VKAPI_CALL cache_data(VkDevice d, VkPipelineCache c, size_t *size, void *data)
 {
 	std::lock_guard<Line> holder{line()};
-	return real().cache_data(d, c, size, data);
+	return real().cache_data.load()(d, c, size, data);
 }
 
 // Vulkan's own look-up functions, giving out the calls above in place of the driver's: whatever is given this one (the
