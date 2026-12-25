@@ -1,5 +1,6 @@
 // Minimal libretro frontend: dlopen the core, answer environment calls,
 // provide a GLES3 or Vulkan HW render context, and run retro_run on a dedicated thread.
+#include "audio_refill.h"
 #include "joeylog.h"
 #include "host_events.h"
 #include <adrenotools/driver.h>
@@ -1440,9 +1441,10 @@ void logStats() {
     double fillMs, targetMs; int underruns;
     const int refill = g_audioRefillWindows.load();
     if (refill > 0) g_audioRefillWindows = refill - 1;
-    // Full speed is 97.5% of the game's own rate (2026-11-11: it was a fixed 58.5 fps, so a PAL game at 50 never
-    // counted as keeping up and its underruns never raised the target).
-    g_audio.takeStats(!g_fastForward && !g_bench && refill == 0 && g_statRuns / secs >= 0.975 * g_av.timing.fps, fillMs, targetMs, underruns,
+    // Keep the growth decision separate from reporting and from the core's own source-gap check.
+    static const double refillLeast = getenv("N64_AUDIO_REFILL") && atof(getenv("N64_AUDIO_REFILL")) > 0 ? atof(getenv("N64_AUDIO_REFILL")) : 0.99;
+    g_audio.takeStats(!g_fastForward && !g_bench && refill == 0 &&
+                     audioCanRefill(g_statRuns, secs, g_av.timing.fps, refillLeast), fillMs, targetMs, underruns,
                      g_av.timing.fps > 0 ? g_statRuns / g_av.timing.fps : -1.0);
     const int silent = std::min(g_audio.takeSilentUnderruns(), underruns);
     Thermal::update();
