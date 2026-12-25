@@ -1623,6 +1623,8 @@
     <string name="controls_help_controller_stickless_hold">此裝置沒有搖桿，內建方向鍵用於模擬 N64 搖桿。按住 %1$s 時可操作 C 鍵。</string>
     <string name="controls_help_controller_stickless">此裝置沒有搖桿，內建方向鍵用於模擬 N64 搖桿。</string>
     <string name="controls_help_controller">選擇此玩家使用內建按鍵、外接手把，或不連接手把。</string>
+    <string name="controls_own_buttons">這些按鍵屬於 %1$s。</string>
+    <string name="controls_own_buttons_built_in">內建按鍵保留自己的設定。</string>
     <string name="controls_help_dpad_stick">方向鍵已用於模擬 N64 搖桿，因此不會觸發 N64 的方向鍵。</string>
     <string name="controls_help_dpad">N64 方向鍵的四個方向。按 A 逐個檢視。</string>
     <string name="controls_help_c_hold">按住 %1$s 後，四個正面按鍵會按各自位置對應為 C 鍵。按 A 展開。</string>
@@ -1698,6 +1700,8 @@
     <string name="controls_controller_sub">選擇玩家 %1$d 使用的按鍵與搖桿裝置。</string>
     <string name="controls_device_built_in_detail">使用本機的按鍵與搖桿</string>
     <string name="controls_device_connected">已連接</string>
+    <string name="controls_device_connected_own">已連接 · 使用自己的按鍵</string>
+    <string name="controls_device_connected_new">已連接 · 新手把，使用自動對應的按鍵</string>
     <string name="controls_device_not_connected">未連接</string>
     <string name="controls_controller_none_detail">玩家 %1$d 未連接手把。</string>
     <string name="controls_auto_map_known">根據 Joey64 內建清單中的此手把配置（%2$s）設定%1$s的按鍵。您為%1$s修改過的按鍵將被重設。</string>
@@ -1734,6 +1738,13 @@
     <string name="hotkeys_section_sound">聲音</string>
     <string name="hotkeys_section_picture">畫面</string>
     <string name="hotkeys_section_game">遊戲</string>
+    <string name="hotkeys_for">快捷鍵所屬手把</string>
+    <string name="hotkeys_for_sub">每個手把都有自己的快捷鍵。</string>
+    <string name="hotkeys_for_help">每個手把都有自己的快捷鍵。開啟時顯示您正在使用的手把。</string>
+    <string name="hotkeys_for_speeds">快轉、慢速和倒帶的速度由所有手把共用。</string>
+    <string name="hotkeys_for_built_in_detail">快捷鍵修飾鍵：%1$s</string>
+    <string name="hotkeys_for_connected_detail">已連接 · 快捷鍵修飾鍵：%1$s</string>
+    <string name="hotkeys_for_not_connected_detail">未連接 · 快捷鍵修飾鍵：%1$s</string>
     <string name="hotkeys_button_title">快捷鍵修飾鍵</string>
     <string name="hotkeys_button_help">與其他按鍵同時按下可觸發快捷鍵。作為修飾鍵時，單獨按下不會在遊戲中產生操作。</string>
     <string name="hotkeys_line_now">目前</string>
@@ -1993,6 +2004,7 @@
     <string name="diagram_dpad_full_tilt">十字鍵：滿幅度推動</string>
     <string name="diagram_c_buttons">C 鍵</string>
     <string name="newpad_seen_subtitle">這次要指派給哪位玩家？</string>
+    <string name="newpad_seen_own_subtitle">這次要指派給哪位玩家？它自己的按鍵和快捷鍵會恢復。</string>
     <string name="newpad_known_subtitle">自動對應已識別：%1$s。要指派給哪位玩家？</string>
     <string name="newpad_by_position_subtitle">按鍵已依實體位置對應。要指派給哪位玩家？</string>
     <string name="newpad_not_now">暫不</string>

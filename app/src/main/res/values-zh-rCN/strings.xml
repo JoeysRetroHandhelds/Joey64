@@ -1623,6 +1623,8 @@
     <string name="controls_help_controller_stickless_hold">此设备没有摇杆，内置方向键用于模拟 N64 摇杆。按住 %1$s 时可操作 C 键。</string>
     <string name="controls_help_controller_stickless">此设备没有摇杆，内置方向键用于模拟 N64 摇杆。</string>
     <string name="controls_help_controller">选择此玩家使用内置按键、外接手柄，或不连接手柄。</string>
+    <string name="controls_own_buttons">这些按键属于 %1$s。</string>
+    <string name="controls_own_buttons_built_in">内置按键保留自己的设置。</string>
     <string name="controls_help_dpad_stick">方向键已用于模拟 N64 摇杆，因此不会触发 N64 的方向键。</string>
     <string name="controls_help_dpad">N64 方向键的四个方向。按 A 逐个查看。</string>
     <string name="controls_help_c_hold">按住 %1$s 后，四个正面按键会按各自位置映射为 C 键。按 A 展开。</string>
@@ -1698,6 +1700,8 @@
     <string name="controls_controller_sub">选择玩家 %1$d 使用的按键和摇杆设备。</string>
     <string name="controls_device_built_in_detail">使用本机的按键和摇杆</string>
     <string name="controls_device_connected">已连接</string>
+    <string name="controls_device_connected_own">已连接 · 使用自己的按键</string>
+    <string name="controls_device_connected_new">已连接 · 新手柄，使用自动映射的按键</string>
     <string name="controls_device_not_connected">未连接</string>
     <string name="controls_controller_none_detail">玩家 %1$d 未连接手柄。</string>
     <string name="controls_auto_map_known">根据 Joey64 内置列表中的此手柄布局（%2$s）设置%1$s的按键。您为%1$s修改过的按键将被重置。</string>
@@ -1734,6 +1738,13 @@
     <string name="hotkeys_section_sound">声音</string>
     <string name="hotkeys_section_picture">画面</string>
     <string name="hotkeys_section_game">游戏</string>
+    <string name="hotkeys_for">快捷键所属手柄</string>
+    <string name="hotkeys_for_sub">每个手柄都有自己的快捷键。</string>
+    <string name="hotkeys_for_help">每个手柄都有自己的快捷键。打开时显示您正在使用的手柄。</string>
+    <string name="hotkeys_for_speeds">快进、慢速和倒带的速度由所有手柄共用。</string>
+    <string name="hotkeys_for_built_in_detail">快捷键修饰键：%1$s</string>
+    <string name="hotkeys_for_connected_detail">已连接 · 快捷键修饰键：%1$s</string>
+    <string name="hotkeys_for_not_connected_detail">未连接 · 快捷键修饰键：%1$s</string>
     <string name="hotkeys_button_title">快捷键修饰键</string>
     <string name="hotkeys_button_help">与其他按键同时按下可触发快捷键。作为修饰键时，单独按下不会在游戏中产生操作。</string>
     <string name="hotkeys_line_now">当前</string>
@@ -1993,6 +2004,7 @@
     <string name="diagram_dpad_full_tilt">十字键：满幅度推动</string>
     <string name="diagram_c_buttons">C 键</string>
     <string name="newpad_seen_subtitle">这次要分配给哪位玩家？</string>
+    <string name="newpad_seen_own_subtitle">这次要分配给哪位玩家？它自己的按键和快捷键会恢复。</string>
     <string name="newpad_known_subtitle">自动映射已识别：%1$s。要分配给哪位玩家？</string>
     <string name="newpad_by_position_subtitle">按键已按物理位置映射。要分配给哪位玩家？</string>
     <string name="newpad_not_now">暂不</string>

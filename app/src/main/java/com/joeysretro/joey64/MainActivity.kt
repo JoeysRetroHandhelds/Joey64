@@ -48,6 +48,7 @@ import com.joeysretro.joey64.controls.Hotkeys
 import com.joeysretro.joey64.controls.Pak
 import com.joeysretro.joey64.controls.PakDb
 import com.joeysretro.joey64.controls.PadDevices
+import com.joeysretro.joey64.controls.PadIds
 import com.joeysretro.joey64.controls.PlayerInput
 import com.joeysretro.joey64.controls.QuitTo
 import com.joeysretro.joey64.controls.SlowMode
@@ -563,6 +564,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var fastForward = false
     /** Hold / Adaptive: the hotkey is down. */
     private var ffHeld = false
+    /** The controller it's held on: Adaptive follows that one's trigger. */
+    private var ffPad: HotkeyPad? = null
     /** The latest trigger depths (L2, R2), so Adaptive starts at the right speed on the press. */
     private var triggerDepth = floatArrayOf(0f, 0f)
 
@@ -715,7 +718,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The fast-forward hotkey went down or up (only the press counts for Toggle). */
     private fun fastForwardKey(down: Boolean) {
         if (hotkeys.ffMode == FastForwardMode.Toggle) { if (down) toggleFastForward(); return }
-        ffHeld = down
+        ffHeld = down; ffPad = hotkeyPad
         setFastForward(down, if (hotkeys.ffAdaptive) adaptivePercent() else hotkeys.ffSpeed)
     }
 
@@ -3945,8 +3948,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         achievementsDirect = false
         NativeBridge.pause(true)
         // Held buttons and sticks are let go: the menu's window takes the pad from here.
-        hotkeyHeld = false
-        hotkeyPresses.clear()
+        for (h in hotkeyPads.values) { h.held = false; h.presses.clear() }
         volumeKey(0, false)
         gameSharkButton(false)
         // Held fast-forward, slow motion and rewind end too (settings audit 2026-12-10: their release went to the menu's
@@ -4146,7 +4148,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val st = states ?: return
             val gsKeys = hotkeys.keys[HotkeyAction.GameShark]?.let {
                 val w = com.joeysretro.joey64.launcher.text.ContextWords(this@MainActivity)
-                com.joeysretro.joey64.launcher.screens.hotkeyKey(w, hotkeys.button) + " + " + com.joeysretro.joey64.launcher.screens.hotkeyKey(w, it)
+                com.joeysretro.joey64.launcher.screens.hotkeyKey(w, hotkeys.button, hotkeysXbox()) + " + " + com.joeysretro.joey64.launcher.screens.hotkeyKey(w, it, hotkeysXbox())
             }
             overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Cheats(
                 com.joeysretro.joey64.launcher.screens.CheatsGame(overlay?.title ?: st.saveName, st.saveName, cheatKeys), gsKeys)
@@ -4303,14 +4305,46 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // state, L1 load state (both the current slot), Right / Left change the slot, R2 fast-forward, Y screenshot,
     // Start quit to library; Reset not set. On its own: Back the pause menu. All of them are the user's
     // (`files/controls/hotkeys.json`). The game never sees the hotkey button or a hotkey.
-    private var hotkeyHeld = false
-    /** Key codes whose press went to a hotkey while the hotkey button was held: only their release is the hotkey's. */
-    private val hotkeyPresses = HashSet<Int>()
+    // Each controller has its own (2026-12-25): what's held on one makes nothing a hotkey on another.
+    private class HotkeyPad(val keys: Hotkeys) {
+        var held = false
+        /** Key codes whose press went to a hotkey while the hotkey button was held: only their release is the hotkey's. */
+        val presses = HashSet<Int>()
+        var hatX = 0
+        var hatY = 0
+        /** Trigger key codes pressed as a hotkey through their axis, with the action that press started (its release ends that one). */
+        val axis = HashMap<Int, HotkeyAction>()
+    }
+    /** By whose they are ([PadDevices.hotkeysId]); read when the game starts (Controls are changed in the launcher, or in
+     *  the pause menu with the game paused). */
+    private val hotkeyPads = HashMap<String, HotkeyPad>()
+    /** Device id to [hotkeyPads]' key. */
+    private val hotkeyPadOf = HashMap<Int, String>()
+    /** The one last used: its event is being handled, or it's the one the game's texts name. */
+    private var hotkeyPad = HotkeyPad(Hotkeys())
+    private val hotkeys get() = hotkeyPad.keys
+    private var hotkeyHeld get() = hotkeyPad.held
+        set(v) { hotkeyPad.held = v }
+    private val hotkeyPresses get() = hotkeyPad.presses
+
+    /** The hotkeys of the controller that sent this event. */
+    private fun useHotkeys(dev: InputDevice?, id: Int) {
+        val whose = hotkeyPadOf[id] ?: PadDevices.hotkeysId(dev).also { if (dev != null) hotkeyPadOf[id] = it }
+        hotkeyPad = hotkeyPads.getOrPut(whose) { HotkeyPad(controlsStore.hotkeysFor(whose)) }
+    }
+
+    /** The face buttons of the controller last used go by their Xbox letters. */
+    private fun hotkeysXbox() = if (hotkeyPads[com.joeysretro.joey64.controls.ControlsStore.BUILT_IN] === hotkeyPad) com.joeysretro.joey64.launcher.screens.builtInXbox()
+        else Controllers.xboxLetters(com.joeysretro.joey64.controls.LastPad.device())
+
+    /** Reads the hotkeys again; until a button is pressed, the ones of Player 1's controller. */
+    private fun loadHotkeys() {
+        hotkeyPads.clear(); hotkeyPadOf.clear()
+        val dev = controls.players[0].device.takeIf { it is DeviceChoice.Pad }?.let { PadDevices.deviceFor(it) }
+        useHotkeys(dev, dev?.id ?: -1)
+    }
+
     private val oldHotkeyRelease by lazy { devString("env")?.contains("N64_HOTKEY_RELEASE=0") == true }
-    /** Read when the game starts (Controls are changed in the launcher, or in the pause menu with the game paused). */
-    private var hotkeys = Hotkeys()
-    private var hotkeyHatX = 0
-    private var hotkeyHatY = 0
 
     private fun hotkey(action: HotkeyAction) {
         if (netBlocked(action)) return
@@ -4505,13 +4539,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun hotkeyHat(event: MotionEvent) {
         val hx = event.getAxisValue(MotionEvent.AXIS_HAT_X)
         val x = if (hx < -0.5f) -1 else if (hx > 0.5f) 1 else 0
-        if (x != 0 && x != hotkeyHatX && !quitting)
+        if (x != 0 && x != hotkeyPad.hatX && !quitting)
             hotkeys.actionFor(if (x < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT, alone = false)?.let { hotkey(it) }
-        hotkeyHatX = x
+        hotkeyPad.hatX = x
         val hy = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
         val y = if (hy < -0.5f) -1 else if (hy > 0.5f) 1 else 0
         if (x != 0 || y != 0) train.cancelPrefix()
-        if (y != hotkeyHatY) {
+        if (y != hotkeyPad.hatY) {
             if (volumeHeld != 0) volumeKey(0, false)
             if (y != 0 && !quitting) hotkeys.actionFor(if (y < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN, alone = false)?.let {
                 when (it) {
@@ -4521,7 +4555,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 }
             }
         }
-        hotkeyHatY = y
+        hotkeyPad.hatY = y
     }
 
     private fun hotkeySave() {
@@ -5159,7 +5193,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onWindowFocusChanged(hasFocus)
         // The hotkey button's release goes to whichever window has focus (the menu, the notification
         // shade): let go of it here, or B alone would quit to the library afterwards.
-        if (!hasFocus) { hotkeyHeld = false; fastForwardRelease(); slowMotionRelease(); rewindRelease(); if (!menuOpen) gameSharkButton(false); return }
+        if (!hasFocus) { for (h in hotkeyPads.values) h.held = false; fastForwardRelease(); slowMotionRelease(); rewindRelease(); if (!menuOpen) gameSharkButton(false); return }
         requestUnbufferedJoystick()
         hideSystemBars()
     }
@@ -5301,7 +5335,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A set Auto map made before this pad's Xbox/Nintendo toggle was known: moved once (Controllers.faceKey).
         PadDevices.fixToggleFaceOnce(controlsStore) { JLog.i(TAG, it) }
         controls = controlsStore.forGame(saveName.ifEmpty { null })
-        hotkeys = controlsStore.hotkeys()
+        loadHotkeys()
         applyRewind()
         for (i in 0..3) players[i].setup = controls.players[i]
         turboOn = true
@@ -5366,7 +5400,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Use built-in controls is on: a built-in pad under a new device id (its Xbox / Nintendo switch flipped) is them too.
         if (builtInFor in onBuiltIn && PadDevices.isBuiltIn(dev)) { playerOfDevice[id] = builtInFor; return builtInFor }
         // Not now on the new controller card for one seen before: unused until it connects again.
-        if (dev.descriptor in notNowThisPlay) { playerOfDevice[id] = -1; return -1 }
+        if (PadIds.of(dev) in notNowThisPlay) { playerOfDevice[id] = -1; return -1 }
         var p = controls.players.indexOfFirst { it.device is DeviceChoice.Pad && PadDevices.matches(it.device, dev) }
         val builtIn = PadDevices.isBuiltIn(dev)
         // This device's own controls play only as the player set to Built-in controls: with none, they play as no one.
@@ -5374,7 +5408,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         else if (p < 0) p = claimFreePlayer(dev)
         playerOfDevice[id] = p
         // One waiting for the new controller card is marked seen by its answer.
-        if (!builtIn) { padNames[id] = dev.name; if (!newPadPending(id)) controlsStore.markPadSeen(dev.descriptor) }
+        if (!builtIn) { val pad = PadDevices.pad(dev, controlsStore.padNames())
+            padNames[id] = pad.name; if (!newPadPending(id)) controlsStore.markPadSeen(pad.descriptor, pad.name) }
         val ids = "%04x:%04x".format(dev.vendorId, dev.productId)
         if (p >= 0) JLog.i(TAG, "controls: ${dev.name} ($ids) is player ${p + 1}")
         else JLog.i(TAG, "controls: ${dev.name} ($ids) is no player's" + if (builtIn) " (no player has Built-in controls)" else "")
@@ -5383,14 +5418,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /**
      * A controller no player has: with no built-in pad here (a phone), it plays as the built-in player;
-     * else, the first time Joey64 sees it, the first player with None gets it, Auto mapped, saved to All games so it stays
+     * else, the first time Joey64 sees it, the first player with None gets it, with Auto map's buttons, saved to All games so it stays
      * theirs. One seen before ([ControlsStore.padSeen]) whose player was set to None stays unused.
      */
     private fun claimFreePlayer(dev: InputDevice): Int {
         val builtInPlayer = controls.players.indexOfFirst { it.device == DeviceChoice.BuiltIn }
         if (builtInPlayer >= 0 && PadDevices.builtIn() == null &&
             playerOfDevice.values.none { it == builtInPlayer }) return builtInPlayer
-        if (controlsStore.padSeen(dev.descriptor)) return -1
+        if (controlsStore.padSeen(PadIds.of(dev))) return -1
         // Ask once / Ask every time (newpad3 mockup 2026-11-17): the card asks which player it is. Not in a
         // netplay room: the card pauses the game, which stops the room for everyone (release audit 2026-11-22), so
         // there a new pad takes the first free player as with Don't ask.
@@ -5406,11 +5441,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         val free = controls.players.indexOfFirst { it.device == DeviceChoice.None }
         if (free < 0) return -1
-        val choice = PadDevices.choiceFor(dev)
+        val choice = PadDevices.choiceFor(dev, controlsStore.padNames())
         val all = controlsStore.all()
-        val setup = PadDevices.autoSetup(dev, choice, keep = all.players[free])
+        val setup = (controlsStore.ownSetup(choice) ?: PadDevices.autoSetup(dev, choice)).withPlayersOwn(all.players[free]).copy(device = choice)
         controlsStore.saveAll(all.with(free, setup))
-        controls = controls.with(free, if (currentSaveName.isNotEmpty() && controlsStore.game(currentSaveName) != null) controls.players[free].copy(device = choice) else setup)
+        controls = controls.with(free, controlsStore.forGame(currentSaveName.ifEmpty { null }).players[free])
         players[free].setup = controls.players[free]
         configureTrain()
         applyTurbo()
@@ -5431,7 +5466,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun reloadControls() {
         val save = currentSaveName
         controls = controlsStore.forGame(save.ifEmpty { null })
-        hotkeys = controlsStore.hotkeys()
+        loadHotkeys()
         applyRewind()
         if (slowMotion) NativeBridge.setSlowMotion(hotkeys.slowSpeed)
         val connected = PadDevices.pads()
@@ -5439,7 +5474,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         for (i in 0..3) {
             val saved = controls.players[i]
             players[i].setup = if (i == builtInFor && i in onBuiltIn && builtIn != null)
-                PadDevices.autoSetup(builtIn, DeviceChoice.BuiltIn, keep = saved) else saved
+                builtInSetup(i, builtIn) else saved
             players[i].release()
             push(i)
         }
@@ -5453,9 +5488,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (builtInFor in onBuiltIn) playerOfDevice[dev.id] = builtInFor
                 continue
             }
-            if (dev.descriptor in notNowThisPlay) continue
+            val pad = PadDevices.pad(dev, controlsStore.padNames())
+            if (pad.descriptor in notNowThisPlay) continue
             com.joeysretro.joey64.controls.NewPads.trackAssigned(
-                controls, dev.id, dev.descriptor, dev.name, playerOfDevice, padNames)
+                controls, dev.id, pad.descriptor, pad.name, playerOfDevice, padNames)
         }
         val ports = com.joeysretro.joey64.controls.NewPads.reloadedPorts(controls, leftOut) or (if (train.active) 1 shl 2 else 0)
         if (ports != portsPresent) { portsPresent = ports; NativeBridge.setPortsPresent(ports) }
@@ -5473,6 +5509,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyTouch(fresh = false)
         JLog.i(TAG, "controls: changed in game, " + controls.players.mapIndexed { i, p -> "P${i + 1} ${deviceLabel(p.device)} (${paks[i].name})" }.joinToString(", "))
     }
+    /** Player [p]'s setup while they play on the built-in controls for now: those controls' own buttons. */
+    private fun builtInSetup(p: Int, dev: InputDevice) = controlsStore.playing(currentSaveName.ifEmpty { null }, p, DeviceChoice.BuiltIn,
+        PadDevices.autoSetup(dev, DeviceChoice.BuiltIn))
     private val paks = Array(4) { Pak.Controller }
     /** Each player's Transfer Pak as the game started with it (PakSummary.transferKey); null before the start read it. */
     @Volatile private var tpakAtStart: List<String>? = null
@@ -5481,7 +5520,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // ---- Controller disconnected (problem screens, scratchpad build_problems2.py, 2026-11-08, screen 4) ------
     // A controller a player was playing on goes (its battery, out of range, unplugged): the game pauses with a popup and
     // carries on by itself when it comes back. Built-in controls never "go". Use built-in controls puts the device's own
-    // controls on that player for now (Auto mapped, nothing saved); Carry on without them (players 2-4) unplugs their port
+    // controls on that player for now (with their own buttons, nothing saved); Carry on without them (players 2-4) unplugs their port
     // for now. Either way the player's own controller, when it comes back, has them again.
     /** External controllers' names by device id, as they last sent input (the device is gone by the time it's removed). */
     private val padNames = HashMap<Int, String>()
@@ -5520,6 +5559,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun padGone(id: Int) {
+        hotkeyPadOf.remove(id)?.let { hotkeyPads[it] }?.let { h -> h.held = false; h.presses.clear(); h.axis.clear() }
         newPadQueue.removeAll { it.first == id }
         if (newPadShown?.first == id) {
             JLog.i(TAG, "controls: ${newPadShown?.second?.pad?.name} went while its card was up")
@@ -5568,7 +5608,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (p < 0 || (p != waitingPlayer && !forNow(p))) return false
         goneQueue.removeAll { it.first == p }
         JLog.i(TAG, "controls: ${dev.name} is back, player ${p + 1} plays on it again")
-        playerOfDevice[id] = p; padNames[id] = dev.name
+        playerOfDevice[id] = p; padNames[id] = controlsStore.padName(PadIds.of(dev), dev.name ?: "")
         playerBack(p, id)
         return true
     }
@@ -5616,14 +5656,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!gameLoaded || quitting || destroyed || overlay == null) return
         val d = InputDevice.getDevice(id) ?: return
         if (!PadDevices.isPad(d) || PadDevices.isBuiltIn(d)) return
-        notNowThisPlay.remove(d.descriptor)
+        notNowThisPlay.remove(PadIds.of(d))
         if (!inNetRoom() && com.joeysretro.joey64.controls.NewPads.cardFor(controlsStore, d, event = true) != null) {
             offerNewPad(id, event = true); showNextCard(); return
         }
         playerOfDevice.remove(id)
         val p = playerFor(d, id)
         if (newPadPending(id)) return
-        pop("pad", InGamePopup.Kind.PadConnected, getString(R.string.ingame_pad_connected), d.name ?: getString(R.string.ingame_pad_default_name),
+        pop("pad", InGamePopup.Kind.PadConnected, getString(R.string.ingame_pad_connected), d.name?.let { controlsStore.padName(PadIds.of(d), it) } ?: getString(R.string.ingame_pad_default_name),
             if (p >= 0) getString(R.string.ingame_pad_player, p + 1) else getString(R.string.ingame_pad_not_playing))
     }
 
@@ -5677,7 +5717,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         while (newPadQueue.isNotEmpty() && !inNetRoom()) {
             val (id, event) = newPadQueue.removeAt(0)
             val d = InputDevice.getDevice(id) ?: continue
-            if (d.descriptor in notNowThisPlay) continue
+            if (PadIds.of(d) in notNowThisPlay) continue
             val card = com.joeysretro.joey64.controls.NewPads.cardFor(controlsStore, d, event) ?: continue
             JLog.i(TAG, "controls: ${card.logTitle}, asking which player (focus Player ${card.focus + 1})")
             newPadShown = id to card
@@ -5736,7 +5776,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 val own = PadDevices.pads().filter { PadDevices.isBuiltIn(it) }
                 if (own.isEmpty()) return
                 for (d in own) playerOfDevice[d.id] = p
-                players[p].release(); players[p].setup = PadDevices.autoSetup(own.first(), DeviceChoice.BuiltIn, keep = controls.players[p])
+                players[p].release(); players[p].setup = builtInSetup(p, own.first())
                 onBuiltIn += p; builtInFor = p
                 JLog.i(TAG, "controls: player ${p + 1} on the built-in controls until their controller is back")
             }
@@ -5797,7 +5837,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.i(TAG, "Pad: ${dev?.name} (" + "%04x:%04x".format(dev?.vendorId ?: 0, dev?.productId ?: 0) + "), profile ${profile.name}" +
             (profile.toggle?.let { ", layout toggle " + (if (Controllers.toggleXbox(profile)) "Xbox" else "Nintendo") + " (${it.first})" } ?: "") +
             Controllers.padDetails(dev))
-        return Controllers.StickCal(dev?.descriptor ?: "unknown", profile.stickReach, stickPrefs).also { stickCals[id] = it }
+        return Controllers.StickCal(dev?.let { PadIds.of(it) } ?: "unknown", profile.stickReach, stickPrefs).also { stickCals[id] = it }
     }
 
     private fun push(p: Int) {
@@ -5903,9 +5943,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val code = Controllers.faceKey(event.device, event.keyCode)
         val down = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
         if (down) com.joeysretro.joey64.controls.TriggerDepth.ui.key(event.deviceId, code)
+        if (down) com.joeysretro.joey64.controls.LastPad.note(event.deviceId)
         // A pad on Both whose trigger axis came first already pressed this hotkey: the key's press is that same press
         // (its release, as a key, lets the hotkey go).
-        if (triggerKeys.key(event.deviceId, code) && axisHotkeys.remove(code) != null && event.action == KeyEvent.ACTION_DOWN) return true
+        useHotkeys(event.device, event.deviceId)
+        if (triggerKeys.key(event.deviceId, code) && hotkeyPad.axis.remove(code) != null && event.action == KeyEvent.ACTION_DOWN) return true
         // The pause menu's button on its own (Back by default) opens it on the press (queue "After 0.2.9: menus act only on
         // a release whose press they saw"); its release, here or in the menu's window, does nothing.
         if (inGame && hotkeys.isAlone(HotkeyAction.PauseMenu) && code == hotkeys.keys[HotkeyAction.PauseMenu]) {
@@ -5927,7 +5969,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 }
             }
             when (event.action) {
-                KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) { hotkeyHeld = true; hotkeyHatX = 0; hotkeyHatY = 0 }
+                KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) { hotkeyHeld = true; hotkeyPad.hatX = 0; hotkeyPad.hatY = 0 }
                 KeyEvent.ACTION_UP -> { hotkeyHeld = false; hotkeyPresses.clear(); gameSharkRelease(); fastForwardRelease(); slowMotionRelease(); rewindRelease(); volumeKey(0, false) }
             }
             return true
@@ -5994,14 +6036,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val analogTriggers = HashMap<Int, Int>()
     /** Triggers as L2 / R2 presses for the hotkeys on pads that send no trigger keys. */
     private val triggerKeys = com.joeysretro.joey64.controls.TriggerKeys()
-    /** L2 / R2 key codes whose axis press is a hotkey now (released through the axis; the game doesn't see them meanwhile). */
-    /** Trigger key codes pressed as a hotkey through their axis, with the action that press started (its release ends that one). */
-    private val axisHotkeys = HashMap<Int, HotkeyAction>()
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK ||
             event.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(event)
         val cal = usePad(event.device, event.deviceId)
+        useHotkeys(event.device, event.deviceId)
         com.joeysretro.joey64.launcher.controls.PadCapture.note(event) // a remap capture over the paused game starts from these
         if (hotkeyHeld) hotkeyHat(event)
         if (inputLat) noteInputLat(if (event.historySize > 0) event.getHistoricalEventTime(0) else event.eventTime, false, event.historySize)
@@ -6031,12 +6071,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val inGameNow = states != null && overlay != null && mine
         for ((tcode, tdown) in triggerKeys.axes(event.deviceId, lt, rt)) {
             if (!tdown) {
-                axisHotkeys.remove(tcode)?.let { hotkeyEdge(it, KeyEvent(KeyEvent.ACTION_UP, tcode), false) }
+                hotkeyPad.axis.remove(tcode)?.let { hotkeyEdge(it, KeyEvent(KeyEvent.ACTION_UP, tcode), false) }
                 continue
             }
             if (!inGameNow) continue
             val action = (if (hotkeyHeld) hotkeys.actionFor(tcode, alone = false) else null) ?: hotkeys.actionFor(tcode, alone = true)
-            if (action != null) { axisHotkeys[tcode] = action; hotkeyEdge(action, KeyEvent(KeyEvent.ACTION_DOWN, tcode), true) }
+            if (action != null) { hotkeyPad.axis[tcode] = action; hotkeyEdge(action, KeyEvent(KeyEvent.ACTION_DOWN, tcode), true) }
         }
         val moved = (if (lt > 0.05f) 1 else 0) or (if (rt > 0.05f) 2 else 0)
         val was = analogTriggers[event.deviceId] ?: 0
@@ -6048,9 +6088,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (moved and 2 != 0) input.key(KeyEvent.KEYCODE_BUTTON_R2, false)
         }
         // Adaptive fast-forward: the speed follows the trigger, which the game doesn't see while it's the hotkey.
-        val ffAdaptive = ffHeld && hotkeys.ffAdaptive
+        val ffAdaptive = ffHeld && ffPad === hotkeyPad && hotkeys.ffAdaptive
         if (ffAdaptive) NativeBridge.setFastForwardSpeed(adaptivePercent())
-        val lHot = KeyEvent.KEYCODE_BUTTON_L2 in axisHotkeys.keys; val rHot = KeyEvent.KEYCODE_BUTTON_R2 in axisHotkeys.keys
+        val lHot = KeyEvent.KEYCODE_BUTTON_L2 in hotkeyPad.axis.keys; val rHot = KeyEvent.KEYCODE_BUTTON_R2 in hotkeyPad.axis.keys
         val l = if (lHot || ffAdaptive && ffTrigger() == 0) 0f else lt; val r = if (rHot || ffAdaptive && ffTrigger() == 1) 0f else rt
         // On a pad that sends keys too, a trigger pressed as a hotkey is one by its key: the stick doesn't move with it.
         fun hot(code: Int) = code in hotkeyPresses || hotkeys.actionFor(code, alone = true) != null
@@ -6181,7 +6221,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         stats?.stop()
         resumed = false
         touch?.setActive(false)
-        hotkeyHeld = false
+        for (h in hotkeyPads.values) h.held = false
         fastForwardRelease()
         slowMotionRelease()
         rewindRelease()

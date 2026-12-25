@@ -93,7 +93,7 @@ object AppBackup {
      * packs' pictures). In the Settings part the 0.2.3 settings mirror zipped a 446 MB pack through `run/` in memory
      * and the launcher ran out of it (reports 63-64, Duo).
      */
-    private val NOT_SETTINGS = listOf("video/texpacks")
+    private val NOT_SETTINGS = listOf("video/texpacks", CONTROLS_OLD)
 
     /** Whether `files/<path>` ([path] relative to files/, '/' separated) goes in and comes out of the Settings part. */
     fun settingsFile(path: String): Boolean {
@@ -114,6 +114,10 @@ object AppBackup {
     private const val CONTROLS_SEEN = "controls/seen.txt"
     private const val CONTROLS_TOGGLE = "controls/toggleface.done"
     private const val CONTROLS_GAMES = "controls/games/"
+    /** This device's controls from before each controller had its own: a copy kept here only. */
+    private const val CONTROLS_OLD = "controls/" + com.joeysretro.joey64.controls.ControlsStore.OLD_DIR
+    private const val CONTROLS_PADS = "controls/pads.json"
+    private const val CONTROLS_HOTKEYS = "controls/hotkeys.json"
 
     /** "Joey64 backup 2026-11-07 1530.zip". */
     fun fileName(now: Long = System.currentTimeMillis()) =
@@ -267,6 +271,9 @@ object AppBackup {
         // Another model (C4): the controls that follow the built-in pad are merged after the loop, not written over.
         var otherModel = false
         val heldControls = HashMap<String, ByteArray>()
+        // A copy from before each controller had its own hotkeys: its hotkeys were every controller's.
+        var hotkeysIn = false
+        var padsIn = false
         var launcher: JSONObject? = null
         var library: JSONObject? = null
         ZipInputStream(input.buffered()).use { zip ->
@@ -275,6 +282,8 @@ object AppBackup {
                 val name = e.name
                 val seg = name.split('/')
                 if (!e.isDirectory && seg.all { NAME_OK.matches(it) && it != ".." && it != "." }) {
+                    if (name == "files/$CONTROLS_HOTKEYS") hotkeysIn = true
+                    if (name == "files/$CONTROLS_PADS") padsIn = true
                     when {
                         name == MANIFEST -> {
                             val from = BackupInfo.fromJson(JSONObject(zip.readBytes().decodeToString())).model
@@ -282,7 +291,7 @@ object AppBackup {
                             if (otherModel) JLog.i(TAG, "made on another model: this device's built-in controls stay")
                         }
                         otherModel && BackupPart.Settings in parts && seg.size >= 3 && seg[0] == "files" &&
-                            seg.drop(1).joinToString("/").let { it == CONTROLS_ALL || it == CONTROLS_SEEN || it == CONTROLS_TOGGLE ||
+                            seg.drop(1).joinToString("/").let { it == CONTROLS_ALL || it == CONTROLS_SEEN || it == CONTROLS_TOGGLE || it == CONTROLS_PADS ||
                                 (it.startsWith(CONTROLS_GAMES) && seg.size == 4) } -> {
                             heldControls[seg.drop(1).joinToString("/")] = zip.readBytes()
                         }
@@ -332,6 +341,7 @@ object AppBackup {
             }
         }
         if (heldControls.isNotEmpty()) n += carryControls(context.filesDir, heldControls)
+        if (BackupPart.Settings in parts && hotkeysIn && !padsIn) com.joeysretro.joey64.controls.ControlsStore(context).hotkeysToAll()
         if (BackupPart.Settings in parts) {
             com.joeysretro.joey64.achievements.RaSettings.reload(context)
             launcher?.let { l ->
@@ -372,7 +382,7 @@ object AppBackup {
 
     /**
      * Controls from another model (C4): all.json and each game's own merged slot by slot ([com.joeysretro.joey64.controls.ControlsCarry]),
-     * seen.txt joined, toggleface.done left as this device has it. The number of files written.
+     * seen.txt and pads.json joined, toggleface.done left as this device has it. The number of files written.
      */
     internal fun carryControls(files: File, held: Map<String, ByteArray>): Int {
         val carry = com.joeysretro.joey64.controls.ControlsCarry
@@ -398,6 +408,7 @@ object AppBackup {
             val merged = carry.mergeSeen(local(CONTROLS_SEEN)?.readLines().orEmpty(), b.decodeToString().lines())
             put(CONTROLS_SEEN, merged.joinToString("") { it + "\n" }.toByteArray()); n++
         }
+        json(held[CONTROLS_PADS])?.let { put(CONTROLS_PADS, carry.mergePads(json(local(CONTROLS_PADS)?.readBytes()), it).toString().toByteArray()); n++ }
         JLog.i(TAG, "controls from another model: slots ${kept.map { it + 1 }} kept this device's built-in setup")
         return n
     }

@@ -110,7 +110,11 @@ sealed interface DeviceChoice {
     /** No controller in this port: the game sees it empty. */
     data object None : DeviceChoice
     /** A controller by its [descriptor] (InputDevice.getDescriptor, kept across reconnects). */
-    data class Pad(val descriptor: String, val name: String) : DeviceChoice
+    /** ([PadIds]: with a number for the second of two identical ones); the [name] it's listed under doesn't tell two apart. */
+    data class Pad(val descriptor: String, val name: String) : DeviceChoice {
+        override fun equals(other: Any?) = other is Pad && other.descriptor == descriptor
+        override fun hashCode() = descriptor.hashCode()
+    }
 }
 
 /** One player's controls. [buttons] holds every N64 button; null is cleared (X Clear). */
@@ -147,6 +151,9 @@ data class PlayerSetup(
      */
     val extra: Map<N64Button, List<PadInput>> = emptyMap(),
 ) {
+    /** This setup for [p]'s player: the pak and its Game Boy game are the player's, everything else is the controller's. */
+    fun withPlayersOwn(p: PlayerSetup) = copy(pak = p.pak, gbGame = p.gbGame, gbSave = p.gbSave)
+
     /**
      * The game sees this player's controller: they have one, or a Transfer Pak with a Game Boy game in it (no controller
      * needed: one person can plug two Transfer Paks in and trade between their own Game Boy games).
@@ -430,6 +437,9 @@ data class Hotkeys(
     val alone: Set<HotkeyAction> = ALONE_DEFAULT,
 ) {
     fun isAlone(a: HotkeyAction) = a in alone
+
+    /** [pad]'s buttons (each controller has its own) with these speeds, modes and Quit game's choice (one for them all). */
+    fun withButtonsOf(pad: Hotkeys) = copy(button = pad.button, keys = pad.keys, alone = pad.alone)
 
     /** Settings › Emulation's Speed rows back to their defaults, the keys kept (Reset Emulation; code audit 4, E1-M3). */
     fun withSpeedDefaults(): Hotkeys = Hotkeys().let { d ->
