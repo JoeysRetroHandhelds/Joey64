@@ -665,6 +665,10 @@ class LibraryDb private constructor(context: Context) :
                     execSQL(sql.sql, sql.args.map { when (it) { 'w' -> was; 't' -> there!!; 'm' -> info.md5; else -> info.crc32 } }.toTypedArray<Any>())
             }
             saveRead(file, info, title, now)
+            // The game it leaves may be named after it: that one goes by a file of its own now
+            rawQuery("SELECT name FROM files WHERE game_id = ? ORDER BY name LIMIT 1", arrayOf(was.toString())).use { if (it.moveToFirst()) it.getString(0) else null }?.let {
+                if (!alone) execSQL("UPDATE games SET title = ? WHERE id = ? AND title = ?", arrayOf<Any>(com.joeysretro.joey64.launcher.library.ScanPlanner.titleOf(it), was, title))
+            }
             other = true
         }
         return other
