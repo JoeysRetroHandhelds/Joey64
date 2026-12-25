@@ -164,6 +164,7 @@ object AutoWide {
      * Doom 64: a wall, and the box around each part of the level, is left out past 45 degrees to either side (80024170,
      * 80024604). Each corner's sideways distance is made 3/4 where it is worked out, in the place of values loaded twice;
      * no jump is added, so a save state taken anywhere in between plays on with either version.
+     * Duke Nukem 64: walls are looked for up to 35 degrees to either side, 27 with more than two players (80059DEC).
      */
     val CAMERA_GAMES = mapOf(
         "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C), // USA
@@ -191,6 +192,7 @@ object AutoWide {
         "53e2872612760133ab7b2cc2e22b847c" to armyMen(0x2D0, 0x5E60, 0x6844), // Europe
         "7f4171b0c8d17815be37913f535e4e93" to perfectDark(0x35C9AC, 0x5858), // Perfect Dark (USA)
         "b67748b64a2cc7efd2f3ad4504561e0e" to doom64(), // Doom 64 (USA)
+        "c7f1a43764a26da2e43f2a36a5f76e4c" to duke64(), // Duke Nukem 64 (USA)
         "e03b088b6ac9e0080440efed07c1e40f" to perfectDark(0x35CBDC, 0x59C8), // USA Rev 1
         "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C, 0x6CE8), // Europe
         "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC, 0x66A8), // Japan
@@ -256,6 +258,11 @@ object AutoWide {
         Poke(at + 0x5A8, 0x3C017F1B, 0x46100402), // mul.s f16,f0,f16
         Poke(at + 0x5CC, 0x461A5100, 0x46105102), // mul.s f4,f10,f16
         Poke(at + 0x5D0, 0x46002182, 0x46002180), // add.s f6,f4,f0
+    )
+
+    private fun duke64() = listOf(
+        Poke(0x059E48, 0x3C01420C, 0x3C014238), // lui at,0x4238: 46 degrees
+        Poke(0x059E98, 0x3C0141D8, 0x3C014214), // lui at,0x4214: 37
     )
 
     private fun doom64() = listOf(
