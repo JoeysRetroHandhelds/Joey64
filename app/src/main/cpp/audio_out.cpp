@@ -145,7 +145,7 @@ bool AudioOut::openStream(bool again) {
     int dstRate = AAudioStream_getSampleRate(stream_);
     dstRate_ = dstRate;
     baseStep_ = step_ = (double)srcRate / dstRate;
-    drcI_ = 0; frames_ = 0; slowFill_.reset();
+    drcI_ = 0; frames_ = 0; steadyFill_.reset();
     // ~20 ms kept queued (stereo samples) to start; the rest of the ring is slack for slow frames.
     // Settings › Audio's Latency: Low starts at 10 ms and stays, Safe starts at 60.
     const int mode = latencyMode_.load();
@@ -194,6 +194,7 @@ bool AudioOut::openStream(bool again) {
     // Android's ordinary mixer path on the built-in speaker (an equalizer on all sound, or no fast slot left): a shorter queue
     // and buffer, slow_path.h. Not with a start set by hand (N64_AUDIO_START_MS).
     const char* sl = getenv("N64_AUDIO_SLOW");
+    const char* sd = getenv("N64_AUDIO_STEADY"); steady_ = !(sd && *sd == '0');
     const int outId = AAudioStream_getDeviceId(stream_);
     const bool speaker = outId > 0 && (outId == speakers_[0] || outId == speakers_[1]);
     slowPath_ = !(sl && *sl == '0') && !(sm && atoi(sm) > 0) && autoStartB > slowpath::kShortMs &&
@@ -346,7 +347,7 @@ void AudioOut::waitForRoom() {
         // Resumed or reopened, and the callback hasn't run yet: no wait, however long it takes (see resumeDrop_). The
         // speed cap paces, and the stall watchdog reopens a stream that never starts.
         lastW_ = w_.load(std::memory_order_relaxed);
-        slowFill_.reset(); slowBuf_.settling = true; slowRoom_.clean = false; // the xruns of a pause and a start aren't the buffer's
+        steadyFill_.reset(); slowBuf_.settling = true; slowRoom_.clean = false; // the xruns of a pause and a start aren't the buffer's
         return;
     }
     ++stFrames_;
@@ -402,14 +403,14 @@ void AudioOut::waitForRoom() {
     // fades and never pulls the fill down, which would only speed the game up.
     ++frames_;
     // While the time stretch is on, its tempo steers the fill: the resampler stays at the plain rate, or the pitch moves.
-    if (stActive_ || keepDrain_) { step_ = baseStep_; return; }
+    if (stActive_ || keepDrain_) { step_ = baseStep_; steadyFill_.reset(); return; }
     if (stCarry_ > 0) {
         // 1% faster until the fill is back at the target; the integral doesn't learn from it, or it would then overshoot.
-        if (f > target_) { step_ = baseStep_ * 1.01; return; }
+        if (f > target_) { step_ = baseStep_ * 1.01; steadyFill_.reset(); return; }
     }
-    const double steer = slowPath_ ? slowFill_.add((double)f) : (double)f; // see slow_path.h
+    const double steer = steady_ ? steadyFill_.add((double)f) : (double)f; // see rate_control.h
     double err = std::max(-1.0, std::min(1.0, (steer - (double)target_) / (double)target_));
-    const double dead = slowPath_ ? slowpath::kDeadBand : 0.1;
+    const double dead = steady_ ? ratectl::kDeadBand : 0.1;
     if (err > -dead && err < dead) err = 0; // within ~4 ms: the wait loop's own granularity
     // Timed pacing (2026-11-22, N64_AUDIO_DRAIN=0 off): the display grid paces the frames, so a wait here means the
     // audio clock is the slower one and has taken over the pacing: the fill sat at 2x the target (40/20 ms), every
@@ -423,7 +424,7 @@ void AudioOut::waitForRoom() {
         ? std::min(0.03, atof(getenv("N64_AUDIO_DRIFT"))) : 0.01;
     if (waited && !displayPaces) { drcI_ *= 0.95; err = std::min(err, 0.0); }
     else if (err > -0.75 && (err < 0.75 || displayPaces)) drcI_ = std::max(-drift, std::min(drift, drcI_ + 0.0001 * err));
-    step_ = baseStep_ * (1.0 + std::max(-drift, std::min(drift, (slowPath_ ? slowpath::kPull : 0.005) * err + drcI_)));
+    step_ = baseStep_ * (1.0 + std::max(-drift, std::min(drift, (steady_ ? ratectl::kPull : 0.005) * err + drcI_)));
 }
 
 double AudioOut::outputLatencyMs() {

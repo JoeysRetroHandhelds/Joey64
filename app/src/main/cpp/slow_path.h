@@ -18,17 +18,6 @@ inline bool applies(bool asked, int perfMode, bool speaker, bool autoLatency, bo
     return asked && perfMode == kPerfNone && speaker && autoLatency && !netplay && burstMs >= 15 && burstMs <= 25;
 }
 
-// The rate control there. The ordinary one swings (its pull towards the target is weak against what it has learned): 48 ms
-// of fill fell to 36 and ran dry in a game whose frames were all on time. A stronger pull damps that; it goes by the fill
-// smoothed over about a third of a second, since the 20 ms bursts and the game's own lumps move the plain fill by 20 ms.
-// The limit of 1% faster or slower stays.
-constexpr double kPull = 0.03, kDeadBand = 0.05, kSmooth = 0.05;
-struct SteadyFill {
-    double fill = -1;
-    void reset() { fill = -1; }
-    double add(double f) { return fill = fill < 0 ? f : fill + kSmooth * (f - fill); }
-};
-
 // Gaps the game itself causes (it hands over less sound than it should) don't count against a queue. With this short one a
 // few real gaps can look like that when the window ends between two of the game's pieces: up to 25 ms short is no sign of it.
 inline bool windowEdge(double deficitFrames, int rate) { return deficitFrames < rate * 0.025; }

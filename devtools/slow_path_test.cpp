@@ -1,10 +1,11 @@
-// Checks app/src/main/cpp/slow_path.h (the shorter queue on Android's ordinary mixer path). Runs on a PC:
+// Checks app/src/main/cpp/slow_path.h (the shorter queue on Android's ordinary mixer path) and rate_control.h. Runs on a PC:
 //   g++ -std=c++17 -O1 -I app/src/main/cpp devtools/slow_path_test.cpp -o slow_path_test && ./slow_path_test
 #include <initializer_list>
 #include <utility>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include "rate_control.h"
 #include "slow_path.h"
 
 static int fails = 0, checks = 0;
@@ -12,16 +13,18 @@ static void check(bool ok, const char* what) { ++checks; if (!ok) { ++fails; pri
 
 // The queue over a minute: 20 ms bursts, sound in lumps of two frames, a display a little slower than the game, the rate control
 // of audio_out.cpp. Returns the swing (highest - lowest second, from 5 s on) and the least left after a burst.
-static void play(bool steady, double start, double& swing, double& least) {
-    const double target = 40, burst = 20, frame = 16.667 * 1.0024;
+static void play(bool steady, double start, double& swing, double& least, double burst = 20, double* jitter = nullptr) {
+    const double target = 40, frame = 16.667 * 1.0024;
     double fill = start, learned = 0, step = 1, cb = 7, hi = 0, lo = 1e9, sum = 0; int n = 0;
-    slowpath::SteadyFill s; least = 1e9;
+    ratectl::SteadyFill s; least = 1e9;
     for (int k = 0; k < 3600; ++k) {
         for (const double t = (k + 1) * frame; cb <= t; cb += burst) { fill = std::max(0.0, fill - burst); if (k > 300) least = std::min(least, fill); }
         double e = ((steady ? s.add(fill) : fill) - target) / target; e = std::max(-1.0, std::min(1.0, e));
-        if (std::fabs(e) < (steady ? slowpath::kDeadBand : 0.1)) e = 0;
+        if (std::fabs(e) < (steady ? ratectl::kDeadBand : 0.1)) e = 0;
         if (e > -0.75) learned = std::max(-0.01, std::min(0.01, learned + 0.0001 * e));
-        step = 1 + std::max(-0.01, std::min(0.01, (steady ? slowpath::kPull : 0.005) * e + learned));
+        const double was = step;
+        step = 1 + std::max(-0.01, std::min(0.01, (steady ? ratectl::kPull : 0.005) * e + learned));
+        if (jitter && k > 300) *jitter = std::max(*jitter, std::fabs(1200 * std::log2(step / was)));
         sum += fill; if (++n == 60) { if (k > 300) { hi = std::max(hi, sum / 60); lo = std::min(lo, sum / 60); } sum = 0; n = 0; }
         if (k % 2 == 0) fill += 2 * 16.667 / step;
     }
@@ -76,6 +79,13 @@ int main() {
         printf("start %.0f ms: swing %.1f -> %.1f ms, least left %.1f -> %.1f ms\n", start, s0, s1, l0, l1);
         check(s1 < s0 && s1 < 12, "the steadier control swings less");
         check(l1 > 5 && l1 >= l0, "and never runs near empty");
+    }
+    for (double start : {25.0, 40.0, 55.0}) {   // the fast path: 2 ms bursts
+        double a, b, c, d, jit = 0;
+        play(false, start, a, b, 2); play(true, start, c, d, 2, &jit);
+        check(c < a && c < 5 && d >= b - 0.5, "fast path: smaller swing, no less left");
+        check(jit < 5, "the pitch moves less than 5 cents from one frame to the next");
+        printf("fast path, start %.0f ms: swing %.1f -> %.1f ms, least left %.1f -> %.1f ms, pitch %.1f cents a frame\n", start, a, c, b, d, jit);
     }
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

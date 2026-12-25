@@ -7,6 +7,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include "rate_control.h"
 #include "slow_path.h"
 #include "sound_silence.h"
 
@@ -225,13 +226,14 @@ private:
     int growOnceMs_ = 0;               // N64_AUDIO_GROW_ONCE (test only)
     bool growOnceDone_ = false;
     size_t startTarget_ = 0;
+    ratectl::SteadyFill steadyFill_;   // what the rate control steers by (rate_control.h)
+    bool steady_ = true;               // N64_AUDIO_STEADY=0: the rate control as before
     // Android's ordinary mixer path on the speaker (slow_path.h). N64_AUDIO_SLOW=0: the queue and buffer as before.
     std::atomic<int> speakers_[2] = {0, 0};
     bool slowPath_ = false;            // this stream is on it, with the shorter queue
     int slowLongMs_ = 0;               // where the target starts without it
     slowpath::Buffer slowBuf_;         // kept when the stream reopens, as the floor
     void slowBuffer();                 // more of it once it ran short
-    slowpath::SteadyFill slowFill_;    // its rate control's
     slowpath::Floor slowFloor_;        // for the whole play
     slowpath::Room slowRoom_;
     std::atomic<int> slowLeft_{INT_MAX}; // least sound left in the ring after a callback this stats window (stereo samples)
