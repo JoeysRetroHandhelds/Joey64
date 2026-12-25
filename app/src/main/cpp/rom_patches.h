@@ -15,15 +15,19 @@
 namespace RomPatches {
 
 struct Word { uint32_t offset, was, now; };
-struct Game { uint32_t crc1, crc2; size_t count; Word words[24]; };
+// countPerOp: the core's per-game list finds a ROM by the MD5 of the data it got, which the words change, and doesn't
+// choose between several entries with one CRC, so the game's own timing from that list has to come along (null: none).
+struct Game { uint32_t crc1, crc2; const char* countPerOp; size_t count; Word words[24]; };
 
 // Pro Mahjong Kiwame 64: gopher64 1452 (ares issue 2321): with a Controller Pak in, the Pak menu after the title
 // builds display lists that overlap, and the game stops on a bare blue background (Joey64: both revisions, every GPU,
 // 2026-11-29 kiw1; with no pak it plays and saves nothing). The patch lets the Pak thread run before the frame loop,
 // then submits and waits for the RSP to finish reading before flipping buffers.
+// With them the next frame's list starts before the last one is drawn, so at the default CountPerOp 2 the CPU never
+// idles and the thread that reads the buttons (priority 20) never runs: the menus show and ignore every press.
 static const Game kGames[] = {
     // Pro Mahjong Kiwame 64 (Japan) (MD5 7995d76f4ce236b0f0289f47ae523d32)
-    {0x9BA10C4E, 0x0408ABD3, 16, {
+    {0x9BA10C4E, 0x0408ABD3, "1", 16, {
         {0x0014A0, 0x11000005, 0x110067D4},
         {0x0014A4, 0x00000000, 0x3C098005},
         {0x0014CC, 0x0C002CBD, 0x06112A89},
@@ -42,7 +46,7 @@ static const Game kGames[] = {
         {0x1F5A10, 0x2418003C, 0x24180051},
     }},
     // Pro Mahjong Kiwame 64 (Japan) (Rev 1) (MD5 b42f62483f7ca2aac5af911175463db8)
-    {0x0AE2B37C, 0xFBC174F0, 16, {
+    {0x0AE2B37C, 0xFBC174F0, "1", 16, {
         {0x0014A0, 0x11000005, 0x110067D4},
         {0x0014A4, 0x00000000, 0x3C098005},
         {0x0014CC, 0x0C002CBD, 0x06112A89},

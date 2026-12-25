@@ -4234,6 +4234,8 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
         const RomPatches::Game* rp = buf.empty() ? nullptr : RomPatches::find(buf);
         bool patched = rp && RomPatches::apply(buf, *rp, true);
         if (rp) LOGI(patched ? "ROM patch: %zu words put in the core's copy (rom_patches.h)" : "ROM patch: the header matches but the words don't, left as it is (%zu words)", rp->count);
+        // "0" (or no value) is the per-game list's timing, which the changed data no longer finds; an overclock stays.
+        if (patched && rp->countPerOp) { auto& c = g_optionOverrides["mupen64plus-CountPerOp"]; if (c.empty() || c == "0") c = rp->countPerOp; }
         ok = !buf.empty() && core.load_game(&info);
         if (patched) RomPatches::apply(buf, *rp, false);
     }
