@@ -7,7 +7,9 @@ import com.joeysretro.joey64.launcher.storage.FileSpace
 
 /** Under the game's view lock. Keep the outgoing tail until the new Auto reads back intact.
  * A refused rollback leaves the old bytes in place for recovery, never overwritten on retry. */
-internal class AutoInstall(private val space: FileSpace, private val game: String, private val stage: File? = null) {
+internal class AutoInstall(private val space: FileSpace, private val game: String, private val stage: File? = null,
+                           /** Names the data folder [space] is (kept only as a checksum): a journal of another one isn't undone here. */
+                           private val folder: String? = null) {
     private fun path(name: String) = listOf(DataKind.States.dir, name)
     private fun name(n: Int) = StateSlots.fileName(game, StateSlots.auto(n))
     private fun picture(n: Int) = StateSlots.thumbnailName(game, StateSlots.auto(n))
@@ -30,6 +32,13 @@ internal class AutoInstall(private val space: FileSpace, private val game: Strin
     // A private, per-stage record of rename intents. Never take provider paths from disk.
     // Each byte identifies one legal move. A killed process can leave the last move unperformed.
     private val journal = stage?.let { File(it,"auto.moves") }
+    private val folderMark = stage?.let { File(it,"auto.folder") }
+    private val folderSum = folder?.let { f -> java.util.zip.CRC32().apply { update(f.toByteArray()) }.value.toString(16) }
+    /** The journal was written in another data folder, picked since: its moves were made there, none of them here. */
+    private fun ofAnotherFolder(): Boolean {
+        val mark = folderMark?.takeIf { it.isFile } ?: return false
+        return folderSum != null && mark.readText() != folderSum
+    }
     private val moves by lazy {
         buildList {
             for (n in 1..StateSlots.AUTO_MAX) {
@@ -47,6 +56,7 @@ internal class AutoInstall(private val space: FileSpace, private val game: Strin
         val file = journal ?: return
         val index = moves.indexOf(move)
         check(index >= 0)
+        if (!file.exists() && folderSum != null) FileOutputStream(folderMark!!).use { it.write(folderSum.toByteArray()); it.fd.sync() }
         FileOutputStream(file,true).use { it.write(index); it.fd.sync() }
     }
 
@@ -65,6 +75,7 @@ internal class AutoInstall(private val space: FileSpace, private val game: Strin
         val file = journal ?: return false
         if (!file.exists()) return false
         return try {
+            if (ofAnotherFolder()) return if (file.delete()) false else null
             if (file.length() > StateSlots.AUTO_MAX * 2 + 3) return null
             val undo = file.readBytes().map { moves.getOrNull(it.toInt()) ?: return null }
             if (undo.lastOrNull() == moves.last() && !space.exists(path(name(1)+".new")) &&
