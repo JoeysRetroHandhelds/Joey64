@@ -99,6 +99,7 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
     }
     // The comment a pop-up was opened from: focus goes back there (over a game it went to the first one).
     var from by remember { mutableIntStateOf(-1) }
+    var backTo by remember { mutableIntStateOf(-1) }
     // A video opens at once; strangers write these, so any other address is shown whole first.
     fun open(link: CommentLink) = if (link.video) browse(link.url) else asking = link.url
 
@@ -143,7 +144,7 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
     setPager { dir -> scope.launch { pageComments(list, pager, dir, rows.size) } }
     val landing = LocalFocusLanding.current
     // The key came or went: focus lands as it does when the page opens.
-    LaunchedEffect(session) { landing?.arm() }
+    LaunchedEffect(session) { backTo = -1; landing?.arm() }
     // Focus waits on the page's button and goes to the first comment as it comes, unless it was moved since.
     val firstRow = remember(session) { FocusLanding(armed = session != null) }
     val lastRow = remember(session) { FocusLanding(armed = false) }
@@ -163,7 +164,7 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
                         style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 10.dp))
                 }
                 if (a.id > 0) PageChip(stringResource(R.string.ach_detail_web), null,
-                    Modifier.initialFocus(session != null || user.isBlank()), onFocused = { onWeb = it; if (it) onComment = false }) {
+                    Modifier.initialFocus((session != null || user.isBlank()) && backTo !in rows.indices), onFocused = { onWeb = it; if (it) onComment = false }) {
                     browse("https://retroachievements.org/achievement/${a.id}")
                 }
             }
@@ -199,7 +200,7 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
                     true
                 }
             }, state = list) {
-            itemsIndexed(rows) { i, row -> CommentRow(row, Modifier.landFocus(firstRow, i == 0 && onWeb).landFocus(lastRow, i == lastAt).pagedItem(pager, i),
+            itemsIndexed(rows) { i, row -> CommentRow(row, Modifier.landFocus(firstRow, i == 0 && onWeb).landFocus(lastRow, i == lastAt).landFocus(landing, i == backTo).pagedItem(pager, i),
                 onFocused = { onComment = true; links = it }, onLink = { from = i; open(it) }, onOpen = { from = i; if (it.size == 1) open(it[0]) else picking = it }) }
             item {
                 Column(Modifier.fillMaxWidth()) {
@@ -209,7 +210,7 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
                         Note(error)
                         JoeyRow(stringResource(R.string.ach_detail_retry), Modifier.landFocus(firstRow, rows.isEmpty()), onFocused = { if (it) onComment = false }) {
                             // This row goes away: to the last comment, or the page's button until there are any.
-                            if (rows.isEmpty()) landing?.arm() else { lastAt = rows.lastIndex; lastRow.arm() }
+                            if (rows.isEmpty()) { backTo = -1; landing?.arm() } else { lastAt = rows.lastIndex; lastRow.arm() }
                             tries++
                         }
                     } else if (rows.isEmpty()) Note(R.string.ach_detail_empty)
@@ -218,7 +219,9 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
         }
     }
     if (askKey) WebKeyPopup(user) { askKey = false }
-    val back = { if (from in rows.indices) pager.land(from) }
+    // The page's own landing, not the list's: in the pause menu both cards share a window, and a row asking for focus while
+    // the pop-up is still on top is refused; the card under it lands on its marked row once it's on top again.
+    val back = { if (from in rows.indices) { backTo = from; if (landing != null) landing.arm() else pager.land(from) } }
     picking?.let { l -> LinksPopup(l, onClose = { picking = null; back() }) { picking = null; if (it.video) back(); open(it) } }
     asking?.let { url -> LinkPopup(url, onClose = { asking = null; back() }) { asking = null; back(); browse(url) } }
 }
