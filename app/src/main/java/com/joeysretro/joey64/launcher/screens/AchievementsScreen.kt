@@ -625,11 +625,12 @@ private fun Header(title: String?, ready: Boolean = false, line: String, picture
             if (!stacked) gameChips()
         }
     }
-    // Keep the offline badge from squeezing the title and points beside the sort controls.
-    if (ready && title != null && chipShown) {
+    // On a narrow panel (upright, 4:3) the sort and filter chips go under the title: beside it they left the name and the
+    // count a few letters each.
+    if (title != null && chipShown) {
         androidx.compose.foundation.layout.BoxWithConstraints {
             if (maxWidth < 640.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     heading(true)
                     gameChips()
                 }
