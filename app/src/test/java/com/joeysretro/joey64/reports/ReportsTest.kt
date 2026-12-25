@@ -179,6 +179,46 @@ class ReportsTest {
         assertEquals("<path> crashed", ReportSender.scrub("file:///sdcard/My Folder/a.z64\" crashed").replace("\"", ""))
     }
 
+    // ---- the sound's delay (SoundOut.kt) ----
+
+    private fun soundNumbers(vararg set: Pair<Int, Double>) = DoubleArray(32) { -1.0 }.also { v -> set.forEach { (i, x) -> v[i] = x } }
+
+    @Test fun soundNumbersGoOutAndUnknownOnesAreLeftOut() {
+        val v = soundNumbers(18 to 60.0, 19 to 60.0, 20 to 40.0, 21 to 45.0, 22 to 0.0, 23 to 0.0, 24 to 2.0, 27 to 10.0, 28 to 20.04, 29 to 0.0, 30 to 1.0, 31 to 0.0)
+        val o = JSONObject().put("md5", md5).put("seconds", 60).put("ended", "quit"); SessionTracker.putNative(o, v)
+        val s = ReportJson.session(o, null)!!.getJSONObject("sound")
+        assertEquals(60, s.getInt("start")); assertEquals(40, s.getInt("low")); assertEquals(45, s.getInt("end")); assertEquals(2, s.getInt("raisedFull"))
+        assertEquals(0, s.getInt("raisedNear")) // counted and none: 0
+        assertFalse(s.has("device")); assertFalse(s.has("deviceMax")) // not known: missing, not 0
+        assertEquals(20.0, s.getDouble("burstMs"), 0.001); assertFalse(s.getBoolean("exclusive")); assertEquals("speaker", s.getString("out"))
+    }
+
+    @Test fun noSoundNumbersFromAnOlderHostOrBeforeTheFirstWindow() {
+        for (v in listOf(DoubleArray(18), soundNumbers(30 to 1.0))) {
+            val o = JSONObject().put("md5", md5).put("seconds", 60); SessionTracker.putNative(o, v)
+            assertFalse(ReportJson.session(o, null)!!.has("sound"))
+        }
+    }
+
+    @Test fun onlyKnownSoundFieldsAreSent() {
+        val o = JSONObject().put("md5", md5).put("seconds", 60).put("sound",
+            JSONObject().put("start", 40).put("device", 999_999).put("out", "My Headset").put("name", "My Headset"))
+        val s = ReportJson.session(o, null)!!.getJSONObject("sound")
+        assertEquals(setOf("start", "device"), s.keys().asSequence().toSet()); assertEquals(5000, s.getInt("device"))
+    }
+
+    @Test fun outputsAreKinds() {
+        assertEquals(SoundOut.Speaker, SoundOut.of(android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER))
+        assertEquals(SoundOut.Wired, SoundOut.of(android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES))
+        assertEquals(SoundOut.Bluetooth, SoundOut.of(android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP))
+        assertEquals(SoundOut.Usb, SoundOut.of(android.media.AudioDeviceInfo.TYPE_USB_HEADSET))
+        assertEquals(SoundOut.Other, SoundOut.of(android.media.AudioDeviceInfo.TYPE_HDMI))
+        // "What's sent" names four kinds: only those go out, any other output is left out.
+        assertEquals(setOf("speaker", "wired", "bluetooth", "usb"), SoundOut.entries.mapNotNull { k -> SoundReport.of(soundNumbers(18 to 40.0, 30 to k.code.toDouble()))!!.optString("out").ifEmpty { null } }.toSet())
+        assertFalse(SoundReport.of(soundNumbers(18 to 40.0, 30 to SoundOut.Other.code.toDouble()))!!.has("out"))
+        assertEquals(setOf("start"), SoundReport.clean(JSONObject().put("start", 40).put("out", "other"))!!.keys().asSequence().toSet())
+    }
+
     // ---- SessionTracker ----
 
     private fun tracker(): Triple<SessionTracker, File, File> {
