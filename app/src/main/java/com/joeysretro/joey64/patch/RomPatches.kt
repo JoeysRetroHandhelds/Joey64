@@ -1,0 +1,180 @@
+package com.joeysretro.joey64.patch
+
+import android.content.Context
+import android.net.Uri
+import androidx.core.net.toUri
+import com.joeysretro.joey64.GameRead
+import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.RomFiles
+import com.joeysretro.joey64.launcher.library.FoundRom
+import com.joeysretro.joey64.launcher.library.RomByteOrder
+import com.joeysretro.joey64.launcher.library.RomInfo
+import com.joeysretro.joey64.launcher.library.RomReader
+import com.joeysretro.joey64.launcher.library.ScanPlanner
+import com.joeysretro.joey64.launcher.storage.openChannel
+import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+
+/**
+ * Patches in the ROM folders as games of their own: a scan finds the ROM each is for ([PatchBases]) and hashes the result,
+ * a start makes the patched ROM in the cache. The ROM itself is only read. Which ROM a patch goes with is kept here, by
+ * the patch's document URI.
+ */
+class RomPatches(private val context: Context) {
+    private val prefs = context.getSharedPreferences("rom_patches", Context.MODE_PRIVATE)
+
+    /** What the last look at a patch of [size] and [modified] found: its ROM ([base]), or none among the ROMs of [library]. */
+    data class Known(val size: Long, val modified: Long, val library: Int, val base: String?) {
+        fun kept() = "$size|$modified|$library|${base.orEmpty()}"
+        companion object {
+            fun of(s: String?): Known? = s?.split('|', limit = 4)?.takeIf { it.size == 4 }?.let { (a, b, c, d) ->
+                Known(a.toLongOrNull() ?: return null, b.toLongOrNull() ?: return null, c.toIntOrNull() ?: return null, d.ifEmpty { null }) }
+        }
+    }
+
+    fun known(uri: String): Known? = Known.of(prefs.getString(uri, null))
+    fun keep(uri: String, k: Known) = prefs.edit().putString(uri, k.kept()).apply()
+    /** Only the patches of [uris] stay remembered. */
+    fun keepOnly(uris: Set<String>) {
+        val old = prefs.all.keys.filter { it !in uris }
+        if (old.isNotEmpty()) prefs.edit().also { e -> old.forEach { e.remove(it) } }.apply()
+    }
+
+    /** The game a patch makes: the ROM it is for, and what the result is. */
+    class Made(val base: PatchBases.Rom, val info: RomInfo)
+
+    /** Tries [patch] on the ROMs of [roms] it could be for, the likeliest first. Null when none fits; throws when a file can't be read. */
+    fun find(patch: FoundRom, folder: String, roms: List<PatchBases.Rom>): Made? = work { dir ->
+        val kind = RomPatch.kindOf(patch.name) ?: return@work null
+        val file = copy(patch.uri.toUri(), dir)
+        val about = try { RomPatch.about(kind, file) } catch (e: PatchException) { JLog.w(TAG, "${patch.name}: ${e.message}"); return@work null }
+        val fits = PatchBases.of(about, patch.name, folder, roms)
+        var unread: IOException? = null
+        for (rom in fits) {
+            val out = File(dir, "out")
+            try { patched(kind, file, rom.uri.toUri(), rom.name, dir, out, null) }
+            catch (e: PatchException) { JLog.i(TAG, "${patch.name} on ${rom.name}: ${e.message}"); if (e.wrongBase) continue else return@work null }
+            catch (e: IOException) { JLog.w(TAG, "${patch.name} on ${rom.name}: $e"); unread = e; continue }
+            val info = out.inputStream().buffered(256 * 1024).use { RomReader.read(it) }
+            out.delete()
+            if (info != null) return@work Made(rom, info)
+            JLog.i(TAG, "${patch.name} on ${rom.name}: the result isn't an N64 ROM")
+        }
+        unread?.let { throw it }
+        if (fits.isEmpty()) JLog.i(TAG, "${patch.name}: the ROM it is for isn't in the library")
+        null
+    }
+
+    /**
+     * Makes the patched ROM of the library's patch [uri] in [out]. False when the library knows no ROM for it or a file
+     * can't be read. [read]: how far reading the ROM is; given up there, this throws [GameRead.Cancelled].
+     */
+    fun make(uri: String, name: String, out: File, read: GameRead? = null): Boolean = work { dir ->
+        val base = known(uri)?.base ?: run { JLog.w(TAG, "$name: no ROM is known for this patch"); return@work false }
+        val kind = RomPatch.kindOf(name) ?: return@work false
+        try {
+            read?.begin(GameRead.sizeOf(context.contentResolver, base.toUri()), timed = false)
+            patched(kind, copy(uri.toUri(), dir), base.toUri(), null, dir, out, read)
+            true
+        } catch (e: PatchException) { JLog.w(TAG, "$name can't be made: ${e.message}"); false }
+    }
+
+    /** The ROM behind [base] in .z64 order with [patch] applied; an xdelta may have been made for another byte order, which is then tried too. */
+    private fun patched(kind: RomPatch.Kind, patch: File, base: Uri, name: String?, dir: File, out: File, read: GameRead?) {
+        val rom = File(dir, "rom-${System.nanoTime()}")
+        try {
+            RomFiles.extract({ context.contentResolver.openInputStream(base)?.let { read?.counted(it) ?: it } }, rom, name) { context.contentResolver.openChannel(base) }
+                ?: throw IOException("the ROM can't be read")
+            read?.check()
+            reorder(rom, null)
+            try { return RomPatch.apply(kind, patch, rom, out) { read?.check() } } catch (e: PatchException) { if (!e.wrongBase || kind != RomPatch.Kind.XDELTA) throw e }
+            for (order in listOf(RomByteOrder.ByteSwapped, RomByteOrder.LittleEndian)) {
+                val other = File(dir, "rom-$order")
+                rom.copyTo(other, overwrite = true)
+                try { reorder(other, order); return RomPatch.apply(kind, patch, other, out) { read?.check() } }
+                catch (e: PatchException) { if (!e.wrongBase) throw e } finally { other.delete() }
+            }
+            throw PatchException("made for another ROM", wrongBase = true)
+        } finally { rom.delete() }
+    }
+
+    /** Puts [rom] into .z64 order, or from that into [to] (each swap is its own way back). */
+    private fun reorder(rom: File, to: RomByteOrder?) = RandomAccessFile(rom, "rw").use { f ->
+        val order = to ?: ByteArray(4).let { b -> f.readFully(b); f.seek(0); RomByteOrder.of(b) } ?: throw IOException("not an N64 ROM")
+        if (order == RomByteOrder.BigEndian) return@use
+        val buf = ByteArray(256 * 1024)
+        var at = 0L
+        while (true) {
+            var n = 0
+            while (n < buf.size) { val r = f.read(buf, n, buf.size - n); if (r < 0) break; n += r }
+            if (n == 0) break
+            order.toBigEndian(buf, n)
+            f.seek(at); f.write(buf, 0, n); at += n
+        }
+    }
+
+    private fun copy(uri: Uri, dir: File): File = File(dir, "patch").also { to ->
+        (context.contentResolver.openInputStream(uri) ?: throw IOException("the patch can't be read")).use { i ->
+            to.outputStream().use { com.joeysretro.joey64.Capped.copy(i, it, RomFiles.MAX_FILE, "The patch") } }
+    }
+
+    private fun <T> work(block: (File) -> T): T {
+        val dir = File(context.cacheDir, "patch/${System.nanoTime()}")
+        dir.mkdirs()
+        try { return block(dir) } finally { dir.deleteRecursively() }
+    }
+
+    companion object {
+        private const val TAG = "Joey64Patch"
+
+        /**
+         * The name a patch is in the library under, and its save with it: its own. One named like its ROM (as RetroArch
+         * wants them) would share the ROM's save, so it gets [MARK].
+         */
+        fun nameFor(patch: String, base: String): String {
+            val title = ScanPlanner.titleOf(patch)
+            return if (title.equals(ScanPlanner.titleOf(base), ignoreCase = true)) "$title $MARK.${patch.substringAfterLast('.')}" else patch
+        }
+        const val MARK = "(patched)"
+    }
+}
+
+/** Which ROMs a patch could be for; no Android in it, so it is unit tested. */
+object PatchBases {
+    /** A ROM file of the library in [folder]; [crc32] as the library keeps it (upper-case hex of the .z64 bytes), null when not known. */
+    data class Rom(val uri: String, val folder: String, val name: String, val crc32: String?)
+
+    /** At most this many ROMs of the folder are tried with an xdelta, whose checksum says whether one fits. */
+    const val MAX_TRIES = 12
+
+    /**
+     * The ROMs to try, the likeliest first. A BPS names its ROM by checksum: that one, wherever it is. Others: ROMs in the
+     * patch's own folder, by name. An xdelta is checked as it is applied, so names only give the order; an IPS isn't, so
+     * only a ROM whose name says so counts, or the only one there is.
+     */
+    fun of(about: RomPatch.About, patch: String, folder: String, roms: List<Rom>): List<Rom> {
+        if (about.kind == RomPatch.Kind.BPS) {
+            val crc = "%08X".format(about.crc32)
+            return roms.filter { it.crc32.equals(crc, ignoreCase = true) }.sortedByDescending { it.folder == folder }.take(2)
+        }
+        val beside = roms.filter { it.folder == folder }
+        val title = ScanPlanner.titleOf(patch)
+        if (about.kind == RomPatch.Kind.IPS) {
+            val named = beside.filter { title.startsWith(ScanPlanner.titleOf(it.name), ignoreCase = true) }.maxByOrNull { it.name.length }
+            return listOfNotNull(named ?: beside.singleOrNull())
+        }
+        val words = words(title)
+        val source = about.source?.let(ScanPlanner::titleOf)
+        fun likely(r: Rom): Int {
+            val t = ScanPlanner.titleOf(r.name)
+            if (t.equals(title, ignoreCase = true) || t.equals(source, ignoreCase = true)) return 1000
+            val own = words(t)
+            return if (own.isEmpty()) 0 else 100 * own.count { it in words } / own.size
+        }
+        return beside.map { it to likely(it) }.sortedWith(compareByDescending<Pair<Rom, Int>> { it.second }.thenBy { it.first.name }).take(MAX_TRIES).map { it.first }
+    }
+
+    private val SPLIT = Regex("[^\\p{L}\\p{N}]+")
+    private fun words(s: String) = s.lowercase().split(SPLIT).filter { it.isNotEmpty() }.toSet()
+}
