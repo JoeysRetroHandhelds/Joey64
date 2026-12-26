@@ -283,9 +283,11 @@ object DataMover {
             val here = if (save) contentOf(from, path) else Content.Some
             // An empty one here holds no progress (its copy went to backups/ and the game started new): the new place's save
             // stays when it can be read and holds something. The one here still goes to the old place's backups/ first and is
-            // looked at once more before it's removed; anything that doesn't fit leaves both where they are.
+            // looked at once more before it's removed; anything that doesn't fit leaves both where they are. Only for Joey64's
+            // own storage, where a size of 0 is the file's real one: a picked folder's provider can give no size and end
+            // every read at once, and the only real copy would go.
             if (here == Content.Empty) {
-                if (contentOf(to, path) == Content.Some && com.joeysretro.joey64.saves.SaveBackups.keepAside(from, name, now) &&
+                if (fromIsWorkingCopy && contentOf(to, path) == Content.Some && com.joeysretro.joey64.saves.SaveBackups.keepAside(from, name, now) &&
                     contentOf(from, path) == Content.Empty) { joined++; removeSource(path, shown) } else left += shown
                 continue
             }
