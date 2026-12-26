@@ -564,6 +564,7 @@ class GameStates(
      */
     fun load(slot: Int, undoable: Boolean = false): Boolean {
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) { JLog.w(TAG, "load: refused, Hardcore"); return false }
+        loadUnseen = false
         settled()
         val name = StateSlots.fileName(saveName, slot)
         // A staged quit save is the core's own data, not packed ([writeQuit]).
@@ -587,6 +588,7 @@ class GameStates(
         val before = if (undoable) NativeBridge.saveState(TIMEOUT_MS)?.let { UndoLoad(slot, it, NativeBridge.stateProgress(), NativeBridge.stateVru(), NativeBridge.stateWide(), NativeBridge.stateCheats()) } else null
         val ok = staged?.let { p ->
             NativeBridge.loadState(p.mem, p.achv, p.vru, p.wide, p.cheats, TIMEOUT_MS).also {
+                loadUnseen = !it && NativeBridge.loadUnseen()
                 if (it) JLog.i(TAG, "load $name (staged): done (${p.mem.size} bytes)") else JLog.e(TAG, "load $name (staged): FAILED")
             }
         } ?: loadBytes(name, bytes!!)
@@ -599,6 +601,7 @@ class GameStates(
         val parts = StateFormat.read(bytes) ?: return false.also { JLog.e(TAG, "$name isn't a state Joey64 can read (${bytes.size} bytes)") }
         val data = parts.mem
         val ok = NativeBridge.loadState(data, parts.achv, parts.vru, parts.wide, parts.cheats, TIMEOUT_MS)
+        loadUnseen = !ok && NativeBridge.loadUnseen()
         val achv = parts.achv?.let { ", achievements ${it.size} bytes" } ?: ""
         if (ok) JLog.i(TAG, "load $name: done (${data.size} bytes$achv)") else JLog.e(TAG, "load $name: FAILED (${data.size} bytes)")
         return ok
@@ -635,7 +638,7 @@ class GameStates(
     // game cleanly, or playing another, never takes away a game's state still waiting to be offered.
 
     fun saveRecovery(trigger: String): Boolean {
-        if (recoveryHold.waiting) { JLog.w(TAG, "recovery state: not written ($trigger), the one this play started from hasn't loaded"); return false }
+        if (recoveryHold.holds) { JLog.w(TAG, "recovery state: not written ($trigger), the state this play was to start from hasn't loaded"); return false }
         JLog.i(TAG, "recovery state: starting ($trigger)")
         val data = NativeBridge.saveState(TIMEOUT_MS) ?: return false
         val achv = NativeBridge.stateProgress()
@@ -657,6 +660,7 @@ class GameStates(
     }
 
     fun loadRecovery(): Boolean {
+        loadUnseen = false
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) { JLog.w(TAG, "recovery load: refused, Hardcore"); return false }
         val f = File(recoveryDir, RECOVERY_STATE)
         val bytes = try { f.readBytes() } catch (e: IOException) { return false.also { JLog.e(TAG, "no recovery state") } }
@@ -688,6 +692,11 @@ class GameStates(
     /** This play was started with Continue on the waiting recovery state. */
     @Volatile private var recoveryFrom = false
     private val recoveryHold = RecoveryHold()
+    /** The last [load] or [loadRecovery] failed before the core looked at the state ([StartLoad]). */
+    @Volatile var loadUnseen = false
+        private set
+    /** The state this start asked for didn't load, whichever it was. */
+    fun startLoadFailed() = recoveryHold.startFailed()
 
     /**
      * The game was quit cleanly: nothing to recover of this play, so its own recovery state goes. An earlier play's stays

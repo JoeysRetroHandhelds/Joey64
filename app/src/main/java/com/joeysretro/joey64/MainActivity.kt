@@ -923,7 +923,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             swapPickFailed = {
                 devicePrefs.edit().putString("driver_failed",
                     GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, id, GpuRules.LOAD)).commit()
-                JLog.w(TAG, "GPU driver $name picked in Settings: no swapchain in ${SWAP_FAIL_TRIES} tries, ${GpuRules.failedLabel(GpuRules.LOAD)}; starting again with Auto's pick")
+                JLog.w(TAG, "GPU driver $name picked in Settings: no swapchain in ${SWAP_PICK_MS / 1000} s, ${GpuRules.failedLabel(GpuRules.LOAD)}; starting again with Auto's pick")
             }
         }
         // A speed try's driver that doesn't load, or can't run parallel-RDP: failed, and the next start says so.
@@ -1480,6 +1480,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var swapPickFailed: (() -> Unit)? = null
     /** This start runs one of Auto's bundled drivers that hasn't drawn yet, on trial or tried for speed ([swapWatch]). */
     private var swapAuto = false
+    private var swapStall = SwapStall(SWAP_PICK_MS, SWAP_PICK_RISES)
 
     /**
      * Auto's driver can't make a swapchain here, whatever the game: out for this install at once, not after the 10 s the
@@ -1498,29 +1499,24 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /**
      * A picked driver whose swapchain never comes (every create fails, the run loop retrying every 250 ms, a black screen
-     * for good): after [SWAP_FAIL_TRIES] in a row before any picture it is a failed pick, and the game screen starts again
+     * for good): after 5 s of it ([SwapStall]) before any picture it is a failed pick, and the game screen starts again
      * on Auto's pick with the GpuNote pop-up, as for a driver that doesn't load. Only until the first picture.
      */
     private val swapWatch = object : Runnable {
         override fun run() {
             if (swapPickFailed == null && !swapAuto) return
             if (isFinishing || quitting || NativeBridge.framesDrawn() > 0) { swapPickFailed = null; swapAuto = false; return }
-            if (swapAuto) {
-                val n = NativeBridge.swapchainFails()
-                if (n >= SWAP_FAIL_AUTO) { swapAuto = false; swapAutoFailed(n) } else fpsHandler.postDelayed(this, SWAP_AUTO_POLL_MS)
-                return
-            }
+            val n = NativeBridge.swapchainFails()
+            val steady = resumed && surfaceUp && !menuOpen && !hotkeyPaused
+            if (!swapStall.tick(android.os.SystemClock.elapsedRealtime(), n, steady)) { fpsHandler.postDelayed(this, SWAP_POLL_MS); return }
+            if (swapAuto) { swapAuto = false; swapAutoFailed(n); return }
             val fail = swapPickFailed ?: return
-            if (NativeBridge.swapchainFails() >= SWAP_FAIL_TRIES) {
-                swapPickFailed = null
-                fail()
-                trialRestarting = true
-                plannedRestart("swapWatch", "swapchain")
-                finish()
-                RestartActivity.restart(this@MainActivity, trialNextStart())
-                return
-            }
-            fpsHandler.postDelayed(this, SWAP_POLL_MS)
+            swapPickFailed = null
+            fail()
+            trialRestarting = true
+            plannedRestart("swapWatch", "swapchain")
+            finish()
+            RestartActivity.restart(this@MainActivity, trialNextStart())
         }
     }
 
@@ -2109,9 +2105,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // saves stay as they were (code audit 3, M1: each restart pushed the oldest kept one out); the restarted
             // game replaces or clears it as any play does.
             val saved = !fresh && !startLoadFailed && !roomPlay && freezeCheck?.frozen != true && stateAction("recovery") { st.saveRecovery(GameStates.Recovery.RESTART) }
-            if (saved) keepRecovery = true
-            JLog.i(TAG, "game settings: restarting for the new settings, ${if (fresh) "fresh (no state)" else "its state ${if (saved) "kept as the recovery state" else "not written"}"}")
+            val failed = startLoadFailed
+            if (saved || (failed && !fresh)) keepRecovery = true
             runOnUiThread {
+                val load = com.joeysretro.joey64.states.StartLoad.afterRestart(fresh, saved, failed, startLoad(), STATE_RECOVERY)
+                JLog.i(TAG, "game settings: restarting for the new settings, ${if (fresh) "fresh (no state)" else "its state ${if (saved) "kept as the recovery state" else "not written"}"}" +
+                    if (load != null && !saved) ", $load didn't load in this play and is asked for again" else "")
                 val next = gameStart(this).apply {
                     carriedExtras()?.let { putExtras(it) }
                     removeExtra("rom")
@@ -2122,11 +2121,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     putExtra(EXTRA_ROM_PATH, rom)
                     putExtra(EXTRA_SAVE_NAME, startSave ?: st.saveName)
                     gameMd5?.let { putExtra(EXTRA_KNOWN_MD5, it) } ?: removeExtra(EXTRA_KNOWN_MD5)
-                    restartFrom(this, if (saved) STATE_RECOVERY else null)
+                    restartFrom(this, load)
                     // Coming back from a state is a state load, so the restarted play is Casual; a Hardcore play says so
                     // with the Hardcore off pop-up (part B mockup 2026-11-16, screen 3).
-                    putExtra(EXTRA_CASUAL_STATE, saved)
-                    putExtra(EXTRA_WAS_HARDCORE, saved && com.joeysretro.joey64.achievements.RaHardcore.on())
+                    putExtra(EXTRA_CASUAL_STATE, load != null)
+                    putExtra(EXTRA_WAS_HARDCORE, load != null && com.joeysretro.joey64.achievements.RaHardcore.on())
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 plannedRestart("settings", "settings")
@@ -2705,6 +2704,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!mine) return
         NativeBridge.setSurface(holder.surface)
         surfaceUp = true
+        swapStall.reset()
         // Paused (the pause menu, or back from a picker it opened): draw the held frame on the new surface,
         // or the game stays black behind the menu until Resume (Thor 2026-11-08). Running, the next frame does.
         if (started) { NativeBridge.showAgain(); return }
@@ -3669,7 +3669,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (trial != null) fpsHandler.postDelayed(trialWatch, TRIAL_POLL_MS)
             prepStartedAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(prepareWatch, PREP_POLL_MS)
             swapAuto = swapPickFailed == null && trial != null && customDriverInUse && !roomPlay && trialInfo?.let { speedTry != null || (!it.good && it.level < trialChain.size) } == true
-            if (swapPickFailed != null || swapAuto) fpsHandler.postDelayed(swapWatch, if (swapAuto) SWAP_AUTO_POLL_MS else SWAP_POLL_MS)
+            swapStall = if (swapAuto) SwapStall(SWAP_AUTO_MS, SWAP_AUTO_RISES) else SwapStall(SWAP_PICK_MS, SWAP_PICK_RISES)
+            if (swapPickFailed != null || swapAuto) fpsHandler.postDelayed(swapWatch, SWAP_POLL_MS)
             if (micOffWatch) fpsHandler.postDelayed(micOffCheck, MIC_POLL_MS)
             if (interpRun != null) fpsHandler.postDelayed(interpWatch, INTERP_POLL_MS)
             if (speed != null && android.system.Os.getenv("N64_NETPLAY") == null && android.system.Os.getenv("N64_NETPLAY_SERVE") == null) {
@@ -3787,9 +3788,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** On [stateThread]: the state this start asks for, waited for as long as the first frame takes ([StartLoad]). */
     private fun loadAtStart(load: () -> Boolean): Boolean = com.joeysretro.joey64.states.StartLoad.run(
         ran = { NativeBridge.framesRun() > 0 },
-        stop = { quitting || isFinishing || destroyed || menuOpen || hotkeyPaused },
-        away = { !resumed },
-        clock = android.os.SystemClock::elapsedRealtime, sleep = Thread::sleep) { stateAction("stateLoad", load) }
+        stop = { quitting || isFinishing || destroyed || menuOpen || hotkeyPaused || NativeBridge.coreShutDown() != 0 },
+        away = { !resumed }, unseen = { states?.loadUnseen == true },
+        clock = android.os.SystemClock::elapsedRealtime, sleep = Thread::sleep) { stateAction("stateLoad", load) }.also { if (!it) states?.startLoadFailed() }
 
     /** The game is up: load the state the launcher asked for (Continue), and start the recovery state's timer. */
     private fun startStates(saveName: String) {
@@ -5250,6 +5251,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
         if (!mine) return
         surfaceW = w; surfaceH = h
+        swapStall.reset()
         updateSafeArea()
         NativeBridge.surfaceResized(w, h)
         if (started) NativeBridge.showAgain()
@@ -5294,7 +5296,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return multiple ?: game
     }
     // The vote belongs to the surface's layer, which is new when the surface comes back (Home and back): vote again then.
-    override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceUp = false; votedHolder = null; if (mine) NativeBridge.setSurface(null) }
+    override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceUp = false; swapStall.reset(); votedHolder = null; if (mine) NativeBridge.setSurface(null) }
 
     /**
      * A ROM arrived while a game is loaded in this process (a frontend sending a second game). The core cannot load
@@ -6493,13 +6495,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         sessionMark()
         session?.interruptPlay()
         session?.writeOpen()
+        // Before the game thread stops: a state load it turns down for that is then known to be for being off screen.
+        resumed = false
         NativeBridge.pause(true)
         abandonAudioFocus()
         // Leaving the game (quit, home, another app): its progress is kept while rc_client still has it.
         raCache?.keepNow()
         reportGameState(loading = false, playing = false)
         stats?.stop()
-        resumed = false
         touch?.setActive(false)
         for (h in hotkeyPads.values) h.held = false
         fastForwardRelease()
@@ -6525,7 +6528,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!mine || isFinishing || quitting || !started) return
         session?.let { s -> s.background(System.currentTimeMillis()); s.action("background"); s.writeOpen() }
         val st = states ?: return
-        if (recoveryEveryMs > 0 && !startLoadFailed && !roomPlay && !freezeHoldsRecovery()) stateHandler.post {
+        if (recoveryEveryMs > 0 && !roomPlay && !freezeHoldsRecovery()) stateHandler.post {
             if (stateAction("recovery") { st.saveRecovery(GameStates.Recovery.BACKGROUND) }) JLog.i(TAG, "recovery state: written on going to the background")
             recoverySpacing.done(android.os.SystemClock.elapsedRealtime())
         }
@@ -6876,12 +6879,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
          *  start is the trial's and the hang monitor's). */
         private const val PREP_WATCH_MAX_MS = 300_000L
         private const val PREP_RATE_MS = 8_000L
-        /** [swapWatch]: failed swapchain creates in a row (one every 250 ms, so 5 s) that make a picked driver a failed load. */
-        private const val SWAP_FAIL_TRIES = 20
-        private const val SWAP_POLL_MS = 1_000L
-        /** The same for a driver Auto tries: 2 s of failed creates. */
-        private const val SWAP_FAIL_AUTO = 8
-        private const val SWAP_AUTO_POLL_MS = 250L
+        /** [swapWatch] looks as often as the run loop tries (every 250 ms). */
+        private const val SWAP_POLL_MS = 250L
+        /** [SwapStall]: 5 s of failed creates make a picked driver a failed load, 2 s one that Auto tries. */
+        private const val SWAP_PICK_MS = 5_000L
+        private const val SWAP_PICK_RISES = 14
+        private const val SWAP_AUTO_MS = 2_000L
+        private const val SWAP_AUTO_RISES = 6
         /** When in a play with a texture pack its picture is taken (2026-11-15): past the title screens in most games. */
         private const val TEXPACK_SHOT_MS = 60_000L
         private const val SPEED_POLL_MS = 1_000L

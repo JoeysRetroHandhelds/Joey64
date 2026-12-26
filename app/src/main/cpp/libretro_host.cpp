@@ -2030,8 +2030,10 @@ struct StateRequest {
     SaveWait wait;               // a save between two words that belong together (wide_words.h)
     std::chrono::steady_clock::time_point asked = std::chrono::steady_clock::now();
     bool done = false, ok = false;
+    bool seen = false;           // the core was ready and looked at it; false with ok false: it may work a moment later
 };
 std::mutex g_stateMutex;
+std::atomic<bool> g_loadUnseen{false}; // the last load wasn't [seen]: not ready, another request in the way, or out of time
 std::condition_variable g_stateCv;
 StateRequest* g_stateReq = nullptr;
 std::atomic<bool> g_statePending{false};
@@ -2065,6 +2067,7 @@ void serveStateRequest(bool ready, bool failEarly) {
     if (!ready && !failEarly) return;
     auto t0 = std::chrono::steady_clock::now();
     const char* what = r->reset ? "reset" : r->capture ? "capture" : r->save ? "save" : "load";
+    r->seen = ready;
     if (!ready) {
         r->ok = false;
         LOGE("state: %s asked for before the core was ready", what);
@@ -5393,6 +5396,7 @@ JNIEXPORT jbyteArray JNICALL JNI(stateCheats)(JNIEnv* env, jobject) {
 }
 
 JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jbyteArray vru, jbyteArray wide, jbyteArray cheats, jint timeoutMs) {
+    g_loadUnseen = false;
     if (g_netplay) { LOGI("netplay: state load refused"); return JNI_FALSE; }
     StateRequest req;
     req.save = false;
@@ -5418,8 +5422,12 @@ JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data,
         req.cheats.resize((size_t)a);
         env->GetByteArrayRegion(cheats, 0, a, reinterpret_cast<jbyte*>(req.cheats.data()));
     }
-    return runStateRequest(req, timeoutMs) && req.ok ? JNI_TRUE : JNI_FALSE;
+    const bool served = runStateRequest(req, timeoutMs);
+    g_loadUnseen = !req.seen;
+    return served && req.ok ? JNI_TRUE : JNI_FALSE;
 }
+
+JNIEXPORT jboolean JNICALL JNI(loadUnseen)(JNIEnv*, jobject) { return g_loadUnseen ? JNI_TRUE : JNI_FALSE; }
 
 static int64_t tapClockMs() {
     timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);

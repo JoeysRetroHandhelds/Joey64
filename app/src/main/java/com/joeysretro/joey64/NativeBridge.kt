@@ -372,6 +372,8 @@ object NativeBridge {
      * Right after [start] it waits until the core can take it (about half a second of boot).
      */
     external fun loadState(data: ByteArray, achv: ByteArray?, vru: ByteArray?, wide: ByteArray?, cheats: ByteArray?, timeoutMs: Int): Boolean
+    /** The last [loadState] that failed never reached the core (paused before the first frame, another request in the way, out of time): the state itself may be fine. */
+    external fun loadUnseen(): Boolean
 
     /** Fast-forward: no vsync, capped at 4x; its sound follows setAudio (muted by default). */
     external fun setFastForward(on: Boolean)

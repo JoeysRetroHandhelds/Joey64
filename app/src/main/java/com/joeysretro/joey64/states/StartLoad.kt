@@ -10,9 +10,18 @@ class RecoveryHold {
     @Volatile var waiting = false
         private set
 
-    fun playStarts(fromIt: Boolean) { waiting = fromIt }
+    @Volatile private var failed = false
+    /**
+     * Nothing of this play is written over the recovery state in the game's folder: [waiting], or the start asked for another
+     * state (Auto, a slot) that didn't load, and the one there is an earlier play's.
+     */
+    val holds: Boolean get() = waiting || failed
+
+    fun playStarts(fromIt: Boolean) { waiting = fromIt; failed = false }
+    /** The state this start asked for, whichever it was, didn't load: the game runs from power-on. */
+    fun startFailed() { failed = true }
     /** A state loaded, that one or one picked by hand: the game is somewhere real again. */
-    fun loaded(ok: Boolean) { if (ok) waiting = false }
+    fun loaded(ok: Boolean) { if (ok) { waiting = false; failed = false } }
 
     /** What closing the game does with the state in the game's folder. */
     enum class End { CLEAR, ANSWERED, KEEP }
@@ -27,26 +36,40 @@ class RecoveryHold {
 /**
  * The state a start loads can only go in after the first frame. A load asked for before it gives up after [LOAD_MS], and a
  * first frame can take longer than that (a driver's shader compiles with an empty cache, a window that isn't there yet): the
- * game then ran from power-on. So a load that ran out of time before the first frame is asked for again.
+ * game then ran from power-on. So a load the core never looked at is asked for again.
  */
 object StartLoad {
     /** A load that took this long ran out of time (GameStates' timeout is 10 s). */
     const val LOAD_MS = 9_000L
-    private const val AWAY_MS = 250L
+    private const val AGAIN_MS = 250L
 
     /**
      * [ran]: the game has run a frame. [stop]: nobody waits for it any more (quitting, or paused from the menu, where the
-     * player's own save or load would wait behind this). [away]: the game is off screen, where a load is refused at once.
+     * player's own save or load would wait behind this). [away]: the game is off screen, where no load is asked for.
+     * [unseen]: the load that just failed never reached the core (paused, another request in the way, out of time), which
+     * says nothing about the state; a state that can't be read or that the core turned down isn't tried again. Nor is one
+     * that ran out of time with the game running: the core is stuck.
      */
-    fun run(ran: () -> Boolean, stop: () -> Boolean, away: () -> Boolean, clock: () -> Long, sleep: (Long) -> Unit, load: () -> Boolean): Boolean {
+    fun run(ran: () -> Boolean, stop: () -> Boolean, away: () -> Boolean, unseen: () -> Boolean, clock: () -> Long, sleep: (Long) -> Unit, load: () -> Boolean): Boolean {
         while (true) {
+            while (away()) { if (stop()) return false; sleep(AGAIN_MS) }
             val before = ran()
             val t0 = clock()
             if (load()) return true
-            if (before || stop()) return false
-            if (clock() - t0 >= LOAD_MS) continue
-            if (!away()) return false
-            sleep(AWAY_MS)
+            if (!unseen() || stop()) return false
+            if (clock() - t0 < LOAD_MS) sleep(AGAIN_MS) else if (before) return false
         }
+    }
+
+    /**
+     * What the next start loads after a restart for new settings: the state just written ([saved], as [recovery]); when this
+     * play never got the state it [asked] for ([failed], so nothing was written), that one again, or the next start would run
+     * from power-on and write over it. Null: from the beginning, also for Restart fresh ([fresh]).
+     */
+    fun afterRestart(fresh: Boolean, saved: Boolean, failed: Boolean, asked: String?, recovery: String): String? = when {
+        fresh -> null
+        saved -> recovery
+        failed -> asked
+        else -> null
     }
 }
