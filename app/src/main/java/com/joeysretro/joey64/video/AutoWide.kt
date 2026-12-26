@@ -70,11 +70,15 @@ object AutoWide {
 
     /**
      * Games with a 16:9 option of their own ([OwnWidescreen]) that automatic widescreen is used for all the same, by ROM
-     * MD5 (2026-12-26). GoldenEye: Widescreen alone is enough, nothing to turn on on the watch. With the watch's option on
-     * the core sees the game's camera is a widescreen one and stands down, so nothing is widened twice. Where automatic
-     * widescreen can't run (a netplay room, GLideN64) they are 4:3, as every game on the list.
+     * MD5 (2026-12-26). GoldenEye and Perfect Dark: Widescreen alone is enough, nothing to turn on in the game. With the
+     * game's option on the core sees the game's camera is a widescreen one and stands down, so nothing is widened twice (and
+     * the host gives the game's memory its own words back: Perfect Dark's in [CAMERA_GAMES]). Where automatic widescreen
+     * can't run (a netplay room, GLideN64, Perfect Dark in Hardcore) they are 4:3, as every game on the list.
      */
-    val OVER_OWN = PART_GAMES.keys
+    val OVER_OWN = PART_GAMES.keys + setOf(
+        "d9b5cd305d228424891ce38e71bc9213", "538d2b75945eae069b29c46193e74790", // Perfect Dark (Europe), (Japan)
+        "7f4171b0c8d17815be37913f535e4e93", "e03b088b6ac9e0080440efed07c1e40f", // (USA), (USA) (Rev 1)
+    )
     fun overOwn(md5: String?): Boolean = md5 != null && md5.lowercase() in OVER_OWN
 
     /** Games that are still writing a picture's lists when it starts, by ROM MD5 (the core's N64_WIDE_LOAD). */
@@ -247,8 +251,9 @@ object AutoWide {
      * dropped, in about 20 places; X is made 3/4 as far from the middle where it is worked out (80063064 on).
      * Army Men - Sarge's Heroes: the view's width over its height where the side planes are made, for the level (80007060)
      * and for the things in it (8000A0A0).
-     * Perfect Dark leaves no scenery out, but a lamp's glare: the CPU works out where each lamp is in the picture and reads
-     * the depth buffer there to see whether it is in sight. X is made 3/4 as far from the middle in both places.
+     * Perfect Dark: a lamp's glare, which the CPU places in the picture and reads the depth buffer for, to see whether the lamp
+     * is in sight: X is made 3/4 as far from the middle in both places. And the rooms and things past the sides
+     * ([perfectDarkRooms]): the same rooms and boxes as with the game's own 16:9 (USA Rev 1).
      * Doom 64: a wall, and the box around each part of the level, is left out past 45 degrees to either side (80024170,
      * 80024604). Each corner's sideways distance is made 3/4 where it is worked out, in the place of values loaded twice;
      * no jump is added.
@@ -281,7 +286,7 @@ object AutoWide {
         "e3609fd12369c464e832c6d2a4d20790" to bugsLife(0xCA0), // Italy
         "b8085c2edb1c6d23e52ed8c06d92b4f8" to armyMen(0, 0x1430, 0x1E14), // Army Men - Sarge's Heroes (USA)
         "53e2872612760133ab7b2cc2e22b847c" to armyMen(0x2D0, 0x5E60, 0x6844), // Europe
-        "7f4171b0c8d17815be37913f535e4e93" to perfectDark(0x35C9AC, 0x5858), // Perfect Dark (USA)
+        "7f4171b0c8d17815be37913f535e4e93" to perfectDark(0x35C9AC, 0x5858) + perfectDarkRooms(0x2D4D68, 0xCF10, 0x37C9D4) + perfectDarkGlow(0x2D2200), // Perfect Dark (USA)
         "b67748b64a2cc7efd2f3ad4504561e0e" to doom64(0, 0x68A0), // Doom 64 (USA)
         "1b1378bb9ee819f740550f566745af73" to doom64(0xB0, 0x6960), // USA Rev 1
         "c7f1a43764a26da2e43f2a36a5f76e4c" to duke64(), // Duke Nukem 64 (USA)
@@ -291,9 +296,9 @@ object AutoWide {
         "7f919d2e35cbe561e139ae8fe93aca86" to rogueSquadron(0x03A53C, 0x01DEB8, 0xC422A818.toInt()), // Europe
         "a9dd498e6a28f55311ce4ef057e164b8" to rogueSquadron1(0x033F3C, -0x7E0), // Europe Rev 1
         "8603b180e70b2a72ef77d46c2bec2234" to rogueSquadron1(0x033F4C, -0x7D0), // Shutsugeki! Rogue Chuutai (Japan)
-        "e03b088b6ac9e0080440efed07c1e40f" to perfectDark(0x35CBDC, 0x59C8), // USA Rev 1
-        "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C, 0x6CE8), // Europe
-        "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC, 0x66A8), // Japan
+        "e03b088b6ac9e0080440efed07c1e40f" to perfectDark(0x35CBDC, 0x59C8) + perfectDarkRooms(0x2D4D68, 0xD150, 0x37CC18) + perfectDarkGlow(0x2D2200), // USA Rev 1
+        "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C, 0x6CE8) + perfectDarkRooms(0x2D5288, 0xE400, 0x37DB98) + perfectDarkGlow(0x2D2720), // Europe
+        "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC, 0x66A8) + perfectDarkRooms(0x2D5DE8, 0xDE80, 0x37D028) + perfectDarkGlow(0x2D3280), // Japan
     )
 
     private fun banjo(left: Int) = listOf(Poke(left, 0x4234AC8F), Poke(left + 4, 0x4234AC8F))
@@ -356,6 +361,52 @@ object AutoWide {
         Poke(at + 0x5A8, 0x3C017F1B, 0x46100402), // mul.s f16,f0,f16
         Poke(at + 0x5CC, 0x461A5100, 0x46105102), // mul.s f4,f10,f16
         Poke(at + 0x5D0, 0x46002182, 0x46002180), // add.s f6,f4,f0
+    )
+
+    /** Rooms, doors and things past the 4:3 picture's sides, which the game leaves out: a point of a doorway is put on the picture as the wide view
+     *  shows it, and the sides of the view and of a doorway's box lie a third further out. A room is then cut to a box in the wide picture's own
+     *  coordinates, and its scissor carries the core's mark for that. [view], [scissor]: the code's places; [big]: a constant's address. */
+    private fun perfectDarkRooms(view: Int, big: Int, scissor: Int) = listOf(
+        Poke(view + 0x10, 0x46002032, 0x3C013F80), // lui at,0x3f80: 1
+        Poke(view + 0x14, 0x3C013F80, 0x44813000), // mtc1 at,f6
+        Poke(view + 0x18, 0x45020005, 0x46002032), // c.eq.s f4,f0: a point at the eye
+        Poke(view + 0x1C, 0x44813000, 0x3C017F1B), // lui at,0x7f1b
+        Poke(view + 0x20, 0x3C017F1B, 0x45010002), // bc1t +2
+        Poke(view + 0x24, 0x10000004, 0xC4220000.toInt() or big), // lwc1 f2,big(at): then a big number
+        Poke(view + 0x28, 0xC4220000.toInt() or big, 0x46003083), // div.s f2,f6,f0: else 1 / its depth
+        Poke(view + 0x2C, 0x44813000, 0x3C013F40), // lui at,0x3f40: 0.75
+        Poke(view + 0x30, 0, 0x44818000), // mtc1 at,f16
+        Poke(view + 0x34, 0x46003083, 0x46101002), // mul.s f0,f2,f16
+        Poke(view + 0x68, 0x46029202, 0x46009202), // mul.s f8,f18,f0: x takes three quarters, y all of it
+        Poke(view + 0xBFC, 0, 0x3C08BFAB), // lui t0,0xbfab: -1.336
+        Poke(view + 0xC1C, 0, 0x44887000), // mtc1 t0,f14
+        Poke(view + 0xC68, 0x46005187, 0x460E5182), // mul.s f6,f10,f14: the sides of the view
+        Poke(view + 0x1038, 0, 0x3C083FAB), // lui t0,0x3fab: 1.336
+        Poke(view + 0x103C, 0x45020004, 0x45000003), // bc1f +3
+        Poke(view + 0x1040, 0x85CF0004.toInt(), 0x44886000), // mtc1 t0,f12
+        Poke(view + 0x107C, 0, 0x460C1082), // mul.s f2,f2,f12: a box's left side
+        Poke(view + 0x115C, 0, 0x3C083FAB), // lui t0,0x3fab
+        Poke(view + 0x1164, 0, 0x44886000), // mtc1 t0,f12
+        Poke(view + 0x11A0, 0, 0x460C1082), // mul.s f2,f2,f12: its right side
+        Poke(scissor + 0xDC, 0, 0x3C098000), // lui t1,0x8000
+        Poke(scissor + 0xFC, 0x31ED0FFF, 0x01E96825), // or t5,t7,t1: the mark
+    )
+
+    /** A glow (a lamp's, one rectangle) goes on past the 4:3 picture's sides: to 256 pixels left of it, and to 767. The core draws it to the wide one's. */
+    private fun perfectDarkGlow(glow: Int) = listOf(
+        Poke(glow + 0x1C, 0, 0x25810400), // addiu at,t4,0x400
+        Poke(glow + 0x38, 0x05820121, 0x04220121), // bltzl at: only a glow that ends 256 pixels left of the picture is left out
+        Poke(glow + 0x74, 0x0541002B, 0x2941FC00), // slti at,t2,-0x400: cut there, not at 0
+        Poke(glow + 0x78, 0x8FBF0060.toInt(), 0x1020002A), // beqz at
+        Poke(glow + 0x7C, 0x8FB80064.toInt(), 0x8FBF0060.toInt()), // lw ra,0x60(sp)
+        Poke(glow + 0x80, 0x000A7023, 0x8FB80064.toInt()), // lw t8,0x64(sp)
+        Poke(glow + 0x84, 0x000A7823, 0x254F0400), // addiu t7,t2,0x400
+        Poke(glow + 0x8C, 0, 0x01E07021), // move t6,t7
+        Poke(glow + 0xAC, 0x012E4821, 0x012E4823), // subu t1,t1,t6
+        Poke(glow + 0xD8, 0x00005025, 0x240AFC00), // addiu t2,zero,-0x400
+        Poke(glow + 0xF8, 0x010F4021, 0x010F4023), // subu t0,t0,t7
+        Poke(glow + 0x120, 0x00005025, 0x240AFC00), // addiu t2,zero,-0x400
+        Poke(glow + 0x1FC, 0x00021880, 0x24030BFF), // addiu v1,zero,0xbff: the right side at 767 pixels
     )
 
     private fun duke64() = listOf(

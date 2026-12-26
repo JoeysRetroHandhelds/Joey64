@@ -28,9 +28,9 @@ class AutoWideTest {
     }
 
     @Test fun goldenEyeGetsOursInsteadOfTheWatchsOption() {
-        assertEquals(5, AutoWide.OVER_OWN.size); assertFalse(AutoWide.overOwn(null)); assertFalse(AutoWide.overOwn(other))
-        for ((n, id) in AutoWide.OVER_OWN.withIndex()) {
-            assertTrue(AutoWide.QUALIFIED.getValue(id).startsWith("GoldenEye 007")); val code = "NGE" + "JEPJE"[n]
+        assertEquals(5, AutoWide.PART_GAMES.size); assertEquals(9, AutoWide.OVER_OWN.size); assertFalse(AutoWide.overOwn(null)); assertFalse(AutoWide.overOwn(other))
+        for ((n, id) in AutoWide.PART_GAMES.keys.withIndex()) {
+            assertTrue(AutoWide.overOwn(id)); assertTrue(AutoWide.QUALIFIED.getValue(id).startsWith("GoldenEye 007")); val code = "NGE" + "JEPJE"[n]
             for (hardcore in listOf(false, true)) {
                 val e = start(id.uppercase(), GameExtras.ALL, withCode = true, gameCode = code, hardcore = hardcore)
                 assertTrue(e.autoWide); assertFalse(e.ownMode); assertEquals(16 to 9, e.shape); assertTrue(AutoWide.cameraWords(e).isEmpty())
@@ -46,6 +46,22 @@ class AutoWideTest {
         // A hack of it isn't on the list: the watch's option, as before. So are the other games with one of their own.
         assertTrue(start(other, GameExtras.ALL, withCode = false, gameCode = "NGEE").ownMode)
         for ((id, name) in AutoWide.QUALIFIED) if (!AutoWide.overOwn(id)) assertTrue(name, start(id, GameExtras.ALL, withCode = false, gameCode = "NB7E").ownMode)
+    }
+
+    @Test fun perfectDarkGetsOursInsteadOfItsOptionButNotInHardcore() {
+        val pd = AutoWide.OVER_OWN - AutoWide.PART_GAMES.keys; val v = VideoSettings(mapOf(VideoKey.Widescreen to GameExtras.ALL))
+        assertEquals(AutoWide.QUALIFIED.filterValues { it.startsWith("Perfect Dark") }.keys, pd); assertEquals(4, pd.size)
+        for (id in pd) for (code in listOf("NPDE", "NPDP", "NPDJ")) {
+            val e = start(id, GameExtras.ALL, withCode = true, gameCode = code)
+            assertTrue(e.autoWide); assertFalse(e.ownMode); assertTrue(e.casualOnly); assertEquals(16 to 9, e.shape); assertEquals(50 * 3, AutoWide.cameraWords(e).size)
+            // Hardcore (its lamps and rooms are changed in the game's memory), Off, a room: 4:3, and no pop-up about the game's own option
+            for (x in listOf(e, start(id, GameExtras.ALL, withCode = false, gameCode = code, hardcore = true), start(id, "off", withCode = false, gameCode = code),
+                             start(id, GameExtras.ALL, withCode = false, gameCode = code, room = true))) {
+                assertFalse(OwnWideNote.due(x, v, emptyList(), room = false, hidden = false)); assertFalse(x.ownMode)
+                if (x !== e) { assertFalse(x.autoWide); assertNull(x.shape) }
+            }
+        }
+        assertTrue(start(other, GameExtras.ALL, withCode = false, gameCode = "NPDE").ownMode) // a hack of it: the game's option, as before
     }
 
     // Launch
@@ -291,7 +307,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(269, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(273, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {

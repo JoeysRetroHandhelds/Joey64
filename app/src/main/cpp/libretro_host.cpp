@@ -390,6 +390,7 @@ namespace freeze { extern int (*cpuProbe)(uint32_t*, int); } // the core's joey6
 // the memory holds the value each is changed from. [own]: the game's values back. True when they were written.
 static std::vector<WideWord> g_wideCamera;
 static std::vector<WideSpan> g_wideSpans; // the ones among them that belong together
+static uint32_t g_wideBase = 0x80000000u; // where the game runs the memory's first byte from (loadGame)
 static void (*g_codeChanged)(uint32_t, unsigned) = nullptr; // the core's joey64_code_changed: instructions among them
 // The memory when every word holds the value it is changed from ([own]: the wide one), else null: words in the host's order.
 static uint32_t* wideRam(bool own) {
@@ -409,7 +410,7 @@ static bool wideWait(bool own) {
     uint32_t v[6] = {}; // PC, Status, two of the MI's, return address, exception address (an older core gives four)
     const int n = freeze::cpuProbe ? freeze::cpuProbe(v, 6) : 0;
     const uint32_t regs[3] = {v[0], n >= 6 ? v[4] : 0, n >= 6 ? v[5] : 0};
-    return wideBetween(ram, core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM) / 4, g_wideSpans, regs, 3);
+    return wideBetween(ram, core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM) / 4, g_wideSpans, regs, 3, g_wideBase);
 }
 // [quiet]: the game doesn't run before they are changed back, so compiled code stays.
 static bool wideWords(bool own, bool quiet = false) {
@@ -421,16 +422,20 @@ static bool wideWords(bool own, bool quiet = false) {
     }
     return true;
 }
+static int (*g_wideDown)() = nullptr; // the core's joey64_wide_down: the game draws a wide picture itself (an option of its own)
 static void runCoreFrame() {
     g_runSince = steadyMs();
     static bool said = false;
+    // While the game's own widescreen camera is on, nothing is widened, so the game has its own words back.
+    const bool own = g_wideDown && g_wideDown();
     // At most a second: a thread that hasn't moved by then isn't one that draws, or the word is an old one on a stack.
     static int wideWaited = 0;
-    if (wideWaited < 60 && wideWait(false)) ++wideWaited;
-    else if (wideWords(false)) {
+    if (wideWaited < 60 && wideWait(own)) ++wideWaited;
+    else if (wideWords(own)) {
         if (wideWaited) LOGI("automatic widescreen: the change waited %d frames, the game was in the code it changes", wideWaited);
         wideWaited = 0;
-        if (!said) { said = true; LOGI("automatic widescreen: the game's sides are widened, %zu words", g_wideCamera.size()); }
+        if (own) LOGI("automatic widescreen: the game's own camera is wide, its own words are back");
+        else if (!said) { said = true; LOGI("automatic widescreen: the game's sides are widened, %zu words", g_wideCamera.size()); }
     }
     // Dev: N64_HANG_TEST=<frames> spins in the frame once that many have run, as a stuck core does (the stop time limit's
     // check). Read through DevEnv, so the debug ENV broadcast can start it mid-game in a play that is recorded (an --es env
@@ -4379,6 +4384,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     nextPicture = reinterpret_cast<decltype(nextPicture)>(dlsym(core.handle, "joey64_next_picture"));
     g_vk.setLsFeatures(reinterpret_cast<VkContext::LsFeatures>(dlsym(core.handle, "joey64_ls_features")));
 #endif
+    g_wideDown = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_wide_down"));
     g_wideShape = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_wide_shape"));
     g_wideShapeSet = reinterpret_cast<void (*)(int)>(dlsym(core.handle, "joey64_wide_shape_set"));
     g_codeChanged = reinterpret_cast<void (*)(uint32_t, unsigned)>(dlsym(core.handle, "joey64_code_changed"));
@@ -4842,6 +4848,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     std::vector<std::pair<size_t, uint8_t>> cartUndo;
     if (!disk) { const std::string gc = applyGameCode(buf, cartUndo); if (!gc.empty()) LOGI("%s", gc.c_str()); }
     std::string id = romGameId(buf);
+    g_wideBase = id.compare(0, 3, "NPD") == 0 ? 0x7F000000u - 0x220000u : 0x80000000u; // Perfect Dark's code is mapped by the TLB
     if (!disk) { const std::string fix = applyCartFix(buf, cartUndo); if (!fix.empty()) LOGI("%s", fix.c_str()); }
     auto idIn = [&](auto& list) { return std::any_of(std::begin(list), std::end(list), [&](const char* g) { return id.compare(0, 3, g) == 0; }); };
     g_ffKeepSync = idIn(kSyncRdpGames);

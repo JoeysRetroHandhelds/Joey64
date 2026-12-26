@@ -38,6 +38,20 @@ int main() {
     for (uint32_t k = 1; k < 4; ++k) ram[8 + k] = 0x8001DE98 + k; // no place in code
     CHECK(!wideBetween(ram.data(), ram.size(), s, away, 3));
     CHECK(!wideBetween(ram.data(), ram.size(), {}, away, 3));
+    // Perfect Dark: its code runs from 0x7F000000 on, at 0x220000 in memory.
+    {
+        const uint32_t base = 0x7F000000u - 0x220000u;
+        const auto pd = wideSpans({{0x2D4D78, 1, 2}, {0x2D4D9C, 1, 2}, {0x37CCF4, 1, 2}, {0x37CD14, 1, 2}});
+        CHECK(pd.size() == 2);
+        for (uint32_t pc : {0x7F0B4D78u, 0x7F0B4D9Cu, 0x7F15CD00u}) {
+            CHECK(wideBetween(ram.data(), ram.size(), pd, &pc, 1, base));
+            CHECK(!wideBetween(ram.data(), ram.size(), pd, &pc, 1));
+            ram[70] = pc;
+            CHECK(wideBetween(ram.data(), ram.size(), pd, away, 3, base));
+            ram[70] = 0x7F0B5000; // between the groups, in neither
+            CHECK(!wideBetween(ram.data(), ram.size(), pd, away, 3, base));
+        }
+    }
     auto t = std::chrono::steady_clock::now();
     volatile int n = 0;
     for (int i = 0; i < 50; ++i) n = n + wideBetween(ram.data(), ram.size(), s, away, 3);

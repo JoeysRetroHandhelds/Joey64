@@ -29,18 +29,30 @@ inline std::vector<WideSpan> wideSpans(const std::vector<WideWord>& words) {
 }
 
 // True when a place to go on from lies in a group: [regs] (the CPU's PC, return address and exception address), or any
-// word of memory (a stopped thread's PC and return address, return addresses on the stacks). KSEG0 addresses, multiples of
-// 4: other data passes through the same range (a value of Rogue Squadron's, in a quarter of its frames). Reads all of the
-// memory, so only asked when the words are about to change.
-inline bool wideBetween(const uint32_t* ram, size_t words, const std::vector<WideSpan>& spans, const uint32_t* regs, size_t nregs) {
-    for (const auto& s : spans) {
-        const uint32_t lo = 0x80000000u + s.first, len = (s.last - s.first) >> 2;
-        const auto in = [lo, len](uint32_t v) { v -= lo; return (v >> 2 | v << 30) <= len; }; // (not a multiple of 4: past any length)
-        for (size_t i = 0; i < nregs; ++i)
-            if (in(regs[i])) return true;
-        uint32_t hit = 0;
-        for (size_t i = 0; i < words; ++i) hit |= (uint32_t)in(ram[i]);
-        if (hit) return true;
+// word of memory (a stopped thread's PC and return address, return addresses on the stacks). Addresses the game runs from,
+// [base] being that of the memory's first byte (KSEG0, or where the game's TLB puts its code: Perfect Dark), and multiples
+// of 4: other data passes through the same range (a value of Rogue Squadron's, in a quarter of its frames). Reads all of
+// the memory once, so only asked when the words are about to change.
+inline bool wideBetween(const uint32_t* ram, size_t words, const std::vector<WideSpan>& spans, const uint32_t* regs, size_t nregs,
+                        uint32_t base = 0x80000000u) {
+    if (spans.empty()) return false;
+    const auto in = [&](uint32_t v) {
+        for (const auto& s : spans) {
+            const uint32_t d = v - base - s.first;
+            if (!(d & 3) && d <= s.last - s.first) return true;
+        }
+        return false;
+    };
+    for (size_t i = 0; i < nregs; ++i)
+        if (in(regs[i])) return true;
+    const uint32_t lo = base + spans.front().first, len = spans.back().last - spans.front().first; // (in order: wideSpans)
+    for (size_t i = 0; i < words; i += 64) {
+        const size_t end = i + 64 < words ? i + 64 : words;
+        uint32_t near = 0;
+        for (size_t k = i; k < end; ++k) near |= (uint32_t)(ram[k] - lo <= len);
+        if (near)
+            for (size_t k = i; k < end; ++k)
+                if (in(ram[k])) return true;
     }
     return false;
 }
