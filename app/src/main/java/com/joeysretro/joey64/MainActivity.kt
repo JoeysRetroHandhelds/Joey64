@@ -3774,9 +3774,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     @Volatile private var keepRecovery = false
     /**
      * Continue's state didn't load, so the game started from power-on: quitting then leaves the auto
-     * slot as it was, or the place Continue would have gone back to is lost. (Only touched on [stateThread].)
+     * slot as it was, or the place Continue would have gone back to is lost. The same again once a load by hand is undone.
      */
-    private var startLoadFailed = false
+    private val startLoadFailed get() = states?.withoutItsState == true
 
     /** Settings › Saves, read when the game starts (Saves mockup 2026-11-07). */
     private var savesOpts = com.joeysretro.joey64.saves.SavesOptions()
@@ -3855,11 +3855,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!roomPlay) stateHandler.post { st.recoveryPlayStarts(loads == STATE_RECOVERY, askedLoad() == STATE_RECOVERY) }
         when (val which = loads) {
             null -> {}
-            STATE_AUTO -> stateHandler.post { startLoadFailed = !loadAtStart { st.load(StateSlots.AUTO) } }
-            STATE_RECOVERY -> stateHandler.post { startLoadFailed = !loadAtStart { st.loadRecovery() } }
+            STATE_AUTO -> stateHandler.post { loadAtStart { st.load(StateSlots.AUTO) } }
+            STATE_RECOVERY -> stateHandler.post { loadAtStart { st.loadRecovery() } }
             // The Saves page's Play from here: "slot:<n>", StateSlots' number.
             else -> which.removePrefix(STATE_SLOT).toIntOrNull()?.takeIf { which.startsWith(STATE_SLOT) }
-                ?.let { n -> stateHandler.post { startLoadFailed = !loadAtStart { st.load(n) } } }
+                ?.let { n -> stateHandler.post { loadAtStart { st.load(n) } } }
                 ?: JLog.e(TAG, "states: unknown state to load: $which")
         }
         loadingDown(afterFrames = true)
@@ -4500,8 +4500,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 // (2026-11-14, : the menu stayed 1-4 s on the Thor).
                 var closed = false
                 val ok = if (save) stateAction("stateSave") { st.save(slot) { closed = true; runOnUiThread { closeMenu() } } } else stateAction("stateLoad") { st.load(slot, undoable = true) }
-                // A state loaded by hand: the game is somewhere real again, so quitting writes the auto slot.
-                if (ok && !save) { startLoadFailed = false; loadedThisPlay = true }
+                if (ok && !save) loadedThisPlay = true
                 if (ok && save) savedThisPlay = true
                 runOnUiThread {
                     if (ok && slot != StateSlots.AUTO) setCurrentSlot(slot)
@@ -4855,7 +4854,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val savedAt = st.savedAt(slot)
             if (savedAt == null) { runOnUiThread { popEmpty(slot) }; return@post }
             val ok = stateAction("stateLoad") { st.load(slot, undoable = true) }
-            if (ok) { startLoadFailed = false; loadedThisPlay = true }
+            if (ok) loadedThisPlay = true
             runOnUiThread { popLoaded(slot, ok, savedAt) }
         }
     }

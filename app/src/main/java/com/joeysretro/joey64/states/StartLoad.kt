@@ -10,7 +10,11 @@ class RecoveryHold {
     @Volatile var waiting = false
         private set
 
-    @Volatile private var failed = false
+    /** The state this start asked for didn't load and none has since: the game runs from power-on. */
+    @Volatile var failed = false
+        private set
+    /** Recovery states this play wrote. */
+    @Volatile private var writes = 0
     /**
      * Nothing of this play is written over the recovery state in the game's folder: [waiting], or the start asked for another
      * state (Auto, a slot) that didn't load, and the one there is an earlier play's.
@@ -18,10 +22,21 @@ class RecoveryHold {
     val holds: Boolean get() = waiting || failed
 
     fun playStarts(fromIt: Boolean) { waiting = fromIt; failed = false }
-    /** The state this start asked for, whichever it was, didn't load: the game runs from power-on. */
+    /** The state this start asked for, whichever it was, didn't load. */
     fun startFailed() { failed = true }
     /** A state loaded, that one or one picked by hand: the game is somewhere real again. */
     fun loaded(ok: Boolean) { if (ok) { waiting = false; failed = false } }
+    /** This play wrote a recovery state: the one there is its own. */
+    fun wrote() { writes++ }
+
+    /** How it stood before a load by hand, kept with what Undo load state goes back to. */
+    class Before internal constructor(internal val waiting: Boolean, internal val failed: Boolean, internal val writes: Int)
+    fun now() = Before(waiting, failed, writes)
+    /**
+     * Undo load state put the game back where it was at [b], which can be the play from power-on after a failed start: its
+     * protection is back too. A state written since the load took the place of the one waited for, so nothing waits then.
+     */
+    fun undone(b: Before) { waiting = b.waiting && writes == b.writes; failed = b.failed }
 
     /** What closing the game does with the state in the game's folder. */
     enum class End { CLEAR, ANSWERED, KEEP }

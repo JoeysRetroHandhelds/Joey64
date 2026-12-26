@@ -34,6 +34,36 @@ class StartLoadTest {
         assertFalse(h.waiting)
     }
 
+    /** Continue's state fails, a slot loads, Undo load state: the game runs from power-on again, and its state is protected again. */
+    @Test fun undoBringsBackWhatAFailedStartProtects() {
+        fun failedStart(fromIt: Boolean) = RecoveryHold().also { it.playStarts(fromIt); it.startFailed() }
+        val h = failedStart(true)
+        val first = h.now()
+        h.loaded(true); assertFalse(h.holds); assertFalse(h.failed)
+        val second = h.now()
+        h.loaded(true)
+        h.undone(second); assertFalse(h.holds)                   // back in the first slot loaded, a real place
+        h.undone(first); assertTrue(h.holds); assertTrue(h.failed)
+        assertEquals(keep, h.end(own = true, from = true))
+        h.loaded(false); assertTrue(h.holds)                     // a load that fails changes nothing
+        h.loaded(true); assertFalse(h.holds)                     // one that works does, also after an undo
+        assertEquals(own, h.end(own = true, from = true))
+        // Auto or a slot failed at the start: the recovery state there is an earlier play's.
+        failedStart(false).let { val b = it.now(); it.loaded(true); it.undone(b); assertTrue(it.holds); assertTrue(it.failed); assertFalse(it.waiting) }
+        // An ordinary play: nothing to bring back.
+        RecoveryHold().let { it.playStarts(true); it.loaded(true); val b = it.now(); it.loaded(true); it.undone(b); assertFalse(it.holds) }
+    }
+
+    /** The slot's play wrote its own recovery state before the undo: the one waited for is gone, and quitting removes this play's. */
+    @Test fun undoAfterThisPlaysOwnRecoveryState() {
+        val h = RecoveryHold()
+        h.playStarts(true); h.startFailed()
+        val b = h.now()
+        h.loaded(true); h.wrote(); h.undone(b)
+        assertFalse(h.waiting); assertTrue(h.failed); assertTrue(h.holds)  // the play from power-on writes nothing over it
+        assertEquals(own, h.end(own = true, from = true))
+    }
+
     /**
      * A game whose first frame comes at [first] ms: a load is served right after it, or gives up 10 s after it was asked for.
      * Off screen until [back] and otherwise paused until [paused], where one is turned down at once; [busy] asks find another

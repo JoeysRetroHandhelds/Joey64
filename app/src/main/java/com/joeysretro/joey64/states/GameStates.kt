@@ -102,7 +102,8 @@ class GameStates(
     // One of each, in memory, until the game closes. Undo load: where the game was just before the last
     // load by hand. Undo save: the slot's file, picture and date just before the last save wrote over it.
 
-    private class UndoLoad(val slot: Int, val mem: ByteArray, val achv: ByteArray?, val vru: ByteArray?, val wide: ByteArray?, val cheats: ByteArray?)
+    private class UndoLoad(val slot: Int, val mem: ByteArray, val achv: ByteArray?, val vru: ByteArray?, val wide: ByteArray?, val cheats: ByteArray?,
+        val hold: RecoveryHold.Before)
     internal class UndoSave(val slot: Int, val state: ByteArray?, val picture: ByteArray?, val savedAt: Long?)
     @Volatile private var undoLoad: UndoLoad? = null
 
@@ -122,7 +123,8 @@ class GameStates(
         val ok = NativeBridge.loadState(u.mem, u.achv, u.vru, u.wide, u.cheats, TIMEOUT_MS)
         if (!ok) { JLog.e(TAG, "undo load: FAILED"); return null }
         undoLoad = null
-        JLog.i(TAG, "undo load: back to before ${StateSlots.logName(u.slot)} was loaded")
+        recoveryHold.undone(u.hold)
+        JLog.i(TAG, "undo load: back to before ${StateSlots.logName(u.slot)} was loaded" + if (recoveryHold.failed) ", where the state asked for at start hadn't loaded" else "")
         return u.slot
     }
 
@@ -585,7 +587,7 @@ class GameStates(
             }
         }
         if (bytes == null && staged == null) return false.also { JLog.e(TAG, "no $name") }
-        val before = if (undoable) NativeBridge.saveState(TIMEOUT_MS)?.let { UndoLoad(slot, it, NativeBridge.stateProgress(), NativeBridge.stateVru(), NativeBridge.stateWide(), NativeBridge.stateCheats()) } else null
+        val before = if (undoable) NativeBridge.saveState(TIMEOUT_MS)?.let { UndoLoad(slot, it, NativeBridge.stateProgress(), NativeBridge.stateVru(), NativeBridge.stateWide(), NativeBridge.stateCheats(), recoveryHold.now()) } else null
         val ok = staged?.let { p ->
             NativeBridge.loadState(p.mem, p.achv, p.vru, p.wide, p.cheats, TIMEOUT_MS).also {
                 loadUnseen = !it && NativeBridge.loadUnseen()
@@ -653,6 +655,7 @@ class GameStates(
                 }
             }
             recoveryOwn = true
+            recoveryHold.wrote()
             true
         } catch (e: IOException) {
             JLog.e(TAG, "can't write the recovery state" + "\n" + Log.getStackTraceString(e)); false
@@ -697,6 +700,8 @@ class GameStates(
         private set
     /** The state this start asked for didn't load, whichever it was. */
     fun startLoadFailed() = recoveryHold.startFailed()
+    /** The game runs from power-on because of that: no state has loaded since, or the one that did was undone. */
+    val withoutItsState get() = recoveryHold.failed
 
     /**
      * The game was quit cleanly: nothing to recover of this play, so its own recovery state goes. An earlier play's stays
