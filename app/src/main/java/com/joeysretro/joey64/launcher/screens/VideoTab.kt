@@ -124,13 +124,35 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         version++
         // All games' Screen orientation turns the library at once (orient mockup 2026-12-07); in game it waits for the library.
         if (target == null && (VideoKey.Orientation in changes || VideoKey.OrientationUse in changes)) turnLibrary(context)
+        if (VideoKey.Hdr in changes) com.joeysretro.joey64.video.HdrGame.now?.saved()
     }
     fun set(k: VideoKey, value: String) = set(mapOf(k to value))
+    // HDR (hdr-calibrate mockup 2026-12-25): its rows are there only on a screen that takes HDR10; the numbers are the screen's.
+    val hdrScreen = com.joeysretro.joey64.video.Hdr.screen
+    val hdrStore = remember { com.joeysretro.joey64.video.HdrStore(context) }
+    val hdrPick = remember(version, hdrScreen) { hdrScreen?.let { hdrStore.of(it) } ?: com.joeysretro.joey64.video.HdrPick() }
+    val hdrNote = when { !hdrPick.done -> words.get(R.string.video_hdr_first); hdrPick.failed && v.on(VideoKey.Hdr) -> words.get(R.string.video_hdr_failed); else -> null }
+    fun setHdr(change: (com.joeysretro.joey64.video.HdrPick) -> com.joeysretro.joey64.video.HdrPick) {
+        val s = hdrScreen ?: return
+        hdrStore.save(s, change(hdrStore.of(s)))
+        version++
+        com.joeysretro.joey64.video.HdrGame.now?.saved()
+    }
+    /** Peak brightness's or Normal white's list, with the number in use in it, and that number. */
+    fun hdrNumbers(peak: Boolean): Pair<List<Int>, Int> {
+        val s = hdrScreen ?: return emptyList<Int>() to 0
+        val top = com.joeysretro.joey64.video.Hdr.peak(s, hdrPick)
+        val cur = if (peak) top else com.joeysretro.joey64.video.Hdr.white(s, hdrPick, com.joeysretro.joey64.video.Hdr.setting(context))
+        return ((if (peak) com.joeysretro.joey64.video.Hdr.PEAKS else com.joeysretro.joey64.video.Hdr.whites(top)) + cur).distinct().sorted() to cur
+    }
+    fun setHdrNumber(peak: Boolean, n: Int) = setHdr { p -> if (peak) p.copy(peak = n) else com.joeysretro.joey64.video.Hdr.withWhite(hdrScreen!!, p, com.joeysretro.joey64.video.Hdr.setting(context), n) }
+    fun calibrate(row: String) { if (onPicturePanel != null) onPicturePanel(row) else popup = VPopup.HdrSteps }
     /** Y: the focused row back to All games (a game) or to its default (All games). */
     fun reset(keys: Collection<VideoKey>) {
         if (target == null) store.saveAll(store.all() - keys.toSet()) else store.saveGame(target, (store.game(target) ?: emptyMap()) - keys.toSet())
         version++
         if (target == null && (VideoKey.Orientation in keys || VideoKey.OrientationUse in keys)) turnLibrary(context)
+        if (VideoKey.Hdr in keys) com.joeysretro.joey64.video.HdrGame.now?.saved()
     }
     fun dot(vararg keys: VideoKey) = target != null && keys.any { it in own }
 
@@ -246,6 +268,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     var confirmPick by remember { mutableStateOf<Triple<VideoKey, String, () -> Unit>?>(null) }
     /** A pick from a list: a driver other than Auto, or GLideN64, asks first (DriverConfirm); [after] runs once it's set. */
     fun pick(k: VideoKey, value: String, after: () -> Unit = {}) {
+        // HDR's first On on a screen: the two steps, and it goes on at their end.
+        if (k == VideoKey.Hdr && value == "on" && !hdrPick.done) { after(); calibrate("hdr"); return }
         if (DriverConfirm.asks(k, value, v[k])) confirmPick = Triple(k, value, after) else { set(k, value); after() }
     }
     var drvBad by remember { mutableStateOf<String?>(null) }
@@ -297,19 +321,27 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         "ori" to listOf(VideoKey.Orientation, VideoKey.OrientationUse), "cut" to listOf(VideoKey.Cutout), "col" to COLOUR_ROW_KEYS,
         "sh" to SHADER_KEYS, "sd" to SIDES_KEYS, "ov" to OVERLAY_KEYS,
         "ws" to listOf(VideoKey.Widescreen), "fps" to listOf(VideoKey.Fps),
-        "shp" to listOf(VideoKey.Sharpen, VideoKey.SharpenStrength), "bfi" to listOf(VideoKey.Bfi),
+        "shp" to listOf(VideoKey.Sharpen, VideoKey.SharpenStrength), "bfi" to listOf(VideoKey.Bfi), "hdr" to listOf(VideoKey.Hdr),
         "rend" to listOf(VideoKey.Renderer), "drv" to listOf(VideoKey.Driver), "pace" to listOf(VideoKey.Pacing), "filt" to FILTER_KEYS,
         "tex" to listOf(VideoKey.TexPack))
 
     // The handler is set once per target; it calls this composition's Y through rememberUpdatedState.
-    val onY by rememberUpdatedState { if (popup == null) { rowKeys[focused]?.let { reset(it) }; true } else false }
+    val onY by rememberUpdatedState { if (popup == null) {
+        when (focused) {
+            "hdrpeak" -> setHdr { it.copy(peak = 0) }
+            "hdrwhite" -> setHdr { it.copy(white = 1f) }
+            else -> rowKeys[focused]?.let { reset(it) }
+        }
+        true
+    } else false }
     LaunchedEffect(target) {
         onControl { ctl -> if (ctl == Control.Search) onY() else false }
     }
     // A greyed row (a focus stop where A does nothing) has no "A Change": BFI with no 120 Hz mode, Sharpening under a RetroArch preset.
     val greyed = (focused == "bfi" && !VideoKey.bfiScreen) || (focused == "shp" && com.joeysretro.joey64.video.Slang.isSlang(v[VideoKey.Shader]))
     val hints = listOfNotNull(Hint("A", stringResource(R.string.hint_change)).takeIf { !greyed },
-        Hint("Y", stringResource(if (target == null) R.string.hint_reset_to_default else R.string.hint_use_global)), Hint("B", stringResource(R.string.hint_back)))
+        Hint("Y", stringResource(if (target == null || focused == "hdrpeak" || focused == "hdrwhite") R.string.hint_reset_to_default else R.string.hint_use_global)).takeIf { focused != "hdrcal" },
+        Hint("B", stringResource(R.string.hint_back)))
 
     // One list with the panel beside it (2026-11-11, setlist_mock.png): Picture, then Look, then Advanced.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
@@ -354,7 +386,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         .let { h -> if (focused != "drv" || v[VideoKey.Driver] != "auto") h else speedLine(words, speedTried)?.let { "$h $it" } ?: h }
         .let { h -> if (focused == "res" && slangNative) words.get(R.string.video_res_slang_native, h, com.joeysretro.joey64.video.Slang.name(slangName ?: "")) else h }
     val choiceKey = mapOf("res" to VideoKey.Resolution, "asp" to VideoKey.Aspect, "int" to VideoKey.Integer, "ori" to VideoKey.Orientation,
-        "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "rend" to VideoKey.Renderer, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
+        "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "hdr" to VideoKey.Hdr, "rend" to VideoKey.Renderer, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
         ?.takeIf { it != VideoKey.Bfi || VideoKey.bfiScreen } // greyed on a 60 Hz screen: its help only, no choices
     val info = when {
         choiceKey == VideoKey.Driver -> {
@@ -396,12 +428,17 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             }
         }
         choiceKey != null -> VideoChoices.of(choiceKey).let { chs ->
-            com.joeysretro.joey64.launcher.components.PanelInfo(title, help, note = when (choiceKey) { VideoKey.Resolution -> resNote; VideoKey.Pacing -> paceNote; else -> null },
+            com.joeysretro.joey64.launcher.components.PanelInfo(title, help, note = when (choiceKey) { VideoKey.Resolution -> resNote; VideoKey.Pacing -> paceNote; VideoKey.Hdr -> hdrNote; else -> null },
                 noteAction = sharpLink.takeIf { choiceKey == VideoKey.Resolution }, choices =
                 chs.map { val bad = if (choiceKey == VideoKey.Driver) com.joeysretro.joey64.GpuRules.failedText(words, failedDrivers[it.value]) else null
                     val fastest = if (choiceKey == VideoKey.Driver && it.value == "auto") speedDetail(words, speedTried) else null
                     com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), bad ?: fastest ?: if (choiceKey == VideoKey.Pacing && it.value == "auto") paceDetail else it.detail(words),
                         it.value == v[choiceKey], it.experimental, detailWarn = bad != null) }) { i -> pick(choiceKey, chs[i].value) }
+        }
+        focused == "hdrcal" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, note = words.get(R.string.video_hdr_screen))
+        focused == "hdrpeak" || focused == "hdrwhite" -> hdrNumbers(focused == "hdrpeak").let { (all, cur) ->
+            com.joeysretro.joey64.launcher.components.PanelInfo(title, help, note = words.get(R.string.video_hdr_screen), choices = all.map {
+                com.joeysretro.joey64.launcher.components.PanelChoice(words.get(R.string.video_hdr_nits, it), null, it == cur) }) { i -> setHdrNumber(focused == "hdrpeak", all[i]) }
         }
         focused == "ws" || focused == "fps" -> {
             val kind = if (focused == "ws") ExtraKind.Widescreen else ExtraKind.Fps
@@ -482,6 +519,22 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             JoeyRow(stringResource(R.string.video_row_overlay), Modifier.initialFocus(startRow == "ov"), value = com.joeysretro.joey64.video.Picture.overlayLabel(words, v) + "  ›", sideways = true,
                 dot = dot(*OVERLAY_KEYS.toTypedArray()), onFocused = { if (it) focused = "ov" }) {
                 if (onPicturePanel != null) onPicturePanel("ov") else popup = VPopup.Picture(PicPage.Overlay)
+            }
+            if (hdrScreen != null) {
+                val hdrOn = v.on(VideoKey.Hdr)
+                JoeyRow(stringResource(R.string.video_row_hdr), Modifier.initialFocus(startRow == "hdr"), value = VideoChoices.label(words, VideoKey.Hdr, v[VideoKey.Hdr]),
+                    sideways = true, dot = dot(VideoKey.Hdr), experimental = true, isNew = true,
+                    detail = if (hdrOn && hdrPick.failed) stringResource(R.string.video_hdr_failed) else null,
+                    onFocused = { if (it) focused = "hdr" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Hdr, row = "hdr") }
+                if (hdrOn) {
+                    val under = Modifier.padding(start = 16.dp)
+                    JoeyRow(stringResource(R.string.video_row_hdr_calibrate), under.initialFocus(startRow == "hdrcal"), value = "›", sideways = true,
+                        onFocused = { if (it) focused = "hdrcal" }) { calibrate("hdrcal") }
+                    JoeyRow(stringResource(R.string.video_row_hdr_peak), under, value = stringResource(R.string.video_hdr_nits, hdrNumbers(true).second), sideways = true,
+                        onFocused = { if (it) focused = "hdrpeak" }) { if (!panel.enter()) popup = VPopup.HdrNumber(true) }
+                    JoeyRow(stringResource(R.string.video_row_hdr_white), under, value = stringResource(R.string.video_hdr_nits, hdrNumbers(false).second), sideways = true,
+                        onFocused = { if (it) focused = "hdrwhite" }) { if (!panel.enter()) popup = VPopup.HdrNumber(false) }
+                }
             }
             JoeyRow(stringResource(R.string.video_row_bfi), Modifier.initialFocus(startRow == "bfi"),
                 value = if (VideoKey.bfiScreen) VideoChoices.label(words, VideoKey.Bfi, v[VideoKey.Bfi]) else stringResource(BFI_NEEDS), enabled = VideoKey.bfiScreen,
@@ -593,6 +646,11 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 onDismiss = { popup = null }) { set(key, it); popup = null }
             // Still loading the game's lists: the popup opens once they're read.
         }
+        VPopup.HdrSteps -> HdrCalibration(onPicked = { if (!v.on(VideoKey.Hdr)) set(VideoKey.Hdr, "on") }) { version++; popup = null }
+        is VPopup.HdrNumber -> hdrNumbers(p.peak).let { (all, cur) ->
+            ChoicePopup(words.get(if (p.peak) R.string.video_row_hdr_peak else R.string.video_row_hdr_white), words.get(R.string.video_hdr_screen),
+                all.map { Choice(words.get(R.string.video_hdr_nits, it), null, it == cur) }, { popup = null }) { i -> setHdrNumber(p.peak, all[i]); popup = null }
+        }
         VPopup.Look -> LookPopup(v.look, onDismiss = { popup = VPopup.Filters("look") }) { set(VideoSettings.LOOKS.getValue(it)); popup = VPopup.Filters("look") }
     }
 }
@@ -613,6 +671,8 @@ private sealed class VPopup {
     data class Filters(val row: String) : VPopup()
     data class Extra(val kind: ExtraKind) : VPopup()
     object Look : VPopup()
+    object HdrSteps : VPopup()
+    data class HdrNumber(val peak: Boolean) : VPopup()
     data class Picture(val page: PicPage) : VPopup()
 }
 
@@ -632,6 +692,10 @@ private fun describe(words: Words, row: String, v: VideoSettings): Pair<String, 
     "sh" -> R.string.video_row_shader to R.string.video_help_shader
     "sd" -> R.string.video_row_sides to R.string.video_help_sides
     "ov" -> R.string.video_row_overlay to R.string.video_help_overlay
+    "hdr" -> R.string.video_row_hdr to R.string.video_help_hdr
+    "hdrcal" -> R.string.video_row_hdr_calibrate to R.string.video_help_hdr_calibrate
+    "hdrpeak" -> R.string.video_row_hdr_peak to R.string.video_help_hdr_calibrate
+    "hdrwhite" -> R.string.video_row_hdr_white to R.string.video_help_hdr_calibrate
     "bfi" -> R.string.video_row_bfi to (if (VideoKey.bfiScreen) R.string.video_help_bfi else 0)
     "rend" -> R.string.video_row_renderer to R.string.video_help_renderer
     "drv" -> R.string.video_row_driver to R.string.video_help_driver
@@ -653,6 +717,7 @@ private fun allGamesNote(words: Words, row: String, all: VideoSettings, gameCode
         "ori" -> g(VideoChoices.label(words, VideoKey.Orientation, all[VideoKey.Orientation]))
         "cut" -> g(VideoChoices.label(words, VideoKey.Cutout, all[VideoKey.Cutout]))
         "shp" -> g(sharpenValue(words, all))
+        "hdr" -> g(VideoChoices.label(words, VideoKey.Hdr, all[VideoKey.Hdr]))
         "bfi" -> g(VideoChoices.label(words, VideoKey.Bfi, all[VideoKey.Bfi]))
         "sh" -> g(com.joeysretro.joey64.video.Picture.rowLabel(words, all))
         "sd" -> g(com.joeysretro.joey64.video.Picture.sidesLabel(words, all, false))
@@ -668,6 +733,7 @@ private fun title(words: Words, k: VideoKey) = when (k) {
     VideoKey.Orientation -> words.get(R.string.video_row_orientation)
     VideoKey.Cutout -> words.get(R.string.video_row_cutout)
     VideoKey.Bfi -> words.get(R.string.video_row_bfi)
+    VideoKey.Hdr -> words.get(R.string.video_row_hdr)
     VideoKey.Renderer -> words.get(R.string.video_row_renderer)
     VideoKey.Driver -> words.get(R.string.video_row_driver)
     VideoKey.Pacing -> words.get(R.string.video_row_pacing)

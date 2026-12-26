@@ -78,11 +78,17 @@ fun GameSettingsScreen(game: GameRef, onHints: (List<Hint>) -> Unit, onClose: ()
 fun InGameGameSettings(game: GameRef, onPictureChanged: () -> Unit = {}, onClose: () -> Unit) {
     val sink = remember { ControlsSink() }
     var hints by remember { mutableStateOf(emptyList<Hint>()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     // Video's Shader, Sides or Overlay row: the Picture panel over the game instead of this page; back on its row.
     var panel by remember { mutableStateOf<String?>(null) }
     var back by remember { mutableStateOf<String?>(null) }
     panel?.let { row ->
         if (row == "crop") CropPanel(game.saveName) { back = row; panel = null }
+        else if (row == "hdr" || row == "hdrcal") HdrCalibration(onPicked = {
+            val store = com.joeysretro.joey64.video.VideoStore(context)
+            if (!store.forGame(game.saveName).on(com.joeysretro.joey64.video.VideoKey.Hdr))
+                store.saveGame(game.saveName, (store.game(game.saveName) ?: emptyMap()) + (com.joeysretro.joey64.video.VideoKey.Hdr to "on"))
+        }) { back = row; panel = null }
         else if (row == "tex") TexPanel(game.saveName) { back = row; panel = null }
         else PicturePanel(game.saveName, row, onPictureChanged) { back = row; panel = null }
         return

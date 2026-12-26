@@ -2359,7 +2359,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun applyHdr() {
         val s = hdrScreen ?: return
         val p = com.joeysretro.joey64.video.HdrStore(this).of(s)
-        showHdr(parallel && video.on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.Hdr.white(s, p, com.joeysretro.joey64.video.Hdr.setting(this)),
+        showHdr(parallel && com.joeysretro.joey64.video.VideoStore(this).forGame(earlySaveName()).on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.Hdr.white(s, p, com.joeysretro.joey64.video.Hdr.setting(this)),
             com.joeysretro.joey64.video.Hdr.peak(s, p), 0)
         com.joeysretro.joey64.video.HdrGame.now = if (parallel) hdrGame else null
     }
@@ -2392,6 +2392,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val hdrGame = object : com.joeysretro.joey64.video.HdrGame {
         override fun show(on: Boolean, white: Int, peak: Int, sun: Int) { showHdr(on, white, peak, sun); NativeBridge.showAgain() }
         override fun saved() { applyHdr(); NativeBridge.showAgain() }
+        override val failed get() = hdrFailed
     }
 
     private fun applyVideoDisplay() {

@@ -171,6 +171,8 @@ interface HdrGame {
     fun show(on: Boolean, white: Int, peak: Int, sun: Int)
     /** Back to what is saved. */
     fun saved()
+    /** HDR10 couldn't be started; the game has the normal picture. */
+    val failed: Boolean get() = false
 
     companion object { @Volatile var now: HdrGame? = null }
 }
