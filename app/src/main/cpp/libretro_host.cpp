@@ -2280,7 +2280,8 @@ void runLoop() {
     // (adrenotools max clocks) was removed 2026-11-05 : no fps gain on the Odin 3 or Duo, more heat.
     const char* turboEnv = getenv("N64_GPU_TURBO");
     GpuClockPin clockPin;
-    if (turboEnv && *turboEnv == '2') LOGI("GPU clock pin %s", clockPin.start() ? "on" : "failed");
+    const bool pinAlways = turboEnv && *turboEnv == '2';
+    if (pinAlways) LOGI("GPU clock pin %s", clockPin.start() ? "on" : "failed");
     // N64_GPU_TURBO=3 (Paper Mario 2026-11-14; the default on Adreno since 2026-11-17, GpuRules.settings): the pin only while the game makes the CPU wait on the GPU (10+
     // smart-sync waits a second), off after 5 quiet seconds. A wait is short GPU work then idle, so Standard mode's
     // governor keeps the GPU low (Portal: 401 MHz, 12.8 ms a frame; pinned 8.05 ms).
@@ -2329,6 +2330,20 @@ void runLoop() {
         LOGI("GPU clock boost %s", !boostOn ? "failed: the pin's rules stay" : boostFrames ? "on" : "on, after slow seconds only");
     }
     int64_t boostLogAt = 0;
+    // No frames run (a pause, no window, the GPU lost, the core shut down): no clock is held through it. Both threads would go
+    // on by themselves, the pin's for good; fast-forward uses the pin on every Adreno. The pin comes back with the next frame.
+    bool clocksRest = false;
+    auto restClocks = [&] {
+        clockBoost.enable(false);
+        if (!clocksRest && (pinAlways || pinOn || lateHold)) LOGI("GPU clock pin let go: no frames run");
+        clocksRest = true;
+        clockPin.stop(); // every time: a frame advance step can start it in the middle of a pause
+    };
+    auto wakeClocks = [&] {
+        if (!clocksRest) return;
+        clocksRest = false;
+        if ((pinAlways || pinOn || lateHold) && !clockPin.start()) { pinOn = lateHold = false; LOGI("GPU clock pin failed after the pause"); }
+    };
     if (pinCheck || pinLate) LOGI("GPU clock pin: early test end %s, hold on late pictures %s, from %d%% GPU", pinCheck ? "on" : "off", pinLate ? "on" : "off", pinGpuMin);
     // Thread item 1, DEV N64_SPIN_SHORT=<us> (2026-12-11; research/thread-placement-2026-12-11.md, ARMSX2 WaitPolicy): the
     // core's GPU waits spin up to <us> before sleeping only while frames run short of time (uncapped, fast-forward, or 3+
@@ -2541,7 +2556,7 @@ void runLoop() {
         if (g_vulkan && g_rdpGpuLost && !g_vk.lost())
             if (const int why = g_rdpGpuLost()) g_vk.coreLost(why);
         if (g_vulkan && g_vk.lost()) {
-            clockBoost.enable(false);
+            restClocks();
             if (!g_gpuLost.exchange(true)) { logLostGpu(runAhead); flushSave(); g_coreShutDown = true; LOGE("the GPU stopped answering: save RAM written, the game stops"); }
             serveStateRequest(false, true);
             // Waiting isn't a frame (audit 0.2.13 M5: the start-up window stayed open here and logged a false "HANG
@@ -2556,7 +2571,7 @@ void runLoop() {
         // ended as stuck). N64_SHUTDOWN_RUN=1 keeps running frames as before.
         static const bool shutRun = getenv("N64_SHUTDOWN_RUN") && *getenv("N64_SHUTDOWN_RUN") == '1';
         if (g_coreShutDown && !shutRun) {
-            clockBoost.enable(false);
+            restClocks();
             // The window is still let go of at once (stopt-rp5 2026-11-22: without this, surfaceDestroyed waited its
             // whole 500 ms for a thread that no longer passed the frame loop's surface step).
             applySurfaceIfChanged();
@@ -2571,17 +2586,17 @@ void runLoop() {
         // This frame is a frame advance step (the freeze check counts it as play at another speed, as before).
         bool stepped = false;
         if (wasPaused) {
-            // First: nothing runs, so no clock is held through the pause, and the save can take a while. The boost comes back
-            // with the next frame.
-            clockBoost.enable(false);
-            if (pinOn || lateHold) clockPin.stop();
+            restClocks(); // first: the save can take a while
             flushSave(); hitch::unmeasured();
             // Black frame insertion: the last frame before the pause ends on a black repeat (audit 0.2.9).
             if (g_vulkan) g_vk.showPaused();
         }
+        bool pausedSince = false;
         {
             std::unique_lock<std::mutex> lk(g_pauseMutex);
             for (;;) {
+                // Paused only since the check above: round again, or the clock stays held and the save unwritten through it.
+                if (g_paused && !wasPaused) { pausedSince = true; break; }
                 // Wakes once a second while paused so rc_client can keep the session alive (pings, retries).
                 if (!g_pauseCv.wait_for(lk, std::chrono::seconds(1), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_showAgain || g_surfaceChanged; })) {
                     lk.unlock(); Cheevos::idle(); g_audio.whilePaused(); lk.lock();
@@ -2614,10 +2629,8 @@ void runLoop() {
             }
         }
         if (!g_running) break;
-        if (wasPaused && !g_paused) {
-            hitch::resumed(); logResume = true;
-            if ((pinOn || lateHold) && !clockPin.start()) { pinOn = lateHold = false; LOGI("GPU clock pin failed after the pause"); }
-        }
+        if (pausedSince) continue;
+        if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
         if (boostOn && (g_statePending || g_surfaceChanged)) clockBoost.stopSpeed();
         serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false);
         // A controller given to a player mid-game. In a netplay room the change is dropped: plugging or unplugging a
@@ -2629,7 +2642,8 @@ void runLoop() {
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
         applySurfaceIfChanged();
         bool hasWindow = g_vulkan ? g_vk.hasWindow() : g_egl.hasWindow();
-        if (!hasWindow) { clockBoost.enable(false); hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
+        if (!hasWindow) { restClocks(); hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
+        if (!g_paused) wakeClocks();
         if (g_bench && !benchApplied) {
             benchApplied = true;
             if (g_vulkan) g_vk.setUnthrottled(true);
@@ -3615,6 +3629,8 @@ void runLoop() {
             if (hintMode == 2 && !hintThreadsAdded) { perfHint.addThreads(coreWorkerThreads()); hintThreadsAdded = true; }
         }
     }
+    clockBoost.stop(); // their threads end before the core and the renderer go
+    clockPin.stop();
     serveStateRequest(false, true);   // a request that came too late fails now, not at its timeout
     g_stateRing.finish();             // meta.json says this session's play time before the launcher reads it
     flushSave();
