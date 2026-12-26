@@ -2,6 +2,8 @@ package com.joeysretro.joey64.video
 
 import com.joeysretro.joey64.video.PipelineWarmup.KickStep
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /** A kicked warm-up with no progress line yet: asked again while it has no process, then given up. */
@@ -58,5 +60,14 @@ class PipelineWarmupKickTest {
         assertEquals(false to 1_550L, run(60_000) { true })
         assertEquals(false to 11_500L, run(60_000) { it >= 10_000 })
         assertEquals(true to 60_000L, run(60_000) { it in 10_000L..11_000L }) // the game was closed again
+    }
+
+    /** The start that is refused is often the first one here: its game then sets the driver Auto ran. */
+    @Test fun aRefusalIsKnownAtTheNextStart() {
+        val kept = "17983|auto|auto|1|-|607c6433|0|-"
+        assertTrue(PipelineWarmup.sameRefusal(kept, "17983|auto|auto|1|system|607c6433|0|-"))
+        assertFalse(PipelineWarmup.sameRefusal(kept, "17999|auto|auto|1|-|607c6433|0|-")) // an update
+        assertFalse(PipelineWarmup.sameRefusal(kept, "17983|auto|auto|2|-|607c6433|0|-"))
+        assertFalse(PipelineWarmup.sameRefusal("", kept))
     }
 }

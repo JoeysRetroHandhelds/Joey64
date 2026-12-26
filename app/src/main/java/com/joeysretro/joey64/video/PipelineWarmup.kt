@@ -201,8 +201,14 @@ object PipelineWarmup {
     fun refusedFile(ctx: Context, second: Boolean = false) = File(dir(ctx, second), "refused.txt")
     fun noteRefused(ctx: Context, second: Boolean = false) { writeWhole(refusedFile(ctx, second), (if (second) secondKey(ctx) else key(ctx)) + "\n") }
     fun refused(ctx: Context, second: Boolean = false): Boolean = try {
-        refusedFile(ctx, second).readText().trim() == if (second) secondKey(ctx) else key(ctx)
+        sameRefusal(refusedFile(ctx, second).readText().trim(), if (second) secondKey(ctx) else key(ctx))
     } catch (_: Exception) { false }
+
+    /** The driver Auto last ran is left out: the first game sets it, right after the start that noted the refusal. */
+    fun sameRefusal(kept: String, now: String): Boolean {
+        val a = kept.split('|'); val b = now.split('|')
+        return a.size == b.size && a.indices.all { it == AUTO_RAN || a[it] == b[it] }
+    }
 
     /** The warm-up service's process is there (this app's own processes are listed to it), before its first progress line. */
     fun processUp(ctx: Context, second: Boolean = false): Boolean = try {
