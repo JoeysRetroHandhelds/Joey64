@@ -561,8 +561,7 @@ static bool rg353pExact() {
 }
 // Fast-forward's steps down and the way back (ff_upscale.h).
 static FfUpscale g_ffUpscale{g_optionOverrides};
-// A resolution chosen in play that isn't drawn yet, or fast-forward below it: for what goes with it (resolutionWaits).
-static std::atomic<bool> g_resolutionWaits{false};
+static SettledScale g_settledScale; // for what goes with a resolution chosen in play (resolutionSettled)
 static UpscaleStep drawnStep() {
     if (g_rdpPictureScale) { const uint32_t s = g_rdpPictureScale(); return {(int)(s & 15u), (int)(s >> 4)}; }
     const auto it = g_optionOverrides.find(kUpscaleKey);
@@ -578,14 +577,14 @@ static void ffUpscaleChanged() {
 static void settleResolution() {
     const bool pending = g_optionsDirty || (g_rdpSwitchPending && g_rdpSwitchPending());
     if (g_ffUpscale.settle(pending)) { ffUpscaleChanged(); LOGI("fast-forward: the look is back with the resolution"); }
-    g_resolutionWaits = pending || g_ffUpscale.stepped();
+    g_settledScale.tell(pending || g_ffUpscale.stepped(), drawnStep());
 }
 static void applyLiveOptions() {
-    g_resolutionWaits = true; // until settleResolution sees the core has them
     std::vector<std::pair<std::string, std::string>> next;
     {
         std::lock_guard<std::mutex> lk(g_liveOptionsMutex);
         next.swap(g_liveOptions);
+        g_settledScale.take();
     }
     for (auto& [k, v] : next) {
         // During a fast-forward that stepped down: the new value is the one it restores. The same for the VI filters its
@@ -4699,8 +4698,9 @@ JNIEXPORT jlong JNICALL JNI(coreCompiling)(JNIEnv*, jobject) {
     return g_rdpCompiling ? (jlong)g_rdpCompiling() : -1;
 }
 
-// The resolution chosen in play isn't drawn yet: its shaders are being built, or a fast-forward is below it.
-JNIEXPORT jboolean JNICALL JNI(resolutionWaits)(JNIEnv*, jobject) { return g_liveOptionsChanged || g_resolutionWaits; }
+// The resolution the game is drawn at (across | down << 4), or 0 while one chosen in play isn't drawn yet: its shaders are being
+// built, or a fast-forward is below it.
+JNIEXPORT jint JNICALL JNI(resolutionSettled)(JNIEnv*, jobject) { return g_settledScale.settled(); }
 
 // The core's Preparing graphics wait: done (bits 0-15), total (16-31), state (32-39: 0 none, 1 waiting, 2 compiling); -1 on an older core.
 JNIEXPORT jlong JNICALL JNI(corePrepare)(JNIEnv*, jobject) {
@@ -4825,6 +4825,7 @@ JNIEXPORT void JNICALL JNI(setOptionsLive)(JNIEnv* env, jobject, jobjectArray ke
     {
         std::lock_guard<std::mutex> lk(g_liveOptionsMutex);
         for (auto& kv : next) g_liveOptions.push_back(std::move(kv));
+        g_settledScale.ask();
     }
     g_liveOptionsChanged = true;
 }

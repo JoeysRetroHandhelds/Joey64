@@ -4643,13 +4643,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** parallel-RDP's Resolution in this play (Settings › Video's at the start, after the Duo's cap); null on GLideN64. */
     private var playUpscale: String? = null
-    /** While [playUpscale] waits for its shaders: the resolution still drawn, which Shader's Auto goes by until then. */
+    /** The resolution drawn when it isn't [playUpscale]: that one waits for its shaders, or didn't fit the memory. Shader's Auto goes by it. */
     private var lookUpscale: String? = null
     private val lookPoll = object : Runnable {
         override fun run() {
-            if (destroyed || lookUpscale == null) return
-            if (NativeBridge.resolutionWaits()) { fpsHandler.postDelayed(this, LOOK_POLL_MS); return }
-            lookUpscale = null
+            if (destroyed) return
+            val drawn = com.joeysretro.joey64.video.ResStep.drawn(NativeBridge.resolutionSettled())
+            if (drawn == null) { fpsHandler.postDelayed(this, LOOK_POLL_MS); return }
+            lookUpscale = drawn.option.takeIf { it != playUpscale }
             applyPicture()
         }
     }

@@ -9,6 +9,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ResStepTest {
+    @Test
+    fun `the step drawn, as the core packs it`() {
+        for (s in ResStep.ALL) assertEquals(s, ResStep.drawn(s.across or (s.down shl 4)))
+        assertEquals(null, ResStep.drawn(0))
+    }
+
     private fun video(value: String) = VideoSettings.resolve(mapOf(VideoKey.Resolution to value), null)
 
     @Test fun elevenStepsWithTheirNames() {

@@ -30,6 +30,12 @@ data class ResStep(val value: String, val across: Int, val down: Int, val name: 
         /** What a step that can't run here falls back to, as before the steps between them: 8x, 4x, 2x, 1x. */
         val FALLBACK = ALL.filter { it.value in setOf("1", "2", "4", "8") }.reversed()
 
+        /** The step drawn at [scale] (across, + 16 x down, as NativeBridge.resolutionSettled gives it); null for none. */
+        fun drawn(scale: Int): ResStep? {
+            val across = scale and 15; val down = scale shr 4 and 15
+            return if (across == 0 || down == 0) null else of(if (across == down) "${across}x" else "${across}x$down")
+        }
+
         private val FORM = Regex("([1-9])x([1-9])?")
 
         /** A saved value ("1.5") or a core option's ("4x", "1x2"); null for anything else. */

@@ -90,6 +90,28 @@ int main() {
         FfUpscale g(none);
         check(!g.stepDown(at("1x"), true) && none.empty(), "nothing overridden: nothing to do");
     }
+    {   // what the UI thread is told
+        SettledScale s;
+        check(s.settled() == 0, "nothing told yet");
+        s.tell(false, at("4x"));
+        check(s.settled() == 0x44, "4x drawn");
+        s.ask();
+        check(s.settled() == 0, "a request waits from the moment it is made");
+        s.tell(false, at("4x"));
+        check(s.settled() == 0, "a frame that began before it was taken doesn't settle it");
+        s.take();
+        check(s.settled() == 0, "taken: the 4x told before is not the answer");
+        s.tell(true, at("4x"));
+        check(s.settled() == 0, "its shaders are being built");
+        s.ask();
+        s.tell(false, at("3x"));
+        check(s.settled() == 0, "another request meanwhile: the first one's end is not its own");
+        s.take(); s.tell(true, at("3x")); s.tell(false, at("1x"));
+        check(s.settled() == 0x11, "settled at the lower one that fits, not at the one asked for");
+        for (int i = 0; i < (1 << 24); i++) s.ask();
+        s.take(); s.tell(false, at("3x4"));
+        check(s.settled() == 0x43, "the numbers may go round");
+    }
     std::printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

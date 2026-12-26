@@ -7,6 +7,8 @@
 // level at a time (to 4x, 2x, 1x) only while the game can't hold the chosen speed; a game that holds it never changes.
 // N64_FF_UPSCALE=drop gives the old 1x at once, N64_FF_KEEP_UPSCALE=1 never steps down. The setting in use before is restored
 // after ("" = none was overridden).
+#include <atomic>
+#include <cstdint>
 #include <string>
 #include <unordered_map>
 
@@ -108,4 +110,29 @@ private:
     Options& opts;
     std::string chosen, from, lookBefore[2];
     bool stepped_ = false, look = false, atOnce_ = false;
+};
+
+// What the UI thread is told of a resolution it asked for: nothing until the core draws at one it stays with, then which one,
+// which can be a lower one than asked for (memory). Requests are numbered, and the number and the scale go over in one value,
+// so a request is never taken for settled by what was true before it.
+class SettledScale {
+public:
+    // UI thread: a request is on its way. Together with the options themselves, under their lock.
+    void ask() { asked_.fetch_add(1, std::memory_order_relaxed); }
+    // Emulation thread: the options were taken, under the same lock.
+    void take() { taken_ = asked_.load(std::memory_order_relaxed); }
+    // Emulation thread, before each frame. [waits]: the core hasn't read them, draws at another one still, or fast-forward is
+    // below the chosen one.
+    void tell(bool waits, UpscaleStep drawn) {
+        told_.store(taken_ << 8 | (waits ? 0u : uint32_t(drawn.across & 15) | uint32_t(drawn.down & 15) << 4), std::memory_order_relaxed);
+    }
+    // UI thread: across | down << 4, or 0 while the last request waits.
+    int settled() const {
+        const uint32_t told = told_.load(std::memory_order_relaxed);
+        return told >> 8 == (asked_.load(std::memory_order_relaxed) & 0xffffffu) ? int(told & 0xffu) : 0;
+    }
+
+private:
+    std::atomic<uint32_t> asked_{0}, told_{0};
+    uint32_t taken_ = 0;
 };

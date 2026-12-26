@@ -208,8 +208,11 @@ object NativeBridge {
     /** Core options for the running game (Game settings from the pause menu): the emulation thread takes them between frames, a paused game on resume. */
     external fun setOptionsLive(keys: Array<String>, values: Array<String>)
 
-    /** The resolution chosen in play isn't drawn yet: its shaders are being built, or a fast-forward is below it. */
-    external fun resolutionWaits(): Boolean
+    /**
+     * The resolution the game is drawn at (across, + 16 x down), or 0 while one chosen in play isn't drawn yet: its shaders are
+     * being built, or a fast-forward is below it. Lower than the chosen one when that didn't fit the memory.
+     */
+    external fun resolutionSettled(): Int
 
     /** Before loadGame: GameShark code ("ADDRESS VALUE" pairs, any separator), applied at load. */
     external fun addCheat(code: String)
