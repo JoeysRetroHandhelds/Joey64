@@ -14,9 +14,12 @@
 //   thread held it past the wait), and the crash flush writes without comparing. It also unlinks the writer's temp
 //   file after its own fsync and before its rename: the window's rename may still come (a thread descheduled
 //   between the gate and rename()), and with its source gone it fails, so the crash's copy stays the last one.
+// - A save that is there but can't be read is never taken for no save (readSave): the game would start without its
+//   progress and its next save would go over the good file.
 // Plain C++ and POSIX, no Android: devtools/save_writer_test.cpp runs the rules on a device or any Linux.
 #pragma once
 #include <atomic>
+#include <cerrno>
 #include <condition_variable>
 #include <cstdint>
 #include <ctime>
@@ -27,9 +30,13 @@
 #include <vector>
 #include <fcntl.h>
 #include <stdio.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
 
+#ifndef SAVE_TEST_READ
+#define SAVE_TEST_READ read
+#endif
 #ifndef SAVE_TEST_HOOK
 #define SAVE_TEST_HOOK(n) ((void)0) // devtools/save_host_test.py holds the writer here: 0 before a write (host), 3 after
                                     // the crash gate before rename(), 1 after it before publishing (host), 2 after
@@ -83,6 +90,40 @@ inline bool writeDurable(const std::string& path, const std::string& tmp, const 
     publishEnd();
     if (!ok) { unlink(tmp.c_str()); return false; }
     return true;
+}
+
+enum class SaveRead { None, Whole, Failed };
+
+// The save at path into out (its first `most` bytes at the most). None only when the system says there is no such file;
+// a file that can't be opened, or whose bytes can't all be read, is Failed and out is empty.
+inline SaveRead readSave(const std::string& path, size_t most, std::vector<uint8_t>& out) {
+    out.clear();
+    const int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC, 0);
+    if (fd < 0) return errno == ENOENT ? SaveRead::None : SaveRead::Failed;
+    struct stat st{};
+    bool ok = fstat(fd, &st) == 0 && S_ISREG(st.st_mode);
+    if (ok) {
+        out.resize((uint64_t)st.st_size < most ? (size_t)st.st_size : most);
+        for (size_t at = 0; ok && at < out.size();) {
+            const ssize_t r = SAVE_TEST_READ(fd, out.data() + at, out.size() - at);
+            if (r > 0) at += (size_t)r;
+            else if (r == 0 || errno != EINTR) ok = false;
+        }
+    }
+    const int why = errno;
+    close(fd);
+    if (ok) return SaveRead::Whole;
+    out.clear(); errno = why;
+    return SaveRead::Failed;
+}
+
+// readSave, tried again for about half a second while it fails.
+inline SaveRead readSaveAgain(const std::string& path, size_t most, std::vector<uint8_t>& out) {
+    for (int waitMs = 50;; waitMs *= 2) {
+        const SaveRead r = readSave(path, most, out);
+        if (r != SaveRead::Failed || waitMs > 300) return r;
+        timespec ts{0, waitMs * 1000000L}; nanosleep(&ts, nullptr);
+    }
 }
 
 class Writer {

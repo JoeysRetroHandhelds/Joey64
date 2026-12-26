@@ -18,8 +18,11 @@ class TransferBackupsTest {
     private val root by lazy { tmp.newFolder() }
     private val space by lazy { DirSpace(root) }
     private val save get() = File(root, "saves/${blue.path}")
+    /** [text] as a Game Boy save of a real length, and back. */
+    private fun real(text: String) = text.padEnd(8192)
+    private fun File.progress() = readText().trim()
     private fun seed(pick: TransferBackups.Pick = blue, text: String = "earlier") {
-        File(root, "saves/${pick.path}").apply { parentFile.mkdirs(); writeText(text) }
+        File(root, "saves/${pick.path}").apply { parentFile.mkdirs(); writeText(real(text)) }
         assertTrue(SaveBackups.keepAside(space, pick.path, 1700000000000))
     }
     private fun rows() = TransferBackups.list(listOf(blue), space.list(listOf("backups")))
@@ -33,7 +36,7 @@ class TransferBackupsTest {
         File(root, "backups/Blue 2026-12-12 1245.srm").writeText("N64")
         val all = space.list(listOf("backups"))
         assertEquals(2, rows().size)
-        assertEquals(5L, rows().first().size)
+        assertEquals("later", File(root, "backups/${rows().first().name}").progress())
         assertEquals(3, TransferBackups.list(listOf(blue, blue, second), all).size)
         assertTrue(TransferBackups.list(emptyList(), all).isEmpty())
         assertTrue(TransferBackups.list(listOf(blue, blue.copy(source = "other")), all).isEmpty())
@@ -43,19 +46,19 @@ class TransferBackupsTest {
         seed()
         seed(second, "other")
         val n64 = File(root, "saves/Blue.srm").apply { writeText("N64") }
-        save.writeText("current")
+        save.writeText(real("current"))
         assertTrue(restore(rows().single()))
-        assertEquals("current", File(root, "backups/${rows().first().name}").readText())
+        assertEquals("current", File(root, "backups/${rows().first().name}").progress())
         val loaded = GameBoyFiles.saveCopyIn(File(root, "transferpak"), File(root, "saves"), "Stadium",
             "Blue.gb", "picked", 1, 1, { error("picker read") }, { Long.MAX_VALUE })
-        assertEquals("earlier", loaded?.readText())
+        assertEquals("earlier", loaded?.progress())
         assertEquals("N64", n64.readText())
-        assertEquals("other", File(root, "saves/${second.path}").readText())
+        assertEquals("other", File(root, "saves/${second.path}").progress())
     }
 
     @Test fun failedKeepOrUnreadableCurrentBlocksReplacement() {
         seed()
-        save.writeText("current")
+        save.writeText(real("current"))
         val copy = rows().single()
         val broken = object : FileSpace by space {
             override fun openWrite(path: List<String>) = throw IOException("full")
@@ -65,23 +68,23 @@ class TransferBackupsTest {
             override fun openRead(path: List<String>) = if (path == SrmSync.savePath(blue.path)) null else space.openRead(path)
         }
         assertFalse(restore(copy, blind))
-        assertEquals("current", save.readText())
+        assertEquals("current", save.progress())
     }
 
     @Test fun staleOrForgedRowCannotChangeProgress() {
         seed()
         val copy = rows().single()
-        save.writeText("current")
+        save.writeText(real("current"))
         assertFalse(restore(copy.copy(name = "../other.srm")))
         assertFalse(restore(copy.copy(pick = second)))
         File(root, "backups/${copy.name}").writeText("changed size")
         assertFalse(restore(copy))
-        assertEquals("current", save.readText())
+        assertEquals("current", save.progress())
     }
 
     @Test fun failureAfterKeepingCurrentRollsBackThePickNote() {
         seed()
-        save.writeText("current")
+        save.writeText(real("current"))
         val note = File(root, "transferpak/gb/Blue.source").apply { parentFile.mkdirs(); writeText("other") }
         val broken = object : FileSpace by space {
             override fun openWrite(path: List<String>): java.io.OutputStream {
@@ -90,7 +93,7 @@ class TransferBackupsTest {
             }
         }
         assertFalse(restore(rows().single(), broken))
-        assertEquals("current", save.readText())
+        assertEquals("current", save.progress())
         assertEquals("other", note.readText())
         assertEquals(2, rows().size)
     }
@@ -100,15 +103,15 @@ class TransferBackupsTest {
         val copy = rows().single()
         assertTrue(save.delete())
         assertTrue(restore(copy))
-        assertEquals("earlier", save.readText())
+        assertEquals("earlier", save.progress())
         File(root, "backups/${copy.name}").writeText("")
         assertFalse(restore(rows().single()))
-        assertEquals("earlier", save.readText())
+        assertEquals("earlier", save.progress())
     }
 
     @Test fun ambiguousProviderListingBlocksTheRestore() {
         seed()
-        save.writeText("current")
+        save.writeText(real("current"))
         val copy = rows().single()
         val repeated = object : FileSpace by space {
             override fun list(dir: List<String>) = space.list(dir).let {
@@ -116,69 +119,69 @@ class TransferBackupsTest {
             }
         }
         assertFalse(restore(copy, repeated))
-        assertEquals("current", save.readText())
+        assertEquals("current", save.progress())
         assertEquals(1, rows().size)
     }
 
     @Test fun shortReadOfCurrentSaveIsNeverKeptAsComplete() {
         seed()
-        save.writeText("current")
+        save.writeText(real("current"))
         val short = object : FileSpace by space {
             override fun openRead(path: List<String>) =
                 if (path == SrmSync.savePath(blue.path)) "cur".byteInputStream() else space.openRead(path)
         }
         assertFalse(restore(rows().single(), short))
-        assertEquals("current", save.readText())
+        assertEquals("current", save.progress())
         assertEquals(1, rows().size)
     }
 
     @Test fun externalFolderNeverDiscardsPendingWorkingSave() {
         seed()
-        save.writeText("current")
+        save.writeText(real("current"))
         val files = tmp.newFolder()
-        val work = File(files, "saves/${blue.path}").apply { parentFile.mkdirs(); writeText("pending") }
+        val work = File(files, "saves/${blue.path}").apply { parentFile.mkdirs(); writeText(real("pending")) }
         val copy = rows().single()
         assertFalse(restore(copy, space, files))
-        assertEquals("pending", work.readText())
-        assertEquals("current", save.readText())
-        work.writeText("current")
+        assertEquals("pending", work.progress())
+        assertEquals("current", save.progress())
+        work.writeText(real("current"))
         assertTrue(restore(copy, space, files))
         assertFalse(work.exists())
-        assertEquals("earlier", save.readText())
+        assertEquals("earlier", save.progress())
     }
 
     @Test fun progressWrittenDuringFinalBackupReadIsNotDiscarded() {
         seed()
-        save.writeText("current")
+        save.writeText(real("current"))
         val files = tmp.newFolder()
-        val work = File(files, "saves/${blue.path}").apply { parentFile.mkdirs(); writeText("current") }
+        val work = File(files, "saves/${blue.path}").apply { parentFile.mkdirs(); writeText(real("current")) }
         val copy = rows().single()
         val note = File(files, "transferpak/gb/${blue.tag}.source")
         val delayed = object : FileSpace by space {
             override fun openRead(path: List<String>): java.io.InputStream? {
-                if (path.last() == copy.name && note.exists()) work.writeText("updated")
+                if (path.last() == copy.name && note.exists()) work.writeText(real("updated"))
                 return space.openRead(path)
             }
         }
         assertFalse(restore(copy, delayed, files))
-        assertEquals("updated", work.readText())
-        assertEquals("current", save.readText())
+        assertEquals("updated", work.progress())
+        assertEquals("current", save.progress())
         assertFalse(note.exists())
     }
 
     @Test fun progressReappearingDuringStagingStopsTheSwap() {
         seed()
-        save.writeText("current")
+        save.writeText(real("current"))
         val files = tmp.newFolder()
-        val work = File(files, "saves/${blue.path}").apply { parentFile.mkdirs(); writeText("current") }
+        val work = File(files, "saves/${blue.path}").apply { parentFile.mkdirs(); writeText(real("current")) }
         val delayed = object : FileSpace by space {
             override fun openRead(path: List<String>): java.io.InputStream? {
-                if (path == SrmSync.savePath(blue.path) && !work.exists()) work.writeText("updated")
+                if (path == SrmSync.savePath(blue.path) && !work.exists()) work.writeText(real("updated"))
                 return space.openRead(path)
             }
         }
         assertFalse(restore(rows().single(), delayed, files))
-        assertEquals("updated", work.readText())
-        assertEquals("current", save.readText())
+        assertEquals("updated", work.progress())
+        assertEquals("current", save.progress())
     }
 }

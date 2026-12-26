@@ -12,11 +12,14 @@ import java.util.zip.CRC32
  *
  *  1. A read is the whole save when it has the length the storage gives for the file. A document provider can give none (0)
  *     and end a read early without an error. Then a second full read must give the same bytes, and the length must be one a
- *     save of that kind can have ([whole]).
+ *     save of that kind can have ([whole]). Two equal reads alone prove nothing: a provider can stop at the same place each
+ *     time. A size the caller had from its own listing (an import's scan) goes along and must match too.
  *  2. A rename can damage a file as well. After a save is put under its name it's read back there, and the old copy or the
  *     original goes only when it's the same ([arrived]).
  *
- * When either says no, both files stay as they are. Files that aren't saves always pass.
+ *  3. A backup's save of a length no such save has is never restored ([possible]).
+ *
+ * When one says no, both files stay as they are. Files that aren't saves always pass.
  */
 internal object SaveCheck {
     /** What a full read gave. */
@@ -30,12 +33,13 @@ internal object SaveCheck {
     private enum class Kind(val fits: (Long) -> Boolean) {
         Srm({ it == FzSaves.SRM_SIZE.toLong() }),
         Eeprom({ it == 512L || it == 2048L }),
-        Sram({ it == 32768L }),
+        /** 256 Kbit, and the bigger ones of a few games and hacks (Dezaemon 3D has three banks). */
+        Sram({ it in 32768L..131072L && it % 32768L == 0L }),
         Flash({ it == 131072L }),
-        /** One to four Controller Paks. */
-        Paks({ it in 32768L..131072L && it % 32768L == 0L }),
-        /** Cartridge RAM (or an MBC2's or MBC7's own), with the clock some emulators put after it. */
-        GameBoy({ n -> GAME_BOY_RAM.any { n - it in 0L..48L && (n - it) % 4 == 0L } }),
+        /** Controller Paks: one, all four, or one with more banks (62 at most). */
+        Paks({ it in 32768L..62 * 32768L && it % 32768L == 0L }),
+        /** Cartridge RAM (or an MBC2's or MBC7's own), with the clock and registers some emulators put after it. */
+        GameBoy({ n -> GAME_BOY_RAM.any { n - it in 0L..256L } }),
         /** A whole 64DD disk, in either dump's layout. */
         Ndd({ it == 0x3DEC800L || it == 0x435B0C0L }),
         D64({ it in (1L shl 20)..(80L shl 20) }),
@@ -90,11 +94,13 @@ internal object SaveCheck {
 
     /**
      * Whether [read], just read from [path] in [space], is the whole file. [kept]: where the save goes when [path] is in
-     * another program's folder, for what kind it is. One more read only when the storage gives no size.
+     * another program's folder, for what kind it is. [known]: its size in the caller's own listing, 0 without one. One more
+     * read only when neither gives a size.
      */
-    fun whole(space: FileSpace, path: List<String>, read: Sum, kept: List<String> = path): Boolean {
+    fun whole(space: FileSpace, path: List<String>, read: Sum, kept: List<String> = path, known: Long = 0L): Boolean {
         val kind = kindOf(kept) ?: return true
-        val listed = space.entry(path)?.size ?: 0L
+        if (known > 0 && read.length != known) return false
+        val listed = space.entry(path)?.size?.takeIf { it > 0 } ?: known
         // Joey64's own storage gives the real size, 0 included.
         if (listed > 0 || space is DirSpace) return read.length == listed.coerceAtLeast(0L)
         val own = try { space.openFd(path, "r")?.use { it.statSize } } catch (_: Exception) { null } ?: -1L

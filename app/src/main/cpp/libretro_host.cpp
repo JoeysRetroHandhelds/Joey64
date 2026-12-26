@@ -1714,6 +1714,9 @@ std::atomic<int64_t> g_saveFailedBytes{0};
 // device's own save with player 1's, so while a joiner is in a room its save RAM is never written; its own .srm
 // stays as it was before the room. Player 1 (the device whose save the room plays on) saves as usual.
 static std::atomic<bool> g_npRoomSave{false};
+// The save is there and couldn't be read at the game's start: this play runs without it and never writes that file, so the
+// progress in it stays (MainActivity says so: NativeBridge.saveHeld).
+static std::atomic<bool> g_saveHeld{false};
 
 // The 2 s check hands changed save RAM to a writer thread (save_writer.h); pause, exit and the GPU-lost stop write
 // before returning. g_diskPrint says what is on disk (the crash flush compares against it). g_queuedSave (emulation
@@ -1745,18 +1748,25 @@ static savewriter::Writer& saveWriter() {
 
 void loadSave() {
     saveWriter().drain();
+    g_saveHeld = false;
     auto* mem = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     size_t size = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (!mem || !size) { LOGI("save: core exposes no save RAM"); return; }
-    FILE* f = fopen(g_savePath.c_str(), "rb");
-    const std::string& from = f ? g_savePath : g_saveFallbackPath;
-    if (!f && !g_saveFallbackPath.empty()) f = fopen(g_saveFallbackPath.c_str(), "rb");
-    if (f) {
-        size_t n = fread(mem, 1, size, f);
-        fclose(f);
-        LOGI("save: loaded %zu/%zu bytes from %s", n, size, from.c_str());
-    } else {
+    std::vector<uint8_t> data;
+    const std::string* from = &g_savePath;
+    auto got = savewriter::readSaveAgain(g_savePath, size, data);
+    if (got == savewriter::SaveRead::None && !g_saveFallbackPath.empty()) {
+        from = &g_saveFallbackPath;
+        got = savewriter::readSaveAgain(g_saveFallbackPath, size, data);
+    }
+    if (got == savewriter::SaveRead::Whole) {
+        std::copy(data.begin(), data.end(), mem);
+        LOGI("save: loaded %zu/%zu bytes from %s", data.size(), size, from->c_str());
+    } else if (got == savewriter::SaveRead::None) {
         LOGI("save: none yet (%s, %zu bytes)", g_savePath.c_str(), size);
+    } else {
+        g_saveHeld = true;
+        LOGE("save: can't read %s (%s): this play runs without it and won't write it", from->c_str(), strerror(errno));
     }
     g_diskPrint.store(savePrint(mem, size));
     g_queuedSave.assign(mem, mem + size);
@@ -1768,7 +1778,7 @@ void flushSave(bool async = false) {
     hitch::Span span(hitch::SAVE);
     auto* mem = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     size_t size = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-    if (!mem || !size || g_savePath.empty()) return;
+    if (!mem || !size || g_savePath.empty() || g_saveHeld) return;
     g_saveEmuTid = gettid();
     // Pause, exit, GPU lost: a write under way ends (written or failed) before deciding what is on disk. Taking the
     // failure first let a write that failed during the drain leave the old file while this returned as if current.
@@ -1941,7 +1951,7 @@ static void crashArm() {
     g_crashArmed.store(false);
     g_crashMem = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     g_crashSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-    if (!g_crashMem || !g_crashSize || g_savePath.empty() || g_savePath.size() + 5 >= sizeof g_crashSrm) return;
+    if (g_saveHeld || !g_crashMem || !g_crashSize || g_savePath.empty() || g_savePath.size() + 5 >= sizeof g_crashSrm) return;
     snprintf(g_crashSrm, sizeof g_crashSrm, "%s", g_savePath.c_str());
     snprintf(g_crashTmp, sizeof g_crashTmp, "%s.crash", g_savePath.c_str());
     snprintf(g_crashWriterTmp, sizeof g_crashWriterTmp, "%s.tmp", g_savePath.c_str()); // as writeSaveFile names it
@@ -4738,6 +4748,7 @@ JNIEXPORT jint JNICALL JNI(coreShutDown)(JNIEnv*, jobject) {
     return 1;
 }
 
+JNIEXPORT jboolean JNICALL JNI(saveHeld)(JNIEnv*, jobject) { return g_saveHeld.load(); }
 JNIEXPORT jlong JNICALL JNI(saveRamFailed)(JNIEnv*, jobject) { return (jlong)g_saveFailedBytes.load(); }
 
 // [in a room (1/0), hosting it (1/0), players joined (bit per player; the host only), status (bit 0 de-synced,

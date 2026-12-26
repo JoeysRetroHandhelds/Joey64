@@ -214,6 +214,8 @@ object NativeBridge {
     external fun coreShutDown(): Int
     /** Bytes of save RAM the last write couldn't put on disk (a full disk, or another write error); 0 once one is written. */
     external fun saveRamFailed(): Long
+    /** The game's save is there but couldn't be read at its start: this play runs without it and never writes that file. */
+    external fun saveHeld(): Boolean
     /**
      * Netplay (Play together's extras, or dev env N64_NETPLAY / N64_NETPLAY_SERVE): [in a room 1/0, hosting it 1/0,
      * players joined (bit per player, the host only), status (bit 0 de-synced, bits 1-4 player 1-4 left), the paused

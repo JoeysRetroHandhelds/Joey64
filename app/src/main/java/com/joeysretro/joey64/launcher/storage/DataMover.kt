@@ -113,7 +113,7 @@ object DataMover {
                     conflicts += shown
                     return
                 }
-            } else if (!FileCopy.copyChecked(from, path, to, path) || !published(from, to, path, modified)) {
+            } else if (!FileCopy.copyChecked(from, path, to, path, readBack = SaveCheck.isSave(path)) || !published(from, to, path, modified)) {
                 failed += shown
                 return
             }

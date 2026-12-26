@@ -55,6 +55,7 @@ internal object TransferBackups {
             !SaveCheck.whole(space, backups + copy.name, SaveCheck.Sum.of(data))) return false
         val pick = copy.pick
         val path = SrmSync.savePath(pick.path)
+        if (!SaveCheck.possible(path, data.size.toLong())) return false
         val work = File(File(files, DataKind.Saves.dir), pick.path)
         fun read() = bytes(space, path)
         val old = read()

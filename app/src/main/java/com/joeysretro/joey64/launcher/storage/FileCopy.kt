@@ -15,20 +15,25 @@ object FileCopy {
     const val PART_SUFFIX = ".joey64-part"
     const val OLD_SUFFIX = ".joey64-old"
 
-    /** Copies [fromPath] to [toPath], which must not exist yet. False (and nothing left behind) when it couldn't. */
-    fun copyChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>): Boolean {
-        val part = writePart(from, fromPath, to, toPath) ?: return false
-        return putNew(to, part, toPath)
+    /**
+     * Copies [fromPath] to [toPath], which must not exist yet. False (and nothing left behind) when it couldn't.
+     * [expected]: the size the caller's own listing had for it, which the copy must still have; 0 when it had none.
+     * [readBack]: read again under its name ([putNew]); a caller that compares the two itself can leave it out.
+     */
+    fun copyChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long = 0L,
+                    readBack: Boolean = wantsReadBack(toPath)): Boolean {
+        val part = writePart(from, fromPath, to, toPath, expected) ?: return false
+        return putNew(to, part, toPath, readBack)
     }
 
     /**
      * Puts a checked copy of [fromPath] in place of the file at [toPath]. The old file is
      * renamed aside first and removed only once the new one is in place; if that fails it's put
-     * back. Used only after the user chose to replace that file.
+     * back. Used only after the user chose to replace that file. [expected] as in [copyChecked].
      */
-    fun replaceChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>): Boolean {
-        if (!to.exists(toPath)) return copyChecked(from, fromPath, to, toPath)
-        val part = writePart(from, fromPath, to, toPath) ?: return false
+    fun replaceChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long = 0L): Boolean {
+        if (!to.exists(toPath)) return copyChecked(from, fromPath, to, toPath, expected)
+        val part = writePart(from, fromPath, to, toPath, expected) ?: return false
         return swapIn(to, part, toPath)
     }
 
@@ -76,17 +81,20 @@ object FileCopy {
     /** A checked temporary copy, and what it holds. */
     private class Part(val path: List<String>, val sum: SaveCheck.Sum)
 
-    /** The checked copy [part] under its name, where there is no file yet. A save is read back there ([SaveCheck.arrived]). */
-    private fun putNew(to: FileSpace, part: Part, toPath: List<String>): Boolean {
+    /** Whether a new file at [path] is read back under its name: saves and save states, the ones a player can't get again. */
+    private fun wantsReadBack(path: List<String>) = SaveCheck.isSave(path) || path.firstOrNull() == DataKind.States.dir
+
+    /** The checked copy [part] under its name, where there is no file yet. [readBack]: read again there ([SaveCheck.arrived]). */
+    private fun putNew(to: FileSpace, part: Part, toPath: List<String>, readBack: Boolean = wantsReadBack(toPath)): Boolean {
         if (!to.rename(part.path, toPath.last())) { to.delete(part.path); return false }
-        if (!SaveCheck.isSave(toPath) || SaveCheck.arrived(to, toPath, part.sum)) return true
+        if (!readBack || SaveCheck.arrived(to, toPath, part.sum)) return true
         to.delete(toPath)
         return false
     }
 
     /**
      * The checked copy [part] in place of the file at [toPath]: the old one aside first, put back if that fails or if the new
-     * save doesn't read back whole under its name ([SaveCheck.arrived]).
+     * one doesn't read back whole under its name ([SaveCheck.arrived]).
      */
     private fun swapIn(to: FileSpace, part: Part, toPath: List<String>): Boolean = synchronized(swapLock) {
         val old = sibling(toPath, OLD_SUFFIX)
@@ -103,7 +111,7 @@ object FileCopy {
             to.delete(part.path)
             return@synchronized false
         }
-        if (SaveCheck.isSave(toPath) && !SaveCheck.arrived(to, toPath, part.sum)) {
+        if (!SaveCheck.arrived(to, toPath, part.sum)) {
             if (to.delete(toPath)) to.rename(old, toPath.last())
             return@synchronized false
         }
@@ -111,11 +119,14 @@ object FileCopy {
         true
     }
 
-    private fun writePart(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>): Part? {
+    private fun writePart(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long): Part? {
         return try {
-            val size = from.entry(fromPath)?.size ?: 0L
+            val listed = from.entry(fromPath)?.size ?: 0L
+            // It changed since the caller's listing.
+            if (expected > 0 && listed > 0 && listed != expected) return null
+            val size = maxOf(expected, listed)
             val part = from.openRead(fromPath)?.use { writePartFrom(it, to, toPath, size) } ?: return null
-            val whole = try { SaveCheck.whole(from, fromPath, part.sum, toPath) } catch (_: Exception) { false }
+            val whole = try { SaveCheck.whole(from, fromPath, part.sum, toPath, expected) } catch (_: Exception) { false }
             if (whole) part else { to.delete(part.path); null }
         } catch (_: Exception) { null }
     }
