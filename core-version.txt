@@ -1,6 +1,6 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: thps2-thread-1225
+branch: main
 commit: 7d40abd94be7f60b7389b0a0f9c67876ac4fd28b 2026-12-25 20:15:07 -0600 new_dynarec: no early compiles while blocks are compiled at once after a full invalidation (N
 uncommitted: none
 built: 2026-12-25 20:16
