@@ -407,7 +407,7 @@ object NativeBridge {
     /** Every sound output's id and kind (reports/SoundOut), for the report: before loadGame and when a device comes or goes. Any thread. */
     external fun setOutputs(ids: IntArray, kinds: IntArray)
 
-    /** Settings › Audio: volume 0-100, mute, mono, fast-forward sound (0 mute, 1 quieter, 2 full) apply at once;
+    /** Settings › Audio: volume 0-200 (above 100 loud parts are held back), mute, mono, fast-forward sound (0 mute, 1 quieter, 2 full) apply at once;
      *  latency (0 auto, 1 low, 2 safe) when the audio stream opens, so call it before loadGame. Any thread. */
     external fun setAudio(volume: Int, mute: Boolean, mono: Boolean, ffSound: Int, keepPitch: Boolean, latency: Int)
 

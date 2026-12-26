@@ -4599,8 +4599,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             HotkeyAction.SlowMotion -> setSlowMotion(!slowMotion)
             HotkeyAction.Rewind -> {}  // both edges, in hotkeyEdge
             HotkeyAction.GameShark -> {}  // both edges, in dispatchKeyEvent
-            HotkeyAction.VolumeUp -> stepVolume(5)
-            HotkeyAction.VolumeDown -> stepVolume(-5)
+            HotkeyAction.VolumeUp -> stepVolume(true)
+            HotkeyAction.VolumeDown -> stepVolume(false)
             HotkeyAction.Mute -> toggleMute()
             HotkeyAction.UpscaleUp -> stepUpscale(1)
             HotkeyAction.UpscaleDown -> stepUpscale(-1)
@@ -4639,13 +4639,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     // ---- Sound, Picture, Pause and Achievements hotkeys (hotkeys mockup, 2026-11-07) ----------
-    /** The volume hotkey held: 5% now, then every [VOLUME_REPEAT_MS] after [VOLUME_FIRST_REPEAT_MS]. 0: none held. */
+    /** The volume hotkey held: 5% now, then every [VOLUME_REPEAT_MS] after [VOLUME_FIRST_REPEAT_MS], up to 100% (the next press goes past it). 0: none held. */
     private var volumeHeld = 0
     private val volumeRepeat = object : Runnable {
         override fun run() {
             if (volumeHeld == 0 || destroyed) return
-            stepVolume(volumeHeld)
-            fpsHandler.postDelayed(this, VOLUME_REPEAT_MS)
+            if (stepVolume(volumeHeld > 0)) fpsHandler.postDelayed(this, VOLUME_REPEAT_MS)
         }
     }
     private fun volumeKey(step: Int, down: Boolean) {
@@ -4653,8 +4652,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!down) { volumeHeld = 0; return }
         if (volumeHeld == step) return
         volumeHeld = step
-        stepVolume(step)
-        fpsHandler.postDelayed(volumeRepeat, VOLUME_FIRST_REPEAT_MS)
+        if (stepVolume(step > 0)) fpsHandler.postDelayed(volumeRepeat, VOLUME_FIRST_REPEAT_MS)
     }
 
     /** Settings › Audio's sound for this game, now (volume, mute, mono, fast-forward sound; latency stays as started). */
@@ -4665,15 +4663,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return a
     }
 
-    /** 5% louder or quieter, saved where Settings › Audio would: the game's own Volume if it has one, else All games'. */
-    private fun stepVolume(step: Int) {
-        val save = states?.saveName ?: return
+    /** 5% louder or quieter, saved where Settings › Audio would: the game's own Volume if it has one, else All games'. True: goes on while held. */
+    private fun stepVolume(up: Boolean): Boolean {
+        val save = states?.saveName ?: return false
         val store = com.joeysretro.joey64.audio.AudioStore(this)
         val own = store.game(save)
         val gameHas = own?.containsKey(com.joeysretro.joey64.audio.AudioKey.Volume) == true
         val now = store.forGame(save).volume
-        // To the next 5% step (a volume set between steps lands on one).
-        val next = (if (step > 0) (now / 5 + 1) * 5 else ((now + 4) / 5 - 1) * 5).coerceIn(0, 100)
+        val (next, goesOn) = com.joeysretro.joey64.audio.AudioSettings.volumeStep(now, up)
         if (next != now) {
             if (gameHas) store.saveGame(save, own!! + (com.joeysretro.joey64.audio.AudioKey.Volume to next.toString()))
             else store.saveAll(store.all() + (com.joeysretro.joey64.audio.AudioKey.Volume to next.toString()))
@@ -4681,7 +4678,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         JLog.i(TAG, "volume hotkey: $now -> $next (${if (gameHas) "this game" else "All games"})")
         pop("volume", InGamePopup.Kind.Volume, getString(R.string.ingame_volume_label), getString(R.string.ingame_percent, next),
-            getString(if (gameHas) R.string.ingame_volume_this_game else R.string.ingame_volume_global), bar = next / 100f)
+            getString(if (gameHas) R.string.ingame_volume_this_game else R.string.ingame_volume_global), bar = next.toFloat() / com.joeysretro.joey64.audio.AudioSettings.VOLUME_TOP,
+            barMark = 100f / com.joeysretro.joey64.audio.AudioSettings.VOLUME_TOP)
+        return goesOn
     }
 
     /** Settings › Audio's Mute (All games), off or on. */
@@ -4998,10 +4997,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** [answer]: it answers a press with nothing done (Nothing to undo), shown with its On screen switch off. */
-    private fun pop(key: String, kind: InGamePopup.Kind, label: String, name: String, line: String, bar: Float? = null, answer: Boolean = false, off: Boolean = false) {
+    private fun pop(key: String, kind: InGamePopup.Kind, label: String, name: String, line: String, bar: Float? = null, answer: Boolean = false, off: Boolean = false, barMark: Float? = null) {
         if (destroyed) return
         // Settings › On screen › Pop-ups: read in GameOverlay.show (OnScreen.shows), and here for the ones held until it's up.
-        val p = InGamePopup(key, kind, label, name, line, bar = bar, answer = answer, off = off)
+        val p = InGamePopup(key, kind, label, name, line, bar = bar, answer = answer, off = off, barMark = barMark)
         if (!onScreen.shows(p)) return
         // Before the game is up (a RetroArch preset that didn't load at start): shown once the overlay is there.
         overlay?.show(p) ?: earlyPops.add(p)

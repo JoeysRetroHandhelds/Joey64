@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,6 +77,8 @@ fun JoeyToast(
     extra: String? = null,
     /** 0 to 1: a bar under the lines (the volume pop-up, hotkeys mockup 2026-11-07). */
     bar: Float? = null,
+    /** 0 to 1: a thin upright line across [bar] (the volume's 100%). */
+    barMark: Float? = null,
     chip: Boolean = false,
     warn: Boolean = false,
 ) {
@@ -128,6 +132,7 @@ fun JoeyToast(
             if (!compact && line.isNotEmpty()) Text(line, style = JoeyTheme.type.small, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (bar != null) Box(Modifier.padding(top = 4.dp).size(170.dp, 5.dp).background(c.track, RoundedCornerShape(3.dp))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(bar.coerceIn(0f, 1f)).background(c.gold, RoundedCornerShape(3.dp)))
+                if (barMark != null) Box(Modifier.align(Alignment.CenterStart).offset(x = 170.dp * barMark - 1.dp).requiredSize(2.dp, 11.dp).background(c.text))
             }
             if (extra != null) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_wifi_off), contentDescription = null, tint = c.textDim, modifier = Modifier.size(13.dp))

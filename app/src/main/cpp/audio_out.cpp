@@ -146,6 +146,7 @@ bool AudioOut::openStream(bool again) {
 
     int dstRate = AAudioStream_getSampleRate(stream_);
     dstRate_ = dstRate;
+    limit_.setRate(dstRate);
     baseStep_ = step_ = (double)srcRate / dstRate;
     drcI_ = 0; frames_ = 0; steadyFill_.reset();
     // ~20 ms kept queued (stereo samples) to start; the rest of the ring is slack for slow frames.
@@ -925,7 +926,7 @@ void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed,
 }
 
 void AudioOut::setMix(int volumePct, bool mute, bool mono) {
-    float v = std::max(0, std::min(100, volumePct)) / 100.0f;
+    float v = std::max(0, std::min(200, volumePct)) / 100.0f;
     gain_ = mute ? 0.0f : v * v;
     mono_ = mono;
     LOGI("audio: volume %d%%%s%s", volumePct, mute ? ", muted" : "", mono ? ", mono" : "");
@@ -1045,7 +1046,19 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
         if (left < self->slowLeft_.load(std::memory_order_relaxed)) self->slowLeft_.store(left, std::memory_order_relaxed);
     }
     const float g = self->gain_.load(std::memory_order_relaxed);
-    if (self->mono_.load(std::memory_order_relaxed)) {
+    const bool mono = self->mono_.load(std::memory_order_relaxed);
+    if (self->limit_.on(g)) {
+        if (mono) for (size_t i = 0; i + 1 < samples; i += 2) out[i] = out[i + 1] = (out[i] + out[i + 1]) * 0.5f;
+        // What plays next, as far as the queue has it: the gain is down before a loud part starts.
+        float next = 0;
+        const size_t r = self->r_.load(std::memory_order_relaxed);
+        const size_t n = std::min(softlimit::kBlock * 2, (self->w_.load(std::memory_order_acquire) + self->cap_ - r) % self->cap_);
+        for (size_t i = 0; i + 1 < n; i += 2) {
+            const float a = self->ring_[(r + i) % self->cap_], b = self->ring_[(r + i + 1) % self->cap_];
+            next = std::max(next, mono ? std::fabs(a + b) * 0.5f : std::max(std::fabs(a), std::fabs(b)));
+        }
+        self->limit_.process(out, (size_t)frames, g, next);
+    } else if (mono) {
         for (size_t i = 0; i + 1 < samples; i += 2) { float m = (out[i] + out[i + 1]) * 0.5f * g; out[i] = out[i + 1] = m; }
     } else if (g != 1.0f) {
         for (size_t i = 0; i < samples; ++i) out[i] *= g;

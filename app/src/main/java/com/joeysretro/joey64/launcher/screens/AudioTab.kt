@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,7 +99,14 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         else -> text
     }
     val fk = focused
-    val info = if (fk == AudioKey.Volume || fixed(fk)) com.joeysretro.joey64.launcher.components.PanelInfo(title, help)
+    val info = if (fk == AudioKey.Volume) com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
+            lines = listOf(words.get(R.string.audio_volume_range) to words.get(R.string.audio_volume_steps)),
+            bottom = if (a.volume <= 100) null else { {
+                androidx.compose.material3.Text(stringResource(R.string.audio_volume_over), style = com.joeysretro.joey64.launcher.theme.JoeyTheme.type.note,
+                    color = com.joeysretro.joey64.launcher.theme.JoeyTheme.colors.textDim,
+                    modifier = Modifier.padding(horizontal = com.joeysretro.joey64.launcher.theme.JoeyTheme.spacing.rowPadH).padding(top = 6.dp))
+            } })
+        else if (fixed(fk)) com.joeysretro.joey64.launcher.components.PanelInfo(title, help)
         else AudioChoices.of(fk).let { chs ->
             com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
                 chs.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), it.detail(words), it.value == a[fk], it.experimental) }) { i -> set(fk, chs[i].value) }

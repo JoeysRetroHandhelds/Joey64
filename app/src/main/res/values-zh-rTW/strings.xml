@@ -1075,6 +1075,9 @@
     <string name="audio_same_for_every_game">所有遊戲共用此設定，請在全域設定中更改。</string>
     <string name="audio_percent">%1$d%%</string>
     <string name="audio_volume_help">在裝置音量基礎上調整遊戲聲音的大小。</string>
+    <string name="audio_volume_range" formatted="false">0% 至 200%</string>
+    <string name="audio_volume_steps" formatted="false">間隔 5%，預設 100%</string>
+    <string name="audio_volume_over" formatted="false">超過 100% 時，較輕的聲音會變大，較響的聲音會受到限制，避免爆音。</string>
     <string name="audio_mute_help">關閉聲音，遊戲仍以原速度執行。</string>
     <string name="audio_mono_help">左右聲道播放相同的聲音，適用於只戴一隻耳機或使用單聲道喇叭。</string>
     <string name="audio_apps_help">遊戲執行時允許其他應用程式繼續播放聲音。將於下次啟動遊戲時生效。</string>
@@ -1857,7 +1860,7 @@
     <string name="hotkeys_line_load">載入目前存檔槽。</string>
     <string name="hotkeys_line_next_slot">切換到下一個存檔槽。</string>
     <string name="hotkeys_line_prev_slot">切換到上一個存檔槽。</string>
-    <string name="hotkeys_line_volume_up" formatted="false">提高遊戲音量 5%，按住時持續提高。</string>
+    <string name="hotkeys_line_volume_up" formatted="false">提高遊戲音量 5%，按住時持續提高，到 100% 停止，再按一次可繼續提高。</string>
     <string name="hotkeys_line_volume_down" formatted="false">降低遊戲音量 5%，按住時持續降低。</string>
     <string name="hotkeys_line_mute">切換遊戲靜音。</string>
     <string name="hotkeys_line_upscale_up">本次遊玩將渲染解析度提高一檔。</string>

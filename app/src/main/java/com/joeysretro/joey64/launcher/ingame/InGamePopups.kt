@@ -38,7 +38,7 @@ import java.io.File
  * challenge failed) a 30 dp badge and two lines; [framed] ones (Beaten, Mastered) a yellow border.
  * [stayMs] overrides how long it stays (the short ones), else Settings › Pop-ups stay for;
  * [PopupQueue.UNTIL_HIDDEN] stays until it's hidden (Paused), letting newer ones show over it meanwhile.
- * [bar] (0 to 1) draws a bar under the lines (the volume).
+ * [bar] (0 to 1) draws a bar under the lines (the volume), with a mark at [barMark] (its 100%).
  * [chip]: the small chip (fast-forward, rewind, slow motion; ffchip mockup A 2026-11-14), [name] only,
  * in orange with [warn].
  */
@@ -60,6 +60,7 @@ data class InGamePopup(
     val answer: Boolean = false,
     /** Mute: the sound is now off (its icon), not read from the shown text, which a translation changes. */
     val off: Boolean = false,
+    val barMark: Float? = null,
 ) {
     enum class Kind { Saved, Loaded, Slot, Screenshot, Reset, Problem, Account, Achievement, Progress, ChallengeFailed, Game, Stats,
         /** The hotkeys' (hotkeys mockup 2026-11-07). */
@@ -210,7 +211,7 @@ fun InGamePopupCard(p: InGamePopup) {
         InGamePopup.Kind.GpuOk -> JoeyTheme.colors.good
         InGamePopup.Kind.GpuBack, InGamePopup.Kind.HardcoreOff, InGamePopup.Kind.InterpOff -> JoeyTheme.colors.textDim
         else -> null
-    }, badge = p.badge, compact = p.compact, framed = p.framed, extra = p.extra, bar = p.bar, chip = p.chip, warn = p.warn)
+    }, badge = p.badge, compact = p.compact, framed = p.framed, extra = p.extra, bar = p.bar, barMark = p.barMark, chip = p.chip, warn = p.warn)
 }
 
 /**

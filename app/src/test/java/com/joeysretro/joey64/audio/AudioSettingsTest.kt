@@ -51,6 +51,23 @@ class AudioSettingsTest {
         assertTrue(a.on(AudioKey.Apps))
     }
 
+    @Test fun volumeGoesTo200InStepsOf5() {
+        assertEquals((0..200 step 5).toList(), AudioChoices.volumeSteps)
+        assertEquals(150, AudioSettings(mapOf(AudioKey.Volume to "150")).volume)
+        assertEquals(200, AudioSettings(mapOf(AudioKey.Volume to "250")).volume)
+    }
+
+    @Test fun volumeHotkeyHeldStopsAt100() {
+        assertEquals(95 to true, AudioSettings.volumeStep(90, up = true))
+        assertEquals(100 to false, AudioSettings.volumeStep(95, up = true)) // held, it stops here
+        assertEquals(105 to true, AudioSettings.volumeStep(100, up = true)) // the next press goes past
+        assertEquals(200, AudioSettings.volumeStep(200, up = true).first)
+        assertEquals(100 to true, AudioSettings.volumeStep(105, up = false)) // down goes on
+        assertEquals(0, AudioSettings.volumeStep(0, up = false).first)
+        assertEquals(75, AudioSettings.volumeStep(73, up = true).first)
+        assertEquals(70, AudioSettings.volumeStep(73, up = false).first)
+    }
+
     @Test fun labels() {
         assertEquals("100%", AudioChoices.label(com.joeysretro.joey64.TestWords, AudioKey.Volume, "100"))
         assertEquals("Quieter", AudioChoices.label(com.joeysretro.joey64.TestWords, AudioKey.FfSound, "quieter"))

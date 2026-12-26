@@ -39,7 +39,7 @@ data class AudioChoice(val value: String, @StringRes val label: Int, @StringRes 
 }
 
 object AudioChoices {
-    val volumeSteps: List<Int> = (0..100 step 5).toList()
+    val volumeSteps: List<Int> = (0..AudioSettings.VOLUME_TOP step 5).toList()
     private val onOff = listOf(AudioChoice("off", R.string.common_off), AudioChoice("on", R.string.common_on))
     val mute = listOf(AudioChoice("off", R.string.common_off), AudioChoice("on", R.string.common_on, R.string.audio_choice_mute_on_detail))
     val mono = listOf(AudioChoice("off", R.string.common_off, R.string.audio_choice_mono_off_detail), AudioChoice("on", R.string.common_on, R.string.audio_choice_mono_on_detail))
@@ -79,12 +79,23 @@ data class AudioSettings(val values: Map<AudioKey, String>) {
     fun int(k: AudioKey) = get(k).toIntOrNull() ?: k.default.toInt()
 
     /** What the host gets (NativeBridge.setAudio): volume percent, mute, mono, fast-forward sound 0 mute / 1 quieter / 2 full, latency 0 auto / 1 low / 2 safe. */
-    val volume: Int get() = int(AudioKey.Volume).coerceIn(0, 100)
+    val volume: Int get() = int(AudioKey.Volume).coerceIn(0, VOLUME_TOP)
     val ffMode: Int get() = when (get(AudioKey.FfSound)) { "quieter" -> 1; "full" -> 2; else -> 0 }
     val latencyMode: Int get() = when (get(AudioKey.Latency)) { "low" -> 1; "safe" -> 2; else -> 0 }
 
     companion object {
         val DEFAULTS = AudioSettings(emptyMap())
+        /** Volume's top in percent. Above 100 the host holds loud parts back (soft_limit.h). */
+        const val VOLUME_TOP = 200
+
+        /**
+         * The volume hotkey's next value: the next 5% step (a volume set between steps lands on one), and whether it
+         * goes on while the button stays down: it stops at 100% on the way up, so nobody goes past it by accident.
+         */
+        fun volumeStep(now: Int, up: Boolean): Pair<Int, Boolean> {
+            val next = (if (up) (now / 5 + 1) * 5 else ((now + 4) / 5 - 1) * 5).coerceIn(0, VOLUME_TOP)
+            return next to !(up && next == 100)
+        }
 
         fun resolve(all: Map<AudioKey, String>, game: Map<AudioKey, String>?): AudioSettings =
             AudioSettings(all + (game ?: emptyMap()).filterKeys { it in AudioKey.PER_GAME })

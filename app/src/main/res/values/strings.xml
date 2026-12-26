@@ -1382,6 +1382,9 @@
     <string name="audio_same_for_every_game">The same for every game. Change it in global.</string>
     <string name="audio_percent">%1$d%%</string>
     <string name="audio_volume_help">How loud the game is, on top of the device\'s own volume.</string>
+    <string name="audio_volume_range" formatted="false">0% to 200%</string>
+    <string name="audio_volume_steps" formatted="false">In steps of 5. Default 100%</string>
+    <string name="audio_volume_over" formatted="false">Above 100%, quiet parts get louder and loud parts are held back so they don\'t crackle.</string>
     <string name="audio_mute_help">No sound. The game still runs at its own speed.</string>
     <string name="audio_mono_help">The same sound from both sides, for one earbud or a mono speaker.</string>
     <string name="audio_apps_help">Keep music from other apps playing during a game. Applies when the game next starts.</string>
@@ -2409,7 +2412,7 @@
     <string name="hotkeys_line_load">Loads the current slot.</string>
     <string name="hotkeys_line_next_slot">The next save slot.</string>
     <string name="hotkeys_line_prev_slot">The previous save slot.</string>
-    <string name="hotkeys_line_volume_up" formatted="false">The game\'s sound 5% louder. Held, it keeps going.</string>
+    <string name="hotkeys_line_volume_up" formatted="false">The game\'s sound 5% louder. Held, it keeps going and stops at 100%; press again to go past it.</string>
     <string name="hotkeys_line_volume_down" formatted="false">The game\'s sound 5% quieter. Held, it keeps going.</string>
     <string name="hotkeys_line_mute">Turns the game\'s sound off, and on again.</string>
     <string name="hotkeys_line_upscale_up">One step sharper, for this play only.</string>

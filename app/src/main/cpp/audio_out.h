@@ -10,6 +10,7 @@
 #include "lump_room.h"
 #include "rate_control.h"
 #include "slow_path.h"
+#include "soft_limit.h"
 #include "sound_stats.h"
 #include "sound_silence.h"
 
@@ -31,8 +32,8 @@ public:
     void writeFast(const int16_t* frames, size_t frameCount, double speed, float gain, bool keepPitch = false);
     // Settings › Audio › Keep pitch is on (any thread): write then keeps the last sound played for writeFast to join.
     void setKeepPitch(bool on) { keepPitchSet_.store(on, std::memory_order_relaxed); }
-    // Settings › Audio, any thread, applied in the callback (heard at once): volume 0-100 (a loudness
-    // curve: gain = (v/100)^2), mute, mono (L+R averaged).
+    // Settings › Audio, any thread, applied in the callback (heard at once): volume 0-200 (a loudness
+    // curve: gain = (v/100)^2; above 100 loud parts are held back, soft_limit.h), mute, mono (L+R averaged).
     void setMix(int volumePct, bool mute, bool mono);
     // Latency (Settings › Audio), read when the stream opens: 0 Auto (20 ms, grows to 150 on
     // underruns at full speed, as before), 1 Low (10 ms, never grows), 2 Safe (60 ms, grows to 150).
@@ -159,6 +160,7 @@ private:
     bool push(float left, float right);
     void resample(const int16_t* frames, size_t frameCount); // write's own part: into the ring at the device's rate
     std::atomic<float> gain_{1.0f};
+    softlimit::Limiter limit_; // the callback's
     std::atomic<bool> mono_{false};
     std::atomic<int> latencyMode_{0};
     bool grow_ = true;       // underruns may raise the target (not on Low)
