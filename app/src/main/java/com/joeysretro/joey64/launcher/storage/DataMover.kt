@@ -220,9 +220,24 @@ object DataMover {
         }
     }
 
-    /** Whether [path] opens and holds nothing. Read, not listed: a provider can give a size of 0 for a file it doesn't know the size of. */
-    private fun isEmpty(space: FileSpace, path: List<String>): Boolean =
-        try { space.openRead(path)?.use { it.read() < 0 } ?: false } catch (e: java.io.IOException) { false }
+    private enum class Content { Empty, Some, Unsure }
+
+    /**
+     * What [path] holds. Empty only when a fresh listing gives no size above 0 and a read ends at once: a provider can
+     * list a size of 0 for a file it doesn't know the size of, and can end a real file's stream without an error.
+     * Unsure when the two contradict or it can't be opened or read.
+     */
+    private fun contentOf(space: FileSpace, path: List<String>): Content = try {
+        space.invalidateListing(path.dropLast(1))
+        val listed = space.entry(path)?.size ?: 0L
+        val first = space.openRead(path)?.use { it.read() }
+        when {
+            first == null -> Content.Unsure
+            first >= 0 -> Content.Some
+            listed > 0 -> Content.Unsure
+            else -> Content.Empty
+        }
+    } catch (e: Exception) { Content.Unsure }
 
     /**
      * After [move]: a save in `saves/` that the new place already had under the same name, with other content (code
@@ -265,9 +280,16 @@ object DataMover {
             val save = path[0] == DataKind.Saves.dir && (path.size == 2 && com.joeysretro.joey64.saves.SaveBackups.isSaveFile(path[1]) ||
                 path.size == 3 && path[1] == com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR && path[2].endsWith(".srm"))
             val name = path.drop(1).joinToString("/")
-            // An empty one here holds no progress: the new place's save stays (its copy went to backups/ and the game started new).
-            if (save && isEmpty(from, path) && !isEmpty(to, path)) { joined++; removeSource(path, shown); continue }
-            if (save && com.joeysretro.joey64.saves.SaveBackups.keepAside(to, name, now) && FileCopy.replaceChecked(from, path, to, path)) {
+            val here = if (save) contentOf(from, path) else Content.Some
+            // An empty one here holds no progress (its copy went to backups/ and the game started new): the new place's save
+            // stays when it can be read and holds something. The one here still goes to the old place's backups/ first and is
+            // looked at once more before it's removed; anything that doesn't fit leaves both where they are.
+            if (here == Content.Empty) {
+                if (contentOf(to, path) == Content.Some && com.joeysretro.joey64.saves.SaveBackups.keepAside(from, name, now) &&
+                    contentOf(from, path) == Content.Empty) { joined++; removeSource(path, shown) } else left += shown
+                continue
+            }
+            if (save && here == Content.Some && com.joeysretro.joey64.saves.SaveBackups.keepAside(to, name, now) && FileCopy.replaceChecked(from, path, to, path)) {
                 kept++
                 if (published(from, to, path, 0L)) removeSource(path, shown) else retained += shown
                 continue
