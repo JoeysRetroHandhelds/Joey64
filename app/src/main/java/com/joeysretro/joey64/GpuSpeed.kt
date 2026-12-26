@@ -28,7 +28,11 @@ class GpuSpeed(private val store: GpuTrial.Store, private val install: String, p
     var clock: () -> Long = { System.currentTimeMillis() }
     var pid: () -> Int = { 0 }
     /** Measures are kept per resolution ([res], 1 = native): a game at 2x and at 4x isn't one game (review 2026-11-15). */
-    private val mSuffix = if (res > 1) "@$res" else ""
+    private var mSuffix = suffix(res)
+    private fun suffix(res: Int) = if (res > 1) "@$res" else ""
+
+    /** The start's resolution is [res] (ResStep.packed) after all: the driver in use can't draw the one asked for. Its play is kept, and judged, under that one. */
+    fun drawnAt(res: Int) { mSuffix = suffix(res) }
 
     /**
      * A try of [level] on [md5] ([ANY]: any game, from the reports' list); [begun] from the game's load until the session
@@ -46,13 +50,13 @@ class GpuSpeed(private val store: GpuTrial.Store, private val install: String, p
 
     /**
      * The play's stretches, from running totals sampled every second. Only play at [start], the resolution the game
-     * started at, counts: the measures are kept under that one, and the Upscale hotkeys can change it for the play.
+     * started at, counts: the measures are kept under that one, and it can change during the play (the Upscale hotkeys).
      */
     class Meter(private val start: String?) {
         private var last: Measure? = null
         private var sum = Measure(0.0, 0, 0, 0)
 
-        /** [total]: the totals now (play: the clock); [normal]: normal play; [res]: the resolution the game runs at. */
+        /** [total]: the totals now (play: the clock); [normal]: normal play; [res]: the resolution the game is drawn at, null while a new one waits. */
         fun sample(total: Measure, normal: Boolean, res: String?) {
             val ok = normal && res == start
             val l = last

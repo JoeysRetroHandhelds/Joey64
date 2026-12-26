@@ -30,6 +30,14 @@ data class ResStep(val value: String, val across: Int, val down: Int, val name: 
         /** What a step that can't run here falls back to, as before the steps between them: 8x, 4x, 2x, 1x. */
         val FALLBACK = ALL.filter { it.value in setOf("1", "2", "4", "8") }.reversed()
 
+        /**
+         * The step parallel-RDP starts at, before a GPU's cap: native in a netplay room and for a RetroArch preset that takes
+         * the source size ([sourceSize]), whatever is [saved]; a dev start's own ([dev]) wins over the shader. Everything
+         * picked by resolution at a start (the driver, the trial's key, the switches) goes by it.
+         */
+        fun atStart(saved: ResStep, dev: ResStep?, room: Boolean, sourceSize: Boolean): ResStep =
+            if (room) NATIVE else dev ?: if (sourceSize) NATIVE else saved
+
         /** The step drawn at [scale] (across, + 16 x down, as NativeBridge.resolutionSettled gives it); null for none. */
         fun drawn(scale: Int): ResStep? {
             val across = scale and 15; val down = scale shr 4 and 15

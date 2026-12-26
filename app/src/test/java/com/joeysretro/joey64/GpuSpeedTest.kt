@@ -1,6 +1,8 @@
 package com.joeysretro.joey64
 
+import com.joeysretro.joey64.video.ResStep
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -58,6 +60,50 @@ class GpuSpeedTest {
         val gl = GpuSpeed.Meter(null)                                        // GLideN64 has no step
         gl.sample(at(0, 0.0), true, null); gl.sample(at(1, 600.0), true, null)
         assertEquals(60L, gl.take().frames)
+    }
+
+    /** A change of resolution the meter isn't told of (a menu): what's drawn says so, null while the new one waits for its shaders. */
+    @Test fun meterGoesByWhatIsDrawn() {
+        val m = GpuSpeed.Meter("2x")
+        fun at(sec: Int) = GpuSpeed.Measure(sec * 480.0, sec * 60L, sec * 1000L, sec * 60L)
+        m.sample(at(0), true, "2x"); m.sample(at(1), true, "2x")
+        m.sample(at(2), true, null); m.sample(at(3), true, "4x"); m.sample(at(4), true, "4x"); m.sample(at(5), true, null)
+        m.sample(at(6), true, "2x"); m.sample(at(7), true, "2x")
+        assertEquals(120L, m.take().frames)
+    }
+
+    /** 2x saved, a shader that takes the source size: the start is a 1x one for the chain, the key and the measures. */
+    @Test fun aStartHeldAtNativeIsKeptAsNative() {
+        val name = "Mali-G615 MC2"; val f = GpuRules.family(0x13B5, name, null)
+        assertFalse(GpuRules.tested(f))
+        val two = ResStep.of("2")!!; val start = ResStep.atStart(two, null, room = false, sourceSize = true)
+        val high = GpuRules.trialKey(name, f, two.whole); val key = GpuRules.trialKey(name, f, start.whole)
+        assertEquals(name, key); assertEquals("$name@system", high)
+        assertEquals(GpuRules.Driver.MALISX2, GpuRules.chain(f, 35, start.whole).value.first())
+        val st = MapStore()
+        GpuSpeed(st, "1", key, 3, start.packed).apply {
+            start("g", 0, null); measure("g", 0, play(17.0, 190))
+            assertEquals(GpuSpeed.Verdict.Next(1), judge("g", 0, 0, fps, emptySet()))
+        }
+        val asked = GpuSpeed(st, "1", high, 3, two.packed)
+        assertNull(asked.measure("g", 0)); assertNull(asked.current())
+        assertEquals(GpuSpeed.Verdict.None, asked.judge("g", 0, 0, fps, emptySet()))
+    }
+
+    /** 8x saved on a driver with a 128 MB buffer: played at 4x, so kept and judged as 4x, and 8x learns nothing. */
+    @Test fun aCappedStartIsKeptUnderWhatItDraws() {
+        val f = GpuRules.family(0x5143, "Adreno (TM) 735", "Adreno735v1")
+        val asked = ResStep.of("8")!!
+        val drawn = GpuRules.effectiveUpscale(asked, f, false, null, 128)
+        assertEquals("4x", drawn.option)
+        val st = MapStore()
+        val sp = GpuSpeed(st, "1", "gpu", 3, asked.packed)
+        sp.start("g", 0, null); sp.drawnAt(drawn.packed)
+        sp.measure("g", 0, play(17.0, 190))
+        assertNull(GpuSpeed(st, "1", "gpu", 3, asked.packed).measure("g", 0))
+        assertEquals(17.0, GpuSpeed(st, "1", "gpu", 3, drawn.packed).measure("g", 0)!!.mean, 0.01)
+        assertEquals(GpuSpeed.Verdict.None, GpuSpeed(st, "1", "gpu", 3, asked.packed).judge("g", 0, 0, fps, emptySet()))
+        assertEquals(GpuSpeed.Verdict.Next(1), sp.judge("g", 0, 0, fps, emptySet()))
     }
 
     @Test fun slowGameTriesNextKeepsFaster() {

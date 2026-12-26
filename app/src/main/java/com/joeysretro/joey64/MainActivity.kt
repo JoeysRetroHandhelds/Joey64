@@ -108,11 +108,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.w(TAG, "can't read the start's extras: $e"); null
     }
 
-    /** The parallel-RDP Resolution this start asks for (dev `--es opts` upscaling, else Settings › Video), for Auto's driver. */
-    private fun wantedStep(): com.joeysretro.joey64.video.ResStep =
-        devString("opts")?.split(',')?.map { it.split('=', limit = 2) }?.firstOrNull { it.size == 2 && it[0].trim() == UPSCALE_KEY }
-            ?.let { com.joeysretro.joey64.video.ResStep.of(it[1]) }
-            ?: video.step
+    /**
+     * The step this start draws at on parallel-RDP, before the GPU's cap ([ResStep.atStart][com.joeysretro.joey64.video.ResStep.Companion.atStart]): Auto's
+     * driver and what else goes by resolution are picked by it, not by the saved one.
+     */
+    private fun startStep(): com.joeysretro.joey64.video.ResStep =
+        com.joeysretro.joey64.video.ResStep.atStart(video.step,
+            devString("opts")?.split(',')?.map { it.split('=', limit = 2) }?.firstOrNull { it.size == 2 && it[0].trim() == UPSCALE_KEY }
+                ?.let { com.joeysretro.joey64.video.ResStep.of(it[1]) },
+            roomPlay, sourceSizeShader)
+    /** A RetroArch preset whose first pass takes the source size, with a Resolution above native: the game draws at native 1x for it (parallel-RDP). */
+    private val sourceSizeShader by lazy {
+        !video.step.native && devString("renderer") != "gliden64" && video[com.joeysretro.joey64.video.VideoKey.Renderer] != "gliden64" &&
+            com.joeysretro.joey64.video.SlangStore(this).wantsNative(video[com.joeysretro.joey64.video.VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(this))
+    }
     private fun devFlag(name: String): Boolean = devBuild && intent?.getBooleanExtra(name, false) == true
 
     /** A save name as a file name only: a "/" or ".." in one handed over put the save outside saves/. */
@@ -300,7 +309,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // joey64-data's switches.json can change a switch here for this GPU without a release (GpuSwitches).
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (e: Exception) { null }
         applyGpuSettings(GpuSwitches.apply(GpuRules.settings(gpuFamily, GpuRules.littleCoresOnly(cpuinfo),
-            GammaOsNano.prop("ro.board.platform"), com.joeysretro.joey64.video.VideoKey.refreshRate, wantedStep().whole,
+            GammaOsNano.prop("ro.board.platform"), com.joeysretro.joey64.video.VideoKey.refreshRate, startStep().whole,
             GpuRules.equalCores(cpuinfo), DeviceMemory.totalMb(this)), GpuSwitches.cached(this), gpuFamily))
         // Settings › Emulation's Overclock popup says what Auto gives here: smoother timing on this device or not.
         getSharedPreferences("device", MODE_PRIVATE).edit().putBoolean("smoother", android.system.Os.getenv("N64_SMOOTHER") == "1").apply()
@@ -311,8 +320,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val room1x = android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null
         // A RetroArch preset whose first pass takes the source size gets the game at native 1x
         // (2026-12-06); the Resolution row says so while one is on. Read at start, as Resolution is.
-        val slangNative = renderer == "parallel" && !room1x && !video.step.native &&
-            com.joeysretro.joey64.video.SlangStore(this).wantsNative(video[com.joeysretro.joey64.video.VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(this))
+        val slangNative = renderer == "parallel" && !room1x && sourceSizeShader
         slangNativeAtStart = slangNative
         if (slangNative) JLog.i(TAG, "shader: ${video[com.joeysretro.joey64.video.VideoKey.Shader]} takes the source size, so the game draws at native 1x for it")
         val native1x = room1x || slangNative
@@ -773,7 +781,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // For Settings › Video › Resolution's note (the launcher doesn't open Vulkan).
         if (systemFamily.vendor != GpuRules.Vendor.OTHER) com.joeysretro.joey64.video.ResNote.remember(this, GpuRules.familyKey(systemFamily))
         gpuFamilyKey = if (systemFamily.vendor != GpuRules.Vendor.OTHER) GpuRules.familyKey(systemFamily) else null
-        val upscale = wantedStep().whole
+        val upscale = startStep().whole
         val auto = GpuRules.autoDriver(systemFamily, upscale)
         // Every driver Auto tries on this GPU, best first (GpuRules.chain; 2026-11-15)
         val cpuLse = CpuFeatures.lse()
@@ -839,7 +847,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Not on the GPUs we test ourselves: Auto runs our pick there (GpuRules.tested, 2026-11-15 night)
         if (trialPick != null && trialPick.good && level < chain.value.size && md5Now != null && !GpuRules.tested(systemFamily) && (devString("env") == null || devString("env")!!.matches(Regex("N64_TRIAL_BLACK=[0-9:]+"))) &&
             devString("opts") == null && GpuRules.gameRenderer(md5Now) == null) {
-            val sp = GpuSpeed(trialStore(), install, trialKey, chain.value.size, wantedStep().packed).also { it.pid = { android.os.Process.myPid() } }
+            val sp = GpuSpeed(trialStore(), install, trialKey, chain.value.size, startStep().packed).also { it.pid = { android.os.Process.myPid() } }
             val listLevel = GpuOrder.pick(GpuOrder.cached(this, trialGpuName), chain.value, level)
             when (val st = sp.start(md5Now, level, listLevel, lastMemoryKillAt, lastMemoryKillPid)) {
                 is GpuSpeed.Start.Run -> speedTry = st.t
@@ -956,6 +964,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.video.InterpGpu.remember(this, video[com.joeysretro.joey64.video.VideoKey.Driver], probed, groupLimit)
         // which bundled driver it is (a dev or user driver: null), for the upscale cap
         bundledDriverInUse = if (custom != null && dev == null && userDriver == null) stepDriver else null
+        // A step this driver can't draw plays at a lower one (capUpscaling): the speed check goes by that one.
+        speed?.drawnAt(GpuRules.effectiveUpscale(startStep(), gpuFamily, customDriverInUse, bundledDriverInUse, storageRangeMb).packed)
         statsDriver = if (userDriver != null && custom != null) "Your driver ${userDriver.name} ${userDriver.version}".trim().take(96)
             else statsDriverName(lib?.takeIf { custom != null }, dev != null, gpu?.driver.orEmpty())
         statsDriverShown = com.joeysretro.joey64.launcher.text.ContextWords(this).let { w ->
@@ -1164,7 +1174,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val now = android.os.SystemClock.elapsedRealtime()
             val run = NativeBridge.framesRun()
             val ok = sessionCounting && !slowMotion && !rewindHeld && !net.inRoom && (speedTry == null || speedDrew)
-            speedMeter.sample(GpuSpeed.Measure(speedBuf[0], speedBuf[1].toLong(), now, run.toLong()), ok, playUpscale)
+            speedMeter.sample(GpuSpeed.Measure(speedBuf[0], speedBuf[1].toLong(), now, run.toLong()), ok,
+                if (playUpscale == null) null else com.joeysretro.joey64.video.ResStep.drawn(NativeBridge.resolutionSettled())?.option)
             if (now - speedFlushAt >= SPEED_FLUSH_MS) speedFlush(true)
             fpsHandler.postDelayed(this, SPEED_POLL_MS)
         }
@@ -3118,7 +3129,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val store = com.joeysretro.joey64.video.VideoStore(this)
         val game = store.forGame(earlySaveName()); val global = store.forGame(null)
         return listOf(com.joeysretro.joey64.video.VideoKey.Renderer, com.joeysretro.joey64.video.VideoKey.Driver,
-            com.joeysretro.joey64.video.VideoKey.Resolution).all { game[it] == global[it] }
+            com.joeysretro.joey64.video.VideoKey.Resolution).all { game[it] == global[it] } && startStep() == global.step // not for a shader that takes the source size
     }
 
     /**
@@ -4643,6 +4654,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** parallel-RDP's Resolution in this play (Settings › Video's at the start, after the Duo's cap); null on GLideN64. */
     private var playUpscale: String? = null
+        set(v) { if (v != field) speedMeter.cut(); field = v } // Auto's speed check counts the start's resolution only
     /** The resolution drawn when it isn't [playUpscale]: that one waits for its shaders, or didn't fit the memory. Shader's Auto goes by it. */
     private var lookUpscale: String? = null
     private val lookPoll = object : Runnable {
@@ -4671,7 +4683,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val next = steps[i].label
         if (lookUpscale == null) lookUpscale = now
         playUpscale = steps[i].option
-        speedMeter.cut() // Auto's speed check counts the start's resolution only
         NativeBridge.setOptionsLive(arrayOf(UPSCALE_KEY), arrayOf(steps[i].option))
         fpsHandler.removeCallbacks(lookPoll)
         fpsHandler.postDelayed(lookPoll, LOOK_POLL_MS) // Shader's Auto follows the resolution once it's drawn

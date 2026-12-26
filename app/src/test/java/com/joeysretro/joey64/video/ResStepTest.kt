@@ -10,6 +10,15 @@ import org.junit.Test
 
 class ResStepTest {
     @Test
+    fun `the step a start draws at`() {
+        val two = ResStep.of("2")!!; val four = ResStep.of("4x")!!
+        assertEquals(two, ResStep.atStart(two, null, room = false, sourceSize = false))
+        assertEquals(ResStep.NATIVE, ResStep.atStart(two, null, room = false, sourceSize = true))
+        assertEquals(four, ResStep.atStart(two, four, room = false, sourceSize = true)) // --es opts wins over the shader
+        assertEquals(ResStep.NATIVE, ResStep.atStart(two, four, room = true, sourceSize = false))
+    }
+
+    @Test
     fun `the step drawn, as the core packs it`() {
         for (s in ResStep.ALL) assertEquals(s, ResStep.drawn(s.across or (s.down shl 4)))
         assertEquals(null, ResStep.drawn(0))
