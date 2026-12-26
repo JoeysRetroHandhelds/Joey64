@@ -3757,6 +3757,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var saveWaits: ((String, Int, Long) -> Unit)? = null
     private var saveMoved: ((String, Int) -> Unit)? = null
 
+    /** On [stateThread]: the state this start asks for, waited for as long as the first frame takes ([StartLoad]). */
+    private fun loadAtStart(load: () -> Boolean): Boolean = com.joeysretro.joey64.states.StartLoad.run(
+        ran = { NativeBridge.framesRun() > 0 },
+        stop = { quitting || isFinishing || destroyed || menuOpen || hotkeyPaused },
+        away = { !resumed },
+        clock = android.os.SystemClock::elapsedRealtime, sleep = Thread::sleep) { stateAction("stateLoad", load) }
+
     /** The game is up: load the state the launcher asked for (Continue), and start the recovery state's timer. */
     private fun startStates(saveName: String) {
         if (saveName.isEmpty()) { JLog.i(TAG, "states: off for a ROM without a name (the dev path)"); return }
@@ -3820,11 +3827,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!roomPlay) stateHandler.post { st.recoveryPlayStarts(loads == STATE_RECOVERY, askedLoad() == STATE_RECOVERY) }
         when (val which = loads) {
             null -> {}
-            STATE_AUTO -> stateHandler.post { startLoadFailed = !stateAction("stateLoad") { st.load(StateSlots.AUTO) } }
-            STATE_RECOVERY -> stateHandler.post { startLoadFailed = !stateAction("stateLoad") { st.loadRecovery() } }
+            STATE_AUTO -> stateHandler.post { startLoadFailed = !loadAtStart { st.load(StateSlots.AUTO) } }
+            STATE_RECOVERY -> stateHandler.post { startLoadFailed = !loadAtStart { st.loadRecovery() } }
             // The Saves page's Play from here: "slot:<n>", StateSlots' number.
             else -> which.removePrefix(STATE_SLOT).toIntOrNull()?.takeIf { which.startsWith(STATE_SLOT) }
-                ?.let { n -> stateHandler.post { startLoadFailed = !stateAction("stateLoad") { st.load(n) } } }
+                ?.let { n -> stateHandler.post { startLoadFailed = !loadAtStart { st.load(n) } } }
                 ?: JLog.e(TAG, "states: unknown state to load: $which")
         }
         loadingDown(afterFrames = true)

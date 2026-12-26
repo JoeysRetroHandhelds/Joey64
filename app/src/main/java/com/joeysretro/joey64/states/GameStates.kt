@@ -591,6 +591,7 @@ class GameStates(
             }
         } ?: loadBytes(name, bytes!!)
         if (ok && before != null) undoLoad = before
+        recoveryHold.loaded(ok)
         return ok
     }
 
@@ -634,6 +635,7 @@ class GameStates(
     // game cleanly, or playing another, never takes away a game's state still waiting to be offered.
 
     fun saveRecovery(trigger: String): Boolean {
+        if (recoveryHold.waiting) { JLog.w(TAG, "recovery state: not written ($trigger), the one this play started from hasn't loaded"); return false }
         JLog.i(TAG, "recovery state: starting ($trigger)")
         val data = NativeBridge.saveState(TIMEOUT_MS) ?: return false
         val achv = NativeBridge.stateProgress()
@@ -658,7 +660,7 @@ class GameStates(
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) { JLog.w(TAG, "recovery load: refused, Hardcore"); return false }
         val f = File(recoveryDir, RECOVERY_STATE)
         val bytes = try { f.readBytes() } catch (e: IOException) { return false.also { JLog.e(TAG, "no recovery state") } }
-        return loadBytes("recovery state", bytes)
+        return loadBytes("recovery state", bytes).also { recoveryHold.loaded(it) }
     }
 
     /**
@@ -685,18 +687,26 @@ class GameStates(
     @Volatile private var recoveryOwn = false
     /** This play was started with Continue on the waiting recovery state. */
     @Volatile private var recoveryFrom = false
+    private val recoveryHold = RecoveryHold()
 
     /**
      * The game was quit cleanly: nothing to recover of this play, so its own recovery state goes. An earlier play's stays
-     * until a newer one is written; one this play started from isn't asked about again.
+     * until a newer one is written; one this play started from isn't asked about again, unless it never loaded.
      */
-    fun endRecovery() { if (recoveryOwn) Recovery.clear(recoveryDir) else if (recoveryFrom) Recovery.answered(recoveryDir) }
+    fun endRecovery() {
+        when (recoveryHold.end(recoveryOwn, recoveryFrom)) {
+            RecoveryHold.End.CLEAR -> Recovery.clear(recoveryDir)
+            RecoveryHold.End.ANSWERED -> Recovery.answered(recoveryDir)
+            RecoveryHold.End.KEEP -> if (recoveryHold.waiting) JLog.i(TAG, "recovery state: kept, it hasn't loaded in this play")
+        }
+    }
 
     /** The game is in front again after its state was written on leaving it. */
     fun recoveryCameBack() = Recovery.cameBack(recoveryDir, System.currentTimeMillis())
     /** A play starts, from the recovery state ([fromIt]) or not. [asked]: it was to, but Hardcore started the game fresh. */
     fun recoveryPlayStarts(fromIt: Boolean, asked: Boolean) {
         recoveryFrom = asked
+        recoveryHold.playStarts(fromIt)
         recoveryOwn = fromIt && Recovery.triggerOf(recoveryDir) == Recovery.RESTART
         Recovery.playStarts(recoveryDir, fromIt, System.currentTimeMillis())
     }
