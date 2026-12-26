@@ -122,6 +122,8 @@ internal object AutoWideGames {
         "406b08987ab92d73d72b597ec6b11bd9" to "Razor Freestyle Scooter (USA)",
         "3fc4d3187435443455f8355b2d3f8934" to "Re-Volt (USA)",
         "444f70a655ac89ca900f6fafaf926b16" to "Robot Poncots 64 - 7tsu no Umi no Caramel (Japan)",
+        "2abcd1ad41b3356fbc1018ecb121283e" to "Robotron 64 (Europe)",
+        "c4a9bbf989ddfaf5f389e4adc6195dbc" to "Robotron 64 (USA)",
         "0c74b44680276ffe808cfa6045329819" to "Rockman Dash - Hagane no Boukenshin (Japan)",
         "990f97d56456fc23e52bd263e709e21e" to "RR64 - Ridge Racer 64 (USA)",
         "81b1122ee15f7b50a341ae62e9c5716b" to "San Francisco Rush - Extreme Racing (Europe) (En,Fr,De)",
