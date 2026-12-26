@@ -82,5 +82,7 @@ struct Buffer {
         if (gameSlow || slowRun < 2) return false;
         halves = 4; return gameSlow = true;
     }
+    // The stream was lost: the windows are counted anew on the next one. What was settled for the play stays.
+    void lost() { slowRun = 0; }
 };
 }

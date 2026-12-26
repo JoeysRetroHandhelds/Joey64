@@ -98,6 +98,8 @@ void AudioOut::reopenIfLost() {
     }
     const int64_t t0 = nowNs();
     endStream(true);
+    // What the stats windows saw so far was the lost stream's.
+    slowBuf_.lost(); slowRoom_ = {}; slowLeft_ = INT_MAX; quietWindows_ = 0;
     if (openStream(true)) {
         retryNs_ = 0;
         LOGI("audio: stream reopened%s in %.0f ms", paused_ ? " while paused" : "", (nowNs() - t0) / 1e6);
@@ -487,44 +489,47 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
     const double before = ms((double)target_);
     // Not in the first window (450 frames): every start has gaps there, whatever is queued.
     const double shortMs = shortW * 1000.0 / dstRate_;
-    const int floorMs = slowPath_ && hostUnderruns && keepingUp && frames_ > 450 ? slowFloor_.gaps(hostUnderruns, shortMs, before, slowLongMs_) : 0;
-    if (floorMs) {
-        startTarget_ = (size_t)dstRate_ * floorMs / 1000 * 2;
-        target_ = std::max(target_, startTarget_);
-        LOGI("audio: shorter queue: %d gaps (%.1f ms) with %.0f ms, now at least %d ms for this play", hostUnderruns, shortMs, before, floorMs);
-    } else if (grow_ && hostUnderruns && keepingUp && frames_ > 600 && ms((double)(target_ + step)) <= kMaxTargetMs)
-        target_ += step;
-    if (slowPath_ && slowBuf_.gameTooSlow(tooSlow && frames_ > 450, hostUnderruns)) {
-        slowFloor_.ms = slowLongMs_; startTarget_ = (size_t)dstRate_ * slowLongMs_ / 1000 * 2;
-        target_ = std::max(target_, startTarget_);
-        const int size = AAudioStream_setBufferSizeInFrames(stream_, slowBuf_.halves * AAudioStream_getFramesPerBurst(stream_) / 2);
-        LOGI("audio: shorter queue: the game is too slow for its sound (%d gaps, %.1f ms), back to %d ms and a buffer of %d frames for this play",
-             hostUnderruns, shortMs, slowLongMs_, size);
-    }
-    if (growOnceMs_ > 0 && !growOnceDone_ && keepingUp && frames_ > 600) {
-        size_t add = (size_t)dstRate_ * growOnceMs_ / 1000 * 2;
-        if (ms((double)(target_ + add)) <= kMaxTargetMs) target_ += add;
-        growOnceDone_ = true;
-        LOGI("audio: target grown to %.0f ms for the test (N64_AUDIO_GROW_ONCE)", ms((double)target_));
-    }
-    const int left = slowPath_ ? slowLeft_.exchange(INT_MAX) : INT_MAX;
-    if (shrinkOn_ && slowPath_ && (int)(ms((double)target_) + 0.5) <= slowLongMs_) {
-        bool stay;
-        const int step5 = slowRoom_.step(ms(left), !underruns && keepingUp && left != INT_MAX, stay);
-        const int now = (int)(ms((double)target_) + 0.5), next = std::min(slowLongMs_, std::max(slowFloor_.ms, now + step5));
-        if (next != now) target_ = (size_t)dstRate_ * next / 1000 * 2;
-        if (stay && next > slowFloor_.ms) {
-            slowFloor_.ms = next; startTarget_ = target_;
-            LOGI("audio: shorter queue: only %.1f ms left with %d ms, now at least %d ms for this play", ms(left), now, next);
-        } else if (next < now) LOGI("audio: shorter queue: down to %d ms (%.1f ms left with %d)", next, ms(left), now);
-        quietWindows_ = 0;
-    } else if (shrinkOn_) {
-        // N64_AUDIO_SHRINK: two quiet windows (10 s), then 5 ms back a window, never below where it started.
-        quietWindows_ = hostUnderruns ? 0 : quietWindows_ + 1;
-        if (quietWindows_ >= 2 && target_ > startTarget_) {
-            size_t down = std::min(step / 4 * 2, target_ - startTarget_); // 5 ms, whole stereo frames
-            target_ -= down;
-            LOGI("audio: target back down to %.0f ms after %d s without an underrun", ms((double)target_), quietWindows_ * 5);
+    // No stream (the output went away and couldn't be opened again yet): nothing to adjust, and AAudio must not be asked.
+    if (stream_) {
+        const int floorMs = slowPath_ && hostUnderruns && keepingUp && frames_ > 450 ? slowFloor_.gaps(hostUnderruns, shortMs, before, slowLongMs_) : 0;
+        if (floorMs) {
+            startTarget_ = (size_t)dstRate_ * floorMs / 1000 * 2;
+            target_ = std::max(target_, startTarget_);
+            LOGI("audio: shorter queue: %d gaps (%.1f ms) with %.0f ms, now at least %d ms for this play", hostUnderruns, shortMs, before, floorMs);
+        } else if (grow_ && hostUnderruns && keepingUp && frames_ > 600 && ms((double)(target_ + step)) <= kMaxTargetMs)
+            target_ += step;
+        if (slowPath_ && slowBuf_.gameTooSlow(tooSlow && frames_ > 450, hostUnderruns)) {
+            slowFloor_.ms = slowLongMs_; startTarget_ = (size_t)dstRate_ * slowLongMs_ / 1000 * 2;
+            target_ = std::max(target_, startTarget_);
+            const int size = AAudioStream_setBufferSizeInFrames(stream_, slowBuf_.halves * AAudioStream_getFramesPerBurst(stream_) / 2);
+            LOGI("audio: shorter queue: the game is too slow for its sound (%d gaps, %.1f ms), back to %d ms and a buffer of %d frames for this play",
+                 hostUnderruns, shortMs, slowLongMs_, size);
+        }
+        if (growOnceMs_ > 0 && !growOnceDone_ && keepingUp && frames_ > 600) {
+            size_t add = (size_t)dstRate_ * growOnceMs_ / 1000 * 2;
+            if (ms((double)(target_ + add)) <= kMaxTargetMs) target_ += add;
+            growOnceDone_ = true;
+            LOGI("audio: target grown to %.0f ms for the test (N64_AUDIO_GROW_ONCE)", ms((double)target_));
+        }
+        const int left = slowPath_ ? slowLeft_.exchange(INT_MAX) : INT_MAX;
+        if (shrinkOn_ && slowPath_ && (int)(ms((double)target_) + 0.5) <= slowLongMs_) {
+            bool stay;
+            const int step5 = slowRoom_.step(ms(left), !underruns && keepingUp && left != INT_MAX, stay);
+            const int now = (int)(ms((double)target_) + 0.5), next = std::min(slowLongMs_, std::max(slowFloor_.ms, now + step5));
+            if (next != now) target_ = (size_t)dstRate_ * next / 1000 * 2;
+            if (stay && next > slowFloor_.ms) {
+                slowFloor_.ms = next; startTarget_ = target_;
+                LOGI("audio: shorter queue: only %.1f ms left with %d ms, now at least %d ms for this play", ms(left), now, next);
+            } else if (next < now) LOGI("audio: shorter queue: down to %d ms (%.1f ms left with %d)", next, ms(left), now);
+            quietWindows_ = 0;
+        } else if (shrinkOn_) {
+            // N64_AUDIO_SHRINK: two quiet windows (10 s), then 5 ms back a window, never below where it started.
+            quietWindows_ = hostUnderruns ? 0 : quietWindows_ + 1;
+            if (quietWindows_ >= 2 && target_ > startTarget_) {
+                size_t down = std::min(step / 4 * 2, target_ - startTarget_); // 5 ms, whole stereo frames
+                target_ -= down;
+                LOGI("audio: target back down to %.0f ms after %d s without an underrun", ms((double)target_), quietWindows_ * 5);
+            }
         }
     }
     if (stTempoN_ && keepPitch_) LOGI("audio: keep pitch, tempo %.1f%% mean, CPU %.1f ms", stTempoSum_ * 100 / stTempoN_, stCpuMs_);

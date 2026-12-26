@@ -99,6 +99,10 @@ int main() {
         check(play({{true, 82}, {false, 0}, {true, 89}, {false, 0}}) == 2, "one slow window at a time: stays short");
         check(play({{false, 20}, {false, 30}, {false, 25}}) == 2, "gaps at full speed are the Floor's");
         check(play({{true, 3}, {true, 0}, {true, 9}}) == 2, "slow without many gaps: stays short");
+        Buffer c; c.gameTooSlow(true, 82); c.lost();
+        check(!c.gameTooSlow(true, 82) && c.halves == 2, "a slow window before a lost stream and one after it aren't two running");
+        check(c.gameTooSlow(true, 82) && c.halves == 4, "two on the new stream are");
+        c.lost(); check(c.gameSlow && c.halves == 4 && !c.gameTooSlow(true, 82) && !c.gameTooSlow(true, 82), "and that stays when a stream is lost again");
     }
     auto show = [](const char* what, const Out& a, const Out& b) {
         printf("%-44s swing %4.1f -> %4.1f ms, least left %4.1f -> %4.1f, gaps %4.1f -> %4.1f, cents in a second: first 10 s %4.1f -> %4.1f, then %3.1f -> %3.1f, late frame %4.1f -> %4.1f\n",
