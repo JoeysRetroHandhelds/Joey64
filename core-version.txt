@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: claude/interp-core-rel-1225c
-commit: 50601e636fb4aec40bb0872977edc16f7c1f37d6 2026-12-25 22:38:44 -0600 Interpolation: the second parallel-RDP gets the first one's texture options and scissor, and 
+commit: 2d386e668f152000b91d1bc082144c6ca086ed86 2026-12-25 23:01:39 -0600 Interpolation: with a texture pack, repeated pictures count as repeats
 uncommitted: none
-built: 2026-12-25 22:39
-md5: d9df6f4865eb6e115cf889f7484a53f3
+built: 2026-12-25 23:02
+md5: 8fce1889239f47dffed1599ebbb2c20f
