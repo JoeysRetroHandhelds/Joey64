@@ -272,6 +272,62 @@ class TouchTest {
         assertEquals(bit(N64Button.B), off.buttonBits())
     }
 
+    /** Beside a button counts for the nearest one; the menu and the like take no more than before. */
+    @Test fun besideAButtonCountsForTheNearest() {
+        val (t, e) = input()
+        fun at(x: Float, y: Float): Int { t.down(0, x, y); return t.buttonBits().also { t.up(0) } }
+        assertEquals(bit(N64Button.A), at(774f, 335f))   // 21 under A
+        assertEquals(bit(N64Button.B), at(668f, 222f))   // 18 left of B
+        assertEquals(bit(N64Button.R), at(762f, 60f))
+        assertEquals(0, at(600f, 200f))
+        assertEquals(0, at(774f, 345f))                  // 31 under A
+        e.log.clear()
+        assertEquals(0, at(145f, 72f)); assertEquals(emptyList<String>(), e.log)   // 15 beside the menu: nothing
+        at(136f, 72f); assertEquals(listOf("Menu down", "Menu up"), e.log)
+        // The stick too, tilted at once when its place is fixed.
+        val (f, _) = input(TouchSettings(stick = TouchStick.Fixed))
+        f.down(0, 195f, 262f); near(f.stick()!!.first, 1f)
+        // Anywhere on the left half: beside a control there is the stick's.
+        val (l, _) = input(TouchSettings(stick = TouchStick.LeftHalf))
+        l.down(0, 160f, 142f); assertEquals(0, l.buttonBits()); assertNotNull(l.stick())
+        l.down(1, 774f, 335f); assertEquals(bit(N64Button.A), l.buttonBits())
+    }
+
+    /** A thumb in the gap between two buttons holds both; on either one, only that one; never Start. */
+    @Test fun oneThumbOnTwoButtons() {
+        val both = bit(N64Button.A) or bit(N64Button.B)
+        val (t, e) = input()
+        t.down(0, 740f, 255f)
+        assertEquals(both, t.buttonBits())
+        assertEquals(2, t.drawState().pressed.size); assertEquals(1, e.presses)
+        t.move(0, 712f, 232f); assertEquals(bit(N64Button.B), t.buttonBits()); assertEquals(1, e.presses)
+        t.move(0, 740f, 255f); assertEquals(both, t.buttonBits()); assertEquals(2, e.presses)
+        t.move(0, 774f, 282f); assertEquals(bit(N64Button.A), t.buttonBits())
+        t.up(0); assertEquals(0, t.buttonBits())
+        // Just inside A's outline, towards B: A alone.
+        t.down(0, 751f, 263f); assertEquals(bit(N64Button.A), t.buttonBits()); t.up(0)
+        // Two C buttons beside each other; not in the middle of the four, and never two opposite ones.
+        t.down(0, 767f, 119f); assertEquals(bit(N64Button.CUp) or bit(N64Button.CRight), t.buttonBits()); t.up(0)
+        t.down(0, 753f, 134f); assertEquals(bit(N64Button.CRight), t.buttonBits()); t.up(0)
+        // Between L and Start: the nearer one.
+        t.down(0, 50f, 51f); assertEquals(bit(N64Button.L), t.buttonBits()); t.up(0)
+        // Slide off: the two it came down on stay.
+        val (off, _) = input(TouchSettings(slide = false))
+        off.down(0, 740f, 255f); off.move(0, 712f, 232f); assertEquals(both, off.buttonBits())
+    }
+
+    /** Where Android's Back swipe is kept off: the controls by the sides, out to the side, and gaps left for the swipe. */
+    @Test fun backSwipeLeavesTheControls() {
+        val list = TouchLayouts.LANDSCAPE
+        fun off(rects: List<FloatArray>, x: Float, y: Float) = rects.any { x >= it[0] && x < it[2] && y >= it[1] && y < it[3] }
+        val r = TouchLayouts.backSwipeRects(list, 832f, 374f, false, TouchStick.Recentre)
+        assertTrue(off(r, 0f, 262f)); assertTrue(off(r, 831f, 282f)); assertTrue(off(r, 831f, 134f)); assertTrue(off(r, 0f, 29f))
+        assertFalse(off(r, 0f, 360f)); assertFalse(off(r, 831f, 200f)); assertFalse(off(r, 416f, 187f))
+        val l = TouchLayouts.backSwipeRects(list, 832f, 374f, false, TouchStick.LeftHalf)
+        assertTrue(off(l, 0f, 360f)); assertFalse(off(l, 831f, 200f)); assertTrue(off(l, 831f, 282f))
+        assertTrue(TouchLayouts.backSwipeRects(list.map { it.copy(hidden = true) }, 832f, 374f, false, TouchStick.LeftHalf).isEmpty())
+    }
+
     @Test fun cButtonsByTheNearestOne() {
         val (t, _) = input()
         t.down(0, 752f, 104f)

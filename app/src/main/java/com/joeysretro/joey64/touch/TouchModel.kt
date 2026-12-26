@@ -261,6 +261,39 @@ object TouchLayouts {
     const val MARK = 9.5f
     const val GRID = 8f
 
+    /** How far outside a button or the stick a touch still counts when nothing else is nearer, in units (about 4 mm on a phone). */
+    const val REACH = 24f
+
+    /** A touch on no button but this close to two presses both, in units: about the middle third of the gap between A and B. */
+    const val BOTH = 14f
+
+    /** A control this close to the screen's side is reached from there: Android's Back swipe is kept off all of it, in units. */
+    private const val SIDE = 40f
+
+    /**
+     * Where Android's Back swipe is kept off ([left, top, right, bottom] in pixels): each control by a side of the
+     * screen, out to that side; with Anywhere on the left half, the stick's whole half.
+     */
+    fun backSwipeRects(list: List<TouchControl>, screenW: Float, screenH: Float, portrait: Boolean, stick: TouchStick): List<FloatArray> {
+        val u = unit(screenW, screenH, portrait)
+        val shown = list.filter { !it.hidden }
+        if (stick == TouchStick.LeftHalf && shown.any { it.kind == TouchKind.Stick })
+            return listOf(floatArrayOf(0f, 0f, screenW / 2, screenH)) + sides(shown, screenW, screenH, portrait, u).filter { it[2] >= screenW }
+        return sides(shown, screenW, screenH, portrait, u)
+    }
+
+    private fun sides(list: List<TouchControl>, screenW: Float, screenH: Float, portrait: Boolean, u: Float) = list.mapNotNull { c ->
+        val p = place(c, screenW, screenH, portrait)
+        val l = p.cx - p.w / 2; val r = p.cx + p.w / 2
+        val m = 10 * u
+        val top = max(0f, p.cy - p.h / 2 - m); val bottom = min(screenH, p.cy + p.h / 2 + m)
+        when {
+            l <= SIDE * u -> floatArrayOf(0f, top, r + m, bottom)
+            r >= screenW - SIDE * u -> floatArrayOf(l - m, top, screenW, bottom)
+            else -> null
+        }
+    }
+
     /**
      * [c] moved so its centre is at ([cx], [cy]) pixels: kept from the nearer side (and in portrait from the bottom),
      * [snap] units on the grid when the editor's Grid is on.

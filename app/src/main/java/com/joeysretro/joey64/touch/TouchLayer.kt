@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -13,6 +14,8 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import com.joeysretro.joey64.JLog
 
@@ -66,6 +69,7 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
     private val view: View = object : View(activity) {
         val draw = TouchDraw(activity)
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { setupInput() }
+        override fun onAttachedToWindow() { super.onAttachedToWindow(); keepBarsHidden(this) }
         override fun onDraw(canvas: Canvas) {
             draw.draw(canvas, controls, width.toFloat(), height.toFloat(), portrait(), settings.opacity, input.drawState())
         }
@@ -107,6 +111,8 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
     private fun setupInput() {
         controls = settings.resolved(portrait(), view.width.toFloat(), view.height.toFloat())
         input.setup(controls, view.width.toFloat(), view.height.toFloat(), portrait(), settings)
+        view.systemGestureExclusionRects = TouchLayouts.backSwipeRects(controls, view.width.toFloat(), view.height.toFloat(), portrait(), settings.stick)
+            .map { Rect(it[0].toInt(), it[1].toInt(), it[2].toInt(), it[3].toInt()) }
         // A turn or resize lets every finger go (TouchInput.setup): the game hears it now (settings audit 2026-12-10, T4).
         send()
     }
@@ -192,6 +198,19 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         if (bits == lastBits && stick == lastStick) return
         lastBits = bits; lastStick = stick
         host.onTouchInput(bits, stick)
+    }
+
+    /**
+     * Android honours only 200 dp a side of the places kept off its Back swipe, unless the window itself asks for hidden
+     * bars that a swipe brings back for a moment, as the game's own window does.
+     */
+    private fun keepBarsHidden(v: View) {
+        if (Build.VERSION.SDK_INT >= 30) v.windowInsetsController?.let {
+            it.hide(WindowInsets.Type.systemBars())
+            it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else @Suppress("DEPRECATION") {
+            v.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        }
     }
 
     private fun update() {
