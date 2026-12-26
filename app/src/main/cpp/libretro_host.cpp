@@ -2317,7 +2317,7 @@ void runLoop() {
     auto pinStop = [&] { if (!lateHold) clockPin.stop(); };
     // The clock goes up inside the frame that needs it, half a second at a time (gpu_clock_boost.h), in place of the rules
     // above, whose tests let it go for a second or two in games that need it; fast-forward and benchmarks keep those rules.
-    // N64_PIN_BOOST=1 (GpuRules: the Adreno 650 and 710): all of that. Unset: only GpuSpeedRule's half seconds after a slow
+    // N64_PIN_BOOST=1 (GpuRules: the Adreno 710): all of that. Unset: only GpuSpeedRule's half seconds after a slow
     // second, beside the rules above and only while they neither hold the clock nor test without it. 0: the rules above alone.
     GpuClockBoost clockBoost;
     double betweenMs = 0; // what runs between two frames (a rewind moment, the state ring), smoothed over the frames

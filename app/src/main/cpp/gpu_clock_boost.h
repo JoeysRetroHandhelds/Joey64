@@ -10,7 +10,7 @@
 #include <string>
 #include <thread>
 
-// With N64_GPU_TURBO=3, the Adreno default, and N64_PIN_BOOST=1 (the Adreno 650 and 710, GpuRules): the GPU clock raised inside the frame that needs it,
+// With N64_GPU_TURBO=3, the Adreno default, and N64_PIN_BOOST=1 (the Adreno 710, GpuRules): the GPU clock raised inside the frame that needs it,
 // for half a second, instead of the pin's seconds-long holds and its tests that let go. KGSL raises the clock as the
 // constrained command is handed to the GPU and drops the constraint 80 ms after the last one (kgsl_pwrctrl.c), so a short
 // hold is enough.
