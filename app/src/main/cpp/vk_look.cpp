@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
@@ -90,9 +91,14 @@ VkPipeline VkLook::pipeline(const Key& key) {
     ci.layout = layout_;
     VkPipeline pipe = VK_NULL_HANDLE;
     const auto t0 = std::chrono::steady_clock::now();
-    if (vkCreateComputePipelines(device_, VK_NULL_HANDLE, 1, &ci, nullptr, &pipe) != VK_SUCCESS) {
-        LOGE("vulkan: picture pass shader failed");
-        pipe = VK_NULL_HANDLE; // kept as such: not tried again every frame
+    // Dev: N64_LOOK_FAIL_TEST=n, the nth pipeline of this renderer can't be made.
+    static const int failTest = [] { const char* e = getenv("N64_LOOK_FAIL_TEST"); return e ? atoi(e) : 0; }();
+    if ((failTest > 0 && (int)pipes_.size() + 1 == failTest) ||
+        vkCreateComputePipelines(device_, VK_NULL_HANDLE, 1, &ci, nullptr, &pipe) != VK_SUCCESS) {
+        LOGE("vulkan: picture pass failed for shaders %u %u %u %u, sides %u, colour-blind %u, overlay %u: the plain picture is shown",
+             key[0], key[1], key[2], key[3], key[4], key[5], key[6]);
+        pipes_.emplace_back(key, VK_NULL_HANDLE); // not tried again every frame
+        return VK_NULL_HANDLE;
     }
     pipes_.emplace_back(key, pipe);
     LOGI("vulkan: picture pass built for shaders %u %u %u %u, sides %u, colour-blind %u, overlay %u in %.1f ms", key[0], key[1], key[2], key[3],
@@ -193,7 +199,10 @@ void VkLook::upload(VkCommandBuffer cmd, Display::Image& src, uint32_t& seen, Im
 }
 
 void VkLook::record(VkCommandBuffer cmd, uint32_t frame, VkImageView picture, VkImageLayout pictureLayout,
-                    const Display::LookPush& push, VkImage* out) {
+                    const Display::LookPush& given, VkImage* out) {
+    Display::LookPush push = given;
+    std::copy(key_.begin(), key_.begin() + 4, push.ids); // what pipe_ was made for
+    std::copy(key_.begin() + 4, key_.end(), push.mode);
     VkClearColorValue clear{};
     if (!dummyReady_) {
         barrier(vkCmdPipelineBarrier, cmd, dummy_.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0,
@@ -238,12 +247,10 @@ void VkLook::record(VkCommandBuffer cmd, uint32_t frame, VkImageView picture, Vk
     }
     vkUpdateDescriptorSets(device_, 5, w, 0, nullptr);
 
-    if (const VkPipeline pipe = pipeline(keyOf(push))) { // without one the window keeps its last picture
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, layout_, 0, 1, &sets_[frame], 0, nullptr);
-        vkCmdPushConstants(cmd, layout_, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(push), &push);
-        vkCmdDispatch(cmd, (w_ + 7) / 8, (h_ + 7) / 8, 1);
-    }
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipe_);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, layout_, 0, 1, &sets_[frame], 0, nullptr);
+    vkCmdPushConstants(cmd, layout_, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(push), &push);
+    vkCmdDispatch(cmd, (w_ + 7) / 8, (h_ + 7) / 8, 1);
     barrier(vkCmdPipelineBarrier, cmd, dst.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_ACCESS_SHADER_WRITE_BIT,
             VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_SHADER_READ_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
             VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
@@ -257,7 +264,7 @@ void VkLook::destroy() {
     for (VkBuffer* b : {&sidesStaging_, &overlayStaging_}) if (*b) { vkDestroyBuffer(device_, *b, nullptr); *b = VK_NULL_HANDLE; }
     for (VkDeviceMemory* m : {&sidesStagingMem_, &overlayStagingMem_}) if (*m) { vkFreeMemory(device_, *m, nullptr); *m = VK_NULL_HANDLE; }
     for (const auto& p : pipes_) if (p.second) vkDestroyPipeline(device_, p.second, nullptr);
-    pipes_.clear(); ready_ = false;
+    pipes_.clear(); pipe_ = VK_NULL_HANDLE; ready_ = false;
     if (module_) vkDestroyShaderModule(device_, module_, nullptr);
     if (pool_) vkDestroyDescriptorPool(device_, pool_, nullptr);
     if (layout_) vkDestroyPipelineLayout(device_, layout_, nullptr);

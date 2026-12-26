@@ -19,8 +19,14 @@ public:
     void setDevice(VkDevice device, const VkPhysicalDeviceMemoryProperties& mem, PFN_vkGetDeviceProcAddr gdpa,
                    std::function<void()> idle);
 
-    // Makes the pipeline (first time) and the window images. False if the pass can't run here.
-    bool prepare(uint32_t winW, uint32_t winH) { return winW && winH && ensurePipeline() && ensureImages(winW, winH); }
+    // Makes the window images and the pipeline for what is on now, which record() then uses. False if the pass can't run
+    // here or that pipeline couldn't be made: the caller shows the picture without the pass then.
+    bool prepare(uint32_t winW, uint32_t winH) {
+        if (!winW || !winH || !ensurePipeline()) return false;
+        key_ = keyOf(Display::lookPush((int)winW, (int)winH, 1, 1, 240, 0, 0, 1, 1, 1.0f));
+        pipe_ = pipeline(key_);
+        return pipe_ && ensureImages(winW, winH);
+    }
 
     // Records the pass (after prepare with the same size): picture = what is shown inside the picture's
     // rectangle (in pictureLayout, read by the compute shader). The window ends in *out, layout GENERAL,
@@ -52,7 +58,9 @@ private:
     using Key = std::array<uint32_t, 7>;
     static Key keyOf(const Display::LookPush& p) { return {p.ids[0], p.ids[1], p.ids[2], p.ids[3], p.mode[0], p.mode[1], p.mode[2]}; }
     VkPipeline pipeline(const Key& key);
-    std::vector<std::pair<Key, VkPipeline>> pipes_;
+    std::vector<std::pair<Key, VkPipeline>> pipes_; // null: couldn't be made, not tried again
+    Key key_{};                        // prepare()'s: the settings may change before record()
+    VkPipeline pipe_ = VK_NULL_HANDLE;
     bool ready_ = false;
 
     uint32_t w_ = 0, h_ = 0, cur_ = 0;
