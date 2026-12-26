@@ -85,6 +85,7 @@ object DataMover {
                          onTransfer: () -> Unit = {}): () -> MoveResult {
         val copies = linkedMapOf<List<String>, Boolean>()
         val directories = mutableListOf<List<String>>()
+        val markers = mutableListOf<List<String>>()
         var mergedList: PackMetadata.Merge? = null
         var announced = false
         var moved = 0
@@ -103,7 +104,7 @@ object DataMover {
                 metadataTime = modified
                 return
             }
-            if (!announced && path.last() != DataKind.NO_MEDIA) {
+            if (!announced) {
                 announced = true
                 onTransfer()
             }
@@ -141,6 +142,12 @@ object DataMover {
                     e.isDir && path == DataKind.RING -> Unit
                     e.isDir -> {
                         if (walk(path)) directories.add(path)
+                    }
+                    // Not the player's file, and Android writes into it on shared storage: the new place gets an empty one of
+                    // its own, and it's never counted.
+                    e.name == DataKind.NO_MEDIA -> {
+                        runCatching { if (!to.exists(path)) to.openWrite(path).close() }
+                        markers += path
                     }
                     // A temporary copy left half done here is junk. A save's goes only when it's damaged itself or its file here
                     // is whole; else it stays, and is counted.
@@ -225,6 +232,8 @@ object DataMover {
                 if (mergedList != null && !listMatches()) conflicts += PackMetadata.path.joinToString("/")
                 else retire(PackMetadata.path, metadata)
             }
+            // One beside files that stay keeps them out of the gallery.
+            for (path in markers) runCatching { if (from.list(path.dropLast(1)).all { it.name == DataKind.NO_MEDIA }) from.delete(path) }
             directories.forEach { from.pruneEmpty(it) }
             MoveResult(moved, already, conflicts, failed)
         }

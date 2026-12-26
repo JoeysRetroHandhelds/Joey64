@@ -74,6 +74,24 @@ class DataMoverTest {
         assertEquals("second", to.read("screenshots/two.png"))
     }
 
+    @Test fun galleryMarkersAreNeverCountedWhateverTheyHold() {
+        // Android's media scanner writes the folder's path into one, on either side; a provider lists an empty one without a size.
+        for ((old, new) in listOf<Pair<String, String?>>("" to null, "/sdcard/x" to null, "" to "/sdcard/y", "/sdcard/x" to "/sdcard/y")) {
+            val a = space("from-${old.length}-${new?.length}"); val b = space("to-${old.length}-${new?.length}")
+            for (d in listOf("boxart", "textures/pack")) { a.put("$d/.nomedia", old); if (new != null) b.put("$d/.nomedia", new) }
+            a.put("boxart/one.jpg", "one"); a.put("boxart/two.jpg", "mine"); b.put("boxart/two.jpg", "theirs")
+            val sizeless = object : FileSpace by a {
+                override fun entry(path: List<String>) = a.entry(path)?.let { if (it.name == ".nomedia") it.copy(size = 0) else it }
+            }
+            val r = DataMover.move(sizeless, b)
+            assertEquals(listOf(1, 0), listOf(r.moved, r.alreadyThere))
+            assertEquals(listOf("boxart/two.jpg"), r.conflicts); assertTrue(r.failed.isEmpty())
+            for (d in listOf("boxart", "textures/pack")) assertEquals(new ?: "", b.read("$d/.nomedia"))
+            // The cover that stays is still hidden; the marker alone in its folder goes.
+            assertEquals(old, a.read("boxart/.nomedia")); assertEquals(null, a.read("textures/pack/.nomedia"))
+        }
+    }
+
     @Test fun setupOnlyShowsLoadingWhenThereIsNoTransfer() {
         val checking = DataFolderMove.State.Moving("folder")
         assertEquals(DataFolderMove.Phase.Preparing, checking.phase)
