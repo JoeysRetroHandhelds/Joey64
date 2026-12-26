@@ -11,8 +11,9 @@
 #include <thread>
 
 // With N64_GPU_TURBO=3, the Adreno default (N64_PIN_BOOST=0: off): the GPU clock raised inside the frame that needs it,
-// for half a second, instead of the pin's seconds-long holds and its tests that let go. KGSL raises the clock as the constrained command is
-// handed to the GPU and drops the constraint 80 ms after the last one (kgsl_pwrctrl.c), so a short hold is enough.
+// for half a second, instead of the pin's seconds-long holds and its tests that let go. KGSL raises the clock as the
+// constrained command is handed to the GPU and drops the constraint 80 ms after the last one (kgsl_pwrctrl.c), so a short
+// hold is enough.
 //
 // A thread of its own looks two or three times a frame, never per draw. It raises the clock when
 //   - the emulation thread is asleep in vkQueuePresentKHR 9 ms into the frame or later (Android's queue waits there for the
@@ -22,11 +23,11 @@
 //     busy past Android's stated deadline is no sign, such pictures often make their slot (Adreno 710, 2026-12-24).
 // The hold goes on while the frames' own GPU waits, scaled to the low clock, wouldn't fit the frame with the work around
 // them. How much the GPU draws doesn't count: the governor sees that work by itself; what it can't see is a CPU waiting on
-// short work. But a late picture counts only just after a heavy frame, one the GPU drew for 90% of a frame's time or more: with
-// less, the clock isn't why it was late. Waits in present start nothing after three holds without one, until the next. A wait that needs the clock again within a second of the last hold's end doubles the
-// hold, to 8 s at most, when a heavy frame came while the last one ran; a late picture alone never holds longer than half a second.
-// A frame starts one hold at most, and none once it has been open for 100 ms (a load, a stuck GPU). A driver that doesn't give
-// the GPU's time gets only the waits inside the frame and those three, half a second each (gpu_boost_rule.h).
+// short work.
+// But the clock is why only where the GPU has a heavy frame, one it drew for 90% of a frame's time or more: a late picture
+// counts only just after one, and waits in present start nothing after three holds without one, until the next. A frame starts
+// one hold at most, and none once it has been open for 100 ms (a load, a stuck GPU). A driver that doesn't give the GPU's time
+// gets only the waits inside the frame and those three (gpu_boost_rule.h).
 class GpuClockBoost : GpuClockPin {
 public:
     ~GpuClockBoost() { stop(); }
@@ -71,7 +72,7 @@ private:
     std::atomic<bool> held_{false};
     std::atomic<unsigned> nPresent_{0}, nFrame_{0}, nBehind_{0};
     std::atomic<int64_t> heldNs_{0};
-    GpuBoostRule rule_; // the boost thread; its longest hold: N64_PIN_BOOST_MAX_MS
+    GpuBoostRule rule_; // the boost thread
     int64_t look_ = 9000000; // nothing is raised this early in a frame, but for a late picture (N64_PIN_BOOST_LOOK_MS)
     double scale_ = 2.0; // how much longer the same wait takes at the clock it falls to (N64_PIN_BOOST_SCALE)
 };
