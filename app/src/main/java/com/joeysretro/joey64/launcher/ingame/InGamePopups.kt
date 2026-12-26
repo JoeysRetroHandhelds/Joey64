@@ -61,6 +61,8 @@ data class InGamePopup(
     /** Mute: the sound is now off (its icon), not read from the shown text, which a translation changes. */
     val off: Boolean = false,
     val barMark: Float? = null,
+    /** Only its number changed: not said again by a screen reader. */
+    val quiet: Boolean = false,
 ) {
     enum class Kind { Saved, Loaded, Slot, Screenshot, Reset, Problem, Account, Achievement, Progress, ChallengeFailed, Game, Stats,
         /** The hotkeys' (hotkeys mockup 2026-11-07). */

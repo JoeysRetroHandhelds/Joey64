@@ -575,28 +575,56 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // Controls > Hotkeys). Runs up to 4x with audio muted.
     // Its mode and speed are the user's (fast-forward popup, 2026-11-07): Toggle, Hold (on while
     // the hotkey is held) or Adaptive (held, and the speed follows how far the trigger is pressed).
+    // Hold to fast-forward is a second hotkey, always held, at the same speed (2026-12-26).
     private var fastForward = false
-    /** Hold / Adaptive: the hotkey is down. */
-    private var ffHeld = false
+    /** What keeps it on; [applyFastForward] after every change. */
+    private val ff = com.joeysretro.joey64.controls.FastForwardState()
     /** The controller it's held on: Adaptive follows that one's trigger. */
     private var ffPad: HotkeyPad? = null
     /** The latest trigger depths (L2, R2), so Adaptive starts at the right speed on the press. */
     private var triggerDepth = floatArrayOf(0f, 0f)
 
-    private fun setFastForward(on: Boolean, percent: Int = hotkeys.ffSpeed) {
+    private fun applyFastForward() {
+        val on = ff.on
+        val percent = if (ff.byTrigger && hotkeys.ffAdaptive) adaptivePercent() else hotkeys.ffSpeed
         NativeBridge.setFastForwardSpeed(percent)
         if (on != fastForward) { sessionMark(); fastForward = on; NativeBridge.setFastForward(on) }
         if (on && slowMotion) setSlowMotion(false) // straight to fast-forward
         // On screen while it's on, as Slow motion's (2026-11-11), as the small chip "4x" (ffchip mockup A,
         // 2026-11-14); Adaptive's speed follows the trigger, so the same chip is shown again with each new speed (an id
         // already showing is updated in place, as Rewind's).
-        if (on) { if (percent != ffShown) { ffShown = percent
-            overlay?.show(InGamePopup("ff", InGamePopup.Kind.FastForward, getString(R.string.ingame_ff_label), speedTimes(percent), "", chip = true,
-                stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN)) } }
-        else if (ffShown != 0) { ffShown = 0; overlay?.hide("ff", waiting = true) }
+        // With No limit it shows the speed the game reaches, once a second.
+        val shown = if (!on) 0 else if (hotkeys.ffSpeed == Hotkeys.FF_NO_LIMIT) FF_REAL else percent
+        if (shown == ffShown) return
+        ffShown = shown
+        fpsHandler.removeCallbacks(ffReached)
+        when (shown) {
+            0 -> overlay?.hide("ff", waiting = true)
+            FF_REAL -> { ffChip(""); ffReachedAt = 0L; ffReached.run() }
+            else -> ffChip(speedTimes(percent))
+        }
     }
-    /** The speed the fast-forward pop-up shows; 0: not shown. */
+    /** The speed the fast-forward pop-up shows; 0: not shown, [FF_REAL]: the one reached. */
     private var ffShown = 0
+
+    private fun ffChip(speed: String, quiet: Boolean = false) = overlay?.show(InGamePopup("ff", InGamePopup.Kind.FastForward, getString(R.string.ingame_ff_label), speed, "",
+        chip = true, stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN, quiet = quiet))
+
+    private var ffReachedAt = 0L
+    private var ffReachedFrames = 0
+    private val ffReached = object : Runnable {
+        override fun run() {
+            if (ffShown != FF_REAL || destroyed) return
+            val now = android.os.SystemClock.elapsedRealtime(); val run = NativeBridge.framesRun()
+            val playing = resumed && !menuOpen && !hotkeyPaused
+            val fps = NativeBridge.contentFps()
+            val first = ffReachedAt == 0L
+            if (playing && !first && fps > 0 && run > ffReachedFrames && now > ffReachedAt)
+                ffChip(speedTimes((((run - ffReachedFrames) * 1000.0 / (now - ffReachedAt)) / fps * 10).toInt() * 10), quiet = true)
+            ffReachedAt = if (playing) now else 0L; ffReachedFrames = run
+            fpsHandler.postDelayed(this, if (first && playing) 500 else 1_000)
+        }
+    }
 
     /** 400 -> "4x", 150 -> "1.5x", 125 -> "1.25x" (the fast-forward chip). */
     private fun speedTimes(percent: Int): String {
@@ -619,7 +647,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (on == slowMotion) return
         if (on && com.joeysretro.joey64.achievements.RaHardcore.on()) { popHardcore(R.string.ingame_hardcore_off_slow_motion); return }
         sessionMark(); slowMotion = on
-        if (on && fastForward) { ffHeld = false; setFastForward(false) }
+        if (on && fastForward) { ff.clear(); applyFastForward() }
         NativeBridge.setSlowMotion(if (on) hotkeys.slowSpeed else 0)
         if (on) overlay?.show(InGamePopup("slow", InGamePopup.Kind.SlowMotion, getString(R.string.ingame_slow_label), getString(R.string.ingame_percent, hotkeys.slowSpeed), "", chip = true,
             stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN))
@@ -710,7 +738,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             sessionMark()
             session?.interruptPlay()
             rewindHeld = true; rewindEndShown = false
-            if (fastForward) { ffHeld = false; setFastForward(false) }
+            if (fastForward) { ff.clear(); applyFastForward() }
             NativeBridge.setRewinding(true)
             fpsHandler.removeCallbacks(rewindPoll)
             fpsHandler.post(rewindPoll)
@@ -727,17 +755,27 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         overlay?.hide("rewind", waiting = true)
     }
 
-    private fun toggleFastForward() = setFastForward(!fastForward)
+    private fun toggleFastForward() { ff.toggle(); applyFastForward() }
 
     /** The fast-forward hotkey went down or up (only the press counts for Toggle). */
     private fun fastForwardKey(down: Boolean) {
         if (hotkeys.ffMode == FastForwardMode.Toggle) { if (down) toggleFastForward(); return }
-        ffHeld = down; ffPad = hotkeyPad
-        setFastForward(down, if (hotkeys.ffAdaptive) adaptivePercent() else hotkeys.ffSpeed)
+        ff.modeKey(down); ffPad = hotkeyPad
+        applyFastForward()
     }
 
-    /** Hold and Adaptive stop when the hotkey button is let go too, or the game loses focus. */
-    private fun fastForwardRelease() { if (ffHeld) { ffHeld = false; setFastForward(false) } }
+    /** Hold to fast-forward went down or up. */
+    private fun fastForwardHoldKey(down: Boolean) { ff.holdKey(down); applyFastForward() }
+
+    /**
+     * Hold, Adaptive and Hold to fast-forward stop when the hotkey button is let go too ([hotkeyUp]; not Hold to
+     * fast-forward on its own), or the game loses focus.
+     */
+    private fun fastForwardRelease(hotkeyUp: Boolean = false) {
+        if (!ff.held && !ff.hold) return
+        ff.release(keepHold = hotkeyUp && hotkeys.isAlone(HotkeyAction.FastForwardHold))
+        applyFastForward()
+    }
 
     private fun ffTrigger(): Int = if (hotkeys.keys[HotkeyAction.FastForward] == KeyEvent.KEYCODE_BUTTON_L2) 0 else 1
 
@@ -4596,6 +4634,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             HotkeyAction.Quit -> if (overlay?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing) quitWhilePreparing() else quitToLibrary()
             HotkeyAction.PauseMenu -> if (!menuOpen) openMenu()
             HotkeyAction.FastForward -> toggleFastForward()
+            HotkeyAction.FastForwardHold -> {}  // both edges, in hotkeyEdge
             HotkeyAction.SlowMotion -> setSlowMotion(!slowMotion)
             HotkeyAction.Rewind -> {}  // both edges, in hotkeyEdge
             HotkeyAction.GameShark -> {}  // both edges, in dispatchKeyEvent
@@ -4630,6 +4669,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         when (action) {
             HotkeyAction.GameShark -> if (down) { fpsHandler.removeCallbacks(gameSharkUp); gameSharkButton(true) } else if (up) gameSharkRelease()
             HotkeyAction.FastForward -> if (down || up) fastForwardKey(down)
+            HotkeyAction.FastForwardHold -> if (down || up) fastForwardHoldKey(down)
             HotkeyAction.SlowMotion -> if (down || up) slowMotionKey(down)
             HotkeyAction.Rewind -> if (down || up) rewindKey(down)
             HotkeyAction.VolumeUp, HotkeyAction.VolumeDown -> if (down || up) volumeKey(if (action == HotkeyAction.VolumeUp) 5 else -5, down)
@@ -5534,7 +5574,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (quitting) return
             when (c.kind) {
                 com.joeysretro.joey64.touch.TouchKind.Menu -> {}
-                com.joeysretro.joey64.touch.TouchKind.FastForward -> if (!net.inRoom && fastForward != touchFfWasOn) setFastForward(touchFfWasOn)
+                com.joeysretro.joey64.touch.TouchKind.FastForward -> if (!net.inRoom && ff.switched != touchFfWasOn) { ff.switched = touchFfWasOn; applyFastForward() }
                 com.joeysretro.joey64.touch.TouchKind.Macro -> touchMacro(c, false)
                 else -> {}
             }
@@ -5567,8 +5607,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Fast-forward on the screen: a tap turns it on or off, a hold is for while held ("Tap to turn on or off, hold for while held"). */
     private fun touchFastForward(down: Boolean) {
         val now = android.os.SystemClock.uptimeMillis()
-        if (down) { touchFfWasOn = fastForward; touchFfDown = now; setFastForward(!fastForward); return }
-        if (!touchFfWasOn && now - touchFfDown >= TOUCH_HOLD_MS) setFastForward(false)
+        if (down) { touchFfWasOn = ff.switched; touchFfDown = now; toggleFastForward(); return }
+        if (!touchFfWasOn && now - touchFfDown >= TOUCH_HOLD_MS) { ff.switched = false; applyFastForward() }
     }
 
     /** A macro button: one of Player 1's macros by name, played as its own button would (held, a repeating one repeats). */
@@ -5722,6 +5762,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         loadHotkeys()
         applyRewind()
         if (slowMotion) NativeBridge.setSlowMotion(hotkeys.slowSpeed)
+        if (fastForward) applyFastForward()
         val connected = PadDevices.pads()
         val builtIn = connected.firstOrNull { PadDevices.isBuiltIn(it) }
         for (i in 0..3) {
@@ -6227,7 +6268,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
             when (event.action) {
                 KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) { hotkeyHeld = true; hotkeyPad.hatX = 0; hotkeyPad.hatY = 0 }
-                KeyEvent.ACTION_UP -> { hotkeyHeld = false; hotkeyPresses.clear(); gameSharkRelease(); fastForwardRelease(); slowMotionRelease(); rewindRelease(); volumeKey(0, false) }
+                KeyEvent.ACTION_UP -> { hotkeyHeld = false; hotkeyPresses.clear(); gameSharkRelease(); fastForwardRelease(hotkeyUp = true); slowMotionRelease(); rewindRelease(); volumeKey(0, false) }
             }
             return true
         }
@@ -6345,8 +6386,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (moved and 2 != 0) input.key(KeyEvent.KEYCODE_BUTTON_R2, false)
         }
         // Adaptive fast-forward: the speed follows the trigger, which the game doesn't see while it's the hotkey.
-        val ffAdaptive = ffHeld && ffPad === hotkeyPad && hotkeys.ffAdaptive
-        if (ffAdaptive) NativeBridge.setFastForwardSpeed(adaptivePercent())
+        val ffAdaptive = ff.held && ffPad === hotkeyPad && hotkeys.ffAdaptive
+        if (ffAdaptive && ff.byTrigger) NativeBridge.setFastForwardSpeed(adaptivePercent())
         val lHot = KeyEvent.KEYCODE_BUTTON_L2 in hotkeyPad.axis.keys; val rHot = KeyEvent.KEYCODE_BUTTON_R2 in hotkeyPad.axis.keys
         val l = if (lHot || ffAdaptive && ffTrigger() == 0) 0f else lt; val r = if (rHot || ffAdaptive && ffTrigger() == 1) 0f else rt
         // On a pad that sends keys too, a trigger pressed as a hotkey is one by its key: the stick doesn't move with it.
@@ -6986,6 +7027,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val PORTRAIT_TOP_PER_MILLE = 48
         /** A touch fast-forward held this long is "while held"; shorter is a tap. */
         private const val TOUCH_HOLD_MS = 400L
+        /** ffShown with No limit: the pop-up shows the speed reached. */
+        private const val FF_REAL = -1
         private const val UPSCALE_KEY = "mupen64plus-parallel-rdp-upscaling"
         private const val VOLUME_FIRST_REPEAT_MS = 400L
         private const val VOLUME_REPEAT_MS = 150L

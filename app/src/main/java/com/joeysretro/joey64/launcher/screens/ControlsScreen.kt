@@ -1302,10 +1302,10 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, pads: List<android
     val h = editor.hotkeys
     val x = hotkeysXbox(editor)
     // Fast-forward and Quit game open their own popups (their button and how they work); every other row opens HotkeyPopup.
-    val popupRows = mapOf(HotkeyAction.FastForward to Popup.FastForward(), HotkeyAction.SlowMotion to Popup.SlowMotion(),
+    val popupRows = mapOf(HotkeyAction.FastForward to Popup.FastForward(), HotkeyAction.FastForwardHold to Popup.Hotkey(HotkeyAction.FastForwardHold), HotkeyAction.SlowMotion to Popup.SlowMotion(),
         HotkeyAction.Rewind to Popup.Rewind(), HotkeyAction.Quit to Popup.QuitGame())
     @Composable
-    fun row(a: HotkeyAction) = JoeyRow(stringResource(a.label), value = hotkeyValue(words, h, a, x) + if (a in popupRows) "  ›" else "", sideways = true,
+    fun row(a: HotkeyAction) = JoeyRow(stringResource(a.label), value = hotkeyValue(words, h, a, x) + if (a in popupRows) "  ›" else "", sideways = true, isNew = a == HotkeyAction.FastForwardHold,
         onFocused = { if (it) onFocused("hk" + a.name) }) {
         onOpen(popupRows[a] ?: Popup.Hotkey(a))
     }
@@ -1332,7 +1332,8 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, pads: List<android
             com.joeysretro.joey64.launcher.components.PanelInfo(words.get(a.label), hotkeyDescription(a)?.let { words.get(it) } ?: "",
                 lines = listOf(words.get(R.string.hotkeys_line_button) to hotkeyValue(words, h, a, x)) + when (a) {
                 // D6 (2026-11-11): the panel shows each speed hotkey's mode and speed too.
-                HotkeyAction.FastForward -> listOf(mode to words.get(h.ffMode.label), speed to "${h.ffSpeed}%")
+                HotkeyAction.FastForward -> listOf(mode to words.get(h.ffMode.label), speed to Hotkeys.ffSpeedLabel(words, h.ffSpeed))
+                HotkeyAction.FastForwardHold -> listOf(speed to Hotkeys.ffSpeedLabel(words, h.ffSpeed))
                 HotkeyAction.SlowMotion -> listOf(mode to words.get(h.slowMode.label), speed to "${h.slowSpeed}%")
                 HotkeyAction.Rewind -> listOf(words.get(R.string.hotkeys_action_rewind) to words.get(if (h.rewindOn) R.string.common_on else R.string.common_off),
                     words.get(R.string.hotkeys_how_far_back) to Hotkeys.rewindSecondsLabel(words, h.rewindSeconds))
@@ -1354,7 +1355,7 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, pads: List<android
             SectionLabel(stringResource(R.string.hotkeys_section_picture))
             for (a in listOf(HotkeyAction.UpscaleUp, HotkeyAction.UpscaleDown, HotkeyAction.NextShader, HotkeyAction.ShaderToggle)) row(a)
             SectionLabel(stringResource(R.string.hotkeys_section_game))
-            for (a in listOf(HotkeyAction.PauseMenu, HotkeyAction.Pause, HotkeyAction.FrameAdvance, HotkeyAction.FastForward, HotkeyAction.SlowMotion, HotkeyAction.Rewind, HotkeyAction.Turbo, HotkeyAction.DPadSwap, HotkeyAction.Screenshot, HotkeyAction.Stats,
+            for (a in listOf(HotkeyAction.PauseMenu, HotkeyAction.Pause, HotkeyAction.FrameAdvance, HotkeyAction.FastForward, HotkeyAction.FastForwardHold, HotkeyAction.SlowMotion, HotkeyAction.Rewind, HotkeyAction.Turbo, HotkeyAction.DPadSwap, HotkeyAction.Screenshot, HotkeyAction.Stats,
                 HotkeyAction.Achievements, HotkeyAction.GameShark, HotkeyAction.Reset, HotkeyAction.Quit)) row(a)
     }
     }
@@ -1372,6 +1373,7 @@ internal fun hotkeyValue(words: Words, h: Hotkeys, a: HotkeyAction, x: Boolean =
 /** The page's line for a focused hotkey (hotkeys mockup 2026-11-07 for Volume up and Upscale up). */
 private fun hotkeyDescription(a: HotkeyAction): Int? = when (a) {
     HotkeyAction.FastForward -> R.string.hotkeys_desc_fast_forward
+    HotkeyAction.FastForwardHold -> R.string.hotkeys_desc_fast_forward_hold
     HotkeyAction.Quit -> R.string.hotkeys_desc_quit
     HotkeyAction.SlowMotion -> R.string.hotkeys_desc_slow_motion
     HotkeyAction.Rewind -> R.string.hotkeys_desc_rewind
@@ -1418,7 +1420,7 @@ private fun hotkeyPopupLine(a: HotkeyAction): Int? = when (a) {
     HotkeyAction.DPadSwap -> R.string.hotkeys_line_d_pad_swap
     HotkeyAction.NextShader -> R.string.hotkeys_line_next_shader
     HotkeyAction.ShaderToggle -> R.string.hotkeys_line_shader_toggle
-    HotkeyAction.FastForward, HotkeyAction.SlowMotion, HotkeyAction.Rewind, HotkeyAction.Quit -> null
+    HotkeyAction.FastForward, HotkeyAction.FastForwardHold, HotkeyAction.SlowMotion, HotkeyAction.Rewind, HotkeyAction.Quit -> null
 }
 
 /** "Needs the hotkey button" (hotkeys mockup 2026-11-07): A turns it On or Off. */
@@ -1455,13 +1457,21 @@ private fun HotkeyPopup(a: HotkeyAction, editor: ControlsEditor, version: Int, s
     val x = hotkeysXbox(editor)
     val words = rememberWords()
     var row by remember { mutableStateOf(startRow) }
-    JoeyDialog(onDismiss = onDismiss, width = 420.dp, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close)))) {
+    val line = hotkeyPopupLine(a) // Hold to fast-forward has none: its Button's own line and X Clear, as Fast-forward's box
+    JoeyDialog(onDismiss = onDismiss, width = 420.dp, hints = buttonHints(words, if (line == null) row else ""),
+        onPadButton = { code -> if (line == null && code == KeyEvent.KEYCODE_BUTTON_X && row == "button") onSet(h.withKey(a, null)) }) {
         Column {
-            PopupTitle(stringResource(a.label), hotkeyPopupLine(a)?.let { stringResource(it) } ?: "")
+            if (line == null) PopupTitle(stringResource(a.label)) else PopupTitle(stringResource(a.label), stringResource(line))
             JoeyRow(stringResource(R.string.hotkeys_line_button), Modifier.initialFocus(startRow == "button"), value = (h.keys[a]?.let { hotkeyKey(words, it, x) } ?: InputNames.notSet(words)) + "  ›",
                 onFocused = { if (it) row = "button" }, onClick = onButton)
             NeedsHotkeyRow(x, h, a, startRow == "alone", { row = "alone" }, onSet)
             TakenFromPlayer1(x, h, a, player1)
+            if (line == null && row == "button") {
+                Spacer(Modifier.height(6.dp))
+                val k = h.keys[a]
+                DescriptionLine(stringResource(R.string.hotkeys_line_button),
+                    if (k != null && h.isAlone(a)) stringResource(R.string.hotkeys_button_press_alone, hotkeyKey(words, k, x)) else buttonLine(words, h, a, x))
+            }
         }
     }
 }
@@ -1498,13 +1508,13 @@ private fun FastForwardPopup(editor: ControlsEditor, version: Int, startRow: Str
                     onSet(h.copy(ffSpeed = Hotkeys.FF_SPEEDS[i.coerceIn(0, Hotkeys.FF_SPEEDS.lastIndex)]))
                 }
                 true
-            }, value = "◀ ${h.ffSpeed}% ▶", sideways = true, onFocused = { if (it) row = "speed" })
+            }, value = "◀ ${Hotkeys.ffSpeedLabel(words, h.ffSpeed)} ▶", sideways = true, onFocused = { if (it) row = "speed" })
             if (h.ffMode == FastForwardMode.Adaptive && button != null && !Hotkeys.hasPressure(button))
                 PopupInfoNote(stringResource(R.string.hotkeys_ff_no_pressure, hotkeyKey(words, button, x)))
             if (row == "alone") TakenFromPlayer1(x, h, HotkeyAction.FastForward, player1)
             Spacer(Modifier.height(6.dp))
             when (row) {
-                "speed" -> DescriptionLine(stringResource(R.string.hotkeys_speed), stringResource(R.string.hotkeys_ff_speed_desc))
+                "speed" -> DescriptionLine(stringResource(R.string.hotkeys_speed), stringResource(if (h.ffSpeed == Hotkeys.FF_NO_LIMIT) R.string.hotkeys_ff_no_limit_desc else R.string.hotkeys_ff_speed_desc))
                 "mode" -> DescriptionLine(stringResource(R.string.hotkeys_mode), stringResource(R.string.hotkeys_ff_mode_desc))
                 "alone" -> {}
                 else -> DescriptionLine(stringResource(R.string.hotkeys_line_button), buttonLine(words, h, HotkeyAction.FastForward, x))

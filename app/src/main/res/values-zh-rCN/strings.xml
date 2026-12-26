@@ -1018,7 +1018,7 @@
     <string name="emulation_button_not_set">未设置 · 可在控制 › 快捷键中设置</string>
     <string name="emulation_button_change">%1$s · 可在“控制 › 快捷键”中更改</string>
     <string name="emulation_ff_speed_help">设置快进时的游戏运行速度。与控制 › 快捷键 › 快进中的选项相同。</string>
-    <string name="emulation_ff_speed_range" formatted="false">125% 至 400%</string>
+    <string name="emulation_ff_speed_range" formatted="false">125% 至 400%，或无限制</string>
     <string name="emulation_ff_speed_steps" formatted="false">步进 25%，默认 400%</string>
     <string name="emulation_mode_help">设置按键的触发方式。</string>
     <string name="emulation_slow_speed_help">设置慢动作时的游戏运行速度。与控制 › 快捷键 › 慢动作中的选项相同。</string>
@@ -1502,6 +1502,7 @@
     <string name="hotkeys_action_pause">暂停</string>
     <string name="hotkeys_action_frame_advance">逐帧推进</string>
     <string name="hotkeys_action_fast_forward">快进</string>
+    <string name="hotkeys_action_fast_forward_hold">按住快进</string>
     <string name="hotkeys_action_slow_motion">慢速</string>
     <string name="hotkeys_action_rewind">倒带</string>
     <string name="hotkeys_action_screenshot">截图</string>
@@ -1816,8 +1817,11 @@
     <string name="hotkeys_taken_warn">%1$s 也是玩家 1 的%2$s键。当“%3$s”单独占用该键时，游戏将无法收到%2$s输入。</string>
     <string name="hotkeys_ff_no_pressure">%1$s 不支持按压力度感应，因此“自适应”模式将等同于“按住”模式。</string>
     <string name="hotkeys_ff_speed_desc">最高倍速。“自适应”模式会根据按压力度从原速逐渐提升至该速度。</string>
+    <string name="hotkeys_ff_no_limit">无限制</string>
+    <string name="hotkeys_ff_no_limit_desc">以本设备能达到的最快速度运行游戏。设备会更热，也更耗电。</string>
     <string name="hotkeys_ff_mode_desc">切换、按住或自适应。“自适应”为实验性功能。</string>
     <string name="hotkeys_button_alone_desc">单独触发，无需配合快捷键按钮。</string>
+    <string name="hotkeys_button_press_alone">单独按下 %1$s</string>
     <string name="hotkeys_button_held_desc">需配合快捷键按钮 %1$s 按住使用。</string>
     <string name="hotkeys_slow_sub">需要时降低游戏速度。</string>
     <string name="hotkeys_slow_speed_half">慢放速度：%1$d%% 即为半速。</string>
@@ -1838,6 +1842,7 @@
     <string name="hotkeys_press_with">请按下要与 %1$s 搭配使用的按键。</string>
     <string name="hotkeys_refused">%1$s 已被设为快捷键按钮，请按其他按键。</string>
     <string name="hotkeys_desc_fast_forward">加快游玩速度。可设置按键、切换方式（按键切换、按住或自适应）和倍率。</string>
+    <string name="hotkeys_desc_fast_forward_hold">快进的第二个按键：按住时加速，松开后恢复原速。“快进”快捷键保持自己的模式。</string>
     <string name="hotkeys_desc_quit">先创建自动即时存档，再返回游戏库或退出 Joey64。</string>
     <string name="hotkeys_desc_slow_motion">降低游玩速度。可设置按键、切换方式和速度。</string>
     <string name="hotkeys_desc_rewind">按住即可倒带。需要先开启记录，可设置回溯时长和记录间隔。</string>

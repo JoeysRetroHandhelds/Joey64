@@ -10,6 +10,7 @@
 #include "gpu_counters.h"
 #include "rumble_hold.h"
 #include "thermal.h"
+#include "thermal_rule.h"
 #include "framegen_clock.h"
 #include "display_opts.h"
 #include "ff_upscale.h"
@@ -455,12 +456,13 @@ static void runCoreFrame() {
 std::atomic<int> g_stepFrames{0};
 std::mutex g_pauseMutex;
 std::condition_variable g_pauseCv;
-// Fast-forward: vsync off, audio dropped, emulation capped at 4x normal (lower while the
+// Fast-forward: vsync off, audio dropped, emulation capped at the chosen speed (lower while the
 // N64_THERMAL_GOV=1 governor says so: thermal.h).
 std::atomic<bool> g_fastForward{false};
 // The user's fast-forward speed (Controls > Hotkeys > Fast-forward), or Adaptive's from the trigger, in
-// percent of normal; the thermal cap still applies on top.
+// percent of normal; the thermal cap still applies on top. 0: no limit.
 std::atomic<int> g_ffSpeedPct{400};
+constexpr double kFfNoLimit = 1000; // the speed No limit aims at: never reached, so the resolution steps down while that helps
 // Settings › Audio's Fast-forward sound: 0 mute (as before), 1 quieter (half the loudness), 2 full.
 std::atomic<int> g_ffSound{0};
 std::atomic<bool> g_keepPitch{false}; // Settings › Audio › Keep pitch: that sound keeps its pitch
@@ -3056,7 +3058,11 @@ void runLoop() {
             ffLastWake = ffStepAt = ffLogAt = ffNext;
         }
         if (ff) {
-            const double want = std::min(std::max(g_ffSpeedPct.load(), 100) / 100.0, (double)Thermal::fastForwardSpeed());
+            // No limit: no sleep at all, until the heat limit lowers its speed; then that is the cap, as for a set speed.
+            const int pct = g_ffSpeedPct.load();
+            const double heat = Thermal::fastForwardSpeed();
+            const bool noLimit = pct == 0 && heat >= thermalrule::kMaxSpeed;
+            const double want = noLimit ? kFfNoLimit : pct == 0 ? heat : std::min(std::max(pct, 100) / 100.0, heat);
             // Even pacing (2026-11-10, fast-forward stutter item): a heavy game that can't hold the chosen speed
             // used to run flat out with 100 ms catch-up sprints (Conker, Odin 3: 110-240 fps). Each frame's work
             // (the loop without this sleep) is averaged, and every 0.5 s the pace is set to ~90% of the speed that
@@ -3086,7 +3092,7 @@ void runLoop() {
                 // Step the resolution down one level after 1 s that can't hold, or doesn't reach, 90% of the chosen
                 // speed; it goes on down to 1x while that lasts.
                 ffShort = (holds < want * 0.9 || reached < want * 0.9 || winLate) ? ffShort + 1 : 0;
-                if (ffStepsOff && ffRetries < 2 && now - ffKeptAt >= std::chrono::seconds(5)) {
+                if (!noLimit && ffStepsOff && ffRetries < 2 && now - ffKeptAt >= std::chrono::seconds(5)) {
                     const int lt = late - ffKeptLate, fr = frames - ffKeptFrames;
                     if (fr >= 30 && lt * 10 > fr) {
                         ffStepsOff = false; ffRetries++; ffShort = 0;
@@ -3119,10 +3125,13 @@ void runLoop() {
                     workEma = 0; pace = want; // not 0: this frame's sleep divides by it (review 2026-11-15)
                 }
             }
+            // No limit: the speed it runs at (its frames' own time), for the sound and for the frames shown.
+            if (noLimit) pace = workEma > 0 ? std::max(1.0, 1e3 / (g_av.timing.fps * workEma)) : g_ffSpeedNow.load();
             pace = std::min(pace, want);
             const double speed = pace;
             g_ffSpeedNow = speed;
-            ffNext += std::chrono::microseconds((long long)(1e6 / (g_av.timing.fps * speed)));
+            if (noLimit) ffNext = now;
+            else ffNext += std::chrono::microseconds((long long)(1e6 / (g_av.timing.fps * speed)));
             if (ffNext > now) std::this_thread::sleep_until(ffNext);
             else if (even ? now - ffNext > std::chrono::microseconds((long long)(1e6 / (g_av.timing.fps * speed))) : now - ffNext > std::chrono::milliseconds(100))
                 ffNext = now; // don't sprint to catch up
@@ -3130,9 +3139,10 @@ void runLoop() {
             if (lastWake - logAt >= std::chrono::seconds(5)) {
                 const int gaps = std::max(1, ffShown - 1);
                 const double gapMean = ffGapSum / gaps, gapSd = std::sqrt(std::max(0.0, ffGapSq / gaps - gapMean * gapMean));
-                LOGI("fast-forward: chosen %.2fx, paced %.2fx, frame work %.1f ms, %d of %d frames late%s; shown %d, "
+                char chosen[16]; snprintf(chosen, sizeof chosen, noLimit ? "no limit" : "%.2fx", want);
+                LOGI("fast-forward: chosen %s, paced %.2fx, frame work %.1f ms, %d of %d frames late%s; shown %d, "
                      "%d-%d frames each, %.1f ms apart (sd %.1f)%s",
-                     want, speed, workEma, late, frames, even ? "" : " (even pacing off)", ffShown,
+                     chosen, speed, workEma, late, frames, even ? "" : " (even pacing off)", ffShown,
                      ffPerMin == 99 ? 0 : ffPerMin, ffPerMax, gapMean, gapSd,
                      getenv("N64_FF_SHOWK") && *getenv("N64_FF_SHOWK") == '1' ? " (every Kth shown)" : "");
                 logAt = lastWake; late = 0; frames = 1;
@@ -5189,7 +5199,7 @@ JNIEXPORT void JNICALL JNI(setFastForward)(JNIEnv*, jobject, jboolean on) {
 }
 
 JNIEXPORT void JNICALL JNI(setFastForwardSpeed)(JNIEnv*, jobject, jint percent) {
-    g_ffSpeedPct = std::clamp((int)percent, 100, 400);
+    g_ffSpeedPct = percent <= 0 ? 0 : std::clamp((int)percent, 100, 400); // 0: no limit
 }
 
 JNIEXPORT void JNICALL JNI(setSlowMotion)(JNIEnv*, jobject, jint percent) {

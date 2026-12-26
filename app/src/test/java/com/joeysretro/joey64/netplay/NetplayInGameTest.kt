@@ -44,7 +44,7 @@ class NetplayInGameTest {
     }
 
     @Test fun blockedHotkeys() {
-        for (a in listOf(HotkeyAction.Save, HotkeyAction.Load, HotkeyAction.Reset, HotkeyAction.FastForward, HotkeyAction.SlowMotion,
+        for (a in listOf(HotkeyAction.Save, HotkeyAction.Load, HotkeyAction.Reset, HotkeyAction.FastForward, HotkeyAction.FastForwardHold, HotkeyAction.SlowMotion,
             HotkeyAction.Rewind, HotkeyAction.FrameAdvance, HotkeyAction.GameShark, HotkeyAction.UndoLoad, HotkeyAction.UndoSave,
             HotkeyAction.UpscaleUp, HotkeyAction.UpscaleDown))
             assertTrue(a.name, NetplayWords.blockedLine(a) != null)

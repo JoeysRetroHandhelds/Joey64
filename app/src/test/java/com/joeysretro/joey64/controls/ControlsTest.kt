@@ -113,7 +113,7 @@ class ControlsTest {
         assertEquals(KeyEvent.KEYCODE_DPAD_DOWN, d.keys[HotkeyAction.VolumeDown])
         for (a in listOf(HotkeyAction.Mute, HotkeyAction.Pause, HotkeyAction.Achievements, HotkeyAction.UpscaleUp, HotkeyAction.UpscaleDown))
             assertNull(a.name, d.keys[a])
-        assertEquals(setOf(HotkeyAction.PauseMenu), d.alone)
+        assertEquals(setOf(HotkeyAction.PauseMenu, HotkeyAction.FastForwardHold), d.alone)
         // Mute on L2 on its own.
         val m = d.withKey(HotkeyAction.Mute, KeyEvent.KEYCODE_BUTTON_L2).withAlone(HotkeyAction.Mute, true)
         assertEquals(HotkeyAction.Mute, m.actionFor(KeyEvent.KEYCODE_BUTTON_L2, alone = true))
@@ -184,7 +184,7 @@ class ControlsTest {
         assertNull(v3.keys[HotkeyAction.VolumeUp])
         assertEquals(KeyEvent.KEYCODE_DPAD_DOWN, v3.keys[HotkeyAction.VolumeDown])
         assertEquals(KeyEvent.KEYCODE_BUTTON_B, v3.keys[HotkeyAction.Quit]) // picked in version 3: kept, not moved
-        assertEquals(setOf(HotkeyAction.PauseMenu), v3.alone)
+        assertEquals(setOf(HotkeyAction.PauseMenu, HotkeyAction.FastForwardHold), v3.alone)
     }
 
     @Test fun slowMotionAndRewindDefaultsAndSettings() {
@@ -222,6 +222,32 @@ class ControlsTest {
         assertEquals(100, Hotkeys.adaptiveSpeed(0.05f, 400))
         assertEquals(400, Hotkeys.adaptiveSpeed(1f, 400))
         assertEquals(175, Hotkeys.adaptiveSpeed(0.525f, 250))
+    }
+
+    @Test fun fastForwardNoLimit() {
+        assertEquals(Hotkeys.FF_NO_LIMIT, Hotkeys.FF_SPEEDS.last()); assertEquals(400, Hotkeys.FF_SPEEDS[Hotkeys.FF_SPEEDS.size - 2])
+        assertEquals(400, Hotkeys().ffSpeed)
+        val h = Hotkeys().copy(ffSpeed = Hotkeys.FF_NO_LIMIT)
+        assertEquals(h, Hotkeys.fromJson(h.toJson()))
+        assertEquals("No limit", Hotkeys.ffSpeedLabel(TestWords, h.ffSpeed)); assertEquals("400%", Hotkeys.ffSpeedLabel(TestWords, 400))
+        // Adaptive: a light press a little faster, a full one no limit.
+        assertEquals(100, Hotkeys.adaptiveSpeed(0f, Hotkeys.FF_NO_LIMIT))
+        assertEquals(280, Hotkeys.adaptiveSpeed(0.61f, Hotkeys.FF_NO_LIMIT))
+        assertEquals(Hotkeys.FF_NO_LIMIT, Hotkeys.adaptiveSpeed(1f, Hotkeys.FF_NO_LIMIT))
+    }
+
+    @Test fun holdToFastForwardIsNotSetAndOnItsOwn() {
+        val a = HotkeyAction.FastForwardHold
+        assertNull(Hotkeys().keys[a]); assertTrue(Hotkeys().isAlone(a))
+        // A file from before it: not set, on its own, everything else as it was.
+        val old = Hotkeys.fromJson(JSONObject("""{"version":5,"button":109,"keys":{"FastForward":${KeyEvent.KEYCODE_BUTTON_R2}},"alone":["Save"]}"""))
+        assertNull(old.keys[a]); assertTrue(old.isAlone(a)); assertTrue(old.isAlone(HotkeyAction.Save))
+        assertEquals(HotkeyAction.FastForward, old.actionFor(KeyEvent.KEYCODE_BUTTON_R2, alone = false))
+        // R2 on its own beside Select + R2: two different presses, both kept.
+        val r2 = old.withKey(a, KeyEvent.KEYCODE_BUTTON_R2)
+        assertEquals(KeyEvent.KEYCODE_BUTTON_R2, r2.keys[HotkeyAction.FastForward]); assertEquals(a, r2.actionFor(KeyEvent.KEYCODE_BUTTON_R2, alone = true))
+        val withHotkey = r2.withAlone(a, false)
+        assertFalse(Hotkeys.fromJson(withHotkey.toJson()).isAlone(a)) // the user's choice is kept
     }
 
     @Test fun unsafeSaveNamesBecomeFileNames() {

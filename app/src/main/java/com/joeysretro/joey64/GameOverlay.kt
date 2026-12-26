@@ -253,6 +253,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
     private val sayLater = Runnable { sayPending() }
 
     private fun announce(p: InGamePopup) {
+        if (p.quiet) return
         val words = listOf(p.label.replace("*", ""), p.name, p.line, p.extra.orEmpty()).filter { it.isNotBlank() }.joinToString(", ")
         if (words.isEmpty()) return
         if (p.key != saidKey) sayPending()

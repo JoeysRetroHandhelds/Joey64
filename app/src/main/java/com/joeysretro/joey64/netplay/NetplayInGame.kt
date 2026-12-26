@@ -76,7 +76,7 @@ object NetplayWords {
     @StringRes fun blockedLine(action: HotkeyAction): Int? = when (action) {
         HotkeyAction.Save, HotkeyAction.Load, HotkeyAction.UndoLoad, HotkeyAction.UndoSave -> R.string.netplay_blocked_states
         HotkeyAction.Reset -> R.string.netplay_blocked_reset
-        HotkeyAction.FastForward -> R.string.netplay_blocked_ff
+        HotkeyAction.FastForward, HotkeyAction.FastForwardHold -> R.string.netplay_blocked_ff
         HotkeyAction.SlowMotion -> R.string.netplay_blocked_slow
         HotkeyAction.Rewind -> R.string.netplay_blocked_rewind
         HotkeyAction.FrameAdvance -> R.string.netplay_blocked_frame_advance

@@ -370,6 +370,8 @@ enum class HotkeyAction(@StringRes val label: Int, /** null: not set until the u
     FrameAdvance(R.string.hotkeys_action_frame_advance, null),
     /** Hotkey button + R2 (2026-11-07; was R3 on its own). */
     FastForward(R.string.hotkeys_action_fast_forward, KeyEvent.KEYCODE_BUTTON_R2),
+    /** Fast while held, whatever [Hotkeys.ffMode] says, at the same speed; on its own once a button is picked. */
+    FastForwardHold(R.string.hotkeys_action_fast_forward_hold, null, aloneByDefault = true),
     /** Slows the game to [Hotkeys.slowSpeed] (Slow motion and Rewind mockup, 2026-11-08). Not set by default. */
     SlowMotion(R.string.hotkeys_action_slow_motion, null),
     /** Held: the game goes back in time while [Hotkeys.rewindOn] records (same mockup). Hotkey button + L2, the mirror of Fast-forward. */
@@ -421,7 +423,7 @@ data class Hotkeys(
     val button: Int = KeyEvent.KEYCODE_BUTTON_SELECT,
     val keys: Map<HotkeyAction, Int?> = HotkeyAction.entries.associateWith { it.default },
     val ffMode: FastForwardMode = FastForwardMode.Toggle,
-    /** Fast-forward's top speed in percent, one of [FF_SPEEDS]. */
+    /** Fast-forward's top speed in percent, one of [FF_SPEEDS]; [FF_NO_LIMIT]: as fast as the device can. */
     val ffSpeed: Int = FF_SPEED_DEFAULT,
     val quitTo: QuitTo = QuitTo.Library,
     val slowMode: SlowMode = SlowMode.Toggle,
@@ -488,7 +490,9 @@ data class Hotkeys(
          */
         const val VERSION = 5
         val ALONE_DEFAULT: Set<HotkeyAction> = HotkeyAction.entries.filter { it.aloneByDefault }.toSet()
-        val FF_SPEEDS = (125..400 step 25).toList()
+        /** Fast-forward's No limit, the choice after 400%. A version without it reads it as the default. */
+        const val FF_NO_LIMIT = 0
+        val FF_SPEEDS = (125..400 step 25).toList() + FF_NO_LIMIT
         const val FF_SPEED_DEFAULT = 400
         val SLOW_SPEEDS = (20..90 step 10).toList()
         const val SLOW_SPEED_DEFAULT = 50
@@ -498,6 +502,10 @@ data class Hotkeys(
         const val REWIND_EVERY_DEFAULT = 2
         /** About what one kept moment takes, packed (Thor 2026-11-08: 15-82 KB; Conker 80, GoldenEye 62, SM64 16). */
         const val REWIND_KB_PER_MOMENT = 80
+
+        /** "400%", or "No limit". */
+        fun ffSpeedLabel(words: Words, percent: Int) =
+            if (percent == FF_NO_LIMIT) words.get(R.string.hotkeys_ff_no_limit) else words.get(R.string.emulation_percent, percent)
 
         /** "10 s", "1 min", "2 min". */
         fun rewindSecondsLabel(words: Words, s: Int) =
@@ -512,9 +520,13 @@ data class Hotkeys(
         /** L2 and R2: the buttons that are analog triggers on a pad with them (BRAKE/LTRIGGER, GAS/RTRIGGER). */
         fun hasPressure(code: Int?) = code == KeyEvent.KEYCODE_BUTTON_L2 || code == KeyEvent.KEYCODE_BUTTON_R2
 
-        /** Adaptive's speed in percent for a trigger pressed [depth] (0 to 1): normal speed up to [top] at a full press. */
+        /**
+         * Adaptive's speed in percent for a trigger pressed [depth] (0 to 1): normal speed up to [top] at a full press.
+         * With No limit it goes up to 400%, and a full press has none.
+         */
         fun adaptiveSpeed(depth: Float, top: Int): Int {
             val d = ((depth - 0.1f) / 0.85f).coerceIn(0f, 1f)
+            if (top == FF_NO_LIMIT) return if (d >= 1f) FF_NO_LIMIT else (100 + (FF_SPEED_DEFAULT - 100) * d).toInt()
             return (100 + (top - 100) * d).toInt()
         }
 
@@ -540,7 +552,8 @@ data class Hotkeys(
             val old = o.optInt("version", 1) < 3
             val aloneArr = o.optJSONArray("alone")
             val alone = if (aloneArr == null) ALONE_DEFAULT
-                else (0 until aloneArr.length()).mapNotNull { i -> HotkeyAction.entries.firstOrNull { it.name == aloneArr.optString(i) } }.toSet()
+                else (0 until aloneArr.length()).mapNotNull { i -> HotkeyAction.entries.firstOrNull { it.name == aloneArr.optString(i) } }.toSet() +
+                    ALONE_DEFAULT.filter { k != null && !k.has(it.name) } // an action the file is older than
             val keys = HotkeyAction.entries.associateWith { a ->
                 if (k == null || !k.has(a.name)) a.default else k.optInt(a.name, -1).takeIf { it >= 0 }
             }

@@ -1320,7 +1320,7 @@
     <!-- %1$s the hotkey's buttons. -->
     <string name="emulation_button_change">%1$s · change it in Controls › Hotkeys</string>
     <string name="emulation_ff_speed_help">How fast the game runs while fast-forward is on. Also in Controls › Hotkeys › Fast-forward: it\'s the same setting.</string>
-    <string name="emulation_ff_speed_range" formatted="false">125% to 400%</string>
+    <string name="emulation_ff_speed_range" formatted="false">125% to 400%, or No limit</string>
     <string name="emulation_ff_speed_steps" formatted="false">In steps of 25. Default 400%</string>
     <string name="emulation_mode_help">How the button works.</string>
     <string name="emulation_slow_speed_help">How slow the game runs while slow motion is on. Same setting as Controls › Hotkeys › Slow motion.</string>
@@ -1978,6 +1978,7 @@
     <string name="hotkeys_action_pause">Pause</string>
     <string name="hotkeys_action_frame_advance">Frame advance</string>
     <string name="hotkeys_action_fast_forward">Fast-forward</string>
+    <string name="hotkeys_action_fast_forward_hold">Hold to fast-forward</string>
     <string name="hotkeys_action_slow_motion">Slow motion</string>
     <string name="hotkeys_action_rewind">Rewind</string>
     <string name="hotkeys_action_screenshot">Screenshot</string>
@@ -2365,8 +2366,11 @@
     <string name="hotkeys_taken_warn">%1$s is %2$s for Player 1. While %3$s has it on its own, the game doesn\'t get %2$s.</string>
     <string name="hotkeys_ff_no_pressure">%1$s can\'t sense how hard it\'s pressed, so Adaptive works like Hold.</string>
     <string name="hotkeys_ff_speed_desc">The top speed. Adaptive goes from normal speed up to this as you press harder.</string>
+    <string name="hotkeys_ff_no_limit">No limit</string>
+    <string name="hotkeys_ff_no_limit_desc">As fast as this device can run the game. It gets warmer and uses more battery.</string>
     <string name="hotkeys_ff_mode_desc">Toggle, Hold or Adaptive. Adaptive is experimental.</string>
     <string name="hotkeys_button_alone_desc">On its own, without the hotkey button.</string>
+    <string name="hotkeys_button_press_alone">Press %1$s on its own</string>
     <string name="hotkeys_button_held_desc">Held with %1$s, the hotkey button.</string>
     <string name="hotkeys_slow_sub">Slows the game down while you need it.</string>
     <!-- %1$d the speed in percent. -->
@@ -2390,6 +2394,7 @@
     <string name="hotkeys_refused">%1$s is the hotkey button. Press another button.</string>
     <!-- What each hotkey does: the panel's help, then the popup's line under its title. -->
     <string name="hotkeys_desc_fast_forward">Speeds the game up. Pick its button, Toggle, Hold or Adaptive, and how fast.</string>
+    <string name="hotkeys_desc_fast_forward_hold">A second button for fast-forward: fast while you hold it, normal when you let go. The Fast-forward hotkey keeps its own mode.</string>
     <string name="hotkeys_desc_quit">Makes an auto save state, then goes to the library or exits Joey64.</string>
     <string name="hotkeys_desc_slow_motion">Slows the game down. Pick its button, Toggle or Hold, and how slow.</string>
     <string name="hotkeys_desc_rewind">Hold to go back in time. Turn recording on, and pick how far back and how often a moment is kept.</string>

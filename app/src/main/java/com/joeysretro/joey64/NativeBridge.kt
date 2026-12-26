@@ -378,10 +378,10 @@ object NativeBridge {
     /** The last [loadState] that failed never reached the core (paused before the first frame, another request in the way, out of time): the state itself may be fine. */
     external fun loadUnseen(): Boolean
 
-    /** Fast-forward: no vsync, capped at 4x; its sound follows setAudio (muted by default). */
+    /** Fast-forward: no vsync, at setFastForwardSpeed's speed; its sound follows setAudio (muted by default). */
     external fun setFastForward(on: Boolean)
 
-    /** Fast-forward's speed in percent of normal (100 to 400; the thermal cap still applies). Any thread. */
+    /** Fast-forward's speed in percent of normal (100 to 400), or 0 for no limit; the thermal cap still applies. Any thread. */
     external fun setFastForwardSpeed(percent: Int)
 
     /** Slow motion (2026-11-08): percent of full speed (10-99), 0 = off. Its sound follows setAudio's
