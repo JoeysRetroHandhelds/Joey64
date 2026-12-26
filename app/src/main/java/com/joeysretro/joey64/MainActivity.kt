@@ -1952,7 +1952,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         "Supersample" -> R.string.ingame_restart_row_supersample; "NativeTexLod" -> R.string.ingame_restart_row_native_tex_lod
         "NativeTexRect" -> R.string.ingame_restart_row_native_tex_rect; "Apps" -> R.string.ingame_restart_row_apps; "Fps" -> R.string.ingame_restart_row_fps
         "CpuCore" -> R.string.ingame_restart_row_cpu_core; "ExpansionPak" -> R.string.ingame_restart_row_expansion_pak; "RunAhead" -> R.string.ingame_restart_row_run_ahead
-        "FrameSkip" -> R.string.ingame_restart_row_frame_skip; "Resolution" -> R.string.ingame_restart_row_resolution; "Renderer" -> R.string.ingame_restart_row_renderer
+        "RunAheadMethod" -> R.string.ingame_restart_row_run_ahead_method; "FrameSkip" -> R.string.ingame_restart_row_frame_skip; "Resolution" -> R.string.ingame_restart_row_resolution; "Renderer" -> R.string.ingame_restart_row_renderer
         "Widescreen" -> R.string.ingame_restart_row_widescreen; "TexPack" -> R.string.ingame_restart_row_tex_pack; "Overclock" -> R.string.ingame_restart_row_overclock
         "Latency" -> R.string.ingame_restart_row_latency; "ViRefresh" -> R.string.ingame_restart_row_vi_refresh; "SaveType" -> R.string.ingame_restart_row_save_type
         else -> null
