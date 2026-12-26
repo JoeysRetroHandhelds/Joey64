@@ -92,8 +92,8 @@ internal class SaveFormatSpace(
     }
 
     private fun part(dir: String, p: Part, e: SpaceEntry): Whole =
-        WholeFiles.read(inner, listOf(dir, e.name), e, p.max) { it in SaveParts.sizes(p) }.also { if (it.bytes.isEmpty()) throw IOException("${e.name} is empty") }
-    private fun srm(dir: String, e: SpaceEntry): Whole = WholeFiles.read(inner, listOf(dir, e.name), e, SRM_MAX) { it == FzSaves.SRM_SIZE }
+        WholeFiles.read(inner, listOf(dir, e.name), e, p.max).also { if (it.bytes.isEmpty()) throw IOException("${e.name} is empty") }
+    private fun srm(dir: String, e: SpaceEntry): Whole = WholeFiles.read(inner, listOf(dir, e.name), e, SRM_MAX, listOf(dir, e.name.removeSuffix(NEW)))
     private fun srmBytes(dir: String, e: SpaceEntry) = srm(dir, e).bytes.also { if (it.isEmpty()) throw IOException("${e.name} is empty") }
     private fun whole(dir: String, parts: Map<Part, SpaceEntry>): Map<Part, Whole> = parts.mapValues { (p, e) -> part(dir, p, e) }
     private fun join(parts: Map<Part, Whole>) = SaveParts.join(parts.mapValues { it.value.bytes })
@@ -270,7 +270,7 @@ internal class SaveFormatSpace(
         val f = find(dir, base)
         // Two saves whose loser couldn't be kept, or one half written: nothing goes over them.
         if (f.new != null || f.both) return false
-        val save = WholeFiles.read(inner, part, SRM_MAX) { it == FzSaves.SRM_SIZE }.bytes
+        val save = WholeFiles.read(inner, part, inner.entry(part) ?: return false, SRM_MAX, listOf(dir, base + SRM)).bytes
         val whole = save.size == FzSaves.SRM_SIZE
         val target = if (f.srm != null) SaveFormat.RetroArch else if (f.parts.isNotEmpty()) SaveFormat.Rmg
             else if (whole) wanted(dir, base, f) else SaveFormat.RetroArch
@@ -323,7 +323,7 @@ internal class SaveFormatSpace(
     private fun empty(dir: String, base: String, p: Part): Whole? {
         val path = listOf(dir, (if (dir == saves) games.owned(base)!!.base else base) + ".${p.ext}")
         val e = inner.entry(path)?.takeIf { !it.isDir && it.size == 0L } ?: return null
-        return WholeFiles.read(inner, path, e) { false }
+        return WholeFiles.read(inner, path, e).takeIf { it.bytes.isEmpty() }
     }
 
     /**

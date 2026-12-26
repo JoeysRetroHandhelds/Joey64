@@ -6,7 +6,7 @@ import java.io.IOException
 /**
  * Small files (saves) read, replaced and removed so that no other copy of them is ever lost: a file is only read whole or not
  * at all, one that is there goes only while it is still the one that was read, and only after what comes in its place has been
- * read back under its own name.
+ * read back under its own name. What a whole read is, and whether a file arrived, is [SaveCheck]'s to say.
  */
 internal object WholeFiles {
     private const val TAG = "Joey64Storage"
@@ -20,18 +20,12 @@ internal object WholeFiles {
     class Put(val path: List<String>, val bytes: ByteArray, val was: Whole?, val part: List<String>? = null)
 
     /**
-     * Reads [path] to its end. A length the folder knows must be exact; one it doesn't know (0) is read twice and must be one
-     * [fits] takes, since a provider can stop short the same way every time. The folder must list the same file afterwards.
+     * Reads [path], listed as [e], to its end; an IOException when it can't be told to be the whole file ([SaveCheck.whole],
+     * [kept] as there) or the folder lists another one afterwards.
      */
-    fun read(space: FileSpace, path: List<String>, max: Int = MAX, fits: (Int) -> Boolean = { true }): Whole {
-        val e = space.entry(path)?.takeIf { !it.isDir } ?: throw IOException("${path.last()} isn't there")
-        return read(space, path, e, max, fits)
-    }
-
-    fun read(space: FileSpace, path: List<String>, e: SpaceEntry, max: Int = MAX, fits: (Int) -> Boolean = { true }): Whole {
+    fun read(space: FileSpace, path: List<String>, e: SpaceEntry, max: Int = MAX, kept: List<String> = path): Whole {
         val b = bytes(space, path, max)
-        if (e.size > 0) { if (b.size.toLong() != e.size) throw IOException("incomplete read of ${path.last()}") }
-        else if (b.isNotEmpty() && (!fits(b.size) || !b.contentEquals(bytes(space, path, max)))) throw IOException("can't tell whether ${path.last()} was read whole")
+        if (e.size > 0 && b.size.toLong() != e.size || !SaveCheck.whole(space, path, SaveCheck.Sum.of(b), kept)) throw IOException("can't read all of ${path.last()}")
         val now = space.entry(path)
         if (now == null || now.size != e.size || now.modified != e.modified) throw IOException("${path.last()} changed while it was read")
         return Whole(path, e, b)
@@ -53,8 +47,7 @@ internal object WholeFiles {
         }
     }
 
-    private fun holds(space: FileSpace, path: List<String>, b: ByteArray) =
-        try { bytes(space, path, maxOf(b.size, 1)).contentEquals(b) } catch (_: IOException) { false }
+    private fun holds(space: FileSpace, path: List<String>, b: ByteArray) = SaveCheck.arrived(space, path, SaveCheck.Sum.of(b))
 
     /** Whether [w]'s file is still the one that was read: size, time and every byte. */
     fun still(space: FileSpace, w: Whole): Boolean {

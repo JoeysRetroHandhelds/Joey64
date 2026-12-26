@@ -410,33 +410,40 @@ object SrmSync {
             // Close the provider before publication. A short or failed read
             // must not replace progress or advance the synchronization stamp.
             var stage: File? = null
-            val size: Long
+            val read: SaveCheck.Sum
             val fs: Pair<Long, Long>?
             try {
-                size = providerRead(name, input).use { i ->
+                read = providerRead(name, input).use { i ->
                     f.parentFile?.mkdirs()
                     val part = File.createTempFile(".srm-", ".part", f.parentFile)
                     stage = part
                     part.outputStream().use { out ->
                         val buf = ByteArray(1 shl 16)
+                        val crc = java.util.zip.CRC32()
                         var total = 0L
                         while (true) {
                             val n = fill(i, buf)
                             if (n == 0) break
                             out.write(buf, 0, n)
+                            crc.update(buf, 0, n)
                             total += n
                         }
-                        total
+                        SaveCheck.Sum(total, crc.value)
                     }
                 }
                 val part = checkNotNull(stage)
+                val size = read.length
                 val entry = space.entry(savePath(name))
                 val expected = entry?.size?.takeIf { it > 0 }
                 if (entry?.isDir == true || size <= 0 || part.length() != size ||
                     (expected != null && size != expected) ||
-                    (expected == null && f.isFile && size < f.length())) {
+                    (expected == null && f.isFile && size < f.length()) ||
+                    !SaveCheck.whole(space, savePath(name), read)) {
                     throw IOException("incomplete save: $name")
                 }
+                // The folder can hold a damaged one of a size it knows. The working save is never swapped for that.
+                if (f.isFile && size < f.length() && !SaveCheck.possible(savePath(name), size))
+                    throw IOException("not a whole save: $name has $size bytes")
                 fs = entry?.takeIf { it.modified > 0 }?.let { it.size to it.modified }
                 fs?.let { part.setLastModified(it.second) }
                 // A save can appear after exists(), including via oldPutBack.
@@ -458,7 +465,7 @@ object SrmSync {
             st.put("${key(name)}|held", -1L)
             st.putText("${key(name)}|heldIn", null)
             noteFolder(space, name, st, f, fs)
-            JLog.i(TAG, "$name: pulled $size bytes from the data folder")
+            JLog.i(TAG, "$name: pulled ${read.length} bytes from the data folder")
         } catch (e: Exception) {
             JLog.e(TAG, "$name: can't pull: $e")
         }

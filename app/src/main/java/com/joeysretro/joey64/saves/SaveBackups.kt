@@ -3,6 +3,7 @@ package com.joeysretro.joey64.saves
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.FileSpace
+import com.joeysretro.joey64.launcher.storage.SaveCheck
 import com.joeysretro.joey64.launcher.storage.SrmSync
 import com.joeysretro.joey64.launcher.storage.raw
 import java.io.IOException
@@ -119,7 +120,7 @@ object SaveBackups {
     private fun backUpPlain(space: FileSpace, saveName: String, file: String, ext: String, mode: BackupWhen, keep: Int, now: Long,
                             read: () -> InputStream? = { openSave(space, file) }, from: java.io.File? = null): String? {
         val bytes = read()?.use { it.readBytes() } ?: return null
-        checkLength(space, file, from, bytes.size.toLong())
+        checkWhole(space, file, from, SaveCheck.Sum.of(bytes))
         val mine = BackupRules.backupsOf(saveName, backupNames(space), ext)
         val newest = mine.lastOrNull()
         val same = newest != null && space.openRead(listOf(DataKind.Backups.dir, newest))?.use { it.readBytes() }?.contentEquals(bytes) == true
@@ -131,7 +132,7 @@ object SaveBackups {
     private fun backUpDisk(space: FileSpace, saveName: String, file: String, mode: BackupWhen, keep: Int, now: Long,
                            read: () -> InputStream? = { openSave(space, file) }, verifyDisk: Boolean = true, from: java.io.File? = null): String? {
         val sum = read()?.use { DiskZip.sum(it) } ?: return null
-        checkLength(space, file, from, sum.second)
+        checkWhole(space, file, from, SaveCheck.Sum(sum.second, sum.first))
         val ext = file.removePrefix(saveName) + ".zip"
         val mine = BackupRules.backupsOf(saveName, backupNames(space), ext)
         val newest = mine.lastOrNull()
@@ -151,10 +152,9 @@ object SaveBackups {
 
     // A provider can return EOF without an exception. Reading our backup back
     // only verifies the bytes we received. Compare with the original as well.
-    private fun checkLength(space: FileSpace, file: String, from: java.io.File?, actual: Long) {
-        val path = SrmSync.savePath(file)
-        val size = from?.length() ?: space.entry(path)?.size
-        if (size != null && size > 0 && size != actual) throw IOException("incomplete save read")
+    private fun checkWhole(space: FileSpace, file: String, from: java.io.File?, read: SaveCheck.Sum) {
+        val ok = if (from != null) from.length().let { it <= 0 || it == read.length } else SaveCheck.whole(space, SrmSync.savePath(file), read)
+        if (!ok) throw IOException("incomplete save read")
     }
 
     private fun openSave(space: FileSpace, file: String): InputStream? {
@@ -229,6 +229,16 @@ object DiskZip {
         ZipInputStream(input.buffered()).use { zip ->
             val entry = zip.nextEntry ?: return false
             entry.name == file && parse(entry.extra) == expected && sum(zip) == expected && zip.nextEntry == null
+        }
+    } catch (e: IOException) { false }
+
+    /** Whether [zip] holds one file, whole (the archive's own CRC, and [write]'s sum when it has one). */
+    internal fun whole(zip: InputStream): Boolean = try {
+        ZipInputStream(zip.buffered()).use { z ->
+            val entry = z.nextEntry ?: return false
+            val held = sum(z)
+            val noted = parse(entry.extra)
+            held.second > 0 && (noted == null || noted == held) && z.nextEntry == null
         }
     } catch (e: IOException) { false }
 

@@ -7,13 +7,6 @@ import com.joeysretro.joey64.launcher.library.FzSaves.Part
 internal object SaveParts {
     private val blank by lazy { FzSaves.blankSrm() }
 
-    /** The lengths [part]'s file has in some program. */
-    fun sizes(part: Part): List<Int> = when (part) {
-        Part.Eeprom -> listOf(512, part.max)
-        Part.Mempaks -> (1..FzSaves.MEMPAKS).map { it * FzSaves.MEMPAK_SIZE }
-        else -> listOf(part.max)
-    }
-
     fun region(srm: ByteArray, part: Part): ByteArray = srm.copyOfRange(part.at, part.at + part.max)
 
     /**

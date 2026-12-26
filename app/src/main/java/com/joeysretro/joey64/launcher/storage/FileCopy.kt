@@ -18,7 +18,7 @@ object FileCopy {
     /** Copies [fromPath] to [toPath], which must not exist yet. False (and nothing left behind) when it couldn't. */
     fun copyChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>): Boolean {
         val part = writePart(from, fromPath, to, toPath) ?: return false
-        return to.rename(part, toPath.last()) || run { to.delete(part); false }
+        return putNew(to, part, toPath)
     }
 
     /**
@@ -39,8 +39,8 @@ object FileCopy {
     fun writeChecked(input: InputStream, to: FileSpace, toPath: List<String>, stillGood: (() -> Boolean)? = null): Boolean {
         val part = writePartFrom(input, to, toPath) ?: return false
         // [stillGood]: asked once the copy is written and read back; false (its source changed while it was read) drops it.
-        if (stillGood != null && !stillGood()) { to.delete(part); return false }
-        if (!to.exists(toPath)) return to.rename(part, toPath.last()) || run { to.delete(part); false }
+        if (stillGood != null && !stillGood()) { to.delete(part.path); return false }
+        if (!to.exists(toPath)) return putNew(to, part, toPath)
         return swapIn(to, part, toPath)
     }
 
@@ -63,34 +63,66 @@ object FileCopy {
             if (!e.name.endsWith(OLD_SUFFIX)) continue
             val real = e.name.removeSuffix(OLD_SUFFIX)
             if (real.isEmpty()) continue
-            if (real in names) space.delete(dir + e.name) else if (space.rename(dir + e.name, real)) back++
+            if (real in names && !damagedSwap(space, dir + real, dir + e.name)) space.delete(dir + e.name)
+            else if ((real !in names || space.delete(dir + real)) && space.rename(dir + e.name, real)) back++
         }
         back
     }
 
-    /** The checked copy [part] in place of the file at [toPath]: the old one aside first, put back if that fails. */
-    internal fun swapIn(to: FileSpace, part: List<String>, toPath: List<String>): Boolean {
-        to.replace(part, toPath.last())?.let { done -> if (!done) to.delete(part); return done }
+    /** A save a replace put in place damaged, cut off before that was seen: the [old] one set aside is the good one. */
+    private fun damagedSwap(space: FileSpace, path: List<String>, old: List<String>) =
+        SaveCheck.isSave(path) && !SaveCheck.looksWhole(space, path) && SaveCheck.looksWhole(space, old)
+
+    /** A checked temporary copy, and what it holds. */
+    private class Part(val path: List<String>, val sum: SaveCheck.Sum)
+
+    /** The checked copy [part] under its name, where there is no file yet. A save is read back there ([SaveCheck.arrived]). */
+    private fun putNew(to: FileSpace, part: Part, toPath: List<String>): Boolean {
+        if (!to.rename(part.path, toPath.last())) { to.delete(part.path); return false }
+        if (!SaveCheck.isSave(toPath) || SaveCheck.arrived(to, toPath, part.sum)) return true
+        to.delete(toPath)
+        return false
+    }
+
+    /**
+     * The checked copy [part] in place of the file at [toPath]: the old one aside first, put back if that fails or if the new
+     * save doesn't read back whole under its name ([SaveCheck.arrived]).
+     */
+    private fun swapIn(to: FileSpace, part: Part, toPath: List<String>): Boolean {
+        // A space with a step of its own reads its files back itself.
+        to.replace(part.path, toPath.last())?.let { done -> if (!done) to.delete(part.path); return done }
         return swapNames(to, part, toPath)
     }
 
-    private fun swapNames(to: FileSpace, part: List<String>, toPath: List<String>): Boolean = synchronized(swapLock) {
+    private fun swapNames(to: FileSpace, part: Part, toPath: List<String>): Boolean = synchronized(swapLock) {
         val old = sibling(toPath, OLD_SUFFIX)
+        // One an earlier replace left: junk, unless that replace left a damaged save.
+        if (SaveCheck.isSave(toPath) && to.exists(old) && damagedSwap(to, toPath, old)) {
+            to.delete(part.path)
+            if (to.delete(toPath)) to.rename(old, toPath.last())
+            return@synchronized false
+        }
         to.delete(old)
-        if (!to.rename(toPath, old.last())) { to.delete(part); return@synchronized false }
-        if (!to.rename(part, toPath.last())) {
+        if (!to.rename(toPath, old.last())) { to.delete(part.path); return@synchronized false }
+        if (!to.rename(part.path, toPath.last())) {
             to.rename(old, toPath.last())
-            to.delete(part)
+            to.delete(part.path)
+            return@synchronized false
+        }
+        if (SaveCheck.isSave(toPath) && !SaveCheck.arrived(to, toPath, part.sum)) {
+            if (to.delete(toPath)) to.rename(old, toPath.last())
             return@synchronized false
         }
         to.delete(old)
         true
     }
 
-    private fun writePart(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>): List<String>? {
+    private fun writePart(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>): Part? {
         return try {
             val size = from.entry(fromPath)?.size ?: 0L
-            from.openRead(fromPath)?.use { writePartFrom(it, to, toPath, size) }
+            val part = from.openRead(fromPath)?.use { writePartFrom(it, to, toPath, size) } ?: return null
+            val whole = try { SaveCheck.whole(from, fromPath, part.sum, toPath) } catch (_: Exception) { false }
+            if (whole) part else { to.delete(part.path); null }
         } catch (_: Exception) { null }
     }
 
@@ -104,11 +136,11 @@ object FileCopy {
     /** Check the independent source length before publishing, even if two truncated reads agree. */
     internal fun createChecked(input: InputStream, to: FileSpace, toPath: List<String>, expectedSize: Long): Boolean {
         val part = writePartFrom(input, to, toPath, expectedSize) ?: return false
-        if (!to.exists(toPath) && to.rename(part, toPath.last())) return true
-        to.delete(part); return false
+        if (!to.exists(toPath)) return putNew(to, part, toPath)
+        to.delete(part.path); return false
     }
 
-    private fun writePartFrom(i: InputStream, to: FileSpace, toPath: List<String>, expectedSize: Long = 0L): List<String>? {
+    private fun writePartFrom(i: InputStream, to: FileSpace, toPath: List<String>, expectedSize: Long = 0L): Part? {
         val part = sibling(toPath, PART_SUFFIX)
         return try {
             to.delete(part)
@@ -132,7 +164,7 @@ object FileCopy {
                 to.delete(part)
                 return null
             }
-            part
+            Part(part, SaveCheck.Sum(length, crc.value))
         } catch (e: Exception) {
             runCatching { to.delete(part) }
             null
@@ -170,22 +202,27 @@ object FileCopy {
                 val sizeA = a.entry(pathA)?.size ?: 0L
                 val sizeB = b.entry(pathB)?.size ?: 0L
                 if (sizeA > 0 && sizeB > 0 && sizeA != sizeB) return false
-                streamsEqual(x, y, maxOf(sizeA, sizeB))
+                // Nor are two reads of a save that ended at the same place: [a] is the one the caller may remove.
+                val read = streamsEqual(x, y, maxOf(sizeA, sizeB)) ?: return false
+                SaveCheck.whole(a, pathA, read, pathB)
             }
         }
     }
 
-    private fun streamsEqual(a: InputStream, b: InputStream, expectedSize: Long): Boolean {
+    /** What both hold, or null when they differ or don't have [expectedSize] bytes. */
+    private fun streamsEqual(a: InputStream, b: InputStream, expectedSize: Long): SaveCheck.Sum? {
         var count = 0L
+        val crc = java.util.zip.CRC32()
         val ba = ByteArray(64 * 1024)
         val bb = ByteArray(64 * 1024)
         while (true) {
             val na = a.readNBytesCompat(ba)
             val nb = b.readNBytesCompat(bb)
-            if (na != nb) return false
-            if (na == 0) return expectedSize <= 0 || count == expectedSize
+            if (na != nb) return null
+            if (na == 0) return if (expectedSize <= 0 || count == expectedSize) SaveCheck.Sum(count, crc.value) else null
             count += na
-            for (i in 0 until na) if (ba[i] != bb[i]) return false
+            for (i in 0 until na) if (ba[i] != bb[i]) return null
+            crc.update(ba, 0, na)
         }
     }
 

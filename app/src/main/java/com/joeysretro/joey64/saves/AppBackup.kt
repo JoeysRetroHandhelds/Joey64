@@ -11,6 +11,7 @@ import com.joeysretro.joey64.launcher.settings.GameBoyFolders
 import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.FileCopy
 import com.joeysretro.joey64.launcher.storage.FileSpace
+import com.joeysretro.joey64.launcher.storage.SaveCheck
 import com.joeysretro.joey64.launcher.theme.PopupTheme
 import com.joeysretro.joey64.launcher.theme.ThemeChoice
 import kotlinx.coroutines.flow.first
@@ -135,14 +136,18 @@ object AppBackup {
         knownEmpty(listed, { data.openFd(path, "r")?.use { it.statSize } }, { data.openRead(path) })
             .also { if (it) JLog.w(TAG, "${path.joinToString("/")}: empty, left out of the backup") }
 
-    internal fun appendFile(zip: ZipOutputStream, file: ZipEntry, input: InputStream?, expected: Long) {
+    /** [whole]: asked about what was read (a save whose storage gives no size: [SaveCheck.whole]). */
+    internal fun appendFile(zip: ZipOutputStream, file: ZipEntry, input: InputStream?, expected: Long,
+                            whole: (SaveCheck.Sum) -> Boolean = { true }) {
         if (input == null) throw IOException("Missing backup source")
         input.use {
             zip.putNextEntry(file)
-            val copied = it.copyTo(zip)
+            val crc = java.util.zip.CRC32()
+            val copied = java.util.zip.CheckedInputStream(it, crc).copyTo(zip)
             // A provider may report zero when it cannot supply a length.
             if ((expected > 0 && copied != expected) ||
-                (copied == 0L && ManualArchive.requiresContent(file.name)))
+                (copied == 0L && ManualArchive.requiresContent(file.name)) ||
+                !whole(SaveCheck.Sum(copied, crc.value)))
                 throw IOException("Incomplete backup source")
             zip.closeEntry()
         }
@@ -184,14 +189,16 @@ object AppBackup {
             zip.setLevel(1)
             fun entry(name: String) = ZipEntry(name).apply { time = madeAt }
             fun put(name: String, bytes: ByteArray) { zip.putNextEntry(entry(name)); zip.write(bytes); zip.closeEntry(); onFile(++n) }
-            fun putStream(name: String, size: Long, input: InputStream?) {
-                appendFile(zip, entry(name), input, size)
+            fun putStream(name: String, size: Long, input: InputStream?, whole: (SaveCheck.Sum) -> Boolean = { true }) {
+                appendFile(zip, entry(name), input, size, whole)
                 onFile(++n)
             }
+            fun putData(path: List<String>, size: Long) =
+                putStream("data/" + path.joinToString("/"), size, data.openRead(path)) { SaveCheck.whole(data, path, it) }
             put(MANIFEST, info.toJson().toString(1).toByteArray())
-            for ((k, files) in saveFiles) for (f in files) putStream("data/${k.dir}/${f.name}", f.size, data.openRead(listOf(k.dir, f.name)))
+            for ((k, files) in saveFiles) for (f in files) putData(listOf(k.dir, f.name), f.size)
             // The Transfer Pak's Game Boy copies, in their own folder in saves/ (GameBoyFiles.COPY_DIR).
-            if (BackupPart.Saves in parts) for ((path, size) in gbEntries(data)) if (!knownEmpty(data, path, size)) putStream("data/" + path.joinToString("/"), size, data.openRead(path))
+            if (BackupPart.Saves in parts) for ((path, size) in gbEntries(data)) if (!knownEmpty(data, path, size)) putData(path, size)
             for (f in shots) putStream("data/${DataKind.Screenshots.dir}/${f.name}", f.size, data.openRead(listOf(DataKind.Screenshots.dir, f.name)))
             if (BackupPart.Settings in parts) {
                 val used = com.joeysretro.joey64.video.PickedCopies.used(File(context.filesDir, "video"))
