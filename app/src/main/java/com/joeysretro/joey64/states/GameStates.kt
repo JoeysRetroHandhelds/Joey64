@@ -120,7 +120,7 @@ class GameStates(
     fun undoLoad(): Int? {
         val u = undoLoad ?: return null
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) { JLog.w(TAG, "undo load: refused, Hardcore"); return null }
-        val ok = NativeBridge.loadState(u.mem, u.achv, u.vru, u.wide, u.cheats, TIMEOUT_MS)
+        val ok = NativeBridge.loadState(u.mem, u.achv, u.vru, u.wide, u.cheats, false, TIMEOUT_MS)
         if (!ok) { JLog.e(TAG, "undo load: FAILED"); return null }
         undoLoad = null
         recoveryHold.undone(u.hold)
@@ -563,8 +563,9 @@ class GameStates(
     /**
      * Loads [slot] into the running game; right after start it waits for the core to be ready. [undoable]
      * (a load by hand: the hotkey or the pause menu): where the game was first is kept for Undo load state.
+     * [atStart]: the state this start asked for ([NativeBridge.loadState]).
      */
-    fun load(slot: Int, undoable: Boolean = false): Boolean {
+    fun load(slot: Int, undoable: Boolean = false, atStart: Boolean = false): Boolean {
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) { JLog.w(TAG, "load: refused, Hardcore"); return false }
         loadUnseen = false
         settled()
@@ -589,20 +590,20 @@ class GameStates(
         if (bytes == null && staged == null) return false.also { JLog.e(TAG, "no $name") }
         val before = if (undoable) NativeBridge.saveState(TIMEOUT_MS)?.let { UndoLoad(slot, it, NativeBridge.stateProgress(), NativeBridge.stateVru(), NativeBridge.stateWide(), NativeBridge.stateCheats(), recoveryHold.now()) } else null
         val ok = staged?.let { p ->
-            NativeBridge.loadState(p.mem, p.achv, p.vru, p.wide, p.cheats, TIMEOUT_MS).also {
+            NativeBridge.loadState(p.mem, p.achv, p.vru, p.wide, p.cheats, atStart, TIMEOUT_MS).also {
                 loadUnseen = !it && NativeBridge.loadUnseen()
                 if (it) JLog.i(TAG, "load $name (staged): done (${p.mem.size} bytes)") else JLog.e(TAG, "load $name (staged): FAILED")
             }
-        } ?: loadBytes(name, bytes!!)
+        } ?: loadBytes(name, bytes!!, atStart)
         if (ok && before != null) undoLoad = before
         recoveryHold.loaded(ok)
         return ok
     }
 
-    private fun loadBytes(name: String, bytes: ByteArray): Boolean {
+    private fun loadBytes(name: String, bytes: ByteArray, atStart: Boolean): Boolean {
         val parts = StateFormat.read(bytes) ?: return false.also { JLog.e(TAG, "$name isn't a state Joey64 can read (${bytes.size} bytes)") }
         val data = parts.mem
-        val ok = NativeBridge.loadState(data, parts.achv, parts.vru, parts.wide, parts.cheats, TIMEOUT_MS)
+        val ok = NativeBridge.loadState(data, parts.achv, parts.vru, parts.wide, parts.cheats, atStart, TIMEOUT_MS)
         loadUnseen = !ok && NativeBridge.loadUnseen()
         val achv = parts.achv?.let { ", achievements ${it.size} bytes" } ?: ""
         if (ok) JLog.i(TAG, "load $name: done (${data.size} bytes$achv)") else JLog.e(TAG, "load $name: FAILED (${data.size} bytes)")
@@ -667,7 +668,7 @@ class GameStates(
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) { JLog.w(TAG, "recovery load: refused, Hardcore"); return false }
         val f = File(recoveryDir, RECOVERY_STATE)
         val bytes = try { f.readBytes() } catch (e: IOException) { return false.also { JLog.e(TAG, "no recovery state") } }
-        return loadBytes("recovery state", bytes).also { recoveryHold.loaded(it) }
+        return loadBytes("recovery state", bytes, atStart = true).also { recoveryHold.loaded(it) }
     }
 
     /**

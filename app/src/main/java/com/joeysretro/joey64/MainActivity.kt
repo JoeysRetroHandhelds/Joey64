@@ -3855,11 +3855,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!roomPlay) stateHandler.post { st.recoveryPlayStarts(loads == STATE_RECOVERY, askedLoad() == STATE_RECOVERY) }
         when (val which = loads) {
             null -> {}
-            STATE_AUTO -> stateHandler.post { loadAtStart { st.load(StateSlots.AUTO) } }
+            STATE_AUTO -> stateHandler.post { loadAtStart { st.load(StateSlots.AUTO, atStart = true) } }
             STATE_RECOVERY -> stateHandler.post { loadAtStart { st.loadRecovery() } }
             // The Saves page's Play from here: "slot:<n>", StateSlots' number.
             else -> which.removePrefix(STATE_SLOT).toIntOrNull()?.takeIf { which.startsWith(STATE_SLOT) }
-                ?.let { n -> stateHandler.post { loadAtStart { st.load(n) } } }
+                ?.let { n -> stateHandler.post { loadAtStart { st.load(n, atStart = true) } } }
                 ?: JLog.e(TAG, "states: unknown state to load: $which")
         }
         loadingDown(afterFrames = true)

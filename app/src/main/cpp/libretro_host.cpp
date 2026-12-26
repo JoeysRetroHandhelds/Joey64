@@ -18,6 +18,7 @@
 #include "rewind.h"
 #include "pre_taps.h"
 #include "state_ring.h"
+#include "start_run.h"
 #include "utf16.h"
 #include "save_writer.h"
 #include <jni.h>
@@ -496,6 +497,9 @@ std::atomic<int> g_audioRefillWindows{0};
 // the buttons the real frame sampled (no new sample, so taps, turbo and macros count only real
 // frames); g_raMute drops their sound; g_raHide: the real frame's picture isn't shown.
 bool g_raReplay = false, g_raMute = false, g_raHide = false;
+// The unseen, silent frames a Continue runs before it starts for real (runUnseen): not shown, not heard, no rumble, no
+// press taken. The core isn't told (GET_AUDIO_VIDEO_ENABLE says a normal frame), so it does all a shown frame does.
+bool g_unseen = false;
 // A frame of this run-ahead step that wasn't shown drew a new picture. If the shown one is then a repeat of it
 // (repeat frames are skipped), that picture is the one to show: else games that draw 20-30 a second froze
 // (Pokemon Snap showed nothing new, Mario Kart 64 7 frames a second; Thor 2026-11-09).
@@ -856,6 +860,7 @@ int rumbleMask() {
 }
 bool setRumble(unsigned port, retro_rumble_effect effect, uint16_t strength) {
     if (port > 3) return false;
+    if (g_unseen) return true;
     int was = rumbleMask();
     (effect == RETRO_RUMBLE_STRONG ? g_rumbleStrong[port] : g_rumbleWeak[port]) = strength;
     int now = rumbleMask();
@@ -1116,7 +1121,7 @@ void giveCheatOriginals(const std::vector<uint8_t>& d, CheatLoad how) {
 }
 
 void video_refresh(const void* data, unsigned w, unsigned h, size_t) {
-    if (g_raHide) { // run-ahead: submitted, not shown
+    if (g_raHide || g_unseen) { // run-ahead, or a Continue's unseen frames: submitted, not shown
         if (data) { g_raFresh = true; g_lastW = w; g_lastH = h; }
         if (g_vulkan) g_vk.videoRefresh(data, w, h);
         return;
@@ -1146,7 +1151,7 @@ void video_refresh(const void* data, unsigned w, unsigned h, size_t) {
 
 void audio_sample(int16_t l, int16_t r) {
     if (g_bench || g_paused) return; // paused: a frame advance step, whose sound would pile up in the paused stream
-    if (g_rewindActive || g_raMute) return; // going back, or run-ahead's extra frames: no sound
+    if (g_rewindActive || g_raMute || g_unseen) return; // going back, run-ahead's extra frames or a Continue's unseen ones: no sound
     int16_t s[2] = {l, r};
     if (double sl = g_slowNow.load(); sl > 0) { if (int m = g_ffSound.load()) g_audio.writeFast(s, 1, sl, m == 1 ? 0.25f : 1.0f, g_keepPitch); return; }
     if (g_fastForward) { if (int m = g_ffSound.load()) g_audio.writeFast(s, 1, g_ffSpeedNow.load(), m == 1 ? 0.25f : 1.0f, g_keepPitch); return; }
@@ -1161,7 +1166,7 @@ namespace freeze { extern std::atomic<uint32_t> audioFrames; void reset(); }
 size_t audio_batch(const int16_t* d, size_t frames) {
     freeze::audioFrames.fetch_add((uint32_t)frames, std::memory_order_relaxed);
     if (g_bench || g_paused) return frames; // paused: a frame advance step (the stream is paused, nothing drains)
-    if (g_rewindActive || g_raMute) return frames; // going back, or run-ahead's extra frames: no sound
+    if (g_rewindActive || g_raMute || g_unseen) return frames; // as audio_sample
     // A blocking write would throttle fast-forward: its sound (if any) goes through writeFast; slow motion's too.
     if (double sl = g_slowNow.load(); sl > 0) { if (int m = g_ffSound.load()) g_audio.writeFast(d, frames, sl, m == 1 ? 0.25f : 1.0f, g_keepPitch); }
     else if (g_fastForward) { if (int m = g_ffSound.load()) g_audio.writeFast(d, frames, g_ffSpeedNow.load(), m == 1 ? 0.25f : 1.0f, g_keepPitch); }
@@ -1219,7 +1224,7 @@ bool g_lateInput = true;
 bool g_pollPending = false;
 void sampleButtons();
 void input_poll() {
-    if (g_raReplay || g_preSampled) return; // run-ahead's extra frames keep the real frame's buttons
+    if (g_raReplay || g_preSampled || g_unseen) return; // run-ahead's extra frames keep the real frame's buttons; unseen ones take none
     if (g_lateInput) { g_pollPending = true; return; }
     sampleButtons();
 }
@@ -1353,7 +1358,7 @@ void sampleButtons() {
 }
 
 int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id) {
-    if (port >= (unsigned)kPorts) return 0;
+    if (port >= (unsigned)kPorts || g_unseen) return 0; // a Continue's unseen frames: nothing pressed
     if (device == RETRO_DEVICE_JOYPAD) {
         freeze::readThisFrame.store(true, std::memory_order_relaxed); // the game read its controller (the PIF)
         if (g_pollPending && !g_raReplay && !g_preSampled) { g_pollPending = false; sampleButtons(); }
@@ -2021,6 +2026,8 @@ struct StateRequest {
     bool capture = false;
     // The pause menu's Reset: the core's retro_reset, between frames like the rest.
     bool reset = false;
+    // The load a start asks for (Continue, a slot, the recovery state): the state may be run unseen first (runUnseen).
+    bool start = false;
     unsigned w = 0, h = 0;
     std::vector<uint8_t> data;   // filled by a save, read by a load
     std::vector<uint8_t> achv;   // the achievements' progress with it (RetroArch's ACHV block)
@@ -2037,6 +2044,12 @@ std::atomic<bool> g_loadUnseen{false}; // the last load wasn't [seen]: not ready
 std::condition_variable g_stateCv;
 StateRequest* g_stateReq = nullptr;
 std::atomic<bool> g_statePending{false};
+std::atomic<int> g_stateAsking{0}; // requests other than a picture waiting for the one being served: they end an unseen run
+// An unseen run is frames of the core, and one can hang: it runs without g_stateMutex, on its own copy of the state, so stop()
+// and an asker out of time can still leave. [g_stateRunning]: one is going on (under the mutex). [g_stateTicket] changes with
+// every request taken in and every asker that left: a run whose ticket is old answers nobody, whatever g_stateReq points at.
+bool g_stateRunning = false;
+std::atomic<uint64_t> g_stateTicket{0};
 // Paused: draw the last picture again (NativeBridge.showAgain, the in-game Picture panel).
 std::atomic<bool> g_showAgain{false};
 // mupen64plus-next can't serialize before its emulation has started, so a request waits for the first
@@ -2056,15 +2069,107 @@ bool serializeOwn(void* d, size_t n) {
     return ok;
 }
 
+// The game reads and writes files of its own while it runs, which no state holds: a 64DD disk, a Transfer Pak's Game Boy
+// save. Set in loadGame.
+bool g_ownFiles = false;
+bool g_vruGame = false; // the core gives it the Voice Recognition Unit (port 4), which asks for the microphone. Set in loadGame.
+bool g_startLoaded = false; // a start's state is in: N64_HASH_RAM counts its frames from here
+#ifdef JOEY64_LS_PILOT
+// Interpolation is set for each frame before it runs.
+static void armInterpolation(bool showIt) {
+    if (configureInterp) {
+        const unsigned hz = g_vk.beginInterpolation(showIt);
+        if (interpGpuFull && interpGpuFull()) g_vk.interpolationGpuFull();
+        g_vk.interpolationRate(hz, configureInterp(hz, [](const retro_vulkan_image* extra, unsigned mask) {
+            g_vk.stageInterpolation(extra, mask);
+        }));
+    }
+    if (nextPicture)
+        nextPicture(g_vk.wantsNextPicture() ? +[](const retro_vulkan_image* next, unsigned state) {
+            g_vk.offerNextPicture(next, state);
+        } : nullptr);
+}
+#endif
+
+// N64_START_RUN: 0 turns the unseen run off, another number is its limit in ms (StartRun::kMs unset; above it the run goes on
+// that long whatever its frames take, to test what happens inside it).
+double unseenMostMs() {
+    static const double ms = getenv("N64_START_RUN") && *getenv("N64_START_RUN") ? std::clamp(atof(getenv("N64_START_RUN")), 0.0, 5000.0) : StartRun::kMs;
+    return ms;
+}
+bool unseenAllowed(const StateRequest& r) {
+    return r.start && unseenMostMs() > 0 && g_vulkan && g_vk.hasWindow() && !g_netplay && !g_bench && !g_fastForward && !g_paused &&
+           !g_ownFiles && !g_vruGame && !Cheevos::hardcore();
+}
+// The GPU is gone: the host saw it, or only the core did, whose word is passed on here.
+bool gpuLost() {
+    if (!g_vulkan) return false;
+    if (g_rdpGpuLost && !g_vk.lost())
+        if (const int why = g_rdpGpuLost()) g_vk.coreLost(why);
+    return g_vk.lost();
+}
+// A start's state was loaded: run it for a moment unseen and silent, so its code is compiled when it is loaded again and play
+// starts. The caller then loads it again; false: the game stops, or the GPU or the core is gone, so there's nothing to load it
+// into. It runs inside the serving of the request [ticket], so nothing of the frame loop sees these frames: no save written,
+// no state, no rewind moment, no achievement, no count. The cartridge's save memory isn't in the state: put back here.
+bool runUnseen(uint64_t ticket) {
+    const auto from = std::chrono::steady_clock::now();
+    StartRun run(1e3 / g_av.timing.fps, unseenMostMs());
+    auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
+    const size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
+    std::vector<uint8_t> kept;
+    if (sram && sramSize) kept.assign(sram, sram + sramSize);
+    const bool armed = g_crashArmed.exchange(false); // a crash in here has nothing of the player's to write
+    g_unseen = true;
+    const char* why = nullptr;
+    while (!why) {
+        if (!g_running) why = "the game stops";
+        else if (g_paused) why = "paused";
+        else if (g_surfaceChanged) why = "the window changed";
+        else if (g_stateAsking > 0) why = "a save or load was asked for";
+        else if (g_stateTicket != ticket) why = "nobody waits for it any more";
+        else if (g_coreShutDown) why = "the core shut down";
+        if (why) break;
+        const auto t0 = std::chrono::steady_clock::now();
+        if (!g_vk.beginFrame(false)) { why = "no swapchain"; break; }
+#ifdef JOEY64_LS_PILOT
+        armInterpolation(false);
+#endif
+        runCoreFrame();
+        g_vk.endFrame();
+        g_audio.frameRan();
+        if (gpuLost()) { why = "the GPU is lost"; break; }
+        switch (run.frame(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count())) {
+        case StartRun::End::InTime: why = "in time"; break;
+        case StartRun::End::Frames: why = "frame limit"; break;
+        case StartRun::End::Time: why = "time limit"; break;
+        case StartRun::End::None: break;
+        }
+    }
+    g_unseen = false;
+    g_raFresh = false; // no unseen picture is the one to show for a repeat
+    const bool wrote = !kept.empty() && memcmp(sram, kept.data(), sramSize) != 0;
+    if (wrote) memcpy(sram, kept.data(), sramSize);
+    g_crashArmed = armed;
+    LOGI("state: %d frames run unseen before the start, %.0f ms (%s), slowest %.0f ms%s", run.frames(),
+         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count(), why, run.slowest(),
+         wrote ? ", save memory put back" : "");
+    return g_running && !gpuLost() && !g_coreShutDown;
+}
+
 // Serves a waiting request. [ready]: the core has run long enough. Too early, a request waits for a
-// later frame, unless [failEarly] (paused: no frame is coming), when it fails.
-void serveStateRequest(bool ready, bool failEarly) {
+// later frame, unless [failEarly] (paused: no frame is coming), when it fails. True: a start's state was run unseen, so the
+// frame loop's own checks (stop, pause, a core or GPU that's gone) come before the next frame.
+bool serveStateRequest(bool ready, bool failEarly) {
     hitch::Span span(hitch::STATE);
-    if (!g_statePending) return;
-    std::lock_guard<std::mutex> lk(g_stateMutex);
+    if (!g_statePending) return false;
+    std::unique_lock<std::mutex> lk(g_stateMutex);
     StateRequest* r = g_stateReq;
-    if (!r) { g_statePending = false; return; }
-    if (!ready && !failEarly) return;
+    if (!r) { g_statePending = false; return false; }
+    if (!ready && !failEarly) return false;
+    const uint64_t ticket = g_stateTicket;
+    StateRequest own; // the load's own copy once it runs unseen: [r] is the asker's, who may leave meanwhile
+    bool ran = false;
     auto t0 = std::chrono::steady_clock::now();
     const char* what = r->reset ? "reset" : r->capture ? "capture" : r->save ? "save" : "load";
     r->seen = ready;
@@ -2091,7 +2196,7 @@ void serveStateRequest(bool ready, bool failEarly) {
         // 10 at most (SaveWait). With no next frame coming it goes at once; the worst then is one wall in one picture (Doom 64).
         const bool still = failEarly || (g_rewindHeld && g_rewindActive && g_rewindAtOldest) || !(g_vulkan ? g_vk.hasWindow() : g_egl.hasWindow());
         const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(t0 - r->asked).count();
-        if (r->wait.hold(!still && wideWait(true), still, g_framesRun.load(), ms)) return;
+        if (r->wait.hold(!still && wideWait(true), still, g_framesRun.load(), ms)) return false;
         if (r->wait.looked) LOGI("state: the save waited %d frames (%lld ms), the game was in code widescreen changes", r->wait.frames, ms);
         size_t n = core.serialize_size();
         r->data.resize(n);
@@ -2117,43 +2222,70 @@ void serveStateRequest(bool ready, bool failEarly) {
     } else {
         // retro_unserialize gives the load's own result: false for another ROM's state, another major version or
         // data cut short (core libretro.c); the core logs why.
-        r->ok = core.unserialize(r->data.data(), r->data.size());
+        auto load = [&] {
+            if (!core.unserialize(r->data.data(), r->data.size())) return false;
+            if (r->wide.size() == 1 && g_wideShapeSet) g_wideShapeSet(r->wide[0]);
+            if (!r->vru.empty()) vruStateLoaded(r->vru.data(), r->vru.size());
+            giveCheatOriginals(r->cheats, PlayerLoad);
+            return true;
+        };
+        r->ok = load();
+        if (r->ok && !failEarly && unseenAllowed(*r)) {
+            ran = true;
+            own.start = true;
+            own.data.swap(r->data); own.achv.swap(r->achv); own.vru.swap(r->vru); own.wide.swap(r->wide); own.cheats.swap(r->cheats);
+            r->ok = false; // until the second load is done: only that one counts
+            r = &own;
+            g_stateRunning = true;
+            lk.unlock();
+            const bool ok = runUnseen(ticket) && load() && !gpuLost() && !g_coreShutDown;
+            lk.lock();
+            g_stateRunning = false;
+            r->ok = ok && g_running; // stopped while it loaded: nothing starts from it
+        }
+        if (r->ok && r->start) g_startLoaded = true;
         freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
 #ifdef JOEY64_LS_PILOT
         g_vk.invalidateGeneration();
 #endif
         // Achievements carry on from the progress saved with the state, or start over without one.
         if (r->ok) Cheevos::stateLoaded(r->achv.data(), r->achv.size());
-        if (r->ok && r->wide.size() == 1 && g_wideShapeSet) g_wideShapeSet(r->wide[0]);
-        if (r->ok && !r->vru.empty()) vruStateLoaded(r->vru.data(), r->vru.size());
-        if (r->ok) giveCheatOriginals(r->cheats, PlayerLoad);
         if (r->ok) g_audio.discard();
         if (r->ok) g_rewind.clear(); // rewind starts over from the loaded moment
     }
     if (ready)
         joeyLog(r->ok ? ANDROID_LOG_INFO : ANDROID_LOG_ERROR, "joey64host", "state: %s %s, %zu bytes, %.1f ms", what, r->ok ? "done" : "FAILED", r->data.size(),
              std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
-    r->done = true;
-    g_stateReq = nullptr;
-    g_statePending = false;
+    if (g_stateTicket == ticket) { // else the asker left during the unseen run, and g_stateReq is the next one's or null
+        if (ran) g_stateReq->ok = r->ok;
+        g_stateReq->done = true;
+        g_stateReq = nullptr;
+        g_statePending = false;
+    }
     g_stateCv.notify_all();
+    return ran;
 }
 
 // Hands [req] to the emulation thread and waits for it, at most [timeoutMs]. False if it wasn't served.
 bool runStateRequest(StateRequest& req, int timeoutMs) {
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+    if (!req.capture) ++g_stateAsking; // a picture can wait, a quit's save can't
     std::unique_lock<std::mutex> lk(g_stateMutex);
-    if (!g_running || g_stateReq) return false;
+    if (g_stateRunning) g_stateCv.wait_until(lk, until, [] { return !g_stateRunning || !g_running; });
+    if (!req.capture) --g_stateAsking;
+    if (!g_running || g_stateReq || g_stateRunning) return false;
     // In netplay the emulation thread can be stuck in the core, waiting for the room (players to register, before
     // the first frame) or for a player's input: no request is served then, so fail at once rather than at the
     // timeout (2026-11-10: quitting a room nobody had joined waited ~20 s for the quit save).
     if (g_netplay && (g_framesRun == 0 || g_netplayWaitingFor != 0)) return false;
     g_stateReq = &req;
+    ++g_stateTicket;
     g_statePending = true;
     { std::lock_guard<std::mutex> pl(g_pauseMutex); }   // so a paused emulation thread can't miss the wake-up
     g_pauseCv.notify_all();
-    bool served = g_stateCv.wait_for(lk, std::chrono::milliseconds(timeoutMs), [&] { return req.done || !g_running; });
+    bool served = g_stateCv.wait_until(lk, until, [&] { return req.done || !g_running; });
     if (!req.done) {
-        if (g_stateReq == &req) { g_stateReq = nullptr; g_statePending = false; }
+        if (g_stateReq == &req) { g_stateReq = nullptr; g_statePending = false; ++g_stateTicket; }
         LOGE("state: %s not served (%s)", req.reset ? "reset" : req.capture ? "capture" : req.save ? "save" : "load", served ? "game stopped" : "timed out");
         return false;
     }
@@ -2705,9 +2837,7 @@ void runLoop() {
     while (g_running) {
         // The GPU stopped answering: the save RAM is written, the game screen is told (coreShutDown 7) and closes, and this
         // thread fails any state request at once and waits for the stop instead of running frames.
-        if (g_vulkan && g_rdpGpuLost && !g_vk.lost())
-            if (const int why = g_rdpGpuLost()) g_vk.coreLost(why);
-        if (g_vulkan && g_vk.lost()) {
+        if (gpuLost()) {
             restClocks();
             if (!g_gpuLost.exchange(true)) { logLostGpu(runAhead); flushSave(); g_coreShutDown = true; LOGE("the GPU stopped answering: save RAM written, the game stops"); }
             serveStateRequest(false, true);
@@ -2784,7 +2914,7 @@ void runLoop() {
         if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
         if (wasPaused) speedDrop("a pause");
         if (g_statePending || g_surfaceChanged) { speedDrop("a state or another window size"); missSkip = 3; }
-        serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false);
+        if (serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false)) continue;
         // A controller given to a player mid-game. In a netplay room the change is dropped: plugging or unplugging a
         // port on one device only changes that device's controller set and the room desyncs; loadGame applies the
         // start's ports either way.
@@ -3112,17 +3242,7 @@ void runLoop() {
                     return -1;
                 }
 #ifdef JOEY64_LS_PILOT
-                if (configureInterp) {
-                    const unsigned hz = g_vk.beginInterpolation(showIt);
-                    if (interpGpuFull && interpGpuFull()) g_vk.interpolationGpuFull();
-                    g_vk.interpolationRate(hz, configureInterp(hz, [](const retro_vulkan_image* extra, unsigned mask) {
-                        g_vk.stageInterpolation(extra, mask);
-                    }));
-                }
-                if (nextPicture)
-                    nextPicture(g_vk.wantsNextPicture() ? +[](const retro_vulkan_image* next, unsigned state) {
-                        g_vk.offerNextPicture(next, state);
-                    } : nullptr);
+                armInterpolation(showIt);
 #endif
                 if (g_vk.framegenOn()) laterStop("pictures are drawn in between"); // decided just now, before this frame's present
                 double delayedMs = 0;
@@ -3819,7 +3939,7 @@ void runLoop() {
         // builds emulate the same thing (benchmark runs are deterministic from a state).
         static const int hashEvery = getenv("N64_HASH_RAM") ? atoi(getenv("N64_HASH_RAM")) : 0;
         static int hashFrame = 0;
-        if (hashEvery > 0 && stateWait == 0 && ++hashFrame % hashEvery == 0) {
+        if (hashEvery > 0 && (stateWait == 0 || g_startLoaded) && ++hashFrame % hashEvery == 0) {
             // Async parallel-RDP copies its drawing into RDRAM on a worker as the GPU finishes: without the settle the
             // hash raced it (RG353P 2026-11-21: 9 of 9 hashes raced, the RDRAM dumps of two runs identical).
             if (g_rdpSettle) g_rdpSettle();
@@ -4562,6 +4682,8 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     g_coreShutDown = false;
     g_gpuLost = false;
     g_ddIplMissing = false;
+    g_ownFiles = false;
+    g_vruGame = false;
     g_ddIplDev = false;
     g_netplayLost = false;
     g_netplayStatus = 0;
@@ -4610,6 +4732,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     if (!disk) { const std::string fix = applyCartFix(buf, cartUndo); if (!fix.empty()) LOGI("%s", fix.c_str()); }
     auto idIn = [&](auto& list) { return std::any_of(std::begin(list), std::end(list), [&](const char* g) { return id.compare(0, 3, g) == 0; }); };
     g_ffKeepSync = idIn(kSyncRdpGames);
+    g_vruGame = !disk && id.size() >= 3 && (id.compare(1, 2, "PG") == 0 || id.compare(1, 2, "D6") == 0); // the core's own test, by the same two letters
     // Per-GPU additions (GpuRules' N64_SYNC_GAMES: 3-character game ids, comma-separated; Mali: NPD, faster on smart sync
     // than async there). Not kept in fast-forward: these games play right async.
     const auto idInEnv = [&](const char* name) {
@@ -4747,6 +4870,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
         std::string dir = g_systemDir + "/Mupen64plus/";
         bool ipl = false;
         for (const char* n : {"IPL_JPN.n64", "IPL_USA.n64", "IPL_DEV.n64", "IPL.n64"}) ipl = ipl || access((dir + n).c_str(), R_OK) == 0;
+        g_ownFiles = true;
         retro_game_info dd[2] = { { p, nullptr, 0, nullptr }, { g_ddCart.c_str(), nullptr, 0, nullptr } };
         LOGI("64DD disk %s, %s", p, g_ddCart.empty() ? "no cartridge" : ("cartridge " + g_ddCart).c_str());
         if (!ipl) { LOGE("64DD: no IPL BIOS: the data folder's bios/ has none of IPL_JPN.n64, IPL_USA.n64, IPL_DEV.n64, IPL.n64 (copied to %s)", dir.c_str()); ok = false; }
@@ -4756,6 +4880,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     } else if (!g_tpakRom.empty() && core.load_game_special && !buf.empty()) {
         // The Transfer Pak: the core's subsystem takes the Game Boy save, the Game Boy game and the cartridge, and
         // reads the cartridge from its path itself; ports whose pak option is "transfer" get the Game Boy game.
+        g_ownFiles = true;
         retro_game_info tp[3] = { { g_tpakSave.c_str(), nullptr, 0, nullptr }, { g_tpakRom.c_str(), nullptr, 0, nullptr },
                                   { p, nullptr, 0, nullptr } };
         for (int i = 0; i < 4; i++)
@@ -5395,11 +5520,12 @@ JNIEXPORT jbyteArray JNICALL JNI(stateCheats)(JNIEnv* env, jobject) {
     return out;
 }
 
-JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jbyteArray vru, jbyteArray wide, jbyteArray cheats, jint timeoutMs) {
+JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jbyteArray vru, jbyteArray wide, jbyteArray cheats, jboolean start, jint timeoutMs) {
     g_loadUnseen = false;
     if (g_netplay) { LOGI("netplay: state load refused"); return JNI_FALSE; }
     StateRequest req;
     req.save = false;
+    req.start = start;
     jsize n = env->GetArrayLength(data);
     sizeState(req.data, (size_t)n);
     env->GetByteArrayRegion(data, 0, n, reinterpret_cast<jbyte*>(req.data.data()));

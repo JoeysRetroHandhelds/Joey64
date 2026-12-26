@@ -370,8 +370,11 @@ object NativeBridge {
      * works it out from the game) and what the game had where cheats changed its memory ([cheats]; null: not known, so
      * a cheat turned off leaves what the state holds).
      * Right after [start] it waits until the core can take it (about half a second of boot).
+     * [atStart]: the state a start asked for. The host then runs it unseen and silent for a moment, at most about 0.7 s, so the
+     * game's code is compiled, and loads it again; this returns after that second load. Not in Hardcore, a netplay room, a
+     * 64DD or Transfer Pak game or on GLideN64.
      */
-    external fun loadState(data: ByteArray, achv: ByteArray?, vru: ByteArray?, wide: ByteArray?, cheats: ByteArray?, timeoutMs: Int): Boolean
+    external fun loadState(data: ByteArray, achv: ByteArray?, vru: ByteArray?, wide: ByteArray?, cheats: ByteArray?, atStart: Boolean, timeoutMs: Int): Boolean
     /** The last [loadState] that failed never reached the core (paused before the first frame, another request in the way, out of time): the state itself may be fine. */
     external fun loadUnseen(): Boolean
 
