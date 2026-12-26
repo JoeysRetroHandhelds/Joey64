@@ -2018,6 +2018,7 @@ void serveStateRequest(bool ready, bool failEarly) {
         LOGE("state: %s asked for before the core was ready", what);
     } else if (r->reset) {
         core.reset();
+        g_audio.discard();
         Cheevos::reset();
         freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
         r->ok = true;
@@ -2059,6 +2060,7 @@ void serveStateRequest(bool ready, bool failEarly) {
         if (r->ok && r->wide.size() == 1 && g_wideShapeSet) g_wideShapeSet(r->wide[0]);
         if (r->ok && !r->vru.empty()) vruStateLoaded(r->vru.data(), r->vru.size());
         if (r->ok) giveCheatOriginals(r->cheats, PlayerLoad);
+        if (r->ok) g_audio.discard();
         if (r->ok) g_rewind.clear(); // rewind starts over from the loaded moment
     }
     if (ready)
@@ -2634,6 +2636,7 @@ void runLoop() {
                 // Achievements carry on from the progress kept with the moment rewind stopped at.
                 const auto& p = g_rewind.baseProgress();
                 Cheevos::stateLoaded(p.data(), p.size());
+                g_audio.discard();
                 LOGI("rewind: went back %d frames", g_rewindBackFrames.load());
             }
         }
@@ -3415,6 +3418,7 @@ void runLoop() {
                 // Hardcore turned on mid-game: the game restarts (RetroAchievements' rule), its cheats go, and
                 // rewind starts over.
                 core.reset();
+                g_audio.discard();
                 Cheevos::reset();
                 freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
                 g_rewind.clear();
@@ -3446,7 +3450,7 @@ void runLoop() {
                 s.resize(fread(s.data(), 1, s.size(), f)); fclose(f);
             }
             bool ok = !s.empty() && core.unserialize(s.data(), s.size());
-            if (ok) giveCheatOriginals({}, PlayerLoad);
+            if (ok) { giveCheatOriginals({}, PlayerLoad); g_audio.discard(); }
             freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
             LOGI("state %s: %s (%zu bytes)", statePath, ok ? "loaded" : "FAILED", s.size());
             if (probeAt >= 0) probeFrame = 0;
