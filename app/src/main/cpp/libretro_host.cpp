@@ -11,6 +11,7 @@
 #include "thermal.h"
 #include "framegen_clock.h"
 #include "display_opts.h"
+#include "ff_upscale.h"
 #include "libra.h"
 #include "rewind_test.h"
 #include "rewind.h"
@@ -266,6 +267,7 @@ static uint32_t (*g_rdpRenderers)() = nullptr;
 // fast-forward's steps down, which measure the speed right after. Null on an older core, which always changes at once.
 static void (*g_rdpSwitchWait)(int) = nullptr;
 // Changes of resolution made so far, and the scale of the picture being handed over, across | down << 4 (null on an older core).
+static int (*g_rdpSwitchPending)() = nullptr;
 static uint32_t (*g_rdpSwitches)() = nullptr;
 static uint32_t (*g_rdpPictureScale)() = nullptr;
 // The core's Preparing graphics wait (joey64_rdp_prepare: done, total, state; joey64_rdp_prepare_skip; null on an older
@@ -540,20 +542,7 @@ std::vector<std::pair<std::string, std::string>> g_liveOptions;
 std::mutex g_liveOptionsMutex;
 std::atomic<bool> g_liveOptionsChanged{false};
 // Upscaling costs the GPU most of the fast-forward headroom (Odin 3 at 4x: Peach's Fury 1.5x, GoldenEye 1.03x).
-// Fast-forward used to drop straight to 1x, which was jarring (2026-11-14). Now it keeps the resolution and
-// steps down one level at a time (to 4x, 2x, 1x) only while the game can't hold the chosen speed (ffStepDown, in
-// the pacing below); a game that holds it never changes. N64_FF_UPSCALE=drop gives the old 1x at once,
-// N64_FF_KEEP_UPSCALE=1 never steps down. The setting in use before is restored after ("" = none was overridden).
-constexpr const char* kUpscaleKey = "mupen64plus-parallel-rdp-upscaling";
-// The option's samples across and down: "4x" is 4 and 4, "1x2" is 1 and 2.
-struct UpscaleStep { int across = 1, down = 1; int samples() const { return across * down; } };
-static UpscaleStep upscaleStep(const char* v) {
-    UpscaleStep s;
-    if (!v || *v < '1' || *v > '9') return s;
-    s.across = s.down = *v - '0';
-    if (v[1] == 'x' && v[2] >= '1' && v[2] <= '9') s.down = v[2] - '0';
-    return s;
-}
+constexpr const char* kUpscaleKey = FfUpscale::kUpscale;
 // Picture rows for each N64 line, and how far Supersampling averages them: it only halves a factor that is even both ways.
 static std::atomic<int> g_superSteps{0};
 static void noteUpscale(UpscaleStep s) { Display::notePicture(s.across, s.down, g_superSteps); }
@@ -570,45 +559,39 @@ static bool rg353pExact() {
     const auto it = g_optionOverrides.find(kUpscaleKey);
     return g_vulkan && !g_netplay && it != g_optionOverrides.end() && it->second == "1x";
 }
-std::string g_upscaleBeforeFf;
-bool g_upscaleFfApplied = false;
-// Below the chosen resolution fast-forward looks like Settings › Video › Look's Sharp (2026-11-14): VI
-// anti-aliasing and VI bilinear off (they smear a 1x picture) and Sharp pixels' blit; the values before ("" = not
-// overridden) come back with the resolution.
-static const char* const kFfSharpKeys[2] = {"mupen64plus-parallel-rdp-vi-aa", "mupen64plus-parallel-rdp-vi-bilinear"};
-std::string g_ffSharpBefore[2];
-static void ffSharpOn() {
-    for (int i = 0; i < 2; i++) {
-        auto it = g_optionOverrides.find(kFfSharpKeys[i]);
-        g_ffSharpBefore[i] = it != g_optionOverrides.end() ? it->second : "";
-        g_optionOverrides[kFfSharpKeys[i]] = "False";
-    }
-    g_vk.setFfSharp(true);
+// Fast-forward's steps down and the way back (ff_upscale.h).
+static FfUpscale g_ffUpscale{g_optionOverrides};
+// A resolution chosen in play that isn't drawn yet, or fast-forward below it: for what goes with it (resolutionWaits).
+static std::atomic<bool> g_resolutionWaits{false};
+static UpscaleStep drawnStep() {
+    if (g_rdpPictureScale) { const uint32_t s = g_rdpPictureScale(); return {(int)(s & 15u), (int)(s >> 4)}; }
+    const auto it = g_optionOverrides.find(kUpscaleKey);
+    return upscaleStep(it != g_optionOverrides.end() ? it->second.c_str() : "1x");
 }
-static void ffSharpOff() {
-    for (int i = 0; i < 2; i++) {
-        if (g_ffSharpBefore[i].empty()) g_optionOverrides.erase(kFfSharpKeys[i]);
-        else g_optionOverrides[kFfSharpKeys[i]] = g_ffSharpBefore[i];
-    }
-    g_vk.setFfSharp(false);
+// After each change of g_ffUpscale's: how the core may take the resolution, and the blit's part of the look.
+static void ffUpscaleChanged() {
+    if (g_rdpSwitchWait) g_rdpSwitchWait(g_ffUpscale.atOnce() ? 0 : 1);
+    g_vk.setFfSharp(g_ffUpscale.sharp());
+    g_optionsDirty = true;
+}
+// Before a frame: the look changes back together with the resolution, which may have waited for its shaders since.
+static void settleResolution() {
+    const bool pending = g_optionsDirty || (g_rdpSwitchPending && g_rdpSwitchPending());
+    if (g_ffUpscale.settle(pending)) { ffUpscaleChanged(); LOGI("fast-forward: the look is back with the resolution"); }
+    g_resolutionWaits = pending || g_ffUpscale.stepped();
 }
 static void applyLiveOptions() {
+    g_resolutionWaits = true; // until settleResolution sees the core has them
     std::vector<std::pair<std::string, std::string>> next;
     {
         std::lock_guard<std::mutex> lk(g_liveOptionsMutex);
         next.swap(g_liveOptions);
     }
     for (auto& [k, v] : next) {
-        // The upscale hotkeys during a fast-forward that stepped down: the new value is the one it restores.
-        if (k == kUpscaleKey && g_upscaleFfApplied) {
-            g_upscaleBeforeFf = v;
-            LOGI("option override (live, after fast-forward): %s = %s", k.c_str(), v.c_str());
-            continue;
-        }
-        // The same for the VI filters fast-forward's Sharp look holds off (settings audit 2026-12-10): the Upscale
-        // hotkeys now send Look Auto's filters with the resolution, and set now they'd be lost when the look comes back.
-        if (g_upscaleFfApplied && (k == kFfSharpKeys[0] || k == kFfSharpKeys[1])) {
-            g_ffSharpBefore[k == kFfSharpKeys[0] ? 0 : 1] = v;
+        // During a fast-forward that stepped down: the new value is the one it restores. The same for the VI filters its
+        // Sharp look holds off (settings audit 2026-12-10): set now they'd be lost when the look comes back.
+        if (g_ffUpscale.live(k, v)) {
+            ffUpscaleChanged();
             LOGI("option override (live, after fast-forward): %s = %s", k.c_str(), v.c_str());
             continue;
         }
@@ -618,46 +601,22 @@ static void applyLiveOptions() {
     if (!next.empty()) g_optionsDirty = true;
 }
 
-// One parallel-RDP resolution level down for this fast-forward (see kUpscaleKey). False at 1x, with
-// N64_FF_KEEP_UPSCALE=1, or off parallel-RDP.
-static bool ffStepDown() {
+// One parallel-RDP resolution level down for this fast-forward. False at 1x, with N64_FF_KEEP_UPSCALE=1, or off parallel-RDP.
+static bool ffStepDown(bool drop = false) {
     static const bool keep = getenv("N64_FF_KEEP_UPSCALE") && atoi(getenv("N64_FF_KEEP_UPSCALE"));
-    if (keep || !g_vulkan) return false;
-    auto it = g_optionOverrides.find(kUpscaleKey);
-    const std::string now = it != g_optionOverrides.end() ? it->second : "1x";
-    // To 4x, 2x, then 1x from any step: the ones between them would change too little to judge, each with its own shaders.
-    const int samples = upscaleStep(now.c_str()).samples();
-    const char* next = samples > 16 ? "4x" : samples > 4 ? "2x" : samples > 1 ? "1x" : nullptr;
-    if (!next) return false;
-    if (!g_upscaleFfApplied) {
-        g_upscaleBeforeFf = it != g_optionOverrides.end() ? it->second : "";
-        g_upscaleFfApplied = true;
-        ffSharpOn();
-    }
-    g_optionOverrides[kUpscaleKey] = next;
-    g_optionsDirty = true;
-    LOGI("fast-forward: can't hold the speed at %s, stepping down to %s", now.c_str(), next);
+    const UpscaleStep shown = drawnStep();
+    if ((keep && !drop) || !g_vulkan || !g_ffUpscale.stepDown(shown, drop)) return false;
+    ffUpscaleChanged();
+    if (!drop) LOGI("fast-forward: can't hold the speed at %s, stepping down to %s", upscaleName(shown).c_str(), g_optionOverrides[kUpscaleKey].c_str());
     return true;
 }
-// One level back up, after a step down that didn't make fast-forward faster (the CPU, not the GPU, held it back):
-// review 2026-11-15, such a game went all the way to 1x for nothing. Back at the chosen resolution, the look comes back too.
+// One level back up, after a step down that didn't make fast-forward faster.
 static void ffStepUp() {
-    if (!g_upscaleFfApplied) return;
-    auto it = g_optionOverrides.find(kUpscaleKey);
-    const std::string now = it != g_optionOverrides.end() ? it->second : "1x";
-    const std::string chosen = g_upscaleBeforeFf.empty() ? "1x" : g_upscaleBeforeFf;
-    if (now == chosen) return;
-    // 1x to 2x to 4x, never past the chosen one, and from 4x straight to it.
-    const char* up = now == "1x" ? "2x" : now == "2x" ? "4x" : chosen.c_str();
-    if (upscaleStep(up).samples() >= upscaleStep(chosen.c_str()).samples()) up = chosen.c_str();
-    if (chosen == up) {
-        if (g_upscaleBeforeFf.empty()) g_optionOverrides.erase(kUpscaleKey);
-        else g_optionOverrides[kUpscaleKey] = g_upscaleBeforeFf;
-        g_upscaleFfApplied = false;
-        ffSharpOff();
-    } else g_optionOverrides[kUpscaleKey] = up;
-    g_optionsDirty = true;
-    LOGI("fast-forward: %s was no faster, back to %s; no more steps down this time", now.c_str(), up);
+    const std::string now = upscaleName(drawnStep());
+    const bool up = g_ffUpscale.stepUp();
+    ffUpscaleChanged();
+    if (up) LOGI("fast-forward: %s was no faster, back to %s; no more steps down this time", now.c_str(),
+                 g_optionOverrides.count(kUpscaleKey) ? g_optionOverrides[kUpscaleKey].c_str() : "1x");
 }
 // Debug: RDRAM dump requested from the UI thread, written by the emulation thread between frames.
 std::mutex g_dumpMutex;
@@ -2746,6 +2705,7 @@ void runLoop() {
         // start's ports either way.
         if (g_portsChanged.exchange(false) && !g_netplay) applyPorts();
         if (g_cheatsChanged.exchange(false)) { applyCheats(); freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed); } // the Cheats page, from the pause menu
+        settleResolution();
         if (g_liveOptionsChanged.exchange(false)) applyLiveOptions(); // Game settings, from the pause menu
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
         applySurfaceIfChanged();
@@ -2840,7 +2800,6 @@ void runLoop() {
         if (slow || rewinding || ff) g_audioRefillWindows = 2; // and fast-forward: its end refills the emptied ring (Duo 2026-11-10: 257 underruns, target 20 -> 30 ms)
         if (ff != ffApplied) {
             ffApplied = ff;
-            if (g_rdpSwitchWait) g_rdpSwitchWait(ff ? 0 : 1);
             if (g_vulkan) g_vk.setUnthrottled(ff || g_bench);
             else g_egl.setSwapInterval(ff || g_bench ? 0 : 1);
             // Synchronous parallel-RDP caps fast-forward near 1.7x on the Thor; async reaches 4x. Sync
@@ -2849,18 +2808,8 @@ void runLoop() {
             if (g_vulkan) {
                 g_optionOverrides["mupen64plus-parallel-rdp-synchronous"] = (g_rdpSync && (!ff || g_ffKeepSync)) ? "True" : "False";
                 static const bool dropAtOnce = getenv("N64_FF_UPSCALE") && !strcmp(getenv("N64_FF_UPSCALE"), "drop");
-                if (ff && dropAtOnce) {
-                    auto it = g_optionOverrides.find(kUpscaleKey);
-                    g_upscaleBeforeFf = it != g_optionOverrides.end() ? it->second : "";
-                    g_optionOverrides[kUpscaleKey] = "1x";
-                    g_upscaleFfApplied = true;
-                    ffSharpOn();
-                } else if (!ff && g_upscaleFfApplied) {
-                    if (g_upscaleBeforeFf.empty()) g_optionOverrides.erase(kUpscaleKey);
-                    else g_optionOverrides[kUpscaleKey] = g_upscaleBeforeFf;
-                    g_upscaleFfApplied = false;
-                    ffSharpOff();
-                }
+                if (ff && dropAtOnce) ffStepDown(true);
+                else if (!ff) { g_ffUpscale.release(); ffUpscaleChanged(); }
                 g_optionsDirty = true;
             }
             ffNext = std::chrono::steady_clock::now();
@@ -4047,6 +3996,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
     g_rdpRenderers = reinterpret_cast<uint32_t (*)()>(dlsym(core.handle, "joey64_rdp_renderers"));
     g_rdpSwitchWait = reinterpret_cast<void (*)(int)>(dlsym(core.handle, "joey64_rdp_switch_wait"));
+    g_rdpSwitchPending = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_rdp_switch_pending"));
     g_rdpSwitches = reinterpret_cast<uint32_t (*)()>(dlsym(core.handle, "joey64_rdp_switches"));
     g_rdpPictureScale = reinterpret_cast<uint32_t (*)()>(dlsym(core.handle, "joey64_rdp_picture_scale"));
     g_vk.onImage = g_rdpPictureScale ? noteImage : nullptr;
@@ -4723,6 +4673,7 @@ JNIEXPORT void JNICALL JNI(start)(JNIEnv* env, jobject) {
         JavaVMAttachArgs args{JNI_VERSION_1_6, name[0] ? name : nullptr, nullptr};
         bool attached = vm && vm->AttachCurrentThread(&threadEnv, &args) == JNI_OK;
         runLoop();
+        g_ffUpscale.release(); g_ffUpscale.settle(false); g_vk.setFfSharp(false); // ended in a fast-forward: not into the next game
         if (attached) vm->DetachCurrentThread();
         hitch::threadEnd();
         { std::lock_guard<std::mutex> lk(g_threadEndMutex); g_threadEnded = true; }
@@ -4747,6 +4698,9 @@ JNIEXPORT jint JNICALL JNI(vruMicAsks)(JNIEnv*, jobject) {
 JNIEXPORT jlong JNICALL JNI(coreCompiling)(JNIEnv*, jobject) {
     return g_rdpCompiling ? (jlong)g_rdpCompiling() : -1;
 }
+
+// The resolution chosen in play isn't drawn yet: its shaders are being built, or a fast-forward is below it.
+JNIEXPORT jboolean JNICALL JNI(resolutionWaits)(JNIEnv*, jobject) { return g_liveOptionsChanged || g_resolutionWaits; }
 
 // The core's Preparing graphics wait: done (bits 0-15), total (16-31), state (32-39: 0 none, 1 waiting, 2 compiling); -1 on an older core.
 JNIEXPORT jlong JNICALL JNI(corePrepare)(JNIEnv*, jobject) {

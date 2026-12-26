@@ -2154,7 +2154,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** What Auto gives here: the resolution this play draws at (Upscale hotkeys included). */
     internal fun autoSharp(v: com.joeysretro.joey64.video.VideoSettings): Boolean {
-        val res = (if (parallel) com.joeysretro.joey64.video.ResStep.of(playUpscale) else null) ?: v.step
+        val res = (if (parallel) com.joeysretro.joey64.video.ResStep.of(lookUpscale ?: playUpscale) else null) ?: v.step
         return com.joeysretro.joey64.video.Picture.autoSharp(res)
     }
 
@@ -4643,6 +4643,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** parallel-RDP's Resolution in this play (Settings › Video's at the start, after the Duo's cap); null on GLideN64. */
     private var playUpscale: String? = null
+    /** While [playUpscale] waits for its shaders: the resolution still drawn, which Shader's Auto goes by until then. */
+    private var lookUpscale: String? = null
+    private val lookPoll = object : Runnable {
+        override fun run() {
+            if (destroyed || lookUpscale == null) return
+            if (NativeBridge.resolutionWaits()) { fpsHandler.postDelayed(this, LOOK_POLL_MS); return }
+            lookUpscale = null
+            applyPicture()
+        }
+    }
 
     /** Resolution one step up or down for this play only: parallel-RDP reads it between frames; GLideN64 only at start. */
     private fun stepUpscale(step: Int) {
@@ -4658,9 +4668,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (i > steps.lastIndex) { pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_highest), ""); return }
         if (i < 0) { pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_lowest), ""); return }
         val next = steps[i].label
+        if (lookUpscale == null) lookUpscale = now
         playUpscale = steps[i].option
         NativeBridge.setOptionsLive(arrayOf(UPSCALE_KEY), arrayOf(steps[i].option))
-        applyPicture() // Auto follows the resolution
+        fpsHandler.removeCallbacks(lookPoll)
+        fpsHandler.postDelayed(lookPoll, LOOK_POLL_MS) // Shader's Auto follows the resolution once it's drawn
         statsRenderer = "parallel-RDP $next"
         stats?.renderer = statsRenderer
         val kept = com.joeysretro.joey64.video.VideoChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), com.joeysretro.joey64.video.VideoKey.Resolution,
@@ -6813,6 +6825,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         /** When in a play with a texture pack its picture is taken (2026-11-15): past the title screens in most games. */
         private const val TEXPACK_SHOT_MS = 60_000L
         private const val SPEED_POLL_MS = 1_000L
+        private const val LOOK_POLL_MS = 50L
         private const val SPEED_FLUSH_MS = 30_000L
         private const val TRIAL_NO_FRAME_MS = 10_000L
         private const val TRIAL_BLACK_MS = 20_000L

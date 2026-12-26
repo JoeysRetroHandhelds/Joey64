@@ -1,0 +1,111 @@
+#pragma once
+// Fast-forward's own resolution: which option values the core is given while a fast-forward steps down, and when the chosen
+// resolution and its look come back. No Vulkan, no clock: the run loop asks, and tells whether the core still draws at another
+// resolution than the option's. Checked by devtools/ff_upscale_test.cpp. Emulation thread only.
+//
+// Fast-forward used to drop straight to 1x, which was jarring (2026-11-14). Now it keeps the resolution and steps down one
+// level at a time (to 4x, 2x, 1x) only while the game can't hold the chosen speed; a game that holds it never changes.
+// N64_FF_UPSCALE=drop gives the old 1x at once, N64_FF_KEEP_UPSCALE=1 never steps down. The setting in use before is restored
+// after ("" = none was overridden).
+#include <string>
+#include <unordered_map>
+
+// The option's samples across and down: "4x" is 4 and 4, "1x2" is 1 and 2.
+struct UpscaleStep { int across = 1, down = 1; int samples() const { return across * down; } };
+inline UpscaleStep upscaleStep(const char* v) {
+    UpscaleStep s;
+    if (!v || *v < '1' || *v > '9') return s;
+    s.across = s.down = *v - '0';
+    if (v[1] == 'x' && v[2] >= '1' && v[2] <= '9') s.down = v[2] - '0';
+    return s;
+}
+inline std::string upscaleName(UpscaleStep s) {
+    return std::to_string(s.across) + "x" + (s.across == s.down ? "" : std::to_string(s.down));
+}
+
+class FfUpscale {
+public:
+    using Options = std::unordered_map<std::string, std::string>;
+    static constexpr const char* kUpscale = "mupen64plus-parallel-rdp-upscaling";
+    // Below the chosen resolution fast-forward looks like Settings > Video > Look's Sharp (2026-11-14): VI anti-aliasing and
+    // VI bilinear off (they smear a 1x picture) and Sharp pixels' blit.
+    static constexpr const char* kLook[2] = {"mupen64plus-parallel-rdp-vi-aa", "mupen64plus-parallel-rdp-vi-bilinear"};
+
+    explicit FfUpscale(Options& options) : opts(options) {}
+
+    // One level down, or straight to 1x with [drop]. [shown]: the scale the game is drawn at, which is still the one before
+    // while a chosen resolution waits for its shaders. A step goes down from the lower of the two: from the chosen one it
+    // could be a step up to a resolution nothing was built for. False at 1x.
+    bool stepDown(UpscaleStep shown, bool drop = false) {
+        const std::string set = value(kUpscale, "1x");
+        const std::string now = shown.samples() < upscaleStep(set.c_str()).samples() ? upscaleName(shown) : set;
+        // To 4x, 2x, then 1x from any step: the ones between them would change too little to judge, each with its own shaders.
+        const int samples = upscaleStep(now.c_str()).samples();
+        const char* next = samples > 16 && !drop ? "4x" : samples > 4 && !drop ? "2x" : samples > 1 ? "1x" : nullptr;
+        if (!next) return false;
+        if (!stepped_) { chosen = value(kUpscale, ""); stepped_ = true; }
+        if (!look) {
+            for (int i = 0; i < 2; i++) { lookBefore[i] = value(kLook[i], ""); opts[kLook[i]] = "False"; }
+            look = true;
+        }
+        from = now;
+        opts[kUpscale] = next;
+        atOnce_ = true;
+        return true;
+    }
+
+    // Back to where the last step down came from, never past the chosen one: the step didn't make fast-forward faster (the CPU,
+    // not the GPU, held it back; review 2026-11-15, such a game went all the way to 1x for nothing). False when the chosen one
+    // is already on, which a hotkey may have picked meanwhile.
+    bool stepUp() {
+        if (!stepped_) return false;
+        const std::string now = value(kUpscale, "1x"), want = chosen.empty() ? "1x" : chosen;
+        if (now == want || upscaleStep(from.c_str()).samples() >= upscaleStep(want.c_str()).samples()) release();
+        else { opts[kUpscale] = from; atOnce_ = false; }
+        return value(kUpscale, "1x") != now;
+    }
+
+    // The end of a fast-forward: the chosen resolution is asked for again. The look stays until it shows (settle).
+    void release() {
+        atOnce_ = false;
+        if (!stepped_) return;
+        put(kUpscale, chosen);
+        stepped_ = false;
+    }
+
+    // An option changed in play. True: kept for later, when the resolution or its look comes back.
+    bool live(const std::string& key, const std::string& v) {
+        if (stepped_ && key == kUpscale) {
+            chosen = v;
+            if (v == value(kUpscale, "1x")) release(); // it's the one on now
+            return true;
+        }
+        for (int i = 0; i < 2; i++) if (look && key == kLook[i]) { lookBefore[i] = v; return true; }
+        return false;
+    }
+
+    // Before a frame. [pending]: the core hasn't read the options yet, or still draws at another resolution than theirs. The
+    // look goes back with the resolution, not with the request for it. True when it did.
+    bool settle(bool pending) {
+        if (!look || stepped_ || pending) return false;
+        for (int i = 0; i < 2; i++) put(kLook[i], lookBefore[i]);
+        look = false;
+        return true;
+    }
+
+    bool stepped() const { return stepped_; }
+    bool sharp() const { return look; }
+    // Only a step down changes over without its shaders: the speed is judged right after it.
+    bool atOnce() const { return atOnce_; }
+
+private:
+    std::string value(const char* key, const char* otherwise) const {
+        auto it = opts.find(key);
+        return it != opts.end() ? it->second : otherwise;
+    }
+    void put(const char* key, const std::string& v) { if (v.empty()) opts.erase(key); else opts[key] = v; }
+
+    Options& opts;
+    std::string chosen, from, lookBefore[2];
+    bool stepped_ = false, look = false, atOnce_ = false;
+};
