@@ -446,7 +446,7 @@ private:
     // repeat of that picture is copied from here and the shaders don't run again. Dev N64_KEEP_DRAWN=0 draws it again.
     struct DrawnFrom {
         VkImage src;
-        uint32_t picture[2], libra[3], images[2];
+        uint32_t picture[2], images[2];
         int32_t cut[4], rect[4], win[2], colour[6];
         uint32_t passes, sharpK;
         Display::LookPush look;

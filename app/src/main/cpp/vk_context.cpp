@@ -1778,6 +1778,7 @@ void VkContext::present(bool newImage) {
     static const bool barsOnly = [] { const char* e = getenv("N64_CLEAR_BARS"); return !(e && e[0] == '0'); }();
     const bool clearBarsOnly = barsOnly && haveImage_ && imageW_ && imageH_ && !noPicture && ensureBarsImage();
     VkClearColorValue black{};
+    if (pq && black_) black.float32[3] = 1.0f; // as the HDR pass writes it
     const bool picture = haveImage_ && imageW_ && imageH_ && !noPicture;
     if (!picture) vkCmdClearColorImage(cmd, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &kColorRange);
 
@@ -1930,6 +1931,23 @@ void VkContext::present(bool newImage) {
                      cut0.r, cut0.b, shape, x, y, dstW, dstH);
             }
         }
+        const auto drawnFrom = [&] { // everything the passes below draw from
+            DrawnFrom f;
+            memset(&f, 0, sizeof f); // compared as bytes, padding too
+            auto& o = Display::opts();
+            f.src = src;
+            f.picture[0] = imageW_; f.picture[1] = imageH_;
+            f.images[0] = Display::sidesImage().gen; f.images[1] = Display::overlayImage().gen;
+            const int32_t cut[4] = {cut0.l, cut0.t, cut0.r, cut0.b}, rect[4] = {x, y, dstW, dstH},
+                          colour[6] = {o.brightness, o.contrast, o.saturation, o.gamma, o.sharpen, o.strength};
+            memcpy(f.cut, cut, sizeof cut);
+            memcpy(f.rect, rect, sizeof rect);
+            memcpy(f.colour, colour, sizeof colour);
+            f.win[0] = winW; f.win[1] = winH;
+            f.look = Display::lookPush(winW, winH, (int)cropW, (int)cropH, (int)cropH, x, y, dstW, dstH, 1.0f);
+            return f;
+        };
+        const DrawnFrom asked = drawnFrom();
         // Colour or sharpening changed: the compute pass (vk_post.cpp) samples the picture into an
         // image at the shown size, which is copied in; else the plain blit (no extra cost).
         // Your own RetroArch preset (libra.h): Colour first at the game's size (no Sharpening), then the
@@ -1975,33 +1993,18 @@ void VkContext::present(bool newImage) {
                 LOGI("vulkan: sharp pixels %ux%u -> %dx%d in %s", cropW, cropH, dstW, dstH, sharpOne ? "one draw" : sharpPass ? "one pass" : "two draws");
             }
         }
-        // The same picture again, with nothing changed since the shaders drew it: their result is still there.
+        // The same picture again, with nothing changed since the shaders drew it: their result is still there. Not for a
+        // RetroArch preset or LCD grid's ghosting: those also draw from their last frames, so a repeat isn't the same.
+        // A setting changed since the passes got ready ([asked]) is drawn, and not kept.
         static const bool keepDrawn = [] { const char* e = getenv("N64_KEEP_DRAWN"); return !(e && e[0] == '0'); }();
-        DrawnFrom from;
-        memset(&from, 0, sizeof from); // compared as bytes, padding too
-        bool again = false;
-        if (sampled) {
-            auto& o = Display::opts();
-            from.src = src;
-            from.picture[0] = imageW_; from.picture[1] = imageH_;
-            if (libra) {
-                from.libra[0] = 1; from.libra[1] = Libra::setting().gen; from.libra[2] = Libra::setting().paramGen;
-            }
-            from.images[0] = Display::sidesImage().gen; from.images[1] = Display::overlayImage().gen;
-            const int32_t cutNow[4] = {cut0.l, cut0.t, cut0.r, cut0.b}, rectNow[4] = {x, y, dstW, dstH},
-                          colourNow[6] = {o.brightness, o.contrast, o.saturation, o.gamma, o.sharpen, o.strength};
-            memcpy(from.cut, cutNow, sizeof cutNow);
-            memcpy(from.rect, rectNow, sizeof rectNow);
-            memcpy(from.colour, colourNow, sizeof colourNow);
-            from.win[0] = winW; from.win[1] = winH;
-            from.passes = (post ? 1u : 0u) | (look ? 2u : 0u) | (libra ? 4u : 0u);
-            from.sharpK = std::max(kx, ky);
-            if (look) from.look = Display::lookPush(winW, winH, (int)cropW, (int)cropH, (int)cropH, x, y, dstW, dstH, 1.0f);
-            again = keepDrawn && !newImage && kept_.image && src == image_.create_info.image && !memcmp(&from, &kept_.from, sizeof from);
-        }
+        DrawnFrom from = drawnFrom();
+        const bool keepable = sampled && keepDrawn && !libra && !(look && Display::lookGhosts()) && !memcmp(&from, &asked, sizeof from);
+        from.passes = (post ? 1u : 0u) | (look ? 2u : 0u);
+        from.sharpK = std::max(kx, ky);
+        const bool again = keepable && !newImage && kept_.image && src == image_.create_info.image && !memcmp(&from, &kept_.from, sizeof from);
         if (!again) kept_.image = VK_NULL_HANDLE; // what is drawn below may write over it
         const auto keep = [&](VkImage image, VkImageLayout l, bool wholeWindow) {
-            if (src != image_.create_info.image) return; // a generated picture: the next one has the same image
+            if (!keepable || src != image_.create_info.image) return; // a generated picture: the next one has the same image
             kept_.image = image; kept_.layout = l; kept_.whole = wholeWindow;
             memcpy(&kept_.from, &from, sizeof from);
         };
@@ -2100,7 +2103,6 @@ void VkContext::present(bool newImage) {
                 VkImage win = VK_NULL_HANDLE;
                 Display::LookPush lp = Display::lookPush(winW, winH, dstW, dstH, (int)cropH, x, y, dstW, dstH, 1.0f);
                 look_.record(cmd, sync_, libraView_, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, lp, &win);
-                keep(win, VK_IMAGE_LAYOUT_GENERAL, true);
                 vkCmdBlitImage(cmd, win, VK_IMAGE_LAYOUT_GENERAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &whole,
                                VK_FILTER_NEAREST);
             } else {
@@ -2109,7 +2111,6 @@ void VkContext::present(bool newImage) {
                              VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
                 vkCmdBlitImage(cmd, libraImage_, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                                1, &placed, VK_FILTER_NEAREST);
-                keep(libraImage_, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, false);
             }
         } else if (post && look) {
             VkImage out = VK_NULL_HANDLE, win = VK_NULL_HANDLE;

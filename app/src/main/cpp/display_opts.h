@@ -198,6 +198,13 @@ struct LookPush {
 };
 static_assert(sizeof(LookPush) == 112, "look push block");
 
+// LCD grid's Ghosting mixes in the last drawn picture (look.glsl ghosting(): shader 5, its second setting).
+inline bool lookGhosts() {
+    Opts& o = opts();
+    for (int i = 0; i < 4; ++i) if (o.ids[i] == 5u) return ((o.pa[i] >> 8) & 255u) != 0;
+    return false;
+}
+
 // imgW x imgH: the picture in the pixels it is read at; rect: where it is in the winW x winH window (y from the top).
 inline LookPush lookPush(int winW, int winH, int imgW, int imgH, int coreH, int x, int y, int w, int h, float uvScale) {
     Opts& o = opts();
