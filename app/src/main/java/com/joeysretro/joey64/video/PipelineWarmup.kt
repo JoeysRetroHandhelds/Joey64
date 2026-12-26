@@ -632,7 +632,7 @@ open class PipelineWarmupService : Service() {
         val renderer = GpuRules.autoRenderer(system.vk11, system.parallel, custom != null, family, GpuRules.littleCoresOnly(cpuinfo), upscale)
         if (renderer.value != "parallel" && video[VideoKey.Renderer] != "parallel") return none("GLideN64 on this GPU")
         val settings = GpuSwitches.apply(GpuRules.settings(family, GpuRules.littleCoresOnly(cpuinfo), GammaOsNano.prop("ro.board.platform"),
-            VideoKey.refreshRate, upscale, GpuRules.equalCores(cpuinfo)), GpuSwitches.cached(ctx), family)
+            VideoKey.refreshRate, upscale, GpuRules.equalCores(cpuinfo), com.joeysretro.joey64.DeviceMemory.totalMb(ctx)), GpuSwitches.cached(ctx), family)
         for (st in settings) if (!st.coreOption) android.system.Os.setenv(st.key, st.value, true)
         // Debug: files/dev_warm_env (KEY=VALUE lines) for the warm-up's core, e.g. N64_RDP_COMPILE_LOG=1 to log each build
         // with its thread (scaling 04, 08, 11: duplicate builds, the depth record on Mali, when the helpers start).

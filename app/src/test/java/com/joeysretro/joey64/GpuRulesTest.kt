@@ -238,19 +238,42 @@ class GpuRulesTest {
 
     @Test fun trianglesAPass() {
         val k = "N64_RDP_MAX_PRIMS"
-        for (n in listOf("Adreno (TM) 613", "Turnip Adreno (TM) 650", "Adreno (TM) 740", "Adreno (TM) 830"))
+        // at 1x; the 613 takes 992 there with the lean binning (leanBinningWhereItGained)
+        for (n in listOf("Adreno (TM) 710", "Turnip Adreno (TM) 650", "Adreno (TM) 740", "Adreno (TM) 830"))
             assertEquals(n, "512", env(GpuRules.family(adreno, n, null))[k])
         for (n in listOf("Mali-G52 MC2", "Mali-G57 MC2", "Mali-G77 MC9"))
             assertEquals(n, "992", env(GpuRules.family(arm, n, null))[k])
         // the G615 waits for its own short check
         assertEquals("512", env(GpuRules.family(arm, "Mali-G615 MC6", null))[k])
-        // the 722 and 830 at 4x: 256; their 1x and 2x, and other Adrenos at 4x, stay 512
+        // the 722 and 830 above 4x, and at 4x with little memory: 256; their 1x and 2x stay 512
         for (n in listOf("Adreno (TM) 722", "Turnip Adreno (TM) 722", "Adreno (TM) 830")) {
             val f = GpuRules.family(adreno, n, null)
-            assertEquals(n, "256", GpuRules.settings(f, upscale = 4).first { it.key == k }.value)
+            assertEquals(n, "256", GpuRules.settings(f, upscale = 8).first { it.key == k }.value)
+            assertEquals(n, "256", GpuRules.settings(f, upscale = 4, ramMb = 3700).first { it.key == k }.value)
             assertEquals(n, "512", GpuRules.settings(f, upscale = 2).first { it.key == k }.value)
         }
-        assertEquals("512", GpuRules.settings(GpuRules.family(adreno, "Adreno (TM) 740", null), upscale = 4).first { it.key == k }.value)
+    }
+
+    @Test fun leanBinningWhereItGained() {
+        fun lean(vendor: Int, name: String, up: Int, ram: Long = 7400) =
+            GpuRules.settings(GpuRules.family(vendor, name, null), upscale = up, ramMb = ram).associate { it.key to it.value }
+                .let { Triple(it["N64_RDP_LEAN_BIN"], it["N64_RDP_MAX_PRIMS"], it["N64_RDP_IDLE_PRIMS"]) }
+        val on = Triple("2", "992", "256")
+        for (n in listOf("Turnip Adreno (TM) 722", "Turnip Adreno (TM) 735", "Adreno (TM) 740", "Adreno (TM) 830")) {
+            assertEquals(n, on, lean(adreno, n, 4))
+            for (up in listOf(1, 2, 3, 5, 6, 8)) assertNull("$n ${up}x", lean(adreno, n, up).first)
+        }
+        for (up in listOf(2, 4)) assertEquals(on, lean(adreno, "Turnip Adreno (TM) 650", up))
+        for (n in listOf(610, 613)) assertEquals("$n", on, lean(adreno, "Turnip Adreno (TM) $n", 1))
+        assertEquals(on, lean(arm, "Mali-G615 MC6", 4))
+        // no gain, or not measured: as before
+        assertEquals(Triple(null, "512", null), lean(adreno, "Turnip Adreno (TM) 710", 1))
+        assertEquals(Triple(null, "512", null), lean(adreno, "Turnip Adreno (TM) 650", 1))
+        assertEquals(Triple(null, "992", null), lean(arm, "Mali-G52 MC2", 1))
+        assertEquals(Triple(null, "992", null), lean(arm, "Mali-G57 MC2", 1))
+        // less than 6 GB: as before; a 6 GB device reads as 5.3 to 5.7 GB
+        assertEquals(Triple(null, "512", null), lean(adreno, "Turnip Adreno (TM) 735", 4, 3700))
+        assertEquals(on, lean(adreno, "Turnip Adreno (TM) 735", 4, 5470))
     }
 
     @Test fun maliG615() {
