@@ -257,6 +257,20 @@ int main(int argc, char** argv) {
         check(g_tmpOpens == 0 && g_crashOpens == 0 && access("named", F_OK) != 0, "nothing written");
         check(g_saveFailedBytes == 0, "not reported as a full storage");
         g_readTo = -1; loadSave(); check(live[0] == 1 && !g_saveHeld, "the next start reads it");
+    } else if (c == "back-crash") {            // a crash while frames run again: never the older save RAM they start from
+        setLive(2); flushSave(); check(disk() == 2, "the newer save is on disk");
+        saveGoesBack(); setLive(1); raise(SIGUSR1);
+        check(disk() == 2, "the newer save stays"); check(g_crashOpens.load() == 0, "nothing written");
+    } else if (c == "back-crash-unsaved") {    // the newer save wasn't on disk yet: it is what goes out
+        setLive(3); saveGoesBack(); setLive(1); raise(SIGUSR1);
+        check(disk() == 3, "the save from before going back is on disk");
+    } else if (c == "back-done") {             // run again to the end: the live save counts as always
+        setLive(2); flushSave(); saveGoesBack(); setLive(1); setLive(4); saveIsBack(true);
+        check(live[0] == 4, "the live save is left alone"); raise(SIGUSR1);
+        check(disk() == 4, "the live save is on disk");
+    } else if (c == "back-gpulost") {          // the GPU lost half way: the last write has the newer save
+        setLive(3); saveGoesBack(); setLive(1); saveIsBack(false); flushSave();
+        check(disk() == 3, "the newer save is on disk");
     } else if (c == "netplay") {               // a joiner plays on the room's save: this device's stays
         setLive(2); g_npRoomSave = true; raise(SIGUSR1);
         check(disk() == 1, "the device's own save is left as it was");
@@ -273,7 +287,8 @@ int main(int argc, char** argv) {
 CASES = ['exit-once', 'pause-once', 'gpulost-once', 'exit-always', 'pause-always', 'gpulost-always',
          'crash-before', 'crash-before-same', 'crash-renamed', 'crash-renamed-self', 'crash-published',
          'crash-published-same', 'java-renamed', 'crash-stalled-rename', 'crash-second', 'crash-second-stuck',
-         'netplay', 'unarmed', 'load-none', 'load-open-once', 'load-open-always', 'load-denied', 'load-read-error', 'load-fallback']
+         'netplay', 'unarmed', 'load-none', 'load-open-once', 'load-open-always', 'load-denied', 'load-read-error', 'load-fallback',
+         'back-crash', 'back-crash-unsaved', 'back-done', 'back-gpulost']
 RESTART = {'crash-renamed': 1, 'crash-renamed-self': 1, 'java-renamed': 1, 'crash-stalled-rename': 3, 'crash-before': 3}
 
 if len(sys.argv) > 2 and sys.argv[1] == '--emit':  # the C++ alone, for a device build (cases as CASES, one a process)
