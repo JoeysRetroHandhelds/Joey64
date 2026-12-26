@@ -30,11 +30,13 @@ struct Session {
         else {
             if (p.opens == path.opens && targetMs > end + 0.5) ++raised[speed < 97.5 ? 0 : speed < 99 ? 1 : 2];
             if (p.mode != path.mode || (int)(p.burstMs * 10) != (int)(path.burstMs * 10) || p.exclusive != path.exclusive ||
-                (p.out != path.out && p.out != kUnknown && path.out != kUnknown)) ++changes;
+                (p.out != kUnknown && lastOut_ != kUnknown && p.out != lastOut_)) ++changes;
         }
         high = std::max(high, targetMs); low = std::min(low, targetMs); end = targetMs;
-        const int known = path.out;
+        // Not known for a moment: the same stream keeps its output, a new one (a reopen) doesn't take the last one's.
+        const int known = p.opens == path.opens ? path.out : kUnknown;
         path = p; if (path.out == kUnknown) path.out = known;
+        if (path.out != kUnknown) lastOut_ = path.out;
         if (settled && deviceMs >= 0) {
             deviceMax = std::max(deviceMax, deviceMs);
             ++hist_[std::min(kBuckets - 1, (int)(deviceMs / kBucketMs))]; ++windows_;
@@ -50,5 +52,6 @@ struct Session {
 private:
     static constexpr int kBuckets = 200, kBucketMs = 5;
     uint32_t hist_[kBuckets] = {}, windows_ = 0;
+    int lastOut_ = kUnknown; // the last known output, for changes
 };
 }

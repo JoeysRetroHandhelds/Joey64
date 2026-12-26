@@ -26,6 +26,20 @@ int main() {
         check(a.changes == 2 && a.path.out == kBluetooth, "a headset: a change");
         a.window(0, 100, true, 0, Path{}); check(a.end == 90, "no stream: nothing counted");
     }
+    { // a stream opened again whose output isn't known
+        using namespace soundstats;
+        Path p{12, 4, 1, kSpeaker, 1};
+        Session a; a.window(40, 100, true, 20, p);
+        p.opens = 2; p.out = kUnknown; a.window(40, 100, true, 20, p);
+        check(a.path.out == kUnknown && a.changes == 0, "a new stream's unknown output is unknown, not the last stream's");
+        p.out = kBluetooth; a.window(40, 100, true, 20, p);
+        check(a.path.out == kBluetooth && a.changes == 1, "known a window later: another output than the last known one is a change");
+        p.opens = 3; p.out = kUnknown; a.window(40, 100, true, 20, p);
+        p.out = kBluetooth; a.window(40, 100, true, 20, p);
+        check(a.path.out == kBluetooth && a.changes == 1, "the same output again after a reopen: no change");
+        p.opens = 4; p.out = kUnknown; a.window(40, 100, true, 20, p); a.window(40, 100, true, 20, p);
+        check(a.path.out == kUnknown && a.changes == 1, "and it stays unknown to the play's end");
+    }
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
