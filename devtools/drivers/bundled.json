@@ -41,16 +41,16 @@
       "bundled": "2026-12-11"
     },
     {
-      "name": "malisx2 (bmdhacks)",
+      "name": "malisx2, our build (bmdhacks/malisx2 v0.8.1, 62af14b8, plus 1 commit)",
       "file": "malisx2/libvulkan_malisx2.so",
-      "used_on": "Mali step-down after the system driver",
+      "used_on": "Mali-G615 at 1x; Mali step-down after the system driver",
       "repo": "bmdhacks/malisx2",
       "match": "",
-      "release": "malisx2 v0.6.1",
-      "shown": "malisx2 0.6.1",
-      "tag": "v0.6.1",
-      "md5": "2ba8e66af62f35c0beffb397ec9f29b8",
-      "bundled": "2026-11-30"
+      "release": "malisx2 v0.8.1",
+      "shown": "malisx2 0.8.1 (Joey64 build)",
+      "tag": "v0.8.1",
+      "md5": "e109085a95072c33a972bb2f8b1e8256",
+      "bundled": "2026-12-26"
     },
     {
       "name": "PanVK kbase (zenithblue-oss)",

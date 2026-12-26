@@ -253,6 +253,8 @@ object GpuRules {
         // +15% uncapped; compat duo-armsx2 and o2p-armsx2 82/82; Mario Party 2's text boxes drawn as faux123 draws them),
         // malisx2 on the Mali-G615 (0.6.1 since 2026-11-30, : 1.07x the stock driver over 14 games
         // uncapped, where the 0.5.0 bundled before had fallen to 0.81x, mxg615a-477m; 0.5.0 measured 113% when picked). On the Mali-G52 malisx2 was ~14% slower.
+        // 0.8.1 from source since 2026-12-26, with subgroup arithmetic not offered: level with 0.6.1 at 1x over 4 games, +1 to
+        // +4% at 2x, same pictures; as released it was 11 to 30% slower above 1x, where the core then picked its subgroup shaders.
         // 4x on the Adreno 722 too since Turnip 010 (2026-12-24): +12.4% over 22 games uncapped against Qualcomm's driver,
         // which was the faster there against 009 (2026-12-09).
         f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(Driver.JOEY64, "Adreno 722: Joey64 Turnip (fastest measured)")
