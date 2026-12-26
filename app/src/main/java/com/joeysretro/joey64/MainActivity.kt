@@ -5661,6 +5661,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             showNextCard()
         }
         override fun gameCameBack() {
+            if (!mine) return // another game screen has the window now
             overlay?.noteAway(false)
             surfaceGone()
             paceDeadline.other = null
@@ -6452,6 +6453,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         tvToAsk?.let { name ->
             tvToAsk = null
+            if (gameDisplay?.connected != true) return@let // unplugged again while a menu was open
             JLog.i(TAG, "other screen: connected for the first time in play, asking")
             openMenu(force = true)
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.TvConnected(name)

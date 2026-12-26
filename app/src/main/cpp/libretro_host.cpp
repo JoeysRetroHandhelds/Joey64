@@ -362,7 +362,9 @@ AudioOut g_audio;
 retro_audio_buffer_status_callback_t g_audioStatusCb = nullptr;
 std::mutex g_surfaceMutex;
 ANativeWindow* g_pendingWindow = nullptr;
-std::atomic<bool> g_surfaceBlack{false}; // the window the game is leaving gets a black picture first
+// The window the game is leaving gets a black picture first. Asked for ahead of the next window (surfaceBlack), and due once
+// that window is published, so the two are always taken together. Under g_surfaceMutex.
+bool g_blackAsked = false, g_blackDue = false;
 std::atomic<bool> g_surfaceChanged{false};
 std::atomic<bool> g_surfaceResized{false};
 // setSurface(null) waits (bounded) until the emulation thread has let go of the old window (code audit 3, p5 L2):
@@ -1402,17 +1404,20 @@ int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id)
 // main thread takes it in setSurface, and again after its 500 ms. The window keeps a reference until it is attached; the
 // surface made from it has its own.
 void attachPending() {
-    // The game moves to another screen: the last picture would stay up on the one it leaves.
-    if (g_surfaceBlack.exchange(false)) { if (g_vulkan) g_vk.showBlack(); else g_egl.showBlack(); }
     ANativeWindow* win;
     uint64_t asked;
+    bool black;
     {
         std::lock_guard<std::mutex> lk(g_surfaceMutex);
         g_surfaceChanged = false;
         win = g_pendingWindow;
         if (win) ANativeWindow_acquire(win);
         asked = g_surfaceAsked;
+        black = g_blackDue;
+        g_blackDue = false;
     }
+    // The game moves to another screen: the last picture would stay up on the one it leaves.
+    if (black) { if (g_vulkan) g_vk.showBlack(); else g_egl.showBlack(); }
     if (g_vulkan) g_vk.attachWindow(win);
     else g_egl.attachWindow(win);
     if (win) ANativeWindow_release(win);
@@ -4460,6 +4465,7 @@ JNIEXPORT void JNICALL JNI(setSurface)(JNIEnv* env, jobject, jobject surface) {
         if (g_pendingWindow) ANativeWindow_release(g_pendingWindow);
         g_pendingWindow = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
         g_surfaceChanged = true;
+        if (g_blackAsked) { g_blackAsked = false; g_blackDue = true; }
         asked = ++g_surfaceAsked;
     }
     // A paused game takes the change at once (its loop wakes for it), not at its next frame.
@@ -4475,7 +4481,7 @@ JNIEXPORT void JNICALL JNI(setSurface)(JNIEnv* env, jobject, jobject surface) {
         LOGI("surface: the game hadn't let go of the window after 500 ms");
 }
 
-JNIEXPORT void JNICALL JNI(surfaceBlack)(JNIEnv*, jobject) { g_surfaceBlack = true; }
+JNIEXPORT void JNICALL JNI(surfaceBlack)(JNIEnv*, jobject) { std::lock_guard<std::mutex> lk(g_surfaceMutex); g_blackAsked = true; }
 
 JNIEXPORT void JNICALL JNI(surfaceResized)(JNIEnv*, jobject, jint w, jint h) { g_vk.wantSize(w, h); g_surfaceResized = true; }
 
