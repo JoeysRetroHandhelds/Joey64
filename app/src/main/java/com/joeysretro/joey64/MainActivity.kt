@@ -579,8 +579,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var fastForward = false
     /** What keeps it on; [applyFastForward] after every change. */
     private val ff = com.joeysretro.joey64.controls.FastForwardState()
-    /** The latest trigger depths (L2, R2), so Adaptive starts at the right speed on the press. */
-    private var triggerDepth = floatArrayOf(0f, 0f)
+    /** Each controller's latest trigger depths (L2, R2), so Adaptive starts at the right speed on the press. */
+    private val triggerDepth = HashMap<Int, FloatArray>()
 
     private fun applyFastForward() {
         val on = ff.on
@@ -758,7 +758,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The fast-forward hotkey went down or up (only the press counts for Toggle). */
     private fun fastForwardKey(down: Boolean) {
         if (hotkeys.ffMode == FastForwardMode.Toggle) { if (down) toggleFastForward(); return }
-        ff.modeKey(hotkeyDevice, down, hotkeys, triggerDepth[ffTrigger()])
+        ff.modeKey(hotkeyDevice, down, hotkeys, ffDepth(hotkeyDevice))
         applyFastForward()
     }
 
@@ -779,6 +779,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun ffTrigger(): Int = if (hotkeys.keys[HotkeyAction.FastForward] == KeyEvent.KEYCODE_BUTTON_L2) 0 else 1
+
+    /** How far controller [id]'s Adaptive trigger is pressed; one that has only ever sent a key is pressed fully (as Hold). */
+    private fun ffDepth(id: Int): Float {
+        val t = ffTrigger()
+        return if ((analogTriggers[id] ?: 0) and (1 shl t) == 0) 1f else triggerDepth[id]?.get(t) ?: 0f
+    }
 
     // ---- GPU driver + renderer ------------------------------------------------------------------
     // Until M3's profile DB:
@@ -6366,7 +6372,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Analog triggers (Thor reports both keys and BRAKE/GAS axes).
         val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
         val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
-        triggerDepth[0] = lt; triggerDepth[1] = rt
+        triggerDepth.getOrPut(event.deviceId) { FloatArray(2) }.let { it[0] = lt; it[1] = rt }
         com.joeysretro.joey64.controls.TriggerDepth.ui.axes(event)
         // A pad whose triggers come only as axes (AYN and Retroid's trigger setting on Analog; a tester's Nova, 2026-11-30)
         // presses hotkey button + R2 / L2 through them (TriggerKeys); while one is a hotkey the game doesn't see it.
@@ -6392,7 +6398,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Adaptive fast-forward: the speed follows the trigger, which the game doesn't see while it's the hotkey.
         val ffAdaptive = ff.heldBy(event.deviceId) && hotkeys.ffAdaptive
         if (ffAdaptive) {
-            ff.trigger(event.deviceId, triggerDepth[ffTrigger()])
+            ff.trigger(event.deviceId, ffDepth(event.deviceId))
             NativeBridge.setFastForwardSpeed(ff.percent)
         }
         val lHot = KeyEvent.KEYCODE_BUTTON_L2 in hotkeyPad.axis.keys; val rHot = KeyEvent.KEYCODE_BUTTON_R2 in hotkeyPad.axis.keys
