@@ -14,10 +14,23 @@ object OwnProcess {
     /** [pid] is a process of this app now. Signal 0 only asks; a number another app has by now is refused. */
     fun alive(pid: Int): Boolean = pid > 0 && try { Os.kill(pid, 0); true } catch (_: ErrnoException) { false }
 
-    /** [pid] is this app's process whose name ends in [suffix]; one that can't be named counts when it is [alive]. */
-    fun named(ctx: Context, pid: Int, suffix: String): Boolean {
-        if (!alive(pid)) return false
-        val all = try { ctx.getSystemService(ActivityManager::class.java).runningAppProcesses } catch (_: Exception) { null }
-        return all?.firstOrNull { it.pid == pid }?.processName?.endsWith(suffix) ?: true
+    /** The name Android has for this app's process [pid], null when it has none. */
+    private fun name(ctx: Context, pid: Int): String? =
+        try { ctx.getSystemService(ActivityManager::class.java).runningAppProcesses } catch (_: Exception) { null }
+            ?.firstOrNull { it.pid == pid }?.processName
+
+    /**
+     * [pid] is this app's process [suffix] (":warm"; "" for the one the game and the library run in). A number is used
+     * again after its process ends, so a kept one can be another process of ours by now, this one too. One that can't be
+     * named counts when it is [alive].
+     */
+    fun named(ctx: Context, pid: Int, suffix: String): Boolean =
+        alive(pid) && name(ctx, pid).let { it == null || it == ctx.packageName + suffix }
+
+    /** Ends this app's process [suffix] with the number [pid], only when Android says it is that one. */
+    fun kill(ctx: Context, pid: Int, suffix: String): Boolean {
+        if (pid == android.os.Process.myPid() || name(ctx, pid) != ctx.packageName + suffix) return false
+        android.os.Process.killProcess(pid)
+        return true
     }
 }

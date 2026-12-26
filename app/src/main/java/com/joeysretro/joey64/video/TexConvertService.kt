@@ -590,12 +590,12 @@ class TexConvertService : Service() {
         }
     }
 
-    /** The game being played, or null (no file, or its process is gone: then the file goes too). */
+    /** The game being played, or null (no file, or its process is gone). The file is the game screen's and the library's to delete: by now it can be a new game's. */
     private fun playing(): String? {
         val f = store.playingFile
         val lines = try { if (f.isFile) f.readLines() else return null } catch (e: Exception) { return null }
         val pid = lines.firstOrNull()?.trim()?.toIntOrNull() ?: return null
-        if (!com.joeysretro.joey64.OwnProcess.alive(pid)) { f.delete(); return null }
+        if (!com.joeysretro.joey64.OwnProcess.named(this, pid, "")) return null
         return lines.getOrNull(1)?.takeIf { it.isNotBlank() } ?: getString(R.string.texpack_playing_a_game)
     }
 

@@ -4,7 +4,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import com.joeysretro.joey64.BundledDriverFile
 import com.joeysretro.joey64.CpuFeatures
 import com.joeysretro.joey64.GammaOsNano
@@ -228,15 +230,18 @@ object PipelineWarmup {
      * (DuraSpeed) refuses the services of an app on its list, which a force stop or its own clean-up puts there, and takes
      * an app off the list when it lets another part of it start; a provider it lets start. Off the main thread: the
      * provider waits for its process. Held as unstable, so the warm-up's end never takes this process with it. [waiting]:
-     * the start still waits for the warm-up; one that has gone on to load the game gets none beside it.
+     * the start still waits for the warm-up; one that has gone on to load the game gets none beside it. Asked, and the
+     * service started, on the main thread, where the start gives up or ends: nothing comes between the two.
      */
     fun knock(ctx: Context, second: Boolean, waiting: () -> Boolean) {
         val app = ctx.applicationContext
         Thread({
             val door = try { app.contentResolver.acquireUnstableContentProviderClient("${app.packageName}.warm${if (second) "2" else ""}") }
             catch (e: Exception) { JLog.w(TAG, "pipeline warm-up: its provider didn't start: $e"); null }
-            if (waiting()) { if (second) kickSecond(app) else kick(app) }
-            door?.close()
+            Handler(Looper.getMainLooper()).post {
+                if (waiting()) { if (second) kickSecond(app) else kick(app) }
+                door?.close()
+            }
         }, "j64-warm-knock").start()
     }
 
@@ -415,15 +420,20 @@ object PipelineWarmup {
         askStop(app, r.second)
         Thread({
             val what = if (r.second) "second-driver warm-up" else "warm-up"
+            val process = if (r.second) ":warm2" else ":warm"
             val t0 = android.os.SystemClock.elapsedRealtime()
             var stoppedAt = -1L
             while (true) {
                 val ms = android.os.SystemClock.elapsedRealtime() - t0
-                when (checkpointStep(ms, com.joeysretro.joey64.OwnProcess.alive(r.pid), stoppedAt)) {
+                when (checkpointStep(ms, com.joeysretro.joey64.OwnProcess.named(app, r.pid, process), stoppedAt)) {
                     CheckpointStep.WAIT -> {}
                     CheckpointStep.ENDED -> { JLog.i(TAG, "pipeline $what: ended ${if (stoppedAt < 0) "at its checkpoint" else "after the stop"} $ms ms after the ask"); return@Thread }
                     CheckpointStep.STOP -> { JLog.w(TAG, "pipeline $what: no checkpoint in $CHECKPOINT_GRACE_MS ms, stopped"); stop(app, r.second); stoppedAt = ms }
-                    CheckpointStep.KILL -> { JLog.w(TAG, "pipeline $what: still there $CHECKPOINT_KILL_MS ms after the stop, killed"); android.os.Process.killProcess(r.pid); return@Thread }
+                    CheckpointStep.KILL -> {
+                        val killed = com.joeysretro.joey64.OwnProcess.kill(app, r.pid, process)
+                        JLog.w(TAG, "pipeline $what: still there $CHECKPOINT_KILL_MS ms after the stop, ${if (killed) "killed" else "left: Android doesn't name it"}")
+                        return@Thread
+                    }
                 }
                 try { Thread.sleep(50) } catch (_: InterruptedException) { return@Thread }
             }

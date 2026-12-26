@@ -245,9 +245,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 com.joeysretro.joey64.video.PipelineWarmup.kickSecond(applicationContext)
                 warmSecondFor = ruleDriver; warmSecondKickAt = android.os.SystemClock.elapsedRealtime()
             }
-            if (com.joeysretro.joey64.video.PipelineWarmup.refused(this, second = ruleDriver != null)) {
-                warmRefusedMs = com.joeysretro.joey64.video.PipelineWarmup.KICK_AGAIN_MS; warmLateMs = com.joeysretro.joey64.video.PipelineWarmup.KICK_REFUSED_MS
-            }
+            warmKicked(second = ruleDriver != null)
             JLog.i(TAG, "launch handoff: the ${if (ruleDriver == null) "main" else "$ruleDriver (this game's rule)"} warm-up hasn't run for this setup; started it for this start${if (warmRefusedMs == com.joeysretro.joey64.video.PipelineWarmup.KICK_AGAIN_MS) " (refused last time: $warmRefusedMs ms to show)" else ""}")
         }
         if (warmWait != null || warmKickAt != 0L || warmSecondFor != null) warmBoost(true)
@@ -3296,6 +3294,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 // A start before the library's first kick: nothing has noted this rule game yet.
                 com.joeysretro.joey64.video.PipelineWarmup.noteRuleGame(this, launcherString(EXTRA_MD5))
                 com.joeysretro.joey64.video.PipelineWarmup.kickSecond(this)
+                warmKicked(second = true)
             }
         } else if (com.joeysretro.joey64.video.PipelineWarmup.done(this, com.joeysretro.joey64.video.PipelineWarmup.secondKey(this), second = true)) {
             return giveUp("the $rule warm-up ended before it was seen")
@@ -3374,6 +3373,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** And one with a process but no progress. */
     private var warmLateMs = WARM2_START_MS
 
+    /** A warm-up was kicked: its own tries, and less time when this one was refused at an earlier start. */
+    private fun warmKicked(second: Boolean) {
+        val w = com.joeysretro.joey64.video.PipelineWarmup
+        val refused = w.refused(this, second)
+        warmKickRetries = 0
+        warmRefusedMs = if (refused) w.KICK_AGAIN_MS else w.KICK_REFUSED_MS
+        warmLateMs = if (refused) w.KICK_REFUSED_MS else WARM2_START_MS
+    }
+
     /**
      * True: the kicked warm-up isn't coming, load the game. Until then it is kicked again while it has no process: a
      * service refused before the game screen was in front may be let through now (PipelineWarmup.kickStep), the first time
@@ -3390,7 +3398,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (warmKickRetries == 1) {
                     // The knock gets its time however late this first look came.
                     warmRefusedMs = maxOf(warmRefusedMs, ms + w.KICK_RETRY_MS); warmLateMs = maxOf(warmLateMs, warmRefusedMs)
-                    w.knock(this, second) { if (second) warmSecondFor != null && warmWait == null else warmKickAt != 0L }
+                    w.knock(this, second) { !destroyed && !isFinishing && warmWait == null && if (second) warmSecondFor != null else warmKickAt != 0L }
                 } else if (second) w.kickSecond(applicationContext) else w.kick(applicationContext, null)
                 return false
             }
@@ -3403,6 +3411,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.video.PipelineWarmup.KickStep.LATE -> {
                 // A process the knock started, with the service still refused in it: noted too, so the next start waits less.
                 if (warmKickRetries > 0) w.noteRefused(this, second)
+                w.stop(this, second)
                 return true
             }
         }
