@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 0d46f40331125398d74e53cc698dd8d869fc0dc2 2026-12-26 15:13:39 -0600 N64_WIDE: Perfect Dark's rules stay out of other games' way
+commit: aaa8f40d854bc5a41396e28be1729cc89ddc50aa 2026-12-26 17:54:09 -0600 Texture packs: a cut-off or damaged PNG is refused
 uncommitted: none
-built: 2026-12-26 15:14
-md5: e741f81b3b183ed57f2dce84703abf23
+built: 2026-12-26 17:55
+md5: 9cd03b92810c2759124634c8ae4d23c4
