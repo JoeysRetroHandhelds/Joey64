@@ -29,6 +29,8 @@ class HdrTest {
         val s = screen()
         assertEquals(210, Hdr.white(s, HdrPick(), 0.5f))
         val picked = Hdr.withWhite(s, HdrPick(), 0.5f, 120)
+        // Left as it was: no factor from the rounding.
+        for (b in listOf(1 / 255f, 0.02f, 0.3f)) assertEquals(1f, Hdr.withWhite(s, HdrPick(), b, Hdr.white(s, HdrPick(), b)).white, 0f)
         assertEquals(120, Hdr.white(s, picked, 0.5f))
         assertEquals(240, Hdr.white(s, picked, 1f))
         // Never over the peak, never none at all.

@@ -228,8 +228,9 @@ object SettingsSearch {
 
     private val HDR_ROWS = setOf(R.string.video_row_hdr, R.string.video_row_hdr_calibrate, R.string.video_row_hdr_peak, R.string.video_row_hdr_white)
 
-    /** The rows this device has: HDR's only on a screen that takes it. */
-    fun here(rows: List<SearchRow>, hdr: Boolean): List<SearchRow> = if (hdr) rows else rows.filter { it.labelRes !in HDR_ROWS }
+    /** The rows there are now: HDR's only on a screen that takes it, and the three under it only while it's [on]. */
+    fun here(rows: List<SearchRow>, hdr: Boolean, on: Boolean): List<SearchRow> =
+        rows.filter { it.labelRes !in HDR_ROWS || (hdr && (on || it.labelRes == R.string.video_row_hdr)) }
 
     /** "Video › Look", or the tab alone for rows above any section. */
     fun place(words: Words, row: SearchRow) = if (row.section.isEmpty()) words.get(row.tab?.label ?: R.string.rail_controls)

@@ -126,11 +126,12 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
         if (stage == HdrStage.Sun) sun = Hdr.peakStep(sun, d, times)
         else if (stage == HdrStage.White && !plain) white = Hdr.whiteStep(whiteNow, d, times, peak)
     }
-    // Held: once, then after a moment again and again, faster after a second and a half.
+    // Pressed: one step at once, so a press shorter than a frame counts too.
+    fun hold(d: Int) { if (d != 0 && d != dir) step(d, 1); dir = d }
+    // Held: after a moment again and again, faster after a second and a half.
     val stepNow by rememberUpdatedState { d: Int, times: Int -> step(d, times) }
     LaunchedEffect(dir) {
         if (dir == 0) return@LaunchedEffect
-        stepNow(dir, 1)
         delay(400)
         var n = 0
         while (true) { stepNow(dir, if (n++ > 12) 5 else 1); delay(90) }
@@ -140,7 +141,9 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
     val steps = stage == HdrStage.Sun || stage == HdrStage.White
     JoeyDialog(onDismiss = { if (!asDismiss) { asDismiss = true; onDone() } }, hints = emptyList(), bare = true, interceptBack = { back() },
         onPadButton = { code -> if (code == android.view.KeyEvent.KEYCODE_BUTTON_X) other() }) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The dialog's landing is used up by the first step: the steps, the question and the card each land anew.
+        val landing = remember(if (steps) HdrStage.Sun else stage) { com.joeysretro.joey64.launcher.components.FocusLanding() }
+        androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalFocusLanding provides landing) { BoxWithConstraints(Modifier.fillMaxSize()) {
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
             if (game == null && window != null) AndroidView({ c -> HdrPreview(c, window, screen) { failed() }.also { preview = it } }, Modifier.fillMaxSize())
             val narrow = maxWidth < 700.dp
@@ -148,8 +151,8 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
             if (steps) Box(Modifier.fillMaxSize().initialFocus().focusable().onKeyEvent { e ->
                 val down = e.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN
                 when (e.nativeKeyEvent.keyCode) {
-                    android.view.KeyEvent.KEYCODE_DPAD_LEFT -> { if (!down) dir = 0 else if (e.nativeKeyEvent.repeatCount == 0) dir = -1; true }
-                    android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> { if (!down) dir = 0 else if (e.nativeKeyEvent.repeatCount == 0) dir = 1; true }
+                    android.view.KeyEvent.KEYCODE_DPAD_LEFT -> { if (!down) hold(0) else if (e.nativeKeyEvent.repeatCount == 0) hold(-1); true }
+                    android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> { if (!down) hold(0) else if (e.nativeKeyEvent.repeatCount == 0) hold(1); true }
                     android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER -> { if (down && e.nativeKeyEvent.repeatCount == 0) next(); true }
                     android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN -> true
                     else -> false
@@ -166,7 +169,7 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
                         Text(stringResource(if (still) R.string.hdr_step1_still else R.string.hdr_step1_help), style = JoeyTheme.type.row, color = Color.White, textAlign = TextAlign.Center)
                         Text(if (still) stringResource(R.string.hdr_step1_goes_on, reported) else stringResource(R.string.hdr_step1_back),
                             style = JoeyTheme.type.note, color = STEP_DIM, textAlign = TextAlign.Center)
-                        Stepper(stringResource(R.string.video_hdr_nits, sun), Modifier.padding(top = 10.dp).widthIn(min = 240.dp)) { dir = it }
+                        Stepper(stringResource(R.string.video_hdr_nits, sun), Modifier.padding(top = 10.dp).widthIn(min = 240.dp)) { hold(it) }
                     }
                     HintRow(listOfNotNull(Hint("◀ ▶", stringResource(R.string.hint_change)), Hint("A", stringResource(R.string.hint_next)),
                         if (still) null else Hint("X", stringResource(if (narrow) R.string.hdr_reported_short else R.string.hdr_reported)),
@@ -183,7 +186,7 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
                                 Text(stringResource(R.string.hdr_step2_of), style = JoeyTheme.type.note, color = STEP_DIM)
                             }
                         }
-                        val stepper: @Composable () -> Unit = { Stepper(stringResource(R.string.video_hdr_nits, whiteNow), Modifier.widthIn(min = 170.dp)) { dir = it } }
+                        val stepper: @Composable () -> Unit = { Stepper(stringResource(R.string.video_hdr_nits, whiteNow), Modifier.widthIn(min = 170.dp)) { hold(it) } }
                         Box(Modifier.fillMaxWidth().background(BAR).padding(horizontal = 20.dp, vertical = 8.dp)) {
                             if (narrow) Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { words(Modifier.fillMaxWidth()); stepper() }
                             else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) { words(Modifier.weight(1f)); stepper() }
@@ -219,7 +222,7 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
                 HintRow(if (stage == HdrStage.Ask) listOf(Hint("A", stringResource(R.string.hint_pick)), Hint("B", stringResource(R.string.hint_skip)))
                     else listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), Modifier.align(Alignment.BottomCenter))
             }
-        }
+        } }
     }
 }
 
