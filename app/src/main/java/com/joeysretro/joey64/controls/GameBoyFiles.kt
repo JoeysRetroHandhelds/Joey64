@@ -394,12 +394,12 @@ object GameBoyFiles {
      */
     fun saveCopy(context: Context, saveName: String, gameName: String, save: String?, player: Int = 1, tagAs: Int = player, moved: (String) -> Unit = {}): File? =
         saveCopyIn(File(context.filesDir, "transferpak"), File(context.filesDir, "saves"), saveName, gameName, save, player, tagAs,
-            open = { context.contentResolver.openInputStream(Uri.parse(it)) }, modifiedOf = { modified(context, it) }, moved = moved,
+            open = { context.contentResolver.openInputStream(Uri.parse(it)) }, modifiedOf = { modified(context, it) }, sizeOf = { size(context, it) }, moved = moved,
             aside = { f, copyName -> com.joeysretro.joey64.saves.SaveBackups.keepAside(com.joeysretro.joey64.launcher.storage.DataFolders.current(context).space, copyName, from = f) })
 
     /** [saveCopy] on [dir] (files/transferpak) and [saves] (files/saves), reading a picked save through [open] (unit tests). */
     internal fun saveCopyIn(dir: File, saves: File, saveName: String, gameName: String, save: String?, player: Int, tagAs: Int,
-                            open: (String) -> java.io.InputStream?, modifiedOf: (String) -> Long, moved: (String) -> Unit = {},
+                            open: (String) -> java.io.InputStream?, modifiedOf: (String) -> Long, sizeOf: (String) -> Long, moved: (String) -> Unit = {},
                             aside: (File, String) -> Boolean = { _, _ -> false }): File? = try {
         dir.mkdirs(); saves.mkdirs()
         val name = saveFileFor(gameName, tagAs)
@@ -450,12 +450,15 @@ object GameBoyFiles {
                 ?: File(oldKept, keyOf(from) + ".sav").takeIf { it.exists() } ?: File(kept, keyOf(from) + ".sav")
             // That copy comes back unless the picked file changed after it (played in another emulator meanwhile).
             val useKept = back.exists() && (save == null || back.lastModified() >= modifiedOf(save))
-            // The picked save is read whole first, so one that can't be read changes nothing.
+            // The picked save is read whole first, all the bytes its own size says: a read that fails or ends early changes
+            // nothing and notes nothing, so the next start tries again.
             val tmp = File(book, "$t.sav.tmp")
             if (useKept) back.copyTo(tmp, true).setLastModified(back.lastModified())
             else if (save != null) {
                 val input = open(save) ?: throw java.io.IOException("no stream")
-                input.use { s -> tmp.outputStream().use { s.copyTo(it) } }
+                val read = input.use { s -> tmp.outputStream().use { s.copyTo(it) } }
+                val size = sizeOf(save)
+                if (size <= 0 || read != size) throw java.io.IOException("$read of $size bytes read")
             }
             // The copy played until now isn't lost: it stays as <t>.prev.sav (one back), and as its pick's kept copy.
             if (copy.exists()) {
@@ -556,6 +559,18 @@ object GameBoyFiles {
         context.contentResolver.query(Uri.parse(uri), arrayOf(Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { c ->
             if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else 0L
         } ?: 0L
+    }
+
+    /** The picked document's size as the provider gives it, or the open file; 0 when neither does. */
+    private fun size(context: Context, uri: String): Long = pickedSize(uri,
+        { context.contentResolver.query(Uri.parse(uri), arrayOf(Document.COLUMN_SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else 0L
+        } ?: 0L },
+        { context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")?.use { it.statSize } ?: 0L })
+
+    internal fun pickedSize(uri: String, listed: () -> Long, opened: () -> Long): Long {
+        fun of(size: () -> Long) = try { size().coerceAtLeast(0L) } catch (e: Exception) { 0L }
+        return if (uri.startsWith("file:")) of { File(java.net.URI(uri)).length() } else of(listed).takeIf { it > 0 } ?: of(opened)
     }
 
     /** "Takes effect when the game next starts": a note for the log. */

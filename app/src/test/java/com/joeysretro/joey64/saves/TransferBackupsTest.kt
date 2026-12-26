@@ -50,7 +50,7 @@ class TransferBackupsTest {
         assertTrue(restore(rows().single()))
         assertEquals("current", File(root, "backups/${rows().first().name}").progress())
         val loaded = GameBoyFiles.saveCopyIn(File(root, "transferpak"), File(root, "saves"), "Stadium",
-            "Blue.gb", "picked", 1, 1, { error("picker read") }, { Long.MAX_VALUE })
+            "Blue.gb", "picked", 1, 1, { error("picker read") }, { Long.MAX_VALUE }, { error("picker size") })
         assertEquals("earlier", loaded?.progress())
         assertEquals("N64", n64.readText())
         assertEquals("other", File(root, "saves/${second.path}").progress())
