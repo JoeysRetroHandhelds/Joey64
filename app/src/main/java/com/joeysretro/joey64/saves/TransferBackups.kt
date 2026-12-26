@@ -5,6 +5,7 @@ import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.DirSpace
 import com.joeysretro.joey64.launcher.storage.FileCopy
 import com.joeysretro.joey64.launcher.storage.FileSpace
+import com.joeysretro.joey64.launcher.storage.SaveCheck
 import com.joeysretro.joey64.launcher.storage.SpaceEntry
 import com.joeysretro.joey64.launcher.storage.SrmSync
 import java.io.File
@@ -50,9 +51,11 @@ internal object TransferBackups {
         if (copy !in list(picks, space.list(backups))) return false
         if (copy.size > MAX_BYTES) return false
         val data = bytes(space, backups + copy.name) ?: return false
-        if (data.isEmpty() || (copy.size > 0 && data.size.toLong() != copy.size)) return false
+        if (data.isEmpty() || (copy.size > 0 && data.size.toLong() != copy.size) ||
+            SaveCheck.judge(space, backups + copy.name, SaveCheck.Sum.of(data)) == SaveCheck.Answer.Unknown) return false
         val pick = copy.pick
         val path = SrmSync.savePath(pick.path)
+        if (!SaveCheck.possible(path, data.size.toLong())) return false
         val work = File(File(files, DataKind.Saves.dir), pick.path)
         fun read() = bytes(space, path)
         val old = read()

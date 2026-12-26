@@ -12,6 +12,7 @@ import org.junit.rules.TemporaryFolder
 class SaveChangeTest {
     @get:Rule val tmp = TemporaryFolder()
     private val name = "Game.srm"
+    private fun real(text: String) = text.padEnd(296960)
 
     @Test fun keepOneCannotDiscardUnsyncedProgress() {
         val space = DirSpace(tmp.root)
@@ -27,19 +28,19 @@ class SaveChangeTest {
 
     @Test fun restoringOldestKeepsBothCurrentCopiesEvenIfRotationRemovesTheSelection() {
         val space = DirSpace(tmp.root)
-        val working = File(tmp.newFolder("private"), name).apply { writeText("latest play") }
-        val target = File(tmp.newFolder("saves"), name).apply { writeText("old") }
+        val working = File(tmp.newFolder("private"), name).apply { writeText(real("latest play")) }
+        val target = File(tmp.newFolder("saves"), name).apply { writeText(real("old")) }
         val selected = SaveBackups.backUp(space, "Game", BackupWhen.OnStart, 1).made.single()
-        val b = SaveManager.Backup(selected, name, 0L, 3L)
-        target.writeText("folder play")
+        val b = SaveManager.Backup(selected, name, 0L, 296960L)
+        target.writeText(real("folder play"))
         val change = SaveChange(space, working, name)
         BackupRestore.restore(space, tmp.newFolder(), b) {
             change.keep { SaveBackups.backUp(space, "Game", BackupWhen.OnStart, 1).ok }
         }
-        assertEquals("old", target.readText())
+        assertEquals("old", target.readText().trim())
         assertFalse(File(tmp.root,"backups/$selected").exists())
         val retained = File(tmp.root,"backups").listFiles()!!.filter { it.extension == "srm" }
-        assertEquals(setOf("latest play","folder play"), retained.map { it.readText() }.toSet())
+        assertEquals(setOf("latest play","folder play"), retained.map { it.readText().trim() }.toSet())
     }
 
     @Test fun refusedFolderDeleteMustLeaveLocalAndStampAlone() {

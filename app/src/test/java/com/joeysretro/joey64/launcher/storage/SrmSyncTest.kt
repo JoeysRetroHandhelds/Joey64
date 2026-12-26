@@ -302,6 +302,7 @@ class SrmSyncTest {
     }
 
     @Test fun unknownSizeCannotShrinkAWorkingSaveOrCreateAnEmptyOne() {
+        val name = "Mario.srm"
         val real = DirSpace(tmp.newFolder("picked"))
         val work = tmp.newFolder("work")
         val st = MapStamps()
@@ -309,17 +310,23 @@ class SrmSyncTest {
         val unknown = object : FileSpace by real {
             override fun entry(path: List<String>) = null
         }
+        val whole = ByteArray(296960) { 1 }
         val local = File(work,name)
         SrmSync.pullFile(unknown,work,name,st)
         assertFalse(local.exists())
-        remote.writeText("complete")
-        SrmSync.pullFile(unknown,work,name,st)
-        assertEquals("complete",local.readText())
+        // Without a size, only a length a save can have (SaveCheck).
         remote.writeText("cut")
         SrmSync.pullFile(unknown,work,name,st)
-        assertEquals("complete",local.readText())
-        SrmSync.pullFile(real,work,name,st)
-        assertEquals("cut",local.readText())
+        assertFalse(local.exists())
+        remote.writeBytes(whole)
+        SrmSync.pullFile(unknown,work,name,st)
+        assertArrayEquals(whole,local.readBytes())
+        // Nor does the working save go for a shorter one no save can be, whatever the folder says its size is.
+        remote.writeText("cut")
+        for (space in listOf(unknown, real)) {
+            SrmSync.pullFile(space,work,name,st)
+            assertArrayEquals(whole,local.readBytes())
+        }
     }
 
     @Test fun failedSavePublishCannotDeleteAnExistingDestination() {

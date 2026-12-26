@@ -85,6 +85,7 @@ object DataMover {
                          onTransfer: () -> Unit = {}): () -> MoveResult {
         val copies = linkedMapOf<List<String>, Boolean>()
         val directories = mutableListOf<List<String>>()
+        val markers = mutableListOf<List<String>>()
         var mergedList: PackMetadata.Merge? = null
         var announced = false
         var moved = 0
@@ -103,7 +104,7 @@ object DataMover {
                 metadataTime = modified
                 return
             }
-            if (!announced && path.last() != DataKind.NO_MEDIA) {
+            if (!announced) {
                 announced = true
                 onTransfer()
             }
@@ -113,7 +114,7 @@ object DataMover {
                     conflicts += shown
                     return
                 }
-            } else if (!FileCopy.copyChecked(from, path, to, path) || !published(from, to, path, modified)) {
+            } else if (!FileCopy.copyChecked(from, path, to, path, readBack = SaveCheck.isSave(path)) || !published(from, to, path, modified)) {
                 failed += shown
                 return
             }
@@ -125,7 +126,12 @@ object DataMover {
 
         // Preserve directories that were empty from the start.
         fun walk(dir: List<String>): Boolean {
-            val entries = from.list(dir)
+            var entries = from.list(dir)
+            // A save's replace cut off here is finished first: which of the two copies is the good one is told by both.
+            if (entries.any { it.name.endsWith(FileCopy.OLD_SUFFIX) && SaveCheck.isSave(dir + it.name) }) {
+                try { FileCopy.settleSwaps(from, dir) } catch (_: Exception) { }
+                entries = from.list(dir)
+            }
             val names = entries.mapTo(HashSet()) { it.name }
             for (e in entries) {
                 val path = dir + e.name
@@ -137,15 +143,26 @@ object DataMover {
                     e.isDir -> {
                         if (walk(path)) directories.add(path)
                     }
-                    // A copy this move left half done in the old place is junk.
-                    e.name.endsWith(PART_SUFFIX) -> from.delete(path)
+                    // Not the player's file, and Android writes into it on shared storage: the new place gets an empty one of
+                    // its own, and it's never counted.
+                    e.name == DataKind.NO_MEDIA -> {
+                        runCatching { if (!to.exists(path)) to.openWrite(path).close() }
+                        markers += path
+                    }
+                    // A temporary copy left half done here is junk. A save's goes only when it's damaged itself or its file here
+                    // is whole; else it stays, and is counted.
+                    e.name.endsWith(PART_SUFFIX) ->
+                        if (!SaveCheck.isSave(path) || SaveCheck.look(from, path) == SaveCheck.Answer.Damaged ||
+                            SaveCheck.look(from, dir + SaveCheck.realName(e.name)) == SaveCheck.Answer.Whole) from.delete(path)
+                        else failed += shown
                     // The old copy a replace set aside (FileCopy.swapIn). Cut off between its two renames, the file had no
                     // copy under its own name: this one goes back under it and moves; after a whole swap it's junk (code
-                    // audit 3, p3 L3). By the names listed, as the file under the real name may have moved already.
+                    // audit 3, p3 L3). By the names listed, as the file under the real name may have moved already. A save's
+                    // still beside its file here is one settleSwaps couldn't tell: it stays, and is counted.
                     e.name.endsWith(FileCopy.OLD_SUFFIX) -> {
                         val real = e.name.removeSuffix(FileCopy.OLD_SUFFIX)
                         when {
-                            real in names -> from.delete(path)
+                            real in names -> if (SaveCheck.isSave(path)) failed += shown else from.delete(path)
                             from.rename(path, real) -> moveFile(dir + real, (dir + real).joinToString("/"), e.modified)
                             else -> failed += shown
                         }
@@ -215,6 +232,8 @@ object DataMover {
                 if (mergedList != null && !listMatches()) conflicts += PackMetadata.path.joinToString("/")
                 else retire(PackMetadata.path, metadata)
             }
+            // One beside files that stay keeps them out of the gallery.
+            for (path in markers) runCatching { if (from.list(path.dropLast(1)).all { it.name == DataKind.NO_MEDIA }) from.delete(path) }
             directories.forEach { from.pruneEmpty(it) }
             MoveResult(moved, already, conflicts, failed)
         }
@@ -248,8 +267,10 @@ object DataMover {
      * and leaves the old place. Joey64's copy is the one in use: the old place is the data folder it plays from (its
      * working copies were pushed there first).
      *
-     * One that can't be settled stays a conflict. When [from] is Joey64's own storage ([fromIsWorkingCopy]), its copy
-     * then goes to the old place's `backups/` instead, out of the working copies the next start would overwrite.
+     * One that can't be settled stays a conflict, and so does one where either copy can't be told, or a damaged one here when
+     * the new place's is whole ([SaveCheck.mayReplace]). When [from] is Joey64's own storage ([fromIsWorkingCopy]), its copy
+     * then goes to the old place's `backups/` instead, out of the working copies the next start would overwrite. Only when
+     * the new place's can be read whole ([SaveCheck]): else no start can bring it in, and the working copy plays on.
      */
     fun settleSaves(from: FileSpace, to: FileSpace, res: MoveResult, fromIsWorkingCopy: Boolean, now: Long = System.currentTimeMillis()): MoveResult {
         var kept = 0
@@ -269,8 +290,10 @@ object DataMover {
                 // Only when both were read: one that couldn't be (a stale listing, a read error) would lose its lines, so
                 // both stay as they are (a conflict) then.
                 val merged = try {
-                    val a = from.openRead(path)?.use { it.readBytes().decodeToString() }
-                    val b = to.openRead(path)?.use { it.readBytes().decodeToString() }
+                    fun lines(space: FileSpace) = space.openRead(path)?.use { it.readBytes() }
+                        ?.takeIf { SaveCheck.judge(space, path, SaveCheck.Sum.of(it)) != SaveCheck.Answer.Unknown }?.decodeToString()
+                    val a = lines(from)
+                    val b = lines(to)
                     a != null && b != null &&
                         FileCopy.writeChecked(gbf.portsText(gbf.mergePorts(gbf.parsePorts(a), gbf.parsePorts(b))).toByteArray().inputStream(), to, path)
                 } catch (e: Exception) { false }
@@ -291,13 +314,14 @@ object DataMover {
                     contentOf(from, path) == Content.Empty) { joined++; removeSource(path, shown) } else left += shown
                 continue
             }
-            if (save && here == Content.Some && com.joeysretro.joey64.saves.SaveBackups.keepAside(to, name, now) && FileCopy.replaceChecked(from, path, to, path)) {
+            if (save && here == Content.Some && SaveCheck.mayReplace(from, path, to, path) && com.joeysretro.joey64.saves.SaveBackups.keepAside(to, name, now) && FileCopy.replaceChecked(from, path, to, path)) {
                 kept++
                 if (published(from, to, path, 0L)) removeSource(path, shown) else retained += shown
                 continue
             }
             left += shown
-            if (save && fromIsWorkingCopy && com.joeysretro.joey64.saves.SaveBackups.keepAside(from, name, now)) from.delete(path)
+            if (save && fromIsWorkingCopy && SaveCheck.look(to, path) == SaveCheck.Answer.Whole && SaveCheck.look(from, path) != SaveCheck.Answer.Unknown &&
+                com.joeysretro.joey64.saves.SaveBackups.keepAside(from, name, now)) from.delete(path)
         }
         if (kept == 0 && joined == 0) return res
         val saves = listOf(DataKind.Saves.dir)

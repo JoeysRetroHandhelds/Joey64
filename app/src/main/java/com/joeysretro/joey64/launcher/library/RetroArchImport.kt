@@ -214,7 +214,8 @@ object RetroArchImport {
     /**
      * Copies [files] into [joey]. [replace]: for clashes the user answered "Use RetroArch's";
      * the old file is swapped out only once the copy reads back whole ([FileCopy.replaceChecked]).
-     * Without it a file whose name is taken by then is left out, never overwritten.
+     * Without it a file whose name is taken by then is left out, never overwritten. A file that no longer has the size it
+     * had when it was found fails.
      */
     fun copy(
         ra: FileSpace, joey: FileSpace, files: List<RaFile>, replace: Boolean,
@@ -269,8 +270,8 @@ object RetroArchImport {
         if (replace && t.size == 2 && t[0] == DataKind.Saves.dir && joey.exists(t) && !com.joeysretro.joey64.saves.SaveBackups.keepAside(joey, t[1])) return false
         if (replace && f.kind == DataKind.States && !f.name.endsWith(".png") &&
             joey.exists(t) && !ImportStateBackup.keep(joey, f.name)) return false
-        return if (replace) FileCopy.replaceChecked(ra, f.path, joey, t)
-        else !joey.exists(t) && FileCopy.copyChecked(ra, f.path, joey, t)
+        return if (replace) FileCopy.replaceChecked(ra, f.path, joey, t, f.size)
+        else !joey.exists(t) && FileCopy.copyChecked(ra, f.path, joey, t, f.size)
     }
 
     // States

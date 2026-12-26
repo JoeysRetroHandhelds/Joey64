@@ -74,6 +74,24 @@ class DataMoverTest {
         assertEquals("second", to.read("screenshots/two.png"))
     }
 
+    @Test fun galleryMarkersAreNeverCountedWhateverTheyHold() {
+        // Android's media scanner writes the folder's path into one, on either side; a provider lists an empty one without a size.
+        for ((old, new) in listOf<Pair<String, String?>>("" to null, "/sdcard/x" to null, "" to "/sdcard/y", "/sdcard/x" to "/sdcard/y")) {
+            val a = space("from-${old.length}-${new?.length}"); val b = space("to-${old.length}-${new?.length}")
+            for (d in listOf("boxart", "textures/pack")) { a.put("$d/.nomedia", old); if (new != null) b.put("$d/.nomedia", new) }
+            a.put("boxart/one.jpg", "one"); a.put("boxart/two.jpg", "mine"); b.put("boxart/two.jpg", "theirs")
+            val sizeless = object : FileSpace by a {
+                override fun entry(path: List<String>) = a.entry(path)?.let { if (it.name == ".nomedia") it.copy(size = 0) else it }
+            }
+            val r = DataMover.move(sizeless, b)
+            assertEquals(listOf(1, 0), listOf(r.moved, r.alreadyThere))
+            assertEquals(listOf("boxart/two.jpg"), r.conflicts); assertTrue(r.failed.isEmpty())
+            for (d in listOf("boxart", "textures/pack")) assertEquals(new ?: "", b.read("$d/.nomedia"))
+            // The cover that stays is still hidden; the marker alone in its folder goes.
+            assertEquals(old, a.read("boxart/.nomedia")); assertEquals(null, a.read("textures/pack/.nomedia"))
+        }
+    }
+
     @Test fun setupOnlyShowsLoadingWhenThereIsNoTransfer() {
         val checking = DataFolderMove.State.Moving("folder")
         assertEquals(DataFolderMove.Phase.Preparing, checking.phase)
@@ -137,15 +155,16 @@ class DataMoverTest {
         from.put("saves/Zelda.srm" + FileCopy.OLD_SUFFIX, "old")
         from.put("saves/Zelda.srm" + FileCopy.PART_SUFFIX, "new")
         // A whole swap whose old copy wasn't removed: junk.
-        from.put("saves/Mario.srm", "mario")
-        from.put("saves/Mario.srm" + FileCopy.OLD_SUFFIX, "older")
+        val mario = "mario".padEnd(296960)
+        from.put("saves/Mario.srm", mario)
+        from.put("saves/Mario.srm" + FileCopy.OLD_SUFFIX, "older".padEnd(296960))
 
         val r = DataMover.move(from, to)
 
         assertTrue(r.complete)
         assertEquals(2, r.moved)
         assertEquals("old", to.read("saves/Zelda.srm"))
-        assertEquals("mario", to.read("saves/Mario.srm"))
+        assertEquals(mario, to.read("saves/Mario.srm"))
         assertEquals(null, to.read("saves/Mario.srm" + FileCopy.OLD_SUFFIX))
         assertEquals(null, to.read("saves/Zelda.srm" + FileCopy.PART_SUFFIX))
         assertFalse(File(from.root, "saves").exists())

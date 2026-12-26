@@ -36,6 +36,10 @@ bool GpuClockPin::open() {
 
     kgsl_drawctxt_create ctx{};
     ctx.flags = KGSL_CONTEXT_NO_GMEM_ALLOC | KGSL_CONTEXT_PREAMBLE | KGSL_CONTEXT_PWR_CONSTRAINT;
+    // KGSL raises the clock as it hands the command to a ring, and a ring takes only 4 commands while two contexts are busy
+    // (adreno_dispatch.c), so at the default priority (8, the game's own ring) a long draw kept this one waiting 38-45 ms
+    // (Adreno 710). A priority under 4 is the first ring, with its own count. 0 = the kernel's default.
+    if (priority_ > 0) ctx.flags |= ((unsigned)priority_ << KGSL_CONTEXT_PRIORITY_SHIFT) & KGSL_CONTEXT_PRIORITY_MASK;
     if (ioctl(fd_, IOCTL_KGSL_DRAWCTXT_CREATE, &ctx) < 0) { LOGI("GPU clock pin: context failed (%s)", strerror(errno)); return false; }
     context_ = ctx.drawctxt_id;
 
@@ -64,7 +68,7 @@ bool GpuClockPin::open() {
     sync.id = buffer_;
     sync.op = KGSL_GPUMEM_CACHE_CLEAN;
     if (ioctl(fd_, IOCTL_KGSL_GPUMEM_SYNC_CACHE, &sync) < 0) { LOGI("GPU clock pin: cache clean failed (%s)", strerror(errno)); return false; }
-    LOGI("GPU clock pin: context %u on Adreno %u (gen %u)", context_, info.gpu_id, generation);
+    LOGI("GPU clock pin: context %u on Adreno %u (gen %u), priority %d", context_, info.gpu_id, generation, priority_);
     return true;
 }
 

@@ -3468,6 +3468,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             startFreezeCheck(disk = RomFiles.isDiskName(rom))
             fpsHandler.postDelayed(shutdownWatch, SHUTDOWN_POLL_MS)
             fpsHandler.postDelayed(saveRamWatch, SAVE_RAM_POLL_MS)
+            if (NativeBridge.saveHeld()) pop("save", InGamePopup.Kind.Problem, getString(R.string.saves_page_in_game_save),
+                getString(R.string.ingame_didnt_load, getString(R.string.saves_page_in_game_save)), getString(R.string.ingame_log_details))
             if (android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null)
                 fpsHandler.postDelayed(netWatch, NET_POLL_MS)
             getSystemService(android.hardware.input.InputManager::class.java)?.registerInputDeviceListener(padListener, fpsHandler)

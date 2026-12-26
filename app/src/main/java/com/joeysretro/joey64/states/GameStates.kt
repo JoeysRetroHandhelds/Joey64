@@ -764,7 +764,13 @@ class GameStates(
                 // An interruption after publishing the state must never leave the last save's preview beside it.
                 File(dir, RECOVERY_PICTURE).delete()
                 if (!part.renameTo(file)) throw IOException("can't rename ${part.name}")
-                writeInfo(dir, Recovery(saveName, System.currentTimeMillis(), trigger = trigger))
+                // The state is whole and counts without its details; an earlier one's never stand beside it.
+                try {
+                    writeInfo(dir, Recovery(saveName, System.currentTimeMillis(), trigger = trigger))
+                } catch (e: IOException) {
+                    JLog.w(TAG, "recovery state: its details can't be written: $e")
+                    File(dir, RECOVERY_INFO).delete()
+                }
                 JLog.i(TAG, "recovery state: committed (${file.length()} bytes), requesting picture")
                 // Only the preview is optional. Failure here must not cancel a restart from the saved state.
                 val tmp = File(dir, "$RECOVERY_PICTURE.part")
@@ -840,8 +846,12 @@ class GameStates(
                 val state = File(dir, RECOVERY_STATE)
                 if (!state.isFile) return null
                 val p = Properties()
-                try { File(dir, RECOVERY_INFO).inputStream().use { p.load(it) } } catch (e: IOException) { return null }
-                val name = p.getProperty("save_name") ?: return null
+                val info = File(dir, RECOVERY_INFO)
+                // Its details are written after it: older ones (the app killed in between) are an earlier state's.
+                if (info.lastModified() + 2000 >= state.lastModified())
+                    try { info.inputStream().use { p.load(it) } } catch (e: IOException) { p.clear() }
+                // Without them, what the file itself says: whose folder it's in, and when it was written.
+                val name = p.getProperty("save_name") ?: return Recovery(dir.name, state.lastModified(), state.length())
                 return Recovery(name, p.getProperty("saved_at")?.toLongOrNull() ?: 0L, state.length(), p.getProperty("trigger"),
                     p.getProperty("back_at")?.toLongOrNull() ?: 0L, p.getProperty("answered") == "true")
             }

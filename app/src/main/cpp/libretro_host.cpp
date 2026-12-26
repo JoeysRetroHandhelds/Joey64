@@ -5,6 +5,7 @@
 #include <adrenotools/driver.h>
 #include "perf_hint.h"
 #include "gpu_clock_pin.h"
+#include "gpu_clock_boost.h"
 #include "gpu_counters.h"
 #include "rumble_hold.h"
 #include "thermal.h"
@@ -1723,6 +1724,9 @@ std::atomic<int64_t> g_saveFailedBytes{0};
 // device's own save with player 1's, so while a joiner is in a room its save RAM is never written; its own .srm
 // stays as it was before the room. Player 1 (the device whose save the room plays on) saves as usual.
 static std::atomic<bool> g_npRoomSave{false};
+// The save is there and couldn't be read at the game's start: this play runs without it and never writes that file, so the
+// progress in it stays (MainActivity says so: NativeBridge.saveHeld).
+static std::atomic<bool> g_saveHeld{false};
 
 // The 2 s check hands changed save RAM to a writer thread (save_writer.h); pause, exit and the GPU-lost stop write
 // before returning. g_diskPrint says what is on disk (the crash flush compares against it). g_queuedSave (emulation
@@ -1754,18 +1758,25 @@ static savewriter::Writer& saveWriter() {
 
 void loadSave() {
     saveWriter().drain();
+    g_saveHeld = false;
     auto* mem = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     size_t size = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (!mem || !size) { LOGI("save: core exposes no save RAM"); return; }
-    FILE* f = fopen(g_savePath.c_str(), "rb");
-    const std::string& from = f ? g_savePath : g_saveFallbackPath;
-    if (!f && !g_saveFallbackPath.empty()) f = fopen(g_saveFallbackPath.c_str(), "rb");
-    if (f) {
-        size_t n = fread(mem, 1, size, f);
-        fclose(f);
-        LOGI("save: loaded %zu/%zu bytes from %s", n, size, from.c_str());
-    } else {
+    std::vector<uint8_t> data;
+    const std::string* from = &g_savePath;
+    auto got = savewriter::readSaveAgain(g_savePath, size, data);
+    if (got == savewriter::SaveRead::None && !g_saveFallbackPath.empty()) {
+        from = &g_saveFallbackPath;
+        got = savewriter::readSaveAgain(g_saveFallbackPath, size, data);
+    }
+    if (got == savewriter::SaveRead::Whole) {
+        std::copy(data.begin(), data.end(), mem);
+        LOGI("save: loaded %zu/%zu bytes from %s", data.size(), size, from->c_str());
+    } else if (got == savewriter::SaveRead::None) {
         LOGI("save: none yet (%s, %zu bytes)", g_savePath.c_str(), size);
+    } else {
+        g_saveHeld = true;
+        LOGE("save: can't read %s (%s): this play runs without it and won't write it", from->c_str(), strerror(errno));
     }
     g_diskPrint.store(savePrint(mem, size));
     g_queuedSave.assign(mem, mem + size);
@@ -1777,7 +1788,7 @@ void flushSave(bool async = false) {
     hitch::Span span(hitch::SAVE);
     auto* mem = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     size_t size = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-    if (!mem || !size || g_savePath.empty()) return;
+    if (!mem || !size || g_savePath.empty() || g_saveHeld) return;
     g_saveEmuTid = gettid();
     // Pause, exit, GPU lost: a write under way ends (written or failed) before deciding what is on disk. Taking the
     // failure first let a write that failed during the drain leave the old file while this returned as if current.
@@ -1817,6 +1828,20 @@ static char g_crashSrm[1024], g_crashTmp[1032], g_crashWriterTmp[1032]; // g_cra
 static uint8_t* g_crashMem = nullptr;
 static size_t g_crashSize = 0;
 static std::atomic<bool> g_crashArmed{false};
+// Netplay rollback and preemptive run-ahead put a few frames old state back, its save RAM too, and run those frames again. Until
+// that's done the memory is older than what may be on disk already, so a crash then writes the save RAM from before it.
+static std::vector<uint8_t> g_beforeBack;
+static std::atomic<const uint8_t*> g_crashKept{nullptr};
+static void saveGoesBack() {
+    if (!g_crashMem || !g_crashSize) return;
+    g_beforeBack.assign(g_crashMem, g_crashMem + g_crashSize);
+    g_crashKept.store(g_beforeBack.data(), std::memory_order_release);
+}
+// The frames ran again. [ran] false: they couldn't (the GPU was lost, the game stops), so the newer save RAM is what's written.
+static void saveIsBack(bool ran) {
+    const uint8_t* kept = g_crashKept.exchange(nullptr);
+    if (kept && !ran) memcpy(g_crashMem, kept, g_crashSize);
+}
 static std::atomic_flag g_crashOnce = ATOMIC_FLAG_INIT;
 static const int kCrashSignals[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP};
 static struct sigaction g_crashOld[NSIG];
@@ -1846,7 +1871,8 @@ static void crashWriteSave(int sig) {
     g_crashTid.store(gettid());
     struct Done { ~Done() { g_crashDone.store(true); } } done;
     crashLine("crash flush: signal ", sig, sig ? "" : " (an uncaught Java exception)");
-    uint8_t* mem = g_crashMem; size_t size = g_crashSize;
+    const uint8_t* mem = g_crashKept.load(std::memory_order_acquire); const size_t size = g_crashSize;
+    if (!mem) mem = g_crashMem;
     if (!mem || !size || !g_crashSrm[0]) return;
     // The writer renames nothing after this, so this copy is the last one renamed. Settled: no write was between its
     // rename and publishing it, so g_diskPrint is what is on disk; else write without comparing.
@@ -1948,9 +1974,10 @@ static void crashInstall() {
 // After loadSave: what a crash would write, and where.
 static void crashArm() {
     g_crashArmed.store(false);
+    g_crashKept.store(nullptr);
     g_crashMem = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     g_crashSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-    if (!g_crashMem || !g_crashSize || g_savePath.empty() || g_savePath.size() + 5 >= sizeof g_crashSrm) return;
+    if (g_saveHeld || !g_crashMem || !g_crashSize || g_savePath.empty() || g_savePath.size() + 5 >= sizeof g_crashSrm) return;
     snprintf(g_crashSrm, sizeof g_crashSrm, "%s", g_savePath.c_str());
     snprintf(g_crashTmp, sizeof g_crashTmp, "%s.crash", g_savePath.c_str());
     snprintf(g_crashWriterTmp, sizeof g_crashWriterTmp, "%s.tmp", g_savePath.c_str()); // as writeSaveFile names it
@@ -2018,6 +2045,7 @@ void serveStateRequest(bool ready, bool failEarly) {
         LOGE("state: %s asked for before the core was ready", what);
     } else if (r->reset) {
         core.reset();
+        g_audio.discard();
         Cheevos::reset();
         freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
         r->ok = true;
@@ -2059,6 +2087,7 @@ void serveStateRequest(bool ready, bool failEarly) {
         if (r->ok && r->wide.size() == 1 && g_wideShapeSet) g_wideShapeSet(r->wide[0]);
         if (r->ok && !r->vru.empty()) vruStateLoaded(r->vru.data(), r->vru.size());
         if (r->ok) giveCheatOriginals(r->cheats, PlayerLoad);
+        if (r->ok) g_audio.discard();
         if (r->ok) g_rewind.clear(); // rewind starts over from the loaded moment
     }
     if (ready)
@@ -2288,7 +2317,8 @@ void runLoop() {
     // (adrenotools max clocks) was removed 2026-11-05 : no fps gain on the Odin 3 or Duo, more heat.
     const char* turboEnv = getenv("N64_GPU_TURBO");
     GpuClockPin clockPin;
-    if (turboEnv && *turboEnv == '2') LOGI("GPU clock pin %s", clockPin.start() ? "on" : "failed");
+    const bool pinAlways = turboEnv && *turboEnv == '2';
+    if (pinAlways) LOGI("GPU clock pin %s", clockPin.start() ? "on" : "failed");
     // N64_GPU_TURBO=3 (Paper Mario 2026-11-14; the default on Adreno since 2026-11-17, GpuRules.settings): the pin only while the game makes the CPU wait on the GPU (10+
     // smart-sync waits a second), off after 5 quiet seconds. A wait is short GPU work then idle, so Standard mode's
     // governor keeps the GPU low (Portal: 401 MHz, 12.8 ms a frame; pinned 8.05 ms).
@@ -2322,6 +2352,35 @@ void runLoop() {
     bool lateHold = false; unsigned lateSeen = 0; int64_t lateUntil = 0, lateEnded = 0; int lateHoldS = 60;
     auto pinStart = [&] { return lateHold || clockPin.start(); };
     auto pinStop = [&] { if (!lateHold) clockPin.stop(); };
+    // The clock goes up inside the frame that needs it, half a second at a time (gpu_clock_boost.h), in place of the rules
+    // above, whose tests let it go for a second or two in games that need it; fast-forward and benchmarks keep those rules.
+    // N64_PIN_BOOST=1 (GpuRules: the Adreno 710): all of that. Unset: only GpuSpeedRule's half seconds after a slow
+    // second, beside the rules above and only while they neither hold the clock nor test without it. 0: the rules above alone.
+    GpuClockBoost clockBoost;
+    double betweenMs = 0; // what runs between two frames (a rewind moment, the state ring), smoothed over the frames
+    uint64_t boostWaitSeen = 0, boostGpuSeen = 0;
+    const char* boostEnv = getenv("N64_PIN_BOOST");
+    bool boostOn = pinShort && g_vulkan && !(boostEnv && *boostEnv == '0');
+    const bool boostFrames = boostEnv && *boostEnv == '1';
+    if (boostOn) {
+        boostOn = clockBoost.start(pthread_self(), hitch::readyLate, boostFrames);
+        LOGI("GPU clock boost %s", !boostOn ? "failed: the pin's rules stay" : boostFrames ? "on" : "on, after slow seconds only");
+    }
+    int64_t boostLogAt = 0;
+    // No frames run (a pause, no window, the GPU lost, the core shut down): no clock is held through it. Both threads would go
+    // on by themselves, the pin's for good; fast-forward uses the pin on every Adreno. The pin comes back with the next frame.
+    bool clocksRest = false;
+    auto restClocks = [&] {
+        clockBoost.enable(false);
+        if (!clocksRest && (pinAlways || pinOn || lateHold)) LOGI("GPU clock pin let go: no frames run");
+        clocksRest = true;
+        clockPin.stop(); // every time: a frame advance step can start it in the middle of a pause
+    };
+    auto wakeClocks = [&] {
+        if (!clocksRest) return;
+        clocksRest = false;
+        if ((pinAlways || pinOn || lateHold) && !clockPin.start()) { pinOn = lateHold = false; LOGI("GPU clock pin failed after the pause"); }
+    };
     if (pinCheck || pinLate) LOGI("GPU clock pin: early test end %s, hold on late pictures %s, from %d%% GPU", pinCheck ? "on" : "off", pinLate ? "on" : "off", pinGpuMin);
     // Thread item 1, DEV N64_SPIN_SHORT=<us> (2026-12-11; research/thread-placement-2026-12-11.md, ARMSX2 WaitPolicy): the
     // core's GPU waits spin up to <us> before sleeping only while frames run short of time (uncapped, fast-forward, or 3+
@@ -2534,6 +2593,7 @@ void runLoop() {
         if (g_vulkan && g_rdpGpuLost && !g_vk.lost())
             if (const int why = g_rdpGpuLost()) g_vk.coreLost(why);
         if (g_vulkan && g_vk.lost()) {
+            restClocks();
             if (!g_gpuLost.exchange(true)) { logLostGpu(runAhead); flushSave(); g_coreShutDown = true; LOGE("the GPU stopped answering: save RAM written, the game stops"); }
             serveStateRequest(false, true);
             // Waiting isn't a frame (audit 0.2.13 M5: the start-up window stayed open here and logged a false "HANG
@@ -2548,6 +2608,7 @@ void runLoop() {
         // ended as stuck). N64_SHUTDOWN_RUN=1 keeps running frames as before.
         static const bool shutRun = getenv("N64_SHUTDOWN_RUN") && *getenv("N64_SHUTDOWN_RUN") == '1';
         if (g_coreShutDown && !shutRun) {
+            restClocks();
             // The window is still let go of at once (stopt-rp5 2026-11-22: without this, surfaceDestroyed waited its
             // whole 500 ms for a thread that no longer passed the frame loop's surface step).
             applySurfaceIfChanged();
@@ -2562,14 +2623,17 @@ void runLoop() {
         // This frame is a frame advance step (the freeze check counts it as play at another speed, as before).
         bool stepped = false;
         if (wasPaused) {
+            restClocks(); // first: the save can take a while
             flushSave(); hitch::unmeasured();
-            if (pinOn || lateHold) clockPin.stop(); // nothing runs: the clock isn't held through the pause
             // Black frame insertion: the last frame before the pause ends on a black repeat (audit 0.2.9).
             if (g_vulkan) g_vk.showPaused();
         }
         {
             std::unique_lock<std::mutex> lk(g_pauseMutex);
             for (;;) {
+                // Paused only since the check above: not waited out here, or the clock stays held and the save unwritten
+                // through it. The next round sees it.
+                if (!wasPaused) break;
                 // Wakes once a second while paused so rc_client can keep the session alive (pings, retries).
                 if (!g_pauseCv.wait_for(lk, std::chrono::seconds(1), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_showAgain || g_surfaceChanged; })) {
                     lk.unlock(); Cheevos::idle(); g_audio.whilePaused(); lk.lock();
@@ -2602,10 +2666,8 @@ void runLoop() {
             }
         }
         if (!g_running) break;
-        if (wasPaused && !g_paused) {
-            hitch::resumed(); logResume = true;
-            if ((pinOn || lateHold) && !clockPin.start()) { pinOn = lateHold = false; LOGI("GPU clock pin failed after the pause"); }
-        }
+        if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
+        if (boostOn && (g_statePending || g_surfaceChanged)) clockBoost.stopSpeed();
         serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false);
         // A controller given to a player mid-game. In a netplay room the change is dropped: plugging or unplugging a
         // port on one device only changes that device's controller set and the room desyncs; loadGame applies the
@@ -2616,7 +2678,8 @@ void runLoop() {
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
         applySurfaceIfChanged();
         bool hasWindow = g_vulkan ? g_vk.hasWindow() : g_egl.hasWindow();
-        if (!hasWindow) { hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
+        if (!hasWindow) { restClocks(); hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
+        if (!g_paused) wakeClocks();
         if (g_bench && !benchApplied) {
             benchApplied = true;
             if (g_vulkan) g_vk.setUnthrottled(true);
@@ -2627,6 +2690,7 @@ void runLoop() {
         // one moment every [every] frames, each shown by running one frame from it, the picture held between.
         if (g_rewindCfgChanged.exchange(false)) g_rewind.configure(g_rewindOnCfg, g_rewindEveryCfg, g_rewindMaxCfg);
         const bool rewinding = g_rewindHeld && g_rewind.on() && !g_paused && !g_bench && !Cheevos::hardcore();
+        if (rewinding && boostOn) clockBoost.stopSpeed(); // may continue without running a frame
         if (rewinding != g_rewindActive) {
             g_rewindActive = rewinding;
             if (rewinding) { rewindTick = g_rewind.every(); rewindStepped = false; g_rewindBackFrames = 0; g_rewindAtOldest = false; rewindNext = std::chrono::steady_clock::now(); }
@@ -2634,6 +2698,7 @@ void runLoop() {
                 // Achievements carry on from the progress kept with the moment rewind stopped at.
                 const auto& p = g_rewind.baseProgress();
                 Cheevos::stateLoaded(p.data(), p.size());
+                g_audio.discard();
                 LOGI("rewind: went back %d frames", g_rewindBackFrames.load());
             }
         }
@@ -2668,8 +2733,15 @@ void runLoop() {
         static DevEnv eDevSlow("N64_SLOW_PCT");
         static DevEnv eBfiRewind("N64_BFI_REWIND");
         const bool devSlow = eDevSlow.get() && atoi(eDevSlow.get()) < 100;
+        if (boostOn && (slow || devSlow)) clockBoost.enable(false); // before the longer pacing wait
         if (g_vulkan) g_vk.setSlowed(slow || devSlow || (rewinding && !eBfiRewind.is('0')));
         const bool catchUp = g_netplay && g_catchUpAsked && !ff && !slow && !rewinding && !g_bench && !g_paused;
+        // Count real play only. A rewind snapshot between frames is normal
+        // work, but actually moving backwards isn't.
+        // Not in a netplay room: a frame that waits for the others, or that a rollback holds, takes its time whatever the clock.
+        const bool speedSample = boostOn && !pinOn && !pinTesting && g_rdpWaits && !ff && !g_bench && !slow && !devSlow &&
+                                 !rewinding && !stepped && !catchUp && stateWait <= 0 && !g_paused && !g_netplay;
+        if (boostOn && !speedSample) clockBoost.stopSpeed();
         g_catchUpNow = catchUp ? kCatchUpSpeed : 0.0;
         static const int catchUpKeep = getenv("N64_CATCHUP_KEEPSWAP") ? atoi(getenv("N64_CATCHUP_KEEPSWAP")) : 1;
         if (catchUp != catchUpApplied) {
@@ -2939,6 +3011,7 @@ void runLoop() {
                 const int presentsBefore = g_statPresents;
                 const uint64_t presentNsBefore = g_vk.presentNs(), fenceNsBefore = g_vk.fenceWaitNs();
                 const uint64_t pinWaitNsBefore = pinCheck && g_rdpWaitNs ? g_rdpWaitNs() : 0;
+                if (boostOn) { clockBoost.enable(!ff && !g_bench && !rewinding && !slow && !devSlow && !g_paused); clockBoost.frameStart(); }
                 runCoreFrame();
                 auto t3 = std::chrono::steady_clock::now();
                 // The core's own present (video_refresh inside retro_run) is present time, not emulation.
@@ -3006,7 +3079,9 @@ void runLoop() {
                         spinLong = 0; spinFrames = 0;
                     }
                 }
-                if (pinShort && g_rdpWaits) {
+                const bool boosting = boostOn && boostFrames && !ff && !g_bench;
+                if (boosting && pinOn) { pinStop(); pinOn = false; pinTesting = 0; pinQuiet = 0; }
+                if (pinShort && g_rdpWaits && !boosting) {
                     const int64_t nowMs = steadyMs();
                     if (nowMs - pinCheckAt >= 1000) {
                         if ((pinCheck || pinLate) && pinGpuMin > 0) {
@@ -3038,7 +3113,7 @@ void runLoop() {
                             LOGI("GPU clock pin %s: %u GPU waits, %d long frames in the last second", pinOn ? "on" : "failed", d, longFrames);
                         } else if (d >= 10) pinQuiet = 0;
                     }
-                } else if (pinOnWaits && g_rdpWaits) {
+                } else if (pinOnWaits && g_rdpWaits && !boosting) {
                     const int64_t nowMs = steadyMs();
                     if (nowMs - pinCheckAt >= 1000) {
                         pinCheckAt = nowMs;
@@ -3060,6 +3135,19 @@ void runLoop() {
                     ffLastShown = ffFrameAt; ffSinceShown = 0;
                 }
                 g_vk.endFrame();
+                if (boostOn) {
+                    const uint64_t waited = g_rdpWaitNs ? g_rdpWaitNs() : 0; // since the last frame's end: a rewind moment's waits too
+                    const double waitMs = (boostWaitSeen ? (waited - boostWaitSeen) / 1e6 : 0) + fenceInRunMs;
+                    boostWaitSeen = waited;
+                    const uint64_t drew = g_rdpGpuNs ? g_rdpGpuNs() : 0;
+                    const double gpuMs = boostGpuSeen && drew > boostGpuSeen ? (drew - boostGpuSeen) / 1e6 : 0;
+                    boostGpuSeen = drew;
+                    clockBoost.frameEnd(std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs + betweenMs, waitMs, 1e3 / g_av.timing.fps, gpuMs);
+                    if (steadyMs() - boostLogAt >= 5000) {
+                        boostLogAt = steadyMs();
+                        if (const std::string b = clockBoost.take(); !b.empty()) LOGI("GPU clock boost: %s", b.c_str());
+                    }
+                }
                 {
                     auto t4 = std::chrono::steady_clock::now();
                     g_statEmuMs += std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs;
@@ -3178,13 +3266,14 @@ void runLoop() {
                 } else {
                     const uint32_t from = rbRing[best].frame;
                     auto l0 = clk::now();
+                    saveGoesBack();
                     g_rbState = true;
                     const bool loaded = core.unserialize(rbRing[best].st.data(), rbRing[best].st.size());
                     g_rbState = false;
                     if (!loaded) LOGE("netplay rollback: the state from frame %u didn't load", rbRing[best].frame);
                     auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
                     size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-                    if (sram && rbRing[best].sram.size() == sramSize) memcpy(sram, rbRing[best].sram.data(), sramSize);
+                    if (loaded && sram && rbRing[best].sram.size() == sramSize) memcpy(sram, rbRing[best].sram.data(), sramSize);
                     rbRestoreFn(rbRing[best].np);
                     auto l1 = clk::now();
                     rbs.loadMs += std::chrono::duration<double, std::milli>(l1 - l0).count();
@@ -3197,6 +3286,7 @@ void runLoop() {
                     }
                     g_raReplay = g_raMute = g_raHide = false; // g_raFresh stays: the shown frame below shows what they drew
                     rbReplayingFn(0);
+                    saveIsBack(g_running && !(g_vulkan && g_vk.lost()));
                     const int depth = (int)(rbFrame - from);
                     ++rbs.rollbacks; rbs.replayed += depth; rbs.deepest = std::max(rbs.deepest, depth);
                     extra += std::chrono::duration<double, std::milli>(l1 - l0).count();
@@ -3264,6 +3354,7 @@ void runLoop() {
                 else {
                     const uint32_t from = preRing[best].frame;
                     auto l0 = clk::now();
+                    saveGoesBack();
                     g_keptState = best;
                     const bool loaded = core.unserialize(preRing[best].st.data(), preRing[best].st.size());
                     g_keptState = -1;
@@ -3284,6 +3375,7 @@ void runLoop() {
                         }
                         g_raReplay = g_raMute = g_raHide = false; // g_raFresh stays: the frame below shows what they drew
                     }
+                    saveIsBack(g_running && !(g_vulkan && g_vk.lost()));
                     const double againMs = std::chrono::duration<double, std::milli>(clk::now() - a0).count();
                     prs.loadMs += loadMs; prs.againMs += againMs; extra = loadMs + againMs;
                     ++prs.back;
@@ -3407,6 +3499,7 @@ void runLoop() {
             }
             ++probeFrame;
         }
+        const auto betweenFrom = std::chrono::steady_clock::now();
         if (Cheevos::waitingForRam())
             Cheevos::ramReady(static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM)), core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM));
         if (!rewinding) {
@@ -3415,6 +3508,7 @@ void runLoop() {
                 // Hardcore turned on mid-game: the game restarts (RetroAchievements' rule), its cheats go, and
                 // rewind starts over.
                 core.reset();
+                g_audio.discard();
                 Cheevos::reset();
                 freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
                 g_rewind.clear();
@@ -3433,9 +3527,15 @@ void runLoop() {
         { hitch::Span span(hitch::STATE);
         g_stateRing.frame(!rewinding && !ff && !g_bench && !g_paused && stateWait <= 0, g_av.timing.fps,
                           [] { return core.serialize_size(); }, [](void* d, size_t n) { return serializeOwn(d, n); }); }
+        betweenMs += (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - betweenFrom).count() - betweenMs) / 8;
         // Not g_paused: a pause (the pause menu, the background) runs no frames, and the frame it lands in ran at normal
         // speed, so the pause neither counts nor breaks the freeze check: a FROZEN play stays frozen through the menu and
         // Recents. A frame advance step does break it.
+        if (speedSample) {
+            if (!g_vk.hasWindow()) clockBoost.enable(false);
+            else if (g_paused || g_statePending || g_surfaceChanged || pinOn || pinTesting) clockBoost.stopSpeed(); // the pin may have started in this frame
+            else clockBoost.speedFrame(g_av.timing.fps, g_rdpWaits());
+        }
         freeze::frame(ff || g_bench || stepped || rewinding || slow || catchUp || g_netplay);
         g_audio.frameRan();
         logStats();
@@ -3446,7 +3546,7 @@ void runLoop() {
                 s.resize(fread(s.data(), 1, s.size(), f)); fclose(f);
             }
             bool ok = !s.empty() && core.unserialize(s.data(), s.size());
-            if (ok) giveCheatOriginals({}, PlayerLoad);
+            if (ok) { giveCheatOriginals({}, PlayerLoad); g_audio.discard(); }
             freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
             LOGI("state %s: %s (%zu bytes)", statePath, ok ? "loaded" : "FAILED", s.size());
             if (probeAt >= 0) probeFrame = 0;
@@ -3571,6 +3671,8 @@ void runLoop() {
             if (hintMode == 2 && !hintThreadsAdded) { perfHint.addThreads(coreWorkerThreads()); hintThreadsAdded = true; }
         }
     }
+    clockBoost.stop(); // their threads end before the core and the renderer go
+    clockPin.stop();
     serveStateRequest(false, true);   // a request that came too late fails now, not at its timeout
     g_stateRing.finish();             // meta.json says this session's play time before the launcher reads it
     flushSave();
@@ -4753,6 +4855,7 @@ JNIEXPORT jint JNICALL JNI(coreShutDown)(JNIEnv*, jobject) {
     return 1;
 }
 
+JNIEXPORT jboolean JNICALL JNI(saveHeld)(JNIEnv*, jobject) { return g_saveHeld.load(); }
 JNIEXPORT jlong JNICALL JNI(saveRamFailed)(JNIEnv*, jobject) { return (jlong)g_saveFailedBytes.load(); }
 
 // [in a room (1/0), hosting it (1/0), players joined (bit per player; the host only), status (bit 0 de-synced,
