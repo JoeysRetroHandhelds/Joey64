@@ -121,6 +121,8 @@ public:
     const char* lostWhat() const { return lostWhat_; }
     int lostResult() const { return lostResult_; }
     const std::string& driverText() const { return driverText_; }
+    // A call into the driver that shows a picture never came back (screen_call.h): the same end. Any thread.
+    void screenLost(const char* what) { markLost(what, VK_TIMEOUT); }
     void coreLost(int why) { markLost(why == 1 ? "the core's submit was refused" : "the core's GPU work wasn't done in 5 s", VK_ERROR_DEVICE_LOST); }
     // The game's frame rate (60, or 50 for PAL), for the swap interval on fast screens.
     void setContentRate(double fps) { contentHz_ = fps; }

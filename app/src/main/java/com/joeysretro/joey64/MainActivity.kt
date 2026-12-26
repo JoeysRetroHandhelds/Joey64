@@ -3824,22 +3824,52 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * screen closes instead of staying black, and the library asks for the BIOS again ([GameStartFailed]).
      */
     private var drawnAtStart = 0
+
+    private fun gpuGone() {
+        keepRecovery = true
+        // Its own ending, with its log (crash capture audit 2026-12-09, gap 6; it was a plain quit).
+        sessionEnd = "gpu"
+        session?.let { s -> s.gpuLost(); stateHandler.post { s.writeOpen() } }
+        pop("gpu", InGamePopup.Kind.Problem, getString(R.string.ingame_gpu_lost_label), getString(R.string.ingame_gpu_lost), getString(R.string.ingame_gpu_lost_line))
+        fpsHandler.postDelayed({ if (!destroyed && !isFinishing) finish() }, GPU_LOST_CLOSE_MS)
+    }
+
+    private val presentHang = com.joeysretro.joey64.video.PresentHang()
+    private val screenCalls = LongArray(2)
+    /** The game's thread was left in the driver ([screenHangs]): this process runs no other game and writes no more saves. */
+    private var leftInDriver = false
+
+    /**
+     * The GPU driver never came back from showing a picture ([com.joeysretro.joey64.video.PresentHang]): the GPU stopped
+     * answering in the one place nothing else watches. Its thread can't write the save RAM as it does for a lost GPU, so
+     * that goes out here on a thread of its own: a storage that hangs too doesn't keep the game open. No state can be
+     * taken; the recovery state stays. Dev N64_PRESENT_WATCH=0: off.
+     */
+    private fun screenHangs(): Boolean {
+        NativeBridge.screenCalls(screenCalls)
+        val thread = presentHang.tick(android.os.SystemClock.uptimeMillis(), screenCalls, resumed && surfaceUp && !quitting)
+        if (thread < 0 || android.system.Os.getenv("N64_PRESENT_WATCH") == "0") return false
+        JLog.e(TAG, "the GPU driver didn't come back from showing a picture: closing the game screen")
+        leftInDriver = true
+        quitting = true
+        NativeBridge.screenLost(thread)
+        Thread({ NativeBridge.stuckFlush() }, "joey64-stuck-save").start()
+        gpuGone()
+        return true
+    }
+
     private val shutdownWatch = object : Runnable {
         override fun run() {
             if (destroyed || isFinishing) return
             val why = NativeBridge.coreShutDown()
+            if (why == 0 && screenHangs()) return
             if (why == 0) { fpsHandler.postDelayed(this, SHUTDOWN_POLL_MS); return }
             if (why == 7) {
                 // The GPU stopped answering mid-game (code audit 3, M12: the game thread waited for it for good, and the
                 // app then hung on quit). The save RAM is written; a pop-up says why, then the screen closes. The recovery
                 // state stays, so the library offers to carry on from it.
                 JLog.e(TAG, "the GPU stopped answering: closing the game screen")
-                keepRecovery = true
-                // Its own ending, with its log (crash capture audit 2026-12-09, gap 6; it was a plain quit).
-                sessionEnd = "gpu"
-                session?.let { s -> s.gpuLost(); stateHandler.post { s.writeOpen() } }
-                pop("gpu", InGamePopup.Kind.Problem, getString(R.string.ingame_gpu_lost_label), getString(R.string.ingame_gpu_lost), getString(R.string.ingame_gpu_lost_line))
-                fpsHandler.postDelayed({ if (!destroyed && !isFinishing) finish() }, GPU_LOST_CLOSE_MS)
+                gpuGone()
                 return
             }
             val noIpl = why == 2 || why == 9
@@ -5341,6 +5371,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 else if (startLoadFailed) null.also { JLog.e(TAG, "states: the state asked for at start didn't load, so the auto slot is kept as it was") }
                 else if (!savesOpts.saveOnQuit) null.also { JLog.i(TAG, "states: Save on quit is off, no quit save written") }
                 else st.takeQuit()
+            // It got stuck in the meantime (takeQuit waited for a frame that never came): the recovery state is all there is.
+            val stuckNow = shot == null && stuckMs <= STUCK_MS && NativeBridge.coreStuckMs() > STUCK_MS
+            if (stuckNow) { keepRecovery = true; JLog.e(TAG, "states: the core is stuck: no quit save, the recovery state is kept") }
             if (shot != null) {
                 // Written once the library is back (2026-11-13: 8 s on
                 // the Thor's SD card, all of it this write; taking it is 0.15 s). The recovery state stays until the
@@ -5348,7 +5381,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 keepRecovery = true
                 val keep = savesOpts.quitSaves
                 GameStates.writeLater(st.saveName) { if (st.writeQuit(shot, keep)) st.endRecovery() }
-            } else if (stuckMs <= STUCK_MS && !roomPlay && freezeCheck?.frozen != true) st.endRecovery()
+            } else if (stuckMs <= STUCK_MS && !stuckNow && !roomPlay && freezeCheck?.frozen != true) st.endRecovery()
             recent?.let { RecentlyPlayed.record(this, it.copy(lastPlayed = System.currentTimeMillis())) }
             // Quit to: the library (or the frontend that started the game), or out of Joey64 altogether:
             // every screen of ours in this task closes, so Android shows the frontend or home screen.
@@ -5360,6 +5393,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!mine) return
         surfaceW = w; surfaceH = h
         swapStall.reset()
+        presentHang.reset()
         updateSafeArea()
         NativeBridge.surfaceResized(w, h)
         if (started) NativeBridge.showAgain()
@@ -5404,7 +5438,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return multiple ?: game
     }
     // The vote belongs to the surface's layer, which is new when the surface comes back (Home and back): vote again then.
-    override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceUp = false; swapStall.reset(); votedHolder = null; if (mine) NativeBridge.setSurface(null) }
+    override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceUp = false; swapStall.reset(); presentHang.reset(); votedHolder = null; if (mine) NativeBridge.setSurface(null) }
 
     /**
      * A ROM arrived while a game is loaded in this process (a frontend sending a second game). The core cannot load
@@ -6788,7 +6822,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.achievements.RaHardcore.gameEnded()
             if (stopped) com.joeysretro.joey64.achievements.RaBridge.localGameEnded()
         }
-        if (!stopped) endStuckProcess()
+        if (!stopped || leftInDriver) endStuckProcess()
         // The save RAM and a 64DD disk save written as the core stopped, into a picked data folder: on [gameIo], after
         // any start still copying and before the next one (a disk save is 64.9 MB; code audit 2, finding 1).
         startSave?.let { save -> val app = applicationContext; gameIo.execute { com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save) } }

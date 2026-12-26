@@ -59,6 +59,7 @@
 #include "egl_context.h"
 #include "dev_env.h"
 #include "vk_context.h"
+#include "screen_call.h"
 #include "audio_out.h"
 #include "achievements.h"
 #include "netplay_server.h"
@@ -1920,7 +1921,8 @@ static void crashWriteSave(int sig) {
     }
     g_crashTid.store(gettid());
     struct Done { ~Done() { g_crashDone.store(true); } } done;
-    crashLine("crash flush: signal ", sig, sig ? "" : " (an uncaught Java exception)");
+    if (sig < 0) crashLine("crash flush: the GPU driver never came back", -1, "");
+    else crashLine("crash flush: signal ", sig, sig ? "" : " (an uncaught Java exception)");
     const uint8_t* mem = g_crashKept.load(std::memory_order_acquire); const size_t size = g_crashSize;
     if (!mem) mem = g_crashMem;
     if (!mem || !size || !g_crashSrm[0]) return;
@@ -4340,6 +4342,19 @@ const char* get(const char* name) {
 extern "C" {
 JNIEXPORT void JNICALL JNI(crashFlush)(JNIEnv*, jobject) { crashWriteSave(0); }
 
+// Since when (ns, 0: not in one) the game thread and the present thread have been in a call that shows a picture.
+JNIEXPORT void JNICALL JNI(screenCalls)(JNIEnv* env, jobject, jlongArray out) {
+    jlong v[screencall::THREADS];
+    for (int i = 0; i < screencall::THREADS; ++i) v[i] = screencall::g_slots[i].since.load(std::memory_order_acquire);
+    env->SetLongArrayRegion(out, 0, screencall::THREADS, v);
+}
+// That thread's call never came back: the GPU counts as lost, so nothing more waits for it. Doesn't block.
+JNIEXPORT void JNICALL JNI(screenLost)(JNIEnv*, jobject, jint thread) {
+    if (g_vulkan && thread >= 0 && thread < screencall::THREADS) g_vk.screenLost(screencall::g_slots[thread].what.load());
+}
+// The save RAM of a game whose thread is stuck in the driver, once per process: no save is written here after it.
+JNIEXPORT void JNICALL JNI(stuckFlush)(JNIEnv*, jobject) { crashWriteSave(-1); }
+
 
 JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jstring sys, jstring save) {
     const char* p = env->GetStringUTFChars(path, nullptr);
@@ -5101,9 +5116,12 @@ JNIEXPORT void JNICALL JNI(start)(JNIEnv* env, jobject) {
 JNIEXPORT jlong JNICALL JNI(coreStuckMs)(JNIEnv*, jobject) {
     // A paused room holds every other player's frame open until the pause ends (reports 4855, 4857, 4860: joiners who
     // left meanwhile were filed as stuck).
-    if (g_netplay && g_netplayPausedBy) return 0;
+    // A picture that doesn't come back from the driver holds the game the same way, between frames too.
+    const int64_t shown = screencall::g_slots[screencall::GAME].since.load(std::memory_order_acquire);
+    const int64_t shownMs = shown ? (screencall::nowNs() - shown) / 1000000 : 0;
+    if (g_netplay && g_netplayPausedBy) return shownMs;
     const int64_t since = g_runSince;
-    return since ? (jlong)(steadyMs() - since) : 0;
+    return std::max<int64_t>(shownMs, since ? steadyMs() - since : 0);
 }
 
 // The core's pipeline compiles (joey64_rdp_compiling: running in the low 16 bits, finished above), -1 on an older core.

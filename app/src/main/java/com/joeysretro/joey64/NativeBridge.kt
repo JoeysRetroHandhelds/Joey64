@@ -33,6 +33,13 @@ object NativeBridge {
      */
     external fun crashFlush()
 
+    /** Since when (its own clock, 0: not in one) the game thread and the present thread are in a call that shows a picture. */
+    external fun screenCalls(out: LongArray)
+    /** Thread [thread] of [screenCalls] never came back: the GPU counts as lost. Doesn't block. */
+    external fun screenLost(thread: Int)
+    /** [crashFlush] for a game thread stuck in the driver. Can block on the storage: never on the main thread. The process writes no save after it. */
+    external fun stuckFlush()
+
     /**
      * Load a ROM. Must be called after setSurface so the HW context exists. saveName: the ROM's file
      * name without extension, as RetroArch names saves; empty = name the save by the ROM's hash.

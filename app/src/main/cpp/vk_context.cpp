@@ -9,6 +9,7 @@
 #endif
 #include "display_opts.h"
 #include "hitch_monitor.h"
+#include "screen_call.h"
 #include "pace_aside.h"
 #include "pace_lead.h"
 #include "present_margin_stats.h"
@@ -523,6 +524,7 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
 }
 
 void VkContext::attachWindow(ANativeWindow* win) {
+    screencall::Mark mark(screencall::GAME, "taking a new window");
     swapFails_ = 0;
     if (surface_) {
         if (!waitIdle()) return; // nothing is drawn any more: destroy() lets go of it
@@ -553,12 +555,15 @@ void VkContext::resizeSwapchain() {
 }
 
 bool VkContext::rebuildSwapchain() {
+    screencall::Mark mark(screencall::GAME, "making the swapchain again");
+    screencall::hold("rebuild");
     if (!waitIdle()) return false;
     destroySwapchain();
     return createSwapchain();
 }
 
 bool VkContext::createSwapchain() {
+    screencall::Mark mark(screencall::GAME, "making the swapchain");
     // A failure leaves no swapchain, and the run loop tries again every 250 ms (code audit 3, p5 L1): only the first
     // three failures in a row and then one in 40 are logged.
     auto failed = [this](const char* what, VkResult r) {
@@ -924,6 +929,7 @@ bool VkContext::beginFrame(bool show) {
 }
 
 bool VkContext::acquireImage() {
+    screencall::Mark mark(screencall::GAME, "vkAcquireNextImageKHR");
     const uint64_t held = laterOn_ ? presentNs() : 0;
     if (!laterDone()) return false;
     if (laterOn_) {
@@ -940,6 +946,7 @@ bool VkContext::acquireImage() {
     {
         hitch::Span span(hitch::ACQUIRE);
         int64_t a0 = monoNs();
+        screencall::hold("acquire");
         r = vkAcquireNextImageKHR(device_, swapchain_, UINT64_MAX, currentAcquire_, VK_NULL_HANDLE, &index_);
         int64_t a = monoNs() - a0;
         acqSumNs_ += a; acqMaxNs_ = std::max(acqMaxNs_, a); ++acqN_;
@@ -1611,8 +1618,10 @@ void VkContext::laterLoop() {
             pi.waitSemaphoreCount = 1; pi.pWaitSemaphores = &renderDone_[p.image];
             pi.swapchainCount = 1; pi.pSwapchains = &swapchain_; pi.pImageIndices = &p.image;
             if (getPastTiming_) pi.pNext = &times;
+            screencall::Mark mark(screencall::PRESENT_LATER, "vkQueuePresentKHR");
             std::lock_guard<std::mutex> tk(timingMutex_); // vkGetPastPresentationTimingGOOGLE reads the same swapchain
             std::lock_guard<std::mutex> qk(queueMutex_);
+            screencall::hold("present");
             r = vkQueuePresentKHR(queue_, &pi);
         }
         const int64_t t2 = monoNs();
@@ -2245,6 +2254,7 @@ void VkContext::present(bool newImage) {
         if (prewait && prevPresentSync_ >= 0 && prevPresentSync_ != (int)sync_)
             vkWaitForFences(device_, 1, &frameFences_[prevPresentSync_], VK_TRUE, 100000000ull);
         const int64_t p1 = monoNs();
+        screencall::Mark mark(screencall::GAME, "vkQueuePresentKHR");
         std::lock_guard<std::mutex> lk(queueMutex_);
         const int64_t p2 = monoNs();
         // A failed submit signals neither the fence nor the semaphore the present would wait for.
@@ -2258,7 +2268,7 @@ void VkContext::present(bool newImage) {
         if (noteSubmit) noteSubmit('p', (int)s);
         if (s != VK_SUCCESS) { markLost("vkQueueSubmit", s); r = s; }
         else if (laterOn_) r = VK_SUCCESS; // presentLater, below
-        else r = vkQueuePresentKHR(queue_, &pi);
+        else { screencall::hold("present"); r = vkQueuePresentKHR(queue_, &pi); }
         const int64_t p4 = monoNs();
         prevPresentSync_ = (int)sync_;
         presentNs_.fetch_add((uint64_t)(p4 - p0), std::memory_order_relaxed);
