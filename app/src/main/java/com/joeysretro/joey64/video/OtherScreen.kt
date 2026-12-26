@@ -25,11 +25,33 @@ object OtherScreen {
     /** The screens Android lets an app show a window of its own on besides [own], those plugged in before a second one of the device's. */
     fun others(c: Context, own: Int = Display.DEFAULT_DISPLAY): List<Display> =
         c.getSystemService(DisplayManager::class.java).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
-            .filter { it.displayId != own && it.isValid && it.state != Display.STATE_OFF }
+            .filter { it.displayId != own && it.isValid && it.state != Display.STATE_OFF && (seen(it) || anyDisplay(c)) }
             .sortedBy { if (builtIn(it)) 1 else 0 }
 
-    /** Part of the device, not plugged in, as far as Android says (12 and up). */
-    fun builtIn(d: Display): Boolean = Build.VERSION.SDK_INT >= 31 &&
+    /**
+     * Whether somebody can look at a screen of this kind: a panel of the device, a TV on a cable or over Wi-Fi. Android also
+     * lists virtual ones (a screen recording, another app's window, the developer options' simulated display): the game would
+     * go where nobody sees it. [type]: [typeOf]; 0 (not known) counts only with [product], what a real screen says about itself.
+     */
+    fun seen(type: Int, private: Boolean, product: Boolean): Boolean = !private && when (type) {
+        INTERNAL, CABLE, WIFI -> true
+        0 -> product
+        else -> false
+    }
+    private fun seen(d: Display) = seen(typeOf(d), d.flags and Display.FLAG_PRIVATE != 0, Build.VERSION.SDK_INT >= 31 && d.deviceProductInfo != null)
+
+    const val INTERNAL = 1
+    const val CABLE = 2
+    const val WIFI = 3
+    /** Android's own word for what a display is (Display.TYPE_*, not in the SDK), 0 when it can't be read. */
+    fun typeOf(d: Display): Int = try { getType?.invoke(d) as? Int ?: 0 } catch (_: Exception) { 0 }
+    private val getType by lazy { try { Display::class.java.getMethod("getType") } catch (_: Exception) { null } }
+
+    /** Debug builds with `files/dev_any_display`: simulated displays count too, for checks without a TV. */
+    private fun anyDisplay(c: Context) = com.joeysretro.joey64.BuildConfig.DEBUG && java.io.File(c.filesDir, "dev_any_display").exists()
+
+    /** Part of the device, not plugged in, as far as Android says. */
+    fun builtIn(d: Display): Boolean = typeOf(d) == INTERNAL || Build.VERSION.SDK_INT >= 31 &&
         d.deviceProductInfo?.connectionToSinkType == android.hardware.display.DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN
 
     fun info(d: Display): OtherScreenInfo {

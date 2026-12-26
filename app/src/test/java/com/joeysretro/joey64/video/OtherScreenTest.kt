@@ -27,6 +27,14 @@ class OtherScreenTest {
         for (f in listOf(false, true)) for (s in listOf(false, true)) assertFalse(there(OtherScreen.OFF, second = s, far = f))
     }
 
+    @Test fun onlyScreensSomebodyCanSee() {
+        for (t in listOf(OtherScreen.INTERNAL, OtherScreen.CABLE, OtherScreen.WIFI)) assertTrue(OtherScreen.seen(t, private = false, product = false))
+        // The simulated display of the developer options (4), a recording or another app's window (5).
+        for (t in listOf(4, 5, 6)) for (p in listOf(false, true)) assertFalse(OtherScreen.seen(t, private = false, product = p))
+        for (t in 0..5) assertFalse(OtherScreen.seen(t, private = true, product = true))
+        assertTrue(OtherScreen.seen(0, private = false, product = true)); assertFalse(OtherScreen.seen(0, private = false, product = false))
+    }
+
     @Test fun pictureNames() {
         assertEquals("1080p, 60 Hz", OtherScreen.picture(1920, 1080, 59.94f))
         assertEquals("4K, 120 Hz", OtherScreen.picture(3840, 2160, 120f))

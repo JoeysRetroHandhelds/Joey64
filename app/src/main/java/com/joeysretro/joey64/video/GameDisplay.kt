@@ -111,7 +111,7 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         }
     }
 
-    private fun describe(d: Display) = "${d.displayId}, ${if (OtherScreen.builtIn(d)) "built in" else "connected"}, ${d.mode.physicalWidth}x${d.mode.physicalHeight} at " +
+    private fun describe(d: Display) = "${d.displayId}, ${if (OtherScreen.builtIn(d)) "built in" else "connected"}, type ${OtherScreen.typeOf(d)}, ${d.mode.physicalWidth}x${d.mode.physicalHeight} at " +
         "${"%.2f".format(d.mode.refreshRate)} Hz, modes ${d.supportedModes.joinToString { "${it.physicalWidth}x${it.physicalHeight}@${"%.0f".format(it.refreshRate)}" }}, " +
         "HDR10 ${Hdr.read(d) != null}, deadline ${d.presentationDeadlineNanos / 1000} us"
 
