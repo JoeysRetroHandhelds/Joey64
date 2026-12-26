@@ -111,6 +111,12 @@ object PadIds {
         }
     }
 
+    /** [name] without the "(2)" a list gave it. */
+    fun plain(name: String): String = name.replace(NUMBERED, "").trim()
+
+    /** Whether [a] and [b] are of two kinds: a handheld's copy of a controller, by its name, and a controller itself. */
+    fun twoKinds(a: String, b: String): Boolean = a.startsWith(BY_NAME) != b.startsWith(BY_NAME)
+
     /**
      * The name [id] is listed under: the one it has in [known] (id to name), else [raw], with "(2)" and up when another
      * controller there has that name.

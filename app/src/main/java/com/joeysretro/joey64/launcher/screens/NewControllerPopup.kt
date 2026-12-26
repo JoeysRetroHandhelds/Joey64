@@ -123,6 +123,7 @@ internal fun NewControllerHost(enabled: Boolean) {
             if (event) kotlinx.coroutines.delay(NewPads.SETTLE_MS)
             queue = queue.drop(1)
             val d = InputDevice.getDevice(id) ?: continue
+            com.joeysretro.joey64.controls.PadDevices.samePads(store)
             val card = NewPads.cardFor(store, d, event) ?: continue
             JLog.i(TAG, "controls: ${card.logTitle}, asking which player (focus Player ${card.focus + 1})")
             shown = id to card

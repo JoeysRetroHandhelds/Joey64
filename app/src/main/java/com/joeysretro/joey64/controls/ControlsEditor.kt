@@ -25,6 +25,15 @@ class ControlsEditor(
     private var hotkeysName = ""
     var hotkeys: Hotkeys = store.hotkeys(); private set
 
+    /** The files changed under the page: a controller took over what its other id had ([ControlsStore.samePad]). */
+    fun reload() {
+        all = store.all(); own = game?.let { store.game(it) }
+        // The hotkeys shown were the other id's.
+        val known = store.knownPads()
+        val now = if (known.any { it.descriptor == hotkeysOf }) null else known.firstOrNull { PadIds.plain(it.name) == PadIds.plain(hotkeysName) }
+        if (hotkeysOf != ControlsStore.BUILT_IN && now != null) showHotkeysOf(now) else hotkeys = store.hotkeysFor(hotkeysOf)
+    }
+
     fun showHotkeysOf(d: DeviceChoice) {
         hotkeysOf = ControlsStore.idOf(d) ?: ControlsStore.BUILT_IN
         hotkeysName = (d as? DeviceChoice.Pad)?.name ?: ""

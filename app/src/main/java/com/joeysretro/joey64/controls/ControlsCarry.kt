@@ -95,7 +95,10 @@ object ControlsCarry {
             if (id.isEmpty() || id == ControlsStore.BUILT_IN) continue
             val names = out.mapValues { it.value.optString("name") }
             val name = p.optString("name").ifEmpty { names[id].orEmpty() }
+            val apart = out[id]?.optBoolean("apart") == true
             out[id] = JSONObject(p.toString()).put("id", id).put("name", if (name.isEmpty()) "" else PadIds.name(id, name, names))
+            // Two controllers here are two, whatever the copy knows of them ([ControlsStore.keepApart]).
+            if (apart) out.getValue(id).put("apart", true)
         }
         return JSONObject(incoming.toString()).put("pads", JSONArray().apply { out.values.forEach { put(it) } })
     }

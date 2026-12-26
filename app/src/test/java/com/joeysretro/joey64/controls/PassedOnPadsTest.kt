@@ -164,6 +164,193 @@ class PassedOnPadsTest {
         assertEquals(40, a.getJSONObject(0).getJSONObject("setup").getInt("deadZone"))
     }
 
+    // One controller with two ids: passed on by the handheld, and itself.
+    private val xname = "Xbox Wireless Controller"
+    private val copy = DeviceChoice.Pad("name:$xname", xname)
+    private val real = DeviceChoice.Pad("c28b46637e7bc84e64d863130c5955896a274400", xname)
+    private fun ControlsStore.connect(p: DeviceChoice.Pad, vararg beside: DeviceChoice.Pad) =
+        samePad(p.descriptor, xname, (listOf(p) + beside).map { it.descriptor to PadIds.plain(it.name) })
+    private fun ControlsStore.players() = all().players.map { it.device }
+    private fun ControlsStore.onlyOne(p: DeviceChoice.Pad) {
+        assertEquals(listOf(p.descriptor to xname), knownPads().map { it.descriptor to it.name })
+        assertEquals(listOf(p), players().filterIsInstance<DeviceChoice.Pad>()); assertTrue(padSeen(p.descriptor))
+        assertEquals(1, File(dir(), "seen.txt").readLines().size)
+    }
+
+    @Test fun aControllerUnderItsOtherIdIsTheSameOne() {
+        for ((a, b) in listOf(copy to real, real to copy)) {
+            dir().deleteRecursively()
+            val s = ControlsStore(dir())
+            val mine = setup(a, 25).let { it.copy(buttons = it.buttons + (N64Button.A to PadInput.Key(KeyEvent.KEYCODE_BUTTON_Y)), rumbleStrength = 50, pak = Pak.Rumble) }
+            s.saveAll(set(setup(DeviceChoice.BuiltIn, 15), mine))
+            s.saveHotkeysFor(a.descriptor, s.hotkeysFor(a.descriptor).withButton(KeyEvent.KEYCODE_BUTTON_THUMBL), xname)
+            s.saveGame("a", s.all().let { it.with(1, it.players[1].copy(deadZone = 5)) })
+            assertTrue(s.connect(b))
+            // Read by the same store and by another.
+            for (t in listOf(s, ControlsStore(dir()))) {
+                t.onlyOne(b)
+                assertEquals(mine.copy(device = b), t.all().players[1]); assertEquals(mine.copy(device = b), t.ownSetup(b))
+                assertEquals(DeviceChoice.BuiltIn, t.players()[0]); assertEquals(null, t.ownSetup(a))
+                assertEquals(KeyEvent.KEYCODE_BUTTON_THUMBL, t.hotkeysFor(b.descriptor).button)
+                assertEquals(KeyEvent.KEYCODE_BUTTON_SELECT, t.hotkeys().button)
+                assertEquals(5, t.forGame("a").players[1].deadZone); assertEquals(b, t.forGame("a").players[1].device)
+            }
+            assertFalse(s.connect(b)); assertTrue(s.connect(a)); s.onlyOne(a)
+        }
+    }
+
+    @Test fun oneThatHadNoPlayerHasItsButtonsAndStillNone() {
+        val s = ControlsStore(dir())
+        s.saveAll(set(setup(copy, 25))); s.saveAll(set(setup(DeviceChoice.BuiltIn, 15)))
+        assertTrue(s.connect(real))
+        assertEquals(emptyList<DeviceChoice>(), s.players().filterIsInstance<DeviceChoice.Pad>())
+        assertEquals(25, s.ownSetup(real)!!.deadZone); assertTrue(s.padSeen(real.descriptor)); assertFalse(s.padSeen(copy.descriptor))
+    }
+
+    @Test fun savedTwiceBecomesOne() {
+        val two = DeviceChoice.Pad(real.descriptor, "$xname (2)")
+        // The one with a player was used last, whichever connects.
+        for ((now, playing) in listOf(real to two, copy to two, real to copy, copy to copy)) {
+            dir().deleteRecursively()
+            val s = ControlsStore(dir())
+            s.saveAll(set(setup(copy, 25))); s.saveAll(set(setup(two, 5))); assertEquals("$xname (2)", s.padName(real.descriptor, xname))
+            s.saveAll(set(setup(playing, if (playing == copy) 25 else 5)))
+            assertTrue(s.connect(now)); s.onlyOne(now)
+            assertEquals(if (playing == copy) 25 else 5, s.all().players[0].deadZone)
+        }
+        // Both with a player: the one met last, as the first of the two players; the pak is the player's.
+        dir().deleteRecursively()
+        val s = ControlsStore(dir())
+        s.saveAll(set(setup(copy, 25).copy(pak = Pak.Rumble))); s.saveAll(set(setup(copy, 25).copy(pak = Pak.Rumble), setup(two, 5).copy(pak = Pak.Controller)))
+        assertTrue(s.connect(copy)); s.onlyOne(copy)
+        assertEquals(copy, s.players()[0]); assertEquals(DeviceChoice.None, s.players()[1])
+        assertEquals(5, s.all().players[0].deadZone); assertEquals(Pak.Rumble, s.all().players[0].pak); assertEquals(Pak.Controller, s.all().players[1].pak)
+    }
+
+    @Test fun twoStayTwo() {
+        val s = ControlsStore(dir())
+        s.saveAll(set(setup(copy, 25)))
+        // Both connected.
+        assertFalse(s.connect(real, copy)); assertFalse(s.connect(copy, real))
+        assertFalse(s.connect(real, DeviceChoice.Pad(copy.descriptor, "Renamed")))
+        // They played together: also when one connects alone, after a restart, and in a backup's list.
+        s.saveAll(set(setup(copy, 25), setup(real, 5)))
+        s.keepApart(listOf(copy.descriptor to xname, real.descriptor to xname, "other" to "Other"))
+        for (t in listOf(s, ControlsStore(dir()))) { assertFalse(t.connect(real)); assertFalse(t.connect(copy)); assertEquals(2, t.knownPads().size) }
+        s.saveAll(set(setup(copy, 30), setup(real, 5))); assertFalse(ControlsStore(dir()).connect(real))
+        // Also after another device's copy that has both, unmarked.
+        val pads = File(dir(), "pads.json"); val plain = JSONObject(pads.readText()).apply { getJSONArray("pads").let { a -> for (i in 0 until a.length()) a.getJSONObject(i).remove("apart") } }
+        pads.writeText(ControlsCarry.mergePads(JSONObject(pads.readText()), plain).toString()); assertFalse(ControlsStore(dir()).connect(real))
+        // One alone, or two that aren't of one name and two kinds, are not marked.
+        dir().deleteRecursively()
+        val t = ControlsStore(dir())
+        t.saveAll(set(setup(copy, 25), setup(DeviceChoice.Pad("8bitdo", "8BitDo Pro 2"), 5)))
+        t.keepApart(listOf(copy.descriptor to xname, "8bitdo" to "8BitDo Pro 2")); assertTrue(t.connect(real))
+    }
+
+    @Test fun aPadsFileThatCannotBeReadIsMadeAnew() {
+        for (first in listOf<(ControlsStore) -> Unit>({ it.all() }, { it.knownPads() }, { it.padSeen("x") }, { it.connect(real) })) for (seen in listOf(true, false)) {
+            dir().deleteRecursively(); ControlsStore(dir()).saveAll(set(setup(copy, 25)))
+            File(dir(), "pads.json").writeText("{"); if (!seen) File(dir(), "seen.txt").delete()
+            val s = ControlsStore(dir()); first(s)
+            assertEquals(25, s.all().players[0].deadZone); assertEquals(1, s.knownPads().size)
+        }
+    }
+
+    @Test fun twoNewOnesOfANameAreTwoOnceTheFirstIsAnswered() {
+        val s = ControlsStore(dir())
+        s.saveAll(set(setup(copy, 25))); s.keepApart(listOf(copy.descriptor to xname, real.descriptor to xname))
+        assertFalse(s.connect(real)); assertFalse(ControlsStore(dir()).connect(real)); assertEquals("$xname (2)", s.padName(real.descriptor, xname))
+    }
+
+    @Test fun aButtonItDoesNotHaveIsAutoMaps() {
+        fun key(c: Int) = PadInput.Key(c)
+        fun has(vararg r: IntRange): (IntArray) -> BooleanArray = { a -> BooleanArray(a.size) { i -> r.any { a[i] in it } } }
+        val gamepad = has(KeyEvent.KEYCODE_BUTTON_A..KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_THUMBL..KeyEvent.KEYCODE_BUTTON_MODE)
+        // An adapter that numbers its buttons, passed on.
+        val numbered = setup(real, 25).let { it.copy(buttons = it.buttons + mapOf(N64Button.A to key(KeyEvent.KEYCODE_BUTTON_2), N64Button.Start to key(KeyEvent.KEYCODE_BUTTON_10), N64Button.Z to key(KeyEvent.KEYCODE_BUTTON_L2))) }
+        val auto = setup(copy, 10)
+        val s = ControlsStore(dir()); s.saveAll(set(numbered))
+        assertTrue(s.samePad(copy.descriptor, xname, listOf(copy.descriptor to xname)) { AutoMap.withKeysOf(it, gamepad) { auto } })
+        val now = s.all().players[0]
+        assertEquals(auto.buttons[N64Button.A], now.buttons[N64Button.A]); assertEquals(auto.buttons[N64Button.Start], now.buttons[N64Button.Start])
+        assertEquals(numbered.buttons - N64Button.A - N64Button.Start, now.buttons - N64Button.A - N64Button.Start); assertEquals(25, now.deadZone)
+        // Never two on one key.
+        val taken = numbered.copy(buttons = numbered.buttons + (N64Button.B to auto.buttons[N64Button.A]))
+        assertEquals(1, AutoMap.withKeysOf(taken, gamepad) { auto }.buttons.values.count { it == auto.buttons[N64Button.A] })
+        // The same keys: nothing changes. Auto map's not there either: it stays.
+        val mine = setup(copy, 25).let { it.copy(buttons = it.buttons + (N64Button.A to key(KeyEvent.KEYCODE_BUTTON_Y))) }
+        assertEquals(mine, AutoMap.withKeysOf(mine, gamepad) { throw AssertionError() })
+        assertEquals(mine, AutoMap.withKeysOf(mine, has(KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16)) { auto })
+    }
+
+    @Test fun moreThanOneOfTheNameIsNotGuessed() {
+        fun fresh(vararg p: PlayerSetup) = ControlsStore(dir().apply { deleteRecursively() }).also { it.saveAll(set(*p)) }
+        assertFalse(fresh(setup(real, 25), setup(DeviceChoice.Pad("another", xname), 5)).connect(copy))
+        assertFalse(fresh(setup(copy, 25), setup(DeviceChoice.Pad(copy.descriptor + "#2", xname), 5)).connect(real))
+        // Two of one kind are two, and another name is another controller.
+        assertFalse(fresh(setup(DeviceChoice.Pad("another", xname), 5)).connect(real))
+        assertFalse(fresh(setup(DeviceChoice.Pad(sony.descriptor, sony.name), 5)).connect(real))
+        assertFalse(ControlsStore(dir().apply { deleteRecursively() }).connect(real))
+    }
+
+    @Test fun itIsOneWriteAndTheOtherFilesFollow() {
+        val names = listOf("all.json", "pads.json", "seen.txt")
+        fun files() = names.associateWith { File(dir(), it).readText() }
+        fun block(n: String) = File(dir(), "$n.part").apply { mkdirs() }
+        // Saved twice: the copy plays (or both do), with hotkeys of its own.
+        fun before(both: Boolean): ControlsStore {
+            dir().deleteRecursively()
+            val s = ControlsStore(dir()); val itself = DeviceChoice.Pad(real.descriptor, xname)
+            s.saveAll(set(setup(itself, 5))); s.saveAll(set(setup(copy, 25)))
+            if (both) s.saveAll(set(setup(itself, 5).copy(pak = Pak.Rumble), setup(copy, 25)))
+            s.saveHotkeysFor(copy.descriptor, s.hotkeysFor(copy.descriptor).withButton(KeyEvent.KEYCODE_BUTTON_THUMBL), xname)
+            return s
+        }
+        fun ControlsStore.whole() {
+            assertEquals(listOf(real.descriptor to xname), knownPads().map { it.descriptor to it.name })
+            assertEquals(listOf(real), players().filterIsInstance<DeviceChoice.Pad>()); assertEquals(real, players()[0])
+            assertEquals(25, all().players[0].deadZone); assertEquals(25, ownSetup(real)!!.deadZone)
+            assertEquals(KeyEvent.KEYCODE_BUTTON_THUMBL, hotkeysFor(real.descriptor).button)
+            assertTrue(padSeen(real.descriptor)); assertFalse(padSeen(copy.descriptor))
+        }
+        for (both in listOf(false, true)) {
+            // pads.json can't be written: nothing changed, and it's one the next time.
+            var s = before(both); val was = files(); var b = block("pads.json")
+            assertFalse(s.connect(real)); assertEquals(was, files())
+            b.delete(); assertTrue(s.connect(real)); s.whole(); val done = files()
+            assertFalse(done["pads.json"]!!.contains("\"was\""))
+            // Ended before the others were written, or they couldn't be, at every start since: read as one all the same.
+            s = before(both); block("all.json"); assertTrue(s.connect(real)); s.whole()
+            val half = files()["pads.json"]!!
+            for (cut in listOf(emptySet(), setOf("all.json"), setOf("seen.txt"), setOf("all.json", "seen.txt"))) for (blocked in listOf(null) + names) {
+                dir().deleteRecursively(); dir()
+                for (n in names) File(dir(), n).writeText((if (n in cut) done else was)[n]!!)
+                File(dir(), "pads.json").writeText(half); File(dir(), "byname.done").writeText("")
+                b = block(blocked ?: "none"); ControlsStore(dir()).whole(); assertFalse(ControlsStore(dir()).connect(real))
+                b.delete(); ControlsStore(dir()).whole()
+                assertEquals(done, files())
+            }
+            // Changed since, while all.json is still the old one: the change stays, and the copy can come back.
+            s = before(both); b = block("seen.txt"); assertTrue(s.connect(real)); s.saveAll(s.all().let { it.with(0, it.players[0].copy(deadZone = 30)) })
+            assertEquals(30, ControlsStore(dir()).all().players[0].deadZone)
+            assertFalse(ControlsStore(dir()).connect(DeviceChoice.Pad("name:$xname#2", xname)))  // not a third id before that
+            assertTrue(ControlsStore(dir()).connect(copy)); b.delete()
+            ControlsStore(dir()).let { it.onlyOne(copy); assertEquals(30, it.all().players[0].deadZone); assertFalse(it.padSeen(real.descriptor)) }
+        }
+    }
+
+    @Test fun thePageOnScreenFollows() {
+        val s = ControlsStore(dir())
+        s.saveAll(set(setup(copy, 25)))
+        s.saveHotkeysFor(copy.descriptor, s.hotkeysFor(copy.descriptor).withButton(KeyEvent.KEYCODE_BUTTON_THUMBL), xname)
+        val e = ControlsEditor(s, null) { it }
+        e.showHotkeysOf(copy)
+        assertTrue(s.connect(real)); e.reload()
+        assertEquals(real.descriptor, e.hotkeysOf); assertEquals(KeyEvent.KEYCODE_BUTTON_THUMBL, e.hotkeys.button)
+        e.set(0, e.shown.players[0].copy(deadZone = 30)); s.onlyOne(real); assertEquals(30, s.all().players[0].deadZone)
+    }
+
     @Test fun anotherControllersIdStays() {
         assertEquals("65427981", PadIds.current("65427981", "Xbox Wireless Controller"))
         assertEquals("65427981#2", PadIds.current("65427981#2", "Xbox Wireless Controller (2)"))

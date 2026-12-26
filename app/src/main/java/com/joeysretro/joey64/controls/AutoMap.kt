@@ -111,6 +111,27 @@ object AutoMap {
         return hasKeys(keys).all { it }
     }
 
+    /**
+     * [s] for a controller under its other id ([ControlsStore.samePad]), which sends the same key codes but for an adapter that
+     * numbers its buttons: Retroid's copy sends BUTTON_1 to 8 as A, B, C, X, Y, Z, L1, R1 and nothing for the rest (Duo
+     * 2026-12-26). A button on a key the controller doesn't have gets [auto]'s, unless another button is on that. L2 and R2 also come from the trigger axes.
+     */
+    fun withKeysOf(s: PlayerSetup, hasKeys: (IntArray) -> BooleanArray, auto: () -> PlayerSetup): PlayerSetup {
+        fun known(p: PadInput?): Int? = (p as? PadInput.Key)?.code?.takeIf {
+            it in KeyEvent.KEYCODE_BUTTON_A..KeyEvent.KEYCODE_BUTTON_MODE && it != KeyEvent.KEYCODE_BUTTON_L2 && it != KeyEvent.KEYCODE_BUTTON_R2 ||
+                it in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16 }
+        fun missing(m: Map<N64Button, PadInput?>): Set<N64Button> {
+            val keys = m.mapNotNull { (b, p) -> known(p)?.let { b to it } }
+            val has = hasKeys(keys.map { it.second }.toIntArray())
+            return keys.filterIndexed { i, _ -> !has[i] }.map { it.first }.toSet()
+        }
+        val gone = missing(s.buttons)
+        if (gone.isEmpty()) return s
+        val kept = (s.buttons - gone).values
+        val new = auto().buttons.filter { (b, p) -> b in gone && p != null && p !in kept }
+        return s.copy(buttons = s.buttons + (new - missing(new)))
+    }
+
     /** The layout where [pressed] is the N64 A button, or null. */
     fun pickByPress(layouts: List<Layout>, pressed: Int): Layout? =
         layouts.firstOrNull { (it.buttons[N64Button.A] as? PadInput.Key)?.code == pressed }

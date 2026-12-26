@@ -50,11 +50,12 @@ object NewPads {
      * doesn't ask again). Returns All games after a pick, or null.
      */
     fun answer(store: ControlsStore, shown: NewPadCard, d: InputDevice?, player: Int): ControlsSet? {
-        if (player < 0) { store.markPadSeen(shown.pad.descriptor, shown.pad.name); return null }
+        if (player < 0) { store.markPadSeen(shown.pad.descriptor, shown.pad.name); PadDevices.keepApart(store); return null }
         // The rows at the card's foot may have changed while it was up (saved at once): pick by them.
         val card = NewPadCard(shown.set, shown.pad, shown.seen, shown.layout, store.connecting(), shown.own)
         val out = card.pick(player, store.ownSetup(card.pad) ?: PadDevices.autoSetup(d, card.pad))
         store.saveAll(out)
+        PadDevices.keepApart(store)
         return out
     }
 }

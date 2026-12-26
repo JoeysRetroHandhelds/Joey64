@@ -123,6 +123,18 @@ object PadDevices {
     /** [names]: the controllers Joey64 knows ([ControlsStore.padNames]). */
     fun choiceFor(d: InputDevice, names: Map<String, String>): DeviceChoice = if (isBuiltIn(d)) DeviceChoice.BuiltIn else pad(d, names)
 
+    private fun outside() = pads().filter { !isBuiltIn(it) }
+
+    /** Each connected controller has what it was saved with under its other id ([ControlsStore.samePad]); true when one took it over now. */
+    fun samePads(store: ControlsStore): Boolean {
+        val pads = outside().map { Triple(it, PadIds.of(it), it.name ?: "") }
+        val here = pads.map { it.second to it.third }
+        return pads.count { (d, id, name) -> store.samePad(id, name, here) { s -> AutoMap.withKeysOf(s, { d.hasKeys(*it) }) { autoSetup(d, s.device) } } } > 0
+    }
+
+    /** The connected controllers that are [playing] are not one and the same ([ControlsStore.keepApart]). */
+    fun keepApart(store: ControlsStore, playing: (InputDevice) -> Boolean = { true }) = store.keepApart(outside().filter(playing).map { PadIds.of(it) to (it.name ?: "") })
+
     fun pad(d: InputDevice, names: Map<String, String>): DeviceChoice.Pad {
         val id = PadIds.of(d)
         return DeviceChoice.Pad(id, PadIds.name(id, d.name ?: "Controller", names))

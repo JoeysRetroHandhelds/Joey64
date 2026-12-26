@@ -328,7 +328,10 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         if (hotkeysOpen) edit { editor.showHotkeysOf(com.joeysretro.joey64.controls.LastPad.device()?.let { PadDevices.choiceFor(it, editor.padNames()) } ?: DeviceChoice.BuiltIn) }
     }
     // Devices change while the page is open (a pad connects): read again whenever a popup closes.
-    val pads = remember(popup, version) { PadDevices.pads() }
+    val pads = remember(popup, version) {
+        if (PadDevices.samePads(store)) editor.reload()
+        PadDevices.pads()
+    }
 
     @Suppress("UNUSED_EXPRESSION") version // edits recompose through it
     val shown = editor.shown

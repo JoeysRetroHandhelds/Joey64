@@ -5619,6 +5619,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val players = Array(4) { PlayerInput(controls.players[it]) }
     /** deviceId to player (-1: no player has it). */
     private val playerOfDevice = HashMap<Int, Int>()
+    /** The devices that sent something in this play: two connected ones of a name are two controllers ([PadDevices.keepApart]). */
+    private val playedDevices = HashSet<Int>()
     private val stickCals = HashMap<Int, Controllers.StickCal>()
     private val stickPrefs by lazy { getSharedPreferences("sticks", Context.MODE_PRIVATE) }
     /** Players whose port is plugged in this session (the core's ports are set as the game loads). */
@@ -5720,6 +5722,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         else PadDevices.fixStickless(controlsStore.all())?.let { controlsStore.saveAll(it); JLog.i(TAG, "controls: this device has no sticks, moved to the stickless setup") }
         // A set Auto map made before this pad's Xbox/Nintendo toggle was known: moved once (Controllers.faceKey).
         PadDevices.fixToggleFaceOnce(controlsStore) { JLog.i(TAG, it) }
+        PadDevices.samePads(controlsStore)
         controls = controlsStore.forGame(saveName.ifEmpty { null })
         loadHotkeys()
         applyRewind()
@@ -5778,15 +5781,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
     } catch (e: Exception) { JLog.e(TAG, "controls: can't hash the ROM for Auto pak: $e"); null }
 
-    /** The player [dev] plays as, or -1. A controller seen for the first time may be given to a free player. */
-    private fun playerFor(dev: InputDevice?, id: Int): Int {
-        playerOfDevice[id]?.let { return it }
+    /**
+     * The player [dev] plays as, or -1. A controller seen for the first time may be given to a free player. [event]: it sent
+     * something, not only connected (a handheld's copy may connect just before the controller itself goes).
+     */
+    private fun playerFor(dev: InputDevice?, id: Int, event: Boolean = true): Int {
+        playerOfDevice[id]?.let { if (event && playedDevices.add(id)) playedTogether(); return it }
         // Keyboards and adb's virtual keys play as player 1 (a key nobody binds still goes on to Android).
         if (dev == null || !PadDevices.isPad(dev)) return 0
         // Use built-in controls is on: a built-in pad under a new device id (its Xbox / Nintendo switch flipped) is them too.
         if (builtInFor in onBuiltIn && PadDevices.isBuiltIn(dev)) { playerOfDevice[id] = builtInFor; return builtInFor }
         // Not now on the new controller card for one seen before: unused until it connects again.
         if (PadIds.of(dev) in notNowThisPlay) { playerOfDevice[id] = -1; return -1 }
+        samePads()
         var p = controls.players.indexOfFirst { it.device is DeviceChoice.Pad && PadDevices.matches(it.device, dev) }
         val builtIn = PadDevices.isBuiltIn(dev)
         // This device's own controls play only as the player set to Built-in controls: with none, they play as no one.
@@ -5795,11 +5802,28 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         playerOfDevice[id] = p
         // One waiting for the new controller card is marked seen by its answer.
         if (!builtIn) { val pad = PadDevices.pad(dev, controlsStore.padNames())
-            padNames[id] = pad.name; if (!newPadPending(id)) controlsStore.markPadSeen(pad.descriptor, pad.name) }
+            padNames[id] = pad.name; if (!newPadPending(id)) controlsStore.markPadSeen(pad.descriptor, pad.name)
+            if (event && playedDevices.add(id)) playedTogether() }
         val ids = "%04x:%04x".format(dev.vendorId, dev.productId)
         if (p >= 0) JLog.i(TAG, "controls: ${dev.name} ($ids) is player ${p + 1}")
         else JLog.i(TAG, "controls: ${dev.name} ($ids) is no player's" + if (builtIn) " (no player has Built-in controls)" else "")
         return p
+    }
+
+    private fun playedTogether() = PadDevices.keepApart(controlsStore) { it.id in playedDevices }
+
+    /**
+     * A controller saved under its other id has its player and buttons in this game too ([PadDevices.samePads]). Not under a
+     * page or card that holds the controls and may still write them.
+     */
+    private fun samePads() {
+        val scr = overlay?.screen
+        if (scr != null && scr !is com.joeysretro.joey64.launcher.ingame.PauseScreen.Disconnected || !PadDevices.samePads(controlsStore)) return
+        if (gameLoaded) { reloadControls(); return }
+        controls = controlsStore.forGame(currentSaveName.ifEmpty { null })
+        loadHotkeys()
+        for (i in 0..3) players[i].setup = controls.players[i]
+        playerOfDevice.clear()
     }
 
     /**
@@ -6047,6 +6071,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun padConnected(id: Int) {
         InputDevice.getDevice(id)?.takeIf { gameLoaded && PadDevices.isPad(it) }?.let { JLog.i(TAG, "motors: ${RumbleTo.say(this, it)}") }
+        samePads()
         if (padBack(id)) return
         if (!gameLoaded || quitting || destroyed || overlay == null) return
         val d = InputDevice.getDevice(id) ?: return
@@ -6056,7 +6081,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             offerNewPad(id, event = true); showNextCard(); return
         }
         playerOfDevice.remove(id)
-        val p = playerFor(d, id)
+        val p = playerFor(d, id, event = false)
         if (newPadPending(id)) return
         pop("pad", InGamePopup.Kind.PadConnected, getString(R.string.ingame_pad_connected), d.name?.let { controlsStore.padName(PadIds.of(d), it) } ?: getString(R.string.ingame_pad_default_name),
             if (p >= 0) getString(R.string.ingame_pad_player, p + 1) else getString(R.string.ingame_pad_not_playing))
@@ -6085,6 +6110,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun showNextCard(): Boolean {
         val o = overlay ?: return false
         if (!gameLoaded || quitting || destroyed || newPadShown != null || waitingPlayer >= 0 || menuOpen || o.screen != null) return false
+        samePads()
         while (goneQueue.isNotEmpty()) {
             val (p, name) = goneQueue.removeAt(0)
             if (p in onBuiltIn || p in leftOut || p in onTouch || playerOfDevice.values.any { it == p }) continue
