@@ -110,7 +110,7 @@ sealed interface DeviceChoice {
     /** No controller in this port: the game sees it empty. */
     data object None : DeviceChoice
     /** A controller by its [descriptor] (InputDevice.getDescriptor, kept across reconnects). */
-    /** ([PadIds]: with a number for the second of two identical ones); the [name] it's listed under doesn't tell two apart. */
+    /** ([PadIds]: by its name when a handheld passed it on; with a number for the second of two identical ones); the [name] it's listed under doesn't tell two apart. */
     data class Pad(val descriptor: String, val name: String) : DeviceChoice {
         override fun equals(other: Any?) = other is Pad && other.descriptor == descriptor
         override fun hashCode() = descriptor.hashCode()
@@ -274,12 +274,12 @@ data class PlayerSetup(
             com.joeysretro.joey64.controls.GameBoyFiles.Found(it, o.optString("name"))
         }
 
-        fun fromJson(o: JSONObject, fallback: PlayerSetup): PlayerSetup {
+        fun fromJson(o: JSONObject, fallback: PlayerSetup, ids: PadIds.Moving = PadIds.Moving()): PlayerSetup {
             val d = o.optJSONObject("device")
             val device = when (d?.optString("kind")) {
                 "builtin" -> DeviceChoice.BuiltIn
                 "none" -> DeviceChoice.None
-                "pad" -> DeviceChoice.Pad(d.optString("descriptor"), d.optString("name"))
+                "pad" -> d.optString("name").let { DeviceChoice.Pad(ids.current(d.optString("descriptor"), it), it) }
                 else -> fallback.device
             }
             val bo = o.optJSONObject("buttons")
@@ -340,7 +340,8 @@ data class ControlsSet(val players: List<PlayerSetup>) {
         fun fromJson(o: JSONObject): ControlsSet {
             val d = defaults()
             val a = o.optJSONArray("players") ?: return d
-            return ControlsSet(List(4) { i -> a.optJSONObject(i)?.let { PlayerSetup.fromJson(it, d.players[i]) } ?: d.players[i] })
+            val ids = PadIds.Moving()
+            return ControlsSet(List(4) { i -> a.optJSONObject(i)?.let { PlayerSetup.fromJson(it, d.players[i], ids) } ?: d.players[i] })
         }
     }
 }

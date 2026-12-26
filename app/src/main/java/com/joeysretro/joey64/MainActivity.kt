@@ -17,9 +17,6 @@ import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.Build
@@ -46,6 +43,7 @@ import com.joeysretro.joey64.controls.TrainController
 import com.joeysretro.joey64.controls.ControlsSet
 import com.joeysretro.joey64.controls.ControlsStore
 import com.joeysretro.joey64.controls.DeviceChoice
+import com.joeysretro.joey64.controls.RumbleTo
 import com.joeysretro.joey64.controls.FastForwardMode
 import com.joeysretro.joey64.controls.HotkeyAction
 import com.joeysretro.joey64.controls.Hotkeys
@@ -497,66 +495,55 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     // ---- Rumble Pak ---------------------------------------------------------------------------
     // The core switches each player's pak motor on and off; a background thread waits for each change
-    // (a per-vsync poll cost ~60 ms of CPU a second at 120 Hz). Each player vibrates their own pad when
-    // it has a motor (players 2-4 since 2026-11-07); the player with the built-in controls vibrates the
-    // device, and so does player 1 when nobody has the built-in controls (as before: a pad without a motor).
+    // (a per-vsync poll cost ~60 ms of CPU a second at 120 Hz). Which motor is each player's: RumbleTo.
     private var padDeviceId = -1
     /** Bit p: player p+1's motor is running. */
     private var rumbling = 0
-    private val rumbleVibrators = arrayOfNulls<Vibrator>(4)
+    /** Each shaking player's motor and strength, as [rumbleMix] has them. */
+    private val shaking = HashMap<Int, Pair<com.joeysretro.joey64.controls.Motors, Int>>()
+    private val rumbleMix = com.joeysretro.joey64.controls.RumbleMix<com.joeysretro.joey64.controls.Motors>({ m, pct -> m.shake(pct) }, { it.stop() })
 
-    private fun padVibrator(pad: InputDevice?): Vibrator? {
-        val v = if (Build.VERSION.SDK_INT >= 31) pad?.vibratorManager?.defaultVibrator
-            else @Suppress("DEPRECATION") pad?.vibrator
-        return v?.takeIf { it.hasVibrator() }
+    /** Player 1's last input was on the touch controls: this device shakes, not the controller lying beside it. */
+    private var touchLast = false
+    /** The device each player pressed last (a button, or a stick or trigger past halfway: a resting stick's jitter isn't one). */
+    private val pressedOn = IntArray(4) { -1 }
+
+    /** Player [p] pressed something on device [id], or (-1) on the touch controls: what shakes goes with it, mid-rumble too. */
+    private fun rumbleFollows(p: Int, id: Int) {
+        if (p !in 0..3) return
+        val touched = id == -1
+        if (touched == (p == 0 && touchLast) && (touched || pressedOn[p] == id)) return
+        if (p == 0) touchLast = touched
+        if (!touched) pressedOn[p] = id
+        rumbleAgain()
     }
 
-    private fun systemVibrator(): Vibrator? {
-        val sys = if (Build.VERSION.SDK_INT >= 31)
-            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
-            else @Suppress("DEPRECATION") getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        return sys.takeIf { it.hasVibrator() }
-    }
+    /** Who shakes what may have changed while a motor runs. */
+    private fun rumbleAgain() { if (rumbling != 0) setRumbling(rumbling, again = true) }
 
-    private fun vibratorFor(p: Int): Vibrator? {
-        // Controls › Rumble on (paks mockup 2026-11-08): Off shakes nothing; This device shakes the device for any controller.
-        when (controls.players.getOrNull(p)?.rumbleOn) {
-            com.joeysretro.joey64.controls.RumbleOn.Off -> return null
-            com.joeysretro.joey64.controls.RumbleOn.Device -> return systemVibrator()
-            else -> {}
-        }
+    /** What player [p]'s Rumble Pak shakes now ([com.joeysretro.joey64.controls.RumbleTo]). */
+    private fun rumbleTarget(p: Int): RumbleTo.Target {
+        val setup = controls.players.getOrNull(p) ?: return RumbleTo.Target.Nothing
         // The pads playing as p, the one last used first; then a connected pad that is p's controller but hasn't been pressed yet.
-        val ids = playerOfDevice.filterValues { it == p }.keys.sortedByDescending { it == padDeviceId }
-        for (id in ids) padVibrator(InputDevice.getDevice(id))?.let { return it }
-        val choice = controls.players.getOrNull(p)?.device
-        if (choice is DeviceChoice.Pad) for (id in InputDevice.getDeviceIds()) {
-            val d = InputDevice.getDevice(id) ?: continue
-            if (PadDevices.isPad(d) && PadDevices.matches(choice, d)) padVibrator(d)?.let { return it }
-        }
-        val builtInPlayer = controls.players.indexOfFirst { it.device == DeviceChoice.BuiltIn }
-        if (p != builtInPlayer && !(p == 0 && builtInPlayer < 0)) return null
-        return systemVibrator()
+        val playing = playerOfDevice.filterValues { it == p }.keys.sortedByDescending { it == pressedOn[p] }
+        val pads = PadDevices.pads()
+        val theirs = pads.filter { PadDevices.matches(setup.device, it) && (playerOfDevice[it.id] ?: p) == p }.map { it.id }
+        val others = playerOfDevice.keys + pads.filter { d -> controls.players.indices.any { it != p && PadDevices.matches(controls.players[it].device, d) } }.map { it.id }
+        return RumbleTo.pick(setup.rumbleOn, setup.device, playing, theirs, p in onTouch || p == 0 && touchLast, RumbleTo.devs(this), others)
     }
 
-    private fun setRumbling(mask: Int) {
+    /** [again]: motors already running are chosen anew. */
+    private fun setRumbling(mask: Int, again: Boolean = false) {
         for (p in 0..3) {
-            val on = (mask shr p) and 1 == 1
-            if (on == ((rumbling shr p) and 1 == 1)) continue
-            if (on) {
-                rumbleVibrators[p] = vibratorFor(p)
-                JLog.i(TAG, "rumble player ${p + 1} on: ${rumbleVibrators[p] ?: "no vibrator"}")
-                // Long one-shot, cancelled when the game switches the motor off. Rumble strength sets the amplitude on a
-                // motor that has amplitude control (the others shake at full: the row says "Full only").
-                val v = rumbleVibrators[p]
-                val pct = controls.players.getOrNull(p)?.rumbleStrength ?: 100
-                val amp = if (v != null && v.hasAmplitudeControl() && pct < 100) (255 * pct / 100).coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE
-                v?.vibrate(VibrationEffect.createOneShot(10_000, amp))
-            } else {
-                rumbleVibrators[p]?.cancel()
-                rumbleVibrators[p] = null
-            }
+            if ((mask shr p) and 1 == 0) { shaking.remove(p); continue }
+            if ((rumbling shr p) and 1 == 1 && !again) continue
+            val to = rumbleTarget(p)
+            val v = RumbleTo.motors(this, to)
+            if ((rumbling shr p) and 1 == 0 || shaking[p]?.first !== v) JLog.i(TAG, "rumble player ${p + 1} on: ${RumbleTo.say(this, to)}")
+            if (v == null) shaking.remove(p) else shaking[p] = v to (controls.players.getOrNull(p)?.rumbleStrength ?: 100)
         }
         rumbling = mask
+        rumbleMix.set(shaking)
     }
 
     @Volatile private var resumed = false
@@ -567,7 +554,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         var on = 0
         while (!destroyed) {
             val now = NativeBridge.waitRumble(on, 1000)
-            if (now != on) { on = now; runOnUiThread { if (resumed && !menuOpen && !hotkeyPaused) setRumbling(now) } }
+            if (now != on) { on = now; runOnUiThread { if (resumed && !menuOpen && !hotkeyPaused && !quitting) setRumbling(now) } }
         }
     }, "RumbleWatcher").apply { isDaemon = true }
 
@@ -3762,6 +3749,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (NativeBridge.loadGame(rom, saveName, rg353pEligible.getAndSet(false) && playUpscale == "1x")) {
             drawnAtStart = NativeBridge.framesDrawn()
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
+            for (line in RumbleTo.sayAll(this)) JLog.i(TAG, "motors: $line")
             if (notStartedYet === this) notStartedYet = null
             // No Vulkan GPU: the reports name the chip by the GL context's renderer (Android 10-11 has no SoC name).
             val gl = if (!parallel && gpuName.isEmpty()) NativeBridge.glInfo().split('|', limit = 2) else emptyList()
@@ -5657,6 +5645,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val touchHost = object : com.joeysretro.joey64.touch.TouchLayer.Host {
         override fun onTouchInput(bits: Int, stick: Pair<Float, Float>?) {
             players[0].touchBits = bits; players[0].touchStick = stick
+            if (bits != 0 || stick != null) rumbleFollows(0, -1)
             push(0)
         }
         override fun onTouchTakenBack(bits: Int) = NativeBridge.forgetTaps(0, bits)
@@ -5969,7 +5958,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             newPadShown = null
             if (overlay?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.NewPad) closeMenu()
         }
-        val p = playerOfDevice.remove(id) ?: return
+        val p = playerOfDevice.remove(id)
+        rumbleAgain()  // even one nobody played on: a passed-on controller may have used its motor
+        if (p == null) return
         val name = padNames.remove(id) ?: return
         if (p < 0 || playerOfDevice.values.any { it == p }) { JLog.i(TAG, "controls: $name went, player ${p + 1} still has a controller"); return }
         if (!gameLoaded || quitting || destroyed || overlay == null || p in leftOut) {
@@ -6055,6 +6046,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun padConnected(id: Int) {
+        InputDevice.getDevice(id)?.takeIf { gameLoaded && PadDevices.isPad(it) }?.let { JLog.i(TAG, "motors: ${RumbleTo.say(this, it)}") }
         if (padBack(id)) return
         if (!gameLoaded || quitting || destroyed || overlay == null) return
         val d = InputDevice.getDevice(id) ?: return
@@ -6163,6 +6155,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         if (p == builtInFor) builtInFor = -1
         leftOut.remove(p); onTouch.remove(p)
+        rumbleAgain()
         if (unplugged.remove(p) && portsPresent and (1 shl p) == 0) { portsPresent = portsPresent or (1 shl p); NativeBridge.setPortsPresent(portsPresent) }
         if (p == waitingPlayer) {
             waitingPlayer = -1
@@ -6257,6 +6250,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun releaseAll() {
         train.release()
+        setRumbling(0)
         stopMacros()
         for (p in 0..3) { players[p].release(); push(p); NativeBridge.setAnalog(p, 1, 0, 0) }
     }
@@ -6405,8 +6399,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (code == KeyEvent.KEYCODE_BUTTON_Y && down && pauseByY(event.device)) { if (!quitting && !menuOpen) openMenu(); return true }
         }
         val p = playerFor(event.device, event.deviceId)
-        if (p == 0 && event.action == KeyEvent.ACTION_DOWN && (KeyEvent.isGamepadButton(event.keyCode) ||
-                event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD)) touch?.controllerUsed()
+        if (event.action == KeyEvent.ACTION_DOWN && (KeyEvent.isGamepadButton(event.keyCode) ||
+                event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD)) { rumbleFollows(p, event.deviceId); if (p == 0) touch?.controllerUsed() }
         if (KeyEvent.isGamepadButton(code) || p >= 0) usePad(event.device, event.deviceId)
         // A hotkey on its own wins over the game's use of the button (the Hotkeys popup says so).
         if (inGame) hotkeys.actionFor(code, alone = true)?.let { action -> hotkeyEdge(action, event, down); return true }
@@ -6440,6 +6434,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Triggers as L2 / R2 presses for the hotkeys on pads that send no trigger keys. */
     private val triggerKeys = com.joeysretro.joey64.controls.TriggerKeys()
 
+    private val PUSHED_AXES = intArrayOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ, MotionEvent.AXIS_HAT_X,
+        MotionEvent.AXIS_HAT_Y, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_RTRIGGER)
+
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK ||
             event.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(event)
@@ -6450,9 +6447,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (inputLat) noteInputLat(if (event.historySize > 0) event.getHistoricalEventTime(0) else event.eventTime, false, event.historySize)
         val p = playerFor(event.device, event.deviceId)
         // A stick pushed on purpose (not a resting stick's jitter) hides When no controller's touch controls.
-        if (p == 0 && touch != null && listOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ, MotionEvent.AXIS_HAT_X,
-                MotionEvent.AXIS_HAT_Y, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_RTRIGGER).any { kotlin.math.abs(event.getAxisValue(it)) > 0.5f })
-            touch?.controllerUsed()
+        val pushed = p >= 0 && PUSHED_AXES.any { kotlin.math.abs(event.getAxisValue(it)) > 0.5f }
+        if (pushed && p == 0) touch?.controllerUsed()
+        // Pads whose triggers come only as BRAKE and GAS too.
+        if (pushed || p >= 0 && (event.getAxisValue(MotionEvent.AXIS_BRAKE) > 0.5f || event.getAxisValue(MotionEvent.AXIS_GAS) > 0.5f)) rumbleFollows(p, event.deviceId)
         if (p < 0) return super.dispatchGenericMotionEvent(event)
         val input = players[p]
         val (lx, ly) = cal.apply(0, event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y))
@@ -6700,7 +6698,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         touch?.setActive(touchActive())
         netWifiLockSet(true)
         stats?.start()
-        if (!menuOpen && !hotkeyPaused) setRumbling(NativeBridge.rumble())
+        if (!menuOpen && !hotkeyPaused && !quitting) setRumbling(NativeBridge.rumble())
         if (!rumbleWatcher.isAlive) rumbleWatcher.start()
     }
     // Item 31 (dev, --es env N64_GAME_STATE=1, Android 13+): tell the system a game is being played

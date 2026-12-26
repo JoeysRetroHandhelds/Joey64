@@ -71,9 +71,13 @@ class ControlsStore(private val dir: File) {
         val out = LinkedHashMap<String, PadEntry>()
         val a = o.optJSONArray("pads") ?: return out
         val d = ControlsSet.defaults().players[0]
+        val ids = PadIds.Moving()
         for (i in 0 until a.length()) {
             val p = a.optJSONObject(i) ?: continue
-            val id = p.optString("id").takeIf { it.isNotEmpty() } ?: continue
+            val was = p.optString("id").takeIf { it.isNotEmpty() } ?: continue
+            val id = ids.current(was, p.optString("name"))
+            // One kept by its name already has what it was changed to since.
+            if (id != was && id in out) continue
             out[id] = PadEntry(p.optString("name"), p.optJSONObject("setup")?.let { PlayerSetup.fromJson(it, d) }, p.optJSONObject("hotkeys")?.let { Hotkeys.fromJson(it) })
         }
         return out
@@ -99,7 +103,7 @@ class ControlsStore(private val dir: File) {
             if (id !in b) b[id] = PadEntry(nameIn(b, p.device), p, hk.takeIf { id != BUILT_IN })
         }
         // Known by ID only: named, and listed, once they connect again.
-        for (id in seenSet()) if (id !in b) b[id] = PadEntry("", null, hk)
+        for (id in seenSet()) if (id !in b && !PadIds.shared(id)) b[id] = PadEntry("", null, hk)
         writePads(b)
         JLog.i(TAG, "controls: buttons and hotkeys are each controller's own now, ${b.size} known")
         return b
@@ -174,7 +178,8 @@ class ControlsStore(private val dir: File) {
         dir.mkdirs(); seenFile.writeText(pads.joinToString("") { it + "\n" })
         JLog.i(TAG, "seen.txt started from Global: ${pads.size} controllers")
     }
-    fun padSeen(descriptor: String): Boolean = descriptor in seenSet()
+    // One that goes by its name since the update is in seen.txt by its old id.
+    fun padSeen(descriptor: String): Boolean = descriptor in seenSet() || descriptor.startsWith(PadIds.BY_NAME) && descriptor in book()
     /** [name]: what it's listed under from now on. A controller met now starts with a copy of the built-in controls' hotkeys. */
     fun markPadSeen(descriptor: String, name: String = "") {
         if (descriptor.isEmpty()) return
@@ -316,7 +321,26 @@ class ControlsStore(private val dir: File) {
     private val profilesDir = File(dir, "profiles")
     private fun profileFile(name: String) = File(profilesDir, safe(name.lowercase()) + ".json")
 
-    private fun read(f: File): JSONObject? {
+    private fun read(f: File): JSONObject? { goByName(); return raw(f) }
+
+    private val byNameFlag = File(dir, BY_NAME_DONE)
+    /** [restores] when this last looked. */
+    private var lookedByName = -1
+
+    /** Once an install, and again after a restore: controllers a handheld passes on go by their names in every file, before the first is read ([PadIds]). */
+    @Synchronized fun goByName() {
+        if (lookedByName == restores) return
+        lookedByName = restores
+        if (!dir.isDirectory || byNameFlag.exists()) return
+        val files = (listOf(all, padsFile) + games.listFiles { f -> f.isFile && f.name.endsWith(".json") }.orEmpty().sorted()).mapNotNull { f -> raw(f)?.let { f to it } }
+        if (files.isEmpty()) return
+        val changed = ControlsCarry.byName(files.map { it.second })
+        val ok = changed.map { written(files[it].first, files[it].second) }.all { it }
+        if (changed.isNotEmpty()) JLog.i(TAG, "controls: passed-on controllers go by their names now, in ${changed.size} files")
+        if (ok) try { byNameFlag.writeText("") } catch (e: Exception) { JLog.e(TAG, "can't note that controllers go by name: $e") }
+    }
+
+    private fun raw(f: File): JSONObject? {
         if (!f.isFile) return null
         return try { JSONObject(f.readText()) } catch (e: Exception) { JLog.e(TAG, "can't read ${f.name}: $e"); null }
     }
@@ -339,6 +363,10 @@ class ControlsStore(private val dir: File) {
         const val BUILT_IN = "builtin"
         /** The controls as they were before `pads.json`. */
         const val OLD_DIR = "before-pads"
+        internal const val BY_NAME_DONE = "byname.done"
+        @Volatile private var restores = 0
+        /** The files in [dir] were replaced by a copy's: every store looks at the ids in them anew. */
+        fun restored(dir: File) { File(dir, BY_NAME_DONE).delete(); restores++ }
         fun idOf(d: DeviceChoice): String? = when (d) {
             DeviceChoice.BuiltIn -> BUILT_IN
             DeviceChoice.None -> null

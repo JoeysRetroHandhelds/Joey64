@@ -94,7 +94,7 @@ object AppBackup {
      * packs' pictures). In the Settings part the 0.2.3 settings mirror zipped a 446 MB pack through `run/` in memory
      * and the launcher ran out of it (reports 63-64, Duo).
      */
-    private val NOT_SETTINGS = listOf("video/texpacks", CONTROLS_OLD)
+    private val NOT_SETTINGS = listOf("video/texpacks", CONTROLS_OLD, "controls/" + com.joeysretro.joey64.controls.ControlsStore.BY_NAME_DONE)
 
     /** Whether `files/<path>` ([path] relative to files/, '/' separated) goes in and comes out of the Settings part. */
     fun settingsFile(path: String): Boolean {
@@ -296,6 +296,13 @@ object AppBackup {
     /** Brings back [parts] of the backup in [input]. The number of files written. */
     suspend fun restore(context: Context, data: FileSpace, parts: Set<BackupPart>, input: InputStream, onFile: (Int) -> Unit = {},
                         here: String = deviceModel()): Int {
+        // The copy's controls may be from before passed-on controllers went by their names: also when it stops halfway.
+        fun lookAgain() { if (BackupPart.Settings in parts) com.joeysretro.joey64.controls.ControlsStore.restored(File(context.filesDir, "controls")) }
+        lookAgain()
+        try { return restoreParts(context, data, parts, input, onFile, here) } finally { lookAgain() }
+    }
+
+    private suspend fun restoreParts(context: Context, data: FileSpace, parts: Set<BackupPart>, input: InputStream, onFile: (Int) -> Unit, here: String): Int {
         var n = 0
         // Another model (C4): the controls that follow the built-in pad are merged after the loop, not written over.
         var otherModel = false
@@ -367,6 +374,8 @@ object AppBackup {
             }
         }
         if (heldControls.isNotEmpty()) n += carryControls(context.filesDir, heldControls)
+        // Before the files are read below.
+        if (BackupPart.Settings in parts) com.joeysretro.joey64.controls.ControlsStore.restored(File(context.filesDir, "controls"))
         if (BackupPart.Settings in parts && hotkeysIn && !padsIn) com.joeysretro.joey64.controls.ControlsStore(context).hotkeysToAll()
         if (BackupPart.Settings in parts) {
             com.joeysretro.joey64.achievements.RaSettings.reload(context)
@@ -410,8 +419,13 @@ object AppBackup {
      * Controls from another model (C4): all.json and each game's own merged slot by slot ([com.joeysretro.joey64.controls.ControlsCarry]),
      * seen.txt and pads.json joined, toggleface.done left as this device has it. The number of files written.
      */
-    internal fun carryControls(files: File, held: Map<String, ByteArray>): Int {
+    internal fun carryControls(files: File, held0: Map<String, ByteArray>): Int {
         val carry = com.joeysretro.joey64.controls.ControlsCarry
+        // Both sides' passed-on controllers by their names first, each side's files together.
+        com.joeysretro.joey64.controls.ControlsStore(File(files, "controls")).goByName()
+        val held = held0.toMutableMap()
+        held0.entries.filter { it.key.endsWith(".json") }.mapNotNull { (k, b) -> runCatching { k to JSONObject(b.decodeToString()) }.getOrNull() }
+            .let { of -> for (i in carry.byName(of.map { it.second })) held[of[i].first] = of[i].second.toString().toByteArray() }
         fun local(rel: String) = File(files, rel).takeIf { it.isFile }
         fun json(b: ByteArray?) = b?.let { runCatching { JSONObject(it.decodeToString()) }.getOrNull() }
         fun put(rel: String, bytes: ByteArray) {

@@ -67,6 +67,7 @@ import com.joeysretro.joey64.controls.PadInput
 import com.joeysretro.joey64.controls.Pak
 import com.joeysretro.joey64.controls.GameBoyFiles
 import com.joeysretro.joey64.controls.RumbleOn
+import com.joeysretro.joey64.controls.RumbleTo
 import com.joeysretro.joey64.controls.PakDb
 import com.joeysretro.joey64.controls.PlayerSetup
 import com.joeysretro.joey64.controls.QuitTo
@@ -679,7 +680,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 JoeyRow(stringResource(R.string.controls_row_rumble_on), value = stringResource(setup.rumbleOn.label) + "  ›", enabled = rumble, sideways = true,
                     dot = "RumbleOn" in changed,
                     onFocused = { if (it) focused = "RumbleOn" }) { if (rumble && !enterFrom("RumbleOn")) popup = Popup.RumbleOnChoice }
-                val strengthWorks = remember(setup.device, setup.rumbleOn, pads) { rumbleStrengthWorks(context, dev, setup) }
+                val strengthWorks = remember(setup.device, setup.rumbleOn, pads, editor.shown.players.map { it.device }) { rumbleStrengthWorks(context, dev, setup, editor.shown.players) }
                 JoeyRow(stringResource(R.string.controls_row_rumble_strength), Modifier.onPreviewKeyEvent { e ->
                     val n = e.nativeKeyEvent
                     val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
@@ -1136,15 +1137,10 @@ internal fun pakValue(words: Words, p: Pak, auto: Pak?, setup: PlayerSetup? = nu
  * Whether Rumble strength can do anything for [setup]'s motor: Android sets the strength only on motors with amplitude
  * control; the others shake at full (the row says "Full only").
  */
-private fun rumbleStrengthWorks(context: android.content.Context, dev: android.view.InputDevice?, setup: PlayerSetup): Boolean {
-    val pad = if (setup.rumbleOn == RumbleOn.Device || dev == null || setup.device == DeviceChoice.BuiltIn) null
-        else (if (android.os.Build.VERSION.SDK_INT >= 31) dev.vibratorManager.defaultVibrator else @Suppress("DEPRECATION") dev.vibrator)
-            .takeIf { it.hasVibrator() }
-    val sys = if (android.os.Build.VERSION.SDK_INT >= 31)
-        (context.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
-        else @Suppress("DEPRECATION") context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator
-    val v = pad ?: sys.takeIf { it.hasVibrator() } ?: return true
-    return v.hasAmplitudeControl()
+private fun rumbleStrengthWorks(context: android.content.Context, dev: android.view.InputDevice?, setup: PlayerSetup, players: List<PlayerSetup>): Boolean {
+    val others = PadDevices.pads().filter { d -> players.any { it.device != setup.device && PadDevices.matches(it.device, d) } }.map { it.id }.toSet()
+    val to = RumbleTo.pick(setup.rumbleOn, setup.device, emptyList(), listOfNotNull(dev?.id), false, RumbleTo.devs(context), others)
+    return RumbleTo.motors(context, to)?.hasStrength ?: true
 }
 
 /** A Controller-Pak-only game's greyed Rumble Pak (PakDb.resolve). */
