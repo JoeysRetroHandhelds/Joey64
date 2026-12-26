@@ -475,4 +475,235 @@ class SaveFormatSpaceTest {
             assertArrayEquals(case, if (left == "nothing") mine else other, space.save(paper))
         }
     }
+
+    // ---- nothing that was there is lost
+
+    private val paperEep = paperFla.replace(".fla", ".eep")
+    private fun flash(seed: Int) = SaveParts.region(srm(seed), Part.Flash)
+    private fun eep(b: ByteArray) = SaveParts.region(b, Part.Eeprom)
+    private fun bytes(d: DirSpace, path: String) = File(d.root, path).takeIf { it.exists() }?.readBytes()
+    private fun copyTo(out: FileSpace, save: ByteArray, replace: Boolean, between: () -> Unit = {}): SaveFormatWork.Copied {
+        val from = dir()
+        from.put("saves/$paper.srm", save)
+        val plan = SaveFormatWork.copyPlan(from, listOf(paper), SaveFormat.Rmg, out, index())
+        between()
+        return SaveFormatWork.copy(from, plan, replace)
+    }
+
+    @Test fun aSaveThatAppearsAfterTheQuestionStays() {
+        for (replace in listOf(false, true)) {
+            val out = dir()
+            val r = copyTo(out, srm(4, Part.Eeprom, Part.Flash), replace) { out.put(paperFla, flash(2)) }
+            assertEquals(listOf(paper), r.failed)
+            assertArrayEquals(flash(2), bytes(out, paperFla))
+            assertEquals(listOf(paperFla), out.names(""))
+        }
+        // The setting: a file that appears under a name about to be written.
+        val d = dir()
+        val a = srm(4, Part.Eeprom, Part.Flash)
+        d.put("saves/$paper.srm", a)
+        var once = true
+        val card = object : FileSpace by d {
+            override fun openWrite(path: List<String>): OutputStream {
+                if (once && path.last().startsWith(paperFla)) { once = false; d.put("saves/$paperFla", flash(2)) }
+                return d.openWrite(path)
+            }
+        }
+        rmg(card).settle(paper)
+        assertTrue(rmg(d).settle(paper))
+        assertTrue((kept(d) + listOf(rmg(d).save(paper)!!)).let { all -> all.any { it.contentEquals(a) } && all.any { SaveParts.region(it, Part.Flash).contentEquals(flash(2)) } })
+    }
+
+    @Test fun aFileTooLargeForASaveIsAskedAboutAndNeverWrittenOver() {
+        val odd = flash(2) + byteArrayOf(7)
+        val out = dir(); val from = dir()
+        out.put(paperFla, odd); from.put("saves/$paper.srm", srm(4))
+        val plan = SaveFormatWork.copyPlan(from, listOf(paper), SaveFormat.Rmg, out, index())
+        assertEquals(setOf(paper), plan.there)
+        assertEquals(listOf(paper), SaveFormatWork.copy(from, plan, replace = false).kept)
+        assertArrayEquals(odd, bytes(out, paperFla))
+        // The player said Replace, to this file.
+        assertEquals(listOf(paper), SaveFormatWork.copy(from, plan, replace = true).names)
+        assertArrayEquals(flash(4), bytes(out, paperFla))
+        // The setting has no such question: the file stays, and so does the game's .srm.
+        val d = dir()
+        d.put("saves/$paper.srm", srm(1)); d.put("saves/$paperFla", odd)
+        val survey = SaveFormatWork.survey(d, SaveFormat.Rmg, index())
+        assertEquals(emptyList<String>(), survey.names)
+        assertEquals(listOf(SaveFormatWork.Left(paperFla, SaveFormatWork.Why.OtherSize)), survey.left)
+        assertEquals(listOf(paper), SaveFormatWork.change(rmg(d), listOf(paper)).failed)
+        assertTrue(rmg(d).write(paper, srm(3)))
+        assertArrayEquals(odd, bytes(d, "saves/$paperFla"))
+        assertArrayEquals(srm(3), bytes(d, "saves/$paper.srm"))
+    }
+
+    /** No room for the [part] file's new copy. */
+    private fun full(d: DirSpace, part: String) = object : FileSpace by d {
+        override fun openWrite(path: List<String>): OutputStream { if (path.last().startsWith(part)) throw IOException("no space left on device"); return d.openWrite(path) }
+    }
+
+    @Test fun aReplaceOnAFullCardLeavesEveryFileAsItWas() {
+        val was = ByteArray(Part.Eeprom.max) { 1 }
+        for (part in listOf(paperFla, paperEep)) {
+            val out = dir()
+            out.put(paperFla, flash(2)); out.put(paperEep, was)
+            assertEquals(listOf(paper), copyTo(full(out, part), srm(4, Part.Eeprom, Part.Flash), replace = true).failed)
+            assertArrayEquals(flash(2), bytes(out, paperFla)); assertArrayEquals(was, bytes(out, paperEep))
+            assertEquals(listOf(paperEep, paperFla).sorted(), out.names(""))
+            // The setting: a save over the two files.
+            val d = dir()
+            val a = srm(1, Part.Eeprom, Part.Flash); val b = srm(2, Part.Eeprom, Part.Flash)
+            d.put("saves/$paperFla", SaveParts.region(a, Part.Flash)); d.put("saves/$paperEep", eep(a))
+            assertTrue(rmg(full(d, part)).write(paper, b))
+            assertArrayEquals("the old files stay whole", a, SaveParts.join(mapOf(Part.Flash to bytes(d, "saves/$paperFla")!!, Part.Eeprom to bytes(d, "saves/$paperEep")!!)))
+            assertArrayEquals(b, rmg(d).save(paper))
+            assertTrue(rmg(d).settle(paper))
+            assertArrayEquals(b, rmg(d).save(paper))
+        }
+    }
+
+    @Test fun aReplaceCutOffAtAnyStepGivesTheOldFilesOrTheNew() {
+        val a = srm(1, Part.Eeprom, Part.Flash); val b = srm(2, Part.Eeprom, Part.Flash)
+        fun files(d: DirSpace) = SaveParts.join(mapOf(Part.Flash to bytes(d, paperFla)!!, Part.Eeprom to bytes(d, paperEep)!!))
+        for (fault in listOf(Fault.Full, Fault.Killed)) for (at in 1..40) {
+            val out = dir(); val from = dir()
+            out.put(paperFla, SaveParts.region(a, Part.Flash)); out.put(paperEep, eep(a)); from.put("saves/$paper.srm", b)
+            val plan = SaveFormatWork.copyPlan(from, listOf(paper), SaveFormat.Rmg, Faulty(out, at, fault), index())
+            val r = try { SaveFormatWork.copy(from, plan, replace = true) } catch (_: Killed) { null }
+            // Looking at the folder again puts back what a cut-off had set aside.
+            SaveFormatWork.copyPlan(from, listOf(paper), SaveFormat.Rmg, out, index())
+            val what = "$fault at $at: ${out.names("")}"
+            for ((p, name) in mapOf(Part.Flash to paperFla, Part.Eeprom to paperEep)) {
+                val now = bytes(out, name)
+                assertNotNull(what, now)
+                assertTrue(what, now.contentEquals(SaveParts.region(a, p)) || now.contentEquals(SaveParts.region(b, p)))
+            }
+            if (r?.names?.isNotEmpty() == true) assertArrayEquals(what, b, files(out))
+        }
+    }
+
+    @Test fun aFileOfUnknownSizeReadShortStaysAsItIs() {
+        fun short(d: DirSpace) = object : FileSpace by d {
+            override fun list(dir: List<String>) = d.list(dir).map { if (it.name == paperFla) it.copy(size = 0) else it }
+            override fun entry(path: List<String>) = d.entry(path)?.let { if (it.name == paperFla) it.copy(size = 0) else it }
+            override fun openRead(path: List<String>) = if (path.last() == paperFla) d.openRead(path)?.use { it.readBytes() }?.copyOf(32)?.inputStream() else d.openRead(path)
+        }
+        val d = dir()
+        d.put("saves/$paperFla", flash(1))
+        assertFalse(ra(short(d)).settle(paper))
+        assertArrayEquals(flash(1), bytes(d, "saves/$paperFla"))
+        assertEquals(listOf(paperFla), d.names("saves"))
+        assertEquals(emptyList<String>(), d.names("backups"))
+        val out = dir()
+        out.put(paperFla, flash(1))
+        assertEquals(listOf(paper), copyTo(short(out), srm(4), replace = true).failed)
+        assertArrayEquals(flash(1), bytes(out, paperFla))
+        // One that only doesn't say its size is read whole.
+        val e = dir()
+        e.put("saves/$paperFla", flash(1))
+        val quiet = object : FileSpace by e {
+            override fun list(dir: List<String>) = e.list(dir).map { it.copy(size = 0) }
+            override fun entry(path: List<String>) = e.entry(path)?.copy(size = 0)
+        }
+        assertTrue(ra(quiet).settle(paper))
+        assertArrayEquals(srm(1), bytes(e, "saves/$paper.srm"))
+    }
+
+    /** A card that damages the file renamed to [name]. */
+    private fun damaging(d: DirSpace, name: String) = object : FileSpace by d {
+        override fun rename(path: List<String>, newName: String): Boolean =
+            d.rename(path, newName).also { if (it && newName == name && path.last() != name + FileCopy.OLD_SUFFIX) File(d.root, (path.dropLast(1) + newName).joinToString("/")).writeBytes(byteArrayOf(0)) }
+    }
+
+    @Test fun aFileDamagedByItsLastRenameIsntDone() {
+        val d = dir()
+        d.put("saves/$paperFla", flash(1))
+        assertEquals(listOf(paper), SaveFormatWork.change(ra(damaging(d, "$paper.srm")), listOf(paper)).failed)
+        assertArrayEquals(flash(1), bytes(d, "saves/$paperFla"))
+        assertTrue(ra(d).settle(paper))
+        assertArrayEquals(srm(1), ra(d).save(paper))
+        val e = dir()
+        e.put("saves/$paper.srm", srm(1))
+        assertEquals(listOf(paper), SaveFormatWork.change(rmg(damaging(e, paperFla)), listOf(paper)).failed)
+        assertArrayEquals(srm(1), bytes(e, "saves/$paper.srm"))
+        val out = dir()
+        out.put(paperFla, flash(2))
+        assertEquals(listOf(paper), copyTo(damaging(out, paperFla), srm(4), replace = true).failed)
+        assertArrayEquals(flash(2), bytes(out, paperFla))
+        assertEquals(listOf(paperFla), out.names(""))
+    }
+
+    @Test fun aSaveWrittenByAnotherAppMeanwhileIsKept() {
+        val old = 1_600_000_000_000
+        // Just before the old file would go.
+        for (at in 1..12) {
+            val d = dir()
+            d.put("saves/$paperFla", flash(1), old)
+            var n = 0
+            val busy = object : FileSpace by d {
+                private fun step() { if (++n == at) d.put("saves/$paperFla", flash(3)) }
+                override fun rename(path: List<String>, newName: String) = d.rename(path, newName).also { step() }
+                override fun delete(path: List<String>): Boolean { if (d.exists(path)) step(); return d.delete(path) }
+            }
+            ra(busy).settle(paper)
+            if (n < at) break
+            // The write can also come after the file was rightly removed; it is a new save then.
+            val s = ra(d)
+            s.settle(paper)
+            assertTrue("step $at: the newer save is gone", (kept(d) + listOf(s.save(paper)!!)).any { it.contentEquals(srm(3)) })
+        }
+        // Within a card's 2 seconds of a change that was cut off, on either side.
+        for (after in listOf(-2_000L, 0L, 1_000L, 2_000L, 4_000L)) for (to in SaveFormat.entries) {
+            val d = dir()
+            d.put("saves/$paper.srm.joey64-new", srm(1), old)
+            d.put("saves/$paperFla", flash(3), old + after)
+            assertTrue(SaveFormatSpace(d, to, { index() }).settle(paper))
+            val all = kept(d) + listOf(SaveFormatSpace(d, to, { index() }).save(paper)!!)
+            assertTrue("$to, $after ms: the other app's save is gone", all.any { it.contentEquals(srm(3)) })
+            assertTrue("$to, $after ms: ours is gone", all.any { it.contentEquals(srm(1)) })
+        }
+        // And after a delete that was cut off.
+        for (to in SaveFormat.entries) {
+            val d = dir()
+            d.put("saves/$paper.srm.joey64-gone", byteArrayOf(1), old)
+            d.put("saves/$paperFla", flash(3), old + 1_000)
+            assertTrue(SaveFormatSpace(d, to, { index() }).settle(paper))
+            assertTrue("$to: the save made after the delete is gone", kept(d).any { it.contentEquals(srm(3)) })
+        }
+        // The one-time copy: the file was written again after the question, or while it is replaced.
+        val out = dir()
+        out.put(paperFla, flash(2), old)
+        assertEquals(listOf(paper), copyTo(out, srm(4), replace = true) { out.put(paperFla, flash(3)) }.failed)
+        assertArrayEquals(flash(3), bytes(out, paperFla))
+        val two = dir()
+        two.put(paperFla, flash(2), old)
+        var once = true
+        val busy = object : FileSpace by two {
+            override fun openWrite(path: List<String>): OutputStream { if (once) { once = false; two.put(paperFla, flash(3)) }; return two.openWrite(path) }
+        }
+        assertEquals(listOf(paper), copyTo(busy, srm(4), replace = true).failed)
+        assertArrayEquals(flash(3), bytes(two, paperFla))
+        assertEquals(listOf(paperFla), two.names(""))
+    }
+
+    @Test fun onlyTemporaryFilesOfThisRunAreRemoved() {
+        val out = dir()
+        val theirs = listOf("$paper.srm.joey64-new", paperFla + FileCopy.PART_SUFFIX)
+        for (n in theirs) out.put(n, srm(2))
+        // The save can't be opened, then it can.
+        val from = dir()
+        from.put("saves/$paper.srm", srm(4))
+        val plan = SaveFormatWork.copyPlan(from, listOf(paper), SaveFormat.Rmg, out, index())
+        val shut = object : FileSpace by from { override fun openRead(path: List<String>) = null }
+        assertEquals(listOf(paper), SaveFormatWork.copy(shut, plan, replace = true).failed)
+        for (n in theirs) assertArrayEquals(srm(2), bytes(out, n))
+        assertEquals(listOf(paper), SaveFormatWork.copy(from, plan, replace = true).failed)
+        for (n in theirs) assertArrayEquals(srm(2), bytes(out, n))
+        // The setting: a part file that was there before is written beside.
+        val d = dir()
+        d.put("saves/$paper.srm", srm(1)); d.put("saves/$paperFla${FileCopy.PART_SUFFIX}", srm(2))
+        assertTrue(rmg(d).settle(paper))
+        assertArrayEquals(srm(2), bytes(d, "saves/$paperFla${FileCopy.PART_SUFFIX}"))
+        assertArrayEquals(srm(1), rmg(d).save(paper))
+    }
 }

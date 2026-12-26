@@ -3,6 +3,8 @@ package com.joeysretro.joey64.launcher.storage
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.library.FzSaves
 import com.joeysretro.joey64.launcher.library.FzSaves.Part
+import com.joeysretro.joey64.launcher.storage.WholeFiles.Put
+import com.joeysretro.joey64.launcher.storage.WholeFiles.Whole
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -40,8 +42,11 @@ internal class SaveFormatSpace(
     private val saves = DataKind.Saves.dir
     private val backups = DataKind.Backups.dir
 
-    /** One save's files. [behind]: files the ones in use hide (the core reads the first name it finds). */
-    private class Found(val new: SpaceEntry?, val srm: SpaceEntry?, val parts: Map<Part, SpaceEntry>, val behind: List<SpaceEntry>) {
+    /**
+     * One save's files. [behind]: files the ones in use hide (the core reads the first name it finds). [odd]: files under its
+     * names that are too large to be a save; nothing is ever written over one.
+     */
+    private class Found(val new: SpaceEntry?, val srm: SpaceEntry?, val parts: Map<Part, SpaceEntry>, val behind: List<SpaceEntry>, val odd: Map<Part, SpaceEntry>) {
         val any get() = new != null || srm != null || parts.isNotEmpty()
         val both get() = srm != null && parts.isNotEmpty()
     }
@@ -68,6 +73,7 @@ internal class SaveFormatSpace(
         fun dead(e: SpaceEntry) = gone != null && (e.modified <= 0 || e.modified <= gone.modified + CLOCK_STEP)
         val parts = LinkedHashMap<Part, SpaceEntry>()
         val behind = ArrayList<SpaceEntry>()
+        val odd = LinkedHashMap<Part, SpaceEntry>()
         val name = if (dir == saves) games.owned(base) else null
         if (dir == backups || name != null) for (p in Part.entries) {
             val all = when {
@@ -77,22 +83,21 @@ internal class SaveFormatSpace(
                     .sortedWith(compareBy<SpaceEntry> {
                         when (it.name.removeSuffix(".${p.ext}")) { name.legacy -> 0; name.base -> 1; else -> 2 }
                     }.thenByDescending { it.modified })
-            }.filter { partOf(it) == p && !dead(it) && filled(dir, it) }
+            }.also { l -> l.firstOrNull { it.size > p.max }?.let { odd[p] = it } }.filter { partOf(it) == p && !dead(it) && filled(dir, it) }
             all.firstOrNull()?.let { parts[p] = it }
             behind += all.drop(1)
         }
         // An empty .srm (a write cut off) is a save only where there is no other.
-        return Found(named(base + SRM + NEW), named(base + SRM)?.takeIf { !dead(it) && (parts.isEmpty() || filled(dir, it)) }, parts, behind)
+        return Found(named(base + SRM + NEW), named(base + SRM)?.takeIf { !dead(it) && (parts.isEmpty() || filled(dir, it)) }, parts, behind, odd)
     }
 
-    private fun bytes(dir: String, e: SpaceEntry, max: Int): ByteArray {
-        val input = inner.openRead(listOf(dir, e.name)) ?: throw IOException("can't open ${e.name}")
-        val b = input.use { it.readBytes() }
-        if (b.isEmpty() || b.size > max || (e.size > 0 && b.size.toLong() != e.size)) throw IOException("incomplete read of ${e.name}")
-        return b
-    }
-    private fun srmBytes(dir: String, e: SpaceEntry) = bytes(dir, e, SRM_MAX)
-    private fun joined(dir: String, parts: Map<Part, SpaceEntry>) = SaveParts.join(parts.mapValues { (p, e) -> bytes(dir, e, p.max) })
+    private fun part(dir: String, p: Part, e: SpaceEntry): Whole =
+        WholeFiles.read(inner, listOf(dir, e.name), e, p.max) { it in SaveParts.sizes(p) }.also { if (it.bytes.isEmpty()) throw IOException("${e.name} is empty") }
+    private fun srm(dir: String, e: SpaceEntry): Whole = WholeFiles.read(inner, listOf(dir, e.name), e, SRM_MAX) { it == FzSaves.SRM_SIZE }
+    private fun srmBytes(dir: String, e: SpaceEntry) = srm(dir, e).bytes.also { if (it.isEmpty()) throw IOException("${e.name} is empty") }
+    private fun whole(dir: String, parts: Map<Part, SpaceEntry>): Map<Part, Whole> = parts.mapValues { (p, e) -> part(dir, p, e) }
+    private fun join(parts: Map<Part, Whole>) = SaveParts.join(parts.mapValues { it.value.bytes })
+    private fun joined(dir: String, parts: Map<Part, SpaceEntry>) = join(whole(dir, parts))
 
     /** Whether the parts are the save, of a game that has both. */
     private fun partsWin(srm: SpaceEntry, parts: Map<Part, SpaceEntry>, a: ByteArray, b: ByteArray): Boolean {
@@ -207,7 +212,7 @@ internal class SaveFormatSpace(
             // What the files in use hide would turn up as the game's save next.
             for (e in f.behind) {
                 val p = partOf(e) ?: continue
-                if (!aside(base, SaveParts.join(mapOf(p to bytes(dir, e, p.max))), SaveFormat.Rmg)) return false
+                if (!aside(base, joined(dir, mapOf(p to e)), SaveFormat.Rmg)) return false
                 onKept(base)
             }
             val files = listOfNotNull(f.srm) + f.parts.values + f.behind + listOfNotNull(f.new)
@@ -232,7 +237,15 @@ internal class SaveFormatSpace(
         for (e in inner.list(listOf(dir))) {
             val mine = e.name == base + SRM || e.name == base + SRM + NEW ||
                 partOf(e)?.let { p -> ownerOf(dir, e.name.removeSuffix(".${p.ext}")) == base } == true
-            if (mine && dead(e) && !inner.delete(listOf(dir, e.name))) return false
+            if (!mine || !dead(e)) continue
+            // Dated after the delete, by less than a card's clock shows: it can be a save made since.
+            if (dir == saves && e.modified > gone.modified && !e.name.endsWith(NEW) && filled(dir, e)) {
+                val p = partOf(e)
+                val b = if (p != null) joined(dir, mapOf(p to e)) else srmBytes(dir, e)
+                if (!aside(base, b, if (p != null) SaveFormat.Rmg else SaveFormat.RetroArch)) return false
+                onKept(base)
+            }
+            if (!inner.delete(listOf(dir, e.name))) return false
         }
         return inner.delete(listOf(dir, gone.name))
     }
@@ -240,54 +253,77 @@ internal class SaveFormatSpace(
     private fun wanted(dir: String, base: String): SaveFormat =
         if (format == SaveFormat.Rmg && (dir == backups || games.owned(base) != null)) SaveFormat.Rmg else SaveFormat.RetroArch
 
+    /** A save whose place in RMG's format is taken by a file that isn't one stays an .srm. */
+    private fun wanted(dir: String, base: String, f: Found): SaveFormat =
+        if (f.odd.isNotEmpty() && f.parts.isEmpty()) SaveFormat.RetroArch else wanted(dir, base)
+
     /** The checked copy [part] becomes [base]'s save. False: nothing changed. */
-    private fun publish(part: List<String>, base: String, fresh: Boolean): Boolean {
-        val dir = part[0]
+    private fun publish(part: List<String>, base: String, fresh: Boolean): Boolean = try {
+        publishTo(part[0], part, base, fresh)
+    } catch (e: IOException) {
+        JLog.w(TAG, "$base: its save can't be written: $e"); false
+    }
+
+    private fun publishTo(dir: String, part: List<String>, base: String, fresh: Boolean): Boolean {
         if (!clearGone(dir, base)) return false
         if (!fresh && dir == saves && !settle(base)) JLog.w(TAG, "$base: its save isn't in the chosen format yet")
         val f = find(dir, base)
         // Two saves whose loser couldn't be kept, or one half written: nothing goes over them.
         if (f.new != null || f.both) return false
-        val size = inner.entry(part)?.size ?: 0L
-        val whole = size == FzSaves.SRM_SIZE.toLong()
+        val save = WholeFiles.read(inner, part, SRM_MAX) { it == FzSaves.SRM_SIZE }.bytes
+        val whole = save.size == FzSaves.SRM_SIZE
         val target = if (f.srm != null) SaveFormat.RetroArch else if (f.parts.isNotEmpty()) SaveFormat.Rmg
-            else if (whole) wanted(dir, base) else SaveFormat.RetroArch
-        if (target == SaveFormat.RetroArch) {
-            val to = listOf(dir, base + SRM)
-            return if (f.srm != null) FileCopy.swapIn(inner, part, to) else inner.rename(part, to[1])
-        }
-        if (!whole || !inner.rename(part, base + SRM + NEW)) return false
+            else if (whole) wanted(dir, base, f) else SaveFormat.RetroArch
+        if (target == SaveFormat.RetroArch)
+            return WholeFiles.put(inner, listOf(Put(listOf(dir, base + SRM), save, f.srm?.let { srm(dir, it) }, part)))
+        if (!whole) return false
+        val before = if (f.parts.isEmpty()) null else joined(dir, f.parts)
+        if (!WholeFiles.put(inner, listOf(Put(listOf(dir, base + SRM + NEW), save, null, part)))) return false
         // From here the new save is in place, whole; its parts can wait for the next time.
-        if (!finish(dir, base)) JLog.w(TAG, "$base: saved, its files in the chosen format wait for the next time")
+        if (!finish(dir, base, before)) JLog.w(TAG, "$base: saved, its files in the chosen format wait for the next time")
         return true
     }
 
-    /** Puts the save under [NEW] into the wanted format's files, checks them, and removes it. */
-    private fun finish(dir: String, base: String): Boolean = try {
+    /**
+     * Puts the save under [NEW] into the wanted format's files, checks them, and removes it. [before]: the save it replaces, as
+     * read just now; a file beside it that holds neither goes to the backups first.
+     */
+    private fun finish(dir: String, base: String, before: ByteArray? = null): Boolean = try {
         val f = find(dir, base)
-        val new = f.new ?: throw IOException("nothing to finish")
-        val path = listOf(dir, new.name)
-        val srm = srmBytes(dir, new)
-        if (srm.size != FzSaves.SRM_SIZE) throw IOException("incomplete save")
-        if (wanted(dir, base) == SaveFormat.RetroArch) {
-            val to = listOf(dir, base + SRM)
-            val ok = if (f.srm != null) FileCopy.writeChecked(srm.inputStream(), inner, to) && inner.delete(path) else inner.rename(path, to[1])
-            // Their bytes are in the save just put in place, or in the backups ([settle]).
-            ok && f.parts.values.all { inner.delete(listOf(dir, it.name)) }
+        val new = srm(dir, f.new ?: throw IOException("nothing to finish"))
+        val save = new.bytes
+        if (save.size != FzSaves.SRM_SIZE) throw IOException("incomplete save")
+        val old = f.srm?.let { srm(dir, it) }
+        val parts = whole(dir, f.parts)
+        if (dir == saves) for ((b, kind) in listOf(old?.bytes to SaveFormat.RetroArch, (if (parts.isEmpty()) null else join(parts)) to SaveFormat.Rmg)) {
+            if (b == null || b.isEmpty() || b.contentEquals(save) || before?.contentEquals(b) == true) continue
+            if (kind == SaveFormat.Rmg && parts.all { (p, w) -> same(w, p, save) }) continue
+            if (!aside(base, b, kind)) throw IOException("can't keep the save beside the new one")
+            onKept(base)
+        }
+        if (wanted(dir, base, f) == SaveFormat.RetroArch) {
+            if (old?.bytes?.contentEquals(save) != true && !WholeFiles.put(inner, listOf(Put(listOf(dir, base + SRM), save, old)))) throw IOException("can't write $base$SRM")
+            parts.values.all { WholeFiles.remove(inner, it) } && WholeFiles.remove(inner, new)
         } else {
-            val files = SaveParts.split(srm, f.parts.keys)
-            for ((p, b) in files) {
-                val name = f.parts[p]?.name ?: ((if (dir == saves) games.owned(base)!!.base else base) + ".${p.ext}")
-                val same = f.parts[p]?.let { SaveParts.region(joined(dir, mapOf(p to it)), p).contentEquals(b) } == true
-                if (!same && !FileCopy.writeChecked(b.inputStream(), inner, listOf(dir, name))) throw IOException("can't write $name")
-            }
+            val files = SaveParts.split(save, f.parts.keys).filter { (p, b) -> parts[p]?.let { SaveParts.region(join(mapOf(p to it)), p).contentEquals(b) } != true }
+            if (!WholeFiles.put(inner, files.map { (p, b) ->
+                    Put(listOf(dir, f.parts[p]?.name ?: ((if (dir == saves) games.owned(base)!!.base else base) + ".${p.ext}")), b, parts[p] ?: empty(dir, base, p))
+                })) throw IOException("can't write its files")
             inner.invalidateListing(listOf(dir))
-            val now = find(dir, base)
-            if (!joined(dir, now.parts).contentEquals(srm)) throw IOException("the files don't read back as the save")
-            (f.srm == null || inner.delete(listOf(dir, f.srm.name))) && inner.delete(path)
+            if (!joined(dir, find(dir, base).parts).contentEquals(save)) throw IOException("the files don't read back as the save")
+            (old == null || WholeFiles.remove(inner, old)) && WholeFiles.remove(inner, new)
         }
     } catch (e: Exception) {
         JLog.e(TAG, "$base: can't put its save in the chosen format: $e"); false
+    }
+
+    private fun same(w: Whole, p: Part, save: ByteArray) = SaveParts.region(join(mapOf(p to w)), p).contentEquals(SaveParts.region(save, p))
+
+    /** A file of no bytes where [p]'s goes: nothing is lost with it. */
+    private fun empty(dir: String, base: String, p: Part): Whole? {
+        val path = listOf(dir, (if (dir == saves) games.owned(base)!!.base else base) + ".${p.ext}")
+        val e = inner.entry(path)?.takeIf { !it.isDir && it.size == 0L } ?: return null
+        return WholeFiles.read(inner, path, e) { false }
     }
 
     /**
@@ -303,35 +339,36 @@ internal class SaveFormatSpace(
                 val new = f.new
                 when {
                     new != null -> {
-                        val srm = srmBytes(saves, new)
+                        val w = srm(saves, new)
                         // Another program saved after the cut-off: its files are the game's save now, ours goes to the backups.
-                        if (srm.size == FzSaves.SRM_SIZE && savedSince(f, new, srm)) {
-                            if (!aside(base, srm, SaveFormat.RetroArch) || !inner.delete(listOf(saves, new.name))) return false
+                        if (w.bytes.size == FzSaves.SRM_SIZE && savedSince(f, new, w.bytes)) {
+                            if (!aside(base, w.bytes, SaveFormat.RetroArch) || !WholeFiles.remove(inner, w)) return false
                             onKept(base)
                         } else if (!finish(saves, base)) return false
                     }
                     f.both -> {
-                        val a = srmBytes(saves, f.srm!!)
-                        val b = joined(saves, f.parts)
-                        val partsStay = if (a.contentEquals(b)) wanted(saves, base) == SaveFormat.Rmg else {
+                        val old = srm(saves, f.srm!!)
+                        val parts = whole(saves, f.parts)
+                        val a = old.bytes
+                        val b = join(parts)
+                        val partsStay = if (a.contentEquals(b)) wanted(saves, base, f) == SaveFormat.Rmg else {
                             val win = partsWin(f.srm, f.parts, a, b)
                             if (!(if (win) aside(base, a, SaveFormat.RetroArch) else aside(base, b, SaveFormat.Rmg))) return false
                             JLog.w(TAG, "$base: a save in both formats; the ${if (win) "RMG" else "RetroArch"} one is used, the other is in the backups")
                             onKept(base)
                             win
                         }
-                        val out = if (partsStay) listOf(f.srm) else f.parts.values.toList()
-                        if (!out.all { inner.delete(listOf(saves, it.name)) }) return false
+                        if (!(if (partsStay) listOf(old) else parts.values.toList()).all { WholeFiles.remove(inner, it) }) return false
                     }
                     !f.any -> return true
-                    (if (f.srm != null) SaveFormat.RetroArch else SaveFormat.Rmg) == wanted(saves, base) -> return true
+                    (if (f.srm != null) SaveFormat.RetroArch else SaveFormat.Rmg) == wanted(saves, base, f) -> return true
                     else -> {
                         val srm = f.srm?.let { srmBytes(saves, it) } ?: joined(saves, f.parts)
                         // Another core's save of another size: only RetroArch's format holds it.
                         if (srm.size != FzSaves.SRM_SIZE) return true
                         // The files there now go to the backups first, then the new ones are written and read back.
                         if (!aside(base, srm, if (f.srm != null) SaveFormat.RetroArch else SaveFormat.Rmg)) return false
-                        if (!FileCopy.createChecked(srm.inputStream(), inner, listOf(saves, base + SRM + NEW))) return false
+                        if (!WholeFiles.put(inner, listOf(Put(listOf(saves, base + SRM + NEW), srm, null)))) return false
                     }
                 }
             }
@@ -356,7 +393,7 @@ internal class SaveFormatSpace(
             for (e in inner.list(listOf(dir))) {
                 if (e.name.endsWith(SRM + GONE)) clearGone(dir, e.name.removeSuffix(SRM + GONE))
                 // Half a copy: the save it was made from is still there.
-                if (e.name.endsWith(SRM + NEW + FileCopy.PART_SUFFIX)) inner.delete(listOf(dir, e.name))
+                if (SRM + NEW + FileCopy.PART_SUFFIX in e.name) inner.delete(listOf(dir, e.name))
                 if (!e.name.endsWith(SRM + NEW)) continue
                 val base = e.name.removeSuffix(SRM + NEW)
                 if (dir == saves) settle(base) else finish(dir, base)
@@ -366,7 +403,41 @@ internal class SaveFormatSpace(
 
     /** Whether [base]'s save is whole in the wanted format and nowhere else. */
     fun settled(base: String): Boolean = find(saves, base).let { f ->
-        f.new == null && !f.both && (if (f.srm != null) SaveFormat.RetroArch else SaveFormat.Rmg) == wanted(saves, base)
+        f.new == null && !f.both && (if (f.srm != null) SaveFormat.RetroArch else SaveFormat.Rmg) == wanted(saves, base, f)
+    }
+
+    /** As [settled], and not left an .srm because a file that isn't a save has its name in RMG's format. */
+    fun changed(base: String): Boolean = settled(base) && find(saves, base).let { it.srm == null || it.odd.isEmpty() || format == SaveFormat.RetroArch }
+
+    /** Everything under [base]'s names in `saves/` that a copy would meet, saves or not. */
+    fun inTheWay(base: String): List<SpaceEntry> = find(saves, base).let { f ->
+        listOfNotNull(f.new, f.srm) + f.parts.values + f.behind + f.odd.values.filter { o -> f.parts.values.none { it.name == o.name } }
+    }
+
+    /**
+     * [save] as [base]'s files in RMG's format, all of them or none, over what [inTheWay] gave: a one-time copy into another
+     * program's folder, where nothing of Joey64's stays in between.
+     */
+    fun putParts(base: String, save: ByteArray): Boolean = synchronized(LOCK) {
+        try {
+            val f = find(saves, base)
+            // Another Joey64's folder, with a save half way: that one finishes it.
+            if (f.new != null) return false
+            val name = games.owned(base)?.base ?: return false
+            val files = SaveParts.split(save, f.parts.keys + f.odd.keys).map { (p, b) ->
+                // The name read first, as the programs do; a file that isn't a save counts as well.
+                val there = f.odd[p] ?: f.parts[p]
+                Put(listOf(saves, there?.name ?: "$name.${p.ext}"), b, there?.let { WholeFiles.read(inner, listOf(saves, it.name), it) } ?: empty(saves, base, p))
+            }
+            WholeFiles.put(inner, files.filter { it.was?.bytes?.contentEquals(it.bytes) != true })
+        } catch (e: Exception) {
+            JLog.w(TAG, "$base: can't be copied: $e"); false
+        }
+    }
+
+    /** Files of [base]'s names a copy cut off half way left under another. */
+    fun restoreCopies(names: List<String>) = WholeFiles.restore(inner, listOf(saves)) { file ->
+        Part.entries.any { p -> file.endsWith(".${p.ext}") && ownerOf(saves, file.removeSuffix(".${p.ext}")) in names }
     }
 
     /** The names of [base]'s files in `saves/`. */

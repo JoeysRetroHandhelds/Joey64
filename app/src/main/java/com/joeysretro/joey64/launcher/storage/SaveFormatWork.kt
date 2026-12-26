@@ -37,6 +37,12 @@ internal object SaveFormatWork {
             return Survey(names, left, owners)
         }
         val view = SaveFormatSpace(inner, SaveFormat.RetroArch, { games })
+        // A file that isn't a save has the name: the game keeps its .srm.
+        val odd = HashSet<String>()
+        for (e in inner.list(SAVES)) {
+            val part = Part.entries.firstOrNull { !e.isDir && e.name.endsWith(".${it.ext}") && e.size > it.max } ?: continue
+            games.gameOf(e.name.removeSuffix(".${part.ext}"))?.let { odd += it; left += Left(e.name, Why.OtherSize) }
+        }
         val all = view.list(SAVES).filter { !it.isDir && it.name.endsWith(SRM) }.associateBy { it.name.removeSuffix(SRM) }
         for ((name, e) in all) {
             val n = games.name(name)
@@ -47,7 +53,7 @@ internal object SaveFormatWork {
                     if (same.size < 2) same else same.sortedWith(compareBy<SpaceEntry> { blank(view, it.name) }.thenByDescending { it.modified })
                 }.first().name.removeSuffix(SRM)
             }
-            if (owner == name) names += name else left += Left(e.name, Why.SameRom)
+            if (owner == name) { if (name !in odd) names += name } else left += Left(e.name, Why.SameRom)
         }
         return Survey(names, left, owners)
     }
@@ -64,7 +70,7 @@ internal object SaveFormatWork {
         val failed = ArrayList<String>()
         for (name in names) {
             if (!goOn()) break
-            if (space.settle(name) && space.settled(name)) done += name else failed += name
+            if (space.settle(name) && space.changed(name)) done += name else failed += name
         }
         return Changed(done, failed)
     }
@@ -75,14 +81,20 @@ internal object SaveFormatWork {
         .filter { e -> read(from, e.name)?.let { !SaveParts.isBlank(it) } == true }
         .map { it.name.removeSuffix(SRM) }
 
-    /** [there]: the saves [folder] has already. [folder]: the picked folder, written as `saves/`. */
-    class CopyPlan(val names: List<String>, val there: Set<String>, val left: List<Left>, val folder: FileSpace)
+    /** [seen]: the files [folder] has already where these saves go. [folder]: the picked folder, written as `saves/`. */
+    class CopyPlan(val names: List<String>, val seen: Map<String, List<SpaceEntry>>, val left: List<Left>, val folder: FileSpace) {
+        val there: Set<String> get() = seen.keys
+    }
     data class Copied(val names: List<String>, val kept: List<String>, val failed: List<String>)
 
     /** A copy of [names] (from [saved]) in [format], in the folder [to] itself. [games] must give every name its owner. */
     fun copyPlan(from: FileSpace, names: List<String>, format: SaveFormat, to: FileSpace, games: RmgIndex): CopyPlan {
         val out = PickedFolder(to, hideSrm = format == SaveFormat.Rmg)
-        if (format == SaveFormat.RetroArch) return CopyPlan(names, names.filterTo(HashSet()) { out.exists(SAVES + (it + SRM)) }, emptyList(), out)
+        if (format == SaveFormat.RetroArch) {
+            val mine = names.toSet()
+            WholeFiles.restore(out, SAVES) { it.endsWith(SRM) && it.removeSuffix(SRM) in mine }
+            return CopyPlan(names, seen(out, names), emptyList(), out)
+        }
         val left = ArrayList<Left>()
         val owners = HashMap<String, String>()
         val times = from.list(SAVES).associate { it.name.removeSuffix(SRM) to it.modified }
@@ -93,25 +105,35 @@ internal object SaveFormatWork {
             (owner == name).also { if (!it) left += Left(name + SRM, Why.SameRom) }
         }
         val folder = SaveFormatSpace(out, SaveFormat.Rmg, { games.with(owners) })
-        return CopyPlan(take, take.filterTo(HashSet()) { folder.exists(SAVES + (it + SRM)) }, left, folder)
+        folder.restoreCopies(take)
+        return CopyPlan(take, seen(folder, take), left, folder)
     }
+
+    private fun inTheWay(folder: FileSpace, name: String): List<SpaceEntry> =
+        (folder as? SaveFormatSpace)?.inTheWay(name) ?: listOfNotNull(folder.entry(SAVES + (name + SRM)))
+    private fun seen(folder: FileSpace, names: List<String>) = names.associateWith { inTheWay(folder, it) }.filterValues { it.isNotEmpty() }
 
     fun copy(from: FileSpace, plan: CopyPlan, replace: Boolean): Copied {
         val done = ArrayList<String>(); val kept = ArrayList<String>(); val failed = ArrayList<String>()
         for (name in plan.names) {
             if (name in plan.there && !replace) { kept += name; continue }
-            val path = SAVES + (name + SRM)
-            val ok = read(from, name + SRM)?.let { bytes ->
-                (if (name in plan.there) FileCopy.writeChecked(bytes.inputStream(), plan.folder, path) else FileCopy.createChecked(bytes.inputStream(), plan.folder, path)) &&
-                    (plan.folder as? SaveFormatSpace)?.settled(name) != false
-            } == true
-            // Nothing half written stays in another emulator's folder.
-            if (!ok) (plan.folder as? SaveFormatSpace)?.let {
-                if (name in plan.there) it.inner.delete(SAVES + (name + SRM + SaveFormatSpace.NEW)) else it.delete(path)
-            }
+            val ok = read(from, name + SRM)?.let { put(plan, name, it) } == true
             if (ok) done += name else failed += name
         }
         return Copied(done, kept, failed)
+    }
+
+    /** False, with the folder as it was, when it can't be written or something is there that wasn't when the player was asked. */
+    private fun put(plan: CopyPlan, name: String, save: ByteArray): Boolean {
+        val folder = plan.folder
+        folder.invalidateListing(SAVES)
+        val asked = plan.seen[name].orEmpty()
+        if (!asked.containsAll(inTheWay(folder, name))) { JLog.w(TAG, "$name: the folder has another save for it now"); return false }
+        if (folder is SaveFormatSpace) return folder.putParts(name, save)
+        return try {
+            val path = SAVES + (name + SRM)
+            WholeFiles.put(folder, listOf(WholeFiles.Put(path, save, folder.entry(path)?.let { WholeFiles.read(folder, path, it) })))
+        } catch (e: Exception) { JLog.w(TAG, "$name: can't be copied: $e"); false }
     }
 
     /** Another emulator's folder [to] as a `saves/` for [SaveFormatSpace]: only the files right in it, nothing else to see or write. */
