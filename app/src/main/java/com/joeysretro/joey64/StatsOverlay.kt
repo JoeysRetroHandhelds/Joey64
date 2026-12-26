@@ -39,9 +39,10 @@ import java.io.RandomAccessFile
  * (down the black bar beside the picture, one stat a line, or the corner), the line graph, and THIS GAME from [game].
  * [sideBar]: the width in px of the black bar each side of the picture (0: the picture fills the width).
  */
-class StatsOverlay(private val activity: Activity, private val wm: WindowManager, private val other: com.joeysretro.joey64.video.OtherWindow? = null) {
+class StatsOverlay(private val activity: Activity, private val wm: WindowManager, private val other: com.joeysretro.joey64.video.OtherWindow? = null, private val withGame: Boolean = false) {
     // [other]: on another screen's window, where there is nothing but the stats (Settings › Video › Other screen, Menu and
-    // stats): with Stats off they are Full there, since that is what the screen was given over to.
+    // stats): with Stats off they are Full there, since that is what the screen was given over to. [withGame]: that screen has
+    // the game, so they are over it as they are on the device.
     var device = ""
     var driver = ""
     var renderer = ""
@@ -66,7 +67,7 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
 
     /** Applies [o] (game start, and the hotkey); adds, moves or hides the window. Main thread. */
     fun apply(asked: OnScreen) {
-        val o = if (other != null && asked.stats == StatsMode.Off) asked.copy(stats = StatsMode.Full) else asked
+        val o = if (other != null && !withGame && asked.stats == StatsMode.Off) asked.copy(stats = StatsMode.Full) else asked
         settings = o
         view.textSp = o.size.sp
         view.sideScale = 1f

@@ -414,11 +414,11 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
         return
     }
     if (screen is PauseScreen.TvConnected) {
-        JoeyDialog(onDismiss = { actions.tvAnswered(false) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_back_to_game))), width = 470.dp) {
+        JoeyDialog(onDismiss = { actions.tvAnswered(false) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.video_other_mirror))), width = 470.dp) {
             Column {
                 PopupTitle(stringResource(R.string.ingame_tv_title, screen.name), stringResource(R.string.ingame_tv_text))
-                com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.ingame_tv_show), Modifier.initialFocus()) { actions.tvAnswered(true) }
-                com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.ingame_tv_keep), detail = stringResource(R.string.ingame_tv_keep_line)) { actions.tvAnswered(false) }
+                com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.video_other_game), Modifier.initialFocus(), detail = stringResource(R.string.ingame_tv_game_line)) { actions.tvAnswered(true) }
+                com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.video_other_mirror), detail = stringResource(R.string.video_other_mirror_detail)) { actions.tvAnswered(false) }
                 androidx.compose.material3.Text(stringResource(R.string.ingame_tv_later), style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim,
                     modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 6.dp))
             }

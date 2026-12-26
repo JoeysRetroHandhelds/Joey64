@@ -23,6 +23,27 @@ class OtherScreenTest {
         assertFalse(there(OtherScreen.MENU, touched = true))
     }
 
+    @Test fun theStatsFollowWhoPlays() {
+        val s = OtherScreen.StatsPlace()
+        s.press(farPad = false, now = 100); assertFalse(s.there)
+        s.press(farPad = true, now = 1_000); assertTrue(s.there)
+        // Two players: the separate controller was used a moment ago, so they stay on the TV.
+        s.press(farPad = false, now = 2_000); assertTrue(s.there)
+        s.press(farPad = true, now = 5_500)
+        s.press(farPad = false, now = 10_499); assertTrue(s.there)
+        // It is quiet: the device's own controls take them back, and the controller takes them again at once.
+        s.press(farPad = false, now = 10_500); assertFalse(s.there)
+        s.press(farPad = true, now = 10_600); assertTrue(s.there)
+    }
+
+    @Test fun offIsMirrorOnATv() {
+        assertFalse(OtherScreen.second)
+        val w = com.joeysretro.joey64.TestWords
+        assertEquals("Mirror this screen", VideoChoices.label(w, VideoKey.OtherScreen, OtherScreen.OFF))
+        assertEquals("Only the game", VideoChoices.label(w, VideoKey.OtherScreen, OtherScreen.GAME))
+        assertEquals("Menu and stats", VideoChoices.label(w, VideoKey.OtherScreen, OtherScreen.MENU))
+    }
+
     @Test fun offIsNeverThere() {
         for (f in listOf(false, true)) for (s in listOf(false, true)) assertFalse(there(OtherScreen.OFF, second = s, far = f))
     }

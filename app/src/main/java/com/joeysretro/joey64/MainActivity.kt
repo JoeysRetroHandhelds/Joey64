@@ -428,16 +428,31 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         makeStats()
     }
 
-    /** The stats, over the game screen or on the other screen with the menu ([otherWindow], Other screen on Menu and stats). */
+    private val statsPlace = com.joeysretro.joey64.video.OtherScreen.StatsPlace()
+    /** The other screen, when the stats belong there: Menu and stats, or Only the game while a separate controller plays. */
+    private fun statsWindow() = otherWindow?.takeIf {
+        when (gameDisplay?.want) {
+            com.joeysretro.joey64.video.OtherScreen.MENU -> true
+            com.joeysretro.joey64.video.OtherScreen.GAME -> statsPlace.there
+            else -> false
+        }
+    }
+    private var statsOn: com.joeysretro.joey64.video.OtherWindow? = null
+    /** After a press and when the menu closes: the stats go where the player looks. Not under an open menu. */
+    private fun followStats() { if (stats != null && !destroyed && !menuOpen && statsWindow() !== statsOn) makeStats() }
+
+    /** The stats, over the game or on the other screen ([statsWindow]). */
     private fun makeStats() {
         stats?.destroy()
-        val there = otherWindow?.takeIf { gameDisplay?.want == com.joeysretro.joey64.video.OtherScreen.MENU }
-        stats = StatsOverlay(this, there?.windows ?: windowManager, there).also {
+        val there = statsWindow()
+        statsOn = there
+        val withGame = there != null && gameDisplay?.want == com.joeysretro.joey64.video.OtherScreen.GAME
+        stats = StatsOverlay(this, there?.windows ?: windowManager, there, withGame).also {
             it.device = statsDevice()
             it.driver = statsDriverShown
             it.renderer = statsRenderer
             it.game = ::statsGame
-            it.sideBar = if (there != null) ({ 0 }) else ::statsSideBar
+            it.sideBar = if (there != null && !withGame) ({ 0 }) else ::statsSideBar
             it.texPack = { livePack?.counts() }
             it.batteryNow = batteryWatch::now
             it.apply(onScreen)
@@ -481,9 +496,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * picture's (Aspect ratio, a widescreen code's shape), halved. 0 when the picture is stretched to fill.
      */
     private fun statsSideBar(): Int {
-        if (gameDisplay?.on != null) return 0 // no picture here to sit beside
-        val d = window.decorView
-        val w = d.width; val h = d.height
+        val far = gameDisplay?.on
+        if (far != null && statsOn == null) return 0 // no picture here to sit beside
+        val size = android.graphics.Point()
+        @Suppress("DEPRECATION") if (far != null) far.getRealSize(size) else window.decorView.let { size.set(it.width, it.height) }
+        val w = size.x; val h = size.y
         val (aw, ah) = com.joeysretro.joey64.video.VideoApply.aspect(video, extrasOn.shape)
         if (w <= 0 || h <= 0 || aw <= 0 || ah <= 0) return 0
         val pic = minOf(w.toDouble(), h.toDouble() * aw / ah)
@@ -4545,6 +4562,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (resumed && !quitting) NativeBridge.pause(false)
         if (resumed && !quitting && !hotkeyPaused) setRumbling(NativeBridge.rumble())
         touch?.setActive(touchActive())
+        followStats()
         // The next controller card waiting (newpad3 mockup): never over another card, so after this one.
         if (goneQueue.isNotEmpty() || missingAtStart.isNotEmpty() || newPadQueue.isNotEmpty() || ownWideWaiting || tvToAsk != null) fpsHandler.post { showNextCard() }
     }
@@ -5625,6 +5643,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** What the player pressed last: the device's own controls, a controller that isn't part of it, or the touchscreen. */
     private enum class Press { Own, FarPad, Touch }
     private var lastPress = Press.Own
+        set(v) { field = v; statsPlace.press(v == Press.FarPad, android.os.SystemClock.uptimeMillis()); followStats() }
     private fun pressedOn(d: InputDevice?) {
         if (d != null && PadDevices.isPad(d)) lastPress = if (PadDevices.isBuiltIn(d)) Press.Own else Press.FarPad
     }

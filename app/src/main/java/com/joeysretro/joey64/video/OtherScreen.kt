@@ -26,7 +26,14 @@ object OtherScreen {
     fun others(c: Context, own: Int = Display.DEFAULT_DISPLAY): List<Display> =
         c.getSystemService(DisplayManager::class.java).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
             .filter { it.displayId != own && it.isValid && it.state != Display.STATE_OFF && (seen(it) || anyDisplay(c)) }
-            .sortedBy { if (builtIn(it)) 1 else 0 }
+            .sortedBy { if (builtIn(it)) 1 else 0 }.also { second = it.isNotEmpty() && builtIn(it.first()) }
+
+    /**
+     * The other screen is the device's own second one, as last looked ([others]): [OFF] is called Off then. Android repeats
+     * the picture on a TV by itself, so there the same choice is Mirror this screen.
+     */
+    @Volatile var second = false
+        private set
 
     /**
      * Whether somebody can look at a screen of this kind: a panel of the device, a TV on a cable or over Wi-Fi. Android also
@@ -93,4 +100,21 @@ object OtherScreen {
         GAME -> farPad
         else -> false
     }
+
+    /**
+     * Where the stats are while the other screen has the game: there while a separate controller plays, else on the device.
+     * With both in use the separate controller counts, so two players don't send them back and forth.
+     */
+    class StatsPlace {
+        /** On the other screen, with the game. */
+        var there = false
+            private set
+        private var farAt = 0L
+        /** A press by a controller that isn't part of the device ([farPad]), or by the device's own controls or a finger. */
+        fun press(farPad: Boolean, now: Long) {
+            if (farPad) { farAt = now; there = true } else if (there && now - farAt >= FAR_QUIET_MS) there = false
+        }
+    }
+    /** How long a separate controller has been quiet before the device's own controls take the stats back. */
+    const val FAR_QUIET_MS = 5_000L
 }
