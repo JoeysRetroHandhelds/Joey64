@@ -42,7 +42,7 @@ data class ConnectSettings(val ask: AskWhen = AskWhen.Every, val builtIn: BuiltI
  * [own]: it had a player before, so its own buttons come with it (the card says so).
  */
 class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Boolean, val layout: String?, val settings: ConnectSettings, val own: Boolean = false) {
-    /** One player row: [player] 0-3, [who] has it now, [detail] what a pick does. */
+    /** One player row: [player] 0-3, [who] has it now, [detail] what giving it this controller does. */
     data class Row(val player: Int, val label: String, val who: String, val detail: String?)
 
     /** The card's title, in English for the log. */
@@ -58,7 +58,7 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
     val current = set.players.indexOfFirst { same(it.device, pad) }
 
     /**
-     * The row focused first: a controller seen before, the player it has (its last); a new one, Player 1 unless a controller
+     * The row ticked and focused first: a controller seen before, the player it has (its last); a new one, Player 1 unless a controller
      * someone picked has it, else the next free player (2026-11-17).
      */
     val focus: Int = when {
@@ -78,19 +78,12 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
 
     private fun row(words: Words, p: Int): Row {
         val d = set.players[p].device
-        // The lead's words alone ("Last time"), or before what moves ("Last time · the built-in controls ...").
-        val leadAlone = when { p != focus -> null; seen && p == current -> R.string.connecting_card_last_time; else -> R.string.connecting_card_you_play }
         val dest = movesTo(p)
         val detail = when {
-            same(d, pad) -> leadAlone?.let { words.get(it) }
-            d == DeviceChoice.BuiltIn -> when {
-                leadAlone == null -> words.get(if (dest >= 0) R.string.connecting_card_builtin_moves_alone else R.string.connecting_card_builtin_off_alone, dest + 1)
-                else -> words.get(R.string.connecting_card_lead, words.get(leadAlone),
-                    words.get(if (dest >= 0) R.string.connecting_card_builtin_moves else R.string.connecting_card_builtin_off, dest + 1))
-            }
+            same(d, pad) -> R.string.connecting_card_last_time.takeIf { seen && p == focus }?.let { words.get(it) }
+            d == DeviceChoice.BuiltIn -> words.get(if (dest >= 0) R.string.connecting_card_builtin_moves_alone else R.string.connecting_card_builtin_off_alone, dest + 1)
             d is DeviceChoice.Pad -> if (dest >= 0) words.get(R.string.connecting_card_takes_moves, d.name, dest + 1)
                 else words.get(R.string.connecting_card_takes_no_player, d.name)
-            p == focus && seen && p == current -> words.get(R.string.connecting_card_last_time)
             p == focus -> words.get(R.string.connecting_card_next_free).takeIf { p != 0 || set.players.none { it.device == DeviceChoice.BuiltIn } }
             settings.builtIn == BuiltInTaken.Move && set.players.any { it.device == DeviceChoice.BuiltIn } &&
                 p == set.players.indexOfFirst { it.device == DeviceChoice.None } -> words.get(R.string.connecting_card_alongside)

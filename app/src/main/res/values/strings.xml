@@ -2049,13 +2049,9 @@
     <!-- Who has a player now. -->
     <string name="connecting_card_built_in">Built-in controls</string>
     <string name="connecting_card_free">Free</string>
-    <!-- What picking a player does. connecting_card_lead joins the focused row's words and what moves: "You play on it · the built-in controls move to Player 2". -->
+    <!-- Under the ticked player: what giving it this controller does. -->
     <string name="connecting_card_last_time">Last time</string>
-    <string name="connecting_card_you_play">You play on it</string>
-    <string name="connecting_card_lead">%1$s · %2$s</string>
     <!-- %1$d the player the built-in controls move to. -->
-    <string name="connecting_card_builtin_moves">the built-in controls move to Player %1$d</string>
-    <string name="connecting_card_builtin_off">the built-in controls turn off</string>
     <string name="connecting_card_builtin_moves_alone">The built-in controls move to Player %1$d</string>
     <string name="connecting_card_builtin_off_alone">The built-in controls turn off</string>
     <!-- %1$s the controller that has the player now, %2$d where it moves. -->

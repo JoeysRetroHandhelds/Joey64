@@ -40,16 +40,25 @@ class NewPadCardTest {
         assertEquals("New controller: 8BitDo 64 BT", c.title(TestWords))
         assertEquals(0, c.focus)
         assertEquals(listOf(0, 1, 2, 3), c.rows(TestWords).map { it.player })
-        assertEquals("You play on it · the built-in controls move to Player 2", c.rows(TestWords)[0].detail)
+        assertEquals("The built-in controls move to Player 2", c.rows(TestWords)[0].detail)
         assertEquals("Built-in controls", c.rows(TestWords)[0].who)
         assertEquals("Plays alongside the built-in controls.", c.rows(TestWords)[1].detail)
         assertEquals("Free", c.rows(TestWords)[1].who)
         assertEquals(1, c.movesTo(0))
     }
 
+    @Test fun aRowChangedBeforeDoneCountsForTheTickedPlayer() {
+        // The card opened with Move; Turn off was chosen on it before Done: the ticked player's line and the pick follow.
+        val before = card()
+        val now = NewPadCard(before.set, before.pad, before.seen, before.layout, ConnectSettings(builtIn = BuiltInTaken.Off), before.own)
+        assertEquals("The built-in controls turn off", now.rows(TestWords).first { it.player == 0 }.detail)
+        assertTrue(now.pick(0, fresh()).players.none { it.device == DeviceChoice.BuiltIn })
+        assertEquals(before.focus, now.focus)
+    }
+
     @Test fun turnOffLeavesTheBuiltInControlsWithNoPlayer() {
         val c = card(s = ConnectSettings(builtIn = BuiltInTaken.Off))
-        assertEquals("You play on it · the built-in controls turn off", c.rows(TestWords)[0].detail)
+        assertEquals("The built-in controls turn off", c.rows(TestWords)[0].detail)
         assertNull(c.rows(TestWords)[1].detail)
         assertEquals(-1, c.movesTo(0))
         val out = c.pick(0, fresh())

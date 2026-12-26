@@ -1560,10 +1560,6 @@
     <string name="connecting_card_built_in">內建按鍵</string>
     <string name="connecting_card_free">閒置</string>
     <string name="connecting_card_last_time">上次使用</string>
-    <string name="connecting_card_you_play">使用此手把遊玩</string>
-    <string name="connecting_card_lead">%1$s · %2$s</string>
-    <string name="connecting_card_builtin_moves">內建按鍵移至玩家 %1$d</string>
-    <string name="connecting_card_builtin_off">內建按鍵關閉</string>
     <string name="connecting_card_builtin_moves_alone">內建按鍵移至玩家 %1$d</string>
     <string name="connecting_card_builtin_off_alone">內建按鍵關閉</string>
     <string name="connecting_card_takes_moves">從 %1$s 接管，後者將移至玩家 %2$d。</string>
