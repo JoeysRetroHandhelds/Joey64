@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 0459ef70a82fc82f177fc8b109e357900c590a56 2026-12-25 17:49:25 -0600 Merge main (68ea28e7) into the resolution steps
+commit: 57cf560e7b27cbae1c1127ca3560bbbcae2675a4 2026-12-25 19:46:19 -0600 Widescreen: a painted board's address and offsets are checked in 64 bits before the cartridge is read
 uncommitted: none
-built: 2026-12-25 17:49
-md5: 0dab1c39f886773d5f11035cee170f00
+built: 2026-12-25 19:48
+md5: 1fd4259c08fa249775bca67a2ab930b3
