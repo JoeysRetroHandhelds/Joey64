@@ -2029,6 +2029,8 @@ struct StateRequest {
     std::vector<uint8_t> wide;   // automatic widescreen: the shape of the picture on screen with it (Joey64's "WIDE" block, one byte: g_wideShape's 1 or 2; empty with it off)
     std::vector<uint8_t> vru;    // the VRU game's word list with it (Joey64's "VRU " block; empty for other games)
     std::vector<uint8_t> cheats; // what the game had where cheats changed its memory (Joey64's "CHTO" block; empty when they changed nothing)
+    SaveWait wait;               // a save between two words that belong together (wide_words.h)
+    std::chrono::steady_clock::time_point asked = std::chrono::steady_clock::now();
     bool done = false, ok = false;
 };
 std::mutex g_stateMutex;
@@ -2082,11 +2084,11 @@ void serveStateRequest(bool ready, bool failEarly) {
         if (!r->ok) r->data.clear();
     } else if (r->save) {
         // Between two words that belong together (wide_words.h) the state would hold half of each: the next frame's instead,
-        // 10 at most. Paused there is no next frame; the worst then is one wall in one picture (Doom 64).
-        static int waited = 0;
-        if (!failEarly && waited < 10 && wideWait(true)) { ++waited; return; }
-        if (waited) LOGI("state: the save waited %d frames, the game was in code widescreen changes", waited);
-        waited = 0;
+        // 10 at most (SaveWait). With no next frame coming it goes at once; the worst then is one wall in one picture (Doom 64).
+        const bool still = failEarly || (g_rewindHeld && g_rewindActive && g_rewindAtOldest) || !(g_vulkan ? g_vk.hasWindow() : g_egl.hasWindow());
+        const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(t0 - r->asked).count();
+        if (r->wait.hold(!still && wideWait(true), still, g_framesRun.load(), ms)) return;
+        if (r->wait.looked) LOGI("state: the save waited %d frames (%lld ms), the game was in code widescreen changes", r->wait.frames, ms);
         size_t n = core.serialize_size();
         r->data.resize(n);
         r->ok = n > 0 && serializeOwn(r->data.data(), n);

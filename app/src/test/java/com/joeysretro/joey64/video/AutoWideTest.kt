@@ -215,9 +215,10 @@ class AutoWideTest {
     /** Mario Party: the painted boards drawn on, some mini-games at 4:3, and nothing of it in Hardcore (the boards' tiles go in the game's memory). */
     @Test fun marioPartyIsWideButForItsPartsAt43() {
         assertEquals(13, AutoWideGames.PARTS_43.size)
+        val menus = setOf("e8b666a429fedb2a1a1228cd450cd4fc", "5b127e6b090a0b3f68a114d4d89323d4", "f015fc28e1d62a36b4ebf4c79ca8f285", "81b1122ee15f7b50a341ae62e9c5716b") // (Stunt Racer 64 and San Francisco Rush: menus at 4:3)
         val duke = "c7f1a43764a26da2e43f2a36a5f76e4c" // (its views stay at 4:3 with three or four players)
         assertEquals("802aabf4/3-4", AutoWide.envFor(duke)[AutoWide.KEEP_ENV])
-        assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.KEEP_GAMES.keys - duke); val hotel = "5f157c80a9a6941a8986ac9e292b01cb" // (Mario Party 3's LodgeNet copy: not seen running, so not on the list)
+        assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.KEEP_GAMES.keys - duke - menus); val hotel = "5f157c80a9a6941a8986ac9e292b01cb" // (Mario Party 3's LodgeNet copy: not seen running, so not on the list)
         assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.BOARD_GAMES.keys - hotel); assertFalse(AutoWide.listed(hotel))
         fun parts(id: String) = AutoWide.KEEP_GAMES.getValue(id).split("/").drop(1).flatMap { r -> r.split("-").map { it.toInt() }.let { it.first()..it.last() } }
         for ((id, name) in AutoWideGames.PARTS_43) {
@@ -269,7 +270,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(225, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(267, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {
@@ -286,6 +287,15 @@ class AutoWideTest {
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_BAR" to "1"), AutoWide.envFor("29BC5C1A24D3979D376AD421000AC9CB"))
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_WALL" to "1", "N64_WIDE_INK" to "1"), AutoWide.envFor("722c3a74a90305d6079a37994cebf5b2"))
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_EDGE" to "2"), AutoWide.envFor("9d4891bf26881c4541171b0235015fd4"))
+        assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_BAR" to "2"), AutoWide.envFor("7200d1c1cf489fafff767729f215e6e6"))
+        assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_PART" to "1"), AutoWide.envFor("70c525880240c1e838b8b1be35666c3b"))
+        assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_LOAD" to "1", "N64_WIDE_OWN" to "1.533"), AutoWide.envFor("9cb963e8b71f18568f78ec1af120362e"))
+        assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_INK" to "3"), AutoWide.envFor("965ad2fa317f0644e49a89a3219719cb"))
+        assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_KEEP" to "800bd268/7/18"), AutoWide.envFor("e8b666a429fedb2a1a1228cd450cd4fc"))
+        assertTrue(AutoWide.LOAD_GAMES.keys.all { it in AutoWide.OWN_GAMES })
+        for (own in listOf(AutoWide.STRIP_GAMES, AutoWide.PART_GAMES, AutoWide.LOAD_GAMES, AutoWide.DIGIT_GAMES)) for ((id, name) in own) {
+            assertEquals(name, AutoWide.QUALIFIED[id]); assertTrue(AutoWide.ENVS.containsAll(AutoWide.envFor(id).keys))
+        }
         for ((id, own) in AutoWide.OWN_GAMES) assertEquals(own, AutoWide.envFor(id)[AutoWide.OWN_ENV])
         assertTrue(AutoWide.ENVS.contains(AutoWide.OWN_ENV))
         for ((id, board) in AutoWide.BOARD_GAMES) {

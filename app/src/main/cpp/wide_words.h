@@ -44,3 +44,20 @@ inline bool wideBetween(const uint32_t* ram, size_t words, const std::vector<Wid
     }
     return false;
 }
+
+// How long a save state waits for the game to leave a group: 10 frames of the game at most, counted for this request alone
+// and only when a frame ran since the last look (going back in Rewind holds a picture for several looks). [still]: no frame
+// is coming (paused, Rewind at its oldest moment, no window), so it doesn't wait. [ms]: since the save was asked for; a
+// second ends the wait whatever the frames did, so a save is late, never refused.
+struct SaveWait {
+    int frames = 0;
+    bool looked = false;
+    uint32_t at = 0;
+    bool hold(bool between, bool still, uint32_t framesRun, long long ms) {
+        if (!between || still || ms >= 1000) return false;
+        if (looked && framesRun != at && ++frames >= 10) return false;
+        looked = true;
+        at = framesRun;
+        return true;
+    }
+};

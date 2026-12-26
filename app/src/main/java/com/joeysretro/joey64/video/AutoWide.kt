@@ -50,6 +50,33 @@ object AutoWide {
     )
     const val BAR_ENV = "N64_WIDE_BAR"
 
+    /** Games whose page over the 3D has a frame drawn in low strips, by ROM MD5: the strips move with its texts (N64_WIDE_BAR=2). */
+    val STRIP_GAMES = mapOf(
+        "8fa253fd69b73df9a831ef2f731491f2" to "Excitebike 64 (Europe)",
+        "bf15a61aff71c93bf5e05243f57bca1d" to "Excitebike 64 (Japan)",
+        "7200d1c1cf489fafff767729f215e6e6" to "Excitebike 64 (USA)",
+        "21954e4e404d9e87dbdb87dd309f3e94" to "Excitebike 64 (USA) (Rev 1)",
+    )
+
+    /** Games whose texts stay in the middle of their own part of a split screen, by ROM MD5 (the core's N64_WIDE_PART). */
+    val PART_GAMES = mapOf(
+        "d41f3ef8f65cedfa0d262d25fa968bba" to "GoldenEye 007 (Japan) (Switch Online)",
+        "70c525880240c1e838b8b1be35666c3b" to "GoldenEye 007 (USA)",
+        "cff69b70a8ad674a0efe5558765855c9" to "GoldenEye 007 (Europe)",
+        "1880da358f875c0740d4a6731e110109" to "GoldenEye 007 (Japan)",
+        "ea0e3e6aefa58738a12906298373218b" to "GoldenEye 007 (USA, Europe) (Switch Online)",
+    )
+    const val PART_ENV = "N64_WIDE_PART"
+
+    /** Games that are still writing a picture's lists when it starts, by ROM MD5 (the core's N64_WIDE_LOAD). */
+    val LOAD_GAMES = mapOf(
+        "9cb963e8b71f18568f78ec1af120362e" to "Gauntlet Legends (USA)",
+        "28c2108a375f7731e719333a09439d2f" to "Gauntlet Legends (Europe)",
+        "3b2615d754a61e45b1034d555d830a78" to "Gauntlet Legends (Japan)",
+        "85ba92b8c4a20ff41b73623a1e794c8b" to "Gauntlet Legends (USA) (LodgeNet)",
+    )
+    const val LOAD_ENV = "N64_WIDE_LOAD"
+
     /** Games that hang panels on a wall of 2D tiles behind the scene, by ROM MD5: they go with the wall (the core's N64_WIDE_WALL). */
     val WALL_GAMES = mapOf(
         "d61d97a7658c419a25a9bac96b0a3df8" to "Fighters Destiny (USA)",
@@ -113,6 +140,10 @@ object AutoWide {
         "8e62ec6fbe3cc9ff6284191c9c88e68f" to "800ce080/$PARTY_3/114", // Mario Party 3 (Europe)
         "ed99f330ce7a2638ab13351012eeb86b" to "800c39a0/$PARTY_3/113", // Mario Party 3 (Japan)
         "c7f1a43764a26da2e43f2a36a5f76e4c" to "802aabf4/3-4", // Duke Nukem 64 (USA): the number of players
+        "e8b666a429fedb2a1a1228cd450cd4fc" to "800bd268/7/18", // Stunt Racer 64 (USA): the start and the menus, whose backdrop ends at the 4:3 sides
+        "5b127e6b090a0b3f68a114d4d89323d4" to "800c6d14/96", // San Francisco Rush (USA) (Rev 1): the menus, whose frame is drawn in pieces
+        "f015fc28e1d62a36b4ebf4c79ca8f285" to "800c5a4c/96", // USA
+        "81b1122ee15f7b50a341ae62e9c5716b" to "800c5b1c/96", // Europe
     )
     const val KEEP_ENV = "N64_WIDE_KEEP"
 
@@ -150,12 +181,22 @@ object AutoWide {
     )
     const val INK_ENV = "N64_WIDE_INK"
 
+    /** Games with digits of 3 or 4 pixels, by ROM MD5: they keep their width at every resolution (N64_WIDE_INK=3). */
+    val DIGIT_GAMES = mapOf(
+        "29b79bf5812e5f9e5ecef073d59f8915" to "California Speed (Europe) (Proto)",
+        "965ad2fa317f0644e49a89a3219719cb" to "California Speed (USA)",
+    )
+
     /**
      * Games whose own 4:3 camera has a wider shape than its picture, by ROM MD5: that shape (the core's N64_WIDE_OWN). The
      * core would take it for a widescreen code's and stand down.
      */
     val OWN_GAMES = mapOf(
         "eae7e0ee5328ed9f13b9cf9990189928" to "2.1833", // Tarzan (USA)
+        "9cb963e8b71f18568f78ec1af120362e" to "1.533", // Gauntlet Legends (USA)
+        "85ba92b8c4a20ff41b73623a1e794c8b" to "1.533", // Gauntlet Legends (USA) (LodgeNet)
+        "28c2108a375f7731e719333a09439d2f" to "1.533", // Gauntlet Legends (Europe)
+        "3b2615d754a61e45b1034d555d830a78" to "1.533", // Gauntlet Legends (Japan)
     )
     const val OWN_ENV = "N64_WIDE_OWN"
 
@@ -378,7 +419,7 @@ object AutoWide {
         if (!on.autoWide) IntArray(0) else on.camera.flatMap { listOf(it.address, it.own, it.wide(on.shape ?: (16 to 9))) }.toIntArray()
 
     /** Every variable a start may set: unset before each start, so one game's never reaches the next. */
-    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, PANEL_ENV, BOARD_ENV, KEEP_ENV, INK_ENV, OWN_ENV)
+    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, PANEL_ENV, BOARD_ENV, KEEP_ENV, INK_ENV, OWN_ENV, PART_ENV, LOAD_ENV)
 
     /** The process environment of a widened start of this game. */
     fun envFor(md5: String?): Map<String, String> = buildMap {
@@ -387,11 +428,15 @@ object AutoWide {
         if (id in EDGE_GAMES) put(EDGE_ENV, "1")
         if (id in LONG_EDGE_GAMES) put(EDGE_ENV, "2")
         if (id in BAR_GAMES) put(BAR_ENV, "1")
+        if (id in STRIP_GAMES) put(BAR_ENV, "2")
+        if (id in PART_GAMES) put(PART_ENV, "1")
+        if (id in LOAD_GAMES) put(LOAD_ENV, "1")
         if (id in WALL_GAMES) put(WALL_ENV, "1")
         if (id in PANEL_GAMES) put(PANEL_ENV, "1")
         BOARD_GAMES[id]?.let { put(BOARD_ENV, it) }
         KEEP_GAMES[id]?.let { put(KEEP_ENV, it) }
         if (id in INK_GAMES) put(INK_ENV, "1")
+        if (id in DIGIT_GAMES) put(INK_ENV, "3")
         OWN_GAMES[id]?.let { put(OWN_ENV, it) }
     }
 
