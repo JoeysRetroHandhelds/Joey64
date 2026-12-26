@@ -409,7 +409,7 @@ private fun AddCodePopup(editing: OwnCode?, taken: Set<String>, onDismiss: () ->
             PopupTitle(stringResource(if (editing == null) R.string.cheats_add_code else R.string.cheats_edit_code))
             Text(stringResource(R.string.cheats_name), style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 3.dp))
             ControllerTextField(name, { name = it; error = null }, stringResource(R.string.cheats_name), Modifier.initialFocus().padding(horizontal = 4.dp),
-                startTyping = editing == null)
+                startTyping = editing == null, name = true)
             Text(stringResource(R.string.cheats_code_label), style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 3.dp))
             ControllerTextField(code, { code = it; error = null }, "8018ED10 0001", Modifier.padding(horizontal = 4.dp), code = true)
             error?.let { Text(it, style = JoeyTheme.type.small, color = c.error, modifier = Modifier.padding(start = 4.dp, top = 6.dp)) }

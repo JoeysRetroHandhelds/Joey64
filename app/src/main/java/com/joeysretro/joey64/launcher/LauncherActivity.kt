@@ -51,6 +51,7 @@ import com.joeysretro.joey64.launcher.components.FocusLanding
 import com.joeysretro.joey64.launcher.components.keepPressedFocus
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.HintRow
+import com.joeysretro.joey64.launcher.components.abovePadKeyboard
 import com.joeysretro.joey64.launcher.components.LauncherRail
 import androidx.compose.runtime.DisposableEffect
 import com.joeysretro.joey64.launcher.components.LocalFocusLanding
@@ -95,11 +96,17 @@ class LauncherActivity : ComponentActivity() {
     private val fzModel: FzImportModel by viewModels()
     private val updates: UpdateModel by viewModels()
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean { InputTrace.key(event); return keys.dispatch(event) }
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Joey64's keyboard first, and nothing of what's pressed on it is noted: its keys spell what's typed.
+        if (com.joeysretro.joey64.launcher.components.PadKeyboard.key(event, isTv)) return true
+        if (com.joeysretro.joey64.launcher.components.PadKeyboard.session == null) InputTrace.key(event)
+        return keys.dispatch(event)
+    }
 
     private val lidTouch = com.joeysretro.joey64.controls.LidTouch()
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        InputTrace.touch(ev)
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) com.joeysretro.joey64.launcher.components.PadKeyboard.tapped = true
+        if (com.joeysretro.joey64.launcher.components.PadKeyboard.session == null) InputTrace.touch(ev)
         return lidTouch.filter(ev) { super.dispatchTouchEvent(it) } ?: super.dispatchTouchEvent(ev)
     }
 
@@ -510,7 +517,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             val libraryOpen = home && place == RailPlace.Library && !importAgain && !fzAgain && cheatsFor == null && achievementsFor == null &&
                 gameSettingsFor == null && savesFor == null && screenshotsFor == null
             androidx.activity.compose.BackHandler(enabled = libraryOpen) { if (onRail) (context as? android.app.Activity)?.finish() else { model.libraryToTop(); bar.focus(RailPlace.Library) } }
-            com.joeysretro.joey64.launcher.components.RailLayout(Modifier.weight(1f).fillMaxWidth(), rail = { bottom ->
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+            com.joeysretro.joey64.launcher.components.RailLayout(Modifier.fillMaxSize().abovePadKeyboard(), rail = { bottom ->
                 // No bar during the first run (2026-11-12): its places did nothing there but looked as if they
                 // would, and the setup pages get the whole screen. The debug setup pages leave it out too.
                 val setupDebug by model.debugSetup.collectAsStateWithLifecycle()
@@ -645,6 +653,8 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                         }
                     }
             }
+            com.joeysretro.joey64.launcher.components.PadKeyboardBar(Modifier.align(Alignment.BottomCenter))
+            }
             val onPage = place == RailPlace.Settings || place == RailPlace.Controls || place == RailPlace.Search || place == RailPlace.Achievements ||
                 place == RailPlace.Netplay || cheatsFor != null || achievementsFor != null || gameSettingsFor != null || savesFor != null || screenshotsFor != null
             // On the library's grid: what the focused tile plays, when it stands for several copies (mockup 2A).
@@ -668,7 +678,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             val setupSkip = setupShown == null && !s.setupDone && folders.isNotEmpty() && !backToRoms && s.dataAsked && s.importAsked
             val hSelect = androidx.compose.ui.res.stringResource(R.string.hint_select)
             val hSearch = androidx.compose.ui.res.stringResource(R.string.hint_search)
-            HintRow(when {
+            HintRow(com.joeysretro.joey64.launcher.components.padKeyboardHints() ?: when {
                 setupBack -> listOf(Hint("A", hSelect), Hint("B", backHint))
                 setupSkip -> listOf(Hint("A", hSelect), Hint("B", androidx.compose.ui.res.stringResource(R.string.hint_skip)))
                 !home || setupShown != null -> listOf(Hint("A", hSelect))

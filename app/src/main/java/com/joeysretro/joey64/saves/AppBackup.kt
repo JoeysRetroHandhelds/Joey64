@@ -233,7 +233,7 @@ object AppBackup {
                 put("launcher.json", JSONObject().apply {
                     GameBoyFolders.write(this, s.gbFolders)
                     put("console_colour", s.consoleColour.name)
-                    put("theme", s.theme.name); put("popup_theme", s.popupTheme.name)
+                    put("theme", s.theme.name); put("popup_theme", s.popupTheme.name); put("keyboard", s.keyboard.name)
                     put("download_box_art", s.downloadBoxArt); put("download_cheats", s.downloadCheats)
                     put("box_art_low", s.boxArtLow)
                     put("library_sort", s.sortBy.name); put("library_favourites_first", s.favouritesFirst)
@@ -447,6 +447,7 @@ object AppBackup {
                 store.restoreGbFolders(GameBoyFolders.read(l))
                 ConsoleColour.entries.firstOrNull { it.name == l.optString("console_colour") }?.let { store.setConsoleColour(it) }
                 PopupTheme.entries.firstOrNull { it.name == l.optString("popup_theme") }?.let { store.setPopupTheme(it) }
+                com.joeysretro.joey64.launcher.components.KeyboardChoice.entries.firstOrNull { it.name == l.optString("keyboard") }?.let { store.setKeyboard(it) }
                 if (l.has("download_box_art")) store.setDownloadBoxArt(l.optBoolean("download_box_art"))
                 if (l.has("download_cheats")) store.setDownloadCheats(l.optBoolean("download_cheats"))
                 if (l.has("box_art_low")) store.setBoxArtLow(l.optBoolean("box_art_low"))

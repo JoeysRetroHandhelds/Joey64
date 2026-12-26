@@ -88,6 +88,10 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
         com.joeysretro.joey64.launcher.text.AppLanguage.choices().let { if (language in it) it else it + language }
     }
     fun langName(tag: String) = if (tag.isEmpty()) langSystem else com.joeysretro.joey64.launcher.text.AppLanguage.name(tag)
+    // Keyboard (keyboard drawing 2026-12-26, screen 7): which one a text field opens.
+    val keyTitle = stringResource(R.string.appearance_row_keyboard)
+    val keyText = stringResource(R.string.appearance_keyboard_text)
+    val keyChoices = com.joeysretro.joey64.launcher.components.KeyboardChoice.entries
     fun pickLanguage(tag: String) {
         if (tag == language) return
         var c: android.content.Context = context
@@ -96,6 +100,8 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
     }
     val info = if (focused == "lang") com.joeysretro.joey64.launcher.components.PanelInfo(langTitle, langText,
         langs.map { com.joeysretro.joey64.launcher.components.PanelChoice(langName(it), on = it == language) }) { i -> pickLanguage(langs[i]) }
+    else if (focused == "keys") PanelInfo(keyTitle, keyText,
+        keyChoices.map { PanelChoice(words.get(it.label), words.get(it.detail), on = it == s.keyboard) }) { i -> scope.launch { store.setKeyboard(keyChoices[i]) } }
     else if (focused == "theme") ThemeChoice.entries.let { all ->
         com.joeysretro.joey64.launcher.components.PanelInfo(themeTitle, themeText,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), on = it == s.theme) }) { i -> scope.launch { store.setTheme(all[i]) } }
@@ -111,6 +117,8 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
         JoeyRow(langTitle, value = langName(language), sideways = true,
             modifier = Modifier.initialFocus(),
             onFocused = { if (it) focused = "lang" }) { if (!panel.enter()) picker = "lang" }
+        JoeyRow(keyTitle, value = stringResource(s.keyboard.label), sideways = true,
+            onFocused = { if (it) focused = "keys" }) { if (!panel.enter()) picker = "keys" }
         SectionLabel(stringResource(R.string.appearance_section_theme))
         JoeyRow(stringResource(R.string.appearance_row_theme), value = stringResource(s.theme.label), sideways = true,
             onFocused = { if (it) focused = "theme" }) { if (!panel.enter()) picker = "theme" }
@@ -130,6 +138,9 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
     when (picker) {
         "lang" -> ChoicePicker(langTitle, langs, language, { langName(it) }, sub = langText, onDismiss = { picker = null }) { t ->
             picker = null; pickLanguage(t)
+        }
+        "keys" -> ChoicePicker(keyTitle, keyChoices, s.keyboard, { words.get(it.label) }, sub = keyText, detail = { words.get(it.detail) }, onDismiss = { picker = null }) { t ->
+            scope.launch { store.setKeyboard(t) }; picker = null
         }
         "theme" -> ChoicePicker(themeTitle, ThemeChoice.entries, s.theme, { words.get(it.label) }, sub = themeText, onDismiss = { picker = null }) { t ->
             scope.launch { store.setTheme(t) }; picker = null
@@ -157,12 +168,12 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
 
 /** The small popup: a title and the choices, the tick on the one in use. */
 @Composable
-private fun <T> ChoicePicker(title: String, choices: List<T>, current: T, label: (T) -> String, sub: String? = null,
+private fun <T> ChoicePicker(title: String, choices: List<T>, current: T, label: (T) -> String, sub: String? = null, detail: (T) -> String? = { null },
                              onDismiss: () -> Unit, onPick: (T) -> Unit) {
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close)))) {
         Column {
             PopupTitle(title, sub) // the row's description (review sheet L9)
-            for (c in choices) TickOption(label(c), c == current, modifier = if (c == current) Modifier.initialFocus() else Modifier) { onPick(c) }
+            for (c in choices) TickOption(label(c), c == current, detail = detail(c), modifier = if (c == current) Modifier.initialFocus() else Modifier) { onPick(c) }
         }
     }
 }

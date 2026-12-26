@@ -73,6 +73,7 @@ object SettingsSearch {
             r(SettingsTab.Appearance, R.string.appearance_section_language, R.string.appearance_row_language,
                 listOf(t(R.string.appearance_choice_language_system)) +
                     com.joeysretro.joey64.launcher.text.AppLanguage.choices().drop(1).map { com.joeysretro.joey64.launcher.text.AppLanguage.name(it) }),
+            r(SettingsTab.Appearance, R.string.appearance_section_language, R.string.appearance_row_keyboard, com.joeysretro.joey64.launcher.components.KeyboardChoice.entries.map { t(it.label) }),
             r(SettingsTab.Appearance, R.string.appearance_section_theme, R.string.appearance_row_theme, com.joeysretro.joey64.launcher.theme.ThemeChoice.entries.map { t(it.label) }),
             r(SettingsTab.Appearance, R.string.appearance_section_theme, R.string.appearance_row_colours, ConsoleColour.entries.map { it.title }),
             r(SettingsTab.Appearance, R.string.appearance_section_during_play, R.string.appearance_row_popups),

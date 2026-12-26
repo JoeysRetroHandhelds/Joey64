@@ -206,7 +206,7 @@ fun NamePopup(title: String, initial: String, note: String?, renaming: Long?, mo
         Column {
             PopupTitle(title)
             ControllerTextField(name, { name = it; taken = null }, stringResource(R.string.collection_name), Modifier.initialFocus().padding(horizontal = 4.dp),
-                startTyping = true, onSubmit = ::save)
+                startTyping = true, onSubmit = ::save, name = true, doneWord = R.string.hint_save)
             val line = taken?.let { stringResource(R.string.collection_name_taken, it) } ?: note
             if (line != null) Text(line, style = JoeyTheme.type.small, color = if (taken != null) c.error else c.textDim,
                 modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, top = 6.dp))

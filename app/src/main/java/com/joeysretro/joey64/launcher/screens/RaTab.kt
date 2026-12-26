@@ -202,7 +202,7 @@ private fun SignInPopup(onDismiss: () -> Unit) {
             if (busy) StaticField("•".repeat(password.length))
             else ControllerTextField(password, { password = it; RaBridge.clearSignInError() }, placeholder = "", isPassword = true,
                 showPassword = shown, onToggleShow = { shown = !shown },
-                onSubmit = ::submit,
+                onSubmit = ::submit, doneWord = R.string.hint_sign_in,
                 modifier = Modifier.focusRequester(passwordFocus).then(if (user.isNotEmpty()) Modifier.initialFocus() else Modifier)
                     .onFocusChanged { if (it.hasFocus) focus = "password" })
             val problem = when (val s = state) {
@@ -299,7 +299,7 @@ fun RaSetupStep(debugOnly: Boolean = false, onDone: () -> Unit) {
             FieldLabel(stringResource(R.string.ra_password))
             if (busy) StaticField("•".repeat(password.length))
             else ControllerTextField(password, { password = it; fakeWrong = false; RaBridge.clearSignInError() }, placeholder = stringResource(R.string.ra_password),
-                isPassword = true, showPassword = shown, onToggleShow = { shown = !shown }, onSubmit = ::submit,
+                isPassword = true, showPassword = shown, onToggleShow = { shown = !shown }, onSubmit = ::submit, doneWord = R.string.hint_sign_in,
                 modifier = Modifier.focusRequester(passwordFocus).onFocusChanged { onPassword = it.hasFocus })
             val wrong = stringResource(R.string.ra_setup_wrong_password)
             val problem = when (val s = state) {
@@ -554,7 +554,7 @@ internal fun WebKeyPopup(user: String, onDismiss: () -> Unit) {
             PopupTitle(stringResource(R.string.ra_row_web_key))
             Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH)) {
                 ControllerTextField(key, { key = it.trim().take(128); wrong = false }, placeholder = stringResource(if (had) R.string.ra_web_key_replace else R.string.ra_web_key_field),
-                    isPassword = true, showPassword = shown, onToggleShow = { shown = !shown }, onSubmit = ::save,
+                    isPassword = true, showPassword = shown, onToggleShow = { shown = !shown }, onSubmit = ::save, doneWord = R.string.hint_save,
                     modifier = Modifier.initialFocus().onFocusChanged { if (it.hasFocus) focus = "key" })
                 if (wrong) Text(stringResource(R.string.ra_web_key_wrong), style = JoeyTheme.type.note, color = JoeyTheme.colors.error, modifier = Modifier.padding(start = 2.dp, top = 8.dp))
                 Text(stringResource(R.string.ra_help_web_key), style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim, modifier = Modifier.padding(start = 2.dp, top = 8.dp))
@@ -616,9 +616,9 @@ private fun AccountBlock(account: RaBridge.Account) {
 
 /** A popup choice with the tick on the one in use; [note] greys it out with a word on why (the badges' spot). */
 @Composable
-internal fun TickOption(label: String, on: Boolean, modifier: Modifier = Modifier, note: String? = null, onFocused: ((Boolean) -> Unit)? = null, onClick: () -> Unit) {
+internal fun TickOption(label: String, on: Boolean, modifier: Modifier = Modifier, note: String? = null, detail: String? = null, onFocused: ((Boolean) -> Unit)? = null, onClick: () -> Unit) {
     val c = JoeyTheme.colors
-    JoeyRow(label, modifier = modifier, enabled = note == null, onFocused = onFocused, trailing = { f ->
+    JoeyRow(label, modifier = modifier, detail = detail, enabled = note == null, onFocused = onFocused, trailing = { f ->
         if (note != null) Text(note, style = JoeyTheme.type.small, color = c.textFaint)
         else if (on) Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.collection_chosen), tint = rowValueColor(c, f), modifier = Modifier.size(16.dp))
     }, onClick = onClick)

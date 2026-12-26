@@ -716,7 +716,7 @@ private fun SavePresetPopup(setup: ShaderSetup, initial: String, onDismiss: () -
         atTop = true, onOptions = ::save) {
         Column {
             PopupTitle(stringResource(R.string.picture_save_title), stringResource(R.string.picture_save_sub, setup.label(rememberWords())))
-            ControllerTextField(name, { name = it }, stringResource(R.string.picture_name), Modifier.initialFocus().padding(horizontal = 4.dp), startTyping = true, onSubmit = ::save)
+            ControllerTextField(name, { name = it }, stringResource(R.string.picture_name), Modifier.initialFocus().padding(horizontal = 4.dp), startTyping = true, onSubmit = ::save, name = true, doneWord = R.string.hint_save)
             ButtonRow(Modifier.padding(horizontal = 10.dp).padding(top = 12.dp, bottom = 2.dp)) {
                 JoeyButton(stringResource(R.string.picture_save), primary = true, onClick = ::save)
                 JoeyButton(stringResource(R.string.picture_cancel), primary = false, onClick = onDismiss)

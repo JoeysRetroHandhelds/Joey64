@@ -17,6 +17,7 @@ import com.joeysretro.joey64.launcher.library.NameStyle
 import com.joeysretro.joey64.launcher.library.NamesMode
 import com.joeysretro.joey64.launcher.library.RegionGroup
 import com.joeysretro.joey64.launcher.library.SortBy
+import com.joeysretro.joey64.launcher.components.KeyboardChoice
 import com.joeysretro.joey64.launcher.theme.PopupTheme
 import com.joeysretro.joey64.launcher.theme.ThemeChoice
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +29,8 @@ data class LauncherSettings(
     val theme: ThemeChoice = ThemeChoice.Dark,
     /** Settings › Appearance › Pop-ups: achievement, leaderboard and cheat pop-ups during play. */
     val popupTheme: PopupTheme = PopupTheme.Dark,
+    /** Settings › Appearance › Keyboard. */
+    val keyboard: KeyboardChoice = KeyboardChoice.Auto,
     /** Tree URIs of the picked ROM folders. */
     val romFolders: Set<String> = emptySet(),
     /** Tree URIs of the Game Boy folders, read only (Transfer Pak; Game Boy folder mockup 2026-11-08). */
@@ -92,6 +95,7 @@ class SettingsStore(context: Context) {
             theme = p[THEME]?.let { name -> ThemeChoice.entries.firstOrNull { it.name == name } } ?: ThemeChoice.Dark,
             consoleColour = ConsoleColour.read(p[CONSOLE]),
             popupTheme = p[POPUP_THEME]?.let { name -> PopupTheme.entries.firstOrNull { it.name == name } } ?: PopupTheme.Dark,
+            keyboard = p[KEYBOARD]?.let { name -> KeyboardChoice.entries.firstOrNull { it.name == name } } ?: KeyboardChoice.Auto,
             romFolders = p[ROM_FOLDERS] ?: emptySet(),
             gbFolders = p[GB_FOLDERS] ?: emptySet(),
             dataFolder = p[DATA_FOLDER],
@@ -119,6 +123,7 @@ class SettingsStore(context: Context) {
     suspend fun setTheme(choice: ThemeChoice) = store.edit { it[THEME] = choice.name }
     suspend fun setConsoleColour(choice: ConsoleColour) = store.edit { it[CONSOLE] = choice.name }
     suspend fun setPopupTheme(choice: PopupTheme) = store.edit { it[POPUP_THEME] = choice.name }
+    suspend fun setKeyboard(choice: KeyboardChoice) = store.edit { it[KEYBOARD] = choice.name }
     suspend fun addRomFolder(treeUri: String) = store.edit { it[ROM_FOLDERS] = (it[ROM_FOLDERS] ?: emptySet()) + treeUri }
     suspend fun removeRomFolder(treeUri: String) = store.edit { it[ROM_FOLDERS] = (it[ROM_FOLDERS] ?: emptySet()) - treeUri }
     suspend fun restoreGbFolders(trees: Set<String>) {
@@ -156,6 +161,7 @@ class SettingsStore(context: Context) {
         val THEME = stringPreferencesKey("theme")
         val CONSOLE = stringPreferencesKey("console_colour")
         val POPUP_THEME = stringPreferencesKey("popup_theme")
+        val KEYBOARD = stringPreferencesKey("keyboard")
         val ROM_FOLDERS = stringSetPreferencesKey("rom_folders")
         val GB_FOLDERS = stringSetPreferencesKey("gb_folders")
         val DATA_FOLDER = stringPreferencesKey("data_folder")

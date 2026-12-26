@@ -47,7 +47,7 @@ fun NameBoxPopup(title: String, sub: String, label: String, initial: String, max
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_back))), width = 460.dp, atTop = true) {
         Column {
             PopupTitle(title, sub)
-            ControllerTextField(name, { name = it.take(max) }, label, Modifier.initialFocus().padding(horizontal = 4.dp), startTyping = true, onSubmit = { onSave(name) })
+            ControllerTextField(name, { name = it.take(max) }, label, Modifier.initialFocus().padding(horizontal = 4.dp), startTyping = true, onSubmit = { onSave(name) }, name = true, doneWord = R.string.hint_save)
             JoeyOption(stringResource(R.string.state_name_save)) { onSave(name) }
             JoeyOption(stringResource(R.string.hint_cancel)) { onDismiss() }
         }

@@ -329,7 +329,7 @@ private fun YourNamePopup(model: LibraryModel, onDismiss: () -> Unit) {
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_cancel))), width = 470.dp) {
         Column {
             PopupTitle(stringResource(R.string.netplay_name_title), stringResource(R.string.netplay_name_subtitle))
-            ControllerTextField(text, { text = it.take(16) }, stringResource(R.string.netplay_name_field), Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp).initialFocus())
+            ControllerTextField(text, { text = it.take(16) }, stringResource(R.string.netplay_name_field), Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp).initialFocus(), name = true)
             JoeyRow(stringResource(R.string.netplay_name_save), enabled = text.isNotBlank()) { model.setNetplayName(text.trim()); onDismiss() }
             JoeyRow(stringResource(if (signedIn) R.string.netplay_name_use_ra else R.string.netplay_name_use_device), value = fallback) {
                 model.setNetplayName(null); onDismiss()

@@ -379,7 +379,7 @@ internal fun NameEntryPopup(title: String, initial: String, note: String?, taken
         Column {
             PopupTitle(title)
             ControllerTextField(name, { name = it; clash = null }, stringResource(R.string.extras_name), Modifier.initialFocus().padding(horizontal = 4.dp),
-                startTyping = true, onSubmit = ::save)
+                startTyping = true, onSubmit = ::save, name = true, doneWord = R.string.hint_save)
             val line = clash?.let { stringResource(R.string.extras_name_taken, it) } ?: note
             if (line != null) Text(line, style = JoeyTheme.type.small, color = if (clash != null) c.error else c.textDim,
                 modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, top = 6.dp))
@@ -481,7 +481,7 @@ private fun SaveProfilePopup(who: String, deviceName: String, onDismiss: () -> U
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_cancel))), width = 460.dp, atTop = true) {
         Column {
             PopupTitle(stringResource(R.string.extras_profile_save_as, who), stringResource(R.string.extras_profile_save_subtitle))
-            ControllerTextField(name, { name = it }, stringResource(R.string.extras_name), Modifier.initialFocus().padding(horizontal = 4.dp), startTyping = true, onSubmit = ::save)
+            ControllerTextField(name, { name = it }, stringResource(R.string.extras_name), Modifier.initialFocus().padding(horizontal = 4.dp), startTyping = true, onSubmit = ::save, name = true, doneWord = R.string.hint_save)
             ButtonRow(Modifier.padding(horizontal = 10.dp).padding(top = 12.dp, bottom = 2.dp)) {
                 JoeyButton(stringResource(R.string.extras_cancel), primary = false, onClick = onDismiss)
                 JoeyButton(stringResource(R.string.extras_save), primary = true, onClick = ::save)

@@ -264,7 +264,7 @@ private fun PopupWindowSetup(blur: Boolean) {
             // Analog-only triggers press L2 / R2 in popups and the pause menu too (TriggerKeys.Callback).
             if (window.callback !is com.joeysretro.joey64.controls.TriggerKeys.Callback)
                 window.callback = com.joeysretro.joey64.controls.TriggerKeys.Callback(
-                    KeyOrTouch(com.joeysretro.joey64.controls.LidTouch.Callback(window.callback)))
+                    KeyOrTouch(com.joeysretro.joey64.controls.LidTouch.Callback(window.callback), com.joeysretro.joey64.launcher.layout.Tv.isTv(view.context)))
             WindowCompat.setDecorFitsSystemWindows(window, false)
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
             com.joeysretro.joey64.video.HdrDim.attach(window.decorView)
@@ -341,8 +341,12 @@ private fun PopupFrame(entries: List<PopupEntry>) {
                         PopupCard(e, active = e === top)
                     }
                 }
+                PadKeyboardBar(Modifier.align(Alignment.BottomCenter))
             }
-            if (!bare) CompositionLocalProvider(LocalPageHints provides null) { HintRow(ts.hints, end = ts.hintEnd, endMore = ts.hintMore) }
+            if (!bare) CompositionLocalProvider(LocalPageHints provides null) {
+                val typing = padKeyboardHints()
+                HintRow(typing ?: ts.hints, end = ts.hintEnd.takeIf { typing == null }, endMore = ts.hintMore.takeIf { typing == null })
+            }
         }
         } } }
     }
@@ -414,8 +418,9 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     val sidePanel = sp.sidePanel
     val bare = sp.bare
     // The window's own insets: the keyboard opens over this window, not the activity's.
+    val typing = PadKeyboard.on(view) != null
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    val atTop = sp.atTop || (sp.riseWithKeyboard && androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible)
+    val atTop = typing || sp.atTop || (sp.riseWithKeyboard && androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible)
     val isTv = remember { com.joeysretro.joey64.launcher.layout.Tv.isTv(view.context) }
     val okHold = remember { com.joeysretro.joey64.launcher.layout.RemoteKeys.OkHold() }
     // Each popup puts focus back on show (a popup in the shared window after a tap on the one under it, F2).
@@ -424,7 +429,8 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (atTop) Modifier.padding(top = 44.dp) else Modifier)
+            .abovePadKeyboard()
+            .then(if (atTop) Modifier.padding(top = if (typing) 0.dp else 44.dp) else Modifier)
             // A card never touches the screen's edges: on a narrow screen it's the screen's width less these.
             .then(if (fullScreen || sidePanel || bare) Modifier else Modifier.padding(horizontal = 16.dp, vertical = 8.dp)),
         contentAlignment = if (sidePanel) Alignment.CenterEnd else if (atTop) Alignment.TopCenter else Alignment.Center,
@@ -477,7 +483,7 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                     val native = event.nativeKeyEvent
                     val p = latest
                     // a card's own window: its keys never reach the activity's dispatchKeyEvent (InputTrace)
-                    com.joeysretro.joey64.launcher.InputTrace.key(native, "card")
+                    if (PadKeyboard.session == null) com.joeysretro.joey64.launcher.InputTrace.key(native, "card")
                     com.joeysretro.joey64.launcher.layout.RemoteKeys.note(native, isTv)
                     if (native.action == KeyEvent.ACTION_DOWN && native.keyCode in DPAD_MOVES) movedAt[0] = landing.armedAt
                     // A TV remote's OK: a press on release, Hold OK is Start (TV mockup screen 5).
@@ -599,13 +605,13 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
 }
 
 /** Notes whether a popup window's last press was a key or a touch ([PressedFocus.keyed]). */
-private class KeyOrTouch(private val inner: android.view.Window.Callback) : android.view.Window.Callback by inner {
+private class KeyOrTouch(private val inner: android.view.Window.Callback, private val tv: Boolean) : android.view.Window.Callback by inner {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode != KeyEvent.KEYCODE_VOLUME_UP && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN && event.keyCode != KeyEvent.KEYCODE_VOLUME_MUTE) PressedFocus.keyed = true
-        return inner.dispatchKeyEvent(event)
+        return PadKeyboard.key(event, tv) || inner.dispatchKeyEvent(event)
     }
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
-        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) PressedFocus.keyed = false
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) { PressedFocus.keyed = false; PadKeyboard.tapped = true }
         return inner.dispatchTouchEvent(event)
     }
 }
