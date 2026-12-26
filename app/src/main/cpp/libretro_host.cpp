@@ -2687,9 +2687,9 @@ void runLoop() {
         const bool catchUp = g_netplay && g_catchUpAsked && !ff && !slow && !rewinding && !g_bench && !g_paused;
         // Count real play only. A rewind snapshot between frames is normal
         // work, but actually moving backwards isn't.
+        // Not in a netplay room: a frame that waits for the others, or that a rollback holds, takes its time whatever the clock.
         const bool speedSample = boostOn && !pinOn && !pinTesting && g_rdpWaits && !ff && !g_bench && !slow && !devSlow &&
-                                 !rewinding && !stepped && !catchUp && stateWait <= 0 && !g_paused &&
-                                 !(g_netplay && (g_netplayPausedBy || g_npPausedNow));
+                                 !rewinding && !stepped && !catchUp && stateWait <= 0 && !g_paused && !g_netplay;
         if (boostOn && !speedSample) clockBoost.stopSpeed();
         g_catchUpNow = catchUp ? kCatchUpSpeed : 0.0;
         static const int catchUpKeep = getenv("N64_CATCHUP_KEEPSWAP") ? atoi(getenv("N64_CATCHUP_KEEPSWAP")) : 1;
