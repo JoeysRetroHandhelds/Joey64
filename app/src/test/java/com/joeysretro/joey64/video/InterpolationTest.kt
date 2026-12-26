@@ -72,6 +72,20 @@ class InterpolationTest {
         assertEquals("behind", r.report()["interp.off"]); assertEquals(120, r.report()["interp.rate"]); assertFalse("interp.to60" in r.report())
     }
 
+    @Test fun lowSoundKeepsItsPacing() {
+        for (engine in listOf(Engine.P2, Engine.LS)) for (to in listOf(60, 120)) for (fps in listOf(false, true)) {
+            fun interval(low: Boolean, high: Boolean) = Interpolation.env(engine, to, fps, low, high)["N64_SWAP_INTERVAL"]
+            assertEquals("3", interval(low = true, high = true))
+            assertEquals("2", interval(low = false, high = true)); assertEquals("2", interval(low = true, high = false)); assertEquals("2", interval(low = false, high = false))
+        }
+        // the same as this game gets without interpolation, with the pacing left on Auto
+        val was = VideoKey.highRefresh
+        try {
+            VideoKey.highRefresh = true
+            for (low in listOf(false, true)) assertEquals(VideoApply.of(VideoSettings(emptyMap()), true, low).env["N64_SWAP_INTERVAL"], Interpolation.env(Engine.P2, 60, audioLow = low)["N64_SWAP_INTERVAL"])
+        } finally { VideoKey.highRefresh = was }
+    }
+
     @Test fun beside60FpsTheRowsStayOpenFor120() {
         for (pick in listOf("off", "own", "ls")) assertTrue(of(pick, "60", fps = true).fps120)
         assertFalse(of("own", "120", fps = true).fps120)

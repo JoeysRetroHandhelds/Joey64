@@ -3380,7 +3380,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val st = Interpolation.of(v, parallel, roomPlay, on("N64_RUNAHEAD"), on("N64_FRAMESKIP"), extrasOn.fps,
             gameCode?.getOrNull(3)?.let { com.joeysretro.joey64.launcher.library.RomRegion.of(it).pal } == true, lsRunsHere, lsLoaded,
             com.joeysretro.joey64.video.InterpList.of(this, gameMd5))
-        for ((k, value) in Interpolation.env(st.engine, st.target, extrasOn.fps)) {
+        for ((k, value) in Interpolation.env(st.engine, st.target, extrasOn.fps, audioLow = audioAtStart?.latencyMode == 1)) {
             if (devString("env")?.contains("$k=") == true) continue
             android.system.Os.setenv(k, value, true)
             settingsEnvKeys.add(k)
