@@ -78,6 +78,29 @@ object FileCopy {
     private fun damagedSwap(space: FileSpace, path: List<String>, old: List<String>) =
         SaveCheck.isSave(path) && !SaveCheck.looksWhole(space, path) && SaveCheck.looksWhole(space, old)
 
+    /**
+     * For [WholeFile]: [bytes] as a new file at [path] ([was] null; never over one there), or in place of the file there while
+     * that still holds [was]. The temporary file has a name of its own, so two callers never share or remove one.
+     */
+    internal fun putBytes(space: FileSpace, path: List<String>, bytes: ByteArray, was: SaveCheck.Sum?): Boolean {
+        val own = sibling(path, ".${java.util.UUID.randomUUID().toString().take(8)}$PART_SUFFIX")
+        val part = writePartFrom(bytes.inputStream(), space, path, bytes.size.toLong(), own) ?: return false
+        space.invalidateListing(path.dropLast(1))
+        if (space.exists(path) != (was != null)) { space.delete(part.path); return false }
+        return if (was == null) putNew(space, part, path, readBack = true) else swapIn(space, part, path, was)
+    }
+
+    /** For [WholeFile]: removes the file at [path] while it still holds [was]. */
+    internal fun deleteStill(space: FileSpace, path: List<String>, was: SaveCheck.Sum): Boolean = synchronized(swapLock) {
+        val old = sibling(path, OLD_SUFFIX)
+        if (!space.exists(path)) return@synchronized false
+        space.delete(old)
+        if (!space.rename(path, old.last())) return@synchronized false
+        if (SaveCheck.arrived(space, old, was) && space.delete(old)) return@synchronized true
+        space.rename(old, path.last())
+        false
+    }
+
     /** A checked temporary copy, and what it holds. */
     private class Part(val path: List<String>, val sum: SaveCheck.Sum)
 
@@ -94,9 +117,10 @@ object FileCopy {
 
     /**
      * The checked copy [part] in place of the file at [toPath]: the old one aside first, put back if that fails or if the new
-     * one doesn't read back whole under its name ([SaveCheck.arrived]).
+     * one doesn't read back whole under its name ([SaveCheck.arrived]). [was]: what the old one must still hold; looked at
+     * once it's aside, so nothing can write to it between the look and the swap.
      */
-    private fun swapIn(to: FileSpace, part: Part, toPath: List<String>): Boolean = synchronized(swapLock) {
+    private fun swapIn(to: FileSpace, part: Part, toPath: List<String>, was: SaveCheck.Sum? = null): Boolean = synchronized(swapLock) {
         val old = sibling(toPath, OLD_SUFFIX)
         // One an earlier replace left: junk, unless that replace left a damaged save.
         if (SaveCheck.isSave(toPath) && to.exists(old) && damagedSwap(to, toPath, old)) {
@@ -106,6 +130,11 @@ object FileCopy {
         }
         to.delete(old)
         if (!to.rename(toPath, old.last())) { to.delete(part.path); return@synchronized false }
+        if (was != null && !SaveCheck.arrived(to, old, was)) {
+            to.rename(old, toPath.last())
+            to.delete(part.path)
+            return@synchronized false
+        }
         if (!to.rename(part.path, toPath.last())) {
             to.rename(old, toPath.last())
             to.delete(part.path)
@@ -145,8 +174,8 @@ object FileCopy {
         to.delete(part.path); return false
     }
 
-    private fun writePartFrom(i: InputStream, to: FileSpace, toPath: List<String>, expectedSize: Long = 0L): Part? {
-        val part = sibling(toPath, PART_SUFFIX)
+    private fun writePartFrom(i: InputStream, to: FileSpace, toPath: List<String>, expectedSize: Long = 0L,
+                              part: List<String> = sibling(toPath, PART_SUFFIX)): Part? {
         return try {
             to.delete(part)
             val crc = java.util.zip.CRC32()
