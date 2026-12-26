@@ -2336,6 +2336,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var hdrScreen: com.joeysretro.joey64.video.HdrScreen? = null
     private var hdrWatch: android.database.ContentObserver? = null
     private var hdrFailed = false
+    /** The calibration's numbers are up, not the saved ones. */
+    private var hdrShown = false
     private val hdrLook = Runnable { hdrOutcome() }
 
     private fun startHdr() {
@@ -2343,7 +2345,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyHdr()
         // Normal white moves with the brightness setting; the window's own brightness hides the setting's effect.
         hdrWatch = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) { if (com.joeysretro.joey64.video.HdrDim.factor < 1f || NativeBridge.hdrState() == 1) applyHdr() }
+            // The calibration's own picture follows the setting by itself: what is saved would replace the sun.
+            override fun onChange(selfChange: Boolean) { if (hdrShown) return; if (com.joeysretro.joey64.video.HdrDim.factor < 1f || NativeBridge.hdrState() == 1) applyHdr() }
         }.also { contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor(android.provider.Settings.System.SCREEN_BRIGHTNESS), false, it) }
     }
 
@@ -2390,8 +2393,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private val hdrGame = object : com.joeysretro.joey64.video.HdrGame {
-        override fun show(on: Boolean, white: Int, peak: Int, sun: Int) { showHdr(on, white, peak, sun); NativeBridge.showAgain() }
-        override fun saved() { applyHdr(); NativeBridge.showAgain() }
+        override fun show(on: Boolean, white: Int, peak: Int, sun: Int) { hdrShown = true; showHdr(on, white, peak, sun); NativeBridge.showAgain() }
+        override fun saved() { hdrShown = false; applyHdr(); NativeBridge.showAgain() }
         override val failed get() = hdrFailed
     }
 

@@ -41,6 +41,19 @@ class HdrTest {
         assertTrue(Hdr.white(s, low, 0.5f) in 1..Hdr.reported(s))
     }
 
+    @Test fun aPickKeepsItsPlaceWhenTheBrightnessMoves() {
+        val s = screen()
+        // Not stepped yet: what the setting gives, whatever the old peak was.
+        assertEquals(Hdr.white(s, HdrPick(), 0.25f), Hdr.follow(s, HdrPick(peak = 300), 0.25f))
+        // 200 nits picked at half brightness: half of it at a quarter, and back again after any number of moves.
+        val p = Hdr.withWhite(s, HdrPick(), 0.5f, 200)
+        assertEquals(100, Hdr.follow(s, p, 0.25f))
+        for (b in 1..255) Hdr.follow(s, p, b / 255f)
+        assertEquals(200, Hdr.follow(s, p, 0.5f))
+        // Saved at the brightness it is at then, it is the same pick.
+        assertEquals(p.white, Hdr.withWhite(s, HdrPick(), 0.25f, Hdr.follow(s, p, 0.25f)).white, 0.01f)
+    }
+
     @Test fun stepsStayInRange() {
         assertEquals(125, Hdr.whiteStep(123, 1, 1, 400)); assertEquals(120, Hdr.whiteStep(123, -1, 1, 400))
         assertEquals(400, Hdr.whiteStep(398, 1, 5, 400)); assertEquals(5, Hdr.whiteStep(10, -1, 5, 400))

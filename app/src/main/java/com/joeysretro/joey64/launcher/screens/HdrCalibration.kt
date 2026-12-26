@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,11 +69,24 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
     val screen = remember { Hdr.screen }
     if (screen == null) { LaunchedEffect(Unit) { onDone() }; return }
     val store = remember { HdrStore(context) }
-    val setting = remember { Hdr.setting(context) }
+    var setting by remember { mutableFloatStateOf(Hdr.setting(context)) }
     var pick by remember { mutableStateOf(store.of(screen)) }
     var stage by remember { mutableStateOf(HdrStage.Sun) }
     var sun by remember { mutableIntStateOf(Hdr.peak(screen, pick)) }
     var white by remember { mutableIntStateOf(Hdr.white(screen, pick, setting)) }
+    // [white] as a factor on the brightness setting, from its last step: a setting that moves meanwhile moves it along.
+    var factor by remember { mutableStateOf(pick) }
+    fun whiteTo(nits: Int) { white = nits; factor = Hdr.withWhite(screen, factor.copy(peak = Hdr.HIGH), setting, nits) }
+    DisposableEffect(Unit) {
+        val watch = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                val now = Hdr.setting(context)
+                if (now != setting) { setting = now; white = Hdr.follow(screen, factor, now) }
+            }
+        }
+        context.contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor(android.provider.Settings.System.SCREEN_BRIGHTNESS), false, watch)
+        onDispose { context.contentResolver.unregisterContentObserver(watch) }
+    }
     var plain by remember { mutableStateOf(false) }
     // -1 / 1 while ◀ / ▶ is down.
     var dir by remember { mutableIntStateOf(0) }
@@ -102,7 +116,7 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
     fun next() {
         dir = 0
         when (stage) {
-            HdrStage.Sun -> { white = whiteNow; plain = false; stage = HdrStage.White }
+            HdrStage.Sun -> { if (white != whiteNow) whiteTo(whiteNow); plain = false; stage = HdrStage.White }
             HdrStage.White -> {
                 save(Hdr.withWhite(screen, pick, setting, whiteNow).copy(peak = if (still) 0 else sun, gone = !still, done = true, failed = false))
                 JLog.i("Joey64Video", "HDR calibrated: peak $peak nits (${if (still) "the sun stayed" else "the sun went"}), normal white $whiteNow, the screen reports $reported")
@@ -124,7 +138,7 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
     }
     fun step(d: Int, times: Int) {
         if (stage == HdrStage.Sun) sun = Hdr.peakStep(sun, d, times)
-        else if (stage == HdrStage.White && !plain) white = Hdr.whiteStep(whiteNow, d, times, peak)
+        else if (stage == HdrStage.White && !plain) whiteTo(Hdr.whiteStep(whiteNow, d, times, peak))
     }
     // Pressed: one step at once, so a press shorter than a frame counts too.
     fun hold(d: Int) { if (d != 0 && d != dir) step(d, 1); dir = d }
@@ -215,7 +229,7 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
                                 Text(stringResource(R.string.video_hdr_nits, n), style = JoeyTheme.type.row, color = c.value)
                             }
                         JoeyRow(stringResource(R.string.hdr_done), Modifier.initialFocus()) { asDismiss = true; onDone() }
-                        JoeyRow(stringResource(R.string.hdr_again)) { sun = Hdr.peak(screen, pick); white = Hdr.white(screen, pick, setting); stage = HdrStage.Sun }
+                        JoeyRow(stringResource(R.string.hdr_again)) { sun = Hdr.peak(screen, pick); white = Hdr.white(screen, pick, setting); factor = pick; stage = HdrStage.Sun }
                         JoeyRow(stringResource(R.string.hdr_reset), detail = stringResource(R.string.hdr_reset_d, reported)) { save(pick.copy(peak = 0, white = 1f, gone = null)) }
                     }
                 }

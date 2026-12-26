@@ -67,6 +67,9 @@ object Hdr {
     /** [nits] picked as normal white at the brightness [setting]; the number it already is changes nothing (rounded, at a low setting far off). */
     fun withWhite(s: HdrScreen, p: HdrPick, setting: Float, nits: Int): HdrPick = if (nits == white(s, p, setting)) p else p.copy(white = nits / whiteBySetting(s, setting).coerceAtLeast(0.5f))
 
+    /** Where the normal white of [p] sits once the brightness setting is [setting], while its peak is still being picked. */
+    fun follow(s: HdrScreen, p: HdrPick, setting: Float): Int = white(s, p.copy(peak = HIGH), setting)
+
     /** The next normal white from [now], on the fives. */
     fun whiteStep(now: Int, dir: Int, times: Int, top: Int): Int {
         val on = if (dir > 0) now / WHITE_STEP else (now + WHITE_STEP - 1) / WHITE_STEP
