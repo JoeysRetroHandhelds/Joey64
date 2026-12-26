@@ -2005,6 +2005,10 @@ void VkContext::present(bool newImage) {
         if (!again) kept_.image = VK_NULL_HANDLE; // what is drawn below may write over it
         const auto keep = [&](VkImage image, VkImageLayout l, bool wholeWindow) {
             if (!keepable || src != image_.create_info.image) return; // a generated picture: the next one has the same image
+            // Recording reads the settings again: one changed meanwhile isn't what this result is kept under.
+            DrawnFrom now = drawnFrom();
+            now.passes = from.passes; now.sharpK = from.sharpK;
+            if (memcmp(&now, &from, sizeof now) != 0) return;
             kept_.image = image; kept_.layout = l; kept_.whole = wholeWindow;
             memcpy(&kept_.from, &from, sizeof from);
         };
