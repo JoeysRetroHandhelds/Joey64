@@ -21,7 +21,9 @@
 //     busy past Android's stated deadline is no sign, such pictures often make their slot (Adreno 710, 2026-12-24).
 // The hold goes on while the frames' own GPU waits, scaled to the low clock, wouldn't fit the frame with the work around
 // them. How much the GPU draws doesn't count: the governor sees that work by itself; what it can't see is a CPU waiting on
-// short work. A boost needed again within a second of the last one's end doubles the hold, to 8 s at most.
+// short work. A wait that needs the clock again within a second of the last hold's end doubles the hold, to 8 s at most; a
+// late picture alone never holds longer than half a second. A frame starts one hold at most, and none once it has been open
+// for 100 ms (a load, a stuck GPU).
 class GpuClockBoost : GpuClockPin {
 public:
     ~GpuClockBoost() { stop(); }
@@ -50,6 +52,9 @@ private:
     std::atomic<int64_t> frameAt_{0};   // CLOCK_MONOTONIC ns, 0 between frames
     std::atomic<int64_t> lastFrame_{0}; // the same, kept between frames
     std::atomic<int64_t> keepUntil_{0}; // the work still needs the clock (frameEnd)
+    std::atomic<unsigned> kept_{0};     // frames that asked for it since the hold started
+    std::atomic<int> why_{0};           // why it was started (kWhy) and when, for the stats
+    std::atomic<int64_t> since_{0};
     std::atomic<bool> held_{false};
     std::atomic<unsigned> nPresent_{0}, nFrame_{0}, nBehind_{0};
     std::atomic<int64_t> heldNs_{0};

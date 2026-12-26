@@ -2538,6 +2538,7 @@ void runLoop() {
         if (g_vulkan && g_rdpGpuLost && !g_vk.lost())
             if (const int why = g_rdpGpuLost()) g_vk.coreLost(why);
         if (g_vulkan && g_vk.lost()) {
+            clockBoost.enable(false);
             if (!g_gpuLost.exchange(true)) { logLostGpu(runAhead); flushSave(); g_coreShutDown = true; LOGE("the GPU stopped answering: save RAM written, the game stops"); }
             serveStateRequest(false, true);
             // Waiting isn't a frame (audit 0.2.13 M5: the start-up window stayed open here and logged a false "HANG
@@ -2552,6 +2553,7 @@ void runLoop() {
         // ended as stuck). N64_SHUTDOWN_RUN=1 keeps running frames as before.
         static const bool shutRun = getenv("N64_SHUTDOWN_RUN") && *getenv("N64_SHUTDOWN_RUN") == '1';
         if (g_coreShutDown && !shutRun) {
+            clockBoost.enable(false);
             // The window is still let go of at once (stopt-rp5 2026-11-22: without this, surfaceDestroyed waited its
             // whole 500 ms for a thread that no longer passed the frame loop's surface step).
             applySurfaceIfChanged();
@@ -2566,9 +2568,11 @@ void runLoop() {
         // This frame is a frame advance step (the freeze check counts it as play at another speed, as before).
         bool stepped = false;
         if (wasPaused) {
+            // First: nothing runs, so no clock is held through the pause, and the save can take a while. The boost comes back
+            // with the next frame.
+            clockBoost.enable(false);
+            if (pinOn || lateHold) clockPin.stop();
             flushSave(); hitch::unmeasured();
-            if (pinOn || lateHold) clockPin.stop(); // nothing runs: the clock isn't held through the pause
-            clockBoost.enable(false); // nothing runs: the next frame turns it on again
             // Black frame insertion: the last frame before the pause ends on a black repeat (audit 0.2.9).
             if (g_vulkan) g_vk.showPaused();
         }

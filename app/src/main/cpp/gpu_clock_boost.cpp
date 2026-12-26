@@ -15,6 +15,9 @@ namespace {
 constexpr int64_t kMs = 1000000;
 constexpr int64_t kHoldMin = 500 * kMs;
 constexpr int64_t kResubmit = 25 * kMs; // KGSL drops the constraint 80 ms after the last command
+constexpr int64_t kFrameOld = 100 * kMs; // a frame open this long is a load or a stuck GPU: nothing is raised for it
+constexpr int64_t kLongHold = 1000 * kMs; // holds this long say in the log what they were for
+const char* const kWhy[] = {"", "asleep in present", "asleep in the frame", "by a late picture"};
 int64_t clockNs(clockid_t c) { timespec t{}; clock_gettime(c, &t); return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec; }
 int64_t mono() { return clockNs(CLOCK_MONOTONIC); }
 int clockMhz() {
@@ -54,13 +57,15 @@ void GpuClockBoost::frameStart() {
 
 void GpuClockBoost::frameEnd(double runMs, double waitMs, double frameMs) {
     frameAt_.store(0, std::memory_order_release);
-    if (held_.load(std::memory_order_relaxed) && waitMs >= 1.0 && runMs + waitMs * (scale_ - 1) >= 0.85 * frameMs)
+    if (held_.load(std::memory_order_relaxed) && waitMs >= 1.0 && runMs + waitMs * (scale_ - 1) >= 0.85 * frameMs) {
         keepUntil_.store(mono() + kHoldMin, std::memory_order_relaxed);
+        kept_.fetch_add(1, std::memory_order_relaxed);
+    }
 }
 
 // 1: asleep in present, 2: asleep in the frame's own work, 0: neither (or waiting for sound, a save, the next slot).
 int GpuClockBoost::asleepWhere(int64_t now, int64_t frame) {
-    if (!frame || now - frame < look_) return 0;
+    if (!frame || now - frame < look_ || now - frame > kFrameOld) return 0;
     auto act = [] { return hitch::g_emu.act.load(std::memory_order_acquire); };
     const uint32_t a = act();
     if (a != hitch::RUN && a != hitch::PRESENT) return 0;
@@ -77,12 +82,20 @@ int GpuClockBoost::asleepWhere(int64_t now, int64_t frame) {
 void GpuClockBoost::loop() {
     setpriority(PRIO_PROCESS, 0, -10); // late here is a late picture there
     int64_t until = 0, since = 0, ended = 0, hold = kHoldMin, sent = 0;
+    int64_t startedIn = 0; // the frame the last hold started in: one frame starts one
+    int why = 0;           // why the hold that runs was started
     // DEV (N64_PIN_BOOST_LOG=1): each start, with the clock before it and what it was over the next 80 ms.
     const char* logEnv = getenv("N64_PIN_BOOST_LOG");
     const bool logStarts = logEnv && *logEnv == '1';
     int64_t watchFrom = 0;
     std::string watched;
     int watchLast = 0;
+    auto over = [&](int64_t now, const char* how) {
+        heldNs_.fetch_add(now - since, std::memory_order_relaxed);
+        if (now - since >= kLongHold)
+            LOGI("GPU clock boost: held %.1f s, started %s (%.1f s asked), kept by %u frames' GPU waits%s", (now - since) / 1e9, kWhy[why], hold / 1e9,
+                 kept_.load(std::memory_order_relaxed), how);
+    };
     unsigned failed = 0, late = lateCount_ ? lateCount_() : 0;
     std::unique_lock<std::mutex> lk(m_);
     while (!quit_) {
@@ -91,14 +104,20 @@ void GpuClockBoost::loop() {
         const bool on = on_.load(std::memory_order_relaxed);
         const int64_t frame = frameAt_.load(std::memory_order_acquire), last = lastFrame_.load(std::memory_order_relaxed);
         const unsigned n = lateCount_ ? lateCount_() : 0;
-        int why = 0;
         if (on && !since) {
-            why = asleepWhere(now, frame);
+            why = frame && frame == startedIn ? 0 : asleepWhere(now, frame);
             if (!why && n != late) why = 3;
             now = mono();
             if (why) {
-                hold = ended && now - ended < 1000 * kMs ? std::min(hold * 2, holdMax_) : ended && now - ended < 5000 * kMs ? hold : kHoldMin;
+                // Only a wait that didn't fit its frame makes the next hold longer. A late picture is the weaker sign: they go
+                // on coming with the clock up where it isn't their cause (Tony Hawk 2 at 4x on the Adreno 830, 2026-12-25: one
+                // every few seconds held the highest clock for 80% of a play, with next to no GPU waits).
+                hold = why == 3 ? kHoldMin : ended && now - ended < 1000 * kMs ? std::min(hold * 2, holdMax_)
+                     : ended && now - ended < 5000 * kMs ? hold : kHoldMin;
+                startedIn = frame;
                 until = now + hold; since = now; keepUntil_.store(0, std::memory_order_relaxed);
+                kept_.store(0, std::memory_order_relaxed);
+                why_.store(why, std::memory_order_relaxed); since_.store(now, std::memory_order_relaxed);
                 held_.store(true, std::memory_order_relaxed);
                 if (logStarts) {
                     watchFrom = now; watchLast = clockMhz();
@@ -113,7 +132,7 @@ void GpuClockBoost::loop() {
         if (since) {
             until = std::max(until, keepUntil_.load(std::memory_order_relaxed));
             if (!on || now >= until) {
-                heldNs_.fetch_add(now - since, std::memory_order_relaxed);
+                over(now, on ? "" : ", ended early");
                 since = 0; ended = now; held_.store(false, std::memory_order_relaxed);
             } else if (now - sent >= kResubmit) {
                 sent = now;
@@ -143,15 +162,19 @@ void GpuClockBoost::loop() {
         lk.lock();
         cv_.wait_for(lk, std::chrono::nanoseconds(wait), [&] { return quit_; });
     }
-    if (since) heldNs_.fetch_add(mono() - since, std::memory_order_relaxed);
+    if (since) over(mono(), ", ended with the game");
 }
 
 std::string GpuClockBoost::take() {
     const unsigned a = nPresent_.exchange(0), b = nFrame_.exchange(0), c = nBehind_.exchange(0);
     const int64_t h = heldNs_.exchange(0);
-    if (!(a | b | c) && !h) return held_.load(std::memory_order_relaxed) ? "held on" : "";
-    char s[160];
-    snprintf(s, sizeof s, "%u started (asleep in present %u, in the frame %u, picture late %u), %.0f ms held in the ended ones%s", a + b + c, a, b, c,
-             h / 1e6, held_.load(std::memory_order_relaxed) ? ", held on" : "");
+    char on[128] = "";
+    if (held_.load(std::memory_order_relaxed))
+        snprintf(on, sizeof on, "held on for %.1f s, started %s, kept by %u frames' GPU waits", (mono() - since_.load(std::memory_order_relaxed)) / 1e9,
+                 kWhy[why_.load(std::memory_order_relaxed)], kept_.load(std::memory_order_relaxed));
+    if (!(a | b | c) && !h) return on;
+    char s[288];
+    snprintf(s, sizeof s, "%u started (asleep in present %u, in the frame %u, picture late %u), %.0f ms held in the ended ones%s%s", a + b + c, a, b, c,
+             h / 1e6, *on ? ", " : "", on);
     return s;
 }
