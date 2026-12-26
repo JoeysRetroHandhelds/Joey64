@@ -1392,7 +1392,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>?) {
                 val line = if (configs.isNullOrEmpty()) "voice: microphone recording ended"
                 else configs.joinToString("; ", "voice: microphone recording, ") {
-                    "source ${it.audioSource}, device ${it.audioDevice?.productName ?: "?"} (type ${it.audioDevice?.type ?: -1}), " +
+                    "source ${it.audioSource}, device type ${it.audioDevice?.type ?: -1}, " + // never its name: a report can carry this log
                         if (it.isClientSilenced) "SILENCED by Android (another app holds the mic)" else "not silenced"
                 }
                 if (line != micSilencedLast) { micSilencedLast = line; JLog.i(TAG, line) }
@@ -3702,7 +3702,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var sessionEnd = "quit"
     /** The most cheat codes on at once this session (reports: a game that misbehaves with cheats on). */
     private var cheatsMost = 0
-    private val sessionStats = DoubleArray(18)
+    private val sessionStats = DoubleArray(32)
 
     private val paceDeadline by lazy { com.joeysretro.joey64.video.PaceDeadline(this) }
 
@@ -5560,6 +5560,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private fun changed(devices: Array<out android.media.AudioDeviceInfo>) {
             if (!devices.any { it.isSink }) return
             tellSpeakers()
+            tellOutputs()
             NativeBridge.audioDevicesChanged()
         }
     }
@@ -6121,6 +6122,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName)
         audioAtStart = a
         tellSpeakers()
+        tellOutputs()
         audioApps = a.on(com.joeysretro.joey64.audio.AudioKey.Apps)
         NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, a.on(com.joeysretro.joey64.audio.AudioKey.KeepPitch), a.latencyMode)
         JLog.i(TAG, "audio settings: volume ${a.volume}, ff sound ${a.ffMode}, latency ${a.latencyMode}, play alongside other apps $audioApps")
@@ -6134,6 +6136,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 .filter { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }.map { it.id }
         }.getOrDefault(emptyList())
         NativeBridge.setSpeakers(ids.getOrElse(0) { 0 }, ids.getOrElse(1) { 0 })
+    }
+
+    /** Every sound output's id and kind (speaker, wired, Bluetooth, USB), so a report can say which kind played; no names. */
+    private fun tellOutputs() {
+        val outs = runCatching {
+            getSystemService(android.media.AudioManager::class.java).getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).toList()
+        }.getOrDefault(emptyList())
+        NativeBridge.setOutputs(outs.map { it.id }.toIntArray(), outs.map { com.joeysretro.joey64.reports.SoundOut.of(it.type).code }.toIntArray())
     }
 
     // Play alongside other apps Off (the default): the game takes audio focus while it runs, so other apps'

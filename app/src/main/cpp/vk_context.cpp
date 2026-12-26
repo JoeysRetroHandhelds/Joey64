@@ -815,14 +815,16 @@ bool VkContext::beginFrame(bool show) {
     // alias), the CPU otherwise runs up to the ring and the swapchain ahead and the wait moves to present, so the
     // poll is ~2 GPU frames older at display (Adreno 610 New Tetris 1x 59.7 -> 88.3 ms, Duo 4x 46 -> 96 ms). The
     // fences signal after all the frame's queue work, the core's own submits included. Same wait point as
-    // N64_FENCE_AHEAD (k = N), with its blocks counted for the stats line. 0 or unset: off. Not while unthrottled.
+    // N64_FENCE_AHEAD (k = N), with its blocks counted for the stats line. 0: off; unset: the game's own cap on this GPU
+    // (setGameFlightCap), usually none. Not while unthrottled.
     {
         static DevEnv eFif("N64_FRAMES_IN_FLIGHT");
-        const int n = eFif.get() ? atoi(eFif.get()) : 0;
+        const char* e = eFif.get();
+        const int n = e ? atoi(e) : gameFlightCap_;
         const int cap = n >= 1 && n <= (int)kSyncFrames ? n : 0;
         if (cap != capN_) {
             capN_ = cap;
-            if (cap) LOGI("vulkan: frames in flight capped at %d (N64_FRAMES_IN_FLIGHT)", cap);
+            if (cap) LOGI("vulkan: frames in flight capped at %d (%s)", cap, e ? "N64_FRAMES_IN_FLIGHT" : "this game on this GPU");
             else LOGI("vulkan: frames in flight cap off");
         }
         if (cap && !unthrottled_) {

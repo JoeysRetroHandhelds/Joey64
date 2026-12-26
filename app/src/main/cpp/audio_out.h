@@ -9,6 +9,7 @@
 #include <vector>
 #include "rate_control.h"
 #include "slow_path.h"
+#include "sound_stats.h"
 #include "sound_silence.h"
 
 // AAudio low-latency output fed by a lock-free SPSC ring buffer of interleaved stereo float
@@ -44,6 +45,11 @@ public:
     // The device ids of the built-in speaker (AudioDeviceInfo), before open() and when a device comes or goes, any thread;
     // unknown (0): the shorter queue of slow_path.h isn't used.
     void setSpeakers(int a, int b) { speakers_[0] = a; speakers_[1] = b; }
+    // Every sound output's id and kind (AudioDeviceInfo's id, soundstats::Out), for the report: before open() and when a
+    // device comes or goes, any thread.
+    void setOutputs(const int* ids, const int* kinds, int n);
+    // What Android gave the stream now, for the report's sound numbers. Emulation thread, once per stats window.
+    soundstats::Path path();
     // Milliseconds of sound queued in the ring now (the resume log line).
     double fillMs() const { return dstRate_ ? fill() / 2 * 1000.0 / dstRate_ : 0; }
     // Audio sync, called before each emulated frame: blocks until the ring holds at most the target
@@ -237,6 +243,9 @@ private:
     slowpath::Floor slowFloor_;        // for the whole play
     slowpath::Room slowRoom_;
     std::atomic<int> slowLeft_{INT_MAX}; // least sound left in the ring after a callback this stats window (stereo samples)
+    std::mutex outputsMutex_;
+    std::vector<std::pair<int, int>> outputs_; // id, kind
+    int opens_ = 0;                    // streams opened, for the report
     int quietWindows_ = 0;
     // Keep pitch (Settings › Audio): fast-forward's and slow motion's sound goes through the time stretch below at the
     // game's speed instead of being resampled, so it is shorter or longer but not higher or lower.

@@ -748,6 +748,8 @@ std::chrono::steady_clock::time_point g_loadStart;   // loadGame's start, for th
 std::atomic<double> g_firstFrameMs{-1};
 std::atomic<int> g_sessInterpreter{-1};             // the CPU core loadGame chose: 1 interpreter, 0 dynarec
 int g_sessStatWindows = 0;                          // stats windows since the load (the first two aren't counted)
+std::mutex g_sessSoundMutex;                         // written once per stats window, read by sessionStats
+soundstats::Session g_sessSound;
 
 // Every game starts its numbers at nothing. A quit to the library keeps the process (only a switch, a restart or a stuck
 // core starts a fresh one), and these were never reset: each later game in the process reported the totals of every game
@@ -761,6 +763,7 @@ void resetSessionStats() {
     g_sessLatSum = 0; g_sessLatMax = 0; g_sessHeadroomMax = -1;
     g_firstFrameMs = -1;
     g_sessStatWindows = 0;
+    { std::lock_guard<std::mutex> lk(g_sessSoundMutex); g_sessSound = {}; }
     hitch::sessionReset();
 }
 
@@ -1476,6 +1479,12 @@ void logStats() {
         g_sessGovernorDrops = Thermal::governorDrops();
     }
     double audioIn, audioOut; g_audio.takeRates(secs, audioIn, audioOut);
+    const double deviceMs = g_audio.outputLatencyMs();
+    {
+        const soundstats::Path path = g_audio.path();
+        std::lock_guard<std::mutex> lk(g_sessSoundMutex);
+        g_sessSound.window(targetMs, g_av.timing.fps > 0 ? 100 * g_statRuns / secs / g_av.timing.fps : 100, settled, deviceMs, path);
+    }
     char split[96] = "";
     char drew[48] = "";
     {
@@ -1516,7 +1525,7 @@ void logStats() {
          "audio in %.0f Hz, out %.0f Hz",
          g_statRuns / secs, g_statPresents / secs, g_statDupes / secs, g_lastW, g_lastH,
          g_statRunMs / g_statRuns, split, drew, g_statWaitMs / g_statRuns, cap, g_statAudioWaitMs / g_statRuns, fillMs,
-         targetMs, underruns, g_audio.outputLatencyMs(), lat, g_statSlowestMs, g_statSlowFrames,
+         targetMs, underruns, deviceMs, lat, g_statSlowestMs, g_statSlowFrames,
          gpuClockText().c_str(), Thermal::text().c_str(), audioIn, audioOut);
     if (silent) LOGI("audio: %d of the %d underruns with no sound handed over (the game's own silence, or a speed with its sound off)", silent, underruns);
     hitch::logStatus();
@@ -4239,8 +4248,8 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     g_ffKeepSync = idIn(kSyncRdpGames);
     // Per-GPU additions (GpuRules' N64_SYNC_GAMES: 3-character game ids, comma-separated; Mali: NPD, faster on smart sync
     // than async there). Not kept in fast-forward: these games play right async.
-    const bool gpuSync = [&]() {
-        const char* e = getenv("N64_SYNC_GAMES");
+    const auto idInEnv = [&](const char* name) {
+        const char* e = getenv(name);
         if (!e || id.size() < 3) return false;
         const std::string list(e);
         for (size_t p = 0; p < list.size();) {
@@ -4250,7 +4259,20 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
             p = q + 1;
         }
         return false;
-    }();
+    };
+    const bool gpuSync = idInEnv("N64_SYNC_GAMES");
+    // Per-GPU lists for single games, decided again for each game (Adreno 722: The New Tetris). N64_COPY_ALIAS_GAMES: the
+    // core's smart sync copy alias, which it reads at the game's start; N64_RDP_SMART_COPY_ALIAS wins.
+    // N64_IN_FLIGHT2_GAMES: two frames in flight; N64_FRAMES_IN_FLIGHT wins (VkContext::beginFrame).
+    {
+        static bool aliasOurs = false;
+        if (aliasOurs) { unsetenv("N64_RDP_SMART_COPY_ALIAS"); aliasOurs = false; }
+        if (idInEnv("N64_COPY_ALIAS_GAMES") && !getenv("N64_RDP_SMART_COPY_ALIAS")) {
+            setenv("N64_RDP_SMART_COPY_ALIAS", "1", 1); aliasOurs = true;
+            LOGI("smart sync copy alias: on for this game on this GPU");
+        }
+        g_vk.setGameFlightCap(idInEnv("N64_IN_FLIGHT2_GAMES") ? 2 : 0);
+    }
     auto syncOpt = g_optionOverrides.find("mupen64plus-parallel-rdp-synchronous");
     if (syncOpt != g_optionOverrides.end()) g_rdpSync = syncOpt->second == "True";
     else {
@@ -4674,6 +4696,12 @@ JNIEXPORT jintArray JNICALL JNI(rewindInfo)(JNIEnv* env, jobject) {
 // next opens (call before loadGame).
 JNIEXPORT void JNICALL JNI(audioDevicesChanged)(JNIEnv*, jobject) { g_audio.devicesChanged(); }
 JNIEXPORT void JNICALL JNI(setSpeakers)(JNIEnv*, jobject, jint a, jint b) { g_audio.setSpeakers((int)a, (int)b); }
+JNIEXPORT void JNICALL JNI(setOutputs)(JNIEnv* env, jobject, jintArray ids, jintArray kinds) {
+    const jsize n = std::min(env->GetArrayLength(ids), env->GetArrayLength(kinds));
+    std::vector<jint> i((size_t)n), k((size_t)n);
+    env->GetIntArrayRegion(ids, 0, n, i.data()); env->GetIntArrayRegion(kinds, 0, n, k.data());
+    g_audio.setOutputs(i.data(), k.data(), (int)n);
+}
 
 JNIEXPORT void JNICALL JNI(setAudio)(JNIEnv*, jobject, jint volume, jboolean mute, jboolean mono, jint ffSound, jboolean keepPitch, jint latency) {
     g_audio.setMix((int)volume, mute, mono);
@@ -4788,6 +4816,8 @@ JNIEXPORT jint JNICALL JNI(sessionStats)(JNIEnv* env, jobject, jdoubleArray out)
     int lw = g_sessLatWindows.load();
     unsigned hangs = 0; double hangMaxMs = 0;
     hitch::sessionHangs(hangs, hangMaxMs);
+    soundstats::Session snd;
+    { std::lock_guard<std::mutex> lk(g_sessSoundMutex); snd = g_sessSound; }
     double v[] = {
         (double)g_sessUnderruns.load(), lw ? g_sessLatSum.load() / lw : -1, lw ? g_sessLatMax.load() : -1,
         (double)g_sessThermalMax.load(), (double)g_sessHeadroomMax.load(), (double)g_sessGovernorDrops.load(),
@@ -4795,6 +4825,9 @@ JNIEXPORT jint JNICALL JNI(sessionStats)(JNIEnv* env, jobject, jdoubleArray out)
         g_firstFrameMs.load(), (double)total, pct(0.95), pct(0.99), (double)g_sessSlowFrames.load(), g_sessionGpuUs.load() / 1000.0,
         (double)(g_audio.totalUnderruns() - g_audio.totalSilentUnderruns()), g_intervalHitchUs.exchange(0, std::memory_order_relaxed) / 1000.0,
         (double)hangs, hangMaxMs,
+        snd.start, snd.high, snd.low, snd.end, (double)snd.raised[0], (double)snd.raised[1], (double)snd.raised[2],
+        snd.device(), snd.deviceMax, (double)snd.path.mode, snd.path.burstMs, (double)snd.path.exclusive, (double)snd.path.out,
+        (double)snd.changes,
     };
     jsize n = std::min((jsize)(sizeof v / sizeof v[0]), env->GetArrayLength(out));
     env->SetDoubleArrayRegion(out, 0, n, v);
