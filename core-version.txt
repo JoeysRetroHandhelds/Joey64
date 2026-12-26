@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: duo722-edge-lean-1225
-commit: 819297abb1c126366d336060628b059d3f223e7b 2026-12-26 00:27:36 -0600 Merge the widescreen fixes (6f908512) into the lean binning by scale
+commit: f3d939d21c0a9a7731cc818220a0f26713eb5fa6 2026-12-26 01:42:50 -0600 parallel-RDP: the tight tile word spacing counts only where the binning is lean
 uncommitted: none
-built: 2026-12-26 00:29
-md5: b7af430c7d304427698b3602d376c937
+built: 2026-12-26 01:43
+md5: 28e65177443888ab27da9434d0c91640

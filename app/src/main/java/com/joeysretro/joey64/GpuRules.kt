@@ -508,6 +508,8 @@ object GpuRules {
      *  steps only; one not listed (1.5x, 2.5x and 3.5x too) wasn't measured or gained less, and stays as it was. */
     val LEAN_ADRENO = mapOf(722 to listOf(4), 735 to listOf(4), 740 to listOf(4), 830 to listOf(4), 650 to listOf(2, 4), 613 to listOf(1), 610 to listOf(1))
     val LEAN_MALI = mapOf(615 to listOf(4))
+    /** Adrenos that space the tiles' words for the triangles a pass has, at the Resolutions above only (N64_RDP_TIGHT_BIN). */
+    val LEAN_TIGHT = setOf(722)
     /** 992 a pass takes 2 / 8 / 30 MB more than 512 at 1x / 2x / 4x: not with less than 6 GB of memory (which reads as 5.3 to
      *  5.7 GB; 4 GB as 3.5 to 3.8). */
     const val LEAN_MIN_RAM_MB = 5000L
@@ -636,9 +638,12 @@ object GpuRules {
         // 4x -7/-13/-13%, 650 2x -4/-5/-6% (4x Gauntlet -5%, Majora -5%), 610 1x -4/-6/-5%, G615 4x -2/-3/-3%,
         // 613 1x -2/-3/-3%; Duo 4x +3/+5/+3% fps, Last Impact +6% (992 without the lean binning is 2-5% slower in those three
         // there). Left as before, under 2% on average or not steady: 710, 735, 830, G52 and G57 at 1x, G52 at 2x.
-        // N64_RDP_TIGHT_BIN isn't set: 1% at most, and its shaders are new to every saved list (pauses of 0.7-1.3 s on a
-        // first play).
-        leanAt(f, ramMb)?.let { add(Setting("N64_RDP_LEAN_AT", it, false, "lean tile binning, 992 triangles a pass at ${it.replace("_", "x and ")}x")) }
+        // N64_RDP_TIGHT_BIN on the 722 only (2026-12-26): Tony Hawk 2 has passes of 84 triangles there that lost 4% spaced for
+        // 992; 77.7 -> 79.7 fps with it at 4x, 0.29 s of shaders in a first play. The others: 1% at most, and pauses of 0.7-1.3 s.
+        leanAt(f, ramMb)?.let {
+            add(Setting("N64_RDP_LEAN_AT", it, false, "lean tile binning, 992 triangles a pass at ${it.replace("_", "x and ")}x"))
+            if (adreno && f.model in LEAN_TIGHT) add(Setting("N64_RDP_TIGHT_BIN", "1", false, "tile words spaced for the triangles a pass has, there"))
+        }
         // Thread items 1-3 (2026-12-12, reviews/thread-items-2026-12-11.md). 1: the core's GPU waits poll up to 3 ms (with
         // sched_yield, core spin mode 2) before sleeping, only while frames run short of time (uncapped, fast-forward, 3+
         // long frames a second), so the CPU and GPU governors don't read the waits as idle: uncapped Odin 2 Portal New

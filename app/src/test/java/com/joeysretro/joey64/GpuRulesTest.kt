@@ -230,7 +230,7 @@ class GpuRulesTest {
     @Test fun duo722() {
         val f = GpuRules.family(adreno, "Turnip Adreno (TM) 722", null)
         assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 722", null)).value)
-        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_RDP_LEAN_AT" to "4", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_RDP_TILE_HIDE" to "1", "N64_RDP_SMALL_ARITH" to "1", "N64_RDP_TEXEL_DATA" to "1", "N64_RDP_TEXEL_DATA_UP" to "1", "N64_RDP_NATIVE_BLEND" to "4", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_GPU_TURBO" to "3",
+        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_RDP_LEAN_AT" to "4", "N64_RDP_TIGHT_BIN" to "1", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_RDP_TILE_HIDE" to "1", "N64_RDP_SMALL_ARITH" to "1", "N64_RDP_TEXEL_DATA" to "1", "N64_RDP_TEXEL_DATA_UP" to "1", "N64_RDP_NATIVE_BLEND" to "4", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_GPU_TURBO" to "3",
             "N64_COPY_ALIAS_GAMES" to "NRI", "N64_IN_FLIGHT2_GAMES" to "NRI"), env(f))
         // our Turnip at every scale since 010 (8x is capped to 4x by the 128 MB storage range)
         for (up in listOf(1, 2, 4, 8)) assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(f, up).value)
@@ -281,10 +281,20 @@ class GpuRulesTest {
             for (s in com.joeysretro.joey64.video.ResStep.ALL) {
                 val with = GpuRules.settings(f, upscale = s.whole, ramMb = 7400)
                 assertEquals("$n ${s.label}", list, with.first { it.key == "N64_RDP_LEAN_AT" }.value)
-                assertEquals("$n ${s.label}", GpuRules.settings(f, upscale = s.whole, ramMb = 3700), with.filter { it.key != "N64_RDP_LEAN_AT" })
+                assertEquals("$n ${s.label}", GpuRules.settings(f, upscale = s.whole, ramMb = 3700), with.filter { it.key != "N64_RDP_LEAN_AT" && it.key != "N64_RDP_TIGHT_BIN" })
                 assertTrue("$n ${s.label}", with.none { it.key == "N64_RDP_LEAN_BIN" || it.key == "N64_RDP_IDLE_PRIMS" })
             }
         }
+    }
+
+    /** Only with the list (the core counts it at that list's Resolutions alone), and only where it gained. */
+    @Test fun tightSpacingOnThe722Only() {
+        fun tight(vendor: Int, name: String, ram: Long = 7400) =
+            GpuRules.settings(GpuRules.family(vendor, name, null), ramMb = ram).firstOrNull { it.key == "N64_RDP_TIGHT_BIN" }?.value
+        assertEquals("1", tight(adreno, "Turnip Adreno (TM) 722"))
+        assertNull(tight(adreno, "Turnip Adreno (TM) 722", 3700))
+        for (n in listOf(610, 613, 650, 710, 735, 740, 830)) assertNull("$n", tight(adreno, "Turnip Adreno (TM) $n"))
+        assertNull(tight(arm, "Mali-G615 MC6"))
     }
 
     /** Only whole steps up to 4x: 992 a pass must never reach 8x, where it takes 120 MB more. */
